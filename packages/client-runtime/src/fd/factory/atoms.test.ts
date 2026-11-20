@@ -184,6 +184,7 @@ const makeHarness = Effect.fn("TestFactoryAtoms.makeHarness")(function* (
     registry,
     /** Runs the registry's work until none is left; each pass first lets the test's fibers hand theirs over. */
     drain: Effect.gen(function* () {
+      // oxlint-disable-next-line t3code/no-polling-loop-in-tests -- This harness drains the registry's own scheduled tasks and the fibers that queue them, not external I/O or elapsed time.
       for (let pass = 0; pass < 100; pass++) {
         yield* Effect.yieldNow;
         if (tasks.length === 0) return;

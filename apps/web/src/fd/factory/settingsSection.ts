@@ -20,7 +20,9 @@ import type {
   FactoryCommandProposal,
   FactorySettingsSetInput,
 } from "@t3tools/contracts/fd/factory";
+import { msg } from "gt-react";
 
+import { m, type MessageResolver } from "../../i18n/messages";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 
 /** The project member, on its owning environment, whose Factory settings a section edits. */
@@ -112,24 +114,22 @@ export interface FactoryRoleChoice {
 const roleValue = (instanceId: string, model: string) => JSON.stringify([instanceId, model]);
 
 /**
- * A role's model choices from the destination's own providers: the default, then each model of
- * every enabled, available provider. The stored selection is listed as stored; any other is a model
- * alone, which `chooseFactoryRoleModel` holds as pending while the role has saved options, so
- * choosing one never drops them. A stored selection the destination no longer offers is listed as
- * unavailable, never replaced. `value` is what the control shows: a pending model once one is
- * chosen, though the role still saves its stored selection.
+ * A role's model choices: the default, then each model of every enabled, available provider. Any
+ * choice but the stored one is a bare model, held pending while saved options await a decision; a
+ * stored selection no longer offered stays listed as unavailable. `value` shows a pending model.
  */
 export function factoryRoleChoice(
   providers: ReadonlyArray<ServerProvider>,
   stored: ModelSelection | null,
   pending?: FactoryRolePendingModel,
+  resolve: MessageResolver = m,
 ): FactoryRoleChoice {
   const entries = deriveProviderInstanceEntries(providers);
   const offered = entries.filter((entry) => entry.enabled && entry.isAvailable);
   const options: Array<FactoryRoleOption> = [
     {
       value: FACTORY_DEFAULT_ROLE_VALUE,
-      label: "Default",
+      label: resolve(msg("Default", { $context: "default model choice" })),
       selection: null,
       unavailable: false,
     },
@@ -154,7 +154,12 @@ export function factoryRoleChoice(
     const known = entries.find((entry) => entry.instanceId === stored.instanceId);
     options.push({
       value: valueOf(stored),
-      label: `${known?.displayName ?? stored.instanceId} · ${stored.model} (unavailable)`,
+      label: resolve(
+        msg("{provider} · {model} (unavailable)", {
+          provider: known?.displayName ?? stored.instanceId,
+          model: stored.model,
+        }),
+      ),
       selection: stored,
       unavailable: true,
     });
@@ -198,23 +203,33 @@ export const factoryPendingModelView = (
   providers: ReadonlyArray<ServerProvider>,
   draft: FactorySettingsDraft,
   role: FactoryRoleName,
+  resolve: MessageResolver = m,
 ): FactoryPendingModelView | null => {
   const pending = draft.pendingRoles[role];
   const current = draft.roles[role];
   if (pending === undefined || current === null) return null;
-  const choice = factoryRoleChoice(providers, current, pending);
+  const choice = factoryRoleChoice(providers, current, pending, resolve);
   const labelOf = (value: string) =>
     choice.options.find((option) => option.value === value)?.label ?? value;
   const { selection: next } = pending;
   const carried: ModelSelection | null =
     next === null ? null : { ...next, options: current.options ?? [] };
-  const controls = factoryRoleOptionControls(carried, factoryRoleDescriptors(providers, next));
+  const controls = factoryRoleOptionControls(
+    carried,
+    factoryRoleDescriptors(providers, next),
+    resolve,
+  );
   return {
     currentLabel: labelOf(roleValue(current.instanceId, current.model)),
     nextLabel: labelOf(choice.value),
     options: (current.options ?? []).map(({ id, value }) => ({
       id,
-      value: typeof value === "string" ? value : value ? "On" : "Off",
+      value:
+        typeof value === "string"
+          ? value
+          : value
+            ? resolve(msg("On", { $context: "option value" }))
+            : resolve(msg("Off", { $context: "option value" })),
       offered: controls.some((control) => control.id === id && !control.unsupported),
     })),
     canKeepOptions: next !== null,
@@ -235,23 +250,41 @@ export const factoryFieldProposals = (
 };
 
 /** What the owner should know of how discovery read the checkout; undefined when nothing. */
-export const factoryDiscoveryNote = (discovery: FactoryCommandDiscovery | null) => {
+export const factoryDiscoveryNote = (
+  discovery: FactoryCommandDiscovery | null,
+  resolve: MessageResolver = m,
+) => {
   if (discovery === null) return undefined;
   const notes: Array<string> = [];
   if (discovery.scripts === "unreadable") {
-    notes.push("Factory could not read this project's package.json, so it lists no scripts.");
+    notes.push(
+      resolve(msg("Factory could not read this project's package.json, so it lists no scripts.")),
+    );
   }
   if (discovery.scripts === "found" && discovery.packageManager === null) {
-    notes.push("No lockfile says which package manager this project uses, so scripts use npm.");
+    notes.push(
+      resolve(msg("No lockfile says which package manager this project uses, so scripts use npm.")),
+    );
   }
   if (discovery.lockfiles.length > 1) {
     notes.push(
-      `This project has several lockfiles (${discovery.lockfiles.join(", ")}); commands use ${discovery.packageManager}.`,
+      resolve(
+        msg("This project has several lockfiles ({lockfiles}); commands use {packageManager}.", {
+          lockfiles: discovery.lockfiles.join(", "),
+          packageManager: `${discovery.packageManager}`,
+        }),
+      ),
     );
   }
-  if (discovery.omittedScripts > 0) {
+  const { omittedScripts } = discovery;
+  if (omittedScripts > 0) {
     notes.push(
-      `${discovery.omittedScripts} more ${discovery.omittedScripts === 1 ? "script is" : "scripts are"} not listed; enter one below.`,
+      resolve(
+        msg(
+          "{omittedScripts, plural, one {{omittedScripts} more script is not listed; enter one below.} other {{omittedScripts} more scripts are not listed; enter one below.}}",
+          { omittedScripts },
+        ),
+      ),
     );
   }
   return notes.length === 0 ? undefined : notes.join(" ");

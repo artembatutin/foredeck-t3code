@@ -10,17 +10,10 @@ export class FactoryMcpFailure extends Schema.TaggedError<FactoryMcpFailure>()(
   "FactoryMcpFailure",
   {
     /**
-     * `factory_submit_review` and `factory_submit_plan` refuse a caller that is not the
-     * delivery's reviewer or planner (`not_reviewer`, `not_planner`), a submission while no
-     * review or plan run awaits one (`review_not_active`, `plan_not_active`) and one after the
-     * round's is accepted (`already_accepted`), recording nothing. `invalid_review` and
-     * `invalid_plan` are the agent's to correct and submit again. `delivery_blocked`: the
-     * delivery blocked on this submission (a second invalid one in the round, or code that
-     * changed during review) and takes no further one. `invalid_request` and `not_found` answer
-     * a status read that names nothing, or names a delivery or item Factory cannot find.
-     * `factory_deliver` refuses a caller that only reads with `forbidden`, and a start Factory
-     * refused with one code per reason, from `not_configured` to `unsupported_source`; nothing is
-     * written for any of them.
+     * Submissions record nothing when refused: wrong caller (`not_reviewer`, `not_planner`), no run
+     * awaiting (`*_not_active`), or after acceptance (`already_accepted`). `invalid_*` the agent
+     * fixes and resubmits; `delivery_blocked` takes no more. `factory_deliver` refuses readers with
+     * `forbidden` and refused starts with one code per reason.
      */
     code: Schema.Literals([
       "not_reviewer",

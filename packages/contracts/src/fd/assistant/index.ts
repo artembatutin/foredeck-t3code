@@ -223,12 +223,10 @@ const AssistantReviewRole = Schema.Struct({
 });
 
 /**
- * One bounded review of an idea: what a start would capture and run, as it stands now. Everything
- * in it is read at this moment, not frozen: only a start freezes it, and `reviewVersion` is what
- * that start compares, always of the whole however little of it this shows. Every cut is marked
- * where it falls, by a mark in the text or a count of what is left out, and `truncated` says there
- * is one. A cut stops a start only where it hides what the start commits to, which `start.blockers`
- * then says: an idea with a long history starts like any other.
+ * One bounded review of an idea, read now, not frozen: a start freezes it, comparing
+ * `reviewVersion`, which always covers the whole. Every cut is marked where it falls; `truncated`
+ * says one exists. A cut blocks a start (`start.blockers`) only where it hides what the start
+ * commits to.
  */
 export const AssistantReviewSnapshot = Schema.Struct({
   reviewVersion: Schema.String,

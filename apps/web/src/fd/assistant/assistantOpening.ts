@@ -58,14 +58,9 @@ export const resetAssistantOpeningForTests = (): void => {
 };
 
 /**
- * Dispatches the Assistant's one create. A rejected create changed nothing, but its receipt
- * refuses that command id for good, so the server's answer that the id was rejected moves on to
- * the next id of a fixed sequence. Anything else keeps the id, since the create may have landed.
- *
- * The sequence is what keeps one thread: every client walks it without skipping an id it has not
- * seen refused and stops at the first that is not, so at most one id is ever accepted, and a retry
- * of it replays. A random id could not promise that, because `thread.create` on a thread that
- * exists overwrites it.
+ * Dispatches the Assistant's one create along a fixed id sequence: a refused id moves on, anything
+ * else keeps it, since the create may have landed. Every client walks the same sequence, so at most
+ * one id is accepted; a random id could not promise that, as `thread.create` overwrites a thread.
  */
 export const dispatchAssistantCreate = async <A, E>(
   environmentId: EnvironmentId,

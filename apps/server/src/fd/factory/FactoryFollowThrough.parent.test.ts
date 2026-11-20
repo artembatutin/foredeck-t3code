@@ -40,13 +40,10 @@ import {
 } from "./testkit/followThrough.ts";
 
 /**
- * A parent's follow-through on the server's real stack. A parent has no author thread, so its PR
- * stage links its pull request to its last child's author thread and starts core's watch there,
- * and a wake core's watch queues there (dispatched here as core's watch reactor dispatches it)
- * reaches the parent, not the approved child whose launch named that thread. The round settles the
- * parent's branch, verifies it, has a new integrate reviewer judge it, records its approval and
- * pushes it to the same pull request, through the fake provider, the project's verify command and
- * the fake PR service. Nothing polls or sleeps: each step drains.
+ * A parent's follow-through on the server's real stack. With no author thread of its own, its PR
+ * stage links and watches its pull request on its last child's author thread, and a wake there
+ * reaches the parent, not the approved child. The round settles, verifies, reviews afresh, records
+ * and pushes to the same pull request. Nothing polls or sleeps: each step drains.
  */
 
 const service = Factory.FactoryService.FactoryService;

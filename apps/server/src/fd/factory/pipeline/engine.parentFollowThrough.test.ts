@@ -21,11 +21,10 @@ import type {
 } from "./state.ts";
 
 /**
- * A parent's follow-through in the pure engine. Its pull request is linked to its last child's
- * author thread, which the parent records from its PR stage, and core's watch wakes that thread
- * with feedback. The parent adopts the wake's run as a round: the branch is settled on its
- * baseline, verified, reviewed by a fresh integrate reviewer and recorded, then republished to the
- * same pull request. Integrate has no repair round, so a failure blocks the parent.
+ * A parent's follow-through in the pure engine: core's watch wakes its last child's author thread,
+ * which the parent recorded, and the parent adopts the wake's run as a round that is settled,
+ * verified, reviewed afresh, recorded and republished. Integrate has no repair round, so a failure
+ * blocks.
  */
 
 const planner = ThreadId.make("thread-planner");

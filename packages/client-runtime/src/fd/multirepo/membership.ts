@@ -1,4 +1,5 @@
 import type { OrchestrationProjectShell, ProjectRepositoryInputs } from "@t3tools/contracts";
+import { msg } from "gt-i18n";
 
 /** The primary entry retains the existing working directory, including a subdirectory. */
 export function repositoryDraft(
@@ -9,8 +10,9 @@ export function repositoryDraft(
     : [{ name: project.title, rootPath: project.workspaceRoot }];
 }
 
-export const repositoryMembershipHelp =
-  "Add existing Git checkouts on this environment. New conversations use this list; existing conversations keep their saved repositories. Removing an entry keeps its files. Multiple repositories share their checkouts and disable worktrees and whole-turn undo.";
+export const repositoryMembershipHelp = msg(
+  "Add existing Git checkouts on this environment. New conversations use this list; existing conversations keep their saved repositories. Removing an entry keeps its files. Multiple repositories share their checkouts and disable worktrees and whole-turn undo.",
+);
 
 export function validRepositoryDraft(repositories: ProjectRepositoryInputs) {
   return (

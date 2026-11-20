@@ -4,9 +4,11 @@ import { ThreadId, type EnvironmentId, AuthOrchestrationOperateScope } from "@t3
 import { ASSISTANT_THREAD_PREFIX, isAssistantThread } from "@t3tools/shared/fd/assistant";
 import { resolvePromptLinkModelSelection } from "@t3tools/client-runtime/prompt-links";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { msg, useGT, useMessages } from "gt-react";
 import { MessageCircleIcon } from "lucide-react";
 import { SidebarHeaderIconButton } from "~/components/sidebar/SidebarThreadHeader";
 import { toastManager } from "~/components/ui/toast";
+import type { MessageResolver } from "~/i18n/messages";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { useThreadActions } from "~/hooks/useThreadActions";
 import {
@@ -29,9 +31,11 @@ import {
 } from "./assistantOpening";
 import { readArchivedThreads } from "./commands";
 
-const refusal = (failure: unknown) =>
+const refusal = (failure: unknown, resolve: MessageResolver) =>
   new Error(
-    `${failure instanceof Error ? failure.message : "The environment refused."} Check the connection to this environment and try again.`,
+    resolve(msg("{reason} Check the connection to this environment and try again."), {
+      reason: failure instanceof Error ? failure.message : resolve(msg("The environment refused.")),
+    }),
   );
 
 export function AssistantEntry({
@@ -41,6 +45,8 @@ export function AssistantEntry({
   environmentId: EnvironmentId | null;
   active?: boolean;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const ready = useAllEnvironmentShellsBootstrapped();
   const { environments } = useEnvironments();
@@ -56,7 +62,9 @@ export function AssistantEntry({
   const openOnceShellArrives = async (environmentId: EnvironmentId, threadId: ThreadId) => {
     if (!(await waitForThreadShell(scopeThreadRef(environmentId, threadId)))) {
       throw new Error(
-        "The assistant was saved, but has not reached this window yet. Check the connection to this environment and try again.",
+        gt(
+          "The assistant was saved, but has not reached this window yet. Check the connection to this environment and try again.",
+        ),
       );
     }
     await navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });
@@ -78,16 +86,17 @@ export function AssistantEntry({
       }
       const environment = environments.find((entry) => entry.environmentId === environmentId);
       if (environment?.connection.phase !== "connected" || !environment.serverConfig) {
-        throw new Error("Connect to this environment before opening the assistant.");
+        throw new Error(gt("Connect to this environment before opening the assistant."));
       }
       // Archiving takes a thread out of the active shells, and replaying its create changes
       // nothing, so the archive decides whether to restore this Assistant or create it.
       const archive = await readArchived({ environmentId, input: {} });
-      if (archive._tag === "Failure") throw refusal(squashAtomCommandFailure(archive));
+      if (archive._tag === "Failure") throw refusal(squashAtomCommandFailure(archive), messages);
       const archived = archive.value.threads.find((thread) => isAssistantThread(thread.id));
       if (archived) {
         const restored = await unarchiveThread(scopeThreadRef(environmentId, archived.id));
-        if (restored._tag === "Failure") throw refusal(squashAtomCommandFailure(restored));
+        if (restored._tag === "Failure")
+          throw refusal(squashAtomCommandFailure(restored), messages);
         await openOnceShellArrives(environmentId, archived.id);
         return;
       }
@@ -102,9 +111,9 @@ export function AssistantEntry({
       });
       if (!selected)
         throw new Error(
-          "Set up your subscription-backed Codex provider in Settings → Providers first.",
+          gt("Set up your subscription-backed Codex provider in Settings → Providers first."),
         );
-      const project = await openScratchProject(environmentId, "Could not open the assistant");
+      const project = await openScratchProject(environmentId, gt("Could not open the assistant"));
       if (!project) return;
       // One stable identity per destination environment, including concurrent clients.
       // Creating a shell does not enqueue a message or start a provider turn.
@@ -117,7 +126,7 @@ export function AssistantEntry({
             commandId,
             threadId,
             projectId: project.id,
-            title: "Project assistant",
+            title: gt("Project assistant"),
             modelSelection: selected.selection,
             runtimeMode: defaultRuntimeMode,
             interactionMode: "default",
@@ -126,13 +135,13 @@ export function AssistantEntry({
           },
         }),
       );
-      if (result._tag === "Failure") throw refusal(squashAtomCommandFailure(result));
+      if (result._tag === "Failure") throw refusal(squashAtomCommandFailure(result), messages);
       await openOnceShellArrives(environmentId, threadId);
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: "Could not open the assistant",
-        description: error instanceof Error ? error.message : "Please try again.",
+        title: gt("Could not open the assistant"),
+        description: error instanceof Error ? error.message : gt("Please try again."),
       });
     } finally {
       endAssistantOpen(environmentId);
@@ -141,7 +150,7 @@ export function AssistantEntry({
 
   return (
     <SidebarHeaderIconButton
-      label={opening ? "Opening assistant…" : "Assistant"}
+      label={opening ? gt("Opening assistant…") : gt("Assistant", { $context: "sidebar button" })}
       isActive={active}
       aria-current={active ? "page" : undefined}
       disabled={!environmentId || !ready || !canOperate || opening}

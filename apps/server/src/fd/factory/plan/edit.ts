@@ -102,13 +102,10 @@ const editProblems = (recorded: FactoryPlan, edited: FactoryPlan): FactoryPlanPr
 };
 
 /**
- * Judges the owner's edit of the plan waiting at the gate, as it arrived: any value. The edited
- * plan passes the planner's plan validator, against the task ids the delivery already used, and
- * changes of the recorded plan only what the owner edits: task titles, summaries, acceptance
- * criteria and test plans, the order of the tasks, and which of them stay. It keeps at least one
- * task, every task is one of the recorded plan's under its id, with its kind, likely paths and
- * risk, and the note stays the planner's. Every problem is reported together; a value that is not
- * a plan has only the validator's. The fields are those of the problems reported.
+ * Judges the owner's edit of the gated plan, given as any value: it must pass the planner's
+ * validator against the delivery's used task ids and change only titles, summaries, criteria, test
+ * plans, task order and which tasks stay (at least one). Problems are reported together; a value
+ * that is not a plan reports only the validator's.
  */
 export const validatePlanEdit = (
   recorded: FactoryPlan,

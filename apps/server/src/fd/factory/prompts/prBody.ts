@@ -6,11 +6,9 @@ import { conventionalSubject, PULL_REQUEST_TITLE_MAX_CHARS } from "../git/publis
 import { commandLine, describeResult } from "./review.ts";
 
 /**
- * A delivery's pull request text: plain language naming the Work item and the evidence behind
- * each accepted task. The template names no agent, model or provider and carries no attribution,
- * but the item's text and the verify command appear as they are, so the rendered text is checked
- * with `evaluatePublication` before anything is published. Pure, so the exact text is tested rather
- * than inferred.
+ * A delivery's pull request text. The template names no agent, model or provider, but the item's
+ * text and the verify command appear as they are, so the rendered text goes through
+ * `evaluatePublication` before anything is published.
  */
 
 /** What the pull request says about its item. */
@@ -98,11 +96,10 @@ const withoutKey = (text: string, key: string) =>
     : text;
 
 /**
- * `<type>(<scope>): <key> <summary>`, on one line and short: the type and scope from the delivery's
- * settled commits, the summary from the first line of the item's title, kept to the whole words that
- * fit. The key is never cut, and a scope that would crowd out the summary goes first. A title that
- * still cannot fit stays whole and over the limit, for the publication gate to refuse. A parent's
- * title is its item's, over its whole branch's commits.
+ * `<type>(<scope>): <key> <summary>` on one line: type and scope from the settled commits, the
+ * summary from the title's first line cut to whole words. The key is never cut, and a scope that
+ * would crowd out the summary goes first. A title that still cannot fit stays whole and over the
+ * limit, for the publication gate to refuse.
  */
 export const renderPullRequestTitle = (
   item: Pick<FactoryPullRequestItem, "key" | "title">,

@@ -41,6 +41,22 @@ const world = vi.hoisted(() => {
   return state;
 });
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const resolve = (text: string, values: Record<string, unknown> = {}) => {
+    const options = gt.decodeOptions(text);
+    const source = typeof options?.$_source === "string" ? options.$_source : text;
+    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
+  };
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    ...gt,
+    useGT: () => resolve,
+    useMessages: () => resolve,
+    T: passthrough,
+    Var: passthrough,
+  };
+});
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   // The web project's router plugin splits a route's component behind this real wrapper.
   lazyRouteComponent: (await importOriginal<typeof import("@tanstack/react-router")>())

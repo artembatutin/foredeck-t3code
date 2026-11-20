@@ -7,9 +7,11 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
-import { useCallback, useEffect } from "react";
+import { msg, useMessages } from "gt-react";
+import { useEffect } from "react";
 
 import { toastManager } from "../../components/ui/toast";
+import { m } from "../../i18n/messages";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { environmentSummaries } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
@@ -137,15 +139,12 @@ export function useFactoryStart(): (
 ) => Promise<string | null> {
   const start = useAtomCommand(factoryEnvironment.start);
   const setStarted = useAtomSet(startedAtom);
-  return useCallback(
-    async (target: FactoryDeliverTarget, kind?: FactoryDeliveryKind) => {
-      const result = await start(factoryStartRequest(target, kind));
-      if (result._tag === "Failure") return factoryErrorText(result.cause);
-      setStarted((started) => recordStarted(started, target.environmentId, result.value));
-      return null;
-    },
-    [setStarted, start],
-  );
+  return async (target: FactoryDeliverTarget, kind?: FactoryDeliveryKind) => {
+    const result = await start(factoryStartRequest(target, kind));
+    if (result._tag === "Failure") return factoryErrorText(result.cause);
+    setStarted((started) => recordStarted(started, target.environmentId, result.value));
+    return null;
+  };
 }
 
 /** Reports the item the Work page's detail shows, for the palette, while the caller is mounted. */
@@ -153,6 +152,7 @@ export function useReportOpenWorkItem(item: FactoryOpenItem) {
   const setOpenItem = useAtomSet(openItemAtom);
   const { environmentId, projectId, itemRef, key } = item;
   const { sourceId, itemId } = itemRef;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Holds this item's entry in the palette's open-item atom while mounted and withdraws it on unmount.
   useEffect(() => {
     const reported: FactoryOpenItem = {
       environmentId,
@@ -170,28 +170,38 @@ export function useReportOpenWorkItem(item: FactoryOpenItem) {
 export function useFactoryPaletteActions() {
   const supported = useFactorySupported();
   const navigate = useNavigate();
+  const messages = useMessages();
   const openItem = useAtomValue(openItemAtom);
   const { destination } = useFactoryDeliverState(openItem);
   const start = useFactoryStart();
-  const open = factoryOpenPaletteAction({
-    supported,
-    open: async () => {
-      await navigate({ to: "/factory" });
+  const open = factoryOpenPaletteAction(
+    {
+      supported,
+      open: async () => {
+        await navigate({ to: "/factory" });
+      },
     },
-  });
-  const deliver = factoryPaletteActions({
-    openItem,
-    destination,
-    deliver: async (target, kind) => {
-      const failure = await start(target, kind);
-      if (failure !== null) {
-        toastManager.add({
-          type: "error",
-          title: `Could not deliver ${openItem?.key ?? "the item"}`,
-          description: failure,
-        });
-      }
+    messages,
+  );
+  const deliver = factoryPaletteActions(
+    {
+      openItem,
+      destination,
+      deliver: async (target, kind) => {
+        const failure = await start(target, kind);
+        if (failure !== null) {
+          toastManager.add({
+            type: "error",
+            title:
+              openItem === null
+                ? m(msg("Could not deliver the item"))
+                : m(msg("Could not deliver {item}", { item: openItem.key })),
+            description: failure,
+          });
+        }
+      },
     },
-  });
+    messages,
+  );
   return [...open, ...deliver];
 }

@@ -9,6 +9,8 @@ import type {
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 /** The bounds `FactoryProjectSettings` decodes with; the draft refuses anything outside them. */
 export const FACTORY_SETTINGS_BOUNDS = {
@@ -349,8 +351,17 @@ const choiceOf = (value: ProviderOptionSelectionValue, label: string): FactoryRo
   selection: value,
 });
 
-const savedValueText = (value: ProviderOptionSelectionValue) =>
-  typeof value === "string" ? value : value ? "On" : "Off";
+const onOff = (value: boolean, resolve: MFunctionType) =>
+  value
+    ? resolve(msg("On", { $context: "option value" }))
+    : resolve(msg("Off", { $context: "option value" }));
+
+const notOffered = (value: ProviderOptionSelectionValue, resolve: MFunctionType) =>
+  resolve(
+    msg("{value} (not offered)", {
+      value: typeof value === "string" ? value : onOff(value, resolve),
+    }),
+  );
 
 /**
  * A role's option controls, generated only from what its model describes: one per descriptor, and
@@ -361,6 +372,7 @@ const savedValueText = (value: ProviderOptionSelectionValue) =>
 export const factoryRoleOptionControls = (
   selection: ModelSelection | null,
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
+  resolve: MFunctionType = mFallback,
 ): ReadonlyArray<FactoryRoleOptionControl> => {
   if (selection === null) return [];
   const saved = selection.options ?? [];
@@ -369,7 +381,7 @@ export const factoryRoleOptionControls = (
     const offered: ReadonlyArray<FactoryRoleOptionChoice> =
       descriptor.type === "select"
         ? descriptor.options.map((option) => choiceOf(option.id, option.label))
-        : [choiceOf(true, "On"), choiceOf(false, "Off")];
+        : [choiceOf(true, onOff(true, resolve)), choiceOf(false, onOff(false, resolve))];
     const current = stored === undefined ? undefined : JSON.stringify(stored);
     const unsupported = current !== undefined && !offered.some(({ value }) => value === current);
     const fallback = getProviderOptionCurrentLabel(descriptor);
@@ -381,12 +393,15 @@ export const factoryRoleOptionControls = (
       choices: [
         {
           value: FACTORY_OPTION_DEFAULT_VALUE,
-          label: fallback === undefined ? "Provider default" : `Provider default (${fallback})`,
+          label:
+            fallback === undefined
+              ? resolve(msg("Provider default"))
+              : resolve(msg("Provider default ({fallback})", { fallback })),
           selection: null,
         },
         ...offered,
         ...(unsupported && stored !== undefined
-          ? [choiceOf(stored, `${savedValueText(stored)} (not offered)`)]
+          ? [choiceOf(stored, notOffered(stored, resolve))]
           : []),
       ],
       unsupported,
@@ -400,8 +415,12 @@ export const factoryRoleOptionControls = (
       description: undefined,
       value: JSON.stringify(value),
       choices: [
-        { value: FACTORY_OPTION_DEFAULT_VALUE, label: "Remove this option", selection: null },
-        choiceOf(value, `${savedValueText(value)} (not offered)`),
+        {
+          value: FACTORY_OPTION_DEFAULT_VALUE,
+          label: resolve(msg("Remove this option")),
+          selection: null,
+        },
+        choiceOf(value, notOffered(value, resolve)),
       ],
       unsupported: true,
     }));

@@ -21,6 +21,7 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { FactoryDelivery, FactoryTaskId } from "@t3tools/contracts/fd/factory";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
 
@@ -61,6 +62,8 @@ export function FactoryPlanGate({
   readonly gate: FactoryPlanGateModel;
   readonly itemKey: string;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const updatePlan = useAtomCommand(factoryEnvironment.updatePlan);
   const approvePlan = useAtomCommand(factoryEnvironment.approvePlan);
   const rejectPlan = useAtomCommand(factoryEnvironment.rejectPlan);
@@ -122,27 +125,32 @@ export function FactoryPlanGate({
     };
     if (decision === "approve") {
       Alert.alert(
-        `Approve the plan of ${itemKey}?`,
-        `Factory creates ${count === 1 ? "a child item" : `${count} child items`} in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.`,
+        gt("Approve the plan of {item}?", { item: itemKey }),
+        gt(
+          "Factory creates {count, plural, =1 {a child item} other {{count} child items}} in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.",
+          { count },
+        ),
         [
-          { text: "Keep waiting", style: "cancel" },
-          { text: "Approve plan", onPress: press },
+          { text: gt("Keep waiting"), style: "cancel" },
+          { text: gt("Approve plan"), onPress: press },
         ],
       );
     } else {
       Alert.alert(
-        `Reject the plan of ${itemKey}?`,
-        "The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
+        gt("Reject the plan of {item}?", { item: itemKey }),
+        gt(
+          "The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
+        ),
         [
-          { text: "Keep waiting", style: "cancel" },
-          { text: "Reject plan", style: "destructive", onPress: press },
+          { text: gt("Keep waiting"), style: "cancel" },
+          { text: gt("Reject plan"), style: "destructive", onPress: press },
         ],
       );
     }
   };
 
   const writtenFor = destination.deliveryId;
-  const replanning = note === null ? null : mobileReplanRequest(gate, writtenFor, note);
+  const replanning = note === null ? null : mobileReplanRequest(gate, writtenFor, note, messages);
   const sendReplan = async () => {
     if (note === null) return;
     const request = mobileReplanRequest(latest.current?.gate ?? null, writtenFor, note);
@@ -156,15 +164,23 @@ export function FactoryPlanGate({
   const editable = offered.update && pending === null;
   const tasks = draft.tasks;
   return (
-    <View className="gap-2" accessibilityLabel="Plan">
+    <View
+      className="gap-2"
+      accessibilityLabel={gt("Plan", {
+        $context: "heading for a delivery's ordered list of tasks",
+      })}
+    >
       <SectionTitle
         trailing={
           <Text className="text-xs text-foreground-muted">
-            {tasks.length} {tasks.length === 1 ? "task" : "tasks"}, delivered in this order
+            {gt(
+              "{count, plural, one {{count} task, delivered in this order} other {{count} tasks, delivered in this order}}",
+              { count: tasks.length },
+            )}
           </Text>
         }
       >
-        Plan
+        {gt("Plan", { $context: "heading for a delivery's ordered list of tasks" })}
       </SectionTitle>
       {draft.base.note !== undefined ? (
         <Text selectable className="text-xs text-foreground-muted">
@@ -174,17 +190,19 @@ export function FactoryPlanGate({
       {state === "changed" ? (
         <View className="gap-2 rounded-2xl bg-warning px-3.5 py-3">
           <Text className="text-sm font-t3-medium text-warning-foreground">
-            The plan changed while you were editing it. Keep your edits over the new plan, or use
-            the new plan as it is.
+            <T>
+              The plan changed while you were editing it. Keep your edits over the new plan, or use
+              the new plan as it is.
+            </T>
           </Text>
           <View className="flex-row flex-wrap gap-2">
             <Control
-              label="Keep my edits"
+              label={gt("Keep my edits")}
               disabled={pending !== null}
               onPress={() => edit(reapplyFactoryPlanEdits)}
             />
             <Control
-              label="Use the new plan"
+              label={gt("Use the new plan")}
               disabled={pending !== null}
               onPress={() => edit(discardFactoryPlanEdits)}
             />
@@ -210,12 +228,12 @@ export function FactoryPlanGate({
           {offered.update ? (
             <>
               <Control
-                label={pending === "save" ? "Saving…" : "Save plan"}
+                label={pending === "save" ? gt("Saving…") : gt("Save plan")}
                 disabled={pending !== null || save._tag !== "Save"}
                 onPress={() => void submit()}
               />
               <Control
-                label="Discard edits"
+                label={gt("Discard edits")}
                 disabled={pending !== null || state !== "edited"}
                 onPress={() => edit((current) => factoryPlanDraft(destination, current.base))}
               />
@@ -223,7 +241,7 @@ export function FactoryPlanGate({
           ) : null}
           {offered.approve ? (
             <Control
-              label="Approve plan"
+              label={gt("Approve plan")}
               primary
               disabled={pending !== null || !actions.approve}
               onPress={() => confirm("approve")}
@@ -231,14 +249,14 @@ export function FactoryPlanGate({
           ) : null}
           {actions.replan ? (
             <Control
-              label="Replan"
+              label={gt("Replan")}
               disabled={pending !== null || note !== null}
               onPress={() => setNote("")}
             />
           ) : null}
           {actions.reject ? (
             <Control
-              label="Reject plan"
+              label={gt("Reject plan")}
               disabled={pending !== null}
               onPress={() => confirm("reject")}
             />
@@ -246,22 +264,22 @@ export function FactoryPlanGate({
         </View>
       ) : (
         <Text className="text-xs text-foreground-muted">
-          Acting on the plan needs a live connection allowed to run agents.
+          <T>Acting on the plan needs a live connection allowed to run agents.</T>
         </Text>
       )}
       {offered.approve && !actions.approve ? (
         <Text className="text-xs text-foreground-muted">
           {state === "unedited"
-            ? "Approve once the saved plan has loaded."
-            : "Save or discard your edits to approve."}
+            ? gt("Approve once the saved plan has loaded.")
+            : gt("Save or discard your edits to approve.")}
         </Text>
       ) : null}
       {note !== null && replanning !== null && actions.replan ? (
         <View className="gap-2">
           <AppTextInput
-            accessibilityLabel="What the planner should change"
+            accessibilityLabel={gt("What the planner should change")}
             className="min-h-24"
-            placeholder="What should the planner change?"
+            placeholder={gt("What should the planner change?")}
             multiline
             textAlignVertical="top"
             editable={pending === null}
@@ -273,12 +291,16 @@ export function FactoryPlanGate({
           ) : null}
           <View className="flex-row flex-wrap gap-2">
             <Control
-              label={pending === "replan" ? "Sending…" : "Send to planner"}
+              label={pending === "replan" ? gt("Sending…") : gt("Send to planner")}
               primary
               disabled={pending !== null || replanning._tag !== "Send"}
               onPress={() => void sendReplan()}
             />
-            <Control label="Cancel" disabled={pending !== null} onPress={() => setNote(null)} />
+            <Control
+              label={gt("Cancel")}
+              disabled={pending !== null}
+              onPress={() => setNote(null)}
+            />
           </View>
         </View>
       ) : null}
@@ -312,6 +334,7 @@ function PlanTask({
   readonly editable: boolean;
   readonly edit: EditDraft;
 }) {
+  const gt = useGT();
   const id = task.base.id;
   const number = position + 1;
   const criteria = task.acceptance.length;
@@ -322,11 +345,15 @@ function PlanTask({
   return (
     <View className="gap-2 rounded-[24px] bg-grouped-card p-4 android:rounded-[28px]">
       <View className="flex-row flex-wrap items-center gap-2">
-        <Text className="text-sm font-t3-semibold text-foreground">Task {number}</Text>
+        <Text className="text-sm font-t3-semibold text-foreground">
+          <T>
+            Task <Var>{number}</Var>
+          </T>
+        </Text>
         <Text className="text-xs text-foreground-muted">{task.base.kind}</Text>
         {task.base.risk === "high" ? (
           <StatusPill
-            label="High risk"
+            label={gt("High risk")}
             size="compact"
             pillClassName="bg-warning"
             textClassName="text-warning-foreground"
@@ -336,17 +363,17 @@ function PlanTask({
       {editable ? (
         <View className="flex-row flex-wrap gap-2">
           <Control
-            label="Move up"
+            label={gt("Move up")}
             disabled={position === 0}
             onPress={() => edit((draft) => moveFactoryPlanTask(draft, id, -1))}
           />
           <Control
-            label="Move down"
+            label={gt("Move down")}
             disabled={position === count - 1}
             onPress={() => edit((draft) => moveFactoryPlanTask(draft, id, 1))}
           />
           <Control
-            label="Remove task"
+            label={gt("Remove task")}
             disabled={count === 1}
             onPress={() => edit((draft) => removeFactoryPlanTask(draft, id))}
           />
@@ -354,7 +381,7 @@ function PlanTask({
       ) : null}
       <FieldError message={refused} />
       <AppTextInput
-        accessibilityLabel={`Title of task ${number}`}
+        accessibilityLabel={gt("Title of task {number}", { number })}
         className={INPUT_CLASS}
         editable={editable}
         value={task.title}
@@ -362,7 +389,7 @@ function PlanTask({
       />
       <FieldError message={errors.title} />
       <AppTextInput
-        accessibilityLabel={`Summary of task ${number}`}
+        accessibilityLabel={gt("Summary of task {number}", { number })}
         className={INPUT_CLASS}
         multiline
         textAlignVertical="top"
@@ -372,7 +399,7 @@ function PlanTask({
       />
       <FieldError message={errors.summary} />
       <Text className="pt-1 text-sm font-t3-medium text-foreground-muted">
-        Acceptance criteria and their tests
+        <T>Acceptance criteria and their tests</T>
       </Text>
       {task.acceptance.map((text, index) => {
         const criterion = index + 1;
@@ -381,10 +408,15 @@ function PlanTask({
           // oxlint-disable-next-line react/no-array-index-key -- a criterion is its position
           <View key={index} className="gap-1">
             <Text className="px-1 text-xs font-t3-medium text-foreground">
-              Criterion {criterion}
+              <T>
+                Criterion <Var>{criterion}</Var>
+              </T>
             </Text>
             <AppTextInput
-              accessibilityLabel={`Criterion ${criterion} of task ${number}`}
+              accessibilityLabel={gt("Criterion {criterion} of task {number}", {
+                criterion,
+                number,
+              })}
               className={INPUT_CLASS}
               multiline
               textAlignVertical="top"
@@ -413,11 +445,11 @@ function PlanTask({
             {editable ? (
               <View className="flex-row flex-wrap gap-2">
                 <Control
-                  label="Add a test"
+                  label={gt("Add a test")}
                   onPress={() => edit((draft) => addFactoryTestPlanEntry(draft, id, criterion))}
                 />
                 <Control
-                  label="Remove criterion"
+                  label={gt("Remove criterion")}
                   onPress={() => edit((draft) => removeFactoryPlanCriterion(draft, id, criterion))}
                 />
               </View>
@@ -441,14 +473,16 @@ function PlanTask({
       {editable ? (
         <View className="flex-row flex-wrap gap-2">
           <Control
-            label="Add a criterion"
+            label={gt("Add a criterion")}
             onPress={() => edit((draft) => addFactoryPlanCriterion(draft, id))}
           />
         </View>
       ) : null}
       {task.base.likelyPaths.length > 0 ? (
         <Text selectable className="text-xs text-foreground-muted">
-          Likely paths: {task.base.likelyPaths.join(", ")}
+          <T>
+            Likely paths: <Var>{task.base.likelyPaths.join(", ")}</Var>
+          </T>
         </Text>
       ) : null}
     </View>
@@ -471,14 +505,15 @@ function TestPlanEntry({
   readonly editable: boolean;
   readonly edit: EditDraft;
 }) {
+  const gt = useGT();
   const setPaths = (paths: ReadonlyArray<string>) =>
     edit((draft) => editFactoryTestPlanEntry(draft, taskId, index, { paths }));
   return (
     <View className="gap-1 ps-3">
       <AppTextInput
-        accessibilityLabel={`Test for criterion ${entry.criterion}`}
+        accessibilityLabel={gt("Test for criterion {criterion}", { criterion: entry.criterion })}
         className={INPUT_CLASS}
-        placeholder="How the criterion is checked"
+        placeholder={gt("How the criterion is checked")}
         multiline
         textAlignVertical="top"
         editable={editable}
@@ -493,7 +528,7 @@ function TestPlanEntry({
         // oxlint-disable-next-line react/no-array-index-key -- a path is its position
         <View key={at} className="flex-row items-center gap-2">
           <AppTextInput
-            accessibilityLabel={`Evidence path ${at + 1}`}
+            accessibilityLabel={gt("Evidence path {number}", { number: at + 1 })}
             className={`flex-1 ${INPUT_CLASS}`}
             autoCapitalize="none"
             autoCorrect={false}
@@ -505,7 +540,7 @@ function TestPlanEntry({
           />
           {editable ? (
             <Control
-              label="Remove"
+              label={gt("Remove")}
               onPress={() => setPaths(entry.paths.filter((_, which) => which !== at))}
             />
           ) : null}
@@ -514,9 +549,12 @@ function TestPlanEntry({
       <FieldError message={errors[`testPlan.${index}.paths`]} />
       {editable ? (
         <View className="flex-row flex-wrap gap-2">
-          <Control label="Add an evidence path" onPress={() => setPaths([...entry.paths, ""])} />
           <Control
-            label="Remove test"
+            label={gt("Add an evidence path")}
+            onPress={() => setPaths([...entry.paths, ""])}
+          />
+          <Control
+            label={gt("Remove test")}
             onPress={() => edit((draft) => removeFactoryTestPlanEntry(draft, taskId, index))}
           />
         </View>

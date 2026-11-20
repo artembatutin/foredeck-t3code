@@ -11,6 +11,22 @@ const mocks = vi.hoisted(() => ({
   ),
   finish: vi.fn(async () => new Float32Array(1)),
 }));
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const resolve = (text: string, values: Record<string, unknown> = {}) => {
+    const options = gt.decodeOptions(text);
+    const source = typeof options?.$_source === "string" ? options.$_source : text;
+    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
+  };
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    ...gt,
+    useGT: () => resolve,
+    useMessages: () => resolve,
+    T: passthrough,
+    Var: passthrough,
+  };
+});
 vi.mock("~/components/ui/button", () => ({ Button: (props: object) => <button {...props} /> }));
 vi.mock("~/components/ui/tooltip", () => ({
   Tooltip: ({ children }: { children: ReactNode }) => children,

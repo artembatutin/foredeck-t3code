@@ -12,6 +12,8 @@ import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 import { currentDelivery } from "./model.ts";
 import {
@@ -115,12 +117,9 @@ export const followFactoryPlan = (
     : rebaseFactoryPlanDraft(draft, gate.destination, gate.plan);
 
 /**
- * The draft once a save of `saved`, sent while the server was seen holding `sentOver`, succeeds,
- * by the plan seen since (`gate.plan`). While that is still `sentOver`, the refetch the save
- * causes has not arrived: the draft is the saved plan unedited, which the gate does not approve
- * until the server is seen holding it, and the next plan seen rebases it. A plan seen since is
- * as new as the save or newer, so the draft follows it, never replacing it with the plan the save
- * sent.
+ * The draft once a save of `saved` (sent over `sentOver`) succeeds, by the plan seen since. Until
+ * the save's refetch arrives the draft is the saved plan unedited, which the gate does not approve
+ * until the server holds it; a newer plan seen since always wins over the plan the save sent.
  */
 export const settleFactoryPlanSave = (
   gate: ObservedPlan,
@@ -286,16 +285,22 @@ export type FactoryReplanRequest =
   | { readonly _tag: "Unavailable" };
 
 /** What replanning with `note` sends: the trimmed note, refused while blank or past its bound. */
-export const factoryReplanRequest = (gate: FactoryPlanGate, note: string): FactoryReplanRequest => {
+export const factoryReplanRequest = (
+  gate: FactoryPlanGate,
+  note: string,
+  resolve: MFunctionType = mFallback,
+): FactoryReplanRequest => {
   if (!gate.offered.replan) return { _tag: "Unavailable" };
   const trimmed = note.trim();
   if (trimmed.length === 0) {
-    return { _tag: "Invalid", message: "Write what the planner should change." };
+    return { _tag: "Invalid", message: resolve(msg("Write what the planner should change.")) };
   }
   if (trimmed.length > FACTORY_REPLAN_NOTE_MAX_LENGTH) {
     return {
       _tag: "Invalid",
-      message: `Use at most ${FACTORY_REPLAN_NOTE_MAX_LENGTH} characters.`,
+      message: resolve(
+        msg("Use at most {max} characters.", { max: FACTORY_REPLAN_NOTE_MAX_LENGTH }),
+      ),
     };
   }
   return {
@@ -321,14 +326,16 @@ const DRAFT_FIELD =
   /^(?:title|summary|acceptance(?:\.[1-9]\d*(?:\.testPlan)?)?|testPlan(?:\.\d+\.(?:criterion|check|paths))?)$/;
 const isDraftField = (field: string): field is FactoryPlanTaskField => DRAFT_FIELD.test(field);
 
-export const FACTORY_PLAN_FIELD_REFUSED = "Factory refused this as written.";
-export const FACTORY_PLAN_TASK_REFUSED = "Factory refused this task as written.";
+export const FACTORY_PLAN_FIELD_REFUSED = msg("Factory refused this as written.");
+export const FACTORY_PLAN_TASK_REFUSED = msg("Factory refused this task as written.");
 
-const refusedFieldText = (field: FactoryPlanTaskField) => {
+const refusedFieldText = (field: FactoryPlanTaskField, resolve: MFunctionType) => {
   const missingTest = /^acceptance\.(\d+)\.testPlan$/.exec(field);
   return missingTest === null
-    ? FACTORY_PLAN_FIELD_REFUSED
-    : `Add a test plan entry for criterion ${missingTest[1]}.`;
+    ? resolve(FACTORY_PLAN_FIELD_REFUSED)
+    : resolve(
+        msg("Add a test plan entry for criterion {criterion}.", { criterion: missingTest[1] }),
+      );
 };
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -343,6 +350,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 export const factoryPlanRefusal = (
   cause: Cause.Cause<unknown>,
   message: string,
+  resolve: MFunctionType = mFallback,
 ): FactoryPlanRefusal => {
   const fields: Record<string, FactoryPlanTaskErrors> = {};
   const tasks: Record<string, string> = {};
@@ -355,9 +363,9 @@ export const factoryPlanRefusal = (
     if (!isRecord(entry) || typeof entry.taskId !== "string") continue;
     const { taskId, field } = entry;
     if (typeof field === "string" && isDraftField(field)) {
-      fields[taskId] = { ...fields[taskId], [field]: refusedFieldText(field) };
+      fields[taskId] = { ...fields[taskId], [field]: refusedFieldText(field, resolve) };
     } else {
-      tasks[taskId] = FACTORY_PLAN_TASK_REFUSED;
+      tasks[taskId] = resolve(FACTORY_PLAN_TASK_REFUSED);
     }
   }
   return { message, fields, tasks };

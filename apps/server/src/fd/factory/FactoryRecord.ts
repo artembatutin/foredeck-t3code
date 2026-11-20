@@ -98,16 +98,10 @@ export const readBranchApproval = Effect.fn("FactoryRecord.readBranchApproval")(
 });
 
 /**
- * The record gate, which passes without the owner. It approves the delivery's task for the
- * worktree's commit only when HEAD and its tree are the ones the last receipt verified, HEAD is
- * the commit the round's accepted review judged, and the worktree is clean. An approval writes
- * `approval-<taskId>.json` to the delivery's evidence, then sets the task's `lastReviewedSha`; a
- * later approval of the task replaces both. A child's task is its parent's task it was created
- * for, whose `lastReviewedSha` the parent's next child starts from. A parent records its whole
- * branch after its integrate verify and review: it writes `approval.json`, which its pull request
- * reads, and leaves the approvals its children recorded on its tasks as they are. Any difference
- * writes nothing: the outcome names the expected and actual commit and what differed, and the
- * engine blocks on it.
+ * The record gate, which passes without the owner: it approves only when HEAD and its tree are the
+ * last receipt's, HEAD is what the accepted review judged, and the worktree is clean. A task writes
+ * `approval-<taskId>.json`, then its `lastReviewedSha`; a parent, after integrate, writes
+ * `approval.json` for its pull request. Any difference writes nothing and the engine blocks.
  */
 export class FactoryRecord extends Context.Service<
   FactoryRecord,

@@ -1,6 +1,9 @@
 import type { FactoryFleetRow, FactoryFleetState } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { msg } from "gt-react";
+
+import { m, type MessageResolver } from "../../i18n/messages";
 
 /**
  * Where a fleet row leads: its item in the Work page, in the delivery's own project, through the
@@ -31,19 +34,25 @@ export interface FactoryFleetNotices {
 export function factoryFleetNotices(
   fleet: Pick<FactoryFleetState, "environments" | "failed" | "disconnected">,
   labels: ReadonlyMap<EnvironmentId, string>,
+  resolve: MessageResolver = m,
 ): FactoryFleetNotices {
   const names = (environmentIds: ReadonlyArray<EnvironmentId>) =>
     environmentIds.map((environmentId) => labels.get(environmentId) ?? environmentId).join(", ");
   return {
     available: fleet.environments.length > 0 || fleet.disconnected.length > 0,
     failed:
-      fleet.failed.length === 0 ? null : `Could not read deliveries on ${names(fleet.failed)}.`,
+      fleet.failed.length === 0
+        ? null
+        : resolve(msg("Could not read deliveries on {servers}.", { servers: names(fleet.failed) })),
     disconnected:
       fleet.disconnected.length === 0
         ? null
-        : `Not connected to ${names(fleet.disconnected)}; ${
-            fleet.disconnected.length === 1 ? "its" : "their"
-          } deliveries are not shown.`,
-    empty: fleet.environments.length > 0 ? "No active deliveries" : null,
+        : resolve(
+            msg(
+              "{count, plural, =1 {Not connected to {servers}; its deliveries are not shown.} other {Not connected to {servers}; their deliveries are not shown.}}",
+              { count: fleet.disconnected.length, servers: names(fleet.disconnected) },
+            ),
+          ),
+    empty: fleet.environments.length > 0 ? resolve(msg("No active deliveries")) : null,
   };
 }

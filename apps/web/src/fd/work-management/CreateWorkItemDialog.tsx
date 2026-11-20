@@ -1,6 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
-import { useEffect, useState } from "react";
+import { T, useGT, Var } from "gt-react";
+import { useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import {
@@ -31,6 +32,7 @@ export function CreateWorkItemDialog({
   onOpenChange: (open: boolean) => void;
   onCreated: (item: WorkItemSummary) => void;
 }) {
+  const gt = useGT();
   const create = useAtomCommand(workCommands.createItem);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -39,14 +41,17 @@ export function CreateWorkItemDialog({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (source === null) return;
-    setTitle("");
-    setBody("");
-    setLabels("");
-    setError(null);
-    setRequestId(randomUUID());
-  }, [source]);
+  const [formSource, setFormSource] = useState(source);
+  if (source !== formSource) {
+    setFormSource(source);
+    if (source !== null) {
+      setTitle("");
+      setBody("");
+      setLabels("");
+      setError(null);
+      setRequestId(randomUUID());
+    }
+  }
 
   const submit = async () => {
     if (source === null || title.trim().length === 0) return;
@@ -80,28 +85,34 @@ export function CreateWorkItemDialog({
     >
       <DialogPopup className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>New work item</DialogTitle>
-          <DialogDescription>In {source?.label}.</DialogDescription>
+          <DialogTitle>
+            <T>New work item</T>
+          </DialogTitle>
+          <DialogDescription>
+            <T context="the work source the new item is created in">
+              In <Var>{source?.label}</Var>.
+            </T>
+          </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-2">
             <Input
-              aria-label="Title"
-              placeholder="Title"
+              aria-label={gt("Title", { $context: "work item title field" })}
+              placeholder={gt("Title", { $context: "work item title field" })}
               value={title}
               autoFocus
               onChange={(event) => setTitle(event.target.value)}
             />
             <Textarea
-              aria-label="Description"
-              placeholder="Description (Markdown)"
+              aria-label={gt("Description", { $context: "work item description field" })}
+              placeholder={gt("Description (Markdown)")}
               value={body}
               onChange={(event) => setBody(event.target.value)}
             />
             {source?.capabilities.fields.includes("labels") ? (
               <Input
-                aria-label="Labels"
-                placeholder="Labels, comma-separated"
+                aria-label={gt("Labels", { $context: "work item labels field" })}
+                placeholder={gt("Labels, comma-separated")}
                 value={labels}
                 onChange={(event) => setLabels(event.target.value)}
               />
@@ -116,14 +127,16 @@ export function CreateWorkItemDialog({
             disabled={pending}
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            <T>Cancel</T>
           </Button>
           <Button
             size="sm"
             disabled={pending || title.trim().length === 0}
             onClick={() => void submit()}
           >
-            {pending ? "Creating..." : "Create"}
+            {pending
+              ? gt("Creating...")
+              : gt("Create", { $context: "button that creates a work item" })}
           </Button>
         </DialogFooter>
       </DialogPopup>

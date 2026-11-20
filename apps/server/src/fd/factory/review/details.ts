@@ -28,11 +28,9 @@ const capped = <A>(entries: ReadonlyArray<A>) => ({
 });
 
 /**
- * What clients see of an accepted review, computed once when it is accepted, since snapshots
- * never read evidence: its findings, the criteria it did not verify and its missing evidence, each
- * list capped and each text truncated, the rest only counted. Findings that block or are required
- * come first, then by severity, so the cap leaves out the least pressing. A criterion's paths stay
- * in the evidence.
+ * What clients see of an accepted review, computed once since snapshots never read evidence:
+ * findings, unverified criteria and missing evidence, each capped and truncated, the rest counted.
+ * Blocking and required findings come first, then by severity, so the cap drops the least pressing.
  */
 export const reviewDetails = (
   review: FactoryReview,

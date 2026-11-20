@@ -436,12 +436,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   // Read before the command menu hook: the compiler assumes it may alias the provider status to
   // openUsageLimits, which would make these calls look impure during render.
   const currentRuntimeMode = props.selectedThread.runtimeMode;
-  const repositoryBlockedReason = repositoryExecutionBlockReason({
-    isMultiRepository: repositoryWorkspace.isMultiRepository,
-    serverProtocolVersion: props.serverConfig?.environment.capabilities.multiRepository,
-    provider: selectedProviderStatus,
-    runtimeMode: currentRuntimeMode,
-  });
+  const repositoryBlockedReason = repositoryExecutionBlockReason(
+    {
+      isMultiRepository: repositoryWorkspace.isMultiRepository,
+      serverProtocolVersion: props.serverConfig?.environment.capabilities.multiRepository,
+      provider: selectedProviderStatus,
+      runtimeMode: currentRuntimeMode,
+    },
+    messages,
+  );
   // A refusal the provider read from its host stops the send and leaves the mode to the owner.
   const hostRefusal =
     selectedProviderStatus === null

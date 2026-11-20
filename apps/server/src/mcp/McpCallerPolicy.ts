@@ -18,13 +18,10 @@ export type McpCallerScreen =
 const allow: McpCallerScreen = { type: "allow" };
 
 /**
- * Which tools a thread caller may run, beyond what each tool's own declaration checks (see
- * `McpToolAccess`). `screen` judges a thread caller's `tools/call` request after authentication,
- * before any handler runs: a refusal answers every call of the request with its text, and nothing
- * is resolved or dispatched. `delegation` runs around `delegate_task`'s handler once its
- * declaration's checks passed, so whoever screens a caller can also count what it delegates.
- * The default allows everything and runs the handler as it is; the server provides the policy
- * its features need.
+ * Which tools a thread caller may run beyond each tool's own declaration (`McpToolAccess`).
+ * `screen` judges a `tools/call` after authentication and before any handler; a refusal answers
+ * every call of the request. `delegation` wraps `delegate_task`'s handler after its checks, so a
+ * screener can count delegations. The default allows everything.
  */
 export class McpCallerPolicy extends Context.Reference<{
   readonly screen: (input: {

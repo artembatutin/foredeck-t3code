@@ -21,5 +21,4 @@ it.each(["./index.ts", "./WorkBackend.ts", "../assistant/index.ts"])(
     assert.equal(child.stderr, "");
     assert.equal(child.status, 0);
   },
-  60_000,
 );

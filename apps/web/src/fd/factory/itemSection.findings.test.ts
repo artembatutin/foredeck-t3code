@@ -9,9 +9,27 @@ import {
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-import { act, createElement, Fragment, type ReactNode } from "react";
-import { create, type ReactTestRenderer } from "react-test-renderer";
+import { createElement, Fragment, type ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+
+// GT is initialized only in the browser; this resolves its hooks to English like `m()` does.
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const resolve = (text: string, values: Record<string, unknown> = {}) => {
+    const options = gt.decodeOptions(text);
+    const source = typeof options?.$_source === "string" ? options.$_source : text;
+    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
+  };
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    ...gt,
+    useGT: () => resolve,
+    useMessages: () => resolve,
+    T: passthrough,
+    Var: passthrough,
+  };
+});
 
 // The section's destination: supported, connected and permitted, with these deliveries.
 const destination = vi.hoisted(() => ({ deliveries: undefined as unknown }));

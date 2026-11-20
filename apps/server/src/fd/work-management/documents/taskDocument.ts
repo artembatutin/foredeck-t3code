@@ -132,13 +132,10 @@ const diagnostic = (
 export const TOO_LARGE_DIAGNOSTIC: TaskDocumentDiagnostic = diagnostic("too_large", 1);
 
 /**
- * Why an edit left the bytes alone or a new document was not rendered. Nothing is ever
- * reserialized to make a write fit.
- *
- * `read_only`: the document has a diagnostic (`code`, `line`) and is never rewritten.
- * `identity_change`: the edit would change the document's `id`.
- * `invalid_value`: the value cannot be written, or the written file would not decode to exactly
- * the requested values without a diagnostic (`code`, `line`).
+ * Why an edit left the bytes alone or a new document was not rendered; nothing is reserialized to
+ * make a write fit. `read_only`: the document has a diagnostic (`code`, `line`). `identity_change`:
+ * the edit would change `id`. `invalid_value`: the value cannot be written, or the written file
+ * would not decode to exactly it without a diagnostic.
  */
 export class TaskDocumentWriteRefused extends Schema.TaggedError<TaskDocumentWriteRefused>()(
   "TaskDocumentWriteRefused",
@@ -332,12 +329,10 @@ const OPENING = /^﻿?---(\r?\n)/;
 const MARKER_RUN = /^(<+|=+|>+)(?:[ \t]|$)/;
 
 /**
- * The offset of the first merge conflict marker line, if any. Git writes 7-character markers by
- * default and any positive width for `conflict-marker-size`, longer ones for a conflict within
- * a conflict. A `<` or `>` line of 7 or more counts alone, since a half-resolved conflict may
- * keep only one. Narrower markers look like Markdown (`>` quotes, `=` underlines), so they
- * count only as a complete same-width open, separator and close sequence; a false match only
- * makes a file read-only. A separator alone never counts.
+ * The offset of the first merge conflict marker line, if any. A `<` or `>` line of 7 or more counts
+ * alone, since a half-resolved conflict may keep one. Narrower markers (any `conflict-marker-size`
+ * is valid) look like Markdown, so they count only as a complete same-width sequence; a false match
+ * only makes a file read-only.
  */
 const findConflictMarker = (text: string) => {
   const opened = new Map<number, number>();
@@ -423,11 +418,9 @@ const isPlainKey = (node: ParsedNode): node is Scalar.Parsed =>
 const keyIdentity = (value: unknown) => `${typeof value}:${String(value)}`;
 
 /**
- * Finds the first of each problem anywhere in the frontmatter: a collection nested deeper than
- * allowed, an anchor or alias outside `skip`, a `<<` merge key, a key that is not a plain value
- * (a collection, timestamp or binary, whose duplicates cannot be told apart reliably) and a
- * duplicate key, with its name when it is a top-level field. Iterative, so a deep tree cannot
- * exhaust the stack here.
+ * Finds the first of each problem in the frontmatter: nesting too deep, an anchor or alias outside
+ * `skip`, a `<<` merge key, a non-plain key (whose duplicates cannot be told apart reliably) and a
+ * duplicate key, named when top-level. Iterative, so a deep tree cannot exhaust the stack.
  */
 const scanTree = (root: ParsedNode, skip: ReadonlySet<ParsedNode>) => {
   let tooDeep: number | undefined;

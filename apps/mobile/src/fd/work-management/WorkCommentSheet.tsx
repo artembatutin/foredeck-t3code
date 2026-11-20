@@ -1,5 +1,6 @@
 import { parseWorkItemRouteRef } from "@t3tools/client-runtime/fd/work-management";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { T, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 
@@ -14,6 +15,7 @@ import type { WorkItemParams } from "./WorkItemScreen";
 /** Adds a comment to a Work item. Comments are add-only; a retry reuses its request id. */
 export function WorkCommentSheet({ route }: StaticScreenProps<WorkItemParams>) {
   const navigation = useNavigation();
+  const gt = useGT();
   const ref = parseWorkItemRouteRef(route.params);
   const comment = useAtomCommand(workCommands.comment);
   const [body, setBody] = useState("");
@@ -36,22 +38,24 @@ export function WorkCommentSheet({ route }: StaticScreenProps<WorkItemParams>) {
 
   return (
     <View className="flex-1 gap-3 bg-sheet p-4">
-      <Text className="text-lg font-t3-bold text-foreground">Add a comment</Text>
+      <Text className="text-lg font-t3-bold text-foreground">
+        <T>Add a comment</T>
+      </Text>
       <AppTextInput
-        accessibilityLabel="Comment"
+        accessibilityLabel={gt("Comment", { $context: "noun, comment text field" })}
         className="min-h-32"
         multiline
         autoFocus
         value={body}
         onChangeText={setBody}
-        placeholder="Write a comment in Markdown"
+        placeholder={gt("Write a comment in Markdown")}
         textAlignVertical="top"
       />
       {error ? <ErrorBanner message={error} /> : null}
       <View className="flex-row justify-end gap-2">
-        <Action label="Cancel" onPress={() => navigation.goBack()} />
+        <Action label={gt("Cancel")} onPress={() => navigation.goBack()} />
         <Action
-          label={pending ? "Posting…" : "Comment"}
+          label={pending ? gt("Posting…") : gt("Comment", { $context: "verb, posts a comment" })}
           primary
           disabled={pending || body.trim().length === 0}
           onPress={() => void submit()}

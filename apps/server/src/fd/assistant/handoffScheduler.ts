@@ -1,16 +1,8 @@
 /**
- * The fair order every project assistant grant follows, shared by the tick, which claims queued
- * assignments and grants waiting demands, and the automatic turn gate, which admits a turn at once
- * only when it is the one the next grant would go to. Pure: the caller reads the candidates and
- * writes back what a grant changed.
- *
- * Each candidate takes a unique position (`seq`) when it enters the waiting set, from one counter,
- * and a fresh one whenever it enters again: a retry, a resume, a redispatch found stale, an expired
- * reservation, a new wake or an unblocked demand. Priority decides, but every grant that passes
- * over an eligible candidate waiting since before the granted one counts against it, and once
- * `STARVATION_LIMIT` grants have passed it, it goes before every candidate that is not starving.
- * So an eligible candidate is granted within `STARVATION_LIMIT` plus the number waiting before it
- * of the grants made while it is eligible.
+ * The fair grant order shared by the tick and the automatic turn gate, which admits a turn at once
+ * only when the next grant would go to it. Pure. Every (re)entry to the waiting set takes a fresh
+ * `seq`; priority decides, but once `STARVATION_LIMIT` grants pass over an eligible candidate
+ * waiting longer, it goes before every candidate that is not starving.
  */
 
 /** How many assignments' families may hold a project assistant slot at once. */

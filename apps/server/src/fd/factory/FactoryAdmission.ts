@@ -142,13 +142,10 @@ export class FactoryOpeningRefusedError extends Schema.TaggedError<FactoryOpenin
 export const isFactoryOpeningRefusedError = Schema.is(FactoryOpeningRefusedError);
 
 /**
- * A turn core would start on its own on a family thread of a managed root, which Factory could not
- * show to be its owner's (see `FactoryAutomaticTurns`): `factory` when it carries on Factory's own
- * work, `unknown` when nothing shows whose it is. `retired` when the root's management has ended
- * or is ending. The turn is presented as the gate was given it: `admit` runs `dispatch` inline or
- * not at all, `hand` (a native wake, whose output exists only in memory) may also keep `dispatch`,
- * which needs nothing more but what `allowed` asks, to run later, or `drop` it, which clears the
- * adapter's offer and exists only when the offer can be cleared.
+ * A turn core would start on its own on a managed root's family thread that Factory could not show
+ * to be its owner's: `factory` carries on Factory's work, `unknown` shows no owner, `retired` means
+ * management ended or is ending. `admit` runs `dispatch` inline or not at all; a native wake's
+ * `hand` may also keep it for later, or `drop` it where the offer can be cleared.
  */
 export type FactoryAutomaticTurn<A, E, R> = {
   readonly root: FactoryDeliveryId;
@@ -177,20 +174,10 @@ const proceed: FactoryAdmissionDecision = { type: "proceed" };
 const allow: FactoryOpeningDecision = { type: "allow" };
 
 /**
- * How Factory asks whoever manages a root delivery before it acts for it. The worker asks `enter`
- * before every effect but a close-out and runs the effect only on `proceed`. On `defer` it stores
- * the effect as waiting (`admissionWait`) and runs nothing until a redispatch; a refusal blocks
- * the delivery with the category's text. After a restart the boot sweep asks `deferredDemand`
- * whether an awaited effect stored without that mark was deferred, and blocks it when not.
- * A launch of a root that is not `never` asks `authorizeOpening` once more right before it sends
- * its opening message, the one that renders the Work item, after its workspace is prepared and
- * set up; a refusal sends none. Factory imports nothing of its manager: one is provided where
- * Factory is built. Automatic turns on a managed root's family threads that Factory cannot show
- * to be the owner's reach `automaticTurn`, which decides whether and when they run.
- *
- * The default manages nothing: every root is `never`, every effect proceeds, every opening is
- * allowed, nothing was deferred and every automatic turn runs inline, so Factory runs as it does
- * without a manager.
+ * How Factory asks a root's manager before acting for it, without importing the manager. Every
+ * effect but a close-out runs only on `enter`'s `proceed`; `defer` stores it as waiting until a
+ * redispatch, and a refusal blocks. A non-`never` launch asks `authorizeOpening` again right before
+ * its opening message. The default manages nothing, so Factory runs as it does without a manager.
  */
 export class FactoryAdmission extends Context.Reference<{
   readonly management: (

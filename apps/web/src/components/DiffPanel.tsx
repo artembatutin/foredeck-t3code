@@ -357,7 +357,7 @@ export default function DiffPanel({
   const isFullThread = diffSelection.kind === "thread";
   const isCheckpointSelection = isFullThread || selectedRunId !== null;
   const historyGroups = activeThreadProjection
-    ? repositoryHistoryGroups(activeThreadProjection, selectedRunId)
+    ? repositoryHistoryGroups(activeThreadProjection, selectedRunId, messages)
     : null;
   const selectedGitScope =
     diffSelection.kind === "unstaged" || diffSelection.kind === "commit"

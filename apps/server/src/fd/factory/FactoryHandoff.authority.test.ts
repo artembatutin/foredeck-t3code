@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import type { WorkDomainError } from "../work-management/index.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -29,6 +29,9 @@ import {
   verifyCommands,
   withProject,
 } from "./testkit/deliveryHarness.ts";
+
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- real Git, verify commands and servers; a hang ceiling, not a hidden wait.
+vi.setConfig({ testTimeout: 180_000 });
 
 /**
  * A managed root's authority read fresh, on the server's real stack: automatic turns that would
@@ -104,7 +107,6 @@ describe("fresh authority for a managed root's automatic turns", () => {
           }),
         { handoff: {}, automaticTurnGate: true },
       ),
-    180_000,
   );
 
   it.live("refuses an effect that waits for a slot once its root is revoked", () =>
@@ -224,7 +226,6 @@ describe("fresh authority for a managed root's automatic turns", () => {
           }),
         { handoff: {}, automaticTurnGate: true },
       ),
-    180_000,
   );
 
   it.live.each([{ variant: "edited" as const }, { variant: "unreadable" as const }])(
@@ -284,6 +285,5 @@ describe("fresh authority for a managed root's automatic turns", () => {
         },
       );
     },
-    180_000,
   );
 });

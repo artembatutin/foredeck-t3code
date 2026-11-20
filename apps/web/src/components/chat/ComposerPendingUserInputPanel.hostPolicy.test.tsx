@@ -1,7 +1,25 @@
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
-import { act, type ReactNode } from "react";
-import { create, type ReactTestRenderer } from "react-test-renderer";
+import type { ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
+
+// GT is initialized only in the browser; this resolves its hooks to English like `m()` does.
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const resolve = (text: string, values: Record<string, unknown> = {}) => {
+    const options = gt.decodeOptions(text);
+    const source = typeof options?.$_source === "string" ? options.$_source : text;
+    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
+  };
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    ...gt,
+    useGT: () => resolve,
+    useMessages: () => resolve,
+    T: passthrough,
+    Var: passthrough,
+  };
+});
 
 vi.mock("../ui/collapsible", () => {
   const Children = ({ children }: { children: ReactNode }) => <>{children}</>;
@@ -49,7 +67,6 @@ const answering = async (
   provided: typeof provider | null = provider,
 ) => {
   vi.useFakeTimers();
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", {
     setTimeout: globalThis.setTimeout,
     clearTimeout: globalThis.clearTimeout,

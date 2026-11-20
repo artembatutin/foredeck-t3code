@@ -84,7 +84,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
         ...(workAction
           ? [
               {
-                accessibilityLabel: "Work",
+                accessibilityLabel: gt("Work", { $context: "work items list" }),
                 icon: { ios: "checklist", android: "check" } as const,
                 onPress: workAction.onPress,
               },
@@ -93,7 +93,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
         ...(factoryAction
           ? [
               {
-                accessibilityLabel: "Factory",
+                accessibilityLabel: gt("Factory", { $context: "feature name" }),
                 icon: { ios: "hammer", android: "construction" } as const,
                 onPress: factoryAction.onPress,
               },

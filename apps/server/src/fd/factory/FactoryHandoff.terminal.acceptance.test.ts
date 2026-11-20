@@ -85,7 +85,8 @@ import { withEndpoint } from "./testkit/mcpEndpoint.ts";
 
 // Real Git, verify commands and rebuilt servers on every path: a loaded machine only takes longer,
 // and nothing here waits on time, so the limit is just where a real hang fails.
-vi.setConfig({ testTimeout: 240_000 });
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- see above.
+vi.setConfig({ testTimeout: 300_000 });
 
 /**
  * A governed root's end on the server's real stack, with both slots held by others: everything of
@@ -343,7 +344,6 @@ describe("a governed root reaching a terminal outcome, with both slots held by o
         stack(spy, watch, consults),
       );
     },
-    300_000,
   );
 
   it.live.each(["waiting", "scope-blocked"] as const)(
@@ -466,7 +466,6 @@ describe("a governed root reaching a terminal outcome, with both slots held by o
         stack(spy, watch, consults),
       );
     },
-    240_000,
   );
 });
 
@@ -631,7 +630,6 @@ describe("what arrives after a delivery's end", () => {
         stack(spy, watch, consults),
       );
     },
-    300_000,
   );
 
   it.live(
@@ -851,7 +849,6 @@ describe("a pull request closed unmerged, racing an automatic admission", () => 
               }),
             );
           }),
-        240_000,
       );
     },
   );

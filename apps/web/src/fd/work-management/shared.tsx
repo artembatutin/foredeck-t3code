@@ -1,16 +1,18 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { WorkSourceKind, WorkStatus } from "@t3tools/contracts/fd/work-management";
+import { msg, T, useMessages } from "gt-react";
 import { FileTextIcon, GithubIcon, TicketIcon } from "lucide-react";
 
 import { Badge } from "../../components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../components/ui/empty";
+import { m } from "../../i18n/messages";
 
 export const STATUS_LABELS: Record<WorkStatus, string> = {
-  todo: "To do",
-  in_progress: "In progress",
-  done: "Done",
-  cancelled: "Cancelled",
-  unknown: "Unknown",
+  todo: msg("To do", { $context: "work item status" }),
+  in_progress: msg("In progress", { $context: "work item status" }),
+  done: msg("Done", { $context: "work item status" }),
+  cancelled: msg("Cancelled", { $context: "work item status" }),
+  unknown: msg("Unknown", { $context: "work item status" }),
 };
 
 const STATUS_VARIANTS: Record<
@@ -25,7 +27,10 @@ const STATUS_VARIANTS: Record<
 };
 
 export function WorkStatusBadge({ status, label }: { status: WorkStatus; label?: string }) {
-  return <Badge variant={STATUS_VARIANTS[status]}>{label ?? STATUS_LABELS[status]}</Badge>;
+  const messages = useMessages();
+  return (
+    <Badge variant={STATUS_VARIANTS[status]}>{label ?? messages(STATUS_LABELS[status])}</Badge>
+  );
 }
 
 export const SOURCE_KIND_LABELS: Record<WorkSourceKind, string> = {
@@ -46,7 +51,7 @@ export function workCommandError(result: {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
-    : "The Work request failed.";
+    : m(msg("The Work request failed."));
 }
 
 /** Shown where a session paired before Work cannot read it; passive surfaces show nothing. */
@@ -54,10 +59,14 @@ export function WorkRepairNotice() {
   return (
     <Empty>
       <EmptyHeader>
-        <EmptyTitle>This connection cannot read Work</EmptyTitle>
+        <EmptyTitle>
+          <T>This connection cannot read Work</T>
+        </EmptyTitle>
         <EmptyDescription>
-          It was paired before Work existed. Pair this device again from a session that has Work
-          access to grant it.
+          <T>
+            It was paired before Work existed. Pair this device again from a session that has Work
+            access to grant it.
+          </T>
         </EmptyDescription>
       </EmptyHeader>
     </Empty>

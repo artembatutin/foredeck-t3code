@@ -4,13 +4,9 @@ import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 
 /**
- * Factory's own migration ledger, migrated after core for the reason Work keeps one: a fork
- * entry in the core manifest would collide with upstream's next migration.
- *
- * Effect's Migrator compares ids only, never names: it skips every id up to the highest one
- * recorded in this table. Ids must therefore only ever be appended; renumbering or replacing an
- * entry would silently leave an older database on the old schema. A database whose ledger names
- * another migration under one of these ids is refused with a `BadState` migration error instead.
+ * Factory's own migration ledger, migrated after core: a fork entry in the core manifest would
+ * collide with upstream's next one. The Migrator skips every id up to the highest recorded, so only
+ * ever append ids; a ledger naming another migration under one of these ids fails with `BadState`.
  */
 export const FACTORY_MIGRATIONS_TABLE = "fd_factory_migrations";
 

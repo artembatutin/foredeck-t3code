@@ -1,4 +1,4 @@
-import { type ReactNode, useSyncExternalStore } from "react";
+import { isValidElement, type ReactNode, useSyncExternalStore } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -18,6 +18,22 @@ const mocks = vi.hoisted(() => ({
   readers: new Set<() => void>(),
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const resolve = (text: string, values: Record<string, unknown> = {}) => {
+    const options = gt.decodeOptions(text);
+    const source = typeof options?.$_source === "string" ? options.$_source : text;
+    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
+  };
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    ...gt,
+    useGT: () => resolve,
+    useMessages: () => resolve,
+    T: passthrough,
+    Var: passthrough,
+  };
+});
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("../../components/chat/ThreadDetailsControl", () => ({
   ThreadDetailsControl: (props: object) => <button {...props} />,
@@ -99,8 +115,10 @@ const rowText = (view: ReactTestRenderer, key: string) =>
     .findAllByType("span")
     .flatMap((span) => span.children)
     .join(" ");
+const labelOf = (children: unknown) =>
+  isValidElement<{ children?: unknown }>(children) ? children.props.children : children;
 const unlink = (view: ReactTestRenderer) =>
-  view.root.findAllByType("button").filter((node) => node.props.children === "Unlink");
+  view.root.findAllByType("button").filter((node) => labelOf(node.props.children) === "Unlink");
 const publish = (view: SourcesView) =>
   act(async () => {
     mocks.sources.mockReturnValue(view);

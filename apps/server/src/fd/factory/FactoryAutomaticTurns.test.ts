@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
@@ -96,6 +96,9 @@ import {
   runStarted,
   watchPullRequest,
 } from "./testkit/followThrough.ts";
+
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- real Git, verify commands and servers; a hang ceiling, not a hidden wait.
+vi.setConfig({ testTimeout: 180_000 });
 
 const driver = ProviderDriverKind.make("codex");
 
@@ -409,7 +412,6 @@ describe("Factory's automatic turn gate on the server's real stack", () => {
         { admission: port, automaticTurnGate: true },
       );
     },
-    120_000,
   );
 
   it.live(
@@ -456,7 +458,6 @@ describe("Factory's automatic turn gate on the server's real stack", () => {
         { admission: port, automaticTurnGate: true },
       );
     },
-    180_000,
   );
 
   it.live("runs every turn inline and records nothing for a root nothing manages", () => {
@@ -644,7 +645,6 @@ describe("automatic turns after intervening runs on the real stack", () => {
         { admission: port, automaticTurnGate: true, limits: { maxFixRounds: 1 } },
       );
     },
-    120_000,
   );
 
   it.live(
@@ -710,66 +710,58 @@ describe("automatic turns after intervening runs on the real stack", () => {
         { admission: port, automaticTurnGate: true },
       );
     },
-    120_000,
   );
 
-  it.live(
-    "treats a task the owner's turn delegates as family work of unknown origin",
-    () => {
-      const { reached, port } = recordingPort("active");
-      return withProject(
-        verifyCommands.passes,
-        (world) =>
-          Effect.gen(function* () {
-            ranInline.length = 0;
-            const author = yield* world.start;
-            yield* authorCommits(author.worktreePath, "feat: add the export button", "x\n");
-            yield* world.endRun(author.runId, "completed");
-            const ownerRun = yield* world.ownerTurn(author.threadId, "Split the export.");
-            // (h) The agent working the owner's turn delegates a task.
-            const delegate = yield* delegateFrom(author.threadId, ownerRun);
-            const factory = yield* Factory.FactoryService.FactoryService;
-            assert.strictEqual(
-              yield* factory.familyRoot(delegate.childThreadId),
-              author.deliveryId,
-            );
-            const delegateWake = turns.backgroundWake(
-              delegate.childThreadId,
-              yield* providerThreadOf(delegate.childThreadId, delegate.runId),
-            );
-            const result = turns.delegatedCompletion(
-              author.threadId,
-              ownerRun,
-              yield* providerThreadOf(author.threadId, ownerRun),
-            );
-            yield* consult(delegateWake);
-            yield* consult(result);
-            // (c) The owner delegates a task themselves: its thread's provider thread carries only
-            // the owner's work, and its wake is the owner's.
-            const ownerTask = yield* delegateFrom(author.threadId, ownerRun, "user");
-            const ownerTaskWake = turns.backgroundWake(
-              ownerTask.childThreadId,
-              yield* providerThreadOf(ownerTask.childThreadId, ownerTask.runId),
-            );
-            assert.deepStrictEqual(yield* consult(ownerTaskWake), AutomaticTurnGate.ran(undefined));
+  it.live("treats a task the owner's turn delegates as family work of unknown origin", () => {
+    const { reached, port } = recordingPort("active");
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          ranInline.length = 0;
+          const author = yield* world.start;
+          yield* authorCommits(author.worktreePath, "feat: add the export button", "x\n");
+          yield* world.endRun(author.runId, "completed");
+          const ownerRun = yield* world.ownerTurn(author.threadId, "Split the export.");
+          // (h) The agent working the owner's turn delegates a task.
+          const delegate = yield* delegateFrom(author.threadId, ownerRun);
+          const factory = yield* Factory.FactoryService.FactoryService;
+          assert.strictEqual(yield* factory.familyRoot(delegate.childThreadId), author.deliveryId);
+          const delegateWake = turns.backgroundWake(
+            delegate.childThreadId,
+            yield* providerThreadOf(delegate.childThreadId, delegate.runId),
+          );
+          const result = turns.delegatedCompletion(
+            author.threadId,
+            ownerRun,
+            yield* providerThreadOf(author.threadId, ownerRun),
+          );
+          yield* consult(delegateWake);
+          yield* consult(result);
+          // (c) The owner delegates a task themselves: its thread's provider thread carries only
+          // the owner's work, and its wake is the owner's.
+          const ownerTask = yield* delegateFrom(author.threadId, ownerRun, "user");
+          const ownerTaskWake = turns.backgroundWake(
+            ownerTask.childThreadId,
+            yield* providerThreadOf(ownerTask.childThreadId, ownerTask.runId),
+          );
+          assert.deepStrictEqual(yield* consult(ownerTaskWake), AutomaticTurnGate.ran(undefined));
 
-            assert.deepStrictEqual(
-              reached.map(({ messageId, provenance }) => [messageId, provenance]),
-              [
-                [delegateWake.messageId, "unknown"],
-                [result.messageId, "unknown"],
-              ],
-            );
-            assert.deepStrictEqual(ranInline, [ownerTaskWake.messageId]);
-            yield* world.endRun(delegate.runId, "completed");
-            yield* world.endRun(ownerTask.runId, "completed");
-            yield* world.endRun(ownerRun, "completed");
-          }),
-        { admission: port, automaticTurnGate: true },
-      );
-    },
-    120_000,
-  );
+          assert.deepStrictEqual(
+            reached.map(({ messageId, provenance }) => [messageId, provenance]),
+            [
+              [delegateWake.messageId, "unknown"],
+              [result.messageId, "unknown"],
+            ],
+          );
+          assert.deepStrictEqual(ranInline, [ownerTaskWake.messageId]);
+          yield* world.endRun(delegate.runId, "completed");
+          yield* world.endRun(ownerTask.runId, "completed");
+          yield* world.endRun(ownerRun, "completed");
+        }),
+      { admission: port, automaticTurnGate: true },
+    );
+  });
 });
 
 /**
@@ -1564,7 +1556,6 @@ describe("Factory's gate when the host's policy refuses a thread's mode", () => 
         { admission: port, automaticTurnGate: true, hostPolicy: refusesSupervised() },
       );
     },
-    120_000,
   );
 
   it.live("refuses a thread of no delivery too, which no listing could show", () => {

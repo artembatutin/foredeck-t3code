@@ -6,6 +6,7 @@ import type {
   WorkSourceConfig,
   WorkSourceKind,
 } from "@t3tools/contracts/fd/work-management";
+import { T, useGT, Var } from "gt-react";
 import { CircleAlertIcon, CircleCheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -42,11 +43,15 @@ export function WorkSourcesSettings({
   serverConfig: Pick<ServerConfig, "environment"> | null;
   environmentLabel: string;
 }) {
+  const gt = useGT();
   const support = workSupport(serverConfig);
   const readable = useEnvironmentScope(project.environmentId, WORK_READ_SCOPE);
   if (support === undefined) return null;
   return (
-    <SettingsSection id="work-sources" title={`Work sources · ${environmentLabel}`}>
+    <SettingsSection
+      id="work-sources"
+      title={gt("Work sources · {environment}", { environment: environmentLabel })}
+    >
       {readable ? (
         <SourcesEditor project={project} kinds={[...support.sourceKinds]} />
       ) : (
@@ -65,6 +70,7 @@ function SourcesEditor({
   project: EnvironmentProject;
   kinds: ReadonlyArray<WorkSourceKind>;
 }) {
+  const gt = useGT();
   const environmentId = project.environmentId;
   const query = useEnvironmentQuery(
     workEnvironment.sources({
@@ -90,12 +96,12 @@ function SourcesEditor({
       input: { projectId: project.id, sourceId: source.sourceId, config: source.config },
     });
     if (result._tag === "Success" && result.value.ok)
-      note(source.sourceId, "Connection works.", true);
+      note(source.sourceId, gt("Connection works."), true);
     else
       note(
         source.sourceId,
         result._tag === "Success"
-          ? (result.value.message ?? "The source could not be read.")
+          ? (result.value.message ?? gt("The source could not be read."))
           : workCommandError(result),
       );
   };
@@ -122,7 +128,7 @@ function SourcesEditor({
       },
     });
     if (result._tag === "Success") {
-      note(source.sourceId, "Token removed for every source on this site and account.", true);
+      note(source.sourceId, gt("Token removed for every source on this site and account."), true);
     } else note(source.sourceId, workCommandError(result));
   };
 
@@ -134,7 +140,9 @@ function SourcesEditor({
         </div>
       ) : null}
       {sources.length === 0 && !query.isPending && !permitted ? (
-        <div className="px-3 py-3 text-muted-foreground text-sm sm:px-4">No Work sources yet.</div>
+        <div className="px-3 py-3 text-muted-foreground text-sm sm:px-4">
+          <T>No Work sources yet.</T>
+        </div>
       ) : null}
       {sources.map((source) => {
         const active = source.state === "active";
@@ -150,7 +158,7 @@ function SourcesEditor({
                 </Badge>
                 {source.state === "disconnected" ? (
                   <Badge size="sm" variant="secondary">
-                    Disconnected
+                    <T context="work source state">Disconnected</T>
                   </Badge>
                 ) : null}
                 {active && source.health.status !== "ok" ? (
@@ -169,8 +177,11 @@ function SourcesEditor({
                   ) : null}
                   {source.config.kind === "jira" ? (
                     <span className="block">
-                      The token is shared by every Jira source for {source.config.email} on{" "}
-                      {source.config.siteUrl}; replacing or removing it applies to all of them.
+                      <T>
+                        The token is shared by every Jira source for{" "}
+                        <Var>{source.config.email}</Var> on <Var>{source.config.siteUrl}</Var>;
+                        replacing or removing it applies to all of them.
+                      </T>
                     </span>
                   ) : null}
                 </span>
@@ -185,7 +196,7 @@ function SourcesEditor({
                     disabled={!permitted}
                     onClick={() => void testSource(source)}
                   >
-                    Test
+                    <T context="verb, tests the source connection">Test</T>
                   </Button>
                 ) : null}
                 <Button
@@ -194,13 +205,15 @@ function SourcesEditor({
                   disabled={!permitted}
                   onClick={() => void toggle(source)}
                 >
-                  {active ? "Disconnect" : "Restore"}
+                  {active
+                    ? gt("Disconnect", { $context: "verb, disconnects a work source" })
+                    : gt("Restore", { $context: "verb, restores a work source" })}
                 </Button>
                 {jira ? (
                   <Menu>
                     <MenuTrigger
                       disabled={!permitted}
-                      aria-label={`More actions for ${source.label}`}
+                      aria-label={gt("More actions for {source}", { source: source.label })}
                       render={<Button size="icon-xs" variant="ghost" />}
                     >
                       <EllipsisIcon />
@@ -213,10 +226,12 @@ function SourcesEditor({
                           )
                         }
                       >
-                        {source.credential.configured ? "Replace token" : "Set token"}
+                        {source.credential.configured ? gt("Replace token") : gt("Set token")}
                       </MenuItem>
                       {source.credential.configured ? (
-                        <MenuItem onClick={() => void clearToken(source)}>Remove token</MenuItem>
+                        <MenuItem onClick={() => void clearToken(source)}>
+                          <T>Remove token</T>
+                        </MenuItem>
                       ) : null}
                     </MenuPopup>
                   </Menu>
@@ -246,17 +261,25 @@ function SourcesEditor({
       })}
       {!permitted ? (
         <div className="px-3 py-3 text-muted-foreground text-xs sm:px-4">
-          Changing Work sources needs a live connection with the settings permission.
+          <T>Changing Work sources needs a live connection with the settings permission.</T>
         </div>
       ) : (
         <SettingsRow
-          title="Add a source"
-          description={`Track a folder of Markdown tasks${kinds.includes("github") ? ", a GitHub repository" : ""}${kinds.includes("jira") ? " or a Jira project" : ""}.`}
+          title={gt("Add a source")}
+          description={
+            kinds.includes("github")
+              ? kinds.includes("jira")
+                ? gt("Track a folder of Markdown tasks, a GitHub repository or a Jira project.")
+                : gt("Track a folder of Markdown tasks, a GitHub repository.")
+              : kinds.includes("jira")
+                ? gt("Track a folder of Markdown tasks or a Jira project.")
+                : gt("Track a folder of Markdown tasks.")
+          }
           control={
             adding ? undefined : (
               <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
                 <PlusIcon />
-                Add source
+                <T>Add source</T>
               </Button>
             )
           }
@@ -315,6 +338,7 @@ function AddSourceForm({
   kinds: ReadonlyArray<WorkSourceKind>;
   onDone: () => void;
 }) {
+  const gt = useGT();
   const save = useAtomCommand(workCommands.saveSource);
   const identity = project.repositoryIdentity;
   const [kind, setKind] = useState<WorkSourceKind>(kinds[0] ?? "markdown");
@@ -377,9 +401,9 @@ function AddSourceForm({
   return (
     <div className="mt-3 max-w-2xl space-y-3 pb-3.5">
       {kinds.length > 1 ? (
-        <Field label="Kind">
+        <Field label={gt("Kind", { $context: "type of work source" })}>
           <Select value={kind} onValueChange={(value) => setKind(value as WorkSourceKind)}>
-            <SelectTrigger aria-label="Source kind" className="w-44" size="sm">
+            <SelectTrigger aria-label={gt("Source kind")} className="w-44" size="sm">
               <SelectValue>{SOURCE_KIND_LABELS[kind]}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
@@ -395,8 +419,10 @@ function AddSourceForm({
       {kind === "markdown" ? (
         <>
           <Field
-            label="Task folder"
-            hint="A folder of the project's main checkout. It is created if missing; commit task files like any other change."
+            label={gt("Task folder")}
+            hint={gt(
+              "A folder of the project's main checkout. It is created if missing; commit task files like any other change.",
+            )}
           >
             <Input
               size="sm"
@@ -408,14 +434,14 @@ function AddSourceForm({
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <Switch checked={autoStart} onCheckedChange={setAutoStart} />
-            Mark as in progress on start
+            <T>Mark as in progress on start</T>
           </label>
         </>
       ) : null}
       {kind === "github" ? (
         <>
           <div className="flex flex-wrap gap-3">
-            <Field label="Owner">
+            <Field label={gt("Owner", { $context: "GitHub repository owner" })}>
               <Input
                 size="sm"
                 placeholder="owner"
@@ -423,7 +449,7 @@ function AddSourceForm({
                 onChange={(event) => setOwner(event.target.value)}
               />
             </Field>
-            <Field label="Repository">
+            <Field label={gt("Repository", { $context: "GitHub repository name" })}>
               <Input
                 size="sm"
                 placeholder="repository"
@@ -433,8 +459,10 @@ function AddSourceForm({
             </Field>
           </div>
           <Field
-            label="GitHub host"
-            hint="Uses the GitHub token from Source Control settings; it needs Issues read and write."
+            label={gt("GitHub host")}
+            hint={gt(
+              "Uses the GitHub token from Source Control settings; it needs Issues read and write.",
+            )}
           >
             <Input
               size="sm"
@@ -447,7 +475,7 @@ function AddSourceForm({
       ) : null}
       {kind === "jira" ? (
         <>
-          <Field label="Jira site">
+          <Field label={gt("Jira site")}>
             <Input
               size="sm"
               type="url"
@@ -457,7 +485,7 @@ function AddSourceForm({
             />
           </Field>
           <div className="flex flex-wrap gap-3">
-            <Field label="Project key">
+            <Field label={gt("Project key")}>
               <Input
                 size="sm"
                 placeholder="PROJ"
@@ -465,7 +493,7 @@ function AddSourceForm({
                 onChange={(event) => setProjectKey(event.target.value)}
               />
             </Field>
-            <Field label="Atlassian email">
+            <Field label={gt("Atlassian email")}>
               <Input
                 size="sm"
                 type="email"
@@ -477,11 +505,13 @@ function AddSourceForm({
             </Field>
           </div>
           <Field
-            label="API token"
-            hint="An unscoped Atlassian API token. It stays on the server and is shared by every source on this site and account."
+            label={gt("API token")}
+            hint={gt(
+              "An unscoped Atlassian API token. It stays on the server and is shared by every source on this site and account.",
+            )}
           >
             <SecretInput
-              placeholder="API token"
+              placeholder={gt("API token")}
               value={token}
               onChange={(event) => setToken(event.target.value)}
             />
@@ -491,10 +521,10 @@ function AddSourceForm({
       {error ? <SourceNotice message={{ text: error, ok: false }} /> : null}
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" disabled={pending} onClick={onDone}>
-          Cancel
+          <T>Cancel</T>
         </Button>
         <Button size="sm" disabled={pending || config === null} onClick={() => void submit()}>
-          {pending ? "Adding..." : "Add source"}
+          {pending ? gt("Adding...") : gt("Add source")}
         </Button>
       </div>
     </div>
@@ -514,6 +544,7 @@ function ReplaceTokenForm({
   source: WorkSource;
   onDone: (message: string | null) => void;
 }) {
+  const gt = useGT();
   const save = useAtomCommand(workCommands.saveSource);
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
@@ -537,14 +568,14 @@ function ReplaceTokenForm({
     // The token is sent once and never kept here.
     setToken("");
     if (result._tag === "Success") {
-      onDone("Token replaced for every source on this site and account.");
+      onDone(gt("Token replaced for every source on this site and account."));
     } else setError(workCommandError(result));
   };
   return (
     <div className="space-y-3">
-      <Field label="New API token">
+      <Field label={gt("New API token")}>
         <SecretInput
-          placeholder="New API token"
+          placeholder={gt("New API token")}
           value={token}
           onChange={(event) => setToken(event.target.value)}
         />
@@ -552,14 +583,14 @@ function ReplaceTokenForm({
       {error ? <SourceNotice message={{ text: error, ok: false }} /> : null}
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" disabled={pending} onClick={() => onDone(null)}>
-          Cancel
+          <T>Cancel</T>
         </Button>
         <Button
           size="sm"
           disabled={pending || token.trim().length === 0}
           onClick={() => void submit()}
         >
-          {pending ? "Testing..." : "Save token"}
+          {pending ? gt("Testing...") : gt("Save token")}
         </Button>
       </div>
     </div>

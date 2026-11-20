@@ -43,11 +43,10 @@ import {
 } from "./testkit/handoff.ts";
 
 /**
- * The race between a family's automatic turns and its root's retirement, when a pull request closes
- * unmerged and Factory has already cancelled the delivery before the assistant sees it. Probes hold
- * the retirement after its release pass or its observation, and an admission right after it
- * commits, each on a Deferred. Whatever the order, no terminal assignment coexists with live family
- * work or an admission row, and no slot leaks.
+ * A family's automatic turns racing its root's retirement, when a pull request closes unmerged and
+ * Factory cancelled the delivery before the assistant sees it. Probes hold each side on a Deferred;
+ * in every order no terminal assignment coexists with live family work or an admission row, and no
+ * slot leaks.
  */
 
 /**

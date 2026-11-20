@@ -27,6 +27,7 @@ import type {
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -61,16 +62,34 @@ import {
 import { factoryEnvironment } from "./state";
 
 const ROLES: ReadonlyArray<{ readonly role: FactoryRoleName; readonly label: string }> = [
-  { role: "planner", label: "Planner" },
-  { role: "author", label: "Author" },
-  { role: "reviewer", label: "Reviewer" },
+  { role: "planner", label: msg("Planner", { $context: "Factory agent role" }) },
+  { role: "author", label: msg("Author", { $context: "Factory agent role" }) },
+  { role: "reviewer", label: msg("Reviewer", { $context: "Factory agent role" }) },
 ];
 
 const LIMITS: ReadonlyArray<{ readonly limit: FactoryLimitName; readonly label: string }> = [
-  { limit: "maxFixRounds", label: "Fix rounds" },
-  { limit: "maxReviewRounds", label: "Review rounds" },
-  { limit: "verifyTimeoutMinutes", label: "Verify timeout (minutes)" },
+  { limit: "maxFixRounds", label: msg("Fix rounds") },
+  { limit: "maxReviewRounds", label: msg("Review rounds") },
+  { limit: "verifyTimeoutMinutes", label: msg("Verify timeout (minutes)") },
 ];
+
+const SEVERITIES = [
+  {
+    severity: "high",
+    label: msg("High", { $context: "review finding severity" }),
+    blocks: msg("high blocks review"),
+  },
+  {
+    severity: "medium",
+    label: msg("Medium", { $context: "review finding severity" }),
+    blocks: msg("medium blocks review"),
+  },
+  {
+    severity: "low",
+    label: msg("Low", { $context: "review finding severity" }),
+    blocks: msg("low blocks review"),
+  },
+] as const;
 
 /**
  * Factory settings of one project member on its owning environment: verify and setup commands,
@@ -85,6 +104,7 @@ export function FactorySettings({
   project: EnvironmentProject;
   environmentLabel: string;
 }) {
+  const gt = useGT();
   const target: FactorySettingsTarget = {
     environmentId: project.environmentId,
     projectId: project.id,
@@ -99,7 +119,10 @@ export function FactorySettings({
   };
   if (factorySettingsMode(access) === "hidden") return null;
   return (
-    <SettingsSection id="factory" title={`Factory · ${environmentLabel}`}>
+    <SettingsSection
+      id="factory"
+      title={gt("Factory · {environment}", { environment: environmentLabel })}
+    >
       {/* A draft belongs to one destination; another one starts from its own settings. */}
       <SettingsEditor
         key={JSON.stringify([target.environmentId, target.projectId])}
@@ -120,6 +143,8 @@ function SettingsEditor({
   access: FactorySettingsAccess;
   providers: ServerConfig["providers"];
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const query = useEnvironmentQuery(
     factoryEnvironment.settings({
       environmentId: target.environmentId,
@@ -177,7 +202,9 @@ function SettingsEditor({
         {query.error ? (
           <p className="text-destructive text-sm">{query.error}</p>
         ) : (
-          <p className="text-muted-foreground text-sm">Loading Factory settings…</p>
+          <p className="text-muted-foreground text-sm">
+            <T>Loading Factory settings…</T>
+          </p>
         )}
       </div>
     );
@@ -224,37 +251,43 @@ function SettingsEditor({
     <div className="space-y-5 p-4">
       {query.error ? <p className="text-destructive text-sm">{query.error}</p> : null}
       <p className="text-muted-foreground text-xs">
-        These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed.
-        Any other delivery reads them again as it runs, except its round limits.
+        <T>
+          These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed.
+          Any other delivery reads them again as it runs, except its round limits.
+        </T>
       </p>
       {commandEditor(
         "verifyCommand",
-        "Verify command",
-        "Runs in the delivery's worktree after each change. Required before delivering.",
+        gt("Verify command"),
+        gt("Runs in the delivery's worktree after each change. Required before delivering."),
       )}
       {commandEditor(
         "setupCommand",
-        "Setup command",
-        "Optional. Runs in the delivery's worktree before each author starts.",
+        gt("Setup command"),
+        gt("Optional. Runs in the delivery's worktree before each author starts."),
       )}
       {discoveryError !== null ? (
         <p className="text-destructive text-xs">{discoveryError}</p>
-      ) : factoryDiscoveryNote(discovery) !== undefined ? (
-        <p className="text-muted-foreground text-xs">{factoryDiscoveryNote(discovery)}</p>
+      ) : factoryDiscoveryNote(discovery, messages) !== undefined ? (
+        <p className="text-muted-foreground text-xs">{factoryDiscoveryNote(discovery, messages)}</p>
       ) : null}
       <div className="space-y-2">
-        <h4 className="font-medium text-sm">Role models</h4>
+        <h4 className="font-medium text-sm">
+          <T>Role models</T>
+        </h4>
         <p className="text-muted-foreground text-xs">
-          Models from this environment's providers, with the options each one describes. Default
-          uses the project's model; the planner's and reviewer's default is the author's. An option
-          is a request: the provider decides what it runs and how it bills.
+          <T>
+            Models from this environment's providers, with the options each one describes. Default
+            uses the project's model; the planner's and reviewer's default is the author's. An
+            option is a request: the provider decides what it runs and how it bills.
+          </T>
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
           {ROLES.map(({ role, label }) => (
             <RoleEditor
               key={role}
               role={role}
-              label={label}
+              label={messages(label)}
               draft={draft}
               providers={providers}
               disabled={disabled}
@@ -264,16 +297,18 @@ function SettingsEditor({
         </div>
       </div>
       <div className="space-y-2">
-        <h4 className="font-medium text-sm">Limits</h4>
+        <h4 className="font-medium text-sm">
+          <T>Limits</T>
+        </h4>
         <div className="grid gap-2 sm:grid-cols-3">
           {LIMITS.map(({ limit, label }) => (
             <label key={limit} className="space-y-1 text-xs">
-              <span className="text-muted-foreground">{label}</span>
+              <span className="text-muted-foreground">{messages(label)}</span>
               <Input
                 type="number"
                 inputMode="numeric"
                 size="sm"
-                aria-label={label}
+                aria-label={messages(label)}
                 aria-invalid={errors[`limits.${limit}`] !== undefined}
                 disabled={disabled}
                 value={draft.limits[limit]}
@@ -288,19 +323,21 @@ function SettingsEditor({
           ))}
         </div>
         <p className="text-muted-foreground text-xs">
-          A delivery keeps the round limits it started with.
+          <T>A delivery keeps the round limits it started with.</T>
         </p>
       </div>
       <fieldset className="space-y-2" disabled={disabled}>
-        <legend className="font-medium text-sm">Blocking severities</legend>
+        <legend className="font-medium text-sm">
+          <T>Blocking severities</T>
+        </legend>
         <p className="text-muted-foreground text-xs">
-          Findings at these severities require a fix even when the review verdict passes.
+          <T>Findings at these severities require a fix even when the review verdict passes.</T>
         </p>
         <div className="flex gap-4">
-          {(["high", "medium", "low"] as const).map((severity) => (
+          {SEVERITIES.map(({ severity, label, blocks }) => (
             <label key={severity} className="flex items-center gap-2 text-xs">
               <Checkbox
-                aria-label={`${severity} blocks review`}
+                aria-label={messages(blocks)}
                 disabled={disabled}
                 checked={draft.blockingSeverities.includes(severity)}
                 onCheckedChange={(checked) =>
@@ -312,23 +349,27 @@ function SettingsEditor({
                   })
                 }
               />
-              {severity === "high" ? "High" : severity === "medium" ? "Medium" : "Low"}
+              {messages(label)}
             </label>
           ))}
         </div>
       </fieldset>
       <label className="block space-y-1 text-xs">
-        <span className="text-muted-foreground">High-risk effort</span>
+        <span className="text-muted-foreground">
+          <T>High-risk effort</T>
+        </span>
         <Input
           size="sm"
-          aria-label="High-risk effort"
+          aria-label={gt("High-risk effort")}
           aria-invalid={errors.highRiskEffort !== undefined}
           disabled={disabled}
           value={draft.highRiskEffort}
           onChange={(event) => setDraft({ ...draft, highRiskEffort: event.target.value })}
         />
         <span className="block text-muted-foreground">
-          Used for high-risk tasks and later rounds when the model offers it; never lowers effort.
+          <T>
+            Used for high-risk tasks and later rounds when the model offers it; never lowers effort.
+          </T>
         </span>
         {errors.highRiskEffort ? (
           <span className="block text-destructive">{errors.highRiskEffort}</span>
@@ -342,7 +383,7 @@ function SettingsEditor({
             disabled={pending || outcome._tag !== "Save"}
             onClick={() => void submit()}
           >
-            {pending ? "Saving..." : "Save"}
+            {pending ? gt("Saving...") : gt("Save")}
           </Button>
           <Button
             size="sm"
@@ -353,12 +394,12 @@ function SettingsEditor({
               setError(null);
             }}
           >
-            Discard
+            <T>Discard</T>
           </Button>
         </div>
       ) : (
         <p className="text-muted-foreground text-sm">
-          Changing Factory settings needs a live connection with the settings permission.
+          <T>Changing Factory settings needs a live connection with the settings permission.</T>
         </p>
       )}
     </div>
@@ -385,11 +426,17 @@ function RoleEditor({
   disabled: boolean;
   onDraft: (draft: FactorySettingsDraft) => void;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const stored = draft.roles[role];
-  const choice = factoryRoleChoice(providers, stored, draft.pendingRoles[role]);
+  const choice = factoryRoleChoice(providers, stored, draft.pendingRoles[role], messages);
   const selected = choice.options.find((option) => option.value === choice.value);
-  const pending = factoryPendingModelView(providers, draft, role);
-  const controls = factoryRoleOptionControls(stored, factoryRoleDescriptors(providers, stored));
+  const pending = factoryPendingModelView(providers, draft, role, messages);
+  const controls = factoryRoleOptionControls(
+    stored,
+    factoryRoleDescriptors(providers, stored),
+    messages,
+  );
   return (
     <div className="space-y-2">
       <label className="block space-y-1 text-xs">
@@ -403,8 +450,10 @@ function RoleEditor({
               onDraft(chooseFactoryRoleModel(draft, role, option.selection));
           }}
         >
-          <SelectTrigger aria-label={`${label} model`} size="sm">
-            <SelectValue>{selected?.label ?? "Default"}</SelectValue>
+          <SelectTrigger aria-label={gt("{role} model", { role: label })} size="sm">
+            <SelectValue>
+              {selected?.label ?? gt("Default", { $context: "default model choice" })}
+            </SelectValue>
           </SelectTrigger>
           <SelectPopup>
             {choice.options.map((option) => (
@@ -416,24 +465,26 @@ function RoleEditor({
         </Select>
         {selected?.unavailable ? (
           <span className="block text-warning-foreground">
-            This environment no longer offers that model; it stays saved until you change it.
+            <T>This environment no longer offers that model; it stays saved until you change it.</T>
           </span>
         ) : null}
       </label>
       {pending !== null ? (
         <div
           className="space-y-1 rounded-md border p-2 text-xs"
-          aria-label={`${label} saved options`}
+          aria-label={gt("{role} saved options", { role: label })}
         >
           <p>
-            {pending.nextLabel} is not applied yet. {pending.currentLabel} stays until you choose
-            what happens to its saved options:
+            <T>
+              <Var>{pending.nextLabel}</Var> is not applied yet. <Var>{pending.currentLabel}</Var>{" "}
+              stays until you choose what happens to its saved options:
+            </T>
           </p>
           <ul className="ps-3">
             {pending.options.map((option) => (
               <li key={option.id}>
                 {option.id}: {option.value}
-                {option.offered ? "" : " (the new model does not offer this)"}
+                {option.offered ? "" : ` ${gt("(the new model does not offer this)")}`}
               </li>
             ))}
           </ul>
@@ -445,7 +496,7 @@ function RoleEditor({
                 disabled={disabled}
                 onClick={() => onDraft(settleFactoryRoleModel(draft, role, "keep_options"))}
               >
-                Keep these options
+                <T>Keep these options</T>
               </Button>
             ) : null}
             <Button
@@ -454,7 +505,7 @@ function RoleEditor({
               disabled={disabled}
               onClick={() => onDraft(settleFactoryRoleModel(draft, role, "clear_options"))}
             >
-              Remove them
+              <T>Remove them</T>
             </Button>
             <Button
               size="xs"
@@ -462,7 +513,7 @@ function RoleEditor({
               disabled={disabled}
               onClick={() => onDraft(settleFactoryRoleModel(draft, role, "keep_model"))}
             >
-              Keep the old model
+              <T>Keep the old model</T>
             </Button>
           </div>
         </div>
@@ -480,7 +531,10 @@ function RoleEditor({
               }
             }}
           >
-            <SelectTrigger aria-label={`${label} ${control.label}`} size="sm">
+            <SelectTrigger
+              aria-label={gt("{role} {option}", { role: label, option: control.label })}
+              size="sm"
+            >
               <SelectValue>
                 {control.choices.find((entry) => entry.value === control.value)?.label}
               </SelectValue>
@@ -498,8 +552,10 @@ function RoleEditor({
           ) : null}
           {control.unsupported ? (
             <span className="block text-warning-foreground">
-              This model does not offer that value. It stays saved until you change it, and a
-              reviewed delivery will not start with it.
+              <T>
+                This model does not offer that value. It stays saved until you change it, and a
+                reviewed delivery will not start with it.
+              </T>
             </span>
           ) : null}
         </label>
@@ -549,6 +605,7 @@ function CommandEditor({
   ) => void;
   onRestoreCustom: () => void;
 }) {
+  const gt = useGT();
   const validate = useAtomCommand(factoryEnvironment.validateCommand, { reportFailure: false });
   // What the last check said, with what it checked: an edit makes it say nothing of this command.
   const [check, setCheck] = useState<{
@@ -587,7 +644,9 @@ function CommandEditor({
       </div>
       {proposals.length > 0 ? (
         <label className="block space-y-1 text-xs">
-          <span className="text-muted-foreground">From this project</span>
+          <span className="text-muted-foreground">
+            <T>From this project</T>
+          </span>
           <Select
             value={matched?.id ?? CUSTOM_COMMAND_VALUE}
             disabled={disabled}
@@ -600,8 +659,8 @@ function CommandEditor({
               if (proposal !== undefined) onPropose(proposal, proposals);
             }}
           >
-            <SelectTrigger aria-label={`${title} suggestion`} size="sm">
-              <SelectValue>{matched?.label ?? "Custom command"}</SelectValue>
+            <SelectTrigger aria-label={gt("{command} suggestion", { command: title })} size="sm">
+              <SelectValue>{matched?.label ?? gt("Custom command")}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
               {proposals.map((proposal) => (
@@ -610,7 +669,7 @@ function CommandEditor({
                 </SelectItem>
               ))}
               <SelectItem value={CUSTOM_COMMAND_VALUE}>
-                {customKept ? "Custom command (the one you had)" : "Custom command"}
+                {customKept ? gt("Custom command (the one you had)") : gt("Custom command")}
               </SelectItem>
             </SelectPopup>
           </Select>
@@ -619,9 +678,9 @@ function CommandEditor({
       <Input
         size="sm"
         font="mono"
-        aria-label={`${title} executable`}
+        aria-label={gt("{command} executable", { command: title })}
         aria-invalid={executableError !== undefined}
-        placeholder="Executable, for example node"
+        placeholder={gt("Executable, for example {example}", { example: "node" })}
         disabled={disabled}
         value={command.executable}
         onChange={(event) => onChange({ ...command, executable: event.target.value })}
@@ -630,7 +689,7 @@ function CommandEditor({
         <p className="text-destructive text-xs">{executableError}</p>
       ) : command.executable.length === 0 && command.args.length > 0 ? (
         <p className="text-muted-foreground text-xs">
-          Without an executable, saving removes this command and its arguments.
+          <T>Without an executable, saving removes this command and its arguments.</T>
         </p>
       ) : null}
       {command.args.map((arg, index) => (
@@ -640,7 +699,10 @@ function CommandEditor({
           <Input
             size="sm"
             font="mono"
-            aria-label={`${title} argument ${index + 1}`}
+            aria-label={gt("{command} argument {position}", {
+              command: title,
+              position: index + 1,
+            })}
             disabled={disabled}
             value={arg}
             onChange={(event) => setArg(index, event.target.value)}
@@ -648,7 +710,7 @@ function CommandEditor({
           <Button
             size="icon-sm"
             variant="ghost"
-            aria-label={`Remove argument ${index + 1}`}
+            aria-label={gt("Remove argument {position}", { position: index + 1 })}
             disabled={disabled}
             onClick={() =>
               onChange({ ...command, args: command.args.filter((_, at) => at !== index) })
@@ -666,7 +728,7 @@ function CommandEditor({
           disabled={disabled}
           onClick={() => onChange({ ...command, args: [...command.args, ""] })}
         >
-          Add argument
+          <T>Add argument</T>
         </Button>
         {commandSetup ? (
           <Button
@@ -675,7 +737,7 @@ function CommandEditor({
             disabled={disabled || checking || toCheck === null}
             onClick={() => void runCheck()}
           >
-            {checking ? "Checking..." : "Check command"}
+            {checking ? gt("Checking...") : gt("Check command")}
           </Button>
         ) : null}
         {command.executable.length > 0 || command.args.length > 0 ? (
@@ -685,7 +747,7 @@ function CommandEditor({
             disabled={disabled}
             onClick={() => onChange({ executable: "", args: [] })}
           >
-            Remove command
+            <T>Remove command</T>
           </Button>
         ) : null}
       </div>

@@ -6,7 +6,6 @@ import {
   type RepositoryProject,
   type RepositoryThread,
 } from "@t3tools/client-runtime/fd/multirepo";
-import { useMemo } from "react";
 
 export function useRepositoryWorkspace(
   project: RepositoryProject | null,
@@ -16,11 +15,8 @@ export function useRepositoryWorkspace(
   const atom = repositorySelectionAtom(repositoryWorkspaceKey(project, thread));
   const selectedId = useAtomValue(atom);
   const selectRepository = useAtomSet(atom);
-  return useMemo(
-    () => ({
-      ...repositoryWorkspace(project, thread, selectedId, draftWorktreePath),
-      selectRepository,
-    }),
-    [project, thread, selectedId, selectRepository, draftWorktreePath],
-  );
+  return {
+    ...repositoryWorkspace(project, thread, selectedId, draftWorktreePath),
+    selectRepository,
+  };
 }

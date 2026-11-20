@@ -226,7 +226,6 @@ export const moveFactoryPlanTask = (
   return { ...draft, tasks };
 };
 
-/** Removes a task from the plan. */
 export const removeFactoryPlanTask = (
   draft: FactoryPlanDraft,
   taskId: FactoryTaskId,
@@ -383,11 +382,9 @@ export const discardFactoryPlanEdits = (draft: FactoryPlanDraft): FactoryPlanDra
   draft.current === null ? draft : factoryPlanDraft(draft, draft.current);
 
 /**
- * Moves a draft's edits onto the plan that changed under them. Each field the owner edited (the
- * title, the summary, or the criteria with their test plan entries) keeps the owner's value, and
- * every other field takes the new plan's. Edits of a task the new plan dropped are dropped, a task
- * the owner removed stays removed, and a task only the new plan has is added unedited, so the
- * task ids are always the new plan's. The owner's order holds when they reordered tasks, with
+ * Moves a draft's edits onto the plan that changed under them: edited fields keep the owner's value,
+ * the rest take the new plan's. Dropped tasks lose their edits, removed tasks stay removed, and new
+ * tasks arrive unedited, so task ids are always the new plan's. A reorder by the owner holds, with
  * added tasks after it; otherwise the new plan's order does.
  */
 export const reapplyFactoryPlanEdits = (draft: FactoryPlanDraft): FactoryPlanDraft => {

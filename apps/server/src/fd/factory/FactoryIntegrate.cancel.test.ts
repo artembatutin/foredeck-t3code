@@ -29,11 +29,10 @@ import {
 } from "./testkit/deliveryHarness.ts";
 
 /**
- * Cancelling a parent whose integrate review blocked on its reviewer's invalid submissions while
- * that reviewer's turn went on, after a resume launched a new reviewer beside it: on the server's
- * real stack, with a Markdown child, real Git, the fake provider and the server's verify runs.
- * The fake provider's turns run until the test ends them, so an interrupt is seen as the provider
- * being asked to stop a turn. Nothing sleeps: each step drains.
+ * Cancelling a parent whose integrate review blocked on invalid submissions while its reviewer's
+ * turn went on, after a resume launched a second reviewer, on the server's real stack. The fake
+ * provider's turns run until the test ends them, so an interrupt shows as a request to stop a turn.
+ * Nothing sleeps: each step drains.
  */
 
 const oneTaskPlan = {

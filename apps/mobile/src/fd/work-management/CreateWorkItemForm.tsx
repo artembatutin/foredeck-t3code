@@ -1,5 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
+import { T, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 
@@ -23,6 +24,7 @@ export function CreateWorkItemForm({
   onCancel: () => void;
   onCreated: (item: WorkItemSummary) => void;
 }) {
+  const gt = useGT();
   const create = useAtomCommand(workCommands.createItem);
   const [sourceId, setSourceId] = useState(sources[0]?.sourceId ?? null);
   const [title, setTitle] = useState("");
@@ -54,11 +56,15 @@ export function CreateWorkItemForm({
   return (
     <View className="mx-4 mb-3 gap-3 rounded-[24px] bg-grouped-card p-4 android:rounded-[28px]">
       <View className="flex-row items-center gap-2">
-        <Text className="flex-1 text-base font-t3-semibold text-foreground">New item</Text>
+        <Text className="flex-1 text-base font-t3-semibold text-foreground">
+          <T>New item</T>
+        </Text>
         {sources.length > 1 ? (
           <ListFilterMenu
-            label={`In ${source?.label ?? "source"}`}
-            accessibilityLabel="Choose a source"
+            label={
+              source === undefined ? gt("In source") : gt("In {source}", { source: source.label })
+            }
+            accessibilityLabel={gt("Choose a source")}
             actions={sources.map((entry) => ({
               id: entry.sourceId,
               title: entry.label,
@@ -72,21 +78,25 @@ export function CreateWorkItemForm({
         ) : null}
       </View>
       <View className="gap-1.5">
-        <Text className="px-1 text-sm font-t3-medium text-foreground-muted">Title</Text>
+        <Text className="px-1 text-sm font-t3-medium text-foreground-muted">
+          <T>Title</T>
+        </Text>
         <AppTextInput
-          accessibilityLabel="Title"
-          placeholder="What needs doing?"
+          accessibilityLabel={gt("Title")}
+          placeholder={gt("What needs doing?")}
           value={title}
           autoFocus
           onChangeText={setTitle}
         />
       </View>
       <View className="gap-1.5">
-        <Text className="px-1 text-sm font-t3-medium text-foreground-muted">Description</Text>
+        <Text className="px-1 text-sm font-t3-medium text-foreground-muted">
+          <T>Description</T>
+        </Text>
         <AppTextInput
-          accessibilityLabel="Description"
+          accessibilityLabel={gt("Description")}
           className="min-h-24"
-          placeholder="Optional, in Markdown"
+          placeholder={gt("Optional, in Markdown")}
           multiline
           textAlignVertical="top"
           value={body}
@@ -95,9 +105,9 @@ export function CreateWorkItemForm({
       </View>
       {error ? <ErrorBanner message={error} /> : null}
       <View className="flex-row justify-end gap-2">
-        <Action label="Cancel" disabled={pending} onPress={onCancel} />
+        <Action label={gt("Cancel")} disabled={pending} onPress={onCancel} />
         <Action
-          label={pending ? "Creating…" : "Create"}
+          label={pending ? gt("Creating…") : gt("Create")}
           primary
           disabled={pending || title.trim().length === 0}
           onPress={() => void submit()}

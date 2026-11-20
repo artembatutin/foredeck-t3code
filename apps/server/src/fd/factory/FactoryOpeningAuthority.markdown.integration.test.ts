@@ -25,11 +25,9 @@ import {
 import { editTaskFile } from "./testkit/followThrough.ts";
 
 /**
- * Whether a child's item still says what its frozen task does, judged on real task files in a
- * temporary repository's Markdown source: what Factory wrote for each task, read back through
- * Work, fingerprints as the task row renders it, however Markdown stores its text and whatever
- * comments Work and Factory add under its `## Notes`. A file changed in the source itself, behind
- * Work's back, no longer does, until it says what it said again.
+ * Whether a child's item still says what its frozen task does, on real task files in a temp
+ * repository's Markdown source, however Markdown stores the text and whatever comments land under
+ * `## Notes`. A file changed behind Work's back no longer does, until it says what it said again.
  */
 
 type Opening = FactoryAdmission.FactoryOpening;

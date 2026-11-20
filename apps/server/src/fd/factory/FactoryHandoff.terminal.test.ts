@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 
@@ -59,6 +59,9 @@ import {
   wakeThroughGate,
   withLimitSweep,
 } from "./testkit/handoff.ts";
+
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- real Git, verify commands and servers; a hang ceiling, not a hidden wait.
+vi.setConfig({ testTimeout: 240_000 });
 
 /**
  * A governed root's retirement on the real stack, with both slots held by others: whatever waits
@@ -272,7 +275,6 @@ describe("a governed root reaching a terminal outcome", () => {
           }),
         { handoff: {}, automaticTurnGate: true },
       ),
-    240_000,
   );
 
   it.live.each(["waiting", "blocked"] as const)(
@@ -566,7 +568,6 @@ describe("late arrivals after a terminal outcome", () => {
           }),
         { handoff: {}, automaticTurnGate: true },
       ),
-    240_000,
   );
 
   it.live("after a retry the old root's wakes stay declined and the new root's are counted", () => {

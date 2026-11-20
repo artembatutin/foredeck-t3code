@@ -18,6 +18,8 @@ import {
   type WorkThreadLink,
 } from "@t3tools/contracts/fd/work-management";
 import * as Schema from "effect/Schema";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 import { scopedProjectKey, scopeProjectRef } from "../../environment/scoped.ts";
 
@@ -64,12 +66,12 @@ export const runStateOf = (shell: WorkThreadShell | null | undefined): WorkRunSt
 };
 
 export const RUN_STATE_LABELS: Record<WorkRunState, string> = {
-  working: "Working",
-  "needs-input": "Needs input",
-  idle: "Idle",
-  settled: "Settled",
-  archived: "Archived",
-  missing: "Unavailable",
+  working: msg("Working"),
+  "needs-input": msg("Needs input"),
+  idle: msg("Idle"),
+  settled: msg("Settled"),
+  archived: msg("Archived"),
+  missing: msg("Unavailable"),
 };
 
 const isOpen = (state: WorkRunState) =>
@@ -78,10 +80,10 @@ const isOpen = (state: WorkRunState) =>
 export type WorkView = "ready" | "active" | "all" | "done";
 
 export const WORK_VIEWS: ReadonlyArray<{ readonly value: WorkView; readonly label: string }> = [
-  { value: "ready", label: "Ready" },
-  { value: "active", label: "Active" },
-  { value: "all", label: "All" },
-  { value: "done", label: "Done" },
+  { value: "ready", label: msg("Ready") },
+  { value: "active", label: msg("Active") },
+  { value: "all", label: msg("All") },
+  { value: "done", label: msg("Done") },
 ];
 
 /**
@@ -138,6 +140,7 @@ export const workItemReferenceText = (
   item: Pick<WorkItemSummary, "ref" | "key" | "title" | "url"> & { readonly locator?: string },
 ): string => {
   const where = item.url ?? item.locator;
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- composer text sent to the agent
   return `Work item ${item.key}: ${item.title}${where === undefined || where === null ? "" : ` (${where})`}. Read it with work_read ${workItemRefString(item.ref)}`;
 };
 
@@ -218,10 +221,10 @@ export interface WorkEmptyState {
 }
 
 const VIEW_MEANINGS: Record<WorkView, string> = {
-  ready: "Ready shows unblocked to-do items that nobody is working on.",
-  active: "Active shows items with an open linked thread.",
-  done: "Done shows finished and cancelled items.",
-  all: "Items from this project's Work sources appear here.",
+  ready: msg("Ready shows unblocked to-do items that nobody is working on."),
+  active: msg("Active shows items with an open linked thread."),
+  done: msg("Done shows finished and cancelled items."),
+  all: msg("Items from this project's Work sources appear here."),
 };
 
 const shortened = (text: string) => (text.length > 48 ? `${text.slice(0, 48)}…` : text);
@@ -230,38 +233,63 @@ const shortened = (text: string) => (text.length > 48 ? `${text.slice(0, 48)}…
  * Why a list is empty, by what narrowed it: a label or assignee filter is named before the view, so
  * an owner is never sent to another view for items their own filter is hiding.
  */
-export const workEmptyState = (input: {
-  readonly view: WorkView;
-  readonly term?: string | undefined;
-  readonly labels: ReadonlyArray<string>;
-  readonly assignedToMe: boolean;
-}): WorkEmptyState => {
+export const workEmptyState = (
+  input: {
+    readonly view: WorkView;
+    readonly term?: string | undefined;
+    readonly labels: ReadonlyArray<string>;
+    readonly assignedToMe: boolean;
+  },
+  resolve: MFunctionType = mFallback,
+): WorkEmptyState => {
   const term = input.term?.trim() ?? "";
-  const viewLabel = WORK_VIEWS.find((entry) => entry.value === input.view)?.label ?? input.view;
+  const viewEntry = WORK_VIEWS.find((entry) => entry.value === input.view);
+  const viewLabel = viewEntry === undefined ? input.view : resolve(viewEntry.label);
   if (input.labels.length > 0 || input.assignedToMe) {
     const narrowed = [
-      ...(term === "" ? [] : [`matching “${shortened(term)}”`]),
-      ...(input.labels.length === 0 ? [] : [`labelled ${input.labels.join(" and ")}`]),
-      ...(input.assignedToMe ? ["assigned to you"] : []),
+      ...(term === ""
+        ? []
+        : [
+            resolve(msg("matching “{term}”", { term: shortened(term), $context: "filter clause" })),
+          ]),
+      ...(input.labels.length === 0
+        ? []
+        : [
+            resolve(
+              msg("labelled {labels}", {
+                labels: input.labels.join(" and "),
+                $context: "filter clause",
+              }),
+            ),
+          ]),
+      ...(input.assignedToMe
+        ? [resolve(msg("assigned to you", { $context: "filter clause" }))]
+        : []),
     ].join(", ");
     return {
-      title: "No items match these filters",
-      detail: `Nothing ${narrowed} is in ${viewLabel}.`,
+      title: resolve(msg("No items match these filters")),
+      detail: resolve(
+        msg("Nothing {filters} is in {view}.", {
+          filters: narrowed,
+          view: viewLabel,
+          $context: "filters are clauses such as matching a term or assigned to you",
+        }),
+      ),
       action: "clear-filters",
     };
   }
   if (term !== "") {
     return {
-      title: `Nothing matches “${shortened(term)}”`,
-      detail: "Try fewer words, or search by key or label.",
+      title: resolve(msg("Nothing matches “{term}”", { term: shortened(term) })),
+      detail: resolve(msg("Try fewer words, or search by key or label.")),
       action: "clear-search",
     };
   }
   return input.view === "all"
-    ? { title: "No items", detail: VIEW_MEANINGS.all, action: null }
+    ? { title: resolve(msg("No items")), detail: resolve(VIEW_MEANINGS.all), action: null }
     : {
-        title: `Nothing in ${viewLabel}`,
-        detail: VIEW_MEANINGS[input.view],
+        title: resolve(msg("Nothing in {view}", { view: viewLabel })),
+        detail: resolve(VIEW_MEANINGS[input.view]),
         action: "show-all",
       };
 };

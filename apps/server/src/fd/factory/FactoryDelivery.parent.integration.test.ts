@@ -28,11 +28,10 @@ import {
 } from "./testkit/deliveryHarness.ts";
 
 /**
- * A parent delivery end to end on the server's real stack: a Git project whose Markdown source
- * holds the parent item, the fake provider, the server's verify runs and an isolated bare
- * `origin` the fake PR service pushes to. It plans, waits at the plan gate for its owner, creates
- * its children in the source on approval, runs them in plan order on its one branch, integrates
- * and opens one pull request. Nothing sleeps: each step drains.
+ * A parent delivery end to end on the server's real stack, with a Markdown source, the fake
+ * provider, server verify and a bare `origin` the fake PR service pushes to: plan, plan gate,
+ * children created on approval and run in plan order on one branch, integrate, one pull request.
+ * Nothing sleeps: each step drains.
  */
 
 /** Two tasks; the owner runs the second first. */

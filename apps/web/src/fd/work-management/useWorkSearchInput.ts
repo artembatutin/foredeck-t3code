@@ -21,6 +21,7 @@ export function useWorkSearchInput(
     setDraft({ scope, value, text: acknowledged ? draft.text : value, submitted: null });
   }
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounce timer that commits the typed search
   useEffect(() => {
     const next = draft.text.trim();
     if (

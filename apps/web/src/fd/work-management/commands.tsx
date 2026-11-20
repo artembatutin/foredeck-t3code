@@ -1,9 +1,11 @@
 import { workSupport } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ScopedThreadRef, ServerConfig } from "@t3tools/contracts";
+import { msg } from "gt-react";
 import { LinkIcon, ListChecksIcon } from "lucide-react";
 
 import type { CommandPaletteActionItem } from "../../components/CommandPalette.logic";
 import { ITEM_ICON_CLASS } from "../../components/CommandPalette.logic";
+import { m, type MessageResolver } from "../../i18n/messages";
 import { openLinkWorkItemDialog } from "./LinkWorkItemDialog";
 
 /**
@@ -18,6 +20,7 @@ export function workPaletteActions(input: {
   }>;
   readonly activeThread: ScopedThreadRef | null;
   readonly openWork: () => Promise<void>;
+  readonly resolve?: MessageResolver;
 }): ReadonlyArray<CommandPaletteActionItem> {
   const support = new Map(
     input.environments.flatMap((environment) => {
@@ -26,12 +29,13 @@ export function workPaletteActions(input: {
     }),
   );
   if (support.size === 0) return [];
+  const resolve = input.resolve ?? m;
   const actions: Array<CommandPaletteActionItem> = [
     {
       kind: "action",
       value: "action:work",
       searchTerms: ["work", "tasks", "issues", "jira", "github", "todo", "backlog"],
-      title: "Open work",
+      title: resolve(msg("Open work")),
       icon: <ListChecksIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "work.open",
       run: input.openWork,
@@ -43,7 +47,7 @@ export function workPaletteActions(input: {
       kind: "action",
       value: "action:link-work-item",
       searchTerms: ["link", "work", "task", "issue", "ticket", "attach"],
-      title: "Link work item to thread",
+      title: resolve(msg("Link work item to thread")),
       icon: <LinkIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         openLinkWorkItemDialog(thread);

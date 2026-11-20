@@ -9,6 +9,7 @@ import {
 } from "@t3tools/client-runtime/fd/multirepo";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ProjectRepositoryInputs, ServerConfig } from "@t3tools/contracts";
+import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -27,6 +28,8 @@ export function RepositorySettings({
   serverConfig: Pick<ServerConfig, "environment"> | null;
   environmentLabel: string;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const permitted = useAtomValue(commands.setRepositories.permissionAtom(project.environmentId));
   const supported =
     serverConfig !== null && supportsRepositories(serverConfig.environment.capabilities);
@@ -53,17 +56,19 @@ export function RepositorySettings({
     }
   };
   return (
-    <SettingsSection title={`Repositories · ${environmentLabel}`}>
+    <SettingsSection title={gt("Repositories · {environment}", { environment: environmentLabel })}>
       <div className="space-y-4 p-4">
-        <p className="text-sm text-muted-foreground">{repositoryMembershipHelp}</p>
+        <p className="text-sm text-muted-foreground">{m(repositoryMembershipHelp)}</p>
         {!supported ? (
           <p className="text-sm text-muted-foreground">
-            Connect to an updated server to configure repositories.
+            <T>Connect to an updated server to configure repositories.</T>
           </p>
         ) : null}
         {!permitted ? (
           <p className="text-sm text-muted-foreground">
-            This connection needs settings and conversation permissions to change repositories.
+            <T>
+              This connection needs settings and conversation permissions to change repositories.
+            </T>
           </p>
         ) : null}
         {repositories.map((repository, index) => (
@@ -71,14 +76,16 @@ export function RepositorySettings({
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
                 <Input
-                  aria-label={`Repository ${index + 1} name`}
+                  aria-label={gt("Repository {number} name", { number: index + 1 })}
                   value={repository.name}
                   disabled={disabled}
                   onChange={(event) => update(index, { name: event.target.value })}
                 />
               </div>
               {index === 0 ? (
-                <span className="text-xs text-muted-foreground">Primary</span>
+                <span className="text-xs text-muted-foreground">
+                  {gt("Primary", { $context: "the first, main repository of a project" })}
+                </span>
               ) : (
                 <>
                   {index > 1 ? (
@@ -98,7 +105,7 @@ export function RepositorySettings({
                         )
                       }
                     >
-                      Move up
+                      <T>Move up</T>
                     </Button>
                   ) : null}
                   <Button
@@ -107,17 +114,20 @@ export function RepositorySettings({
                     disabled={disabled}
                     onClick={() => setDraft(repositories.filter((_, i) => i !== index))}
                   >
-                    Remove
+                    <T>Remove</T>
                   </Button>
                 </>
               )}
             </div>
             <Input
-              aria-label={`Repository ${index + 1} path on ${environmentLabel}`}
+              aria-label={gt("Repository {number} path on {environment}", {
+                number: index + 1,
+                environment: environmentLabel,
+              })}
               value={repository.rootPath}
               readOnly={repository.id !== undefined || index === 0}
               disabled={disabled}
-              placeholder="Absolute path on this environment"
+              placeholder={gt("Absolute path on this environment")}
               onChange={(event) => update(index, { rootPath: event.target.value })}
             />
           </div>
@@ -129,18 +139,18 @@ export function RepositorySettings({
             disabled={disabled || repositories.length >= 16}
             onClick={() => setDraft([...repositories, { name: "", rootPath: "" }])}
           >
-            Add repository
+            <T>Add repository</T>
           </Button>
           <Button
             size="sm"
             disabled={disabled || draft === null || !validRepositoryDraft(repositories)}
             onClick={() => void saveRepositories()}
           >
-            {saving ? "Saving…" : "Save repositories"}
+            {saving ? gt("Saving…") : gt("Save repositories")}
           </Button>
           {draft !== null ? (
             <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
-              Cancel
+              <T>Cancel</T>
             </Button>
           ) : null}
         </div>

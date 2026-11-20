@@ -5,6 +5,7 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import type { ProjectId, ThreadId } from "@t3tools/contracts";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { T, useGT, useMessages } from "gt-react";
 
 import { Button } from "~/components/ui/button";
 
@@ -29,10 +30,14 @@ export function PendingActionsList({
   readonly onOpenThread: (threadId: ThreadId) => void;
   readonly onOpenItem: (item: WorkItemRef, projectId: ProjectId) => void;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   if (pending.rows.length === 0 && pending.note === undefined) return null;
   return (
-    <div className="space-y-1" role="group" aria-label="Pending actions">
-      <p className="font-medium text-xs">Pending actions</p>
+    <div className="space-y-1" role="group" aria-label={gt("Pending actions")}>
+      <p className="font-medium text-xs">
+        <T>Pending actions</T>
+      </p>
       <ul className="space-y-1">
         {pending.rows.map((row) => {
           const destination = factoryPendingActionDestination(row, shownItem);
@@ -42,7 +47,11 @@ export function PendingActionsList({
               <p className="whitespace-pre-wrap break-words">{row.reason}</p>
               <p className="text-muted-foreground">{row.provenance}</p>
               <p className="text-muted-foreground">
-                {factoryPendingActionTarget(row, { project: projectName, thread: threadName })}
+                {factoryPendingActionTarget(
+                  row,
+                  { project: projectName, thread: threadName },
+                  messages,
+                )}
               </p>
               {destination.type === "thread" ? (
                 <Button
@@ -50,7 +59,7 @@ export function PendingActionsList({
                   variant="outline"
                   onClick={() => onOpenThread(destination.threadId)}
                 >
-                  Open thread to decide
+                  <T>Open thread to decide</T>
                 </Button>
               ) : destination.type === "item" ? (
                 <Button
@@ -58,7 +67,7 @@ export function PendingActionsList({
                   variant="outline"
                   onClick={() => onOpenItem(destination.item, row.projectId)}
                 >
-                  Open its Work item to decide
+                  <T>Open its Work item to decide</T>
                 </Button>
               ) : null}
             </li>

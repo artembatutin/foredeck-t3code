@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type EnvironmentId } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import { vcsEnvironment } from "../../state/vcs";
 import { useEnvironmentQuery } from "../../state/query";
 import { Button } from "../../components/ui/button";
@@ -15,6 +16,7 @@ export function RepositoryStatus({
   workspace: ReturnType<typeof useRepositoryWorkspace>;
   enabled: boolean;
 }) {
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   const query = useEnvironmentQuery(
     open && enabled && environmentId && workspace.isMultiRepository && workspace.repositoryTarget
@@ -28,18 +30,22 @@ export function RepositoryStatus({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button size="xs" variant="ghost" />}>
-        Repository status
+        <T>Repository status</T>
       </PopoverTrigger>
       <PopoverPopup>
         <div className="max-h-80 min-w-64 space-y-3 overflow-y-auto p-3">
           <div className="flex items-center justify-between gap-4">
-            <span className="text-sm font-medium">Checkout snapshot</span>
+            <span className="text-sm font-medium">
+              <T>Checkout snapshot</T>
+            </span>
             <Button size="xs" variant="ghost" disabled={query.isPending} onClick={query.refresh}>
-              Refresh
+              <T>Refresh</T>
             </Button>
           </div>
           {query.isPending ? (
-            <p className="text-xs text-muted-foreground">Reading repositories…</p>
+            <p className="text-xs text-muted-foreground">
+              <T>Reading repositories…</T>
+            </p>
           ) : null}
           {query.error ? (
             <p role="alert" className="text-xs text-destructive">
@@ -60,12 +66,19 @@ export function RepositoryStatus({
               </Button>
               {status ? (
                 <p className="text-xs text-muted-foreground">
-                  {status.branch ?? "Detached HEAD"} · {status.files} changed{" "}
-                  {status.files === 1 ? "file" : "files"} · +{status.insertions} −{status.deletions}
+                  {gt(
+                    "{branch} · {files, plural, one {{files} changed file} other {{files} changed files}} · +{insertions} −{deletions}",
+                    {
+                      branch: status.branch ?? gt("Detached HEAD"),
+                      files: status.files,
+                      insertions: status.insertions,
+                      deletions: status.deletions,
+                    },
+                  )}
                 </p>
               ) : (
                 <p role="status" className="text-xs text-destructive">
-                  {error}
+                  {error ?? gt("Repository status is unavailable.")}
                 </p>
               )}
             </div>

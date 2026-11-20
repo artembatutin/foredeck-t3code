@@ -290,14 +290,10 @@ const pullRequestOf = ({ pullRequest, pullRequestThread, threads }: FactoryDeliv
 };
 
 /**
- * A delivery as clients see it: its progress, threads and the summaries of its receipts, reviews
- * and newest stage attempts, never their logs or evidence paths. Receipts and reviews carry their
- * evidence numbers, and each attempt names the one it produced; reviews carry the bounded details
- * kept when they were accepted. The current plan round's plan is carried while one is recorded,
- * so a parent waiting at the plan gate shows the plan it waits on. `needsYou` is set only while it
- * waits at the plan gate or is blocked, and `capacityWait` only while an awaited effect is marked.
- * What a listing read beside it, its item's source, queue priority and pending actions, and what a
- * read of this one delivery found its roles running on, are carried when present.
+ * A delivery as clients see it: summaries of receipts, reviews and newest stage attempts, never
+ * logs or evidence paths. The current plan round's plan rides along for the plan gate. `needsYou`
+ * is set only at the plan gate or when blocked, `capacityWait` only while an awaited effect is
+ * marked.
  */
 export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDelivery => {
   const { state } = delivery;

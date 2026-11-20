@@ -18,10 +18,9 @@ import { RuntimeMode } from "../../providerPolicy.ts";
 import { WorkItemRef, WorkItemTitle, WorkStatus } from "../work-management/index.ts";
 
 /**
- * Factory contracts. Like Work's, nothing here imports `environment.ts`, `project.ts` or
- * `orchestrationV2.ts`: core contract modules import fd entries (as `environment.ts` imports
- * Work's), so a reverse import can close an ESM cycle that fails at module load.
- * `imports.test.ts` locks that. Factory reaches Work only through its entry; Work never imports
+ * Nothing here imports `environment.ts`, `project.ts` or `orchestrationV2.ts`: core contract
+ * modules import fd entries, so a reverse import can close an ESM cycle that fails at load
+ * (`imports.test.ts` locks it). Factory reaches Work only through its entry; Work never imports
  * Factory.
  */
 
@@ -286,11 +285,10 @@ const FactoryReviewedPromptOverride = Schema.Union([
 ]);
 
 /**
- * What an owner reviewed for one delivery, stored on its review receipt while it queues and on the
- * delivery from its start: the delivery runs on these, never on the project's settings, which it
- * cannot widen. Every field is required, so a partial review cannot start anything. A role that
- * defaulted holds what it resolved to. `verifyTimeoutMinutes` is the per-command timeout, and the
- * count limits are all a review approves: no aggregate time budget exists.
+ * What an owner reviewed for one delivery: it runs on these, never on project settings, which it
+ * cannot widen. Every field is required, so a partial review cannot start anything; a defaulted
+ * role holds what it resolved to. `verifyTimeoutMinutes` is per command; no aggregate budget
+ * exists.
  */
 export const FactoryReviewedExecution = Schema.Struct({
   receiptId: FactorySlug,
@@ -471,12 +469,10 @@ const literalsOr = <const L extends ReadonlyArray<string>>(literals: L, fallback
 };
 
 /**
- * A server→client list a newer server may send entries of that this build cannot read: each
- * entry is decoded and encoded on its own, and one that fails is left out. Plain values on the
- * wire, unlike `ForwardCompatibleArray`: an RPC result, or a list holding the delivery, first
- * checks the raw value against its schema's encoded form, which keeps each entry's checks but not
- * that array's fallback, so one unreadable receipt, review or attempt would fail the whole
- * delivery or response.
+ * A server→client list whose entries a newer server may send unreadable: each is decoded alone and
+ * a failing one left out. Unlike `ForwardCompatibleArray` it carries plain values, since an RPC
+ * result first checks the raw value against the encoded schema, which would drop that array's
+ * fallback and fail the whole response on one bad entry.
  */
 const ForwardCompatibleList = <A, I>(entry: Schema.Codec<A, I>) => {
   const decodeEntry = Schema.decodeUnknownOption(entry);
@@ -580,13 +576,10 @@ export const FactoryDeliverySource = Schema.Struct({
 export type FactoryDeliverySource = typeof FactoryDeliverySource.Type;
 
 /**
- * What one role of a delivery runs on. `selection` is what it actually asks for: what its latest
- * turn asked, escalation and a fix-commit turn's medium included, or with no turn yet what its launch
- * would ask. `binding` says where that starts from: `reviewed` when its owner's review binds it, with
- * the bound value in `reviewed`, which `selection` can differ from, or `read_now` for a delivery
- * without a review, which reads its thread's selection or the project's settings as each step runs.
- * `acknowledged` is only what a provider itself reported for the role's thread, so it is absent,
- * never a copy of the request, when none did.
+ * What one role runs on. `selection` is what it actually asks for: its latest turn's, escalation
+ * included, or its launch's. `binding` is `reviewed` when the owner's review binds it (value in
+ * `reviewed`, which `selection` can differ from), else `read_now`. `acknowledged` is only what a
+ * provider reported, never a copy of the request.
  */
 export const FactoryRoleExecution = Schema.Struct({
   role: literalsOr(["planner", "author", "reviewer", "unknown"], "unknown"),
@@ -604,11 +597,9 @@ export const FactoryDeliveryExecution = Schema.Struct({
 export type FactoryDeliveryExecution = typeof FactoryDeliveryExecution.Type;
 
 /**
- * A delivery as clients see it; receipts, reviews and stage attempts are summaries, never logs.
- * From a newer server, a status, stage name, stage kind or attempt outcome this build does not
- * know decodes as `unknown` (show it read-only, offer no controls), unknown fields are dropped,
- * and a receipt, review summary or attempt this build cannot read is left out instead of failing
- * the snapshot.
+ * A delivery as clients see it. From a newer server, an unknown status, stage name, stage kind or
+ * attempt outcome decodes as `unknown` (show it read-only, offer no controls), unknown fields are
+ * dropped, and an unreadable receipt, review summary or attempt is left out, not fatal.
  */
 /** At most this many pending actions cross the wire for one delivery; the rest are counted. */
 export const FACTORY_PENDING_ACTIONS_MAX = 10;
@@ -838,12 +829,10 @@ export const FactoryDeliveryRefInput = Schema.Struct({ deliveryId: FactoryDelive
 export type FactoryDeliveryRefInput = typeof FactoryDeliveryRefInput.Type;
 
 /**
- * The owner's edit of the plan a delivery waits on at the plan gate: the whole plan as it should
- * stand, encoded as `FactoryPlan` encodes it. It may change the tasks' titles, summaries,
- * acceptance criteria and test plans, reorder the tasks and leave some out; ids, kinds, likely
- * paths, risk and the note stay the planner's. The wire takes any value here: the server judges
- * it with the planner's plan validator and the edit rules, so a plan that breaks them, malformed
- * or not, is refused as `invalid_request` rather than failing the request's decoding.
+ * The owner's edit of the gated plan, as `FactoryPlan` encodes it. Only titles, summaries,
+ * criteria, test plans, order and which tasks stay may change. The wire takes any value: the server
+ * judges it with the plan validator and edit rules, so a broken plan is refused as
+ * `invalid_request` instead of failing the request's decoding.
  */
 export const FactoryPlanUpdateInput = Schema.Struct({
   deliveryId: FactoryDeliveryId,
@@ -888,13 +877,10 @@ export const FactoryDeliveryList = Schema.Struct({
 export type FactoryDeliveryList = typeof FactoryDeliveryList.Type;
 
 /**
- * A part of a plan a refused plan edit or approval names: a task of the plan by its id, with the
- * field of it in the terms clients' plan drafts use (`title`, `summary`, `acceptance`,
- * `acceptance.<n>` for criterion n from 1, `acceptance.<n>.testPlan` for its missing test plan
- * entry, `testPlan`, and `testPlan.<i>.criterion`, `.check` or `.paths` for the entry at index i
- * from 0), or without one for the task as a whole. It carries no text: a client says what is
- * wrong in its own words, beside the error's fixed message, and treats a field it does not know
- * as the whole task.
+ * A plan part a refused edit names: a task, with a field in draft terms (`title`, `summary`,
+ * `acceptance`, `acceptance.<n>` from 1, `acceptance.<n>.testPlan`, `testPlan`,
+ * `testPlan.<i>.criterion|check|paths` from 0) or none for the whole task. No text: clients word it
+ * themselves and treat an unknown field as the whole task.
  */
 export const FactoryPlanField = Schema.Struct({
   taskId: FactoryTaskId,
@@ -913,14 +899,10 @@ const FACTORY_ERROR_REASONS = [
 ] as const;
 
 /**
- * `invalid_request`: the request is not one Factory takes, such as a plan edit that changes what
- * the owner may not change. `not_configured`: the project's Factory settings lack what the request
- * needs (a verify command). `conflict`: the item already has a delivery that is not done or
- * cancelled. `refused`: the delivery's status, or the project's checkout, does not allow the
- * request now.
- * `unsupported_source`: the item's Work source cannot hold what the request needs (a parent's
- * children, which only a Markdown source can). `unavailable`: storage or the server failed, or a
- * reason this build does not know (a newer server's reasons decode here rather than failing).
+ * `invalid_request`: not one Factory takes. `not_configured`: settings lack what it needs.
+ * `conflict`: the item has an unfinished delivery. `refused`: status or checkout disallows it now.
+ * `unsupported_source`: the source cannot hold it (a parent's children need Markdown).
+ * `unavailable`: storage or server failed, or a newer server's unknown reason.
  */
 export const FactoryErrorReason = literalsOr(FACTORY_ERROR_REASONS, "unavailable");
 export type FactoryErrorReason = typeof FactoryErrorReason.Type;

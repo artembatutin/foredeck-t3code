@@ -36,11 +36,9 @@ import {
 } from "./testkit/followThrough.ts";
 
 /**
- * Follow-through on the server's real stack: a delivery's open pull request merged or closed, as
- * core's sync stores it on the thread the pull request is linked to. Factory's reactor tails the
- * events core commits, the worker closes a merge out through Work's Markdown source and the
- * isolated project's Git, and a close cancels the delivery with one Work comment. Nothing polls or
- * sleeps: each step drains.
+ * Follow-through on the server's real stack: an open pull request merged or closed, as core's sync
+ * stores it on the linked thread. The worker closes a merge out through Work's Markdown source and
+ * Git, and a close cancels the delivery with one Work comment. Nothing polls or sleeps.
  */
 
 const service = Factory.FactoryService.FactoryService;

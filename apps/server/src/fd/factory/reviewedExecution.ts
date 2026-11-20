@@ -106,11 +106,10 @@ export const isFactoryReviewedExecutionRefusedError = Schema.is(
 );
 
 /**
- * A fresh review's allowances could not replace a delivery's: nothing changed. `not_reviewed`: the
- * delivery was started without a review. `ended`: it is done or cancelled. `same_receipt`: another
- * allowance needs a receipt of its own. `reused_receipt`: an earlier review of it stood under this
- * receipt. `stale_version`: a later review already stands. `lower_allowance`: an amendment only
- * raises what was approved.
+ * A fresh review's allowances could not replace a delivery's; nothing changed. `not_reviewed`: no
+ * review started it. `ended`: done or cancelled. `same_receipt`: another allowance needs its own
+ * receipt. `reused_receipt`: an earlier review stood under it. `stale_version`: a later review
+ * stands. `lower_allowance`: an amendment only raises what was approved.
  */
 export class FactoryReviewedAmendmentRefusedError extends Schema.TaggedError<FactoryReviewedAmendmentRefusedError>()(
   "FactoryReviewedAmendmentRefusedError",
@@ -145,11 +144,10 @@ export class FactoryReviewedAmendmentRefusedError extends Schema.TaggedError<Fac
 }
 
 /**
- * A fresh review could not rebind a delivery: nothing changed. `not_reviewed`: it was started without
- * a review. `ended`: it is done or cancelled. `not_at_rest`: it has work under way, or ran on since
- * the review was confirmed. `project`: the
- * review names another project or checkout. `reused_receipt`: an earlier review of it stood under this
- * receipt. `stale_version`: a later review already stands.
+ * A fresh review could not rebind a delivery; nothing changed. `not_reviewed`: no review started
+ * it. `ended`: done or cancelled. `not_at_rest`: work is under way, or it ran on since the review
+ * was confirmed. `project`: the review names another project or checkout. `reused_receipt`: an
+ * earlier review stood under this receipt. `stale_version`: a later review already stands.
  */
 export class FactoryReviewedRebindRefusedError extends Schema.TaggedError<FactoryReviewedRebindRefusedError>()(
   "FactoryReviewedRebindRefusedError",

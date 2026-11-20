@@ -8,7 +8,8 @@ import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkThreadMode } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
-import { type ComponentType, useEffect, useMemo, useState } from "react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { type ComponentType, useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import {
@@ -30,9 +31,21 @@ import { workCommandError } from "./shared";
 import { useWorkWritable, workCommands } from "./state";
 
 const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string; help: string }> = [
-  { value: "scope", label: "Scope", help: "Investigate and reply with a plan; no file changes." },
-  { value: "plan", label: "Plan", help: "Write a plan, then stop and ask." },
-  { value: "implement", label: "Implement", help: "Do the work and open one pull request." },
+  {
+    value: "scope",
+    label: msg("Scope", { $context: "thread mode that investigates without changing files" }),
+    help: msg("Investigate and reply with a plan; no file changes."),
+  },
+  {
+    value: "plan",
+    label: msg("Plan", { $context: "thread mode that writes a plan and stops" }),
+    help: msg("Write a plan, then stop and ask."),
+  },
+  {
+    value: "implement",
+    label: msg("Implement", { $context: "thread mode that does the work" }),
+    help: msg("Do the work and open one pull request."),
+  },
 ];
 
 export interface StartWorkThreadTarget {
@@ -65,6 +78,8 @@ export function StartWorkThreadDialog({
   action?: StartWorkThreadAction | undefined;
   onOpenChange: (open: boolean) => void;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const projects = useProjects();
   const serverConfigs = useServerConfigs();
@@ -82,29 +97,31 @@ export function StartWorkThreadDialog({
             candidate.environmentId === target.environmentId && candidate.id === target.projectId,
         );
   const sharedCheckouts = usesSharedCheckouts(project);
-  const defaultWorkspace = useMemo(() => {
-    const settings =
-      target === null ? undefined : serverConfigs.get(target.environmentId)?.settings;
-    if (settings === undefined || project === undefined) return "root" as const;
-    return defaultWorkWorkspace({
-      defaultThreadEnvMode: resolveProjectSettings(settings, project.id, project).settings
-        .defaultThreadEnvMode,
-      sharedCheckouts,
-    });
-  }, [project, serverConfigs, sharedCheckouts, target]);
+  const settings = target === null ? undefined : serverConfigs.get(target.environmentId)?.settings;
+  const defaultWorkspace =
+    settings === undefined || project === undefined
+      ? ("root" as const)
+      : defaultWorkWorkspace({
+          defaultThreadEnvMode: resolveProjectSettings(settings, project.id, project).settings
+            .defaultThreadEnvMode,
+          sharedCheckouts,
+        });
   const [mode, setMode] = useState<WorkThreadMode>("implement");
   const [workspace, setWorkspace] = useState<"root" | "worktree">(defaultWorkspace);
   const [prompt, setPrompt] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (target === null) return;
-    setMode("implement");
-    setWorkspace(defaultWorkspace);
-    setPrompt("");
-    setError(null);
-  }, [defaultWorkspace, target]);
+  const [formFor, setFormFor] = useState({ target, defaultWorkspace });
+  if (formFor.target !== target || formFor.defaultWorkspace !== defaultWorkspace) {
+    setFormFor({ target, defaultWorkspace });
+    if (target !== null) {
+      setMode("implement");
+      setWorkspace(defaultWorkspace);
+      setPrompt("");
+      setError(null);
+    }
+  }
 
   const openThread = (threadId: ThreadId) => {
     if (target === null) return;
@@ -153,14 +170,18 @@ export function StartWorkThreadDialog({
     >
       <DialogPopup className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Start a thread from {target?.item.key}</DialogTitle>
+          <DialogTitle>
+            <T>
+              Start a thread from <Var>{target?.item.key}</Var>
+            </T>
+          </DialogTitle>
           <DialogDescription>{target?.item.title}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-4">
             <div className="space-y-1.5">
               <ToggleGroup
-                aria-label="Thread mode"
+                aria-label={gt("Thread mode")}
                 className="w-full *:flex-1"
                 value={[mode]}
                 onValueChange={(next) => {
@@ -170,48 +191,52 @@ export function StartWorkThreadDialog({
               >
                 {MODES.map((entry) => (
                   <Toggle key={entry.value} value={entry.value}>
-                    {entry.label}
+                    {messages(entry.label)}
                   </Toggle>
                 ))}
               </ToggleGroup>
-              <p className="text-muted-foreground text-xs">{help}</p>
+              <p className="text-muted-foreground text-xs">
+                {help === undefined ? null : messages(help)}
+              </p>
             </div>
             <div className="space-y-1.5">
               <ToggleGroup
-                aria-label="Workspace"
+                aria-label={gt("Workspace", { $context: "where the new thread works" })}
                 className="w-full *:flex-1"
                 value={[workspace]}
                 onValueChange={(next) => {
                   if (next[0] === "root" || next[0] === "worktree") setWorkspace(next[0]);
                 }}
               >
-                <Toggle value="root">Project checkout</Toggle>
+                <Toggle value="root">
+                  <T>Project checkout</T>
+                </Toggle>
                 <Toggle value="worktree" disabled={sharedCheckouts}>
-                  New worktree
+                  <T>New worktree</T>
                 </Toggle>
               </ToggleGroup>
               <p className="truncate text-muted-foreground text-xs">
                 {workspace === "worktree" && target !== null
-                  ? `Branch ${workBranchPreview(target.item)}`
+                  ? gt("Branch {branch}", { branch: workBranchPreview(target.item) })
                   : sharedCheckouts
-                    ? "This project's repositories use their shared checkouts."
-                    : "Works in the project's main checkout."}
+                    ? gt("This project's repositories use their shared checkouts.")
+                    : gt("Works in the project's main checkout.")}
               </p>
             </div>
             <Textarea
-              aria-label="Extra instructions"
-              placeholder="Extra instructions (optional)"
+              aria-label={gt("Extra instructions")}
+              placeholder={gt("Extra instructions (optional)")}
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
             />
             {target?.openThreadId ? (
               <p className="text-muted-foreground text-xs">
-                A thread for this item is still open. Continue it, or start another attempt.
+                <T>A thread for this item is still open. Continue it, or start another attempt.</T>
               </p>
             ) : null}
             {!permitted ? (
               <p className="text-muted-foreground text-xs">
-                This connection cannot start threads on this environment right now.
+                <T>This connection cannot start threads on this environment right now.</T>
               </p>
             ) : null}
             {error ? <p className="text-destructive text-xs">{error}</p> : null}
@@ -224,7 +249,7 @@ export function StartWorkThreadDialog({
             disabled={pending}
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            <T>Cancel</T>
           </Button>
           {Action && target !== null ? (
             <Action
@@ -243,15 +268,15 @@ export function StartWorkThreadDialog({
                 disabled={pending || !permitted}
                 onClick={() => void submit(true)}
               >
-                Start another
+                <T>Start another</T>
               </Button>
               <Button size="sm" disabled={pending} onClick={() => openThread(target.openThreadId!)}>
-                Continue
+                <T context="continue the open thread">Continue</T>
               </Button>
             </>
           ) : (
             <Button size="sm" disabled={pending || !permitted} onClick={() => void submit(false)}>
-              {pending ? "Starting..." : "Start thread"}
+              {pending ? gt("Starting...") : gt("Start thread")}
             </Button>
           )}
         </DialogFooter>

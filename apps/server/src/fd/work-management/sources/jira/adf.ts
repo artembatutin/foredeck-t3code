@@ -1,12 +1,8 @@
 /**
- * Atlassian Document Format to Markdown and back, for the subset Work edits: paragraphs,
- * headings, bullet, ordered and task lists (nested by indentation), code blocks, quotes, rules,
- * hard breaks, inline cards (as `<url>`) and the strong, em, code, strike and link marks.
- *
- * A body is exact only when writing its Markdown back yields the same document: `adfToMarkdown`
- * parses its own output and compares. Anything else (tables, media, mentions, colors, ...) marks
- * the body lossy, so Work never writes such a body back. Content without a text form becomes a
- * visible placeholder.
+ * Atlassian Document Format to Markdown and back, for the subset Work edits. A body is exact only
+ * when its Markdown writes back to the same document (`adfToMarkdown` round-trips to check);
+ * anything else (tables, media, mentions, colors, ...) marks it lossy, so Work never writes it
+ * back. Content without a text form becomes a visible placeholder.
  */
 
 export interface AdfMark {
@@ -42,9 +38,6 @@ const orderOf = (list: AdfNode): number => {
   const order = list.attrs?.order;
   return typeof order === "number" && Number.isInteger(order) && order >= 0 ? order : 1;
 };
-
-// ---------------------------------------------------------------------------------------------
-// ADF -> Markdown
 
 /** Marks open in this order, so a link wraps emphasis and code is always innermost. */
 const MARK_ORDER = ["link", "strong", "em", "strike"];
@@ -220,9 +213,6 @@ export const adfToMarkdown = (document: unknown): AdfMarkdown => {
   if (!lossy && !sameDocument(document, markdownToAdf(markdown))) lossy = true;
   return { markdown, lossy };
 };
-
-// ---------------------------------------------------------------------------------------------
-// Markdown -> ADF
 
 const text = (value: string, marks: ReadonlyArray<AdfMark>): AdfNode =>
   marks.length === 0 ? { type: "text", text: value } : { type: "text", text: value, marks };
@@ -602,9 +592,6 @@ export const markdownToAdf = (markdown: string): AdfNode => {
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   return { type: "doc", version: 1, content: parseBlocks(lines, "doc") };
 };
-
-// ---------------------------------------------------------------------------------------------
-// Comparison
 
 const KNOWN_MARKS = new Set(["strong", "em", "code", "strike", "link"]);
 

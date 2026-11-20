@@ -6,6 +6,7 @@ import {
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { workItemRefString } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
+import { T, useGT, useMessages } from "gt-react";
 import { ListChecksIcon, PlusIcon } from "lucide-react";
 
 import { ThreadDetailsControl } from "../../components/chat/ThreadDetailsControl";
@@ -38,6 +39,8 @@ function LinkedWorkRows({
   environmentId: EnvironmentId;
   threadId: ThreadId;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const query = useEnvironmentQuery(workEnvironment.links({ environmentId, input: { threadId } }));
   const setLink = useAtomCommand(workCommands.setLink);
@@ -54,14 +57,14 @@ function LinkedWorkRows({
   return (
     <ThreadDetailsSection
       headingId={`thread-work-${threadId}`}
-      title="Work"
+      title={gt("Work", { $context: "thread details section listing linked work items" })}
       actions={
         canWrite ? (
           <ThreadDetailsControl
             panel={false}
             size="icon-xs"
             variant="ghost"
-            aria-label="Link work item"
+            aria-label={gt("Link work item")}
             onClick={() => openLinkWorkItemDialog(scopeThreadRef(environmentId, threadId))}
           >
             <PlusIcon />
@@ -70,7 +73,9 @@ function LinkedWorkRows({
       }
     >
       {links.length === 0 ? (
-        <p className="px-2 text-muted-foreground text-xs">No linked work items.</p>
+        <p className="px-2 text-muted-foreground text-xs">
+          <T>No linked work items.</T>
+        </p>
       ) : (
         <ul className="m-0 list-none p-0">
           {links.map((link) => {
@@ -92,8 +97,8 @@ function LinkedWorkRows({
                   <span className="min-w-0 truncate">{link.snapshot.title}</span>
                   <span className="ml-auto shrink-0 text-muted-foreground text-xs">
                     {projectId === undefined && sourcesRead
-                      ? "Project unavailable"
-                      : STATUS_LABELS[link.snapshot.status]}
+                      ? gt("Project unavailable")
+                      : messages(STATUS_LABELS[link.snapshot.status])}
                   </span>
                 </ThreadDetailsControl>
                 {canWrite ? (
@@ -109,7 +114,7 @@ function LinkedWorkRows({
                       })
                     }
                   >
-                    Unlink
+                    <T>Unlink</T>
                   </ThreadDetailsControl>
                 ) : null}
               </li>

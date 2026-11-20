@@ -728,7 +728,11 @@ export function useComposerSend(input: ComposerSendInput) {
     if (multipleModelSelections !== null && input.multiRepository === true) {
       setThreadError(
         activeThread.id,
-        "Multiple-model launches require worktrees. Select one model for a multi-repository conversation.",
+        m(
+          msg(
+            "Multiple-model launches require worktrees. Select one model for a multi-repository conversation.",
+          ),
+        ),
       );
       return;
     }

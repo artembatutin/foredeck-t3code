@@ -1,3 +1,4 @@
+import { isValidElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
 import { beginWorkDraft, settleWorkDraft } from "@t3tools/client-runtime/fd/work-management";
@@ -8,6 +9,22 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 
 // Only the conflict panel is rendered; the detail view's other dependencies stay out of reach.
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const resolve = (text: string, values: Record<string, unknown> = {}) => {
+    const options = gt.decodeOptions(text);
+    const source = typeof options?.$_source === "string" ? options.$_source : text;
+    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
+  };
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    ...gt,
+    useGT: () => resolve,
+    useMessages: () => resolve,
+    T: passthrough,
+    Var: passthrough,
+  };
+});
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
 }));
@@ -38,9 +55,11 @@ const ref = {
 };
 const summary = (revision: string) =>
   ({ ref, key: "fd-7k3qa2", title: "Ship", revision }) as unknown as WorkItemSummary;
+const labelOf = (children: unknown) =>
+  isValidElement<{ children?: unknown }>(children) ? children.props.children : children;
 const reapplyButton = (view: ReactTestRenderer) =>
   view.root.findAll(
-    (node) => node.type === "button" && node.props.children === "Reapply my edit",
+    (node) => node.type === "button" && labelOf(node.props.children) === "Reapply my edit",
   )[0]!;
 
 it("offers Reapply once a newer version shows, even one past the version the conflict named", async () => {

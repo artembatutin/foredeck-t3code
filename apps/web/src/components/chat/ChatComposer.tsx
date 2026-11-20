@@ -976,12 +976,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     threadMode: runtimeMode,
   });
   const providerSendBlockReason =
-    repositoryExecutionBlockReason({
-      isMultiRepository: multiRepository === true,
-      serverProtocolVersion: repositoryProtocol,
-      provider: selectedProviderEntry?.snapshot,
-      runtimeMode,
-    }) ??
+    repositoryExecutionBlockReason(
+      {
+        isMultiRepository: multiRepository === true,
+        serverProtocolVersion: repositoryProtocol,
+        provider: selectedProviderEntry?.snapshot,
+        runtimeMode,
+      },
+      m,
+    ) ??
     getAntigravitySendBlockReason(selectedProviderEntry?.snapshot, selectedModel, m) ??
     runtimeModeHostRefusal?.summary ??
     null;

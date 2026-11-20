@@ -10,6 +10,9 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AssistantOverview, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { msg } from "gt-react";
+
+import { m, type MessageResolver } from "~/i18n/messages";
 
 type Assignment = AssistantOverview["assignments"][number];
 type Idea = AssistantOverview["ideas"][number];
@@ -64,40 +67,47 @@ const DELIVERING = new Set([
  * The stage an idea's row shows, so a list tells discussion, captured work and active delivery
  * apart without opening each. A capture is only a Work item: it never reads as work under way.
  */
-export function ideaStage(idea: Idea, assignment: Assignment | undefined): IdeaStage {
+export function ideaStage(
+  idea: Idea,
+  assignment: Assignment | undefined,
+  resolve: MessageResolver = m,
+): IdeaStage {
   if (assignment !== undefined && DELIVERING.has(assignment.state)) {
     return {
       stage: "delivery",
-      label: "In delivery",
-      detail: "A worker was started for this idea. Its progress is under Assignments.",
+      label: resolve(msg("In delivery", { $context: "idea stage" })),
+      detail: resolve(
+        msg("A worker was started for this idea. Its progress is under Assignments."),
+      ),
     };
   }
   const state = idea.capture?.state;
   if (state === undefined) {
     return {
       stage: "discussion",
-      label: "Discussion",
-      detail:
-        "Not captured in Work, and no worker has started. Keep shaping it with the assistant.",
+      label: resolve(msg("Discussion", { $context: "idea stage" })),
+      detail: resolve(
+        msg("Not captured in Work, and no worker has started. Keep shaping it with the assistant."),
+      ),
     };
   }
   if (state === "captured") {
     return {
       stage: "captured",
-      label: "Captured",
-      detail: "Capturing started no worker. Review it to start one.",
+      label: resolve(msg("Captured", { $context: "idea stage" })),
+      detail: resolve(msg("Capturing started no worker. Review it to start one.")),
     };
   }
   return state === "pending"
     ? {
         stage: "capturing",
-        label: "Capturing",
-        detail: "Capturing starts no worker.",
+        label: resolve(msg("Capturing", { $context: "idea stage" })),
+        detail: resolve(msg("Capturing starts no worker.")),
       }
     : {
         stage: "unconfirmed",
-        label: "Capture unconfirmed",
-        detail: "No worker has started.",
+        label: resolve(msg("Capture unconfirmed", { $context: "idea stage" })),
+        detail: resolve(msg("No worker has started.")),
       };
 }
 
@@ -122,11 +132,9 @@ const ordinaryAccepts = (action: AssignmentAction, state: string) =>
           ].includes(state);
 
 /**
- * The server's table for a Factory assignment (`FactoryExecutor.control`). Stop and cancel before a
- * delivery runs are saved as intents. Past that, Factory only stops a running delivery and only
- * resumes one that is stopping, stopped or blocked, and a root stopped before its first start
- * resumes through the queue. Retry needs a root that ended, which a never-claimed assignment lacks,
- * and no review.
+ * The server's table for a Factory assignment (`FactoryExecutor.control`). Before a delivery runs,
+ * stop and cancel are saved as intents; after, only a running delivery stops and only a stopping,
+ * stopped or blocked one resumes. Retry needs an ended root and no review.
  */
 const factoryAccepts = (action: AssignmentAction, { state, factory, reviewed }: Assignment) => {
   const status = factory?.status ?? null;
@@ -192,8 +200,8 @@ export const portfolioRowTitle = (
   fallback: string,
 ) => row.title?.trim() || row.goal || fallback;
 
-const counted = (count: number, one: string, many: string) =>
-  count === 0 ? [] : [`${count} automatic ${count === 1 ? one : many}.`];
+const counted = (count: number, text: string, resolve: MessageResolver) =>
+  count === 0 ? [] : [resolve(text, { count })];
 
 /** A Factory assignment's row, beyond what every assignment shows. */
 export interface FactoryAssignmentRow {
@@ -224,6 +232,7 @@ export interface FactoryAssignmentRow {
 export function factoryAssignmentRow(
   item: Assignment,
   environmentId: EnvironmentId,
+  resolve: MessageResolver = m,
 ): FactoryAssignmentRow | null {
   if (item.executor !== "factory") return null;
   const { factory, workItem } = item;
@@ -236,26 +245,32 @@ export function factoryAssignmentRow(
   const waiting = factory?.automaticWaits.waiting ?? 0;
   const blocked = factory?.automaticWaits.blocked ?? 0;
   return {
-    pendingActions: factoryPendingActions(factory?.pendingActions),
+    pendingActions: factoryPendingActions(factory?.pendingActions, resolve),
     nextAction:
       status === null
         ? null
-        : factoryNextAction({
-            status,
-            needsYou: factory?.needsYou,
-            pullRequest:
-              factory?.pullRequestUrl === null || factory?.pullRequestUrl === undefined
-                ? undefined
-                : factory.pullRequestOutcome === undefined
-                  ? {}
-                  : { outcome: factory.pullRequestOutcome },
-            proceeding: factory?.proceeding,
-          }),
-    facts: factoryItemFacts({
-      source: item.source,
-      queuePriority: item.priority,
-      delivery: status === null ? null : { status, stage },
-    }),
+        : factoryNextAction(
+            {
+              status,
+              needsYou: factory?.needsYou,
+              pullRequest:
+                factory?.pullRequestUrl === null || factory?.pullRequestUrl === undefined
+                  ? undefined
+                  : factory.pullRequestOutcome === undefined
+                    ? {}
+                    : { outcome: factory.pullRequestOutcome },
+              proceeding: factory?.proceeding,
+            },
+            resolve,
+          ),
+    facts: factoryItemFacts(
+      {
+        source: item.source,
+        queuePriority: item.priority,
+        delivery: status === null ? null : { status, stage },
+      },
+      resolve,
+    ),
     reasons: [
       // A mirrored note quotes the delivery's reason and adds what to do about it.
       ...(needsYou === "" || notice.includes(needsYou) ? [] : [needsYou]),
@@ -265,18 +280,24 @@ export function factoryAssignmentRow(
       ...(item.state === "queued" || factory?.capacityWait ? [FACTORY_CAPACITY_WAIT_NOTE] : []),
       ...counted(
         waiting,
-        "follow-up is waiting for a project assistant slot",
-        "follow-ups are waiting for a project assistant slot",
+        msg(
+          "{count, plural, one {{count} automatic follow-up is waiting for a project assistant slot.} other {{count} automatic follow-ups are waiting for a project assistant slot.}}",
+        ),
+        resolve,
       ),
       ...counted(
         blocked,
-        "follow-up is blocked until what was authorized is restored",
-        "follow-ups are blocked until what was authorized is restored",
+        msg(
+          "{count, plural, one {{count} automatic follow-up is blocked until what was authorized is restored.} other {{count} automatic follow-ups are blocked until what was authorized is restored.}}",
+        ),
+        resolve,
       ),
       ...counted(
         factory?.endedDispositions ?? 0,
-        "follow-up was not done, because the delivery had ended or the server restarted",
-        "follow-ups were not done, because the delivery had ended or the server restarted",
+        msg(
+          "{count, plural, one {{count} automatic follow-up was not done, because the delivery had ended or the server restarted.} other {{count} automatic follow-ups were not done, because the delivery had ended or the server restarted.}}",
+        ),
+        resolve,
       ),
     ],
     notices,
@@ -293,30 +314,43 @@ export function factoryAssignmentRow(
 export function ideaFacts(
   idea: Idea,
   assignment: Assignment | undefined,
+  resolve: MessageResolver = m,
 ): ReadonlyArray<FactoryItemFact> | null {
   if (idea.capture === undefined) return null;
   const { factory } = assignment ?? {};
-  return factoryItemFacts({
-    source: idea.source,
-    queuePriority: idea.priority,
-    delivery:
-      factory === undefined || factory.status === null
-        ? null
-        : { status: factory.status, stage: factory.stage },
-  });
+  return factoryItemFacts(
+    {
+      source: idea.source,
+      queuePriority: idea.priority,
+      delivery:
+        factory === undefined || factory.status === null
+          ? null
+          : { status: factory.status, stage: factory.stage },
+    },
+    resolve,
+  );
 }
 
 /** What an idea's row says of its Work capture, and where its item opens. */
-export function ideaCaptureRow(idea: Idea, environmentId: EnvironmentId) {
+export function ideaCaptureRow(
+  idea: Idea,
+  environmentId: EnvironmentId,
+  resolve: MessageResolver = m,
+) {
   const { capture } = idea;
   if (capture === undefined) return null;
   const { item, state } = capture;
+  const key = item?.key ?? item?.itemId;
   const text =
     state === "captured"
-      ? `Captured as ${item?.key ?? item?.itemId ?? "a Work item"}.`
+      ? key === undefined
+        ? resolve(msg("Captured as a Work item."))
+        : resolve(msg("Captured as {key}.", { key }))
       : state === "pending"
-        ? "Being captured as a Work item."
-        : "Whether this was captured could not be confirmed. Ask the assistant to check.";
+        ? resolve(msg("Being captured as a Work item."))
+        : resolve(
+            msg("Whether this was captured could not be confirmed. Ask the assistant to check."),
+          );
   return {
     text,
     work:

@@ -43,11 +43,10 @@ export const mechanicalEffort = (input: {
 };
 
 /**
- * The model selection for one turn (port of Looper's escalation). Turns of a high-risk task and
- * turns of a second or later round raise the model's effort option to `highRiskEffort` when its
- * option descriptors offer that value. The selection is returned unchanged otherwise, and when
- * it already asks for that value or a higher one: descriptors list effort values from lowest to
- * highest, so escalation never lowers an effort the owner chose.
+ * Looper's escalation: a high-risk task's turns and any later round raise effort to
+ * `highRiskEffort` when the model's descriptors offer it. Descriptors list effort from lowest to
+ * highest, so a selection at or above it is returned unchanged and escalation never lowers an
+ * effort the owner chose.
  */
 export const escalateEffort = (input: {
   readonly selection: ModelSelection;

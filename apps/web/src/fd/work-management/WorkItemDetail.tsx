@@ -35,7 +35,8 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { ExternalLinkIcon, LinkIcon, MessageSquarePlusIcon, PlayIcon, XIcon } from "lucide-react";
-import { type ComponentType, useCallback, useMemo, useState } from "react";
+import { T, useGT, useMessages, Var } from "gt-react";
+import { type ComponentType, useState } from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -66,7 +67,11 @@ import {
   type StartWorkThreadTarget,
 } from "./StartWorkThreadDialog";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
-import { WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
+import {
+  PRIORITY_SUMMARIES,
+  WorkItemFieldControls,
+  WorkRelationshipEditor,
+} from "./WorkItemFields";
 
 /**
  * A section another feature adds to the item detail, beside its linked threads. The route passes
@@ -97,6 +102,7 @@ export function WorkItemDetail({
   startAction?: StartWorkThreadAction | undefined;
   onClose: () => void;
 }) {
+  const gt = useGT();
   const query = useEnvironmentQuery(
     workEnvironment.detail({ environmentId, input: { ref: itemRef } }),
   );
@@ -104,22 +110,19 @@ export function WorkItemDetail({
   const refreshQuery = query.refresh;
   // Explicit refresh drops the server's cached copy of this source; the refresh subscription
   // then reads again.
-  const fullRefresh = useCallback(
-    () =>
-      void refreshWork({
-        requestServerRefresh: () =>
-          requestRefresh({ environmentId, input: { sourceId: itemRef.sourceId } }),
-        refreshQueries: refreshQuery,
-      }),
-    [environmentId, itemRef.sourceId, refreshQuery, requestRefresh],
-  );
+  const fullRefresh = () =>
+    void refreshWork({
+      requestServerRefresh: () =>
+        requestRefresh({ environmentId, input: { sourceId: itemRef.sourceId } }),
+      refreshQueries: refreshQuery,
+    });
   const item = query.data;
   if (item === null) {
     return (
       <aside className="flex min-h-0 flex-col gap-3 p-4">
         <div className="flex items-center justify-between">
           {query.error ? <p className="text-destructive text-sm">{query.error}</p> : <Spinner />}
-          <Button size="icon-sm" variant="ghost" aria-label="Close item" onClick={onClose}>
+          <Button size="icon-sm" variant="ghost" aria-label={gt("Close item")} onClick={onClose}>
             <XIcon />
           </Button>
         </div>
@@ -162,6 +165,8 @@ function LoadedWorkItem({
   onFullRefresh: () => void;
   onClose: () => void;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const newThread = useNewThreadHandler();
   const shells = useThreadShells();
@@ -185,14 +190,10 @@ function LoadedWorkItem({
 
   // The page keys this component by item, so drafts never carry over to another item.
 
-  const shellById = useMemo(
-    () =>
-      new Map(
-        shells
-          .filter((shell) => shell.environmentId === environmentId)
-          .map((shell) => [shell.id, shell] as const),
-      ),
-    [environmentId, shells],
+  const shellById = new Map(
+    shells
+      .filter((shell) => shell.environmentId === environmentId)
+      .map((shell) => [shell.id, shell] as const),
   );
   const openLink = item.links.find((link) => {
     const state = runStateOf(shellById.get(link.threadId));
@@ -209,7 +210,11 @@ function LoadedWorkItem({
         setError(null);
         break;
       case "stale":
-        setError(`${item.key} changed since it was loaded. It has been reloaded; try again.`);
+        setError(
+          gt("{key} changed since it was loaded. It has been reloaded; try again.", {
+            key: item.key,
+          }),
+        );
         onRefresh();
         break;
       case "candidates":
@@ -231,9 +236,10 @@ function LoadedWorkItem({
     const message = workUndoMessage(
       item.key,
       workWriteOutcome(await setStatus({ environmentId, input })),
+      messages,
     );
     if (message !== null) {
-      toastManager.add({ type: "error", title: "Undo not applied", description: message });
+      toastManager.add({ type: "error", title: gt("Undo not applied"), description: message });
     }
   };
 
@@ -258,10 +264,10 @@ function LoadedWorkItem({
       type: "success",
       title:
         title?.(outcome.value) ??
-        `${item.key}: ${outcome.value.nativeStatus?.name ?? STATUS_LABELS[outcome.value.status]}`,
+        `${item.key}: ${outcome.value.nativeStatus?.name ?? messages(STATUS_LABELS[outcome.value.status])}`,
       ...(undo === null
         ? {}
-        : { actionProps: { children: "Undo", onClick: () => void runUndo(undo) } }),
+        : { actionProps: { children: gt("Undo"), onClick: () => void runUndo(undo) } }),
     });
   };
 
@@ -334,13 +340,18 @@ function LoadedWorkItem({
     openThread(link.threadId);
   };
 
-  const backToTodo = () => changeStatus({ status: "todo" }, () => `${item.key} is back to To do`);
+  const backToTodo = () =>
+    changeStatus({ status: "todo" }, () => gt("{key} is back to To do", { key: item.key }));
 
-  const markDone = () => changeStatus({ status: "done" }, () => `${item.key} marked done`);
+  const markDone = () =>
+    changeStatus({ status: "done" }, () => gt("{key} marked done", { key: item.key }));
 
   const statusOptions: ReadonlyArray<WorkNativeStatus> = item.capabilities.statuses;
   return (
-    <aside className="flex min-h-0 flex-col overflow-y-auto" aria-label={`${item.key} details`}>
+    <aside
+      className="flex min-h-0 flex-col overflow-y-auto"
+      aria-label={gt("{key} details", { key: item.key })}
+    >
       <div className="flex flex-col gap-4 p-4">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1 space-y-1">
@@ -348,7 +359,7 @@ function LoadedWorkItem({
             {titleDraft !== null ? (
               <>
                 <Input
-                  aria-label="Title"
+                  aria-label={gt("Title", { $context: "work item title field" })}
                   value={titleDraft.value}
                   autoFocus
                   onChange={(event) =>
@@ -392,23 +403,29 @@ function LoadedWorkItem({
               </h2>
             )}
           </div>
-          <Button size="icon-sm" variant="ghost" aria-label="Close item" onClick={onClose}>
+          <Button size="icon-sm" variant="ghost" aria-label={gt("Close item")} onClick={onClose}>
             <XIcon />
           </Button>
         </div>
 
         {item.invalid ? (
-          <p className="text-warning-foreground text-sm">Read-only: {item.invalid.message}</p>
+          <p className="text-warning-foreground text-sm">
+            <T>
+              Read-only: <Var>{item.invalid.message}</Var>
+            </T>
+          </p>
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-xs">Work status</span>
+          <span className="text-muted-foreground text-xs">
+            <T>Work status</T>
+          </span>
           <Menu>
             <MenuTrigger
               disabled={!writable || (statusOptions.length === 0 && item.transitions.length === 0)}
               render={<Button size="sm" variant="outline" />}
             >
-              {item.nativeStatus?.name ?? STATUS_LABELS[item.status]}
+              {item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status])}
             </MenuTrigger>
             <MenuPopup align="start">
               {item.capabilities.transitions && item.transitions.length > 0 ? (
@@ -430,16 +447,20 @@ function LoadedWorkItem({
                 >
                   {statusOptions.map((status) => (
                     <MenuRadioItem key={status} value={status}>
-                      {STATUS_LABELS[status]}
+                      {messages(STATUS_LABELS[status])}
                     </MenuRadioItem>
                   ))}
                 </MenuRadioGroup>
               )}
             </MenuPopup>
           </Menu>
-          {item.blocked ? <Badge variant="warning">Blocked</Badge> : null}
+          {item.blocked ? (
+            <Badge variant="warning">
+              <T context="work item is blocked by another item">Blocked</T>
+            </Badge>
+          ) : null}
           {item.priority && !can("priority") ? (
-            <Badge variant="outline">{item.priority} priority</Badge>
+            <Badge variant="outline">{messages(PRIORITY_SUMMARIES[item.priority])}</Badge>
           ) : null}
           {item.assignee && !can("assignee") ? (
             <Badge variant="secondary">{item.assignee.label}</Badge>
@@ -452,13 +473,15 @@ function LoadedWorkItem({
           />
           <div className="flex-1" />
           <Button size="sm" variant="ghost" disabled={refreshing} onClick={onFullRefresh}>
-            Refresh
+            <T context="verb">Refresh</T>
           </Button>
         </div>
 
         {candidates !== null ? (
           <div className="space-y-1">
-            <p className="text-muted-foreground text-xs">Several transitions reach that status:</p>
+            <p className="text-muted-foreground text-xs">
+              <T>Several transitions reach that status:</T>
+            </p>
             <div className="flex flex-wrap gap-1">
               {candidates.map((candidate) => (
                 <Button
@@ -489,15 +512,17 @@ function LoadedWorkItem({
             }
           >
             <PlayIcon />
-            {openLink ? "Continue" : "Start thread"}
+            {openLink
+              ? gt("Continue", { $context: "continue the open thread" })
+              : gt("Start thread")}
           </Button>
           <Button size="sm" variant="outline" onClick={() => void addToPrompt()}>
             <MessageSquarePlusIcon />
-            Add to prompt
+            <T>Add to prompt</T>
           </Button>
           <Button size="sm" variant="outline" disabled={!canLink} onClick={() => setLinkOpen(true)}>
             <LinkIcon />
-            Link to a thread
+            <T>Link to a thread</T>
           </Button>
           {item.url ? (
             <Button
@@ -506,7 +531,9 @@ function LoadedWorkItem({
               render={<a href={item.url} target="_blank" rel="noreferrer" />}
             >
               <ExternalLinkIcon />
-              Open in {item.kind === "github" ? "GitHub" : "Jira"}
+              <T>
+                Open in <Var>{item.kind === "github" ? "GitHub" : "Jira"}</Var>
+              </T>
             </Button>
           ) : null}
         </div>
@@ -514,8 +541,10 @@ function LoadedWorkItem({
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
         {item.links.length > 0 ? (
-          <section className="space-y-2" aria-label="Linked threads">
-            <h3 className="font-medium text-sm">Linked threads</h3>
+          <section className="space-y-2" aria-label={gt("Linked threads")}>
+            <h3 className="font-medium text-sm">
+              <T>Linked threads</T>
+            </h3>
             {item.links.map((link) => {
               const shell = shellById.get(link.threadId);
               const prompts = linkPrompts(link, item);
@@ -529,7 +558,7 @@ function LoadedWorkItem({
                     >
                       {shell?.title ?? link.threadId}
                     </button>
-                    <Badge variant="outline">{RUN_STATE_LABELS[runStateOf(shell)]}</Badge>
+                    <Badge variant="outline">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</Badge>
                     <Button
                       size="xs"
                       variant="ghost"
@@ -545,37 +574,46 @@ function LoadedWorkItem({
                         );
                       }}
                     >
-                      Unlink
+                      <T>Unlink</T>
                     </Button>
                   </div>
                   {link.run ? (
                     <p className="text-muted-foreground text-xs">
-                      Last run {link.run.status} at {new Date(link.run.at).toLocaleString()}
+                      <T>
+                        Last run <Var>{link.run.status}</Var> at{" "}
+                        <Var>{new Date(link.run.at).toLocaleString()}</Var>
+                      </T>
                     </p>
                   ) : null}
                   {changedSinceLink(link, item) ? (
                     <div className="flex items-center gap-2 text-xs">
                       <span className="text-muted-foreground">
-                        Requirements changed since the thread started.
+                        <T>Requirements changed since the thread started.</T>
                       </span>
                       <Button size="xs" variant="outline" onClick={() => sendUpdate(link)}>
-                        Send update to thread
+                        <T>Send update to thread</T>
                       </Button>
                     </div>
                   ) : null}
                   {prompts.backToTodo && writable ? (
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">The run stopped.</span>
+                      <span className="text-muted-foreground">
+                        <T>The run stopped.</T>
+                      </span>
                       <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
-                        Back to todo?
+                        <T>Back to todo?</T>
                       </Button>
                     </div>
                   ) : null}
                   {prompts.markDone && writable && statusOptions.includes("done") ? (
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">The run completed.</span>
+                      <span className="text-muted-foreground">
+                        <T>The run completed.</T>
+                      </span>
                       <Button size="xs" variant="outline" onClick={() => void markDone()}>
-                        Mark {item.key} done?
+                        <T>
+                          Mark <Var>{item.key}</Var> done?
+                        </T>
                       </Button>
                     </div>
                   ) : null}
@@ -589,9 +627,14 @@ function LoadedWorkItem({
           <ItemSection environmentId={environmentId} projectId={projectId} item={item} />
         ) : null}
 
-        <section className="space-y-2" aria-label="Description">
+        <section
+          className="space-y-2"
+          aria-label={gt("Description", { $context: "work item description field" })}
+        >
           <div className="flex items-center gap-2">
-            <h3 className="font-medium text-sm">Description</h3>
+            <h3 className="font-medium text-sm">
+              <T context="work item description field">Description</T>
+            </h3>
             {can("body") &&
             item.bodyFidelity === "exact" &&
             !item.bodyTruncated &&
@@ -601,20 +644,23 @@ function LoadedWorkItem({
                 variant="ghost"
                 onClick={() => setBodyDraft(beginWorkDraft("body", item))}
               >
-                Edit
+                <T context="verb">Edit</T>
               </Button>
             ) : null}
           </div>
           {item.bodyFidelity === "lossy" ? (
             <p className="text-muted-foreground text-xs">
-              Some content could not be shown here; edit the description in{" "}
-              {item.kind === "jira" ? "Jira" : "the source"}.
+              {item.kind === "jira" ? (
+                <T>Some content could not be shown here; edit the description in Jira.</T>
+              ) : (
+                <T>Some content could not be shown here; edit the description in the source.</T>
+              )}
             </p>
           ) : null}
           {bodyDraft !== null ? (
             <div className="space-y-2">
               <Textarea
-                aria-label="Description"
+                aria-label={gt("Description", { $context: "work item description field" })}
                 value={bodyDraft.value}
                 onChange={(event) =>
                   setBodyDraft((current) =>
@@ -641,22 +687,27 @@ function LoadedWorkItem({
                   disabled={bodyDraft.conflict !== null}
                   onClick={() => void saveDraft(bodyDraft, setBodyDraft)}
                 >
-                  Save
+                  <T context="verb">Save</T>
                 </Button>
                 <Button size="xs" variant="ghost" onClick={() => setBodyDraft(null)}>
-                  Cancel
+                  <T>Cancel</T>
                 </Button>
               </div>
             </div>
           ) : (
             <p className="whitespace-pre-wrap text-sm">
-              {item.body.trim().length === 0 ? "No description." : item.body}
+              {item.body.trim().length === 0 ? gt("No description.") : item.body}
             </p>
           )}
         </section>
 
-        <section className="space-y-2" aria-label="Labels">
-          <h3 className="font-medium text-sm">Labels</h3>
+        <section
+          className="space-y-2"
+          aria-label={gt("Labels", { $context: "work item labels field" })}
+        >
+          <h3 className="font-medium text-sm">
+            <T context="work item labels field">Labels</T>
+          </h3>
           <div className="flex flex-wrap items-center gap-1">
             {item.labels.map((label) => (
               <Badge key={label} variant="secondary">
@@ -664,7 +715,7 @@ function LoadedWorkItem({
                 {can("labels") ? (
                   <button
                     type="button"
-                    aria-label={`Remove ${label}`}
+                    aria-label={gt("Remove {label}", { label })}
                     onClick={() => void changeLabels({ add: [], remove: [label] })}
                   >
                     <XIcon className="size-3" />
@@ -674,8 +725,8 @@ function LoadedWorkItem({
             ))}
             {can("labels") ? (
               <Input
-                aria-label="Add label"
-                placeholder="Add label"
+                aria-label={gt("Add label")}
+                placeholder={gt("Add label")}
                 value={labelDraft}
                 size="sm"
                 onChange={(event) => setLabelDraft(event.target.value)}
@@ -696,19 +747,35 @@ function LoadedWorkItem({
         item.blocking.length > 0 ||
         can("parent") ||
         can("blockedBy") ? (
-          <section className="space-y-1 text-sm" aria-label="Relationships">
-            <h3 className="font-medium text-sm">Relationships</h3>
+          <section className="space-y-1 text-sm" aria-label={gt("Relationships")}>
+            <h3 className="font-medium text-sm">
+              <T>Relationships</T>
+            </h3>
             {can("parent") ? (
               <WorkRelationshipEditor item={item} field="parent" update={update} />
             ) : item.parent ? (
-              <p>Parent: {item.parent}</p>
+              <p>
+                <T>
+                  Parent: <Var>{item.parent}</Var>
+                </T>
+              </p>
             ) : null}
             {can("blockedBy") ? (
               <WorkRelationshipEditor item={item} field="blockedBy" update={update} />
             ) : item.blockedBy.length > 0 ? (
-              <p>Blocked by: {item.blockedBy.join(", ")}</p>
+              <p>
+                <T>
+                  Blocked by: <Var>{item.blockedBy.join(", ")}</Var>
+                </T>
+              </p>
             ) : null}
-            {item.blocking.length > 0 ? <p>Blocking: {item.blocking.join(", ")}</p> : null}
+            {item.blocking.length > 0 ? (
+              <p>
+                <T>
+                  Blocking: <Var>{item.blocking.join(", ")}</Var>
+                </T>
+              </p>
+            ) : null}
             {item.children.map((child) => (
               <p key={child.itemId}>
                 {child.key} {child.title} <WorkStatusBadge status={child.status} />
@@ -717,28 +784,35 @@ function LoadedWorkItem({
           </section>
         ) : null}
 
-        <section className="space-y-2" aria-label="Comments">
-          <h3 className="font-medium text-sm">Comments</h3>
+        <section className="space-y-2" aria-label={gt("Comments")}>
+          <h3 className="font-medium text-sm">
+            <T>Comments</T>
+          </h3>
           {item.comments.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No comments yet.</p>
+            <p className="text-muted-foreground text-sm">
+              <T>No comments yet.</T>
+            </p>
           ) : (
             item.comments.map((entry) => (
               <div key={entry.id} className="space-y-0.5">
                 <p className="text-muted-foreground text-xs">
-                  {entry.author?.label ?? "Unknown"} · {new Date(entry.createdAt).toLocaleString()}
+                  {entry.author?.label ?? gt("Unknown", { $context: "unknown comment author" })} ·{" "}
+                  {new Date(entry.createdAt).toLocaleString()}
                 </p>
                 <p className="whitespace-pre-wrap text-sm">{entry.body}</p>
               </div>
             ))
           )}
           {item.commentsTruncated ? (
-            <p className="text-muted-foreground text-xs">Older comments are not shown.</p>
+            <p className="text-muted-foreground text-xs">
+              <T>Older comments are not shown.</T>
+            </p>
           ) : null}
           {canComment && item.invalid === null && item.capabilities.comments === "add" ? (
             <div className="space-y-2">
               <Textarea
-                aria-label="New comment"
-                placeholder="Add a comment"
+                aria-label={gt("New comment")}
+                placeholder={gt("Add a comment")}
                 value={commentDraft}
                 onChange={(event) => setCommentDraft(event.target.value)}
               />
@@ -748,11 +822,17 @@ function LoadedWorkItem({
                   disabled={commentDraft.trim().length === 0}
                   onClick={() => void addComment()}
                 >
-                  Comment
+                  <T context="verb, posts the comment">Comment</T>
                 </Button>
                 <span className="text-muted-foreground text-xs">
-                  Comments are added only
-                  {item.url ? `; edit them in ${item.kind === "github" ? "GitHub" : "Jira"}` : ""}.
+                  {item.url ? (
+                    <T>
+                      Comments are added only; edit them in{" "}
+                      <Var>{item.kind === "github" ? "GitHub" : "Jira"}</Var>.
+                    </T>
+                  ) : (
+                    <T>Comments are added only.</T>
+                  )}
                 </span>
               </div>
             </div>
@@ -794,21 +874,32 @@ export function DraftConflict({
   onReapply: (revision: string) => void;
   onDiscard: () => void;
 }) {
+  const gt = useGT();
   const loaded = workDraftConflictReady(draft, item.revision);
   return (
     <div className="space-y-2 rounded-md border p-2 text-xs" role="alert">
-      <p className="font-medium">{item.key} changed while you were editing.</p>
+      <p className="font-medium">
+        <T>
+          <Var>{item.key}</Var> changed while you were editing.
+        </T>
+      </p>
       {loaded ? (
         <>
-          <p className="text-muted-foreground">Current version:</p>
+          <p className="text-muted-foreground">
+            <T>Current version:</T>
+          </p>
           <p className="max-h-40 overflow-y-auto whitespace-pre-wrap">
-            {current.trim().length === 0 ? "(empty)" : current}
+            {current.trim().length === 0 ? gt("(empty)") : current}
           </p>
         </>
       ) : (
-        <p className="text-muted-foreground">Loading the current version...</p>
+        <p className="text-muted-foreground">
+          <T>Loading the current version...</T>
+        </p>
       )}
-      <p className="text-muted-foreground">Your edit is kept above; keep editing or choose:</p>
+      <p className="text-muted-foreground">
+        <T>Your edit is kept above; keep editing or choose:</T>
+      </p>
       <div className="flex gap-2">
         <Button
           size="xs"
@@ -816,10 +907,10 @@ export function DraftConflict({
           disabled={!loaded}
           onClick={() => onReapply(item.revision)}
         >
-          Reapply my edit
+          <T>Reapply my edit</T>
         </Button>
         <Button size="xs" variant="ghost" onClick={onDiscard}>
-          Discard my edit
+          <T>Discard my edit</T>
         </Button>
       </div>
     </div>

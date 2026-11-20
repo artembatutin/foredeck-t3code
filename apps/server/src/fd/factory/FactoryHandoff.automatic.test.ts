@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import * as AutomaticTurnGate from "../../orchestration-v2/AutomaticTurnGate.ts";
@@ -45,6 +45,9 @@ import {
   turns,
   wakeThroughGate,
 } from "./testkit/handoff.ts";
+
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- real Git, verify commands and servers; a hang ceiling, not a hidden wait.
+vi.setConfig({ testTimeout: 240_000 });
 
 /**
  * A released family's automatic work on the real stack, with both slots held by others: core's
@@ -176,7 +179,6 @@ describe("a released family's automatic work", () => {
           }),
         gated,
       ),
-    240_000,
   );
 
   it.live("a result presented to a released family under full capacity runs one quantum", () => {

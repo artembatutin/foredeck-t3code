@@ -878,16 +878,19 @@ export function createThreadOutboxDelivery(): {
     if (!serverConfig) return yield* retryDelivery;
     const settings = resolveQueuedThreadSettings(queuedMessage, thread, serverConfig.providers);
     // Refuse unsupported repository modes and old servers before settings, uploads or checkouts.
-    const repositoryBlock = repositoryExecutionBlockReason({
-      isMultiRepository:
-        queuedMessage.requiresRepositoryProtocol === true ||
-        (thread.workspaceBinding?.repositories.length ?? 0) > 1,
-      serverProtocolVersion: serverConfig.environment.capabilities.multiRepository,
-      provider: serverConfig.providers.find(
-        (provider) => provider.instanceId === settings.modelSelection.instanceId,
-      ),
-      runtimeMode: settings.runtimeMode,
-    });
+    const repositoryBlock = repositoryExecutionBlockReason(
+      {
+        isMultiRepository:
+          queuedMessage.requiresRepositoryProtocol === true ||
+          (thread.workspaceBinding?.repositories.length ?? 0) > 1,
+        serverProtocolVersion: serverConfig.environment.capabilities.multiRepository,
+        provider: serverConfig.providers.find(
+          (provider) => provider.instanceId === settings.modelSelection.instanceId,
+        ),
+        runtimeMode: settings.runtimeMode,
+      },
+      m,
+    );
     if (repositoryBlock) return restoreQueuedMessage(queuedMessage, repositoryBlock);
     if (isModelSelectionUnavailable(serverConfig, settings.modelSelection, thread.projectId)) {
       const { title, detail } = describeUnavailableModelSelection(
@@ -1104,14 +1107,17 @@ export function createThreadOutboxDelivery(): {
       (creation.workspaceMode === "worktree" || creation.worktreePath !== null)
     )
       return restoreQueuedMessage(queuedMessage, MULTIREPO_CHECKOUT_NOTICE);
-    const repositoryBlock = repositoryExecutionBlockReason({
-      isMultiRepository: multiRepository,
-      serverProtocolVersion: serverConfig.environment.capabilities.multiRepository,
-      provider: serverConfig.providers.find(
-        (provider) => provider.instanceId === settings.modelSelection.instanceId,
-      ),
-      runtimeMode: settings.runtimeMode,
-    });
+    const repositoryBlock = repositoryExecutionBlockReason(
+      {
+        isMultiRepository: multiRepository,
+        serverProtocolVersion: serverConfig.environment.capabilities.multiRepository,
+        provider: serverConfig.providers.find(
+          (provider) => provider.instanceId === settings.modelSelection.instanceId,
+        ),
+        runtimeMode: settings.runtimeMode,
+      },
+      m,
+    );
     if (repositoryBlock) return restoreQueuedMessage(queuedMessage, repositoryBlock);
     if (isModelSelectionUnavailable(serverConfig, settings.modelSelection, creation.projectId)) {
       const { title, detail } = describeUnavailableModelSelection(

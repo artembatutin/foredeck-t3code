@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -34,6 +34,9 @@ import {
   tick,
   turns,
 } from "./testkit/handoff.ts";
+
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- real Git, verify commands and servers; a hang ceiling, not a hidden wait.
+vi.setConfig({ testTimeout: 240_000 });
 
 /**
  * Fair progress under a continuous stream of automatic work, on the real stack: two delivered roots
@@ -221,41 +224,37 @@ const parkedHoldNothing = (parked: ReadonlyArray<string>) =>
   );
 
 describe("fair progress under continuous automatic work", () => {
-  it.live(
-    "two roots waking every round cannot keep a waiting assignment from its claim",
-    () => {
-      const spy = spyOnFactoryPort();
-      return withProject(
-        verifyCommands.passes,
-        (world) =>
-          Effect.gen(function* () {
-            yield* startAssistantThread(world);
-            const roots = [yield* delivered(world, "first"), yield* delivered(world, "second")];
-            // Ranked behind every wake, so only the bound can bring it through.
-            yield* agreeAndCapture(world, "third");
-            yield* ranks(world, "third", 9);
-            yield* assignToFactory(world, "third");
+  it.live("two roots waking every round cannot keep a waiting assignment from its claim", () => {
+    const spy = spyOnFactoryPort();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          yield* startAssistantThread(world);
+          const roots = [yield* delivered(world, "first"), yield* delivered(world, "second")];
+          // Ranked behind every wake, so only the bound can bring it through.
+          yield* agreeAndCapture(world, "third");
+          yield* ranks(world, "third", 9);
+          yield* assignToFactory(world, "third");
 
-            const record: Ran = { ran: [] };
-            assert.strictEqual(yield* waitingAhead("third"), 0);
-            const passed = yield* claimUnderWakes(roots, record, "third");
-            // Nothing waited before it, so at most K grants pass it and the next is its own.
-            assert.isAtMost(passed, STARVATION_LIMIT);
-            assert.strictEqual((yield* assignmentOf("third")).state, "running");
-            assert.strictEqual((yield* slotOf(yield* rootIdOf("third")))?.state, "held");
-            // No automatic turn ran without a slot of its root held.
-            assert.isNotEmpty(record.ran);
-            assert.isTrue(record.ran.every(({ slot }) => slot === "held"));
-          }),
-        {
-          handoff: {},
-          automaticTurnGate: true,
-          assistantFactory: spy.wrap,
-        },
-      );
-    },
-    240_000,
-  );
+          const record: Ran = { ran: [] };
+          assert.strictEqual(yield* waitingAhead("third"), 0);
+          const passed = yield* claimUnderWakes(roots, record, "third");
+          // Nothing waited before it, so at most K grants pass it and the next is its own.
+          assert.isAtMost(passed, STARVATION_LIMIT);
+          assert.strictEqual((yield* assignmentOf("third")).state, "running");
+          assert.strictEqual((yield* slotOf(yield* rootIdOf("third")))?.state, "held");
+          // No automatic turn ran without a slot of its root held.
+          assert.isNotEmpty(record.ran);
+          assert.isTrue(record.ran.every(({ slot }) => slot === "held"));
+        }),
+      {
+        handoff: {},
+        automaticTurnGate: true,
+        assistantFactory: spy.wrap,
+      },
+    );
+  });
 
   it.live(
     "parked roots hold nothing, while a third assignment and a resumed root are each claimed",
@@ -316,7 +315,6 @@ describe("fair progress under continuous automatic work", () => {
         { handoff: {}, automaticTurnGate: true, assistantFactory: spy.wrap },
       );
     },
-    240_000,
   );
 
   it.live(

@@ -38,11 +38,9 @@ export interface FactoryFleetState {
 }
 
 /**
- * The fleet across the environments that serve Factory. Deliveries are read only while an
- * environment is connected: a server's config outlives its connection, and a read made while it
- * reconnects waits forever holding what it read before, so it would show stale rows or never
- * finish loading. A Factory environment that is not connected is listed as such instead, and
- * read again once it reconnects. Refreshing the fleet refetches the deliveries it last read.
+ * The fleet across the environments that serve Factory. Deliveries are read only while connected:
+ * a read made while reconnecting waits forever on stale rows. A disconnected Factory environment is
+ * listed as such and read again once it reconnects; refreshing refetches the last reads.
  */
 export const createFactoryFleetAtom = (sources: FactoryFleetSources) => {
   let read: ReadonlyArray<EnvironmentId> = [];

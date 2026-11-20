@@ -7,16 +7,10 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 /**
- * Why a directory cannot be a Work source root.
- *
- * `alias`: the directory or a parent is a symbolic link, or differs from the entry on disk
- * only by case or Unicode normalization. Checkpoint protection matches literal paths, so an
- * alias would leave the real directory unprotected.
- *
- * `nested_repository`: the directory or a parent below the project root holds its own
- * `.git`, as a nested clone, linked worktree or submodule does. Its files would belong to
- * that repository, outside the project's Git status, tracked-file checks and checkpoint
- * protection.
+ * `alias`: the directory or a parent is a symlink or differs from disk by case or Unicode
+ * normalization; checkpoint protection matches literal paths, so the real one would go unprotected.
+ * `nested_repository`: it or a parent below the root holds its own `.git`, so its files fall
+ * outside the project's Git status and checkpoint protection.
  */
 const WorkSourceRootProblem = Schema.Literals([
   "project_root",
@@ -121,11 +115,10 @@ const fileFailure = (operation: WorkSourceFileError["operation"]) => ({
 });
 
 /**
- * Resolves a source directory against the project's canonical root without changing
- * anything. Every existing component must be a real directory named exactly as on disk, so
- * a symbolic link or alias anywhere below the root is refused, and none may hold its own
- * `.git`. A missing tail is allowed. `authorize` runs before every filesystem call, so a
- * caller's grant revoked meanwhile stops the next read.
+ * Resolves a source directory against the project's canonical root without changing anything. Every
+ * existing component must be a real directory named exactly as on disk with no `.git`; a missing
+ * tail is allowed. `authorize` runs before every filesystem call, so a grant revoked meanwhile
+ * stops the next read.
  */
 export const resolveSourceRoute = Effect.fn("WorkSources.resolveSourceRoute")(function* <E>(
   workspaceRoot: string,

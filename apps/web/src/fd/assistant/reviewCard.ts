@@ -1,5 +1,8 @@
 import type { AssistantReviewSnapshot } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
+import { msg } from "gt-react";
+
+import { m, type MessageResolver } from "~/i18n/messages";
 
 /**
  * The surface's editable text. A list keeps its entries apart, since one entry can run over several
@@ -106,9 +109,10 @@ export const reviewEditable = (context: {
   readonly briefTruncated: boolean;
 }) => context.permitted && !context.briefTruncated;
 
-const NO_PERMISSION =
-  "This connection needs permission to write Work items and to run agents on this environment.";
-const UNSAVED = "Save or discard your edits first: a start uses what is saved.";
+const NO_PERMISSION = msg(
+  "This connection needs permission to write Work items and to run agents on this environment.",
+);
+const UNSAVED = msg("Save or discard your edits first: a start uses what is saved.");
 
 /**
  * Whether the owner can start from this snapshot, and every reason not to. The server's reasons come
@@ -119,44 +123,59 @@ const UNSAVED = "Save or discard your edits first: a start uses what is saved.";
 export function reviewStartAvailability(
   snapshot: Pick<AssistantReviewSnapshot, "start">,
   context: { readonly permitted: boolean; readonly edited: boolean },
+  resolve: MessageResolver = m,
 ) {
   // What stands in the way whatever the owner types, apart from their own unsaved draft.
   const blockers = [
     ...snapshot.start.blockers.map(({ message }) => message),
-    ...(context.permitted ? [] : [NO_PERMISSION]),
+    ...(context.permitted ? [] : [resolve(NO_PERMISSION)]),
   ];
-  const reasons = [...blockers, ...(context.edited ? [UNSAVED] : [])];
+  const reasons = [...blockers, ...(context.edited ? [resolve(UNSAVED)] : [])];
   const amend = snapshot.start.mode === "amend";
   return {
     canStart: snapshot.start.mode !== "none" && reasons.length === 0,
     reasons,
     blockers,
-    label: amend ? "Review and resume" : "Review and start",
-    action: amend ? "Resume delivery" : "Start delivery",
+    label: amend ? resolve(msg("Review and resume")) : resolve(msg("Review and start")),
+    action: amend ? resolve(msg("Resume delivery")) : resolve(msg("Start delivery")),
   };
 }
 
 /** Says what a start would freeze, without implying anything is frozen yet. */
-export const reviewFreezeNote = (mode: AssistantReviewSnapshot["start"]["mode"]) =>
+export const reviewFreezeNote = (
+  mode: AssistantReviewSnapshot["start"]["mode"],
+  resolve: MessageResolver = m,
+) =>
   mode === "amend"
-    ? "These are the project's current settings. Resuming applies them to this delivery, which keeps counting what it has used."
-    : "These are the project's current settings, and they can still change. Only starting fixes them for this delivery; later edits apply to future deliveries.";
+    ? resolve(
+        msg(
+          "These are the project's current settings. Resuming applies them to this delivery, which keeps counting what it has used.",
+        ),
+      )
+    : resolve(
+        msg(
+          "These are the project's current settings, and they can still change. Only starting fixes them for this delivery; later edits apply to future deliveries.",
+        ),
+      );
 
 const SCOPE_FIELD_LABELS: Record<string, string> = {
-  title: "Title",
-  goal: "Goal",
-  acceptanceCriteria: "Acceptance criteria",
-  constraints: "Restrictions",
-  decisions: "Decisions",
+  title: msg("Title", { $context: "work item field" }),
+  goal: msg("Goal", { $context: "work item field" }),
+  acceptanceCriteria: msg("Acceptance criteria"),
+  constraints: msg("Restrictions", { $context: "work item field" }),
+  decisions: msg("Decisions", { $context: "work item field" }),
 };
 
 /** A changed scope field under the name its own section has here. */
-export const reviewScopeFieldLabel = (field: string) => SCOPE_FIELD_LABELS[field] ?? field;
+export const reviewScopeFieldLabel = (field: string, resolve: MessageResolver = m) => {
+  const label = SCOPE_FIELD_LABELS[field];
+  return label === undefined ? field : resolve(label);
+};
 
 /** What each way of delivering does, said beside the choice. */
 export const REVIEW_KIND_NOTES: Record<AssistantReviewSnapshot["target"]["kind"], string> = {
-  single: "One delivery and one pull request.",
-  parent: "Factory plans child tasks first, and waits for you to approve that plan.",
+  single: msg("One delivery and one pull request."),
+  parent: msg("Factory plans child tasks first, and waits for you to approve that plan."),
 };
 
 /** One labelled line of what the review shows. */
@@ -167,61 +186,85 @@ export interface ReviewFact {
 }
 
 /** Where a start would capture and deliver. */
-export const reviewDestinationFacts = ({
-  repository,
-  source,
-  sourcesOmitted,
-  item,
-}: AssistantReviewSnapshot["target"]): ReadonlyArray<ReviewFact> => [
+export const reviewDestinationFacts = (
+  { repository, source, sourcesOmitted, item }: AssistantReviewSnapshot["target"],
+  resolve: MessageResolver = m,
+): ReadonlyArray<ReviewFact> => [
   {
     key: "repository",
-    label: "Repository",
+    label: resolve(msg("Repository")),
     value:
       repository === null
-        ? "Could not be resolved"
+        ? resolve(msg("Could not be resolved"))
         : `${repository.repository ?? repository.workspaceRoot} (${repository.provider})`,
   },
   ...(source === null
     ? []
-    : [{ key: "source", label: "Work source", value: `${source.label} (${source.identity})` }]),
+    : [
+        {
+          key: "source",
+          label: resolve(msg("Work source")),
+          value: `${source.label} (${source.identity})`,
+        },
+      ]),
   ...(sourcesOmitted > 0
-    ? [{ key: "omitted", label: "More sources", value: `${sourcesOmitted} not listed here` }]
+    ? [
+        {
+          key: "omitted",
+          label: resolve(msg("More sources")),
+          value: resolve(msg("{count} not listed here", { count: sourcesOmitted })),
+        },
+      ]
     : []),
   {
     key: "item",
-    label: "Work item",
-    value: item === null ? "Created when you start" : (item.key ?? item.itemId),
+    label: resolve(msg("Work item")),
+    value: item === null ? resolve(msg("Created when you start")) : (item.key ?? item.itemId),
   },
 ];
 
-const optionText = (option: AssistantReviewSnapshot["roles"]["author"]["options"][number]) =>
-  `${option.id}: ${String(option.value)}${option.supported ? "" : " (not supported)"}`;
+const optionText = (
+  option: AssistantReviewSnapshot["roles"]["author"]["options"][number],
+  resolve: MessageResolver,
+) => {
+  const text = `${option.id}: ${String(option.value)}`;
+  return option.supported ? text : resolve(msg("{option} (not supported)", { option: text }));
+};
 
 /** A provider confirms what it runs only once it runs, which every role's request is read beside. */
-export const REVIEW_PROVIDER_NOTE =
-  "These are requests. Provider confirmation: not reported until a role runs.";
+export const REVIEW_PROVIDER_NOTE = msg(
+  "These are requests. Provider confirmation: not reported until a role runs.",
+);
 
 /** One role's requested model and options. What the provider confirms is never implied by them. */
 export function reviewRoleFact(
   name: string,
   role: AssistantReviewSnapshot["roles"]["author"],
+  resolve: MessageResolver = m,
 ): ReviewFact {
   const options = [
-    ...role.options.map(optionText),
-    ...(role.optionsOmitted > 0 ? [`… and ${role.optionsOmitted} more`] : []),
+    ...role.options.map((option) => optionText(option, resolve)),
+    ...(role.optionsOmitted > 0
+      ? [resolve(msg("… and {count} more", { count: role.optionsOmitted }))]
+      : []),
   ].join(", ");
   return {
     key: name,
     label: name,
     value: [
-      `${role.model}${role.offered ? "" : " (not offered)"}`,
+      role.offered ? role.model : resolve(msg("{model} (not offered)", { model: role.model })),
       ...(options === "" ? [] : [options]),
     ].join(" · "),
   };
 }
 
-const commandText = (command: AssistantReviewSnapshot["verifyCommand"]) =>
-  command === null ? "None" : [command.executable, ...command.args].join(" ");
+const commandText = (
+  command: AssistantReviewSnapshot["verifyCommand"],
+  resolve: MessageResolver,
+) =>
+  command === null
+    ? resolve(msg("None", { $context: "no command configured" }))
+    : [command.executable, ...command.args].join(" ");
 
 /** The limits and commands, each labelled for what it actually limits. */
 export const reviewLimitFacts = (
@@ -229,53 +272,79 @@ export const reviewLimitFacts = (
     AssistantReviewSnapshot,
     "limits" | "verifyCommand" | "setupCommand" | "blockingSeverities" | "highRiskEffort"
   >,
-): ReadonlyArray<ReviewFact> => [
-  { key: "verify", label: "Verify command", value: commandText(snapshot.verifyCommand) },
-  { key: "setup", label: "Setup command", value: commandText(snapshot.setupCommand) },
-  { key: "fix", label: "Fix rounds", value: `Up to ${snapshot.limits.maxFixRounds}` },
-  { key: "review", label: "Review rounds", value: `Up to ${snapshot.limits.maxReviewRounds}` },
-  ...(snapshot.limits.maxFixCommitTurns === null
-    ? []
-    : [
-        {
-          key: "fix-commit",
-          label: "Fix-commit turns",
-          value: `Up to ${snapshot.limits.maxFixCommitTurns}`,
-        },
-      ]),
-  {
-    key: "timeout",
-    label: "Verify timeout",
-    value: `${snapshot.limits.verifyTimeoutMinutes} minutes per command`,
-  },
-  // Nothing limits a delivery's total time, which reads worse left unsaid.
-  { key: "total", label: "Total time", value: "Not limited" },
-  {
-    key: "severities",
-    label: "Blocking severities",
-    value: snapshot.blockingSeverities.join(", ") || "None",
-  },
-  { key: "effort", label: "High-risk effort", value: snapshot.highRiskEffort },
-];
+  resolve: MessageResolver = m,
+): ReadonlyArray<ReviewFact> => {
+  const upTo = (count: number) => resolve(msg("Up to {count}", { count }));
+  return [
+    {
+      key: "verify",
+      label: resolve(msg("Verify command")),
+      value: commandText(snapshot.verifyCommand, resolve),
+    },
+    {
+      key: "setup",
+      label: resolve(msg("Setup command")),
+      value: commandText(snapshot.setupCommand, resolve),
+    },
+    { key: "fix", label: resolve(msg("Fix rounds")), value: upTo(snapshot.limits.maxFixRounds) },
+    {
+      key: "review",
+      label: resolve(msg("Review rounds")),
+      value: upTo(snapshot.limits.maxReviewRounds),
+    },
+    ...(snapshot.limits.maxFixCommitTurns === null
+      ? []
+      : [
+          {
+            key: "fix-commit",
+            label: resolve(msg("Fix-commit turns")),
+            value: upTo(snapshot.limits.maxFixCommitTurns),
+          },
+        ]),
+    {
+      key: "timeout",
+      label: resolve(msg("Verify timeout")),
+      value: resolve(
+        msg("{count} minutes per command", { count: snapshot.limits.verifyTimeoutMinutes }),
+      ),
+    },
+    // Nothing limits a delivery's total time, which reads worse left unsaid.
+    { key: "total", label: resolve(msg("Total time")), value: resolve(msg("Not limited")) },
+    {
+      key: "severities",
+      label: resolve(msg("Blocking severities")),
+      value:
+        snapshot.blockingSeverities.join(", ") ||
+        resolve(msg("None", { $context: "no severities block" })),
+    },
+    { key: "effort", label: resolve(msg("High-risk effort")), value: snapshot.highRiskEffort },
+  ];
+};
 
 /** The overrides that exist, or that none does, so the common case stays one line. */
-export function reviewOverrideFact(overrides: AssistantReviewSnapshot["overrides"]): ReviewFact {
+export function reviewOverrideFact(
+  overrides: AssistantReviewSnapshot["overrides"],
+  resolve: MessageResolver = m,
+): ReviewFact {
   const present = overrides.filter(({ state }) => state === "present").map(({ prompt }) => prompt);
   return {
     key: "overrides",
-    label: "Prompt overrides",
+    label: resolve(msg("Prompt overrides")),
     value: overrides.some(({ state }) => state === "unknown")
-      ? "Could not be read"
+      ? resolve(msg("Could not be read"))
       : present.length === 0
-        ? "None"
+        ? resolve(msg("None", { $context: "no prompt overrides" }))
         : present.join(", "),
   };
 }
 
 /** The reason a request failed, in the words the server gave it. */
-export function reviewFailureText(cause: Cause.Cause<unknown>): string {
+export function reviewFailureText(
+  cause: Cause.Cause<unknown>,
+  resolve: MessageResolver = m,
+): string {
   const squashed = Cause.squash(cause);
   return squashed instanceof Error && squashed.message.trim() !== ""
     ? squashed.message
-    : "The review could not be completed. Check the connection and try again.";
+    : resolve(msg("The review could not be completed. Check the connection and try again."));
 }

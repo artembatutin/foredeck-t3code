@@ -11,6 +11,8 @@ import {
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 /**
  * Write rules shared by web and mobile: drafts that keep the revision they were started from,
@@ -158,14 +160,23 @@ export const workStatusUndo = (
     : null;
 
 /** What the owner is told when an Undo did not apply. */
-export const workUndoMessage = (key: string, outcome: WorkWriteOutcome<unknown>): string | null => {
+export const workUndoMessage = (
+  key: string,
+  outcome: WorkWriteOutcome<unknown>,
+  resolve: MFunctionType = mFallback,
+): string | null => {
   switch (outcome._tag) {
     case "success":
       return null;
     case "stale":
-      return `${key} changed after that action, so Undo was not applied. Review it and change it by hand.`;
+      return resolve(
+        msg(
+          "{key} changed after that action, so Undo was not applied. Review it and change it by hand.",
+          { key },
+        ),
+      );
     case "candidates":
-      return `${key} has several ways back; change its status by hand.`;
+      return resolve(msg("{key} has several ways back; change its status by hand.", { key }));
     case "failed":
       return outcome.message;
   }

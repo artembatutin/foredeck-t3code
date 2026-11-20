@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { type EnvironmentId } from "@t3tools/contracts";
+import { T, useGT } from "gt-react-native";
 import { vcsEnvironment } from "../../state/vcs";
 import { useEnvironmentQuery } from "../../state/query";
 import type { useRepositoryWorkspace } from "./useRepositoryWorkspace";
@@ -15,6 +16,7 @@ export function RepositoryStatus({
   workspace: ReturnType<typeof useRepositoryWorkspace>;
   enabled: boolean;
 }) {
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   const query = useEnvironmentQuery(
     open && enabled && workspace.isMultiRepository && workspace.repositoryTarget
@@ -34,7 +36,7 @@ export function RepositoryStatus({
         className="py-2"
       >
         <Text className="text-sm text-foreground">
-          {open ? "Hide repository status" : "Repository status"}
+          {open ? gt("Hide repository status") : gt("Repository status")}
         </Text>
       </Pressable>
       {open ? (
@@ -46,10 +48,14 @@ export function RepositoryStatus({
               onPress={query.refresh}
               className="py-2"
             >
-              <Text className="text-sm text-muted">Refresh checkout snapshot</Text>
+              <Text className="text-sm text-muted">
+                <T>Refresh checkout snapshot</T>
+              </Text>
             </Pressable>
             {query.isPending ? (
-              <Text className="text-xs text-muted">Reading repositories…</Text>
+              <Text className="text-xs text-muted">
+                <T>Reading repositories…</T>
+              </Text>
             ) : null}
             {query.error ? (
               <Text accessibilityRole="alert" className="text-xs text-destructive">
@@ -69,8 +75,16 @@ export function RepositoryStatus({
                 <Text className="text-sm text-foreground">{repository.name}</Text>
                 <Text className="text-xs text-muted">
                   {status
-                    ? `${status.branch ?? "Detached HEAD"} · ${status.files} changed ${status.files === 1 ? "file" : "files"} · +${status.insertions} −${status.deletions}`
-                    : error}
+                    ? gt(
+                        "{branch} · {files, plural, one {{files} changed file} other {{files} changed files}} · +{insertions} −{deletions}",
+                        {
+                          branch: status.branch ?? gt("Detached HEAD"),
+                          files: status.files,
+                          insertions: status.insertions,
+                          deletions: status.deletions,
+                        },
+                      )
+                    : (error ?? gt("Repository status is unavailable."))}
                 </Text>
               </Pressable>
             ))}

@@ -11,6 +11,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigation } from "@react-navigation/native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
 
@@ -69,6 +70,8 @@ const OUTCOME_CLASSES: Record<FactoryOutcomeTone, string> = {
 };
 
 function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps) {
+  const gt = useGT();
+  const messages = useMessages();
   const navigation = useNavigation();
   const openDetail = useOpenWorkspaceDetail();
   const environments = useWorkspaceEnvironments();
@@ -99,14 +102,17 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
     (entry) => entry.environmentId === environmentId,
   )?.connectionState;
   const deliveries = deliveriesQuery.data?.deliveries ?? null;
-  const view = mobileFactorySection({
-    environmentId,
-    itemRef: item.ref,
-    supported: useAtomValue(factoryEnvironment.supported(environmentId)),
-    connectionState,
-    deliveries,
-    permitted,
-  });
+  const view = mobileFactorySection(
+    {
+      environmentId,
+      itemRef: item.ref,
+      supported: useAtomValue(factoryEnvironment.supported(environmentId)),
+      connectionState,
+      deliveries,
+      permitted,
+    },
+    messages,
+  );
   const gate = mobilePlanGate({
     environmentId,
     itemRef: item.ref,
@@ -124,7 +130,9 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
 
   if (view === null) {
     return deliveriesQuery.error === null ? null : (
-      <ErrorBanner message={`Couldn't read Factory deliveries: ${deliveriesQuery.error}`} />
+      <ErrorBanner
+        message={gt("Couldn't read Factory deliveries: {error}", { error: deliveriesQuery.error })}
+      />
     );
   }
 
@@ -144,18 +152,22 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
   // The alert says what cancelling ends for the delivery's family, and the press acts only while
   // the delivery is still of that family.
   const confirmCancel = (openedFor: MobileCancelConfirmation) => {
-    Alert.alert(`Cancel the delivery of ${item.key}?`, FACTORY_CANCEL_TEXT[openedFor.family], [
-      { text: "Keep it", style: "cancel" },
-      {
-        text: "Cancel delivery",
-        style: "destructive",
-        onPress: () => {
-          const target = mobileCancelTarget(latestView.current, openedFor);
-          if (target === null) return;
-          void run("cancel", () => cancel(control(target)));
+    Alert.alert(
+      gt("Cancel the delivery of {item}?", { item: item.key }),
+      messages(FACTORY_CANCEL_TEXT[openedFor.family]),
+      [
+        { text: gt("Keep it"), style: "cancel" },
+        {
+          text: gt("Cancel delivery"),
+          style: "destructive",
+          onPress: () => {
+            const target = mobileCancelTarget(latestView.current, openedFor);
+            if (target === null) return;
+            void run("cancel", () => cancel(control(target)));
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const openThread = (thread: FactoryThreadTarget) =>
@@ -169,6 +181,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
     ? "text-xs text-warning-foreground"
     : "text-xs text-foreground-muted";
   return (
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name
     <View className="gap-2" accessibilityLabel="Factory">
       <SectionTitle
         trailing={
@@ -188,10 +201,11 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
           </>
         }
       >
+        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name */}
         Factory
       </SectionTitle>
       <View
-        accessibilityLabel="What this delivery needs next"
+        accessibilityLabel={gt("What this delivery needs next")}
         className={
           view.nextAction.forYou
             ? "gap-1 rounded-2xl bg-warning px-3.5 py-3"
@@ -219,13 +233,19 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
         {view.nextAction.evidence !== null ? (
           <>
             <Text selectable className="text-xs text-warning-foreground">
-              Verified commit: {view.nextAction.evidence.verifiedCommit}
+              <T>
+                Verified commit: <Var>{view.nextAction.evidence.verifiedCommit}</Var>
+              </T>
             </Text>
             <Text className="text-xs text-warning-foreground">
-              Verify: {view.nextAction.evidence.verify}
+              <T>
+                Verify: <Var>{view.nextAction.evidence.verify}</Var>
+              </T>
             </Text>
             <Text className="text-xs text-warning-foreground">
-              Independent review: {view.nextAction.evidence.review}
+              <T>
+                Independent review: <Var>{view.nextAction.evidence.review}</Var>
+              </T>
             </Text>
           </>
         ) : null}
@@ -238,7 +258,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
           <View className="flex-row flex-wrap gap-2 pt-1">
             {view.nextAction.pullRequestUrl !== null ? (
               <Control
-                label="Open pull request"
+                label={gt("Open pull request")}
                 primary
                 onPress={() => {
                   const url = view.nextAction.pullRequestUrl;
@@ -248,7 +268,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
             ) : null}
             {view.nextAction.reviewThread !== null ? (
               <Control
-                label="Review changes"
+                label={gt("Review changes")}
                 onPress={() => {
                   const thread = view.nextAction.reviewThread;
                   if (thread !== null) navigation.navigate("ThreadReview", thread);
@@ -257,7 +277,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
             ) : null}
             {controls.resume ? (
               <Control
-                label={pending === "resume" ? "Resuming…" : "Resume"}
+                label={pending === "resume" ? gt("Resuming…") : gt("Resume")}
                 primary={view.nextAction.forYou}
                 disabled={pending !== null}
                 onPress={() => void run("resume", () => resume(control(view.deliveryId)))}
@@ -265,14 +285,14 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
             ) : null}
             {controls.stop ? (
               <Control
-                label={pending === "stop" ? "Stopping…" : "Stop after step"}
+                label={pending === "stop" ? gt("Stopping…") : gt("Stop after step")}
                 disabled={pending !== null}
                 onPress={() => void run("stop", () => stop(control(view.deliveryId)))}
               />
             ) : null}
             {controls.cancel ? (
               <Control
-                label={pending === "cancel" ? "Cancelling…" : "Cancel delivery"}
+                label={pending === "cancel" ? gt("Cancelling…") : gt("Cancel delivery")}
                 disabled={pending !== null}
                 onPress={() => confirmCancel({ deliveryId: view.deliveryId, family: view.family })}
               />
@@ -288,15 +308,20 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       </View>
       {error !== null ? <ErrorBanner message={error} /> : null}
       {view.pendingActions.rows.length > 0 || view.pendingActions.note !== undefined ? (
-        <View className="gap-1" accessibilityLabel="Pending actions">
-          <Text className="text-xs font-t3-bold text-foreground">Pending actions</Text>
-          {mobilePendingActionRows({
-            environmentId,
-            view,
-            shownItem: item.ref,
-            projects,
-            threads,
-          }).map(({ key, label, reason, provenance, target, destination, projectId: owner }) => (
+        <View className="gap-1" accessibilityLabel={gt("Pending actions")}>
+          <Text className="text-xs font-t3-bold text-foreground">
+            <T>Pending actions</T>
+          </Text>
+          {mobilePendingActionRows(
+            {
+              environmentId,
+              view,
+              shownItem: item.ref,
+              projects,
+              threads,
+            },
+            messages,
+          ).map(({ key, label, reason, provenance, target, destination, projectId: owner }) => (
             <View key={key} className="gap-1 rounded-lg border border-border p-2">
               <Text className="text-xs font-t3-bold text-foreground">{label}</Text>
               <Text className="text-xs text-foreground">{reason}</Text>
@@ -304,12 +329,12 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
               <Text className="text-xs text-foreground-muted">{target}</Text>
               {destination.type === "thread" ? (
                 <Control
-                  label="Open thread to decide"
+                  label={gt("Open thread to decide")}
                   onPress={() => openThread({ environmentId, threadId: destination.threadId })}
                 />
               ) : destination.type === "item" ? (
                 <Control
-                  label="Open its Work item to decide"
+                  label={gt("Open its Work item to decide")}
                   onPress={() =>
                     navigation.navigate("WorkItem", {
                       environmentId,
@@ -338,9 +363,11 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       {deliveriesQuery.error !== null ? <ErrorBanner message={deliveriesQuery.error} /> : null}
       <View
         className="gap-1 rounded-2xl bg-grouped-card px-3.5 py-3"
-        accessibilityLabel="Allowances"
+        accessibilityLabel={gt("Allowances")}
       >
-        <Text className="text-sm font-t3-medium text-foreground-muted">Allowances</Text>
+        <Text className="text-sm font-t3-medium text-foreground-muted">
+          <T>Allowances</T>
+        </Text>
         {view.counters.lines.map((line) => (
           <View key={line.key} className="flex-row justify-between gap-3">
             <Text className="text-xs text-foreground-muted">{line.label}</Text>
@@ -351,7 +378,9 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
         ))}
         {view.counters.attempts !== undefined ? (
           <View className="flex-row justify-between gap-3">
-            <Text className="text-xs text-foreground-muted">Attempts run</Text>
+            <Text className="text-xs text-foreground-muted">
+              <T>Attempts run</T>
+            </Text>
             <Text className="min-w-0 shrink text-right text-xs tabular-nums text-foreground">
               {view.counters.attempts}
             </Text>
@@ -377,7 +406,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                     {row.round !== null ? (
                       <Text className="text-sm font-sans text-foreground-muted">
                         {" "}
-                        · Attempt {row.round}
+                        {gt("· Attempt {round}", { round: row.round })}
                       </Text>
                     ) : null}
                   </Text>
@@ -386,18 +415,22 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                     {row.startedAt !== undefined ? (
                       <Text className="text-foreground-tertiary">
                         {" "}
-                        · started {relativeTime(row.startedAt)} ago
+                        {gt("· started {time} ago", {
+                          time: relativeTime(row.startedAt, undefined, messages),
+                        })}
                       </Text>
                     ) : null}
                   </Text>
                 </View>
                 {thread !== null ? (
-                  <Control label="Open thread" onPress={() => openThread(thread)} />
+                  <Control label={gt("Open thread")} onPress={() => openThread(thread)} />
                 ) : null}
               </View>
               {row.receipts.map((receipt) => (
                 <Text key={receipt.key} className="text-xs text-foreground">
-                  Verify: {receipt.text}
+                  <T>
+                    Verify: <Var>{receipt.text}</Var>
+                  </T>
                 </Text>
               ))}
               {row.reviews.map((review) => (
@@ -409,10 +442,14 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       ) : null}
       {view.receipts.length > 0 || view.reviews.length > 0 ? (
         <View className="gap-1 rounded-[24px] bg-grouped-card px-4 py-3 android:rounded-[28px]">
-          <Text className="text-sm font-t3-medium text-foreground-muted">Receipts and reviews</Text>
+          <Text className="text-sm font-t3-medium text-foreground-muted">
+            <T>Receipts and reviews</T>
+          </Text>
           {view.receipts.map((receipt) => (
             <Text key={receipt.key} className="text-xs text-foreground">
-              Verify: {receipt.text}
+              <T>
+                Verify: <Var>{receipt.text}</Var>
+              </T>
             </Text>
           ))}
           {view.reviews.map((review) => (
@@ -422,10 +459,12 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       ) : null}
       {view.branch === undefined ? null : (
         <Text className="text-xs text-foreground-muted">
-          Branch{" "}
-          <Text selectable className="font-mono text-foreground">
-            {view.branch}
-          </Text>
+          <T>
+            Branch{" "}
+            <Text selectable className="font-mono text-foreground">
+              <Var>{view.branch}</Var>
+            </Text>
+          </T>
         </Text>
       )}
       <DeliveryRoles environmentId={environmentId} deliveryId={view.deliveryId} />
@@ -435,15 +474,20 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
 
 /** A review's line and what it raised. Reviewer text is shown as plain text, never as markup. */
 function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
+  const gt = useGT();
   return (
     <View className="gap-0.5">
-      <Text className="text-xs text-foreground">Review: {review.text}</Text>
+      <Text className="text-xs text-foreground">
+        <T>
+          Review: <Var>{review.text}</Var>
+        </T>
+      </Text>
       {review.notes.map((note) => (
         <View key={note.key} className="ps-3">
           <Text className="text-xs font-t3-medium text-foreground">
             {note.label}
-            {note.required ? " · Required" : ""}
-            {note.blocking ? " · Blocking" : ""}
+            {note.required ? ` · ${gt("Required", { $context: "review note severity" })}` : ""}
+            {note.blocking ? ` · ${gt("Blocking", { $context: "review note severity" })}` : ""}
             {note.location !== undefined ? ` ${note.location}` : ""}
           </Text>
           <Text selectable className="text-xs text-foreground">
@@ -470,10 +514,11 @@ function DeliveryRoles({
   readonly environmentId: EnvironmentId;
   readonly deliveryId: FactoryDeliveryId;
 }) {
+  const messages = useMessages();
   const { data } = useEnvironmentQuery(
     factoryEnvironment.delivery({ environmentId, input: { deliveryId } }),
   );
-  const execution = data === null ? null : factoryExecutionView(data);
+  const execution = data === null ? null : factoryExecutionView(data, messages);
   if (execution === null) return null;
   return (
     <View className="gap-1">
@@ -483,10 +528,16 @@ function DeliveryRoles({
             {role.label} ({role.binding}): {role.reviewed ?? role.requested}
           </Text>
           {role.reviewed !== undefined ? (
-            <Text className="text-xs text-foreground">Requested: {role.requested}</Text>
+            <Text className="text-xs text-foreground">
+              <T>
+                Requested: <Var>{role.requested}</Var>
+              </T>
+            </Text>
           ) : null}
           <Text className="text-xs text-foreground-muted">
-            Provider reported: {role.acknowledged}
+            <T>
+              Provider reported: <Var>{role.acknowledged}</Var>
+            </T>
           </Text>
         </View>
       ))}

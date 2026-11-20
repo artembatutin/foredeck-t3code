@@ -9,11 +9,10 @@ import * as Schema from "effect/Schema";
 import { canWriteMarkdownItem, workItemScopeFingerprint } from "../../work-management/index.ts";
 
 /**
- * The line that opens an approved task's child item: the parent delivery and the task the item
- * was created for. A run that stopped after creating a child but before recording it finds the
- * child again by it, so it never creates a second. Ids are slugs, which hold no backtick, so one
- * task's reference is never part of another's. It comes first, so a source that indexes only the
- * start of a long body still finds it.
+ * The line opening an approved task's child item. A run that stopped after creating a child but
+ * before recording it finds the child by this line, so it never creates a second. Ids are slugs
+ * without backticks, so one reference never contains another; it comes first because some sources
+ * index only a long body's start.
  */
 export const childReference = (deliveryId: FactoryDeliveryId, taskId: FactoryTaskId) =>
   `Planned by Factory delivery \`${deliveryId}\` as task \`${taskId}\`.`;

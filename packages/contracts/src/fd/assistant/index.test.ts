@@ -95,6 +95,7 @@ const full = {
 const decodeNew = Schema.decodeUnknownSync(AssistantOverview);
 const encodeNew = Schema.encodeSync(AssistantOverview);
 const decodeOld = Schema.decodeUnknownSync(OldAssistantOverview);
+const decodeRestrictions = Schema.decodeUnknownSync(ServerProvider.fields.runtimeModeRestrictions);
 
 describe("AssistantOverview", () => {
   it("decodes an older server's payload, with nothing of the handoff in it", () => {
@@ -253,7 +254,7 @@ describe("what a delivery waits on", () => {
       threadId: null,
     };
     const overviewWith = (factory: object) =>
-      Schema.decodeUnknownSync(AssistantOverview)({
+      decodeNew({
         ideas: [],
         assignments: [
           {
@@ -283,8 +284,7 @@ describe("what a delivery waits on", () => {
 });
 
 describe("what a provider's host says of a mode", () => {
-  const restrictionsOf = (restrictions: unknown) =>
-    Schema.decodeUnknownSync(ServerProvider.fields.runtimeModeRestrictions)(restrictions);
+  const restrictionsOf = (restrictions: unknown) => decodeRestrictions(restrictions);
 
   it("reads as unknown from an adapter that reports nothing", () => {
     expect(providerRuntimeModeRestriction({}, "approval-required")).toEqual({

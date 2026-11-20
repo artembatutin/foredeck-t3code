@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
 import { ListChecksIcon } from "lucide-react";
 
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from "../../components/ui/sidebar";
@@ -7,6 +8,7 @@ import { useWorkSupported } from "./state";
 
 /** The sidebar's Work entry, shown once any environment advertises Work. */
 export function WorkSidebarItem() {
+  const gt = useGT();
   const supported = useWorkSupported();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -17,7 +19,7 @@ export function WorkSidebarItem() {
         <TooltipTrigger
           render={
             <SidebarMenuButton
-              aria-label="Work"
+              aria-label={gt("Work", { $context: "navigation item for the work items page" })}
               size="icon"
               onClick={() => {
                 if (isMobile) setOpenMobile(false);
@@ -28,7 +30,9 @@ export function WorkSidebarItem() {
             </SidebarMenuButton>
           }
         />
-        <TooltipPopup side="top">Work</TooltipPopup>
+        <TooltipPopup side="top">
+          <T context="navigation item for the work items page">Work</T>
+        </TooltipPopup>
       </Tooltip>
     </SidebarMenuItem>
   );

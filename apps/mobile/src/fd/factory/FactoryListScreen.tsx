@@ -2,13 +2,15 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { T, useGT, Var } from "gt-react-native";
 import { useCallback, useMemo } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { RefreshControl } from "../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useProjects } from "../../state/entities";
 import { useWorkspaceEnvironments } from "../../state/workspace";
@@ -22,6 +24,7 @@ import { factoryFleetAtom } from "./state";
  * deliveries again when it comes into focus and on pull to refresh. Registered by the app's Stack.
  */
 export function FactoryListScreen() {
+  const gt = useGT();
   const navigation = useNavigation();
   const fleet = useAtomValue(factoryFleetAtom);
   const refresh = useAtomRefresh(factoryFleetAtom);
@@ -47,11 +50,13 @@ export function FactoryListScreen() {
       <View className="flex-1 justify-center bg-screen">
         <EmptyState
           variant="plain"
-          title={disconnected.length > 0 ? "Factory is offline" : "Factory isn't available"}
+          title={disconnected.length > 0 ? gt("Factory is offline") : gt("Factory isn't available")}
           detail={
             disconnected.length > 0
-              ? `Reconnect to ${disconnected.join(", ")} to see its deliveries.`
-              : "Connect to a server that offers Factory to follow its deliveries here."
+              ? gt("Reconnect to {environments} to see its deliveries.", {
+                  environments: disconnected.join(", "),
+                })
+              : gt("Connect to a server that offers Factory to follow its deliveries here.")
           }
         />
       </View>
@@ -79,11 +84,18 @@ export function FactoryListScreen() {
           failed.length > 0 || disconnected.length > 0 ? (
             <View className="gap-2 px-4 pt-2 pb-3">
               {failed.length > 0 ? (
-                <ErrorBanner message={`Couldn't read deliveries on ${failed.join(", ")}.`} />
+                <ErrorBanner
+                  message={gt("Couldn't read deliveries on {environments}.", {
+                    environments: failed.join(", "),
+                  })}
+                />
               ) : null}
               {disconnected.length > 0 ? (
                 <Text className="px-1 text-sm text-foreground-muted">
-                  Not connected to {disconnected.join(", ")}; its deliveries are not shown.
+                  <T>
+                    Not connected to <Var>{disconnected.join(", ")}</Var>; its deliveries are not
+                    shown.
+                  </T>
                 </Text>
               ) : null}
             </View>
@@ -94,14 +106,14 @@ export function FactoryListScreen() {
             <View className="items-center py-12">
               <ActivityIndicator
                 colorClassName="accent-icon"
-                accessibilityLabel="Loading deliveries"
+                accessibilityLabel={gt("Loading deliveries")}
               />
             </View>
           ) : (
             <EmptyState
               variant="plain"
-              title="No active deliveries"
-              detail="Deliver a Work item from its screen, and its progress shows here."
+              title={gt("No active deliveries")}
+              detail={gt("Deliver a Work item from its screen, and its progress shows here.")}
             />
           )
         }

@@ -141,20 +141,10 @@ const unavailable = (operation: HandoffBackendError["operation"]) =>
   Effect.fail(new HandoffBackendError({ operation, reason: "unavailable" }));
 
 /**
- * How the assistant reaches the owner's Work items without importing Work: the bridge feature
- * provides it over Work's service where the server is composed. Reads refresh Work first, so they
- * never answer from a cache older than the call. `findByMarker` returns every item of the source
- * whose body carries `marker`, each read in full; `complete` says whether finding none proves
- * that no item carries it, which only a Markdown source read whole, with no stale page and no file
- * Work could not read, can prove: a tracker's search may not show an item created moments ago.
- *
- * `fingerprint` is Work's fingerprint of content as a writer gives it, comparable with a read's:
- * the two are equal only when the item says exactly that content. A source that changes what it
- * stores, as Jira's rich text can, may never read back equal, so its item is never taken to say
- * what was written.
- *
- * The default reaches no Work: every call fails as unavailable, so nothing is ever captured or
- * read for a fingerprint to be compared with.
+ * The assistant's way to Work without importing it; reads refresh Work first. `complete` says
+ * whether `findByMarker` finding none proves absence, which only a wholly read Markdown source can.
+ * `fingerprint` equals a read's only when the item says exactly that content, so a source that
+ * rewrites content (Jira rich text) may never match. The default fails as unavailable.
  */
 export class HandoffBackend extends Context.Reference<{
   readonly sources: (
@@ -224,16 +214,10 @@ export class HandoffRedeliveryError extends Schema.TaggedError<HandoffRedelivery
 }
 
 /**
- * How the assistant hands a turn it reserved a slot for back to the producer holding it, without
- * importing core's producers: the bridge feature provides it where the server is composed. A
- * question goes through its reactor, which presents it to the gate again (`moot` once it needs no
- * answer, and the reservation is gone); a completion is offered again on the continuation
- * worker's shared queue; a native wake runs the dispatch the gate kept once the root's authority
- * and a fresh read of its item confirm it (`blocked`, waiting, otherwise), or is `lost` when none
- * is kept here. A pull request wake or usage-limit resume needs nothing: its producer presents it
- * again by itself. `currency` reads whether a reserved question or completion whose lease ran out
- * still needs delivering; a failed read is `unreadable`. The default redelivers nothing, so a
- * reservation waits for its lease, and can read nothing.
+ * Hands a reserved turn back to the producer holding it, without importing core's producers: a
+ * question through its reactor, a completion on the continuation queue, a native wake through the
+ * dispatch the gate kept once authority and a fresh item read confirm it. `currency` reads whether
+ * a lapsed reservation still needs delivering. The default redelivers nothing.
  */
 export class HandoffRedelivery extends Context.Reference<{
   readonly redeliver: (
@@ -408,12 +392,9 @@ const factoryUnavailable = (operation: HandoffFactoryError["operation"]) =>
   Effect.fail(new HandoffFactoryError({ operation }));
 
 /**
- * How the assistant runs its assignments as Factory deliveries without importing Factory: the
- * bridge feature provides it over Factory's service where the server is composed. `start` is
- * idempotent under the id the assistant minted: it stores that id or takes the delivery it already
- * names, and starts it only if it is still queued. `get` is strict: its failure never reads as
- * absent, which only `Option.none` says. The default reaches no Factory, so every call fails and
- * no assignment can be queued for it.
+ * Runs assignments as Factory deliveries without importing Factory. `start` is idempotent under the
+ * assistant's minted id and starts the delivery only if still queued. `get` is strict: a failure
+ * never reads as absent, which only `Option.none` says. The default fails every call.
  */
 export class HandoffFactory extends Context.Reference<{
   /** Whether the project has the verify command a delivery needs. */
@@ -538,16 +519,10 @@ export interface HandoffAtRest {
 }
 
 /**
- * How the owner's review reaches Factory without the assistant importing it: the bridge provides it
- * beside `HandoffFactory`. `preview` writes nothing, and a project this environment does not have
- * fails it. `holds` asks whether a review still says what would be bound now, with only reads quick
- * enough for a transaction, so everything but where publication goes. `atRest` names the delivery a
- * resume of the root would pick, while it has nothing under way. `rebind` hands that family a fresh
- * review, keeping what it used, and the named delivery last, which then owes one resume: so that is
- * owed only once all of it stands under the review. It is idempotent under the review's receipt, and
- * refused when the named delivery ran on since or the family moved on before ever taking it.
- * `resumeOwed` says whether that delivery's next resume is still the one its review owes, which only
- * a resume takes up. The default reaches no Factory, so no review can start anything.
+ * The owner's review reaching Factory without importing it. `holds` only reads what a transaction
+ * can afford. `rebind` hands the family a fresh review, the named delivery last, so its owed resume
+ * exists only once all of it stands; idempotent per receipt, refused when it ran on since.
+ * `resumeOwed` says whether that resume is still owed. The default can start nothing.
  */
 export class HandoffReview extends Context.Reference<{
   readonly preview: (input: {

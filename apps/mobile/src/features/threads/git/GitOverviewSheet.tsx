@@ -285,7 +285,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
       <RepositorySelector workspace={repositoryWorkspace} />
       {repositoryWorkspace.isMultiRepository ? (
         <Text className="text-sm text-foreground-muted">
-          Shared checkouts · worktrees and whole-turn undo are unavailable.
+          {gt("Shared checkouts · worktrees and whole-turn undo are unavailable.")}
         </Text>
       ) : null}
       <ListSection>

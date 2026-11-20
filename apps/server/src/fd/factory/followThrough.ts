@@ -49,11 +49,8 @@ export const WATCH_SYNC_COMMAND = "thread.pull-request-watch.sync";
 export type FactoryWakeEvent = Extract<FactoryEvent, { readonly type: "pr.feedback" }>;
 
 /**
- * The wake a run starts, from the type of the command that created it and the events that
- * command committed on the run's thread: the command is a watch's sync that stored the wake as
- * the run's message, and the link it updated names the pull request. What it reports is read
- * from what the command committed: a watch it ended is the watch's end (core could not read the
- * pull request, it closed, or core stopped after too many comment-only updates), a notification of
+ * The wake a run starts, read from the command that created it (a watch's sync storing the wake as
+ * the run's message) and what it committed: a watch it ended is the watch's end, a notification of
  * completed work reports only passing checks, and anything else is feedback. None for any other
  * run, such as a turn the owner or Factory sent.
  */
@@ -189,11 +186,10 @@ export const watchEndIn = (
 };
 
 /**
- * The watch a `thread.pull-request.watch` command started, and the link it is on, from the one
- * event the command committed and the thread's earlier `thread.pull-request-synced` events. Core
- * starts a watch at the moment of its command, so the watch's start is that event's time; and it
- * starts one only in such an event, so a watch an earlier one shows was kept, however close in
- * time the two commands were. Undefined when the command started none.
+ * The watch a `thread.pull-request.watch` command started and its link, from the event it committed
+ * and the thread's earlier `thread.pull-request-synced` events. Core starts a watch only in such an
+ * event, at the command's moment, so a watch an earlier event shows was kept, however close the
+ * commands. Undefined when none started.
  */
 export const watchStartedBy = (
   stored: OrchestrationV2StoredEvent,

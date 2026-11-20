@@ -52,12 +52,10 @@ import {
 } from "./testkit/followThrough.ts";
 
 /**
- * A parent's follow-through across restarts, on the server's real stack. With `manualReactor`,
- * Factory's reactor runs only while a server boots it, so a wake core's watch queues on the last
- * child's author thread between two boots reaches the parent only through the next boot sweep,
- * which reads that thread's log and sends each wake to the parent as the tail would. A PR stage
- * whose result a restart lost leaves its watch command's record, from which the parent's resume
- * and cancel know the watch, and the thread, as Factory's. Nothing sleeps or polls.
+ * A parent's follow-through across restarts. With `manualReactor` the reactor runs only while a
+ * server boots it, so a wake queued between boots on the last child's author thread reaches the
+ * parent only through the next boot sweep. A PR stage result a restart lost leaves its watch
+ * command's record, from which resume and cancel know the watch and thread as Factory's.
  */
 
 const service = Factory.FactoryService.FactoryService;

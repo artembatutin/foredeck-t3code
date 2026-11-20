@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -15,6 +15,22 @@ const mocks = vi.hoisted(() => ({
   },
   passthrough: ({ children }: { children?: unknown }) => children ?? null,
 }));
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const resolve = (text: string, values: Record<string, unknown> = {}) => {
+    const options = gt.decodeOptions(text);
+    const source = typeof options?.$_source === "string" ? options.$_source : text;
+    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
+  };
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    ...gt,
+    useGT: () => resolve,
+    useMessages: () => resolve,
+    T: passthrough,
+    Var: passthrough,
+  };
+});
 vi.mock("~/components/ui/button", () => ({ Button: (props: object) => <button {...props} /> }));
 vi.mock("~/components/ui/input", () => ({ Input: (props: object) => <input {...props} /> }));
 vi.mock("~/components/ui/textarea", () => ({
@@ -145,8 +161,11 @@ const open = async () => {
   return view;
 };
 
+const labelOf = (children: unknown) =>
+  isValidElement<{ children?: unknown }>(children) ? children.props.children : children;
+
 const button = (view: ReactTestRenderer, label: string) =>
-  view.root.findAll((node) => node.type === "button" && node.props.children === label)[0];
+  view.root.findAll((node) => node.type === "button" && labelOf(node.props.children) === label)[0];
 
 const click = async (view: ReactTestRenderer, label: string) => {
   const found = button(view, label);
@@ -177,7 +196,9 @@ const textOf = (view: ReactTestRenderer) => {
         ? ""
         : Array.isArray(node)
           ? node.map(text).join(" ")
-          : "";
+          : isValidElement<{ children?: ReactNode }>(node)
+            ? text(node.props.children)
+            : "";
   return view.root
     .findAll((node) => node.type === "p" || node.type === "dd")
     .map((node) => text(node.props.children))

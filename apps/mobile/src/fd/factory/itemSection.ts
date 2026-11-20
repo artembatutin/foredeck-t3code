@@ -15,6 +15,9 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { msg } from "gt-react-native";
+
+import { m, type MessageResolver } from "../../i18n/messages";
 
 /** What the Work item screen's Factory section reads of the item's environment. */
 export interface MobileFactoryDestination {
@@ -33,8 +36,11 @@ export interface MobileFactoryDestination {
  * controls only while the environment is connected. Reconnecting, a reconnect's backoff included,
  * offers nothing, though the deliveries read before still show.
  */
-export const mobileFactorySection = (input: MobileFactoryDestination): FactoryDeliveryView | null =>
-  factoryDeliveryView({ ...input, connected: input.connectionState === "connected" });
+export const mobileFactorySection = (
+  input: MobileFactoryDestination,
+  resolve: MessageResolver = m,
+): FactoryDeliveryView | null =>
+  factoryDeliveryView({ ...input, connected: input.connectionState === "connected" }, resolve);
 
 interface MobileNamedEntity {
   readonly id: string;
@@ -46,21 +52,28 @@ interface MobileNamedEntity {
  * The section's pending actions with each one's target by name and where it is decided, since a
  * family's approvals otherwise read alike until they are opened. Names come from this environment.
  */
-export const mobilePendingActionRows = (input: {
-  readonly environmentId: EnvironmentId;
-  readonly view: FactoryDeliveryView;
-  readonly shownItem: WorkItemRef;
-  readonly projects: ReadonlyArray<MobileNamedEntity>;
-  readonly threads: ReadonlyArray<MobileNamedEntity>;
-}) => {
+export const mobilePendingActionRows = (
+  input: {
+    readonly environmentId: EnvironmentId;
+    readonly view: FactoryDeliveryView;
+    readonly shownItem: WorkItemRef;
+    readonly projects: ReadonlyArray<MobileNamedEntity>;
+    readonly threads: ReadonlyArray<MobileNamedEntity>;
+  },
+  resolve: MessageResolver = m,
+) => {
   const titleIn = (entries: ReadonlyArray<MobileNamedEntity>, id: string) =>
     entries.find((entry) => entry.id === id && entry.environmentId === input.environmentId)?.title;
   return input.view.pendingActions.rows.map((row) => ({
     ...row,
-    target: factoryPendingActionTarget(row, {
-      project: (id) => titleIn(input.projects, id),
-      thread: (id) => titleIn(input.threads, id),
-    }),
+    target: factoryPendingActionTarget(
+      row,
+      {
+        project: (id) => titleIn(input.projects, id),
+        thread: (id) => titleIn(input.threads, id),
+      },
+      resolve,
+    ),
     destination: factoryPendingActionDestination(row, input.shownItem),
   }));
 };
@@ -72,11 +85,9 @@ export interface MobileCancelConfirmation {
 }
 
 /**
- * What confirming a cancel opened for `openedFor` cancels, read when the owner confirms: that
- * delivery while it is still current, cancellable and of the family the confirmation described
- * in `view`, otherwise null and nothing is cancelled. A native alert cannot close itself when the
- * delivery changes, so the press checks; a parent whose plan was approved meanwhile now has
- * children its cancel would end, which the alert did not say.
+ * The delivery a confirmed cancel ends, or null when it is no longer current, cancellable or of
+ * the confirmed family. A native alert cannot close itself when the delivery changes, so the
+ * press checks: a parent approved meanwhile now has children the alert did not mention.
  */
 export const mobileCancelTarget = (
   view: FactoryDeliveryView | null,
@@ -90,5 +101,5 @@ export function factoryCommandError(result: AtomCommandResult<unknown, unknown>)
   const error = squashAtomCommandFailure(result);
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
-    : "Factory could not complete the request. Try again.";
+    : m(msg("Factory could not complete the request. Try again."));
 }

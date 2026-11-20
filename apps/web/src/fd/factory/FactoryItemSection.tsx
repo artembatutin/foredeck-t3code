@@ -6,6 +6,7 @@ import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contrac
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { ArrowUpRightIcon, ChevronRightIcon, FactoryIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -47,12 +48,9 @@ interface FactoryItemSectionProps {
 }
 
 /**
- * The Work item detail's Factory section: Deliver (as a parent too where the server plans), and
- * the item's current delivery: what it comes to now and what it asks of the owner first, then the
- * controls that answer it, its plan while it waits at the plan gate, its allowances, its stage
- * history, and the item's facts. It reads the delivery's current state, so a chat message from earlier in the delivery is
- * contradicted here rather than edited. Renders nothing on a server without Factory. Mounted by the Work route; while
- * mounted it reports its item as the one the palette's Deliver acts on.
+ * The Work item detail's Factory section: Deliver, and the item's current delivery with its next
+ * action, controls, plan gate, allowances, stage history and facts, read from current state.
+ * Renders nothing on a server without Factory; while mounted it reports its item to the palette.
  */
 export function FactoryItemSection(props: FactoryItemSectionProps) {
   // A pending action, error or start belongs to one destination and item.
@@ -77,6 +75,8 @@ const OUTCOME_VARIANTS = {
 
 function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps) {
   const navigate = useNavigate();
+  const gt = useGT();
+  const messages = useMessages();
   const projects = useProjects();
   const threads = useThreadShells();
   const target = { environmentId, projectId, itemRef: item.ref };
@@ -103,17 +103,22 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
   // The delivery the open cancel confirmation was opened for, and what it said cancelling ends.
   const [confirmingCancel, setConfirmingCancel] = useState<FactoryCancelConfirmation | null>(null);
 
-  const view = factoryItemSection({
-    environmentId,
-    itemRef: item.ref,
-    ...destination,
-    permitted,
-    ...(item.status === undefined || item.nativeStatus === undefined || item.assignee === undefined
-      ? {}
-      : {
-          item: { status: item.status, nativeStatus: item.nativeStatus, assignee: item.assignee },
-        }),
-  });
+  const view = factoryItemSection(
+    {
+      environmentId,
+      itemRef: item.ref,
+      ...destination,
+      permitted,
+      ...(item.status === undefined ||
+      item.nativeStatus === undefined ||
+      item.assignee === undefined
+        ? {}
+        : {
+            item: { status: item.status, nativeStatus: item.nativeStatus, assignee: item.assignee },
+          }),
+    },
+    messages,
+  );
   const cancelling = cancelConfirmationTarget(view, confirmingCancel);
   // Adjusted during render: a confirmation whose delivery was replaced, can no longer be
   // cancelled or would now end other deliveries closes, and does not come back if that delivery
@@ -164,9 +169,14 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
   };
 
   return (
-    <section className="space-y-2" aria-label="Factory">
+    <section
+      className="space-y-2"
+      aria-label={gt("Factory", { $context: "feature that delivers work items" })}
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-medium text-sm">Factory</h3>
+        <h3 className="font-medium text-sm">
+          <T context="feature that delivers work items">Factory</T>
+        </h3>
         {delivery !== null ? (
           <Badge variant={delivery.nextAction.forYou ? "warning" : "outline"}>
             {delivery.label}
@@ -184,7 +194,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
             onClick={() => void run("start", () => start(target, "parent"))}
           >
             <FactoryIcon />
-            Deliver as parent
+            <T>Deliver as parent</T>
           </Button>
         ) : null}
         {view.deliver ? (
@@ -194,14 +204,14 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
             onClick={() => void run("start", () => start(target))}
           >
             <FactoryIcon />
-            Deliver
+            <T>Deliver</T>
           </Button>
         ) : null}
       </div>
       {delivery !== null ? (
         <div
           className="space-y-1 rounded-md border p-2 text-sm"
-          aria-label="What this delivery needs next"
+          aria-label={gt("What this delivery needs next")}
         >
           <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
             {delivery.nextAction.title}
@@ -209,11 +219,17 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
           <p className="text-muted-foreground text-xs">{delivery.nextAction.detail}</p>
           {delivery.nextAction.evidence !== null ? (
             <dl className="grid grid-cols-[max-content_1fr] gap-x-2 text-xs">
-              <dt className="text-muted-foreground">Verified commit</dt>
+              <dt className="text-muted-foreground">
+                <T>Verified commit</T>
+              </dt>
               <dd className="font-mono">{delivery.nextAction.evidence.verifiedCommit}</dd>
-              <dt className="text-muted-foreground">Verify</dt>
+              <dt className="text-muted-foreground">
+                <T context="verification step of a delivery">Verify</T>
+              </dt>
               <dd>{delivery.nextAction.evidence.verify}</dd>
-              <dt className="text-muted-foreground">Independent review</dt>
+              <dt className="text-muted-foreground">
+                <T>Independent review</T>
+              </dt>
               <dd>{delivery.nextAction.evidence.review}</dd>
             </dl>
           ) : null}
@@ -231,7 +247,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                     <a href={delivery.nextAction.pullRequestUrl} target="_blank" rel="noreferrer" />
                   }
                 >
-                  Open pull request
+                  <T>Open pull request</T>
                   <ArrowUpRightIcon />
                 </Button>
               ) : null}
@@ -244,7 +260,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                     if (reviewThread !== null) reviewChanges(reviewThread);
                   }}
                 >
-                  Review changes
+                  <T>Review changes</T>
                 </Button>
               ) : null}
               {delivery.controls.resume && control !== null ? (
@@ -260,7 +276,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                     )
                   }
                 >
-                  {pending === "resume" ? "Resuming…" : "Resume"}
+                  {pending === "resume" ? gt("Resuming…") : gt("Resume", { $context: "verb" })}
                 </Button>
               ) : null}
               {delivery.controls.stop && control !== null ? (
@@ -275,7 +291,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                     )
                   }
                 >
-                  {pending === "stop" ? "Stopping…" : "Stop after step"}
+                  {pending === "stop" ? gt("Stopping…") : gt("Stop after step")}
                 </Button>
               ) : null}
               {delivery.controls.cancel ? (
@@ -290,7 +306,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                     })
                   }
                 >
-                  {pending === "cancel" ? "Cancelling…" : "Cancel delivery"}
+                  {pending === "cancel" ? gt("Cancelling…") : gt("Cancel delivery")}
                 </Button>
               ) : null}
             </div>
@@ -345,8 +361,10 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
         </p>
       ) : null}
       {delivery !== null ? (
-        <div className="space-y-1" aria-label="Delivery counts">
-          <h4 className="font-medium text-muted-foreground text-xs">Allowances</h4>
+        <div className="space-y-1" aria-label={gt("Delivery counts")}>
+          <h4 className="font-medium text-muted-foreground text-xs">
+            <T>Allowances</T>
+          </h4>
           <dl className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs">
             {delivery.counters.lines.map((line) => (
               <div key={line.key} className="contents">
@@ -356,7 +374,9 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
             ))}
             {delivery.counters.attempts !== undefined ? (
               <div className="contents">
-                <dt className="text-muted-foreground">Attempts run</dt>
+                <dt className="text-muted-foreground">
+                  <T>Attempts run</T>
+                </dt>
                 <dd className="tabular-nums">{delivery.counters.attempts}</dd>
               </div>
             ) : null}
@@ -368,14 +388,20 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       ) : null}
       {delivery !== null && delivery.timeline.length > 0 ? (
         <div className="space-y-1">
-          <h4 className="font-medium text-muted-foreground text-xs">Stage history</h4>
-          <ol className="space-y-1" aria-label="Delivery timeline">
+          <h4 className="font-medium text-muted-foreground text-xs">
+            <T>Stage history</T>
+          </h4>
+          <ol className="space-y-1" aria-label={gt("Delivery timeline")}>
             {delivery.timeline.map(({ thread, ...row }) => (
               <li key={row.key} className="space-y-0.5 rounded-md border p-2 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{row.stage}</span>
                   {row.round !== null ? (
-                    <span className="text-muted-foreground">Attempt {row.round}</span>
+                    <span className="text-muted-foreground">
+                      <T>
+                        Attempt <Var>{row.round}</Var>
+                      </T>
+                    </span>
                   ) : null}
                   <Badge size="sm" variant={OUTCOME_VARIANTS[row.outcomeTone]}>
                     {row.outcome}
@@ -383,7 +409,12 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                   <div className="flex-1" />
                   {row.startedAt !== undefined ? (
                     <span className="text-muted-foreground">
-                      Started <FdRelativeTime at={row.startedAt} />
+                      <T>
+                        Started{" "}
+                        <Var>
+                          <FdRelativeTime at={row.startedAt} />
+                        </Var>
+                      </T>
                     </span>
                   ) : null}
                   {thread !== null ? (
@@ -394,12 +425,16 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                         void navigate({ to: "/$environmentId/$threadId", params: thread })
                       }
                     >
-                      Open thread
+                      <T>Open thread</T>
                     </Button>
                   ) : null}
                 </div>
                 {row.receipts.map((receipt) => (
-                  <p key={receipt.key}>Verify: {receipt.text}</p>
+                  <p key={receipt.key}>
+                    <T>
+                      Verify: <Var>{receipt.text}</Var>
+                    </T>
+                  </p>
                 ))}
                 {row.reviews.map((review) => (
                   <ReviewEvidence key={review.key} review={review} />
@@ -412,11 +447,17 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       {delivery !== null && (delivery.receipts.length > 0 || delivery.reviews.length > 0) ? (
         <div
           className="space-y-0.5 rounded-md border p-2 text-xs"
-          aria-label="Receipts and reviews"
+          aria-label={gt("Receipts and reviews")}
         >
-          <p className="text-muted-foreground">Receipts and reviews</p>
+          <p className="text-muted-foreground">
+            <T>Receipts and reviews</T>
+          </p>
           {delivery.receipts.map((receipt) => (
-            <p key={receipt.key}>Verify: {receipt.text}</p>
+            <p key={receipt.key}>
+              <T>
+                Verify: <Var>{receipt.text}</Var>
+              </T>
+            </p>
           ))}
           {delivery.reviews.map((review) => (
             <ReviewEvidence key={review.key} review={review} />
@@ -425,8 +466,13 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       ) : null}
       {delivery !== null ? (
         <div className="space-y-1">
-          <h4 className="font-medium text-muted-foreground text-xs">Item and delivery</h4>
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs" aria-label="Item facts">
+          <h4 className="font-medium text-muted-foreground text-xs">
+            <T>Item and delivery</T>
+          </h4>
+          <dl
+            className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs"
+            aria-label={gt("Item facts")}
+          >
             {delivery.facts.map((fact) => (
               <div key={fact.key} className="contents">
                 <dt className="text-muted-foreground">{fact.label}</dt>
@@ -435,7 +481,9 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
             ))}
             {delivery.branch === undefined ? null : (
               <div className="contents">
-                <dt className="text-muted-foreground">Branch</dt>
+                <dt className="text-muted-foreground">
+                  <T context="git branch">Branch</T>
+                </dt>
                 <dd className="break-all font-mono">{delivery.branch}</dd>
               </div>
             )}
@@ -453,13 +501,19 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       >
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel the delivery of {item.key}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              <T>
+                Cancel the delivery of <Var>{item.key}</Var>?
+              </T>
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {FACTORY_CANCEL_TEXT[confirmingCancel?.family ?? "single"]}
+              {messages(FACTORY_CANCEL_TEXT[confirmingCancel?.family ?? "single"])}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>Keep it</AlertDialogClose>
+            <AlertDialogClose render={<Button variant="outline" />}>
+              <T>Keep it</T>
+            </AlertDialogClose>
             <Button
               variant="destructive"
               disabled={cancelling === null || pending !== null}
@@ -472,7 +526,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                 );
               }}
             >
-              Cancel delivery
+              <T>Cancel delivery</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -482,9 +536,8 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
 }
 
 /**
- * What each role of the delivery runs on, requested and as its provider reported it. It takes its own
- * read of the one delivery on screen, since a listing does not carry it; until that answers, and on a
- * server from before it, this shows nothing.
+ * What each role of the delivery runs on, requested and as its provider reported it. A listing does
+ * not carry it, so this reads the one delivery itself and shows nothing until that answers.
  */
 function DeliveryRoles({
   environmentId,
@@ -496,14 +549,15 @@ function DeliveryRoles({
   const { data } = useEnvironmentQuery(
     factoryEnvironment.delivery({ environmentId, input: { deliveryId } }),
   );
-  const view = data === null ? null : factoryExecutionView(data);
+  const messages = useMessages();
+  const view = data === null ? null : factoryExecutionView(data, messages);
   if (view === null) return null;
   return (
     // Reference detail, so it stays folded until asked for.
     <details className="group/roles text-xs">
       <summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <ChevronRightIcon className="size-3.5 shrink-0 group-open/roles:rotate-90" />
-        What each role runs on
+        <T>What each role runs on</T>
       </summary>
       <div className="space-y-1 pt-1">
         <dl className="grid grid-cols-[max-content_1fr] gap-x-3">
@@ -515,11 +569,15 @@ function DeliveryRoles({
               <dd>{role.reviewed ?? role.requested}</dd>
               {role.reviewed !== undefined ? (
                 <>
-                  <dt className="text-muted-foreground">Requested</dt>
+                  <dt className="text-muted-foreground">
+                    <T context="what a role asked for">Requested</T>
+                  </dt>
                   <dd>{role.requested}</dd>
                 </>
               ) : null}
-              <dt className="text-muted-foreground">Provider reported</dt>
+              <dt className="text-muted-foreground">
+                <T>Provider reported</T>
+              </dt>
               <dd>{role.acknowledged}</dd>
             </div>
           ))}
@@ -535,17 +593,22 @@ function DeliveryRoles({
  * Markdown, so nothing in it can run or link anywhere.
  */
 function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
+  const gt = useGT();
   return (
     <>
-      <p>Review: {review.text}</p>
+      <p>
+        <T>
+          Review: <Var>{review.text}</Var>
+        </T>
+      </p>
       {review.notes.length > 0 ? (
-        <ul className="space-y-1 ps-3" aria-label="Review findings">
+        <ul className="space-y-1 ps-3" aria-label={gt("Review findings")}>
           {review.notes.map((note) => (
             <li key={note.key}>
               <p>
                 <span className="font-medium">{note.label}</span>
-                {note.required ? " · Required" : null}
-                {note.blocking ? " · Blocking" : null}
+                {note.required ? ` · ${gt("Required", { $context: "review finding" })}` : null}
+                {note.blocking ? ` · ${gt("Blocking", { $context: "review finding" })}` : null}
                 {note.location !== undefined ? (
                   <span className="font-mono text-muted-foreground"> {note.location}</span>
                 ) : null}

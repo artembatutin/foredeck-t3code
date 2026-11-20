@@ -7,7 +7,8 @@ import type {
 } from "@t3tools/contracts";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { useAtomValue } from "@effect/atom-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { T, useGT, useMessages } from "gt-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { TriangleAlertIcon } from "lucide-react";
 
@@ -24,6 +25,7 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { randomUUID } from "~/lib/utils";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { readReview, reviseReview, startReview } from "./commands";
@@ -75,21 +77,27 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /** One box per entry, since an entry can hold several lines of its own. */
 function Entries({
   label,
+  addLabel,
   entries,
   disabled,
   onChange,
 }: {
   label: string;
+  addLabel: string;
   entries: ReadonlyArray<string>;
   disabled: boolean;
   onChange: (entries: ReadonlyArray<string>) => void;
 }) {
   return (
     <div className="space-y-1">
-      {entries.length === 0 ? <p className="text-muted-foreground text-xs">None yet.</p> : null}
+      {entries.length === 0 ? (
+        <p className="text-muted-foreground text-xs">
+          <T>None yet.</T>
+        </p>
+      ) : null}
       {entries.map((entry, index) => (
         <Textarea
-          // The list only grows at its end, and an emptied box stays until it is saved away.
+          // oxlint-disable-next-line react/no-array-index-key -- the list only grows at its end, and an emptied box stays until it is saved away
           key={index}
           aria-label={`${label} ${index + 1}`}
           value={entry}
@@ -106,7 +114,7 @@ function Entries({
         disabled={disabled}
         onClick={() => onChange([...entries, ""])}
       >
-        {`Add ${label.toLowerCase()}`}
+        {addLabel}
       </Button>
     </div>
   );
@@ -189,6 +197,8 @@ export function ReviewStartCard({
   onClose: () => void;
   onStarted: () => void;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const read = useAtomCommand(readReview, { reportFailure: false });
   const revise = useAtomCommand(reviseReview, { reportFailure: false });
   const start = useAtomCommand(startReview, { reportFailure: false });
@@ -216,66 +226,57 @@ export function ReviewStartCard({
   // One per version: repeating a confirmation after a lost reply converges on what it started.
   const request = useRef<{ readonly version: string; readonly id: string } | null>(null);
 
-  const refresh = useCallback(
-    async (saved = false) => {
-      const sequence = ++reviewRead.current;
-      const result = await read({
-        environmentId,
-        input: {
-          projectId: target.projectId,
-          ideaId: target.ideaId,
-          managerThreadId,
-          kind,
-          ...(sourceId === undefined ? {} : { sourceId }),
-        },
-      });
-      // Selection changes and closing the card invalidate every older response, including errors.
-      if (sequence !== reviewRead.current) return;
-      if (result._tag === "Failure") {
-        setError(reviewFailureText(result.cause));
-        return;
-      }
-      setReviewedSelectionKey(selectionKey);
-      setSnapshot(result.value);
-      setEditing((current) =>
-        saved || current === null
-          ? reviewEditingOf(result.value)
-          : reviewEditingAfter(current, result.value),
-      );
-    },
-    [
+  const refresh = useStableCallback(async (saved = false, readKey: string = selectionKey) => {
+    const sequence = ++reviewRead.current;
+    const result = await read({
       environmentId,
-      kind,
-      managerThreadId,
-      read,
-      selectionKey,
-      sourceId,
-      target.ideaId,
-      target.projectId,
-    ],
-  );
+      input: {
+        projectId: target.projectId,
+        ideaId: target.ideaId,
+        managerThreadId,
+        kind,
+        ...(sourceId === undefined ? {} : { sourceId }),
+      },
+    });
+    // Selection changes and closing the card invalidate every older response, including errors.
+    if (sequence !== reviewRead.current) return;
+    if (result._tag === "Failure") {
+      setError(reviewFailureText(result.cause, messages));
+      return;
+    }
+    setReviewedSelectionKey(readKey);
+    setSnapshot(result.value);
+    setEditing((current) =>
+      saved || current === null
+        ? reviewEditingOf(result.value)
+        : reviewEditingAfter(current, result.value),
+    );
+  });
 
   // Choosing how to deliver it keeps what the owner has typed.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the server's review for the current selection and discards replies a newer selection or unmount overtook
   useEffect(() => {
-    void refresh();
+    void refresh(false, selectionKey);
     return () => {
       reviewRead.current += 1;
     };
-  }, [refresh]);
+  }, [selectionKey, refresh]);
 
   if (snapshot === null || editing === null) {
     return (
       <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
         <DialogPopup className="max-w-xl">
           <DialogHeader>
-            <DialogTitle>Review and start</DialogTitle>
+            <DialogTitle>
+              <T>Review and start</T>
+            </DialogTitle>
             <DialogDescription role={error === null ? "status" : "alert"}>
-              {error ?? "Reading what a start would capture and run…"}
+              {error ?? gt("Reading what a start would capture and run…")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button size="sm" variant="outline" onClick={onClose}>
-              Close
+              <T>Close</T>
             </Button>
             {error === null ? null : (
               <Button
@@ -285,7 +286,7 @@ export function ReviewStartCard({
                   void refresh();
                 }}
               >
-                Try again
+                <T>Try again</T>
               </Button>
             )}
           </DialogFooter>
@@ -297,14 +298,14 @@ export function ReviewStartCard({
   const canEdit = reviewEditable({ permitted: mayEdit, briefTruncated: snapshot.briefTruncated });
   const { draft } = editing;
   const edited = reviewEdited(editing);
-  const availability = reviewStartAvailability(snapshot, { permitted, edited });
+  const availability = reviewStartAvailability(snapshot, { permitted, edited }, messages);
   const { target: where } = snapshot;
 
   const save = async () => {
     setPending(true);
     setError(null);
     const result = await revise({ environmentId, input: reviewSaveInput(editing) });
-    if (result._tag === "Failure") setError(reviewFailureText(result.cause));
+    if (result._tag === "Failure") setError(reviewFailureText(result.cause, messages));
     else setCloseRefused(false);
     await refresh(result._tag === "Success");
     setPending(false);
@@ -336,7 +337,7 @@ export function ReviewStartCard({
       onClose();
       return;
     }
-    setError(reviewFailureText(result.cause));
+    setError(reviewFailureText(result.cause, messages));
     await refresh();
     setPending(false);
   };
@@ -371,14 +372,18 @@ export function ReviewStartCard({
       <DialogPopup className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{availability.label}</DialogTitle>
-          <DialogDescription>{reviewFreezeNote(snapshot.start.mode)}</DialogDescription>
+          <DialogDescription>{reviewFreezeNote(snapshot.start.mode, messages)}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
           {availability.blockers.length > 0 ? (
             <Alert variant="warning" controlAlignment="first-line">
               <TriangleAlertIcon />
               <AlertTitle>
-                {snapshot.start.mode === "amend" ? "It cannot resume yet" : "It cannot start yet"}
+                {snapshot.start.mode === "amend" ? (
+                  <T>It cannot resume yet</T>
+                ) : (
+                  <T>It cannot start yet</T>
+                )}
               </AlertTitle>
               <AlertDescription>
                 <ul className="list-disc space-y-1 ps-4">
@@ -391,56 +396,75 @@ export function ReviewStartCard({
               </AlertDescription>
             </Alert>
           ) : null}
-          <Group title="What is delivered">
-            <Section title="Title">
+          <Group title={gt("What is delivered")}>
+            <Section title={gt("Title", { $context: "work item field" })}>
               <Input
-                aria-label="Short title"
+                aria-label={gt("Short title")}
                 placeholder={snapshot.title.text}
                 maxLength={80}
                 {...text("title")}
               />
             </Section>
-            <Section title="Goal">
-              <Textarea aria-label="Goal" {...text("goal")} />
+            <Section title={gt("Goal", { $context: "work item field" })}>
+              <Textarea
+                aria-label={gt("Goal", { $context: "work item field" })}
+                {...text("goal")}
+              />
             </Section>
-            <Section title="Acceptance criteria">
-              <Entries label="Acceptance criterion" {...list("acceptanceCriteria")} />
+            <Section title={gt("Acceptance criteria")}>
+              <Entries
+                label={gt("Acceptance criterion")}
+                addLabel={gt("Add acceptance criterion")}
+                {...list("acceptanceCriteria")}
+              />
             </Section>
-            <Section title="Restrictions">
-              <Entries label="Restriction" {...list("constraints")} />
+            <Section title={gt("Restrictions", { $context: "work item field" })}>
+              <Entries
+                label={gt("Restriction", { $context: "work item field entry" })}
+                addLabel={gt("Add restriction")}
+                {...list("constraints")}
+              />
             </Section>
-            <Section title="Decisions">
-              <Entries label="Decision" {...list("decisions")} />
+            <Section title={gt("Decisions", { $context: "work item field" })}>
+              <Entries
+                label={gt("Decision", { $context: "work item field entry" })}
+                addLabel={gt("Add decision")}
+                {...list("decisions")}
+              />
             </Section>
             {snapshot.briefTruncated ? (
               <p className="text-muted-foreground text-xs">
-                This text is too long to show whole, so it is edited with the assistant.
+                <T>This text is too long to show whole, so it is edited with the assistant.</T>
               </p>
             ) : null}
             {snapshot.openQuestions.length > 0 ? (
-              <Section title="Open questions">
+              <Section title={gt("Open questions")}>
                 <Lines items={snapshot.openQuestions} />
               </Section>
             ) : null}
             {snapshot.conversationNotes.items.length > 0 ? (
-              <Section title="Conversation notes, not delivered">
+              <Section title={gt("Conversation notes, not delivered")}>
                 <Lines items={snapshot.conversationNotes.items} />
               </Section>
             ) : null}
             {snapshot.scopeChanges !== null && snapshot.scopeChanges.length > 0 ? (
-              <Section title="Changed since the last capture">
+              <Section title={gt("Changed since the last capture")}>
                 {snapshot.scopeChanges.map(({ field: changed, previous, next }) => (
                   <div key={changed} className="space-y-0.5 text-xs">
-                    <p className="font-medium">{reviewScopeFieldLabel(changed)}</p>
+                    <p className="font-medium">{reviewScopeFieldLabel(changed, messages)}</p>
                     {previous.map((line) => (
                       <p key={`-${line}`} className="break-words text-muted-foreground">
-                        <span className="pe-1">Was:</span>
+                        <span className="pe-1">
+                          <T>Was:</T>
+                        </span>
                         <del>{line}</del>
                       </p>
                     ))}
                     {next.map((line) => (
                       <p key={`+${line}`} className="break-words">
-                        <span className="pe-1 text-muted-foreground">Now:</span>
+                        <span className="pe-1 text-muted-foreground">
+                          <T>Now:</T>
+                        </span>
                         {line}
                       </p>
                     ))}
@@ -449,13 +473,13 @@ export function ReviewStartCard({
               </Section>
             ) : null}
           </Group>
-          <Group title="Where it goes">
-            <Facts facts={reviewDestinationFacts(where)} />
+          <Group title={gt("Where it goes")}>
+            <Facts facts={reviewDestinationFacts(where, messages)} />
             <Choice
-              label="Deliver as"
+              label={gt("Deliver as")}
               options={[
-                { value: "single", label: "Single item" },
-                { value: "parent", label: "Plan into tasks" },
+                { value: "single", label: gt("Single item") },
+                { value: "parent", label: gt("Plan into tasks") },
               ]}
               value={where.kindFixed ? where.kind : kind}
               disabled={pending || where.kindFixed}
@@ -466,12 +490,12 @@ export function ReviewStartCard({
               }}
             />
             <p className="text-muted-foreground text-xs">
-              {REVIEW_KIND_NOTES[where.kindFixed ? where.kind : kind]}
-              {where.kindFixed ? " An attempt under way keeps how it was started." : ""}
+              {messages(REVIEW_KIND_NOTES[where.kindFixed ? where.kind : kind])}
+              {where.kindFixed ? ` ${gt("An attempt under way keeps how it was started.")}` : ""}
             </p>
             {where.sources.length > 1 ? (
               <Choice
-                label="Work source"
+                label={gt("Work source")}
                 options={where.sources.map((source) => ({
                   value: source.sourceId,
                   label: source.label,
@@ -487,37 +511,53 @@ export function ReviewStartCard({
             ) : null}
             {reviewing ? (
               <p className="text-muted-foreground text-xs" role="status">
-                Updating the review for your selection…
+                <T>Updating the review for your selection…</T>
               </p>
             ) : null}
           </Group>
-          <Group title="What it runs with">
-            <Section title="Roles">
+          <Group title={gt("What it runs with")}>
+            <Section title={gt("Roles")}>
               <Facts
                 facts={[
-                  reviewRoleFact("Author", snapshot.roles.author),
-                  reviewRoleFact("Reviewer", snapshot.roles.reviewer),
+                  reviewRoleFact(
+                    gt("Author", { $context: "delivery role" }),
+                    snapshot.roles.author,
+                    messages,
+                  ),
+                  reviewRoleFact(
+                    gt("Reviewer", { $context: "delivery role" }),
+                    snapshot.roles.reviewer,
+                    messages,
+                  ),
                   ...(where.kind === "parent"
-                    ? [reviewRoleFact("Planner", snapshot.roles.planner)]
+                    ? [
+                        reviewRoleFact(
+                          gt("Planner", { $context: "delivery role" }),
+                          snapshot.roles.planner,
+                          messages,
+                        ),
+                      ]
                     : []),
                   {
                     key: "runtime",
-                    label: "Runtime mode",
-                    value: snapshot.runtime.ceiling ?? "Could not be resolved",
+                    label: gt("Runtime mode"),
+                    value: snapshot.runtime.ceiling ?? gt("Could not be resolved"),
                   },
-                  reviewOverrideFact(snapshot.overrides),
+                  reviewOverrideFact(snapshot.overrides, messages),
                 ]}
               />
-              <p className="text-muted-foreground text-xs">{REVIEW_PROVIDER_NOTE}</p>
+              <p className="text-muted-foreground text-xs">{messages(REVIEW_PROVIDER_NOTE)}</p>
             </Section>
-            <Section title="Allowances and checks">
-              <Facts facts={reviewLimitFacts(snapshot)} />
+            <Section title={gt("Allowances and checks")}>
+              <Facts facts={reviewLimitFacts(snapshot, messages)} />
             </Section>
           </Group>
           {overtaken ? (
             <p className="text-destructive text-xs" role="alert">
-              This idea changed after you began editing, so your edits cannot be saved over it.
-              Discard them to see what it says now.
+              <T>
+                This idea changed after you began editing, so your edits cannot be saved over it.
+                Discard them to see what it says now.
+              </T>
             </p>
           ) : null}
           {error ? (
@@ -533,14 +573,14 @@ export function ReviewStartCard({
               role={closeRefused ? "alert" : undefined}
             >
               {closeRefused
-                ? "Save or discard your edits before closing."
-                : "Unsaved edits. A start uses what is saved."}
+                ? gt("Save or discard your edits before closing.")
+                : gt("Unsaved edits. A start uses what is saved.")}
             </p>
           ) : null}
           {edited ? (
             <>
               <Button size="sm" variant="outline" disabled={pending} onClick={discard}>
-                Discard edits
+                <T>Discard edits</T>
               </Button>
               <Button
                 size="sm"
@@ -548,12 +588,12 @@ export function ReviewStartCard({
                 disabled={pending || reviewing || !canEdit}
                 onClick={() => void save()}
               >
-                Save edits
+                <T>Save edits</T>
               </Button>
             </>
           ) : (
             <Button size="sm" variant="outline" disabled={pending} onClick={onClose}>
-              Close
+              <T>Close</T>
             </Button>
           )}
           <Button

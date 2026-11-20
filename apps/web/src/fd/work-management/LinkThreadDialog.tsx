@@ -1,7 +1,8 @@
 import { workLinkCandidates } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
-import { useMemo, useState } from "react";
+import { T, useGT } from "gt-react";
+import { useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import {
@@ -35,15 +36,18 @@ export function LinkThreadDialog({
   linkedThreadIds: ReadonlyArray<ThreadId>;
   onOpenChange: (open: boolean) => void;
 }) {
+  const gt = useGT();
   const shells = useThreadShells(open);
   const setLink = useAtomCommand(workCommands.setLink);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const candidates = useMemo(
-    () => workLinkCandidates(shells, { environmentId, projectId, linked: linkedThreadIds, query }),
-    [environmentId, linkedThreadIds, projectId, query, shells],
-  );
+  const candidates = workLinkCandidates(shells, {
+    environmentId,
+    projectId,
+    linked: linkedThreadIds,
+    query,
+  });
 
   const link = async (threadId: ThreadId) => {
     setPending(true);
@@ -60,14 +64,18 @@ export function LinkThreadDialog({
     <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <DialogPopup className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Link to a thread</DialogTitle>
-          <DialogDescription>Choose a thread in this project.</DialogDescription>
+          <DialogTitle>
+            <T>Link to a thread</T>
+          </DialogTitle>
+          <DialogDescription>
+            <T>Choose a thread in this project.</T>
+          </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-2">
             <Input
-              aria-label="Search threads"
-              placeholder="Search threads"
+              aria-label={gt("Search threads")}
+              placeholder={gt("Search threads")}
               value={query}
               autoFocus
               onChange={(event) => setQuery(event.target.value)}
@@ -86,7 +94,9 @@ export function LinkThreadDialog({
                 </li>
               ))}
               {candidates.length === 0 ? (
-                <li className="px-2 py-1.5 text-muted-foreground text-sm">No matching threads.</li>
+                <li className="px-2 py-1.5 text-muted-foreground text-sm">
+                  <T>No matching threads.</T>
+                </li>
               ) : null}
             </ul>
             {error ? <p className="text-destructive text-xs">{error}</p> : null}
@@ -99,7 +109,7 @@ export function LinkThreadDialog({
             onClick={() => onOpenChange(false)}
             disabled={pending}
           >
-            Cancel
+            <T>Cancel</T>
           </Button>
         </DialogFooter>
       </DialogPopup>

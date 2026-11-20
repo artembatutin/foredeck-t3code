@@ -421,7 +421,7 @@ export function usePullRequestHandoffs({
     if (mode === "worktree" && usesSharedCheckouts(project)) {
       toastManager.add({
         type: "error",
-        title: "Worktrees unavailable",
+        title: m(msg("Worktrees unavailable")),
         description: MULTIREPO_CHECKOUT_NOTICE,
       });
       return;

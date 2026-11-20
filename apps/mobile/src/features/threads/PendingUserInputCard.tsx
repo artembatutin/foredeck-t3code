@@ -290,12 +290,15 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         {props.answerRefusal === null ? null : (
           <View className="gap-2 pb-1">
             <Text className="font-sans text-sm leading-5 text-foreground-muted">
-              {props.answerRefusal.summary} Nothing was sent, and the mode is unchanged.
+              <T>
+                <Var>{props.answerRefusal.summary}</Var> Nothing was sent, and the mode is
+                unchanged.
+              </T>
             </Text>
             {props.answerRefusal.alternatives.map(({ mode, label, meaning }) => (
               <View key={mode} className="gap-1">
                 <Button
-                  label={`Use ${label}`}
+                  label={gt("Use {label}", { label })}
                   tone="secondary"
                   disabled={!props.canOperateThread}
                   onPress={() => props.onChooseRuntimeMode(mode)}
