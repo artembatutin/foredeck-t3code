@@ -419,6 +419,7 @@
     "apps/mobile/src/features/threads/PendingUserInputCard.test.tsx": "Supplies the fd answer-refusal and mode-choice props the pending question card now requires.",
     "apps/mobile/src/features/threads/use-new-task-project-defaults.ts": "Reads t3.json from a multi-repository project's primary repository through the fd multirepo helpers. Keeps such projects on their shared checkouts, so a new task never defaults to a worktree there.",
     "apps/web/src/components/PersistentThreadTerminals.tsx": "Labels terminals with their repository and opens a multi-repository thread's new terminals in its selected repository. Keeps each session's own launch directory ahead of the shared launch context, which may name another repository.",
+    "apps/web/src/components/chat/MarkdownFileLink.tsx": "Carries the upstream macOS keyboard context-menu fix (#37405) onto the file chips while this branch keeps the older tooltip layout; matches upstream again once the branch takes the newer main.",
     "apps/web/src/components/chat/ChatMarkdownMedia.tsx": "Opens a markdown image's source file through the fd repository-aware file opener.",
     "apps/web/src/components/chat/ChatOverlayHosts.tsx": "Passes the repository target and the reason worktree checkout is unavailable to the pull request thread dialog for multi-repository threads.",
     "apps/web/src/components/chat/QueuedRunsControl.tsx": "Uses Foredeck in the queued message attribution.",
