@@ -24,6 +24,7 @@ import {
   type WorkActor,
   WorkService,
 } from "../../work-management/index.ts";
+import * as FactoryQuestions from "../FactoryQuestions.ts";
 import * as FactoryService from "../FactoryService.ts";
 import { toFactoryDelivery } from "../snapshot.ts";
 import { toFactoryError } from "../wireError.ts";
@@ -201,6 +202,24 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
         round: accepted.plan.round,
         taskIds: accepted.plan.tasks.map((task) => task.id),
       };
+    }),
+  ),
+  // Acts as the calling thread while its run is live, under the submit tools' rule: a reviewer or
+  // planner asks from plan mode, and the question it sends runs read-only.
+  factory_ask: McpToolAccess.actsAsCaller(({ to, question }) =>
+    Effect.gen(function* () {
+      const { thread } = yield* requireThreadScope((yield* loadCaller()).scope, "This tool");
+      const questions = yield* FactoryQuestions.FactoryQuestions;
+      return yield* questions.ask({ threadId: thread.threadId, to, question }).pipe(
+        Effect.mapError((error) =>
+          error._tag === "FactoryQuestionRefusedError"
+            ? new FactoryMcpFailure({ code: error.reason, message: error.message })
+            : new FactoryMcpFailure({
+                code: "unavailable",
+                message: "Factory could not ask the question; nothing was answered.",
+              }),
+        ),
+      );
     }),
   ),
   // Snapshots only, never a log or evidence path, so a read-only client or a plan-mode thread

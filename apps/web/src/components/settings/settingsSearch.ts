@@ -300,7 +300,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Work sources",
     to: "/settings/projects",
     scope: "project",
-    searchTerms: ["work tasks markdown github issues jira tickets backlog token"],
+    searchTerms: ["work tasks markdown github issues jira sentry errors tickets backlog token"],
   },
   {
     id: "default-model",
@@ -1254,6 +1254,22 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: "Actions",
     to: "/settings/projects",
     searchTerms: ["commands scripts setup run dev server checkout worktree t3.json import"],
+  },
+  {
+    id: "saved-prompts",
+    title: "Saved prompts",
+    to: "/settings/projects",
+    scope: "project",
+    searchTerms: ["prompt snippets templates reusable composer insert bookmark canned"],
+  },
+  {
+    id: "factory",
+    title: "Factory",
+    to: "/settings/projects",
+    scope: "project",
+    searchTerms: [
+      "pipeline reviewers code review plan approval automatic verify command role models planner author rounds limits blocking severities delivery",
+    ],
   },
   {
     id: "environment-icon",

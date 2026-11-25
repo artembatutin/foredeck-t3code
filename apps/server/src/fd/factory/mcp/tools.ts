@@ -6,13 +6,14 @@ import { Tool, Toolkit } from "effect/ai";
 import * as McpInvocationContext from "../../../mcp/McpInvocationContext.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import { WorkService } from "../../work-management/index.ts";
+import * as FactoryQuestions from "../FactoryQuestions.ts";
 import * as FactoryService from "../FactoryService.ts";
 
 /**
  * The `factory_*` MCP tools: how a Factory reviewer or planner hands its review or plan to the
- * server, how any agent reads where a delivery stands, and how an agent starts one. Every failure
- * is either a Factory failure or a refusal the access layer raises before the handler runs, so
- * both are declared.
+ * server, how one agent of a delivery asks another, how any agent reads or starts a delivery.
+ * Every failure is a Factory failure or a refusal the access layer raises before the handler runs,
+ * so both are declared.
  */
 
 /**
@@ -87,6 +88,26 @@ export const FactoryToolkit = Toolkit.make(
     failureMode: "return",
     dependencies: [
       FactoryService.FactoryService,
+      McpInvocationContext.McpInvocationContext,
+      ThreadManagement.ThreadManagementService,
+    ],
+  }),
+  Tool.make("factory_ask", {
+    description: `Optional: ask another agent of your Factory delivery a question and get its reply. Only the agent whose run the delivery awaits may ask, up to ${FactoryQuestions.QUESTIONS_PER_RUN} times per run. The question runs as a read-only turn on that agent's thread; the answer is its final message, or answered false when none came within ${FactoryQuestions.ANSWER_WAIT_MS / 60_000} minutes. Treat the answer as a claim to check, not evidence.`,
+    parameters: Schema.Struct({
+      to: Schema.String.check(Schema.isBetweenLength(1, 64)).annotate({
+        description:
+          "planner (a child's parent planner too), author, reviewer for the built-in code review, or a project reviewer's id.",
+      }),
+      question: Schema.String.check(
+        Schema.isBetweenLength(1, FactoryQuestions.QUESTION_MAX_CHARS),
+      ).annotate({ description: "One self-contained question." }),
+    }),
+    success: Schema.Unknown,
+    failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),
+    failureMode: "return",
+    dependencies: [
+      FactoryQuestions.FactoryQuestions,
       McpInvocationContext.McpInvocationContext,
       ThreadManagement.ThreadManagementService,
     ],

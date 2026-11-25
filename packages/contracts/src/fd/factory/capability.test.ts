@@ -73,21 +73,29 @@ describe("factorySupport", () => {
       version: 1,
       planning: false,
       commandSetup: false,
+      pipeline: false,
     });
     expect(factorySupport(withFactory({ version: 1, features: ["plans"] }))).toEqual({
       version: 1,
       planning: false,
       commandSetup: false,
+      pipeline: false,
     });
   });
 
   it("advertises version 1 with planning and command setup and encodes it unchanged", () => {
-    expect(FACTORY_CAPABILITY).toEqual({ version: 1, planning: true, commandSetup: true });
+    expect(FACTORY_CAPABILITY).toEqual({
+      version: 1,
+      planning: true,
+      commandSetup: true,
+      pipeline: true,
+    });
     const capabilities = withFactory(FACTORY_CAPABILITY);
     expect(factorySupport(capabilities)).toEqual({
       version: 1,
       planning: true,
       commandSetup: true,
+      pipeline: true,
     });
     expect(encodeCapabilities(capabilities).factory).toEqual(FACTORY_CAPABILITY);
   });
@@ -129,7 +137,16 @@ describe("factorySupport command setup", () => {
       version: 1,
       planning: true,
       commandSetup: false,
+      pipeline: false,
     });
+  });
+});
+
+describe("factorySupport pipeline", () => {
+  it("reports it only for a server that advertises it", () => {
+    expect(factorySupport(withFactory({ version: 1, pipeline: true }))?.pipeline).toBe(true);
+    expect(factorySupport(withFactory({ version: 1, commandSetup: true }))?.pipeline).toBe(false);
+    expect(factorySupport(withFactory(FACTORY_CAPABILITY))?.pipeline).toBe(true);
   });
 });
 

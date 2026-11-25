@@ -301,6 +301,17 @@ export const AssistantReviewSnapshot = Schema.Struct({
   blockingSeverities: Schema.Array(FactoryFindingSeverity),
   highRiskEffort: Schema.String,
   pipelineId: Schema.String,
+  /**
+   * The pipeline a start would bind: which reviews run, in order, and who approves a parent's
+   * plan. Absent from an older server and while nothing can be bound.
+   */
+  pipeline: Schema.optionalKey(
+    Schema.Struct({
+      codeReview: Schema.Boolean,
+      planApproval: Schema.Literals(["owner", "automatic"]),
+      reviewers: Schema.Array(Schema.String),
+    }),
+  ),
   runtime: Schema.Struct({
     /** The manager's own mode, which caps the review. */
     requested: Schema.NullOr(RuntimeMode),

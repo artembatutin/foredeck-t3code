@@ -11,6 +11,7 @@ import {
   makeClaudeContinuationGroupKey,
   makeClaudeEnvironment,
   mergeClaudeProcessEnvironment,
+  refreshClaudeProcessEnvironment,
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
 
@@ -98,6 +99,13 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
           (yield* mergeClaudeProcessEnvironment({ homePath }, instance, host))
             .CLAUDE_CODE_ENTRYPOINT,
         ).toBe("custom");
+
+        // The desktop reports the shell PATH after a driver has already built its environment.
+        const built = yield* mergeClaudeProcessEnvironment({ homePath }, undefined, host);
+        const stale = { ...built, GONE: "1" };
+        const discovered = { ...host, PATH: "/Users/me/.local/bin:/usr/bin" };
+        yield* refreshClaudeProcessEnvironment(stale, { homePath }, undefined, discovered);
+        expect(stale).toEqual({ ...built, PATH: "/Users/me/.local/bin:/usr/bin" });
       }),
   );
 });

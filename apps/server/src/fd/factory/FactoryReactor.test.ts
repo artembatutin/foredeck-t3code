@@ -592,6 +592,127 @@ describe("FactoryReactor thread deletion", () => {
     ),
   );
 
+  it.effect("blocks a delivery whose answered reviewer thread is deleted in an earlier pass", () =>
+    withReactor((harness) =>
+      Effect.gen(function* () {
+        const f = fixture("a");
+        const security = ThreadId.make("thread-security");
+        const again = ThreadId.make("thread-code-again");
+        const againRun = RunId.make("run-code-again");
+        const step = (state: FactoryDeliveryState, event: FactoryEvent) =>
+          advance(state, event).delivery;
+        const effectId = ({ awaiting }: FactoryDeliveryState) =>
+          awaiting?.type === "effect" ? awaiting.effect.id : 0;
+        const verified = (state: FactoryDeliveryState) =>
+          step(state, {
+            type: "command.finished",
+            effectId: effectId(state),
+            outcome: { type: "receipt", receipt },
+          });
+        const reviewerStarts = (state: FactoryDeliveryState, threadId: ThreadId, runId: RunId) =>
+          step(state, {
+            type: "thread.launched",
+            effectId: effectId(state),
+            threadId,
+            runId,
+            worktreePath,
+            baseline,
+          });
+        const reviews = (
+          state: FactoryDeliveryState,
+          threadId: ThreadId,
+          runId: RunId,
+          blocking: boolean,
+        ) =>
+          [
+            {
+              type: "review.submitted",
+              round: state.reviewRound,
+              threadId,
+              runId,
+              judgment: {
+                type: "accepted",
+                review: {
+                  source: "mcp",
+                  summary: {
+                    headSha: receipt.headSha,
+                    verdict: blocking ? "changes-required" : "pass",
+                    blocking,
+                    findings: { high: blocking ? 1 : 0, medium: 0, low: 0 },
+                    reviewedAt: at,
+                  },
+                  evidencePath: `/evidence/review-${state.reviewRound}.json`,
+                },
+              },
+            } as const,
+            { type: "run.finished", threadId, runId, status: "completed" } as const,
+          ].reduce(step, state);
+        const code = RunId.make("run-code");
+        const securityRun = RunId.make("run-security");
+        const reply = RunId.make("run-reply");
+        const settles = (state: FactoryDeliveryState) =>
+          step(state, {
+            type: "settle.checked",
+            effectId: effectId(state),
+            result: { status: "settled" },
+          });
+        const passed = reviews(
+          reviewerStarts(
+            verified(
+              settles(
+                [{ type: "start" } as const, launched(f), finished(f, "completed")].reduce(
+                  step,
+                  queuedDeliveryState({
+                    branch: "feature/item",
+                    baseRef: "main",
+                    pipeline: {
+                      codeReview: true,
+                      planApproval: "owner",
+                      reviewers: [
+                        { id: "security", name: "Security", instructions: "Auth.", model: null },
+                      ],
+                    },
+                  }),
+                ),
+              ),
+            ),
+            ThreadId.make("thread-code"),
+            code,
+          ),
+          ThreadId.make("thread-code"),
+          code,
+          false,
+        );
+        const blocked = reviews(
+          reviewerStarts(passed, security, securityRun),
+          security,
+          securityRun,
+          true,
+        );
+        const replied = [
+          { type: "turn.started", effectId: effectId(blocked), runId: reply } as const,
+          { type: "run.finished", threadId: f.thread, runId: reply, status: "completed" } as const,
+        ].reduce(step, blocked);
+        // The first pass runs again on a fresh thread; the security pass awaits its follow-up.
+        const running = reviewerStarts(verified(settles(replied)), again, againRun);
+        assert.strictEqual(running.threads.reviewer, again);
+        harness.world.projections.set(again, {
+          deleted: false,
+          runs: [{ id: againRun, status: "running" }],
+        });
+        yield* insert(f, running);
+        yield* listen(harness);
+
+        yield* harness.commit(threadDeleted(security));
+        yield* drain;
+
+        const state = yield* stateOf(f);
+        assert.strictEqual(state.status, "blocked");
+        assert.deepStrictEqual(state.block, { reason: "thread_deleted", threadId: security });
+      }),
+    ),
+  );
+
   it.effect("changes no delivery when an unrelated thread is deleted", () =>
     withReactor((harness) =>
       Effect.gen(function* () {

@@ -6,11 +6,16 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import type { Dispatch, SetStateAction } from "react";
+import { threadErrorFoldsIntoProviderStatus } from "~/fd/provider-failure";
 import {
   dismissProviderStatusBannerForSession,
   ProviderStatusBanner,
 } from "./ProviderStatusBanner";
-import { dismissThreadErrorBannerForSession, ThreadErrorBanner } from "./ThreadErrorBanner";
+import {
+  dismissThreadErrorBannerForSession,
+  getThreadErrorBannerMessage,
+  ThreadErrorBanner,
+} from "./ThreadErrorBanner";
 
 /**
  * The banners pinned above the timeline. The dismiss handlers are built here from plain
@@ -21,6 +26,7 @@ export function ChatBannerLane(props: {
   providerStatus: ServerProvider | null;
   providerStatusDismissalKey: string | null;
   onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
+  onSwitchModel: (() => void) | undefined;
   threadId: ThreadId;
   threadError: string | null;
   threadErrorClass: OrchestrationV2ProviderFailureClass | null;
@@ -33,6 +39,7 @@ export function ChatBannerLane(props: {
     providerStatus,
     providerStatusDismissalKey,
     onOpenProviderSetup,
+    onSwitchModel,
     threadId,
     threadError,
     threadErrorClass,
@@ -41,23 +48,36 @@ export function ChatBannerLane(props: {
     setThreadError,
     setThreadErrorBannerDismissTick,
   } = props;
+  const folded = threadErrorFoldsIntoProviderStatus({
+    providerStatus,
+    threadError,
+    threadErrorClass,
+    threadErrorCode,
+  });
+  const dismissThreadError = () => {
+    setThreadError(threadId, null);
+    dismissThreadErrorBannerForSession(threadErrorBannerKey);
+    setThreadErrorBannerDismissTick((tick) => tick + 1);
+  };
   return (
     <div className="chat-banner-lane pointer-events-none absolute top-0 z-30 flex flex-col">
       <ProviderStatusBanner
         environmentId={props.environmentId}
         status={providerStatus}
-        onDismiss={() => dismissProviderStatusBannerForSession(providerStatusDismissalKey)}
+        onDismiss={() => {
+          dismissProviderStatusBannerForSession(providerStatusDismissalKey);
+          if (folded) dismissThreadError();
+        }}
         onOpenProviderSetup={onOpenProviderSetup}
+        onSwitchModel={providerStatus?.status === "error" ? onSwitchModel : undefined}
+        lastFailure={folded && threadError ? getThreadErrorBannerMessage(threadError) : null}
+        lastFailureDetail={folded ? threadError : null}
       />
       <ThreadErrorBanner
-        error={threadError}
+        error={folded ? null : threadError}
         errorClass={threadErrorClass}
         errorCode={threadErrorCode}
-        onDismiss={() => {
-          setThreadError(threadId, null);
-          dismissThreadErrorBannerForSession(threadErrorBannerKey);
-          setThreadErrorBannerDismissTick((tick) => tick + 1);
-        }}
+        onDismiss={dismissThreadError}
       />
     </div>
   );

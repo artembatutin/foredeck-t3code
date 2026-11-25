@@ -1,5 +1,5 @@
 import type { FactoryReviewSummary, FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
-import type { WorkItemDetail } from "@t3tools/contracts/fd/work-management";
+import { type WorkItemDetail, workItemClosingLine } from "@t3tools/contracts/fd/work-management";
 
 import type { FactoryBranchCommit } from "../git/branchFacts.ts";
 import { conventionalSubject, PULL_REQUEST_TITLE_MAX_CHARS } from "../git/publishedText.ts";
@@ -14,7 +14,7 @@ import { commandLine, describeResult } from "./review.ts";
  */
 
 /** What the pull request says about its item. */
-export type FactoryPullRequestItem = Pick<WorkItemDetail, "key" | "title" | "url">;
+export type FactoryPullRequestItem = Pick<WorkItemDetail, "kind" | "key" | "title" | "url">;
 
 /** What an approval rests on. */
 export interface FactoryPullRequestEvidence {
@@ -136,7 +136,8 @@ const taskLines = (task: FactoryPullRequestTask, index: number) =>
   [`${index + 1}. ${oneLine(task.title)}`, ...evidenceLines(task, "   ")].join("\n");
 
 /**
- * The item, with its link when it has one, then each accepted task with its evidence. A parent's
+ * The item, with its link when it has one and the line its source reads to link the fix (see
+ * `workItemClosingLine`), then each accepted task with its evidence. A parent's
  * tasks are its child items in plan order, and its `branch`, the whole branch's verify and
  * integrate review, comes before them: a body cut to the host's limit loses its end.
  */
@@ -146,9 +147,11 @@ export const renderPullRequestBody = (input: {
   readonly branch?: FactoryPullRequestEvidence;
 }): string => {
   const { item, branch } = input;
+  const closing = workItemClosingLine(item);
   const heading = [
     `Work item ${item.key}: ${oneLine(item.title)}`,
     ...(item.url === null ? [] : [`Link: ${item.url}`]),
+    ...(closing === null ? [] : [closing]),
   ];
   const tasks = input.tasks.map(taskLines).join("\n");
   const sections =

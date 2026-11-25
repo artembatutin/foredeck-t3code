@@ -1,4 +1,4 @@
-import { isAssistantThread } from "@t3tools/shared/fd/assistant";
+import { isAssistantThread, isProjectAssistantThread } from "@t3tools/shared/fd/assistant";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -11,7 +11,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, PenIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -259,7 +259,8 @@ export const ChatHeader = memo(function ChatHeader({
         ariaLabel="Thread breadcrumb"
         className="flex-1 overflow-clip [overflow-clip-margin:2px]"
       >
-        {activeProject && !isAssistantThread(activeThreadId) ? (
+        {activeProject &&
+        (!isAssistantThread(activeThreadId) || isProjectAssistantThread(activeThreadId)) ? (
           <>
             <WorkspaceBreadcrumbItem className="shrink">
               <Tooltip>
@@ -269,7 +270,7 @@ export const ChatHeader = memo(function ChatHeader({
                       type="button"
                       aria-label={`New thread in ${activeProjectName}`}
                       onClick={onNewThreadInProject}
-                      className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="group/crumb inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     />
                   }
                 >
@@ -277,6 +278,11 @@ export const ChatHeader = memo(function ChatHeader({
                   <WorkspaceBreadcrumbText className="max-w-40">
                     {activeProjectName}
                   </WorkspaceBreadcrumbText>
+                  {/* Crumbs usually navigate; the pen says this one starts a thread instead. */}
+                  <PenIcon
+                    aria-hidden
+                    className="size-3 shrink-0 opacity-0 transition-opacity group-hover/crumb:opacity-100 group-focus-visible/crumb:opacity-100"
+                  />
                 </TooltipTrigger>
                 <TooltipPopup side="top">New thread in {activeProjectName}</TooltipPopup>
               </Tooltip>

@@ -80,6 +80,7 @@ const REVIEW_KEYS: Record<keyof FactoryReviewSummary, true> = {
   blocking: true,
   findings: true,
   reviewedAt: true,
+  reviewer: true,
   number: true,
   // Its nested keys are held in schemas.findings.test.ts.
   details: true,

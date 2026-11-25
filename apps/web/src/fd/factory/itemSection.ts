@@ -1,56 +1,32 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   cancelConfirmationTarget as deliveryCancelTarget,
-  type FactoryControlPermissions,
   type FactoryDeliveryFamily,
-  factoryDeliveryView,
-  type FactoryDeliveryView,
+  factoryItemSection as sharedItemSection,
+  type FactoryItemSectionView,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId } from "@t3tools/contracts";
-import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { deliveriesWithStarted, factoryDeliverable, type FactoryStartedDelivery } from "./deliver";
 
+export type {
+  FactoryItemPermissions,
+  FactoryItemSectionView,
+} from "@t3tools/client-runtime/fd/factory";
 export type { FactoryReviewLine } from "@t3tools/client-runtime/fd/factory";
 
-/** Whether this session holds each command's grant where the destination serves Factory. */
-export interface FactoryItemPermissions extends FactoryControlPermissions {
-  readonly start: boolean;
-}
-
-export interface FactoryItemSectionView {
-  readonly deliver: boolean;
-  readonly delivery: FactoryDeliveryView | null;
-}
-
 /**
- * What a Work item's Factory section shows, or null when it shows nothing: on a server without
- * Factory, before the project's deliveries load, and for an item with no delivery the session
- * cannot start. Deliver follows `factoryDeliverable`, the rule every Deliver entry point shares;
- * the delivery is the shared section view, with each thread as this client's route params.
+ * What a Work item's Factory section shows, or null when it shows nothing; see the shared
+ * `factoryItemSection`. Each thread is this client's route params.
  */
-export function factoryItemSection(input: {
-  readonly environmentId: EnvironmentId;
-  readonly itemRef: WorkItemRef;
-  readonly supported: boolean;
-  readonly connected: boolean;
-  /** The project's deliveries; null until they load. */
-  readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
-  /** Every delivery a start in this session returned, counted until the list holds it. */
-  readonly started: ReadonlyArray<FactoryStartedDelivery>;
-  readonly permitted: FactoryItemPermissions;
-  /** The item as the Work page read it, for what its source says now. */
-  readonly item?: Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">;
-}): FactoryItemSectionView | null {
-  const deliveries = deliveriesWithStarted(input);
-  if (!input.supported || deliveries === null) return null;
-  const deliver = factoryDeliverable({ ...input, startPermitted: input.permitted.start });
-  const delivery = factoryDeliveryView({ ...input, deliveries });
-  if (delivery === null) return deliver ? { deliver, delivery: null } : null;
+export function factoryItemSection(
+  input: Parameters<typeof sharedItemSection>[0],
+): FactoryItemSectionView | null {
+  const section = sharedItemSection(input);
+  if (section === null || section.delivery === null) return section;
+  const { delivery } = section;
   return {
-    deliver,
+    deliver: section.deliver,
     delivery: {
       ...delivery,
       nextAction: {

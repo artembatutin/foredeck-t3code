@@ -2,6 +2,7 @@ import {
   createFactoryEnvironmentAtoms,
   createFactoryFleetAtom,
   FACTORY_FLEET_INPUT,
+  type FactoryStartedDelivery,
 } from "@t3tools/client-runtime/fd/factory";
 import { Atom } from "effect/reactivity";
 
@@ -29,3 +30,9 @@ export const factoryFleetAtom = createFactoryFleetAtom({
   deliveries: (environmentId) =>
     factoryEnvironment.deliveries({ environmentId, input: FACTORY_FLEET_INPUT }),
 });
+
+/** The deliveries starts in this session returned, shared by every Deliver entry point. */
+export const factoryStartedAtom = Atom.make<ReadonlyArray<FactoryStartedDelivery>>([]).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("factory:started"),
+);

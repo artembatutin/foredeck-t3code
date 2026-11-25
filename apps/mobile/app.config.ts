@@ -42,11 +42,9 @@ if (
 const DEVELOPMENT_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentIosIconPng),
-  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentIosIconPng),
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor: "#0a0a0b",
   androidAdaptiveBackgroundImage: "./assets/fd/branding/android-background.png",
-  androidSplashIcon: "./assets/fd/branding/android-splash.png",
   androidMonochromeIcon: "./assets/fd/branding/android-monochrome.png",
   androidNotificationIcon: "./assets/fd/branding/android-notification.png",
   androidNotificationColor: "#00639B",
@@ -55,11 +53,9 @@ const DEVELOPMENT_ASSETS = {
 const PREVIEW_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlyIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlyIosIconPng),
-  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlyIosIconPng),
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor: "#0a0a0b",
   androidAdaptiveBackgroundImage: "./assets/fd/branding/android-background.png",
-  androidSplashIcon: "./assets/fd/branding/android-splash.png",
   androidMonochromeIcon: "./assets/fd/branding/android-monochrome.png",
   androidNotificationIcon: "./assets/fd/branding/android-notification.png",
   androidNotificationColor: "#7565C7",
@@ -68,11 +64,9 @@ const PREVIEW_ASSETS = {
 const RELEASE_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIosIconPng),
-  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIosIconPng),
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor: "#0a0a0b",
   androidAdaptiveBackgroundImage: "./assets/fd/branding/android-background.png",
-  androidSplashIcon: "./assets/fd/branding/android-splash.png",
   androidMonochromeIcon: "./assets/fd/branding/android-monochrome.png",
   androidNotificationIcon: "./assets/fd/branding/android-notification.png",
   androidNotificationColor: "#FFFFFF",
@@ -80,7 +74,7 @@ const RELEASE_ASSETS = {
 
 const VARIANT_CONFIG = {
   development: {
-    appName: "foredeck-t3 Dev",
+    appName: "Foredeck Dev",
     scheme: "t3code-dev",
     iosBundleIdentifier: "com.t3tools.t3code.dev",
     androidPackage: "com.t3tools.t3code.dev",
@@ -88,7 +82,7 @@ const VARIANT_CONFIG = {
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
-    appName: "foredeck-t3 Preview",
+    appName: "Foredeck Preview",
     scheme: "t3code-preview",
     iosBundleIdentifier: "com.t3tools.t3code.preview",
     androidPackage: "com.t3tools.t3code.preview",
@@ -96,7 +90,7 @@ const VARIANT_CONFIG = {
     assets: PREVIEW_ASSETS,
   },
   production: {
-    appName: "foredeck-t3",
+    appName: "Foredeck",
     scheme: "t3code",
     iosBundleIdentifier: "com.t3tools.t3code",
     androidPackage: "com.t3tools.t3code",
@@ -121,9 +115,16 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 const variant = VARIANT_CONFIG[APP_VARIANT];
 // Copied thread links open the app. app.t3.codes/.well-known lists every variant's identifiers.
 const HOSTED_APP_HOST = "app.t3.codes";
+// A fork signs with its own team, which cannot provision upstream's identifiers or App Group.
+const ownedBundleIdentifier = repoEnv.T3CODE_IOS_BUNDLE_ID?.trim();
+if (ownedBundleIdentifier && !IOS_BUNDLE_IDENTIFIER_PATTERN.test(ownedBundleIdentifier)) {
+  throw new Error(
+    "T3CODE_IOS_BUNDLE_ID must be a reverse-DNS identifier such as com.example.t3code.",
+  );
+}
 const iosBundleIdentifier = isIosPersonalTeamBuild
   ? personalTeamBundleIdentifier!
-  : variant.iosBundleIdentifier;
+  : ownedBundleIdentifier || variant.iosBundleIdentifier;
 
 const dmSansFonts = {
   regular: "@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf",
@@ -144,7 +145,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "SubscriptionUsage",
         displayName: "Subscription usage",
-        description: "Subscription quotas from your connected foredeck-t3 environments.",
+        description: "Subscription quotas from your connected Foredeck environments.",
         ios: {
           configuration: {
             title: "Subscription usage",
@@ -194,7 +195,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "AgentActivity",
         displayName: "Agent Activity",
-        description: "Shows the current state of active foredeck-t3 agents.",
+        description: "Shows the current state of active Foredeck agents.",
         // Live Activity companion; there is no Android presentation for it.
         android: null,
         ios: {
@@ -259,7 +260,7 @@ const config: ExpoConfig = {
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
     // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
-    appleTeamId: "ARK85ZXQ4Z",
+    appleTeamId: repoEnv.T3CODE_IOS_TEAM_ID?.trim() || "ARK85ZXQ4Z",
     associatedDomains: [
       `applinks:${variant.relyingParty}`,
       `webcredentials:${variant.relyingParty}`,
@@ -278,8 +279,8 @@ const config: ExpoConfig = {
         NSAllowsArbitraryLoads: true,
       },
       NSLocalNetworkUsageDescription:
-        "Allow foredeck-t3 to connect to foredeck-t3 servers on your local network or tailnet.",
-      NSPhotoLibraryAddUsageDescription: "Allow foredeck-t3 to save images to your photo library.",
+        "Allow Foredeck to connect to Foredeck servers on your local network or tailnet.",
+      NSPhotoLibraryAddUsageDescription: "Allow Foredeck to save images to your photo library.",
       // System picture in picture needs background audio to start and survive outside the app.
       UIBackgroundModes: ["audio"],
       ITSAppUsesNonExemptEncryption: false,
@@ -385,7 +386,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: "Allow foredeck-t3 to use your microphone for voice input.",
+        microphonePermission: "Allow Foredeck to use your microphone for voice input.",
         recordAudioAndroid: true,
         enableBackgroundPlayback: false,
         enableBackgroundRecording: false,
@@ -394,8 +395,7 @@ const config: ExpoConfig = {
     [
       "expo-camera",
       {
-        cameraPermission:
-          "Allow foredeck-t3 to access your camera so you can scan pairing QR codes.",
+        cameraPermission: "Allow Foredeck to access your camera so you can scan pairing QR codes.",
         microphonePermission: false,
         barcodeScannerEnabled: true,
         recordAudioAndroid: false,
@@ -406,25 +406,26 @@ const config: ExpoConfig = {
       {
         photosPermission: false,
         // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
-        microphonePermission: "Allow foredeck-t3 to use your microphone for voice input.",
+        microphonePermission: "Allow Foredeck to use your microphone for voice input.",
       },
     ],
     [
       "expo-splash-screen",
       {
-        image: variant.assets.splashIcon,
+        // Transparent marks: an icon tile would show as a square on the flat splash colour.
+        image: "./assets/fd/branding/splash-light.png",
         resizeMode: "contain",
         backgroundColor: "#ffffff",
         imageWidth: 220,
         dark: {
-          image: variant.assets.splashIcon,
+          image: "./assets/fd/branding/splash-dark.png",
           backgroundColor: "#0a0a0a",
         },
         android: {
-          // Android 12+ masks the central two thirds of the 288dp canvas; adaptive layers avoid clipped corners.
-          image: variant.assets.androidSplashIcon,
+          // Android 12+ masks the central two thirds of the 288dp canvas; the mark stays inside it.
+          image: "./assets/fd/branding/android-splash-light.png",
           imageWidth: 288,
-          dark: { image: variant.assets.androidSplashIcon },
+          dark: { image: "./assets/fd/branding/android-splash-dark.png" },
         },
       },
     ],

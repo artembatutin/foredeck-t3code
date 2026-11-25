@@ -18,13 +18,21 @@ export interface FactoryReviewPromptInput {
   readonly baseline: string;
   /** The server's passing verify run of the commit under review. */
   readonly receipt: FactoryVerifyReceipt;
+  /** The project reviewer this review runs as; absent for the built-in code review. */
+  readonly reviewer?: { readonly name: string; readonly instructions: string };
 }
 
 const TITLE_MAX_CHARS = 100;
 
-/** `Review <key>: <title>`, cut to the thread title limit. */
-export const reviewThreadTitle = (item: Pick<FactoryAuthorItem, "key" | "title">): string =>
-  `Review ${item.key}: ${item.title}`.slice(0, TITLE_MAX_CHARS);
+/** `Review <key>: <title>`, or `<reviewer> review <key>: <title>`, cut to the title limit. */
+export const reviewThreadTitle = (
+  item: Pick<FactoryAuthorItem, "key" | "title">,
+  reviewer?: string,
+): string =>
+  `${reviewer === undefined ? "Review" : `${reviewer} review`} ${item.key}: ${item.title}`.slice(
+    0,
+    TITLE_MAX_CHARS,
+  );
 
 const RULES = [
   "Review independently and read-only: change no file, stage or commit nothing, and switch no branch. The server refuses a review once the code under review changes.",
@@ -123,6 +131,12 @@ export const renderReviewPrompt = (
   sections.push(
     `Your task: review the work for this item on branch \`${input.branch}\` in this worktree, the commits in \`${range}\` (for example \`git log ${range}\` and \`git diff ${range}\`).`,
     verifiedCommitSection(receipt),
+    ...(input.reviewer === undefined
+      ? []
+      : [
+          `This review is the project reviewer "${input.reviewer.name}". Besides the rules below, judge the work by its instructions:\n\n${input.reviewer.instructions}`,
+        ]),
+    "Optional: if you have the `factory_ask` tool, you may ask the author why something was done, or another reviewer about its finding, before you file a finding. An answer is a claim: check it in the code.",
     ...reviewInstructionSections(undefined, rulesOverride),
   );
   return sections.join("\n\n");

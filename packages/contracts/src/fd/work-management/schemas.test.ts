@@ -160,7 +160,18 @@ describe("WorkSourceConfig", () => {
     expect(decode(jira)).toEqual(jira);
   });
 
+  it("defaults a Sentry source to sentry.io and unresolved issues", () => {
+    expect(decode({ kind: "sentry", organization: "acme", projects: ["web"] })).toEqual({
+      kind: "sentry",
+      baseUrl: "https://sentry.io",
+      organization: "acme",
+      projects: ["web"],
+      query: "is:unresolved",
+    });
+  });
+
   it.each([
+    { kind: "sentry", organization: "acme", projects: [] },
     { kind: "markdown", directory: "/abs" },
     { kind: "github", owner: "o", name: "r" },
     { kind: "jira", siteUrl: "", projectKey: "PROJ", email: "me@example.com" },
@@ -478,6 +489,24 @@ describe("payloads from a newer server", () => {
       stale: false,
     });
     expect(items.map((entry) => [entry.status, entry.priority])).toEqual([["unknown", null]]);
+
+    // An item of a source kind this build does not know is left out; its page still reads. A
+    // Sentry issue's facts in a shape this build cannot read are absent, and the issue stays.
+    const facts = { culprit: null, level: "error", events: 3, users: 1, firstSeen: null };
+    const page = decodeListResult({
+      items: [
+        { ...item, kind: "linear" },
+        { ...item, kind: "sentry", sentry: facts },
+        { ...item, kind: "sentry", sentry: { ...facts, events: "many" } },
+      ],
+      nextCursor: "next",
+      stale: false,
+    });
+    expect(page.items.map((entry) => [entry.kind, entry.sentry])).toEqual([
+      ["sentry", facts],
+      ["sentry", undefined],
+    ]);
+    expect(page.nextCursor).toBe("next");
   });
 
   it("keeps a link whose thread mode this build does not know", () => {

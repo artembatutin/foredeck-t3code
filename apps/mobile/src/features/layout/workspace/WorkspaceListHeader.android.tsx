@@ -6,8 +6,7 @@ import { AppBar } from "../../../components/ui/AppBar";
 import { useWorkspaceConnectionState } from "../../../state/workspace";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { WorkspaceBrandTitle } from "./WorkspaceBrandTitle";
-import { useFactoryHeaderAction } from "../../../fd/factory";
-import { useWorkHeaderAction } from "../../../fd/work-management";
+import { useForedeckHeaderMenu } from "../../../fd/destinations";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import {
   workspaceListFilterIcon,
@@ -16,8 +15,7 @@ import {
 
 export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
   const navigation = useNavigation();
-  const workAction = useWorkHeaderAction();
-  const factoryAction = useFactoryHeaderAction();
+  const foredeckMenu = useForedeckHeaderMenu();
   const workspace = useWorkspaceTabs();
   const isTabActive = workspace?.isTabActive;
   const homeFocused = useNavigationState((state) => state.routes[state.index]?.name === "Home");
@@ -62,7 +60,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
 
   return (
     <AppBar
-      title="foredeck-t3"
+      title="Foredeck"
       titleContent={
         <WorkspaceBrandTitle
           accessibilityLabel={props.accessibilityLabel}
@@ -78,26 +76,6 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
         onOpen: openSearch,
         onClose: closeSearch,
       }}
-      actions={[
-        ...(workAction
-          ? [
-              {
-                accessibilityLabel: "Work",
-                icon: { ios: "checklist", android: "check" } as const,
-                onPress: workAction.onPress,
-              },
-            ]
-          : []),
-        ...(factoryAction
-          ? [
-              {
-                accessibilityLabel: "Factory",
-                icon: { ios: "hammer", android: "construction" } as const,
-                onPress: factoryAction.onPress,
-              },
-            ]
-          : []),
-      ]}
       menus={
         connectionState.hasConnections
           ? [
@@ -106,6 +84,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
                 icon: workspaceListFilterIcon(props.filter.customized),
                 items: props.filter.items,
               },
+              ...(foredeckMenu ? [foredeckMenu] : []),
             ]
           : undefined
       }

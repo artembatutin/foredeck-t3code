@@ -266,8 +266,31 @@ export const jiraSecretName = (siteUrl: string, email: string): string => {
   return `fd-work-jira-${digest}`;
 };
 
-const secretNameFor = (config: WorkSourceConfig): string | null =>
-  config.kind === "jira" ? jiraSecretName(config.siteUrl, config.email) : null;
+/** One stable secret name per Sentry site and organization, whose sources share a token. */
+const sentrySecretName = (baseUrl: string, organization: string): string => {
+  const host = (() => {
+    try {
+      return new URL(baseUrl).host.toLowerCase();
+    } catch {
+      return baseUrl.trim().toLowerCase();
+    }
+  })();
+  const digest = NodeCrypto.createHash("sha256")
+    .update(`${host}\0${organization.trim().toLowerCase()}`)
+    .digest("hex");
+  return `fd-work-sentry-${digest}`;
+};
+
+const secretNameFor = (config: WorkSourceConfig): string | null => {
+  switch (config.kind) {
+    case "jira":
+      return jiraSecretName(config.siteUrl, config.email);
+    case "sentry":
+      return sentrySecretName(config.baseUrl, config.organization);
+    default:
+      return null;
+  }
+};
 
 const unavailable = (detail: string) => (cause: unknown) => new WorkUnavailable({ detail, cause });
 

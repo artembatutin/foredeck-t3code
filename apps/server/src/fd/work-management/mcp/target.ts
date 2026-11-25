@@ -8,17 +8,21 @@ import {
 
 /**
  * How an agent names an item: the canonical `<sourceId>:<itemId>`, a key a human would type
- * (`fd-7k3qa2`, `#123`, `PROJ-12`) or the item's URL. Pure, so every spelling is tested.
+ * (`fd-7k3qa2`, `#123`, `PROJ-12`, `WEB-1A2`) or the item's URL. Pure, so every spelling is
+ * tested. A Sentry URL carries the issue's number, not its short ID, so it names no item here.
  */
 export type WorkItemReference =
   | { readonly type: "ref"; readonly ref: WorkItemRef }
   | { readonly type: "markdown"; readonly itemId: WorkItemId }
   | { readonly type: "github"; readonly itemId: WorkItemId; readonly repository?: string }
-  | { readonly type: "jira"; readonly itemId: WorkItemId; readonly host?: string };
+  | { readonly type: "jira"; readonly itemId: WorkItemId; readonly host?: string }
+  | { readonly type: "sentry"; readonly itemId: WorkItemId };
 
 const MARKDOWN_KEY = /^fd-[0-9a-hjkmnp-tv-z]{6}$/i;
 const GITHUB_KEY = /^#?(\d+)$/;
 const JIRA_KEY = /^[A-Za-z][A-Za-z0-9_]+-\d+$/;
+/** `<PROJECT-SLUG>-<ID>`; one that is all digits after a plain prefix reads as a Jira key too. */
+const SENTRY_KEY = /^[A-Za-z0-9][A-Za-z0-9_-]*-[A-Za-z0-9]+$/;
 
 export const parseWorkItemReference = (text: string): WorkItemReference | undefined => {
   const value = text.trim();
@@ -30,6 +34,9 @@ export const parseWorkItemReference = (text: string): WorkItemReference | undefi
   const github = GITHUB_KEY.exec(value);
   if (github !== null) return { type: "github", itemId: WorkItemId.make(github[1]!) };
   if (JIRA_KEY.test(value)) return { type: "jira", itemId: WorkItemId.make(value.toUpperCase()) };
+  if (SENTRY_KEY.test(value) && value.length <= 64) {
+    return { type: "sentry", itemId: WorkItemId.make(value.toUpperCase()) };
+  }
   let url: URL;
   try {
     url = new URL(value);
@@ -63,6 +70,11 @@ const hostOf = (siteUrl: string): string => {
   }
 };
 
+/** A Sentry short ID opens with the slug of the project its issue belongs to. */
+const sentryHolds = (config: WorkSource["config"], itemId: string): boolean =>
+  config.kind === "sentry" &&
+  config.projects.some((slug) => itemId.startsWith(`${slug.trim().toUpperCase()}-`));
+
 /** Whether a source could hold the referenced item. */
 const sourceMatches = (source: WorkSource, reference: WorkItemReference): boolean => {
   const config = source.config;
@@ -79,10 +91,14 @@ const sourceMatches = (source: WorkSource, reference: WorkItemReference): boolea
       );
     case "jira":
       return (
-        config.kind === "jira" &&
-        reference.itemId.startsWith(`${config.projectKey.toUpperCase()}-`) &&
-        (reference.host === undefined || hostOf(config.siteUrl) === reference.host)
+        (config.kind === "jira" &&
+          reference.itemId.startsWith(`${config.projectKey.toUpperCase()}-`) &&
+          (reference.host === undefined || hostOf(config.siteUrl) === reference.host)) ||
+        // `WEB-12` is a Jira key by its shape and a Sentry short ID as well.
+        (reference.host === undefined && sentryHolds(config, reference.itemId))
       );
+    case "sentry":
+      return sentryHolds(config, reference.itemId);
   }
 };
 

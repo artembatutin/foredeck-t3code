@@ -56,6 +56,7 @@ export {
   workItemOwningProject,
   workItemReferenceText,
   WorkListPreferences,
+  workSentryFactsText,
   workSupport,
   writeWorkListPreferences,
   type WorkEmptyState,

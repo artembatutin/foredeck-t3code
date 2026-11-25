@@ -1,3 +1,4 @@
+import { assistantInstructionsForThread } from "../../fd/assistant/index.ts";
 import { repositoryContext } from "../../fd/multirepo/index.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
@@ -2109,6 +2110,8 @@ export function makeClaudeQueryOptions(input: {
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
+  /** fd: the assistant role of a marked assistant conversation. */
+  readonly assistantInstructions?: string;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
 }): ClaudeAgentSdkQueryOptions {
@@ -2268,6 +2271,10 @@ export function makeClaudeQueryOptions(input: {
                 : "")),
         ...launchAppendSystemPrompt,
         ...(repositoryInstructions === undefined ? [] : [repositoryInstructions]),
+        // Its tools arrive over the T3 MCP server, so the role is nothing without it.
+        ...(input.assistantInstructions === undefined || input.mcpServers === undefined
+          ? []
+          : [input.assistantInstructions]),
       ].join("\n\n"),
     },
     ...(deviceInstructions
@@ -2371,12 +2378,13 @@ const readClaudeLaunchArgSettings = Effect.fn("ClaudeAdapterV2.readLaunchArgSett
 export const CLAUDE_T3_MCP_TOOL_WILDCARD = "mcp__t3-code__*";
 
 // The one declared exception to the read-only allowlist below: Factory's planner and reviewer
-// work in plan mode and must reach their submit tools. A submission records only the calling
-// thread's own plan or review, never files or threads, and Factory refuses any thread that is
-// not the registered planner or reviewer of an active stage.
+// work in plan mode and must reach their submit tools and factory_ask. A submission records only
+// the calling thread's own plan or review; a question runs read-only on another agent's thread.
+// Factory refuses any thread whose run its delivery does not await.
 export const CLAUDE_READ_ONLY_T3_MCP_SUBMIT_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__factory_submit_plan",
   "mcp__t3-code__factory_submit_review",
+  "mcp__t3-code__factory_ask",
 ];
 
 // Apart from the submit tools above, must stay in sync with the Tool.Readonly annotations on
@@ -12549,6 +12557,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             turnInput.nativeThreadHasTurns ?? turnInput.providerTurnOrdinal > 1;
           const shouldResume =
             resumeSessionAt !== undefined || openedWithResume || hasPersistedProviderTurn;
+          const assistantInstructions = assistantInstructionsForThread(turnInput.threadId);
           const queryOptions = makeClaudeQueryOptions({
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,
@@ -12593,6 +12602,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             onElicitation,
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
+            ...(assistantInstructions === undefined ? {} : { assistantInstructions }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
           });
           const resolvedTurnCwd = yield* fileSystem

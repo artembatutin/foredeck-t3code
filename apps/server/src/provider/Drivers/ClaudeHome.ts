@@ -87,6 +87,25 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
     : environment;
 });
 
+/**
+ * Re-merges the host environment into `target` in place. The desktop reports the login shell's
+ * PATH after the server starts, so an environment built once would keep the bare launch PATH.
+ */
+export const refreshClaudeProcessEnvironment = Effect.fn("refreshClaudeProcessEnvironment")(
+  function* (
+    target: NodeJS.ProcessEnv,
+    config: Pick<ClaudeSettings, "homePath">,
+    instanceEnvironment: ProviderInstanceEnvironment | undefined,
+    hostEnvironment: NodeJS.ProcessEnv,
+  ) {
+    const next = yield* mergeClaudeProcessEnvironment(config, instanceEnvironment, hostEnvironment);
+    for (const name of Object.keys(target)) {
+      if (!(name in next)) delete target[name];
+    }
+    Object.assign(target, next);
+  },
+);
+
 /** managed-mcp.json excludes other MCP config and forbids --strict-mcp-config; omit the flag when present. */
 export const hasClaudeManagedMcpConfig = Effect.fn("hasClaudeManagedMcpConfig")(function* () {
   const fileSystem = yield* FileSystem.FileSystem;

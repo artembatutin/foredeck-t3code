@@ -1,4 +1,4 @@
-import { FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { FolderPlusIcon, PenIcon, SearchIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -60,7 +60,8 @@ export function SidebarThreadHeader({
 
   return (
     <div className="flex items-center gap-1">
-      <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
+      {/* The field is the header's only surface; the actions beside it are plain icon buttons. */}
+      <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-sidebar-control-surface px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground transition-colors hover:text-sidebar-foreground focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
         <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
         <SidebarInput
           ref={searchInputRef}
@@ -98,7 +99,8 @@ export function SidebarThreadHeader({
           </Button>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center">
+      {/* The same 4px rhythm as the footer menu, so hover tints never touch. */}
+      <div className="flex shrink-0 items-center gap-1">
         {hasProjects ? (
           <>
             {projectScope}
@@ -125,7 +127,7 @@ export function SidebarThreadHeader({
           disabled={newThreadDisabled}
           onClick={onNewThread}
         >
-          <SquarePenIcon />
+          <PenIcon />
         </SidebarHeaderIconButton>
         {trailingActions}
       </div>
@@ -157,7 +159,7 @@ export function SidebarHeaderIconButton({
             type="button"
             aria-label={label}
             {...rest}
-            className={cn("relative size-7 shrink-0", className)}
+            className={cn("relative size-8 shrink-0", className)}
           />
         }
       >

@@ -123,10 +123,8 @@ const ordinaryAccepts = (action: AssignmentAction, state: string) =>
 
 /**
  * The server's table for a Factory assignment (`FactoryExecutor.control`). Stop and cancel before a
- * delivery runs are saved as intents. Past that, Factory only stops a running delivery and only
- * resumes one that is stopping, stopped or blocked, and a root stopped before its first start
- * resumes through the queue. Retry needs a root that ended, which a never-claimed assignment lacks,
- * and no review.
+ * delivery runs are saved as intents; a root stopped before its first start resumes through the
+ * queue. Retry needs a root that ended, and no review.
  */
 const factoryAccepts = (action: AssignmentAction, { state, factory, reviewed }: Assignment) => {
   const status = factory?.status ?? null;

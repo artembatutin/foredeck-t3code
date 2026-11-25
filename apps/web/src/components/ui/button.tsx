@@ -48,11 +48,11 @@ const buttonVariants = cva(
         "destructive-outline":
           "border-input bg-popover not-dark:bg-clip-padding text-destructive-foreground shadow-(--fd-control-shadow) not-disabled:not-active:not-data-pressed:before:shadow-(--fd-control-highlight) dark:not-disabled:not-active:not-data-pressed:before:shadow-(--fd-control-highlight) [:disabled,:active,[data-pressed]]:shadow-none [:hover,[data-pressed]]:border-destructive/32 [:hover,[data-pressed]]:bg-destructive/4",
         ghost:
-          "[--control-icon-color:var(--contrast-muted-foreground)] border-transparent text-foreground data-pressed:bg-accent [:hover,[data-pressed]]:bg-accent",
+          "[--control-icon-color:var(--contrast-muted-foreground)] border-transparent text-foreground data-pressed:bg-accent data-popup-open:bg-accent not-data-pressed:not-data-popup-open:hover:bg-accent/60",
         "ghost-muted":
-          "[--control-icon-color:currentColor] border-transparent text-muted-foreground data-pressed:bg-accent [:hover,[data-pressed]]:bg-accent [:hover,[data-pressed]]:text-foreground",
+          "[--control-icon-color:currentColor] border-transparent text-muted-foreground data-pressed:bg-accent data-popup-open:bg-accent not-data-pressed:not-data-popup-open:hover:bg-accent/60 [:hover,[data-pressed],[data-popup-open]]:text-foreground",
         "ghost-destructive":
-          "[--control-icon-color:currentColor] border-transparent text-muted-foreground data-pressed:bg-accent [:hover,[data-pressed]]:bg-accent [:hover,[data-pressed]]:text-destructive",
+          "[--control-icon-color:currentColor] border-transparent text-muted-foreground data-pressed:bg-accent data-popup-open:bg-accent not-data-pressed:not-data-popup-open:hover:bg-accent/60 [:hover,[data-pressed]]:text-destructive",
         glass:
           "surface-glass [--control-icon-color:var(--contrast-muted-foreground)] rounded-full border-border/60 text-foreground shadow-sm before:rounded-full [:hover,[data-pressed]]:border-border",
         link: "border-transparent underline-offset-4 [:hover,[data-pressed]]:underline",

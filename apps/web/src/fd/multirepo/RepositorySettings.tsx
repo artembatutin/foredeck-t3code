@@ -42,15 +42,14 @@ export function RepositorySettings({
   const saveRepositories = async () => {
     if (disabled || !validRepositoryDraft(repositories)) return;
     setSaving(true);
-    try {
-      const result = await save({
-        environmentId: project.environmentId,
-        input: { projectId: project.id, repositories },
-      });
-      if (result._tag === "Success") setDraft(null);
-    } finally {
-      setSaving(false);
-    }
+    await save({
+      environmentId: project.environmentId,
+      input: { projectId: project.id, repositories },
+    })
+      .then((result) => {
+        if (result._tag === "Success") setDraft(null);
+      })
+      .finally(() => setSaving(false));
   };
   return (
     <SettingsSection title={`Repositories · ${environmentLabel}`}>

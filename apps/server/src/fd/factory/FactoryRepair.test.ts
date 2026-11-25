@@ -745,7 +745,11 @@ describe("fix-review rounds", () => {
           const reviewing = yield* state;
           assert.strictEqual(reviewing.stage, "review");
           assert.strictEqual(reviewing.reviewRound, 2);
-          assert.deepStrictEqual(reviewing.reviewResponse, { threadId: author, runId: replyRun });
+          assert.deepStrictEqual(reviewing.reviewResponse, {
+            threadId: author,
+            runId: replyRun,
+            answers: 1,
+          });
           assert.deepStrictEqual(reviewing.awaiting, {
             type: "run",
             threadId: reviewer,

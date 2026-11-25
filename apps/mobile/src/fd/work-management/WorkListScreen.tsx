@@ -14,7 +14,7 @@ import {
   workEmptyState,
   type WorkPagedSource,
   type WorkRunState,
-  type WorkView,
+  workSentryFactsText,
   workViewStatuses,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
@@ -23,22 +23,29 @@ import {
   type WorkSource,
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
-import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { type StaticScreenProps, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { Atom } from "effect/reactivity";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, View } from "react-native";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { AppBar } from "../../components/ui/AppBar";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import { Chip } from "../../components/ui/Chip";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { Notice } from "../../components/ui/Notice";
+import { RefreshControl } from "../../components/ui/RefreshControl";
+import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ListFilterMenu } from "../../features/layout/workspace/ListFilterMenu";
 import { relativeTime } from "../../lib/time";
 import { useProjects, useThreadShells } from "../../state/entities";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { CreateWorkItemForm } from "./CreateWorkItemForm";
+import { loadWorkListPreferences, saveWorkListPreferences } from "./preferences";
 import { STATUS_LABELS, STATUS_SYMBOLS, WorkRepairNotice } from "./shared";
 import {
   useReadableWorkEnvironments,
@@ -56,15 +63,20 @@ export type WorkListParams = {
 interface Row {
   readonly key: string;
   readonly source: WorkSource;
+  readonly showSource: boolean;
   readonly item: WorkItemSummary;
   readonly running: WorkRunState | undefined;
 }
 
 const EMPTY_LISTS = Atom.make([] as ReadonlyArray<WorkPagedSource>);
+const OTHER_LABEL = "\u0000other";
+const CLEAR_LABELS = "\u0000clear";
+const ALL_SOURCES = "\u0000all";
 
-/** One project's Work items from every source, with a view filter and pull to refresh. */
+/** One project's Work items from every source, with filters, search and pull to refresh. */
 export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
   const navigation = useNavigation();
+  const { width } = useWindowDimensions();
   const support = useWorkSupport();
   const readable = useReadableWorkEnvironments();
   const allProjects = useProjects();
@@ -75,6 +87,7 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
         .sort((left, right) => left.title.localeCompare(right.title)),
     [allProjects, readable],
   );
+  // The project the route names, until the owner picks another; none named shows the first.
   const [selected, setSelected] = useState<{
     environmentId: EnvironmentId;
     projectId: ProjectId;
@@ -84,28 +97,31 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
       : null,
   );
   const project =
-    projects.find(
-      (candidate) =>
-        selected !== null &&
-        candidate.environmentId === selected.environmentId &&
-        candidate.id === selected.projectId,
-    ) ?? projects[0];
-  const [view, setView] = useState<WorkView>("ready");
+    selected === null
+      ? projects[0]
+      : projects.find(
+          (candidate) =>
+            candidate.environmentId === selected.environmentId &&
+            candidate.id === selected.projectId,
+        );
+  const projectUnavailable = selected !== null && project === undefined;
+  const [preferences, setPreferences] = useState(loadWorkListPreferences);
+  const view = preferences.view;
+  const assignedToMe = preferences.assignedToMe;
+  const remember = (next: typeof preferences) => {
+    setPreferences(next);
+    saveWorkListPreferences(next);
+  };
   const [query, setQuery] = useState("");
   const [term, setTerm] = useState("");
-  const [labelText, setLabelText] = useState("");
   const [labels, setLabels] = useState<ReadonlyArray<string>>([]);
-  const [assignedToMe, setAssignedToMe] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const [labelText, setLabelText] = useState<string | null>(null);
+  const [sourceFilter, setSourceFilter] = useState<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounce timer for typed search; Clear filters sets the term at once
   useEffect(() => {
     const timer = setTimeout(() => setTerm(query.trim()), 250);
     return () => clearTimeout(timer);
   }, [query]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the native stack header title on the selected project
-  useLayoutEffect(() => {
-    navigation.setOptions({ title: project === undefined ? "Work" : `Work · ${project.title}` });
-  }, [navigation, project]);
 
   const sourcesQuery = useEnvironmentQuery(
     project === undefined
@@ -116,11 +132,16 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
         }),
   );
   const sources = useMemo(() => sourcesQuery.data?.sources ?? [], [sourcesQuery.data]);
-  const canFilterAssignee = sources.some((source) => source.capabilities.people);
+  const chosenSource = sources.find((source) => source.sourceId === sourceFilter);
+  const selectedSources = useMemo(
+    () => (chosenSource === undefined ? sources : [chosenSource]),
+    [chosenSource, sources],
+  );
+  const canFilterAssignee = selectedSources.some((source) => source.capabilities.people);
   const filterAssignedToMe = canFilterAssignee && assignedToMe;
   const shownSources = useMemo(
-    () => workFilterSources(sources, filterAssignedToMe),
-    [filterAssignedToMe, sources],
+    () => workFilterSources(selectedSources, filterAssignedToMe),
+    [filterAssignedToMe, selectedSources],
   );
   // Pages loaded so far; any change to what the list shows starts again from the first page.
   const listKey = JSON.stringify([
@@ -195,6 +216,7 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
         return {
           key,
           source,
+          showSource: sources.length > 1,
           item,
           running: (states.get(key) ?? []).find(
             (state) => state === "working" || state === "needs-input",
@@ -212,10 +234,24 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
   if (shouldAutoLoadWorkPage({ visible: rows.length, hasMore, waiting: pending, pageCount })) {
     setPaging({ key: listKey, pageCount: pageCount + 1 });
   }
+  // The labels the menu offers: those applied, then those on the items loaded so far.
+  const knownLabels = useMemo(
+    () =>
+      normalizeWorkLabels([
+        ...labels,
+        ...lists.flatMap(({ pages }) => pages.items.flatMap((item) => item.labels)),
+      ]).slice(0, 24),
+    [labels, lists],
+  );
 
   const requestRefresh = useAtomCommand(workCommands.refresh);
   const refreshSources = sourcesQuery.refresh;
   const refreshLinks = linksQuery.refresh;
+  const refreshQueries = useCallback(() => {
+    refreshSources();
+    refreshLinks();
+    refreshLists();
+  }, [refreshLinks, refreshLists, refreshSources]);
   // Pull to refresh drops the server's caches; every client then refetches through the refresh
   // subscription.
   const refresh = useCallback(() => {
@@ -223,19 +259,20 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
     void refreshWork({
       requestServerRefresh: () =>
         requestRefresh({ environmentId: project.environmentId, input: { projectId: project.id } }),
-      refreshQueries: () => {
-        refreshSources();
-        refreshLinks();
-        refreshLists();
-      },
+      refreshQueries,
     });
-  }, [project, refreshLinks, refreshLists, refreshSources, requestRefresh]);
-  const canCreate = useWorkWritable(
-    project?.environmentId ?? null,
-    workCommands.createItem,
-    "items.write",
+  }, [project, refreshQueries, requestRefresh]);
+  // Returning from an item or a sheet rereads what a change there can move; the list itself
+  // follows the server's change stream, and rereading it here would refetch on every filter change.
+  useFocusEffect(
+    useCallback(() => {
+      refreshSources();
+      refreshLinks();
+    }, [refreshLinks, refreshSources]),
   );
-  const creatable = sources.filter((source) => source.capabilities.create);
+  const canCreate =
+    useWorkWritable(project?.environmentId ?? null, workCommands.createItem, "items.write") &&
+    sources.some((source) => source.capabilities.create);
 
   const openItem = useCallback(
     (row: Row) =>
@@ -249,289 +286,358 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
     [navigation, project],
   );
 
+  const bar = (
+    <AppBar
+      title="Work"
+      subtitle={project?.title ?? null}
+      onBack={() => navigation.goBack()}
+      {...(project === undefined
+        ? {}
+        : {
+            search: {
+              value: query,
+              onChangeText: setQuery,
+              placeholder: "Search work",
+              compactPlaceholder: "Search",
+              mode: "inline" as const,
+              compactToolbar: width < 700,
+            },
+          })}
+      actions={
+        canCreate && project !== undefined
+          ? [
+              {
+                accessibilityLabel: "New item",
+                icon: "plus",
+                onPress: () =>
+                  navigation.navigate("WorkCreate", {
+                    environmentId: project.environmentId,
+                    projectId: project.id,
+                    ...(chosenSource?.capabilities.create
+                      ? { sourceId: chosenSource.sourceId }
+                      : {}),
+                  }),
+              },
+            ]
+          : []
+      }
+    />
+  );
+  const blank = (state: ReactNode) => (
+    <View className="flex-1 bg-screen">
+      {bar}
+      <ScreenContent surface="screen">
+        <View className="flex-1 justify-center">{state}</View>
+      </ScreenContent>
+    </View>
+  );
+
   if (support.size === 0) {
-    return (
-      <View className="flex-1 justify-center bg-screen">
-        <EmptyState
-          variant="plain"
-          title="Work isn't available"
-          detail="Connect to a server that offers Work to browse its items here."
-        />
-      </View>
+    return blank(
+      <EmptyState
+        variant="plain"
+        title="Work isn't available"
+        detail="Connect to a server that offers Work to browse its items here."
+      />,
     );
   }
-  if (readable.length === 0) return <WorkRepairNotice />;
+  if (readable.length === 0) return blank(<WorkRepairNotice />);
+  if (projectUnavailable) {
+    return blank(
+      <EmptyState
+        variant="plain"
+        title="Project unavailable"
+        detail="This link names a project this device cannot read. Connect to its environment, or open Work for another project."
+        {...(projects.length > 0
+          ? { actionLabel: "Open another project", onAction: () => setSelected(null) }
+          : {})}
+      />,
+    );
+  }
   if (project === undefined) {
-    return (
-      <View className="flex-1 justify-center bg-screen">
-        <EmptyState
-          variant="plain"
-          title="No projects"
-          detail="Add a project on a server that offers Work to see its items here."
-        />
-      </View>
+    return blank(
+      <EmptyState
+        variant="plain"
+        title="No projects"
+        detail="Add a project on a server that offers Work to see its items here."
+      />,
     );
   }
 
   const viewLabel = WORK_VIEWS.find((entry) => entry.value === view)?.label ?? "Ready";
-  const filtered = labels.length > 0 || filterAssignedToMe || query.length > 0;
+  const filtered =
+    labels.length > 0 || filterAssignedToMe || query.length > 0 || chosenSource !== undefined;
   const empty = workEmptyState({ view, term, labels, assignedToMe: filterAssignedToMe });
-  // The box only adds; what it held is applied, so it empties.
   const addLabels = () => {
-    const added = parseWorkLabelFilter(labelText);
-    if (added.length === 0) return;
-    setLabelText("");
-    setLabels(normalizeWorkLabels([...labels, ...added]));
+    const added = parseWorkLabelFilter(labelText ?? "");
+    setLabelText(null);
+    if (added.length > 0) setLabels(normalizeWorkLabels([...labels, ...added]));
   };
   const clearFilters = () => {
     setQuery("");
     setTerm("");
-    setLabelText("");
+    setLabelText(null);
     setLabels([]);
-    setAssignedToMe(false);
+    setSourceFilter(null);
+    if (assignedToMe) remember({ ...preferences, assignedToMe: false });
   };
+  const unhealthy = sources.filter((source) => source.health.status !== "ok");
   return (
     <View className="flex-1 bg-screen">
-      <View className="flex-row flex-wrap items-center gap-2 px-4 pt-2 pb-3">
-        {projects.length > 1 ? (
-          <ListFilterMenu
-            label={project.title}
-            accessibilityLabel="Choose a project"
-            actions={projects.map((entry) => ({
-              id: `${entry.environmentId}\u0000${entry.id}`,
-              title: entry.title,
-              state: entry === project ? ("on" as const) : ("off" as const),
-            }))}
-            onSelect={(event) => {
-              const [environmentId, projectId] = event.split("\u0000");
-              if (environmentId && projectId) {
-                setSelected({
-                  environmentId: environmentId as EnvironmentId,
-                  projectId: projectId as ProjectId,
-                });
-              }
-            }}
-          />
-        ) : null}
-        <ListFilterMenu
-          label={viewLabel}
-          accessibilityLabel="Choose a view"
-          active={view !== "ready"}
-          actions={WORK_VIEWS.map((entry) => ({
-            id: entry.value,
-            title: entry.label,
-            state: entry.value === view ? ("on" as const) : ("off" as const),
-          }))}
-          onSelect={(event) => {
-            const next = WORK_VIEWS.find((entry) => entry.value === event);
-            if (next) setView(next.value);
-          }}
-        />
-        {canFilterAssignee ? (
-          <ListFilterMenu
-            label={filterAssignedToMe ? "Assigned to me" : "Anyone"}
-            accessibilityLabel="Filter by assignee"
-            active={filterAssignedToMe}
-            actions={[
-              { id: "all", title: "Anyone", state: filterAssignedToMe ? "off" : "on" },
-              { id: "me", title: "Assigned to me", state: filterAssignedToMe ? "on" : "off" },
-            ]}
-            onSelect={(id) => setAssignedToMe(id === "me")}
-          />
-        ) : null}
-        {canCreate && creatable.length > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={creating ? "Close the new item form" : "New item"}
-            hitSlop={6}
-            className="h-8 flex-row items-center gap-1.5 rounded-full bg-subtle px-3 active:opacity-70"
-            onPress={() => setCreating((open) => !open)}
+      {bar}
+      <ScreenContent surface="screen">
+        <View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerClassName="items-center gap-2 px-4 py-2"
           >
-            <SymbolView
-              name={creating ? "xmark" : "plus"}
-              size={13}
-              tintColorClassName="accent-icon-muted"
-            />
-            <Text className="text-sm font-t3-medium text-foreground-muted">
-              {creating ? "Close" : "New item"}
-            </Text>
-          </Pressable>
-        ) : null}
-      </View>
-      <View className="px-4 pb-2">
-        <AppTextInput
-          accessibilityLabel="Search work"
-          className="h-12 min-h-12 rounded-[24px] px-4 py-0 text-base leading-snug"
-          placeholder="Search work"
-          value={query}
-          autoCapitalize="none"
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-          returnKeyType="search"
-          onChangeText={setQuery}
-        />
-      </View>
-      <View className="flex-row items-center gap-2 px-4 pb-2">
-        <AppTextInput
-          accessibilityLabel="Filter by labels"
-          className="h-12 min-h-12 flex-1 rounded-[24px] px-4 py-0 text-base leading-snug"
-          placeholder={labels.length > 0 ? "Add another label" : "Filter by label"}
-          value={labelText}
-          autoCapitalize="none"
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-          returnKeyType="done"
-          onChangeText={setLabelText}
-          onSubmitEditing={addLabels}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Apply labels"
-          hitSlop={8}
-          onPress={addLabels}
-        >
-          <Text className="text-sm font-t3-medium text-link">Add label</Text>
-        </Pressable>
-      </View>
-      {filtered ? (
-        // What is applied, apart from what is typed: each label removes itself.
-        <View className="flex-row flex-wrap items-center gap-2 px-4 pb-2">
-          {labels.map((label) => (
-            <Pressable
-              key={label}
-              accessibilityRole="button"
-              accessibilityLabel={`Remove label filter ${label}`}
-              hitSlop={6}
-              className="h-8 flex-row items-center gap-1.5 rounded-full bg-subtle px-3 active:opacity-70"
-              onPress={() => setLabels(labels.filter((other) => other !== label))}
-            >
-              <Text className="text-sm font-t3-medium text-foreground-muted" numberOfLines={1}>
-                {label}
-              </Text>
-              <SymbolView name="xmark" size={11} tintColorClassName="accent-icon-muted" />
-            </Pressable>
-          ))}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear filters"
-            hitSlop={8}
-            onPress={clearFilters}
-          >
-            <Text className="text-sm font-t3-medium text-link">Clear filters</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {creating ? (
-        <CreateWorkItemForm
-          environmentId={project.environmentId}
-          sources={creatable}
-          onCancel={() => setCreating(false)}
-          onCreated={(item) => {
-            setCreating(false);
-            navigation.navigate("WorkItem", {
-              environmentId: project.environmentId,
-              projectId: project.id,
-              sourceId: item.ref.sourceId,
-              itemId: item.ref.itemId,
-            });
-          }}
-        />
-      ) : null}
-      {failures.length > 0 ? (
-        <View className="px-4 pb-2">
-          <ErrorBanner message={`Couldn't read ${failures.join(", ")}. Pull to try again.`} />
-        </View>
-      ) : null}
-      {sourcesQuery.error !== null && sourcesQuery.data === null ? (
-        <View className="flex-1 justify-center">
-          <EmptyState
-            variant="plain"
-            title="Couldn't load Work sources"
-            detail={sourcesQuery.error}
-            actionLabel="Try again"
-            onAction={refreshSources}
-          />
-        </View>
-      ) : sources.length === 0 && sourcesQuery.data !== null ? (
-        <View className="flex-1 justify-center">
-          <EmptyState
-            variant="plain"
-            title="No Work sources"
-            detail="Add a Markdown folder, GitHub repository or Jira project in this project's settings."
-          />
-        </View>
-      ) : (
-        <LegendList
-          renderScrollComponent={NativeScrollView}
-          className="flex-1"
-          contentContainerStyle={{ paddingBottom: 32 }}
-          contentInsetAdjustmentBehavior="automatic"
-          data={rows}
-          // One title line measures about 66pt, two about 86pt.
-          estimatedItemSize={76}
-          keyExtractor={(row) => row.key}
-          recycleItems
-          itemsAreEqual={(left, right) =>
-            left.key === right.key &&
-            left.item.revision === right.item.revision &&
-            left.running === right.running
-          }
-          ListEmptyComponent={
-            pending || sourcesQuery.data === null ? (
-              <View className="items-center py-12">
-                <ActivityIndicator colorClassName="accent-icon" accessibilityLabel="Loading work" />
-              </View>
-            ) : (
-              <EmptyState
-                variant="plain"
-                title={empty.title}
-                detail={
-                  hasMore
-                    ? "Nothing matched in the items loaded so far. Scroll to load more."
-                    : empty.detail
-                }
-                {...(empty.action === null
-                  ? {}
-                  : empty.action === "show-all"
-                    ? { actionLabel: "Show all items", onAction: () => setView("all") }
-                    : {
-                        actionLabel:
-                          empty.action === "clear-search" ? "Clear search" : "Clear filters",
-                        onAction: clearFilters,
-                      })}
+            {projects.length > 1 ? (
+              <ListFilterMenu
+                label={project.title}
+                accessibilityLabel="Choose a project"
+                actions={projects.map((entry) => ({
+                  id: `${entry.environmentId}\u0000${entry.id}`,
+                  title: entry.title,
+                  state: entry === project ? ("on" as const) : ("off" as const),
+                }))}
+                onSelect={(event) => {
+                  const [environmentId, projectId] = event.split("\u0000");
+                  if (environmentId && projectId) {
+                    setSourceFilter(null);
+                    setSelected({
+                      environmentId: environmentId as EnvironmentId,
+                      projectId: projectId as ProjectId,
+                    });
+                  }
+                }}
               />
-            )
-          }
-          onEndReached={() => {
-            if (hasMore && !pending) loadMore();
-          }}
-          onEndReachedThreshold={0.5}
-          ListFooterComponent={
-            hasMore && rows.length > 0 ? (
-              pending ? (
-                <View className="items-center py-5">
-                  <ActivityIndicator
+            ) : null}
+            <ListFilterMenu
+              label={viewLabel}
+              accessibilityLabel="Choose a view"
+              active={view !== "ready"}
+              actions={WORK_VIEWS.map((entry) => ({
+                id: entry.value,
+                title: entry.label,
+                state: entry.value === view ? ("on" as const) : ("off" as const),
+              }))}
+              onSelect={(event) => {
+                const next = WORK_VIEWS.find((entry) => entry.value === event);
+                if (next) remember({ ...preferences, view: next.value });
+              }}
+            />
+            {sources.length > 1 ? (
+              <ListFilterMenu
+                label={chosenSource?.label ?? "All sources"}
+                accessibilityLabel="Filter by source"
+                active={chosenSource !== undefined}
+                actions={[
+                  {
+                    id: ALL_SOURCES,
+                    title: "All sources",
+                    state: chosenSource === undefined ? ("on" as const) : ("off" as const),
+                  },
+                  ...sources.map((source) => ({
+                    id: source.sourceId as string,
+                    title: source.label,
+                    state: source === chosenSource ? ("on" as const) : ("off" as const),
+                  })),
+                ]}
+                onSelect={(id) => setSourceFilter(id === ALL_SOURCES ? null : id)}
+              />
+            ) : null}
+            {canFilterAssignee ? (
+              <ListFilterMenu
+                label={filterAssignedToMe ? "Assigned to me" : "Anyone"}
+                accessibilityLabel="Filter by assignee"
+                active={filterAssignedToMe}
+                actions={[
+                  { id: "all", title: "Anyone", state: filterAssignedToMe ? "off" : "on" },
+                  { id: "me", title: "Assigned to me", state: filterAssignedToMe ? "on" : "off" },
+                ]}
+                onSelect={(id) => remember({ ...preferences, assignedToMe: id === "me" })}
+              />
+            ) : null}
+            <ListFilterMenu
+              label={labels.length === 0 ? "Labels" : `Labels · ${labels.length}`}
+              accessibilityLabel="Filter by labels"
+              active={labels.length > 0}
+              actions={[
+                ...knownLabels.map((label) => ({
+                  id: label,
+                  title: label,
+                  state: labels.includes(label) ? ("on" as const) : ("off" as const),
+                })),
+                { id: OTHER_LABEL, title: "Other label…" },
+                ...(labels.length > 0 ? [{ id: CLEAR_LABELS, title: "Clear labels" }] : []),
+              ]}
+              onSelect={(id) => {
+                if (id === OTHER_LABEL) return setLabelText("");
+                if (id === CLEAR_LABELS) return setLabels([]);
+                setLabels(
+                  labels.includes(id)
+                    ? labels.filter((label) => label !== id)
+                    : normalizeWorkLabels([...labels, id]),
+                );
+              }}
+            />
+            {filtered ? (
+              <Chip
+                label="Clear filters"
+                icon="xmark"
+                accessibilityLabel="Clear filters"
+                onPress={clearFilters}
+              />
+            ) : null}
+          </ScrollView>
+          {labelText !== null ? (
+            <View className="flex-row items-center gap-2 px-4 pb-2">
+              <View className="min-w-0 flex-1">
+                <AppTextInput
+                  accessibilityLabel="Label to filter by"
+                  placeholder="Label to filter by"
+                  value={labelText}
+                  autoFocus
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  onChangeText={setLabelText}
+                  onSubmitEditing={addLabels}
+                />
+              </View>
+              <Button
+                size="compact"
+                label={labelText.trim().length === 0 ? "Close" : "Apply"}
+                accessibilityLabel={labelText.trim().length === 0 ? "Close" : "Apply label"}
+                onPress={addLabels}
+              />
+            </View>
+          ) : null}
+        </View>
+        {sourcesQuery.error !== null && sourcesQuery.data === null ? (
+          <View className="flex-1 justify-center">
+            <EmptyState
+              variant="plain"
+              title="Couldn't load Work sources"
+              detail={sourcesQuery.error}
+              actionLabel="Try again"
+              onAction={refreshSources}
+            />
+          </View>
+        ) : sources.length === 0 && sourcesQuery.data !== null ? (
+          <View className="flex-1 justify-center">
+            <EmptyState
+              variant="plain"
+              title="No Work sources"
+              detail={`Add a Markdown folder, GitHub repository, Jira project or Sentry issues for ${project.title} in Settings, under Projects.`}
+              actionLabel="Open project settings"
+              onAction={() => navigation.navigate("SettingsProjectOverview")}
+            />
+          </View>
+        ) : (
+          <LegendList
+            renderScrollComponent={NativeScrollView}
+            className="flex-1"
+            contentContainerStyle={{ paddingBottom: 32 }}
+            contentInsetAdjustmentBehavior="automatic"
+            keyboardDismissMode="on-drag"
+            data={rows}
+            // One title line measures about 66pt, two about 86pt.
+            estimatedItemSize={76}
+            keyExtractor={(row) => row.key}
+            recycleItems
+            itemsAreEqual={(left, right) =>
+              left.key === right.key &&
+              left.item.revision === right.item.revision &&
+              left.running === right.running &&
+              left.showSource === right.showSource
+            }
+            ListHeaderComponent={
+              unhealthy.length > 0 || failures.length > 0 ? (
+                <View className="gap-2 px-4 pb-2">
+                  {unhealthy.map((source) => (
+                    <Notice
+                      key={source.sourceId}
+                      icon="exclamationmark.triangle"
+                      message={`${source.label}: ${source.health.message ?? source.health.status.replaceAll("_", " ")}`}
+                    />
+                  ))}
+                  {failures.length > 0 ? (
+                    <>
+                      <ErrorBanner message={`Couldn't read ${failures.join(", ")}.`} />
+                      <Button
+                        size="compact"
+                        label="Retry"
+                        accessibilityLabel="Retry reading Work"
+                        disabled={pending}
+                        onPress={refresh}
+                      />
+                    </>
+                  ) : null}
+                </View>
+              ) : null
+            }
+            ListEmptyComponent={
+              pending || sourcesQuery.data === null ? (
+                <View className="items-center py-12">
+                  <AppActivityIndicator
                     colorClassName="accent-icon"
-                    accessibilityLabel="Loading more work"
+                    accessibilityLabel="Loading work"
                   />
                 </View>
               ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  className="items-center py-4 active:opacity-70"
-                  onPress={loadMore}
-                >
-                  <Text className="text-sm font-t3-medium text-link">Load more</Text>
-                </Pressable>
+                <EmptyState
+                  variant="plain"
+                  title={empty.title}
+                  detail={
+                    hasMore
+                      ? "Nothing matched in the items loaded so far. Scroll to load more."
+                      : empty.detail
+                  }
+                  {...(empty.action === null
+                    ? {}
+                    : empty.action === "show-all"
+                      ? {
+                          actionLabel: "Show all items",
+                          onAction: () => remember({ ...preferences, view: "all" }),
+                        }
+                      : {
+                          actionLabel:
+                            empty.action === "clear-search" ? "Clear search" : "Clear filters",
+                          onAction: clearFilters,
+                        })}
+                />
               )
-            ) : null
-          }
-          refreshControl={
-            <RefreshControl refreshing={pending && rows.length > 0} onRefresh={refresh} />
-          }
-          renderItem={({ item: row }) => <WorkListRow row={row} onPress={openItem} />}
-        />
-      )}
+            }
+            onEndReached={() => {
+              if (hasMore && !pending) loadMore();
+            }}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={
+              hasMore && rows.length > 0 ? (
+                pending ? (
+                  <View className="items-center py-5">
+                    <AppActivityIndicator
+                      colorClassName="accent-icon"
+                      accessibilityLabel="Loading more work"
+                    />
+                  </View>
+                ) : (
+                  <View className="items-center py-3">
+                    <Button size="compact" tone="text" label="Load more" onPress={loadMore} />
+                  </View>
+                )
+              ) : null
+            }
+            refreshControl={
+              <RefreshControl refreshing={pending && rows.length > 0} onRefresh={refresh} />
+            }
+            renderItem={({ item: row }) => <WorkListRow row={row} onPress={openItem} />}
+          />
+        )}
+      </ScreenContent>
     </View>
   );
 }
@@ -550,6 +656,8 @@ function WorkListRow({ row, onPress }: { row: Row; onPress: (row: Row) => void }
         status,
         item.blocked ? "blocked" : null,
         row.running ? RUN_STATE_LABELS[row.running] : null,
+        item.priority === "high" ? "high priority" : null,
+        item.assignee ? `assigned to ${item.assignee.label}` : null,
         row.source.label,
       ]
         .filter(Boolean)
@@ -565,8 +673,11 @@ function WorkListRow({ row, onPress }: { row: Row; onPress: (row: Row) => void }
           <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
             {item.key} <Text className="text-foreground-tertiary">· {status}</Text>
           </Text>
+          {item.priority === "high" ? (
+            <Text className="text-2xs font-t3-medium text-danger-foreground">High</Text>
+          ) : null}
           {item.blocked ? (
-            <Text className="text-2xs font-t3-medium text-warning">Blocked</Text>
+            <Text className="text-2xs font-t3-medium text-warning-foreground">Blocked</Text>
           ) : null}
           {row.running ? (
             <Text className="text-2xs font-t3-medium text-primary-text">
@@ -586,6 +697,17 @@ function WorkListRow({ row, onPress }: { row: Row; onPress: (row: Row) => void }
         >
           {item.title}
         </Text>
+        {item.assignee || row.showSource || item.sentry ? (
+          <Text className="text-xs text-foreground-muted" numberOfLines={1}>
+            {[
+              item.assignee?.label,
+              row.showSource ? row.source.label : null,
+              workSentryFactsText(item),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+        ) : null}
         {item.labels.length > 0 ? (
           <View className="flex-row items-center gap-1">
             {item.labels.slice(0, 3).map((label) => (

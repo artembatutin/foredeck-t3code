@@ -55,6 +55,7 @@ import budget from "./agentContextBudget.json" with { type: "json" };
 const toolHandlerServices = Layer.mergeAll(
   // fd tools register beside the core toolkits and count toward the same budget.
   Layer.mock(Factory.FactoryService.FactoryService)({}),
+  Layer.mock(Factory.FactoryQuestions.FactoryQuestions)({}),
   Layer.mock(Assistant.ProjectAssistant.ProjectAssistant)({}),
   Layer.mock(Assistant.WorkCapture.WorkCapture)({}),
   Layer.mock(WorkManagement.WorkService.WorkService)({}),

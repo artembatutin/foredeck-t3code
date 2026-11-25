@@ -85,6 +85,7 @@ import {
   type FactoryLaunchEffect,
   type FactoryResumeCheck,
   type FactoryReviewedAllowances,
+  followUpReviewerThread,
   isTerminal,
   planAtGate,
   queuedDeliveryState,
@@ -1067,8 +1068,12 @@ const make = Effect.gen(function* () {
         });
       }
       const { projectId } = source;
-      // A review carries its limits, whatever the settings say by now.
-      const { limits } = reviewed ?? (yield* settings.requireDeliverySettings(projectId));
+      // A review carries its limits and pipeline, whatever the settings say by now.
+      // A reviewed delivery runs its review's pipeline (see `deliveryPipeline`).
+      const { limits, pipeline } =
+        reviewed === undefined
+          ? yield* settings.requireDeliverySettings(projectId)
+          : { limits: reviewed.limits, pipeline: undefined };
       const project = Option.getOrUndefined(yield* projects.get(projectId));
       if (project === undefined) {
         return yield* new FactoryThreadEffects.FactoryProjectMissingError({ projectId });
@@ -1138,6 +1143,7 @@ const make = Effect.gen(function* () {
                       },
                       ...(ceiling === undefined ? {} : { runtimeModeCeiling: ceiling }),
                       ...(reviewed === undefined ? {} : { reviewedExecution: reviewed }),
+                      ...(pipeline === undefined ? {} : { pipeline }),
                     }),
                   })
                   .pipe(
@@ -1194,9 +1200,9 @@ const make = Effect.gen(function* () {
       const incomplete: FactoryStartNextResult = { type: "nothing_ready", incomplete: true };
       for (const source of sources) {
         // Markdown lists unreadable task files as unlabeled items of unknown status, which its own
-        // filters would hide, so it is listed whole and filtered here. GitHub and Jira fail the
+        // filters would hide, so it is listed whole and filtered here. The remote sources fail the
         // page instead, so they filter at the source and skip reading every closed issue.
-        const filtered = source.kind === "github" || source.kind === "jira";
+        const filtered = source.kind !== "markdown";
         let cursor: string | null = null;
         do {
           // A page Work cannot serve is a part of the listing nobody saw, never an empty one.
@@ -1384,7 +1390,11 @@ const make = Effect.gen(function* () {
   ) {
     const { deliveryId, state } = delivery;
     const recorded = [
-      ...new Set([...Object.values(state.threads), state.pullRequestThread]),
+      ...new Set([
+        ...Object.values(state.threads),
+        state.pullRequestThread,
+        followUpReviewerThread(state),
+      ]),
     ].filter((threadId): threadId is ThreadId => threadId !== undefined);
     const gone = yield* Effect.filter(recorded, (threadId) =>
       threads.threadState(threadId).pipe(Effect.map((found) => found !== "present")),

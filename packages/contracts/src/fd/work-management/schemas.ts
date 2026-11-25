@@ -22,7 +22,7 @@ import { RuntimeMode } from "../../providerPolicy.ts";
  */
 
 /** Source kinds this build understands. A newer server's kinds decode as absent. */
-export const WorkSourceKind = Schema.Literals(["markdown", "github", "jira"]);
+export const WorkSourceKind = Schema.Literals(["markdown", "github", "jira", "sentry"]);
 export type WorkSourceKind = typeof WorkSourceKind.Type;
 
 // Lowercased so a hand-edited uppercase UUID cannot pose as a second identity.
@@ -42,7 +42,8 @@ export type WorkSourceId = typeof WorkSourceId.Type;
 
 /**
  * The source's own key for an item: `fd-7k3qa2` (Markdown frontmatter id), `123` (GitHub
- * issue number) or `PROJ-12` (Jira key). Humans and agents type it, so it is short.
+ * issue number), `PROJ-12` (Jira key) or `WEB-1A2` (Sentry short ID). Humans and agents type it,
+ * so it is short.
  */
 export const WorkItemId = Schema.String.check(
   Schema.isBetweenLength(1, 64),
@@ -100,7 +101,7 @@ export type WorkItemTitle = typeof WorkItemTitle.Type;
 
 export const WorkSearchText = Schema.String.check(Schema.isMaxLength(2000));
 
-/** Per-source configuration. The Jira API token travels separately and is never stored here. */
+/** Per-source configuration. An API token travels separately and is never stored here. */
 export const WorkMarkdownSourceConfig = Schema.Struct({
   kind: Schema.Literal("markdown"),
   directory: WorkProjectDirectory,
@@ -119,10 +120,27 @@ export const WorkJiraSourceConfig = Schema.Struct({
   projectKey: TrimmedNonEmptyString,
   email: TrimmedNonEmptyString,
 });
+export const WorkSentrySourceConfig = Schema.Struct({
+  kind: Schema.Literal("sentry"),
+  /** `https://sentry.io`, a regional host such as `https://de.sentry.io`, or a self-hosted site. */
+  baseUrl: TrimmedNonEmptyString.pipe(
+    Schema.withDecodingDefault(Effect.succeed("https://sentry.io")),
+  ),
+  organization: TrimmedNonEmptyString,
+  projects: Schema.Array(TrimmedNonEmptyString).check(Schema.isBetweenLength(1, 20)),
+  /** A Sentry issue search; a list's own status filter replaces its `is:` terms. */
+  query: Schema.String.check(Schema.isMaxLength(1000)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("is:unresolved")),
+  ),
+  environment: Schema.optionalKey(TrimmedNonEmptyString),
+  /** Cut from the front of stack frame paths, so they name files of the repository. */
+  stripPathPrefix: Schema.optionalKey(TrimmedNonEmptyString),
+});
 export const WorkSourceConfig = Schema.Union([
   WorkMarkdownSourceConfig,
   WorkGitHubSourceConfig,
   WorkJiraSourceConfig,
+  WorkSentrySourceConfig,
 ]);
 export type WorkSourceConfig = typeof WorkSourceConfig.Type;
 
@@ -209,7 +227,10 @@ export type WorkStatus = typeof WorkStatus.Type;
 export const WorkPriority = Schema.Literals(["high", "medium", "low"]);
 export type WorkPriority = typeof WorkPriority.Type;
 
-/** A person as the source names them: a GitHub login, a Jira account id, free text for Markdown. */
+/**
+ * A person as the source names them: a GitHub login, a Jira account id, a Sentry `user:<id>`, free
+ * text for Markdown.
+ */
 export const WorkPerson = Schema.Struct({ id: Schema.String, label: Schema.String });
 export type WorkPerson = typeof WorkPerson.Type;
 
@@ -238,7 +259,10 @@ export const WorkSource = Schema.Struct({
   sourceId: WorkSourceId,
   projectId: ProjectId,
   kind: WorkSourceKind,
-  /** `<directory>`, `host/owner/name` or `host/PROJECTKEY`: unique among a project's live sources. */
+  /**
+   * `<directory>`, `host/owner/name`, `host/PROJECTKEY` or `host/organization/project,project`:
+   * unique among a project's live sources.
+   */
   identity: Schema.String,
   label: TrimmedNonEmptyString,
   config: WorkSourceConfig,
@@ -303,10 +327,20 @@ export const WorkSourceTestResult = Schema.Struct({
 });
 export type WorkSourceTestResult = typeof WorkSourceTestResult.Type;
 
+/** What Sentry counts for an issue. The item's `updatedAt` is when it was last seen. */
+export const WorkSentryFacts = Schema.Struct({
+  culprit: Schema.NullOr(Schema.String),
+  level: Schema.String,
+  events: NonNegativeInt,
+  users: NonNegativeInt,
+  firstSeen: Schema.NullOr(IsoDateTime),
+});
+export type WorkSentryFacts = typeof WorkSentryFacts.Type;
+
 export const WorkItemSummary = Schema.Struct({
   ref: WorkItemRef,
   kind: WorkSourceKind,
-  /** Display key: `fd-7k3qa2`, `#123`, `PROJ-12`. */
+  /** Display key: `fd-7k3qa2`, `#123`, `PROJ-12`, `WEB-1A2`. */
   key: Schema.String,
   title: WorkItemTitle,
   status: WorkStatus,
@@ -325,8 +359,19 @@ export const WorkItemSummary = Schema.Struct({
   revision: Schema.String,
   /** Present when the item is read-only because its source record cannot be read. */
   invalid: Schema.NullOr(Schema.Struct({ code: Schema.String, message: Schema.String })),
+  /** Only on a Sentry issue. A shape this build cannot read decodes as absent. */
+  sentry: ForwardCompatibleOptional(WorkSentryFacts),
 });
 export type WorkItemSummary = typeof WorkItemSummary.Type;
+
+/**
+ * The line a pull request for the item carries in its description, where the item's source reads
+ * one: Sentry links the fix to the issue a `Fixes <short ID>` line names. Null for other sources.
+ */
+export const workItemClosingLine = (item: {
+  readonly kind: WorkSourceKind;
+  readonly key: string;
+}): string | null => (item.kind === "sentry" ? `Fixes ${item.key}` : null);
 
 export const WorkComment = Schema.Struct({
   id: Schema.String,

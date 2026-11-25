@@ -2132,6 +2132,41 @@ describe("an owner's review and start", () => {
         yield* fileSystem.writeFileString(path.join(folder, `${prompt}.md`), text);
       }).pipe(Effect.orDie);
 
+    const security = (model: string) => ({
+      id: "security",
+      name: "Security",
+      instructions: "Find leaks.",
+      model: selection(model),
+    });
+
+    it.live("bind the pipeline with every reviewer on the reviewer's model", () =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const piped = (model: string) => ({
+              ...settings,
+              pipeline: {
+                codeReview: false,
+                planApproval: "automatic",
+                reviewers: [security(model)],
+              },
+            });
+            yield* setSettings(world, piped("other-model"));
+            const reviewed = yield* reviewNow(world);
+            assert.deepStrictEqual(reviewed.pipeline, {
+              codeReview: false,
+              planApproval: "automatic",
+              reviewers: [{ ...security("other-model"), model: null }],
+            });
+            // A reviewer's own model is not part of a review, so moving it leaves the review standing.
+            yield* setSettings(world, piped("default-model"));
+            assert.isTrue(yield* held(world, reviewed));
+          }).pipe(Effect.orDie),
+        reviewedOptions(),
+      ),
+    );
+
     it.live.each([
       {
         name: "the verify command",
@@ -2165,6 +2200,16 @@ describe("an owner's review and start", () => {
       {
         name: "a prompt override",
         move: (world: World) => writeOverride(world, "review", "Be stricter."),
+      },
+      {
+        name: "who approves a plan",
+        move: (world: World) =>
+          setSettings(world, { ...settings, pipeline: { planApproval: "automatic" } }),
+      },
+      {
+        name: "the pipeline's reviewers",
+        move: (world: World) =>
+          setSettings(world, { ...settings, pipeline: { reviewers: [security("other-model")] } }),
       },
     ])("find a review no longer holds once $name moved", ({ move }) =>
       withProject(

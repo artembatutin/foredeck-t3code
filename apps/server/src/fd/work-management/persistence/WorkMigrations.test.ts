@@ -150,6 +150,7 @@ describe("WorkThreadLinkOrigin migration", () => {
 
       assert.deepStrictEqual(yield* WorkMigrations.runWorkMigrations(), [
         [3, "WorkThreadLinkOrigin"],
+        [4, "WorkSourceKindUnchecked"],
       ]);
       assert.deepStrictEqual(yield* workLedger, workManifest);
       assert.deepStrictEqual(
@@ -164,6 +165,30 @@ describe("WorkThreadLinkOrigin migration", () => {
         stored.map((link) => ({ origin: link.origin, snapshot: link.snapshot })),
         [{ origin: null, snapshot }],
       );
+
+      // The rebuilt table takes a kind the old check refused, keeps the source its links point
+      // at and still allows one live source per identity.
+      const insertSentry = (id: string) => sql`
+        INSERT INTO fd_work_sources (
+          source_id, project_id, kind, identity, label, config_json, secret_name, state, version,
+          created_at, updated_at, disconnected_at
+        )
+        VALUES (
+          ${id}, 'project-alpha', 'sentry', 'sentry.io/acme/web', 'Errors',
+          '{"kind":"sentry","organization":"acme","projects":["web"]}', NULL, 'active', 1,
+          ${at}, ${at}, NULL
+        )
+      `;
+      yield* insertSentry("0b9d7f8e-1c2a-4e5b-9a7d-3f6e8c1b2a40");
+      assert.isTrue(yield* Effect.isFailure(insertSentry("1b9d7f8e-1c2a-4e5b-9a7d-3f6e8c1b2a41")));
+      assert.isTrue(
+        yield* Effect.isFailure(sql`DELETE FROM fd_work_sources WHERE source_id = ${sourceId}`),
+      );
+      const sources = yield* WorkSourceStore.WorkSourceStore.pipe(
+        Effect.flatMap((store) => store.list({ includeDisconnected: true })),
+        Effect.provide(WorkSourceStore.layer),
+      );
+      assert.deepStrictEqual(sources.map((source) => source.kind).sort(), ["markdown", "sentry"]);
 
       assert.deepStrictEqual(yield* WorkMigrations.runWorkMigrations(), []);
       assert.deepStrictEqual(yield* workLedger, workManifest);

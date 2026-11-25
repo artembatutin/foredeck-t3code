@@ -34,11 +34,15 @@ export const mobileStartInput = (input: {
   readonly ref: WorkItemRef;
   readonly mode: WorkThreadMode;
   readonly workspace: "root" | "worktree";
+  readonly prompt?: string | undefined;
   readonly force: boolean;
 }): WorkStartThreadInput => ({
   ref: input.ref,
   creationSource: "mobile",
   mode: input.mode,
   workspaceStrategy: input.workspace === "root" ? { type: "root" } : { type: "worktree" },
+  ...(input.prompt === undefined || input.prompt.trim().length === 0
+    ? {}
+    : { prompt: input.prompt.trim() }),
   force: input.force,
 });

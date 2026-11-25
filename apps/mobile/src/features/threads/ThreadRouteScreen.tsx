@@ -1,6 +1,7 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { useRememberThreadProject } from "./useRememberThreadProject";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
+import { AssistantThreadRow } from "../../fd/assistant";
 import { LinkedWorkRow } from "../../fd/work-management";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTurn";
@@ -998,6 +999,11 @@ function ThreadRouteContent(
               <LinkedWorkRow
                 environmentId={selectedThread.environmentId}
                 threadId={selectedThread.id}
+              />
+              <AssistantThreadRow
+                environmentId={selectedThread.environmentId}
+                threadId={selectedThread.id}
+                projectId={selectedThread.projectId}
               />
             </>
           }

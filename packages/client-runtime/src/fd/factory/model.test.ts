@@ -103,6 +103,7 @@ describe("serverFactorySupport", () => {
       version: 1,
       planning: false,
       commandSetup: false,
+      pipeline: false,
     });
     expect(support(config({ version: 2 }))).toBeUndefined();
     expect(support(config())).toBeUndefined();

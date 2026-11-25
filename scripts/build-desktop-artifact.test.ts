@@ -2006,13 +2006,13 @@ it.layer(NodeServices.layer)("the UX preview build", (it) => {
       for (const uxVersion of [devVersion, legacyVersion]) {
         const ux = yield* macConfig(uxVersion);
         assert.equal(ux.appId, "com.foredeck.ux.preview");
-        assert.equal(ux.productName, "Foredeck");
+        assert.equal(ux.productName, "Foredeck Preview");
         // No executable name of its own, so electron-builder names it Contents/MacOS/Foredeck.
         assert.notProperty(ux.mac, "executableName");
         assert.isNull(ux.publish);
         assert.isTrue(isDesktopPreviewVersion(uxVersion));
         assert.deepStrictEqual((ux.mac as { protocols: unknown }).protocols, [
-          { name: "Foredeck", schemes: ["foredeck-ux-preview"] },
+          { name: "Foredeck Preview", schemes: ["foredeck-ux-preview"] },
         ]);
         assert.equal(resolveDesktopUpdateChannel(uxVersion), "latest");
         assert.deepStrictEqual(

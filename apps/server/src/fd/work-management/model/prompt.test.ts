@@ -151,6 +151,16 @@ describe("renderWorkPrompt", () => {
     expect(prompt).toContain("`<type>(<scope>): fd-7k3qa2 <summary>`");
     expect(prompt).not.toContain("titled `fd-7k3qa2:");
     expect(prompt).toContain("Do not edit the frontmatter of `.foredeck/work/*.md`");
+    expect(prompt).not.toContain("Fixes ");
+  });
+
+  it("asks an implementing thread to name the Sentry issue its pull request fixes", () => {
+    const sentry = item({ kind: "sentry", key: "WEB-1A2" });
+    expect(renderWorkPrompt({ item: sentry, mode: "implement" })).toContain(
+      "Put the line `Fixes WEB-1A2` in the pull request's description",
+    );
+    // A thread that only scopes or plans opens no pull request.
+    expect(renderWorkPrompt({ item: sentry, mode: "plan" })).not.toContain("Fixes WEB-1A2");
   });
 
   it("keeps only recent comments and appends the owner's text", () => {

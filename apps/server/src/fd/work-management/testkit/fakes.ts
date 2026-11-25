@@ -210,6 +210,8 @@ const identityOf = (config: WorkSourceConfig): string => {
       return `${config.host}/${config.owner}/${config.name}`;
     case "jira":
       return `${config.siteUrl}/${config.projectKey}`;
+    case "sentry":
+      return `${config.baseUrl}/${config.organization}/${config.projects.join(",")}`;
   }
 };
 

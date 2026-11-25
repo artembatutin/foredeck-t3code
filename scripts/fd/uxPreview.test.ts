@@ -153,8 +153,8 @@ it.layer(NodeServices.layer)("the copies of the desktop app's UX preview identit
       assert.include(shared, `UX_PREVIEW_HOME_METADATA_KEY = "${UX_PREVIEW_HOME_METADATA_KEY}"`);
       assert.include(shared, `ASSISTANT_PREVIEW_HOME = "${ASSISTANT_PREVIEW_HOME}"`);
       assert.include(shared, `UX_PREVIEW_PRODUCT_NAME = "${UX_PREVIEW_PRODUCT_NAME}"`);
-      assert.include(shared, 'UX_PREVIEW_PRODUCT_NAME = "Foredeck"');
-      assert.strictEqual(UX_PREVIEW_PRODUCT_NAME, "Foredeck");
+      assert.include(shared, 'UX_PREVIEW_PRODUCT_NAME = "Foredeck Preview"');
+      assert.strictEqual(UX_PREVIEW_PRODUCT_NAME, "Foredeck Preview");
       // The shared copy's own check, as written there, judges each version as the script's does.
       const sharedSource = /isUxPreviewVersion = \(version: string\) =>\s*\/(.+)\/\.test/.exec(
         shared,
@@ -210,7 +210,7 @@ it("checks identity, version, commit and home, naming each difference", () => {
     ),
     [
       "bundle id is com.foredeck.assistant.preview, not com.foredeck.ux.preview",
-      "product name is Foredeck Assistant Preview, not Foredeck",
+      "product name is Foredeck Assistant Preview, not Foredeck Preview",
       `version is 0.0.45-preview.20261017.2, not ${version}`,
       `commit is 0123456789ab, not ${commit}`,
       `home is ${userHome}/.foredeck-assistant-preview, not ${home}`,
@@ -305,7 +305,7 @@ it.effect.each([
 );
 
 it("clears development origins and credentials and hands the child exactly its home", () => {
-  assert.strictEqual(UX_PREVIEW_APP_PATH, "/Applications/Foredeck.app");
+  assert.strictEqual(UX_PREVIEW_APP_PATH, "/Applications/Foredeck Preview.app");
   const plan = planUxPreviewLaunch({
     home,
     userHome,
@@ -322,7 +322,7 @@ it("clears development origins and credentials and hands the child exactly its h
   });
   assert.deepStrictEqual(plan, {
     _tag: "Launch",
-    executable: "/Applications/Foredeck.app/Contents/MacOS/Foredeck",
+    executable: "/Applications/Foredeck Preview.app/Contents/MacOS/Foredeck Preview",
     env: { PATH: "/usr/bin", HOME: userHome, T3CODE_HOME: home },
     cleared: [
       "VITE_DEV_SERVER_URL",
@@ -502,7 +502,7 @@ it.layer(NodeServices.layer)("the UX preview helpers on disk", (it) => {
         home: `${evidence}/desktop-home`,
         arch: "arm64",
         appId: "com.foredeck.ux.preview",
-        productName: "Foredeck",
+        productName: "Foredeck Preview",
         protocol: "foredeck-ux-preview",
         artifact: {
           file: `foredeck-t3-${version}-arm64.zip`,
@@ -593,16 +593,16 @@ it.layer(NodeServices.layer)("the UX preview helpers on disk", (it) => {
       const root = yield* scratch;
       const evidence = `${root}/evidence`;
       const manifest = yield* recordBuild(evidence, "zip");
-      const built = `${root}/built/Foredeck.app`;
+      const built = `${root}/built/Foredeck Preview.app`;
       yield* writeApp(built, identity({ home: manifest.home }));
-      const appPath = `${root}/Applications/Foredeck.app`;
+      const appPath = `${root}/Applications/Foredeck Preview.app`;
       const spawned: Array<Spawned> = [];
       const extractedTo: Array<string> = [];
       const ditto = processes(spawned, ({ command, args }) => {
         if (command !== "ditto") return { exitCode: 1 };
         if (args[0] === "-x") {
-          extractedTo.push(`${args[3]}/Foredeck.app`);
-          NodeFS.cpSync(built, `${args[3]}/Foredeck.app`, { recursive: true });
+          extractedTo.push(`${args[3]}/Foredeck Preview.app`);
+          NodeFS.cpSync(built, `${args[3]}/Foredeck Preview.app`, { recursive: true });
         } else NodeFS.cpSync(args[0]!, args[1]!, { recursive: true });
         return {};
       });
@@ -630,10 +630,10 @@ it.layer(NodeServices.layer)("the UX preview helpers on disk", (it) => {
         Effect.provide(ditto),
       );
       assert.deepStrictEqual(installed.observed, identity({ home: manifest.home }));
-      assert.strictEqual(installed.observed.productName, "Foredeck");
+      assert.strictEqual(installed.observed.productName, "Foredeck Preview");
       assert.strictEqual(installed.observed.version, "0.0.45-dev.20261102.1");
       assert.isTrue(extractedTo.length > 0);
-      assert.isTrue(extractedTo.every((app) => app.endsWith("/extracted/Foredeck.app")));
+      assert.isTrue(extractedTo.every((app) => app.endsWith("/extracted/Foredeck Preview.app")));
 
       // A prior development build at the path is replaced.
       yield* fileSystem.remove(appPath, { recursive: true });
@@ -677,7 +677,7 @@ it.layer(NodeServices.layer)("the UX preview helpers on disk", (it) => {
         identity({ home: manifest.home }),
       );
       // An app installed under the earlier product name is not the recorded build.
-      const stale = `${root}/stale/Foredeck.app`;
+      const stale = `${root}/stale/Foredeck Preview.app`;
       yield* writeApp(
         stale,
         identity({
@@ -689,7 +689,7 @@ it.layer(NodeServices.layer)("the UX preview helpers on disk", (it) => {
       );
       const refused = yield* Effect.flip(checkUxPreview({ evidenceDir: evidence, appPath: stale }));
       assert.deepStrictEqual(refused.problems, [
-        "product name is Foredeck UX Preview, not Foredeck",
+        "product name is Foredeck UX Preview, not Foredeck Preview",
         `commit is 0123456789ab, not ${commit}`,
         "it carries an update feed",
       ]);
@@ -719,7 +719,7 @@ it.layer(NodeServices.layer)("the UX preview helpers on disk", (it) => {
       );
       assert.deepStrictEqual(launched, [
         {
-          executable: `${appPath}/Contents/MacOS/Foredeck`,
+          executable: `${appPath}/Contents/MacOS/Foredeck Preview`,
           env: { PATH: "/usr/bin", T3CODE_HOME: manifest.home },
         },
       ]);

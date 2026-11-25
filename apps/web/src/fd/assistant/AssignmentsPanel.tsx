@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import { FACTORY_CANCEL_TEXT, type FactoryItemFact } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AssistantOverview, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { isProjectAssistantThread } from "@t3tools/shared/fd/assistant";
 import {
   BriefcaseBusinessIcon,
   ChevronRightIcon,
@@ -16,6 +17,7 @@ import { useProjects, useThreadShell, useThreadShells } from "~/state/entities";
 import { useEnvironment } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "~/components/ui/popover";
@@ -30,47 +32,38 @@ import {
 } from "~/components/ui/alert-dialog";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import {
+  ASSIGNMENT_ACTION_LABELS as ACTION_LABELS,
+  ASSIGNMENT_CANCEL_TEXT,
   assignmentActions,
+  assignmentStatus,
   availableWorkerThread,
+  epochsMoved,
   factoryAssignmentRow,
   ideaAssignment,
   ideaCaptureRow,
   ideaFacts,
   type IdeaStage,
   ideaStage,
+  OVERVIEW_CHANGE_SETTLE_MS,
   portfolioRowTitle,
   type AssignmentAction,
   type WorkItemTarget,
-} from "./workNavigation";
+} from "@t3tools/client-runtime/fd/assistant";
 import { useFactoryCancelFamily, useOverviewEpochs } from "./assignmentReads";
-import { epochsMoved } from "./overviewEpochs";
 import { readOverview, controlAssignment } from "./commands";
 import { ReviewStartCard, type ReviewTarget } from "./ReviewStartCard";
 import { PendingActionsList } from "../approvals";
 
 type Assignment = AssistantOverview["assignments"][number];
 
-/** What cancelling an assignment that runs outside Factory ends. */
-const ASSIGNMENT_CANCEL_TEXT =
-  "Its worker stops and the assignment ends. It cannot be resumed or retried afterwards; its conversation stays.";
+export { OVERVIEW_CHANGE_SETTLE_MS };
 
-/** How long a burst of Factory and Work changes settles before the overview is read again. */
-export const OVERVIEW_CHANGE_SETTLE_MS = 400;
-
-const statusLabels: Record<string, string> = {
-  draft: "Draft",
-  queued: "Queued",
-  launching: "Starting",
-  "launch-uncertain": "Needs review",
-  running: "Running",
-  "needs-input": "Needs input",
-  stopping: "Stopping",
-  stopped: "Stopped",
-  "awaiting-verification": "To verify",
-  failed: "Failed",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
+const STATUS_VARIANTS = {
+  success: "success",
+  error: "error",
+  warning: "warning",
+  neutral: "secondary",
+} as const;
 
 const STAGE_VARIANTS = {
   discussion: "outline",
@@ -79,13 +72,6 @@ const STAGE_VARIANTS = {
   unconfirmed: "warning",
   delivery: "info",
 } as const satisfies Record<IdeaStage["stage"], string>;
-
-const ACTION_LABELS: Record<AssignmentAction, string> = {
-  stop: "Stop",
-  resume: "Resume",
-  retry: "Retry",
-  cancel: "Cancel",
-};
 
 /** A row's facts, each labelled as itself. */
 function ItemFacts({ facts }: { facts: ReadonlyArray<FactoryItemFact> }) {
@@ -146,7 +132,18 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
     environmentId: ScopedThreadRef["environmentId"];
     snapshot: AssistantOverview;
   } | null>(null);
-  const snapshot = loaded?.environmentId === threadRef.environmentId ? loaded.snapshot : null;
+  const everything = loaded?.environmentId === threadRef.environmentId ? loaded.snapshot : null;
+  // A project's assistant shows its own project; the overview read covers the environment.
+  const ownProjectId =
+    manager && isProjectAssistantThread(threadRef.threadId) ? manager.projectId : null;
+  const snapshot =
+    everything === null || ownProjectId === null
+      ? everything
+      : {
+          ...everything,
+          ideas: everything.ideas.filter((idea) => idea.projectId === ownProjectId),
+          assignments: everything.assignments.filter((item) => item.projectId === ownProjectId),
+        };
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<ReviewTarget | null>(null);
@@ -169,14 +166,14 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
   // Only the latest read started may land: an older one, or one for the environment shown before,
   // finishing last would otherwise put back what the newer read replaced.
   const latestRead = useRef(0);
-  const refresh = useCallback(async () => {
+  const refresh = useStableCallback(async () => {
     const environmentId = threadRef.environmentId;
     const request = ++latestRead.current;
     const result = await read({ environmentId, input: {} });
     if (request !== latestRead.current) return;
     setError(result._tag === "Failure");
     if (result._tag === "Success") setLoaded({ environmentId, snapshot: result.value });
-  }, [read, threadRef.environmentId]);
+  });
   const observed = useRef<{
     environmentId: ScopedThreadRef["environmentId"];
     threadId: ThreadId;
@@ -185,6 +182,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
   } | null>(null);
   // Cached shells can mount before their connection. A completed assistant turn is the
   // milestone after its idea/capture tools have finished; streaming text does not trigger reads.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the overview network read when the environment connects or an assistant run completes
   useEffect(() => {
     const previous = observed.current;
     observed.current = {
@@ -206,18 +204,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
     )
       void refresh();
   }, [connected, completedRunId, refresh, threadRef.environmentId, threadRef.threadId]);
-  useEffect(
-    () => () => {
-      observed.current = null;
-      latestRead.current++;
-    },
-    [],
-  );
   useLiveRefresh(connected ? () => void refresh() : null, { key: threadRef.environmentId });
-  const refreshRef = useRef(refresh);
-  useEffect(() => {
-    refreshRef.current = refresh;
-  }, [refresh]);
   const { factory: factoryEpoch, work: workEpoch } = useOverviewEpochs(threadRef.environmentId);
   const seenEpochs = useRef({
     environmentId: threadRef.environmentId,
@@ -225,6 +212,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
   });
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Epochs are compared by value, so a re-render with the same numbers reads nothing.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounces a network re-read on a timer when the Factory or Work change streams move
   useEffect(() => {
     const previous = seenEpochs.current;
     const epochs = { factory: factoryEpoch, work: workEpoch };
@@ -235,11 +223,14 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
     if (settleTimer.current !== null) clearTimeout(settleTimer.current);
     settleTimer.current = setTimeout(() => {
       settleTimer.current = null;
-      void refreshRef.current();
+      void refresh();
     }, OVERVIEW_CHANGE_SETTLE_MS);
-  }, [threadRef.environmentId, factoryEpoch, workEpoch]);
+  }, [threadRef.environmentId, factoryEpoch, workEpoch, refresh]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- on teardown, invalidates the in-flight overview read and clears the pending settle timer
   useEffect(
     () => () => {
+      observed.current = null;
+      latestRead.current++;
       if (settleTimer.current !== null) clearTimeout(settleTimer.current);
     },
     [],
@@ -251,20 +242,17 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
   const cancelFamily = useFactoryCancelFamily(threadRef.environmentId, cancelDeliveryId);
   const runAction = async (item: Assignment, action: AssignmentAction) => {
     setBusy(item.assignmentId);
-    try {
-      const result = await control({
-        environmentId: threadRef.environmentId,
-        input: {
-          assignmentId: item.assignmentId,
-          managerThreadId: threadRef.threadId,
-          action,
-        },
-      });
+    await control({
+      environmentId: threadRef.environmentId,
+      input: {
+        assignmentId: item.assignmentId,
+        managerThreadId: threadRef.threadId,
+        action,
+      },
+    })
       // Show the new state now rather than at the next slow refresh.
-      if (result._tag === "Success") await refresh();
-    } finally {
-      setBusy(null);
-    }
+      .then((result) => (result._tag === "Success" ? refresh() : undefined))
+      .finally(() => setBusy(null));
   };
   const projectName = (id: string) =>
     projects.find((p) => p.id === id && p.environmentId === threadRef.environmentId)?.title ?? id;
@@ -392,6 +380,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
               const row = factoryAssignmentRow(item, threadRef.environmentId);
               // A delivery's own state, which reads true whatever the chat said while it ran.
               const next = row?.nextAction ?? null;
+              const status = assignmentStatus(item, row);
               const label = (
                 <>
                   <div className="min-w-0 flex-1">
@@ -400,25 +389,8 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                       {projectName(item.projectId)}
                     </p>
                   </div>
-                  <Badge
-                    variant={
-                      next !== null
-                        ? next.forYou
-                          ? "warning"
-                          : "secondary"
-                        : item.state === "completed"
-                          ? "success"
-                          : item.state === "failed"
-                            ? "error"
-                            : ["needs-input", "launch-uncertain", "awaiting-verification"].includes(
-                                  item.state,
-                                )
-                              ? "warning"
-                              : "secondary"
-                    }
-                    size="sm"
-                  >
-                    {next?.title ?? statusLabels[item.state] ?? item.state}
+                  <Badge variant={STATUS_VARIANTS[status.tone]} size="sm">
+                    {status.label}
                   </Badge>
                 </>
               );

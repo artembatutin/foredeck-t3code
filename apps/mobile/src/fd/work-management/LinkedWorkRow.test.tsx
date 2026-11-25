@@ -12,6 +12,7 @@ const harness = vi.hoisted(() => ({
   navigate: vi.fn(),
   setLink: vi.fn(),
   sourcesRead: vi.fn(),
+  alert: vi.fn(),
 }));
 
 // Native views as the browser elements a press and a screen reader act on.
@@ -32,6 +33,7 @@ vi.mock("react-native", () => ({
       {children}
     </button>
   ),
+  Alert: { alert: harness.alert },
 }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate: harness.navigate }),
@@ -60,10 +62,16 @@ vi.mock("../../components/ui/Menu", () => ({
     </div>
   ),
 }));
+vi.mock("../../state/entities", () => ({
+  useThreadShells: () => [
+    { environmentId: "env-a", id: "assistant-thread", projectId: "item-project" },
+  ],
+}));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => harness.setLink }));
 vi.mock("./shared", () => ({
   STATUS_LABELS: { todo: "To do" },
   STATUS_SYMBOLS: { todo: { icon: "circle", tint: "text-foreground" } },
+  workCommandError: () => "failed",
 }));
 vi.mock("./state", () => ({
   useWorkReadable: () => true,
@@ -85,7 +93,7 @@ const threadId = ThreadId.make("assistant-thread");
 const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
 const itemId = WorkItemId.make("fd-aaaaaa");
 const itemOwner = ProjectId.make("item-project");
-const ownedSources = { sources: [{ sourceId, projectId: itemOwner }] };
+const ownedSources = { sources: [{ sourceId, projectId: itemOwner, state: "active" }] };
 const link = {
   ref: { sourceId, itemId },
   threadId,
@@ -151,6 +159,13 @@ describe("a mounted linked item", () => {
       sourceId,
       itemId,
     });
+
+    press(container.querySelector<HTMLButtonElement>("button[aria-label='Link a Work item']")!);
+    expect(harness.navigate).toHaveBeenLastCalledWith("WorkLinkItem", {
+      environmentId,
+      projectId: itemOwner,
+      threadId,
+    });
   });
 
   it("says the project is unavailable once the sources turn out not to hold its source", () => {
@@ -170,6 +185,13 @@ describe("a mounted linked item", () => {
       (button) => button.textContent === "Unlink",
     )!;
     press(unlink);
+    expect(harness.setLink).not.toHaveBeenCalled();
+    const confirm = harness.alert.mock.lastCall?.[2] as ReadonlyArray<{
+      text: string;
+      onPress?: () => void;
+    }>;
+    harness.setLink.mockResolvedValue({ _tag: "Success" });
+    confirm.find((button) => button.text === "Unlink")?.onPress?.();
     expect(harness.setLink).toHaveBeenCalledWith({
       environmentId,
       input: { ref: { sourceId, itemId }, threadId, action: "unlink" },

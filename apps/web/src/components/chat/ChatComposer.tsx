@@ -369,6 +369,8 @@ export interface ChatComposerProps {
   routeKind: "server" | "draft";
   routeThreadRef: ScopedThreadRef;
   draftId: DraftId | null;
+  /** fd: leads the footer, after the attach button; the draft's project selector. */
+  footerStart?: React.ReactNode;
   multipleModelSelections: ReadonlyArray<ModelSelection> | null;
   supportsMultipleModels: boolean;
   onMultipleModelSelectionsChange: React.Dispatch<
@@ -523,6 +525,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     routeKind,
     routeThreadRef,
     draftId,
+    footerStart,
     multipleModelSelections,
     supportsMultipleModels,
     onMultipleModelSelectionsChange: setMultipleModelSelections,
@@ -3718,7 +3721,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? "Type your answer"
                               : "Type your own answer, or leave this blank to use the selected option"
                           : projectSelectionRequired
-                            ? "Choose a project above to start a thread"
+                            ? "Choose a project below to start a thread"
                             : showProviderUnavailable
                               ? "Enable a provider in Settings to send a message"
                               : (offeredPromptSuggestion ?? DEFAULT_COMPOSER_PLACEHOLDER)
@@ -3789,7 +3792,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 )}
               >
                 {composerAttachButton && !dictationTakesFooter ? (
-                  <div className="me-2">{composerAttachButton}</div>
+                  <div className={footerStart ? "me-1" : "me-2"}>{composerAttachButton}</div>
+                ) : null}
+                {footerStart && !dictationTakesFooter ? (
+                  <div className="me-2 flex min-w-0 shrink items-center">{footerStart}</div>
                 ) : null}
                 <div
                   data-chat-composer-actions="right"
@@ -3797,14 +3803,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   data-chat-composer-primary-actions-compact={
                     isComposerPrimaryActionsCompact ? "true" : "false"
                   }
-                  className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2"
+                  className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-1"
                 >
                   <div
                     ref={attachExpandedComposerControls}
                     data-chat-composer-controls="footer"
                     data-chat-composer-footer-controls="true"
                     className={cn(
-                      "relative flex min-w-0 flex-1 items-center justify-end gap-0.5",
+                      "relative flex min-w-0 flex-1 items-center justify-end gap-1",
                       dictationTakesFooter && "hidden",
                     )}
                   >
@@ -3814,6 +3820,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     key={`${environmentId}:${activeThreadId ?? draftId}:${activePendingUserInput?.requestId ?? "turn"}:${activePendingProgress?.activeQuestion?.id ?? ""}`}
                     threadRef={routeThreadRef}
                     messages={voiceMessages}
+                    serverDictationAvailable={speechInput.available}
                     thinking={phase === "running"}
                     disabled={
                       !canOperateThread ||

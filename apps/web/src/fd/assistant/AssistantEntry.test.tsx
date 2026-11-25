@@ -4,7 +4,13 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { applyShellStreamEvent } from "@t3tools/client-runtime/state/shell";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
-import { CommandId, EnvironmentId, OrchestrationV2DispatchCommandError } from "@t3tools/contracts";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import {
+  CommandId,
+  EnvironmentId,
+  OrchestrationV2DispatchCommandError,
+  ProjectId,
+} from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
@@ -23,13 +29,13 @@ const world = vi.hoisted(() => {
     startTurn: vi.fn(),
     navigate: vi.fn(),
     toast: vi.fn(),
-    openScratchProject: vi.fn(),
     newThread: vi.fn(),
     pathname: "/",
     shells: [] as Array<Shell>,
     projects: [] as Array<Project>,
     archived: [] as Array<{ environmentId: string; id: string }>,
     shellWaits: [] as Array<{ ref: Ref; resolve: (found: boolean) => void }>,
+    familyMounts: [] as Array<Ref>,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -53,18 +59,19 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
     useRouteContext: () => ({ authGateState: { status: "authenticated" } }),
   }),
 }));
-vi.mock("@t3tools/client-runtime/prompt-links", () => ({
-  resolvePromptLinkModelSelection: () => ({
-    selection: { instanceId: "subscription", model: "configured" },
-  }),
+vi.mock("@t3tools/client-runtime/fd/assistant", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@t3tools/client-runtime/fd/assistant")>()),
+  resolveAssistantModelSelection: () => ({ instanceId: "configured", model: "configured" }),
+}));
+vi.mock("~/composerDraftStore", () => ({
+  useComposerDraftStore: {
+    getState: () => ({ stickyActiveProvider: null, stickyModelSelectionByProvider: {} }),
+  },
 }));
 vi.mock("~/components/sidebar/SidebarThreadHeader", () => ({
   SidebarHeaderIconButton: (props: object) => <button {...props} />,
 }));
 vi.mock("~/components/ui/toast", () => ({ toastManager: { add: world.toast } }));
-vi.mock("~/hooks/useScratchProject", () => ({
-  useScratchProject: () => ({ openScratchProject: world.openScratchProject }),
-}));
 vi.mock("~/hooks/useHandleNewThread", () => ({ useNewThreadHandler: () => world.newThread }));
 vi.mock("~/hooks/useThreadActions", () => ({
   useThreadActions: () => ({ unarchiveThread: world.unarchiveThread }),
@@ -93,34 +100,43 @@ vi.mock("~/state/entities", () => {
       }),
   };
 });
-vi.mock("~/state/environments", () => ({
-  useEnvironments: () => ({
-    isReady: true,
-    environments: [
-      {
-        environmentId: "test",
-        connection: { phase: "connected" },
-        serverConfig: { providers: [], settings: { defaultRuntimeMode: "approval-required" } },
-      },
-      {
-        environmentId: "second",
-        connection: { phase: "connected" },
-        serverConfig: { providers: [], settings: { defaultRuntimeMode: "approval-required" } },
-      },
-      {
-        environmentId: "offline",
-        connection: { phase: "disconnected" },
-        serverConfig: null,
-      },
-    ],
-  }),
-}));
+vi.mock("~/state/environments", () => {
+  const environments = [
+    {
+      environmentId: "test",
+      connection: { phase: "connected" },
+      serverConfig: { providers: [], settings: { defaultRuntimeMode: "approval-required" } },
+    },
+    {
+      environmentId: "second",
+      connection: { phase: "connected" },
+      serverConfig: { providers: [], settings: { defaultRuntimeMode: "approval-required" } },
+    },
+    {
+      environmentId: "offline",
+      connection: { phase: "disconnected" },
+      serverConfig: null,
+    },
+  ];
+  return {
+    useEnvironments: () => ({ isReady: true, environments }),
+    readEnvironment: (environmentId: string) =>
+      environments.find((entry) => entry.environmentId === environmentId) ?? null,
+  };
+});
 vi.mock("~/state/session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/state/session")>()),
   useEnvironmentScope: () => true,
 }));
 vi.mock("~/state/threads", () => ({
   threadEnvironment: { create: "create", startTurn: "startTurn" },
+  threadFamilies: {
+    mount: (_registry: unknown, environmentId: string, threadId: string) => {
+      const ref = { environmentId, threadId };
+      world.familyMounts.push(ref);
+      return () => void (world.familyMounts = world.familyMounts.filter((mount) => mount !== ref));
+    },
+  },
 }));
 vi.mock("~/state/use-orchestration-command", () => ({
   useOrchestrationCommand: (name: "create" | "startTurn") => world[name],
@@ -165,7 +181,7 @@ const IndexLanding = IndexRoute.options.component as ComponentType & {
   readonly preload?: () => Promise<void>;
 };
 const environmentId = EnvironmentId.make("test");
-const THREAD_ID = "fd-assistant-owner";
+const THREAD_ID = "fd-assistant-project-scratch";
 const COMMAND_ID = `create:${THREAD_ID}`;
 const scratch: Project = { environmentId, id: "scratch" };
 const threadTarget = {
@@ -215,6 +231,11 @@ const archiveOnServer = (environment: string = environmentId) => {
   world.archived = [...world.archived, { environmentId: environment, id: THREAD_ID }];
   world.notify();
 };
+// A mounted family's read landing: it merges threads the shell left out into the shell rows.
+const readMountedFamilies = () => {
+  for (const ref of world.familyMounts)
+    publishShell({ environmentId: ref.environmentId, id: ref.threadId });
+};
 const expireShellWaits = () => {
   for (const wait of world.shellWaits.splice(0)) wait.resolve(false);
 };
@@ -236,7 +257,7 @@ const render = async (element: ReactNode) => {
   return view;
 };
 const entry = (environment: EnvironmentId = environmentId) => (
-  <AssistantEntry environmentId={environment} />
+  <AssistantEntry projectRef={scopeProjectRef(environment, ProjectId.make(scratch.id))} />
 );
 const entryButton = (view: ReactTestRenderer, index = 0) =>
   view.root.findAllByType("button")[index]!;
@@ -249,7 +270,7 @@ const settle = (run: () => void) =>
     run();
   });
 const expectIdle = (view: ReactTestRenderer, index = 0) => {
-  expect(entryButton(view, index).props.label).toBe("Assistant");
+  expect(entryButton(view, index).props.label).toBe("Project assistant");
   expect(entryButton(view, index).props.disabled).toBe(false);
 };
 const expectOpening = (view: ReactTestRenderer, index = 0) => {
@@ -271,6 +292,7 @@ beforeEach(() => {
   world.projects = [];
   world.archived = [];
   world.shellWaits = [];
+  world.familyMounts = [];
   routeStates.length = 0;
   refuseHeldCreate = () => undefined;
   world.create.mockResolvedValue(accepted);
@@ -283,10 +305,6 @@ beforeEach(() => {
   world.unarchiveThread.mockImplementation(async ({ threadId }: { threadId: string }) => {
     world.archived = world.archived.filter((thread) => thread.id !== threadId);
     return accepted;
-  });
-  world.openScratchProject.mockImplementation(async () => {
-    if (!world.projects.includes(scratch)) publishProject(scratch);
-    return scratch;
   });
   world.newThread.mockResolvedValue({ opened: true });
   world.navigate.mockImplementation(async (target: typeof threadTarget) => {
@@ -353,7 +371,7 @@ describe("the index landing during an open", () => {
     await IndexLanding.preload?.();
   });
 
-  it("starts no draft when the open publishes the scratch project", async () => {
+  it("starts no draft when a project arrives during the open", async () => {
     const view = await render(
       <>
         <IndexLanding />
@@ -365,7 +383,7 @@ describe("the index landing during an open", () => {
     );
 
     await click(view);
-    expect(world.projects).toEqual([scratch]);
+    await settle(() => publishProject(scratch));
     expect(world.navigate).not.toHaveBeenCalled();
     expect(world.newThread).not.toHaveBeenCalled();
 
@@ -388,7 +406,7 @@ describe("the index landing during an open", () => {
       </>,
     );
     await click(view);
-    expect(world.projects).toEqual([scratch]);
+    await settle(() => publishProject(scratch));
     expect(world.newThread).not.toHaveBeenCalled();
 
     await settle(refuseHeldCreate);
@@ -421,7 +439,6 @@ describe("overlapping opens", () => {
 
     await click(view, 1);
     await click(view, 0);
-    expect(world.openScratchProject).toHaveBeenCalledTimes(1);
     expect(world.create).toHaveBeenCalledTimes(1);
 
     await settle(() => publishShell());
@@ -437,7 +454,6 @@ describe("overlapping opens", () => {
       onClick();
       onClick();
     });
-    expect(world.openScratchProject).toHaveBeenCalledTimes(1);
     expect(world.create).toHaveBeenCalledTimes(1);
   });
 });
@@ -516,15 +532,6 @@ describe("a failed open", () => {
     await click(view);
     expect(world.create).not.toHaveBeenCalled();
     expect(world.toast.mock.calls[0]![0].description).toMatch(/connect/i);
-    expectIdle(view);
-  });
-
-  it("clears the open when the scratch project cannot open", async () => {
-    world.openScratchProject.mockResolvedValue(null);
-    const view = await render(entry());
-    await click(view);
-    expect(world.create).not.toHaveBeenCalled();
-    expect(world.navigate).not.toHaveBeenCalled();
     expectIdle(view);
   });
 });
@@ -746,7 +753,6 @@ describe("an Assistant the owner archived", () => {
     expect(world.unarchiveThread).toHaveBeenCalledTimes(1);
     expect(world.unarchiveThread).toHaveBeenCalledWith(restoredRef);
     expect(world.create).not.toHaveBeenCalled();
-    expect(world.openScratchProject).not.toHaveBeenCalled();
     expect(world.navigate).not.toHaveBeenCalled();
     expectOpening(view);
 
@@ -814,7 +820,6 @@ describe("an Assistant the owner archived", () => {
     expect(world.toast.mock.calls[0]![0].description).toContain("Could not read.");
     expect(world.unarchiveThread).not.toHaveBeenCalled();
     expect(world.create).not.toHaveBeenCalled();
-    expect(world.openScratchProject).not.toHaveBeenCalled();
     expectIdle(view);
 
     await click(view);
@@ -870,6 +875,21 @@ describe("an Assistant the owner archived", () => {
     expect(world.unarchiveThread).toHaveBeenCalledWith(restoredRef);
     expect(world.create).not.toHaveBeenCalled();
     expect(world.navigate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("an Assistant below the shell's older-settled cut", () => {
+  it("opens once its family read brings it in, then releases the family", async () => {
+    const view = await render(entry());
+    await click(view);
+    expect(world.navigate).not.toHaveBeenCalled();
+
+    await settle(readMountedFamilies);
+    expect(world.navigate).toHaveBeenCalledWith(threadTarget);
+    expect(routeStates).toEqual(["ready"]);
+    expect(world.toast).not.toHaveBeenCalled();
+    expect(world.familyMounts).toEqual([]);
+    expectIdle(view);
   });
 });
 

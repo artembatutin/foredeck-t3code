@@ -33,6 +33,21 @@ export class FactoryUnknownPipelineError extends Schema.TaggedError<FactoryUnkno
   }
 }
 
+/**
+ * The pipeline reviews nothing (`no_review`: the built-in review off and no reviewer), or two of
+ * its reviewers share an id, which names a reviewer's pass.
+ */
+export class FactoryPipelineInvalidError extends Schema.TaggedError<FactoryPipelineInvalidError>()(
+  "FactoryPipelineInvalidError",
+  { projectId: ProjectId, reason: Schema.Literals(["no_review", "duplicate_reviewer"]) },
+) {
+  override get message(): string {
+    return this.reason === "no_review"
+      ? `The Factory pipeline of project ${this.projectId} needs the code review or a reviewer.`
+      : `Two reviewers in the Factory pipeline of project ${this.projectId} share an id.`;
+  }
+}
+
 /** A delivery cannot start until the project has a verify command. */
 export class FactoryVerifyCommandMissingError extends Schema.TaggedError<FactoryVerifyCommandMissingError>()(
   "FactoryVerifyCommandMissingError",
@@ -69,7 +84,10 @@ export class FactorySettings extends Context.Service<
     readonly set: (
       projectId: ProjectId,
       settings: FactoryProjectSettings,
-    ) => Effect.Effect<void, FactorySettingsStorageError | FactoryUnknownPipelineError>;
+    ) => Effect.Effect<
+      void,
+      FactorySettingsStorageError | FactoryUnknownPipelineError | FactoryPipelineInvalidError
+    >;
     /** The settings a delivery starts with; refuses a project without a verify command. */
     readonly requireDeliverySettings: (
       projectId: ProjectId,
@@ -101,6 +119,13 @@ const make = Effect.gen(function* () {
           projectId,
           pipelineId: settings.pipelineId,
         });
+      }
+      const { codeReview, reviewers } = settings.pipeline;
+      if (!codeReview && reviewers.length === 0) {
+        return yield* new FactoryPipelineInvalidError({ projectId, reason: "no_review" });
+      }
+      if (new Set(reviewers.map(({ id }) => id)).size !== reviewers.length) {
+        return yield* new FactoryPipelineInvalidError({ projectId, reason: "duplicate_reviewer" });
       }
       return yield* changes.transact(store.set(projectId, settings)).pipe(
         Effect.catchTags({

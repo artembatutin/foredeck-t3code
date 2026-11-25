@@ -41,7 +41,7 @@ import { SourceControlRepositoryService } from "../../sourceControl/SourceContro
 import { GitVcsDriver } from "../../vcs/GitVcsDriver.ts";
 import { VcsStatusBroadcaster } from "../../vcs/VcsStatusBroadcaster.ts";
 import { ProjectAssistant, WorkCapture } from "../assistant/index.ts";
-import { FactoryService } from "../factory/index.ts";
+import { FactoryQuestions, FactoryService } from "../factory/index.ts";
 import { WorkService, WorkThreads } from "../work-management/index.ts";
 import * as AssistantHandoff from "./index.ts";
 
@@ -52,6 +52,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(WorkService.WorkService)({}),
   Layer.mock(WorkThreads.WorkThreads)({}),
   Layer.mock(FactoryService.FactoryService)({}),
+  Layer.mock(FactoryQuestions.FactoryQuestions)({}),
   Layer.mock(AssetSigner)({}),
   Layer.mock(DeviceService)({}),
   Layer.mock(DocumentText)({}),

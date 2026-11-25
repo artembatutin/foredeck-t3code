@@ -35,5 +35,17 @@ describe("mobileStartInput", () => {
       mobileStartInput({ ref, mode: "implement", workspace: "root", force: false })
         .workspaceStrategy,
     ).toEqual({ type: "root" });
+    expect(
+      mobileStartInput({
+        ref,
+        mode: "scope",
+        workspace: "root",
+        prompt: " tests first ",
+        force: false,
+      }).prompt,
+    ).toBe("tests first");
+    expect(
+      mobileStartInput({ ref, mode: "scope", workspace: "root", prompt: "  ", force: false }),
+    ).not.toHaveProperty("prompt");
   });
 });

@@ -10,6 +10,7 @@ import {
 import {
   FactoryDeliveryId,
   FactoryDeliveryStatus,
+  FactoryPipelineSettings,
   FactoryPlan,
   FactoryReviewDetails,
   FactoryReviewedExecution,
@@ -65,6 +66,8 @@ const StoredLaunch = Schema.Struct({
   workspace: StoredWorkspace,
   // Added with resume: only a resume's replay of a launch names a checkpoint.
   resumeCheckpoint: Schema.optionalKey(FactoryStageName),
+  // Added with review passes: only a project reviewer's launch names one.
+  reviewer: Schema.optionalKey(Schema.String),
 });
 
 const StoredEffect = Schema.Union([
@@ -217,6 +220,8 @@ const StoredAcceptedReview = Schema.Struct({
   fingerprint: Schema.optionalKey(Schema.String),
   // Added with review details: reviews accepted before them have none, and none is made up.
   details: Schema.optionalKey(FactoryReviewDetails),
+  // Added with review passes: reviews accepted before them name no thread.
+  threadId: Schema.optionalKey(ThreadId),
 });
 
 const StoredAcceptedPlan = Schema.Struct({
@@ -275,9 +280,18 @@ const StoredDeliveryState = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({ fix: 0, review: 0 })),
   ),
   fingerprints: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  reviewResponse: Schema.NullOr(Schema.Struct({ threadId: ThreadId, runId: RunId })).pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
-  ),
+  reviewResponse: Schema.NullOr(
+    Schema.Struct({
+      threadId: ThreadId,
+      runId: RunId,
+      // Added with review passes: a reply stored before them answers the last review.
+      answers: Schema.optionalKey(PositiveInt),
+    }),
+  ).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  // Added with review passes: rows stored before them run the built-in review alone and wait for
+  // the owner at the plan gate, and are in their first pass.
+  pipeline: Schema.optionalKey(FactoryPipelineSettings),
+  reviewPass: Schema.optionalKey(NonNegativeInt),
   planRound: NonNegativeInt.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   plan: Schema.NullOr(StoredAcceptedPlan).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   // Added with plan approval: rows stored before it never had a plan approved.

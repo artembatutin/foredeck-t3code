@@ -56,9 +56,20 @@ const ignores = (delivery: FactoryDeliveryState, event: FactoryEvent) => {
 };
 
 // Planned (effect 1), approved (effect 2), both children started (3, 4) and the first approved:
-// the parent waits on its last child, with the default limits, so rounds would be left.
+// the parent waits on its last child, with the default limits, so rounds would be left. Its
+// pipeline's reviewers are its tasks': the integrate review stays the one built-in review.
+const taskReviewer = (id: string) => ({ id, name: id, instructions: "Check it.", model: null });
 const onLast = fold(
-  queuedDeliveryState({ kind: "parent", branch: "work/fd-parent", baseRef: "HEAD" }),
+  queuedDeliveryState({
+    kind: "parent",
+    branch: "work/fd-parent",
+    baseRef: "HEAD",
+    pipeline: {
+      codeReview: false,
+      planApproval: "owner",
+      reviewers: [taskReviewer("security"), taskReviewer("docs")],
+    },
+  }),
   { type: "start" },
   {
     type: "thread.launched",
@@ -288,7 +299,9 @@ describe("the integrate review", () => {
     const taken = advance(reviewing, submitted(accepted(false)));
     expect(taken.effects).toEqual([]);
     expect(taken.delivery.awaiting).toEqual(reviewing.awaiting);
-    expect(taken.delivery.reviews).toEqual([{ ...accepted(false).review, round: 1 }]);
+    expect(taken.delivery.reviews).toEqual([
+      { ...accepted(false).review, round: 1, threadId: reviewer },
+    ]);
 
     const done = advance(taken.delivery, reviewEnded());
     expect(done.effects).toEqual([{ id: 7, type: "record_approval" }]);

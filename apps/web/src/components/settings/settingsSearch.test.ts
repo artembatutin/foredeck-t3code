@@ -224,6 +224,9 @@ describe("searchSettings", () => {
       ["Native sessions", "providers"],
       ["CODEX_HOME path", "providers"],
       ["Shadow home path", "providers"],
+      ["Saved prompts", "saved-prompts"],
+      ["pipeline", "factory"],
+      ["reviewers", "factory"],
     ] as const) {
       expect(searchSettings(title)[0]?.id, title).toBe(id);
     }

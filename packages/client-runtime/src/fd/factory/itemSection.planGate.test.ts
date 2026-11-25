@@ -8,7 +8,7 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { factoryItemPlanGate } from "./planGate";
+import { factoryItemPlanGate } from "./itemSection.ts";
 
 const environmentId = EnvironmentId.make("env-a");
 const otherEnvironment = EnvironmentId.make("env-b");

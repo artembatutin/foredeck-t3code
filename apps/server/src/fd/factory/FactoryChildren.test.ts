@@ -4,6 +4,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 import {
   FactoryDeliveryId,
+  type FactoryPipelineSettings,
   FactoryPlan,
   type FactoryPlanTask,
   FactoryTaskId,
@@ -106,6 +107,12 @@ const plan = decodePlan({
 });
 const tasks = plan.tasks as readonly [FactoryPlanTask, FactoryPlanTask, FactoryPlanTask];
 const limits = { maxFixRounds: 3, maxReviewRounds: 1 };
+/** Not the default pipeline: a child runs its parent's, never the project's or the legacy one. */
+const pipeline = {
+  codeReview: false,
+  planApproval: "owner",
+  reviewers: [{ id: "security", name: "Security", instructions: "Check auth.", model: null }],
+} satisfies FactoryPipelineSettings;
 
 // Work's own errors are private to Work; this carries the same tag.
 class FakeWorkUnavailable extends Schema.TaggedError<FakeWorkUnavailable>()("WorkUnavailable", {
@@ -403,6 +410,7 @@ const seedAtGate = (planned: FactoryPlan = plan) =>
         baseRef: "HEAD",
         limits,
         runtimeModeCeiling: "auto-accept-edits",
+        pipeline,
       }),
     );
     assert.strictEqual(state.status, "waiting");
@@ -469,6 +477,7 @@ const assertChildrenCreated = (world: World, children: ReadonlyArray<FakeItem> =
         limits,
         risk: task.risk,
         runtimeModeCeiling: "auto-accept-edits",
+        pipeline,
       });
       if (index > 0) {
         assert.deepStrictEqual(child?.state, queued);

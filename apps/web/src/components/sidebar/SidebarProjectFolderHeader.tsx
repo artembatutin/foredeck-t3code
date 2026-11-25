@@ -3,6 +3,7 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import { ChevronDownIcon, SquarePenIcon } from "lucide-react";
 import { memo } from "react";
 
+import { ProjectRowAssistantButton } from "~/fd/assistant";
 import { cn } from "~/lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
@@ -99,6 +100,13 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       </button>
       {/* Sits over the count, which hides on hover or focus, and left of the chevron. */}
       <span className="absolute inset-y-0 right-6 flex items-center opacity-0 focus-within:opacity-100 group-hover/project-folder:opacity-100 pointer-coarse:opacity-100">
+        <ProjectRowAssistantButton
+          environmentId={group.environmentId}
+          projectId={group.id}
+          projectName={group.displayName}
+          isScratch={group.isScratch === true}
+          rowId={rowId}
+        />
         <Tooltip>
           <TooltipTrigger
             render={

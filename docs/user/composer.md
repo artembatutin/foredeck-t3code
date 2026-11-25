@@ -14,11 +14,22 @@ to keep a large paste editable in the composer instead.
 
 ## Project assistant
 
-On desktop and web, open **Assistant** in the sidebar to discuss goals and priorities
-across projects in the selected environment. Set up the Codex provider with your
-subscription in **Settings → Providers** first. The assistant uses that provider's
-configured default model and keeps a saved conversation you can return to. Opening
-it restores the discussion without sending a message or starting work.
+Each project has its own assistant. On desktop and web, open **Project assistant** in the
+sidebar to discuss goals and priorities for the project in view: the one whose thread is
+open, else the one a new thread would start in. It works only in that project; open
+another project's assistant for work there. Sign in at least one provider in
+**Settings → Providers** first. A new assistant starts on the model a new thread would:
+the one you last picked, then the environment's default, then the first provider that is
+ready. Change it in the composer's model picker like any thread's; the assistant runs on
+Codex and Claude. It keeps a saved conversation you can return to. Opening
+it restores the discussion without sending a message or starting work. On mobile,
+open **Assistant** from the **Foredeck** menu in the threads header (iOS) or toolbar (Android), then pick the
+project in the page's menu; the page opens that project's conversation and lists its ideas
+and assignments. It appears when a connected server offers Factory and this device may run
+agents there.
+
+An assistant conversation started before each project had its own stays in the thread
+list and still spans every project.
 
 Discuss separate ideas within each project, then approve a specific agreed scope. Each
 idea keeps its own outcome, criteria, decisions and open questions. Returning to an
@@ -251,6 +262,18 @@ resending. Any unsent draft stays above the restored prompt.
 This removes the selected message and later conversation from the active thread
 and provider history. It does not undo external actions or separate provider
 memory. The action is available only when the provider supports rewind.
+
+## Saved prompts
+
+A project can keep prompts you reuse, such as "Review this branch". Open the project's settings
+and add them under **Saved prompts**; each has a name and its text. They are stored with the
+project's settings on its environment, so web and desktop clients connected to it see the same
+list; the mobile app does not show saved prompts. When a project groups several checkouts, each
+checkout keeps its own list, and while those lists differ you edit them one checkout at a time.
+
+On web and desktop, the bookmark button in the composer footer lists the current project's saved
+prompts. Choosing one adds its text to your draft; nothing is sent until you press Send. Chats
+started without a project have no saved prompts.
 
 ## Prompt stash
 

@@ -3,9 +3,10 @@ import {
   createWorkCommands,
   createWorkEnvironmentAtoms,
   createWorkSupportAtom,
+  parseWorkItemRouteRef,
   WORK_READ_SCOPE,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type {
   WorkManagementFeature,
   WorkManagementSupport,
@@ -14,6 +15,7 @@ import { Atom } from "effect/reactivity";
 import { useMemo } from "react";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
+import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useWorkspaceEnvironments } from "../../state/workspace";
@@ -76,4 +78,23 @@ export function useWorkWritable(
     ) &&
     support.get(environmentId)?.features.has(feature) === true
   );
+}
+
+/** The route params that name one Work item; every item sheet takes them. */
+export type WorkItemParams = {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly sourceId: string;
+  readonly itemId: string;
+};
+
+/** The item a route names, read through the shared detail query its screen and sheets use. */
+export function useWorkItem(params: WorkItemParams) {
+  const ref = parseWorkItemRouteRef(params);
+  const query = useEnvironmentQuery(
+    ref === undefined
+      ? null
+      : workEnvironment.detail({ environmentId: params.environmentId, input: { ref } }),
+  );
+  return { ref, query, item: query.data };
 }

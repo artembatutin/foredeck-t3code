@@ -9,6 +9,7 @@ import * as FactoryChildren from "./FactoryChildren.ts";
 import * as FactoryCommandSetup from "./FactoryCommandSetup.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
 import * as FactoryPullRequest from "./FactoryPullRequest.ts";
+import * as FactoryQuestions from "./FactoryQuestions.ts";
 import * as FactoryReactor from "./FactoryReactor.ts";
 import * as FactoryRecord from "./FactoryRecord.ts";
 import * as FactoryReview from "./FactoryReview.ts";
@@ -33,6 +34,7 @@ import * as RuntimeLayer from "../../orchestration-v2/runtimeLayer.ts";
 
 export * as FactoryActivity from "./FactoryActivity.ts";
 export * as FactoryAdmission from "./FactoryAdmission.ts";
+export * as FactoryQuestions from "./FactoryQuestions.ts";
 export * as FactoryReactor from "./FactoryReactor.ts";
 export * as FactoryService from "./FactoryService.ts";
 export * as FactoryCommandSetup from "./FactoryCommandSetup.ts";
@@ -68,6 +70,7 @@ export const layerPersistence = Layer.mergeAll(
  */
 export const layerLive = FactoryService.layer.pipe(
   Layer.merge(FactoryAutomaticTurns.layer),
+  Layer.merge(FactoryQuestions.layer),
   Layer.provideMerge(FactoryWorker.layer),
   Layer.provide(
     Layer.mergeAll(

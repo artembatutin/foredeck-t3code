@@ -1353,31 +1353,29 @@ function TerminalSidebarGroup({
           return (
             <div
               key={terminalId}
+              data-active-tab={isActive}
+              onClick={() => onActiveTerminalChange(terminalId)}
               className={cn(
-                "group/tab flex h-6 w-full items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+                "group/tab flex h-6 w-full cursor-pointer items-center gap-1 rounded-md pr-1 pl-1.5 text-xs",
                 isActive
                   ? "bg-accent text-foreground"
                   : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
               )}
             >
+              <TerminalSquare className="size-3 shrink-0" />
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 text-left"
+              >
+                <span className="truncate">{terminalLabel}</span>
+              </button>
               {canOperateTerminal ? (
                 <PanelTabCloseButton
                   label={closeTerminalLabel}
                   onClick={() => onCloseTerminal(terminalId)}
                   tooltip={closeTerminalLabel}
-                >
-                  <TerminalSquare className="size-3 shrink-0" />
-                </PanelTabCloseButton>
-              ) : (
-                <TerminalSquare className="size-3 shrink-0" />
-              )}
-              <button
-                type="button"
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 text-left"
-                onClick={() => onActiveTerminalChange(terminalId)}
-              >
-                <span className="truncate">{terminalLabel}</span>
-              </button>
+                />
+              ) : null}
             </div>
           );
         })}

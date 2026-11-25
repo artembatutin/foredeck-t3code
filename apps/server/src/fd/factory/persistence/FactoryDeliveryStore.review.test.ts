@@ -1,6 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
 import { ProjectId, RunId, ThreadId } from "@t3tools/contracts";
-import { FactoryDeliveryId, type FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
+import {
+  FactoryDeliveryId,
+  type FactoryPipelineSettings,
+  type FactoryVerifyReceipt,
+} from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -85,8 +89,18 @@ const summary = {
   reviewedAt: "2026-10-24T10:05:00.000Z",
 } as const;
 const reviewRun = RunId.make("run-review");
-const reviewing = fold(
-  queuedDeliveryState({ branch: "fd/item-a", baseRef: "main" }),
+const reviewerOf = (id: string) => ({ id, name: id, instructions: "Check it.", model: null });
+/** A delivery with this pipeline whose first review pass runs. */
+const reviewingWith = (pipeline?: FactoryPipelineSettings) =>
+  fold(
+    queuedDeliveryState({
+      branch: "fd/item-a",
+      baseRef: "main",
+      ...(pipeline === undefined ? {} : { pipeline }),
+    }),
+    ...reviewStart,
+  );
+const reviewStart: ReadonlyArray<FactoryEvent> = [
   { type: "start" },
   {
     type: "thread.launched",
@@ -107,7 +121,8 @@ const reviewing = fold(
     worktreePath: "/worktrees/item-a",
     baseline: receipt.headSha,
   },
-);
+];
+const reviewing = reviewingWith();
 const submitted = (
   judgment: Extract<FactoryEvent, { readonly type: "review.submitted" }>["judgment"],
 ): FactoryEvent => ({
@@ -152,6 +167,25 @@ const reviewStates: ReadonlyArray<readonly [string, FactoryDeliveryState]> = [
     fold(reviewing, submitted({ type: "code_changed", changes: ["head_changed", "tree_dirty"] })),
   ],
   ["blocked on invalid submissions", fold(reviewing, submitted(invalid), submitted(invalid))],
+  [
+    "awaiting its second project reviewer's launch",
+    fold(
+      reviewingWith({
+        codeReview: false,
+        planApproval: "automatic",
+        reviewers: [reviewerOf("security"), reviewerOf("docs")],
+      }),
+      submitted({
+        type: "accepted",
+        review: {
+          source: "mcp",
+          summary: { ...summary, verdict: "pass", blocking: false },
+          evidencePath: "/t3/review-1.json",
+        },
+      }),
+      reviewRunEnded,
+    ),
+  ],
 ];
 
 describe("FactoryDeliveryStore with review state", () => {

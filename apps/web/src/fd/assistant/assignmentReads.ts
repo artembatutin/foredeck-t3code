@@ -11,7 +11,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { useEnvironmentQuery } from "../../state/query";
 import { factoryEnvironment } from "../factory";
 import { useWorkReadable, workEnvironment } from "../work-management";
-import type { OverviewEpochs } from "./overviewEpochs";
+import type { OverviewEpochs } from "@t3tools/client-runtime/fd/assistant";
 
 const IDLE = Atom.make(AsyncResult.initial<number, never>()).pipe(
   Atom.withLabel("assistant:overview-epoch-idle"),

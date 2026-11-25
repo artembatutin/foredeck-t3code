@@ -226,6 +226,36 @@ const RoleProfile = Schema.NullOr(ModelSelection).pipe(
 
 const RoundLimit = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10 }));
 
+export const FACTORY_REVIEWERS_MAX = 5;
+
+/**
+ * A reviewer a project adds to its pipeline: a read-only agent that judges the verified commit
+ * under the built-in review rules plus its own `instructions`. Null `model` uses the reviewer's.
+ */
+export const FactoryReviewerSpec = Schema.Struct({
+  id: FactorySlug,
+  name: FactoryText(60),
+  instructions: FactoryText(4000),
+  model: RoleProfile,
+});
+export type FactoryReviewerSpec = typeof FactoryReviewerSpec.Type;
+
+/**
+ * What a project changes in the standard pipeline. Reviewers run in order after verify, the
+ * built-in code review first when `codeReview` is on; a pipeline needs at least one of them.
+ */
+export const FactoryPipelineSettings = Schema.Struct({
+  codeReview: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** `automatic` approves a parent's plan with tasks as it arrives, without waiting at the gate. */
+  planApproval: Schema.Literals(["owner", "automatic"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("owner" as const)),
+  ),
+  reviewers: Schema.Array(FactoryReviewerSpec)
+    .check(Schema.isMaxLength(FACTORY_REVIEWERS_MAX))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+});
+export type FactoryPipelineSettings = typeof FactoryPipelineSettings.Type;
+
 /**
  * A project's Factory settings, stored in Factory's own table. Absent keys decode to the
  * defaults, so a row saved by an older server keeps loading. A delivery refuses to start while
@@ -264,6 +294,7 @@ export const FactoryProjectSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed("xhigh")),
   ),
   pipelineId: FactorySlug.pipe(Schema.withDecodingDefault(Effect.succeed("standard"))),
+  pipeline: FactoryPipelineSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
 });
 export type FactoryProjectSettings = typeof FactoryProjectSettings.Type;
 
@@ -344,6 +375,12 @@ export const FactoryReviewedExecution = Schema.Struct({
     "fix-commit": FactoryReviewedPromptOverride,
     integrate: FactoryReviewedPromptOverride,
   }),
+  /**
+   * The pipeline the owner reviewed, its reviewers running on the reviewer's selection (their
+   * `model` is null). Absent from reviews made before pipelines: those run the built-in review
+   * alone and wait for the owner at the plan gate.
+   */
+  pipeline: Schema.optionalKey(FactoryPipelineSettings),
 });
 export type FactoryReviewedExecution = typeof FactoryReviewedExecution.Type;
 
@@ -446,6 +483,8 @@ export const FactoryReviewSummary = Schema.Struct({
   blocking: Schema.Boolean,
   findings: Schema.Struct({ high: NonNegativeInt, medium: NonNegativeInt, low: NonNegativeInt }),
   reviewedAt: IsoDateTime,
+  /** The project reviewer whose pass this was; absent for the built-in review and older servers. */
+  reviewer: Schema.optionalKey(Schema.Struct({ id: FactorySlug, name: FactoryText(60) })),
   /** The review's number, named by the stage attempt that accepted it; older servers send none. */
   number: Schema.optionalKey(FactoryEvidenceNumber),
   /** Absent from older servers, and for reviews accepted before servers kept details. */

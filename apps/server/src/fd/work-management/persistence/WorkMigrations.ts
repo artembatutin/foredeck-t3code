@@ -68,10 +68,55 @@ const WorkThreadLinkOrigin = Effect.gen(function* () {
   yield* sql`ALTER TABLE fd_work_thread_links ADD COLUMN origin TEXT`;
 });
 
+// Rebuilt without the check on `kind`, so a later kind needs no rebuild: the row's config is
+// decoded against the kinds this build knows on every read. Dropping a table its links reference
+// fails with foreign keys on, so the links step aside while the sources are replaced.
+const WorkSourceKindUnchecked = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE fd_work_thread_links_moving AS SELECT * FROM fd_work_thread_links`;
+  yield* sql`DELETE FROM fd_work_thread_links`;
+  yield* sql`CREATE TABLE fd_work_sources_next (
+    source_id TEXT PRIMARY KEY NOT NULL,
+    project_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    identity TEXT NOT NULL,
+    label TEXT NOT NULL,
+    config_json TEXT NOT NULL,
+    secret_name TEXT,
+    state TEXT NOT NULL CHECK (state IN ('active', 'disconnected')),
+    version INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    disconnected_at TEXT,
+    CHECK ((state = 'disconnected') = (disconnected_at IS NOT NULL))
+  )`;
+  yield* sql`INSERT INTO fd_work_sources_next (
+      source_id, project_id, kind, identity, label, config_json, secret_name, state, version,
+      created_at, updated_at, disconnected_at
+    )
+    SELECT
+      source_id, project_id, kind, identity, label, config_json, secret_name, state, version,
+      created_at, updated_at, disconnected_at
+    FROM fd_work_sources`;
+  yield* sql`DROP TABLE fd_work_sources`;
+  yield* sql`ALTER TABLE fd_work_sources_next RENAME TO fd_work_sources`;
+  yield* sql`CREATE UNIQUE INDEX fd_work_sources_live
+    ON fd_work_sources (project_id, kind, identity)
+    WHERE state = 'active'`;
+  yield* sql`CREATE INDEX fd_work_sources_project ON fd_work_sources (project_id)`;
+  yield* sql`INSERT INTO fd_work_thread_links (
+      source_id, item_id, thread_id, link_source, snapshot_json, run_json, linked_at, origin
+    )
+    SELECT source_id, item_id, thread_id, link_source, snapshot_json, run_json, linked_at, origin
+    FROM fd_work_thread_links_moving`;
+  yield* sql`DROP TABLE fd_work_thread_links_moving`;
+});
+
 export const workMigrationEntries = [
   [1, "WorkSources", WorkSources],
   [2, "WorkThreadLinks", WorkThreadLinks],
   [3, "WorkThreadLinkOrigin", WorkThreadLinkOrigin],
+  [4, "WorkSourceKindUnchecked", WorkSourceKindUnchecked],
 ] as const;
 
 const run = Migrator.make({});

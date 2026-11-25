@@ -23,6 +23,7 @@ const REFUSED: ReadonlySet<string> = new Set([
   "watch_pull_request",
   "work_start_thread",
   "factory_deliver",
+  "factory_ask",
   "voice_reply",
 ]);
 

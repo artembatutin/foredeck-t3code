@@ -10,7 +10,13 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
-import type { FactoryEffect, FactoryPlanJudgment, FactoryPlanSource } from "./pipeline/state.ts";
+import {
+  deliveryPipeline,
+  type FactoryEffect,
+  type FactoryPlanJudgment,
+  type FactoryPlanSource,
+} from "./pipeline/state.ts";
+import { uncreatableTasks } from "./plan/childItem.ts";
 import { parseFencedPlan } from "./plan/fencedPlan.ts";
 import { type FactoryPlanValidation, validatePlan } from "./plan/validate.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
@@ -93,6 +99,27 @@ const make = Effect.gen(function* () {
         type: "invalid",
         problems: validation.problems.map((problem) => problem.description),
       } satisfies FactoryPlanJudgment;
+    }
+    // Approved as it arrives, a plan gets no owner's edit: the planner fixes what its source
+    // would refuse.
+    if (
+      validation.status === "valid" &&
+      deliveryPipeline(delivery.state).planApproval === "automatic"
+    ) {
+      const refused = uncreatableTasks(
+        delivery.itemRef,
+        delivery.deliveryId,
+        validation.plan.tasks,
+      );
+      if (refused.length > 0) {
+        return {
+          type: "invalid",
+          problems: refused.map(
+            (taskId) =>
+              `Task ${taskId} cannot become a Work item as written: shorten its title, summary or criteria, or remove characters a Markdown file cannot store.`,
+          ),
+        } satisfies FactoryPlanJudgment;
+      }
     }
     const plan: FactoryPlan =
       validation.status === "valid"

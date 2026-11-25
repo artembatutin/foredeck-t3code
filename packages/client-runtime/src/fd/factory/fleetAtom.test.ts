@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentConnectionPhase } from "../../connection/presentation.ts";
 import { factoryFleet } from "./fleet.ts";
-import { createFactoryFleetAtom } from "./fleetAtom.ts";
+import { createFactoryFleetAtom, factoryFleetNotices } from "./fleetAtom.ts";
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
@@ -264,5 +264,60 @@ describe("createFactoryFleetAtom", () => {
     fleet.support(envA, true);
     expect(fleet.held()).toEqual([envA, envC]);
     expect(fleet.fleet()).toMatchObject({ rows: ["env-c:c1", "env-a:a1"], disconnected: [] });
+  });
+});
+
+describe("factoryFleetNotices", () => {
+  const labels = new Map([
+    [envA, "Laptop"],
+    [envB, "Server"],
+  ]);
+  const connected = (environmentId: EnvironmentId) => ({
+    environmentId,
+    supported: true,
+    deliveries: [],
+  });
+
+  it("is not available only when no environment advertises Factory", () => {
+    expect(factoryFleetNotices({ environments: [], failed: [], disconnected: [] }, labels)).toEqual(
+      { available: false, failed: null, disconnected: null, empty: null },
+    );
+  });
+
+  it("names a Factory server that is not connected, even when none is connected", () => {
+    expect(
+      factoryFleetNotices({ environments: [], failed: [], disconnected: [envB] }, labels),
+    ).toEqual({
+      available: true,
+      failed: null,
+      disconnected: "Not connected to Server; its deliveries are not shown.",
+      // Nothing is read, so the list does not claim there are no deliveries.
+      empty: null,
+    });
+  });
+
+  it("names failed and disconnected servers beside the connected ones", () => {
+    expect(
+      factoryFleetNotices(
+        { environments: [connected(envA), connected(envB)], failed: [envB], disconnected: [envC] },
+        labels,
+      ),
+    ).toEqual({
+      available: true,
+      failed: "Could not read deliveries on Server.",
+      // An id stands in for a server with no label.
+      disconnected: "Not connected to env-c; its deliveries are not shown.",
+      empty: "No active deliveries",
+    });
+    expect(
+      factoryFleetNotices(
+        { environments: [connected(envC)], failed: [], disconnected: [envA, envB] },
+        labels,
+      ),
+    ).toMatchObject({
+      failed: null,
+      disconnected: "Not connected to Laptop, Server; their deliveries are not shown.",
+      empty: "No active deliveries",
+    });
   });
 });

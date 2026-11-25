@@ -14,7 +14,10 @@ import {
   CornerUpRightIcon,
   ListPlusIcon,
 } from "lucide-react";
-import { useEnvironmentIdentificationMode } from "~/hooks/useSettings";
+import { useAtomValue } from "@effect/atom-react";
+import { useClientSettings, useEnvironmentIdentificationMode } from "~/hooks/useSettings";
+import { shortcutLabelForCommand } from "~/keybindings";
+import { primaryServerKeybindingsAtom } from "~/state/server";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { useShortcutModifierState } from "../../shortcutModifierState";
@@ -145,6 +148,10 @@ function StopGenerationButton({
   onInterrupt: () => void;
 }) {
   const isStopDisabled = stopPhase === "pending";
+  const stopShortcutLabel = shortcutLabelForCommand(
+    useAtomValue(primaryServerKeybindingsAtom),
+    "thread.stop",
+  );
   return (
     <Tooltip>
       <TooltipTrigger
@@ -170,7 +177,11 @@ function StopGenerationButton({
           <rect x="2" y="2" width="8" height="8" rx="1.5" />
         </svg>
       </TooltipTrigger>
-      <TooltipPopup>{stopPhase === "pending" ? "Stopping…" : "Interrupt"}</TooltipPopup>
+      <TooltipPopup>
+        {stopPhase === "pending"
+          ? "Stopping…"
+          : `Stop generation${stopShortcutLabel ? ` (${stopShortcutLabel})` : ""}`}
+      </TooltipPopup>
     </Tooltip>
   );
 }
@@ -265,6 +276,14 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const alternateAction = alternateComposerDispatchAction(followUpBehavior);
   const isSendDisabled = !canOperateThread || sendDisabledReason !== null;
   const stageBackdropVariant = useSidebarStageBackdropVariant(environmentIdentificationMode);
+  const sendShortcut = useClientSettings((settings) => settings.sendShortcut);
+  const modifierEnter = isMacPlatform(navigator.platform) ? "⌘Enter" : "Ctrl+Enter";
+  const sendKeyLabel =
+    sendShortcut === "mod-enter"
+      ? modifierEnter
+      : sendShortcut === "mod-enter-multiline"
+        ? `Enter, or ${modifierEnter} with several lines`
+        : "Enter";
 
   const renderStopGenerationButton = (insidePendingAction: boolean) => (
     <StopGenerationButton
@@ -390,19 +409,22 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
             ? "Updating queued message"
             : "Submitting message"
           : null));
+  const plainSubmit = submitLabel === "Submit message" || submitLabel === "Queue message";
   const submitTooltip =
     submitStatus ??
     (compactsBeforeSend
       ? `Summarize ${compactTokens} tokens of history, then send`
       : isRunning && !isEditingQueuedMessage && canSteer
         ? `Click to ${followUpBehavior}, ${isMacPlatform(navigator.platform) ? "⌘" : "Ctrl"}-click${alternateShortcutLabel ? ` or ${alternateShortcutLabel}` : ""} to ${alternateAction}`
-        : submitLabel);
+        : plainSubmit
+          ? `${submitLabel} (${sendKeyLabel})`
+          : submitLabel);
 
   const sendButton = (
     <button
       type={showResume ? "button" : "submit"}
       className={cn(
-        "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
+        "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
         stageBackdropVariant
           ? "bg-transparent text-white enabled:shadow-black/24 enabled:hover:brightness-110 disabled:opacity-64"
           : "bg-message-action text-message-action-foreground enabled:shadow-message-action/24 hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground",

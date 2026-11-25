@@ -199,7 +199,9 @@ describe("a submission while the reviewer runs", () => {
     expect(step).toEqual({
       delivery: {
         ...reviewing,
-        reviews: [{ round: 1, source: "mcp", summary: summary(false), evidencePath }],
+        reviews: [
+          { round: 1, source: "mcp", summary: summary(false), evidencePath, threadId: reviewer },
+        ],
       },
       effects: [],
     });
@@ -294,7 +296,13 @@ describe("the fenced-JSON fallback", () => {
     const delivery = withoutRounds(awaitingFallback);
     const step = advance(delivery, read(FALLBACK, accepted("fallback", blocking)));
     const reviews: FactoryDeliveryState["reviews"] = [
-      { round: 1, source: "fallback", summary: summary(blocking), evidencePath },
+      {
+        round: 1,
+        source: "fallback",
+        summary: summary(blocking),
+        evidencePath,
+        threadId: reviewer,
+      },
     ];
     expect(step).toEqual(
       blocking

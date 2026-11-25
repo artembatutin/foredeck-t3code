@@ -1,5 +1,5 @@
 /** Visible product identity only; runtime and distribution identifiers stay upstream-owned. */
-export const FOREDECK_PRODUCT_NAME = "foredeck-t3";
+export const FOREDECK_PRODUCT_NAME = "Foredeck";
 
 /**
  * Reused without geometry changes from Foredeck's archived

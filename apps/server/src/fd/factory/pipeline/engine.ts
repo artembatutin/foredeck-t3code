@@ -6,9 +6,13 @@ import type { FactoryStageDefinition } from "./definitions.ts";
 import {
   acceptedPlan,
   acceptedReview,
+  answeredReview,
   blocked,
+  currentReviewPass,
+  deliveryPipeline,
   FIX_COMMIT_TURNS,
   followedThread,
+  followUpReviewerThread,
   isTerminal,
   isTurnEffect,
   issue,
@@ -16,6 +20,7 @@ import {
   ownsWake,
   planAtGate,
   receiptFailed,
+  reviewPasses,
   runsStages,
   unrecordedAuthorLaunch,
   unrecordedPlannerLaunch,
@@ -37,6 +42,7 @@ import type {
   FactorySettleResult,
   FactoryWatchState,
 } from "./state.ts";
+import { launchWorkspace } from "./stages/agent.ts";
 import { stageHandler } from "./stages/registry.ts";
 
 /**
@@ -87,20 +93,46 @@ const beginPlan = (delivery: FactoryDeliveryState): FactoryAdvance =>
   );
 
 /**
- * A new review round: a fresh retry budget, and no review accepted for it yet. The first round
- * launches a fresh reviewer that never sees the author's account; after a fix-review round the
- * reviewer thread goes on with a follow-up turn that carries the author's reply.
+ * A new review round for one of the task's review passes (see `reviewPasses`): a fresh retry
+ * budget, and no review accepted for it yet. A pass launches a fresh reviewer that never sees the
+ * author's account, except the pass whose findings the author's fix-review reply answers: its
+ * reviewer thread goes on with a follow-up turn that carries the reply.
  */
-const beginReview = (delivery: FactoryDeliveryState): FactoryAdvance => {
-  const next = { ...delivery, reviewRound: delivery.reviewRound + 1, invalidSubmissions: 0 };
-  const { reviewer } = delivery.threads;
-  return reviewer !== undefined && delivery.reviewResponse !== null
-    ? issue(
-        { ...next, stage: "review" },
-        { type: "send_review_follow_up_turn", threadId: reviewer, round: next.reviewRound },
-      )
-    : begin(next, standardStages.review);
+const beginPass = (delivery: FactoryDeliveryState, index: number): FactoryAdvance => {
+  const { reviewPass: _, ...rest } = delivery;
+  const next: FactoryDeliveryState = {
+    ...rest,
+    ...(index === 0 ? {} : { reviewPass: index }),
+    reviewRound: delivery.reviewRound + 1,
+    invalidSubmissions: 0,
+  };
+  const pass = reviewPasses(next)[index] ?? null;
+  const thread = followUpReviewerThread(next);
+  if (
+    thread !== undefined &&
+    (answeredReview(next)?.summary.reviewer?.id ?? null) === (pass?.id ?? null)
+  ) {
+    // The thread a submission must come from is the role's latest.
+    return issue(
+      { ...next, stage: "review", threads: { ...next.threads, reviewer: thread } },
+      { type: "send_review_follow_up_turn", threadId: thread, round: next.reviewRound },
+    );
+  }
+  return pass === null
+    ? begin(next, standardStages.review)
+    : issue(
+        { ...next, stage: standardStages.review.name },
+        {
+          type: "launch_thread",
+          role: "reviewer",
+          workspace: launchWorkspace(next),
+          reviewer: pass.id,
+        },
+      );
 };
+
+/** A task's review from its first pass, on the commit the last receipt verified. */
+const beginReview = (delivery: FactoryDeliveryState): FactoryAdvance => beginPass(delivery, 0);
 
 /** The block for a reviewed delivery that spent a count its owner approved. */
 const exhaustedAllowance = (
@@ -301,7 +333,7 @@ const resume = (delivery: FactoryDeliveryState, check: FactoryResumeCheck): Fact
   const lost = unrecordedAuthorLaunch(delivery);
   // Kept as the author launch whatever happens next, so every later resume finds it again.
   const known = lost === undefined ? delivery : { ...delivery, authorLaunch: lost };
-  const { author, reviewer } = known.threads;
+  const { author } = known.threads;
   const checkpoint = known.checkpoint ?? known.stage;
   if (author === undefined) {
     // Without an author, what is gone is the thread an unrecorded launch made, which a replay
@@ -323,8 +355,8 @@ const resume = (delivery: FactoryDeliveryState, check: FactoryResumeCheck): Fact
     };
   }
   // Only a thread the resume goes on to send a turn to holds it: the author, and the reviewer
-  // while the author's fix-review reply awaits its follow-up turn. A finished reviewer whose
-  // round is over is not needed again, since the next review round launches a fresh one.
+  // whose findings the author's fix-review reply answers, which gets the follow-up turn. Other
+  // reviewers are not needed again: their next passes launch fresh ones.
   if (check.deletedThreads.includes(author)) {
     return blocked(known, { reason: "thread_deleted", threadId: author });
   }
@@ -335,12 +367,8 @@ const resume = (delivery: FactoryDeliveryState, check: FactoryResumeCheck): Fact
     worktree.settle.status === "settled" &&
     checkpoint === "pr" &&
     holdsApprovedCommit(delivery, worktree);
-  if (
-    !opensPr &&
-    reviewer !== undefined &&
-    delivery.reviewResponse !== null &&
-    check.deletedThreads.includes(reviewer)
-  ) {
+  const reviewer = followUpReviewerThread(delivery);
+  if (!opensPr && reviewer !== undefined && check.deletedThreads.includes(reviewer)) {
     return blocked(known, { reason: "thread_deleted", threadId: reviewer });
   }
   return resumeBranch(delivery, worktree.settle, author, () =>
@@ -369,7 +397,7 @@ const resumePlanning = (
   // Waiting at the gate sends the planner nothing, so its deletion does not hold the plan there.
   const plan = acceptedPlan(delivery);
   if (delivery.checkpoint === "approve_plan" && plan !== undefined && plan.tasks.length > 0) {
-    return begin(resumed(delivery), standardStages.approve_plan);
+    return atPlanGate(resumed(delivery));
   }
   // Planning again sends a turn to the planner, or replays the launch that made its thread.
   const deleted =
@@ -558,31 +586,60 @@ const resumeFollowThrough = (
   return resumeBranch(delivery, worktree.settle, thread, () => resumeApproved(delivery));
 };
 
+/** Approves the plan the parent recorded: it is frozen, and the parent creates its children. */
+const approvePlan = (delivery: FactoryDeliveryState): FactoryAdvance =>
+  issue(
+    {
+      ...delivery,
+      status: "running",
+      stage: standardStages.approve_plan.name,
+      planApproved: true,
+    },
+    { type: "create_children" },
+  );
+
+/**
+ * Enters the plan gate with a plan that has tasks: the delivery waits there for its owner, or,
+ * with a pipeline that approves plans automatically, approves it at once.
+ */
+const atPlanGate = (delivery: FactoryDeliveryState): FactoryAdvance =>
+  deliveryPipeline(delivery).planApproval === "automatic"
+    ? approvePlan(delivery)
+    : begin(delivery, standardStages.approve_plan);
+
 /**
  * Acts on the round's accepted plan once its run has completed. A plan with tasks enters the plan
- * gate, where the delivery waits for its owner; an empty one ends planning blocked, with the
- * planner's note.
+ * gate (see `atPlanGate`); an empty one ends planning blocked, with the planner's note.
  */
 const concludePlan = (delivery: FactoryDeliveryState, plan: FactoryAcceptedPlan) =>
   plan.tasks.length === 0
     ? blocked(delivery, { reason: "plan_empty", note: plan.note ?? null })
-    : enter(delivery, "approve_plan", (current) => begin(current, standardStages.approve_plan));
+    : enter(delivery, "approve_plan", atPlanGate);
 
 /**
- * Acts on the round's accepted review once its run has completed. A passing one enters `record`,
- * which approves the commit it judged: a task's, or a parent's whole branch after its integrate
- * review. A parent's integrate review has no repair round (owner decision), so one that blocks
- * blocks the parent.
+ * Acts on the round's accepted review once its run completed. A passing one begins the next pass,
+ * or after the last enters `record`, which approves the commit it judged. A blocking pass gets a
+ * repair round, after which every pass runs again from the first; a parent's integrate review has
+ * none (owner decision), so one that blocks blocks the parent.
  */
 const concludeReview = (delivery: FactoryDeliveryState, review: FactoryAcceptedReview) => {
   if (!review.summary.blocking) {
-    return enter(delivery, "record", (current) => begin(current, standardStages.record));
+    const nextPass = (delivery.reviewPass ?? 0) + 1;
+    return delivery.stage === standardStages.review.name && nextPass < reviewPasses(delivery).length
+      ? enter(delivery, "review", (current) => beginPass(current, nextPass))
+      : enter(delivery, "record", (current) => begin(current, standardStages.record));
   }
+  // The fingerprint names only the tree, and passes judge one tree: a repeat is one reviewer's.
+  const by = review.summary.reviewer?.id;
+  const fingerprint =
+    review.fingerprint === undefined || by === undefined
+      ? review.fingerprint
+      : `${review.fingerprint}:${by}`;
   return delivery.stage === standardStages.integrate.name
     ? blocked(delivery, { reason: "review_changes_required", summary: review.summary })
     : repair(delivery, {
         stage: "review",
-        fingerprint: review.fingerprint,
+        fingerprint,
         exhausted: { reason: "review_changes_required", summary: review.summary },
       });
 };
@@ -636,6 +693,7 @@ const judgePlan = (
 const judge = (
   delivery: FactoryDeliveryState,
   judgment: FactoryReviewJudgment,
+  threadId: ThreadId,
   next: {
     readonly accepted: (
       delivery: FactoryDeliveryState,
@@ -649,7 +707,16 @@ const judge = (
 ): FactoryAdvance => {
   switch (judgment.type) {
     case "accepted": {
-      const review = { ...judgment.review, round: delivery.reviewRound };
+      const pass = currentReviewPass(delivery);
+      const { summary } = judgment.review;
+      const review: FactoryAcceptedReview = {
+        ...judgment.review,
+        round: delivery.reviewRound,
+        threadId,
+        ...(pass === null
+          ? {}
+          : { summary: { ...summary, reviewer: { id: pass.id, name: pass.name } } }),
+      };
       return next.accepted({ ...delivery, reviews: [...delivery.reviews, review] }, review);
     }
     case "invalid":
@@ -1037,12 +1104,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
     }
     case "plan.approved":
       // The plan is frozen: no plan action is taken again, and the parent creates its children.
-      return planAtGate(delivery) === undefined
-        ? unchanged(delivery)
-        : issue(
-            { ...delivery, status: "running", planApproved: true },
-            { type: "create_children" },
-          );
+      return planAtGate(delivery) === undefined ? unchanged(delivery) : approvePlan(delivery);
     case "plan.rejected":
       return planAtGate(delivery) === undefined
         ? unchanged(delivery)
@@ -1110,12 +1172,14 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
           : undefined;
       if (turn === undefined || !isTurnEffect(turn)) return unchanged(delivery);
       const run = { threadId: turn.threadId, runId: event.runId };
+      // A fix-review turn answers the blocking review that issued it, the last.
+      const answers = delivery.reviews.at(-1)?.round;
       return step({
         ...delivery,
         // The reply to the findings is what the next review round checks.
         reviewResponse:
           turn.type === "send_repair_turn" && turn.kind === "fix-review"
-            ? run
+            ? { ...run, ...(answers === undefined ? {} : { answers }) }
             : delivery.reviewResponse,
         awaiting: { type: "run", ...run },
       });
@@ -1175,7 +1239,8 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
     case "thread.deleted":
       // A parent's follow-through rounds run on the thread its pull request is linked to.
       return Object.values(delivery.threads).includes(event.threadId) ||
-        followedThread(delivery) === event.threadId
+        followedThread(delivery) === event.threadId ||
+        followUpReviewerThread(delivery) === event.threadId
         ? blocked(delivery, { reason: "thread_deleted", threadId: event.threadId })
         : unchanged(delivery);
 
@@ -1276,14 +1341,14 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       }
       // The reviewer is still in its turn: an accepted review waits for the run to complete, and
       // an invalid one is corrected in the same turn from the tool's answer.
-      return judge(delivery, event.judgment, { accepted: step, retry: step });
+      return judge(delivery, event.judgment, event.threadId, { accepted: step, retry: step });
     }
 
     case "review.read": {
       const read = awaitedEffect(delivery, event.effectId, "read_fallback_review");
       if (read === undefined) return unchanged(delivery);
       // The run has completed: act on an accepted review now, or ask for a corrected one.
-      return judge(delivery, event.judgment, {
+      return judge(delivery, event.judgment, read.threadId, {
         accepted: concludeReview,
         retry: (counted, problems) =>
           issue(counted, { type: "send_review_retry_turn", threadId: read.threadId, problems }),

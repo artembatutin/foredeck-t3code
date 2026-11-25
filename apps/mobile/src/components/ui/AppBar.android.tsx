@@ -115,7 +115,8 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
     ) : null;
 
   if (inWorkspace) {
-    const menu = props.menus?.[0];
+    // The workspace bar has fixed slots: the first menu is its filter, a second its destinations.
+    const [menu, destinations] = props.menus ?? [];
     const icon = typeof menu?.icon === "string" ? menu.icon : menu?.icon.android;
     return (
       <WorkspaceAppBar
@@ -139,6 +140,15 @@ function AppBarView(props: AppBarProps & { readonly searchState?: SearchState })
                 customized: icon?.endsWith(".fill") === true,
                 actions: menuActionsFromAppBarItems(menu.items),
                 onSelect: (id) => selectMenuItem(menu.items, id),
+              }
+            : undefined
+        }
+        menu={
+          destinations
+            ? {
+                accessibilityLabel: destinations.title,
+                actions: menuActionsFromAppBarItems(destinations.items),
+                onSelect: (id) => selectMenuItem(destinations.items, id),
               }
             : undefined
         }

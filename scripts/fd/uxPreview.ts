@@ -41,7 +41,7 @@ export const UX_PREVIEW_HOME_METADATA_KEY = "t3codeUxPreviewHome";
 export const ASSISTANT_PREVIEW_HOME = ".foredeck-assistant-preview";
 
 export const UX_PREVIEW_APP_ID = "com.foredeck.ux.preview";
-export const UX_PREVIEW_PRODUCT_NAME = "Foredeck";
+export const UX_PREVIEW_PRODUCT_NAME = "Foredeck Preview";
 export const UX_PREVIEW_PROTOCOL = "foredeck-ux-preview";
 export const UX_PREVIEW_APP_PATH = `/Applications/${UX_PREVIEW_PRODUCT_NAME}.app`;
 /** The build input naming the home a UX preview build bakes into its metadata. */

@@ -13,6 +13,7 @@ it.each([
   "FactoryChildren.ts",
   "FactoryPlanning.ts",
   "FactoryPullRequest.ts",
+  "FactoryQuestions.ts",
   "FactoryReactor.ts",
   "FactoryRecord.ts",
   "FactoryReview.ts",

@@ -286,6 +286,7 @@ export const runCreatingCalls = (
     ["watch_pull_request", { threadId: targets.own, number: 7 }],
     ["work_start_thread", { item, mode: "implement" }],
     ["factory_deliver", { item }],
+    ["factory_ask", { to: "author", question: "Why is the export synchronous?" }],
     ["voice_reply", { text: "Done." }],
     ["assistant_assign", { assignmentId: "side", projectId: world.projectId, ideaId: "side" }],
     ["assistant_capture_work", { projectId: world.projectId, ideaId: "side", kind: "single" }],

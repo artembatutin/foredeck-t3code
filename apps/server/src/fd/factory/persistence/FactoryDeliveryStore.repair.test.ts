@@ -147,7 +147,11 @@ describe("FactoryDeliveryStore with repair state", () => {
         "repeated_failure",
       ],
     );
-    assert.deepStrictEqual(awaitingFollowUp.reviewResponse, { threadId: author, runId: fixRun });
+    assert.deepStrictEqual(awaitingFollowUp.reviewResponse, {
+      threadId: author,
+      runId: fixRun,
+      answers: 1,
+    });
   });
 
   it.effect.each(repairStates)("round-trips a delivery %s", ([, state]) =>

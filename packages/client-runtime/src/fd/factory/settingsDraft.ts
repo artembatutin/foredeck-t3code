@@ -3,10 +3,12 @@ import type {
   ProviderOptionDescriptor,
   ProviderOptionSelectionValue,
 } from "@t3tools/contracts";
-import type {
-  FactoryCommand,
-  FactoryCommandProposal,
-  FactoryProjectSettings,
+import {
+  FACTORY_REVIEWERS_MAX,
+  type FactoryCommand,
+  type FactoryCommandProposal,
+  type FactoryPipelineSettings,
+  type FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 
@@ -18,6 +20,8 @@ export const FACTORY_SETTINGS_BOUNDS = {
   argLength: 8192,
   argCount: 256,
   highRiskEffortLength: 64,
+  reviewerNameLength: 60,
+  reviewerInstructionsLength: 4000,
 } as const;
 
 /** A command as the form edits it: the executable and each argument on its own, never a shell line. */
@@ -36,9 +40,23 @@ export interface FactoryRolePendingModel {
   readonly selection: ModelSelection | null;
 }
 
+/** A custom reviewer as the form edits it; name and instructions hold the text their inputs hold. */
+export interface FactoryReviewerDraft {
+  readonly id: string;
+  readonly name: string;
+  readonly instructions: string;
+  readonly model: ModelSelection | null;
+}
+
+export interface FactoryPipelineDraft {
+  readonly codeReview: boolean;
+  readonly planApproval: FactoryPipelineSettings["planApproval"];
+  readonly reviewers: ReadonlyArray<FactoryReviewerDraft>;
+}
+
 /**
  * Project settings as the Factory form edits them. Limits hold the text their inputs hold.
- * `base` is the server value the draft keeps the fields it does not edit from (pipeline).
+ * `base` is the server value the draft keeps the fields it does not edit from (pipelineId).
  */
 export interface FactorySettingsDraft {
   readonly base: FactoryProjectSettings;
@@ -48,6 +66,7 @@ export interface FactorySettingsDraft {
   readonly limits: Readonly<Record<FactoryLimitName, string>>;
   readonly blockingSeverities: FactoryProjectSettings["blockingSeverities"];
   readonly highRiskEffort: string;
+  readonly pipeline: FactoryPipelineDraft;
   /** Model changes waiting on the owner's choice; `roles` and any save keep the old value till then. */
   readonly pendingRoles: Partial<Record<FactoryRoleName, FactoryRolePendingModel>>;
   /** What each field held when a proposal replaced it, so choosing one never loses a custom value. */
@@ -58,7 +77,10 @@ export type FactorySettingsField =
   | `${FactoryCommandName}.executable`
   | `${FactoryCommandName}.args`
   | "highRiskEffort"
-  | `limits.${FactoryLimitName}`;
+  | `limits.${FactoryLimitName}`
+  | "pipeline.review"
+  | `pipeline.reviewers.${string}.name`
+  | `pipeline.reviewers.${string}.instructions`;
 
 export type FactorySettingsErrors = Partial<Record<FactorySettingsField, string>>;
 
@@ -70,6 +92,17 @@ const commandDraft = (command: FactoryCommand | null): FactoryCommandDraft =>
   command === null
     ? { executable: "", args: [] }
     : { executable: command.executable, args: [...command.args] };
+
+const pipelineDraft = (pipeline: FactoryPipelineSettings): FactoryPipelineDraft => ({
+  codeReview: pipeline.codeReview,
+  planApproval: pipeline.planApproval,
+  reviewers: pipeline.reviewers.map(({ id, name, instructions, model }) => ({
+    id,
+    name,
+    instructions,
+    model,
+  })),
+});
 
 /** The draft of a server value, unedited. */
 export const factorySettingsDraft = (settings: FactoryProjectSettings): FactorySettingsDraft => ({
@@ -84,6 +117,7 @@ export const factorySettingsDraft = (settings: FactoryProjectSettings): FactoryS
     maxReviewRounds: String(settings.limits.maxReviewRounds),
     verifyTimeoutMinutes: String(settings.limits.verifyTimeoutMinutes),
   },
+  pipeline: pipelineDraft(settings.pipeline),
   pendingRoles: {},
   customCommands: {},
 });
@@ -130,6 +164,58 @@ const limitFromDraft = (
   return value;
 };
 
+const reviewerText = (
+  text: string,
+  maximum: number,
+  field: FactorySettingsField,
+  blank: string,
+  errors: FactorySettingsErrors,
+) => {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) errors[field] = blank;
+  else if (trimmed.length > maximum) errors[field] = `Use at most ${maximum} characters.`;
+  return trimmed;
+};
+
+const reviewerNameKey = (name: string) => name.trim().toLowerCase();
+
+const pipelineFromDraft = (
+  draft: FactoryPipelineDraft,
+  errors: FactorySettingsErrors,
+): FactoryPipelineSettings => {
+  if (!draft.codeReview && draft.reviewers.length === 0) {
+    errors["pipeline.review"] =
+      "Turn on code review or add a reviewer. Every delivery needs a review.";
+  }
+  const reviewers = draft.reviewers.map((reviewer, index) => {
+    const nameField = `pipeline.reviewers.${reviewer.id}.name` as const;
+    const name = reviewerText(
+      reviewer.name,
+      FACTORY_SETTINGS_BOUNDS.reviewerNameLength,
+      nameField,
+      "Enter a name.",
+      errors,
+    );
+    if (
+      name.length > 0 &&
+      draft.reviewers
+        .slice(0, index)
+        .some((earlier) => reviewerNameKey(earlier.name) === reviewerNameKey(name))
+    ) {
+      errors[nameField] = "Another reviewer has this name.";
+    }
+    const instructions = reviewerText(
+      reviewer.instructions,
+      FACTORY_SETTINGS_BOUNDS.reviewerInstructionsLength,
+      `pipeline.reviewers.${reviewer.id}.instructions`,
+      "Enter what this reviewer checks.",
+      errors,
+    );
+    return { id: reviewer.id, name, instructions, model: reviewer.model };
+  });
+  return { codeReview: draft.codeReview, planApproval: draft.planApproval, reviewers };
+};
+
 /**
  * The settings a draft saves, or a message for each field it cannot save. The fields the draft
  * does not edit come from its base unchanged.
@@ -165,6 +251,7 @@ export const factorySettingsFromDraft = (
       errors,
     ),
   };
+  const pipeline = pipelineFromDraft(draft.pipeline, errors);
   if (Object.keys(errors).length > 0) return { _tag: "Invalid", errors };
   return {
     _tag: "Valid",
@@ -176,6 +263,7 @@ export const factorySettingsFromDraft = (
       limits,
       blockingSeverities,
       highRiskEffort,
+      pipeline,
     },
   };
 };
@@ -195,6 +283,21 @@ const sameSelection = (left: ModelSelection | null, right: ModelSelection | null
     left.model === right.model &&
     JSON.stringify(left.options ?? null) === JSON.stringify(right.options ?? null));
 
+const samePipeline = (left: FactoryPipelineDraft, right: FactoryPipelineDraft) =>
+  left.codeReview === right.codeReview &&
+  left.planApproval === right.planApproval &&
+  left.reviewers.length === right.reviewers.length &&
+  left.reviewers.every((reviewer, index) => {
+    const other = right.reviewers[index];
+    return (
+      other !== undefined &&
+      reviewer.id === other.id &&
+      reviewer.name === other.name &&
+      reviewer.instructions === other.instructions &&
+      sameSelection(reviewer.model, other.model)
+    );
+  });
+
 /** Whether saving the draft would change anything: it differs from its base in a field it edits. */
 export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolean => {
   const unedited = factorySettingsDraft(draft.base);
@@ -210,7 +313,8 @@ export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolea
     FACTORY_ROLE_NAMES.some((role) => !sameSelection(draft.roles[role], unedited.roles[role])) ||
     (["maxFixRounds", "maxReviewRounds", "verifyTimeoutMinutes"] as const).some(
       (limit) => draft.limits[limit] !== unedited.limits[limit],
-    )
+    ) ||
+    !samePipeline(draft.pipeline, unedited.pipeline)
   );
 };
 
@@ -221,8 +325,8 @@ export const factorySettingsDraftEdited = (draft: FactorySettingsDraft): boolean
 /**
  * A draft once the server's value moves, as when another client saves. An unedited draft shows
  * the new value; an edited one keeps every edit until it is saved or discarded, and takes the
- * new value only for the fields the form does not edit, so a save never reverts those. A role it
- * left alone follows the server too, so a save never takes back options another client chose.
+ * new value for the fields the form does not edit and for any role or pipeline it left alone, so
+ * a save never reverts what another client chose.
  */
 export const rebaseFactorySettingsDraft = (
   draft: FactorySettingsDraft,
@@ -235,6 +339,9 @@ export const rebaseFactorySettingsDraft = (
   return {
     ...draft,
     base: next,
+    pipeline: samePipeline(draft.pipeline, pipelineDraft(draft.base.pipeline))
+      ? pipelineDraft(next.pipeline)
+      : draft.pipeline,
     roles: {
       planner: followed("planner"),
       author: followed("author"),
@@ -475,4 +582,71 @@ export const factoryCommandToCheck = (
   const errors: FactorySettingsErrors = {};
   const command = commandFromDraft(name, draft, errors);
   return Object.keys(errors).length > 0 ? null : command;
+};
+
+/** Why no reviewer can be added, or undefined when one can. */
+export const factoryAddReviewerBlocked = (draft: FactorySettingsDraft): string | undefined =>
+  draft.pipeline.reviewers.length >= FACTORY_REVIEWERS_MAX
+    ? `A pipeline can have up to ${FACTORY_REVIEWERS_MAX} reviewers.`
+    : undefined;
+
+/** Adds an empty reviewer at the end, with an id no other reviewer in the list has. */
+export const addFactoryReviewer = (draft: FactorySettingsDraft): FactorySettingsDraft => {
+  if (factoryAddReviewerBlocked(draft) !== undefined) return draft;
+  const taken = new Set(draft.pipeline.reviewers.map(({ id }) => id));
+  let number = 1;
+  while (taken.has(`reviewer-${number}`)) number += 1;
+  const reviewer: FactoryReviewerDraft = {
+    id: `reviewer-${number}`,
+    name: "",
+    instructions: "",
+    model: null,
+  };
+  return {
+    ...draft,
+    pipeline: { ...draft.pipeline, reviewers: [...draft.pipeline.reviewers, reviewer] },
+  };
+};
+
+const withReviewers = (
+  draft: FactorySettingsDraft,
+  reviewers: ReadonlyArray<FactoryReviewerDraft>,
+): FactorySettingsDraft => ({ ...draft, pipeline: { ...draft.pipeline, reviewers } });
+
+export const updateFactoryReviewer = (
+  draft: FactorySettingsDraft,
+  id: string,
+  change: Partial<Omit<FactoryReviewerDraft, "id">>,
+): FactorySettingsDraft =>
+  withReviewers(
+    draft,
+    draft.pipeline.reviewers.map((reviewer) =>
+      reviewer.id === id ? { ...reviewer, ...change } : reviewer,
+    ),
+  );
+
+export const removeFactoryReviewer = (
+  draft: FactorySettingsDraft,
+  id: string,
+): FactorySettingsDraft =>
+  withReviewers(
+    draft,
+    draft.pipeline.reviewers.filter((reviewer) => reviewer.id !== id),
+  );
+
+/** Moves a reviewer one place earlier (-1) or later (1) in the run order; no-op at either end. */
+export const moveFactoryReviewer = (
+  draft: FactorySettingsDraft,
+  id: string,
+  offset: -1 | 1,
+): FactorySettingsDraft => {
+  const reviewers = [...draft.pipeline.reviewers];
+  const from = reviewers.findIndex((reviewer) => reviewer.id === id);
+  const to = from + offset;
+  const moving = reviewers[from];
+  const other = reviewers[to];
+  if (from < 0 || moving === undefined || other === undefined) return draft;
+  reviewers[to] = moving;
+  reviewers[from] = other;
+  return withReviewers(draft, reviewers);
 };

@@ -779,6 +779,7 @@ describe("a governed parent's answers to its child", () => {
     ({ origin }) =>
       Effect.flatMap(makeRetirementProbe, (probe) => {
         const spy = spyOnFactoryPort();
+        const watch = decisionWatch();
         return withProject(
           verifyCommands.passes,
           (world) =>
@@ -861,6 +862,8 @@ describe("a governed parent's answers to its child", () => {
                   const completedAsked = yield* askedOn(world, child.runId, "message");
                   yield* world.endRun(child.runId, "completed");
                   yield* drainOrchestration;
+                  // Core presents the child's result by itself; the ending root declines it once.
+                  yield* watch.decided("delegated_completion", "declined");
                   yield* refusedUnchanged(
                     world,
                     answering(agent, child.childThreadId),
@@ -910,7 +913,7 @@ describe("a governed parent's answers to its child", () => {
                 }),
               ),
             ),
-          stack(spy, { handoff: { probe: probe.probe } }),
+          stack(spy, { handoff: { probe: probe.probe, admission: watch.admission } }),
         );
       }),
   );

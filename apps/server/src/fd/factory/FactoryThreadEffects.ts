@@ -75,6 +75,8 @@ import * as FactoryTurnSelectionStore from "./persistence/FactoryTurnSelectionSt
 import { escalateEffort, mechanicalEffort } from "./pipeline/effort.ts";
 import {
   adoptedRuns,
+  answeredReview,
+  deliveryPipeline,
   type FactoryEffect,
   type FactoryEvent,
   type FactoryLaunchEffect,
@@ -82,6 +84,7 @@ import {
   FIX_COMMIT_TURNS,
   isTerminalRunStatus,
   isTurnEffect,
+  reviewPasses,
   unrecordedAuthorLaunch,
   unrecordedPlannerLaunch,
 } from "./pipeline/state.ts";
@@ -269,6 +272,17 @@ const turnMessageId = (kind: string, deliveryId: FactoryDeliveryId, effectId: nu
 const FACTORY_MESSAGE = /^factory-[a-z-]+-message:/;
 
 const FACTORY_MESSAGE_DELIVERY = /^factory-[a-z-]+-message:(.+):\d+$/;
+
+const QUESTION_MESSAGE = "factory-question-message:";
+
+/**
+ * The message of a `FactoryQuestions` question. Shaped as a Factory message, so its run is the
+ * delivery's to stop; it is no turn of the delivery's own and carries no selection of its own.
+ */
+export const questionMessageId = (deliveryId: FactoryDeliveryId, number: string) =>
+  MessageId.make(`${QUESTION_MESSAGE}${deliveryId}:${number}`);
+
+export const isQuestionMessage = (messageId: string) => messageId.startsWith(QUESTION_MESSAGE);
 
 /**
  * The delivery that sent the message, when Factory sent it: each id names the delivery and the
@@ -858,6 +872,7 @@ const make = Effect.gen(function* () {
       for (const run of runs.slice(fixed + 1)) {
         if (
           FACTORY_MESSAGE.test(run.userMessageId ?? "") &&
+          !isQuestionMessage(run.userMessageId ?? "") &&
           !selections.some(
             (later) =>
               later.mechanical === null &&
@@ -984,18 +999,21 @@ const make = Effect.gen(function* () {
 
   /**
    * What a role's launch asks for. A launch starts a first round, so only a high-risk task escalates
-   * it. A review's roles hold what they resolved to.
+   * it. A review's roles hold what they resolved to. `own` is a project reviewer's model, which a
+   * reviewed delivery never runs: its review approved the reviewer's selection alone.
    */
   const launchSelection = Effect.fn("FactoryThreadEffects.launchSelection")(function* (
     delivery: StoredFactoryDelivery,
     role: FactoryRole,
     projectDefault: ModelSelection | null | undefined,
+    own: ModelSelection | null = null,
   ) {
+    const { reviewedExecution } = delivery.state;
     const { roles, highRiskEffort } =
-      delivery.state.reviewedExecution ?? (yield* factorySettings.get(delivery.projectId));
+      reviewedExecution ?? (yield* factorySettings.get(delivery.projectId));
     return yield* escalated(
       delivery,
-      roleSelection(roles, role, projectDefault),
+      (reviewedExecution === undefined ? own : null) ?? roleSelection(roles, role, projectDefault),
       1,
       highRiskEffort,
     );
@@ -1526,6 +1544,11 @@ const make = Effect.gen(function* () {
   )(function* (delivery, effect, beforeOpening) {
     const { role } = effect;
     const { deliveryId, projectId, state } = delivery;
+    // A project reviewer's pass; none for the built-in review and every other launch.
+    const pass =
+      effect.reviewer === undefined
+        ? undefined
+        : deliveryPipeline(state).reviewers.find(({ id }) => id === effect.reviewer);
     const root = delivery.parentId ?? deliveryId;
     // A managed root's launches send their opening, the one message that renders the item,
     // only once its manager allows what that message renders (see `authorizeOpening` below); a
@@ -1588,7 +1611,12 @@ const make = Effect.gen(function* () {
         ? yield* resolveCommit(project.workspaceRoot, workspace.baseRef)
         : yield* resolveCommit(workspace.worktreePath, "HEAD");
 
-    const modelSelection = yield* launchSelection(delivery, role, resolved.defaultModelSelection);
+    const modelSelection = yield* launchSelection(
+      delivery,
+      role,
+      resolved.defaultModelSelection,
+      pass?.model,
+    );
     const runtimeMode = yield* launchRuntimeMode(
       delivery,
       role,
@@ -1614,9 +1642,15 @@ const make = Effect.gen(function* () {
     const reviewOpening = ({ baseline, receipt, tasks }: NonNullable<typeof basis>) =>
       tasks === null
         ? {
-            title: reviewThreadTitle(item),
+            title: reviewThreadTitle(item, pass?.name),
             text: renderReviewPrompt(
-              { item, branch: state.branch, baseline, receipt },
+              {
+                item,
+                branch: state.branch,
+                baseline,
+                receipt,
+                ...(pass === undefined ? {} : { reviewer: pass }),
+              },
               rulesOverride,
             ),
           }
@@ -1826,6 +1860,16 @@ const make = Effect.gen(function* () {
       delivery.state.reviewedExecution === undefined ? "thread" : "review",
       { threadId: effect.threadId },
     );
+    // A question to the author runs in plan mode (see `FactoryQuestions`); one that a restart cut
+    // off left it there, and an author's own turns always write.
+    if (TURN_ROLES[kind] === "author" && thread.interactionMode === "plan") {
+      yield* threads.dispatch({
+        type: "thread.interaction-mode.set",
+        commandId: CommandId.make(`factory-author-mode:${delivery.deliveryId}:${effect.id}`),
+        threadId: effect.threadId,
+        interactionMode: "default",
+      });
+    }
     return yield* ThreadMessageIntake.sendToThread({
       projectId: delivery.projectId,
       commandId: CommandId.make(`factory-${kind}:${delivery.deliveryId}:${effect.id}`),
@@ -1900,7 +1944,7 @@ const make = Effect.gen(function* () {
   ) {
     const { deliveryId, state } = delivery;
     const basis = yield* reviewBasis(delivery);
-    const previous = state.reviews.at(-1);
+    const previous = answeredReview(state) ?? state.reviews.at(-1);
     if (previous === undefined) {
       return yield* new FactoryTurnBasisMissingError({ deliveryId, turn: "review-follow-up" });
     }
@@ -2350,6 +2394,11 @@ const make = Effect.gen(function* () {
       blockingSeverities: settings.blockingSeverities,
       highRiskEffort: settings.highRiskEffort,
       pipelineId: settings.pipelineId,
+      // Reviewers run on the reviewer's selection, which the checks above cover.
+      pipeline: {
+        ...settings.pipeline,
+        reviewers: settings.pipeline.reviewers.map((reviewer) => ({ ...reviewer, model: null })),
+      },
       runtimeCeiling: ceiling,
       promptOverrides: {
         plan: yield* override("plan"),
@@ -2505,7 +2554,13 @@ const make = Effect.gen(function* () {
         const defaults = yield* projectDefaults(project);
         roles.push({
           ...bound,
-          selection: yield* launchSelection(delivery, role, defaults.defaultModelSelection),
+          selection: yield* launchSelection(
+            delivery,
+            role,
+            defaults.defaultModelSelection,
+            // A task's first review pass launches on its own model when it names one.
+            role === "reviewer" && state.kind !== "parent" ? reviewPasses(state)[0]?.model : null,
+          ),
         });
         continue;
       }
@@ -2627,16 +2682,21 @@ const make = Effect.gen(function* () {
     }),
     sendReviewRetryTurn: Effect.fn("FactoryThreadEffects.sendReviewRetryTurn")(
       function* (delivery, effect) {
+        const { state } = delivery;
+        const integrating = state.stage === "integrate";
         const rulesOverride = yield* projectOverride(
           delivery,
-          delivery.state.stage === "integrate" ? "integrate" : "review",
+          integrating ? "integrate" : "review",
         );
+        // `reviewRound` counts a task's passes too, so a task's round is its repairs so far plus
+        // one; a parent's integrate review repairs nothing and counts its re-integrations there.
+        const round = integrating ? state.reviewRound : state.rounds.review + 1;
         return yield* sendTurn(
           delivery,
           effect,
           "review-retry",
           renderReviewRetryPrompt({ problems: effect.problems, rulesOverride }),
-          yield* retrySelection(delivery, "reviewer", effect.threadId, delivery.state.reviewRound),
+          yield* retrySelection(delivery, "reviewer", effect.threadId, round),
         );
       },
     ),

@@ -10,8 +10,12 @@ import {
   JIRA_CANCELLED_RESOLUTIONS,
   JIRA_WRITABLE_STATUSES,
   jiraCategoryFor,
+  fromSentryStatus,
   MARKDOWN_WRITABLE_STATUSES,
+  SENTRY_TRANSITIONS,
+  SENTRY_WRITABLE_STATUSES,
   toGitHubState,
+  toSentryStatus,
 } from "./status.ts";
 
 const NATIVE_STATUSES: ReadonlyArray<WorkNativeStatus> = [
@@ -140,5 +144,47 @@ describe("isOpenStatus", () => {
   it("treats done and cancelled as closed", () => {
     expect(isOpenStatus("done")).toBe(false);
     expect(isOpenStatus("cancelled")).toBe(false);
+  });
+});
+
+describe("Sentry statuses", () => {
+  it("reads an issue's status, and one it does not know as unknown rather than done", () => {
+    const cases = [
+      ["unresolved", "todo"],
+      ["resolved", "done"],
+      ["ignored", "cancelled"],
+      ["reprocessing", "unknown"],
+      ["", "unknown"],
+    ] as const;
+    for (const [status, expected] of cases) {
+      expect(fromSentryStatus(status), status).toBe(expected);
+    }
+  });
+
+  it("writes done as resolved in the next release, won't do as ignored and reopening as unresolved", () => {
+    expect(toSentryStatus("done")).toEqual({
+      status: "resolved",
+      statusDetails: { inNextRelease: true },
+    });
+    expect(toSentryStatus("cancelled")).toEqual({ status: "ignored" });
+    expect(toSentryStatus("todo")).toEqual({ status: "unresolved" });
+    expect(toSentryStatus("in_progress")).toBeUndefined();
+  });
+
+  it("round-trips every writable status, and every named change lands on a native status", () => {
+    for (const status of SENTRY_WRITABLE_STATUSES) {
+      expect(fromSentryStatus(toSentryStatus(status)!.status)).toBe(status);
+    }
+    expect(NATIVE_STATUSES.filter((status) => toSentryStatus(status) !== undefined)).toEqual(
+      SENTRY_WRITABLE_STATUSES,
+    );
+    expect(SENTRY_TRANSITIONS.map(({ id, write }) => [id, fromSentryStatus(write.status)])).toEqual(
+      [
+        ["resolveInNextRelease", "done"],
+        ["resolve", "done"],
+        ["ignore", "cancelled"],
+        ["unresolve", "todo"],
+      ],
+    );
   });
 });

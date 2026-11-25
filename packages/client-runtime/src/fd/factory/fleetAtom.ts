@@ -39,10 +39,8 @@ export interface FactoryFleetState {
 
 /**
  * The fleet across the environments that serve Factory. Deliveries are read only while an
- * environment is connected: a server's config outlives its connection, and a read made while it
- * reconnects waits forever holding what it read before, so it would show stale rows or never
- * finish loading. A Factory environment that is not connected is listed as such instead, and
- * read again once it reconnects. Refreshing the fleet refetches the deliveries it last read.
+ * environment is connected: a read made while it reconnects waits forever on stale rows, so it is
+ * listed as not connected instead. Refreshing the fleet refetches the deliveries it last read.
  */
 export const createFactoryFleetAtom = (sources: FactoryFleetSources) => {
   let read: ReadonlyArray<EnvironmentId> = [];
@@ -81,3 +79,36 @@ export const createFactoryFleetAtom = (sources: FactoryFleetSources) => {
     },
   ).pipe(Atom.withLabel("factory:fleet"));
 };
+
+/** What the Factory page says about its servers, beside the rows. */
+export interface FactoryFleetNotices {
+  /** False only when no environment advertises Factory, connected or not. */
+  readonly available: boolean;
+  /** Names the connected Factory servers whose deliveries could not be read. */
+  readonly failed: string | null;
+  /** Names the Factory servers that are not connected, whose deliveries are not shown. */
+  readonly disconnected: string | null;
+  /** What an empty list says; nothing while no Factory server is connected to read. */
+  readonly empty: string | null;
+}
+
+/** Words the fleet's state, naming servers by their labels (an id stands in for a missing one). */
+export function factoryFleetNotices(
+  fleet: Pick<FactoryFleetState, "environments" | "failed" | "disconnected">,
+  labels: ReadonlyMap<EnvironmentId, string>,
+): FactoryFleetNotices {
+  const names = (environmentIds: ReadonlyArray<EnvironmentId>) =>
+    environmentIds.map((environmentId) => labels.get(environmentId) ?? environmentId).join(", ");
+  return {
+    available: fleet.environments.length > 0 || fleet.disconnected.length > 0,
+    failed:
+      fleet.failed.length === 0 ? null : `Could not read deliveries on ${names(fleet.failed)}.`,
+    disconnected:
+      fleet.disconnected.length === 0
+        ? null
+        : `Not connected to ${names(fleet.disconnected)}; ${
+            fleet.disconnected.length === 1 ? "its" : "their"
+          } deliveries are not shown.`,
+    empty: fleet.environments.length > 0 ? "No active deliveries" : null,
+  };
+}

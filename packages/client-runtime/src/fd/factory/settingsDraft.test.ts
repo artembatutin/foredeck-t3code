@@ -4,12 +4,18 @@ import {
   type ProviderOptionDescriptor,
   ProviderInstanceId,
 } from "@t3tools/contracts";
-import { type FactoryCommandProposal, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import {
+  FACTORY_REVIEWERS_MAX,
+  type FactoryCommandProposal,
+  FactoryProjectSettings,
+} from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
 
 import {
+  addFactoryReviewer,
   chooseFactoryCommandProposal,
   chooseFactoryRoleModel,
+  factoryAddReviewerBlocked,
   FACTORY_OPTION_DEFAULT_VALUE,
   FACTORY_SETTINGS_BOUNDS,
   factoryCommandToCheck,
@@ -21,10 +27,13 @@ import {
   factorySettingsDraftEdited,
   factorySettingsFromDraft,
   matchingFactoryProposal,
+  moveFactoryReviewer,
   rebaseFactorySettingsDraft,
+  removeFactoryReviewer,
   restoreFactoryCustomCommand,
   setFactoryRoleOption,
   settleFactoryRoleModel,
+  updateFactoryReviewer,
 } from "./settingsDraft.ts";
 
 const decode = Schema.decodeUnknownSync(FactoryProjectSettings);
@@ -46,6 +55,18 @@ const POPULATED = decode({
   blockingSeverities: ["high", "medium"],
   highRiskEffort: "max",
   pipelineId: "custom-pipeline",
+  pipeline: {
+    codeReview: false,
+    planApproval: "automatic",
+    reviewers: [
+      {
+        id: "security",
+        name: "Security",
+        instructions: "Check auth guards.",
+        model: { instanceId: "codex", model: "gpt-5.5" },
+      },
+    ],
+  },
 });
 
 const valid = (draft: FactorySettingsDraft) => {
@@ -240,6 +261,7 @@ describe("rebaseFactorySettingsDraft", () => {
     verifyCommand: { executable: "vp", args: ["test", "run"] },
     blockingSeverities: ["high", "medium", "low"],
     pipelineId: "new-pipeline",
+    pipeline: { planApproval: "owner", reviewers: [] },
   });
 
   it("replaces an unedited draft with the new server value", () => {
@@ -257,6 +279,8 @@ describe("rebaseFactorySettingsDraft", () => {
     expect(rebased.blockingSeverities).toStrictEqual(edited.blockingSeverities);
     // The fields the form does not edit follow the server, so saving never reverts them.
     expect(valid(rebased).pipelineId).toBe("new-pipeline");
+    // A pipeline the owner left alone follows the server as well.
+    expect(valid(rebased).pipeline).toStrictEqual(v2.pipeline);
     // Discard is the server's current value as a fresh draft.
     expect(valid(factorySettingsDraft(v2))).toStrictEqual(v2);
   });
@@ -602,5 +626,106 @@ describe("command proposals", () => {
     expect(
       factoryCommandToCheck({ executable: "x".repeat(1025), args: [] }, "setupCommand"),
     ).toBeNull();
+  });
+});
+
+describe("pipeline", () => {
+  const named = (
+    draft: FactorySettingsDraft,
+    id: string,
+    name: string,
+    instructions = "Check it.",
+  ) => updateFactoryReviewer(draft, id, { name, instructions });
+  const errorsOf = (draft: FactorySettingsDraft) => {
+    const result = factorySettingsFromDraft(draft);
+    return result._tag === "Invalid" ? result.errors : {};
+  };
+
+  it("needs code review or at least one reviewer", () => {
+    const draft = factorySettingsDraft(DEFAULTS);
+    const off = { ...draft, pipeline: { ...draft.pipeline, codeReview: false } };
+    expect(errorsOf(off)["pipeline.review"]).toBeDefined();
+    const added = named(addFactoryReviewer(off), "reviewer-1", "Docs");
+    expect(valid(added).pipeline).toStrictEqual({
+      codeReview: false,
+      planApproval: "owner",
+      reviewers: [{ id: "reviewer-1", name: "Docs", instructions: "Check it.", model: null }],
+    });
+    expect(errorsOf(removeFactoryReviewer(added, "reviewer-1"))["pipeline.review"]).toBeDefined();
+  });
+
+  it("refuses a blank, overlong or repeated reviewer name and blank instructions", () => {
+    const two = addFactoryReviewer(addFactoryReviewer(factorySettingsDraft(DEFAULTS)));
+    expect(errorsOf(two)).toEqual({
+      "pipeline.reviewers.reviewer-1.name": "Enter a name.",
+      "pipeline.reviewers.reviewer-1.instructions": "Enter what this reviewer checks.",
+      "pipeline.reviewers.reviewer-2.name": "Enter a name.",
+      "pipeline.reviewers.reviewer-2.instructions": "Enter what this reviewer checks.",
+    });
+    const repeated = named(named(two, "reviewer-1", "Security"), "reviewer-2", " security ");
+    expect(errorsOf(repeated)).toEqual({
+      "pipeline.reviewers.reviewer-2.name": "Another reviewer has this name.",
+    });
+    const long = named(repeated, "reviewer-2", "x".repeat(61), "y".repeat(4001));
+    expect(Object.keys(errorsOf(long))).toEqual([
+      "pipeline.reviewers.reviewer-2.name",
+      "pipeline.reviewers.reviewer-2.instructions",
+    ]);
+    const limit = named(repeated, "reviewer-2", "x".repeat(60), "y".repeat(4000));
+    expect(valid(limit).pipeline.reviewers).toHaveLength(2);
+  });
+
+  it("saves trimmed text that the server's schema decodes unchanged", () => {
+    const draft = updateFactoryReviewer(
+      named(addFactoryReviewer(factorySettingsDraft(DEFAULTS)), "reviewer-1", "  Docs ", " Read. "),
+      "reviewer-1",
+      { model: other },
+    );
+    const settings = valid(draft);
+    expect(settings.pipeline.reviewers).toStrictEqual([
+      { id: "reviewer-1", name: "Docs", instructions: "Read.", model: other },
+    ]);
+    expect(decode(encode(settings))).toStrictEqual(settings);
+  });
+
+  it("gives each added reviewer an id unique in the list, and stops at the maximum", () => {
+    let draft = factorySettingsDraft(POPULATED);
+    for (let count = 1; count < FACTORY_REVIEWERS_MAX; count += 1) {
+      expect(factoryAddReviewerBlocked(draft)).toBeUndefined();
+      draft = addFactoryReviewer(draft);
+    }
+    expect(draft.pipeline.reviewers.map(({ id }) => id)).toEqual([
+      "security",
+      "reviewer-1",
+      "reviewer-2",
+      "reviewer-3",
+      "reviewer-4",
+    ]);
+    expect(factoryAddReviewerBlocked(draft)).toBe(
+      `A pipeline can have up to ${FACTORY_REVIEWERS_MAX} reviewers.`,
+    );
+    expect(addFactoryReviewer(draft)).toBe(draft);
+    const refilled = addFactoryReviewer(removeFactoryReviewer(draft, "reviewer-2"));
+    expect(refilled.pipeline.reviewers.at(-1)?.id).toBe("reviewer-2");
+  });
+
+  it("reorders reviewers, ignores a move past either end, and counts only a net change", () => {
+    const draft = named(addFactoryReviewer(factorySettingsDraft(POPULATED)), "reviewer-1", "Docs");
+    const moved = moveFactoryReviewer(draft, "reviewer-1", -1);
+    expect(valid(moved).pipeline.reviewers.map(({ id }) => id)).toEqual(["reviewer-1", "security"]);
+    expect(moveFactoryReviewer(moved, "reviewer-1", -1)).toBe(moved);
+    expect(moveFactoryReviewer(moved, "security", 1)).toBe(moved);
+    const back = removeFactoryReviewer(moveFactoryReviewer(moved, "reviewer-1", 1), "reviewer-1");
+    expect(factorySettingsDraftChanged(back)).toBe(false);
+  });
+
+  it("keeps an edited pipeline when another client saves", () => {
+    const draft = factorySettingsDraft(POPULATED);
+    const edited = { ...draft, pipeline: { ...draft.pipeline, codeReview: true } };
+    expect(factorySettingsDraftChanged(edited)).toBe(true);
+    const next = decode({ ...encode(POPULATED), pipeline: { reviewers: [] } });
+    const rebased = rebaseFactorySettingsDraft(edited, next);
+    expect(rebased.pipeline).toStrictEqual(edited.pipeline);
+    expect(valid(rebased).pipeline.reviewers.map(({ id }) => id)).toEqual(["security"]);
   });
 });

@@ -28,6 +28,19 @@ use **Factory**:
   default to the author's. The planner plans an item delivered as a parent. Below each model are the
   options that model describes, such as reasoning effort and service tier, and none where it
   describes none. An option is a request: the provider decides what it runs and how it bills.
+- **Pipeline** lists the delivery's stages in run order and lets this project change three of
+  them. **Approve plan** set to **Automatic** starts a parent's tasks as soon as its plan is ready,
+  with no chance to edit, reject or replan it first. **Code review** turns the built-in review off.
+  **Add reviewer** adds up to five reviewers of your own, each with a name, instructions saying what
+  it checks, such as security or test quality, and optionally its own model. Reviewers run one
+  after another after verify, each on a new thread, under the built-in review rules plus their
+  instructions. A blocking review from any of them goes back to the author as a review round, and
+  every reviewer then reviews the fixed commit again, so more reviewers mean more review turns. A
+  reviewer's name is shown in front of its review. A
+  pipeline needs at least one review: the code review or a reviewer of yours. A parent's
+  whole-branch review stays the built-in one. A delivery you
+  [reviewed and started](#review-and-start) runs every reviewer on the reviewer model you reviewed,
+  not on a reviewer's own.
 - **Limits** set how many **Fix rounds** and **Review rounds** a delivery may spend, and the
   **Verify timeout** in minutes. A delivery counts these as verification fixes and review
   follow-ups: repair turns that answer a failed verify or a blocking review.
@@ -61,13 +74,25 @@ with one.
 
 These settings are defaults for future deliveries. A delivery you
 [reviewed and started](#review-and-start) keeps what you reviewed. Any other delivery keeps the round
-limits it started with, and reads the rest as it goes: the verify and setup commands, the timeout and
+limits and pipeline it started with, and reads the rest as it goes: the verify and setup commands, the timeout and
 the role models when each step runs, so a change applies to its next verify or thread, blocking
 severities when a review is judged, and high-risk effort for each applicable turn. A role's thread
 keeps the model and options it launched with.
 
 Factory settings are stored on each environment for its own checkout of the project. Changing
 them needs a live connection with the settings permission.
+
+## Agents asking each other
+
+A delivery's agents can ask one another a question while they work: a reviewer can ask the author
+why something was done, and an author can ask the planner or a reviewer what a task, criterion or
+finding means. Nothing needs setting up. The question appears as a turn on the asked agent's
+thread, where that agent can read but change nothing, and its reply goes back to the one who asked.
+An agent can ask three questions per turn and waits at most ten minutes for each; with no answer it
+carries on. An agent that is busy, or has a turn waiting or queued, cannot be asked, and a question
+to the author ends without an answer when other work arrives for the author, such as pull-request
+feedback or a message from you. Questions are not available in a delivery the project assistant
+handed over.
 
 ## Customize prompts
 
@@ -112,14 +137,15 @@ A delivery's threads never run with broader permissions than those of the agent 
 ## Deliver a parent
 
 Deliver an item as a parent when it is too large for one change. A planner agent splits it into
-tasks, you approve the plan, and Factory delivers each task in turn, all on one branch and one
+tasks, you approve the plan (unless the project's pipeline approves plans automatically), and
+Factory delivers each task in turn, all on one branch and one
 pull request.
 
 On web and desktop, use **Deliver as parent** beside **Deliver** in the item's Factory section or
 the **Start a thread** dialog, or **Deliver work item as parent** in the command palette. It is
 offered where Deliver is, when the environment can plan. Only an item from a Markdown source can
 be a parent, because its tasks become task files in that source. An item from any other source,
-such as a GitHub or Jira issue, is refused as a parent and nothing starts; deliver it as a single
+such as a GitHub, Jira or Sentry issue, is refused as a parent and nothing starts; deliver it as a single
 item instead.
 
 The planner reads the project on the delivery's new branch and worktree without changing it, and
@@ -196,9 +222,10 @@ permissions than the task's agent.
 
 ## Review and start
 
-On desktop and web, the project assistant's **Ideas** list offers **Review** on each idea. It shows
+On desktop, web and mobile, the project assistant's **Ideas** list offers **Review** on each idea. It shows
 what starting would capture and run: the short title, goal, acceptance criteria, restrictions and
 decisions, what changed since the last capture, where it goes, each role's model and options, the
+pipeline (which reviews run, in what order, and whether a plan waits for your approval), the
 limits and the project's prompt overrides. Conversation notes are listed apart, since neither the Work
 item nor the agents receive them. You can edit the title, goal, criteria and restrictions there;
 saving starts nothing, and an edit made after someone else changed the idea is refused rather than
@@ -222,8 +249,7 @@ To go past what a reviewed delivery was allowed, or past a blocked setting you h
 purpose, review the idea again while the delivery is **Stopped** or **Blocked**: **Review and resume**
 hands it the new values and it keeps counting what it used. It stays a single item or a parent, as it
 started. If the idea itself changed, cancel the delivery first. After a reviewed delivery failed or was cancelled, only a new review starts another
-attempt: **Retry** is not offered, and the assistant cannot queue the idea again. On mobile, you can
-follow these deliveries but not start them, and agents cannot authorize one.
+attempt: **Retry** is not offered, and the assistant cannot queue the idea again. Agents cannot authorize one.
 
 ## Hand work over from the project assistant
 
@@ -246,8 +272,8 @@ step waits for you to ask:
 The assistant's **Assignments** list shows where each delivery is and why, with links to its Work
 item, thread and pull request. The assistant can also stop, resume, retry or cancel it with
 `assistant_control`, and answer a live question from Factory's own running agent with
-`assistant_answer`. On mobile, a delivery's item and the Factory list show the same status and slot
-wait, but handing work over happens on desktop and web.
+`assistant_answer`. On mobile, open **Assistant** from the **Foredeck** menu in the threads header
+(iOS) or toolbar (Android) for the same ideas, assignments, controls and review.
 
 ### Slot waits
 
@@ -329,7 +355,7 @@ for the whole delivery; any other delivery counts since its last resume. The tim
 step in order (author, verify, review, repair, record, pull request) with its attempt and outcome,
 the verify receipt or review it produced, and the findings a review raised. **Open thread** opens the
 thread a step ran on. On mobile, the item's screen in Work shows the same next action, timeline and
-controls; start deliveries from web or desktop.
+controls, and **Deliver** is in the item's Factory section and its **Start thread** sheet.
 
 The section also says what each role runs on. **Reviewed** is the value your review holds it to, and
 **Requested** is what its latest turn actually asked for, or what its launch would ask for before it
@@ -439,7 +465,7 @@ connected is named instead, and its deliveries return once it reconnects. Openin
 its item in Work, where you resume or cancel it.
 
 Factory also posts one comment on the Work item each time a delivery becomes blocked or starts
-waiting, so the GitHub issue, Jira issue or task file shows it too. It posts again when a commit
+waiting, so the GitHub issue, Jira issue, Sentry issue or task file shows it too. It posts again when a commit
 is approved, when the pull request opens or a feedback round updates it, and when it is closed
 without merging. Factory sends no notifications.
 

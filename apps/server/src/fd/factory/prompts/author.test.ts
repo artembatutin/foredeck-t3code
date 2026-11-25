@@ -27,5 +27,6 @@ describe("renderAuthorPrompt", () => {
     expect(prompt).toContain(
       "Stop and say so when you need credentials you do not have or a decision only the owner can make.",
     );
+    expect(prompt).toContain("Optional: if you have the `factory_ask` tool, you may ask");
   });
 });

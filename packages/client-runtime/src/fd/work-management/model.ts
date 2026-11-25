@@ -307,6 +307,32 @@ export const defaultWorkWorkspace = (input: {
 }): "root" | "worktree" =>
   !input.sharedCheckouts && input.defaultThreadEnvMode === "worktree" ? "worktree" : "root";
 
+const compactCount = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const counted = (count: number, noun: string) =>
+  `${compactCount.format(count)} ${noun}${count === 1 ? "" : "s"}`;
+
+/**
+ * What Sentry counts for an issue, on one line: `error · 1.2K events · 34 users · checkout in
+ * submit`, with the day it was first seen where `firstSeen` asks. Null for any other item.
+ */
+export const workSentryFactsText = (
+  item: Pick<WorkItemSummary, "sentry">,
+  options: { readonly firstSeen?: boolean } = {},
+): string | null =>
+  item.sentry === undefined
+    ? null
+    : [
+        item.sentry.level,
+        counted(item.sentry.events, "event"),
+        counted(item.sentry.users, "user"),
+        item.sentry.culprit,
+        options.firstSeen === true && item.sentry.firstSeen !== null
+          ? `first seen ${item.sentry.firstSeen.slice(0, 10)}`
+          : null,
+      ]
+        .filter((part) => part !== null && part.length > 0)
+        .join(" · ");
+
 /** The branch name a worktree start uses, mirrored from the server for the dialog's preview. */
 export const workBranchPreview = (
   item: Pick<WorkItemSummary, "kind" | "ref" | "title">,

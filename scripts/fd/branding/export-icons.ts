@@ -63,7 +63,13 @@ await emit(`${mobile}/android-foreground.png`, artwork(glyph(0.63, 46.65)), 432)
 await emit(`${mobile}/android-background.png`, artwork(background), 432);
 await emit(`${mobile}/android-monochrome.png`, artwork(glyph(0.63, 46.65, true)), 432);
 await emit(`${mobile}/android-notification.png`, artwork(glyph(0.95, 46.65, true)), 96);
-await emit(`${mobile}/android-splash.png`, artwork(background + glyph(0.63, 46.65)), 1152);
+// Splash marks sit on the system's flat splash colour, so they carry no tile of their own.
+const inkGlyph = (scale: number, centerY = 50) =>
+  glyph(scale, centerY).replaceAll("url(#brand-stroke)", "#0a0a0b");
+await emit(`${mobile}/splash-dark.png`, artwork(glyph(0.78)), 1024);
+await emit(`${mobile}/splash-light.png`, artwork(inkGlyph(0.78)), 1024);
+await emit(`${mobile}/android-splash-dark.png`, artwork(glyph(0.63, 46.65)), 1152);
+await emit(`${mobile}/android-splash-light.png`, artwork(inkGlyph(0.63, 46.65)), 1152);
 
 for (const name of [
   "favicon-16x16.png",

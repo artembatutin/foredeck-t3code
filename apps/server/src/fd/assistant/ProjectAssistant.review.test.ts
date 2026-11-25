@@ -560,10 +560,20 @@ describe("the owner's review snapshot", () => {
     const fakes = makeFakes();
     return Effect.gen(function* () {
       yield* revise({ ...agreed, conversationNotes: ["Only discuss for now."] });
+      const bound: FactoryReviewedExecution = {
+        ...execution(),
+        pipeline: {
+          codeReview: false,
+          planApproval: "automatic",
+          reviewers: [
+            { id: "security", name: "Security", instructions: "Find leaks.", model: null },
+          ],
+        },
+      };
       fakes.preview = {
-        ...previewOf(execution()),
+        ...previewOf(bound),
         roles: {
-          ...previewOf(execution()).roles,
+          ...previewOf(bound).roles,
           author: {
             selection: { instanceId, model: "author-model" },
             offered: true,
@@ -609,6 +619,12 @@ describe("the owner's review snapshot", () => {
       });
       assert.lengthOf(snapshot.overrides, 7);
       assert.isTrue(snapshot.overrides.every(({ state }) => state === "absent"));
+      // The pipeline shown is the one a start binds, a reviewer by its name alone.
+      assert.deepStrictEqual(snapshot.pipeline, {
+        codeReview: false,
+        planApproval: "automatic",
+        reviewers: ["Security"],
+      });
 
       // An unsupported option of a role in use stands in the way, saying which.
       assert.strictEqual(snapshot.start.mode, "none");
@@ -764,6 +780,13 @@ describe("the owner's review snapshot", () => {
       move: moved((values) => ({ ...values, highRiskEffort: "max" })),
     },
     { name: "the pipeline", move: moved((values) => ({ ...values, pipelineId: "other" })) },
+    {
+      name: "what the pipeline runs",
+      move: moved((values) => ({
+        ...values,
+        pipeline: { codeReview: false, planApproval: "automatic", reviewers: [] },
+      })),
+    },
     {
       name: "the runtime ceiling",
       move: moved((values) => ({ ...values, runtimeCeiling: "auto-accept-edits" })),

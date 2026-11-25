@@ -76,6 +76,7 @@ describe("mobileFleetRows", () => {
       LABELS,
     );
     expect(row).toMatchObject({
+      facts: "To do · Unassigned",
       item: "Format durations",
       nextAction: "Ready for your review",
       status: "PR open",
@@ -120,6 +121,7 @@ describe("mobileFleetRows", () => {
     );
     expect(rows.map((row) => row.key)).toEqual(["env-a:blocked", "env-a:running", "env-a:unknown"]);
     expect(rows[0]).toEqual({
+      facts: "",
       key: "env-a:blocked",
       project: "Foredeck",
       item: "item-blocked",

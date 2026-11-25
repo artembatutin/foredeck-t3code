@@ -526,7 +526,7 @@ defined. Before installing or shipping a fork artifact, resolve these boundaries
 
 | Boundary               | Current behavior and required decision                                                                                                                                                                                                                                                                                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop identity/state | Packaging uses foredeck-t3 display names, but retains `com.t3tools.t3code`, `t3code`/`t3code-dev` schemes and upstream Linux identifiers. Normal state lives under `.t3`; a fork can collide with upstream. Choose coherent app, protocol, keychain, installer, and data identities. `--home-dir` isolates development, not an installed product.                                                                   |
+| Desktop identity/state | Packaging uses Foredeck display names, but retains `com.t3tools.t3code`, `t3code`/`t3code-dev` schemes and upstream Linux identifiers. Normal state lives under `.t3`; a fork can collide with upstream. Choose coherent app, protocol, keychain, installer, and data identities. `--home-dir` isolates development, not an installed product.                                                                      |
 | Desktop updates        | Packaging uses `T3CODE_DESKTOP_UPDATE_REPOSITORY`, then `GITHUB_REPOSITORY`; without either there is no feed. Preview versions also omit feeds. Inspect `app-update.yml`; development disables updates. `--publish never` prevents an upload, not identity collisions or a configured updater.                                                                                                                      |
 | CLI/services/SSH       | `t3` and `@t3code/t3-*` are upstream package names. `packages/shared/src/cliRelease.ts` discovers upstream GitHub releases; `T3CODE_RELEASE_BASE_URL` overrides asset downloads but does not replace release discovery. Service and SSH provisioning/update paths need a coordinated fork release design.                                                                                                           |
 | Mobile identity/OTA    | `app.config.ts` uses upstream bundle IDs, URL schemes, Clerk relying party, owner and EAS project; `eas.json` includes store submission IDs/channels. OTA is enabled against upstream by default. Use `T3CODE_MOBILE_UPDATES_ENABLED=0` for local experiments, and do not distribute until app IDs, EAS project, signing, push, and channels are ours. Personal Team overrides alone do not replace all identities. |
@@ -539,15 +539,28 @@ domains, speculative product features, or empty customization packages are neede
 this foundation. The next product decision is which foredeck-t3 behavior to add and
 which clients it must support; it does not block source development.
 
+## Everyday desktop install
+
+`zsh scripts/fd/install-desktop.sh` builds this checkout, ad-hoc signs it and installs it as the
+one `/Applications/Foredeck.app` (bundle `com.t3tools.t3code`, live home `~/.t3`). Pass a built
+`foredeck-t3-*.zip` to install it without rebuilding. It refuses while any installed copy with that bundle id runs, whatever its name, and when that
+path holds another app. It moves the previous app, and every other `/Applications` copy with the same
+bundle id, to the Trash: a second copy would compete for `t3code://` links. It also makes Launch
+Services forget the trashed copies and build stages, whose leftover records can leave the Dock tile
+without an icon. Only the newest
+`release/desktop-*` build is kept. Copying into `/Applications` needs a process outside the agent
+sandbox.
+
 ## Local development build
 
 A local development build is a macOS build of this checkout installed as
-`/Applications/Foredeck.app`: product and executable name Foredeck, bundle `com.foredeck.ux.preview`,
+`/Applications/Foredeck Preview.app`: product and executable name Foredeck Preview, bundle `com.foredeck.ux.preview`,
 URL scheme `foredeck-ux-preview`, a browser profile under its home and no update feed. Its version is
 `<server version>-dev.<UTC date>.<run>`; About shows it and the full source commit. It runs only on
 the T3 home baked into its build: opened from Finder it needs no wrapper, and it refuses to start
-when `T3CODE_HOME` names another home or a development server is set. Builds from before it was named
-Foredeck carry `-uxpreview.` versions and keep the same home guard. Assistant preview (`-preview.`)
+when `T3CODE_HOME` names another home or a development server is set. Builds from before it took the
+`-dev.` version carry `-uxpreview.` versions and keep the same home guard; one installed as
+`/Applications/Foredeck.app` predates the everyday app taking that name and is safe to delete. Assistant preview (`-preview.`)
 builds, `/Applications/Foredeck Assistant Preview.app` and its `~/.foredeck-assistant-preview` home
 are left as they are.
 
@@ -576,9 +589,9 @@ always compiles the checkout (an inherited `T3CODE_DESKTOP_SKIP_BUILD` or
 credentials: the web client bakes no backend origin even when `.env` or `.env.local` names one. It
 records the version, commit, home and archive hash in `ux-preview-build/<version>/manifest.json`;
 use `--run 2` for another build that day and `--arch x64` on Intel. `install` checks the archive
-hash and the extracted app against that record before copying it to `/Applications/Foredeck.app`,
+hash and the extracted app against that record before copying it to `/Applications/Foredeck Preview.app`,
 and replaces only an app at that path with this build's bundle id; another app there, such as the
-everyday foredeck-t3, is refused and left in place. `check` compares the installed app's bundle,
+everyday Foredeck, is refused and left in place. `check` compares the installed app's bundle,
 name, version, commit, home, URL scheme and update feed with the record.
 `launch` refuses an inherited `T3CODE_HOME` naming another home before reading or starting
 anything, clears `VITE_*` origins, `T3CODE_DEV_AUTH_TOKEN` and `ELECTRON_RUN_AS_NODE`, then starts

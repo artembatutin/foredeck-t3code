@@ -20,6 +20,7 @@ import {
   workUndoMessage,
   type WorkWriteOutcome,
   workWriteOutcome,
+  workSentryFactsText,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -59,7 +60,7 @@ import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { LinkThreadDialog } from "./LinkThreadDialog";
-import { STATUS_LABELS, WorkStatusBadge } from "./shared";
+import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusBadge } from "./shared";
 import {
   type StartWorkThreadAction,
   StartWorkThreadDialog,
@@ -334,6 +335,7 @@ function LoadedWorkItem({
     openThread(link.threadId);
   };
 
+  const sentryFacts = workSentryFactsText(item, { firstSeen: true });
   const backToTodo = () => changeStatus({ status: "todo" }, () => `${item.key} is back to To do`);
 
   const markDone = () => changeStatus({ status: "done" }, () => `${item.key} marked done`);
@@ -345,6 +347,7 @@ function LoadedWorkItem({
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-muted-foreground text-xs">{item.key}</p>
+            {sentryFacts ? <p className="text-muted-foreground text-xs">{sentryFacts}</p> : null}
             {titleDraft !== null ? (
               <>
                 <Input
@@ -506,7 +509,7 @@ function LoadedWorkItem({
               render={<a href={item.url} target="_blank" rel="noreferrer" />}
             >
               <ExternalLinkIcon />
-              Open in {item.kind === "github" ? "GitHub" : "Jira"}
+              Open in {SOURCE_KIND_LABELS[item.kind]}
             </Button>
           ) : null}
         </div>
@@ -752,7 +755,7 @@ function LoadedWorkItem({
                 </Button>
                 <span className="text-muted-foreground text-xs">
                   Comments are added only
-                  {item.url ? `; edit them in ${item.kind === "github" ? "GitHub" : "Jira"}` : ""}.
+                  {item.url ? `; edit them in ${SOURCE_KIND_LABELS[item.kind]}` : ""}.
                 </span>
               </div>
             </div>

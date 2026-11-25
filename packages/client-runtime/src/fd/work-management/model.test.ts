@@ -20,6 +20,7 @@ import {
   workItemLinkTarget,
   workItemOwningProject,
   workItemReferenceText,
+  workSentryFactsText,
   writeWorkListPreferences,
 } from "./model.ts";
 import { workViewStatuses } from "./paging.ts";
@@ -268,6 +269,23 @@ describe("helpers", () => {
         title: "Fix it!",
       }),
     ).toBe("work/gh-12-fix-it");
+  });
+
+  it("writes a Sentry issue's counts on one line and nothing for other items", () => {
+    const sentry = {
+      culprit: "checkout in submit",
+      level: "error",
+      events: 1234,
+      users: 1,
+      firstSeen: "2026-10-01T08:00:00.000Z",
+    };
+    expect(workSentryFactsText({ sentry })).toBe(
+      "error · 1.2K events · 1 user · checkout in submit",
+    );
+    expect(workSentryFactsText({ sentry: { ...sentry, culprit: null } }, { firstSeen: true })).toBe(
+      "error · 1.2K events · 1 user · first seen 2026-10-01",
+    );
+    expect(workSentryFactsText({})).toBeNull();
   });
 
   it("round-trips list preferences and falls back on anything else", () => {

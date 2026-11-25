@@ -26,6 +26,10 @@
     "./fd/factory": {
       "types": "./src/fd/factory/index.ts",
       "import": "./src/fd/factory/index.ts"
+    },
+    "./fd/saved-prompts": {
+      "types": "./src/fd/saved-prompts/index.ts",
+      "import": "./src/fd/saved-prompts/index.ts"
     }
   },
   "scripts": {

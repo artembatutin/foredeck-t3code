@@ -54,7 +54,8 @@ function WorkLogLine({ icon, label, trailing, wrapLabel }: RowContent) {
   return (
     <div
       className={cn(
-        "flex min-h-6 min-w-0 gap-1.5 text-sm leading-relaxed select-none [&_*]:select-none",
+        // Tool activity sits a step below the agent's own text so answers stand out in long runs.
+        "flex min-h-6 min-w-0 gap-1.5 text-xs leading-5 select-none [&_*]:select-none",
         wrapLabel ? "items-start" : "items-center",
       )}
     >
@@ -81,7 +82,7 @@ function WorkLogLine({ icon, label, trailing, wrapLabel }: RowContent) {
 }
 
 const interactionClassName =
-  "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70";
+  "cursor-pointer [&:hover_.text-secondary-label]:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70";
 
 function useRowClassName(interactive: boolean) {
   const grouped = use(GroupedRows);

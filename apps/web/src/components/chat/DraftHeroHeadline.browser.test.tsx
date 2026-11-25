@@ -85,9 +85,9 @@ it("the new-thread project picker follows the manual sidebar project order", asy
         .elements()
         .map((option) => option.textContent),
     ).toEqual([
-      expect.stringMatching(/render$/),
-      expect.stringMatching(/beta$/),
-      expect.stringMatching(/alpha$/),
+      expect.stringMatching(/^render/),
+      expect.stringMatching(/^beta/),
+      expect.stringMatching(/^alpha/),
       "Add project",
     ]);
   });

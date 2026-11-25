@@ -56,12 +56,12 @@ Terms whose meaning matters across T3 Code. Architecture and lifecycle constrain
 
 ## Work
 
-| Term        | Meaning                                                                                                                       |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Work source | A configured place Work items come from in one project: a Markdown task folder, a GitHub repository or a Jira project.        |
-| Work item   | One task, issue or ticket from a Work source, identified by its source and the source's own key.                              |
-| Work link   | A Work-owned association between a Work item and a thread, with a snapshot of the item at link time and the last run outcome. |
-| Revision    | An item's opaque version token. Title and body writes carry the revision they were based on and fail as stale otherwise.      |
+| Term        | Meaning                                                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Work source | A configured place Work items come from in one project: a Markdown task folder, a GitHub repository, a Jira project or Sentry issues. |
+| Work item   | One task, issue or ticket from a Work source, identified by its source and the source's own key.                                      |
+| Work link   | A Work-owned association between a Work item and a thread, with a snapshot of the item at link time and the last run outcome.         |
+| Revision    | An item's opaque version token. Title and body writes carry the revision they were based on and fail as stale otherwise.              |
 
 ## Factory
 

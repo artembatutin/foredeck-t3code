@@ -1,4 +1,4 @@
-import { FOREDECK_ANCHOR_SVG } from "@t3tools/shared/fd/branding";
+import { FOREDECK_ANCHOR_SVG, FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import type { ColorValue } from "react-native";
 import { SvgXml } from "react-native-svg";
 import { withUniwind } from "uniwind";
@@ -12,7 +12,7 @@ export function ForedeckAnchor(props: {
 }) {
   return (
     <ThemedAnchor
-      accessibilityLabel="foredeck-t3"
+      accessibilityLabel={FOREDECK_PRODUCT_NAME}
       xml={FOREDECK_ANCHOR_SVG}
       height={props.height}
       width={props.height}

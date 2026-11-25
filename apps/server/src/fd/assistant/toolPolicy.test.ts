@@ -1,5 +1,7 @@
 import { assert, it } from "@effect/vitest";
+import { ProjectId, ThreadId } from "@t3tools/contracts";
 import { assistantInstructionsForThread } from "./index.ts";
+import { assistantProject, assistantProjectRefusal, managesAssignment } from "./projectScope.ts";
 import { AssistantToolkit } from "./tools.ts";
 import { assistantToolRefusal } from "./toolPolicy.ts";
 
@@ -37,6 +39,7 @@ it("routes manager worker mutations through the queue without restricting ordina
       "t3_environment_link",
       "watch_pull_request",
       "work_start_thread",
+      "factory_ask",
       // A tool nobody classified yet is refused rather than reached by falling through.
       "some_tool_published_later",
     ].map((tool) => ({ tool })),
@@ -84,4 +87,27 @@ it("refuses a whole batch when any of its calls is refused", () => {
   assert.isDefined(
     assistantToolRefusal("fd-assistant-owner", [read, { tool: "t3_thread_send" }, read]),
   );
+});
+
+it("keeps a project's assistant in its own project and leaves the earlier assistant unscoped", () => {
+  const alpha = ProjectId.make("alpha");
+  const beta = ProjectId.make("beta");
+  const own = { id: ThreadId.make("fd-assistant-project-alpha"), projectId: alpha };
+  const everyProject = { id: ThreadId.make("fd-assistant-owner"), projectId: alpha };
+  assert.equal(assistantProject(own), alpha);
+  assert.isUndefined(assistantProjectRefusal(own, alpha));
+  assert.include(assistantProjectRefusal(own, beta) ?? "", "only in project alpha");
+  assert.isUndefined(assistantProject(everyProject));
+  assert.isUndefined(assistantProjectRefusal(everyProject, beta));
+
+  // What the earlier assistant queued in a project passes to that project's assistant.
+  const queued = { managerThreadId: everyProject.id, projectId: alpha };
+  assert.isTrue(managesAssignment(everyProject.id, queued));
+  assert.isTrue(managesAssignment(own.id, queued));
+  assert.isFalse(managesAssignment(ThreadId.make("fd-assistant-project-beta"), queued));
+
+  const scoped = assistantInstructionsForThread(own.id) ?? "";
+  assert.include(scoped, "assistant for one project");
+  assert.notInclude(scoped, "t3_project_list");
+  assert.include(assistantInstructionsForThread(everyProject.id) ?? "", "t3_project_list");
 });

@@ -1,9 +1,31 @@
 import { assert, describe, it } from "@effect/vitest";
 import { ProviderInstanceId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import { makeClaudeQueryOptions } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { buildCodexTurnStartParams } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { assistantInstructionsForThread } from "./index.ts";
 
 describe("assistant conversation isolation", () => {
+  it("gives a Claude assistant conversation its role, and only with its tools", () => {
+    const options = (threadId: string, mcp: boolean) => {
+      const assistantInstructions = assistantInstructionsForThread(threadId);
+      return makeClaudeQueryOptions({
+        modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "configured" },
+        nativeThreadId: "native-session",
+        resume: false,
+        cwd: null,
+        ...(mcp ? { mcpServers: {} } : {}),
+        ...(assistantInstructions === undefined ? {} : { assistantInstructions }),
+      }).systemPrompt;
+    };
+    const appended = (threadId: string, mcp: boolean) => {
+      const prompt = options(threadId, mcp);
+      return typeof prompt === "object" && "append" in prompt ? (prompt.append ?? "") : "";
+    };
+    assert.include(appended("fd-assistant-project-alpha", true), "assistant for one project");
+    assert.notInclude(appended("fd-assistant-project-alpha", false), "assistant for one project");
+    assert.notInclude(appended("ordinary-project", true), "Foredeck assistant");
+  });
   it.effect.each(["apiKey", undefined])(
     "rejects %s authentication before constructing an assistant turn",
     (accountType) =>

@@ -1,4 +1,5 @@
 import { CheckoutCoordination, CheckoutPolicy } from "../fd/multirepo/index.ts";
+import { PullRequestLines, withPullRequestLines } from "../fd/pull-request-lines/index.ts";
 import * as Arr from "effect/Array";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
@@ -709,6 +710,7 @@ export const make = Effect.gen(function* () {
   const gitCore = yield* GitVcsDriver.GitVcsDriver;
   const sourceControlProviders = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
   const textGeneration = yield* TextGeneration.TextGeneration;
+  const pullRequestLines = yield* PullRequestLines;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const projectSetupScriptRunner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   const random = yield* SecureRandom.SecureRandom;
@@ -2483,7 +2485,13 @@ export const make = Effect.gen(function* () {
             });
           });
     const title = overrides.prTitle ?? generated.title;
-    const body = overrides.prBody ?? generated.body;
+    // A given body is published as given; a generated one takes the lines features ask for.
+    const body =
+      overrides.prBody ??
+      withPullRequestLines(
+        generated.body,
+        threadId === undefined ? [] : yield* pullRequestLines(threadId),
+      );
 
     const bodyFile = path.join(
       tempDir,

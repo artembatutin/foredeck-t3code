@@ -14,9 +14,10 @@ import {
   type FactoryDeliverInput,
   factoryDeliverable,
   factoryErrorText,
+  factoryParentDeliverable,
   factoryStartRequest,
   recordStarted,
-} from "./deliver";
+} from "./deliver.ts";
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
@@ -123,6 +124,53 @@ describe("factoryDeliverable", () => {
   });
 });
 
+describe("Deliver as parent", () => {
+  const planned = (overrides: Partial<FactoryDeliverInput> = {}) =>
+    input({ planning: true, ...overrides });
+
+  it("is offered where Deliver is and the destination plans", () => {
+    expect(factoryParentDeliverable(planned())).toBe(true);
+    expect(
+      factoryParentDeliverable(planned({ deliveries: [delivery("d1", { status: "done" })] })),
+    ).toBe(true);
+  });
+
+  it("is not offered without planning, where Deliver alone still is", () => {
+    // A server from before planning, and a caller that does not say.
+    for (const destination of [planned({ planning: false }), input()]) {
+      expect(factoryParentDeliverable(destination)).toBe(false);
+      expect(factoryDeliverable(destination)).toBe(true);
+    }
+  });
+
+  it.each<[string, Partial<FactoryDeliverInput>]>([
+    ["without Factory", { supported: false }],
+    ["without a live connection", { connected: false }],
+    ["without the start grant", { startPermitted: false }],
+    ["before the deliveries load", { deliveries: null }],
+    ["while the item has an open delivery", { deliveries: [delivery("d1")] }],
+    [
+      "while a start just returned a delivery",
+      { started: [{ environmentId: envA, delivery: delivery("d1") }] },
+    ],
+  ])("is not offered %s", (_name, overrides) => {
+    expect(factoryParentDeliverable(planned(overrides))).toBe(false);
+  });
+
+  it("starts the item as a parent, and a single start names no kind", () => {
+    const target = { environmentId: envA, projectId, itemRef };
+    expect(factoryStartRequest(target, "parent")).toEqual({
+      environmentId: envA,
+      input: { itemRef, kind: "parent" },
+    });
+    expect(factoryStartRequest(target)).toEqual({ environmentId: envA, input: { itemRef } });
+    expect(factoryStartRequest(target, "single")).toEqual({
+      environmentId: envA,
+      input: { itemRef },
+    });
+  });
+});
+
 describe("recordStarted", () => {
   it("keeps one start per item and environment, the latest", () => {
     const first = delivery("d1", { status: "queued" });
@@ -171,6 +219,16 @@ describe("factoryErrorText", () => {
     expect(factoryErrorText(failure("refused", refused))).toBe(refused);
   });
 
+  it("shows the refusal to plan a parent outside a Markdown source as the server wrote it", () => {
+    const notMarkdown = decodeFactoryError({
+      _tag: "FactoryError",
+      reason: "unsupported_source",
+      message:
+        "Factory plans a parent item only from a Markdown Work source, which can hold its child items. Deliver it as a single item instead.",
+    });
+    expect(factoryErrorText(Cause.fail(notMarkdown))).toBe(notMarkdown.message);
+  });
+
   it("shows the message of a reason this build does not know", () => {
     const error = decodeFactoryError({
       _tag: "FactoryError",
@@ -185,6 +243,10 @@ describe("factoryErrorText", () => {
     const fallback = "Factory could not complete the request. Try again.";
     expect(factoryErrorText(failure("unavailable", "  "))).toBe(fallback);
     expect(factoryErrorText(Cause.die("boom"))).toBe(fallback);
+    expect(factoryErrorText(Cause.fail({ reason: "refused" }))).toBe(fallback);
+    expect(factoryErrorText(Cause.die(new Error("The connection closed.")))).toBe(
+      "The connection closed.",
+    );
     expect(factoryErrorText(Cause.fail(new Error("The connection closed.")))).toBe(
       "The connection closed.",
     );

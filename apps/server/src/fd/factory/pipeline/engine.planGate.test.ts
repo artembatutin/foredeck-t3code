@@ -1,5 +1,10 @@
 import { RunId, ThreadId } from "@t3tools/contracts";
-import { FactoryTaskId, type FactoryPlanTask } from "@t3tools/contracts/fd/factory";
+import {
+  FactoryTaskId,
+  type FactoryPipelineSettings,
+  type FactoryPlanTask,
+  type FactoryReviewedExecution,
+} from "@t3tools/contracts/fd/factory";
 import { describe, expect, it } from "vite-plus/test";
 
 import { advance } from "./engine.ts";
@@ -279,5 +284,102 @@ describe("an owner's replan", () => {
     const step = advance(delivery, replanned("Split it."));
     expect(step.delivery).toBe(delivery);
     expect(step.effects).toEqual([]);
+  });
+});
+
+describe("automatic plan approval", () => {
+  const automatic = fold(
+    queuedDeliveryState({
+      kind: "parent",
+      branch: "fd/item-7",
+      baseRef: "main",
+      pipeline: { codeReview: true, planApproval: "automatic", reviewers: [] },
+    }),
+    { type: "start" },
+    {
+      type: "thread.launched",
+      effectId: 1,
+      threadId: planner,
+      runId: planRun,
+      worktreePath: "/worktrees/item-7",
+      baseline: "a".repeat(40),
+    },
+  );
+  const resumeCheck = { deletedThreads: [], unrecordedAuthorRunEnded: false, worktree: null };
+
+  it("approves a plan with tasks as its run completes, as the owner's approval would", () => {
+    const step = advance(
+      fold(automatic, submitted(1, planRun, accepted(firstTasks, "Ask about headers."))),
+      finished(planRun),
+    );
+    expect(step.effects).toEqual([{ id: 2, type: "create_children" }]);
+    expect(step.delivery).toMatchObject({
+      status: "running",
+      stage: "approve_plan",
+      planApproved: true,
+      plan: { tasks: firstTasks },
+    });
+    const owners = advance(waiting, { type: "plan.approved" });
+    expect(step).toEqual({
+      ...owners,
+      delivery: { ...owners.delivery, pipeline: automatic.pipeline },
+    });
+  });
+
+  const reviewedWith = (pipeline?: FactoryPipelineSettings) =>
+    ({
+      receiptId: "receipt-1",
+      reviewVersion: 1,
+      ...(pipeline ? { pipeline } : {}),
+    }) as FactoryReviewedExecution;
+  const owner = { codeReview: true, planApproval: "owner", reviewers: [] } as const;
+
+  it.each([
+    { name: "a review that kept the owner's approval", own: automatic.pipeline, bound: owner },
+    { name: "a review stored before pipelines", own: automatic.pipeline, bound: undefined },
+    { name: "a review that approves automatically", own: owner, bound: automatic.pipeline },
+  ])("follows $name over the pipeline the delivery was created with", ({ own, bound }) => {
+    const step = advance(
+      fold(
+        { ...automatic, pipeline: own, reviewedExecution: reviewedWith(bound) },
+        submitted(1, planRun, accepted(firstTasks)),
+      ),
+      finished(planRun),
+    );
+    const approves = bound?.planApproval === "automatic";
+    expect(step.effects.some((effect) => effect.type === "create_children")).toBe(approves);
+    expect(step.delivery).toMatchObject({ stage: "approve_plan", planApproved: approves });
+  });
+
+  it("still blocks an empty plan", () => {
+    const empty = fold(
+      automatic,
+      submitted(1, planRun, accepted([], "Nothing.")),
+      finished(planRun),
+    );
+    expect(empty).toMatchObject({ status: "blocked", planApproved: false });
+    expect(empty.block).toEqual({ reason: "plan_empty", note: "Nothing." });
+  });
+
+  it("stops before approving when stopping, and approves on resume", () => {
+    const stopped = fold(
+      automatic,
+      { type: "stop" },
+      submitted(1, planRun, accepted(firstTasks)),
+      finished(planRun),
+    );
+    expect(stopped).toMatchObject({
+      status: "stopped",
+      checkpoint: "approve_plan",
+      planApproved: false,
+    });
+    const resumed = advance(stopped, { type: "resume", check: resumeCheck });
+    expect(resumed.effects).toEqual([{ id: 2, type: "create_children" }]);
+    expect(resumed.delivery).toMatchObject({ status: "running", planApproved: true });
+  });
+
+  it("leaves a delivery stored without a pipeline waiting for its owner", () => {
+    expect(waiting.pipeline).toBeUndefined();
+    expect(waiting).toMatchObject({ status: "waiting", planApproved: false });
   });
 });

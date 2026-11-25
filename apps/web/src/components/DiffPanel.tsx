@@ -29,6 +29,7 @@ import {
   FolderTreeIcon,
   PilcrowIcon,
   Rows3Icon,
+  SlidersHorizontalIcon,
   TextWrapIcon,
   ChevronRightIcon,
   ChevronsDownUpIcon,
@@ -100,6 +101,7 @@ import {
 } from "./ui/combobox";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -1293,70 +1295,55 @@ export default function DiffPanel({
             <Columns2Icon className="size-3.5" />
           </Toggle>
         </ToggleGroup>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Toggle
-                aria-label={wordWrap ? "Disable diff line wrapping" : "Enable diff line wrapping"}
-                variant="ghost"
-                size="sm"
-                pressed={wordWrap}
-                onPressedChange={(pressed) => {
-                  setWordWrapOverride(Boolean(pressed));
-                }}
-              />
-            }
-          >
-            <TextWrapIcon className="size-3.5" />
-          </TooltipTrigger>
-          <TooltipPopup side="top">
-            {wordWrap ? "Disable line wrapping" : "Enable line wrapping"}
-          </TooltipPopup>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Toggle
-                aria-label={
-                  diffIgnoreWhitespace ? "Show whitespace changes" : "Hide whitespace changes"
-                }
-                variant="ghost"
-                size="sm"
-                pressed={diffIgnoreWhitespace}
-                onPressedChange={(pressed) => {
-                  useDiffPanelSessionStore.getState().setIgnoreWhitespace(Boolean(pressed));
-                }}
-              />
-            }
-          >
-            <PilcrowIcon className="size-3.5" />
-          </TooltipTrigger>
-          <TooltipPopup side="top">
-            {diffIgnoreWhitespace ? "Show whitespace changes" : "Hide whitespace changes"}
-          </TooltipPopup>
-        </Tooltip>
-        {testFileCount > 0 && (
+        {/* Set-and-forget preferences live in one menu so the header keeps only frequent actions. */}
+        <DropdownMenu>
           <Tooltip>
             <TooltipTrigger
               render={
-                <Toggle
-                  aria-label="Hide test files"
-                  variant="ghost"
-                  size="sm"
-                  pressed={hideTestFiles}
-                  onPressedChange={(pressed) => setHideTestFiles(Boolean(pressed))}
+                <DropdownMenuTrigger
+                  render={<Button type="button" size="icon-sm" variant="ghost" />}
+                  aria-label="Diff view options"
                 />
               }
             >
-              <FlaskConicalOffIcon className="size-3.5" />
+              <SlidersHorizontalIcon className="size-3.5" />
             </TooltipTrigger>
-            <TooltipPopup side="top">
-              {hideTestFiles
-                ? `Show ${testFileCount} hidden test ${testFileCount === 1 ? "file" : "files"}`
-                : "Hide test files"}
-            </TooltipPopup>
+            <TooltipPopup side="top">View options</TooltipPopup>
           </Tooltip>
-        )}
+          <DropdownMenuContent align="end" className="min-w-52">
+            <DropdownMenuCheckboxItem
+              checked={wordWrap}
+              onCheckedChange={(checked) => setWordWrapOverride(Boolean(checked))}
+            >
+              <span className="flex items-center gap-2">
+                <TextWrapIcon className="size-3.5 text-muted-foreground" />
+                Wrap lines
+              </span>
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={diffIgnoreWhitespace}
+              onCheckedChange={(checked) =>
+                useDiffPanelSessionStore.getState().setIgnoreWhitespace(Boolean(checked))
+              }
+            >
+              <span className="flex items-center gap-2">
+                <PilcrowIcon className="size-3.5 text-muted-foreground" />
+                Hide whitespace changes
+              </span>
+            </DropdownMenuCheckboxItem>
+            {testFileCount > 0 ? (
+              <DropdownMenuCheckboxItem
+                checked={hideTestFiles}
+                onCheckedChange={(checked) => setHideTestFiles(Boolean(checked))}
+              >
+                <span className="flex items-center gap-2">
+                  <FlaskConicalOffIcon className="size-3.5 text-muted-foreground" />
+                  {hideTestFiles ? `Hide test files (${testFileCount} hidden)` : "Hide test files"}
+                </span>
+              </DropdownMenuCheckboxItem>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
         {diffFileKeys.length > 0 && (
           <Tooltip>
             <TooltipTrigger

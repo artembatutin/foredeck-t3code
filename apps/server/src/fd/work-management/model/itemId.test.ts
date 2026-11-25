@@ -15,8 +15,9 @@ describe("canonicalItemId", () => {
     }
   });
 
-  it("upper-cases Jira keys and leaves Markdown ids alone", () => {
+  it("upper-cases Jira keys and Sentry short IDs and leaves Markdown ids alone", () => {
     assert.strictEqual(canonicalItemId("jira", id("proj-12")), "PROJ-12");
+    assert.strictEqual(canonicalItemId("sentry", id("web-1a2")), "WEB-1A2");
     assert.strictEqual(canonicalItemId("markdown", id("fd-abc123")), "fd-abc123");
   });
 });

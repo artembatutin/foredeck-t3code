@@ -127,6 +127,11 @@ const item = {
 interface World {
   readonly launches: Array<ThreadLaunch.ThreadLaunchInput>;
   readonly sends: Array<ThreadManagement.ThreadManagementSendInput>;
+  readonly dispatches: Array<
+    Parameters<ThreadManagement.ThreadManagementServiceShape["dispatch"]>[0]
+  >;
+  /** The author thread's interaction mode. */
+  authorMode: "default" | "plan";
   readonly runs: Map<RunId, OrchestrationV2RunStatus>;
   /** An author seeded by the test rather than launched through this fake. */
   existingAuthor: boolean;
@@ -192,6 +197,13 @@ const fakes = (world: World) =>
             message: { attachments: [] },
           } as unknown as ThreadManagement.ThreadManagementSendResult);
         }),
+      dispatch: (command) =>
+        Effect.sync(() => {
+          world.dispatches.push(command);
+          return {} as Effect.Success<
+            ReturnType<ThreadManagement.ThreadManagementServiceShape["dispatch"]>
+          >;
+        }),
       getThreadEventSequence: () => Effect.succeed(0),
       streamStoredEventsFrom: () =>
         Stream.unwrap(
@@ -220,6 +232,7 @@ const fakes = (world: World) =>
               worktreePath: world.worktreePath,
               deletedAt: null,
               modelSelection: authorModel,
+              interactionMode: world.authorMode,
               activeProviderThreadId: world.activeProviderThreadId,
             },
             runs,
@@ -298,6 +311,8 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) =>
     const world: World = {
       launches: [],
       sends: [],
+      dispatches: [],
+      authorMode: "default",
       runs: new Map([
         [firstRun, "running"],
         [fixRun, "running"],
@@ -783,6 +798,8 @@ describe("FactoryThreadEffects fix-commit turns", () => {
       Effect.gen(function* () {
         const { worktree, main } = yield* makeProject(world);
         world.existingAuthor = true;
+        // As a question cut off by a restart would have left it.
+        world.authorMode = "plan";
         // Awaiting the settle check (effect 2) after the author's first run.
         yield* insert(
           fold(
@@ -819,6 +836,14 @@ describe("FactoryThreadEffects fix-commit turns", () => {
         assert.strictEqual(send?.mode, "queue");
         for (const problem of problems) assert.include(send?.text ?? "", `- ${problem}`);
         assert.include(send?.text ?? "", `commits after ${main}`);
+        assert.deepStrictEqual(
+          world.dispatches.map((command) =>
+            command.type === "thread.interaction-mode.set"
+              ? [command.threadId, command.interactionMode]
+              : command.type,
+          ),
+          [[author, "default"]],
+        );
         const state = yield* stored;
         assert.strictEqual(state.fixCommitTurns, 1);
         assert.deepStrictEqual(state.awaiting, { type: "run", threadId: author, runId: fixRun });
@@ -876,6 +901,43 @@ describe("FactoryThreadEffects runs that ended before their result was stored", 
         yield* drain;
         assert.deepStrictEqual(yield* rawRow, before);
         assert.deepStrictEqual(yield* attempts, attemptsBefore);
+      }),
+    ),
+  );
+
+  it.effect("launches a project reviewer's pass with its prompt, title and model", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const { worktree } = yield* makeProject(world);
+        yield* commit(worktree, "feat(server): add the export button");
+        world.worktreePath = worktree;
+        world.runs.set(firstRun, "completed");
+        yield* useSettings({ author: authorModel, verify: passingVerify });
+        const security = {
+          id: "security",
+          name: "Security",
+          instructions: "Check every new endpoint for auth.",
+          model: projectModel,
+        };
+        yield* insert(
+          queuedDeliveryState({
+            branch,
+            baseRef: "main",
+            pipeline: { codeReview: false, planApproval: "owner", reviewers: [security] },
+          }),
+        );
+
+        yield* step({ type: "start" });
+        yield* drain;
+
+        const launch = world.launches[1];
+        assert.strictEqual(launch?.title, "Security review fd-aaaaaa: Add the export button");
+        assert.deepStrictEqual(launch?.modelSelection, projectModel);
+        assert.strictEqual(launch?.interactionMode, "plan");
+        const text = launch?.initialMessage?.text ?? "";
+        assert.include(text, 'project reviewer "Security"');
+        assert.include(text, security.instructions);
+        assert.include(text, "factory_submit_review");
       }),
     ),
   );
@@ -1158,6 +1220,22 @@ describe("what each role of a delivery runs on", () => {
           { role: "author", selection: authorModel, binding: "read_now" },
           { role: "reviewer", selection: projectModel, binding: "read_now" },
         ]);
+
+        // With the code review off, the first pass is a project reviewer, on its own model.
+        const security = {
+          id: "security",
+          name: "Security",
+          instructions: "Check every new endpoint for auth.",
+          model: reported,
+        };
+        yield* Effect.flatMap(FactoryDeliveryStore.FactoryDeliveryStore, (store) =>
+          store.update(deliveryId, {
+            ...queued,
+            threads: { author },
+            pipeline: { codeReview: false, planApproval: "owner", reviewers: [security] },
+          }),
+        );
+        assert.deepStrictEqual(roleOf(yield* execution, "reviewer")?.selection, reported);
       }),
     ),
   );

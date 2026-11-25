@@ -44,6 +44,13 @@ const jira = source(3, {
   projectKey: "PROJ",
   email: "me@acme.test",
 });
+const sentry = source(5, {
+  kind: "sentry",
+  baseUrl: "https://sentry.io",
+  organization: "acme",
+  projects: ["web", "mobile-app"],
+  query: "is:unresolved",
+});
 
 describe("parseWorkItemReference", () => {
   it("reads every spelling an agent uses", () => {
@@ -64,12 +71,16 @@ describe("parseWorkItemReference", () => {
       itemId: "PROJ-4",
       host: "acme.atlassian.net",
     });
+    expect(parseWorkItemReference("mobile-app-1a2")).toEqual({
+      type: "sentry",
+      itemId: "MOBILE-APP-1A2",
+    });
     expect(parseWorkItemReference("fix the bug")).toBeUndefined();
   });
 });
 
 describe("resolveWorkTarget", () => {
-  const sources = [markdown, github, jira];
+  const sources = [markdown, github, jira, sentry];
 
   it("finds the one source that can hold the item", () => {
     for (const [text, sourceId] of [
@@ -77,6 +88,9 @@ describe("resolveWorkTarget", () => {
       ["#5", id(2)],
       ["https://github.com/acme/app/issues/5", id(2)],
       ["PROJ-1", id(3)],
+      ["MOBILE-APP-1A2", id(5)],
+      // A Sentry short ID of digits alone has a Jira key's shape.
+      ["web-12", id(5)],
     ] as const) {
       const resolved = resolveWorkTarget({ reference: parseWorkItemReference(text)!, sources });
       expect(resolved.ok && resolved.ref.sourceId, text).toBe(sourceId);

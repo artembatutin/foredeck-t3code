@@ -1,15 +1,14 @@
 import { parseWorkItemRouteRef } from "@t3tools/client-runtime/fd/work-management";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useRef, useState } from "react";
-import { View } from "react-native";
 
-import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import { AppTextInput } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { uuidv4 } from "../../lib/uuid";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { Action, workCommandError } from "./shared";
-import { workCommands } from "./state";
-import type { WorkItemParams } from "./WorkItemScreen";
+import { Field, workCommandError, WorkSheet } from "./shared";
+import { workCommands, type WorkItemParams } from "./state";
 
 /** Adds a comment to a Work item. Comments are add-only; a retry reuses its request id. */
 export function WorkCommentSheet({ route }: StaticScreenProps<WorkItemParams>) {
@@ -35,28 +34,32 @@ export function WorkCommentSheet({ route }: StaticScreenProps<WorkItemParams>) {
   };
 
   return (
-    <View className="flex-1 gap-3 bg-sheet p-4">
-      <Text className="text-lg font-t3-bold text-foreground">Add a comment</Text>
-      <AppTextInput
-        accessibilityLabel="Comment"
-        className="min-h-32"
-        multiline
-        autoFocus
-        value={body}
-        onChangeText={setBody}
-        placeholder="Write a comment in Markdown"
-        textAlignVertical="top"
-      />
-      {error ? <ErrorBanner message={error} /> : null}
-      <View className="flex-row justify-end gap-2">
-        <Action label="Cancel" onPress={() => navigation.goBack()} />
-        <Action
-          label={pending ? "Posting…" : "Comment"}
-          primary
-          disabled={pending || body.trim().length === 0}
+    <WorkSheet
+      title="Add comment"
+      busy={pending}
+      footer={
+        <Button
+          fullWidth
+          tone="contrast"
+          label={pending ? "Posting…" : "Post comment"}
+          loading={pending}
+          disabled={body.trim().length === 0}
           onPress={() => void submit()}
         />
-      </View>
-    </View>
+      }
+    >
+      <Field label="Comment" hint="Markdown is supported. Comments cannot be edited afterwards.">
+        <AppTextInput
+          accessibilityLabel="Comment"
+          className="min-h-32"
+          multiline
+          autoFocus
+          value={body}
+          onChangeText={setBody}
+          textAlignVertical="top"
+        />
+      </Field>
+      {error ? <ErrorBanner message={error} /> : null}
+    </WorkSheet>
   );
 }

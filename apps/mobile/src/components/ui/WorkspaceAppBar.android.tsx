@@ -21,6 +21,7 @@ import { useToolbarLayout } from "./useToolbarLayout";
 const SEARCH_ICON = require("../../../assets/icons/search.xml");
 const FILTER_ICON = require("../../../assets/icons/filter.xml");
 const FILTER_FILLED_ICON = require("../../../assets/icons/filter-filled.xml");
+const MENU_ICON = require("../../../assets/fd/icons/apps.xml");
 // Material TopAppBar: 48dp icon buttons, the last one 4dp from the end.
 const ACTION_SIZE = 48;
 const ACTION_END_INSET = 4;
@@ -39,6 +40,12 @@ export interface WorkspaceAppBarProps {
   readonly filter?: {
     readonly accessibilityLabel: string;
     readonly customized: boolean;
+    readonly actions: MenuAction[];
+    readonly onSelect: (id: string) => void;
+  };
+  /** A destinations menu just before the filter; hidden while searching. */
+  readonly menu?: {
+    readonly accessibilityLabel: string;
     readonly actions: MenuAction[];
     readonly onSelect: (id: string) => void;
   };
@@ -127,7 +134,7 @@ export function WorkspaceAppBar(props: WorkspaceAppBarProps) {
  * by a frame whenever its size changes, which showed as the filter jumping between tabs.
  */
 function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
-  const { search, filter } = props;
+  const { search, filter, menu } = props;
   const searching = search?.active === true;
   const { colors } = useControlTheme();
   const tint = colors["--color-header-foreground"];
@@ -181,7 +188,7 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
               </View>
             </RNHostView>
           }
-          // Both slots always exist: Expo UI applies a child insert or removal a frame before the
+          // All slots always exist: Expo UI applies a child insert or removal a frame before the
           // other children's new props, so changing the slot count drew the wrong glyph mid-switch.
           nativeActions={
             <>
@@ -194,6 +201,9 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
                 />
               </IconButton>
               <Box contentAlignment="center" modifiers={[size(ACTION_SIZE, ACTION_SIZE)]}>
+                <Icon source={MENU_ICON} size={24} tint={menu ? tint : "transparent"} />
+              </Box>
+              <Box contentAlignment="center" modifiers={[size(ACTION_SIZE, ACTION_SIZE)]}>
                 <Icon
                   source={filter?.customized ? FILTER_FILLED_ICON : FILTER_ICON}
                   size={24}
@@ -203,6 +213,31 @@ function WorkspaceAppBarView(props: WorkspaceAppBarProps) {
             </>
           }
         />
+        {menu && !searching ? (
+          <View
+            className="absolute"
+            style={{
+              right: ACTION_END_INSET + ACTION_SIZE,
+              top: (height - ACTION_SIZE) / 2,
+            }}
+          >
+            <AndroidAnchoredMenu
+              actions={menu.actions}
+              onPressAction={({ nativeEvent }) => menu.onSelect(nativeEvent.event)}
+            >
+              {(open) => (
+                // The bar draws the icon; this takes the touch so the menu can anchor to the slot.
+                <Pressable
+                  accessibilityLabel={menu.accessibilityLabel}
+                  accessibilityRole="button"
+                  android_ripple={{ borderless: true, radius: 20 }}
+                  onPress={open}
+                  style={{ width: ACTION_SIZE, height: ACTION_SIZE }}
+                />
+              )}
+            </AndroidAnchoredMenu>
+          </View>
+        ) : null}
         {filter && !searching ? (
           <View
             className="absolute"

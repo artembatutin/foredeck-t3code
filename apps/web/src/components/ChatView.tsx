@@ -42,7 +42,9 @@ import {
 } from "@t3tools/client-runtime/fd/multirepo";
 import { RepositorySelector, useRepositoryWorkspace } from "../fd/multirepo";
 import { isAssistantThread } from "@t3tools/shared/fd/assistant";
+import { SavedPromptsMenu } from "~/fd/saved-prompts";
 import { AssignmentsPanel } from "~/fd/assistant";
+import { offersModelSwitch } from "~/fd/provider-failure";
 import { LinkWorkItemDialogHost } from "../fd/work-management";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFind, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
@@ -289,7 +291,7 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
-import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { DraftHeroHeadline, DraftProjectControl } from "./chat/DraftHeroHeadline";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import {
   BranchRestoreConfirmHost,
@@ -775,6 +777,20 @@ export default function ChatView(props: ChatViewProps) {
     );
   };
   const setMultipleModelSelectionsStable = useStableCallback(setMultipleModelSelections);
+  const switchModelStable = useStableCallback(() => composerRef.current?.openModelPicker());
+  const insertSavedPromptStable = useStableCallback((prompt: string) => {
+    const composer = composerRef.current;
+    if (!composer) return;
+    if (!composer.insertTextAtEnd(prompt, { ensureLeadingBoundary: true })) {
+      toastManager.add({
+        type: "error",
+        title: "Unable to add to chat",
+        description: "The composer is busy; try again once it is ready.",
+      });
+      return;
+    }
+    composer.focusAtEnd();
+  });
   const feedbackUploadsInFlightRef = useRef(new Set<string>());
 
   const terminalUiState = useTerminalUiStateStore((state) =>
@@ -1255,6 +1271,7 @@ export default function ChatView(props: ChatViewProps) {
       activeProject,
       environmentById.get(activeProject.environmentId)?.serverConfig?.scratchWorkspaceRoot ?? null,
     );
+  const savedPromptsProject = activeProjectIsScratch ? null : activeProject;
   const logicalProjectEnvironments = useLogicalProjectEnvironments(
     activeProject,
     activeProjectIsScratch && draftId !== null,
@@ -3469,6 +3486,16 @@ export default function ChatView(props: ChatViewProps) {
               providerStatus={visibleProviderStatus}
               providerStatusDismissalKey={providerStatusDismissalKey}
               onOpenProviderSetup={openProviderSetupStable}
+              onSwitchModel={
+                offersModelSwitch({
+                  composerMounted,
+                  pickerLocked: modelPickerLockedProvider !== null,
+                  chosenInstanceId: selectedProviderByThreadId,
+                  failingInstanceId: activeProviderStatus?.instanceId ?? null,
+                })
+                  ? switchModelStable
+                  : undefined
+              }
               threadId={activeThread.id}
               threadError={timelineThreadError}
               threadErrorClass={
@@ -3703,6 +3730,24 @@ export default function ChatView(props: ChatViewProps) {
                                 routeKind={routeKind}
                                 routeThreadRef={routeThreadRef}
                                 draftId={draftId}
+                                footerStart={
+                                  isDraftHeroState || savedPromptsProject ? (
+                                    <>
+                                      {isDraftHeroState ? (
+                                        <DraftProjectControl
+                                          draftId={draftId}
+                                          activeProjectRef={activeProjectRef}
+                                        />
+                                      ) : null}
+                                      {savedPromptsProject ? (
+                                        <SavedPromptsMenu
+                                          project={savedPromptsProject}
+                                          onInsert={insertSavedPromptStable}
+                                        />
+                                      ) : null}
+                                    </>
+                                  ) : undefined
+                                }
                                 activeThreadId={activeThreadId}
                                 activeThread={activeThread}
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}

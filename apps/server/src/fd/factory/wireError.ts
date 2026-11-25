@@ -18,6 +18,7 @@ export type FactoryServiceError =
   | WorkDomainError
   | FactorySettings.FactorySettingsStorageError
   | FactorySettings.FactoryUnknownPipelineError
+  | FactorySettings.FactoryPipelineInvalidError
   | FactorySettings.FactoryVerifyCommandMissingError
   | FactoryService.FactoryParentSourceUnsupportedError
   | FactoryService.FactoryDeliveryIdError
@@ -168,6 +169,14 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
       return new FactoryError({
         reason: "invalid_request",
         message: "This server does not have the selected Factory pipeline.",
+      });
+    case "FactoryPipelineInvalidError":
+      return new FactoryError({
+        reason: "invalid_request",
+        message:
+          error.reason === "no_review"
+            ? "A Factory pipeline needs the code review or at least one reviewer."
+            : "Each reviewer in a Factory pipeline needs its own id.",
       });
     case "FactoryDeliveryIdError":
       return new FactoryError({

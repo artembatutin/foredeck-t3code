@@ -9,6 +9,7 @@ import {
   clientRpcRequiredScopes,
   CommandId,
   MessageId,
+  type ProjectId,
   type RuntimeMode,
   ThreadId,
   WS_METHODS,
@@ -19,7 +20,7 @@ import {
   FactoryRole,
 } from "@t3tools/contracts/fd/factory";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
-import { isAssistantThread } from "@t3tools/shared/fd/assistant";
+import { isAssistantThread, isProjectAssistantThread } from "@t3tools/shared/fd/assistant";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -271,6 +272,7 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
   const managerBlocker = (
     manager: Effect.Success<ReturnType<typeof threads.getThreadShell>> | null,
     managerThreadId: ThreadId,
+    projectId: ProjectId,
   ) => {
     if (!isAssistantThread(managerThreadId)) {
       return {
@@ -282,6 +284,12 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
       return {
         code: "manager_unavailable",
         message: "The project assistant's thread is not available. Reopen it, then review again.",
+      };
+    }
+    if (isProjectAssistantThread(managerThreadId) && manager.projectId !== projectId) {
+      return {
+        code: "manager_unavailable",
+        message: "This idea belongs to another project. Open that project's assistant.",
       };
     }
     return manager.interactionMode === "plan"
@@ -333,7 +341,7 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
     // below judges, and the owner reads, the delivery it would actually carry on.
     const kind = carried?.kind ?? input.kind;
     const blockers: Array<{ readonly code: string; readonly message: string }> = [];
-    const blockedManager = managerBlocker(manager, input.managerThreadId);
+    const blockedManager = managerBlocker(manager, input.managerThreadId, input.projectId);
     if (blockedManager !== undefined) blockers.push(blockedManager);
     if ((project.repositories?.length ?? 0) > 1) {
       blockers.push({
@@ -727,6 +735,16 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
       blockingSeverities: [...new Set(preview.blockingSeverities)],
       highRiskEffort: preview.highRiskEffort,
       pipelineId: preview.pipelineId,
+      // Read from what a start binds, so the card never shows a pipeline other than the one run.
+      ...(execution?.pipeline === undefined
+        ? {}
+        : {
+            pipeline: {
+              codeReview: execution.pipeline.codeReview,
+              planApproval: execution.pipeline.planApproval,
+              reviewers: execution.pipeline.reviewers.map(({ name }) => clip.text(name)),
+            },
+          }),
       runtime: { requested, ceiling: execution?.runtimeCeiling ?? null },
       overrides: PROMPTS.map((prompt) => ({
         prompt,
@@ -849,7 +867,7 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
     if (!(yield* ownerHolds(input.owner))) return yield* refusal(OWNER_REVOKED);
     const manager = yield* threads.getThreadShell(input.managerThreadId);
     if (
-      managerBlocker(manager, input.managerThreadId) !== undefined ||
+      managerBlocker(manager, input.managerThreadId, input.projectId) !== undefined ||
       manager === null ||
       manager.runtimeMode !== reviewed.requested
     ) {

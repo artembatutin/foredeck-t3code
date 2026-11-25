@@ -2,10 +2,12 @@ import type { OrchestrationV2RunStatus, RunId, RuntimeMode, ThreadId } from "@t3
 import type {
   FactoryDeliveryId,
   FactoryDeliveryStatus,
+  FactoryPipelineSettings,
   FactoryPlan,
   FactoryPlanTask,
   FactoryReviewDetails,
   FactoryReviewedExecution,
+  FactoryReviewerSpec,
   FactoryReviewSummary,
   FactoryRole,
   FactoryStageName,
@@ -57,12 +59,14 @@ export type FactoryEffectRequest =
    * Launch a new thread for the role, starting its first turn with the role's prompt. Set when a
    * resume replays an author launch whose run had already ended: `resumeCheckpoint`, the
    * checkpoint the delivery resumes from, whose branch is settled once the launch is recorded.
+   * `reviewer` names the project reviewer (see `reviewPasses`) a reviewer launch runs as.
    */
   | {
       readonly type: "launch_thread";
       readonly role: FactoryRole;
       readonly workspace: FactoryWorkspace;
       readonly resumeCheckpoint?: FactoryStageName;
+      readonly reviewer?: string;
     }
   /**
    * One mechanical `fix-commit` follow-up turn asking the thread to repair these problems. A
@@ -130,8 +134,9 @@ export type FactoryEffectRequest =
       readonly round: number;
     }
   /**
-   * A later review round as a turn on the existing reviewer thread: the delivery's last receipt
-   * against its last accepted review, with the author's fix-review reply as claims to check.
+   * A later review round as a turn on the thread of the review the author's fix-review reply
+   * answers (see `answeredReview`): the delivery's last receipt against that review, with the
+   * reply as claims to check.
    */
   | {
       readonly type: "send_review_follow_up_turn";
@@ -260,6 +265,8 @@ export interface FactoryAcceptedReview {
    * summary. Absent on reviews accepted before servers kept them.
    */
   readonly details?: FactoryReviewDetails;
+  /** The reviewer thread that submitted it; absent on reviews accepted before passes. */
+  readonly threadId?: ThreadId;
 }
 
 /**
@@ -973,8 +980,22 @@ export interface FactoryDeliveryState {
    * started or resumed, oldest first.
    */
   readonly fingerprints: ReadonlyArray<string>;
-  /** The author's latest fix-review run; the next review round reads its reply as claims. */
-  readonly reviewResponse: { readonly threadId: ThreadId; readonly runId: RunId } | null;
+  /**
+   * The author's latest fix-review run; the next review round reads its reply as claims. `answers`
+   * is the round of the review it answers, absent on rows stored before review passes.
+   */
+  readonly reviewResponse: {
+    readonly threadId: ThreadId;
+    readonly runId: RunId;
+    readonly answers?: number;
+  } | null;
+  /**
+   * The project's pipeline when the delivery was created, as `limits` are; a reviewed delivery
+   * runs its review's instead. Absent from rows stored before pipelines (see `deliveryPipeline`).
+   */
+  readonly pipeline?: FactoryPipelineSettings;
+  /** Which of `reviewPasses` the current review round runs, from 0; absent means 0. */
+  readonly reviewPass?: number;
   /** A parent's current (or last) plan round, from 1; 0 before planning, and for a single item. */
   readonly planRound: number;
   /**
@@ -1098,6 +1119,7 @@ export const queuedDeliveryState = (input: {
   readonly risk?: FactoryTaskRisk;
   readonly runtimeModeCeiling?: RuntimeMode;
   readonly reviewedExecution?: FactoryReviewedExecution;
+  readonly pipeline?: FactoryPipelineSettings;
 }): FactoryDeliveryState => ({
   kind: input.kind ?? "single",
   status: "queued",
@@ -1122,6 +1144,7 @@ export const queuedDeliveryState = (input: {
     ? {}
     : { runtimeModeCeiling: input.runtimeModeCeiling }),
   ...(input.reviewedExecution === undefined ? {} : { reviewedExecution: input.reviewedExecution }),
+  ...(input.pipeline === undefined ? {} : { pipeline: input.pipeline }),
   rounds: { fix: 0, review: 0 },
   fingerprints: [],
   reviewResponse: null,
@@ -1192,3 +1215,55 @@ export const acceptedReview = (delivery: FactoryDeliveryState) => {
   const last = delivery.reviews.at(-1);
   return last !== undefined && last.round === delivery.reviewRound ? last : undefined;
 };
+
+/** What a delivery stored before pipelines runs: the built-in review alone, plans the owner approves. */
+export const legacyPipeline: FactoryPipelineSettings = {
+  codeReview: true,
+  planApproval: "owner",
+  reviewers: [],
+};
+
+/** The pipeline the delivery runs: its review's when reviewed, else the one it was created with. */
+export const deliveryPipeline = (delivery: FactoryDeliveryState): FactoryPipelineSettings =>
+  (delivery.reviewedExecution === undefined
+    ? delivery.pipeline
+    : delivery.reviewedExecution.pipeline) ?? legacyPipeline;
+
+/**
+ * A task's review passes in order: null for the built-in code review, then each project reviewer.
+ * Settings refuse a pipeline with none; one that has none anyway runs the built-in review.
+ */
+export const reviewPasses = (
+  delivery: FactoryDeliveryState,
+): ReadonlyArray<FactoryReviewerSpec | null> => {
+  const { codeReview, reviewers } = deliveryPipeline(delivery);
+  const passes = [...(codeReview ? [null] : []), ...reviewers];
+  return passes.length === 0 ? [null] : passes;
+};
+
+/** The pass of the current review round: a task's, never a parent's integrate review. */
+export const currentReviewPass = (delivery: FactoryDeliveryState): FactoryReviewerSpec | null =>
+  delivery.stage === "review" ? (reviewPasses(delivery)[delivery.reviewPass ?? 0] ?? null) : null;
+
+/**
+ * The accepted review the author's fix-review reply answers; none without a reply. A reply stored
+ * before review passes answers the last review, as it did then.
+ */
+export const answeredReview = (
+  delivery: FactoryDeliveryState,
+): FactoryAcceptedReview | undefined => {
+  const response = delivery.reviewResponse;
+  if (response === null) return undefined;
+  return response.answers === undefined
+    ? delivery.reviews.at(-1)
+    : delivery.reviews.find((review) => review.round === response.answers);
+};
+
+/**
+ * The reviewer thread a later review round sends the author's reply to: the thread of the review
+ * it answers. None without a reply.
+ */
+export const followUpReviewerThread = (delivery: FactoryDeliveryState): ThreadId | undefined =>
+  delivery.reviewResponse === null
+    ? undefined
+    : (answeredReview(delivery)?.threadId ?? delivery.threads.reviewer);

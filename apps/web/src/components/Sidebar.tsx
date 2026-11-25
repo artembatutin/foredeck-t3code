@@ -1,8 +1,10 @@
 import { attachSidebarTree } from "../lib/sidebarTree";
-import { threadCardHeight } from "~/fd/sidebar-thread-layout";
+import { THREAD_CARD_HEIGHT } from "~/fd/sidebar-thread-layout";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
-import { isAssistantThread } from "@t3tools/shared/fd/assistant";
-import { AssistantEntry } from "~/fd/assistant";
+import { isProjectAssistantThread } from "@t3tools/shared/fd/assistant";
+import { AssistantEntry, labelRetiredAssistant, useAssistantProjectRef } from "~/fd/assistant";
+import { SidebarThreadRail } from "~/fd/sidebar-rail";
+import { startNewThreadChoosingProject } from "~/fd/draft-project-picker";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
   dropThreadContext,
@@ -68,7 +70,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   FolderIcon,
-  ListFilterIcon,
+  FunnelIcon,
   PlusIcon,
   SettingsIcon,
 } from "lucide-react";
@@ -126,6 +128,7 @@ import {
   useThreadActions,
 } from "../hooks/useThreadActions";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
+import { useScratchProject } from "../hooks/useScratchProject";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
@@ -916,7 +919,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarLookups();
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile, state: sidebarState } = useSidebar();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
@@ -981,6 +984,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
   const folderRowsMultiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
   const newThreadContext = useHandleNewThread();
+  const scratch = useScratchProject();
+  const assistantProjectRef = useAssistantProjectRef(newThreadContext);
   // Row callbacks capture only the handler; the rest of the context changes with the route.
   const { handleNewThread } = newThreadContext;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -1098,7 +1103,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ),
           ),
         );
-  const threads = useQuietThreadShells().filter((thread) => !isAssistantThread(thread.id));
+  const threads = useQuietThreadShells()
+    .filter((thread) => !isProjectAssistantThread(thread.id))
+    .map(labelRetiredAssistant);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1530,9 +1537,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // The ref write stops the compiler memoizing this, and every row receives it.
   const startThreadRename = useStableCallback((threadRef: ScopedThreadRef, title: string) => {
     if (!readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)) return;
+    // Rows may show a display label; the rename edits the title the thread actually has.
+    const stored = readThreadShell(threadRef)?.title ?? title;
     setRenamingThreadRef(threadRef);
-    setRenamingTitle(title);
-    renamingOriginalTitleRef.current = title;
+    setRenamingTitle(stored);
+    renamingOriginalTitleRef.current = stored;
   });
   const cancelThreadRename = () => setRenamingThreadRef(null);
   const commitThreadRename = (threadRef: ScopedThreadRef, title: string) => {
@@ -2055,15 +2064,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledVisibleCount,
     routeThreadKey: routeRowThreadKey,
     snoozedThreadCount: snoozedThreads.length,
-    cardHeightFor: (key) => {
-      const thread = threadByKey.get(key);
-      return (
-        threadCardHeight(
-          thread !== undefined &&
-            (Boolean(thread.branch) || scratchMachineLabelFor(thread) !== null),
-        ) + 4
-      );
-    },
+    cardHeightFor: () => THREAD_CARD_HEIGHT + 4,
   });
   const draggedThreadKey = dragState?.activeKey;
   const draggedFromSection = dragState?.activeSection;
@@ -2962,7 +2963,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return;
     }
     if (isMobile) setOpenMobile(false);
-    openCommandPalette({ open: "new-thread-in" });
+    // fd: the project is chosen in the new draft's composer, not in a modal.
+    void startNewThreadChoosingProject({
+      context: {
+        activeDraftThread: newThreadContext.activeDraftThread,
+        activeThread: newThreadContext.activeThread ?? undefined,
+        defaultProjectRef: newThreadContext.defaultProjectRef,
+        handleNewThread,
+      },
+      scratch,
+      fallback: () => openCommandPalette({ open: "new-thread-in" }),
+    });
   };
 
   const newThreadShortcutLabel =
@@ -2973,6 +2984,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
   return (
     <SidebarFolderDrop>
+      {!isMobile && sidebarState === "collapsed" ? (
+        <SidebarThreadRail
+          threads={[...pinnedThreads, ...activeThreads, ...workingThreads]}
+          activeThreadKey={routeRowThreadKey}
+          projectByKey={projectByKey}
+          projectDisplayNameByKey={projectDisplayNameByKey}
+          isElectron={isElectron}
+          onNewThread={handleNewThreadClick}
+          onThreadActivate={navigateToThread}
+        />
+      ) : null}
       <SidebarChromeHeader isElectron={isElectron} />
       <SidebarContent
         ref={sidebarContentRef}
@@ -3049,7 +3071,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         <ProjectFavicon project={scopedProjectGroups[0]} className="size-4" />
                       </span>
                     ) : (
-                      <ListFilterIcon className="size-4" />
+                      <FunnelIcon className="size-4" />
                     )}
                   </ComboboxTrigger>
                   {/* Refocusing the trigger after a pointer close shows its focus ring and opens its tooltip. */}
@@ -3209,13 +3231,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 <AssistantEntry
                   active={
                     routeTarget?.kind === "server" &&
-                    isAssistantThread(routeTarget.threadRef.threadId)
+                    isProjectAssistantThread(routeTarget.threadRef.threadId)
                   }
-                  environmentId={
-                    routeTarget?.kind === "server"
-                      ? routeTarget.threadRef.environmentId
-                      : primaryEnvironmentId
-                  }
+                  projectRef={assistantProjectRef}
                 />
               }
             />

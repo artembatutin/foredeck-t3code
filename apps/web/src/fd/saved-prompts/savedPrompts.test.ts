@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  addSavedPrompt,
+  NAME_MAX_LENGTH,
+  PROMPT_MAX_LENGTH,
+  SAVED_PROMPTS_MAX,
+  sharedSavedPrompts,
+} from "./savedPrompts";
+
+const existing = [{ id: "a", name: "Review branch", prompt: "Review this branch." }];
+const filled = Array.from({ length: SAVED_PROMPTS_MAX }, (_, index) => ({
+  id: `p${index}`,
+  name: `Prompt ${index}`,
+  prompt: "Do it.",
+}));
+
+describe("addSavedPrompt", () => {
+  it("appends a trimmed prompt", () => {
+    expect(
+      addSavedPrompt(existing, { id: "b", name: " Fix checks ", prompt: " Fix them. " }),
+    ).toEqual({ prompts: [...existing, { id: "b", name: "Fix checks", prompt: "Fix them." }] });
+  });
+
+  it.each([
+    ["a blank name", existing, { name: "  ", prompt: "x" }, "name"],
+    [
+      "a name that is too long",
+      existing,
+      { name: "n".repeat(NAME_MAX_LENGTH + 1), prompt: "x" },
+      "name",
+    ],
+    ["a blank prompt", existing, { name: "New", prompt: " " }, "prompt"],
+    [
+      "a prompt that is too long",
+      existing,
+      { name: "New", prompt: "p".repeat(PROMPT_MAX_LENGTH + 1) },
+      "prompt",
+    ],
+    ["a name taken in another case", existing, { name: "review BRANCH", prompt: "x" }, "duplicate"],
+    ["a full list", filled, { name: "One more", prompt: "x" }, "full"],
+  ] as const)("refuses %s", (_name, prompts, input, refusal) => {
+    expect(addSavedPrompt(prompts, { id: "new", ...input })).toEqual({ refusal });
+  });
+});
+
+describe("sharedSavedPrompts", () => {
+  const other = [{ id: "b", name: "Fix checks", prompt: "Fix them." }];
+
+  it.each([
+    ["one checkout", [existing], existing],
+    [
+      "checkouts holding equal lists",
+      [existing, existing.map((entry) => ({ ...entry }))],
+      existing,
+    ],
+    ["checkouts holding different lists", [existing, other], null],
+    ["a checkout that has none yet", [existing, []], null],
+    ["a checkout whose prompt text differs", [existing, [{ ...existing[0]!, prompt: "x" }]], null],
+  ] as const)("for %s", (_name, lists, shared) => {
+    expect(sharedSavedPrompts(lists)).toEqual(shared);
+  });
+});

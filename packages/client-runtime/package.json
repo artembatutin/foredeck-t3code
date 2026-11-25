@@ -582,6 +582,10 @@
     "./fd/factory": {
       "types": "./src/fd/factory/index.ts",
       "default": "./src/fd/factory/index.ts"
+    },
+    "./fd/assistant": {
+      "types": "./src/fd/assistant/index.ts",
+      "default": "./src/fd/assistant/index.ts"
     }
   },
   "scripts": {

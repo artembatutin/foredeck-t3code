@@ -30,7 +30,7 @@ export function workPaletteActions(input: {
     {
       kind: "action",
       value: "action:work",
-      searchTerms: ["work", "tasks", "issues", "jira", "github", "todo", "backlog"],
+      searchTerms: ["work", "tasks", "issues", "jira", "sentry", "github", "todo", "backlog"],
       title: "Open work",
       icon: <ListChecksIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "work.open",

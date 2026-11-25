@@ -1,5 +1,26 @@
-import { FactoryItemSection, FactoryListScreen } from "./fd/factory";
-import { WorkCommentSheet, WorkItemScreen, WorkListScreen } from "./fd/work-management";
+import {
+  AssistantAssignmentScreen,
+  AssistantIdeaScreen,
+  AssistantReviewScreen,
+  AssistantScreen,
+} from "./fd/assistant";
+import {
+  FactoryItemSection,
+  FactoryListScreen,
+  FactorySettingsScreen,
+  FactoryStartAction,
+} from "./fd/factory";
+import {
+  WorkCommentSheet,
+  WorkCreateSheet,
+  WorkEditSheet,
+  WorkItemScreen,
+  WorkLinkItemSheet,
+  WorkLinkThreadSheet,
+  WorkListScreen,
+  type WorkStartAction,
+  WorkStartSheet,
+} from "./fd/work-management";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -435,6 +456,9 @@ function RootStackLayout(props: {
   );
 }
 
+/** Factory's Deliver in the Work start sheet, run under the sheet's own pending state. */
+const WorkFactoryStartAction: WorkStartAction = FactoryStartAction;
+
 function NotFoundScreen() {
   const navigation = useNavigation();
   const screenBgStyle = StyleSheet.flatten(useResolveClassNames("bg-screen"));
@@ -571,9 +595,52 @@ const RootStackConfig = createWorkspaceStackNavigator({
       linking: "factory",
       options: pageRoute({ header: "solid", title: "Factory" }),
     }),
+    FactorySettings: createNativeStackScreen({
+      screen: FactorySettingsScreen,
+      options: settingsPage("Factory"),
+    }),
+    Assistant: createNativeStackScreen({
+      screen: AssistantScreen,
+      linking: "assistant",
+      options: settingsPage("Assistant"),
+    }),
+    AssistantIdea: createNativeStackScreen({
+      screen: AssistantIdeaScreen,
+      options: settingsPage("Idea"),
+    }),
+    AssistantAssignment: createNativeStackScreen({
+      screen: AssistantAssignmentScreen,
+      options: settingsPage("Assignment"),
+    }),
+    AssistantReview: createNativeStackScreen({
+      screen: AssistantReviewScreen,
+      options: settingsPage("Review and start"),
+    }),
     WorkComment: createNativeStackScreen({
       screen: WorkCommentSheet,
-      options: sheetRoute({ detent: 0.6, maxDetent: 0.92, header: "none", android: "fullScreen" }),
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    WorkCreate: createNativeStackScreen({
+      screen: WorkCreateSheet,
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    WorkEdit: createNativeStackScreen({
+      screen: WorkEditSheet,
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    WorkStart: createNativeStackScreen({
+      screen: (props: ComponentProps<typeof WorkStartSheet>) => (
+        <WorkStartSheet {...props} startAction={WorkFactoryStartAction} />
+      ),
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    WorkLinkThread: createNativeStackScreen({
+      screen: WorkLinkThreadSheet,
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    WorkLinkItem: createNativeStackScreen({
+      screen: WorkLinkItemSheet,
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
     }),
     Thread: createNativeStackScreen({
       screen: ThreadRouteScreen,

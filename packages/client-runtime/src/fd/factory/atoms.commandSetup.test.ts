@@ -44,7 +44,7 @@ const projectId = ProjectId.make("project-alpha");
 const command = { executable: "pnpm", args: ["run", "test"] };
 const server = (factory: object) =>
   ({ environment: { capabilities: { factory } } }) as unknown as ServerConfig;
-const SERVED = server({ version: 1, planning: true, commandSetup: true });
+const SERVED = server({ version: 1, planning: true, commandSetup: true, pipeline: true });
 const OLDER = server({ version: 1, planning: true });
 
 /** The commands against a fake destination recording each request reaching it. */
@@ -86,6 +86,7 @@ const destination = (config: ServerConfig, scopes: ReadonlyArray<typeof AuthSett
     );
     return {
       sent,
+      pipelineOffered: () => registry.get(factory.pipeline(env)),
       offered: () => [
         registry.get(factory.discoverCommands.permissionAtom(env)),
         registry.get(factory.validateCommand.permissionAtom(env)),
@@ -108,6 +109,7 @@ describe("Factory command setup commands", () => {
       Effect.gen(function* () {
         const target = yield* destination(SERVED, [AuthSettingsWriteScope]);
         expect(target.offered()).toEqual([true, true]);
+        expect(target.pipelineOffered()).toBe(true);
         const results = yield* target.runAll;
         expect(results.map(({ _tag }) => _tag)).toEqual(["Success", "Success"]);
         expect(target.sent).toEqual([
@@ -123,6 +125,8 @@ describe("Factory command setup commands", () => {
       Effect.gen(function* () {
         const target = yield* destination(OLDER, [AuthSettingsWriteScope]);
         expect(target.offered()).toEqual([false, false]);
+        // The pipeline editor is hidden there too: that server would drop a saved pipeline.
+        expect(target.pipelineOffered()).toBe(false);
         const results = yield* target.runAll;
         expect(target.sent).toEqual([]);
         for (const result of results) {

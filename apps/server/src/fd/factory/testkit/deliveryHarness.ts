@@ -48,7 +48,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -930,16 +930,38 @@ const threadLaunch = (setupScripts: World["setupScripts"]) =>
     ),
   );
 
-/** Work as the server builds it, with real source adapters and an optional fake GitHub host. */
-const work = (githubApi: Partial<WorkManagement.WorkGitHubApi["Service"]> = {}) =>
+/** A fake host for a Work source that reads over HTTP with a stored token, as Sentry's does. */
+export interface WorkHost {
+  readonly http: HttpClient.HttpClient;
+  readonly token: string;
+}
+
+const tokenBytes = new TextEncoder();
+
+/**
+ * Work as the server builds it, with real source adapters, an optional fake GitHub host and an
+ * optional fake host for the sources that keep a token.
+ */
+const work = (githubApi: Partial<WorkManagement.WorkGitHubApi["Service"]> = {}, host?: WorkHost) =>
   WorkManagement.WorkService.layer.pipe(
     Layer.provide(WorkManagement.layerAdapters),
     Layer.provideMerge(WorkManagement.layerPersistence),
     Layer.provide(Layer.mock(WorkManagement.WorkGitHubApi)(githubApi)),
     Layer.provide(SourceControlRateLimit.layer),
-    Layer.provide(FetchHttpClient.layer),
-    // Markdown sources hold no credential.
-    Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({})),
+    Layer.provide(
+      host === undefined ? FetchHttpClient.layer : Layer.succeed(HttpClient.HttpClient, host.http),
+    ),
+    Layer.provide(
+      Layer.mock(ServerSecretStore.ServerSecretStore)(
+        // Markdown sources hold no credential.
+        host === undefined
+          ? {}
+          : {
+              get: () => Effect.succeedSome(tokenBytes.encode(host.token)),
+              set: () => Effect.void,
+            },
+      ),
+    ),
   );
 
 type WorkServiceShape = WorkManagement.WorkService.WorkService["Service"];
@@ -949,6 +971,7 @@ const recordingWork = (
   calls: Array<CommentCall>,
   wrap: (service: WorkServiceShape) => WorkServiceShape,
   githubApi: Partial<WorkManagement.WorkGitHubApi["Service"]> | undefined,
+  host: WorkHost | undefined,
 ) =>
   Layer.effect(
     WorkManagement.WorkService.WorkService,
@@ -963,7 +986,7 @@ const recordingWork = (
         }),
       ),
     ),
-  ).pipe(Layer.provideMerge(work(githubApi)));
+  ).pipe(Layer.provideMerge(work(githubApi, host)));
 
 /**
  * Factory's reactor over the event sink the orchestrator commits through. `Factory.workerLayer`
@@ -1053,6 +1076,7 @@ interface ServerInput {
   readonly commentCalls: Array<CommentCall>;
   readonly wrapWork: (service: WorkServiceShape) => WorkServiceShape;
   readonly githubApi: Partial<WorkManagement.WorkGitHubApi["Service"]> | undefined;
+  readonly workHost: WorkHost | undefined;
   readonly wrapProviders: ProviderRegistryWrapper | undefined;
   readonly manualReactor: boolean;
   readonly admission: typeof Factory.FactoryAdmission.FactoryAdmission.Service | undefined;
@@ -1149,7 +1173,7 @@ const coreLayer = (input: ServerInput) => {
       runContinuationWorker: input.automaticTurnGate,
     },
   );
-  return recordingWork(input.commentCalls, input.wrapWork, input.githubApi).pipe(
+  return recordingWork(input.commentCalls, input.wrapWork, input.githubApi, input.workHost).pipe(
     Layer.provideMerge(threadLaunch(input.setupScripts)),
     Layer.provideMerge(projectService),
     Layer.provideMerge(ThreadManagement.layer),
@@ -1599,6 +1623,8 @@ export const withProject = <A, E>(
     readonly work?: (service: WorkServiceShape) => WorkServiceShape;
     /** Fake GitHub transport for tests of the real Work GitHub adapter. */
     readonly githubApi?: Partial<WorkManagement.WorkGitHubApi["Service"]>;
+    /** Fake host and stored token for tests of a real Work source that reads over HTTP. */
+    readonly workHost?: WorkHost;
     /** Wraps the provider registry Factory reads, to act while one of its reads runs. */
     readonly wrapProviders?: ProviderRegistryWrapper;
     /** Factory's reactor runs only inside `world.boot`; see there. */
@@ -1663,6 +1689,7 @@ export const withProject = <A, E>(
         commentCalls,
         wrapWork: options.work ?? ((service) => service),
         githubApi: options.githubApi,
+        workHost: options.workHost,
         wrapProviders: options.wrapProviders,
         manualReactor: options.manualReactor === true,
         admission: options.admission,

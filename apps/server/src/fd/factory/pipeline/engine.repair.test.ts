@@ -359,7 +359,7 @@ describe("fix-review rounds", () => {
       reviewBlocks(reviewing(limits(2, 2)), "rv-1").delivery,
       turnStarted(VERIFY + 2, replyRun),
     ).delivery;
-    expect(replying.reviewResponse).toEqual({ threadId: author, runId: replyRun });
+    expect(replying.reviewResponse).toEqual({ threadId: author, runId: replyRun, answers: 1 });
     expect(replying.awaiting).toEqual({ type: "run", threadId: author, runId: replyRun });
   });
 
@@ -494,7 +494,7 @@ describe("fix-review rounds", () => {
 
     expect(step.delivery.rounds).toEqual({ fix: 1, review: 1 });
     // The reply the next round checks is still the fix-review's, not the fix-verify's.
-    expect(step.delivery.reviewResponse).toEqual({ threadId: author, runId: replyRun });
+    expect(step.delivery.reviewResponse).toEqual({ threadId: author, runId: replyRun, answers: 1 });
     expect(step.effects).toEqual([
       expect.objectContaining({ type: "send_review_follow_up_turn", threadId: reviewer, round: 2 }),
     ]);

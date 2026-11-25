@@ -153,11 +153,19 @@ const SCOPE_FIELD_LABELS: Record<string, string> = {
 /** A changed scope field under the name its own section has here. */
 export const reviewScopeFieldLabel = (field: string) => SCOPE_FIELD_LABELS[field] ?? field;
 
-/** What each way of delivering does, said beside the choice. */
-export const REVIEW_KIND_NOTES: Record<AssistantReviewSnapshot["target"]["kind"], string> = {
-  single: "One delivery and one pull request.",
-  parent: "Factory plans child tasks first, and waits for you to approve that plan.",
-};
+/**
+ * What each way of delivering does, said beside the choice. A plan is only said to wait for its
+ * owner when the pipeline a start would bind does not approve it by itself.
+ */
+export const reviewKindNote = (
+  kind: AssistantReviewSnapshot["target"]["kind"],
+  pipeline: AssistantReviewSnapshot["pipeline"],
+) =>
+  kind === "single"
+    ? "One delivery and one pull request."
+    : pipeline?.planApproval === "automatic"
+      ? "Factory plans child tasks first and starts them without waiting for you: this project approves plans automatically."
+      : "Factory plans child tasks first, and waits for you to approve that plan.";
 
 /** One labelled line of what the review shows. */
 export interface ReviewFact {
@@ -223,15 +231,56 @@ export function reviewRoleFact(
 const commandText = (command: AssistantReviewSnapshot["verifyCommand"]) =>
   command === null ? "None" : [command.executable, ...command.args].join(" ");
 
+/** Which reviews run and who approves a plan, once the server says what pipeline it would bind. */
+const pipelineFacts = (
+  pipeline: AssistantReviewSnapshot["pipeline"],
+): ReadonlyArray<ReviewFact> => {
+  if (pipeline === undefined) return [];
+  const passes = [...(pipeline.codeReview ? ["Code review"] : []), ...pipeline.reviewers];
+  return [
+    {
+      key: "passes",
+      label: "Reviews",
+      value: `${passes.join(", then ") || "None"}${
+        pipeline.codeReview ? "" : ". The built-in code review is off."
+      }`,
+    },
+    ...(pipeline.reviewers.length === 0
+      ? []
+      : [
+          {
+            key: "pass-models",
+            label: "Reviewer models",
+            value:
+              "Started from here, every reviewer runs on the Reviewer model shown above, not on a model of its own.",
+          },
+        ]),
+    {
+      key: "plan-approval",
+      label: "Plan approval",
+      value:
+        pipeline.planApproval === "automatic"
+          ? "Automatic: planned tasks start without waiting for you"
+          : "You approve each plan",
+    },
+  ];
+};
+
 /** The limits and commands, each labelled for what it actually limits. */
 export const reviewLimitFacts = (
   snapshot: Pick<
     AssistantReviewSnapshot,
-    "limits" | "verifyCommand" | "setupCommand" | "blockingSeverities" | "highRiskEffort"
+    | "limits"
+    | "verifyCommand"
+    | "setupCommand"
+    | "blockingSeverities"
+    | "highRiskEffort"
+    | "pipeline"
   >,
 ): ReadonlyArray<ReviewFact> => [
   { key: "verify", label: "Verify command", value: commandText(snapshot.verifyCommand) },
   { key: "setup", label: "Setup command", value: commandText(snapshot.setupCommand) },
+  ...pipelineFacts(snapshot.pipeline),
   { key: "fix", label: "Fix rounds", value: `Up to ${snapshot.limits.maxFixRounds}` },
   { key: "review", label: "Review rounds", value: `Up to ${snapshot.limits.maxReviewRounds}` },
   ...(snapshot.limits.maxFixCommitTurns === null

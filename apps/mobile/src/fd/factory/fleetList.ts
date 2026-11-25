@@ -1,4 +1,5 @@
 import {
+  FACTORY_FACT_NOT_READ,
   factoryFleet,
   type FactoryFleetEnvironment,
   type FactoryFleetRow,
@@ -29,6 +30,8 @@ export interface MobileFleetRow {
   readonly stage: string | undefined;
   readonly needsYou: string | undefined;
   readonly capacityNote: string | undefined;
+  /** The item's Work status, queue priority and assignee on one line. */
+  readonly facts: string;
   readonly target: MobileFleetTarget;
 }
 
@@ -57,6 +60,24 @@ export const mobileFleetRowTarget = (
     itemId: row.itemRef.itemId,
   },
 });
+
+/**
+ * A row's item facts on one line: Work status, queue priority when set, and assignee, where the
+ * item's source was read. The delivery's own status and stage already head the row.
+ */
+export const mobileFleetFacts = (facts: FactoryFleetRow["facts"]): string =>
+  [
+    ...new Set(
+      facts
+        .filter(
+          (fact) =>
+            fact.key !== "delivery" &&
+            fact.value !== FACTORY_FACT_NOT_READ &&
+            !(fact.key === "queue" && fact.value === "Not set"),
+        )
+        .map((fact) => fact.value),
+    ),
+  ].join(" · ");
 
 /**
  * The mobile list's rows: the shared fleet, in its order (needing you first, no done or
@@ -89,6 +110,7 @@ export function mobileFleetRows(
       stage: row.stage,
       needsYou: row.needsYou,
       capacityNote: row.capacityNote,
+      facts: mobileFleetFacts(row.facts),
       target: mobileFleetRowTarget(row),
     };
   });

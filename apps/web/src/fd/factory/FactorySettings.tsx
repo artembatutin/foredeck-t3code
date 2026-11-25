@@ -46,6 +46,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { factoryErrorText } from "./deliver";
+import { PipelineEditor } from "./PipelineEditor";
 import {
   type FactorySettingsAccess,
   type FactorySettingsForm,
@@ -74,9 +75,9 @@ const LIMITS: ReadonlyArray<{ readonly limit: FactoryLimitName; readonly label: 
 
 /**
  * Factory settings of one project member on its owning environment: verify and setup commands,
- * role models and their options, limits and review policy, all defaults for future deliveries.
- * Renders nothing on a server without Factory, and shows the values read-only without a live
- * connection holding settings:write.
+ * role models and their options, the pipeline, limits and review policy, all defaults for future
+ * deliveries. Renders nothing on a server without Factory, and shows the values read-only without
+ * a live connection holding settings:write.
  */
 export function FactorySettings({
   project,
@@ -132,6 +133,7 @@ function SettingsEditor({
   const commandSetupPermitted = useAtomValue(
     factoryEnvironment.discoverCommands.permissionAtom(target.environmentId),
   );
+  const pipelineServed = useAtomValue(factoryEnvironment.pipeline(target.environmentId));
   const [discovery, setDiscovery] = useState<FactoryCommandDiscovery | null>(null);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
   const commandSetup = commandSetupPermitted && factorySettingsMode(access) === "editable";
@@ -225,7 +227,7 @@ function SettingsEditor({
       {query.error ? <p className="text-destructive text-sm">{query.error}</p> : null}
       <p className="text-muted-foreground text-xs">
         These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed.
-        Any other delivery reads them again as it runs, except its round limits.
+        Any other delivery reads them again as it runs, except its round limits and pipeline.
       </p>
       {commandEditor(
         "verifyCommand",
@@ -263,6 +265,15 @@ function SettingsEditor({
           ))}
         </div>
       </div>
+      {pipelineServed ? (
+        <PipelineEditor
+          draft={draft}
+          errors={errors}
+          providers={providers}
+          disabled={disabled}
+          onDraft={setDraft}
+        />
+      ) : null}
       <div className="space-y-2">
         <h4 className="font-medium text-sm">Limits</h4>
         <div className="grid gap-2 sm:grid-cols-3">

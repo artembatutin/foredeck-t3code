@@ -1,0 +1,25 @@
+import {
+  readWorkListPreferences,
+  type WorkListPreferences,
+  writeWorkListPreferences,
+} from "@t3tools/client-runtime/fd/work-management";
+import * as SecureStore from "expo-secure-store";
+
+const KEY = "foredeck.work.list-preferences.v1";
+
+/** The Work list's remembered view and assignee filter; defaults when storage cannot be read. */
+export function loadWorkListPreferences(): WorkListPreferences {
+  try {
+    return readWorkListPreferences(SecureStore.getItem(KEY));
+  } catch {
+    return readWorkListPreferences(null);
+  }
+}
+
+export function saveWorkListPreferences(preferences: WorkListPreferences): void {
+  try {
+    SecureStore.setItem(KEY, writeWorkListPreferences(preferences));
+  } catch {
+    // Remembering the filter is a convenience; the list still works without it.
+  }
+}

@@ -6,11 +6,12 @@ import type {
   WorkSourceConfig,
   WorkSourceKind,
 } from "@t3tools/contracts/fd/work-management";
-import { type ReactNode, useState } from "react";
-import { View } from "react-native";
+import { useState } from "react";
+import { Alert, View } from "react-native";
 
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { Notice } from "../../components/ui/Notice";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListSection } from "../../components/ui/ListSection";
 import { RowPressable } from "../../components/ui/RowPressable";
@@ -20,24 +21,17 @@ import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { Action, workCommandError } from "./shared";
+import { Action, Field, workCommandError } from "./shared";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
 
 const KIND_LABELS: Record<WorkSourceKind, string> = {
   markdown: "Markdown",
   github: "GitHub",
   jira: "Jira",
+  sentry: "Sentry",
 };
 
-/** A labelled form field, as the settings forms show them. */
-function Field({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <View className="gap-1.5">
-      <Text className="px-1 text-sm font-t3-medium text-foreground-muted">{label}</Text>
-      {children}
-    </View>
-  );
-}
+const tokened = (source: WorkSource) => source.kind === "jira" || source.kind === "sentry";
 
 /** A project member's Work sources: view, test, disconnect, restore, remove token and add. */
 export function WorkSources(props: {
@@ -81,25 +75,39 @@ function Editor({
   const restore = useAtomCommand(workCommands.restoreSource);
   const save = useAtomCommand(workCommands.saveSource);
   const test = useAtomCommand(workCommands.testSource);
-  const [message, setMessage] = useState<string | null>(null);
+  // The last result of an action on one source, shown under that source.
+  const [result, setResult] = useState<{
+    readonly sourceId: string;
+    readonly message: string;
+    readonly failed: boolean;
+  } | null>(null);
   const [adding, setAdding] = useState(false);
   const [replacing, setReplacing] = useState<string | null>(null);
   const sources = query.data?.sources ?? [];
 
   const report = (
-    result:
+    sourceId: string,
+    outcome:
       | { readonly _tag: "Success" }
       | ({ readonly _tag: "Failure" } & Parameters<typeof workCommandError>[0]),
     success: string,
-  ) => setMessage(result._tag === "Success" ? success : workCommandError(result));
+  ) =>
+    setResult({
+      sourceId,
+      message: outcome._tag === "Success" ? success : workCommandError(outcome),
+      failed: outcome._tag !== "Success",
+    });
 
   const toggle = async (source: WorkSource) => {
     const input = { sourceId: source.sourceId, expectedVersion: source.version };
     report(
+      source.sourceId,
       source.state === "active"
         ? await disconnect({ environmentId, input })
         : await restore({ environmentId, input }),
-      source.state === "active" ? "Disconnected." : "Restored.",
+      source.state === "active"
+        ? `${source.label} is disconnected. Restore it to read its items again.`
+        : `${source.label} is connected again.`,
     );
   };
 
@@ -112,7 +120,7 @@ function Editor({
       ) : sources.length === 0 && query.data !== null ? (
         <ListRowLayout
           label="No Work sources"
-          description="Add a Markdown folder, GitHub repository or Jira project to read its items."
+          description="Add a Markdown folder, GitHub repository, Jira project or Sentry issues to read its items."
         />
       ) : null}
       {sources.map((source, index) => {
@@ -151,7 +159,7 @@ function Editor({
                     label="Test"
                     disabled={!permitted}
                     onPress={async () => {
-                      const result = await test({
+                      const tested = await test({
                         environmentId,
                         input: {
                           projectId: project.id,
@@ -159,17 +167,21 @@ function Editor({
                           config: source.config,
                         },
                       });
-                      setMessage(
-                        result._tag === "Success"
-                          ? result.value.ok
-                            ? "Connection works."
-                            : (result.value.message ?? "The source could not be read.")
-                          : workCommandError(result),
-                      );
+                      const ok = tested._tag === "Success" && tested.value.ok;
+                      setResult({
+                        sourceId: source.sourceId,
+                        failed: !ok,
+                        message:
+                          tested._tag === "Success"
+                            ? ok
+                              ? "The connection works."
+                              : (tested.value.message ?? "The source could not be read.")
+                            : workCommandError(tested),
+                      });
                     }}
                   />
                 ) : null}
-                {source.kind === "jira" && source.state === "active" ? (
+                {tokened(source) && source.state === "active" ? (
                   <Action
                     label={source.credential.configured ? "Replace token" : "Set token"}
                     disabled={!permitted}
@@ -180,26 +192,37 @@ function Editor({
                     }
                   />
                 ) : null}
-                {source.kind === "jira" &&
-                source.credential.configured &&
-                source.state === "active" ? (
+                {tokened(source) && source.credential.configured && source.state === "active" ? (
                   <Action
                     label="Remove token"
                     disabled={!permitted}
-                    onPress={async () =>
-                      report(
-                        await save({
-                          environmentId,
-                          input: {
-                            sourceId: source.sourceId,
-                            projectId: project.id,
-                            label: source.label,
-                            config: source.config,
-                            credential: "clear",
-                            expectedVersion: source.version,
+                    onPress={() =>
+                      Alert.alert(
+                        `Remove the ${KIND_LABELS[source.kind]} token?`,
+                        `Every ${KIND_LABELS[source.kind]} source sharing it stops reading until a new token is set.`,
+                        [
+                          { text: "Keep token", style: "cancel" },
+                          {
+                            text: "Remove token",
+                            style: "destructive",
+                            onPress: async () =>
+                              report(
+                                source.sourceId,
+                                await save({
+                                  environmentId,
+                                  input: {
+                                    sourceId: source.sourceId,
+                                    projectId: project.id,
+                                    label: source.label,
+                                    config: source.config,
+                                    credential: "clear",
+                                    expectedVersion: source.version,
+                                  },
+                                }),
+                                "Token removed for every source on this site and account.",
+                              ),
                           },
-                        }),
-                        "Token removed for every source on this site and account.",
+                        ],
                       )
                     }
                   />
@@ -216,25 +239,35 @@ function Editor({
                   {source.config.siteUrl}; replacing or removing it applies to all of them.
                 </Text>
               ) : null}
+              {source.config.kind === "sentry" && source.state === "active" ? (
+                <Text className="text-xs text-foreground-muted">
+                  The token is shared by every Sentry source for {source.config.organization} on{" "}
+                  {source.config.baseUrl}; replacing or removing it applies to all of them.
+                </Text>
+              ) : null}
               {replacing === source.sourceId && permitted ? (
                 <ReplaceToken
                   project={project}
                   source={source}
-                  onDone={(result) => {
+                  onDone={(message) => {
                     setReplacing(null);
-                    if (result !== null) setMessage(result);
+                    if (message !== null) {
+                      setResult({ sourceId: source.sourceId, message, failed: false });
+                    }
                   }}
+                />
+              ) : null}
+              {result?.sourceId === source.sourceId ? (
+                <Notice
+                  tone={result.failed ? "danger" : "default"}
+                  message={result.message}
+                  onDismiss={() => setResult(null)}
                 />
               ) : null}
             </View>
           </View>
         );
       })}
-      {message ? (
-        <Text className="border-t border-border-subtle px-4 py-3 text-sm text-foreground-muted">
-          {message}
-        </Text>
-      ) : null}
       {!permitted ? (
         <Text className="border-t border-border-subtle px-4 py-3 text-sm text-foreground-muted">
           Changing Work sources needs a live connection with the settings permission.
@@ -272,30 +305,53 @@ function AddSource({
   const [autoStart, setAutoStart] = useState(true);
   const [owner, setOwner] = useState(project.repositoryIdentity?.owner ?? "");
   const [name, setName] = useState(project.repositoryIdentity?.name ?? "");
+  const [host, setHost] = useState("github.com");
   const [siteUrl, setSiteUrl] = useState("");
   const [projectKey, setProjectKey] = useState("");
   const [email, setEmail] = useState("");
+  const [sentryUrl, setSentryUrl] = useState("https://sentry.io");
+  const [organization, setOrganization] = useState("");
+  const [sentryProjects, setSentryProjects] = useState("");
+  const [sentryQuery, setSentryQuery] = useState("is:unresolved");
+  const [environment, setEnvironment] = useState("");
+  const [stripPathPrefix, setStripPathPrefix] = useState("");
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  const projects = sentryProjects
+    .split(/[\s,]+/)
+    .map((slug) => slug.trim().toLowerCase())
+    .filter((slug) => slug.length > 0);
   const config: WorkSourceConfig | null =
     kind === "markdown"
       ? directory.trim()
         ? { kind, directory: directory.trim().replace(/\/+$/, ""), autoStart }
         : null
       : kind === "github"
-        ? owner.trim() && name.trim()
-          ? { kind, host: "github.com", owner: owner.trim(), name: name.trim() }
+        ? owner.trim() && name.trim() && host.trim()
+          ? { kind, host: host.trim(), owner: owner.trim(), name: name.trim() }
           : null
-        : siteUrl.trim() && projectKey.trim() && email.trim()
-          ? {
-              kind,
-              siteUrl: siteUrl.trim(),
-              projectKey: projectKey.trim().toUpperCase(),
-              email: email.trim(),
-            }
-          : null;
+        : kind === "jira"
+          ? siteUrl.trim() && projectKey.trim() && email.trim()
+            ? {
+                kind,
+                siteUrl: siteUrl.trim(),
+                projectKey: projectKey.trim().toUpperCase(),
+                email: email.trim(),
+              }
+            : null
+          : sentryUrl.trim() && organization.trim() && projects.length > 0
+            ? {
+                kind,
+                baseUrl: sentryUrl.trim(),
+                organization: organization.trim().toLowerCase(),
+                projects,
+                query: sentryQuery.trim(),
+                ...(environment.trim() ? { environment: environment.trim() } : {}),
+                ...(stripPathPrefix.trim() ? { stripPathPrefix: stripPathPrefix.trim() } : {}),
+              }
+            : null;
 
   const submit = async () => {
     if (config === null) return;
@@ -305,14 +361,18 @@ function AddSource({
         ? "Tasks"
         : config.kind === "github"
           ? `${config.owner}/${config.name}`
-          : config.projectKey;
+          : config.kind === "jira"
+            ? config.projectKey
+            : `${config.organization}/${config.projects.join(", ")}`;
     const result = await save({
       environmentId: project.environmentId,
       input: {
         projectId: project.id,
         label,
         config,
-        ...(config.kind === "jira" && token.length > 0 ? { apiToken: token } : {}),
+        ...((config.kind === "jira" || config.kind === "sentry") && token.length > 0
+          ? { apiToken: token }
+          : {}),
       },
     });
     setPending(false);
@@ -333,7 +393,10 @@ function AddSource({
       ) : null}
       {kind === "markdown" ? (
         <>
-          <Field label="Task folder">
+          <Field
+            label="Task folder"
+            hint="A folder of the project's main checkout. It is created if missing; commit task files like any other change."
+          >
             <AppTextInput
               accessibilityLabel="Task folder"
               value={directory}
@@ -374,6 +437,20 @@ function AddSource({
               onChangeText={setName}
             />
           </Field>
+          <Field
+            label="GitHub host"
+            hint="Uses the GitHub token from Source Control settings; it needs Issues read and write."
+          >
+            <AppTextInput
+              accessibilityLabel="GitHub host"
+              value={host}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              placeholder="github.com"
+              onChangeText={setHost}
+            />
+          </Field>
         </>
       ) : null}
       {kind === "jira" ? (
@@ -410,13 +487,100 @@ function AddSource({
               onChangeText={setEmail}
             />
           </Field>
-          <Field label="API token">
+          <Field
+            label="API token"
+            hint="An unscoped Atlassian API token. It stays on the server and is shared by every source on this site and account."
+          >
             <AppTextInput
               accessibilityLabel="API token"
               value={token}
               secureTextEntry
               autoCapitalize="none"
               placeholder="Unscoped API token"
+              onChangeText={setToken}
+            />
+          </Field>
+        </>
+      ) : null}
+      {kind === "sentry" ? (
+        <>
+          <Field
+            label="Sentry site"
+            hint="A regional organization uses its region's URL, such as https://de.sentry.io; a self-hosted site uses its own."
+          >
+            <AppTextInput
+              accessibilityLabel="Sentry site"
+              value={sentryUrl}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              placeholder="https://sentry.io"
+              onChangeText={setSentryUrl}
+            />
+          </Field>
+          <Field label="Organization slug">
+            <AppTextInput
+              accessibilityLabel="Organization slug"
+              value={organization}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="organization"
+              onChangeText={setOrganization}
+            />
+          </Field>
+          <Field label="Project slugs" hint="One or more, separated by commas.">
+            <AppTextInput
+              accessibilityLabel="Project slugs"
+              value={sentryProjects}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="web, api"
+              onChangeText={setSentryProjects}
+            />
+          </Field>
+          <Field label="Issue search">
+            <AppTextInput
+              accessibilityLabel="Issue search"
+              value={sentryQuery}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="is:unresolved"
+              onChangeText={setSentryQuery}
+            />
+          </Field>
+          <Field label="Environment" hint="Optional.">
+            <AppTextInput
+              accessibilityLabel="Environment"
+              value={environment}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="production"
+              onChangeText={setEnvironment}
+            />
+          </Field>
+          <Field
+            label="Stack frame path prefix"
+            hint="Optional. Removed from the front of stack frame paths, so they name files of this repository."
+          >
+            <AppTextInput
+              accessibilityLabel="Stack frame path prefix"
+              value={stripPathPrefix}
+              autoCapitalize="none"
+              autoCorrect={false}
+              placeholder="/app/"
+              onChangeText={setStripPathPrefix}
+            />
+          </Field>
+          <Field
+            label="Auth token"
+            hint="A personal token with org:read, project:read and event:read, plus event:write to resolve issues and add notes. It stays on the server and is shared by every source on this site and organization."
+          >
+            <AppTextInput
+              accessibilityLabel="Auth token"
+              value={token}
+              secureTextEntry
+              autoCapitalize="none"
+              placeholder="Auth token"
               onChangeText={setToken}
             />
           </Field>

@@ -1,17 +1,21 @@
 import { workItemOwningProject } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useNavigation } from "@react-navigation/native";
-import { Pressable, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
+import { useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { STATUS_LABELS, STATUS_SYMBOLS } from "./shared";
+import { STATUS_LABELS, STATUS_SYMBOLS, workCommandError } from "./shared";
 import { useWorkReadable, useWorkWritable, workCommands, workEnvironment } from "./state";
 
-/** The Work items linked to a thread, above its feed; nothing without Work access. */
+/**
+ * The Work items linked to a thread, above its feed, with a way to link another where the
+ * thread's project has a Work source; nothing without Work access.
+ */
 export function LinkedWorkRow(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -35,9 +39,12 @@ function LinkedWorkItems(props: {
   const setLink = useAtomCommand(workCommands.setLink);
   const canWrite = useWorkWritable(props.environmentId, workCommands.setLink, "links");
   const links = query.data?.links ?? [];
+  const projectId = useThreadShells().find(
+    (shell) => shell.environmentId === props.environmentId && shell.id === props.threadId,
+  )?.projectId;
   // Disconnected sources too: a link outlives its source's connection, and still names its project.
   const sourcesQuery = useEnvironmentQuery(
-    links.length === 0
+    links.length === 0 && !canWrite
       ? null
       : workEnvironment.sources({
           environmentId: props.environmentId,
@@ -46,7 +53,32 @@ function LinkedWorkItems(props: {
   );
   const sources = sourcesQuery.data?.sources ?? [];
   const sourcesRead = sourcesQuery.data !== null || sourcesQuery.error !== null;
-  if (links.length === 0) return null;
+  const linkable =
+    canWrite &&
+    projectId !== undefined &&
+    sources.some((source) => source.projectId === projectId && source.state === "active");
+  if (links.length === 0 && !linkable) return null;
+  const unlink = (link: (typeof links)[number]) =>
+    Alert.alert(
+      `Unlink ${link.snapshot.key}?`,
+      "The item and the thread both stay; only the link between them is removed.",
+      [
+        { text: "Keep link", style: "cancel" },
+        {
+          text: "Unlink",
+          style: "destructive",
+          onPress: async () => {
+            const result = await setLink({
+              environmentId: props.environmentId,
+              input: { ref: link.ref, threadId: props.threadId, action: "unlink" },
+            });
+            if (result._tag !== "Success") {
+              Alert.alert(`Couldn't unlink ${link.snapshot.key}`, workCommandError(result));
+            }
+          },
+        },
+      ],
+    );
   return (
     <View className="flex-row flex-wrap gap-2 px-4 py-1">
       {links.map((link) => {
@@ -64,18 +96,14 @@ function LinkedWorkItems(props: {
               canWrite ? [{ id: "unlink", title: "Unlink", attributes: { destructive: true } }] : []
             }
             onPressAction={({ nativeEvent }) => {
-              if (nativeEvent.event !== "unlink") return;
-              void setLink({
-                environmentId: props.environmentId,
-                input: { ref: link.ref, threadId: props.threadId, action: "unlink" },
-              });
+              if (nativeEvent.event === "unlink") unlink(link);
             }}
           >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Work item ${link.snapshot.key}, ${note}`}
               disabled={projectId === undefined}
-              hitSlop={4}
+              hitSlop={8}
               className="h-7 max-w-full flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 active:opacity-70"
               onPress={() => {
                 if (projectId === undefined) return;
@@ -103,6 +131,26 @@ function LinkedWorkItems(props: {
           </Menu>
         );
       })}
+      {linkable && projectId !== undefined ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Link a Work item"
+          hitSlop={8}
+          className="h-7 flex-row items-center gap-1 rounded-full bg-subtle px-2.5 active:opacity-70"
+          onPress={() =>
+            navigation.navigate("WorkLinkItem", {
+              environmentId: props.environmentId,
+              projectId,
+              threadId: props.threadId,
+            })
+          }
+        >
+          <SymbolView name="plus" size={12} tintColorClassName="accent-icon-muted" />
+          <Text className="text-xs font-t3-medium text-foreground-muted">
+            {links.length === 0 ? "Link Work item" : "Link"}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

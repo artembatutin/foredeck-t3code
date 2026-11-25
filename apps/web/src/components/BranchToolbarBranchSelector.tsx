@@ -17,6 +17,10 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { GitBranchIcon } from "lucide-react";
+import { useAtomValue } from "@effect/atom-react";
+import { shortcutLabelForCommand } from "../keybindings";
+import { primaryServerKeybindingsAtom } from "../state/server";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import {
   useEffect,
   useEffectEvent,
@@ -674,6 +678,10 @@ export function BranchToolbarBranchSelector({
     [handleOpenChange, isBranchActionPending, isInitialBranchesLoadPending],
   );
 
+  const branchShortcutLabel = shortcutLabelForCommand(
+    useAtomValue(primaryServerKeybindingsAtom),
+    "composer.branch",
+  );
   const triggerLabel = resolveBranchTriggerLabel({
     activeWorktreePath,
     effectiveEnvMode,
@@ -850,34 +858,45 @@ export function BranchToolbarBranchSelector({
           }}
           onContextMenu={(event) => handleBranchContextMenu(event, resolvedActiveBranch)}
         >
-          <ComboboxTrigger
-            render={
-              displayMode === "panel" ? (
-                <ThreadDetailsControl part="select" />
-              ) : (
-                <ComposerControl size="xs" />
-              )
-            }
-            className="min-w-0 max-w-full active:scale-100"
-            disabled={isInitialBranchesLoadPending || isBranchActionPending}
-            // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
-            aria-label={`Branch: ${triggerLabel}`}
-          >
-            <GitBranchIcon
-              className={cn(
-                "size-3 shrink-0",
-                displayMode === "panel" && THREAD_DETAILS_PANEL_ICON_CLASS,
-              )}
-            />
-            <ComposerContextLabel displayMode={displayMode}>
-              <MiddleTruncate
-                value={triggerLabel}
-                variant="cap-aligned"
-                className="w-full"
-                aria-hidden
+          {/* The label is middle-truncated, so the tooltip carries the full name and shortcut. */}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <ComboboxTrigger
+                  render={
+                    displayMode === "panel" ? (
+                      <ThreadDetailsControl part="select" />
+                    ) : (
+                      <ComposerControl size="xs" />
+                    )
+                  }
+                  className="min-w-0 max-w-full active:scale-100"
+                  disabled={isInitialBranchesLoadPending || isBranchActionPending}
+                  // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
+                  aria-label={`Branch: ${triggerLabel}`}
+                />
+              }
+            >
+              <GitBranchIcon
+                className={cn(
+                  "size-3 shrink-0",
+                  displayMode === "panel" && THREAD_DETAILS_PANEL_ICON_CLASS,
+                )}
               />
-            </ComposerContextLabel>
-          </ComboboxTrigger>
+              <ComposerContextLabel displayMode={displayMode}>
+                <MiddleTruncate
+                  value={triggerLabel}
+                  variant="cap-aligned"
+                  className="w-full"
+                  aria-hidden
+                />
+              </ComposerContextLabel>
+            </TooltipTrigger>
+            <TooltipPopup>
+              {triggerLabel}
+              {branchShortcutLabel ? ` · ${branchShortcutLabel}` : null}
+            </TooltipPopup>
+          </Tooltip>
         </span>
         {displayMode === "panel" ? (
           <ThreadDetailsThreadPrRows

@@ -461,7 +461,11 @@ export function AppSidebarLayout({
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
-        className="h-dvh! min-h-0!"
+        // A collapsed desktop sidebar keeps a thread rail, which titlebars inset by.
+        className={cn(
+          "h-dvh! min-h-0!",
+          showSidebar && "md:[--sidebar-rail-width:var(--sidebar-width-icon)]",
+        )}
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
@@ -471,7 +475,7 @@ export function AppSidebarLayout({
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
             <Sidebar
               side="left"
-              collapsible="offcanvas"
+              collapsible="icon"
               data-app-sidebar=""
               {...sidebarArea}
               role="navigation"

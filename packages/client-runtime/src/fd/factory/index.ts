@@ -5,10 +5,16 @@ export {
   type FactoryFleetEnvironment,
   type FactoryFleetRow,
 } from "./fleet.ts";
-export { createFactoryFleetAtom, type FactoryFleetState } from "./fleetAtom.ts";
+export {
+  createFactoryFleetAtom,
+  factoryFleetNotices,
+  type FactoryFleetNotices,
+  type FactoryFleetState,
+} from "./fleetAtom.ts";
 export {
   currentDelivery,
   FACTORY_CAPACITY_WAIT_NOTE,
+  FACTORY_FACT_NOT_READ,
   factoryItemFacts,
   factoryLinkableUrl,
   factoryNextAction,
@@ -98,8 +104,10 @@ export {
   type FactoryTimelineRow,
 } from "./section.ts";
 export {
+  addFactoryReviewer,
   chooseFactoryCommandProposal,
   chooseFactoryRoleModel,
+  factoryAddReviewerBlocked,
   factoryCommandToCheck,
   factoryRoleOptionControls,
   factorySettingsDraft,
@@ -108,13 +116,18 @@ export {
   factorySettingsDraftEdited,
   factorySettingsFromDraft,
   matchingFactoryProposal,
+  moveFactoryReviewer,
   rebaseFactorySettingsDraft,
+  removeFactoryReviewer,
   restoreFactoryCustomCommand,
   setFactoryRoleOption,
   settleFactoryRoleModel,
+  updateFactoryReviewer,
   type FactoryCommandDraft,
   type FactoryCommandName,
   type FactoryLimitName,
+  type FactoryPipelineDraft,
+  type FactoryReviewerDraft,
   type FactoryRoleModelDecision,
   type FactoryRoleName,
   type FactoryRoleOptionChoice,
@@ -125,3 +138,41 @@ export {
   type FactorySettingsErrors,
   type FactorySettingsField,
 } from "./settingsDraft.ts";
+export {
+  deliveriesWithStarted,
+  FACTORY_NOT_CONFIGURED_TEXT,
+  factoryDeliverable,
+  factoryErrorText,
+  factoryNotConfigured,
+  factoryParentDeliverable,
+  factoryStartRequest,
+  recordStarted,
+  type FactoryDeliverInput,
+  type FactoryDeliverTarget,
+  type FactoryDeliveryKind,
+  type FactoryStartedDelivery,
+} from "./deliver.ts";
+export {
+  factoryItemPlanGate,
+  factoryItemSection,
+  type FactoryItemPermissions,
+  type FactoryItemSectionView,
+} from "./itemSection.ts";
+export {
+  FACTORY_DEFAULT_ROLE_VALUE,
+  factoryDiscoveryNote,
+  factoryFieldProposals,
+  factoryPendingModelView,
+  factoryRoleChoice,
+  factoryReviewerModelChoice,
+  factoryRoleDescriptors,
+  factorySettingsMode,
+  factorySettingsSave,
+  type FactoryRoleChoice,
+  type FactoryRoleOption,
+  type FactorySettingsAccess,
+  type FactorySettingsForm,
+  type FactorySettingsMode,
+  type FactorySettingsSave,
+  type FactorySettingsTarget,
+} from "./settingsSection.ts";

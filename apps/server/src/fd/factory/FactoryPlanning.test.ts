@@ -578,4 +578,52 @@ describe("FactoryPlanning", () => {
       }),
     ),
   );
+
+  it.effect("refuses a task no Work item can hold under automatic approval, by either path", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const owner = planning();
+        const automatic = {
+          ...owner,
+          state: {
+            ...owner.state,
+            pipeline: { codeReview: true, planApproval: "automatic", reviewers: [] },
+          },
+        } satisfies StoredFactoryDelivery;
+        // A line separator no Markdown title can store; the plan's own validation takes it.
+        const plan = {
+          tasks: [
+            twoTaskPlan.tasks[0],
+            { ...twoTaskPlan.tasks[1], title: "Export the table\u2028as JSON" },
+          ],
+        };
+        world.messages.push({ text: fenced(plan) });
+        const plans = yield* FactoryPlanning.FactoryPlanning;
+        const judged = (delivery: StoredFactoryDelivery) =>
+          Effect.all([
+            plans.judge(delivery, { source: "mcp", threadId: planner, plan }),
+            plans.judgeFallback(delivery, {
+              type: "read_fallback_plan",
+              id: 2,
+              threadId: planner,
+              runId: planRun,
+            }),
+          ]);
+
+        for (const judgment of yield* judged(automatic)) {
+          assert.strictEqual(judgment.type, "invalid");
+          if (judgment.type !== "invalid") continue;
+          assert.strictEqual(judgment.problems.length, 1);
+          assert.include(judgment.problems[0], "Task export-json cannot become a Work item");
+        }
+        assert.isFalse((yield* planFile).exists);
+
+        // The owner's gate takes the same plan: the owner can edit it there.
+        assert.deepStrictEqual(
+          (yield* judged(owner)).map(({ type }) => type),
+          ["accepted", "accepted"],
+        );
+      }),
+    ),
+  );
 });

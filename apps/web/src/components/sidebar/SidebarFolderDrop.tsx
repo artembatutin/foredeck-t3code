@@ -91,7 +91,8 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
 
   return (
     <div
-      className="relative flex min-h-0 flex-1 flex-col"
+      // Collapsed to the thread rail, the full sidebar stays mounted but hidden.
+      className="relative flex min-h-0 flex-1 flex-col group-data-[collapsible=icon]:[&>:not([data-sidebar-rail])]:hidden"
       onDragEnter={onDragOver}
       onDragOver={onDragOver}
       onDragLeave={(event) => {

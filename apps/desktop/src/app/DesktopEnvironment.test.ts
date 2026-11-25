@@ -13,9 +13,9 @@ const defaultInput = {
   platform: "darwin",
   processArch: "arm64",
   appVersion: "0.0.22",
-  appPath: "/Applications/foredeck-t3.app/Contents/Resources/app.asar",
+  appPath: "/Applications/Foredeck.app/Contents/Resources/app.asar",
   isPackaged: false,
-  resourcesPath: "/Applications/foredeck-t3.app/Contents/Resources",
+  resourcesPath: "/Applications/Foredeck.app/Contents/Resources",
   runningUnderArm64Translation: false,
 } satisfies DesktopEnvironment.MakeDesktopEnvironmentInput;
 
@@ -38,17 +38,17 @@ const makeEnvironment = (
 ) => DesktopEnvironment.DesktopEnvironment.pipe(Effect.provide(layerEnvironment(overrides, env)));
 
 describe("DesktopEnvironment", () => {
-  it("uses foredeck-t3 for visible branding while retaining the release stage", () => {
+  it("uses Foredeck for visible branding while retaining the release stage", () => {
     assert.deepEqual(
       DesktopEnvironment.resolveDesktopAppBranding({ isDevelopment: true, appVersion: "0.0.45" }),
-      { baseName: "foredeck-t3", stageLabel: "Dev", displayName: "foredeck-t3 (Dev)" },
+      { baseName: "Foredeck", stageLabel: "Dev", displayName: "Foredeck (Dev)" },
     );
     assert.deepEqual(
       DesktopEnvironment.resolveDesktopAppBranding({
         isDevelopment: false,
         appVersion: "0.0.45-nightly.20261015.1",
       }),
-      { baseName: "foredeck-t3", stageLabel: "Nightly", displayName: "foredeck-t3 (Nightly)" },
+      { baseName: "Foredeck", stageLabel: "Nightly", displayName: "Foredeck (Nightly)" },
     );
   });
 
@@ -127,7 +127,7 @@ describe.each([
       }),
     );
 
-  it.effect("runs on the home its build names, with no wrapper, named Foredeck", () =>
+  it.effect("runs on the home its build names, with no wrapper, named Foredeck Preview", () =>
     Effect.gen(function* () {
       const environment = yield* makeEnvironment(uxPreview);
       assert.equal(environment.baseDir, "/evidence/desktop-home");
@@ -135,11 +135,11 @@ describe.each([
       assert.equal(environment.serverSettingsPath, "/evidence/desktop-home/userdata/settings.json");
       assert.equal(environment.isDevelopment, false);
       assert.deepEqual(environment.branding, {
-        baseName: "Foredeck",
-        stageLabel: "Alpha",
-        displayName: "Foredeck",
+        baseName: "Foredeck Preview",
+        stageLabel: "Beta",
+        displayName: "Foredeck Preview",
       });
-      assert.equal(environment.displayName, "Foredeck");
+      assert.equal(environment.displayName, "Foredeck Preview");
       // The same home inherited exactly is no conflict.
       const inherited = yield* makeEnvironment(uxPreview, {
         T3CODE_HOME: "/evidence/desktop-home",

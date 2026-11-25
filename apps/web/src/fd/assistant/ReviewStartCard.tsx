@@ -7,7 +7,7 @@ import type {
 } from "@t3tools/contracts";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { useAtomValue } from "@effect/atom-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { TriangleAlertIcon } from "lucide-react";
 
@@ -24,11 +24,11 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { randomUUID } from "~/lib/utils";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { readReview, reviseReview, startReview } from "./commands";
 import {
-  REVIEW_KIND_NOTES,
   REVIEW_PROVIDER_NOTE,
   reviewDestinationFacts,
   reviewEditable,
@@ -40,13 +40,14 @@ import {
   type ReviewFact,
   reviewFailureText,
   reviewFreezeNote,
+  reviewKindNote,
   reviewLimitFacts,
   reviewOverrideFact,
   reviewRoleFact,
   reviewSaveInput,
   reviewScopeFieldLabel,
   reviewStartAvailability,
-} from "./reviewCard";
+} from "@t3tools/client-runtime/fd/assistant";
 
 export interface ReviewTarget {
   readonly projectId: ProjectId;
@@ -90,6 +91,7 @@ function Entries({
       {entries.map((entry, index) => (
         <Textarea
           // The list only grows at its end, and an emptied box stays until it is saved away.
+          // oxlint-disable-next-line react/no-array-index-key -- an entry is its position
           key={index}
           aria-label={`${label} ${index + 1}`}
           value={entry}
@@ -216,52 +218,41 @@ export function ReviewStartCard({
   // One per version: repeating a confirmation after a lost reply converges on what it started.
   const request = useRef<{ readonly version: string; readonly id: string } | null>(null);
 
-  const refresh = useCallback(
-    async (saved = false) => {
-      const sequence = ++reviewRead.current;
-      const result = await read({
-        environmentId,
-        input: {
-          projectId: target.projectId,
-          ideaId: target.ideaId,
-          managerThreadId,
-          kind,
-          ...(sourceId === undefined ? {} : { sourceId }),
-        },
-      });
-      // Selection changes and closing the card invalidate every older response, including errors.
-      if (sequence !== reviewRead.current) return;
-      if (result._tag === "Failure") {
-        setError(reviewFailureText(result.cause));
-        return;
-      }
-      setReviewedSelectionKey(selectionKey);
-      setSnapshot(result.value);
-      setEditing((current) =>
-        saved || current === null
-          ? reviewEditingOf(result.value)
-          : reviewEditingAfter(current, result.value),
-      );
-    },
-    [
+  const refresh = useStableCallback(async (selection: string, saved = false) => {
+    const sequence = ++reviewRead.current;
+    const result = await read({
       environmentId,
-      kind,
-      managerThreadId,
-      read,
-      selectionKey,
-      sourceId,
-      target.ideaId,
-      target.projectId,
-    ],
-  );
+      input: {
+        projectId: target.projectId,
+        ideaId: target.ideaId,
+        managerThreadId,
+        kind,
+        ...(sourceId === undefined ? {} : { sourceId }),
+      },
+    });
+    // Selection changes and closing the card invalidate every older response, including errors.
+    if (sequence !== reviewRead.current) return;
+    if (result._tag === "Failure") {
+      setError(reviewFailureText(result.cause));
+      return;
+    }
+    setReviewedSelectionKey(selection);
+    setSnapshot(result.value);
+    setEditing((current) =>
+      saved || current === null
+        ? reviewEditingOf(result.value)
+        : reviewEditingAfter(current, result.value),
+    );
+  });
 
   // Choosing how to deliver it keeps what the owner has typed.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the review from the server for the open selection, and drops a reply that lands after the selection changes or the card closes
   useEffect(() => {
-    void refresh();
+    void refresh(selectionKey);
     return () => {
       reviewRead.current += 1;
     };
-  }, [refresh]);
+  }, [refresh, selectionKey]);
 
   if (snapshot === null || editing === null) {
     return (
@@ -282,7 +273,7 @@ export function ReviewStartCard({
                 size="sm"
                 onClick={() => {
                   setError(null);
-                  void refresh();
+                  void refresh(selectionKey);
                 }}
               >
                 Try again
@@ -306,7 +297,7 @@ export function ReviewStartCard({
     const result = await revise({ environmentId, input: reviewSaveInput(editing) });
     if (result._tag === "Failure") setError(reviewFailureText(result.cause));
     else setCloseRefused(false);
-    await refresh(result._tag === "Success");
+    await refresh(selectionKey, result._tag === "Success");
     setPending(false);
   };
 
@@ -337,7 +328,7 @@ export function ReviewStartCard({
       return;
     }
     setError(reviewFailureText(result.cause));
-    await refresh();
+    await refresh(selectionKey);
     setPending(false);
   };
 
@@ -466,7 +457,7 @@ export function ReviewStartCard({
               }}
             />
             <p className="text-muted-foreground text-xs">
-              {REVIEW_KIND_NOTES[where.kindFixed ? where.kind : kind]}
+              {reviewKindNote(where.kindFixed ? where.kind : kind, snapshot.pipeline)}
               {where.kindFixed ? " An attempt under way keeps how it was started." : ""}
             </p>
             {where.sources.length > 1 ? (

@@ -1,5 +1,11 @@
 import { RefreshIcon } from "~/components/ui/refresh-icon";
-import { CheckIcon, CircleArrowUpIcon, DownloadIcon, RotateCwIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CircleArrowUpIcon,
+  CircleFadingArrowUpIcon,
+  DownloadIcon,
+  RotateCwIcon,
+} from "lucide-react";
 import type { AnimationEventHandler } from "react";
 
 const DOWNLOAD_PROGRESS_RADIUS = 14;
@@ -117,6 +123,8 @@ export function DesktopUpdateStatusIcon({
   }
   if (status === "downloaded") return <DesktopUpdateDownloadedIcon />;
   if (status === "everything") return <CircleArrowUpIcon className="size-4" />;
+  // Idle reads as "updates", not as a panel refresh; the spinning arrows only show while checking.
+  if (status === "idle") return <CircleFadingArrowUpIcon className="size-4" />;
 
   return (
     <RefreshIcon

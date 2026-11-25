@@ -1,6 +1,7 @@
 import {
   type WorkItemDetail,
   type WorkThreadMode,
+  workItemClosingLine,
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { slugWithoutAiNames } from "@t3tools/shared/fd/publishedNames";
@@ -94,7 +95,14 @@ export const renderWorkPrompt = (input: {
     );
   }
   sections.push(`work-item: ${workItemRefString(item.ref)}`);
-  sections.push(MODE_INSTRUCTIONS[mode].replace("<key>", item.key));
+  const closing = mode === "implement" ? workItemClosingLine(item) : null;
+  sections.push(
+    `${MODE_INSTRUCTIONS[mode].replace("<key>", item.key)}${
+      closing === null
+        ? ""
+        : ` Put the line \`${closing}\` in the pull request's description, so the fix is linked to the issue.`
+    }`,
+  );
   sections.push(
     [
       "Work tools:",

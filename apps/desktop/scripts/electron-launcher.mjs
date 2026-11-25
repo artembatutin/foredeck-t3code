@@ -13,7 +13,7 @@ const repoRoot = NodePath.resolve(desktopDir, "..", "..");
 const devBundleIdSuffix = NodePath.basename(repoRoot)
   .toLowerCase()
   .replaceAll(/[^a-z0-9]+/g, "");
-const APP_DISPLAY_NAME = isDevelopment ? "foredeck-t3 (Dev)" : "foredeck-t3 (Alpha)";
+const APP_DISPLAY_NAME = isDevelopment ? "Foredeck (Dev)" : "Foredeck (Alpha)";
 const APP_BUNDLE_ID = isDevelopment
   ? `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
   : "com.t3tools.t3code";
@@ -269,9 +269,8 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
     NSScreenCaptureUsageDescription:
-      "foredeck-t3 captures the active window when you use the snapshot shortcut.",
-    NSDocumentsFolderUsageDescription:
-      "foredeck-t3 reads project files you open in the desktop app.",
+      "Foredeck captures the active window when you use the snapshot shortcut.",
+    NSDocumentsFolderUsageDescription: "Foredeck reads project files you open in the desktop app.",
     NSMicrophoneUsageDescription: "Foredeck uses the microphone when you record a voice message.",
   };
 }

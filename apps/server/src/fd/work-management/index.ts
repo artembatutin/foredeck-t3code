@@ -5,9 +5,11 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
 import * as WorkMigrations from "./persistence/WorkMigrations.ts";
 import * as WorkSourceStore from "./persistence/WorkSourceStore.ts";
+import * as PullRequestClosing from "./pullRequestClosing.ts";
 import * as GitHubIssuesSource from "./sources/github/GitHubIssuesSource.ts";
 import * as JiraSource from "./sources/jira/JiraSource.ts";
 import * as MarkdownSource from "./sources/markdown/MarkdownSource.ts";
+import * as SentrySource from "./sources/sentry/SentrySource.ts";
 import * as WorkGitHubApi from "./sources/github/WorkGitHubApi.ts";
 import { layerRegistry } from "./sources/WorkSourceAdapter.ts";
 import * as WorkService from "./WorkService.ts";
@@ -38,13 +40,22 @@ export const layerPersistence = Layer.mergeAll(WorkSourceStore.layer, WorkLinkSt
 );
 
 /**
+ * Adds `Fixes <short ID>` to the description of a pull request made from a thread started on a
+ * Sentry issue. Provide to Git over the persistence layer.
+ */
+export const layerPullRequestLines = PullRequestClosing.layer;
+
+/**
  * The adapters this server ships. `WORK_MANAGEMENT_CAPABILITY` in the contracts advertises the
  * same kinds; `index.test.ts` keeps the two in step.
  */
 export const layerAdapters = Layer.unwrap(
-  Effect.all([MarkdownSource.make, GitHubIssuesSource.make(), JiraSource.make()]).pipe(
-    Effect.map((adapters) => layerRegistry(adapters)),
-  ),
+  Effect.all([
+    MarkdownSource.make,
+    GitHubIssuesSource.make(),
+    JiraSource.make(),
+    SentrySource.make(),
+  ]).pipe(Effect.map((adapters) => layerRegistry(adapters))),
 );
 
 /**

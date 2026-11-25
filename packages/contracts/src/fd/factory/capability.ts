@@ -16,6 +16,11 @@ export const FactoryCapability = Schema.Struct({
    * from before them, where the settings form offers only its editor.
    */
   commandSetup: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Storing a project's pipeline (`pipeline` in its settings) and running deliveries under it.
+   * Absent from servers from before it, which drop the key, so a client offers no pipeline editor.
+   */
+  pipeline: Schema.optionalKey(Schema.Boolean),
 });
 export type FactoryCapability = typeof FactoryCapability.Type;
 
@@ -25,6 +30,8 @@ export interface FactorySupport {
   readonly planning: boolean;
   /** Whether the server discovers and validates commands; a client offers neither when not. */
   readonly commandSetup: boolean;
+  /** Whether the server stores and runs a project's pipeline; a client hides its editor when not. */
+  readonly pipeline: boolean;
 }
 
 /**
@@ -40,6 +47,7 @@ export function factorySupport(capabilities: {
         version: FACTORY_VERSION,
         planning: factory.planning === true,
         commandSetup: factory.commandSetup === true,
+        pipeline: factory.pipeline === true,
       }
     : undefined;
 }
@@ -52,4 +60,5 @@ export const FACTORY_CAPABILITY: FactoryCapability = {
   version: FACTORY_VERSION,
   planning: true,
   commandSetup: true,
+  pipeline: true,
 };

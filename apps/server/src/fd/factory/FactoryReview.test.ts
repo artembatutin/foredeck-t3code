@@ -11,6 +11,7 @@ import {
 } from "@t3tools/contracts";
 import {
   FactoryDeliveryId,
+  type FactoryPipelineSettings,
   FactoryProjectSettings,
   FactoryTaskId,
   type FactoryVerifyReceipt,
@@ -352,7 +353,11 @@ const receiptPath = "/t3/userdata/fd-factory/delivery-1/verify-1.json";
  * Stores the delivery as verify left it, feeds the passing receipt of the worktree's commit, and
  * returns once the reviewer's launch is stored and the delivery awaits its run.
  */
-const startReview = (world: World, limits?: FactoryRoundLimits) =>
+const startReview = (
+  world: World,
+  limits?: FactoryRoundLimits,
+  pipeline?: FactoryPipelineSettings,
+) =>
   Effect.gen(function* () {
     const { cwd, baseline } = yield* makeWorktree(world);
     const [headSha = "", tree = ""] = (yield* git(cwd, ["rev-parse", "HEAD", "HEAD^{tree}"])).split(
@@ -388,7 +393,12 @@ const startReview = (world: World, limits?: FactoryRoundLimits) =>
     ] satisfies ReadonlyArray<FactoryEvent>;
     const state = verifying.reduce<FactoryDeliveryState>(
       (current, event) => advance(current, event).delivery,
-      queuedDeliveryState({ branch, baseRef: "main", ...(limits === undefined ? {} : { limits }) }),
+      queuedDeliveryState({
+        branch,
+        baseRef: "main",
+        ...(limits === undefined ? {} : { limits }),
+        ...(pipeline === undefined ? {} : { pipeline }),
+      }),
     );
     yield* Effect.flatMap(store, (deliveries) =>
       deliveries.insert({ deliveryId, projectId, itemRef, state }),
@@ -699,7 +709,7 @@ describe("FactoryService.submitReview accepted reviews", () => {
           });
           // Recorded, but not acted on while the reviewer's run goes on.
           const recorded = yield* stored;
-          assert.deepStrictEqual(recorded.reviews, [accepted.review]);
+          assert.deepStrictEqual(recorded.reviews, [{ ...accepted.review, threadId: reviewer }]);
           assert.strictEqual(recorded.status, "running");
           assert.strictEqual(recorded.stage, "review");
           assert.deepStrictEqual(recorded.awaiting, {
@@ -746,6 +756,62 @@ describe("FactoryService.submitReview accepted reviews", () => {
           );
         }),
       ),
+  );
+
+  it.effect("records each review pass as its own attempt, on its own thread", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* startReview(world, undefined, {
+          codeReview: true,
+          planApproval: "owner",
+          reviewers: [
+            { id: "security", name: "Security", instructions: "Check auth.", model: null },
+          ],
+        });
+        const directory = yield* evidenceDirectory;
+        yield* submit(reviewer, passingReview);
+        yield* step(reviewerFinished(reviewRun));
+        yield* drain;
+
+        const second = world.launches.at(-1)?.threadId;
+        assert.isDefined(second);
+        assert.notStrictEqual(second, reviewer);
+        yield* submit(second, passingReview);
+        yield* step({
+          type: "run.finished",
+          threadId: second,
+          runId: reviewRun,
+          status: "completed",
+        });
+        yield* drain;
+
+        assert.strictEqual((yield* stored).status, "pr_open");
+        assert.deepStrictEqual(
+          (yield* attempts)
+            .filter(({ stage }) => stage === "review")
+            .map(({ attempt, threadId, outcome, evidencePath }) => ({
+              attempt,
+              threadId,
+              outcome,
+              evidencePath,
+            })),
+          [
+            {
+              attempt: 1,
+              threadId: reviewer,
+              outcome: "passed",
+              evidencePath: `${directory}/review-1.json`,
+            },
+            {
+              attempt: 2,
+              threadId: second,
+              outcome: "passed",
+              evidencePath: `${directory}/review-2.json`,
+            },
+          ],
+        );
+      }),
+    ),
   );
 
   it.effect("blocks with the summary of a blocking review once the run ends, without rounds", () =>

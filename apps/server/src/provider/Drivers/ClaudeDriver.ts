@@ -56,6 +56,7 @@ import {
   makeClaudeCapabilitiesCacheKey,
   makeClaudeContinuationGroupKey,
   mergeClaudeProcessEnvironment,
+  refreshClaudeProcessEnvironment,
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -264,6 +265,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     );
 
     const checkProvider = catalogService.refreshInBackground.pipe(
+      Effect.andThen(refreshClaudeProcessEnvironment(processEnv, config, environment, process.env)),
       Effect.andThen(
         modelCatalog.pipe(
           Effect.flatMap((catalog) =>

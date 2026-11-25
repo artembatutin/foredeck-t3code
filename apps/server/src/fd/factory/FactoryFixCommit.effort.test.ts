@@ -14,7 +14,11 @@ import {
   type ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
-import { FactoryDeliveryId, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import {
+  FactoryDeliveryId,
+  FactoryProjectSettings,
+  type FactoryReviewedExecution,
+} from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
@@ -62,7 +66,11 @@ import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import * as FactoryTurnSelectionStore from "./persistence/FactoryTurnSelectionStore.ts";
 import { advance } from "./pipeline/engine.ts";
-import { type FactoryEffect, queuedDeliveryState } from "./pipeline/state.ts";
+import {
+  type FactoryDeliveryState,
+  type FactoryEffect,
+  queuedDeliveryState,
+} from "./pipeline/state.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
 import {
@@ -1722,6 +1730,14 @@ describe("Factory fix-commit effort", () => {
           assert.isFalse("modelSelection" in world.sends.at(-1)!);
           assert.deepStrictEqual(world.selection, atEffort(original, "medium"));
         }
+        // A question's run is no turn of the delivery's: it carries the thread's selection as it
+        // is, so it does not spend the restore.
+        const question: Send = {
+          ...world.sends.at(-1)!,
+          commandId: CommandId.make("factory-question:1"),
+          messageId: FactoryThreadEffects.questionMessageId(deliveryId, "1"),
+        };
+        world.accepted.set(question.commandId, question);
         yield* threads.sendReviewRetryTurn(delivery, {
           id: 6,
           type: "send_review_retry_turn",
@@ -1730,6 +1746,54 @@ describe("Factory fix-commit effort", () => {
         });
         assert.deepStrictEqual(world.sends.at(-1)?.modelSelection, original);
         assert.deepStrictEqual(world.selection, original);
+      }),
+    ),
+  );
+
+  it.effect("escalates a reviewed review retry by its repair round, not by its review pass", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* prepare(world);
+        const threads = yield* FactoryThreadEffects.FactoryThreadEffects;
+        const delivery = yield* stored;
+        const reviewer = atEffort(original, "medium");
+        // Only what a reviewed turn's selection reads.
+        const reviewedExecution = {
+          roles: { reviewer },
+          highRiskEffort: "max",
+          promptOverrides: { review: "absent", integrate: "absent" },
+        } as unknown as FactoryReviewedExecution;
+        const retry = (id: number, at: Partial<FactoryDeliveryState>) =>
+          threads
+            .sendReviewRetryTurn(
+              {
+                ...delivery,
+                state: { ...delivery.state, reviewedExecution, reviewRound: 2, ...at },
+              },
+              {
+                id,
+                type: "send_review_retry_turn",
+                threadId: author,
+                problems: ["Submit the review again."],
+              },
+            )
+            .pipe(Effect.map(() => world.sends.at(-1)?.modelSelection));
+        const fresh = { fix: 0, review: 0 };
+
+        // The second pass of the first review: nothing was repaired yet.
+        assert.deepStrictEqual(
+          yield* retry(30, { stage: "review", reviewPass: 1, rounds: fresh }),
+          reviewer,
+        );
+        assert.deepStrictEqual(
+          yield* retry(31, { stage: "review", reviewPass: 0, rounds: { fix: 0, review: 1 } }),
+          atEffort(reviewer, "max"),
+        );
+        // A parent's integrate review repairs nothing; its round counts its re-integrations.
+        assert.deepStrictEqual(
+          yield* retry(32, { stage: "integrate", rounds: fresh }),
+          atEffort(reviewer, "max"),
+        );
       }),
     ),
   );

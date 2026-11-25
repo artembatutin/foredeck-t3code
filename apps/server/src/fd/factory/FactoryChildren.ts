@@ -59,9 +59,9 @@ export class FactoryChildren extends Context.Service<
   {
     /**
      * Carries out a parent's `create_children`, returning child deliveries in plan order, stored
-     * queued on the parent's branch, worktree, limits and review; none starts. Each child item is
-     * recorded before the next is created, so a rerun resumes after them (see `findChild`). None is
-     * stored once the parent no longer awaits `effect`.
+     * queued on the parent's branch, worktree, limits, pipeline and review; none starts. Each
+     * child item is recorded before the next is created, so a rerun resumes after them (see
+     * `findChild`). None is stored once the parent no longer awaits `effect`.
      */
     readonly create: (
       parent: FactoryDeliveryStore.StoredFactoryDelivery,
@@ -232,6 +232,7 @@ const make = Effect.gen(function* () {
                 ...(state.reviewedExecution === undefined
                   ? {}
                   : { reviewedExecution: state.reviewedExecution }),
+                ...(state.pipeline === undefined ? {} : { pipeline: state.pipeline }),
               }),
             });
             return deliveryId;

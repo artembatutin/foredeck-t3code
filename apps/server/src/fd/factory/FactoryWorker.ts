@@ -46,6 +46,7 @@ import {
   acceptedReview,
   adoptedRuns,
   followedThread,
+  followUpReviewerThread,
   isProceeding,
   isTerminal,
   isTurnEffect,
@@ -666,7 +667,10 @@ const make = Effect.gen(function* () {
     evidence: ReturnType<typeof evidenceOf>,
   ) {
     const stopped = !attemptOpen(after);
-    const advanced = after.stage !== before.stage;
+    // Each review pass is an attempt of its own; only a pass changes the round within the stage.
+    const advanced =
+      after.stage !== before.stage ||
+      (after.stage === "review" && after.reviewRound !== before.reviewRound);
     const entered = advanced || (!attemptOpen(before) && !stopped);
     let active = (yield* stageRuns.listByDelivery(deliveryId)).findLast(
       (run) => run.outcome === null && run.stage === before.stage,
@@ -1324,7 +1328,8 @@ const make = Effect.gen(function* () {
       .filter(
         ({ state }) =>
           Object.values(state.threads).includes(event.threadId) ||
-          followedThread(state) === event.threadId,
+          followedThread(state) === event.threadId ||
+          followUpReviewerThread(state) === event.threadId,
       )
       .map((delivery) => delivery.deliveryId);
   });

@@ -911,7 +911,7 @@ function RightPanelTab(
   const sideChatState = sideChatTabState(sideChatShell);
   const content = (
     <>
-      <PanelTabCloseButton label={`Close ${title}`} onClick={() => onClose(surface)}>
+      <span className="relative flex size-4 shrink-0 items-center justify-center">
         <SurfaceIcon
           surface={surface}
           previewUrl={props.previewUrl}
@@ -926,14 +926,14 @@ function RightPanelTab(
             aria-hidden
           />
         ) : null}
-      </PanelTabCloseButton>
+      </span>
       {audio === "none" || !audioRuntimeTabId ? null : (
         <Tooltip>
           <TooltipTrigger
             render={
               <button
                 type="button"
-                className="cursor-pointer flex size-4 shrink-0 items-center justify-center rounded-sm hover:bg-muted"
+                className="cursor-pointer flex size-4 shrink-0 items-center justify-center rounded-sm hover:bg-foreground/10"
                 aria-label={audio === "muted" ? `Unmute ${title}` : `Mute ${title}`}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -984,7 +984,6 @@ function RightPanelTab(
                 }}
                 className="cursor-pointer flex min-w-0 items-center"
                 aria-label={sideChatState === null ? undefined : `${title}, ${sideChatState}`}
-                onClick={() => onActivate(surface)}
               >
                 <span className="truncate">{title}</span>
               </button>
@@ -1003,11 +1002,14 @@ function RightPanelTab(
           </TooltipPopup>
         </Tooltip>
       )}
+      <PanelTabCloseButton label={`Close ${title}`} onClick={() => onClose(surface)} />
     </>
   );
   return (
     <div
       data-active-tab={props.active}
+      // The whole tab activates; its title button keeps keyboard access and bubbles here.
+      onClick={() => onActivate(surface)}
       onMouseDown={preventTabMiddleButtonDefault}
       onMouseUp={preventTabMiddleButtonDefault}
       onAuxClick={(event) => onAuxClick(event, surface)}
@@ -1016,7 +1018,7 @@ function RightPanelTab(
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "cursor-pointer group/tab flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+        "cursor-pointer group/tab flex h-6 max-w-36 shrink-0 items-center gap-1 rounded-md pr-1 pl-1.5 text-xs",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"
@@ -1410,19 +1412,26 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
             </SortableTabList>
             {props.open !== false ? (
               <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
-                <MenuTrigger
-                  ref={addSurfaceTriggerRef}
-                  render={
-                    <Button
-                      aria-label="Add panel surface"
-                      className="shrink-0"
-                      size="icon-xs"
-                      variant="ghost-muted"
-                    />
-                  }
-                >
-                  <Plus className="size-3.5" />
-                </MenuTrigger>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <MenuTrigger
+                        ref={addSurfaceTriggerRef}
+                        render={
+                          <Button
+                            aria-label="Add panel surface"
+                            className="shrink-0"
+                            size="icon-sm"
+                            variant="ghost-muted"
+                          />
+                        }
+                      />
+                    }
+                  >
+                    <Plus className="size-4" />
+                  </TooltipTrigger>
+                  <TooltipPopup side="bottom">Add a tab</TooltipPopup>
+                </Tooltip>
                 <MenuPopup
                   align="start"
                   side="bottom"
@@ -1486,7 +1495,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
         </ScrollArea>
         {tabScrollState.hasOverflow ? (
           <div
-            className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
+            className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
             role="group"
             aria-label="Scroll panel tabs"
           >
@@ -1498,8 +1507,8 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                       aria-label="Scroll tabs left"
                       disabled={!tabScrollState.canScrollLeft}
                       onClick={() => scrollTabs(-1)}
-                      size="icon-xs"
-                      variant="ghost"
+                      size="icon-sm"
+                      variant="ghost-muted"
                     >
                       <ChevronLeft />
                     </Button>
@@ -1516,8 +1525,8 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                       aria-label="Scroll tabs right"
                       disabled={!tabScrollState.canScrollRight}
                       onClick={() => scrollTabs(1)}
-                      size="icon-xs"
-                      variant="ghost"
+                      size="icon-sm"
+                      variant="ghost-muted"
                     >
                       <ChevronRight />
                     </Button>

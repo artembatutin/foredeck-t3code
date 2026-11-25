@@ -1,24 +1,36 @@
 import { useNavigate } from "@tanstack/react-router";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { ThreadId, type EnvironmentId, AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { ASSISTANT_THREAD_PREFIX, isAssistantThread } from "@t3tools/shared/fd/assistant";
-import { resolvePromptLinkModelSelection } from "@t3tools/client-runtime/prompt-links";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  type ThreadId,
+  type EnvironmentId,
+  type ProjectId,
+  type ScopedProjectRef,
+  AuthOrchestrationOperateScope,
+} from "@t3tools/contracts";
+import {
+  ASSISTANT_THREAD_TITLE,
+  assistantThreadId,
+  findAssistantThread,
+  resolveAssistantModelSelection,
+} from "@t3tools/client-runtime/fd/assistant";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { MessageCircleIcon } from "lucide-react";
+import { BotIcon } from "lucide-react";
 import { SidebarHeaderIconButton } from "~/components/sidebar/SidebarThreadHeader";
+import { Button } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";
-import { useScratchProject } from "~/hooks/useScratchProject";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useThreadActions } from "~/hooks/useThreadActions";
 import {
   readThreadShells,
   useAllEnvironmentShellsBootstrapped,
   waitForThreadShell,
 } from "~/state/entities";
-import { useEnvironments } from "~/state/environments";
+import { useComposerDraftStore } from "~/composerDraftStore";
+import { readEnvironment } from "~/state/environments";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
-import { threadEnvironment } from "~/state/threads";
+import { threadEnvironment, threadFamilies } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import {
@@ -34,17 +46,11 @@ const refusal = (failure: unknown) =>
     `${failure instanceof Error ? failure.message : "The environment refused."} Check the connection to this environment and try again.`,
   );
 
-export function AssistantEntry({
-  environmentId,
-  active = false,
-}: {
-  environmentId: EnvironmentId | null;
-  active?: boolean;
-}) {
+/** Opening one project's assistant: restores or creates its thread, then shows it. */
+function useAssistantOpen(projectRef: ScopedProjectRef | null) {
+  const environmentId = projectRef?.environmentId ?? null;
   const navigate = useNavigate();
   const ready = useAllEnvironmentShellsBootstrapped();
-  const { environments } = useEnvironments();
-  const { openScratchProject } = useScratchProject();
   const create = useOrchestrationCommand(threadEnvironment.create, { reportFailure: false });
   const readArchived = useAtomCommand(readArchivedThreads, { reportFailure: false });
   const { unarchiveThread } = useThreadActions();
@@ -63,12 +69,15 @@ export function AssistantEntry({
   };
 
   const open = async () => {
-    if (!environmentId || !canOperate || !ready || !beginAssistantOpen(environmentId)) return;
-    try {
+    if (!projectRef || !environmentId || !canOperate || !ready) return;
+    if (!beginAssistantOpen(environmentId)) return;
+    // One stable identity per project, including concurrent clients.
+    const threadId = assistantThreadId(projectRef.projectId);
+    // The shell leaves out older settled threads; its family read brings the Assistant back in.
+    const releaseFamily = threadFamilies.mount(appAtomRegistry, environmentId, threadId);
+    const attempt = async () => {
       // Read now, not from this render: an open that just ended may have published it.
-      const existing = readThreadShells()
-        .filter((thread) => thread.environmentId === environmentId && isAssistantThread(thread.id))
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+      const existing = findAssistantThread(readThreadShells(), environmentId, projectRef.projectId);
       if (existing && !existing.archivedAt) {
         await navigate({
           to: "/$environmentId/$threadId",
@@ -76,7 +85,7 @@ export function AssistantEntry({
         });
         return;
       }
-      const environment = environments.find((entry) => entry.environmentId === environmentId);
+      const environment = readEnvironment(environmentId);
       if (environment?.connection.phase !== "connected" || !environment.serverConfig) {
         throw new Error("Connect to this environment before opening the assistant.");
       }
@@ -84,31 +93,25 @@ export function AssistantEntry({
       // nothing, so the archive decides whether to restore this Assistant or create it.
       const archive = await readArchived({ environmentId, input: {} });
       if (archive._tag === "Failure") throw refusal(squashAtomCommandFailure(archive));
-      const archived = archive.value.threads.find((thread) => isAssistantThread(thread.id));
+      const archived = archive.value.threads.find((thread) => thread.id === threadId);
       if (archived) {
         const restored = await unarchiveThread(scopeThreadRef(environmentId, archived.id));
         if (restored._tag === "Failure") throw refusal(squashAtomCommandFailure(restored));
         await openOnceShellArrives(environmentId, archived.id);
         return;
       }
-      const subscriptionProviders = (
-        appAtomRegistry.get(serverEnvironment.providersValueAtom(environmentId)) ?? []
-      ).filter(
-        (provider) => provider.auth.status === "authenticated" && provider.auth.type === "chatgpt",
-      );
-      const selected = resolvePromptLinkModelSelection(subscriptionProviders, {
-        provider: "codex",
-        model: null,
+      const drafts = useComposerDraftStore.getState();
+      const modelSelection = resolveAssistantModelSelection({
+        providers: appAtomRegistry.get(serverEnvironment.providersValueAtom(environmentId)) ?? [],
+        preferred: [
+          drafts.stickyActiveProvider
+            ? drafts.stickyModelSelectionByProvider[drafts.stickyActiveProvider]
+            : null,
+          environment.serverConfig.settings.defaultModelSelection,
+        ],
       });
-      if (!selected)
-        throw new Error(
-          "Set up your subscription-backed Codex provider in Settings → Providers first.",
-        );
-      const project = await openScratchProject(environmentId, "Could not open the assistant");
-      if (!project) return;
-      // One stable identity per destination environment, including concurrent clients.
+      if (!modelSelection) throw new Error("Sign in a provider in Settings → Providers first.");
       // Creating a shell does not enqueue a message or start a provider turn.
-      const threadId = ThreadId.make(ASSISTANT_THREAD_PREFIX + "owner");
       const { defaultRuntimeMode } = environment.serverConfig.settings;
       const result = await dispatchAssistantCreate(environmentId, threadId, (commandId) =>
         create({
@@ -116,9 +119,9 @@ export function AssistantEntry({
           input: {
             commandId,
             threadId,
-            projectId: project.id,
-            title: "Project assistant",
-            modelSelection: selected.selection,
+            projectId: projectRef.projectId,
+            title: ASSISTANT_THREAD_TITLE,
+            modelSelection,
             runtimeMode: defaultRuntimeMode,
             interactionMode: "default",
             branch: null,
@@ -128,26 +131,84 @@ export function AssistantEntry({
       );
       if (result._tag === "Failure") throw refusal(squashAtomCommandFailure(result));
       await openOnceShellArrives(environmentId, threadId);
-    } catch (error) {
-      toastManager.add({
-        type: "error",
-        title: "Could not open the assistant",
-        description: error instanceof Error ? error.message : "Please try again.",
+    };
+    await attempt()
+      .catch((error: unknown) => {
+        toastManager.add({
+          type: "error",
+          title: "Could not open the assistant",
+          description: error instanceof Error ? error.message : "Please try again.",
+        });
+      })
+      .finally(() => {
+        releaseFamily();
+        endAssistantOpen(environmentId);
       });
-    } finally {
-      endAssistantOpen(environmentId);
-    }
   };
 
+  return { open, opening, disabled: !environmentId || !ready || !canOperate || opening };
+}
+
+/** Opens the assistant of one project; disabled while no project is in view. */
+export function AssistantEntry({
+  projectRef,
+  active = false,
+}: {
+  projectRef: ScopedProjectRef | null;
+  active?: boolean;
+}) {
+  const { open, opening, disabled } = useAssistantOpen(projectRef);
   return (
     <SidebarHeaderIconButton
-      label={opening ? "Opening assistant…" : "Assistant"}
+      label={
+        opening
+          ? "Opening assistant…"
+          : projectRef
+            ? "Project assistant"
+            : "Open a project to use its assistant"
+      }
       isActive={active}
       aria-current={active ? "page" : undefined}
-      disabled={!environmentId || !ready || !canOperate || opening}
+      disabled={disabled}
       onClick={() => void open()}
     >
-      <MessageCircleIcon />
+      <BotIcon />
     </SidebarHeaderIconButton>
+  );
+}
+
+/** The assistant action on a project's sidebar row. A conversation without a project has none. */
+export function ProjectRowAssistantButton(props: {
+  environmentId: EnvironmentId;
+  projectId: ProjectId;
+  projectName: string;
+  /** From the row's own project, so a row subscribes to no project list to learn it. */
+  isScratch: boolean;
+  /** The sidebar row this action belongs to, for keyboard reach. */
+  rowId: string;
+}) {
+  const { open, disabled } = useAssistantOpen(
+    scopeProjectRef(props.environmentId, props.projectId),
+  );
+  if (props.isScratch) return null;
+  const label = `Assistant for ${props.projectName}`;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            data-sidebar-action-for={props.rowId}
+            size="icon-xs"
+            variant="ghost-muted"
+            aria-label={label}
+            disabled={disabled}
+            onClick={() => void open()}
+          />
+        }
+      >
+        <BotIcon aria-hidden />
+      </TooltipTrigger>
+      <TooltipPopup>{label}</TooltipPopup>
+    </Tooltip>
   );
 }

@@ -21,14 +21,20 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { FactoryDelivery, FactoryTaskId } from "@t3tools/contracts/fd/factory";
-import { useLayoutEffect, useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Alert, Pressable, View } from "react-native";
 
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { IconButton } from "../../components/ui/IconButton";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListSection } from "../../components/ui/ListSection";
+import { Menu } from "../../components/ui/Menu";
 import { StatusPill } from "../../components/StatusPill";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { Control, SectionTitle } from "./Control";
+import { SectionTitle } from "./Control";
 import {
   changeMobilePlanEdit,
   followMobilePlanEdit,
@@ -178,12 +184,14 @@ export function FactoryPlanGate({
             the new plan as it is.
           </Text>
           <View className="flex-row flex-wrap gap-2">
-            <Control
+            <Button
+              size="compact"
               label="Keep my edits"
               disabled={pending !== null}
               onPress={() => edit(reapplyFactoryPlanEdits)}
             />
-            <Control
+            <Button
+              size="compact"
               label="Use the new plan"
               disabled={pending !== null}
               onPress={() => edit(discardFactoryPlanEdits)}
@@ -205,63 +213,98 @@ export function FactoryPlanGate({
       ))}
       {save._tag === "Empty" ? <ErrorBanner message={save.message} /> : null}
       {refusal !== null ? <ErrorBanner message={refusal.message} /> : null}
-      {offered.update || offered.approve || actions.reject || actions.replan ? (
-        <View className="flex-row flex-wrap gap-2">
-          {offered.update ? (
-            <>
-              <Control
-                label={pending === "save" ? "Saving…" : "Save plan"}
-                disabled={pending !== null || save._tag !== "Save"}
-                onPress={() => void submit()}
-              />
-              <Control
-                label="Discard edits"
-                disabled={pending !== null || state !== "edited"}
-                onPress={() => edit((current) => factoryPlanDraft(destination, current.base))}
-              />
-            </>
-          ) : null}
-          {offered.approve ? (
-            <Control
-              label="Approve plan"
-              primary
-              disabled={pending !== null || !actions.approve}
-              onPress={() => confirm("approve")}
-            />
-          ) : null}
-          {actions.replan ? (
-            <Control
-              label="Replan"
-              disabled={pending !== null || note !== null}
-              onPress={() => setNote("")}
-            />
-          ) : null}
-          {actions.reject ? (
-            <Control
-              label="Reject plan"
-              disabled={pending !== null}
-              onPress={() => confirm("reject")}
-            />
-          ) : null}
-        </View>
-      ) : (
-        <Text className="text-xs text-foreground-muted">
-          Acting on the plan needs a live connection allowed to run agents.
-        </Text>
-      )}
       {offered.approve && !actions.approve ? (
-        <Text className="text-xs text-foreground-muted">
+        <Text className="px-1 text-xs text-foreground-muted">
           {state === "unedited"
             ? "Approve once the saved plan has loaded."
             : "Save or discard your edits to approve."}
         </Text>
       ) : null}
+      {offered.update || offered.approve || actions.reject || actions.replan ? (
+        <View className="gap-3">
+          {offered.approve && (state !== "edited" || !offered.update) ? (
+            <Button
+              fullWidth
+              tone="primary"
+              label={pending === "approve" ? "Approving…" : "Approve plan"}
+              loading={pending === "approve"}
+              disabled={pending !== null || !actions.approve}
+              onPress={() => confirm("approve")}
+            />
+          ) : null}
+          {offered.update && state === "edited" ? (
+            <Button
+              fullWidth
+              tone="primary"
+              label={pending === "save" ? "Saving…" : "Save plan"}
+              loading={pending === "save"}
+              disabled={pending !== null || save._tag !== "Save"}
+              onPress={() => void submit()}
+            />
+          ) : null}
+          {(offered.update && state === "edited") || actions.replan || actions.reject ? (
+            <ListSection>
+              {[
+                ...(offered.update && state === "edited"
+                  ? [
+                      <ListActionRow
+                        key="discard"
+                        icon="arrow.uturn.backward"
+                        label="Discard edits"
+                        disabled={pending !== null}
+                        onPress={() =>
+                          edit((current) => factoryPlanDraft(destination, current.base))
+                        }
+                      />,
+                    ]
+                  : []),
+                ...(actions.replan
+                  ? [
+                      <ListActionRow
+                        key="replan"
+                        icon="arrow.clockwise"
+                        label="Ask the planner to replan"
+                        disabled={pending !== null || note !== null}
+                        onPress={() => setNote("")}
+                      />,
+                    ]
+                  : []),
+                ...(actions.reject
+                  ? [
+                      <ListActionRow
+                        key="reject"
+                        icon="xmark.circle.fill"
+                        tone="danger"
+                        label="Reject plan"
+                        loading={pending === "reject"}
+                        disabled={pending !== null}
+                        onPress={() => confirm("reject")}
+                      />,
+                    ]
+                  : []),
+              ].map((row, index) => (
+                <View
+                  key={row.key}
+                  className={index === 0 ? undefined : "border-t border-border-subtle"}
+                >
+                  {row}
+                </View>
+              ))}
+            </ListSection>
+          ) : null}
+        </View>
+      ) : (
+        <Text className="px-1 text-xs text-foreground-muted">
+          Acting on the plan needs a live connection allowed to run agents.
+        </Text>
+      )}
       {note !== null && replanning !== null && actions.replan ? (
         <View className="gap-2">
+          <FieldLabel>What should the planner change?</FieldLabel>
           <AppTextInput
             accessibilityLabel="What the planner should change"
             className="min-h-24"
-            placeholder="What should the planner change?"
+            autoFocus
             multiline
             textAlignVertical="top"
             editable={pending === null}
@@ -272,13 +315,20 @@ export function FactoryPlanGate({
             <ErrorBanner message={replanning.message} />
           ) : null}
           <View className="flex-row flex-wrap gap-2">
-            <Control
+            <Button
+              size="compact"
+              tone="primary"
               label={pending === "replan" ? "Sending…" : "Send to planner"}
-              primary
+              loading={pending === "replan"}
               disabled={pending !== null || replanning._tag !== "Send"}
               onPress={() => void sendReplan()}
             />
-            <Control label="Cancel" disabled={pending !== null} onPress={() => setNote(null)} />
+            <Button
+              size="compact"
+              label="Cancel"
+              disabled={pending !== null}
+              onPress={() => setNote(null)}
+            />
           </View>
         </View>
       ) : null}
@@ -288,7 +338,53 @@ export function FactoryPlanGate({
 
 /** A field's message, if any. */
 function FieldError({ message }: { readonly message: string | undefined }) {
-  return message !== undefined ? <Text className="text-xs text-destructive">{message}</Text> : null;
+  return message !== undefined ? (
+    <Text className="px-1 text-xs text-danger-foreground">{message}</Text>
+  ) : null;
+}
+
+/** The visible name of the field below it. */
+function FieldLabel({ children }: { readonly children: ReactNode }) {
+  return <Text className="px-1 text-xs font-t3-medium text-foreground-muted">{children}</Text>;
+}
+
+/** The rarely used actions of one task, criterion or test, behind one button. */
+function RowMenu({
+  label,
+  actions,
+  onSelect,
+}: {
+  readonly label: string;
+  readonly actions: ReadonlyArray<{
+    readonly id: string;
+    readonly title: string;
+    readonly disabled?: boolean;
+    readonly destructive?: boolean;
+  }>;
+  readonly onSelect: (id: string) => void;
+}) {
+  return (
+    <Menu
+      title={label}
+      actions={actions.map((action) => ({
+        id: action.id,
+        title: action.title,
+        attributes: {
+          disabled: action.disabled === true,
+          destructive: action.destructive === true,
+        },
+      }))}
+      onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        className="size-11 items-center justify-center rounded-full active:bg-subtle"
+      >
+        <SymbolView name="ellipsis" size={18} tintColorClassName="accent-icon-muted" />
+      </Pressable>
+    </Menu>
+  );
 }
 
 /**
@@ -319,40 +415,73 @@ function PlanTask({
   const unassigned = task.testPlan.flatMap((entry, index) =>
     entry.criterion >= 1 && entry.criterion <= criteria ? [] : [index],
   );
-  return (
-    <View className="gap-2 rounded-[24px] bg-grouped-card p-4 android:rounded-[28px]">
-      <View className="flex-row flex-wrap items-center gap-2">
-        <Text className="text-sm font-t3-semibold text-foreground">Task {number}</Text>
-        <Text className="text-xs text-foreground-muted">{task.base.kind}</Text>
-        {task.base.risk === "high" ? (
-          <StatusPill
-            label="High risk"
-            size="compact"
-            pillClassName="bg-warning"
-            textClassName="text-warning-foreground"
-          />
-        ) : null}
-      </View>
-      {editable ? (
-        <View className="flex-row flex-wrap gap-2">
-          <Control
-            label="Move up"
-            disabled={position === 0}
-            onPress={() => edit((draft) => moveFactoryPlanTask(draft, id, -1))}
-          />
-          <Control
-            label="Move down"
-            disabled={position === count - 1}
-            onPress={() => edit((draft) => moveFactoryPlanTask(draft, id, 1))}
-          />
-          <Control
-            label="Remove task"
-            disabled={count === 1}
-            onPress={() => edit((draft) => removeFactoryPlanTask(draft, id))}
-          />
+  const [opened, setOpened] = useState(false);
+  // A task with something to fix is never folded away.
+  const flagged = refused !== undefined || Object.keys(errors).length > 0;
+  const open = opened || flagged;
+  const header = (
+    <View className="flex-row items-center gap-2">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Task ${number}, ${task.title}`}
+        accessibilityState={{ expanded: open }}
+        accessibilityHint={open ? "Hides the task's details" : "Shows the task's details"}
+        className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2 active:opacity-70"
+        onPress={() => setOpened(!open)}
+      >
+        <SymbolView
+          name={open ? "chevron.down" : "chevron.right"}
+          size={14}
+          tintColorClassName="accent-chevron"
+        />
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Text className="text-base font-t3-medium text-foreground" numberOfLines={open ? 1 : 2}>
+            {number}. {task.title.trim().length === 0 ? "Untitled task" : task.title}
+          </Text>
+          <Text className="text-xs text-foreground-muted" numberOfLines={1}>
+            {task.base.kind} · {id} · {criteria} {criteria === 1 ? "criterion" : "criteria"}
+          </Text>
         </View>
+      </Pressable>
+      {task.base.risk === "high" ? (
+        <StatusPill
+          label="High risk"
+          size="compact"
+          pillClassName="bg-warning"
+          textClassName="text-warning-foreground"
+        />
       ) : null}
+      {editable ? (
+        <RowMenu
+          label={`Actions for task ${number}`}
+          actions={[
+            { id: "up", title: "Move up", disabled: position === 0 },
+            { id: "down", title: "Move down", disabled: position === count - 1 },
+            { id: "remove", title: "Remove task", disabled: count === 1, destructive: true },
+          ]}
+          onSelect={(action) =>
+            edit((draft) =>
+              action === "remove"
+                ? removeFactoryPlanTask(draft, id)
+                : moveFactoryPlanTask(draft, id, action === "up" ? -1 : 1),
+            )
+          }
+        />
+      ) : null}
+    </View>
+  );
+  if (!open) {
+    return (
+      <View className="rounded-[24px] bg-grouped-card px-4 py-2 android:rounded-[28px]">
+        {header}
+      </View>
+    );
+  }
+  return (
+    <View className="gap-2 rounded-[24px] bg-grouped-card px-4 pt-2 pb-4 android:rounded-[28px]">
+      {header}
       <FieldError message={refused} />
+      <FieldLabel>Title</FieldLabel>
       <AppTextInput
         accessibilityLabel={`Title of task ${number}`}
         className={INPUT_CLASS}
@@ -361,6 +490,7 @@ function PlanTask({
         onChangeText={(title) => edit((draft) => editFactoryPlanTask(draft, id, { title }))}
       />
       <FieldError message={errors.title} />
+      <FieldLabel>Summary</FieldLabel>
       <AppTextInput
         accessibilityLabel={`Summary of task ${number}`}
         className={INPUT_CLASS}
@@ -380,9 +510,27 @@ function PlanTask({
           // Criteria are numbered by position, and test plan entries name them by it.
           // oxlint-disable-next-line react/no-array-index-key -- a criterion is its position
           <View key={index} className="gap-1">
-            <Text className="px-1 text-xs font-t3-medium text-foreground">
-              Criterion {criterion}
-            </Text>
+            <View className="flex-row items-center">
+              <Text className="flex-1 px-1 text-xs font-t3-medium text-foreground">
+                Criterion {criterion}
+              </Text>
+              {editable ? (
+                <RowMenu
+                  label={`Actions for criterion ${criterion} of task ${number}`}
+                  actions={[
+                    { id: "test", title: "Add a test" },
+                    { id: "remove", title: "Remove criterion", destructive: true },
+                  ]}
+                  onSelect={(action) =>
+                    edit((draft) =>
+                      action === "test"
+                        ? addFactoryTestPlanEntry(draft, id, criterion)
+                        : removeFactoryPlanCriterion(draft, id, criterion),
+                    )
+                  }
+                />
+              ) : null}
+            </View>
             <AppTextInput
               accessibilityLabel={`Criterion ${criterion} of task ${number}`}
               className={INPUT_CLASS}
@@ -410,18 +558,6 @@ function PlanTask({
               ) : null,
             )}
             <FieldError message={errors[`acceptance.${criterion}.testPlan`]} />
-            {editable ? (
-              <View className="flex-row flex-wrap gap-2">
-                <Control
-                  label="Add a test"
-                  onPress={() => edit((draft) => addFactoryTestPlanEntry(draft, id, criterion))}
-                />
-                <Control
-                  label="Remove criterion"
-                  onPress={() => edit((draft) => removeFactoryPlanCriterion(draft, id, criterion))}
-                />
-              </View>
-            ) : null}
           </View>
         );
       })}
@@ -439,12 +575,12 @@ function PlanTask({
       <FieldError message={errors.acceptance} />
       <FieldError message={errors.testPlan} />
       {editable ? (
-        <View className="flex-row flex-wrap gap-2">
-          <Control
-            label="Add a criterion"
-            onPress={() => edit((draft) => addFactoryPlanCriterion(draft, id))}
-          />
-        </View>
+        <Button
+          size="compact"
+          icon="plus"
+          label="Add a criterion"
+          onPress={() => edit((draft) => addFactoryPlanCriterion(draft, id))}
+        />
       ) : null}
       {task.base.likelyPaths.length > 0 ? (
         <Text selectable className="text-xs text-foreground-muted">
@@ -475,6 +611,25 @@ function TestPlanEntry({
     edit((draft) => editFactoryTestPlanEntry(draft, taskId, index, { paths }));
   return (
     <View className="gap-1 ps-3">
+      <View className="flex-row items-center">
+        <View className="flex-1">
+          <FieldLabel>Test</FieldLabel>
+        </View>
+        {editable ? (
+          <RowMenu
+            label={`Actions for the test of criterion ${entry.criterion}`}
+            actions={[
+              { id: "path", title: "Add an evidence path" },
+              { id: "remove", title: "Remove test", destructive: true },
+            ]}
+            onSelect={(action) =>
+              action === "path"
+                ? setPaths([...entry.paths, ""])
+                : edit((draft) => removeFactoryTestPlanEntry(draft, taskId, index))
+            }
+          />
+        ) : null}
+      </View>
       <AppTextInput
         accessibilityLabel={`Test for criterion ${entry.criterion}`}
         className={INPUT_CLASS}
@@ -489,6 +644,7 @@ function TestPlanEntry({
       />
       <FieldError message={errors[`testPlan.${index}.check`]} />
       <FieldError message={errors[`testPlan.${index}.criterion`]} />
+      {entry.paths.length > 0 ? <FieldLabel>Evidence paths</FieldLabel> : null}
       {entry.paths.map((path, at) => (
         // oxlint-disable-next-line react/no-array-index-key -- a path is its position
         <View key={at} className="flex-row items-center gap-2">
@@ -504,23 +660,15 @@ function TestPlanEntry({
             }
           />
           {editable ? (
-            <Control
-              label="Remove"
+            <IconButton
+              accessibilityLabel={`Remove evidence path ${at + 1}`}
+              icon="xmark"
               onPress={() => setPaths(entry.paths.filter((_, which) => which !== at))}
             />
           ) : null}
         </View>
       ))}
       <FieldError message={errors[`testPlan.${index}.paths`]} />
-      {editable ? (
-        <View className="flex-row flex-wrap gap-2">
-          <Control label="Add an evidence path" onPress={() => setPaths([...entry.paths, ""])} />
-          <Control
-            label="Remove test"
-            onPress={() => edit((draft) => removeFactoryTestPlanEntry(draft, taskId, index))}
-          />
-        </View>
-      ) : null}
     </View>
   );
 }

@@ -122,10 +122,10 @@ function readStoredSidebarOpen(storageKey: string | undefined): boolean | null {
   }
 }
 
-// An offcanvas sidebar turns inert once collapsed, which drops focus to the body.
+// A collapsing sidebar hides or inerts its content, which drops focus to the body.
 function moveFocusOutOfCollapsingSidebar() {
   const sidebar = document.activeElement?.closest<HTMLElement>(
-    '[data-slot="sidebar"][data-collapsible-mode="offcanvas"]',
+    '[data-slot="sidebar"][data-collapsible-mode]',
   );
   const wrapper = sidebar?.closest<HTMLElement>('[data-slot="sidebar-wrapper"]');
   if (!sidebar || !wrapper) return;

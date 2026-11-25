@@ -1,12 +1,18 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { WorkStatus } from "@t3tools/contracts/fd/work-management";
-import type { ReactNode } from "react";
-import { Platform, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { Children, type ReactNode } from "react";
+import { Platform, Pressable, View } from "react-native";
 
-import type { AppSymbolName } from "../../components/ui/AppSymbol";
+import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { FitSheet } from "../../components/ui/FitSheet";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { Menu } from "../../components/ui/Menu";
+import type { MenuProps } from "../../components/ui/Menu.types";
+import { SheetHeader } from "../../components/ui/SheetHeader";
 
 export const STATUS_LABELS: Record<WorkStatus, string> = {
   todo: "To do",
@@ -51,46 +57,6 @@ export function WorkRepairNotice() {
   );
 }
 
-/** A heading for one part of the item screen, with an optional action beside it. */
-export function SectionTitle({
-  children,
-  trailing,
-}: {
-  readonly children: ReactNode;
-  readonly trailing?: ReactNode;
-}) {
-  return (
-    <View className="min-h-8 flex-row items-center gap-2">
-      <Text className="flex-1 text-base font-t3-semibold text-foreground">{children}</Text>
-      {trailing}
-    </View>
-  );
-}
-
-/** A read-only fact about the item, in the shape of a filter pill. */
-export function Chip({ label, tone = "neutral" }: { label: string; tone?: "neutral" | "warning" }) {
-  return (
-    <View
-      className={
-        tone === "warning"
-          ? "h-8 flex-row items-center rounded-full bg-warning px-3"
-          : "h-8 flex-row items-center rounded-full bg-subtle px-3"
-      }
-    >
-      <Text
-        numberOfLines={1}
-        className={
-          tone === "warning"
-            ? "max-w-[180px] text-sm font-t3-medium text-warning-foreground"
-            : "max-w-[180px] text-sm font-t3-medium text-foreground-muted"
-        }
-      >
-        {label}
-      </Text>
-    </View>
-  );
-}
-
 /** A Work action button; `primary` marks the one action a form or draft exists for. */
 export function Action({
   label,
@@ -112,5 +78,97 @@ export function Action({
       // The primary variant and Android's Material button draw their own disabled state.
       className={disabled && !primary && Platform.OS !== "android" ? "opacity-40" : undefined}
     />
+  );
+}
+
+/** The rows of a list section, with a hairline between them. */
+export function Rows({ children }: { readonly children: ReactNode }) {
+  return Children.toArray(children).map((child, index) => (
+    // oxlint-disable-next-line react/no-array-index-key -- Children.toArray already keys each child; the wrapper only adds the separator
+    <View key={index} className={index === 0 ? undefined : "border-t border-border-subtle"}>
+      {child}
+    </View>
+  ));
+}
+
+/** A list row that opens a native menu of choices for one field. */
+export function MenuRow(props: {
+  readonly label: string;
+  readonly detail: string;
+  readonly accessibilityLabel: string;
+  readonly actions: MenuProps["actions"];
+  readonly onSelect: (id: string) => void;
+}) {
+  return (
+    <Menu
+      title={props.accessibilityLabel}
+      actions={props.actions}
+      onPressAction={({ nativeEvent }) => props.onSelect(nativeEvent.event)}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${props.accessibilityLabel}, ${props.detail}`}
+        className="bg-grouped-card active:bg-row-hover"
+      >
+        <ListRowLayout
+          label={props.label}
+          detail={props.detail}
+          accessory={
+            <SymbolView name="chevron.down" size={14} tintColorClassName="accent-chevron" />
+          }
+        />
+      </Pressable>
+    </Menu>
+  );
+}
+
+/** A labelled form field with an optional hint under it. */
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  readonly label: string;
+  readonly hint?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <View className="gap-1.5">
+      <Text className="px-1 text-sm font-t3-medium text-foreground-muted">{label}</Text>
+      {children}
+      {hint ? <Text className="px-1 text-xs text-foreground-muted">{hint}</Text> : null}
+    </View>
+  );
+}
+
+/** The body of a Work sheet route: a header that closes it, one scrolling form, a footer. */
+export function WorkSheet(props: {
+  readonly title: string;
+  readonly subtitle?: string | undefined;
+  readonly busy?: boolean;
+  readonly footer?: ReactNode;
+  readonly children: ReactNode;
+}) {
+  const navigation = useNavigation();
+  return (
+    <FitSheet
+      avoidsKeyboard
+      header={
+        <SheetHeader
+          title={props.title}
+          {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
+          onCancel={() => navigation.goBack()}
+          dismissDisabled={props.busy}
+        />
+      }
+      footer={props.footer}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 }}
+    >
+      <View className="gap-4" pointerEvents={props.busy ? "none" : "auto"}>
+        {props.children}
+      </View>
+    </FitSheet>
   );
 }

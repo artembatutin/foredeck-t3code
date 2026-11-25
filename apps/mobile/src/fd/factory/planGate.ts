@@ -50,12 +50,9 @@ export const mobilePlanActions = (
 ): FactoryPlanGateActions => factoryPlanGateActions(gate, draft);
 
 /**
- * What confirming an approve or reject alert opened for `openedFor` sends, read when the owner
- * presses it with the gate and draft as they are then: the decision for the gate's own delivery
- * while that is still the delivery the alert was opened for, its server still holds the plan the
- * alert showed and the gate still offers the decision (approve only for an unedited draft of that
- * plan). Otherwise null and nothing is sent. A native alert cannot close itself when the gate
- * changes, so the press checks.
+ * What confirming an approve or reject alert opened for `openedFor` sends, read at the press: the
+ * decision while the gate is still that delivery's, holds the plan the alert showed and offers it
+ * (approve only for an unedited draft). Otherwise null; a native alert cannot close itself.
  */
 export const mobilePlanDecisionTarget = (
   gate: FactoryPlanGate | null,

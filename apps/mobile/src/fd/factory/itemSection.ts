@@ -5,8 +5,11 @@ import {
   type FactoryDeliveryFamily,
   factoryDeliveryView,
   type FactoryDeliveryView,
+  factoryItemSection,
+  type FactoryItemSectionView,
   factoryPendingActionDestination,
   factoryPendingActionTarget,
+  type FactoryStartedDelivery,
 } from "@t3tools/client-runtime/fd/factory";
 import {
   type AtomCommandResult,
@@ -14,7 +17,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 
 /** What the Work item screen's Factory section reads of the item's environment. */
 export interface MobileFactoryDestination {
@@ -26,6 +29,8 @@ export interface MobileFactoryDestination {
   /** The project's deliveries; null until they load. */
   readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
   readonly permitted: FactoryControlPermissions;
+  /** The item as the Work item screen read it, for what its source says now. */
+  readonly item?: Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">;
 }
 
 /**
@@ -35,6 +40,23 @@ export interface MobileFactoryDestination {
  */
 export const mobileFactorySection = (input: MobileFactoryDestination): FactoryDeliveryView | null =>
   factoryDeliveryView({ ...input, connected: input.connectionState === "connected" });
+
+/**
+ * What the section shows for the item, or null: its current delivery, and whether Deliver is
+ * offered, by the rule every Deliver entry point shares. Deliver and the controls need a live
+ * connection; a start this session made counts as the item's delivery until the list holds it.
+ */
+export const mobileFactoryItemSection = (
+  input: MobileFactoryDestination & {
+    readonly startPermitted: boolean;
+    readonly started: ReadonlyArray<FactoryStartedDelivery>;
+  },
+): FactoryItemSectionView | null =>
+  factoryItemSection({
+    ...input,
+    connected: input.connectionState === "connected",
+    permitted: { ...input.permitted, start: input.startPermitted },
+  });
 
 interface MobileNamedEntity {
   readonly id: string;
@@ -72,11 +94,9 @@ export interface MobileCancelConfirmation {
 }
 
 /**
- * What confirming a cancel opened for `openedFor` cancels, read when the owner confirms: that
- * delivery while it is still current, cancellable and of the family the confirmation described
- * in `view`, otherwise null and nothing is cancelled. A native alert cannot close itself when the
- * delivery changes, so the press checks; a parent whose plan was approved meanwhile now has
- * children its cancel would end, which the alert did not say.
+ * What confirming a cancel opened for `openedFor` cancels, read at the press: that delivery while
+ * still current, cancellable and of the family the alert described, otherwise null. A native
+ * alert cannot close itself, and an approved parent's cancel would end children it did not name.
  */
 export const mobileCancelTarget = (
   view: FactoryDeliveryView | null,

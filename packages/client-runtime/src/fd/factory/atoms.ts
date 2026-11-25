@@ -36,7 +36,7 @@ export interface EnvironmentTarget<Input> {
  */
 type FactoryNeed = "factory" | "planning" | "commandSetup";
 
-const serves = (support: FactorySupport | undefined, need: FactoryNeed) =>
+const serves = (support: FactorySupport | undefined, need: FactoryNeed | "pipeline") =>
   support !== undefined && (need === "factory" || support[need]);
 
 /** Whether a session's server serves `need`, from the config the session connected with. */
@@ -57,7 +57,7 @@ export function createFactoryEnvironmentAtoms<R, E>(
   serverConfigsAtom: Atom.Atom<ReadonlyMap<EnvironmentId, ServerConfig>>,
 ) {
   /** Whether this client's view of the environment's server config serves `need`. */
-  const viewServes = (need: FactoryNeed) =>
+  const viewServes = (need: FactoryNeed | "pipeline") =>
     Atom.family((environmentId: EnvironmentId) =>
       Atom.make((get) =>
         serves(serverFactorySupport(get(serverConfigsAtom).get(environmentId)), need),
@@ -192,6 +192,11 @@ export function createFactoryEnvironmentAtoms<R, E>(
     supported,
     /** Whether this client's view of the environment's server config advertises planning. */
     planning,
+    /**
+     * Whether the server stores a project's pipeline. No request needs it: a server from before
+     * pipelines drops the key from a save without an error, so a form hides the editor instead.
+     */
+    pipeline: viewServes("pipeline"),
     changes: supportedOnly(
       "factory:changes",
       ({ environmentId }: EnvironmentTarget<Record<string, never>>) => changes(environmentId),

@@ -6,7 +6,8 @@ import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
 const world = vi.hoisted(() => ({
   navigate: vi.fn(),
-  setOptions: vi.fn(),
+  savePreferences: vi.fn(),
+  preferences: { view: "ready", assignedToMe: false },
   pagedList: vi.fn(),
   projects: [{ environmentId: "env-a", id: "project-a", title: "Project", isScratch: false }],
   sources: [] as Array<{
@@ -14,6 +15,7 @@ const world = vi.hoisted(() => ({
     kind: string;
     label: string;
     capabilities: { people: boolean; create: boolean };
+    health: { status: string };
   }>,
   items: [] as Array<{
     ref: { sourceId: string; itemId: string };
@@ -23,33 +25,40 @@ const world = vi.hoisted(() => ({
     blocked: boolean;
     labels: string[];
     updatedAt: null;
-    assignee: string;
+    priority: null;
+    assignee: { id: string; label: string };
   }>,
 }));
-vi.mock("react-native", () => ({
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  Pressable: ({
+const { Button } = vi.hoisted(() => ({
+  Button: ({
     children,
     accessibilityLabel,
+    label,
     onPress,
   }: {
     children?: ReactNode;
     accessibilityLabel?: string;
-    onPress: () => void;
+    label?: string;
+    onPress?: () => void;
   }) => (
-    <button aria-label={accessibilityLabel} onClick={onPress}>
+    <button aria-label={accessibilityLabel ?? label} onClick={onPress}>
       {children}
     </button>
   ),
-  ActivityIndicator: () => <span>Loading</span>,
-  RefreshControl: () => null,
+}));
+vi.mock("react-native", () => ({
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  ScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  Pressable: Button,
+  useWindowDimensions: () => ({ width: 390 }),
 }));
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (value: unknown) => (Array.isArray(value) ? value : []),
   useAtomRefresh: () => () => undefined,
 }));
 vi.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({ navigate: world.navigate, setOptions: world.setOptions }),
+  useNavigation: () => ({ navigate: world.navigate }),
+  useFocusEffect: () => undefined,
 }));
 vi.mock("@legendapp/list/react-native", () => ({
   LegendList: ({
@@ -66,6 +75,8 @@ vi.mock("@legendapp/list/react-native", () => ({
     </div>
   ),
 }));
+vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
+vi.mock("../../components/ui/AppBar", () => ({ AppBar: () => null }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
@@ -86,8 +97,15 @@ vi.mock("../../components/ui/AppText", () => ({
     />
   ),
 }));
+vi.mock("../../components/ui/Button", () => ({ Button }));
+vi.mock("../../components/ui/Chip", () => ({ Chip: Button }));
 vi.mock("../../components/ui/EmptyState", () => ({ EmptyState: () => null }));
 vi.mock("../../components/ui/ErrorBanner", () => ({ ErrorBanner: () => null }));
+vi.mock("../../components/ui/Notice", () => ({ Notice: () => null }));
+vi.mock("../../components/ui/RefreshControl", () => ({ RefreshControl: () => null }));
+vi.mock("../../components/ui/ScreenContent", () => ({
+  ScreenContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
 vi.mock("../../features/layout/workspace/ListFilterMenu", () => ({
   ListFilterMenu: ({
     accessibilityLabel,
@@ -95,14 +113,15 @@ vi.mock("../../features/layout/workspace/ListFilterMenu", () => ({
     onSelect,
   }: {
     accessibilityLabel: string;
-    actions: ReadonlyArray<{ id: string; title: string; state: string }>;
+    actions: ReadonlyArray<{ id: string; title: string; state?: string }>;
     onSelect: (id: string) => void;
   }) => (
     <select
       aria-label={accessibilityLabel}
-      value={actions.find((action) => action.state === "on")?.id}
+      value={actions.find((action) => action.state === "on")?.id ?? ""}
       onChange={(event) => onSelect(event.currentTarget.value)}
     >
+      <option value="" />
       {actions.map((action) => (
         <option key={action.id} value={action.id}>
           {action.title}
@@ -120,7 +139,10 @@ vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (data: unknown) => ({ data, refresh: () => undefined, error: null }),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => () => undefined }));
-vi.mock("./CreateWorkItemForm", () => ({ CreateWorkItemForm: () => null }));
+vi.mock("./preferences", () => ({
+  loadWorkListPreferences: () => world.preferences,
+  saveWorkListPreferences: world.savePreferences,
+}));
 vi.mock("./shared", () => ({
   WorkRepairNotice: () => null,
   STATUS_LABELS: { todo: "To do" },
@@ -146,6 +168,7 @@ const source = (sourceId: string, kind: string, people: boolean) => ({
   kind,
   label: sourceId,
   capabilities: { people, create: false },
+  health: { status: "ok" },
 });
 const row = (id: string, sourceId: string, labels: string[], assignee = "me") => ({
   ref: { sourceId, itemId: id },
@@ -155,7 +178,8 @@ const row = (id: string, sourceId: string, labels: string[], assignee = "me") =>
   blocked: false,
   labels,
   updatedAt: null,
-  assignee,
+  priority: null,
+  assignee: { id: assignee, label: assignee },
 });
 const texts = () => container.querySelector('[aria-label="Work items"]')?.textContent;
 const press = (label: string) =>
@@ -203,7 +227,7 @@ beforeEach(() => {
           (item) =>
             item.ref.sourceId === source.sourceId &&
             (input.labels ?? []).every((label) => item.labels.includes(label)) &&
-            (input.assignee !== "me" || item.assignee === "me"),
+            (input.assignee !== "me" || item.assignee.id === "me"),
         ),
         waiting: false,
         nextCursor: null,
@@ -223,8 +247,9 @@ describe("mobile Work filters", () => {
   it("combines labels and assigned-to-me, excludes unsupported sources and resets both", () => {
     render();
     expect(texts()).toContain("local-auth");
-    change("Filter by labels", " auth, auth ");
-    press("Apply labels");
+    change("Filter by labels", "\u0000other");
+    change("Label to filter by", " auth, auth ");
+    press("Apply label");
     expect(texts()).not.toContain("mine-ui");
     expect(texts()).toContain("theirs-auth");
     change("Filter by assignee", "me");
@@ -236,6 +261,7 @@ describe("mobile Work filters", () => {
       assignee: "me",
       pageCount: 1,
     });
+    expect(world.savePreferences).toHaveBeenLastCalledWith({ view: "ready", assignedToMe: true });
     press("Clear filters");
     expect(texts()).toContain("mine-ui");
     expect(texts()).toContain("theirs-auth");
@@ -247,8 +273,20 @@ describe("mobile Work filters", () => {
     render();
     expect(container.querySelector('[aria-label="Filter by assignee"]')).toBeNull();
     change("Filter by labels", "auth");
-    press("Apply labels");
     expect(texts()).toContain("local-auth");
+    expect(texts()).not.toContain("mine-ui");
     expect(world.pagedList.mock.lastCall?.[0].assignee).toBeUndefined();
+  });
+
+  it("reads one source when the owner picks it, and every source again on All sources", () => {
+    render();
+    change("Filter by source", "local");
+    expect(texts()).toContain("local-auth");
+    expect(texts()).not.toContain("mine-ui");
+    expect(world.pagedList.mock.lastCall?.[0].sources).toEqual([
+      { sourceId: "local", kind: "markdown" },
+    ]);
+    change("Filter by source", "\u0000all");
+    expect(texts()).toContain("mine-ui");
   });
 });

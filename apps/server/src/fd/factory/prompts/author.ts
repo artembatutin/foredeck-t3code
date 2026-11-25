@@ -71,6 +71,7 @@ export const renderAuthorPrompt = (input: {
   );
   sections.push(
     `Your task: implement this Work item on branch \`${input.branch}\` in this worktree.`,
+    "Optional: if you have the `factory_ask` tool, you may ask this delivery's planner or reviewers what a task, criterion or finding means. Do not ask what you can read yourself.",
   );
   const rules = [
     ...RULES,

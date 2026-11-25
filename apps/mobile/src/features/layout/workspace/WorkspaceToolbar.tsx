@@ -20,8 +20,7 @@ import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { shouldRestoreNativeSearch } from "./workspace-tabs-state";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
-import { useFactoryHeaderAction } from "../../../fd/factory";
-import { useWorkHeaderAction } from "../../../fd/work-management";
+import { useForedeckHeaderMenu } from "../../../fd/destinations";
 
 const SEARCH_LABELS = {
   threads: "Search threads",
@@ -34,8 +33,7 @@ export function WorkspaceToolbar(props: {
   readonly sidebar?: boolean;
 }) {
   const workspace = useWorkspaceTabs()!;
-  const workAction = useWorkHeaderAction();
-  const factoryAction = useFactoryHeaderAction();
+  const foredeckMenu = useForedeckHeaderMenu();
   const activeNewTask = useActiveNewTask();
   const deviceType = useDeviceType();
   const sidebarTabs = useSidebarWorkspaceTabs();
@@ -219,22 +217,7 @@ export function WorkspaceToolbar(props: {
               onPress={focusSearch}
             />
           )}
-          {workAction ? (
-            <Toolbar.Button
-              identifier="home-work"
-              accessibilityLabel="Work"
-              icon="checklist"
-              onPress={workAction.onPress}
-            />
-          ) : null}
-          {factoryAction ? (
-            <Toolbar.Button
-              identifier="home-factory"
-              accessibilityLabel="Factory"
-              icon="hammer"
-              onPress={factoryAction.onPress}
-            />
-          ) : null}
+          {foredeckMenu ? createNativeHeaderMenu(foredeckMenu) : null}
         </Toolbar>
       )}
       <Toolbar placement="bottom">

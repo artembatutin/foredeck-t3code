@@ -1,0 +1,96 @@
+import {
+  factoryDeliverable,
+  type FactoryDeliveryKind,
+  factoryParentDeliverable,
+} from "@t3tools/client-runtime/fd/factory";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { useNavigation } from "@react-navigation/native";
+import { useState } from "react";
+import { View } from "react-native";
+
+import { Button } from "../../components/ui/Button";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListSection } from "../../components/ui/ListSection";
+import { useFactoryDeliverState, useFactoryStart } from "./useFactoryDeliver";
+
+export interface FactoryStartActionProps {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: { readonly ref: WorkItemRef };
+  /** The sheet that offers it is busy. */
+  readonly disabled: boolean;
+  /** Runs a start under the sheet's pending state: null closes the sheet, a text is shown by it. */
+  readonly run: (action: () => Promise<string | null>) => Promise<void>;
+}
+
+/**
+ * Deliver in the Work start sheet, offered by the shared Deliver rule, and Deliver as parent
+ * where the destination plans. Renders nothing where the item cannot be delivered. The app's
+ * Stack passes it to the Work item screen, so Work never imports Factory.
+ */
+export function FactoryStartAction({
+  environmentId,
+  projectId,
+  item,
+  disabled,
+  run,
+}: FactoryStartActionProps) {
+  const navigation = useNavigation();
+  const target = { environmentId, projectId, itemRef: item.ref };
+  const { destination } = useFactoryDeliverState(target);
+  const start = useFactoryStart();
+  const [pending, setPending] = useState<FactoryDeliveryKind | null>(null);
+  // The sheet shows the refusal's text; only the way to fix this one is offered here.
+  const [notConfigured, setNotConfigured] = useState(false);
+  const input = { ...destination, environmentId, itemRef: item.ref };
+  if (!factoryDeliverable(input)) return null;
+
+  const deliver = (kind: FactoryDeliveryKind) => {
+    setPending(kind);
+    setNotConfigured(false);
+    return run(async () => {
+      const refused = await start(target, kind);
+      setPending(null);
+      setNotConfigured(refused?.notConfigured === true);
+      return refused?.message ?? null;
+    });
+  };
+  const busy = disabled || pending !== null;
+
+  return (
+    <View className="gap-3">
+      <ListSection
+        title="Or hand it to Factory"
+        footer="Factory writes, verifies and reviews the change on its own branch, then opens a pull request."
+      >
+        <ListActionRow
+          icon="hammer"
+          label="Deliver"
+          loading={pending === "single"}
+          disabled={busy}
+          onPress={() => void deliver("single")}
+        />
+        {factoryParentDeliverable(input) ? (
+          <View className="border-t border-border-subtle">
+            <ListActionRow
+              icon="flowchart"
+              label="Deliver as parent"
+              description="Factory plans child items first."
+              loading={pending === "parent"}
+              disabled={busy}
+              onPress={() => void deliver("parent")}
+            />
+          </View>
+        ) : null}
+      </ListSection>
+      {notConfigured ? (
+        <Button
+          label="Open Factory settings"
+          icon="gearshape"
+          onPress={() => navigation.navigate("FactorySettings", { environmentId, projectId })}
+        />
+      ) : null}
+    </View>
+  );
+}

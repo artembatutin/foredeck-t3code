@@ -1,24 +1,12 @@
-import { usesSharedCheckouts } from "@t3tools/client-runtime/fd/multirepo";
 import {
-  beginWorkDraft,
   changedSinceLink,
-  defaultWorkWorkspace,
-  editWorkDraft,
   linkPrompts,
   mergeComposerText,
-  parseWorkItemRouteRef,
-  rebaseWorkDraft,
   refreshWork,
   RUN_STATE_LABELS,
   runStateOf,
-  settleWorkDraft,
-  workBranchPreview,
-  type WorkDraft,
-  workDraftChanged,
-  workDraftConflictReady,
-  workDraftPatch,
   workItemReferenceText,
-  workLinkCandidates,
+  workSentryFactsText,
   workStatusInput,
   workStatusUndo,
   workUndoMessage,
@@ -28,65 +16,61 @@ import {
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type {
   WorkItemDetail,
-  WorkItemPatch,
-  WorkItemSummary,
   WorkNativeStatus,
+  WorkPriority,
   WorkSetStatusInput,
+  WorkSourceKind,
   WorkThreadLink,
-  WorkThreadMode,
 } from "@t3tools/contracts/fd/work-management";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
-import { type ComponentType, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  View,
-} from "react-native";
+  StackActions,
+  type StaticScreenProps,
+  useFocusEffect,
+  useNavigation,
+} from "@react-navigation/native";
+import { type ComponentType, useCallback, useState } from "react";
+import { Alert, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { StatusPill } from "../../components/StatusPill";
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { AppBar } from "../../components/ui/AppBar";
+import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
-import { ListFilterMenu } from "../../features/layout/workspace/ListFilterMenu";
-import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListSection } from "../../components/ui/ListSection";
+import { Menu } from "../../components/ui/Menu";
+import { Notice } from "../../components/ui/Notice";
+import { RefreshControl } from "../../components/ui/RefreshControl";
+import { RowPressable } from "../../components/ui/RowPressable";
+import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useMarkdownPreviewStyles } from "../../features/files/FileMarkdownPreview";
-import { scopedThreadKey } from "../../lib/scopedEntities";
+import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { relativeTime } from "../../lib/time";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
+import { useThreadShells } from "../../state/entities";
+import { useAtomCommand } from "../../state/use-atom-command";
 import {
   createNewTaskDraft,
   getComposerDraftSnapshot,
   setComposerDraftText,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
-import { useProject, useServerConfigs, useThreadShells } from "../../state/entities";
-import { useEnvironmentQuery } from "../../state/query";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { mobileStartInput, parseStatusActionId, statusActionId } from "./actions";
-import { AssigneeEditor, PriorityControl, RelationshipEditor } from "./WorkItemFields";
-import { Action, Chip, SectionTitle, STATUS_LABELS, STATUS_SYMBOLS } from "./shared";
-import { useWorkWritable, workCommands, workEnvironment } from "./state";
+import { parseStatusActionId, statusActionId } from "./actions";
+import { MenuRow, Rows, STATUS_LABELS, STATUS_SYMBOLS } from "./shared";
+import { useWorkItem, useWorkWritable, workCommands, type WorkItemParams } from "./state";
 import { useOpenWorkThread } from "./useOpenWorkThread";
+import type { WorkEditField } from "./WorkEditSheet";
 
-export type WorkItemParams = {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly sourceId: string;
-  readonly itemId: string;
-};
-
-const MODES: ReadonlyArray<{ readonly value: WorkThreadMode; readonly label: string }> = [
-  { value: "implement", label: "Implement" },
-  { value: "plan", label: "Plan" },
-  { value: "scope", label: "Scope" },
-];
+export type { WorkItemParams };
 
 /**
  * A section another feature adds to the item screen, below its linked threads. The app's Stack
@@ -98,17 +82,29 @@ type WorkItemSection = ComponentType<{
   readonly item: WorkItemDetail;
 }>;
 
-/** One Work item: status, description, comments, linked threads and starting a thread. */
+const SOURCE_NAMES: Record<WorkSourceKind, string> = {
+  markdown: "source",
+  github: "GitHub",
+  jira: "Jira",
+  sentry: "Sentry",
+};
+
+const PRIORITIES: ReadonlyArray<{ readonly value: WorkPriority | "none"; readonly label: string }> =
+  [
+    { value: "high", label: "High" },
+    { value: "medium", label: "Medium" },
+    { value: "low", label: "Low" },
+    { value: "none", label: "No priority" },
+  ];
+
+/** One Work item: its fields, its threads, its description and its comments. */
 export function WorkItemScreen({
   route,
   itemSection,
 }: StaticScreenProps<WorkItemParams> & { readonly itemSection?: WorkItemSection | undefined }) {
   const navigation = useNavigation();
-  const ref = parseWorkItemRouteRef(route.params);
   const environmentId = route.params.environmentId;
-  const query = useEnvironmentQuery(
-    ref === undefined ? null : workEnvironment.detail({ environmentId, input: { ref } }),
-  );
+  const { ref, query, item } = useWorkItem(route.params);
   const requestRefresh = useAtomCommand(workCommands.refresh);
   const refreshQuery = query.refresh;
   const sourceId = ref?.sourceId;
@@ -126,38 +122,42 @@ export function WorkItemScreen({
       }),
     [environmentId, refreshQuery, requestRefresh, sourceId],
   );
-  const item = query.data;
+  useFocusEffect(
+    useCallback(() => {
+      refreshQuery();
+    }, [refreshQuery]),
+  );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the native stack header title on the loaded item's key
-  useLayoutEffect(() => {
-    navigation.setOptions({ title: item?.key ?? "Work item" });
-  }, [item?.key, navigation]);
-
-  if (ref === undefined) {
+  if (ref === undefined || item === null) {
     return (
-      <View className="flex-1 justify-center bg-screen">
-        <EmptyState
-          variant="plain"
-          title="Work item not found"
-          detail="This link does not name a Work item."
-        />
-      </View>
-    );
-  }
-  if (item === null) {
-    return (
-      <View className="flex-1 justify-center bg-screen">
-        {query.error === null ? (
-          <ActivityIndicator colorClassName="accent-icon" accessibilityLabel="Loading work item" />
-        ) : (
-          <EmptyState
-            variant="plain"
-            title="Couldn't load this item"
-            detail={query.error}
-            actionLabel="Try again"
-            onAction={refreshQuery}
-          />
-        )}
+      <View className="flex-1 bg-screen">
+        <AppBar title="Work item" onBack={() => navigation.goBack()} />
+        <ScreenContent surface="screen">
+          <View className="flex-1 justify-center">
+            {ref === undefined ? (
+              <EmptyState
+                variant="plain"
+                title="Work item not found"
+                detail="This link does not name a Work item."
+                actionLabel="Open Work"
+                onAction={() => navigation.navigate("WorkList", {})}
+              />
+            ) : query.error === null ? (
+              <AppActivityIndicator
+                colorClassName="accent-icon"
+                accessibilityLabel="Loading work item"
+              />
+            ) : (
+              <EmptyState
+                variant="plain"
+                title="Couldn't load this item"
+                detail={query.error}
+                actionLabel="Try again"
+                onAction={refreshQuery}
+              />
+            )}
+          </View>
+        </ScreenContent>
       </View>
     );
   }
@@ -175,7 +175,7 @@ export function WorkItemScreen({
   );
 }
 
-interface Notice {
+interface StatusNotice {
   readonly message: string;
   readonly undo: WorkSetStatusInput | null;
 }
@@ -198,6 +198,7 @@ function LoadedItem({
   onRefresh: () => void;
 }) {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const openThread = useOpenWorkThread();
   const openDetail = useOpenWorkspaceDetail();
   const shells = useThreadShells();
@@ -205,44 +206,30 @@ function LoadedItem({
   const setStatus = useAtomCommand(workCommands.setStatus);
   const updateItem = useAtomCommand(workCommands.updateItem);
   const setLink = useAtomCommand(workCommands.setLink);
-  const start = useAtomCommand(workCommands.startThread);
   const canWrite = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
-  const canComment = useWorkWritable(environmentId, workCommands.comment, "comments");
+  const canComment =
+    useWorkWritable(environmentId, workCommands.comment, "comments") &&
+    item.invalid === null &&
+    item.capabilities.comments === "add";
   const canLink = useWorkWritable(environmentId, workCommands.setLink, "links");
   const canStart = useWorkWritable(environmentId, workCommands.startThread, "threads.start");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [titleDraft, setTitleDraft] = useState<WorkDraft | null>(null);
-  const [bodyDraft, setBodyDraft] = useState<WorkDraft | null>(null);
-  const [linking, setLinking] = useState(false);
-  const [assigning, setAssigning] = useState(false);
+  const [notice, setNotice] = useState<StatusNotice | null>(null);
   const writable = canWrite && item.invalid === null;
   const can = (field: WorkItemDetail["capabilities"]["fields"][number]) =>
     writable && item.capabilities.fields.includes(field);
+  const params = {
+    environmentId,
+    projectId,
+    sourceId: item.ref.sourceId,
+    itemId: item.ref.itemId,
+  };
+  const edit = (field: WorkEditField) => navigation.navigate("WorkEdit", { ...params, field });
 
-  const project = useProject({ environmentId, projectId });
-  const serverConfigs = useServerConfigs();
-  const sharedCheckouts = usesSharedCheckouts(project ?? undefined);
-  const defaultWorkspace = useMemo(() => {
-    const settings = serverConfigs.get(environmentId)?.settings;
-    if (settings === undefined || project === null) return "root" as const;
-    return defaultWorkWorkspace({
-      defaultThreadEnvMode: resolveProjectSettings(settings, project.id, project).settings
-        .defaultThreadEnvMode,
-      sharedCheckouts,
-    });
-  }, [environmentId, project, serverConfigs, sharedCheckouts]);
-  const [workspaceChoice, setWorkspaceChoice] = useState<"root" | "worktree" | null>(null);
-  const workspace = sharedCheckouts ? "root" : (workspaceChoice ?? defaultWorkspace);
-
-  const shellById = useMemo(
-    () =>
-      new Map(
-        shells
-          .filter((shell) => shell.environmentId === environmentId)
-          .map((shell) => [shell.id, shell] as const),
-      ),
-    [environmentId, shells],
+  const shellById = new Map(
+    shells
+      .filter((shell) => shell.environmentId === environmentId)
+      .map((shell) => [shell.id, shell] as const),
   );
   const openLink = item.links.find((link) => {
     const state = runStateOf(shellById.get(link.threadId));
@@ -258,12 +245,6 @@ function LoadedItem({
     } else setError(null);
     return outcome;
   };
-
-  /** A field write; stale reloads the item through `report`. */
-  const update = async (patch: Omit<WorkItemPatch, "ref">) =>
-    report(
-      workWriteOutcome(await updateItem({ environmentId, input: { ref: item.ref, ...patch } })),
-    );
 
   const runUndo = async (input: WorkSetStatusInput) => {
     setNotice(null);
@@ -304,7 +285,7 @@ function LoadedItem({
     setNotice({
       message:
         message ??
-        `${item.key}: ${outcome.value.nativeStatus?.name ?? STATUS_LABELS[outcome.value.status]}`,
+        `${item.key} is now ${outcome.value.nativeStatus?.name ?? STATUS_LABELS[outcome.value.status]}`,
       undo: workStatusUndo(before, outcome.value),
     });
   };
@@ -312,49 +293,32 @@ function LoadedItem({
   const confirmStatus = (status: WorkNativeStatus) => {
     if (status !== "cancelled") return void changeStatus({ status });
     Alert.alert(`Cancel ${item.key}?`, "It stays in the source as cancelled.", [
-      { text: "Keep", style: "cancel" },
+      { text: "Keep item", style: "cancel" },
       { text: "Cancel item", style: "destructive", onPress: () => void changeStatus({ status }) },
     ]);
   };
 
-  const saveDraft = async (
-    draft: WorkDraft,
-    setDraft: (next: (current: WorkDraft | null) => WorkDraft | null) => void,
-  ) => {
-    if (!workDraftChanged(draft, item)) return setDraft(() => null);
-    const outcome = workWriteOutcome(
-      await updateItem({ environmentId, input: workDraftPatch(item.ref, draft) }),
+  const confirmUnlink = (link: WorkThreadLink, title: string) =>
+    Alert.alert(
+      `Unlink “${title}”?`,
+      "The item and the thread both stay; only the link between them is removed.",
+      [
+        { text: "Keep link", style: "cancel" },
+        {
+          text: "Unlink",
+          style: "destructive",
+          onPress: async () =>
+            void report(
+              workWriteOutcome(
+                await setLink({
+                  environmentId,
+                  input: { ref: item.ref, threadId: link.threadId, action: "unlink" },
+                }),
+              ),
+            ),
+        },
+      ],
     );
-    if (outcome._tag === "failed") setError(outcome.message);
-    else setError(null);
-    if (outcome._tag === "stale") onReload();
-    setDraft((current) => {
-      if (current === null) return null;
-      if (outcome._tag === "success" && current.value !== draft.value) {
-        return rebaseWorkDraft(current, outcome.value.revision);
-      }
-      return settleWorkDraft(current, outcome);
-    });
-  };
-
-  const startThread = async (mode: WorkThreadMode, force: boolean) => {
-    setError(null);
-    const result = await start({
-      environmentId,
-      input: mobileStartInput({ ref: item.ref, mode, workspace, force }),
-    });
-    const outcome = report(workWriteOutcome(result));
-    if (outcome._tag === "success") openThread(environmentId, outcome.value.threadId);
-  };
-
-  const changeLink = async (threadId: ThreadId, action: "link" | "unlink") => {
-    const outcome = report(
-      workWriteOutcome(
-        await setLink({ environmentId, input: { ref: item.ref, threadId, action } }),
-      ),
-    );
-    if (outcome._tag === "success" && action === "link") setLinking(false);
-  };
 
   /** Adds the item to a new task draft in its project, keeping the draft for the owner to send. */
   const attachToDraft = async () => {
@@ -368,9 +332,9 @@ function LoadedItem({
   };
 
   /** Adds what changed to the thread's draft, keeping anything the owner already typed. */
-  const sendUpdate = async (link: WorkThreadLink) => {
+  const sendUpdate = async (threadId: ThreadId) => {
     await waitForComposerDraftsLoaded();
-    const draftKey = scopedThreadKey(environmentId, link.threadId);
+    const draftKey = scopedThreadKey(environmentId, threadId);
     setComposerDraftText(
       draftKey,
       mergeComposerText(
@@ -378,9 +342,10 @@ function LoadedItem({
         `${item.key} changed since this thread started. ${workItemReferenceText(item)}`,
       ),
     );
-    openThread(environmentId, link.threadId);
+    openThread(environmentId, threadId);
   };
 
+  const statusLabel = item.nativeStatus?.name ?? STATUS_LABELS[item.status];
   const statusActions =
     item.capabilities.transitions && item.transitions.length > 0
       ? item.transitions.map((transition) => ({
@@ -393,487 +358,408 @@ function LoadedItem({
           title: STATUS_LABELS[status],
           state: status === item.status ? ("on" as const) : ("off" as const),
         }));
+  const priorityLabel =
+    PRIORITIES.find((entry) => entry.value === (item.priority ?? "none"))?.label ?? "No priority";
+  const url = item.url;
+
+  const menuItems: ReadonlyArray<AppBarMenuItem> = [
+    ...(canStart && openLink
+      ? [
+          {
+            id: "start",
+            title: "Start another thread",
+            onPress: () => navigation.navigate("WorkStart", params),
+          },
+        ]
+      : []),
+    { id: "attach", title: "Attach to a new thread draft", onPress: () => void attachToDraft() },
+    ...(canLink
+      ? [
+          {
+            id: "link",
+            title: "Link a thread",
+            onPress: () => navigation.navigate("WorkLinkThread", params),
+          },
+        ]
+      : []),
+    ...(canComment
+      ? [
+          {
+            id: "comment",
+            title: "Add comment",
+            onPress: () => navigation.navigate("WorkComment", params),
+          },
+        ]
+      : []),
+    ...(can("title") ? [{ id: "title", title: "Edit title", onPress: () => edit("title") }] : []),
+    ...(url
+      ? [
+          {
+            id: "open",
+            title: `Open in ${SOURCE_NAMES[item.kind]}`,
+            onPress: () => void tryOpenExternalUrl(url, "markdown-link"),
+          },
+        ]
+      : []),
+  ];
+
+  const bodyEditable = can("body") && item.bodyFidelity === "exact" && !item.bodyTruncated;
 
   return (
-    <ScrollView
-      className="flex-1 bg-screen"
-      contentContainerStyle={{ padding: 16, gap: 16 }}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
-      <View className="gap-1">
-        <Text className="text-xs text-foreground-muted">
-          {item.key}
-          {item.updatedAt ? (
-            <Text className="text-foreground-tertiary">
-              {" "}
-              · Updated {relativeTime(item.updatedAt)} ago
+    <View className="flex-1 bg-screen">
+      <AppBar
+        title={item.key}
+        onBack={() => navigation.goBack()}
+        menus={[{ title: "Item actions", icon: "ellipsis.circle", items: menuItems }]}
+      />
+      <ScreenContent surface="screen">
+        <ScrollView
+          className="flex-1"
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{
+            padding: 16,
+            gap: 20,
+            paddingBottom: Math.max(insets.bottom, 18) + 18,
+          }}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
+          <View className="gap-2 px-1">
+            <Text selectable className="text-xl leading-7 font-t3-bold text-foreground">
+              {item.title}
             </Text>
-          ) : null}
-        </Text>
-        {titleDraft !== null ? (
-          <DraftEditor
-            label="Title"
-            draft={titleDraft}
-            item={item}
-            current={titleDraft.conflict?.current?.title ?? item.title}
-            onChange={setTitleDraft}
-            onSave={() => void saveDraft(titleDraft, setTitleDraft)}
-          />
-        ) : (
-          <Text selectable className="text-xl leading-7 font-t3-bold text-foreground">
-            {item.title}
-          </Text>
-        )}
-        {item.invalid ? (
-          <Text className="text-sm text-warning">Read-only: {item.invalid.message}</Text>
-        ) : null}
-        {can("title") && titleDraft === null ? (
-          <View className="flex-row pt-1">
-            <Action
-              label="Edit title"
-              onPress={() => setTitleDraft(beginWorkDraft("title", item))}
-            />
+            <View className="flex-row flex-wrap items-center gap-2">
+              <StatusPill
+                label={statusLabel}
+                size="compact"
+                pillClassName="bg-subtle"
+                textClassName="text-foreground-secondary"
+              />
+              {item.blocked ? (
+                <StatusPill
+                  label="Blocked"
+                  size="compact"
+                  pillClassName="bg-warning"
+                  textClassName="text-warning-foreground"
+                />
+              ) : null}
+              {item.updatedAt ? (
+                <Text className="text-xs text-foreground-tertiary">
+                  Updated {relativeTime(item.updatedAt)} ago
+                </Text>
+              ) : null}
+            </View>
+            {item.sentry ? (
+              <Text selectable className="text-xs text-foreground-muted">
+                {workSentryFactsText(item, { firstSeen: true })}
+              </Text>
+            ) : null}
           </View>
-        ) : null}
-      </View>
 
-      <View className="flex-row flex-wrap items-center gap-2">
-        {writable ? (
-          <ListFilterMenu
-            label={item.nativeStatus?.name ?? STATUS_LABELS[item.status]}
-            accessibilityLabel="Change status"
-            actions={statusActions}
-            onSelect={(event) => {
-              const choice = parseStatusActionId(event);
-              if (choice === null) return;
-              if ("transitionId" in choice) void changeStatus(choice);
-              else confirmStatus(choice.status);
-            }}
-          />
-        ) : (
-          <Chip label={item.nativeStatus?.name ?? STATUS_LABELS[item.status]} />
-        )}
-        {item.blocked ? <Chip label="Blocked" tone="warning" /> : null}
-        {can("priority") ? (
-          <PriorityControl item={item} update={update} />
-        ) : item.priority ? (
-          <Chip label={`${item.priority} priority`} />
-        ) : null}
-        {can("assignee") ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Assignee: ${item.assignee?.label ?? "Unassigned"}`}
-            hitSlop={6}
-            className="active:opacity-70"
-            onPress={() => setAssigning((open) => !open)}
-          >
-            <Chip label={item.assignee?.label ?? "Unassigned"} />
-          </Pressable>
-        ) : item.assignee ? (
-          <Chip label={item.assignee.label} />
-        ) : null}
-      </View>
-      {assigning && can("assignee") ? (
-        <AssigneeEditor
-          environmentId={environmentId}
-          item={item}
-          update={update}
-          onClose={() => setAssigning(false)}
-        />
-      ) : null}
-
-      {notice ? (
-        <View className="flex-row items-center gap-2 rounded-2xl border border-border bg-card px-3.5 py-2">
-          <Text className="flex-1 text-sm font-t3-medium text-foreground">{notice.message}</Text>
-          {notice.undo !== null && canWrite ? (
-            <Action label="Undo" onPress={() => void runUndo(notice.undo!)} />
+          {item.invalid ? (
+            <Notice
+              icon="exclamationmark.triangle"
+              message={`This item is read-only: ${item.invalid.message}`}
+            />
           ) : null}
-        </View>
-      ) : null}
+          {notice ? (
+            <View className="flex-row items-center gap-3 rounded-2xl bg-grouped-card px-4 py-2">
+              <Text className="min-w-0 flex-1 text-sm font-t3-medium text-foreground">
+                {notice.message}
+              </Text>
+              {notice.undo !== null && canWrite ? (
+                <Button
+                  size="compact"
+                  tone="text"
+                  label="Undo"
+                  onPress={() => void runUndo(notice.undo!)}
+                />
+              ) : null}
+            </View>
+          ) : null}
+          {error ? <ErrorBanner message={error} /> : null}
 
-      <View className="flex-row flex-wrap items-center gap-2">
-        {openLink ? (
-          <Action
-            label="Continue thread"
-            primary
-            onPress={() => openThread(environmentId, openLink.threadId)}
-          />
-        ) : null}
-        {canStart ? (
-          <ListFilterMenu
-            label={openLink ? "Start another" : "Start thread"}
-            accessibilityLabel="Start a thread"
-            active={openLink === undefined}
-            actions={MODES.map((mode) => ({ id: mode.value, title: mode.label }))}
-            onSelect={(event) => {
-              const mode = MODES.find((entry) => entry.value === event);
-              if (mode) void startThread(mode.value, openLink !== undefined);
-            }}
-          />
-        ) : null}
-        {canStart ? (
-          <ListFilterMenu
-            label={workspace === "root" ? "Project checkout" : "New worktree"}
-            accessibilityLabel="Choose where the thread works"
-            actions={[
-              {
-                id: "root",
-                title: "Project checkout",
-                state: workspace === "root" ? ("on" as const) : ("off" as const),
-              },
-              {
-                id: "worktree",
-                title: "New worktree",
-                state: workspace === "worktree" ? ("on" as const) : ("off" as const),
-                attributes: { disabled: sharedCheckouts },
-              },
-            ]}
-            onSelect={(event) => {
-              if (event === "root" || event === "worktree") setWorkspaceChoice(event);
-            }}
-          />
-        ) : null}
-        <Action label="Attach to draft" onPress={() => void attachToDraft()} />
-        {canLink ? (
-          <Action
-            label={linking ? "Done linking" : "Link a thread"}
-            onPress={() => setLinking((open) => !open)}
-          />
-        ) : null}
-        {canComment && item.invalid === null && item.capabilities.comments === "add" ? (
-          <Action
-            label="Comment"
-            onPress={() =>
-              navigation.navigate("WorkComment", {
-                environmentId,
-                projectId,
-                sourceId: item.ref.sourceId,
-                itemId: item.ref.itemId,
-              })
-            }
-          />
-        ) : null}
-        {item.url ? <Action label="Open" onPress={() => void Linking.openURL(item.url!)} /> : null}
-      </View>
-      {canStart ? (
-        <Text className="text-xs text-foreground-muted">
-          {workspace === "worktree"
-            ? `New threads work on branch ${workBranchPreview(item)}.`
-            : sharedCheckouts
-              ? "This project's repositories use their shared checkouts."
-              : "New threads work in the project's main checkout."}
-        </Text>
-      ) : null}
+          {openLink ? (
+            <Button
+              fullWidth
+              tone="primary"
+              icon="text.bubble"
+              label="Continue thread"
+              onPress={() => openThread(environmentId, openLink.threadId)}
+            />
+          ) : canStart ? (
+            <Button
+              fullWidth
+              tone="primary"
+              icon="play"
+              label="Start thread"
+              onPress={() => navigation.navigate("WorkStart", params)}
+            />
+          ) : null}
 
-      {error ? <ErrorBanner message={error} /> : null}
+          <ListSection title="Details">
+            <Rows>
+              {writable && statusActions.length > 0 ? (
+                <MenuRow
+                  label="Status"
+                  detail={statusLabel}
+                  accessibilityLabel="Change status"
+                  actions={statusActions}
+                  onSelect={(event) => {
+                    const choice = parseStatusActionId(event);
+                    if (choice === null) return;
+                    if ("transitionId" in choice) void changeStatus(choice);
+                    else confirmStatus(choice.status);
+                  }}
+                />
+              ) : (
+                <ListRowLayout label="Status" detail={statusLabel} />
+              )}
+              {can("priority") ? (
+                <MenuRow
+                  label="Priority"
+                  detail={priorityLabel}
+                  accessibilityLabel="Change priority"
+                  actions={PRIORITIES.map((entry) => ({
+                    id: entry.value,
+                    title: entry.label,
+                    state:
+                      entry.value === (item.priority ?? "none")
+                        ? ("on" as const)
+                        : ("off" as const),
+                  }))}
+                  onSelect={async (event) => {
+                    const next = PRIORITIES.find((entry) => entry.value === event)?.value;
+                    if (next === undefined || next === (item.priority ?? "none")) return;
+                    report(
+                      workWriteOutcome(
+                        await updateItem({
+                          environmentId,
+                          input: { ref: item.ref, priority: next === "none" ? null : next },
+                        }),
+                      ),
+                    );
+                  }}
+                />
+              ) : item.priority ? (
+                <ListRowLayout label="Priority" detail={priorityLabel} />
+              ) : null}
+              {can("assignee") ? (
+                <ListRow
+                  label="Assignee"
+                  detail={item.assignee?.label ?? "Unassigned"}
+                  onPress={() => edit("assignee")}
+                />
+              ) : item.assignee ? (
+                <ListRowLayout label="Assignee" detail={item.assignee.label} />
+              ) : null}
+              {can("labels") ? (
+                <ListRow
+                  label="Labels"
+                  description={item.labels.length === 0 ? "None" : item.labels.join(", ")}
+                  onPress={() => edit("labels")}
+                />
+              ) : item.labels.length > 0 ? (
+                <ListRowLayout label="Labels" description={item.labels.join(", ")} />
+              ) : null}
+              {can("parent") ? (
+                <ListRow
+                  label="Parent"
+                  detail={item.parent ?? "None"}
+                  onPress={() => edit("parent")}
+                />
+              ) : item.parent ? (
+                <ListRowLayout label="Parent" detail={item.parent} />
+              ) : null}
+              {can("blockedBy") ? (
+                <ListRow
+                  label="Blocked by"
+                  description={item.blockedBy.length === 0 ? "Nothing" : item.blockedBy.join(", ")}
+                  onPress={() => edit("blockedBy")}
+                />
+              ) : item.blockedBy.length > 0 ? (
+                <ListRowLayout label="Blocked by" description={item.blockedBy.join(", ")} />
+              ) : null}
+              {item.blocking.length > 0 ? (
+                <ListRowLayout label="Blocking" description={item.blocking.join(", ")} />
+              ) : null}
+            </Rows>
+          </ListSection>
 
-      {linking ? (
-        <ThreadLinkPicker
-          environmentId={environmentId}
-          projectId={projectId}
-          linked={item.links.map((link) => link.threadId)}
-          onLink={(threadId) => void changeLink(threadId, "link")}
-        />
-      ) : null}
-
-      {item.links.length > 0 ? (
-        <View className="gap-2">
-          <SectionTitle>Linked threads</SectionTitle>
-          <View className="overflow-hidden rounded-[24px] border-continuous bg-grouped-card android:rounded-[28px]">
-            {item.links.map((link, index) => {
-              const shell = shellById.get(link.threadId);
-              const prompts = linkPrompts(link, item);
-              const changed = changedSinceLink(link, item);
-              const actions =
-                canLink ||
-                changed ||
-                (writable && prompts.backToTodo) ||
-                (writable && prompts.markDone && item.capabilities.statuses.includes("done"));
-              return (
-                <View
-                  key={link.threadId}
-                  className={index === 0 ? undefined : "border-t border-border-subtle"}
-                >
-                  <ListRow
-                    label={shell?.title ?? link.threadId}
-                    description={`${RUN_STATE_LABELS[runStateOf(shell)]}${link.run ? ` · last run ${link.run.status}` : ""}${changed ? " · requirements changed since the thread started" : ""}`}
-                    onPress={() => openThread(environmentId, link.threadId)}
-                  />
-                  {actions ? (
-                    <View className="flex-row flex-wrap gap-2 px-4 pb-3">
-                      {changed ? (
-                        <Action
-                          label="Send update to thread"
-                          onPress={() => void sendUpdate(link)}
+          {item.links.length > 0 ? (
+            <ListSection title="Linked threads">
+              <Rows>
+                {item.links.map((link) => {
+                  const shell = shellById.get(link.threadId);
+                  const title = shell?.title ?? "Thread";
+                  const prompts = linkPrompts(link, item);
+                  const changed = changedSinceLink(link, item);
+                  const markDone =
+                    writable && prompts.markDone && item.capabilities.statuses.includes("done");
+                  const actions = [
+                    ...(changed ? [{ id: "update", title: "Send update to thread" }] : []),
+                    ...(writable && prompts.backToTodo
+                      ? [{ id: "todo", title: `Move ${item.key} back to To do` }]
+                      : []),
+                    ...(markDone ? [{ id: "done", title: `Mark ${item.key} done` }] : []),
+                    ...(canLink
+                      ? [{ id: "unlink", title: "Unlink", attributes: { destructive: true } }]
+                      : []),
+                  ];
+                  return (
+                    <View key={link.threadId} className="flex-row items-center bg-grouped-card">
+                      <RowPressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open thread ${title}`}
+                        className="min-w-0 flex-1"
+                        onPress={() => openThread(environmentId, link.threadId)}
+                      >
+                        <ListRowLayout
+                          label={title}
+                          description={[
+                            RUN_STATE_LABELS[runStateOf(shell)],
+                            link.run ? `last run ${link.run.status}` : null,
+                            changed ? "item changed since it started" : null,
+                            markDone ? "ready to mark done" : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         />
-                      ) : null}
-                      {writable && prompts.backToTodo ? (
-                        <Action
-                          label="Back to todo?"
-                          onPress={() =>
-                            void changeStatus({ status: "todo" }, `${item.key} is back to To do`)
-                          }
-                        />
-                      ) : null}
-                      {writable &&
-                      prompts.markDone &&
-                      item.capabilities.statuses.includes("done") ? (
-                        <Action
-                          label={`Mark ${item.key} done?`}
-                          onPress={() =>
-                            void changeStatus({ status: "done" }, `${item.key} marked done`)
-                          }
-                        />
-                      ) : null}
-                      {canLink ? (
-                        <Action
-                          label="Unlink"
-                          onPress={() => void changeLink(link.threadId, "unlink")}
-                        />
+                      </RowPressable>
+                      {actions.length > 0 ? (
+                        <Menu
+                          title={`Actions for ${title}`}
+                          actions={actions}
+                          onPressAction={({ nativeEvent }) => {
+                            if (nativeEvent.event === "update") void sendUpdate(link.threadId);
+                            if (nativeEvent.event === "todo") {
+                              void changeStatus({ status: "todo" }, `${item.key} is back to To do`);
+                            }
+                            if (nativeEvent.event === "done") {
+                              void changeStatus({ status: "done" }, `${item.key} marked done`);
+                            }
+                            if (nativeEvent.event === "unlink") confirmUnlink(link, title);
+                          }}
+                        >
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Actions for ${title}`}
+                            className="size-11 items-center justify-center active:opacity-60"
+                          >
+                            <SymbolView
+                              name="ellipsis"
+                              size={18}
+                              tintColorClassName="accent-icon-muted"
+                            />
+                          </Pressable>
+                        </Menu>
                       ) : null}
                     </View>
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      {ItemSection ? (
-        <ItemSection environmentId={environmentId} projectId={projectId} item={item} />
-      ) : null}
-
-      <View className="gap-2">
-        <SectionTitle
-          trailing={
-            can("body") &&
-            item.bodyFidelity === "exact" &&
-            !item.bodyTruncated &&
-            bodyDraft === null ? (
-              <Action label="Edit" onPress={() => setBodyDraft(beginWorkDraft("body", item))} />
-            ) : null
-          }
-        >
-          Description
-        </SectionTitle>
-        {item.bodyFidelity === "lossy" ? (
-          <Text className="text-xs text-foreground-muted">
-            Some content is only shown in the source.
-          </Text>
-        ) : null}
-        {bodyDraft !== null ? (
-          <DraftEditor
-            label="Description"
-            multiline
-            draft={bodyDraft}
-            item={item}
-            current={item.body}
-            onChange={setBodyDraft}
-            onSave={() => void saveDraft(bodyDraft, setBodyDraft)}
-          />
-        ) : item.body.trim().length === 0 ? (
-          <Text className="text-sm text-foreground-muted">No description.</Text>
-        ) : (
-          <SelectableMarkdownText
-            markdown={item.body}
-            textStyle={markdownStyles.nativeTextStyle}
-            onLinkPress={(href) => void tryOpenExternalUrl(href, "markdown-link")}
-          />
-        )}
-      </View>
-
-      {item.labels.length > 0 ? (
-        <View className="gap-2">
-          <SectionTitle>Labels</SectionTitle>
-          <View className="flex-row flex-wrap gap-1.5">
-            {item.labels.map((label) => (
-              <View key={label} className="rounded-md bg-subtle px-2 py-1">
-                <Text className="text-xs font-t3-medium text-foreground-muted">{label}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-      {item.parent ||
-      item.blockedBy.length > 0 ||
-      item.children.length > 0 ||
-      can("parent") ||
-      can("blockedBy") ? (
-        <View className="gap-2">
-          <SectionTitle>Relationships</SectionTitle>
-          {can("parent") ? (
-            <RelationshipEditor item={item} field="parent" update={update} />
-          ) : item.parent ? (
-            <Text className="text-sm text-foreground">Parent: {item.parent}</Text>
+                  );
+                })}
+              </Rows>
+            </ListSection>
           ) : null}
-          {can("blockedBy") ? (
-            <RelationshipEditor item={item} field="blockedBy" update={update} />
-          ) : item.blockedBy.length > 0 ? (
-            <Text className="text-sm text-foreground">Blocked by: {item.blockedBy.join(", ")}</Text>
+
+          {ItemSection ? (
+            <ItemSection environmentId={environmentId} projectId={projectId} item={item} />
           ) : null}
-          {item.children.map((child) => (
-            <View
-              key={child.itemId}
-              className="flex-row items-center gap-2"
-              accessibilityLabel={`${child.key}, ${child.title}, ${STATUS_LABELS[child.status]}`}
-            >
-              <SymbolView
-                name={STATUS_SYMBOLS[child.status].icon}
-                size={16}
-                tintColorClassName={STATUS_SYMBOLS[child.status].tint}
-              />
-              <Text className="text-xs text-foreground-muted">{child.key}</Text>
-              <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={1}>
-                {child.title}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
 
-      <View className="gap-2">
-        <SectionTitle>Comments</SectionTitle>
-        {item.comments.length === 0 ? (
-          <Text className="text-sm text-foreground-muted">No comments yet.</Text>
-        ) : (
-          item.comments.map((comment, index) => (
-            <View
-              key={comment.id}
-              className={index === 0 ? "gap-1" : "gap-1 border-t border-border-subtle pt-3"}
-            >
-              <Text className="text-xs font-t3-medium text-foreground-muted">
-                {comment.author?.label ?? "Unknown"}
-                <Text className="font-sans text-foreground-tertiary">
-                  {" "}
-                  · {relativeTime(comment.createdAt)} ago
-                </Text>
-              </Text>
-              <SelectableMarkdownText
-                markdown={comment.body}
-                textStyle={markdownStyles.nativeTextStyle}
-                onLinkPress={(href) => void tryOpenExternalUrl(href, "markdown-link")}
-              />
-            </View>
-          ))
-        )}
-      </View>
-    </ScrollView>
-  );
-}
-
-/**
- * A title or body edit. A stale save keeps the text and shows the current version once it has
- * reloaded; the owner then reapplies their edit on top of it or discards it.
- */
-function DraftEditor({
-  label,
-  multiline = false,
-  draft,
-  item,
-  current,
-  onChange,
-  onSave,
-}: {
-  label: string;
-  multiline?: boolean;
-  draft: WorkDraft;
-  item: Pick<WorkItemSummary, "key" | "revision">;
-  current: string;
-  onChange: (next: (current: WorkDraft | null) => WorkDraft | null) => void;
-  onSave: () => void;
-}) {
-  const loaded = workDraftConflictReady(draft, item.revision);
-  return (
-    <View className="gap-2">
-      <AppTextInput
-        accessibilityLabel={label}
-        className={multiline ? "min-h-32" : undefined}
-        multiline={multiline}
-        textAlignVertical={multiline ? "top" : "center"}
-        value={draft.value}
-        onChangeText={(value) =>
-          onChange((previous) => (previous === null ? null : editWorkDraft(previous, value)))
-        }
-      />
-      {draft.conflict !== null ? (
-        <View className="gap-2 rounded-2xl border border-border bg-card px-3.5 py-3">
-          <Text className="text-sm font-t3-medium text-foreground">
-            {item.key} changed while you were editing.
-          </Text>
-          <Text selectable className="text-xs text-foreground-muted">
-            {loaded
-              ? `Current version: ${current.trim().length === 0 ? "(empty)" : current}`
-              : "Loading the current version…"}
-          </Text>
-          <View className="flex-row flex-wrap gap-2">
-            <Action
-              label="Reapply my edit"
-              disabled={!loaded}
-              onPress={() =>
-                onChange((previous) =>
-                  previous === null ? null : rebaseWorkDraft(previous, item.revision),
-                )
-              }
-            />
-            <Action label="Discard my edit" onPress={() => onChange(() => null)} />
-          </View>
-        </View>
-      ) : null}
-      <View className="flex-row gap-2">
-        <Action label="Save" primary disabled={draft.conflict !== null} onPress={onSave} />
-        <Action label="Cancel" onPress={() => onChange(() => null)} />
-      </View>
-    </View>
-  );
-}
-
-/** Threads of the item's project to link, filtered as the owner types. */
-function ThreadLinkPicker({
-  environmentId,
-  projectId,
-  linked,
-  onLink,
-}: {
-  environmentId: EnvironmentId;
-  projectId: ProjectId;
-  linked: ReadonlyArray<ThreadId>;
-  onLink: (threadId: ThreadId) => void;
-}) {
-  const shells = useThreadShells();
-  const [query, setQuery] = useState("");
-  const candidates = useMemo(
-    () => workLinkCandidates(shells, { environmentId, projectId, linked, query, limit: 20 }),
-    [environmentId, linked, projectId, query, shells],
-  );
-  return (
-    <View className="gap-1 overflow-hidden rounded-[24px] bg-grouped-card p-3">
-      <AppTextInput
-        accessibilityLabel="Search threads"
-        placeholder="Search threads"
-        value={query}
-        autoFocus
-        onChangeText={setQuery}
-      />
-      {candidates.length === 0 ? (
-        <Text className="px-1 py-2 text-sm text-foreground-muted">No matching threads.</Text>
-      ) : (
-        candidates.map((shell) => (
-          <Pressable
-            key={shell.id}
-            accessibilityRole="button"
-            accessibilityLabel={`Link ${shell.title}`}
-            className="flex-row items-center gap-2 rounded-xl px-1 py-2.5 active:bg-row-hover"
-            onPress={() => onLink(shell.id)}
+          <ListSection
+            title="Description"
+            trailing={
+              bodyEditable ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit description"
+                  hitSlop={14}
+                  className="px-2 active:opacity-60"
+                  onPress={() => edit("body")}
+                >
+                  <Text className="text-sm font-t3-medium text-link">Edit</Text>
+                </Pressable>
+              ) : undefined
+            }
+            {...(item.bodyFidelity === "lossy"
+              ? { footer: `Some content is only shown in ${SOURCE_NAMES[item.kind]}.` }
+              : {})}
           >
-            <SymbolView name="link" size={15} tintColorClassName="accent-icon-muted" />
-            <Text className="min-w-0 flex-1 text-base text-foreground" numberOfLines={1}>
-              {shell.title}
-            </Text>
-          </Pressable>
-        ))
-      )}
+            <View className="px-4 py-3">
+              {item.body.trim().length === 0 ? (
+                <Text className="text-sm text-foreground-muted">No description.</Text>
+              ) : (
+                <SelectableMarkdownText
+                  markdown={item.body}
+                  textStyle={markdownStyles.nativeTextStyle}
+                  onLinkPress={(href) => void tryOpenExternalUrl(href, "markdown-link")}
+                />
+              )}
+            </View>
+          </ListSection>
+
+          {item.children.length > 0 ? (
+            <ListSection title="Sub-items">
+              <Rows>
+                {item.children.map((child) => (
+                  <ListRow
+                    key={child.itemId}
+                    leading={
+                      <SymbolView
+                        name={STATUS_SYMBOLS[child.status].icon}
+                        size={20}
+                        tintColorClassName={STATUS_SYMBOLS[child.status].tint}
+                      />
+                    }
+                    label={child.title}
+                    description={`${child.key} · ${STATUS_LABELS[child.status]}`}
+                    onPress={() =>
+                      navigation.dispatch(
+                        StackActions.push("WorkItem", { ...params, itemId: child.itemId }),
+                      )
+                    }
+                  />
+                ))}
+              </Rows>
+            </ListSection>
+          ) : null}
+
+          <ListSection
+            title="Comments"
+            {...(item.commentsTruncated ? { footer: "Older comments are not shown." } : {})}
+          >
+            <Rows>
+              {item.comments.length === 0 ? (
+                <View className="px-4 py-3">
+                  <Text className="text-sm text-foreground-muted">No comments yet.</Text>
+                </View>
+              ) : null}
+              {item.comments.map((comment) => (
+                <View key={comment.id} className="gap-1 px-4 py-3">
+                  <Text className="text-xs font-t3-medium text-foreground-muted">
+                    {comment.author?.label ?? "Unknown"}
+                    <Text className="font-sans text-foreground-tertiary">
+                      {" "}
+                      · {relativeTime(comment.createdAt)} ago
+                    </Text>
+                  </Text>
+                  <SelectableMarkdownText
+                    markdown={comment.body}
+                    textStyle={markdownStyles.nativeTextStyle}
+                    onLinkPress={(href) => void tryOpenExternalUrl(href, "markdown-link")}
+                  />
+                </View>
+              ))}
+              {canComment ? (
+                <ListActionRow
+                  icon="plus"
+                  label="Add comment"
+                  onPress={() => navigation.navigate("WorkComment", params)}
+                />
+              ) : null}
+            </Rows>
+          </ListSection>
+        </ScrollView>
+      </ScreenContent>
     </View>
   );
 }

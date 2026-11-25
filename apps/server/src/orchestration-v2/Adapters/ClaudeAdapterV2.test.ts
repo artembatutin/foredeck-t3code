@@ -752,10 +752,12 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
 
     // regression: #32022 Claude Plan mode asks before every non-read-only MCP call
     assert.include(readOnlyToolNames, "mcp__t3-code__t3_background_wait");
-    // The declared exception: plan-mode planners and reviewers submit their own plan or review.
+    // The declared exception: plan-mode planners and reviewers submit their own plan or review,
+    // and ask their delivery's other agents.
     const submitTools = [
       "mcp__t3-code__factory_submit_plan",
       "mcp__t3-code__factory_submit_review",
+      "mcp__t3-code__factory_ask",
     ];
     assert.deepEqual([...ClaudeAdapterV2.CLAUDE_READ_ONLY_T3_MCP_SUBMIT_TOOLS], submitTools);
     for (const name of submitTools) {
@@ -1150,14 +1152,6 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
         Stream.runCollect,
         Effect.forkScoped,
       );
-      const approvalItem = yield* runtime.events.pipe(
-        Stream.filter(
-          (event) =>
-            event.type === "turn_item.updated" && event.turnItem.type === "approval_request",
-        ),
-        Stream.runHead,
-        Effect.forkScoped,
-      );
       const command = { command: "node -e 'console.log(42)'" };
       const decision = yield* Effect.promise(() =>
         canUseTool!("Bash", command, {
@@ -1183,19 +1177,14 @@ describe("ClaudeAdapterV2 Auto-accept edits", () => {
       );
 
       // The request says what it can answer and why it asks, so no client has to guess either.
-      const item = yield* Fiber.join(approvalItem);
-      if (
-        Option.isNone(item) ||
-        item.value.type !== "turn_item.updated" ||
-        item.value.turnItem.type !== "approval_request"
-      ) {
+      if (approval?.turnItem.type !== "approval_request") {
         return assert.fail("No approval item was emitted.");
       }
       assert.deepEqual(
-        item.value.turnItem.options?.map((option) => option.decision),
+        approval.turnItem.options?.map((option) => option.decision),
         ["cancel", "decline", "acceptForSession", "accept"],
       );
-      assert.equal(item.value.turnItem.reason, "Not on the allow list.");
+      assert.equal(approval.turnItem.reason, "Not on the allow list.");
 
       yield* runtime.respondToRuntimeRequest({
         requestId: event!.runtimeRequest.id,

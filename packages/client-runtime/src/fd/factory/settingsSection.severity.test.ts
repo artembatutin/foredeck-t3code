@@ -1,10 +1,10 @@
-import { factorySettingsDraft } from "@t3tools/client-runtime/fd/factory";
+import { factorySettingsDraft } from "./settingsDraft.ts";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { factorySettingsMode, factorySettingsSave } from "./settingsSection";
+import { factorySettingsMode, factorySettingsSave } from "./settingsSection.ts";
 
 const stored = Schema.decodeSync(FactoryProjectSettings)({
   blockingSeverities: ["medium", "low"],

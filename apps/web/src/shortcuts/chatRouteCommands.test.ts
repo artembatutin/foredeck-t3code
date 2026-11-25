@@ -3,6 +3,7 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import * as commandPalette from "../commandPaletteBus";
+import * as draftProjectPicker from "../fd/draft-project-picker";
 import * as settings from "../hooks/useSettings";
 import * as storage from "../hooks/useLocalStorage";
 import * as threadActions from "../lib/chatThreadActions";
@@ -46,6 +47,9 @@ describe("new thread commands", () => {
       .mockReturnValue(Atom.make(true));
     using storedProject = vi.spyOn(storage, "getLocalStorageItem").mockReturnValue("local:active");
     using openPicker = vi.spyOn(commandPalette, "openCommandPalette").mockImplementation(() => {});
+    using choosePicker = vi
+      .spyOn(draftProjectPicker, "startNewThreadChoosingProject")
+      .mockResolvedValue();
     using startLocal = vi.spyOn(threadActions, "startNewThreadFromContext").mockResolvedValue(true);
     using register = vi.spyOn(dispatcher, "registerCommands").mockReturnValue(() => {});
     const router = { state: { matches: [] } } as unknown as AnyRouter;
@@ -61,9 +65,11 @@ describe("new thread commands", () => {
     commands[scenario.command]!(event);
 
     if (scenario.picker) {
-      expect(openPicker).toHaveBeenCalledWith({ open: "new-thread-in" });
+      expect(choosePicker).toHaveBeenCalledOnce();
+      expect(openPicker).not.toHaveBeenCalled();
       expect(startLocal).not.toHaveBeenCalled();
     } else {
+      expect(choosePicker).not.toHaveBeenCalled();
       expect(openPicker).not.toHaveBeenCalled();
       expect(startLocal).toHaveBeenCalledOnce();
       expect(startLocal.mock.calls[0]![0].defaultProjectRef).toEqual({

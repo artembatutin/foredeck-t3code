@@ -10,7 +10,7 @@ import {
   ideaFacts,
   ideaStage,
   portfolioRowTitle,
-} from "./workNavigation";
+} from "./workNavigation.ts";
 
 const environmentId = EnvironmentId.make("local");
 const threadId = ThreadId.make("worker");

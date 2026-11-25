@@ -41,6 +41,7 @@ import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { RepositorySettings } from "../../fd/multirepo";
+import { FactorySettingsEntry } from "../../fd/factory";
 import { WorkSources } from "../../fd/work-management";
 import { leaveSettingsPage } from "./settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
@@ -376,6 +377,16 @@ function ProjectOverviewContent(props: {
           />
         );
       })}
+      {props.members.map((member) => (
+        <FactorySettingsEntry
+          key={`factory:${member.environmentId}:${member.id}`}
+          project={member}
+          environmentLabel={
+            props.environments.find((entry) => entry.environmentId === member.environmentId)
+              ?.label ?? "Environment"
+          }
+        />
+      ))}
       {canOrganize ? (
         <SettingsSection title="Organize">
           <SettingsSwitchRow

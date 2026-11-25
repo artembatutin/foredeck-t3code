@@ -51,6 +51,7 @@ describe("FactorySettings", () => {
         blockingSeverities: ["high"],
         highRiskEffort: "xhigh",
         pipelineId: "standard",
+        pipeline: { codeReview: true, planApproval: "owner", reviewers: [] },
       });
       assert.strictEqual(yield* settingsRows, 0);
 
@@ -73,6 +74,27 @@ describe("FactorySettings", () => {
       assert.strictEqual(error._tag, "FactoryUnknownPipelineError");
       assert.include(error.message, "'custom'");
       assert.deepStrictEqual(yield* settings.get(alpha), verifiable);
+
+      const reviewer = { id: "security", name: "Security", instructions: "Auth.", model: null };
+      const refused = [
+        { codeReview: false, planApproval: "owner" as const, reviewers: [] },
+        { codeReview: true, planApproval: "owner" as const, reviewers: [reviewer, reviewer] },
+      ];
+      const reasons = [];
+      for (const pipeline of refused) {
+        const invalid = yield* Effect.flip(settings.set(alpha, { ...verifiable, pipeline }));
+        reasons.push(
+          invalid._tag === "FactoryPipelineInvalidError" ? invalid.reason : invalid._tag,
+        );
+      }
+      assert.deepStrictEqual(reasons, ["no_review", "duplicate_reviewer"]);
+      assert.deepStrictEqual(yield* settings.get(alpha), verifiable);
+      const reviewersOnly = {
+        ...verifiable,
+        pipeline: { codeReview: false, planApproval: "automatic" as const, reviewers: [reviewer] },
+      };
+      yield* settings.set(alpha, reviewersOnly);
+      assert.deepStrictEqual(yield* settings.get(alpha), reviewersOnly);
     }).pipe(Effect.provide(live)),
   );
 

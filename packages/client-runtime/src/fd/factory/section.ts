@@ -321,7 +321,8 @@ const receiptText = (receipt: FactoryVerifyReceiptSummary): string => {
 const reviewText = (review: FactoryReviewSummary): string => {
   const verdict = review.verdict === "pass" ? "Pass" : "Changes required";
   const { high, medium, low } = review.findings;
-  return `${verdict}${review.blocking ? ", blocking" : ""} on ${short(review.headSha)}: ${high} high, ${medium} medium, ${low} low`;
+  const reviewer = review.reviewer === undefined ? "" : `${review.reviewer.name}: `;
+  return `${reviewer}${verdict}${review.blocking ? ", blocking" : ""} on ${short(review.headSha)}: ${high} high, ${medium} medium, ${low} low`;
 };
 
 const receiptLine = (receipt: FactoryVerifyReceiptSummary): FactoryEvidenceLine => ({

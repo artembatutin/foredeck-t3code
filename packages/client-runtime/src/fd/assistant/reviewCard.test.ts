@@ -9,6 +9,7 @@ import {
   reviewEditingOf,
   reviewEditOvertaken,
   reviewFreezeNote,
+  reviewKindNote,
   reviewLimitFacts,
   reviewOverrideFact,
   reviewPatchOf,
@@ -16,7 +17,7 @@ import {
   reviewRoleFact,
   reviewSaveInput,
   reviewStartAvailability,
-} from "./reviewCard";
+} from "./reviewCard.ts";
 
 const snapshot = {
   title: { text: "Add the export", origin: "derived" as const },
@@ -245,22 +246,23 @@ describe("what the review shows of its settings", () => {
   });
 
   it("labels the timeout per command and says total time is not limited", () => {
-    const facts = new Map(
-      reviewLimitFacts({
-        verifyCommand: { executable: "npm", args: ["test"] },
-        setupCommand: null,
-        blockingSeverities: [],
-        highRiskEffort: "xhigh",
-        limits: {
-          maxFixRounds: 3,
-          maxReviewRounds: 2,
-          maxFixCommitTurns: null,
-          verifyTimeoutMinutes: 30,
-          verifyTimeoutScope: "per_command",
-          totalTime: "unsupported",
-        },
-      }).map((fact) => [fact.label, fact.value]),
-    );
+    const settings = {
+      verifyCommand: { executable: "npm", args: ["test"] },
+      setupCommand: null,
+      blockingSeverities: [],
+      highRiskEffort: "xhigh",
+      limits: {
+        maxFixRounds: 3,
+        maxReviewRounds: 2,
+        maxFixCommitTurns: null,
+        verifyTimeoutMinutes: 30,
+        verifyTimeoutScope: "per_command" as const,
+        totalTime: "unsupported" as const,
+      },
+    };
+    const factsOf = (shown: Parameters<typeof reviewLimitFacts>[0]) =>
+      new Map(reviewLimitFacts(shown).map((fact) => [fact.label, fact.value]));
+    const facts = factsOf(settings);
     expect(facts.get("Verify command")).toBe("npm test");
     expect(facts.get("Setup command")).toBe("None");
     expect(facts.get("Fix rounds")).toBe("Up to 3");
@@ -268,6 +270,36 @@ describe("what the review shows of its settings", () => {
     expect(facts.get("Total time")).toBe("Not limited");
     expect(facts.get("Blocking severities")).toBe("None");
     expect(facts.has("Fix-commit turns")).toBe(false);
+    // A server that does not say what pipeline it binds keeps what was said before pipelines.
+    expect(facts.has("Reviews")).toBe(false);
+    expect(facts.has("Plan approval")).toBe(false);
+    expect(reviewKindNote("parent", undefined)).toContain("waits for you to approve");
+
+    const automatic = {
+      codeReview: false,
+      planApproval: "automatic" as const,
+      reviewers: ["Security", "Docs"],
+    };
+    const bound = factsOf({ ...settings, pipeline: automatic });
+    expect(bound.get("Reviews")).toBe("Security, then Docs. The built-in code review is off.");
+    expect(bound.get("Reviewer models")).toContain("not on a model of its own");
+    expect(bound.get("Plan approval")).toContain("Automatic");
+    expect(reviewKindNote("parent", automatic)).not.toContain("waits for you");
+    expect(reviewKindNote("parent", automatic)).toContain("without waiting for you");
+    expect(reviewKindNote("single", automatic)).toBe(reviewKindNote("single", undefined));
+
+    const standard = factsOf({
+      ...settings,
+      pipeline: { codeReview: true, planApproval: "owner", reviewers: ["Security"] },
+    });
+    expect(standard.get("Reviews")).toBe("Code review, then Security");
+    expect(standard.get("Plan approval")).toBe("You approve each plan");
+    const builtIn = factsOf({
+      ...settings,
+      pipeline: { codeReview: true, planApproval: "owner", reviewers: [] },
+    });
+    expect(builtIn.get("Reviews")).toBe("Code review");
+    expect(builtIn.has("Reviewer models")).toBe(false);
   });
 
   it("names the overrides that exist, and says so when they could not be read", () => {

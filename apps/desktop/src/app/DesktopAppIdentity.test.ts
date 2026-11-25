@@ -217,9 +217,9 @@ describe("DesktopAppIdentity", () => {
 
         const runtimeName = calls.setName[0];
         assert.isDefined(runtimeName);
-        assert.equal(runtimeName, `foredeck-t3 ${stage}`);
+        assert.equal(runtimeName, `Foredeck ${stage}`);
         assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
-        assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `foredeck-t3 (${stage})`);
+        assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `Foredeck (${stage})`);
       }),
       { calls, environment },
     );
@@ -243,11 +243,11 @@ describe("DesktopAppIdentity", () => {
           const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
           yield* identity.configure;
           // The bare product name, with no stage label added.
-          assert.deepEqual(calls.setName, ["Foredeck"]);
+          assert.deepEqual(calls.setName, ["Foredeck Preview"]);
           // RFC 9110's token grammar, after Electron removes ASCII spaces.
           assert.match(calls.setName[0]!.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
           assert.deepEqual(calls.setAboutPanelOptions[0], {
-            applicationName: "Foredeck",
+            applicationName: "Foredeck Preview",
             applicationVersion: appVersion,
             // Not the launch's override: the build's own commit, whole.
             version: commit,

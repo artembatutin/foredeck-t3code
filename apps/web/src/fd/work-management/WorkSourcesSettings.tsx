@@ -31,6 +31,8 @@ import { SOURCE_KIND_LABELS, WorkRepairNotice, workCommandError } from "./shared
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
 
 const DEFAULT_DIRECTORY = ".foredeck/work";
+const SENTRY_URL = "https://sentry.io";
+const SENTRY_QUERY = "is:unresolved";
 
 /** Work sources of one project member on one environment: add, test, disconnect and restore. */
 export function WorkSourcesSettings({
@@ -138,7 +140,7 @@ function SourcesEditor({
       ) : null}
       {sources.map((source) => {
         const active = source.state === "active";
-        const jira = source.kind === "jira" && active;
+        const tokened = (source.kind === "jira" || source.kind === "sentry") && active;
         return (
           <SettingsRow
             key={source.sourceId}
@@ -162,7 +164,10 @@ function SourcesEditor({
             }
             description={<span className="font-mono">{source.identity}</span>}
             status={
-              active && (source.health.message || source.config.kind === "jira") ? (
+              active &&
+              (source.health.message ||
+                source.config.kind === "jira" ||
+                source.config.kind === "sentry") ? (
                 <span className="block max-w-xl space-y-0.5">
                   {source.health.message ? (
                     <span className="block">{source.health.message}</span>
@@ -171,6 +176,12 @@ function SourcesEditor({
                     <span className="block">
                       The token is shared by every Jira source for {source.config.email} on{" "}
                       {source.config.siteUrl}; replacing or removing it applies to all of them.
+                    </span>
+                  ) : null}
+                  {source.config.kind === "sentry" ? (
+                    <span className="block">
+                      The token is shared by every Sentry source for {source.config.organization} on{" "}
+                      {source.config.baseUrl}; replacing or removing it applies to all of them.
                     </span>
                   ) : null}
                 </span>
@@ -196,7 +207,7 @@ function SourcesEditor({
                 >
                   {active ? "Disconnect" : "Restore"}
                 </Button>
-                {jira ? (
+                {tokened ? (
                   <Menu>
                     <MenuTrigger
                       disabled={!permitted}
@@ -251,7 +262,7 @@ function SourcesEditor({
       ) : (
         <SettingsRow
           title="Add a source"
-          description={`Track a folder of Markdown tasks${kinds.includes("github") ? ", a GitHub repository" : ""}${kinds.includes("jira") ? " or a Jira project" : ""}.`}
+          description={`Track a folder of Markdown tasks${kinds.includes("github") ? ", a GitHub repository" : ""}${kinds.includes("jira") ? ", a Jira project" : ""}${kinds.includes("sentry") ? ", Sentry issues" : ""}.`}
           control={
             adding ? undefined : (
               <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
@@ -326,10 +337,20 @@ function AddSourceForm({
   const [siteUrl, setSiteUrl] = useState("");
   const [projectKey, setProjectKey] = useState("");
   const [email, setEmail] = useState("");
+  const [sentryUrl, setSentryUrl] = useState(SENTRY_URL);
+  const [organization, setOrganization] = useState("");
+  const [sentryProjects, setSentryProjects] = useState("");
+  const [sentryQuery, setSentryQuery] = useState(SENTRY_QUERY);
+  const [environment, setEnvironment] = useState("");
+  const [stripPathPrefix, setStripPathPrefix] = useState("");
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const projects = sentryProjects
+    .split(/[\s,]+/)
+    .map((slug) => slug.trim().toLowerCase())
+    .filter((slug) => slug.length > 0);
   const config: WorkSourceConfig | null =
     kind === "markdown"
       ? directory.trim().length === 0
@@ -339,14 +360,26 @@ function AddSourceForm({
         ? owner.trim() && name.trim() && host.trim()
           ? { kind, host: host.trim(), owner: owner.trim(), name: name.trim() }
           : null
-        : siteUrl.trim() && projectKey.trim() && email.trim()
-          ? {
-              kind,
-              siteUrl: siteUrl.trim(),
-              projectKey: projectKey.trim().toUpperCase(),
-              email: email.trim(),
-            }
-          : null;
+        : kind === "jira"
+          ? siteUrl.trim() && projectKey.trim() && email.trim()
+            ? {
+                kind,
+                siteUrl: siteUrl.trim(),
+                projectKey: projectKey.trim().toUpperCase(),
+                email: email.trim(),
+              }
+            : null
+          : sentryUrl.trim() && organization.trim() && projects.length > 0
+            ? {
+                kind,
+                baseUrl: sentryUrl.trim(),
+                organization: organization.trim().toLowerCase(),
+                projects,
+                query: sentryQuery.trim(),
+                ...(environment.trim() ? { environment: environment.trim() } : {}),
+                ...(stripPathPrefix.trim() ? { stripPathPrefix: stripPathPrefix.trim() } : {}),
+              }
+            : null;
   const label =
     config === null
       ? ""
@@ -354,7 +387,9 @@ function AddSourceForm({
         ? "Tasks"
         : config.kind === "github"
           ? `${config.owner}/${config.name}`
-          : config.projectKey;
+          : config.kind === "jira"
+            ? config.projectKey
+            : `${config.organization}/${config.projects.join(", ")}`;
 
   const submit = async () => {
     if (config === null) return;
@@ -365,7 +400,9 @@ function AddSourceForm({
         projectId: project.id,
         label,
         config,
-        ...(config.kind === "jira" && token.length > 0 ? { apiToken: token } : {}),
+        ...((config.kind === "jira" || config.kind === "sentry") && token.length > 0
+          ? { apiToken: token }
+          : {}),
       },
     });
     setPending(false);
@@ -488,6 +525,81 @@ function AddSourceForm({
           </Field>
         </>
       ) : null}
+      {kind === "sentry" ? (
+        <>
+          <Field
+            label="Sentry site"
+            hint="A regional organization uses its region's URL, such as https://de.sentry.io; a self-hosted site uses its own."
+          >
+            <Input
+              size="sm"
+              type="url"
+              placeholder={SENTRY_URL}
+              value={sentryUrl}
+              onChange={(event) => setSentryUrl(event.target.value)}
+            />
+          </Field>
+          <div className="flex flex-wrap gap-3">
+            <Field label="Organization slug">
+              <Input
+                size="sm"
+                placeholder="organization"
+                value={organization}
+                onChange={(event) => setOrganization(event.target.value)}
+              />
+            </Field>
+            <Field label="Project slugs" hint="One or more, separated by commas.">
+              <Input
+                size="sm"
+                placeholder="web, api"
+                value={sentryProjects}
+                onChange={(event) => setSentryProjects(event.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Field label="Issue search">
+              <Input
+                size="sm"
+                font="mono"
+                placeholder={SENTRY_QUERY}
+                value={sentryQuery}
+                onChange={(event) => setSentryQuery(event.target.value)}
+              />
+            </Field>
+            <Field label="Environment" hint="Optional.">
+              <Input
+                size="sm"
+                placeholder="production"
+                value={environment}
+                onChange={(event) => setEnvironment(event.target.value)}
+              />
+            </Field>
+          </div>
+          <Field
+            label="Stack frame path prefix"
+            hint="Optional. Removed from the front of stack frame paths, so they name files of this repository."
+          >
+            <Input
+              size="sm"
+              font="mono"
+              placeholder="/app/"
+              value={stripPathPrefix}
+              onChange={(event) => setStripPathPrefix(event.target.value)}
+            />
+          </Field>
+          <Field
+            label="Auth token"
+            hint="A personal token with org:read, project:read and event:read, plus event:write to resolve issues and add notes. It stays on the server and is shared by every source on this site and organization."
+          >
+            <SecretInput
+              placeholder="Auth token"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+            />
+          </Field>
+        </>
+      ) : null}
       {error ? <SourceNotice message={{ text: error, ok: false }} /> : null}
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" disabled={pending} onClick={onDone}>
@@ -502,7 +614,7 @@ function AddSourceForm({
 }
 
 /**
- * Repairs an expired or cleared Jira token in place. The server tests the token before storing
+ * Repairs an expired or cleared Jira or Sentry token in place. The server tests the token before storing
  * it and applies it to every source sharing the site and account, so nothing is disconnected.
  */
 function ReplaceTokenForm({

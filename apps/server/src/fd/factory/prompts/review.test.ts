@@ -45,7 +45,7 @@ const prompt = renderReviewPrompt({ item, branch: "work/fd-aaaaaa", baseline, re
 describe("renderReviewPrompt", () => {
   it("takes the item and the verified commit, and nothing from the author thread", () => {
     expectTypeOf<keyof FactoryReviewPromptInput>().toEqualTypeOf<
-      "item" | "branch" | "baseline" | "receipt"
+      "item" | "branch" | "baseline" | "receipt" | "reviewer"
     >();
     expectTypeOf<keyof FactoryAuthorItem>().toEqualTypeOf<
       "ref" | "key" | "title" | "url" | "locator" | "body" | "bodyTruncated"
@@ -102,6 +102,14 @@ describe("renderReviewPrompt", () => {
     ]);
   });
 
+  it("adds a project reviewer's name and instructions before the shared rules", () => {
+    const reviewer = { name: "Security", instructions: "Check every new endpoint for auth." };
+    const text = renderReviewPrompt({ item, branch: "b", baseline, receipt, reviewer });
+    expect(text).toContain('project reviewer "Security"');
+    expect(text.indexOf(reviewer.instructions)).toBeLessThan(text.indexOf("Rules:"));
+    expect(prompt).not.toContain("project reviewer");
+  });
+
   it("states the reviewer's rules", () => {
     for (const expected of [
       "Review independently and read-only",
@@ -110,6 +118,7 @@ describe("renderReviewPrompt", () => {
       "A passing command alone does not prove a behavior",
       "actionable and causal",
       "Do not invent findings",
+      "Optional: if you have the `factory_ask` tool, you may ask the author",
     ]) {
       expect(prompt).toContain(expected);
     }
@@ -119,6 +128,9 @@ describe("renderReviewPrompt", () => {
 describe("reviewThreadTitle", () => {
   it("prefixes the item and stays within the thread title limit", () => {
     expect(reviewThreadTitle(item)).toBe("Review fd-aaaaaa: Add the export button");
+    expect(reviewThreadTitle(item, "Security")).toBe(
+      "Security review fd-aaaaaa: Add the export button",
+    );
     expect(reviewThreadTitle({ key: "fd-aaaaaa", title: "x".repeat(200) })).toHaveLength(100);
   });
 });

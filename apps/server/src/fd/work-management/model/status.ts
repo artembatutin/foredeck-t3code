@@ -96,6 +96,44 @@ const JIRA_CATEGORY_FOR: Readonly<Record<WorkNativeStatus, JiraStatusCategoryKey
 export const jiraCategoryFor = (status: WorkNativeStatus): JiraStatusCategoryKey =>
   JIRA_CATEGORY_FOR[status];
 
+/** What Sentry reports as an issue's `status`. Its API calls an archived issue `ignored`. */
+const SENTRY_STATUS: Readonly<Record<string, WorkNativeStatus>> = {
+  unresolved: "todo",
+  resolved: "done",
+  ignored: "cancelled",
+};
+
+/** A Sentry status this build does not know (`reprocessing`) reads as `unknown`, never as done. */
+export const fromSentryStatus = (status: string): WorkStatus => SENTRY_STATUS[status] ?? "unknown";
+
+/** The `status` and `statusDetails` of a Sentry issue update. */
+export interface SentryStatusWrite {
+  readonly status: "resolved" | "ignored" | "unresolved";
+  readonly statusDetails?: { readonly inNextRelease: true };
+}
+
+/**
+ * Done resolves in the next release, so a regression in a release that predates the fix does not
+ * reopen the issue. Sentry issues have no in-progress state.
+ */
+const SENTRY_STATUS_WRITE: Readonly<Record<WorkNativeStatus, SentryStatusWrite | undefined>> = {
+  todo: { status: "unresolved" },
+  in_progress: undefined,
+  done: { status: "resolved", statusDetails: { inNextRelease: true } },
+  cancelled: { status: "ignored" },
+};
+
+export const toSentryStatus = (status: WorkNativeStatus): SentryStatusWrite | undefined =>
+  SENTRY_STATUS_WRITE[status];
+
+/** The changes Sentry offers by name; `resolve` is the one a status alone never picks. */
+export const SENTRY_TRANSITIONS = [
+  { id: "resolveInNextRelease", name: "Resolve in next release", write: SENTRY_STATUS_WRITE.done! },
+  { id: "resolve", name: "Resolve now", write: { status: "resolved" } },
+  { id: "ignore", name: "Archive", write: SENTRY_STATUS_WRITE.cancelled! },
+  { id: "unresolve", name: "Unresolve", write: SENTRY_STATUS_WRITE.todo! },
+] as const satisfies ReadonlyArray<{ id: string; name: string; write: SentryStatusWrite }>;
+
 export const MARKDOWN_WRITABLE_STATUSES: ReadonlyArray<WorkNativeStatus> = [
   "todo",
   "in_progress",
@@ -111,6 +149,11 @@ export const JIRA_WRITABLE_STATUSES: ReadonlyArray<WorkNativeStatus> = [
   "todo",
   "in_progress",
   "done",
+];
+export const SENTRY_WRITABLE_STATUSES: ReadonlyArray<WorkNativeStatus> = [
+  "todo",
+  "done",
+  "cancelled",
 ];
 
 /**

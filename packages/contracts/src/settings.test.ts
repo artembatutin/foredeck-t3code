@@ -8,6 +8,11 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
+  SAVED_PROMPT_NAME_MAX_LENGTH,
+  SAVED_PROMPT_TEXT_MAX_LENGTH,
+  SAVED_PROMPTS_MAX,
+} from "./fd/saved-prompts/index.ts";
+import {
   ClientSettingsSchema,
   ClientSettingsPatch,
   ClientServerSettingsPatch,
@@ -530,6 +535,27 @@ describe("voice settings", () => {
     expect(() => decodeClientSettingsPatch({ speechCorrectionWord: "x".repeat(51) })).toThrow();
     expect(DEFAULT_SERVER_SETTINGS.speechProjectCustomWords).toEqual([]);
     expect(PROJECT_SCOPED_SERVER_SETTING_KEYS).toContain("speechProjectCustomWords");
+  });
+
+  it("keeps saved prompts per project and bounds what a patch may store", () => {
+    expect(decodeServerSettings({}).savedPrompts).toEqual([]);
+    expect(PROJECT_SCOPED_SERVER_SETTING_KEYS).toContain("savedPrompts");
+    const entry = { id: "p", name: "Review", prompt: "Review this branch." };
+    const patch = (savedPrompts: ReadonlyArray<typeof entry>) => ({
+      projectSettingsOverrides: { project: { savedPrompts } },
+    });
+    expect(
+      decodeServerSettingsPatch(patch([entry])).projectSettingsOverrides?.[
+        ProjectId.make("project")
+      ]?.savedPrompts,
+    ).toEqual([entry]);
+    for (const refused of [
+      Array.from({ length: SAVED_PROMPTS_MAX + 1 }, () => entry),
+      [{ ...entry, prompt: "p".repeat(SAVED_PROMPT_TEXT_MAX_LENGTH + 1) }],
+      [{ ...entry, name: "n".repeat(SAVED_PROMPT_NAME_MAX_LENGTH + 1) }],
+    ]) {
+      expect(() => decodeServerSettingsPatch(patch(refused))).toThrow();
+    }
   });
 });
 

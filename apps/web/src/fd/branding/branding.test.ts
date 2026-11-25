@@ -14,9 +14,9 @@ afterEach(() => {
 });
 
 describe("fd branding", () => {
-  it("uses foredeck-t3 without desktop-injected branding", async () => {
+  it("uses Foredeck without desktop-injected branding", async () => {
     Reflect.deleteProperty(globalThis, "window");
     const branding = await import("../../branding");
-    expect(branding.APP_BASE_NAME).toBe("foredeck-t3");
+    expect(branding.APP_BASE_NAME).toBe("Foredeck");
   });
 });

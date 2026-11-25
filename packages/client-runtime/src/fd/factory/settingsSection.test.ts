@@ -2,7 +2,7 @@ import {
   chooseFactoryRoleModel,
   factorySettingsDraft,
   settleFactoryRoleModel,
-} from "@t3tools/client-runtime/fd/factory";
+} from "./settingsDraft.ts";
 import {
   EnvironmentId,
   ProjectId,
@@ -26,7 +26,7 @@ import {
   factorySettingsSave,
   type FactorySettingsForm,
   type FactorySettingsTarget,
-} from "./settingsSection";
+} from "./settingsSection.ts";
 
 const provider = (
   instanceId: string,

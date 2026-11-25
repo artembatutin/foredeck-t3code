@@ -17,6 +17,7 @@ import {
   type WorkPagedSource,
   type WorkRunState,
   type WorkView,
+  workSentryFactsText,
   workViewStatuses,
   writeWorkListPreferences,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -427,7 +428,8 @@ export function WorkRouteView({
       <EmptyHeader>
         <EmptyTitle>No Work sources</EmptyTitle>
         <EmptyDescription>
-          Add a folder of Markdown tasks, a GitHub repository or a Jira project to this project.
+          Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues to
+          this project.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
@@ -736,6 +738,7 @@ function WorkItemRow({
   onSelect: () => void;
 }) {
   const running = states.find((state) => state === "working" || state === "needs-input");
+  const sentryFacts = workSentryFactsText(item);
   return (
     <div role="listitem">
       <FdListRow
@@ -774,6 +777,7 @@ function WorkItemRow({
               <span className="truncate">· {item.labels.join(", ")}</span>
             ) : null}
             {item.assignee ? <span className="shrink-0">· {item.assignee.label}</span> : null}
+            {sentryFacts ? <span className="truncate">· {sentryFacts}</span> : null}
           </span>
         }
         updatedAt={item.updatedAt}

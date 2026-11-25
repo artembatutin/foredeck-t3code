@@ -222,6 +222,7 @@ describe("factoryDeliveryView", () => {
               findings: { high: 0, medium: 0, low: 1 },
               reviewedAt: "2026-10-21T09:45:00.000Z",
               number: 2,
+              reviewer: { id: "security", name: "Security" },
             }),
           ],
         }),
@@ -287,7 +288,7 @@ describe("factoryDeliveryView", () => {
     ]);
     expect(current?.receipts).toEqual([]);
     expect(current?.reviews.map((line) => line.text)).toEqual([
-      "Pass on 0123456: 0 high, 0 medium, 1 low",
+      "Security: Pass on 0123456: 0 high, 0 medium, 1 low",
     ]);
     const keys = current?.timeline.map((row) => row.key) ?? [];
     expect(new Set(keys).size).toBe(keys.length);

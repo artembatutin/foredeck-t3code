@@ -120,7 +120,7 @@ it("records through one control, speaks the final reply, and interrupts despite 
     await vi.advanceTimersByTimeAsync(1500);
   });
   expect(synth.speak).toHaveBeenCalledOnce();
-  expect(view.root.findByType("button").props["aria-label"]).toBe("Microphone");
+  expect(view.root.findByType("button").props["aria-label"]).toBe("Voice conversation");
   await act(async () => {
     view.unmount();
   });

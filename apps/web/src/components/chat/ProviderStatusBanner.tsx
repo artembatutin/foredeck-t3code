@@ -130,11 +130,20 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   environmentId,
   onDismiss,
   onOpenProviderSetup,
+  onSwitchModel,
+  lastFailure,
+  lastFailureDetail,
   status,
 }: {
   environmentId: EnvironmentId;
   onDismiss: () => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
+  /** Opens the model picker; set when this thread can move to another provider. */
+  onSwitchModel?: (() => void) | undefined;
+  /** The thread's own failure, shown here when this provider's outage explains it. */
+  lastFailure?: string | null;
+  /** The same failure as the provider reported it, readable in full on hover. */
+  lastFailureDetail?: string | null;
   status: ServerProvider | null;
 }) {
   const canRefresh = useAtomValue(serverEnvironment.refreshProviders.permissionAtom(environmentId));
@@ -190,7 +199,22 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
                 {message}
               </TooltipPopup>
             </Tooltip>
+            {lastFailure ? (
+              <Tooltip>
+                <TooltipTrigger render={<p className="line-clamp-2 text-muted-foreground" />}>
+                  Last attempt: {lastFailure}
+                </TooltipTrigger>
+                <TooltipPopup side="top" className="whitespace-pre-wrap">
+                  {lastFailureDetail ?? lastFailure}
+                </TooltipPopup>
+              </Tooltip>
+            ) : null}
             <div className="flex flex-wrap items-center justify-end gap-3">
+              {onSwitchModel ? (
+                <Button onClick={onSwitchModel} size="xs">
+                  Switch model
+                </Button>
+              ) : null}
               {onOpenProviderSetup && hasProviderSetup(status) ? (
                 <InlineButton onClick={() => onOpenProviderSetup(status.instanceId)}>
                   Open provider setup

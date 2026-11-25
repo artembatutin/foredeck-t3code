@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { pullRequestTextProblems } from "../git/publishedText.ts";
-import { renderPullRequestTitle } from "./prBody.ts";
+import { renderPullRequestBody, renderPullRequestTitle } from "./prBody.ts";
 
 const commits = (...subjects: ReadonlyArray<string>) => subjects.map((subject) => ({ subject }));
 const item = (title: string, key = "fd-aaaaaa") => ({ key, title });
@@ -165,5 +165,20 @@ describe("renderPullRequestTitle", () => {
         commits("feat: export the table", "fix: write the header row first"),
       ),
     ).toBe("feat: fd-parent Add the export button");
+  });
+});
+
+describe("renderPullRequestBody", () => {
+  it("names the Sentry issue a delivery fixes, and adds no such line for other sources", () => {
+    const body = (kind: "sentry" | "jira") =>
+      renderPullRequestBody({
+        item: { kind, key: "WEB-1A2", title: "TypeError in checkout", url: null },
+        tasks: [],
+      });
+    expect(body("sentry").split("\n").slice(0, 2)).toEqual([
+      "Work item WEB-1A2: TypeError in checkout",
+      "Fixes WEB-1A2",
+    ]);
+    expect(body("jira")).not.toContain("Fixes");
   });
 });

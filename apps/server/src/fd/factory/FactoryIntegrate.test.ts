@@ -805,7 +805,7 @@ describe("factory_submit_review from a parent's integrate reviewer", () => {
       assert.deepInclude(accepted.review, { round: 1, source: "mcp" });
       assert.deepInclude(accepted.review.summary, { headSha, verdict: "pass", blocking: false });
       const state = yield* stored;
-      assert.deepStrictEqual(state.reviews, [accepted.review]);
+      assert.deepStrictEqual(state.reviews, [{ ...accepted.review, threadId: reviewer }]);
       assert.deepStrictEqual(state.awaiting, {
         type: "run",
         threadId: reviewer,

@@ -2875,8 +2875,8 @@ export function resolveDesktopProductName(version: string): string {
   if (isUxPreviewVersion(version)) return UX_PREVIEW_PRODUCT_NAME;
   if (isAssistantPreviewVersion(version)) return ASSISTANT_PREVIEW_PRODUCT_NAME;
   return resolveDesktopUpdateChannel(version) === "nightly"
-    ? "foredeck-t3 (Nightly)"
-    : (desktopPackageJson.productName ?? "foredeck-t3");
+    ? "Foredeck (Nightly)"
+    : (desktopPackageJson.productName ?? "Foredeck");
 }
 
 export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
@@ -2959,19 +2959,19 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
         NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true,
         NSLocalNetworkUsageDescription:
-          "foredeck-t3 connects to devices on your local network for remote environments and commands run by terminals and coding agents.",
+          "Foredeck connects to devices on your local network for remote environments and commands run by terminals and coding agents.",
         NSCalendarsUsageDescription:
-          "Commands you run in foredeck-t3 may need access to your calendars.",
+          "Commands you run in Foredeck may need access to your calendars.",
         NSCalendarsFullAccessUsageDescription:
-          "Commands you run in foredeck-t3 may need to read and write your calendar events.",
+          "Commands you run in Foredeck may need to read and write your calendar events.",
         NSCalendarsWriteOnlyAccessUsageDescription:
-          "Commands you run in foredeck-t3 may need to add events to your calendars.",
+          "Commands you run in Foredeck may need to add events to your calendars.",
         NSScreenCaptureUsageDescription:
-          "foredeck-t3 captures the active window when you use the window capture shortcut.",
+          "Foredeck captures the active window when you use the window capture shortcut.",
         NSCameraUsageDescription:
-          "foredeck-t3 lets commands run by terminals and coding agents use the camera.",
+          "Foredeck lets commands run by terminals and coding agents use the camera.",
         NSMicrophoneUsageDescription:
-          "foredeck-t3 uses the microphone when you record a voice message, and lets commands run by terminals and coding agents use it.",
+          "Foredeck uses the microphone when you record a voice message, and lets commands run by terminals and coding agents use it.",
         // macOS lists an app under Default web browser only when it opens web
         // pages as documents as well as http and https links (see protocols).
         CFBundleDocumentTypes: [
@@ -2990,10 +2990,10 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           ? []
           : [
               {
-                name: "foredeck-t3",
+                name: "Foredeck",
                 schemes: ["t3code", "t3code-dev"],
               },
-              // Lets people choose foredeck-t3 as their default web browser, which opens
+              // Lets people choose Foredeck as their default web browser, which opens
               // each link in a new thread's browser panel.
               {
                 name: "Web site URL",
@@ -3051,7 +3051,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           ? []
           : [
               {
-                name: "foredeck-t3",
+                name: "Foredeck",
                 schemes: ["t3code", "t3code-dev"],
               },
             ],
@@ -4058,7 +4058,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     private: true,
     packageManager: rootPackageJson.packageManager,
     description:
-      "foredeck-t3 is an open-source desktop app for coding agents. Work with your existing agent subscriptions, review code changes, and run commands in your projects. Connect from desktop, web, or mobile to continue working remotely.",
+      "Foredeck is an open-source desktop app for coding agents. Work with your existing agent subscriptions, review code changes, and run commands in your projects. Connect from desktop, web, or mobile to continue working remotely.",
     license: "MIT",
     homepage: "https://t3.codes",
     author: "T3 Tools",
@@ -4420,7 +4420,7 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
     Flag.optional,
   ),
 }).pipe(
-  Command.withDescription("Build a desktop artifact for foredeck-t3."),
+  Command.withDescription("Build a desktop artifact for Foredeck."),
   Command.withHandler((input) => Effect.flatMap(resolveBuildOptions(input), buildDesktopArtifact)),
 );
 

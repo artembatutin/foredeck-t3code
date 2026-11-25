@@ -2,8 +2,8 @@
 
 Work keeps one list of the things you want done in a project and lets you or an
 agent act on them. Items come from **Work sources**: a folder of Markdown task
-files in the repository, a GitHub repository's issues, or a Jira Cloud project's
-issues. Agents read and update the same items through the
+files in the repository, a GitHub repository's issues, a Jira Cloud project's
+issues, or Sentry issues. Agents read and update the same items through the
 `work_*` tools, and a thread started from an item stays linked to it.
 
 ## Open Work
@@ -23,15 +23,19 @@ task into child tasks first; see [Deliver a parent](./factory.md#deliver-a-paren
 
 Filter by labels to show items carrying every selected label; each applied label can be removed
 on its own. **Assigned to me**
-uses the signed-in GitHub or Jira account; Markdown sources have free-text
+uses the signed-in GitHub or Jira account, or the Sentry token's; Markdown sources have free-text
 assignees and do not support that filter. These filters are also available on mobile.
 
 To add a source, open the project's settings and use **Work sources**. In a
 thread, the details panel lists the thread's linked items; use **Link work item**
 there or in the command palette.
 
-On mobile, tap the checklist in the threads header (iOS) or toolbar (Android).
-Threads show their linked items above the conversation, and **Settings →
+On mobile, open **Work** from the **Foredeck** menu in the threads header (iOS) or
+toolbar (Android). The view and **Assigned to me** choices are remembered on the device. An item's **Details** rows change its status,
+priority, assignee, labels and relationships; **Start thread** asks how and where
+the thread works and takes extra instructions, and offers **Deliver** where the
+server has Factory. Other actions are in the item's menu. Threads show their linked
+items above the conversation, where **Link Work item** adds one, and **Settings →
 Projects & threads → Overview** manages a project's Work sources.
 
 If Work says the connection cannot read it, this device was paired before Work
@@ -118,6 +122,39 @@ are done in Jira. Descriptions are shown as Markdown; content Work cannot show,
 such as tables, appears as a placeholder, and such a description is edited in
 Jira so nothing is lost. Issue links are read to show what blocks an issue and are
 changed in Jira.
+
+## Sentry
+
+A Sentry source lists the issues of one or more projects of a Sentry organization, so an
+error can be handed to a thread or to Factory like any other item. Add it with the
+organization slug, the project slugs, and an auth token with the `org:read`,
+`project:read` and `event:read` scopes; add `event:write` to let Work resolve issues,
+assign them and add notes. Without it the source still reads, and **Test** says it is
+read-only. The site is `https://sentry.io` unless the organization lives on a region
+(`https://de.sentry.io`) or on your own Sentry, which must use https. The token stays
+on the server and is shared by every source of that site and organization; **Replace
+token** and **Remove token** apply to all of them.
+
+**Issue search** is a Sentry search and starts as `is:unresolved`; **Environment**
+narrows the list and the event shown to one environment. To change these later,
+disconnect the source and add it again with the same organization and projects: it
+comes back as the same source, with its linked threads.
+
+Each issue shows its short ID, level, event and user counts and culprit. Its
+description is built from the latest event: the exception, the frames in your own
+code, the release, environment, a few tags and the last 20 breadcrumbs. Email and IP
+addresses are replaced, and the event's user, cookies, request headers and request
+body are never included. Set **Stack frame path prefix** to the part of a frame's path
+that is not in the repository (`/app/`, say), so an agent reads `src/checkout.ts`
+rather than `/app/src/checkout.ts`.
+
+**Done** resolves the issue in the next release, or resolves it at once in a project
+that has no releases; **Cancelled** archives it and **To do** unresolves it. Sentry has
+no in-progress status. Comments are added as notes. Issues are not created or edited
+from Work.
+
+A thread started on a Sentry issue puts `Fixes <short ID>` in its pull request's
+description, which is how Sentry links the fix to the issue.
 
 ## Threads started from an item
 

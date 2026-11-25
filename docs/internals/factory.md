@@ -307,7 +307,7 @@ the first Ready one. A stale page's own items are not taken either, since a stal
 lacks files it never indexed, wherever they would sort. Markdown lists a task file it cannot read
 with an unknown status and no labels, and its own status and label filters drop such files
 without marking the page stale, so Factory lists a Markdown source unfiltered and filters it the
-way Markdown does. GitHub and Jira never list such items and keep their filters, which spares
+way Markdown does. The remote sources never list such items and keep their filters, which spares
 reading every closed issue.
 
 ## Work never imports Factory
@@ -582,7 +582,8 @@ raising them makes older clients leave out the reviews that use the room.
 A failed verify or a blocking review becomes a repair turn on the author thread, then the branch is
 settled and verified again. Each kind counts against its own limit, and every delivery keeps the
 limits it started with, so changing the settings never moves a loop already running. A failure's
-fingerprint hashes only the stage and the tree it failed on. The same stage failing again on the
+fingerprint hashes only the stage and the tree it failed on, and a project reviewer's is further
+qualified by that reviewer's id, so two reviewers blocking the same tree are not one repeat. The same stage failing again on the
 same tree in the current retry allowance stops the loop even with rounds left, since the last
 round changed nothing that stage judges; a changed tree has a different fingerprint. The failure's
 text is deliberately left out: log timings and reworded findings differ every run, so a hash of

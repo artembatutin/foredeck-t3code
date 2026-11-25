@@ -17,6 +17,7 @@ import { readCaller } from "../../mcp/threadAccess.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Assistant from "./ProjectAssistant.ts";
 import { BriefPatch } from "./portfolio.ts";
+import { assistantProject, assistantProjectRefusal } from "./projectScope.ts";
 import * as WorkCapture from "./WorkCapture.ts";
 
 const common = {
@@ -47,7 +48,7 @@ export const AssistantToolkit = Toolkit.make(
   Tool.make("assistant_portfolio", {
     ...common,
     description:
-      "Read the authoritative, bounded project portfolio. Pass projectId for its full brief, assignments and exact worker IDs. Only the project assistant can read the portfolio.",
+      "Read the authoritative, bounded project portfolio. Pass projectId for its full brief, assignments and exact worker IDs. A project's own assistant always gets its project in full, with its projectId. Only the project assistant can read the portfolio.",
     parameters: Schema.Struct({
       projectId: Schema.optionalKey(ProjectId),
       ideaId: Schema.optionalKey(TrimmedNonEmptyString),
@@ -134,6 +135,14 @@ const assistantCaller = Effect.gen(function* () {
   return { ...context, caller: context.caller };
 });
 const manager = Effect.map(assistantCaller, (context) => context.caller);
+type AssistantCaller = Effect.Success<typeof manager>;
+/** Refuses a project other than the calling assistant's own. */
+const inOwnProject = (caller: AssistantCaller, projectId: ProjectId) => {
+  const message = assistantProjectRefusal(caller, projectId);
+  return message === undefined
+    ? Effect.void
+    : Effect.fail(new OrchestratorMcpFailure({ code: "capability_denied", message }));
+};
 const result = <A, E extends { readonly message: string }, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.mapError(
@@ -168,15 +177,19 @@ export const toolLayer = McpToolAccess.toLayer(AssistantToolkit, {
   ),
   assistant_portfolio: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
-      yield* manager;
-      return yield* result(
-        (yield* Assistant.ProjectAssistant).inspect(input.projectId, input.ideaId),
+      const caller = yield* manager;
+      const own = assistantProject(caller);
+      if (input.projectId !== undefined) yield* inOwnProject(caller, input.projectId);
+      const portfolio = yield* result(
+        (yield* Assistant.ProjectAssistant).inspect(input.projectId ?? own, input.ideaId),
       );
+      return own === undefined ? portfolio : { projectId: own, ...portfolio };
     }),
   ),
   assistant_revise_brief: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const caller = yield* manager;
+      yield* inOwnProject(caller, input.projectId);
       return yield* result(
         (yield* Assistant.ProjectAssistant).revise({ ...input, managerThreadId: caller.id }),
       );
@@ -187,6 +200,7 @@ export const toolLayer = McpToolAccess.toLayer(AssistantToolkit, {
     (input, modes) =>
       Effect.gen(function* () {
         const caller = yield* manager;
+        yield* inOwnProject(caller, input.projectId);
         return yield* result(
           (yield* Assistant.ProjectAssistant).enqueue({
             ...input,
@@ -231,6 +245,7 @@ export const toolLayer = McpToolAccess.toLayer(AssistantToolkit, {
   assistant_capture_work: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const caller = yield* assistantCaller;
+      yield* inOwnProject(caller.caller, input.projectId);
       const sourceId = yield* optionalId(
         decodeSourceId,
         input.sourceId,
@@ -257,6 +272,7 @@ export const toolLayer = McpToolAccess.toLayer(AssistantToolkit, {
   assistant_abandon_capture: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const caller = yield* assistantCaller;
+      yield* inOwnProject(caller.caller, input.projectId);
       return yield* result((yield* WorkCapture.WorkCapture).abandon({ ...input, caller }));
     }),
   ),

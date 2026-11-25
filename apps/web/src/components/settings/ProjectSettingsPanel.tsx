@@ -62,6 +62,7 @@ import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import { readUnloadedThreadCount } from "../../state/olderSettledShelf";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { FactorySettings } from "../../fd/factory";
+import { SavedPromptsSettings } from "../../fd/saved-prompts";
 import { RepositorySettings } from "../../fd/multirepo";
 import { WorkSourcesSettings } from "../../fd/work-management";
 
@@ -695,6 +696,7 @@ function ProjectDetail({
         ))}
         <ProjectDefaultsSettings category="project" />
         <ProjectActionsSettings />
+        <SavedPromptsSettings />
         {checkoutChoices}
         <SettingsSection title="Danger">
           <SettingsRow

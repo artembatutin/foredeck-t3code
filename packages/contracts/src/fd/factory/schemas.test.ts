@@ -114,6 +114,14 @@ describe("Factory ids", () => {
 describe("FactoryProjectSettings", () => {
   const decode = Schema.decodeUnknownSync(FactoryProjectSettings);
   const verifyCommand = { executable: "vp", args: ["test", "run"] };
+  const pipelineReviewer = {
+    id: "security",
+    name: "Security",
+    instructions: "Check auth.",
+    model: null,
+  };
+  const reviewers = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ ...pipelineReviewer, id: `reviewer-${index}` }));
 
   it("fills the design defaults around a verify command", () => {
     expect(decode({ verifyCommand })).toEqual({
@@ -124,6 +132,7 @@ describe("FactoryProjectSettings", () => {
       blockingSeverities: ["high"],
       highRiskEffort: "xhigh",
       pipelineId: "standard",
+      pipeline: { codeReview: true, planApproval: "owner", reviewers: [] },
     });
   });
 
@@ -139,7 +148,9 @@ describe("FactoryProjectSettings", () => {
       setupCommand,
       roles: { reviewer },
       limits: { maxReviewRounds: 4 },
+      pipeline: { reviewers: reviewers(5) },
     });
+    expect(settings.pipeline.reviewers).toEqual(reviewers(5));
     expect(settings.setupCommand).toEqual(setupCommand);
     expect(settings.roles).toEqual({ planner: null, author: null, reviewer });
     expect(settings.limits).toEqual({
@@ -158,6 +169,11 @@ describe("FactoryProjectSettings", () => {
     ["an unknown blocking severity", { verifyCommand, blockingSeverities: ["critical"] }],
     ["a negative round limit", { verifyCommand, limits: { maxFixRounds: -1 } }],
     ["a zero verify timeout", { verifyCommand, limits: { verifyTimeoutMinutes: 0 } }],
+    ["a sixth reviewer", { pipeline: { reviewers: reviewers(6) } }],
+    [
+      "a reviewer with a blank name",
+      { pipeline: { reviewers: [{ ...pipelineReviewer, name: " " }] } },
+    ],
   ])("rejects %s", (_label, input) => {
     expect(() => decode(input)).toThrow();
   });
@@ -568,6 +584,7 @@ describe("the reviewed execution contract", () => {
       "blockingSeverities",
       "highRiskEffort",
       "limits",
+      "pipeline",
       "pipelineId",
       "promptOverrides",
       "receiptId",

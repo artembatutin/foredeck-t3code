@@ -13,6 +13,7 @@ import {
   readLastUsedProjectKey,
   resolveDefaultProjectRef,
 } from "../hooks/useHandleNewThread";
+import { startNewThreadChoosingProject } from "../fd/draft-project-picker";
 import { createScratchProjectActions } from "../hooks/useScratchProject";
 import { getClientSettings } from "../hooks/useSettings";
 import { startNewThreadFromContext } from "../lib/chatThreadActions";
@@ -140,7 +141,12 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
           )
         ) {
           claim(event);
-          openCommandPalette({ open: "new-thread-in" });
+          // fd: the project is chosen in the new draft's composer, not in a modal.
+          void startNewThreadChoosingProject({
+            context: readThreadContext(),
+            scratch,
+            fallback: () => openCommandPalette({ open: "new-thread-in" }),
+          });
           return;
         }
         startNewLocal(event);

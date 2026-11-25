@@ -236,7 +236,9 @@ const WORK_STATUS_LABELS: Record<WorkStatus, string> = {
   unknown: "Unknown",
 };
 
-const NOT_READ = "Not available";
+/** What an item fact reads while the item's source could not be read. */
+export const FACTORY_FACT_NOT_READ = "Not available";
+const NOT_READ = FACTORY_FACT_NOT_READ;
 
 /**
  * What every surface says of a delivered item, as separate facts, since they are: its Work source's

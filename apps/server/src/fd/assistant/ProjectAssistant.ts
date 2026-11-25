@@ -44,6 +44,7 @@ import * as Looper from "./Looper.ts";
 import * as OwnerReview from "./ownerReview.ts";
 import * as PortfolioStore from "./PortfolioStore.ts";
 import * as Portfolio from "./portfolio.ts";
+import { managesAssignment } from "./projectScope.ts";
 import { Dispatch, OCCUPIED_STATES } from "./dispatch.ts";
 import * as WorkCapture from "./WorkCapture.ts";
 import * as WorkCaptureStore from "./WorkCaptureStore.ts";
@@ -194,7 +195,14 @@ const make = Effect.gen(function* () {
   });
   const owned = Effect.fn(function* (id: string, manager: ThreadId) {
     const record = (yield* dispatches()).find((row) => row.assignmentId === id);
-    if (!record || record.managerThreadId !== manager || !isAssistantThread(manager))
+    if (
+      !record ||
+      !isAssistantThread(manager) ||
+      !managesAssignment(manager, {
+        managerThreadId: record.managerThreadId,
+        projectId: record.brief.projectId,
+      })
+    )
       return yield* failure("Only the assignment's project assistant can control this work.");
     const caller = yield* threads.getThreadShell(manager);
     if (!caller || exceededDispatchModeLimit(caller, record))
