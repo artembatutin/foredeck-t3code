@@ -40,13 +40,13 @@ export function loadRepositoryStatuses<E, R>(
                 },
                 error: null,
               }
-            : { repository, status: null, error: "Repository status is unavailable." },
+            : { repository, status: null, error: null },
         ),
         Effect.catch((error) =>
           Effect.succeed({
             repository,
             status: null,
-            error: error instanceof Error ? error.message : "Repository status is unavailable.",
+            error: error instanceof Error ? error.message : null,
           }),
         ),
       ),

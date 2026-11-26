@@ -9,6 +9,7 @@ import {
 } from "@t3tools/client-runtime/fd/multirepo";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ProjectRepositoryInputs, ServerConfig } from "@t3tools/contracts";
+import { T, useGT, useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
@@ -55,6 +56,8 @@ export function RepositorySettings({
     () => createRepositoryCommands(connectionAtomRuntime, createEnvironmentRpcCommand),
     [],
   );
+  const gt = useGT();
+  const m = useMessages();
   const permitted = useAtomValue(commands.setRepositories.permissionAtom(project.environmentId));
   const supported =
     serverConfig !== null && supportsRepositories(serverConfig.environment.capabilities);
@@ -81,27 +84,34 @@ export function RepositorySettings({
     }
   };
   return (
-    <ListSection title={`Repositories · ${environmentLabel}`} footer={repositoryMembershipHelp}>
+    <ListSection
+      title={gt("Repositories · {environment}", { environment: environmentLabel })}
+      footer={m(repositoryMembershipHelp)}
+    >
       <View className="gap-4 p-4">
         {!supported ? (
           <Text className="text-sm text-foreground-muted">
-            Connect to an updated server to configure repositories.
+            <T>Connect to an updated server to configure repositories.</T>
           </Text>
         ) : null}
         {!permitted ? (
           <Text className="text-sm text-foreground-muted">
-            This connection needs settings and conversation permissions to change repositories.
+            <T>
+              This connection needs settings and conversation permissions to change repositories.
+            </T>
           </Text>
         ) : null}
         {repositories.map((repository, index) => (
           <View key={repository.id ?? index} className="gap-2">
             <View className="flex-row flex-wrap items-center gap-2">
               <Text className="text-sm font-t3-medium text-foreground">
-                {index === 0 ? "Primary repository" : `Repository ${index + 1}`}
+                {index === 0
+                  ? gt("Primary repository")
+                  : gt("Repository {number}", { number: index + 1 })}
               </Text>
               {index > 1 ? (
                 <Action
-                  label="Move up"
+                  label={gt("Move up")}
                   disabled={disabled}
                   onPress={() =>
                     setDraft(
@@ -118,45 +128,48 @@ export function RepositorySettings({
               ) : null}
               {index > 0 ? (
                 <Action
-                  label="Remove"
+                  label={gt("Remove")}
                   disabled={disabled}
                   onPress={() => setDraft(repositories.filter((_, i) => i !== index))}
                 />
               ) : null}
             </View>
             <AppTextInput
-              accessibilityLabel={`Repository ${index + 1} name`}
+              accessibilityLabel={gt("Repository {number} name", { number: index + 1 })}
               className="min-h-11 rounded-xl bg-card px-3 text-base text-foreground"
               value={repository.name}
               editable={!disabled}
-              placeholder="Repository name"
+              placeholder={gt("Repository name")}
               onChangeText={(name) => update(index, { name })}
             />
             <AppTextInput
-              accessibilityLabel={`Repository ${index + 1} path on ${environmentLabel}`}
+              accessibilityLabel={gt("Repository {number} path on {environment}", {
+                number: index + 1,
+                environment: environmentLabel,
+              })}
               className="min-h-11 rounded-xl bg-card px-3 text-base text-foreground"
               value={repository.rootPath}
               editable={!disabled && index !== 0 && repository.id === undefined}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="Absolute path on this environment"
+              placeholder={gt("Absolute path on this environment")}
               onChangeText={(rootPath) => update(index, { rootPath })}
             />
           </View>
         ))}
         <View className="flex-row flex-wrap gap-2">
           <Action
-            label="Add repository"
+            label={gt("Add repository")}
             disabled={disabled || repositories.length >= 16}
             onPress={() => setDraft([...repositories, { name: "", rootPath: "" }])}
           />
           <Action
-            label={saving ? "Saving…" : "Save repositories"}
+            label={saving ? gt("Saving…") : gt("Save repositories")}
             disabled={disabled || draft === null || !validRepositoryDraft(repositories)}
             onPress={() => void saveRepositories()}
           />
           {draft !== null ? (
-            <Action label="Cancel" disabled={saving} onPress={() => setDraft(null)} />
+            <Action label={gt("Cancel")} disabled={saving} onPress={() => setDraft(null)} />
           ) : null}
         </View>
       </View>

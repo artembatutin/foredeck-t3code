@@ -1,5 +1,6 @@
 import { parseWorkItemRouteRef } from "@t3tools/client-runtime/fd/work-management";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 
 import { AppTextInput } from "../../components/ui/AppText";
@@ -13,6 +14,7 @@ import { workCommands, type WorkItemParams } from "./state";
 /** Adds a comment to a Work item. Comments are add-only; a retry reuses its request id. */
 export function WorkCommentSheet({ route }: StaticScreenProps<WorkItemParams>) {
   const navigation = useNavigation();
+  const gt = useGT();
   const ref = parseWorkItemRouteRef(route.params);
   const comment = useAtomCommand(workCommands.comment);
   const [body, setBody] = useState("");
@@ -35,22 +37,25 @@ export function WorkCommentSheet({ route }: StaticScreenProps<WorkItemParams>) {
 
   return (
     <WorkSheet
-      title="Add comment"
+      title={gt("Add comment")}
       busy={pending}
       footer={
         <Button
           fullWidth
           tone="contrast"
-          label={pending ? "Posting…" : "Post comment"}
+          label={pending ? gt("Posting…") : gt("Post comment")}
           loading={pending}
           disabled={body.trim().length === 0}
           onPress={() => void submit()}
         />
       }
     >
-      <Field label="Comment" hint="Markdown is supported. Comments cannot be edited afterwards.">
+      <Field
+        label={gt("Comment", { $context: "noun, comment text field" })}
+        hint={gt("Markdown is supported. Comments cannot be edited afterwards.")}
+      >
         <AppTextInput
-          accessibilityLabel="Comment"
+          accessibilityLabel={gt("Comment", { $context: "noun, comment text field" })}
           className="min-h-32"
           multiline
           autoFocus

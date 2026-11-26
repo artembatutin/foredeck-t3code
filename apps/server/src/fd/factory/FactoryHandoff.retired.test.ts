@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -30,6 +30,9 @@ import {
   withProject,
   type World,
 } from "./testkit/deliveryHarness.ts";
+
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- real Git, verify commands and servers; a hang ceiling, not a hidden wait.
+vi.setConfig({ testTimeout: 240_000 });
 
 /**
  * Late automatic work of a Factory family whose assistant assignment is ending or has ended, on the
@@ -177,7 +180,6 @@ describe("late automatic work of an ended management", () => {
           }),
         { handoff: {}, automaticTurnGate: true },
       ),
-    240_000,
   );
 
   it.live(
@@ -234,6 +236,5 @@ describe("late automatic work of an ended management", () => {
           }),
         { handoff: {}, automaticTurnGate: true },
       ),
-    180_000,
   );
 });

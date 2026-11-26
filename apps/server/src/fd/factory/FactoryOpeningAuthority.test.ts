@@ -39,13 +39,10 @@ import {
 import { awaitedRun, passingReview, reviewPasses } from "./testkit/followThrough.ts";
 
 /**
- * The opening of each launch of a root a manager governs, on the server's real stack: a Git
- * project with a Markdown Work source, the fake provider and the server's own process runs. The
- * manager is a test port that records each opening it is asked about. A new worktree's launch is
- * made without its opening and asked about only once its workspace is ready; an existing
- * worktree's is asked about before it is made; a child's says whether its item still says what
- * its frozen task does. Turns never render the item and are never asked about. Nothing sleeps:
- * every step drains, and a launch the test must reach first waits for admission.
+ * The opening of each launch of a managed root, with a test manager recording what it is asked. A
+ * new worktree's launch is asked once its workspace is ready, an existing worktree's before it is
+ * made; a child's says whether its item still matches its frozen task. Turns never render the item
+ * and are never asked. Nothing sleeps: every step drains.
  */
 
 type Opening = FactoryAdmission.FactoryOpening;

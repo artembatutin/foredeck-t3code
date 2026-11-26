@@ -43,11 +43,13 @@ export const PROVIDER_PRESENTATION = {
     driverKind: ProviderDriverKind.make("pi"),
   },
   devin: {
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- product name
     label: "Devin CLI",
     color: "#b88631",
     driverKind: ProviderDriverKind.make("devin"),
   },
   copilot: {
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- product name
     label: "GitHub Copilot",
     color: "#9b70d0",
     driverKind: ProviderDriverKind.make("acpRegistry"),

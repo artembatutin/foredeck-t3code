@@ -1,4 +1,4 @@
-import { cloneElement, StrictMode, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, StrictMode, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -13,6 +13,22 @@ const mocks = vi.hoisted(() => ({
   run: null as { runId: string; status: string; completedAt: string | null } | null,
   passthrough: ({ children }: { children?: unknown }) => children ?? null,
 }));
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const resolve = (text: string, values: Record<string, unknown> = {}) => {
+    const options = gt.decodeOptions(text);
+    const source = typeof options?.$_source === "string" ? options.$_source : text;
+    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
+  };
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    ...gt,
+    useGT: () => resolve,
+    useMessages: () => resolve,
+    T: passthrough,
+    Var: passthrough,
+  };
+});
 vi.mock("~/components/ui/button", () => ({ Button: (props: object) => <button {...props} /> }));
 vi.mock("~/components/ui/badge", () => ({
   Badge: ({ children }: { children: ReactNode }) => <span data-badge>{children}</span>,
@@ -104,6 +120,8 @@ const overview = (state: string) => ({
 });
 
 const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("manager") };
+const labelOf = (children: unknown) =>
+  isValidElement<{ children?: unknown }>(children) ? children.props.children : children;
 const badge = (view: ReactTestRenderer) =>
   view.root.findAll((node) => node.props["data-badge"] === true)[0]?.props.children;
 const menuItem = (view: ReactTestRenderer, label: string) =>
@@ -188,7 +206,7 @@ const dialog = (view: ReactTestRenderer) =>
 const dialogText = (view: ReactTestRenderer) =>
   view.root.findAll((node) => node.props["data-dialog-description"] === true)[0]?.props.children;
 const button = (view: ReactTestRenderer, label: string) =>
-  view.root.findAll((node) => node.type === "button" && node.props.children === label)[0]!;
+  view.root.findAll((node) => node.type === "button" && labelOf(node.props.children) === label)[0]!;
 
 const menuLabels = (view: ReactTestRenderer) =>
   view.root
@@ -232,7 +250,7 @@ it("opens a Factory row's Work item from the row", async () => {
     view = create(<AssignmentsPanel threadRef={threadRef} />);
   });
   const open = view.root.findAll(
-    (node) => node.type === "button" && node.props.children === "Open in Work",
+    (node) => node.type === "button" && labelOf(node.props.children) === "Open in Work",
   )[0]!;
   await act(async () => open.props.onClick());
   expect(mocks.navigate).toHaveBeenCalledWith({

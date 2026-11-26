@@ -25,6 +25,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { type StaticScreenProps, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { Atom } from "effect/reactivity";
+import { T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
@@ -77,6 +78,8 @@ const ALL_SOURCES = "\u0000all";
 export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
+  const gt = useGT();
+  const m = useMessages();
   const support = useWorkSupport();
   const readable = useReadableWorkEnvironments();
   const allProjects = useProjects();
@@ -288,7 +291,7 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
 
   const bar = (
     <AppBar
-      title="Work"
+      title={gt("Work", { $context: "work items screen title" })}
       subtitle={project?.title ?? null}
       onBack={() => navigation.goBack()}
       {...(project === undefined
@@ -297,8 +300,8 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
             search: {
               value: query,
               onChangeText: setQuery,
-              placeholder: "Search work",
-              compactPlaceholder: "Search",
+              placeholder: gt("Search work"),
+              compactPlaceholder: gt("Search", { $context: "short search field placeholder" }),
               mode: "inline" as const,
               compactToolbar: width < 700,
             },
@@ -307,7 +310,7 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
         canCreate && project !== undefined
           ? [
               {
-                accessibilityLabel: "New item",
+                accessibilityLabel: gt("New item"),
                 icon: "plus",
                 onPress: () =>
                   navigation.navigate("WorkCreate", {
@@ -336,8 +339,8 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
     return blank(
       <EmptyState
         variant="plain"
-        title="Work isn't available"
-        detail="Connect to a server that offers Work to browse its items here."
+        title={gt("Work isn't available")}
+        detail={gt("Connect to a server that offers Work to browse its items here.")}
       />,
     );
   }
@@ -346,10 +349,12 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
     return blank(
       <EmptyState
         variant="plain"
-        title="Project unavailable"
-        detail="This link names a project this device cannot read. Connect to its environment, or open Work for another project."
+        title={gt("Project unavailable")}
+        detail={gt(
+          "This link names a project this device cannot read. Connect to its environment, or open Work for another project.",
+        )}
         {...(projects.length > 0
-          ? { actionLabel: "Open another project", onAction: () => setSelected(null) }
+          ? { actionLabel: gt("Open another project"), onAction: () => setSelected(null) }
           : {})}
       />,
     );
@@ -358,16 +363,16 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
     return blank(
       <EmptyState
         variant="plain"
-        title="No projects"
-        detail="Add a project on a server that offers Work to see its items here."
+        title={gt("No projects")}
+        detail={gt("Add a project on a server that offers Work to see its items here.")}
       />,
     );
   }
 
-  const viewLabel = WORK_VIEWS.find((entry) => entry.value === view)?.label ?? "Ready";
+  const viewLabel = m(WORK_VIEWS.find((entry) => entry.value === view)?.label ?? "Ready");
   const filtered =
     labels.length > 0 || filterAssignedToMe || query.length > 0 || chosenSource !== undefined;
-  const empty = workEmptyState({ view, term, labels, assignedToMe: filterAssignedToMe });
+  const empty = workEmptyState({ view, term, labels, assignedToMe: filterAssignedToMe }, m);
   const addLabels = () => {
     const added = parseWorkLabelFilter(labelText ?? "");
     setLabelText(null);
@@ -396,7 +401,7 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
             {projects.length > 1 ? (
               <ListFilterMenu
                 label={project.title}
-                accessibilityLabel="Choose a project"
+                accessibilityLabel={gt("Choose a project")}
                 actions={projects.map((entry) => ({
                   id: `${entry.environmentId}\u0000${entry.id}`,
                   title: entry.title,
@@ -416,11 +421,11 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
             ) : null}
             <ListFilterMenu
               label={viewLabel}
-              accessibilityLabel="Choose a view"
+              accessibilityLabel={gt("Choose a view")}
               active={view !== "ready"}
               actions={WORK_VIEWS.map((entry) => ({
                 id: entry.value,
-                title: entry.label,
+                title: m(entry.label),
                 state: entry.value === view ? ("on" as const) : ("off" as const),
               }))}
               onSelect={(event) => {
@@ -430,13 +435,13 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
             />
             {sources.length > 1 ? (
               <ListFilterMenu
-                label={chosenSource?.label ?? "All sources"}
-                accessibilityLabel="Filter by source"
+                label={chosenSource?.label ?? gt("All sources")}
+                accessibilityLabel={gt("Filter by source")}
                 active={chosenSource !== undefined}
                 actions={[
                   {
                     id: ALL_SOURCES,
-                    title: "All sources",
+                    title: gt("All sources"),
                     state: chosenSource === undefined ? ("on" as const) : ("off" as const),
                   },
                   ...sources.map((source) => ({
@@ -450,19 +455,27 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
             ) : null}
             {canFilterAssignee ? (
               <ListFilterMenu
-                label={filterAssignedToMe ? "Assigned to me" : "Anyone"}
-                accessibilityLabel="Filter by assignee"
+                label={filterAssignedToMe ? gt("Assigned to me") : gt("Anyone")}
+                accessibilityLabel={gt("Filter by assignee")}
                 active={filterAssignedToMe}
                 actions={[
-                  { id: "all", title: "Anyone", state: filterAssignedToMe ? "off" : "on" },
-                  { id: "me", title: "Assigned to me", state: filterAssignedToMe ? "on" : "off" },
+                  { id: "all", title: gt("Anyone"), state: filterAssignedToMe ? "off" : "on" },
+                  {
+                    id: "me",
+                    title: gt("Assigned to me"),
+                    state: filterAssignedToMe ? "on" : "off",
+                  },
                 ]}
                 onSelect={(id) => remember({ ...preferences, assignedToMe: id === "me" })}
               />
             ) : null}
             <ListFilterMenu
-              label={labels.length === 0 ? "Labels" : `Labels · ${labels.length}`}
-              accessibilityLabel="Filter by labels"
+              label={
+                labels.length === 0
+                  ? gt("Labels", { $context: "work label filter" })
+                  : gt("Labels · {count}", { count: labels.length })
+              }
+              accessibilityLabel={gt("Filter by labels")}
               active={labels.length > 0}
               actions={[
                 ...knownLabels.map((label) => ({
@@ -470,8 +483,8 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
                   title: label,
                   state: labels.includes(label) ? ("on" as const) : ("off" as const),
                 })),
-                { id: OTHER_LABEL, title: "Other label…" },
-                ...(labels.length > 0 ? [{ id: CLEAR_LABELS, title: "Clear labels" }] : []),
+                { id: OTHER_LABEL, title: gt("Other label…") },
+                ...(labels.length > 0 ? [{ id: CLEAR_LABELS, title: gt("Clear labels") }] : []),
               ]}
               onSelect={(id) => {
                 if (id === OTHER_LABEL) return setLabelText("");
@@ -485,9 +498,9 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
             />
             {filtered ? (
               <Chip
-                label="Clear filters"
+                label={gt("Clear filters")}
                 icon="xmark"
-                accessibilityLabel="Clear filters"
+                accessibilityLabel={gt("Clear filters")}
                 onPress={clearFilters}
               />
             ) : null}
@@ -496,8 +509,8 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
             <View className="flex-row items-center gap-2 px-4 pb-2">
               <View className="min-w-0 flex-1">
                 <AppTextInput
-                  accessibilityLabel="Label to filter by"
-                  placeholder="Label to filter by"
+                  accessibilityLabel={gt("Label to filter by")}
+                  placeholder={gt("Label to filter by")}
                   value={labelText}
                   autoFocus
                   autoCapitalize="none"
@@ -509,8 +522,8 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
               </View>
               <Button
                 size="compact"
-                label={labelText.trim().length === 0 ? "Close" : "Apply"}
-                accessibilityLabel={labelText.trim().length === 0 ? "Close" : "Apply label"}
+                label={labelText.trim().length === 0 ? gt("Close") : gt("Apply")}
+                accessibilityLabel={labelText.trim().length === 0 ? gt("Close") : gt("Apply label")}
                 onPress={addLabels}
               />
             </View>
@@ -520,9 +533,9 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
           <View className="flex-1 justify-center">
             <EmptyState
               variant="plain"
-              title="Couldn't load Work sources"
+              title={gt("Couldn't load Work sources")}
               detail={sourcesQuery.error}
-              actionLabel="Try again"
+              actionLabel={gt("Try again")}
               onAction={refreshSources}
             />
           </View>
@@ -530,9 +543,12 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
           <View className="flex-1 justify-center">
             <EmptyState
               variant="plain"
-              title="No Work sources"
-              detail={`Add a Markdown folder, GitHub repository, Jira project or Sentry issues for ${project.title} in Settings, under Projects.`}
-              actionLabel="Open project settings"
+              title={gt("No Work sources")}
+              detail={gt(
+                "Add a Markdown folder, GitHub repository, Jira project or Sentry issues for {project} in Settings, under Projects.",
+                { project: project.title },
+              )}
+              actionLabel={gt("Open project settings")}
               onAction={() => navigation.navigate("SettingsProjectOverview")}
             />
           </View>
@@ -566,11 +582,15 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
                   ))}
                   {failures.length > 0 ? (
                     <>
-                      <ErrorBanner message={`Couldn't read ${failures.join(", ")}.`} />
+                      <ErrorBanner
+                        message={gt("Couldn't read {sources}.", {
+                          sources: failures.join(", "),
+                        })}
+                      />
                       <Button
                         size="compact"
-                        label="Retry"
-                        accessibilityLabel="Retry reading Work"
+                        label={gt("Retry")}
+                        accessibilityLabel={gt("Retry reading Work")}
                         disabled={pending}
                         onPress={refresh}
                       />
@@ -584,7 +604,7 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
                 <View className="items-center py-12">
                   <AppActivityIndicator
                     colorClassName="accent-icon"
-                    accessibilityLabel="Loading work"
+                    accessibilityLabel={gt("Loading work")}
                   />
                 </View>
               ) : (
@@ -593,19 +613,21 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
                   title={empty.title}
                   detail={
                     hasMore
-                      ? "Nothing matched in the items loaded so far. Scroll to load more."
+                      ? gt("Nothing matched in the items loaded so far. Scroll to load more.")
                       : empty.detail
                   }
                   {...(empty.action === null
                     ? {}
                     : empty.action === "show-all"
                       ? {
-                          actionLabel: "Show all items",
+                          actionLabel: gt("Show all items"),
                           onAction: () => remember({ ...preferences, view: "all" }),
                         }
                       : {
                           actionLabel:
-                            empty.action === "clear-search" ? "Clear search" : "Clear filters",
+                            empty.action === "clear-search"
+                              ? gt("Clear search")
+                              : gt("Clear filters"),
                           onAction: clearFilters,
                         })}
                 />
@@ -621,12 +643,12 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
                   <View className="items-center py-5">
                     <AppActivityIndicator
                       colorClassName="accent-icon"
-                      accessibilityLabel="Loading more work"
+                      accessibilityLabel={gt("Loading more work")}
                     />
                   </View>
                 ) : (
                   <View className="items-center py-3">
-                    <Button size="compact" tone="text" label="Load more" onPress={loadMore} />
+                    <Button size="compact" tone="text" label={gt("Load more")} onPress={loadMore} />
                   </View>
                 )
               ) : null
@@ -644,8 +666,10 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
 
 /** One item, in the pull request list's row geometry: meta line, title, labels. */
 function WorkListRow({ row, onPress }: { row: Row; onPress: (row: Row) => void }) {
+  const gt = useGT();
+  const m = useMessages();
   const { item } = row;
-  const status = item.nativeStatus?.name ?? STATUS_LABELS[item.status];
+  const status = item.nativeStatus?.name ?? m(STATUS_LABELS[item.status]);
   const symbol = STATUS_SYMBOLS[item.status];
   return (
     <Pressable
@@ -654,10 +678,10 @@ function WorkListRow({ row, onPress }: { row: Row; onPress: (row: Row) => void }
         item.key,
         item.title,
         status,
-        item.blocked ? "blocked" : null,
-        row.running ? RUN_STATE_LABELS[row.running] : null,
-        item.priority === "high" ? "high priority" : null,
-        item.assignee ? `assigned to ${item.assignee.label}` : null,
+        item.blocked ? gt("blocked", { $context: "work item state" }) : null,
+        row.running ? m(RUN_STATE_LABELS[row.running]) : null,
+        item.priority === "high" ? gt("high priority", { $context: "work item priority" }) : null,
+        item.assignee ? gt("assigned to {name}", { name: item.assignee.label }) : null,
         row.source.label,
       ]
         .filter(Boolean)
@@ -674,19 +698,23 @@ function WorkListRow({ row, onPress }: { row: Row; onPress: (row: Row) => void }
             {item.key} <Text className="text-foreground-tertiary">· {status}</Text>
           </Text>
           {item.priority === "high" ? (
-            <Text className="text-2xs font-t3-medium text-danger-foreground">High</Text>
+            <Text className="text-2xs font-t3-medium text-danger-foreground">
+              <T context="work item priority">High</T>
+            </Text>
           ) : null}
           {item.blocked ? (
-            <Text className="text-2xs font-t3-medium text-warning-foreground">Blocked</Text>
+            <Text className="text-2xs font-t3-medium text-warning-foreground">
+              <T context="work item state">Blocked</T>
+            </Text>
           ) : null}
           {row.running ? (
             <Text className="text-2xs font-t3-medium text-primary-text">
-              {RUN_STATE_LABELS[row.running]}
+              {m(RUN_STATE_LABELS[row.running])}
             </Text>
           ) : null}
           {item.updatedAt ? (
             <Text className="text-2xs tabular-nums text-foreground-tertiary">
-              {relativeTime(item.updatedAt)}
+              {relativeTime(item.updatedAt, undefined, m)}
             </Text>
           ) : null}
         </View>
@@ -702,7 +730,7 @@ function WorkListRow({ row, onPress }: { row: Row; onPress: (row: Row) => void }
             {[
               item.assignee?.label,
               row.showSource ? row.source.label : null,
-              workSentryFactsText(item),
+              workSentryFactsText(item, {}, m),
             ]
               .filter(Boolean)
               .join(" · ")}

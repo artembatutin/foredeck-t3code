@@ -39,7 +39,7 @@ export const QUESTIONS_PER_RUN = 3;
 /** How long an asking agent waits for an answer; T3's own thread waits default to as long. */
 export const ANSWER_WAIT_MS = 10 * 60 * 1_000;
 export const QUESTION_MAX_CHARS = 4_000;
-export const ANSWER_MAX_CHARS = 8_000;
+const ANSWER_MAX_CHARS = 8_000;
 /** A restart continues a cut run at most three times in a row, each a pass to stop. */
 const RECOVERY_PASSES = 4;
 
@@ -146,7 +146,7 @@ const targetLabel = (to: string) => {
   return to === "reviewer" ? "code reviewer" : `reviewer "${to}"`;
 };
 
-export const renderQuestionPrompt = (input: {
+const renderQuestionPrompt = (input: {
   readonly from: string;
   readonly deliveryId: FactoryDeliveryId;
   readonly question: string;

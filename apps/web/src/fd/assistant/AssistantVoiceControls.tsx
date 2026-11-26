@@ -1,3 +1,4 @@
+import { msg, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
@@ -10,6 +11,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { toastManager } from "~/components/ui/toast";
+import { m } from "~/i18n/messages";
 import { useLocalVoices, useVoicePreferences } from "./voicePreferences";
 import styles from "./voiceControl.module.css";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -23,7 +25,7 @@ type Reply =
   | { type: "ready" }
   | { type: "progress"; progress: number }
   | { type: "transcript"; text: string }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string | null };
 export function AssistantVoiceControls(props: {
   threadRef: ScopedThreadRef;
   messages: ReadonlyArray<ChatMessage>;
@@ -34,6 +36,7 @@ export function AssistantVoiceControls(props: {
   serverDictationAvailable?: boolean;
   onTranscript: (text: string, submit: boolean) => void;
 }) {
+  const gt = useGT();
   const [phase, setPhase] = useState<Phase>("off");
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +73,7 @@ export function AssistantVoiceControls(props: {
     stopAudio();
     setPhase("off");
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- on unmount, stops the recognition worker, the recording, its timer and speechSynthesis
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the timer, recorder, worker and speech still running at unmount
   useEffect(() => {
     return () => {
       generation.current++;
@@ -86,17 +89,24 @@ export function AssistantVoiceControls(props: {
     previousPreferences.current = { mode: nextMode, voiceURI: nextVoice };
     if (previous.mode !== nextMode || previous.voiceURI !== nextVoice) end();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stops the worker, microphone and speechSynthesis when the voice preference changes, here or in settings
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the running recorder, worker and speech when stored voice preferences change, including from settings
   useEffect(() => preferencesChanged(mode, voiceURI), [mode, voiceURI]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- raises a toast for errors that worker, recorder and speechSynthesis callbacks report
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shows each new voice error as an imperative toast
   useEffect(() => {
-    if (error) toastManager.add({ type: "error", title: "Voice unavailable", description: error });
+    if (error)
+      toastManager.add({
+        type: "error",
+        title: m(msg("Voice unavailable")),
+        description: error,
+      });
   }, [error]);
   const speak = (text: string) => {
     const voice = selectLocalVoice(voices, navigator.language, voiceURI);
     if (!voice) {
       setError(
-        "No suitable local voice is available for your language. You can keep typing or dictating.",
+        gt(
+          "No suitable local voice is available for your language. You can keep typing or dictating.",
+        ),
       );
       return;
     }
@@ -114,10 +124,11 @@ export function AssistantVoiceControls(props: {
       if (generation.current !== id) return;
       setSpeaking(false);
       if (!["canceled", "interrupted"].includes(event.error))
-        setError("Speech stopped. The written response is available.");
+        setError(gt("Speech stopped. The written response is available."));
     });
     speechSynthesis.speak(utterance);
   };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks replies seen while voice is not conversing, so turning it on never speaks an old reply
   useEffect(() => {
     if (phase === "off" || mode !== "conversation") {
       for (const message of props.messages) if (message.runId) seen.current.add(message.runId);
@@ -137,7 +148,7 @@ export function AssistantVoiceControls(props: {
     if (reply) seen.current.add(reply.runId);
   });
   const voiceEnabled = phase !== "off" && mode === "conversation";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the server for the latest reply on a timer while voice conversation is on
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the server for the latest reply to speak while conversation mode is on
   useEffect(() => {
     if (!voiceEnabled) return;
     let alive = true;
@@ -171,7 +182,9 @@ export function AssistantVoiceControls(props: {
     } catch (cause) {
       if (id === generation.current) {
         setPhase("ready");
-        setError(cause instanceof Error ? cause.message : "Recording failed; try again or type.");
+        setError(
+          cause instanceof Error ? cause.message : gt("Recording failed; try again or type."),
+        );
       }
     }
   };
@@ -197,14 +210,14 @@ export function AssistantVoiceControls(props: {
         setError(
           cause instanceof Error
             ? cause.message
-            : "Microphone access failed. You can type instead.",
+            : gt("Microphone access failed. You can type instead."),
         );
       }
     }
   });
   const enable = () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError("Recording needs HTTPS or the desktop app. You can type instead.");
+      setError(gt("Recording needs HTTPS or the desktop app. You can type instead."));
       return;
     }
     requested.current = true;
@@ -222,7 +235,7 @@ export function AssistantVoiceControls(props: {
       setError(message);
     };
     current.addEventListener("error", () =>
-      fail("Local recognition could not load. Retry or type a message."),
+      fail(gt("Local recognition could not load. Retry or type a message.")),
     );
     current.addEventListener("message", (event: MessageEvent<Reply>) => {
       if (worker.current !== current) return;
@@ -233,9 +246,9 @@ export function AssistantVoiceControls(props: {
         setPhase("ready");
         if (reply.text.trim()) onTranscript(reply.text.trim());
         else {
-          setError("No speech detected. Try again.");
+          setError(gt("No speech detected. Try again."));
         }
-      } else fail(reply.message);
+      } else fail(reply.message ?? gt("Local speech recognition failed."));
     });
     current.postMessage({ type: "load" }, []);
   };
@@ -246,41 +259,42 @@ export function AssistantVoiceControls(props: {
       void record();
     }
   }, [phase, props.disabled]);
+  const thinking = props.thinking && mode === "conversation" && phase !== "off";
   const status = speaking
-    ? "Speaking"
+    ? gt("Speaking", { $context: "voice status" })
     : phase === "recording"
-      ? "Listening"
+      ? gt("Listening", { $context: "voice status" })
       : phase === "transcribing"
-        ? "Transcribing"
-        : props.thinking && mode === "conversation" && phase !== "off"
-          ? "Thinking"
+        ? gt("Transcribing", { $context: "voice status" })
+        : thinking
+          ? gt("Thinking", { $context: "voice status" })
           : phase === "loading"
-            ? `Loading ${progress}%`
+            ? gt("Loading {progress}%", { progress })
             : phase === "requesting"
-              ? "Microphone…"
+              ? gt("Microphone…", { $context: "voice status, asking for microphone access" })
               : "";
   const processing = ["loading", "requesting", "transcribing"].includes(phase);
   const label = speaking
-    ? "Interrupt speech"
+    ? gt("Interrupt speech")
     : phase === "recording"
-      ? "Finish recording"
+      ? gt("Finish recording")
       : processing
-        ? "Cancel recording"
+        ? gt("Cancel recording")
         : error
-          ? "Retry microphone"
+          ? gt("Retry microphone")
           : mode === "conversation"
-            ? "Voice conversation"
-            : "Dictate on this device";
+            ? gt("Voice conversation")
+            : gt("Dictate on this device");
   // The composer also has server dictation behind a plain mic, so idle says how this one differs.
   const idleDetail =
     mode === "conversation"
-      ? "Speak, send, and hear the reply read aloud"
-      : "Transcribed on this computer, then added to the message";
+      ? gt("Speak, send, and hear the reply read aloud")
+      : gt("Transcribed on this computer, then added to the message");
   const visualState = speaking
     ? "speaking"
     : phase === "recording"
       ? "listening"
-      : processing || status === "Thinking"
+      : processing || thinking
         ? "processing"
         : error
           ? "error"

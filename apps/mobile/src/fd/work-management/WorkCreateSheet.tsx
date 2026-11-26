@@ -5,6 +5,7 @@ import {
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { T, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 
@@ -30,6 +31,7 @@ export type WorkCreateParams = {
 /** Creates an item in one of the project's sources; cancel it later instead of deleting it. */
 export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) {
   const { environmentId, projectId } = route.params;
+  const gt = useGT();
   const navigation = useNavigation();
   const project = useProject({ environmentId, projectId });
   const sourcesQuery = useEnvironmentQuery(
@@ -76,14 +78,14 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
 
   return (
     <WorkSheet
-      title="New item"
+      title={gt("New item")}
       subtitle={project?.title}
       busy={pending}
       footer={
         <Button
           fullWidth
           tone="contrast"
-          label={pending ? "Creating…" : "Create item"}
+          label={pending ? gt("Creating…") : gt("Create item")}
           loading={pending}
           disabled={source === undefined || title.trim().length === 0}
           onPress={() => void submit()}
@@ -96,16 +98,18 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
             <AppActivityIndicator colorClassName="accent-icon" />
           </View>
         ) : (
-          <ErrorBanner message={`Couldn't load Work sources: ${sourcesQuery.error}`} />
+          <ErrorBanner
+            message={gt("Couldn't load Work sources: {error}", { error: sourcesQuery.error })}
+          />
         )
       ) : source === undefined ? (
         <Text className="px-1 text-sm text-foreground-muted">
-          None of this project's Work sources can create items from here.
+          <T>None of this project's Work sources can create items from here.</T>
         </Text>
       ) : (
         <>
           {sources.length > 1 ? (
-            <ListSection title="Create in">
+            <ListSection title={gt("Create in")}>
               <Rows>
                 {sources.map((entry) => (
                   <ListChoiceRow
@@ -118,18 +122,18 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
               </Rows>
             </ListSection>
           ) : null}
-          <Field label="Title">
+          <Field label={gt("Title")}>
             <AppTextInput
-              accessibilityLabel="Title"
-              placeholder="What needs doing?"
+              accessibilityLabel={gt("Title")}
+              placeholder={gt("What needs doing?")}
               value={title}
               autoFocus
               onChangeText={setTitle}
             />
           </Field>
-          <Field label="Description" hint="Optional. Markdown is supported.">
+          <Field label={gt("Description")} hint={gt("Optional. Markdown is supported.")}>
             <AppTextInput
-              accessibilityLabel="Description"
+              accessibilityLabel={gt("Description")}
               className="min-h-24"
               multiline
               textAlignVertical="top"
@@ -138,9 +142,9 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
             />
           </Field>
           {takesLabels ? (
-            <Field label="Labels" hint="Optional. Separate several labels with commas.">
+            <Field label={gt("Labels")} hint={gt("Optional. Separate several labels with commas.")}>
               <AppTextInput
-                accessibilityLabel="Labels"
+                accessibilityLabel={gt("Labels")}
                 value={labelText}
                 autoCapitalize="none"
                 autoCorrect={false}

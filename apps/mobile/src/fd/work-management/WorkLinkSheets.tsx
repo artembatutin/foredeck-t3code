@@ -2,6 +2,7 @@ import { workLinkCandidates } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -25,12 +26,15 @@ import {
   type WorkItemParams,
 } from "./state";
 
-const CANNOT_LINK =
-  "This connection cannot link Work items right now. Reconnect, or pair this device again with Work access.";
+const CANNOT_LINK = msg(
+  "This connection cannot link Work items right now. Reconnect, or pair this device again with Work access.",
+);
 
 /** Links one of the project's threads to a Work item. */
 export function WorkLinkThreadSheet({ route }: StaticScreenProps<WorkItemParams>) {
   const { environmentId, projectId } = route.params;
+  const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const { ref, item } = useWorkItem(route.params);
   const shells = useThreadShells();
@@ -55,24 +59,24 @@ export function WorkLinkThreadSheet({ route }: StaticScreenProps<WorkItemParams>
     else setError(workCommandError(result));
   };
   return (
-    <WorkSheet title="Link a thread" subtitle={item?.key} busy={pending}>
-      <Field label="Search threads">
+    <WorkSheet title={gt("Link a thread")} subtitle={item?.key} busy={pending}>
+      <Field label={gt("Search threads")}>
         <AppTextInput
-          accessibilityLabel="Search threads"
-          placeholder="Thread title"
+          accessibilityLabel={gt("Search threads")}
+          placeholder={gt("Thread title")}
           value={query}
           autoCapitalize="none"
           autoCorrect={false}
           onChangeText={setQuery}
         />
       </Field>
-      {!canLink ? <Notice message={CANNOT_LINK} /> : null}
+      {!canLink ? <Notice message={m(CANNOT_LINK)} /> : null}
       {error ? <ErrorBanner message={error} /> : null}
       {candidates.length === 0 ? (
         <Text className="px-1 text-sm text-foreground-muted">
           {query.trim().length === 0
-            ? "This project has no other threads to link."
-            : "No thread in this project matches."}
+            ? gt("This project has no other threads to link.")
+            : gt("No thread in this project matches.")}
         </Text>
       ) : (
         <ListSection>
@@ -102,6 +106,8 @@ export type WorkLinkItemParams = {
 /** Links a Work item of the thread's project to the thread. */
 export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParams>) {
   const { environmentId, projectId, threadId } = route.params;
+  const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const sourcesQuery = useEnvironmentQuery(
     workEnvironment.sources({ environmentId, input: { projectId, includeDisconnected: false } }),
@@ -145,17 +151,21 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
     else setError(workCommandError(result));
   };
   return (
-    <WorkSheet title="Link a Work item" subtitle="Attach an item of this project" busy={pending}>
+    <WorkSheet
+      title={gt("Link a Work item")}
+      subtitle={gt("Attach an item of this project")}
+      busy={pending}
+    >
       {sourcesQuery.data !== null && sources.length === 0 ? (
         <Text className="px-1 text-sm text-foreground-muted">
-          This project has no Work sources. Add one in Settings, under Projects.
+          <T>This project has no Work sources. Add one in Settings, under Projects.</T>
         </Text>
       ) : (
         <>
-          <Field label="Search items">
+          <Field label={gt("Search items")}>
             <AppTextInput
-              accessibilityLabel="Search items"
-              placeholder="Title or key"
+              accessibilityLabel={gt("Search items")}
+              placeholder={gt("Title or key")}
               value={search}
               autoCapitalize="none"
               autoCorrect={false}
@@ -166,7 +176,7 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
             <View className="flex-row">
               <ListFilterMenu
                 label={source.label}
-                accessibilityLabel="Choose a source"
+                accessibilityLabel={gt("Choose a source")}
                 actions={sources.map((entry) => ({
                   id: entry.sourceId,
                   title: entry.label,
@@ -180,9 +190,11 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
           ) : null}
         </>
       )}
-      {!canLink ? <Notice message={CANNOT_LINK} /> : null}
+      {!canLink ? <Notice message={m(CANNOT_LINK)} /> : null}
       {sourcesQuery.error ? <ErrorBanner message={sourcesQuery.error} /> : null}
-      {list.error ? <ErrorBanner message={`Couldn't read items: ${list.error}`} /> : null}
+      {list.error ? (
+        <ErrorBanner message={gt("Couldn't read items: {error}", { error: list.error })} />
+      ) : null}
       {error ? <ErrorBanner message={error} /> : null}
       {items.length > 0 ? (
         <ListSection>
@@ -198,7 +210,7 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
                   />
                 }
                 label={item.title}
-                description={`${item.key} · ${item.nativeStatus?.name ?? STATUS_LABELS[item.status]}`}
+                description={`${item.key} · ${item.nativeStatus?.name ?? m(STATUS_LABELS[item.status])}`}
                 disabled={!canLink}
                 onPress={() => void link(item)}
               />
@@ -207,7 +219,7 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
         </ListSection>
       ) : source !== undefined && list.error === null ? (
         <Text className="px-1 text-sm text-foreground-muted">
-          {list.data === null ? "Loading items…" : "No item matches."}
+          {list.data === null ? gt("Loading items…") : gt("No item matches.")}
         </Text>
       ) : null}
     </WorkSheet>

@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import type { useRepositoryWorkspace } from "./useRepositoryWorkspace";
 import { Button } from "../../components/ui/button";
 import {
@@ -13,14 +14,15 @@ export function RepositorySelector({
 }: {
   workspace: ReturnType<typeof useRepositoryWorkspace>;
 }) {
+  const gt = useGT();
   if (!workspace.isMultiRepository) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button size="xs" variant="secondary" />}
-        aria-label="Select repository"
+        aria-label={gt("Select repository")}
       >
-        {workspace.selected?.name ?? "Select repository"}
+        {workspace.selected?.name ?? gt("Select repository")}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuRadioGroup

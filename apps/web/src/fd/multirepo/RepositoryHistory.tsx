@@ -1,5 +1,6 @@
 import { repositoryHistoryGroups } from "@t3tools/client-runtime/fd/multirepo";
 import type { OrchestrationV2ThreadProjection, RunId } from "@t3tools/contracts";
+import { useGT, useMessages } from "gt-react";
 import { Button } from "../../components/ui/button";
 
 export function RepositoryHistory({
@@ -13,18 +14,22 @@ export function RepositoryHistory({
   selectedId: string | undefined;
   onSelect: (repositoryId: string) => void;
 }) {
-  const history = repositoryHistoryGroups(projection, runId);
+  const gt = useGT();
+  const history = repositoryHistoryGroups(projection, runId, useMessages());
   if (history.groups.length < 2) return null;
   return (
     <div className="shrink-0 space-y-2 border-b border-border px-3 py-2">
       <p className="text-xs text-muted-foreground">
-        {runId === null ? "Conversation snapshots" : `Turn ${history.toTurnCount} snapshots`} ·
-        select a repository to read its diff
+        {runId === null
+          ? gt("Conversation snapshots · select a repository to read its diff")
+          : gt("Turn {turn} snapshots · select a repository to read its diff", {
+              turn: history.toTurnCount,
+            })}
       </p>
       <div
         className="flex gap-3 overflow-x-auto"
         role="tablist"
-        aria-label="Historical repository groups"
+        aria-label={gt("Historical repository groups")}
       >
         {history.groups.map(({ repository, available, message }) => (
           <div key={repository.id} className="min-w-40 space-y-1">

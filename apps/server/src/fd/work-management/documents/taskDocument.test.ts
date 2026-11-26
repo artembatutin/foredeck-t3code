@@ -424,6 +424,7 @@ describe("decodeTaskDocument diagnostics", () => {
 
   // Counting each key's line from the start of the file once made this take about 18 seconds;
   // it now takes well under one. The ceiling turns a return to quadratic work into a failure.
+  // oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- a lower ceiling that catches quadratic work, not a longer wait.
   it("decodes a key-heavy document and reports a line near its end", { timeout: 10_000 }, () => {
     const count = 40_000;
     const extra = Array.from({ length: count }, (_, index) => `k${index}: ${index}`);

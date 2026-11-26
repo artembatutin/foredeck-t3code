@@ -359,7 +359,7 @@ export default function DiffPanel({
   const isFullThread = diffSelection.kind === "thread";
   const isCheckpointSelection = isFullThread || selectedRunId !== null;
   const historyGroups = activeThreadProjection
-    ? repositoryHistoryGroups(activeThreadProjection, selectedRunId)
+    ? repositoryHistoryGroups(activeThreadProjection, selectedRunId, messages)
     : null;
   const selectedGitScope =
     diffSelection.kind === "unstaged" || diffSelection.kind === "commit"
@@ -1365,7 +1365,7 @@ export default function DiffPanel({
             >
               <span className="flex items-center gap-2">
                 <TextWrapIcon className="size-3.5 text-muted-foreground" />
-                Wrap lines
+                <T>Wrap lines</T>
               </span>
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
@@ -1376,7 +1376,7 @@ export default function DiffPanel({
             >
               <span className="flex items-center gap-2">
                 <PilcrowIcon className="size-3.5 text-muted-foreground" />
-                Hide whitespace changes
+                <T>Hide whitespace changes</T>
               </span>
             </DropdownMenuCheckboxItem>
             {testFileCount > 0 ? (
@@ -1386,7 +1386,9 @@ export default function DiffPanel({
               >
                 <span className="flex items-center gap-2">
                   <FlaskConicalOffIcon className="size-3.5 text-muted-foreground" />
-                  {hideTestFiles ? `Hide test files (${testFileCount} hidden)` : "Hide test files"}
+                  {hideTestFiles
+                    ? gt("Hide test files ({count} hidden)", { count: testFileCount })
+                    : gt("Hide test files")}
                 </span>
               </DropdownMenuCheckboxItem>
             ) : null}

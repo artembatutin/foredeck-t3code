@@ -254,12 +254,10 @@ const targetProblems = (
 };
 
 /**
- * The gate every push and pull request passes: the branch's prefix and name, and the name it lands on
- * remotely, every commit of the delivery's range, whether or not its destination holds it already,
- * full message and identities, every other commit the push would newly publish, and the text when
- * there is any. A branch or commit published before these rules is judged like any other, since this
- * push would go out on it, while history the destination holds from before the delivery is not this
- * delivery's to judge. Nothing here renames or rewrites anything. Reports every problem together.
+ * The gate every push and pull request passes: branch prefix, name and remote name, every commit of
+ * the delivery's range with full message and identities, every other commit the push newly
+ * publishes, and the text. History the destination held before the delivery is not judged. Renames
+ * and rewrites nothing; reports every problem together.
  */
 export const evaluatePublication = (input: {
   readonly facts: FactoryPublicationFacts;
@@ -291,11 +289,10 @@ export const evaluatePublication = (input: {
 const lineEndings = (text: string) => text.replace(/\r\n/g, "\n").trim();
 
 /**
- * Judges a pull request as its host saved it: on the remote branch the delivery's pushes land on
- * (`expectedHead`), and by the same text rules under the item's verified key. `sent` is what Factory
- * just created it with, which it must hold exactly. A pull request Factory did not write this time, as
- * one already open or recorded earlier, has only the rules to answer to: an owner may have reworded
- * it. Line endings and surrounding space are the host's to normalize.
+ * Judges a pull request as its host saved it: on `expectedHead`, under the same text rules for the
+ * item's verified key. `sent` must be held exactly; one Factory did not write this time answers
+ * only to the rules, since an owner may have reworded it. Line endings and surrounding space are
+ * the host's to normalize.
  */
 export const evaluateSavedPullRequest = (input: {
   readonly saved: {

@@ -1,7 +1,7 @@
 import { ASSISTANT_THREAD_TITLE } from "@t3tools/client-runtime/fd/assistant";
 import { isAssistantThread, isProjectAssistantThread } from "@t3tools/shared/fd/assistant";
 
-export const RETIRED_ASSISTANT_TITLE = "Assistant · all projects (retired)";
+const RETIRED_ASSISTANT_TITLE = "Assistant · all projects (retired)";
 
 // Titles the assistant was created with; anything else is the owner's own name for it.
 const DEFAULT_TITLES: ReadonlySet<string> = new Set([ASSISTANT_THREAD_TITLE, "Assistant"]);

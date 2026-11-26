@@ -1,8 +1,8 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
 import { useNavigate } from "@tanstack/react-router";
+import { T, useGT, useMessages } from "gt-react";
 import { FactoryIcon } from "lucide-react";
-import { useMemo } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
@@ -33,33 +33,33 @@ import { useFactoryFleet, useRefreshFactoryFleet } from "./hooks";
  */
 export function FactoryRouteView() {
   const navigate = useNavigate();
+  const gt = useGT();
+  const messages = useMessages();
   const fleet = useFactoryFleet();
   useLiveRefresh(useRefreshFactoryFleet(), { key: "factory-fleet" });
   const projects = useProjects();
   const { environments } = useEnvironments();
-  const projectTitles = useMemo(
-    () =>
-      new Map(
-        projects.map((project) => [
-          scopedProjectKey(scopeProjectRef(project.environmentId, project.id)),
-          project.title,
-        ]),
-      ),
-    [projects],
+  const projectTitles = new Map(
+    projects.map((project) => [
+      scopedProjectKey(scopeProjectRef(project.environmentId, project.id)),
+      project.title,
+    ]),
   );
-  const environmentLabels = useMemo(
-    () =>
-      new Map(environments.map((environment) => [environment.environmentId, environment.label])),
-    [environments],
+  const environmentLabels = new Map(
+    environments.map((environment) => [environment.environmentId, environment.label]),
   );
-  const notices = factoryFleetNotices(fleet, environmentLabels);
+  const notices = factoryFleetNotices(fleet, environmentLabels, messages);
   const multipleEnvironments = fleet.environments.length > 1;
 
   const body = !notices.available ? (
     <Empty>
       <EmptyHeader>
-        <EmptyTitle>Factory is not available</EmptyTitle>
-        <EmptyDescription>Connect to a server that offers Factory.</EmptyDescription>
+        <EmptyTitle>
+          <T>Factory is not available</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>Connect to a server that offers Factory.</T>
+        </EmptyDescription>
       </EmptyHeader>
     </Empty>
   ) : (
@@ -71,7 +71,7 @@ export function FactoryRouteView() {
         <p className="text-muted-foreground text-sm">{notices.disconnected}</p>
       ) : null}
       {fleet.rows.length > 0 ? (
-        <ul className="divide-y rounded-lg border" aria-label="Active deliveries">
+        <ul className="divide-y rounded-lg border" aria-label={gt("Active deliveries")}>
           {fleet.rows.map((row) => (
             <FactoryFleetRowItem
               key={row.key}
@@ -104,13 +104,15 @@ export function FactoryRouteView() {
           <EmptyHeader>
             <EmptyTitle>{notices.empty}</EmptyTitle>
             <EmptyDescription>
-              Deliver an item from Work, or review and start an idea with the assistant, and its
-              progress shows here.
+              <T>
+                Deliver an item from Work, or review and start an idea with the assistant, and its
+                progress shows here.
+              </T>
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button size="sm" variant="outline" onClick={() => void navigate({ to: "/work" })}>
-              Open Work
+              <T>Open Work</T>
             </Button>
           </EmptyContent>
         </Empty>
@@ -122,9 +124,11 @@ export function FactoryRouteView() {
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="flex min-h-0 flex-1 flex-col bg-background">
         <WorkspacePageHeader electron={isElectron} className="bg-background">
-          <WorkspaceBreadcrumb ariaLabel="Factory breadcrumb">
+          <WorkspaceBreadcrumb ariaLabel={gt("Factory breadcrumb")}>
             <WorkspaceBreadcrumbItem current>
-              <h1 className="truncate">Factory</h1>
+              <h1 className="truncate">
+                <T context="feature that delivers work items">Factory</T>
+              </h1>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
         </WorkspacePageHeader>
@@ -149,6 +153,7 @@ function FactoryFleetRowItem({
   environment: string | undefined;
   onOpen: () => void;
 }) {
+  const gt = useGT();
   return (
     <li>
       <button
@@ -168,7 +173,7 @@ function FactoryFleetRowItem({
         {row.needsYou !== undefined ? (
           <span className="text-sm text-warning-foreground">{row.needsYou}</span>
         ) : null}
-        <dl className="flex flex-wrap gap-x-3 text-xs" aria-label="Item facts">
+        <dl className="flex flex-wrap gap-x-3 text-xs" aria-label={gt("Item facts")}>
           {row.facts.map((fact) => (
             <div key={fact.key} className="flex gap-1">
               <dt className="text-muted-foreground">{fact.label}</dt>

@@ -8,11 +8,9 @@ export interface FactoryFailure {
 }
 
 /**
- * A failure's fingerprint: a hash of the stage and the tree it failed on. A stage that fails again
- * on a tree it already failed on hashes equally, so the engine stops a repair loop the second time
- * it sees one: the last round changed nothing that stage judges. The failure's text is left out on
- * purpose; log timings and reworded findings differ every run, so hashing them never repeated.
- * Fingerprints persisted from older deliveries hashed the text too and so never equal these.
+ * A hash of the stage and the tree it failed on, so the engine stops a repair loop when a stage
+ * fails again on the same tree. The failure's text is left out on purpose: timings and reworded
+ * findings differ every run. Older persisted fingerprints hashed text too and never equal these.
  */
 export const failureFingerprint = (failure: FactoryFailure): string =>
   NodeCrypto.createHash("sha256")

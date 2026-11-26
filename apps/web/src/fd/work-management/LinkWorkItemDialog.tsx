@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { Atom } from "effect/reactivity";
+import { T, useGT } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -66,6 +67,7 @@ function LinkWorkItemDialog({
   projectId: string;
   onClose: () => void;
 }) {
+  const gt = useGT();
   const environmentId = threadRef.environmentId;
   const sources = useEnvironmentQuery(
     workEnvironment.sources({
@@ -83,6 +85,7 @@ function LinkWorkItemDialog({
   const canLink = useWorkWritable(environmentId, workCommands.setLink, "links");
   const selected = sourceId ?? available[0]?.sourceId ?? null;
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounce timer for the search query
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search.trim()), 250);
     return () => window.clearTimeout(timer);
@@ -116,14 +119,20 @@ function LinkWorkItemDialog({
     <Dialog open onOpenChange={(next) => (next || pending ? undefined : onClose())}>
       <DialogPopup className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Link work item</DialogTitle>
-          <DialogDescription>Attach a Work item of this project to the thread.</DialogDescription>
+          <DialogTitle>
+            <T>Link work item</T>
+          </DialogTitle>
+          <DialogDescription>
+            <T>Attach a Work item of this project to the thread.</T>
+          </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-2">
             {available.length === 0 ? (
               <p className="text-muted-foreground text-sm">
-                {sources.isPending ? "Loading sources..." : "This project has no Work sources."}
+                {sources.isPending
+                  ? gt("Loading sources...")
+                  : gt("This project has no Work sources.")}
               </p>
             ) : (
               <div className="flex gap-2">
@@ -132,7 +141,7 @@ function LinkWorkItemDialog({
                     value={selected}
                     onValueChange={(value) => setSourceId(value as WorkSourceId)}
                   >
-                    <SelectTrigger aria-label="Work source" className="w-44" size="sm">
+                    <SelectTrigger aria-label={gt("Work source")} className="w-44" size="sm">
                       <SelectValue>
                         {available.find((source) => source.sourceId === selected)?.label}
                       </SelectValue>
@@ -148,8 +157,8 @@ function LinkWorkItemDialog({
                 ) : null}
                 <div className="min-w-0 flex-1">
                   <Input
-                    aria-label="Search items"
-                    placeholder="Search items"
+                    aria-label={gt("Search items")}
+                    placeholder={gt("Search items")}
                     value={search}
                     autoFocus
                     onChange={(event) => setSearch(event.target.value)}
@@ -177,7 +186,7 @@ function LinkWorkItemDialog({
             </ul>
             {!canLink ? (
               <p className="text-muted-foreground text-xs">
-                This connection cannot link Work items right now.
+                <T>This connection cannot link Work items right now.</T>
               </p>
             ) : null}
             {list.error ? <p className="text-destructive text-xs">{list.error}</p> : null}
@@ -186,7 +195,7 @@ function LinkWorkItemDialog({
         </DialogPanel>
         <DialogFooter>
           <Button size="sm" variant="outline" onClick={onClose} disabled={pending}>
-            Cancel
+            <T>Cancel</T>
           </Button>
         </DialogFooter>
       </DialogPopup>

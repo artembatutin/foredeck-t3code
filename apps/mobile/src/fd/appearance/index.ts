@@ -52,5 +52,6 @@ export function getForedeckSystemFontFamily(
   weight: "regular" | "medium" | "bold",
   platform: string,
 ) {
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- platform font family names
   return platform === "ios" ? "System" : weight === "medium" ? "sans-serif-medium" : "sans-serif";
 }

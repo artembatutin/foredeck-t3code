@@ -1710,6 +1710,7 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push(
     ...workPaletteActions({
       environments,
+      resolve: messages,
       activeThread: activeThread
         ? scopeThreadRef(activeThread.environmentId, activeThread.id)
         : null,

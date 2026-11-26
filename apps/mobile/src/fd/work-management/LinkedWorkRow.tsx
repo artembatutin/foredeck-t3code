@@ -1,6 +1,7 @@
 import { workItemOwningProject } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useNavigation } from "@react-navigation/native";
+import { useGT, useMessages } from "gt-react-native";
 import { Alert, Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -30,6 +31,8 @@ function LinkedWorkItems(props: {
   readonly threadId: ThreadId;
 }) {
   const navigation = useNavigation();
+  const gt = useGT();
+  const m = useMessages();
   const query = useEnvironmentQuery(
     workEnvironment.links({
       environmentId: props.environmentId,
@@ -60,12 +63,12 @@ function LinkedWorkItems(props: {
   if (links.length === 0 && !linkable) return null;
   const unlink = (link: (typeof links)[number]) =>
     Alert.alert(
-      `Unlink ${link.snapshot.key}?`,
-      "The item and the thread both stay; only the link between them is removed.",
+      gt("Unlink {key}?", { key: link.snapshot.key }),
+      gt("The item and the thread both stay; only the link between them is removed."),
       [
-        { text: "Keep link", style: "cancel" },
+        { text: gt("Keep link"), style: "cancel" },
         {
-          text: "Unlink",
+          text: gt("Unlink"),
           style: "destructive",
           onPress: async () => {
             const result = await setLink({
@@ -73,7 +76,10 @@ function LinkedWorkItems(props: {
               input: { ref: link.ref, threadId: props.threadId, action: "unlink" },
             });
             if (result._tag !== "Success") {
-              Alert.alert(`Couldn't unlink ${link.snapshot.key}`, workCommandError(result));
+              Alert.alert(
+                gt("Couldn't unlink {key}", { key: link.snapshot.key }),
+                workCommandError(result),
+              );
             }
           },
         },
@@ -85,15 +91,17 @@ function LinkedWorkItems(props: {
         const projectId = workItemOwningProject(sources, link.ref);
         const note =
           projectId === undefined && sourcesRead
-            ? "Project unavailable"
-            : STATUS_LABELS[link.snapshot.status];
+            ? gt("Project unavailable")
+            : m(STATUS_LABELS[link.snapshot.status]);
         return (
           <Menu
             key={`${link.ref.sourceId}:${link.ref.itemId}`}
-            accessibilityLabel={`Work item ${link.snapshot.key}`}
+            accessibilityLabel={gt("Work item {key}", { key: link.snapshot.key })}
             shouldOpenOnLongPress
             actions={
-              canWrite ? [{ id: "unlink", title: "Unlink", attributes: { destructive: true } }] : []
+              canWrite
+                ? [{ id: "unlink", title: gt("Unlink"), attributes: { destructive: true } }]
+                : []
             }
             onPressAction={({ nativeEvent }) => {
               if (nativeEvent.event === "unlink") unlink(link);
@@ -101,7 +109,7 @@ function LinkedWorkItems(props: {
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Work item ${link.snapshot.key}, ${note}`}
+              accessibilityLabel={gt("Work item {key}, {note}", { key: link.snapshot.key, note })}
               disabled={projectId === undefined}
               hitSlop={8}
               className="h-7 max-w-full flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 active:opacity-70"
@@ -134,7 +142,7 @@ function LinkedWorkItems(props: {
       {linkable && projectId !== undefined ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Link a Work item"
+          accessibilityLabel={gt("Link a Work item")}
           hitSlop={8}
           className="h-7 flex-row items-center gap-1 rounded-full bg-subtle px-2.5 active:opacity-70"
           onPress={() =>
@@ -147,7 +155,9 @@ function LinkedWorkItems(props: {
         >
           <SymbolView name="plus" size={12} tintColorClassName="accent-icon-muted" />
           <Text className="text-xs font-t3-medium text-foreground-muted">
-            {links.length === 0 ? "Link Work item" : "Link"}
+            {links.length === 0
+              ? gt("Link Work item")
+              : gt("Link", { $context: "verb, links a Work item to the thread" })}
           </Text>
         </Pressable>
       ) : null}

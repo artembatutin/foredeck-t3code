@@ -453,13 +453,10 @@ export interface FactoryPullRequestWake {
 }
 
 /**
- * Whether the wake is the delivery's own: on the thread its pull request is linked to (see
- * `followedThread`), after its first watch command (one from before that pull request was
- * published answers nothing), and of the open pull request it recorded, by number and URL. A
- * cancelled delivery owns only the work the watch Factory started set off: a wake of that watch,
- * by its pull request and start, since a watch on another pull request of the thread can start at
- * the same moment, or the end that removed it, at the link update its release recorded. Whether
- * the delivery already took the wake is the engine's to judge (`followThrough.runs`).
+ * Whether the wake is the delivery's own: on its linked thread (`followedThread`), after its first
+ * watch command, of the open pull request it recorded. A cancelled delivery owns only the wakes of
+ * Factory's watch (by pull request and start: another can start the same moment) or its end. The
+ * engine judges whether it already took the wake.
  */
 export const ownsWake = (delivery: FactoryDeliveryState, wake: FactoryPullRequestWake) => {
   const { pullRequest, followThrough } = delivery;
@@ -646,12 +643,10 @@ export type FactoryEvent =
       readonly outcome: FactoryRecordOutcome;
     }
   /**
-   * An `open_pr` result. `pullRequestThread` is the thread a parent's pull request is linked to,
-   * its last child's author's; a single item's is its author's. `watch` is what the worker found
-   * and did about the watch on the pull request there (see `FactoryWatchState`); absent when it
-   * watches none. `watchFailure` is set instead when the watch could not start, and
-   * `publicationFailure` when what the host saved was not shown to comply: the pull request is
-   * published all the same, so it is recorded; either text is bounded and safe to show.
+   * An `open_pr` result. `pullRequestThread` is the linked thread (a parent's last child's
+   * author's). `watch` is what the worker did about the watch there, absent when none.
+   * `watchFailure` or `publicationFailure` is set when the watch could not start or the saved pull
+   * request was not shown to comply; it is recorded either way.
    */
   | {
       readonly type: "pr.opened";
@@ -664,11 +659,8 @@ export type FactoryEvent =
     }
   /**
    * An `open_pr` result a restart lost after the stage's watch command, recovered by the boot sweep
-   * from that command's records once the delivery blocked on the interrupted effect: the pull
-   * request the command started Factory's watch on, the thread it is linked to, and what is left of
-   * that watch now (see `FactoryWatchState`). The command ran only once the stage had published and
-   * linked the pull request. Taken only while the delivery is blocked on that very effect with no
-   * pull request recorded; it stays blocked for its owner.
+   * from that command's records. Taken only while the delivery is blocked on that very effect with
+   * no pull request recorded; it stays blocked for its owner.
    */
   | {
       readonly type: "pr.recovered";
@@ -678,12 +670,10 @@ export type FactoryEvent =
       readonly watch: FactoryWatchState;
     }
   /**
-   * Factory's watch on pull request `number`/`url`, which started at `startedAt`, ended at
-   * event-log position `at`, its first watch command being at `firstAt`, as a release of the
-   * watch found. Taken in any status: a cancelled delivery then knows which wakes its watch sent,
-   * even when its PR stage's result was lost before the pull request was recorded. `threadId` is
-   * the thread that watch was on, which a parent whose PR stage result was lost never recorded
-   * (see `pullRequestThread`); the release reads it from Factory's watch command.
+   * Factory's watch on `number`/`url` from `startedAt`, ended at log position `at`, first command
+   * at `firstAt`, as its release found. Taken in any status, so a cancelled delivery knows which
+   * wakes its watch sent even when its PR stage result was lost; `threadId` comes from the watch
+   * command for the same reason.
    */
   | {
       readonly type: "watch.ended";
@@ -909,11 +899,9 @@ export interface FactoryDeliveryState {
   /** Recorded by the first thread launch, or set at creation to share a worktree. */
   readonly worktreePath: string | null;
   /**
-   * The task baseline; settle checks require it to be an ancestor of HEAD and judge only the
-   * commits after it. Set once: HEAD before a single item's author's first turn, where a parent's
-   * planner launch created its branch (or, for a parent stored before planner launches recorded
-   * it, the start of a child it takes, before it takes any child's approval), or a child's,
-   * assigned by its parent at its start.
+   * Settle checks require it to be an ancestor of HEAD and judge only commits after it. Set once:
+   * HEAD before a single item's first author turn, where a parent's planner launch made its branch
+   * (older parents: the start of a child it takes), or a child's, assigned by its parent.
    */
   readonly baseline: string | null;
   /** The latest thread of each role. */
@@ -1015,11 +1003,10 @@ export interface FactoryDeliveryState {
   /** Set once the PR stage has opened the delivery's pull request. */
   readonly pullRequest: FactoryOpenedPullRequest | null;
   /**
-   * A parent's: the thread its PR stage linked its pull request to, its last child's author's.
-   * It has no author thread of its own, so its pull request's feedback wakes there, and its
-   * follow-through rounds' turns go there. Absent until the PR stage reports it, or a cancel's
-   * release finds it in the PR stage's watch command when that stage's result was lost; for single
-   * items (theirs is their author's) and children; and for parents stored before it was recorded.
+   * A parent's: the thread its PR stage linked its pull request to, its last child's author's,
+   * where feedback wakes and follow-through turns go. Absent until the PR stage reports it or a
+   * cancel's release finds it, for single items and children, and for parents stored before it
+   * existed.
    */
   readonly pullRequestThread?: ThreadId;
   /**
@@ -1060,11 +1047,9 @@ export const runsStages = (delivery: FactoryDeliveryState) =>
   delivery.status === "running" || delivery.status === "stopping";
 
 /**
- * Whether the server moves the delivery on by itself: while it runs its stages, once approved,
- * while it opens its pull request, and with it open, while it closes out its merge. A delivery in
- * any other status waits for its owner (or, with its pull request open, for the pull request), so
- * no worker result is coming for an effect it still names. An approved child has nothing left to
- * run: its parent's pull request carries its work.
+ * Whether the server moves the delivery on by itself: running stages, approved, opening its pull
+ * request, closing out a merge. Otherwise it waits on its owner or pull request, so no worker
+ * result is coming for an effect it names. An approved child has nothing left to run.
  */
 export const isProceeding = (delivery: FactoryDeliveryState) =>
   runsStages(delivery) ||
@@ -1159,11 +1144,10 @@ export const queuedDeliveryState = (input: {
 });
 
 /**
- * The author launch of a delivery that has issued one but never recorded its result. A launch can
- * go through and its result still be lost (a failed read, a restart), so this is no proof that
- * nothing ran: launches derive their thread, command and message ids from the effect's id, and
- * issuing it again replays a launch that went through rather than starting a second author on
- * the branch it created. Rows stored before launches were recorded name it only in their block.
+ * The author launch a delivery issued but never recorded. Its result may be lost though it ran;
+ * launches derive their ids from the effect's, so reissuing replays one that went through rather
+ * than starting a second author. Rows from before launches were recorded name it only in their
+ * block.
  */
 export const unrecordedAuthorLaunch = (
   delivery: FactoryDeliveryState,
@@ -1217,7 +1201,7 @@ export const acceptedReview = (delivery: FactoryDeliveryState) => {
 };
 
 /** What a delivery stored before pipelines runs: the built-in review alone, plans the owner approves. */
-export const legacyPipeline: FactoryPipelineSettings = {
+const legacyPipeline: FactoryPipelineSettings = {
   codeReview: true,
   planApproval: "owner",
   reviewers: [],

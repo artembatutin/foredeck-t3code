@@ -132,14 +132,10 @@ const refOf = (sourceId: WorkSourceId, itemId: string): WorkItemRef => ({
 });
 
 /**
- * The project's two Markdown sources, in the order they were added, and what each lists, two to a
- * page:
- *
- * - tasks: `blocked` (blocked by `inProgress`, labelled auto), `linked` (linked to a thread whose
- *   run has ended, so idle); then `inProgress` and the harness's item.
- * - backlog: `later` (labelled later), `auto` (labelled auto); then `autoToo` (labelled auto).
- *
- * Every item but the three of backlog and the harness's is not Ready.
+ * The project's two Markdown sources in the order added, listed two to a page. tasks: `blocked`
+ * (blocked by `inProgress`, labelled auto), `linked` (to an idle thread), `inProgress`, the
+ * harness's item. backlog: `later` (labelled later), `auto`, `autoToo` (labelled auto). Only
+ * backlog's three and the harness's item are Ready.
  */
 const seed = (world: World) =>
   Effect.gen(function* () {

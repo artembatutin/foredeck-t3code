@@ -23,11 +23,9 @@ export interface FactoryPipeline {
 }
 
 /**
- * The standard pipeline's stages. `record` is a gate the server passes on its own: it admits
- * only the verified, reviewed commit, a task's or, after integrate, a parent's whole branch's.
- * Plan approval is the one gate that waits for the owner.
- * `repair` has no place in the order; it is a turn on the author thread between verify or
- * review and the next verify.
+ * `record` is a gate the server passes on its own, admitting only the verified, reviewed commit;
+ * plan approval is the one gate that waits for the owner. `repair` has no place in the order: it is
+ * an author turn between verify or review and the next verify.
  */
 export const standardStages = {
   plan: { name: "plan", kind: "agent", role: "planner" },

@@ -2,6 +2,7 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { factoryFleetNotices } from "@t3tools/client-runtime/fd/factory";
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useMemo } from "react";
 import { Pressable, View } from "react-native";
 
@@ -26,6 +27,8 @@ import { factoryFleetAtom } from "./state";
  * deliveries again when it comes into focus and on pull to refresh. Registered by the app's Stack.
  */
 export function FactoryListScreen() {
+  const gt = useGT();
+  const messages = useMessages();
   const navigation = useNavigation();
   const fleet = useAtomValue(factoryFleetAtom);
   const refresh = useAtomRefresh(factoryFleetAtom);
@@ -43,12 +46,14 @@ export function FactoryListScreen() {
   const notices = factoryFleetNotices(
     fleet,
     new Map(environments.map((entry) => [entry.environmentId, entry.environmentLabel])),
+    messages,
   );
   const bar = (
     <AppBar
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name
       title="Factory"
       onBack={() => navigation.goBack()}
-      refresh={{ accessibilityLabel: "Refresh deliveries", onPress: refresh }}
+      refresh={{ accessibilityLabel: gt("Refresh deliveries"), onPress: refresh }}
     />
   );
 
@@ -59,10 +64,10 @@ export function FactoryListScreen() {
         <View className="flex-1 justify-center">
           <EmptyState
             variant="plain"
-            title={notices.available ? "Factory is offline" : "Factory isn't available"}
+            title={notices.available ? gt("Factory is offline") : gt("Factory isn't available")}
             detail={
               notices.disconnected ??
-              "Connect to a server that offers Factory to follow its deliveries here."
+              gt("Connect to a server that offers Factory to follow its deliveries here.")
             }
           />
         </View>
@@ -91,7 +96,9 @@ export function FactoryListScreen() {
           notices.failed !== null || notices.disconnected !== null ? (
             <View className="gap-2 px-4 pt-2 pb-3">
               {notices.failed !== null ? (
-                <ErrorBanner message={`${notices.failed} Pull down to try again.`} />
+                <ErrorBanner
+                  message={gt("{failed} Pull down to try again.", { failed: notices.failed })}
+                />
               ) : null}
               {notices.disconnected !== null ? <Notice message={notices.disconnected} /> : null}
             </View>
@@ -102,15 +109,15 @@ export function FactoryListScreen() {
             <View className="items-center py-12">
               <AppActivityIndicator
                 colorClassName="accent-icon"
-                accessibilityLabel="Loading deliveries"
+                accessibilityLabel={gt("Loading deliveries")}
               />
             </View>
           ) : (
             <EmptyState
               variant="plain"
-              title="No active deliveries"
-              detail="Deliver an item from Work and its progress shows here."
-              actionLabel="Open Work"
+              title={gt("No active deliveries")}
+              detail={gt("Deliver an item from Work and its progress shows here.")}
+              actionLabel={gt("Open Work")}
               onAction={() => navigation.navigate("WorkList", {})}
             />
           )

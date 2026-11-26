@@ -45,6 +45,7 @@ import type {
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import type { StaticScreenProps } from "@react-navigation/native";
+import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { type ReactNode, useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -77,21 +78,21 @@ export type FactorySettingsParams = {
 };
 
 const ROLES: ReadonlyArray<{ readonly role: FactoryRoleName; readonly label: string }> = [
-  { role: "planner", label: "Planner" },
-  { role: "author", label: "Author" },
-  { role: "reviewer", label: "Reviewer" },
+  { role: "planner", label: msg("Planner", { $context: "Factory agent role" }) },
+  { role: "author", label: msg("Author", { $context: "Factory agent role" }) },
+  { role: "reviewer", label: msg("Reviewer", { $context: "Factory agent role" }) },
 ];
 
 const LIMITS: ReadonlyArray<{ readonly limit: FactoryLimitName; readonly label: string }> = [
-  { limit: "maxFixRounds", label: "Fix rounds" },
-  { limit: "maxReviewRounds", label: "Review rounds" },
-  { limit: "verifyTimeoutMinutes", label: "Verify timeout (minutes)" },
+  { limit: "maxFixRounds", label: msg("Fix rounds") },
+  { limit: "maxReviewRounds", label: msg("Review rounds") },
+  { limit: "verifyTimeoutMinutes", label: msg("Verify timeout (minutes)") },
 ];
 
 const SEVERITIES = [
-  { severity: "high", label: "High" },
-  { severity: "medium", label: "Medium" },
-  { severity: "low", label: "Low" },
+  { severity: "high", label: msg("High", { $context: "review finding severity" }) },
+  { severity: "medium", label: msg("Medium", { $context: "review finding severity" }) },
+  { severity: "low", label: msg("Low", { $context: "review finding severity" }) },
 ] as const;
 
 const PLAN_APPROVAL: ReadonlyArray<{
@@ -99,11 +100,15 @@ const PLAN_APPROVAL: ReadonlyArray<{
   readonly label: string;
   readonly detail: string;
 }> = [
-  { value: "owner", label: "Owner", detail: "Waits for you to approve the plan." },
+  {
+    value: "owner",
+    label: msg("Owner", { $context: "who approves a Factory plan" }),
+    detail: msg("Waits for you to approve the plan."),
+  },
   {
     value: "automatic",
-    label: "Automatic",
-    detail: "Starts the tasks as soon as the plan is ready.",
+    label: msg("Automatic", { $context: "who approves a Factory plan" }),
+    detail: msg("Starts the tasks as soon as the plan is ready."),
   },
 ];
 
@@ -117,6 +122,7 @@ const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
  */
 export function FactorySettingsScreen({ route }: StaticScreenProps<FactorySettingsParams>) {
   const insets = useSafeAreaInsets();
+  const gt = useGT();
   const target: FactorySettingsTarget = {
     environmentId: route.params.environmentId,
     projectId: route.params.projectId,
@@ -135,6 +141,7 @@ export function FactorySettingsScreen({ route }: StaticScreenProps<FactorySettin
     ),
   };
   return (
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name
     <SettingsScreen title="Factory">
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
@@ -149,16 +156,19 @@ export function FactorySettingsScreen({ route }: StaticScreenProps<FactorySettin
         {factorySettingsMode(access) === "hidden" ? (
           <EmptyState
             variant="plain"
-            title="Factory isn't available"
-            detail="This project's server does not offer Factory."
+            title={gt("Factory isn't available")}
+            detail={gt("This project's server does not offer Factory.")}
           />
         ) : (
           <>
             <Text textRole="footnote" className="px-2 text-foreground-muted">
               {[project?.title, environment?.environmentLabel].filter(Boolean).join(" · ")}
-              {"\n"}These are defaults for future deliveries. A delivery you reviewed keeps what you
-              reviewed. Any other delivery reads them again as it runs, except its round limits and
-              pipeline.
+              {"\n"}
+              <T>
+                These are defaults for future deliveries. A delivery you reviewed keeps what you
+                reviewed. Any other delivery reads them again as it runs, except its round limits
+                and pipeline.
+              </T>
             </Text>
             {/* A draft belongs to one destination; another one starts from its own settings. */}
             <SettingsEditor
@@ -222,6 +232,7 @@ function ChoiceRow({
   }>;
   readonly onChoose: (id: string) => void;
 }) {
+  const gt = useGT();
   const row = (
     <ListRowLayout
       label={label}
@@ -245,7 +256,7 @@ function ChoiceRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value}`}
-        accessibilityHint="Opens the choices"
+        accessibilityHint={gt("Opens the choices")}
         className="active:bg-row-hover"
       >
         {row}
@@ -263,6 +274,8 @@ function SettingsEditor({
   readonly access: FactorySettingsAccess;
   readonly providers: ReadonlyArray<ServerProvider>;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const query = useEnvironmentQuery(
     factoryEnvironment.settings({
       environmentId: target.environmentId,
@@ -321,16 +334,16 @@ function SettingsEditor({
     return query.error !== null ? (
       <EmptyState
         variant="plain"
-        title="Couldn't load Factory settings"
+        title={gt("Couldn't load Factory settings")}
         detail={query.error}
-        actionLabel="Try again"
+        actionLabel={gt("Try again")}
         onAction={query.refresh}
       />
     ) : (
       <View className="items-center py-12">
         <AppActivityIndicator
           colorClassName="accent-icon"
-          accessibilityLabel="Loading Factory settings"
+          accessibilityLabel={gt("Loading Factory settings")}
         />
       </View>
     );
@@ -370,26 +383,28 @@ function SettingsEditor({
       onRestoreCustom={() => setDraft(restoreFactoryCustomCommand(draft, name))}
     />
   );
-  const discoveryNote = factoryDiscoveryNote(discovery);
+  const discoveryNote = factoryDiscoveryNote(discovery, messages);
 
   return (
     <>
       {!editable ? (
         <Notice
           icon={{ ios: "lock", android: "lock" }}
-          message="Read-only. Changing Factory settings needs a live connection with the settings permission."
+          message={gt(
+            "Read-only. Changing Factory settings needs a live connection with the settings permission.",
+          )}
         />
       ) : null}
       {query.error !== null ? <ErrorBanner message={query.error} /> : null}
       {commandEditor(
         "verifyCommand",
-        "Verify command",
-        "Runs in the delivery's worktree after each change. Required before delivering.",
+        gt("Verify command"),
+        gt("Runs in the delivery's worktree after each change. Required before delivering."),
       )}
       {commandEditor(
         "setupCommand",
-        "Setup command",
-        "Optional. Runs in the delivery's worktree before each author starts.",
+        gt("Setup command"),
+        gt("Optional. Runs in the delivery's worktree before each author starts."),
       )}
       {discoveryError !== null ? (
         <ErrorBanner message={discoveryError} />
@@ -400,14 +415,16 @@ function SettingsEditor({
         <RoleEditor
           key={role}
           role={role}
-          label={label}
+          label={messages(label)}
           draft={draft}
           providers={providers}
           disabled={disabled}
           onDraft={setDraft}
           footer={
             index === ROLES.length - 1
-              ? "Models come from this environment's providers. Default uses the project's model; the planner's and reviewer's default is the author's. An option is a request: the provider decides what it runs and how it bills."
+              ? gt(
+                  "Models come from this environment's providers. Default uses the project's model; the planner's and reviewer's default is the author's. An option is a request: the provider decides what it runs and how it bills.",
+                )
               : undefined
           }
         />
@@ -423,12 +440,12 @@ function SettingsEditor({
       ) : null}
       <View className="gap-3">
         <Text textRole="footnote" className="px-2 font-t3-medium text-foreground-muted">
-          Limits
+          <T>Limits</T>
         </Text>
         {LIMITS.map(({ limit, label }) => (
-          <Field key={limit} label={label} error={errors[`limits.${limit}`]}>
+          <Field key={limit} label={messages(label)} error={errors[`limits.${limit}`]}>
             <AppTextInput
-              accessibilityLabel={label}
+              accessibilityLabel={messages(label)}
               keyboardType="number-pad"
               editable={!disabled}
               value={draft.limits[limit]}
@@ -439,12 +456,14 @@ function SettingsEditor({
           </Field>
         ))}
         <Text textRole="footnote" className="px-2 text-foreground-muted">
-          A delivery keeps the round limits it started with.
+          <T>A delivery keeps the round limits it started with.</T>
         </Text>
       </View>
       <ListSection
-        title="Blocking severities"
-        footer="Findings at these severities require a fix even when the review verdict passes."
+        title={gt("Blocking severities")}
+        footer={gt(
+          "Findings at these severities require a fix even when the review verdict passes.",
+        )}
       >
         {SEVERITIES.map(({ severity, label }, index) => (
           <View
@@ -452,7 +471,7 @@ function SettingsEditor({
             className={index === 0 ? undefined : "border-t border-border-subtle"}
           >
             <ListToggleRow
-              label={label}
+              label={messages(label)}
               disabled={disabled}
               value={draft.blockingSeverities.includes(severity)}
               onValueChange={(checked) =>
@@ -468,12 +487,14 @@ function SettingsEditor({
         ))}
       </ListSection>
       <Field
-        label="High-risk effort"
-        hint="Used for high-risk tasks and later rounds when the model offers it; never lowers effort."
+        label={gt("High-risk effort")}
+        hint={gt(
+          "Used for high-risk tasks and later rounds when the model offers it; never lowers effort.",
+        )}
         error={errors.highRiskEffort}
       >
         <AppTextInput
-          accessibilityLabel="High-risk effort"
+          accessibilityLabel={gt("High-risk effort")}
           autoCapitalize="none"
           autoCorrect={false}
           editable={!disabled}
@@ -487,7 +508,7 @@ function SettingsEditor({
           <Button
             fullWidth
             tone="primary"
-            label={pending ? "Saving…" : "Save"}
+            label={pending ? gt("Saving…") : gt("Save")}
             loading={pending}
             disabled={outcome._tag !== "Save"}
             onPress={() => void submit()}
@@ -496,7 +517,7 @@ function SettingsEditor({
             <Button
               fullWidth
               tone="text"
-              label="Discard changes"
+              label={gt("Discard changes")}
               disabled={pending || server === null}
               onPress={() => {
                 if (server !== null) setDraft(factorySettingsDraft(server));
@@ -532,19 +553,27 @@ function RoleEditor({
   readonly onDraft: (draft: FactorySettingsDraft) => void;
   readonly footer: string | undefined;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const stored = draft.roles[role];
-  const choice = factoryRoleChoice(providers, stored, draft.pendingRoles[role]);
+  const choice = factoryRoleChoice(providers, stored, draft.pendingRoles[role], messages);
   const selected = choice.options.find((option) => option.value === choice.value);
-  const pending = factoryPendingModelView(providers, draft, role);
-  const controls = factoryRoleOptionControls(stored, factoryRoleDescriptors(providers, stored));
+  const pending = factoryPendingModelView(providers, draft, role, messages);
+  const controls = factoryRoleOptionControls(
+    stored,
+    factoryRoleDescriptors(providers, stored),
+    messages,
+  );
   return (
-    <ListSection title={`${label} model`} footer={footer}>
+    <ListSection title={gt("{role} model", { role: label })} footer={footer}>
       <ChoiceRow
-        label="Model"
-        value={selected?.label ?? "Default"}
+        label={gt("Model", { $context: "the AI model a Factory role runs on" })}
+        value={selected?.label ?? gt("Default", { $context: "default model choice" })}
         description={
           selected?.unavailable
-            ? "This environment no longer offers that model; it stays saved until you change it."
+            ? gt(
+                "This environment no longer offers that model; it stays saved until you change it.",
+              )
             : undefined
         }
         disabled={disabled}
@@ -562,24 +591,26 @@ function RoleEditor({
       {pending !== null ? (
         <View
           className="border-t border-border-subtle"
-          accessibilityLabel={`${label} saved options`}
+          accessibilityLabel={gt("{role} saved options", { role: label })}
         >
           <View className="gap-1 px-4 py-3">
             <Text className="text-sm text-foreground">
-              {pending.nextLabel} is not applied yet. {pending.currentLabel} stays until you choose
-              what happens to its saved options:
+              <T>
+                <Var>{pending.nextLabel}</Var> is not applied yet. <Var>{pending.currentLabel}</Var>{" "}
+                stays until you choose what happens to its saved options:
+              </T>
             </Text>
             {pending.options.map((option) => (
               <Text key={option.id} className="text-sm text-foreground-muted">
                 {option.id}: {option.value}
-                {option.offered ? "" : " (the new model does not offer this)"}
+                {option.offered ? "" : ` ${gt("(the new model does not offer this)")}`}
               </Text>
             ))}
           </View>
           {pending.canKeepOptions ? (
             <View className="border-t border-border-subtle">
               <ListActionRow
-                label="Keep these options"
+                label={gt("Keep these options")}
                 disabled={disabled}
                 onPress={() => onDraft(settleFactoryRoleModel(draft, role, "keep_options"))}
               />
@@ -587,14 +618,14 @@ function RoleEditor({
           ) : null}
           <View className="border-t border-border-subtle">
             <ListActionRow
-              label="Remove them"
+              label={gt("Remove them")}
               disabled={disabled}
               onPress={() => onDraft(settleFactoryRoleModel(draft, role, "clear_options"))}
             />
           </View>
           <View className="border-t border-border-subtle">
             <ListActionRow
-              label="Keep the old model"
+              label={gt("Keep the old model")}
               disabled={disabled}
               onPress={() => onDraft(settleFactoryRoleModel(draft, role, "keep_model"))}
             />
@@ -610,7 +641,9 @@ function RoleEditor({
             }
             description={
               control.unsupported
-                ? "This model does not offer that value. It stays saved until you change it, and a reviewed delivery will not start with it."
+                ? gt(
+                    "This model does not offer that value. It stays saved until you change it, and a reviewed delivery will not start with it.",
+                  )
                 : control.description
             }
             disabled={disabled}
@@ -646,6 +679,8 @@ function PipelineSection({
   readonly disabled: boolean;
   readonly onDraft: (draft: FactorySettingsDraft) => void;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const { pipeline } = draft;
   const setPipeline = (change: Partial<FactoryPipelineDraft>) =>
     onDraft({ ...draft, pipeline: { ...pipeline, ...change } });
@@ -656,19 +691,24 @@ function PipelineSection({
   return (
     <View className="gap-3">
       <ListSection
-        title="Pipeline"
-        footer="Stages run in this order. Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix."
+        title={gt("Pipeline", { $context: "the ordered stages of a Factory delivery" })}
+        footer={gt(
+          "Stages run in this order. Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.",
+        )}
       >
-        <ListRowLayout label="Plan" description="Splits a larger delivery into tasks." />
+        <ListRowLayout
+          label={gt("Plan", { $context: "Factory pipeline stage" })}
+          description={gt("Splits a larger delivery into tasks.")}
+        />
         <View className="border-t border-border-subtle">
           <ChoiceRow
-            label="Approve plan"
-            value={approval?.label ?? pipeline.planApproval}
-            description={approval?.detail}
+            label={gt("Approve plan", { $context: "Factory pipeline stage" })}
+            value={approval === undefined ? pipeline.planApproval : messages(approval.label)}
+            description={approval === undefined ? undefined : messages(approval.detail)}
             disabled={disabled}
             choices={PLAN_APPROVAL.map((entry) => ({
               id: entry.value,
-              title: entry.label,
+              title: messages(entry.label),
               selected: entry.value === pipeline.planApproval,
             }))}
             onChoose={(value) => {
@@ -678,15 +718,21 @@ function PipelineSection({
           />
         </View>
         <View className="border-t border-border-subtle">
-          <ListRowLayout label="Author" description="Makes the change." />
+          <ListRowLayout
+            label={gt("Author", { $context: "Factory pipeline stage" })}
+            description={gt("Makes the change.")}
+          />
         </View>
         <View className="border-t border-border-subtle">
-          <ListRowLayout label="Verify" description="Runs the verify command." />
+          <ListRowLayout
+            label={gt("Verify", { $context: "Factory pipeline stage" })}
+            description={gt("Runs the verify command.")}
+          />
         </View>
         <View className="border-t border-border-subtle">
           <ListToggleRow
-            label="Code review"
-            description="The built-in review of the change."
+            label={gt("Code review", { $context: "Factory pipeline stage" })}
+            description={gt("The built-in review of the change.")}
             disabled={disabled}
             value={pipeline.codeReview}
             onValueChange={(codeReview) => setPipeline({ codeReview })}
@@ -711,19 +757,22 @@ function PipelineSection({
         <View className="border-t border-border-subtle">
           <ListActionRow
             icon="plus"
-            label="Add reviewer"
+            label={gt("Add reviewer")}
             {...(addBlocked !== undefined ? { description: addBlocked } : {})}
             disabled={disabled || addBlocked !== undefined}
             onPress={() => onDraft(addFactoryReviewer(draft))}
           />
         </View>
         <View className="border-t border-border-subtle">
-          <ListRowLayout label="Pull request" description="Opens a pull request with the change." />
+          <ListRowLayout
+            label={gt("Pull request", { $context: "Factory pipeline stage" })}
+            description={gt("Opens a pull request with the change.")}
+          />
         </View>
         <View className="border-t border-border-subtle">
           <ListRowLayout
-            label="Follow-through"
-            description="Watches the pull request until it is merged or closed."
+            label={gt("Follow-through", { $context: "Factory pipeline stage" })}
+            description={gt("Watches the pull request until it is merged or closed.")}
           />
         </View>
       </ListSection>
@@ -756,8 +805,10 @@ function ReviewerEditor({
   readonly onMove: (offset: -1 | 1) => void;
   readonly onRemove: () => void;
 }) {
-  const title = reviewer.name.trim() || `Reviewer ${position}`;
-  const choice = factoryReviewerModelChoice(providers, reviewer.model);
+  const gt = useGT();
+  const messages = useMessages();
+  const title = reviewer.name.trim() || gt("Reviewer {position}", { position });
+  const choice = factoryReviewerModelChoice(providers, reviewer.model, messages);
   const selected = choice.options.find((option) => option.value === choice.value);
   return (
     <>
@@ -765,43 +816,46 @@ function ReviewerEditor({
         <View className="flex-row items-center justify-between">
           <Text className="flex-1 text-base font-t3-medium text-foreground">{title}</Text>
           <IconButton
-            accessibilityLabel={`Move ${title} earlier`}
+            accessibilityLabel={gt("Move {reviewer} earlier", { reviewer: title })}
             icon="arrow.up"
             disabled={disabled || first}
             onPress={() => onMove(-1)}
           />
           <IconButton
-            accessibilityLabel={`Move ${title} later`}
+            accessibilityLabel={gt("Move {reviewer} later", { reviewer: title })}
             icon="arrow.down"
             disabled={disabled || last}
             onPress={() => onMove(1)}
           />
           <IconButton
-            accessibilityLabel={`Remove ${title}`}
+            accessibilityLabel={gt("Remove {reviewer}", { reviewer: title })}
             icon="trash"
             disabled={disabled}
             onPress={onRemove}
           />
         </View>
-        <Field label="Name" error={errors[`pipeline.reviewers.${reviewer.id}.name`]}>
+        <Field
+          label={gt("Name", { $context: "name of a custom reviewer" })}
+          error={errors[`pipeline.reviewers.${reviewer.id}.name`]}
+        >
           <AppTextInput
-            accessibilityLabel={`${title} name`}
-            placeholder="For example Security"
+            accessibilityLabel={gt("{reviewer} name", { reviewer: title })}
+            placeholder={gt("For example Security")}
             editable={!disabled}
             value={reviewer.name}
             onChangeText={(name) => onChange({ name })}
           />
         </Field>
         <Field
-          label="Instructions"
+          label={gt("Instructions", { $context: "what a custom reviewer is told to check" })}
           error={errors[`pipeline.reviewers.${reviewer.id}.instructions`]}
         >
           <AppTextInput
-            accessibilityLabel={`${title} instructions`}
+            accessibilityLabel={gt("{reviewer} instructions", { reviewer: title })}
             className="min-h-24"
             multiline
             textAlignVertical="top"
-            placeholder="What this reviewer checks"
+            placeholder={gt("What this reviewer checks")}
             editable={!disabled}
             value={reviewer.instructions}
             onChangeText={(instructions) => onChange({ instructions })}
@@ -810,11 +864,13 @@ function ReviewerEditor({
       </View>
       <View className="border-t border-border-subtle">
         <ChoiceRow
-          label="Model"
+          label={gt("Model", { $context: "the AI model a Factory role runs on" })}
           value={selected?.label ?? choice.value}
           description={
             selected?.unavailable
-              ? "This environment no longer offers that model; it stays saved until you change it."
+              ? gt(
+                  "This environment no longer offers that model; it stays saved until you change it.",
+                )
               : undefined
           }
           disabled={disabled}
@@ -875,6 +931,7 @@ function CommandEditor({
   ) => void;
   readonly onRestoreCustom: () => void;
 }) {
+  const gt = useGT();
   const validate = useAtomCommand(factoryEnvironment.validateCommand, { reportFailure: false });
   // What the last check said, with what it checked: an edit makes it say nothing of this command.
   const [check, setCheck] = useState<{
@@ -919,8 +976,8 @@ function CommandEditor({
       {proposals.length > 0 ? (
         <ListSection>
           <ChoiceRow
-            label="From this project"
-            value={matched?.label ?? "Custom command"}
+            label={gt("From this project")}
+            value={matched?.label ?? gt("Custom command")}
             disabled={disabled}
             choices={[
               ...proposals.map((proposal) => ({
@@ -930,7 +987,7 @@ function CommandEditor({
               })),
               {
                 id: CUSTOM_COMMAND_VALUE,
-                title: customKept ? "Custom command (the one you had)" : "Custom command",
+                title: customKept ? gt("Custom command (the one you had)") : gt("Custom command"),
                 selected: matched === undefined,
               },
             ]}
@@ -943,18 +1000,18 @@ function CommandEditor({
         </ListSection>
       ) : null}
       <Field
-        label="Executable"
+        label={gt("Executable", { $context: "the program a command runs" })}
         error={executableError}
         hint={
           command.executable.length === 0 && command.args.length > 0
-            ? "Without an executable, saving removes this command and its arguments."
+            ? gt("Without an executable, saving removes this command and its arguments.")
             : undefined
         }
       >
         <AppTextInput
-          accessibilityLabel={`${title} executable`}
+          accessibilityLabel={gt("{command} executable", { command: title })}
           className="font-mono"
-          placeholder="For example node"
+          placeholder={gt("For example {example}", { example: "node" })}
           autoCapitalize="none"
           autoCorrect={false}
           editable={!disabled}
@@ -963,12 +1020,19 @@ function CommandEditor({
         />
       </Field>
       {command.args.length > 0 ? (
-        <Field label="Arguments" error={argsError} hint="One argument per field, in order.">
+        <Field
+          label={gt("Arguments", { $context: "arguments passed to a command" })}
+          error={argsError}
+          hint={gt("One argument per field, in order.")}
+        >
           {command.args.map((arg, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- an argument is its position
             <View key={index} className="flex-row items-center gap-2">
               <AppTextInput
-                accessibilityLabel={`${title} argument ${index + 1}`}
+                accessibilityLabel={gt("{command} argument {position}", {
+                  command: title,
+                  position: index + 1,
+                })}
                 className="flex-1 font-mono"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -977,7 +1041,7 @@ function CommandEditor({
                 onChangeText={(value) => setArg(index, value)}
               />
               <IconButton
-                accessibilityLabel={`Remove argument ${index + 1}`}
+                accessibilityLabel={gt("Remove argument {position}", { position: index + 1 })}
                 icon="xmark"
                 disabled={disabled}
                 onPress={() =>
@@ -991,7 +1055,7 @@ function CommandEditor({
       <ListSection>
         <ListActionRow
           icon="plus"
-          label="Add argument"
+          label={gt("Add argument")}
           disabled={disabled}
           onPress={() => onChange({ ...command, args: [...command.args, ""] })}
         />
@@ -999,8 +1063,8 @@ function CommandEditor({
           <View className="border-t border-border-subtle">
             <ListActionRow
               icon="checkmark.circle"
-              label="Check command"
-              description="Asks the server what it would resolve. Nothing runs."
+              label={gt("Check command")}
+              description={gt("Asks the server what it would resolve. Nothing runs.")}
               loading={checking}
               disabled={disabled || toCheck === null}
               onPress={() => void runCheck()}
@@ -1012,7 +1076,7 @@ function CommandEditor({
             <ListActionRow
               icon="trash"
               tone="danger"
-              label="Remove command"
+              label={gt("Remove command")}
               disabled={disabled}
               onPress={() => onChange({ executable: "", args: [] })}
             />

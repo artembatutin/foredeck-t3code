@@ -12,7 +12,6 @@ export {
   type FactoryFleetState,
 } from "./fleetAtom.ts";
 export {
-  currentDelivery,
   FACTORY_CAPACITY_WAIT_NOTE,
   FACTORY_FACT_NOT_READ,
   factoryItemFacts,
@@ -112,9 +111,7 @@ export {
   factoryRoleOptionControls,
   factorySettingsDraft,
   factorySettingsDraftAfterSave,
-  factorySettingsDraftChanged,
   factorySettingsDraftEdited,
-  factorySettingsFromDraft,
   matchingFactoryProposal,
   moveFactoryReviewer,
   rebaseFactorySettingsDraft,
@@ -139,8 +136,6 @@ export {
   type FactorySettingsField,
 } from "./settingsDraft.ts";
 export {
-  deliveriesWithStarted,
-  FACTORY_NOT_CONFIGURED_TEXT,
   factoryDeliverable,
   factoryErrorText,
   factoryNotConfigured,
@@ -159,7 +154,6 @@ export {
   type FactoryItemSectionView,
 } from "./itemSection.ts";
 export {
-  FACTORY_DEFAULT_ROLE_VALUE,
   factoryDiscoveryNote,
   factoryFieldProposals,
   factoryPendingModelView,

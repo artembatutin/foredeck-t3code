@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -38,6 +39,7 @@ export function SavedPromptsSettings() {
 }
 
 function SavedPromptsSection({ label }: { label: string }) {
+  const gt = useGT();
   const shown = useScopedSettings((settings) => settings.savedPrompts);
   const { targets } = useSettingsScope();
   const shared = sharedSavedPrompts(targets.map((target) => target.settings.savedPrompts));
@@ -61,21 +63,26 @@ function SavedPromptsSection({ label }: { label: string }) {
   };
 
   return (
-    <SettingsSection id="saved-prompts" title="Saved prompts">
+    <SettingsSection id="saved-prompts" title={gt("Saved prompts")}>
       <SettingsRow
         serverScoped
         managedPaths={SAVED_PROMPTS_MANAGED_PATHS}
-        title="Saved prompts"
-        description={`Reusable prompts for ${label}. Insert one from the composer's saved prompts menu.`}
+        title={gt("Saved prompts")}
+        description={gt(
+          "Reusable prompts for {label}. Insert one from the composer's saved prompts menu.",
+          { label },
+        )}
         status={
           shared === null
-            ? "These checkouts keep different saved prompts. Pick one checkout to edit its list."
+            ? gt(
+                "These checkouts keep different saved prompts. Pick one checkout to edit its list.",
+              )
             : undefined
         }
       >
         <div className="mt-3 flex flex-col gap-2 pb-2">
           {prompts.length > 0 ? (
-            <ul aria-label="Saved prompts" className="flex flex-col gap-1.5">
+            <ul aria-label={gt("Saved prompts")} className="flex flex-col gap-1.5">
               {prompts.map((entry) => (
                 <li
                   key={entry.id}
@@ -92,7 +99,7 @@ function SavedPromptsSection({ label }: { label: string }) {
                     size="icon-xs"
                     variant="ghost-muted"
                     disabled={!writable}
-                    aria-label={`Remove ${entry.name}`}
+                    aria-label={gt("Remove {name}", { name: entry.name })}
                     onClick={() =>
                       update({ savedPrompts: prompts.filter((other) => other.id !== entry.id) })
                     }
@@ -107,16 +114,16 @@ function SavedPromptsSection({ label }: { label: string }) {
             value={name}
             maxLength={NAME_MAX_LENGTH}
             disabled={!writable}
-            placeholder="Name, such as Review this branch"
-            aria-label="Saved prompt name"
+            placeholder={gt("Name, such as Review this branch")}
+            aria-label={gt("Saved prompt name")}
             onChange={(event) => setName(event.target.value)}
           />
           <Textarea
             value={prompt}
             rows={3}
             disabled={!writable}
-            placeholder="Prompt text"
-            aria-label="Saved prompt text"
+            placeholder={gt("Prompt text")}
+            aria-label={gt("Saved prompt text")}
             onChange={(event) => setPrompt(event.target.value)}
           />
           <div className="flex items-center justify-between gap-3">
@@ -125,7 +132,7 @@ function SavedPromptsSection({ label }: { label: string }) {
             </p>
             <Button type="button" variant="outline" disabled={!writable} onClick={add}>
               <PlusIcon />
-              Save prompt
+              <T>Save prompt</T>
             </Button>
           </div>
         </div>

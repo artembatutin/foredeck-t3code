@@ -6,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { T, useGT } from "gt-react";
 import { BookmarkIcon, SettingsIcon } from "lucide-react";
 
 import { ComposerControl } from "~/components/chat/ComposerControl";
@@ -29,6 +30,7 @@ export function SavedPromptsMenu(props: {
   onInsert: (prompt: string) => void;
 }) {
   const { project } = props;
+  const gt = useGT();
   const navigate = useNavigate();
   const grouping = useClientSettings(selectProjectGroupingSettings);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -51,14 +53,18 @@ export function SavedPromptsMenu(props: {
 
   return (
     <Menu>
-      <MenuTrigger render={<ComposerControl />} aria-label="Saved prompts">
+      <MenuTrigger render={<ComposerControl />} aria-label={gt("Saved prompts")}>
         <BookmarkIcon />
       </MenuTrigger>
       <MenuPopup align="start" className="w-72">
         <MenuGroup>
-          <MenuGroupLabel>Saved prompts</MenuGroupLabel>
+          <MenuGroupLabel>
+            <T>Saved prompts</T>
+          </MenuGroupLabel>
           {prompts.length === 0 ? (
-            <MenuItem disabled>None saved for this project yet</MenuItem>
+            <MenuItem disabled>
+              <T>None saved for this project yet</T>
+            </MenuItem>
           ) : (
             prompts.map((entry) => (
               <MenuItem key={entry.id} onClick={() => props.onInsert(entry.prompt)}>
@@ -73,7 +79,7 @@ export function SavedPromptsMenu(props: {
         <MenuSeparator />
         <MenuItem onClick={openSettings}>
           <SettingsIcon />
-          Edit in project settings
+          <T>Edit in project settings</T>
         </MenuItem>
       </MenuPopup>
     </Menu>

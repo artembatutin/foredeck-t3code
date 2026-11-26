@@ -407,15 +407,17 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ enableAgentBrowserAccess: value })}
                   />
                 </SettingsSection>
-                <SettingsSection title="Thread titles">
+                <SettingsSection title={gt("Thread titles")}>
                   <SettingsSwitchRow
                     icon="text.bubble"
-                    label="Generate thread titles"
+                    label={gt("Generate thread titles")}
                     subtitle={managedSubtitle(
                       "threadTitleGenerationEnabled",
                       projectSelected
-                        ? "Environment-wide setting. Select All projects to change it."
-                        : "Name new threads with the text generation model, which receives the first message. When off, threads keep their first message as the title.",
+                        ? gt("Environment-wide setting. Select All projects to change it.")
+                        : gt(
+                            "Name new threads with the text generation model, which receives the first message. When off, threads keep their first message as the title.",
+                          ),
                     )}
                     value={uniform("threadTitleGenerationEnabled")}
                     disabled={disabledFor("threadTitleGenerationEnabled")}

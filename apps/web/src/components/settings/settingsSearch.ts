@@ -318,7 +318,9 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Work sources"),
     to: "/settings/projects",
     scope: "project",
-    searchTerms: [msg("work tasks markdown github issues jira sentry errors tickets backlog token")],
+    searchTerms: [
+      msg("work tasks markdown github issues jira sentry errors tickets backlog token"),
+    ],
   },
   {
     id: "default-model",
@@ -1334,18 +1336,20 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "saved-prompts",
-    title: "Saved prompts",
+    title: msg("Saved prompts"),
     to: "/settings/projects",
     scope: "project",
-    searchTerms: ["prompt snippets templates reusable composer insert bookmark canned"],
+    searchTerms: [msg("prompt snippets templates reusable composer insert bookmark canned")],
   },
   {
     id: "factory",
-    title: "Factory",
+    title: msg("Factory"),
     to: "/settings/projects",
     scope: "project",
     searchTerms: [
-      "pipeline reviewers code review plan approval automatic verify command role models planner author rounds limits blocking severities delivery",
+      msg(
+        "pipeline reviewers code review plan approval automatic verify command role models planner author rounds limits blocking severities delivery",
+      ),
     ],
   },
   {

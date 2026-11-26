@@ -52,5 +52,6 @@ export const attributeComment = (body: string, actor: WorkActor): string => {
   const thread = actor.id.startsWith(THREAD_PREFIX)
     ? ` (thread ${actor.id.slice(THREAD_PREFIX.length)})`
     : "";
+  // oxlint-disable-next-line t3code/no-em-dash-copy -- the signature format already posted to trackers.
   return `${neutralizeTriggerHandles(body)}\n\n— posted by ${actor.label} via Foredeck${thread}`;
 };

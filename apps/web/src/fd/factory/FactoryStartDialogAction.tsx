@@ -1,5 +1,6 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { T } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
@@ -39,7 +40,7 @@ export function FactoryStartDialogAction({
           onClick={() => void run(() => start(target, "parent"))}
         >
           <FactoryIcon />
-          Deliver as parent
+          <T>Deliver as parent</T>
         </Button>
       ) : null}
       <Button
@@ -49,7 +50,7 @@ export function FactoryStartDialogAction({
         onClick={() => void run(() => start(target))}
       >
         <FactoryIcon />
-        Deliver
+        <T>Deliver</T>
       </Button>
     </>
   );

@@ -17,6 +17,8 @@ import {
   factorySupport,
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkStatus } from "@t3tools/contracts/fd/work-management";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 /**
  * Pure Factory presentation rules shared by web and mobile, so both surfaces agree on what a
@@ -120,13 +122,15 @@ const fromYou = (title: string, detail: string): FactoryNextAction => ({
   readyForReview: false,
 });
 
-const FOLLOWING_UP = nothingFromYou(
-  "Following up on the pull request",
-  "Factory is working on its feedback, and pushes only what passes verify and review. Nothing is needed from you.",
-);
-
-const NEW_DELIVERY =
-  "Delivering the item again, on web or desktop, starts a new one on its own branch.";
+const followingUp = (resolve: MFunctionType) =>
+  nothingFromYou(
+    resolve(msg("Following up on the pull request")),
+    resolve(
+      msg(
+        "Factory is working on its feedback, and pushes only what passes verify and review. Nothing is needed from you.",
+      ),
+    ),
+  );
 
 /**
  * What a delivery comes to now, from its status alone, on every surface. An open pull request is
@@ -134,89 +138,129 @@ const NEW_DELIVERY =
  * Factory has closed out reads as done. `pullRequest` and `proceeding` are absent from a server
  * from before they were reported, and nothing here claims more than that server said.
  */
-export const factoryNextAction = (delivery: {
-  readonly status: FactoryStatus;
-  readonly needsYou?: string | null | undefined;
-  /** A child ends approved, since its parent's pull request carries its work. */
-  readonly child?: boolean;
-  readonly pullRequest?: { readonly outcome?: string | undefined } | undefined;
-  readonly proceeding?: boolean | undefined;
-}): FactoryNextAction => {
+export const factoryNextAction = (
+  delivery: {
+    readonly status: FactoryStatus;
+    readonly needsYou?: string | null | undefined;
+    /** A child ends approved, since its parent's pull request carries its work. */
+    readonly child?: boolean;
+    readonly pullRequest?: { readonly outcome?: string | undefined } | undefined;
+    readonly proceeding?: boolean | undefined;
+  },
+  resolve: MFunctionType = mFallback,
+): FactoryNextAction => {
   const { status, pullRequest, proceeding } = delivery;
   const outcome = pullRequest?.outcome;
   const reason = delivery.needsYou?.trim() || undefined;
+  const nothingNeeded = () => resolve(msg("Nothing is needed from you."));
   switch (status) {
     case "queued":
       return nothingFromYou(
-        "Waiting to start",
-        "Factory starts it when it can. Nothing is needed from you.",
+        resolve(msg("Waiting to start")),
+        resolve(msg("Factory starts it when it can. Nothing is needed from you.")),
       );
     case "running":
       return pullRequest !== undefined && outcome === undefined
-        ? FOLLOWING_UP
-        : nothingFromYou("Factory is working", "Nothing is needed from you.");
+        ? followingUp(resolve)
+        : nothingFromYou(resolve(msg("Factory is working")), nothingNeeded());
     case "stopping":
       return nothingFromYou(
-        "Stopping after this step",
-        "The step under way finishes first. Resume takes the stop back.",
+        resolve(msg("Stopping after this step")),
+        resolve(msg("The step under way finishes first. Resume takes the stop back.")),
       );
     case "stopped":
-      return fromYou("Stopped", "Resume when you want it to go on, or cancel it.");
+      return fromYou(
+        resolve(msg("Stopped", { $context: "delivery status" })),
+        resolve(msg("Resume when you want it to go on, or cancel it.")),
+      );
     case "blocked":
       return fromYou(
-        "Blocked",
-        `${reason ?? "Factory blocked this delivery."} Fix what it names if needed, then resume or cancel it.`,
+        resolve(msg("Blocked", { $context: "delivery status" })),
+        reason === undefined
+          ? resolve(
+              msg(
+                "Factory blocked this delivery. Fix what it names if needed, then resume or cancel it.",
+              ),
+            )
+          : resolve(
+              msg("{reason} Fix what it names if needed, then resume or cancel it.", { reason }),
+            ),
       );
     case "waiting":
       return fromYou(
-        "Waiting for your decision",
-        reason ?? "Factory is waiting for your decision.",
+        resolve(msg("Waiting for your decision")),
+        reason ?? resolve(msg("Factory is waiting for your decision.")),
       );
     case "approved":
       if (delivery.child === true) {
-        return nothingFromYou("Approved", "Its parent's pull request carries this work.");
+        return nothingFromYou(
+          resolve(msg("Approved", { $context: "delivery status" })),
+          resolve(msg("Its parent's pull request carries this work.")),
+        );
       }
-      if (pullRequest !== undefined) return FOLLOWING_UP;
+      if (pullRequest !== undefined) return followingUp(resolve);
       if (proceeding === false) {
         return fromYou(
-          "Approved, with no pull request",
-          `It was approved before Factory opened pull requests, so nothing opens one on its own. ${NEW_DELIVERY}`,
+          resolve(msg("Approved, with no pull request")),
+          resolve(
+            msg(
+              "It was approved before Factory opened pull requests, so nothing opens one on its own. Delivering the item again, on web or desktop, starts a new one on its own branch.",
+            ),
+          ),
         );
       }
       return proceeding === true
-        ? nothingFromYou("Opening the pull request", "Nothing is needed from you.")
-        : nothingFromYou("Approved", "This server does not say what comes next.");
+        ? nothingFromYou(resolve(msg("Opening the pull request")), nothingNeeded())
+        : nothingFromYou(
+            resolve(msg("Approved", { $context: "delivery status" })),
+            resolve(msg("This server does not say what comes next.")),
+          );
     case "pr_open":
       if (outcome === "merged") {
         return nothingFromYou(
-          "Merged, finishing up",
-          "Factory is marking the item done and removing its worktree.",
+          resolve(msg("Merged, finishing up")),
+          resolve(msg("Factory is marking the item done and removing its worktree.")),
         );
       }
-      if (proceeding === true) return FOLLOWING_UP;
+      if (proceeding === true) return followingUp(resolve);
       return {
-        title: "Ready for your review",
-        detail:
-          "Its pull request is open and nothing else is running. Merge it on its host when you are satisfied; Factory never merges.",
+        title: resolve(msg("Ready for your review")),
+        detail: resolve(
+          msg(
+            "Its pull request is open and nothing else is running. Merge it on its host when you are satisfied; Factory never merges.",
+          ),
+        ),
         forYou: true,
         readyForReview: true,
       };
     case "done":
       return nothingFromYou(
-        "Done",
+        resolve(msg("Done", { $context: "delivery status" })),
         outcome === "merged"
-          ? "Its pull request merged and the item is closed out."
-          : "This delivery has finished.",
+          ? resolve(msg("Its pull request merged and the item is closed out."))
+          : resolve(msg("This delivery has finished.")),
       );
     case "cancelled":
       return nothingFromYou(
-        "Cancelled",
-        `${outcome === "closed" ? "Its pull request closed without merging. " : ""}Its branch, worktree and commits stay. ${NEW_DELIVERY}`,
+        resolve(msg("Cancelled", { $context: "delivery status" })),
+        outcome === "closed"
+          ? resolve(
+              msg(
+                "Its pull request closed without merging. Its branch, worktree and commits stay. Delivering the item again, on web or desktop, starts a new one on its own branch.",
+              ),
+            )
+          : resolve(
+              msg(
+                "Its branch, worktree and commits stay. Delivering the item again, on web or desktop, starts a new one on its own branch.",
+              ),
+            ),
       );
     case "unknown":
       return nothingFromYou(
-        "Unknown status",
-        "This build cannot read this delivery's status. Update the app to control it.",
+        resolve(msg("Unknown status")),
+        resolve(
+          msg("This build cannot read this delivery's status. Update the app to control it."),
+        ),
       );
   }
 };
@@ -229,15 +273,15 @@ export interface FactoryItemFact {
 }
 
 const WORK_STATUS_LABELS: Record<WorkStatus, string> = {
-  todo: "To do",
-  in_progress: "In progress",
-  done: "Done",
-  cancelled: "Cancelled",
-  unknown: "Unknown",
+  todo: msg("To do", { $context: "Work item status" }),
+  in_progress: msg("In progress", { $context: "Work item status" }),
+  done: msg("Done", { $context: "Work item status" }),
+  cancelled: msg("Cancelled", { $context: "Work item status" }),
+  unknown: msg("Unknown", { $context: "Work item status" }),
 };
 
 /** What an item fact reads while the item's source could not be read. */
-export const FACTORY_FACT_NOT_READ = "Not available";
+export const FACTORY_FACT_NOT_READ = msg("Not available");
 const NOT_READ = FACTORY_FACT_NOT_READ;
 
 /**
@@ -246,51 +290,59 @@ const NOT_READ = FACTORY_FACT_NOT_READ;
  * and Factory's delivery status, which never moves the item's status until its pull request merges.
  * A fact that could not be read says so, rather than reading as unassigned or unranked.
  */
-export const factoryItemFacts = (input: {
-  /** What the source says; null or undefined when it was not read. */
-  readonly source:
-    | {
-        readonly status: WorkStatus;
-        readonly statusName?: string | null | undefined;
-        readonly assignee: string | null;
-      }
-    | null
-    | undefined;
-  readonly queuePriority: number | null | undefined;
-  /** Null until a delivery row exists. */
-  readonly delivery:
-    | { readonly status: FactoryStatus; readonly stage?: FactoryStage | null | undefined }
-    | null
-    | undefined;
-}): ReadonlyArray<FactoryItemFact> => {
+export const factoryItemFacts = (
+  input: {
+    /** What the source says; null or undefined when it was not read. */
+    readonly source:
+      | {
+          readonly status: WorkStatus;
+          readonly statusName?: string | null | undefined;
+          readonly assignee: string | null;
+        }
+      | null
+      | undefined;
+    readonly queuePriority: number | null | undefined;
+    /** Null until a delivery row exists. */
+    readonly delivery:
+      | { readonly status: FactoryStatus; readonly stage?: FactoryStage | null | undefined }
+      | null
+      | undefined;
+  },
+  resolve: MFunctionType = mFallback,
+): ReadonlyArray<FactoryItemFact> => {
   const { source, queuePriority, delivery } = input;
   const stage = delivery?.stage ?? undefined;
   return [
     {
       key: "source",
-      label: "Work status",
+      label: resolve(msg("Work status")),
       value:
         source === null || source === undefined
-          ? NOT_READ
-          : (source.statusName ?? WORK_STATUS_LABELS[source.status]),
+          ? resolve(NOT_READ)
+          : (source.statusName ?? resolve(WORK_STATUS_LABELS[source.status])),
     },
     {
       key: "queue",
-      label: "Queue priority",
+      label: resolve(msg("Queue priority")),
       value:
-        queuePriority === null || queuePriority === undefined ? "Not set" : `P${queuePriority}`,
+        queuePriority === null || queuePriority === undefined
+          ? resolve(msg("Not set", { $context: "queue priority" }))
+          : `P${queuePriority}`,
     },
     {
       key: "assignee",
-      label: "Human assignee",
-      value: source === null || source === undefined ? NOT_READ : (source.assignee ?? "Unassigned"),
+      label: resolve(msg("Human assignee")),
+      value:
+        source === null || source === undefined
+          ? resolve(NOT_READ)
+          : (source.assignee ?? resolve(msg("Unassigned"))),
     },
     {
       key: "delivery",
-      label: "Factory delivery",
+      label: resolve(msg("Factory delivery")),
       value:
         delivery === null || delivery === undefined
-          ? "Not started"
+          ? resolve(msg("Not started", { $context: "Factory delivery" }))
           : `${FACTORY_STATUS_LABELS[delivery.status]}${stage === undefined ? "" : ` · ${FACTORY_STAGE_LABELS[stage]}`}`,
     },
   ];
@@ -500,7 +552,10 @@ const more = (count: number, one: string, many: string) =>
  * What a review raised, as both surfaces list it under the review. A review from a server that
  * keeps no details, or one that raised nothing, has no notes.
  */
-export const factoryReviewNotes = (review: FactoryReviewSummary): FactoryReviewNotes => {
+export const factoryReviewNotes = (
+  review: FactoryReviewSummary,
+  resolve: MFunctionType = mFallback,
+): FactoryReviewNotes => {
   const { details } = review;
   if (details === undefined) return { notes: [], omitted: undefined };
   const notes: Array<FactoryReviewNote> = [
@@ -514,7 +569,12 @@ export const factoryReviewNotes = (review: FactoryReviewSummary): FactoryReviewN
     })),
     ...details.criteria.map((criterion) => ({
       key: `criterion:${criterion.criterion}`,
-      label: `Criterion ${criterion.criterion} ${criterion.status}`,
+      label: resolve(
+        msg("Criterion {criterion} {status}", {
+          criterion: criterion.criterion,
+          status: criterion.status,
+        }),
+      ),
       required: false,
       blocking: true,
       location: undefined,
@@ -522,7 +582,7 @@ export const factoryReviewNotes = (review: FactoryReviewSummary): FactoryReviewN
     })),
     ...details.missingEvidence.map((detail, index) => ({
       key: `missing:${index}`,
-      label: "Missing evidence",
+      label: resolve(msg("Missing evidence")),
       required: false,
       blocking: true,
       location: undefined,
@@ -599,11 +659,17 @@ export const factoryPendingActionTarget = (
     readonly project: (projectId: ProjectId) => string | undefined;
     readonly thread: (threadId: ThreadId) => string | undefined;
   },
+  resolve: MFunctionType = mFallback,
 ): string => {
-  const project = `Project: ${names.project(row.projectId) ?? row.projectId}`;
+  const project = names.project(row.projectId) ?? row.projectId;
   return row.threadId === null
-    ? project
-    : `${project} · Thread: ${names.thread(row.threadId) ?? row.threadId}`;
+    ? resolve(msg("Project: {project}", { project }))
+    : resolve(
+        msg("Project: {project} · Thread: {thread}", {
+          project,
+          thread: names.thread(row.threadId) ?? row.threadId,
+        }),
+      );
 };
 
 /**
@@ -612,15 +678,28 @@ export const factoryPendingActionTarget = (
  */
 export const factoryPendingActions = (
   pending: FactoryPendingActions | undefined,
+  resolve: MFunctionType = mFallback,
 ): FactoryPendingActionsView => {
   if (pending === undefined) return { rows: [], note: undefined };
+  const { omitted } = pending;
   const notes = [
-    ...(pending.omitted === 0
+    ...(omitted === 0
       ? []
-      : [`${pending.omitted} more ${pending.omitted === 1 ? "is" : "are"} not listed here.`]),
+      : [
+          resolve(
+            msg(
+              "{omitted, plural, one {{omitted} more is not listed here.} other {{omitted} more are not listed here.}}",
+              { omitted },
+            ),
+          ),
+        ]),
     ...(pending.complete
       ? []
-      : ["The requests on its threads could not all be read, so there may be others."]),
+      : [
+          resolve(
+            msg("The requests on its threads could not all be read, so there may be others."),
+          ),
+        ]),
   ];
   return {
     rows: pending.items.map(pendingActionRow),

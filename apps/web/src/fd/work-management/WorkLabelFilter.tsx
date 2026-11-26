@@ -2,6 +2,7 @@ import {
   normalizeWorkLabels,
   parseWorkLabelFilter,
 } from "@t3tools/client-runtime/fd/work-management";
+import { T, useGT } from "gt-react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -21,6 +22,7 @@ export function WorkLabelFilter({
   labels: ReadonlyArray<string>;
   onApply: (labels: ReadonlyArray<string>) => void;
 }) {
+  const gt = useGT();
   const [text, setText] = useState("");
   return (
     <form
@@ -34,7 +36,7 @@ export function WorkLabelFilter({
       }}
     >
       {labels.length > 0 ? (
-        <ul className="flex flex-wrap items-center gap-1" aria-label="Label filters">
+        <ul className="flex flex-wrap items-center gap-1" aria-label={gt("Label filters")}>
           {labels.map((label) => (
             <li key={label}>
               <Badge
@@ -43,7 +45,7 @@ export function WorkLabelFilter({
                 render={
                   <button
                     type="button"
-                    aria-label={`Remove label filter ${label}`}
+                    aria-label={gt("Remove label filter {label}", { label })}
                     onClick={() => onApply(labels.filter((other) => other !== label))}
                   />
                 }
@@ -58,8 +60,8 @@ export function WorkLabelFilter({
       <div className="w-40">
         <InputGroup>
           <InputGroupInput
-            aria-label="Filter by labels"
-            placeholder={labels.length > 0 ? "Add another label" : "Filter by label"}
+            aria-label={gt("Filter by labels")}
+            placeholder={labels.length > 0 ? gt("Add another label") : gt("Filter by label")}
             size="sm"
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -68,7 +70,7 @@ export function WorkLabelFilter({
       </div>
       <Button type="submit" size="sm" variant="outline" disabled={text.trim() === ""}>
         <PlusIcon />
-        Add label
+        <T>Add label</T>
       </Button>
     </form>
   );

@@ -17,6 +17,7 @@ import {
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { msg, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -29,6 +30,7 @@ import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";
+import { m } from "../../i18n/messages";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useProjects, useThreadShells } from "../../state/entities";
@@ -48,9 +50,18 @@ export type AssistantAssignmentParams = {
   readonly assignmentId: string;
 };
 
+const ACTION_FAILURES: Record<AssignmentAction, string> = {
+  stop: msg("Could not stop this assignment. Check the connection and try again."),
+  resume: msg("Could not resume this assignment. Check the connection and try again."),
+  retry: msg("Could not retry this assignment. Check the connection and try again."),
+  cancel: msg("Could not cancel this assignment. Check the connection and try again."),
+};
+
 /** One assignment the assistant started: what it needs next, its evidence and its controls. */
 export function AssistantAssignmentScreen({ route }: StaticScreenProps<AssistantAssignmentParams>) {
   const { environmentId, assignmentId } = route.params;
+  const gt = useGT();
+  const messages = useMessages();
   const navigation = useNavigation();
   const openDetail = useOpenWorkspaceDetail();
   const connected = useWorkspaceEnvironments().some(
@@ -77,16 +88,22 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
 
   if (item === undefined) {
     return (
-      <AssistantPage title="Assignment" refreshing={refreshing} onRefresh={refresh}>
+      <AssistantPage
+        title={gt("Assignment", { $context: "page title, work the assistant started" })}
+        refreshing={refreshing}
+        onRefresh={refresh}
+      >
         <EmptyState
           variant="plain"
-          title={overview === null ? "Loading this assignment" : "This assignment is not listed"}
+          title={
+            overview === null ? gt("Loading this assignment") : gt("This assignment is not listed")
+          }
           detail={
             overview === null
-              ? "Reading the assistant's assignments."
-              : "It may have ended and been cleared. Go back to see the current assignments."
+              ? gt("Reading the assistant's assignments.")
+              : gt("It may have ended and been cleared. Go back to see the current assignments.")
           }
-          actionLabel="Back to the assistant"
+          actionLabel={gt("Back to the assistant")}
           onAction={() => navigation.goBack()}
         />
       </AssistantPage>
@@ -94,8 +111,8 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
   }
 
   const title = portfolioRowTitle(item, item.assignmentId);
-  const row = factoryAssignmentRow(item, environmentId);
-  const status = assignmentStatus(item, row);
+  const row = factoryAssignmentRow(item, environmentId, messages);
+  const status = assignmentStatus(item, row, messages);
   const next = row?.nextAction ?? null;
   const threadId = availableWorkerThread(item, environmentId, threads);
   const evidence = [...new Set(item.evidence)];
@@ -117,7 +134,9 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
     if (result._tag === "Failure") {
       const failure = squashAtomCommandFailure(result);
       setError(
-        `${failure instanceof Error && failure.message.trim() !== "" ? failure.message : `Could not ${action} this assignment.`} Check the connection and try again.`,
+        failure instanceof Error && failure.message.trim() !== ""
+          ? m(msg("{message} Check the connection and try again.", { message: failure.message }))
+          : m(ACTION_FAILURES[action]),
       );
     } else refresh();
     setBusy(null);
@@ -126,14 +145,16 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
   // Cancelling ends the assignment, and a delivery's family with it, so it asks first.
   const confirmCancel = () =>
     Dialog.alert(
-      `${cancelDeliveryId !== null ? "Cancel the delivery of" : "Cancel"} ${title}?`,
       cancelDeliveryId !== null
-        ? FACTORY_CANCEL_TEXT[cancelFamily ?? "single"]
-        : ASSIGNMENT_CANCEL_TEXT,
+        ? gt("Cancel the delivery of {title}?", { title })
+        : gt("Cancel {title}?", { title }),
+      cancelDeliveryId !== null
+        ? m(FACTORY_CANCEL_TEXT[cancelFamily ?? "single"])
+        : m(ASSIGNMENT_CANCEL_TEXT),
       [
-        { text: "Keep it", style: "cancel" },
+        { text: gt("Keep it"), style: "cancel" },
         {
-          text: cancelDeliveryId !== null ? "Cancel delivery" : "Cancel assignment",
+          text: cancelDeliveryId !== null ? gt("Cancel delivery") : gt("Cancel assignment"),
           style: "destructive",
           onPress: () => {
             // The row as it is now: it never cancels what replaced the one the alert opened for.
@@ -147,14 +168,14 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
     );
 
   const controlsNote = !allowed
-    ? "This device is not allowed to manage assignments on this environment."
+    ? gt("This device is not allowed to manage assignments on this environment.")
     : manager === null
-      ? "Open the assistant's conversation on this environment to manage this assignment."
+      ? gt("Open the assistant's conversation on this environment to manage this assignment.")
       : undefined;
 
   return (
     <AssistantPage
-      title="Assignment"
+      title={gt("Assignment", { $context: "page title, work the assistant started" })}
       refreshing={refreshing}
       onRefresh={refresh}
       footer={
@@ -163,7 +184,7 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
             fullWidth
             tone="primary"
             icon="text.bubble"
-            label="Open thread"
+            label={gt("Open thread")}
             onPress={() => openThread(threadId)}
           />
         ) : undefined
@@ -186,7 +207,7 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
       {row !== null ? (
         <>
           {(next !== null && (next.readyForReview || !next.forYou)) || row.reasons.length > 0 ? (
-            <ListSection title="What it needs next">
+            <ListSection title={gt("What it needs next")}>
               <TextRows
                 lines={[
                   ...(next !== null && (next.readyForReview || !next.forYou) ? [next.detail] : []),
@@ -197,23 +218,27 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
           ) : null}
 
           {row.pendingActions.rows.length > 0 || row.pendingActions.note !== undefined ? (
-            <ListSection title="Waiting on a decision" footer={row.pendingActions.note}>
+            <ListSection title={gt("Waiting on a decision")} footer={row.pendingActions.note}>
               {row.pendingActions.rows.map((pending) => {
                 const destination = factoryPendingActionDestination(pending, null);
                 const description = [
                   pending.reason,
                   pending.provenance,
-                  factoryPendingActionTarget(pending, {
-                    project: projectName,
-                    thread: threadName,
-                  }),
+                  factoryPendingActionTarget(
+                    pending,
+                    {
+                      project: projectName,
+                      thread: threadName,
+                    },
+                    messages,
+                  ),
                 ].join("\n");
                 return destination.type === "thread" ? (
                   <ListRow
                     key={pending.key}
                     label={pending.label}
                     description={description}
-                    detail="Open thread"
+                    detail={gt("Open thread")}
                     onPress={() => openThread(destination.threadId)}
                   />
                 ) : destination.type === "item" ? (
@@ -221,7 +246,7 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
                     key={pending.key}
                     label={pending.label}
                     description={description}
-                    detail="Open in Work"
+                    detail={gt("Open in Work")}
                     onPress={() =>
                       navigation.navigate("WorkItem", {
                         environmentId,
@@ -239,8 +264,8 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
           ) : null}
 
           <ListSection
-            title="Work item and delivery"
-            footer={row.reviewed ? "Runs on what you reviewed." : undefined}
+            title={gt("Work item and delivery")}
+            footer={row.reviewed ? gt("Runs on what you reviewed.") : undefined}
           >
             {row.facts.map((fact) => (
               <FactRow key={fact.key} label={fact.label} value={fact.value} />
@@ -248,34 +273,34 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
           </ListSection>
 
           {row.waits.length > 0 || row.notices.length > 0 ? (
-            <ListSection title="Waiting, nothing needed from you">
+            <ListSection title={gt("Waiting, nothing needed from you")}>
               <TextRows muted lines={[...row.waits, ...row.notices]} />
             </ListSection>
           ) : null}
         </>
       ) : item.notice.trim() !== "" || threadId === null ? (
-        <ListSection title="Status">
+        <ListSection title={gt("Status", { $context: "section title, how an assignment stands" })}>
           <TextRows
             lines={[
               ...(item.notice.trim() !== "" ? [item.notice] : []),
-              ...(threadId === null ? ["Its worker conversation is not available here."] : []),
+              ...(threadId === null ? [gt("Its worker conversation is not available here.")] : []),
             ]}
           />
         </ListSection>
       ) : null}
 
       {evidence.length > 0 ? (
-        <ListSection title="Evidence">
+        <ListSection title={gt("Evidence")}>
           <TextRows lines={evidence} />
         </ListSection>
       ) : null}
 
       {row !== null && (row.work !== null || row.pullRequestUrl !== null) ? (
-        <ListSection title="Open">
+        <ListSection title={gt("Open", { $context: "section title, links to open" })}>
           {row.work !== null && item.workItem !== undefined ? (
             <ListRow
               icon={{ ios: "checklist", android: "check" }}
-              label="Open in Work"
+              label={gt("Open in Work")}
               description={item.workItem.key ?? undefined}
               onPress={() =>
                 item.workItem &&
@@ -290,14 +315,14 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
           ) : null}
           <ListRow
             icon={{ ios: "hammer", android: "construction" }}
-            label="Open Factory"
-            description="Every active delivery"
+            label={gt("Open Factory")}
+            description={gt("Every active delivery")}
             onPress={() => navigation.navigate("FactoryList")}
           />
           {row.pullRequestUrl !== null ? (
             <ListRow
               icon="arrow.up.right"
-              label="Open pull request"
+              label={gt("Open pull request")}
               onPress={() => {
                 if (row.pullRequestUrl !== null) {
                   void tryOpenExternalUrl(row.pullRequestUrl, "pull-request");
@@ -309,7 +334,10 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
       ) : null}
 
       {actions.length > 0 ? (
-        <ListSection title="Manage" footer={controlsNote}>
+        <ListSection
+          title={gt("Manage", { $context: "section title, controls of an assignment" })}
+          footer={controlsNote}
+        >
           {actions.map((action) => (
             <ListActionRow
               key={action}
@@ -317,9 +345,9 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
               label={
                 action === "cancel"
                   ? cancelDeliveryId !== null
-                    ? "Cancel delivery"
-                    : "Cancel assignment"
-                  : ASSIGNMENT_ACTION_LABELS[action]
+                    ? gt("Cancel delivery")
+                    : gt("Cancel assignment")
+                  : messages(ASSIGNMENT_ACTION_LABELS[action])
               }
               loading={busy === action}
               disabled={

@@ -4,19 +4,10 @@ import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 
 /**
- * Work's own migration ledger. The core migrator skips every id up to the highest one it
- * has recorded, so a fork migration in the core manifest would collide with upstream's next
- * migration. Ids here are independent of core ids.
- *
- * Effect's Migrator compares ids only, never names: it skips every id up to the highest one
- * recorded in this table. Ids must therefore only ever be appended from here on; renumbering
- * or replacing an entry would silently leave an older database on the old schema.
- *
- * A database whose ledger names another migration under one of these ids is refused with a
- * `BadState` migration error instead of being left on the old schema. The scaffold's former
- * entries 1-3 (SourceBindings, SetupActors, SourceCheckouts) are the known case: drop
- * `fd_work_migrations`, `fd_work_project_preferences` and `fd_work_bindings` by hand, preferences
- * first, since foreign keys are on.
+ * Work's own migration ledger, ids independent of core's: a fork entry in the core manifest would
+ * collide with upstream's next one. Only ever append ids; a ledger naming another migration under
+ * one of them fails with `BadState`. For the scaffold's old 1-3, drop `fd_work_migrations`,
+ * `fd_work_project_preferences`, then `fd_work_bindings` by hand (foreign keys are on).
  */
 export const WORK_MIGRATIONS_TABLE = "fd_work_migrations";
 

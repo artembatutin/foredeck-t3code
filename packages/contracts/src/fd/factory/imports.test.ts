@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 /**
- * Core contract modules import fd entries: `environment.ts` imports Work's, `project.ts` imports
- * `environment.ts` and `orchestrationV2.ts` imports `project.ts`. Factory imports the Work entry,
- * so a Factory source importing any of those (or the root barrel, which re-exports them) can
- * close an ESM cycle that fails at module load. Every source under the feature, at any depth, is
- * parsed for imports, and the modules are loaded fresh in several orders; a cycle surfaces as a
- * temporal-dead-zone error.
+ * Core contract modules import fd entries (`environment.ts` imports Work's, and `project.ts` and
+ * `orchestrationV2.ts` follow it), so a Factory source importing any of them or the root barrel can
+ * close an ESM cycle that fails at load. Every source is parsed, and modules load fresh in several
+ * orders; a cycle surfaces as a temporal-dead-zone error.
  */
 
 // Loaded at run time with local types: importing Node or Vite statically would put Node's
@@ -321,6 +319,5 @@ describe("factory contracts native load", () => {
       expect(child.stderr).toBe("");
       expect(child.status).toBe(0);
     },
-    60_000,
   );
 });

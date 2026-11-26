@@ -1081,7 +1081,7 @@ export function PullRequestDetailPanel({
     if (mode === "worktree" && multiRepository) {
       toastManager.add({
         type: "error",
-        title: "Worktrees unavailable",
+        title: m(msg("Worktrees unavailable")),
         description: MULTIREPO_CHECKOUT_NOTICE,
       });
       return;

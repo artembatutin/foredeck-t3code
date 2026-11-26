@@ -28,6 +28,7 @@ import {
   useFocusEffect,
   useNavigation,
 } from "@react-navigation/native";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import { type ComponentType, useCallback, useState } from "react";
 import { Alert, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -83,7 +84,7 @@ type WorkItemSection = ComponentType<{
 }>;
 
 const SOURCE_NAMES: Record<WorkSourceKind, string> = {
-  markdown: "source",
+  markdown: msg("source", { $context: "generic name for where a work item is kept" }),
   github: "GitHub",
   jira: "Jira",
   sentry: "Sentry",
@@ -91,10 +92,10 @@ const SOURCE_NAMES: Record<WorkSourceKind, string> = {
 
 const PRIORITIES: ReadonlyArray<{ readonly value: WorkPriority | "none"; readonly label: string }> =
   [
-    { value: "high", label: "High" },
-    { value: "medium", label: "Medium" },
-    { value: "low", label: "Low" },
-    { value: "none", label: "No priority" },
+    { value: "high", label: msg("High", { $context: "work item priority" }) },
+    { value: "medium", label: msg("Medium", { $context: "work item priority" }) },
+    { value: "low", label: msg("Low", { $context: "work item priority" }) },
+    { value: "none", label: msg("No priority") },
   ];
 
 /** One Work item: its fields, its threads, its description and its comments. */
@@ -103,6 +104,7 @@ export function WorkItemScreen({
   itemSection,
 }: StaticScreenProps<WorkItemParams> & { readonly itemSection?: WorkItemSection | undefined }) {
   const navigation = useNavigation();
+  const gt = useGT();
   const environmentId = route.params.environmentId;
   const { ref, query, item } = useWorkItem(route.params);
   const requestRefresh = useAtomCommand(workCommands.refresh);
@@ -131,28 +133,28 @@ export function WorkItemScreen({
   if (ref === undefined || item === null) {
     return (
       <View className="flex-1 bg-screen">
-        <AppBar title="Work item" onBack={() => navigation.goBack()} />
+        <AppBar title={gt("Work item")} onBack={() => navigation.goBack()} />
         <ScreenContent surface="screen">
           <View className="flex-1 justify-center">
             {ref === undefined ? (
               <EmptyState
                 variant="plain"
-                title="Work item not found"
-                detail="This link does not name a Work item."
-                actionLabel="Open Work"
+                title={gt("Work item not found")}
+                detail={gt("This link does not name a Work item.")}
+                actionLabel={gt("Open Work")}
                 onAction={() => navigation.navigate("WorkList", {})}
               />
             ) : query.error === null ? (
               <AppActivityIndicator
                 colorClassName="accent-icon"
-                accessibilityLabel="Loading work item"
+                accessibilityLabel={gt("Loading work item")}
               />
             ) : (
               <EmptyState
                 variant="plain"
-                title="Couldn't load this item"
+                title={gt("Couldn't load this item")}
                 detail={query.error}
-                actionLabel="Try again"
+                actionLabel={gt("Try again")}
                 onAction={refreshQuery}
               />
             )}
@@ -199,6 +201,8 @@ function LoadedItem({
 }) {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const gt = useGT();
+  const m = useMessages();
   const openThread = useOpenWorkThread();
   const openDetail = useOpenWorkspaceDetail();
   const shells = useThreadShells();
@@ -240,7 +244,11 @@ function LoadedItem({
   const report = <A,>(outcome: WorkWriteOutcome<A>): WorkWriteOutcome<A> => {
     if (outcome._tag === "failed") setError(outcome.message);
     else if (outcome._tag === "stale") {
-      setError(`${item.key} changed since it was loaded. It has been reloaded; try again.`);
+      setError(
+        gt("{key} changed since it was loaded. It has been reloaded; try again.", {
+          key: item.key,
+        }),
+      );
       onReload();
     } else setError(null);
     return outcome;
@@ -251,6 +259,7 @@ function LoadedItem({
     const message = workUndoMessage(
       item.key,
       workWriteOutcome(await setStatus({ environmentId, input })),
+      m,
     );
     if (message !== null) setError(message);
   };
@@ -270,14 +279,14 @@ function LoadedItem({
     );
     if (outcome._tag === "candidates") {
       // An ambiguous Jira status answers with the transitions that reach it.
-      Alert.alert("Choose a transition", undefined, [
+      Alert.alert(gt("Choose a transition"), undefined, [
         ...outcome.candidates
           .filter((candidate) => !candidate.requiresFields)
           .map((candidate) => ({
             text: candidate.name,
             onPress: () => void changeStatus({ transitionId: candidate.id }, message),
           })),
-        { text: "Cancel", style: "cancel" as const },
+        { text: gt("Cancel"), style: "cancel" as const },
       ]);
       return;
     }
@@ -285,27 +294,38 @@ function LoadedItem({
     setNotice({
       message:
         message ??
-        `${item.key} is now ${outcome.value.nativeStatus?.name ?? STATUS_LABELS[outcome.value.status]}`,
+        gt("{key} is now {status}", {
+          key: item.key,
+          status: outcome.value.nativeStatus?.name ?? m(STATUS_LABELS[outcome.value.status]),
+        }),
       undo: workStatusUndo(before, outcome.value),
     });
   };
 
   const confirmStatus = (status: WorkNativeStatus) => {
     if (status !== "cancelled") return void changeStatus({ status });
-    Alert.alert(`Cancel ${item.key}?`, "It stays in the source as cancelled.", [
-      { text: "Keep item", style: "cancel" },
-      { text: "Cancel item", style: "destructive", onPress: () => void changeStatus({ status }) },
-    ]);
+    Alert.alert(
+      gt("Cancel {key}?", { key: item.key }),
+      gt("It stays in the source as cancelled."),
+      [
+        { text: gt("Keep item"), style: "cancel" },
+        {
+          text: gt("Cancel item"),
+          style: "destructive",
+          onPress: () => void changeStatus({ status }),
+        },
+      ],
+    );
   };
 
   const confirmUnlink = (link: WorkThreadLink, title: string) =>
     Alert.alert(
-      `Unlink “${title}”?`,
-      "The item and the thread both stay; only the link between them is removed.",
+      gt("Unlink “{title}”?", { title }),
+      gt("The item and the thread both stay; only the link between them is removed."),
       [
-        { text: "Keep link", style: "cancel" },
+        { text: gt("Keep link"), style: "cancel" },
         {
-          text: "Unlink",
+          text: gt("Unlink"),
           style: "destructive",
           onPress: async () =>
             void report(
@@ -345,7 +365,7 @@ function LoadedItem({
     openThread(environmentId, threadId);
   };
 
-  const statusLabel = item.nativeStatus?.name ?? STATUS_LABELS[item.status];
+  const statusLabel = item.nativeStatus?.name ?? m(STATUS_LABELS[item.status]);
   const statusActions =
     item.capabilities.transitions && item.transitions.length > 0
       ? item.transitions.map((transition) => ({
@@ -355,11 +375,11 @@ function LoadedItem({
         }))
       : item.capabilities.statuses.map((status) => ({
           id: statusActionId({ status }),
-          title: STATUS_LABELS[status],
+          title: m(STATUS_LABELS[status]),
           state: status === item.status ? ("on" as const) : ("off" as const),
         }));
-  const priorityLabel =
-    PRIORITIES.find((entry) => entry.value === (item.priority ?? "none"))?.label ?? "No priority";
+  const priority = PRIORITIES.find((entry) => entry.value === (item.priority ?? "none"));
+  const priorityLabel = priority ? m(priority.label) : gt("No priority");
   const url = item.url;
 
   const menuItems: ReadonlyArray<AppBarMenuItem> = [
@@ -367,17 +387,21 @@ function LoadedItem({
       ? [
           {
             id: "start",
-            title: "Start another thread",
+            title: gt("Start another thread"),
             onPress: () => navigation.navigate("WorkStart", params),
           },
         ]
       : []),
-    { id: "attach", title: "Attach to a new thread draft", onPress: () => void attachToDraft() },
+    {
+      id: "attach",
+      title: gt("Attach to a new thread draft"),
+      onPress: () => void attachToDraft(),
+    },
     ...(canLink
       ? [
           {
             id: "link",
-            title: "Link a thread",
+            title: gt("Link a thread"),
             onPress: () => navigation.navigate("WorkLinkThread", params),
           },
         ]
@@ -386,17 +410,19 @@ function LoadedItem({
       ? [
           {
             id: "comment",
-            title: "Add comment",
+            title: gt("Add comment"),
             onPress: () => navigation.navigate("WorkComment", params),
           },
         ]
       : []),
-    ...(can("title") ? [{ id: "title", title: "Edit title", onPress: () => edit("title") }] : []),
+    ...(can("title")
+      ? [{ id: "title", title: gt("Edit title"), onPress: () => edit("title") }]
+      : []),
     ...(url
       ? [
           {
             id: "open",
-            title: `Open in ${SOURCE_NAMES[item.kind]}`,
+            title: gt("Open in {source}", { source: m(SOURCE_NAMES[item.kind]) }),
             onPress: () => void tryOpenExternalUrl(url, "markdown-link"),
           },
         ]
@@ -410,7 +436,7 @@ function LoadedItem({
       <AppBar
         title={item.key}
         onBack={() => navigation.goBack()}
-        menus={[{ title: "Item actions", icon: "ellipsis.circle", items: menuItems }]}
+        menus={[{ title: gt("Item actions"), icon: "ellipsis.circle", items: menuItems }]}
       />
       <ScreenContent surface="screen">
         <ScrollView
@@ -437,7 +463,7 @@ function LoadedItem({
               />
               {item.blocked ? (
                 <StatusPill
-                  label="Blocked"
+                  label={gt("Blocked", { $context: "work item state" })}
                   size="compact"
                   pillClassName="bg-warning"
                   textClassName="text-warning-foreground"
@@ -445,13 +471,15 @@ function LoadedItem({
               ) : null}
               {item.updatedAt ? (
                 <Text className="text-xs text-foreground-tertiary">
-                  Updated {relativeTime(item.updatedAt)} ago
+                  {gt("Updated {time} ago", {
+                    time: relativeTime(item.updatedAt, undefined, m),
+                  })}
                 </Text>
               ) : null}
             </View>
             {item.sentry ? (
               <Text selectable className="text-xs text-foreground-muted">
-                {workSentryFactsText(item, { firstSeen: true })}
+                {workSentryFactsText(item, { firstSeen: true }, m)}
               </Text>
             ) : null}
           </View>
@@ -459,7 +487,7 @@ function LoadedItem({
           {item.invalid ? (
             <Notice
               icon="exclamationmark.triangle"
-              message={`This item is read-only: ${item.invalid.message}`}
+              message={gt("This item is read-only: {reason}", { reason: item.invalid.message })}
             />
           ) : null}
           {notice ? (
@@ -471,7 +499,7 @@ function LoadedItem({
                 <Button
                   size="compact"
                   tone="text"
-                  label="Undo"
+                  label={gt("Undo")}
                   onPress={() => void runUndo(notice.undo!)}
                 />
               ) : null}
@@ -484,7 +512,7 @@ function LoadedItem({
               fullWidth
               tone="primary"
               icon="text.bubble"
-              label="Continue thread"
+              label={gt("Continue thread")}
               onPress={() => openThread(environmentId, openLink.threadId)}
             />
           ) : canStart ? (
@@ -492,18 +520,18 @@ function LoadedItem({
               fullWidth
               tone="primary"
               icon="play"
-              label="Start thread"
+              label={gt("Start thread")}
               onPress={() => navigation.navigate("WorkStart", params)}
             />
           ) : null}
 
-          <ListSection title="Details">
+          <ListSection title={gt("Details")}>
             <Rows>
               {writable && statusActions.length > 0 ? (
                 <MenuRow
-                  label="Status"
+                  label={gt("Status", { $context: "work item field" })}
                   detail={statusLabel}
-                  accessibilityLabel="Change status"
+                  accessibilityLabel={gt("Change status")}
                   actions={statusActions}
                   onSelect={(event) => {
                     const choice = parseStatusActionId(event);
@@ -513,16 +541,19 @@ function LoadedItem({
                   }}
                 />
               ) : (
-                <ListRowLayout label="Status" detail={statusLabel} />
+                <ListRowLayout
+                  label={gt("Status", { $context: "work item field" })}
+                  detail={statusLabel}
+                />
               )}
               {can("priority") ? (
                 <MenuRow
-                  label="Priority"
+                  label={gt("Priority", { $context: "work item field" })}
                   detail={priorityLabel}
-                  accessibilityLabel="Change priority"
+                  accessibilityLabel={gt("Change priority")}
                   actions={PRIORITIES.map((entry) => ({
                     id: entry.value,
-                    title: entry.label,
+                    title: m(entry.label),
                     state:
                       entry.value === (item.priority ?? "none")
                         ? ("on" as const)
@@ -542,85 +573,105 @@ function LoadedItem({
                   }}
                 />
               ) : item.priority ? (
-                <ListRowLayout label="Priority" detail={priorityLabel} />
+                <ListRowLayout
+                  label={gt("Priority", { $context: "work item field" })}
+                  detail={priorityLabel}
+                />
               ) : null}
               {can("assignee") ? (
                 <ListRow
-                  label="Assignee"
-                  detail={item.assignee?.label ?? "Unassigned"}
+                  label={gt("Assignee")}
+                  detail={item.assignee?.label ?? gt("Unassigned")}
                   onPress={() => edit("assignee")}
                 />
               ) : item.assignee ? (
-                <ListRowLayout label="Assignee" detail={item.assignee.label} />
+                <ListRowLayout label={gt("Assignee")} detail={item.assignee.label} />
               ) : null}
               {can("labels") ? (
                 <ListRow
-                  label="Labels"
-                  description={item.labels.length === 0 ? "None" : item.labels.join(", ")}
+                  label={gt("Labels")}
+                  description={
+                    item.labels.length === 0
+                      ? gt("None", { $context: "no labels" })
+                      : item.labels.join(", ")
+                  }
                   onPress={() => edit("labels")}
                 />
               ) : item.labels.length > 0 ? (
-                <ListRowLayout label="Labels" description={item.labels.join(", ")} />
+                <ListRowLayout label={gt("Labels")} description={item.labels.join(", ")} />
               ) : null}
               {can("parent") ? (
                 <ListRow
-                  label="Parent"
-                  detail={item.parent ?? "None"}
+                  label={gt("Parent", { $context: "parent work item" })}
+                  detail={item.parent ?? gt("None", { $context: "no parent work item" })}
                   onPress={() => edit("parent")}
                 />
               ) : item.parent ? (
-                <ListRowLayout label="Parent" detail={item.parent} />
+                <ListRowLayout
+                  label={gt("Parent", { $context: "parent work item" })}
+                  detail={item.parent}
+                />
               ) : null}
               {can("blockedBy") ? (
                 <ListRow
-                  label="Blocked by"
-                  description={item.blockedBy.length === 0 ? "Nothing" : item.blockedBy.join(", ")}
+                  label={gt("Blocked by")}
+                  description={
+                    item.blockedBy.length === 0
+                      ? gt("Nothing", { $context: "no blocking work items" })
+                      : item.blockedBy.join(", ")
+                  }
                   onPress={() => edit("blockedBy")}
                 />
               ) : item.blockedBy.length > 0 ? (
-                <ListRowLayout label="Blocked by" description={item.blockedBy.join(", ")} />
+                <ListRowLayout label={gt("Blocked by")} description={item.blockedBy.join(", ")} />
               ) : null}
               {item.blocking.length > 0 ? (
-                <ListRowLayout label="Blocking" description={item.blocking.join(", ")} />
+                <ListRowLayout
+                  label={gt("Blocking", { $context: "work items this one blocks" })}
+                  description={item.blocking.join(", ")}
+                />
               ) : null}
             </Rows>
           </ListSection>
 
           {item.links.length > 0 ? (
-            <ListSection title="Linked threads">
+            <ListSection title={gt("Linked threads")}>
               <Rows>
                 {item.links.map((link) => {
                   const shell = shellById.get(link.threadId);
-                  const title = shell?.title ?? "Thread";
+                  const title =
+                    shell?.title ?? gt("Thread", { $context: "fallback title of a thread" });
                   const prompts = linkPrompts(link, item);
                   const changed = changedSinceLink(link, item);
                   const markDone =
                     writable && prompts.markDone && item.capabilities.statuses.includes("done");
                   const actions = [
-                    ...(changed ? [{ id: "update", title: "Send update to thread" }] : []),
+                    ...(changed ? [{ id: "update", title: gt("Send update to thread") }] : []),
                     ...(writable && prompts.backToTodo
-                      ? [{ id: "todo", title: `Move ${item.key} back to To do` }]
+                      ? [{ id: "todo", title: gt("Move {key} back to To do", { key: item.key }) }]
                       : []),
-                    ...(markDone ? [{ id: "done", title: `Mark ${item.key} done` }] : []),
+                    ...(markDone
+                      ? [{ id: "done", title: gt("Mark {key} done", { key: item.key }) }]
+                      : []),
                     ...(canLink
-                      ? [{ id: "unlink", title: "Unlink", attributes: { destructive: true } }]
+                      ? [{ id: "unlink", title: gt("Unlink"), attributes: { destructive: true } }]
                       : []),
                   ];
                   return (
                     <View key={link.threadId} className="flex-row items-center bg-grouped-card">
                       <RowPressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Open thread ${title}`}
+                        accessibilityLabel={gt("Open thread {title}", { title })}
                         className="min-w-0 flex-1"
                         onPress={() => openThread(environmentId, link.threadId)}
                       >
                         <ListRowLayout
                           label={title}
                           description={[
-                            RUN_STATE_LABELS[runStateOf(shell)],
-                            link.run ? `last run ${link.run.status}` : null,
-                            changed ? "item changed since it started" : null,
-                            markDone ? "ready to mark done" : null,
+                            m(RUN_STATE_LABELS[runStateOf(shell)]),
+                            link.run ? gt("last run {status}", { status: link.run.status }) : null,
+                            changed ? gt("item changed since it started") : null,
+                            markDone ? gt("ready to mark done") : null,
                           ]
                             .filter(Boolean)
                             .join(" · ")}
@@ -628,22 +679,28 @@ function LoadedItem({
                       </RowPressable>
                       {actions.length > 0 ? (
                         <Menu
-                          title={`Actions for ${title}`}
+                          title={gt("Actions for {title}", { title })}
                           actions={actions}
                           onPressAction={({ nativeEvent }) => {
                             if (nativeEvent.event === "update") void sendUpdate(link.threadId);
                             if (nativeEvent.event === "todo") {
-                              void changeStatus({ status: "todo" }, `${item.key} is back to To do`);
+                              void changeStatus(
+                                { status: "todo" },
+                                gt("{key} is back to To do", { key: item.key }),
+                              );
                             }
                             if (nativeEvent.event === "done") {
-                              void changeStatus({ status: "done" }, `${item.key} marked done`);
+                              void changeStatus(
+                                { status: "done" },
+                                gt("{key} marked done", { key: item.key }),
+                              );
                             }
                             if (nativeEvent.event === "unlink") confirmUnlink(link, title);
                           }}
                         >
                           <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={`Actions for ${title}`}
+                            accessibilityLabel={gt("Actions for {title}", { title })}
                             className="size-11 items-center justify-center active:opacity-60"
                           >
                             <SymbolView
@@ -666,27 +723,33 @@ function LoadedItem({
           ) : null}
 
           <ListSection
-            title="Description"
+            title={gt("Description")}
             trailing={
               bodyEditable ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Edit description"
+                  accessibilityLabel={gt("Edit description")}
                   hitSlop={14}
                   className="px-2 active:opacity-60"
                   onPress={() => edit("body")}
                 >
-                  <Text className="text-sm font-t3-medium text-link">Edit</Text>
+                  <Text className="text-sm font-t3-medium text-link">{gt("Edit")}</Text>
                 </Pressable>
               ) : undefined
             }
             {...(item.bodyFidelity === "lossy"
-              ? { footer: `Some content is only shown in ${SOURCE_NAMES[item.kind]}.` }
+              ? {
+                  footer: gt("Some content is only shown in {source}.", {
+                    source: m(SOURCE_NAMES[item.kind]),
+                  }),
+                }
               : {})}
           >
             <View className="px-4 py-3">
               {item.body.trim().length === 0 ? (
-                <Text className="text-sm text-foreground-muted">No description.</Text>
+                <Text className="text-sm text-foreground-muted">
+                  <T>No description.</T>
+                </Text>
               ) : (
                 <SelectableMarkdownText
                   markdown={item.body}
@@ -698,7 +761,7 @@ function LoadedItem({
           </ListSection>
 
           {item.children.length > 0 ? (
-            <ListSection title="Sub-items">
+            <ListSection title={gt("Sub-items")}>
               <Rows>
                 {item.children.map((child) => (
                   <ListRow
@@ -711,7 +774,7 @@ function LoadedItem({
                       />
                     }
                     label={child.title}
-                    description={`${child.key} · ${STATUS_LABELS[child.status]}`}
+                    description={`${child.key} · ${m(STATUS_LABELS[child.status])}`}
                     onPress={() =>
                       navigation.dispatch(
                         StackActions.push("WorkItem", { ...params, itemId: child.itemId }),
@@ -724,22 +787,24 @@ function LoadedItem({
           ) : null}
 
           <ListSection
-            title="Comments"
-            {...(item.commentsTruncated ? { footer: "Older comments are not shown." } : {})}
+            title={gt("Comments")}
+            {...(item.commentsTruncated ? { footer: gt("Older comments are not shown.") } : {})}
           >
             <Rows>
               {item.comments.length === 0 ? (
                 <View className="px-4 py-3">
-                  <Text className="text-sm text-foreground-muted">No comments yet.</Text>
+                  <Text className="text-sm text-foreground-muted">
+                    <T>No comments yet.</T>
+                  </Text>
                 </View>
               ) : null}
               {item.comments.map((comment) => (
                 <View key={comment.id} className="gap-1 px-4 py-3">
                   <Text className="text-xs font-t3-medium text-foreground-muted">
-                    {comment.author?.label ?? "Unknown"}
+                    {comment.author?.label ?? gt("Unknown", { $context: "unknown comment author" })}
                     <Text className="font-sans text-foreground-tertiary">
-                      {" "}
-                      · {relativeTime(comment.createdAt)} ago
+                      {" · "}
+                      {gt("{time} ago", { time: relativeTime(comment.createdAt, undefined, m) })}
                     </Text>
                   </Text>
                   <SelectableMarkdownText
@@ -752,7 +817,7 @@ function LoadedItem({
               {canComment ? (
                 <ListActionRow
                   icon="plus"
-                  label="Add comment"
+                  label={gt("Add comment")}
                   onPress={() => navigation.navigate("WorkComment", params)}
                 />
               ) : null}

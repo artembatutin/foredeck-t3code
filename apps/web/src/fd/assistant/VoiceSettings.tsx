@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { MicIcon, PlayIcon, SquareIcon } from "lucide-react";
 import { SettingsRow, SettingsSection } from "~/components/settings/settingsLayout";
@@ -14,6 +15,7 @@ import { selectLocalVoice } from "./speech";
 import { useLocalVoices, useVoicePreferences } from "./voicePreferences";
 
 export function VoiceSettings() {
+  const gt = useGT();
   const [preferences, setPreferences] = useVoicePreferences();
   const voices = useLocalVoices();
   const [previewing, setPreviewing] = useState(false);
@@ -26,6 +28,7 @@ export function VoiceSettings() {
     }
     setPreviewing(false);
   };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels a preview still speaking through speechSynthesis on unmount
   useEffect(
     () => () => {
       if (preview.current) {
@@ -44,7 +47,7 @@ export function VoiceSettings() {
     if (!voice) return;
     setError(null);
     const utterance = new SpeechSynthesisUtterance(
-      "The changes are ready. What would you like to explore next?",
+      gt("The changes are ready. What would you like to explore next?"),
     );
     utterance.voice = voice;
     preview.current = utterance;
@@ -59,26 +62,30 @@ export function VoiceSettings() {
       preview.current = null;
       setPreviewing(false);
       if (!["canceled", "interrupted"].includes(event.error))
-        setError("Voice preview could not play. Try another voice.");
+        setError(gt("Voice preview could not play. Try another voice."));
     });
     window.speechSynthesis.speak(utterance);
   };
   return (
-    <SettingsSection id="voice" title="Voice" icon={<MicIcon className="size-4" />}>
+    <SettingsSection
+      id="voice"
+      title={gt("Voice", { $context: "settings section" })}
+      icon={<MicIcon className="size-4" />}
+    >
       <SettingsRow
         id="voice-mode"
-        title="Mode"
+        title={gt("Mode", { $context: "voice input mode" })}
         description={
           preferences.mode === "dictation"
-            ? "Edit your transcript before sending."
-            : "Send after a pause and hear spoken replies."
+            ? gt("Edit your transcript before sending.")
+            : gt("Send after a pause and hear spoken replies.")
         }
         control={
           <div className="w-full sm:w-56">
             <Select
               items={[
-                { value: "dictation", label: "Dictation" },
-                { value: "conversation", label: "Conversation" },
+                { value: "dictation", label: gt("Dictation", { $context: "voice mode" }) },
+                { value: "conversation", label: gt("Conversation", { $context: "voice mode" }) },
               ]}
               value={preferences.mode}
               onValueChange={(mode) => {
@@ -87,12 +94,16 @@ export function VoiceSettings() {
                 setPreferences((current) => ({ ...current, mode }));
               }}
             >
-              <SelectTrigger size="sm" aria-label="Voice mode">
+              <SelectTrigger size="sm" aria-label={gt("Voice mode")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="dictation">Dictation</SelectItem>
-                <SelectItem value="conversation">Conversation</SelectItem>
+                <SelectItem value="dictation">
+                  <T context="voice mode">Dictation</T>
+                </SelectItem>
+                <SelectItem value="conversation">
+                  <T context="voice mode">Conversation</T>
+                </SelectItem>
               </SelectPopup>
             </Select>
           </div>
@@ -100,19 +111,19 @@ export function VoiceSettings() {
       />
       <SettingsRow
         id="voice-speaking-voice"
-        title="Speaking voice"
+        title={gt("Speaking voice")}
         description={
           error ??
           (voices.length
-            ? "Local voices on this device."
-            : "No suitable local voice is installed for your language.")
+            ? gt("Local voices on this device.")
+            : gt("No suitable local voice is installed for your language."))
         }
         control={
           <div className="flex items-center gap-2">
             <div className="w-48">
               <Select
                 items={[
-                  { value: "", label: "Recommended" },
+                  { value: "", label: gt("Recommended", { $context: "default voice option" }) },
                   ...voices.map((v) => ({ value: v.voiceURI, label: `${v.name} (${v.lang})` })),
                 ]}
                 value={
@@ -126,11 +137,13 @@ export function VoiceSettings() {
                   setPreferences((current) => ({ ...current, voiceURI }));
                 }}
               >
-                <SelectTrigger size="sm" aria-label="Speaking voice">
+                <SelectTrigger size="sm" aria-label={gt("Speaking voice")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="">Recommended</SelectItem>
+                  <SelectItem value="">
+                    <T context="default voice option">Recommended</T>
+                  </SelectItem>
                   {voices.map((v) => (
                     <SelectItem key={v.voiceURI} value={v.voiceURI}>
                       {v.name} ({v.lang})
@@ -146,7 +159,7 @@ export function VoiceSettings() {
                     type="button"
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={previewing ? "Stop voice preview" : "Preview voice"}
+                    aria-label={previewing ? gt("Stop voice preview") : gt("Preview voice")}
                     disabled={!voices.length}
                     onClick={play}
                   />
@@ -154,7 +167,7 @@ export function VoiceSettings() {
               >
                 {previewing ? <SquareIcon /> : <PlayIcon />}
               </TooltipTrigger>
-              <TooltipPopup>{previewing ? "Stop preview" : "Preview voice"}</TooltipPopup>
+              <TooltipPopup>{previewing ? gt("Stop preview") : gt("Preview voice")}</TooltipPopup>
             </Tooltip>
           </div>
         }

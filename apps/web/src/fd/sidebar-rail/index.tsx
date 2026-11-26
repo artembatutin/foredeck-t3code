@@ -2,6 +2,7 @@ import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environ
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
+import { msg, useGT, useMessages } from "gt-react";
 import { PenIcon, SettingsIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { memo } from "react";
@@ -20,16 +21,40 @@ import { useUiStateStore } from "~/uiStateStore";
 const STATUS_DOTS: Partial<
   Record<SidebarThreadStatus, { readonly label: string; readonly className: string }>
 > = {
-  preparing: { label: "Setting up", className: "bg-info-foreground" },
-  working: { label: "Working", className: "bg-info-foreground" },
-  waiting: { label: "Waiting", className: "bg-muted-foreground" },
-  approval: { label: "Needs approval", className: "bg-warning-foreground" },
-  input: { label: "Needs input", className: "bg-indigo-600 dark:bg-indigo-300" },
-  request: { label: "Request", className: "bg-guest-foreground" },
-  limited: { label: "Limited", className: "bg-warning-foreground" },
-  failed: { label: "Failed", className: "bg-error-foreground" },
+  preparing: {
+    label: msg("Setting up", { $context: "thread status" }),
+    className: "bg-info-foreground",
+  },
+  working: {
+    label: msg("Working", { $context: "thread status" }),
+    className: "bg-info-foreground",
+  },
+  waiting: {
+    label: msg("Waiting", { $context: "thread status" }),
+    className: "bg-muted-foreground",
+  },
+  approval: {
+    label: msg("Needs approval", { $context: "thread status" }),
+    className: "bg-warning-foreground",
+  },
+  input: {
+    label: msg("Needs input", { $context: "thread status" }),
+    className: "bg-indigo-600 dark:bg-indigo-300",
+  },
+  request: {
+    label: msg("Request", { $context: "thread status, a guest request is pending" }),
+    className: "bg-guest-foreground",
+  },
+  limited: {
+    label: msg("Limited", { $context: "thread status, a usage limit was reached" }),
+    className: "bg-warning-foreground",
+  },
+  failed: { label: msg("Failed", { $context: "thread status" }), className: "bg-error-foreground" },
 };
-const DONE_DOT = { label: "Done", className: "bg-success-foreground" };
+const DONE_DOT = {
+  label: msg("Done", { $context: "thread status" }),
+  className: "bg-success-foreground",
+};
 
 const railButtonClassName =
   "relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground outline-none transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
@@ -52,6 +77,8 @@ const RailThread = memo(function RailThread(props: {
   onActivate: (ref: ScopedThreadRef) => void;
 }) {
   const { thread } = props;
+  const gt = useGT();
+  const messages = useMessages();
   const localLastVisitedAt = useUiStateStore(
     (state) => state.threadLastVisitedAtById[props.threadKey],
   );
@@ -59,8 +86,10 @@ const RailThread = memo(function RailThread(props: {
   const status = resolveSidebarRowStatus({ ...thread, lastVisitedAt });
   const dot =
     STATUS_DOTS[status] ?? (hasUnseenCompletion({ ...thread, lastVisitedAt }) ? DONE_DOT : null);
-  const title = thread.title.trim() || "New thread";
-  const label = [title, props.projectName, dot?.label].filter(Boolean).join(", ");
+  const title = thread.title.trim() || gt("New thread");
+  const label = [title, props.projectName, dot ? messages(dot.label) : null]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <li className="list-none">
@@ -121,10 +150,11 @@ export const SidebarThreadRail = memo(function SidebarThreadRail(props: {
   onThreadActivate: (ref: ScopedThreadRef) => void;
 }) {
   const navigate = useNavigate();
+  const gt = useGT();
   return (
     <TooltipProvider delay={300}>
       <nav
-        aria-label="Threads"
+        aria-label={gt("Threads")}
         data-sidebar-rail=""
         className="flex min-h-0 flex-1 flex-col items-center"
       >
@@ -136,10 +166,10 @@ export const SidebarThreadRail = memo(function SidebarThreadRail(props: {
           )}
         />
         <div className="flex w-full shrink-0 justify-center pb-1">
-          <RailTooltip label="New thread">
+          <RailTooltip label={gt("New thread")}>
             <button
               type="button"
-              aria-label="New thread"
+              aria-label={gt("New thread")}
               onClick={props.onNewThread}
               className={railButtonClassName}
             >
@@ -165,10 +195,10 @@ export const SidebarThreadRail = memo(function SidebarThreadRail(props: {
           })}
         </ul>
         <div className="flex w-full shrink-0 justify-center border-t border-sidebar-border/60 py-2">
-          <RailTooltip label="Settings">
+          <RailTooltip label={gt("Settings")}>
             <button
               type="button"
-              aria-label="Settings"
+              aria-label={gt("Settings")}
               onClick={() => void navigate({ to: "/settings" })}
               className={railButtonClassName}
             >

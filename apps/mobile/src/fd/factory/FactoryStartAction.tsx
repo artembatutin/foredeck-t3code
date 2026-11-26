@@ -6,6 +6,7 @@ import {
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { useNavigation } from "@react-navigation/native";
+import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -37,6 +38,7 @@ export function FactoryStartAction({
   run,
 }: FactoryStartActionProps) {
   const navigation = useNavigation();
+  const gt = useGT();
   const target = { environmentId, projectId, itemRef: item.ref };
   const { destination } = useFactoryDeliverState(target);
   const start = useFactoryStart();
@@ -61,12 +63,14 @@ export function FactoryStartAction({
   return (
     <View className="gap-3">
       <ListSection
-        title="Or hand it to Factory"
-        footer="Factory writes, verifies and reviews the change on its own branch, then opens a pull request."
+        title={gt("Or hand it to Factory")}
+        footer={gt(
+          "Factory writes, verifies and reviews the change on its own branch, then opens a pull request.",
+        )}
       >
         <ListActionRow
           icon="hammer"
-          label="Deliver"
+          label={gt("Deliver", { $context: "verb, start a Factory delivery of this item" })}
           loading={pending === "single"}
           disabled={busy}
           onPress={() => void deliver("single")}
@@ -75,8 +79,8 @@ export function FactoryStartAction({
           <View className="border-t border-border-subtle">
             <ListActionRow
               icon="flowchart"
-              label="Deliver as parent"
-              description="Factory plans child items first."
+              label={gt("Deliver as parent")}
+              description={gt("Factory plans child items first.")}
               loading={pending === "parent"}
               disabled={busy}
               onPress={() => void deliver("parent")}
@@ -86,7 +90,7 @@ export function FactoryStartAction({
       </ListSection>
       {notConfigured ? (
         <Button
-          label="Open Factory settings"
+          label={gt("Open Factory settings")}
           icon="gearshape"
           onPress={() => navigation.navigate("FactorySettings", { environmentId, projectId })}
         />

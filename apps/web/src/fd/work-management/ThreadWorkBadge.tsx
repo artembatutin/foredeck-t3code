@@ -1,4 +1,5 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 import { ListChecksIcon } from "lucide-react";
 
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
@@ -12,6 +13,7 @@ export function ThreadWorkBadge({
   environmentId: EnvironmentId;
   threadId: ThreadId;
 }) {
+  const gt = useGT();
   const readable = useWorkReadable(environmentId);
   const links = useThreadWorkLinks(environmentId, threadId, readable);
   if (links.length === 0) return null;
@@ -22,7 +24,9 @@ export function ThreadWorkBadge({
         render={
           <span
             role="img"
-            aria-label={`Linked work: ${links.map((link) => link.snapshot.key).join(", ")}`}
+            aria-label={gt("Linked work: {keys}", {
+              keys: links.map((link) => link.snapshot.key).join(", "),
+            })}
             className="inline-flex shrink-0 items-center gap-0.5 text-muted-foreground text-xs"
           />
         }

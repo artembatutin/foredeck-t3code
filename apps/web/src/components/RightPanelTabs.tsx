@@ -1071,7 +1071,10 @@ function RightPanelTab(
           </TooltipPopup>
         </Tooltip>
       )}
-      <PanelTabCloseButton label={gt("Close {title}", { title })} onClick={() => onClose(surface)} />
+      <PanelTabCloseButton
+        label={gt("Close {title}", { title })}
+        onClick={() => onClose(surface)}
+      />
     </>
   );
   return (

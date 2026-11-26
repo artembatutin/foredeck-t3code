@@ -21,21 +21,17 @@ it.each([
   "FactorySettings.ts",
   "FactoryThreadEffects.ts",
   "FactoryWorker.ts",
-])(
-  "loads %s first in a fresh Node process",
-  (file) => {
-    const child = NodeChildProcess.spawnSync(
-      process.execPath,
-      [
-        "--input-type=module",
-        "--eval",
-        `await import(${JSON.stringify(new URL(`./${file}`, import.meta.url).href)});`,
-      ],
-      { encoding: "utf8" },
-    );
-    assert.equal(child.error, undefined);
-    assert.equal(child.stderr, "");
-    assert.equal(child.status, 0);
-  },
-  60_000,
-);
+])("loads %s first in a fresh Node process", (file) => {
+  const child = NodeChildProcess.spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "--eval",
+      `await import(${JSON.stringify(new URL(`./${file}`, import.meta.url).href)});`,
+    ],
+    { encoding: "utf8" },
+  );
+  assert.equal(child.error, undefined);
+  assert.equal(child.stderr, "");
+  assert.equal(child.status, 0);
+});

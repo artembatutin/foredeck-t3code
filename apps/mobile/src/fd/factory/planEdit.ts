@@ -15,6 +15,7 @@ import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { FactoryPlan } from "@t3tools/contracts/fd/factory";
 import * as Equal from "effect/Equal";
 
+import { m } from "../../i18n/messages";
 import { factoryCommandError } from "./itemSection";
 
 /**
@@ -119,5 +120,5 @@ export const refuseMobilePlanEdit = (
   result: Extract<AtomCommandResult<unknown, unknown>, { readonly _tag: "Failure" }>,
 ): MobilePlanEdit =>
   sameDestination(edit.draft, destination)
-    ? { ...edit, refusal: factoryPlanRefusal(result.cause, factoryCommandError(result)!) }
+    ? { ...edit, refusal: factoryPlanRefusal(result.cause, factoryCommandError(result)!, m) }
     : edit;

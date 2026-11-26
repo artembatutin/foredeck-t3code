@@ -48,7 +48,8 @@ import { withEndpoint } from "./testkit/mcpEndpoint.ts";
 
 // Real Git, verify commands and rebuilt servers on every path: a loaded machine only takes longer,
 // and nothing here waits on time, so the limit is just where a real hang fails.
-vi.setConfig({ testTimeout: 240_000 });
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- see above.
+vi.setConfig({ testTimeout: 300_000 });
 
 /**
  * A parent's whole handoff on the server's real stack: its plan waits for its owner holding nothing,
@@ -287,7 +288,6 @@ describe("a parent, from its plan to its merge", () => {
         stack(spy),
       );
     },
-    300_000,
   );
 
   it.live("the assistant has no path to approve a plan, and a rebuild changes none of that", () => {

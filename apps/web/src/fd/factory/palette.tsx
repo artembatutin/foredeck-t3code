@@ -1,7 +1,9 @@
+import { msg } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 
 import type { CommandPaletteActionItem } from "../../components/CommandPalette.logic";
 import { ITEM_ICON_CLASS } from "../../components/CommandPalette.logic";
+import { m, type MessageResolver } from "../../i18n/messages";
 import {
   type FactoryDeliverInput,
   type FactoryDeliverTarget,
@@ -16,17 +18,20 @@ export interface FactoryOpenItem extends FactoryDeliverTarget {
 }
 
 /** Open Factory, offered only while some environment advertises Factory. */
-export function factoryOpenPaletteAction(input: {
-  readonly supported: boolean;
-  readonly open: () => Promise<void>;
-}): ReadonlyArray<CommandPaletteActionItem> {
+export function factoryOpenPaletteAction(
+  input: {
+    readonly supported: boolean;
+    readonly open: () => Promise<void>;
+  },
+  resolve: MessageResolver = m,
+): ReadonlyArray<CommandPaletteActionItem> {
   if (!input.supported) return [];
   return [
     {
       kind: "action",
       value: "action:factory",
       searchTerms: ["factory", "deliveries", "pipeline", "needs you", "blocked", "waiting"],
-      title: "Open Factory",
+      title: resolve(msg("Open Factory")),
       icon: <FactoryIcon className={ITEM_ICON_CLASS} />,
       run: input.open,
     },
@@ -39,12 +44,15 @@ export function factoryOpenPaletteAction(input: {
  * environment also plans. Nothing elsewhere, since only the Work page's detail reports an open
  * item.
  */
-export function factoryPaletteActions(input: {
-  readonly openItem: FactoryOpenItem | null;
-  /** What the Deliver rule reads of the open item's environment and project. */
-  readonly destination: Omit<FactoryDeliverInput, "environmentId" | "itemRef">;
-  readonly deliver: (target: FactoryDeliverTarget, kind: FactoryDeliveryKind) => Promise<void>;
-}): ReadonlyArray<CommandPaletteActionItem> {
+export function factoryPaletteActions(
+  input: {
+    readonly openItem: FactoryOpenItem | null;
+    /** What the Deliver rule reads of the open item's environment and project. */
+    readonly destination: Omit<FactoryDeliverInput, "environmentId" | "itemRef">;
+    readonly deliver: (target: FactoryDeliverTarget, kind: FactoryDeliveryKind) => Promise<void>;
+  },
+  resolve: MessageResolver = m,
+): ReadonlyArray<CommandPaletteActionItem> {
   const { openItem } = input;
   if (openItem === null) return [];
   const { environmentId, projectId, itemRef, key } = openItem;
@@ -56,7 +64,7 @@ export function factoryPaletteActions(input: {
       kind: "action",
       value: "action:factory-deliver",
       searchTerms: ["deliver", "factory", "work", "item", "pipeline", key],
-      title: "Deliver work item",
+      title: resolve(msg("Deliver work item")),
       description: key,
       icon: <FactoryIcon className={ITEM_ICON_CLASS} />,
       run: () => input.deliver(target, "single"),
@@ -67,7 +75,7 @@ export function factoryPaletteActions(input: {
             kind: "action" as const,
             value: "action:factory-deliver-parent",
             searchTerms: ["deliver", "factory", "parent", "plan", "children", "work", "item", key],
-            title: "Deliver work item as parent",
+            title: resolve(msg("Deliver work item as parent")),
             description: key,
             icon: <FactoryIcon className={ITEM_ICON_CLASS} />,
             run: () => input.deliver(target, "parent"),

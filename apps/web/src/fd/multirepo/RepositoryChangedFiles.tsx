@@ -3,6 +3,7 @@ import {
   type ThreadCheckpointSummary,
 } from "@t3tools/client-runtime/state/thread-checkpoints";
 import type { EnvironmentId, RunId } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 import { useState } from "react";
 import { ChangedFilesCard } from "../../components/chat/ChangedFilesTree";
 import { Button } from "../../components/ui/button";
@@ -15,10 +16,11 @@ export function RepositoryChangedFiles(props: {
   resolvedTheme: "light" | "dark";
   onOpenTurnDiff: (runId: RunId, filePath?: string, repositoryId?: string) => void;
 }) {
+  const gt = useGT();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const onFileContextMenu = useFileContextMenuHandler(props.environmentId);
   return (
-    <div className="mt-4 space-y-3" aria-label="Changed files by repository">
+    <div className="mt-4 space-y-3" aria-label={gt("Changed files by repository")}>
       {props.summary.repositoryGroups?.map(({ repository, available, message, files }) => (
         <section key={repository.id}>
           <div className="flex items-center gap-2">

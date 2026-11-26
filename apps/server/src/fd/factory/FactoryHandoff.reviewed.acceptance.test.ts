@@ -40,11 +40,9 @@ import {
 import { offeredModels, selection, setSettings } from "./testkit/reviewed.ts";
 
 /**
- * One idea from the owner's discussion to a pull request waiting on them, on the server's real
- * stores and effect worker: a capture that starts nothing, the owner's review and start, the
- * author, server verify, an independent reviewer, a repair of its blocking finding, the
- * publication gate and the pull request, with a stop and two restarts on the way that launch
- * nothing twice.
+ * One idea from the owner's discussion to a pull request waiting on them, on real stores and the
+ * effect worker: capture, review and start, author, verify, an independent reviewer, a repair, the
+ * publication gate and the pull request, with a stop and two restarts that launch nothing twice.
  */
 
 const idea = "export";

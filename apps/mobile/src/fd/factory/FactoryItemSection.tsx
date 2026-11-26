@@ -14,6 +14,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 
@@ -84,6 +85,8 @@ const OUTCOME_CLASSES: Record<FactoryOutcomeTone, string> = {
 };
 
 function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps) {
+  const gt = useGT();
+  const messages = useMessages();
   const navigation = useNavigation();
   const openDetail = useOpenWorkspaceDetail();
   const projects = useProjects();
@@ -117,21 +120,26 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
   const [startFailure, setStartFailure] = useState<FactoryStartFailure | null>(null);
 
   const { deliveries, started } = destination;
-  const section = mobileFactoryItemSection({
-    environmentId,
-    itemRef: item.ref,
-    supported: destination.supported,
-    connectionState,
-    deliveries,
-    started,
-    permitted,
-    startPermitted: destination.startPermitted,
-    ...(item.status === undefined || item.nativeStatus === undefined || item.assignee === undefined
-      ? {}
-      : {
-          item: { status: item.status, nativeStatus: item.nativeStatus, assignee: item.assignee },
-        }),
-  });
+  const section = mobileFactoryItemSection(
+    {
+      environmentId,
+      itemRef: item.ref,
+      supported: destination.supported,
+      connectionState,
+      deliveries,
+      started,
+      permitted,
+      startPermitted: destination.startPermitted,
+      ...(item.status === undefined ||
+      item.nativeStatus === undefined ||
+      item.assignee === undefined
+        ? {}
+        : {
+            item: { status: item.status, nativeStatus: item.nativeStatus, assignee: item.assignee },
+          }),
+    },
+    messages,
+  );
   const view = section?.delivery ?? null;
   const gate = mobilePlanGate({
     environmentId,
@@ -152,22 +160,36 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
   if (section === null) {
     if (deliveriesQuery.error !== null) {
       return (
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name
         <View className="gap-2" accessibilityLabel="Factory">
-          <SectionTitle>Factory</SectionTitle>
-          <ErrorBanner message={`Couldn't read Factory deliveries: ${deliveriesQuery.error}`} />
-          <Button label="Try again" onPress={refreshDeliveries} />
+          <SectionTitle>
+            {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name */}
+            Factory
+          </SectionTitle>
+          <ErrorBanner
+            message={gt("Couldn't read Factory deliveries: {error}", {
+              error: deliveriesQuery.error,
+            })}
+          />
+          <Button label={gt("Try again")} onPress={refreshDeliveries} />
         </View>
       );
     }
     return deliveries === null ? (
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name
       <View className="gap-2" accessibilityLabel="Factory">
-        <SectionTitle>Factory</SectionTitle>
+        <SectionTitle>
+          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name */}
+          Factory
+        </SectionTitle>
         <View className="flex-row items-center gap-3 px-1 py-2">
           <AppActivityIndicator
             colorClassName="accent-icon"
-            accessibilityLabel="Loading Factory deliveries"
+            accessibilityLabel={gt("Loading Factory deliveries")}
           />
-          <Text className="text-sm text-foreground-muted">Loading deliveries…</Text>
+          <Text className="text-sm text-foreground-muted">
+            <T>Loading deliveries…</T>
+          </Text>
         </View>
       </View>
     ) : null;
@@ -198,18 +220,22 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
   // The alert says what cancelling ends for the delivery's family, and the press acts only while
   // the delivery is still of that family.
   const confirmCancel = (openedFor: MobileCancelConfirmation) => {
-    Alert.alert(`Cancel the delivery of ${item.key}?`, FACTORY_CANCEL_TEXT[openedFor.family], [
-      { text: "Keep it", style: "cancel" },
-      {
-        text: "Cancel delivery",
-        style: "destructive",
-        onPress: () => {
-          const cancelled = mobileCancelTarget(latestView.current, openedFor);
-          if (cancelled === null) return;
-          void run("cancel", () => cancel(control(cancelled)));
+    Alert.alert(
+      gt("Cancel the delivery of {item}?", { item: item.key }),
+      messages(FACTORY_CANCEL_TEXT[openedFor.family]),
+      [
+        { text: gt("Keep it"), style: "cancel" },
+        {
+          text: gt("Cancel delivery"),
+          style: "destructive",
+          onPress: () => {
+            const cancelled = mobileCancelTarget(latestView.current, openedFor);
+            if (cancelled === null) return;
+            void run("cancel", () => cancel(control(cancelled)));
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const openThread = (thread: FactoryThreadTarget) =>
@@ -222,6 +248,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
     section.deliver &&
     factoryParentDeliverable({ ...destination, environmentId, itemRef: item.ref });
   return (
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name
     <View className="gap-3" accessibilityLabel="Factory">
       <SectionTitle
         trailing={
@@ -243,10 +270,15 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
           )
         }
       >
+        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name */}
         Factory
       </SectionTitle>
       {deliveriesQuery.error !== null ? (
-        <ErrorBanner message={`Couldn't refresh Factory deliveries: ${deliveriesQuery.error}`} />
+        <ErrorBanner
+          message={gt("Couldn't refresh Factory deliveries: {error}", {
+            error: deliveriesQuery.error,
+          })}
+        />
       ) : null}
       {view !== null ? (
         <NextAction
@@ -265,14 +297,20 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
         <ListSection
           footer={
             view === null
-              ? "Factory plans, writes, verifies and reviews the change on its own branch, then opens a pull request for you."
-              : "The last delivery ended. A new one starts on a new branch."
+              ? gt(
+                  "Factory plans, writes, verifies and reviews the change on its own branch, then opens a pull request for you.",
+                )
+              : gt("The last delivery ended. A new one starts on a new branch.")
           }
         >
           <ListActionRow
             icon="hammer"
-            label={view === null ? "Deliver" : "Deliver again"}
-            description="Factory delivers this item on its own."
+            label={
+              view === null
+                ? gt("Deliver", { $context: "verb, start a Factory delivery of this item" })
+                : gt("Deliver again")
+            }
+            description={gt("Factory delivers this item on its own.")}
             loading={pending === "single"}
             disabled={pending !== null}
             onPress={() => void deliver("single")}
@@ -281,8 +319,8 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
             <View className="border-t border-border-subtle">
               <ListActionRow
                 icon="flowchart"
-                label="Deliver as parent"
-                description="Factory plans child items first."
+                label={gt("Deliver as parent")}
+                description={gt("Factory plans child items first.")}
                 loading={pending === "parent"}
                 disabled={pending !== null}
                 onPress={() => void deliver("parent")}
@@ -296,7 +334,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
           <ErrorBanner message={startFailure.message} />
           {startFailure.notConfigured ? (
             <Button
-              label="Open Factory settings"
+              label={gt("Open Factory settings")}
               icon="gearshape"
               onPress={() => navigation.navigate("FactorySettings", { environmentId, projectId })}
             />
@@ -306,14 +344,17 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       {error !== null ? <ErrorBanner message={error} /> : null}
       {view !== null &&
       (view.pendingActions.rows.length > 0 || view.pendingActions.note !== undefined) ? (
-        <ListSection title="Pending actions" footer={view.pendingActions.note}>
-          {mobilePendingActionRows({
-            environmentId,
-            view,
-            shownItem: item.ref,
-            projects,
-            threads,
-          }).map(
+        <ListSection title={gt("Pending actions")} footer={view.pendingActions.note}>
+          {mobilePendingActionRows(
+            {
+              environmentId,
+              view,
+              shownItem: item.ref,
+              projects,
+              threads,
+            },
+            messages,
+          ).map(
             (
               { key, label, reason, provenance, target: named, destination: to, projectId: owner },
               index,
@@ -383,6 +424,7 @@ function NextAction({
   readonly onCancel: () => void;
   readonly onReview: () => void;
 }) {
+  const gt = useGT();
   const { nextAction, controls } = view;
   const { forYou, pullRequestUrl } = nextAction;
   const detailClassName = forYou
@@ -396,22 +438,36 @@ function NextAction({
           {
             key: "review",
             icon: "magnifyingglass",
-            label: "Review changes",
+            label: gt("Review changes"),
             onPress: onReview,
           } as const,
         ]
       : []),
     ...(controls.resume && !resumeIsPrimary
-      ? [{ key: "resume", icon: "play", label: "Resume", onPress: onResume } as const]
+      ? [
+          {
+            key: "resume",
+            icon: "play",
+            label: gt("Resume", { $context: "verb, resume a delivery" }),
+            onPress: onResume,
+          } as const,
+        ]
       : []),
     ...(controls.stop
-      ? [{ key: "stop", icon: "pause", label: "Stop after this step", onPress: onStop } as const]
+      ? [
+          {
+            key: "stop",
+            icon: "pause",
+            label: gt("Stop after this step"),
+            onPress: onStop,
+          } as const,
+        ]
       : []),
   ];
   return (
     <View className="gap-3">
       <View
-        accessibilityLabel="What this delivery needs next"
+        accessibilityLabel={gt("What this delivery needs next")}
         className={
           forYou
             ? "gap-1 rounded-2xl bg-warning px-3.5 py-3"
@@ -431,11 +487,19 @@ function NextAction({
         {nextAction.evidence !== null ? (
           <>
             <Text selectable className={detailClassName}>
-              Verified commit: {nextAction.evidence.verifiedCommit}
+              <T>
+                Verified commit: <Var>{nextAction.evidence.verifiedCommit}</Var>
+              </T>
             </Text>
-            <Text className={detailClassName}>Verify: {nextAction.evidence.verify}</Text>
             <Text className={detailClassName}>
-              Independent review: {nextAction.evidence.review}
+              <T>
+                Verify: <Var>{nextAction.evidence.verify}</Var>
+              </T>
+            </Text>
+            <Text className={detailClassName}>
+              <T>
+                Independent review: <Var>{nextAction.evidence.review}</Var>
+              </T>
             </Text>
           </>
         ) : null}
@@ -451,14 +515,18 @@ function NextAction({
           fullWidth
           tone="primary"
           icon="arrow.up.right"
-          label="Open pull request"
+          label={gt("Open pull request")}
           onPress={() => void tryOpenExternalUrl(pullRequestUrl, "pull-request")}
         />
       ) : resumeIsPrimary ? (
         <Button
           fullWidth
           tone="primary"
-          label={pending === "resume" ? "Resuming…" : "Resume"}
+          label={
+            pending === "resume"
+              ? gt("Resuming…")
+              : gt("Resume", { $context: "verb, resume a delivery" })
+          }
           loading={pending === "resume"}
           disabled={pending !== null}
           onPress={onResume}
@@ -485,7 +553,7 @@ function NextAction({
               <ListActionRow
                 icon="xmark.circle.fill"
                 tone="danger"
-                label="Cancel delivery"
+                label={gt("Cancel delivery")}
                 loading={pending === "cancel"}
                 disabled={pending !== null}
                 onPress={onCancel}
@@ -527,10 +595,12 @@ function DeliveryDetails({
   readonly view: FactoryDeliveryView;
   readonly onOpenThread: (thread: FactoryThreadTarget) => void;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   return (
     <>
       {view.timeline.length > 0 ? (
-        <ListSection title="Timeline">
+        <ListSection title={gt("Timeline")}>
           {view.timeline.map(({ thread, ...row }, index) => {
             const body = (
               <View className="min-w-0 flex-1 gap-1">
@@ -539,7 +609,7 @@ function DeliveryDetails({
                   {row.round !== null ? (
                     <Text className="text-sm font-sans text-foreground-muted">
                       {" "}
-                      · Attempt {row.round}
+                      {gt("· Attempt {round}", { round: row.round })}
                     </Text>
                   ) : null}
                 </Text>
@@ -548,13 +618,17 @@ function DeliveryDetails({
                   {row.startedAt !== undefined ? (
                     <Text className="font-sans text-foreground-tertiary">
                       {" "}
-                      · started {relativeTime(row.startedAt)} ago
+                      {gt("· started {time} ago", {
+                        time: relativeTime(row.startedAt, undefined, messages),
+                      })}
                     </Text>
                   ) : null}
                 </Text>
                 {row.receipts.map((receipt) => (
                   <Text key={receipt.key} className="text-xs text-foreground">
-                    Verify: {receipt.text}
+                    <T>
+                      Verify: <Var>{receipt.text}</Var>
+                    </T>
                   </Text>
                 ))}
                 {row.reviews.map((review) => (
@@ -578,7 +652,18 @@ function DeliveryDetails({
                 {thread !== null ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Open the thread of ${row.stage}${row.round !== null ? `, attempt ${row.round}` : ""}, ${row.outcome}`}
+                    accessibilityLabel={
+                      row.round !== null
+                        ? gt("Open the thread of {stage}, attempt {round}, {outcome}", {
+                            stage: row.stage,
+                            round: row.round,
+                            outcome: row.outcome,
+                          })
+                        : gt("Open the thread of {stage}, {outcome}", {
+                            stage: row.stage,
+                            outcome: row.outcome,
+                          })
+                    }
                     className="active:bg-row-hover"
                     onPress={() => onOpenThread(thread)}
                   >
@@ -593,11 +678,13 @@ function DeliveryDetails({
         </ListSection>
       ) : null}
       {view.receipts.length > 0 || view.reviews.length > 0 ? (
-        <ListSection title="Receipts and reviews">
+        <ListSection title={gt("Receipts and reviews")}>
           <View className="gap-1 px-4 py-3">
             {view.receipts.map((receipt) => (
               <Text key={receipt.key} className="text-xs text-foreground">
-                Verify: {receipt.text}
+                <T>
+                  Verify: <Var>{receipt.text}</Var>
+                </T>
               </Text>
             ))}
             {view.reviews.map((review) => (
@@ -606,21 +693,27 @@ function DeliveryDetails({
           </View>
         </ListSection>
       ) : null}
-      <ListSection title="Item and delivery">
-        <View className="gap-1.5 px-4 py-3" accessibilityLabel="Item facts">
+      <ListSection title={gt("Item and delivery")}>
+        <View className="gap-1.5 px-4 py-3" accessibilityLabel={gt("Item facts")}>
           {view.facts.map((fact) => (
             <FactLine key={fact.key} label={fact.label} value={fact.value} />
           ))}
-          {view.branch === undefined ? null : <FactLine label="Branch" value={view.branch} mono />}
+          {view.branch === undefined ? null : (
+            <FactLine
+              label={gt("Branch", { $context: "git branch of a delivery" })}
+              value={view.branch}
+              mono
+            />
+          )}
         </View>
       </ListSection>
-      <ListSection title="Allowances" footer={view.counters.scope}>
+      <ListSection title={gt("Allowances")} footer={view.counters.scope}>
         <View className="gap-1.5 px-4 py-3">
           {view.counters.lines.map((line) => (
             <FactLine key={line.key} label={line.label} value={line.text} />
           ))}
           {view.counters.attempts !== undefined ? (
-            <FactLine label="Attempts run" value={`${view.counters.attempts}`} />
+            <FactLine label={gt("Attempts run")} value={`${view.counters.attempts}`} />
           ) : null}
         </View>
       </ListSection>
@@ -631,15 +724,20 @@ function DeliveryDetails({
 
 /** A review's line and what it raised. Reviewer text is shown as plain text, never as markup. */
 function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
+  const gt = useGT();
   return (
     <View className="gap-0.5">
-      <Text className="text-xs text-foreground">Review: {review.text}</Text>
+      <Text className="text-xs text-foreground">
+        <T>
+          Review: <Var>{review.text}</Var>
+        </T>
+      </Text>
       {review.notes.map((note) => (
         <View key={note.key} className="ps-3">
           <Text className="text-xs font-t3-medium text-foreground">
             {note.label}
-            {note.required ? " · Required" : ""}
-            {note.blocking ? " · Blocking" : ""}
+            {note.required ? ` · ${gt("Required", { $context: "review note severity" })}` : ""}
+            {note.blocking ? ` · ${gt("Blocking", { $context: "review note severity" })}` : ""}
             {note.location !== undefined ? ` ${note.location}` : ""}
           </Text>
           <Text selectable className="text-xs text-foreground">
@@ -666,18 +764,24 @@ function DeliveryRoles({
   readonly environmentId: EnvironmentId;
   readonly deliveryId: FactoryDeliveryId;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const [open, setOpen] = useState(false);
   const { data } = useEnvironmentQuery(
     factoryEnvironment.delivery({ environmentId, input: { deliveryId } }),
   );
-  const execution = data === null ? null : factoryExecutionView(data);
+  const execution = data === null ? null : factoryExecutionView(data, messages);
   if (execution === null) return null;
   return (
     <ListSection footer={open ? execution.note : undefined}>
       <ListActionRow
         icon={open ? "chevron.down" : "chevron.right"}
-        label="What each role runs on"
-        detail={open ? "Hide" : "Show"}
+        label={gt("What each role runs on")}
+        detail={
+          open
+            ? gt("Hide", { $context: "action, collapses a list" })
+            : gt("Show", { $context: "action, expands a list" })
+        }
         onPress={() => setOpen((shown) => !shown)}
       />
       {open
@@ -687,8 +791,10 @@ function DeliveryRoles({
                 label={`${role.label} (${role.binding})`}
                 description={[
                   role.reviewed ?? role.requested,
-                  role.reviewed !== undefined ? `Requested: ${role.requested}` : null,
-                  `Provider reported: ${role.acknowledged}`,
+                  role.reviewed !== undefined
+                    ? gt("Requested: {requested}", { requested: role.requested })
+                    : null,
+                  gt("Provider reported: {acknowledged}", { acknowledged: role.acknowledged }),
                 ]
                   .filter(Boolean)
                   .join("\n")}

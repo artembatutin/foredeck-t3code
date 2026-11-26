@@ -226,11 +226,10 @@ const refunded = (delivery: FactoryDeliveryState, effect: FactoryEffect): Factor
 };
 
 /**
- * A resumed delivery's fresh retry allowance (owner decision): repair rounds, fix-commit turns
- * and failure fingerprints start over, and its limits stay. A reviewed delivery's counts are what
- * its owner approved for the whole delivery, so a resume keeps them and only forgets fingerprints:
- * more rounds take a new review (see `reviewed.amended`). Receipts, reviews and approvals stay as
- * its history; none is taken for the commit the resume finds.
+ * A resumed delivery's fresh retry allowance (owner decision): repair rounds, fix-commit turns and
+ * fingerprints start over; limits stay. A reviewed delivery keeps the counts its owner approved and
+ * forgets only fingerprints: more rounds take a new review (`reviewed.amended`). Receipts, reviews
+ * and approvals stay; none is taken for the commit the resume finds.
  */
 const resumed = (delivery: FactoryDeliveryState): FactoryDeliveryState => ({
   ...delivery,
@@ -315,19 +314,10 @@ const holdsApprovedCommit = (
 };
 
 /**
- * Picks a stopped or blocked delivery up from its checkpoint, the stage it stopped before or the
- * one it blocked in, like Looper's `--finish`. A deleted thread the resume would send a turn to
- * blocks it again (the author, or the reviewer awaiting a fix-review reply's follow-up), and so
- * does a branch that cannot be repaired. A settled branch is verified again, never trusting
- * an earlier receipt, then reviewed; only a delivery resuming the PR stage on the very commit its
- * task was approved for opens its pull request at once. A branch with repairable problems gets one
- * fix-commit turn naming the checkpoint, and is settled after it as after any author turn.
- *
- * An author launch the delivery issued but never recorded is issued again under its own id (see
- * `unrecordedAuthorLaunch`), so it replays the thread and checkout it made, if any. When that
- * thread's run had already ended, the replay settles the branch at once, as a resume settles a
- * recorded author's, whatever way the run ended; a run still going is awaited like any other.
- * Only a delivery that issued no author launch launches one, as `start` does.
+ * Picks a stopped or blocked delivery up from its checkpoint, like Looper's `--finish`, trusting no
+ * earlier receipt. A deleted thread it would turn to, or an unrepairable branch, blocks it again; a
+ * repairable branch gets one fix-commit turn. An unrecorded author launch is reissued under its own
+ * id (`unrecordedAuthorLaunch`), replaying its thread and checkout.
  */
 const resume = (delivery: FactoryDeliveryState, check: FactoryResumeCheck): FactoryAdvance => {
   const lost = unrecordedAuthorLaunch(delivery);
@@ -379,15 +369,10 @@ const resume = (delivery: FactoryDeliveryState, check: FactoryResumeCheck): Fact
 };
 
 /**
- * Picks a parent that stopped or blocked while planning up again; it never begins the author
- * stage. Stopped where it would have entered the plan gate, it waits there again on the same plan,
- * issuing nothing, whether or not its planner's thread still exists. Otherwise a deleted planner
- * thread blocks it again. A planner launch the
- * delivery issued but never recorded is issued again under its own id, as an author's is (see
- * `resume`); when that run had already ended, the planner gets its retry turn once the launch is
- * recorded. A recorded planner gets one plan retry turn in a new plan round, naming the problems
- * of the submission it blocked on. Only a parent that issued no planner launch launches one, as
- * `start` does.
+ * Picks a parent that stopped or blocked while planning up again; it never begins the author stage.
+ * Stopped before the plan gate, it waits there again on the same plan; otherwise a deleted planner
+ * thread blocks it. An unrecorded planner launch is reissued as an author's is (see `resume`); a
+ * recorded planner gets one retry turn in a new plan round.
  */
 const resumePlanning = (
   delivery: FactoryDeliveryState,
@@ -443,11 +428,9 @@ const resumePlanning = (
 };
 
 /**
- * Goes on with a parent's per-child phase, one child at a time: it starts the first child that has
- * not reported its approval and waits for it, at the stage each child begins with, or begins
- * integrate once every one has, with a fresh verify of the whole branch: a child's receipt covers
- * the commits up to its own. A stopping parent is `stopped` where it would start the child or
- * begin integrate instead, with it as its checkpoint.
+ * Goes on with a parent's children one at a time: starts the first that has not reported approval
+ * and waits for it, or once all have, begins integrate with a fresh verify, since a child's receipt
+ * covers only commits up to its own. A stopping parent is `stopped` there instead.
  */
 const continueChildren = (delivery: FactoryDeliveryState): FactoryAdvance => {
   const child = nextChild(delivery);
@@ -483,10 +466,9 @@ const adoptWake = (delivery: FactoryDeliveryState, runId: RunId): FactoryAdvance
 
 /**
  * The delivery with its watch marked for release, when a Factory watch command may have started
- * one: once its PR stage watched the pull request, or while that stage's result is outstanding
- * or was lost. A cancelled delivery leaves no watch of its own to wake the thread its pull request
- * is linked to with new work (see `followedThread`); which watch is Factory's, and for a parent
- * whose PR stage result was lost which thread, the worker reads from the commands' own records.
+ * one: once its PR stage watched, or while that stage's result is outstanding or lost. A cancelled
+ * delivery leaves no watch to wake its pull request's thread; the worker reads which watch (and
+ * thread) is Factory's from the commands' records.
  */
 const releasingWatch = (delivery: FactoryDeliveryState): FactoryDeliveryState => {
   const { awaiting, block } = delivery;
@@ -549,12 +531,10 @@ const closeOutFailed = ({ block }: FactoryDeliveryState) =>
   block?.reason === "effect_failed" && block.effect.type === "close_out";
 
 /**
- * Picks up a parent whose plan its owner approved. It resumes no thread, so a deleted thread does
- * not hold it: its planner's work ended with the approval, and integrate launches a reviewer of
- * its own. Without its children it creates them again, keeping every child it recorded before.
- * With them it never creates one again: it starts the first child that has not reported its
- * approval, or once every one has integrates afresh, with a new verify and a new reviewer.
- * A parent whose pull request is linked to a thread resumes through `resumeFollowThrough`.
+ * Picks up a parent whose plan was approved. It resumes no thread, so a deleted one does not hold
+ * it. Without children it creates them again, keeping those it recorded; with them it starts the
+ * first unapproved child or integrates afresh. A parent with a linked pull request thread resumes
+ * through `resumeFollowThrough`.
  */
 const resumeApproved = (delivery: FactoryDeliveryState): FactoryAdvance =>
   delivery.children.length === 0
@@ -565,12 +545,10 @@ const resumeApproved = (delivery: FactoryDeliveryState): FactoryAdvance =>
     : continueChildren(resumed(delivery));
 
 /**
- * Picks up a parent that recorded the thread its pull request is linked to, as a single item's
- * resume picks up its author's work: its follow-through rounds' turns go to that thread, so the
- * thread's deletion blocks it again, and the branch as the resume read it is judged first (see
- * `resumeBranch`), with a fix-commit turn there when it is repairable. A settled branch integrates
- * afresh, with a new verify and a new reviewer, before the PR stage updates its pull request;
- * never on an earlier receipt, whatever checkpoint the parent stopped or blocked at.
+ * Picks up a parent that recorded its pull request's linked thread, as a single item's resume picks
+ * up its author: that thread's deletion blocks it, and the branch is judged first (`resumeBranch`).
+ * A settled branch integrates afresh, with a new verify and reviewer, before the PR stage updates
+ * the pull request, never on an earlier receipt.
  */
 const resumeFollowThrough = (
   delivery: FactoryDeliveryState,
@@ -761,86 +739,10 @@ const keepAdmissionWait = (next: FactoryAdvance): FactoryAdvance => {
 };
 
 /**
- * Folds one event into a delivery and returns the effects the worker must carry out. Pure: no
- * services, I/O or clock, and the input is never mutated, so a delivery's events replay to the
- * same state. An event that does not answer what the delivery awaits (a result for another
- * effect, a run of another thread or an earlier run, a submission for another round, a stage it
- * is not in, a delivery that does not run its stages) changes nothing.
- *
- * A parent first plans: a planner thread on a new worktree of the delivery branch submits its
- * plan while its run goes on, and one accepted plan per plan round is acted on once that run
- * completes. A run that completes without one has its last message's fenced plan read, and the
- * round's first invalid submission is answered once (by the tool's reply in the same turn, or a
- * retry turn on the planner thread); a second blocks. A plan with tasks leaves the parent waiting
- * at `approve_plan` for its owner, awaiting nothing; an empty plan blocks it with the note. At the
- * gate the owner can replace the plan's tasks with an edit judged beforehand, reject the plan,
- * which cancels the delivery, or replan: the planner thread gets the owner's note as a follow-up
- * turn in a new plan round, and the plan it then submits waits at the gate in place of the old.
- * Or the owner approves it: the plan is frozen, and the running parent creates its children, then
- * runs them one at a time: it starts the first child that has not reported its approval and waits
- * on that child alone, and starts the next only once that one reports its approval. A parent
- * stored before planner launches recorded where its branch started takes a child's approval only
- * after taking that child's start again, which establishes it. After the last child the parent
- * integrates: it verifies its whole branch afresh, then a new reviewer thread reviews the branch
- * from where it started by every task's criteria, under a single item's review rules (one
- * accepted review per round, acted on once its run completes, the fenced read, one corrected
- * retry). Integrate has no repair round: a failed verify or a blocking review blocks the parent.
- * A passing review enters `record`, which approves the branch's reviewed commit, and the approved
- * parent opens its one pull request as a single item does; its children open none.
- *
- * A single item runs from start to its pull request: the author thread, the branch settle
- * check with at most one fix-commit turn, the verify command, then a reviewer thread whose one
- * accepted review per round is acted on once its run completes. A failed verify or a blocking
- * review gets a repair turn on the author thread while the task has rounds of that kind left and
- * the failure is new; the repaired branch is settled and verified again, and a review round after
- * a fix-review continues the same reviewer thread. A passing review enters `record`, which
- * approves the reviewed commit. The approved delivery enters `pr` and opens its pull request,
- * then is `pr_open` with the pull request recorded, awaiting nothing. A child runs as a single
- * item does, with its own rounds and fingerprints, but ends approved at record: its parent's pull
- * request carries its work.
- *
- * Once its pull request is open, the delivery follows that pull request, as core's sync stores it
- * on the thread it is linked to. A merge of that very pull request enters `follow_through` and
- * issues the close-out (its Work items done, its worktree removed when clean); the delivery stays
- * `pr_open` until that reports and is `done` then. A close without merging cancels it. Either is
- * taken once, whatever a follow-through round is doing then: a later report of either changes
- * nothing. Factory never merges. A merged parent's approved children are done once it is.
- *
- * The PR stage also has the worker watch the pull request on the thread it is linked to: a single
- * item's author thread, or a parent's last child's author thread, which the parent records. A
- * wake core's watch queues there for failed checks, new comments or a conflict, committed after
- * that watch started, makes a `pr_open` delivery run again: it awaits the wake's run at
- * `follow_through`. One that comes while the delivery runs a stage or waits on its owner is its
- * own too, and waits: it is adopted before the branch is next judged after an author turn, or
- * once the pull request is open again. A completed run is settled, with at most one fix-commit
- * turn on that thread, then verified, reviewed and recorded like any author turn, under the
- * task's rounds, limits and fingerprints so far, and the PR stage then publishes the newly
- * approved commit to the same pull request; a run that ends any other way blocks. A parent's
- * round verifies its whole branch and has a fresh integrate reviewer judge it, with no repair
- * round, as its integrate does, and records its approval. Every wake of the pull request after
- * the first watch is the delivery's to cancel, taken once by its run; one that only reports
- * passing checks starts no round. One that ends the watch blocks the delivery where it would wait
- * on its pull request, since no feedback reaches it any more; only a resume watches it again,
- * since a PR stage starts no watch over an end it has not taken. A cancel has the watch a Factory
- * command started released, and still takes the wakes that watch sent, only so their runs are
- * stopped. A pull request published but not watched is recorded, and the delivery blocks.
- *
- * The owner can stop a running delivery after its step, or cancel any delivery that is not done
- * or cancelled. A stopping delivery still completes the work of its stage (the settle check and
- * its fix-commit turn, the fallback plan and review reads, plan and review submissions and their
- * retry, a parent's child creation) and blocks on a failure as a running one would; where it
- * would begin verify, a review round, a repair round, record, the PR stage, the plan gate, a
- * parent's next child or the stage after its children, it is `stopped` instead. A cancelled
- * delivery awaits nothing, so no later event moves it. Resume undoes a stop that has not yet taken
- * effect, and picks a stopped or blocked delivery up from its checkpoint (see `resume` and, for a
- * parent, `resumePlanning`, `resumeApproved` and `resumeFollowThrough`); a parent past its
- * children integrates again, from a fresh verify. A delivery blocked closing out its merge closes
- * out again.
- *
- * An effect the delivery awaits can wait for admission (see `FactoryAdmission`):
- * `admission.deferred` marks it, and `admission.granted` clears the mark before a redispatch runs
- * it. The mark names only the effect the delivery awaits, so it goes whenever the delivery awaits
- * anything else: another effect it issues, a block, a cancel.
+ * Folds one event into a delivery and returns the effects the worker must carry out. Pure (no
+ * services, I/O or clock; input never mutated), so a delivery's events replay to the same state. An
+ * event that does not answer what the delivery awaits changes nothing. The stage rules this encodes
+ * are in docs/internals/factory.md.
  */
 export const advance = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvance =>
   keepAdmissionWait(fold(delivery, event));

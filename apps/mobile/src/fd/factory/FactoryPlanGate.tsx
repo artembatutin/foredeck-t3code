@@ -21,6 +21,7 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { FactoryDelivery, FactoryTaskId } from "@t3tools/contracts/fd/factory";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 
@@ -67,6 +68,8 @@ export function FactoryPlanGate({
   readonly gate: FactoryPlanGateModel;
   readonly itemKey: string;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const updatePlan = useAtomCommand(factoryEnvironment.updatePlan);
   const approvePlan = useAtomCommand(factoryEnvironment.approvePlan);
   const rejectPlan = useAtomCommand(factoryEnvironment.rejectPlan);
@@ -128,27 +131,32 @@ export function FactoryPlanGate({
     };
     if (decision === "approve") {
       Alert.alert(
-        `Approve the plan of ${itemKey}?`,
-        `Factory creates ${count === 1 ? "a child item" : `${count} child items`} in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.`,
+        gt("Approve the plan of {item}?", { item: itemKey }),
+        gt(
+          "Factory creates {count, plural, =1 {a child item} other {{count} child items}} in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.",
+          { count },
+        ),
         [
-          { text: "Keep waiting", style: "cancel" },
-          { text: "Approve plan", onPress: press },
+          { text: gt("Keep waiting"), style: "cancel" },
+          { text: gt("Approve plan"), onPress: press },
         ],
       );
     } else {
       Alert.alert(
-        `Reject the plan of ${itemKey}?`,
-        "The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
+        gt("Reject the plan of {item}?", { item: itemKey }),
+        gt(
+          "The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
+        ),
         [
-          { text: "Keep waiting", style: "cancel" },
-          { text: "Reject plan", style: "destructive", onPress: press },
+          { text: gt("Keep waiting"), style: "cancel" },
+          { text: gt("Reject plan"), style: "destructive", onPress: press },
         ],
       );
     }
   };
 
   const writtenFor = destination.deliveryId;
-  const replanning = note === null ? null : mobileReplanRequest(gate, writtenFor, note);
+  const replanning = note === null ? null : mobileReplanRequest(gate, writtenFor, note, messages);
   const sendReplan = async () => {
     if (note === null) return;
     const request = mobileReplanRequest(latest.current?.gate ?? null, writtenFor, note);
@@ -162,15 +170,23 @@ export function FactoryPlanGate({
   const editable = offered.update && pending === null;
   const tasks = draft.tasks;
   return (
-    <View className="gap-2" accessibilityLabel="Plan">
+    <View
+      className="gap-2"
+      accessibilityLabel={gt("Plan", {
+        $context: "heading for a delivery's ordered list of tasks",
+      })}
+    >
       <SectionTitle
         trailing={
           <Text className="text-xs text-foreground-muted">
-            {tasks.length} {tasks.length === 1 ? "task" : "tasks"}, delivered in this order
+            {gt(
+              "{count, plural, one {{count} task, delivered in this order} other {{count} tasks, delivered in this order}}",
+              { count: tasks.length },
+            )}
           </Text>
         }
       >
-        Plan
+        {gt("Plan", { $context: "heading for a delivery's ordered list of tasks" })}
       </SectionTitle>
       {draft.base.note !== undefined ? (
         <Text selectable className="text-xs text-foreground-muted">
@@ -180,19 +196,21 @@ export function FactoryPlanGate({
       {state === "changed" ? (
         <View className="gap-2 rounded-2xl bg-warning px-3.5 py-3">
           <Text className="text-sm font-t3-medium text-warning-foreground">
-            The plan changed while you were editing it. Keep your edits over the new plan, or use
-            the new plan as it is.
+            <T>
+              The plan changed while you were editing it. Keep your edits over the new plan, or use
+              the new plan as it is.
+            </T>
           </Text>
           <View className="flex-row flex-wrap gap-2">
             <Button
               size="compact"
-              label="Keep my edits"
+              label={gt("Keep my edits")}
               disabled={pending !== null}
               onPress={() => edit(reapplyFactoryPlanEdits)}
             />
             <Button
               size="compact"
-              label="Use the new plan"
+              label={gt("Use the new plan")}
               disabled={pending !== null}
               onPress={() => edit(discardFactoryPlanEdits)}
             />
@@ -216,8 +234,8 @@ export function FactoryPlanGate({
       {offered.approve && !actions.approve ? (
         <Text className="px-1 text-xs text-foreground-muted">
           {state === "unedited"
-            ? "Approve once the saved plan has loaded."
-            : "Save or discard your edits to approve."}
+            ? gt("Approve once the saved plan has loaded.")
+            : gt("Save or discard your edits to approve.")}
         </Text>
       ) : null}
       {offered.update || offered.approve || actions.reject || actions.replan ? (
@@ -226,7 +244,7 @@ export function FactoryPlanGate({
             <Button
               fullWidth
               tone="primary"
-              label={pending === "approve" ? "Approving…" : "Approve plan"}
+              label={pending === "approve" ? gt("Approving…") : gt("Approve plan")}
               loading={pending === "approve"}
               disabled={pending !== null || !actions.approve}
               onPress={() => confirm("approve")}
@@ -236,7 +254,7 @@ export function FactoryPlanGate({
             <Button
               fullWidth
               tone="primary"
-              label={pending === "save" ? "Saving…" : "Save plan"}
+              label={pending === "save" ? gt("Saving…") : gt("Save plan")}
               loading={pending === "save"}
               disabled={pending !== null || save._tag !== "Save"}
               onPress={() => void submit()}
@@ -250,7 +268,7 @@ export function FactoryPlanGate({
                       <ListActionRow
                         key="discard"
                         icon="arrow.uturn.backward"
-                        label="Discard edits"
+                        label={gt("Discard edits")}
                         disabled={pending !== null}
                         onPress={() =>
                           edit((current) => factoryPlanDraft(destination, current.base))
@@ -263,7 +281,7 @@ export function FactoryPlanGate({
                       <ListActionRow
                         key="replan"
                         icon="arrow.clockwise"
-                        label="Ask the planner to replan"
+                        label={gt("Ask the planner to replan")}
                         disabled={pending !== null || note !== null}
                         onPress={() => setNote("")}
                       />,
@@ -275,7 +293,7 @@ export function FactoryPlanGate({
                         key="reject"
                         icon="xmark.circle.fill"
                         tone="danger"
-                        label="Reject plan"
+                        label={gt("Reject plan")}
                         loading={pending === "reject"}
                         disabled={pending !== null}
                         onPress={() => confirm("reject")}
@@ -295,14 +313,16 @@ export function FactoryPlanGate({
         </View>
       ) : (
         <Text className="px-1 text-xs text-foreground-muted">
-          Acting on the plan needs a live connection allowed to run agents.
+          <T>Acting on the plan needs a live connection allowed to run agents.</T>
         </Text>
       )}
       {note !== null && replanning !== null && actions.replan ? (
         <View className="gap-2">
-          <FieldLabel>What should the planner change?</FieldLabel>
+          <FieldLabel>
+            <T>What should the planner change?</T>
+          </FieldLabel>
           <AppTextInput
-            accessibilityLabel="What the planner should change"
+            accessibilityLabel={gt("What the planner should change")}
             className="min-h-24"
             autoFocus
             multiline
@@ -318,14 +338,14 @@ export function FactoryPlanGate({
             <Button
               size="compact"
               tone="primary"
-              label={pending === "replan" ? "Sending…" : "Send to planner"}
+              label={pending === "replan" ? gt("Sending…") : gt("Send to planner")}
               loading={pending === "replan"}
               disabled={pending !== null || replanning._tag !== "Send"}
               onPress={() => void sendReplan()}
             />
             <Button
               size="compact"
-              label="Cancel"
+              label={gt("Cancel")}
               disabled={pending !== null}
               onPress={() => setNote(null)}
             />
@@ -408,6 +428,7 @@ function PlanTask({
   readonly editable: boolean;
   readonly edit: EditDraft;
 }) {
+  const gt = useGT();
   const id = task.base.id;
   const number = position + 1;
   const criteria = task.acceptance.length;
@@ -423,9 +444,9 @@ function PlanTask({
     <View className="flex-row items-center gap-2">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Task ${number}, ${task.title}`}
+        accessibilityLabel={gt("Task {number}, {title}", { number, title: task.title })}
         accessibilityState={{ expanded: open }}
-        accessibilityHint={open ? "Hides the task's details" : "Shows the task's details"}
+        accessibilityHint={open ? gt("Hides the task's details") : gt("Shows the task's details")}
         className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2 active:opacity-70"
         onPress={() => setOpened(!open)}
       >
@@ -436,16 +457,19 @@ function PlanTask({
         />
         <View className="min-w-0 flex-1 gap-0.5">
           <Text className="text-base font-t3-medium text-foreground" numberOfLines={open ? 1 : 2}>
-            {number}. {task.title.trim().length === 0 ? "Untitled task" : task.title}
+            {number}. {task.title.trim().length === 0 ? gt("Untitled task") : task.title}
           </Text>
           <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-            {task.base.kind} · {id} · {criteria} {criteria === 1 ? "criterion" : "criteria"}
+            {task.base.kind} · {id} ·{" "}
+            {gt("{count, plural, one {{count} criterion} other {{count} criteria}}", {
+              count: criteria,
+            })}
           </Text>
         </View>
       </Pressable>
       {task.base.risk === "high" ? (
         <StatusPill
-          label="High risk"
+          label={gt("High risk")}
           size="compact"
           pillClassName="bg-warning"
           textClassName="text-warning-foreground"
@@ -453,11 +477,16 @@ function PlanTask({
       ) : null}
       {editable ? (
         <RowMenu
-          label={`Actions for task ${number}`}
+          label={gt("Actions for task {number}", { number })}
           actions={[
-            { id: "up", title: "Move up", disabled: position === 0 },
-            { id: "down", title: "Move down", disabled: position === count - 1 },
-            { id: "remove", title: "Remove task", disabled: count === 1, destructive: true },
+            { id: "up", title: gt("Move up"), disabled: position === 0 },
+            { id: "down", title: gt("Move down"), disabled: position === count - 1 },
+            {
+              id: "remove",
+              title: gt("Remove task"),
+              disabled: count === 1,
+              destructive: true,
+            },
           ]}
           onSelect={(action) =>
             edit((draft) =>
@@ -481,18 +510,20 @@ function PlanTask({
     <View className="gap-2 rounded-[24px] bg-grouped-card px-4 pt-2 pb-4 android:rounded-[28px]">
       {header}
       <FieldError message={refused} />
-      <FieldLabel>Title</FieldLabel>
+      <FieldLabel>{gt("Title", { $context: "label of a planned task's title field" })}</FieldLabel>
       <AppTextInput
-        accessibilityLabel={`Title of task ${number}`}
+        accessibilityLabel={gt("Title of task {number}", { number })}
         className={INPUT_CLASS}
         editable={editable}
         value={task.title}
         onChangeText={(title) => edit((draft) => editFactoryPlanTask(draft, id, { title }))}
       />
       <FieldError message={errors.title} />
-      <FieldLabel>Summary</FieldLabel>
+      <FieldLabel>
+        {gt("Summary", { $context: "label of a planned task's summary field" })}
+      </FieldLabel>
       <AppTextInput
-        accessibilityLabel={`Summary of task ${number}`}
+        accessibilityLabel={gt("Summary of task {number}", { number })}
         className={INPUT_CLASS}
         multiline
         textAlignVertical="top"
@@ -502,7 +533,7 @@ function PlanTask({
       />
       <FieldError message={errors.summary} />
       <Text className="pt-1 text-sm font-t3-medium text-foreground-muted">
-        Acceptance criteria and their tests
+        <T>Acceptance criteria and their tests</T>
       </Text>
       {task.acceptance.map((text, index) => {
         const criterion = index + 1;
@@ -512,14 +543,19 @@ function PlanTask({
           <View key={index} className="gap-1">
             <View className="flex-row items-center">
               <Text className="flex-1 px-1 text-xs font-t3-medium text-foreground">
-                Criterion {criterion}
+                <T>
+                  Criterion <Var>{criterion}</Var>
+                </T>
               </Text>
               {editable ? (
                 <RowMenu
-                  label={`Actions for criterion ${criterion} of task ${number}`}
+                  label={gt("Actions for criterion {criterion} of task {number}", {
+                    criterion,
+                    number,
+                  })}
                   actions={[
-                    { id: "test", title: "Add a test" },
-                    { id: "remove", title: "Remove criterion", destructive: true },
+                    { id: "test", title: gt("Add a test") },
+                    { id: "remove", title: gt("Remove criterion"), destructive: true },
                   ]}
                   onSelect={(action) =>
                     edit((draft) =>
@@ -532,7 +568,10 @@ function PlanTask({
               ) : null}
             </View>
             <AppTextInput
-              accessibilityLabel={`Criterion ${criterion} of task ${number}`}
+              accessibilityLabel={gt("Criterion {criterion} of task {number}", {
+                criterion,
+                number,
+              })}
               className={INPUT_CLASS}
               multiline
               textAlignVertical="top"
@@ -578,13 +617,15 @@ function PlanTask({
         <Button
           size="compact"
           icon="plus"
-          label="Add a criterion"
+          label={gt("Add a criterion")}
           onPress={() => edit((draft) => addFactoryPlanCriterion(draft, id))}
         />
       ) : null}
       {task.base.likelyPaths.length > 0 ? (
         <Text selectable className="text-xs text-foreground-muted">
-          Likely paths: {task.base.likelyPaths.join(", ")}
+          <T>
+            Likely paths: <Var>{task.base.likelyPaths.join(", ")}</Var>
+          </T>
         </Text>
       ) : null}
     </View>
@@ -607,20 +648,23 @@ function TestPlanEntry({
   readonly editable: boolean;
   readonly edit: EditDraft;
 }) {
+  const gt = useGT();
   const setPaths = (paths: ReadonlyArray<string>) =>
     edit((draft) => editFactoryTestPlanEntry(draft, taskId, index, { paths }));
   return (
     <View className="gap-1 ps-3">
       <View className="flex-row items-center">
         <View className="flex-1">
-          <FieldLabel>Test</FieldLabel>
+          <FieldLabel>{gt("Test", { $context: "noun, how a criterion is checked" })}</FieldLabel>
         </View>
         {editable ? (
           <RowMenu
-            label={`Actions for the test of criterion ${entry.criterion}`}
+            label={gt("Actions for the test of criterion {criterion}", {
+              criterion: entry.criterion,
+            })}
             actions={[
-              { id: "path", title: "Add an evidence path" },
-              { id: "remove", title: "Remove test", destructive: true },
+              { id: "path", title: gt("Add an evidence path") },
+              { id: "remove", title: gt("Remove test"), destructive: true },
             ]}
             onSelect={(action) =>
               action === "path"
@@ -631,9 +675,9 @@ function TestPlanEntry({
         ) : null}
       </View>
       <AppTextInput
-        accessibilityLabel={`Test for criterion ${entry.criterion}`}
+        accessibilityLabel={gt("Test for criterion {criterion}", { criterion: entry.criterion })}
         className={INPUT_CLASS}
-        placeholder="How the criterion is checked"
+        placeholder={gt("How the criterion is checked")}
         multiline
         textAlignVertical="top"
         editable={editable}
@@ -644,12 +688,16 @@ function TestPlanEntry({
       />
       <FieldError message={errors[`testPlan.${index}.check`]} />
       <FieldError message={errors[`testPlan.${index}.criterion`]} />
-      {entry.paths.length > 0 ? <FieldLabel>Evidence paths</FieldLabel> : null}
+      {entry.paths.length > 0 ? (
+        <FieldLabel>
+          <T>Evidence paths</T>
+        </FieldLabel>
+      ) : null}
       {entry.paths.map((path, at) => (
         // oxlint-disable-next-line react/no-array-index-key -- a path is its position
         <View key={at} className="flex-row items-center gap-2">
           <AppTextInput
-            accessibilityLabel={`Evidence path ${at + 1}`}
+            accessibilityLabel={gt("Evidence path {number}", { number: at + 1 })}
             className={`flex-1 ${INPUT_CLASS}`}
             autoCapitalize="none"
             autoCorrect={false}
@@ -661,7 +709,7 @@ function TestPlanEntry({
           />
           {editable ? (
             <IconButton
-              accessibilityLabel={`Remove evidence path ${at + 1}`}
+              accessibilityLabel={gt("Remove evidence path {number}", { number: at + 1 })}
               icon="xmark"
               onPress={() => setPaths(entry.paths.filter((_, which) => which !== at))}
             />

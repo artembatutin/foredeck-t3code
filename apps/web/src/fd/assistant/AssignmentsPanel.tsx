@@ -1,3 +1,4 @@
+import { T, Var, useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
@@ -75,8 +76,9 @@ const STAGE_VARIANTS = {
 
 /** A row's facts, each labelled as itself. */
 function ItemFacts({ facts }: { facts: ReadonlyArray<FactoryItemFact> }) {
+  const gt = useGT();
   return (
-    <dl className="grid grid-cols-[max-content_1fr] gap-x-2 text-xs" aria-label="Item facts">
+    <dl className="grid grid-cols-[max-content_1fr] gap-x-2 text-xs" aria-label={gt("Item facts")}>
       {facts.map((fact) => (
         <div key={fact.key} className="contents">
           <dt className="text-muted-foreground">{fact.label}</dt>
@@ -119,6 +121,8 @@ function PortfolioPopover({
 }
 
 export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
+  const gt = useGT();
+  const messages = useMessages();
   const read = useAtomCommand(readOverview, { reportFailure: false });
   const control = useAtomCommand(controlAssignment);
   const allowed = useAtomValue(controlAssignment.permissionAtom(threadRef.environmentId));
@@ -182,7 +186,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
   } | null>(null);
   // Cached shells can mount before their connection. A completed assistant turn is the
   // milestone after its idea/capture tools have finished; streaming text does not trigger reads.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the overview network read when the environment connects or an assistant run completes
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the server's overview when the connection, environment, thread or completed turn changes
   useEffect(() => {
     const previous = observed.current;
     observed.current = {
@@ -212,7 +216,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
   });
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Epochs are compared by value, so a re-render with the same numbers reads nothing.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounces a network re-read on a timer when the Factory or Work change streams move
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- schedules a settle timer that re-reads the overview after Factory or Work changes
   useEffect(() => {
     const previous = seenEpochs.current;
     const epochs = { factory: factoryEpoch, work: workEpoch };
@@ -240,6 +244,9 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
       ? (confirmingCancel.factory?.deliveryId ?? null)
       : null;
   const cancelFamily = useFactoryCancelFamily(threadRef.environmentId, cancelDeliveryId);
+  const cancelTitle = confirmingCancel
+    ? portfolioRowTitle(confirmingCancel, confirmingCancel.assignmentId)
+    : "";
   const runAction = async (item: Assignment, action: AssignmentAction) => {
     setBusy(item.assignmentId);
     await control({
@@ -276,29 +283,31 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
 
   return (
     <section
-      aria-label="Ideas and assignments"
+      aria-label={gt("Ideas and assignments")}
       className="flex flex-wrap items-center gap-1 px-3 pt-2"
     >
       {ideas.length > 0 ? (
-        <PortfolioPopover title="Ideas" count={ideas.length} icon={<LightbulbIcon />}>
+        <PortfolioPopover title={gt("Ideas")} count={ideas.length} icon={<LightbulbIcon />}>
           {(close) =>
             ideas.map((idea) => {
               const threadId = workerThread(ideaAssignment(idea, work));
-              const capture = ideaCaptureRow(idea, threadRef.environmentId);
-              const facts = ideaFacts(idea, ideaAssignment(idea, work));
-              const stage = ideaStage(idea, ideaAssignment(idea, work));
+              const capture = ideaCaptureRow(idea, threadRef.environmentId, messages);
+              const facts = ideaFacts(idea, ideaAssignment(idea, work), messages);
+              const stage = ideaStage(idea, ideaAssignment(idea, work), messages);
               const review = (
                 <Button
                   type="button"
                   size="xs"
                   variant="outline"
-                  aria-label={`Review and start: ${portfolioRowTitle(idea, idea.ideaId)}`}
+                  aria-label={gt("Review and start: {title}", {
+                    title: portfolioRowTitle(idea, idea.ideaId),
+                  })}
                   onClick={() => {
                     setReviewing({ projectId: idea.projectId, ideaId: idea.ideaId });
                     close();
                   }}
                 >
-                  Review
+                  <T context="verb, opens the review">Review</T>
                 </Button>
               );
               const label = (
@@ -311,7 +320,9 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                   </div>
                   {idea.priority !== null ? (
                     <Badge variant="outline" size="sm">
-                      Queue P{idea.priority}
+                      <T>
+                        Queue P<Var>{idea.priority}</Var>
+                      </T>
                     </Badge>
                   ) : null}
                   <Badge variant={STAGE_VARIANTS[stage.stage]} size="sm">
@@ -324,7 +335,9 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                   <button
                     type="button"
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-3 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    aria-label={`Open work for ${portfolioRowTitle(idea, idea.ideaId)}`}
+                    aria-label={gt("Open work for {title}", {
+                      title: portfolioRowTitle(idea, idea.ideaId),
+                    })}
                     onClick={() => openWorker(threadId, close)}
                   >
                     {label}
@@ -343,7 +356,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                     <p className="text-xs text-muted-foreground">{stage.detail}</p>
                     {idea.authorized ? (
                       <Badge variant="success" size="sm">
-                        Approved to start
+                        <T>Approved to start</T>
                       </Badge>
                     ) : null}
                     {idea.priorityReason ? (
@@ -359,7 +372,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                           variant="outline"
                           onClick={() => openWork(capture.work!, close)}
                         >
-                          Open in Work
+                          <T>Open in Work</T>
                         </Button>
                       ) : null}
                     </div>
@@ -371,16 +384,20 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
         </PortfolioPopover>
       ) : null}
       {work.length > 0 ? (
-        <PortfolioPopover title="Assignments" count={work.length} icon={<BriefcaseBusinessIcon />}>
+        <PortfolioPopover
+          title={gt("Assignments")}
+          count={work.length}
+          icon={<BriefcaseBusinessIcon />}
+        >
           {(close) =>
             work.map((item) => {
               const threadId = workerThread(item);
               const title = portfolioRowTitle(item, item.assignmentId);
               const actions = assignmentActions(item);
-              const row = factoryAssignmentRow(item, threadRef.environmentId);
+              const row = factoryAssignmentRow(item, threadRef.environmentId, messages);
               // A delivery's own state, which reads true whatever the chat said while it ran.
               const next = row?.nextAction ?? null;
-              const status = assignmentStatus(item, row);
+              const status = assignmentStatus(item, row, messages);
               const label = (
                 <>
                   <div className="min-w-0 flex-1">
@@ -404,7 +421,9 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                       ) : null}
                       <ItemFacts facts={row.facts} />
                       {row.reviewed ? (
-                        <p className="text-xs text-muted-foreground">Runs on what you reviewed.</p>
+                        <p className="text-xs text-muted-foreground">
+                          <T>Runs on what you reviewed.</T>
+                        </p>
                       ) : null}
                       <PendingActionsList
                         pending={row.pendingActions}
@@ -457,7 +476,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                             variant="outline"
                             onClick={() => openWork(row.work!, close)}
                           >
-                            Open in Work
+                            <T>Open in Work</T>
                           </Button>
                         ) : null}
                         {threadId ? (
@@ -467,7 +486,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                             variant="outline"
                             onClick={() => openWorker(threadId, close)}
                           >
-                            Open thread
+                            <T>Open thread</T>
                           </Button>
                         ) : null}
                         {row.pullRequestUrl ? (
@@ -478,7 +497,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                               <a href={row.pullRequestUrl} target="_blank" rel="noreferrer" />
                             }
                           >
-                            Pull request
+                            <T>Pull request</T>
                             <ArrowUpRightIcon />
                           </Button>
                         ) : null}
@@ -488,7 +507,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                     <button
                       type="button"
                       className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                      aria-label={`Open work: ${title}`}
+                      aria-label={gt("Open work: {title}", { title })}
                       onClick={() => openWorker(threadId, close)}
                     >
                       {label}
@@ -502,7 +521,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                       </summary>
                       <div className="space-y-2 px-2 pt-2 text-sm">
                         <p className="text-xs text-muted-foreground">
-                          Worker conversation unavailable.
+                          <T>Worker conversation unavailable.</T>
                         </p>
                         {item.notice ? <p>{item.notice}</p> : null}
                         {[...new Set(item.evidence)].map((e) => (
@@ -522,7 +541,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                               type="button"
                               size="icon-xs"
                               variant="ghost"
-                              aria-label={`Manage work: ${title}`}
+                              aria-label={gt("Manage work: {title}", { title })}
                             />
                           }
                         >
@@ -547,7 +566,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                                 return runAction(item, action);
                               }}
                             >
-                              {ACTION_LABELS[action]}
+                              {messages(ACTION_LABELS[action])}
                             </MenuItem>
                           ))}
                         </MenuPopup>
@@ -569,22 +588,22 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
         <AlertDialogPopup>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {cancelDeliveryId !== null ? "Cancel the delivery of " : "Cancel "}
-              {confirmingCancel
-                ? portfolioRowTitle(confirmingCancel, confirmingCancel.assignmentId)
-                : ""}
-              ?
+              {cancelDeliveryId !== null
+                ? gt("Cancel the delivery of {title}?", { title: cancelTitle })
+                : gt("Cancel {title}?", { title: cancelTitle })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {cancelDeliveryId !== null
                 ? cancelFamily === null
-                  ? "Checking what cancelling it ends…"
-                  : FACTORY_CANCEL_TEXT[cancelFamily]
-                : ASSIGNMENT_CANCEL_TEXT}
+                  ? gt("Checking what cancelling it ends…")
+                  : messages(FACTORY_CANCEL_TEXT[cancelFamily])
+                : messages(ASSIGNMENT_CANCEL_TEXT)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>Keep it</AlertDialogClose>
+            <AlertDialogClose render={<Button variant="outline" />}>
+              <T>Keep it</T>
+            </AlertDialogClose>
             <Button
               variant="destructive"
               disabled={
@@ -597,7 +616,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                 void runAction(item, "cancel");
               }}
             >
-              {cancelDeliveryId !== null ? "Cancel delivery" : "Cancel assignment"}
+              {cancelDeliveryId !== null ? <T>Cancel delivery</T> : <T>Cancel assignment</T>}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -615,11 +634,11 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
         <Popover>
           <PopoverTrigger render={<Button type="button" size="xs" variant="ghost" />}>
             <WifiOffIcon />
-            Status unavailable
+            <T>Status unavailable</T>
           </PopoverTrigger>
           <PopoverPopup width="sm" side="top">
             <p className="text-sm" role="status">
-              Reconnect to refresh work status. Saved assignments are unchanged.
+              <T>Reconnect to refresh work status. Saved assignments are unchanged.</T>
             </p>
           </PopoverPopup>
         </Popover>

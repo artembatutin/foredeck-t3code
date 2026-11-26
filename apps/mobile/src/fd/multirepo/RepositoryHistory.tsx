@@ -2,6 +2,7 @@ import { ScrollView, Pressable, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { repositoryHistoryGroups } from "@t3tools/client-runtime/fd/multirepo";
 import type { OrchestrationV2ThreadProjection, RunId } from "@t3tools/contracts";
+import { useGT, useMessages } from "gt-react-native";
 
 export function RepositoryHistory({
   projection,
@@ -14,13 +15,17 @@ export function RepositoryHistory({
   selectedId: string | undefined;
   onSelect: (repositoryId: string) => void;
 }) {
-  const history = repositoryHistoryGroups(projection, runId);
+  const gt = useGT();
+  const history = repositoryHistoryGroups(projection, runId, useMessages());
   if (history.groups.length < 2) return null;
   return (
     <View className="gap-2 border-b border-border px-4 py-3">
       <Text className="text-xs text-muted">
-        {runId === null ? "Conversation snapshots" : `Turn ${history.toTurnCount} snapshots`} ·
-        select a repository to read its diff
+        {runId === null
+          ? gt("Conversation snapshots · select a repository to read its diff")
+          : gt("Turn {turn} snapshots · select a repository to read its diff", {
+              turn: history.toTurnCount,
+            })}
       </Text>
       <ScrollView horizontal>
         <View className="flex-row gap-3" accessibilityRole="tablist">

@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from "react";
+import { createElement, isValidElement, type ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -42,6 +42,22 @@ const world = vi.hoisted(() => ({
   passthrough: ({ children }: { children?: ReactNode }) => children ?? null,
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const resolve = (text: string, values: Record<string, unknown> = {}) => {
+    const options = gt.decodeOptions(text);
+    const source = typeof options?.$_source === "string" ? options.$_source : text;
+    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
+  };
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    ...gt,
+    useGT: () => resolve,
+    useMessages: () => resolve,
+    T: passthrough,
+    Var: passthrough,
+  };
+});
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => world.navigate }));
 // Escape navigation is covered by its own hook; this file tests the list and filters.
 vi.mock("./useEscapeToGoBack", () => ({ useEscapeToGoBack: () => undefined }));
@@ -161,6 +177,8 @@ const open = async (raw: Record<string, unknown>) => {
   views.push(view);
   return view;
 };
+const labelOf = (children: unknown) =>
+  isValidElement<{ children?: unknown }>(children) ? children.props.children : children;
 const linkTo = (itemId: string, environmentId: EnvironmentId = envA) =>
   workItemLinkTarget({ environmentId, projectId, ref: refOf(itemId) }).search;
 const rows = (view: ReactTestRenderer) =>
@@ -413,7 +431,7 @@ describe("following a Work item link under a saved Ready filter", () => {
     world.detail.mockClear();
     const more = view.root
       .findAllByType("button")
-      .find((node) => node.props.children === "Load more items")!;
+      .find((node) => labelOf(node.props.children) === "Load more items")!;
     await act(async () => more.props.onClick());
 
     expect(lastListRead()?.pageCount).toBe(2);
@@ -561,7 +579,7 @@ describe("a Work item link's project", () => {
     const view = await open(linkTo("fd-aaaaaa", EnvironmentId.make("env-gone")));
     const leave = view.root
       .findAllByType("button")
-      .find((node) => node.props.children === "Open another project")!;
+      .find((node) => labelOf(node.props.children) === "Open another project")!;
     await act(async () => leave.props.onClick());
     expect(world.navigate).toHaveBeenCalledWith({ to: "/work", search: {}, replace: true });
   });
@@ -573,7 +591,7 @@ describe("a Work item link's project", () => {
     expect(
       view.root
         .findAllByType("button")
-        .filter((node) => node.props.children === "Open another project"),
+        .filter((node) => labelOf(node.props.children) === "Open another project"),
     ).toEqual([]);
   });
 });
@@ -681,7 +699,7 @@ describe("Work label and assignee filters", () => {
     expect(lastListRead()).toMatchObject({ assignee: "me", labels: ["auth", "urgent"] });
     const clear = view.root
       .findAllByType("button")
-      .find((node) => node.props.children === "Clear filters")!;
+      .find((node) => labelOf(node.props.children) === "Clear filters")!;
     await act(async () => clear.props.onClick());
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));
@@ -699,7 +717,7 @@ describe("Work label and assignee filters", () => {
     const view = await open({ project: "env-a:project-a", view: "all" });
     const more = view.root
       .findAllByType("button")
-      .find((node) => node.props.children === "Load more items")!;
+      .find((node) => labelOf(node.props.children) === "Load more items")!;
     await act(async () => more.props.onClick());
     expect(lastListRead()?.pageCount).toBe(2);
     const input = view.root.findByProps({ "aria-label": "Filter by labels" });
@@ -725,7 +743,7 @@ describe("Work label and assignee filters", () => {
     const view = await open({ project: "env-a:project-a" });
     const toggle = view.root
       .findAllByType("button")
-      .find((node) => node.props.children === "Assigned to me")!;
+      .find((node) => labelOf(node.props.children) === "Assigned to me")!;
     await act(async () => toggle.props.onClick());
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));

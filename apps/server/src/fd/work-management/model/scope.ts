@@ -29,11 +29,10 @@ const normalized = (text: string) =>
     .replace(/\n+$/, "");
 
 /**
- * A fingerprint of what the given text says: its title and its body without comments, with whether
- * it holds all of the body and all of its content. Two readings of an unedited item fingerprint
- * equally, however many comments were added in between or how the source spells line ends, so a
- * changed fingerprint means someone changed what the item asks for. A source takes this from the
- * whole body, before it cuts that for the wire.
+ * A fingerprint of the title and the body without comments, with whether it holds all of both.
+ * Readings of an unedited item match however many comments were added or line ends spelled, so a
+ * change means someone changed what the item asks. Sources take it from the whole body, before
+ * cutting it for the wire.
  */
 export const workItemContentFingerprint = (item: ScopedItem): string =>
   NodeCrypto.createHash("sha256")

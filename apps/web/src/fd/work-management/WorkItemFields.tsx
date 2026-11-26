@@ -13,6 +13,7 @@ import type {
   WorkItemPatch,
   WorkPriority,
 } from "@t3tools/contracts/fd/work-management";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -30,11 +31,17 @@ import { workEnvironment } from "./state";
 
 const PRIORITIES: ReadonlyArray<{ readonly value: WorkPriority | "none"; readonly label: string }> =
   [
-    { value: "high", label: "High" },
-    { value: "medium", label: "Medium" },
-    { value: "low", label: "Low" },
-    { value: "none", label: "No priority" },
+    { value: "high", label: msg("High", { $context: "work item priority" }) },
+    { value: "medium", label: msg("Medium", { $context: "work item priority" }) },
+    { value: "low", label: msg("Low", { $context: "work item priority" }) },
+    { value: "none", label: msg("No priority") },
   ];
+
+export const PRIORITY_SUMMARIES: Record<WorkPriority, string> = {
+  high: msg("high priority"),
+  medium: msg("medium priority"),
+  low: msg("low priority"),
+};
 
 type FieldPatch = Omit<WorkItemPatch, "ref">;
 
@@ -50,12 +57,16 @@ export function WorkItemFieldControls({
   can: (field: WorkItemField) => boolean;
   update: (patch: FieldPatch) => Promise<WorkWriteOutcome<unknown>>;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   return (
     <>
       {can("priority") ? (
         <Menu>
           <MenuTrigger render={<Button size="sm" variant="outline" />}>
-            {item.priority === null ? "No priority" : `${item.priority} priority`}
+            {item.priority === null
+              ? gt("No priority")
+              : messages(PRIORITY_SUMMARIES[item.priority])}
           </MenuTrigger>
           <MenuPopup align="start">
             <MenuRadioGroup
@@ -68,7 +79,7 @@ export function WorkItemFieldControls({
             >
               {PRIORITIES.map((entry) => (
                 <MenuRadioItem key={entry.value} value={entry.value}>
-                  {entry.label}
+                  {messages(entry.label)}
                 </MenuRadioItem>
               ))}
             </MenuRadioGroup>
@@ -91,9 +102,11 @@ function AssigneePicker({
   item: WorkItemDetail;
   update: (patch: FieldPatch) => Promise<WorkWriteOutcome<unknown>>;
 }) {
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounce timer for the people search
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(search.trim()), 250);
     return () => window.clearTimeout(timer);
@@ -116,13 +129,13 @@ function AssigneePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button size="sm" variant="outline" />}>
-        {item.assignee?.label ?? "Unassigned"}
+        {item.assignee?.label ?? gt("Unassigned")}
       </PopoverTrigger>
       <PopoverPopup width="sm" align="start" padding="compact">
         <div className="space-y-2">
           <Input
-            aria-label="Find a person"
-            placeholder={item.capabilities.people ? "Find a person" : "Assignee"}
+            aria-label={gt("Find a person")}
+            placeholder={item.capabilities.people ? gt("Find a person") : gt("Assignee")}
             value={search}
             size="sm"
             autoFocus
@@ -143,7 +156,10 @@ function AssigneePicker({
                 />
               ))
             ) : freeText.length > 0 ? (
-              <PersonRow label={`Assign to ${freeText}`} onSelect={() => choose(freeText)} />
+              <PersonRow
+                label={gt("Assign to {person}", { person: freeText })}
+                onSelect={() => choose(freeText)}
+              />
             ) : null}
             {item.capabilities.people && people.error ? (
               <p className="px-2 text-destructive text-xs">{people.error}</p>
@@ -151,7 +167,7 @@ function AssigneePicker({
           </div>
           {item.assignee !== null ? (
             <Button size="sm" variant="outline" onClick={() => choose(null)}>
-              Unassign
+              <T>Unassign</T>
             </Button>
           ) : null}
         </div>
@@ -186,10 +202,14 @@ export function WorkRelationshipEditor({
   field: WorkRelationshipField;
   update: (patch: FieldPatch) => Promise<WorkWriteOutcome<unknown>>;
 }) {
+  const gt = useGT();
   const [draft, setDraft] = useState<WorkRelationshipDraft | null>(null);
   const [invalid, setInvalid] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
-  const label = field === "parent" ? "Parent" : "Blocked by";
+  const label =
+    field === "parent"
+      ? gt("Parent", { $context: "parent work item field" })
+      : gt("Blocked by", { $context: "work items blocking this one" });
   const current = workRelationshipText(item, field);
   const save = async () => {
     if (draft === null || conflict) return;
@@ -210,7 +230,9 @@ export function WorkRelationshipEditor({
       <div className="flex min-w-0 items-center gap-2">
         <span className="w-20 shrink-0 text-muted-foreground text-xs">{label}</span>
         {current.length === 0 ? (
-          <span className="text-muted-foreground text-xs">None</span>
+          <span className="text-muted-foreground text-xs">
+            <T context="no related work items">None</T>
+          </span>
         ) : (
           <span className="min-w-0 break-words font-mono text-xs">{current}</span>
         )}
@@ -219,7 +241,7 @@ export function WorkRelationshipEditor({
           variant="ghost-muted"
           onClick={() => setDraft(beginWorkRelationshipDraft(item, field))}
         >
-          Edit
+          <T context="verb">Edit</T>
         </Button>
       </div>
     );
@@ -230,7 +252,7 @@ export function WorkRelationshipEditor({
       <div className="flex items-center gap-2">
         <Input
           aria-label={label}
-          placeholder={field === "parent" ? "Item id" : "Item ids, comma-separated"}
+          placeholder={field === "parent" ? gt("Item id") : gt("Item ids, comma-separated")}
           value={draft.value}
           size="sm"
           autoFocus
@@ -241,18 +263,25 @@ export function WorkRelationshipEditor({
           }}
         />
         <Button size="xs" disabled={conflict} onClick={() => void save()}>
-          Save
+          <T context="verb">Save</T>
         </Button>
         <Button size="xs" variant="ghost" onClick={close}>
-          Cancel
+          <T>Cancel</T>
         </Button>
       </div>
       {invalid ? <p className="text-destructive text-xs">{invalid}</p> : null}
       {conflict ? (
         <div className="space-y-1 text-xs" role="alert">
           <p>
-            {item.key} changed while you were editing.{" "}
-            {newer ? `Now: ${current.length === 0 ? "none" : current}` : "Loading it..."}
+            {newer
+              ? gt("{key} changed while you were editing. Now: {current}", {
+                  key: item.key,
+                  current:
+                    current.length === 0
+                      ? gt("none", { $context: "no related work items" })
+                      : current,
+                })
+              : gt("{key} changed while you were editing. Loading it...", { key: item.key })}
           </p>
           <div className="flex gap-2">
             <Button
@@ -264,10 +293,10 @@ export function WorkRelationshipEditor({
                 setConflict(false);
               }}
             >
-              Reapply my edit
+              <T>Reapply my edit</T>
             </Button>
             <Button size="xs" variant="ghost" onClick={close}>
-              Discard my edit
+              <T>Discard my edit</T>
             </Button>
           </div>
         </div>

@@ -38,12 +38,10 @@ const refNamed = (git: GitVcsDriver.GitVcsDriver["Service"], cwd: string, name: 
         );
 
 /**
- * The branch for a new delivery of an item: the first of `base`, `base-2`, `base-3`, … that no
- * earlier delivery of the item recorded (`taken`) and no ref in the repository at `cwd` carries.
- * A new delivery starts over and never takes a branch over: an earlier delivery keeps its branch,
- * worktree and commits, and so does a branch a thread started from the item outside Factory.
- * A repository Git cannot read hides nothing from the launch, which reports it, as it reports a
- * base the worktree cannot start from.
+ * The first of `base`, `base-2`, … that no earlier delivery of the item recorded (`taken`) and no
+ * ref at `cwd` carries. A new delivery never takes over a branch, so earlier deliveries and threads
+ * started outside Factory keep theirs. An unreadable repository hides nothing; the launch reports
+ * it.
  */
 export const freshBranchName = Effect.fn("FactoryFreshBranch.name")(function* (input: {
   readonly cwd: string;

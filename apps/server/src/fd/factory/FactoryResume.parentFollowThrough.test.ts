@@ -18,11 +18,9 @@ import {
 import { openParent } from "./testkit/followThrough.ts";
 
 /**
- * A parent's resume once its pull request is linked to its last child's author thread, on the
- * server's real stack: the resume reads the parent's branch as it reads an author's, so a
- * follow-through round's commits are settled before the branch is verified and integrated again.
- * Each test stores the parent its PR stage left, blocked on a follow-through round's run there
- * that failed, and resumes from there.
+ * A parent's resume once its pull request is linked to its last child's author thread: the resume
+ * reads the branch as it reads an author's, so a follow-through round's commits are settled before
+ * verify and integrate. Each test stores the parent blocked on a failed follow-through run.
  */
 
 const service = Factory.FactoryService.FactoryService;

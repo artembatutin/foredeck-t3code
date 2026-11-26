@@ -48,13 +48,10 @@ const KEY_END = "[ \\t]*:";
 const CREDIT_KEY = `\\b(?:co-authored|signed-off|reviewed|acked|tested|helped|suggested|reported)-by${KEY_END}`;
 
 /**
- * A name that is also an everyday programming word counts only where it can only mean the
- * product: its product forms, its domains (which its commit emails use), something said to be made
- * with it, and the capitalized name after a word of tool use ("drafted using Cursor"), or a credit
- * line naming it as the party credited (see `creditsCursor`). A database, text or pagination cursor
- * is not the Cursor editor, and neither is "Cursor-based pagination" or a "built-in cursor". Hyphens
- * count as spaces in the forms a branch's slug can hold, since a slug has nothing else to separate
- * words with.
+ * "Cursor" is also a programming word, so it counts only where it can only mean the product: its
+ * product forms and domains, "made with", the capitalized name after a word of tool use ("drafted
+ * using Cursor"), or a credit naming it (see `creditsCursor`), never a database or pagination
+ * cursor. Hyphens count as spaces, since a branch slug has nothing else to separate words.
  */
 const PRODUCT_FORM = "\\bcursor[ -](agent|ai|ide|cli|editor|adapter|provider)s?\\b|\\banysphere\\b";
 const MADE_WITH =
@@ -98,11 +95,10 @@ const PARTY_SEPARATOR = "[,;&+/]|\\b(?:and|plus)\\b";
 const BARE_ADDRESS = "(?<![^\\s,;:>])[^\\s<>@,;]+@[\\w.-]*";
 
 /**
- * One party of a credit: any word that only joins it to the last, then a bare address, or its name
- * and an address, which ends at whitespace when it is never closed so that nothing after it goes
- * unread. A name ends where a bare address starts. Read in turn, not split on a separator with a look
- * ahead for the address it may be in: a look ahead at each of a long line's separators is quadratic,
- * and this runs on whatever a commit message holds.
+ * One party of a credit: joining words, then a bare address, or a name and an address that ends at
+ * whitespace when never closed so nothing after it goes unread. Read in turn rather than split on
+ * separators with a look ahead for an address, which is quadratic on a long line, and this runs on
+ * whatever a commit message holds.
  */
 const PARTY = new RegExp(
   `\\s*(?:(?:the|also)\\s+)*(?:(${BARE_ADDRESS})|((?:(?!${PARTY_SEPARATOR}|${BARE_ADDRESS})[^<>])*)(?:<([^>\\s]*))?>?)(?:${PARTY_SEPARATOR})?`,

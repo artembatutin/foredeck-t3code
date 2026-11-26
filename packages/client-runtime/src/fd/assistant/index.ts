@@ -2,7 +2,6 @@ export { createAssistantCommands } from "./commands.ts";
 export {
   ASSIGNMENT_ACTION_LABELS,
   ASSIGNMENT_CANCEL_TEXT,
-  ASSIGNMENT_STATE_LABELS,
   type AssignmentTone,
   assignmentStatus,
   OVERVIEW_CHANGE_SETTLE_MS,

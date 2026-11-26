@@ -1,3 +1,4 @@
+import { useGT } from "gt-react-native";
 import { Platform } from "react-native";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
@@ -16,23 +17,31 @@ export function useForedeckHeaderMenu(): AppBarMenu | null {
   const assistant = useAssistantHeaderAction();
   const work = useWorkHeaderAction();
   const factory = useFactoryHeaderAction();
+  const gt = useGT();
   const items: AppBarMenuItem[] = [];
   if (assistant)
     items.push({
       id: "assistant",
-      title: "Assistant",
+      title: gt("Assistant"),
       ...menuIcon("bubble.left.and.bubble.right"),
       onPress: assistant.onPress,
     });
   if (work)
-    items.push({ id: "work", title: "Work", ...menuIcon("checklist"), onPress: work.onPress });
+    items.push({
+      id: "work",
+      title: gt("Work", { $context: "work items screen title" }),
+      ...menuIcon("checklist"),
+      onPress: work.onPress,
+    });
   if (factory)
     items.push({
       id: "factory",
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name
       title: "Factory",
       ...menuIcon("hammer"),
       onPress: factory.onPress,
     });
   if (items.length === 0) return null;
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- Foredeck is a product name
   return { title: "Foredeck", icon: "square.grid.2x2", items };
 }

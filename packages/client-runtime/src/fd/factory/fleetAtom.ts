@@ -2,6 +2,8 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type { FactoryDelivery } from "@t3tools/contracts/fd/factory";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 import type { EnvironmentConnectionPhase } from "../../connection/presentation.ts";
 import type { FactoryFleetEnvironment } from "./fleet.ts";
@@ -38,9 +40,9 @@ export interface FactoryFleetState {
 }
 
 /**
- * The fleet across the environments that serve Factory. Deliveries are read only while an
- * environment is connected: a read made while it reconnects waits forever on stale rows, so it is
- * listed as not connected instead. Refreshing the fleet refetches the deliveries it last read.
+ * The fleet across the environments that serve Factory. Deliveries are read only while connected:
+ * a read made while reconnecting waits forever on stale rows. A disconnected Factory environment is
+ * listed as such and read again once it reconnects; refreshing refetches the last reads.
  */
 export const createFactoryFleetAtom = (sources: FactoryFleetSources) => {
   let read: ReadonlyArray<EnvironmentId> = [];
@@ -96,19 +98,25 @@ export interface FactoryFleetNotices {
 export function factoryFleetNotices(
   fleet: Pick<FactoryFleetState, "environments" | "failed" | "disconnected">,
   labels: ReadonlyMap<EnvironmentId, string>,
+  resolve: MFunctionType = mFallback,
 ): FactoryFleetNotices {
   const names = (environmentIds: ReadonlyArray<EnvironmentId>) =>
     environmentIds.map((environmentId) => labels.get(environmentId) ?? environmentId).join(", ");
   return {
     available: fleet.environments.length > 0 || fleet.disconnected.length > 0,
     failed:
-      fleet.failed.length === 0 ? null : `Could not read deliveries on ${names(fleet.failed)}.`,
+      fleet.failed.length === 0
+        ? null
+        : resolve(msg("Could not read deliveries on {servers}.", { servers: names(fleet.failed) })),
     disconnected:
       fleet.disconnected.length === 0
         ? null
-        : `Not connected to ${names(fleet.disconnected)}; ${
-            fleet.disconnected.length === 1 ? "its" : "their"
-          } deliveries are not shown.`,
-    empty: fleet.environments.length > 0 ? "No active deliveries" : null,
+        : resolve(
+            msg(
+              "{count, plural, =1 {Not connected to {servers}; its deliveries are not shown.} other {Not connected to {servers}; their deliveries are not shown.}}",
+              { count: fleet.disconnected.length, servers: names(fleet.disconnected) },
+            ),
+          ),
+    empty: fleet.environments.length > 0 ? resolve(msg("No active deliveries")) : null,
   };
 }

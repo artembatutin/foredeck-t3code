@@ -1,6 +1,5 @@
 import { withRepositoryTerminalTarget } from "@t3tools/client-runtime/fd/multirepo";
 import { ThreadId, type EnvironmentId, type TerminalAttachInput } from "@t3tools/contracts";
-import { useCallback } from "react";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { readProject, readThreadShell } from "../../state/entities";
 import { terminalEnvironment } from "../../state/terminal";
@@ -24,12 +23,9 @@ export function repositoryTerminalInput<T extends TerminalAttachInput>(
 
 export function useRepositoryTerminalOpen() {
   const open = useAtomCommand(terminalEnvironment.open, "terminal open");
-  return useCallback(
-    (value: Parameters<typeof open>[0]) =>
-      open({
-        ...value,
-        input: repositoryTerminalInput(value.environmentId, value.input),
-      }),
-    [open],
-  );
+  return (value: Parameters<typeof open>[0]) =>
+    open({
+      ...value,
+      input: repositoryTerminalInput(value.environmentId, value.input),
+    });
 }

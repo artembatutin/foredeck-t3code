@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useNavigation } from "@react-navigation/native";
+import { useGT } from "gt-react-native";
 
 import { ListRow } from "../../components/ui/ListRow";
 import { ListSection } from "../../components/ui/ListSection";
@@ -15,15 +16,16 @@ export function FactorySettingsEntry(props: {
   readonly environmentLabel: string;
 }) {
   const navigation = useNavigation();
+  const gt = useGT();
   const { environmentId, id: projectId } = props.project;
   const supported = useAtomValue(factoryEnvironment.supported(environmentId));
   if (!supported) return null;
   return (
-    <ListSection title={`Factory · ${props.environmentLabel}`}>
+    <ListSection title={gt("Factory · {environment}", { environment: props.environmentLabel })}>
       <ListRow
         icon="hammer"
-        label="Factory settings"
-        description="Verify command, role models, pipeline, limits and review policy."
+        label={gt("Factory settings")}
+        description={gt("Verify command, role models, pipeline, limits and review policy.")}
         onPress={() => navigation.navigate("FactorySettings", { environmentId, projectId })}
       />
     </ListSection>

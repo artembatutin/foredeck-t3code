@@ -30,6 +30,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
+import { T, useGT, useMessages, Var } from "gt-react";
 import {
   CircleAlertIcon,
   ListTodoIcon,
@@ -161,6 +162,8 @@ export function WorkRouteView({
   itemSection?: WorkItemSection;
   startAction?: StartWorkThreadAction;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const setSearch = (patch: {
     readonly [Key in keyof WorkSearch]?: WorkSearch[Key] | undefined;
@@ -363,7 +366,7 @@ export function WorkRouteView({
   const supported = support.size > 0;
   const readable = readableEnvironments.length > 0;
 
-  const empty = workEmptyState({ view, term, labels, assignedToMe });
+  const empty = workEmptyState({ view, term, labels, assignedToMe }, messages);
   const clearFilters = () => {
     setQuery("");
     setSearch({ q: undefined, labels: undefined, assignedToMe: false });
@@ -374,8 +377,12 @@ export function WorkRouteView({
         <ListTodoIcon />
       </EmptyMedia>
       <EmptyHeader>
-        <EmptyTitle>Work is not available</EmptyTitle>
-        <EmptyDescription>Connect to a server that offers Work.</EmptyDescription>
+        <EmptyTitle>
+          <T>Work is not available</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>Connect to a server that offers Work.</T>
+        </EmptyDescription>
       </EmptyHeader>
     </Empty>
   ) : !readable ? (
@@ -385,10 +392,14 @@ export function WorkRouteView({
   ) : projectUnavailable ? (
     <Empty>
       <EmptyHeader>
-        <EmptyTitle>Project unavailable</EmptyTitle>
+        <EmptyTitle>
+          <T>Project unavailable</T>
+        </EmptyTitle>
         <EmptyDescription>
-          This link names a project this client cannot read. Connect to its environment, or open
-          Work for another project.
+          <T>
+            This link names a project this client cannot read. Connect to its environment, or open
+            Work for another project.
+          </T>
         </EmptyDescription>
       </EmptyHeader>
       {projects.length > 0 ? (
@@ -405,7 +416,7 @@ export function WorkRouteView({
               })
             }
           >
-            Open another project
+            <T>Open another project</T>
           </Button>
         </EmptyContent>
       ) : null}
@@ -416,8 +427,12 @@ export function WorkRouteView({
         <ListTodoIcon />
       </EmptyMedia>
       <EmptyHeader>
-        <EmptyTitle>No projects</EmptyTitle>
-        <EmptyDescription>Add a project to track its work.</EmptyDescription>
+        <EmptyTitle>
+          <T>No projects</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>Add a project to track its work.</T>
+        </EmptyDescription>
       </EmptyHeader>
     </Empty>
   ) : sourcesQuery.data !== null && sources.length === 0 ? (
@@ -426,10 +441,14 @@ export function WorkRouteView({
         <ListTodoIcon />
       </EmptyMedia>
       <EmptyHeader>
-        <EmptyTitle>No Work sources</EmptyTitle>
+        <EmptyTitle>
+          <T>No Work sources</T>
+        </EmptyTitle>
         <EmptyDescription>
-          Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues to
-          this project.
+          <T>
+            Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues to
+            this project.
+          </T>
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
@@ -444,7 +463,7 @@ export function WorkRouteView({
           }
         >
           <PlusIcon />
-          Add a source
+          <T>Add a source</T>
         </Button>
       </EmptyContent>
     </Empty>
@@ -465,10 +484,14 @@ export function WorkRouteView({
       {failures.length > 0 ? (
         <Alert variant="error">
           <CircleAlertIcon />
-          <AlertDescription>Could not read {failures.join(", ")}.</AlertDescription>
+          <AlertDescription>
+            <T>
+              Could not read <Var>{failures.join(", ")}</Var>.
+            </T>
+          </AlertDescription>
           <AlertAction>
             <Button size="xs" variant="outline" disabled={pending} onClick={refresh}>
-              Retry
+              <T>Retry</T>
             </Button>
           </AlertAction>
         </Alert>
@@ -489,12 +512,12 @@ export function WorkRouteView({
               <EmptyContent>
                 {empty.action === "show-all" ? (
                   <Button size="sm" variant="outline" onClick={() => setView("all")}>
-                    Show all items
+                    <T>Show all items</T>
                   </Button>
                 ) : (
                   <Button size="sm" variant="outline" onClick={clearFilters}>
                     <XIcon />
-                    {empty.action === "clear-search" ? "Clear search" : "Clear filters"}
+                    {empty.action === "clear-search" ? gt("Clear search") : gt("Clear filters")}
                   </Button>
                 )}
               </EmptyContent>
@@ -502,7 +525,7 @@ export function WorkRouteView({
           </Empty>
         )
       ) : (
-        <div className="space-y-0.5" role="list" aria-label="Work items">
+        <div className="space-y-0.5" role="list" aria-label={gt("Work items")}>
           {items.map(({ source, item }) => (
             <WorkItemRow
               key={workItemRefString(item.ref)}
@@ -524,11 +547,11 @@ export function WorkRouteView({
           {pending ? (
             <span className="flex items-center gap-2">
               <Spinner aria-hidden size="sm" />
-              Loading more
+              <T>Loading more</T>
             </span>
           ) : (
             <Button size="sm" variant="outline" onClick={loadMore}>
-              Load more items
+              <T>Load more items</T>
             </Button>
           )}
         </div>
@@ -547,9 +570,11 @@ export function WorkRouteView({
           )}
         >
           <WorkspacePageHeader electron={isElectron} className="bg-background">
-            <WorkspaceBreadcrumb ariaLabel="Work breadcrumb">
+            <WorkspaceBreadcrumb ariaLabel={gt("Work breadcrumb")}>
               <WorkspaceBreadcrumbItem current>
-                <h1 className="truncate">Work</h1>
+                <h1 className="truncate">
+                  <T context="title of the work items page">Work</T>
+                </h1>
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
             <div className="min-w-0 flex-1" />
@@ -570,16 +595,16 @@ export function WorkRouteView({
                 }
               >
                 <PlusIcon />
-                New item
+                <T>New item</T>
               </Button>
             ) : null}
             <Button
               size="icon-sm"
               variant="ghost"
-              aria-label="Refresh work"
+              aria-label={gt("Refresh work")}
               title={
                 lastRefreshed > 0
-                  ? `Refreshed ${new Date(lastRefreshed).toLocaleTimeString()}`
+                  ? gt("Refreshed {time}", { time: new Date(lastRefreshed).toLocaleTimeString() })
                   : undefined
               }
               disabled={environmentId === null}
@@ -597,8 +622,8 @@ export function WorkRouteView({
                       <SearchIcon aria-hidden />
                     </InputGroupAddon>
                     <InputGroupInput
-                      aria-label="Search work"
-                      placeholder="Search by title, key or label"
+                      aria-label={gt("Search work")}
+                      placeholder={gt("Search by title, key or label")}
                       type="search"
                       size="sm"
                       value={query}
@@ -613,7 +638,7 @@ export function WorkRouteView({
                       setSearch({ project: value as string, source: undefined, item: undefined })
                     }
                   >
-                    <SelectTrigger aria-label="Project" className="w-48" size="sm">
+                    <SelectTrigger aria-label={gt("Project")} className="w-48" size="sm">
                       <SelectValue>{selectedProject.title}</SelectValue>
                     </SelectTrigger>
                     <SelectPopup>
@@ -636,14 +661,20 @@ export function WorkRouteView({
                         setSearch({ source: value === "all" ? undefined : (value as string) })
                       }
                     >
-                      <SelectTrigger aria-label="Source" className="w-44" size="sm">
+                      <SelectTrigger
+                        aria-label={gt("Source", { $context: "work source filter" })}
+                        className="w-44"
+                        size="sm"
+                      >
                         <SelectValue>
                           {sources.find((source) => source.sourceId === search.source)?.label ??
-                            "All sources"}
+                            gt("All sources")}
                         </SelectValue>
                       </SelectTrigger>
                       <SelectPopup>
-                        <SelectItem value="all">All sources</SelectItem>
+                        <SelectItem value="all">
+                          <T>All sources</T>
+                        </SelectItem>
                         {sources.map((source) => (
                           <SelectItem key={source.sourceId} value={source.sourceId}>
                             {source.label}
@@ -653,7 +684,7 @@ export function WorkRouteView({
                     </Select>
                   ) : null}
                   <ToggleGroup
-                    aria-label="View"
+                    aria-label={gt("View", { $context: "noun, which work list view is shown" })}
                     value={[view]}
                     onValueChange={(next) => {
                       const value = WORK_VIEWS.find((entry) => entry.value === next[0]);
@@ -662,7 +693,7 @@ export function WorkRouteView({
                   >
                     {WORK_VIEWS.map((entry) => (
                       <Toggle key={entry.value} value={entry.value}>
-                        {entry.label}
+                        {messages(entry.label)}
                       </Toggle>
                     ))}
                   </ToggleGroup>
@@ -678,12 +709,12 @@ export function WorkRouteView({
                       aria-pressed={assignedToMe}
                       onClick={() => setAssignedToMe(!assignedToMe)}
                     >
-                      Assigned to me
+                      <T>Assigned to me</T>
                     </Button>
                   ) : null}
                   {labels.length > 0 || assignedToMe || term !== undefined ? (
                     <Button size="sm" variant="ghost" onClick={clearFilters}>
-                      Clear filters
+                      <T>Clear filters</T>
                     </Button>
                   ) : null}
                 </div>
@@ -721,7 +752,8 @@ export function WorkRouteView({
 const EMPTY_LISTS_ATOM = Atom.make([] as ReadonlyArray<WorkPagedSource>);
 
 function ListSkeleton() {
-  return <FdListGhost label="Loading work items" />;
+  const gt = useGT();
+  return <FdListGhost label={gt("Loading work items")} />;
 }
 
 function WorkItemRow({
@@ -737,8 +769,9 @@ function WorkItemRow({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const messages = useMessages();
   const running = states.find((state) => state === "working" || state === "needs-input");
-  const sentryFacts = workSentryFactsText(item);
+  const sentryFacts = workSentryFactsText(item, {}, messages);
   return (
     <div role="listitem">
       <FdListRow
@@ -749,17 +782,17 @@ function WorkItemRow({
           <>
             {item.priority === "high" ? (
               <Badge size="sm" variant="warning">
-                High
+                <T context="work item priority">High</T>
               </Badge>
             ) : null}
             {item.blocked ? (
               <Badge size="sm" variant="warning">
-                Blocked
+                <T context="work item is blocked by another item">Blocked</T>
               </Badge>
             ) : null}
             {running ? (
               <Badge size="sm" variant="info">
-                {RUN_STATE_LABELS[running]}
+                {messages(RUN_STATE_LABELS[running])}
               </Badge>
             ) : null}
           </>

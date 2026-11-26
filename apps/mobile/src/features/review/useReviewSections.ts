@@ -64,7 +64,7 @@ export function useReviewSections(input: {
     : undefined;
   const history =
     repositoryWorkspace.isMultiRepository && selectedThread
-      ? repositoryHistoryGroups(selectedThread.projection, null)
+      ? repositoryHistoryGroups(selectedThread.projection, null, messages)
       : null;
   const diffPreview = useEnvironmentQuery(
     canReadFiles && enabled && environmentId !== undefined && selectedThreadCwd !== null

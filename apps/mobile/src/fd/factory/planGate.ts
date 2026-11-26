@@ -20,6 +20,8 @@ import type {
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 
+import { m, type MessageResolver } from "../../i18n/messages";
+
 /** What the Work item screen's plan gate reads of the item's environment. */
 export interface MobilePlanGateInput {
   readonly environmentId: EnvironmentId;
@@ -50,9 +52,9 @@ export const mobilePlanActions = (
 ): FactoryPlanGateActions => factoryPlanGateActions(gate, draft);
 
 /**
- * What confirming an approve or reject alert opened for `openedFor` sends, read at the press: the
- * decision while the gate is still that delivery's, holds the plan the alert showed and offers it
- * (approve only for an unedited draft). Otherwise null; a native alert cannot close itself.
+ * The decision a confirmed approve or reject alert sends, read at press time: only while the gate
+ * is still the alert's delivery, holds the plan it showed and offers the decision (approve only
+ * for an unedited draft). Otherwise null. A native alert cannot close itself, so the press checks.
  */
 export const mobilePlanDecisionTarget = (
   gate: FactoryPlanGate | null,
@@ -74,7 +76,8 @@ export const mobileReplanRequest = (
   gate: FactoryPlanGate | null,
   writtenFor: FactoryDeliveryId,
   note: string,
+  resolve: MessageResolver = m,
 ): FactoryReplanRequest =>
   gate === null || gate.destination.deliveryId !== writtenFor
     ? { _tag: "Unavailable" }
-    : factoryReplanRequest(gate, note);
+    : factoryReplanRequest(gate, note, resolve);

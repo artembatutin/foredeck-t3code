@@ -20,6 +20,8 @@ import type {
   FactoryCommandProposal,
   FactorySettingsSetInput,
 } from "@t3tools/contracts/fd/factory";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 import { resolveProviderInstanceDisplayName } from "../../state/providerInstanceDisplay.ts";
 
@@ -130,13 +132,14 @@ export function factoryRoleChoice(
   providers: ReadonlyArray<ServerProvider>,
   stored: ModelSelection | null,
   pending?: FactoryRolePendingModel,
+  resolve: MFunctionType = mFallback,
 ): FactoryRoleChoice {
   const entries = deriveProviderInstanceEntries(providers);
   const offered = entries.filter((entry) => entry.enabled && entry.isAvailable);
   const options: Array<FactoryRoleOption> = [
     {
       value: FACTORY_DEFAULT_ROLE_VALUE,
-      label: "Default",
+      label: resolve(msg("Default", { $context: "default model choice" })),
       selection: null,
       unavailable: false,
     },
@@ -161,7 +164,12 @@ export function factoryRoleChoice(
     const known = entries.find((entry) => entry.instanceId === stored.instanceId);
     options.push({
       value: valueOf(stored),
-      label: `${known?.displayName ?? stored.instanceId} · ${stored.model} (unavailable)`,
+      label: resolve(
+        msg("{provider} · {model} (unavailable)", {
+          provider: known?.displayName ?? stored.instanceId,
+          model: stored.model,
+        }),
+      ),
       selection: stored,
       unavailable: true,
     });
@@ -173,13 +181,14 @@ export function factoryRoleChoice(
 export const factoryReviewerModelChoice = (
   providers: ReadonlyArray<ServerProvider>,
   stored: ModelSelection | null,
+  resolve: MFunctionType = mFallback,
 ): FactoryRoleChoice => {
-  const choice = factoryRoleChoice(providers, stored);
+  const choice = factoryRoleChoice(providers, stored, undefined, resolve);
   return {
     ...choice,
     options: choice.options.map((option) =>
       option.value === FACTORY_DEFAULT_ROLE_VALUE
-        ? { ...option, label: "Default (reviewer's model)" }
+        ? { ...option, label: resolve(msg("Default (reviewer's model)")) }
         : option,
     ),
   };
@@ -221,23 +230,33 @@ export const factoryPendingModelView = (
   providers: ReadonlyArray<ServerProvider>,
   draft: FactorySettingsDraft,
   role: FactoryRoleName,
+  resolve: MFunctionType = mFallback,
 ): FactoryPendingModelView | null => {
   const pending = draft.pendingRoles[role];
   const current = draft.roles[role];
   if (pending === undefined || current === null) return null;
-  const choice = factoryRoleChoice(providers, current, pending);
+  const choice = factoryRoleChoice(providers, current, pending, resolve);
   const labelOf = (value: string) =>
     choice.options.find((option) => option.value === value)?.label ?? value;
   const { selection: next } = pending;
   const carried: ModelSelection | null =
     next === null ? null : { ...next, options: current.options ?? [] };
-  const controls = factoryRoleOptionControls(carried, factoryRoleDescriptors(providers, next));
+  const controls = factoryRoleOptionControls(
+    carried,
+    factoryRoleDescriptors(providers, next),
+    resolve,
+  );
   return {
     currentLabel: labelOf(roleValue(current.instanceId, current.model)),
     nextLabel: labelOf(choice.value),
     options: (current.options ?? []).map(({ id, value }) => ({
       id,
-      value: typeof value === "string" ? value : value ? "On" : "Off",
+      value:
+        typeof value === "string"
+          ? value
+          : value
+            ? resolve(msg("On", { $context: "option value" }))
+            : resolve(msg("Off", { $context: "option value" })),
       offered: controls.some((control) => control.id === id && !control.unsupported),
     })),
     canKeepOptions: next !== null,
@@ -258,23 +277,41 @@ export const factoryFieldProposals = (
 };
 
 /** What the owner should know of how discovery read the checkout; undefined when nothing. */
-export const factoryDiscoveryNote = (discovery: FactoryCommandDiscovery | null) => {
+export const factoryDiscoveryNote = (
+  discovery: FactoryCommandDiscovery | null,
+  resolve: MFunctionType = mFallback,
+) => {
   if (discovery === null) return undefined;
   const notes: Array<string> = [];
   if (discovery.scripts === "unreadable") {
-    notes.push("Factory could not read this project's package.json, so it lists no scripts.");
+    notes.push(
+      resolve(msg("Factory could not read this project's package.json, so it lists no scripts.")),
+    );
   }
   if (discovery.scripts === "found" && discovery.packageManager === null) {
-    notes.push("No lockfile says which package manager this project uses, so scripts use npm.");
+    notes.push(
+      resolve(msg("No lockfile says which package manager this project uses, so scripts use npm.")),
+    );
   }
   if (discovery.lockfiles.length > 1) {
     notes.push(
-      `This project has several lockfiles (${discovery.lockfiles.join(", ")}); commands use ${discovery.packageManager}.`,
+      resolve(
+        msg("This project has several lockfiles ({lockfiles}); commands use {packageManager}.", {
+          lockfiles: discovery.lockfiles.join(", "),
+          packageManager: `${discovery.packageManager}`,
+        }),
+      ),
     );
   }
-  if (discovery.omittedScripts > 0) {
+  const { omittedScripts } = discovery;
+  if (omittedScripts > 0) {
     notes.push(
-      `${discovery.omittedScripts} more ${discovery.omittedScripts === 1 ? "script is" : "scripts are"} not listed; enter one below.`,
+      resolve(
+        msg(
+          "{omittedScripts, plural, one {{omittedScripts} more script is not listed; enter one below.} other {{omittedScripts} more scripts are not listed; enter one below.}}",
+          { omittedScripts },
+        ),
+      ),
     );
   }
   return notes.length === 0 ? undefined : notes.join(" ");

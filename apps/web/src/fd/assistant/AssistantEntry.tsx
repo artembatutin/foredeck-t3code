@@ -14,11 +14,13 @@ import {
   resolveAssistantModelSelection,
 } from "@t3tools/client-runtime/fd/assistant";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { msg, useGT, useMessages } from "gt-react";
 import { BotIcon } from "lucide-react";
 import { SidebarHeaderIconButton } from "~/components/sidebar/SidebarThreadHeader";
 import { Button } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import type { MessageResolver } from "~/i18n/messages";
 import { useThreadActions } from "~/hooks/useThreadActions";
 import {
   readThreadShells,
@@ -41,13 +43,17 @@ import {
 } from "./assistantOpening";
 import { readArchivedThreads } from "./commands";
 
-const refusal = (failure: unknown) =>
+const refusal = (failure: unknown, resolve: MessageResolver) =>
   new Error(
-    `${failure instanceof Error ? failure.message : "The environment refused."} Check the connection to this environment and try again.`,
+    resolve(msg("{reason} Check the connection to this environment and try again."), {
+      reason: failure instanceof Error ? failure.message : resolve(msg("The environment refused.")),
+    }),
   );
 
 /** Opening one project's assistant: restores or creates its thread, then shows it. */
 function useAssistantOpen(projectRef: ScopedProjectRef | null) {
+  const gt = useGT();
+  const messages = useMessages();
   const environmentId = projectRef?.environmentId ?? null;
   const navigate = useNavigate();
   const ready = useAllEnvironmentShellsBootstrapped();
@@ -62,7 +68,9 @@ function useAssistantOpen(projectRef: ScopedProjectRef | null) {
   const openOnceShellArrives = async (environmentId: EnvironmentId, threadId: ThreadId) => {
     if (!(await waitForThreadShell(scopeThreadRef(environmentId, threadId)))) {
       throw new Error(
-        "The assistant was saved, but has not reached this window yet. Check the connection to this environment and try again.",
+        gt(
+          "The assistant was saved, but has not reached this window yet. Check the connection to this environment and try again.",
+        ),
       );
     }
     await navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });
@@ -87,16 +95,17 @@ function useAssistantOpen(projectRef: ScopedProjectRef | null) {
       }
       const environment = readEnvironment(environmentId);
       if (environment?.connection.phase !== "connected" || !environment.serverConfig) {
-        throw new Error("Connect to this environment before opening the assistant.");
+        throw new Error(gt("Connect to this environment before opening the assistant."));
       }
       // Archiving takes a thread out of the active shells, and replaying its create changes
       // nothing, so the archive decides whether to restore this Assistant or create it.
       const archive = await readArchived({ environmentId, input: {} });
-      if (archive._tag === "Failure") throw refusal(squashAtomCommandFailure(archive));
+      if (archive._tag === "Failure") throw refusal(squashAtomCommandFailure(archive), messages);
       const archived = archive.value.threads.find((thread) => thread.id === threadId);
       if (archived) {
         const restored = await unarchiveThread(scopeThreadRef(environmentId, archived.id));
-        if (restored._tag === "Failure") throw refusal(squashAtomCommandFailure(restored));
+        if (restored._tag === "Failure")
+          throw refusal(squashAtomCommandFailure(restored), messages);
         await openOnceShellArrives(environmentId, archived.id);
         return;
       }
@@ -110,7 +119,9 @@ function useAssistantOpen(projectRef: ScopedProjectRef | null) {
           environment.serverConfig.settings.defaultModelSelection,
         ],
       });
-      if (!modelSelection) throw new Error("Sign in a provider in Settings → Providers first.");
+      if (!modelSelection) {
+        throw new Error(gt("Sign in a provider in Settings → Providers first."));
+      }
       // Creating a shell does not enqueue a message or start a provider turn.
       const { defaultRuntimeMode } = environment.serverConfig.settings;
       const result = await dispatchAssistantCreate(environmentId, threadId, (commandId) =>
@@ -129,15 +140,15 @@ function useAssistantOpen(projectRef: ScopedProjectRef | null) {
           },
         }),
       );
-      if (result._tag === "Failure") throw refusal(squashAtomCommandFailure(result));
+      if (result._tag === "Failure") throw refusal(squashAtomCommandFailure(result), messages);
       await openOnceShellArrives(environmentId, threadId);
     };
     await attempt()
       .catch((error: unknown) => {
         toastManager.add({
           type: "error",
-          title: "Could not open the assistant",
-          description: error instanceof Error ? error.message : "Please try again.",
+          title: gt("Could not open the assistant"),
+          description: error instanceof Error ? error.message : gt("Please try again."),
         });
       })
       .finally(() => {
@@ -157,15 +168,16 @@ export function AssistantEntry({
   projectRef: ScopedProjectRef | null;
   active?: boolean;
 }) {
+  const gt = useGT();
   const { open, opening, disabled } = useAssistantOpen(projectRef);
   return (
     <SidebarHeaderIconButton
       label={
         opening
-          ? "Opening assistant…"
+          ? gt("Opening assistant…")
           : projectRef
-            ? "Project assistant"
-            : "Open a project to use its assistant"
+            ? gt("Project assistant")
+            : gt("Open a project to use its assistant")
       }
       isActive={active}
       aria-current={active ? "page" : undefined}
@@ -187,11 +199,12 @@ export function ProjectRowAssistantButton(props: {
   /** The sidebar row this action belongs to, for keyboard reach. */
   rowId: string;
 }) {
+  const gt = useGT();
   const { open, disabled } = useAssistantOpen(
     scopeProjectRef(props.environmentId, props.projectId),
   );
   if (props.isScratch) return null;
-  const label = `Assistant for ${props.projectName}`;
+  const label = gt("Assistant for {project}", { project: props.projectName });
   return (
     <Tooltip>
       <TooltipTrigger

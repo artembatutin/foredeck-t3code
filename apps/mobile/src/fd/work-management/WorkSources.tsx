@@ -6,6 +6,7 @@ import type {
   WorkSourceConfig,
   WorkSourceKind,
 } from "@t3tools/contracts/fd/work-management";
+import { T, useGT, Var } from "gt-react-native";
 import { useState } from "react";
 import { Alert, View } from "react-native";
 
@@ -39,17 +40,22 @@ export function WorkSources(props: {
   readonly serverConfig: Pick<ServerConfig, "environment"> | null;
   readonly environmentLabel: string;
 }) {
+  const gt = useGT();
   const support = workSupport(props.serverConfig);
   const readable = useEnvironmentScope(props.project.environmentId, WORK_READ_SCOPE);
   if (support === undefined) return null;
   return (
-    <ListSection title={`Work sources · ${props.environmentLabel}`}>
+    <ListSection
+      title={gt("Work sources · {environment}", { environment: props.environmentLabel })}
+    >
       {readable ? (
         <Editor project={props.project} kinds={[...support.sourceKinds]} />
       ) : (
         <ListRowLayout
-          label="Can't manage Work sources"
-          description="This device was paired before Work existed. Pair it again to manage Work sources."
+          label={gt("Can't manage Work sources")}
+          description={gt(
+            "This device was paired before Work existed. Pair it again to manage Work sources.",
+          )}
         />
       )}
     </ListSection>
@@ -63,6 +69,7 @@ function Editor({
   project: EnvironmentProject;
   kinds: ReadonlyArray<WorkSourceKind>;
 }) {
+  const gt = useGT();
   const environmentId = project.environmentId;
   const query = useEnvironmentQuery(
     workEnvironment.sources({
@@ -106,8 +113,10 @@ function Editor({
         ? await disconnect({ environmentId, input })
         : await restore({ environmentId, input }),
       source.state === "active"
-        ? `${source.label} is disconnected. Restore it to read its items again.`
-        : `${source.label} is connected again.`,
+        ? gt("{source} is disconnected. Restore it to read its items again.", {
+            source: source.label,
+          })
+        : gt("{source} is connected again.", { source: source.label }),
     );
   };
 
@@ -119,8 +128,10 @@ function Editor({
         </View>
       ) : sources.length === 0 && query.data !== null ? (
         <ListRowLayout
-          label="No Work sources"
-          description="Add a Markdown folder, GitHub repository, Jira project or Sentry issues to read its items."
+          label={gt("No Work sources")}
+          description={gt(
+            "Add a Markdown folder, GitHub repository, Jira project or Sentry issues to read its items.",
+          )}
         />
       ) : null}
       {sources.map((source, index) => {
@@ -137,14 +148,14 @@ function Editor({
               accessory={
                 source.state === "disconnected" ? (
                   <StatusPill
-                    label="Disconnected"
+                    label={gt("Disconnected", { $context: "work source state" })}
                     pillClassName="bg-subtle"
                     textClassName="text-foreground-secondary"
                     size="compact"
                   />
                 ) : unhealthy ? (
                   <StatusPill
-                    label="Needs attention"
+                    label={gt("Needs attention")}
                     pillClassName="bg-warning"
                     textClassName="text-warning-foreground"
                     size="compact"
@@ -156,7 +167,7 @@ function Editor({
               <View className="flex-row flex-wrap gap-2">
                 {source.state === "active" ? (
                   <Action
-                    label="Test"
+                    label={gt("Test", { $context: "verb, tests a work source connection" })}
                     disabled={!permitted}
                     onPress={async () => {
                       const tested = await test({
@@ -174,8 +185,8 @@ function Editor({
                         message:
                           tested._tag === "Success"
                             ? ok
-                              ? "The connection works."
-                              : (tested.value.message ?? "The source could not be read.")
+                              ? gt("The connection works.")
+                              : (tested.value.message ?? gt("The source could not be read."))
                             : workCommandError(tested),
                       });
                     }}
@@ -183,7 +194,7 @@ function Editor({
                 ) : null}
                 {tokened(source) && source.state === "active" ? (
                   <Action
-                    label={source.credential.configured ? "Replace token" : "Set token"}
+                    label={source.credential.configured ? gt("Replace token") : gt("Set token")}
                     disabled={!permitted}
                     onPress={() =>
                       setReplacing((current) =>
@@ -194,16 +205,19 @@ function Editor({
                 ) : null}
                 {tokened(source) && source.credential.configured && source.state === "active" ? (
                   <Action
-                    label="Remove token"
+                    label={gt("Remove token")}
                     disabled={!permitted}
                     onPress={() =>
                       Alert.alert(
-                        `Remove the ${KIND_LABELS[source.kind]} token?`,
-                        `Every ${KIND_LABELS[source.kind]} source sharing it stops reading until a new token is set.`,
+                        gt("Remove the {kind} token?", { kind: KIND_LABELS[source.kind] }),
+                        gt(
+                          "Every {kind} source sharing it stops reading until a new token is set.",
+                          { kind: KIND_LABELS[source.kind] },
+                        ),
                         [
-                          { text: "Keep token", style: "cancel" },
+                          { text: gt("Keep token"), style: "cancel" },
                           {
-                            text: "Remove token",
+                            text: gt("Remove token"),
                             style: "destructive",
                             onPress: async () =>
                               report(
@@ -219,7 +233,7 @@ function Editor({
                                     expectedVersion: source.version,
                                   },
                                 }),
-                                "Token removed for every source on this site and account.",
+                                gt("Token removed for every source on this site and account."),
                               ),
                           },
                         ],
@@ -228,21 +242,27 @@ function Editor({
                   />
                 ) : null}
                 <Action
-                  label={source.state === "active" ? "Disconnect" : "Restore"}
+                  label={source.state === "active" ? gt("Disconnect") : gt("Restore")}
                   disabled={!permitted}
                   onPress={() => void toggle(source)}
                 />
               </View>
               {source.config.kind === "jira" && source.state === "active" ? (
                 <Text className="text-xs text-foreground-muted">
-                  The token is shared by every Jira source for {source.config.email} on{" "}
-                  {source.config.siteUrl}; replacing or removing it applies to all of them.
+                  <T>
+                    The token is shared by every Jira source for <Var>{source.config.email}</Var> on{" "}
+                    <Var>{source.config.siteUrl}</Var>; replacing or removing it applies to all of
+                    them.
+                  </T>
                 </Text>
               ) : null}
               {source.config.kind === "sentry" && source.state === "active" ? (
                 <Text className="text-xs text-foreground-muted">
-                  The token is shared by every Sentry source for {source.config.organization} on{" "}
-                  {source.config.baseUrl}; replacing or removing it applies to all of them.
+                  <T>
+                    The token is shared by every Sentry source for{" "}
+                    <Var>{source.config.organization}</Var> on <Var>{source.config.baseUrl}</Var>;
+                    replacing or removing it applies to all of them.
+                  </T>
                 </Text>
               ) : null}
               {replacing === source.sourceId && permitted ? (
@@ -270,7 +290,7 @@ function Editor({
       })}
       {!permitted ? (
         <Text className="border-t border-border-subtle px-4 py-3 text-sm text-foreground-muted">
-          Changing Work sources needs a live connection with the settings permission.
+          <T>Changing Work sources needs a live connection with the settings permission.</T>
         </Text>
       ) : adding ? (
         <View className="border-t border-border-subtle">
@@ -279,11 +299,11 @@ function Editor({
       ) : (
         <RowPressable
           accessibilityRole="button"
-          accessibilityLabel="Add source"
+          accessibilityLabel={gt("Add source")}
           className="border-t border-border-subtle bg-grouped-card"
           onPress={() => setAdding(true)}
         >
-          <ListRowLayout icon="plus" label="Add source" />
+          <ListRowLayout icon="plus" label={gt("Add source")} />
         </RowPressable>
       )}
     </>
@@ -299,6 +319,7 @@ function AddSource({
   kinds: ReadonlyArray<WorkSourceKind>;
   onDone: () => void;
 }) {
+  const gt = useGT();
   const save = useAtomCommand(workCommands.saveSource);
   const [kind, setKind] = useState<WorkSourceKind>(kinds[0] ?? "markdown");
   const [directory, setDirectory] = useState(".foredeck/work");
@@ -394,11 +415,13 @@ function AddSource({
       {kind === "markdown" ? (
         <>
           <Field
-            label="Task folder"
-            hint="A folder of the project's main checkout. It is created if missing; commit task files like any other change."
+            label={gt("Task folder")}
+            hint={gt(
+              "A folder of the project's main checkout. It is created if missing; commit task files like any other change.",
+            )}
           >
             <AppTextInput
-              accessibilityLabel="Task folder"
+              accessibilityLabel={gt("Task folder")}
               value={directory}
               autoCapitalize="none"
               autoCorrect={false}
@@ -406,9 +429,11 @@ function AddSource({
             />
           </Field>
           <View className="flex-row items-center gap-3 px-1">
-            <Text className="flex-1 text-base text-foreground">Mark as in progress on start</Text>
+            <Text className="flex-1 text-base text-foreground">
+              <T>Mark as in progress on start</T>
+            </Text>
             <ThemedSwitch
-              accessibilityLabel="Mark as in progress on start"
+              accessibilityLabel={gt("Mark as in progress on start")}
               value={autoStart}
               onValueChange={setAutoStart}
             />
@@ -417,32 +442,34 @@ function AddSource({
       ) : null}
       {kind === "github" ? (
         <>
-          <Field label="Owner">
+          <Field label={gt("Owner", { $context: "repository owner field" })}>
             <AppTextInput
-              accessibilityLabel="Owner"
+              accessibilityLabel={gt("Owner", { $context: "repository owner field" })}
               value={owner}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="owner"
+              placeholder={gt("owner", { $context: "placeholder for a repository owner" })}
               onChangeText={setOwner}
             />
           </Field>
-          <Field label="Repository">
+          <Field label={gt("Repository", { $context: "field label" })}>
             <AppTextInput
-              accessibilityLabel="Repository"
+              accessibilityLabel={gt("Repository", { $context: "field label" })}
               value={name}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="repository"
+              placeholder={gt("repository", { $context: "placeholder for a repository name" })}
               onChangeText={setName}
             />
           </Field>
           <Field
-            label="GitHub host"
-            hint="Uses the GitHub token from Source Control settings; it needs Issues read and write."
+            label={gt("GitHub host")}
+            hint={gt(
+              "Uses the GitHub token from Source Control settings; it needs Issues read and write.",
+            )}
           >
             <AppTextInput
-              accessibilityLabel="GitHub host"
+              accessibilityLabel={gt("GitHub host")}
               value={host}
               autoCapitalize="none"
               autoCorrect={false}
@@ -455,9 +482,9 @@ function AddSource({
       ) : null}
       {kind === "jira" ? (
         <>
-          <Field label="Jira site">
+          <Field label={gt("Jira site")}>
             <AppTextInput
-              accessibilityLabel="Jira site"
+              accessibilityLabel={gt("Jira site")}
               value={siteUrl}
               autoCapitalize="none"
               autoCorrect={false}
@@ -466,9 +493,9 @@ function AddSource({
               onChangeText={setSiteUrl}
             />
           </Field>
-          <Field label="Project key">
+          <Field label={gt("Project key")}>
             <AppTextInput
-              accessibilityLabel="Project key"
+              accessibilityLabel={gt("Project key")}
               value={projectKey}
               autoCapitalize="characters"
               autoCorrect={false}
@@ -476,9 +503,9 @@ function AddSource({
               onChangeText={setProjectKey}
             />
           </Field>
-          <Field label="Atlassian email">
+          <Field label={gt("Atlassian email")}>
             <AppTextInput
-              accessibilityLabel="Atlassian email"
+              accessibilityLabel={gt("Atlassian email")}
               value={email}
               autoCapitalize="none"
               autoCorrect={false}
@@ -488,15 +515,17 @@ function AddSource({
             />
           </Field>
           <Field
-            label="API token"
-            hint="An unscoped Atlassian API token. It stays on the server and is shared by every source on this site and account."
+            label={gt("API token")}
+            hint={gt(
+              "An unscoped Atlassian API token. It stays on the server and is shared by every source on this site and account.",
+            )}
           >
             <AppTextInput
-              accessibilityLabel="API token"
+              accessibilityLabel={gt("API token")}
               value={token}
               secureTextEntry
               autoCapitalize="none"
-              placeholder="Unscoped API token"
+              placeholder={gt("Unscoped API token")}
               onChangeText={setToken}
             />
           </Field>
@@ -505,11 +534,13 @@ function AddSource({
       {kind === "sentry" ? (
         <>
           <Field
-            label="Sentry site"
-            hint="A regional organization uses its region's URL, such as https://de.sentry.io; a self-hosted site uses its own."
+            label={gt("Sentry site")}
+            hint={gt(
+              "A regional organization uses its region's URL, such as https://de.sentry.io; a self-hosted site uses its own.",
+            )}
           >
             <AppTextInput
-              accessibilityLabel="Sentry site"
+              accessibilityLabel={gt("Sentry site")}
               value={sentryUrl}
               autoCapitalize="none"
               autoCorrect={false}
@@ -518,29 +549,30 @@ function AddSource({
               onChangeText={setSentryUrl}
             />
           </Field>
-          <Field label="Organization slug">
+          <Field label={gt("Organization slug")}>
             <AppTextInput
-              accessibilityLabel="Organization slug"
+              accessibilityLabel={gt("Organization slug")}
               value={organization}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="organization"
+              placeholder={gt("organization", { $context: "placeholder for an organization slug" })}
               onChangeText={setOrganization}
             />
           </Field>
-          <Field label="Project slugs" hint="One or more, separated by commas.">
+          <Field label={gt("Project slugs")} hint={gt("One or more, separated by commas.")}>
             <AppTextInput
-              accessibilityLabel="Project slugs"
+              accessibilityLabel={gt("Project slugs")}
               value={sentryProjects}
               autoCapitalize="none"
               autoCorrect={false}
+              // oxlint-disable-next-line t3code/no-untranslated-copy -- example project slugs
               placeholder="web, api"
               onChangeText={setSentryProjects}
             />
           </Field>
-          <Field label="Issue search">
+          <Field label={gt("Issue search")}>
             <AppTextInput
-              accessibilityLabel="Issue search"
+              accessibilityLabel={gt("Issue search")}
               value={sentryQuery}
               autoCapitalize="none"
               autoCorrect={false}
@@ -548,9 +580,12 @@ function AddSource({
               onChangeText={setSentryQuery}
             />
           </Field>
-          <Field label="Environment" hint="Optional.">
+          <Field
+            label={gt("Environment", { $context: "Sentry environment field" })}
+            hint={gt("Optional.")}
+          >
             <AppTextInput
-              accessibilityLabel="Environment"
+              accessibilityLabel={gt("Environment", { $context: "Sentry environment field" })}
               value={environment}
               autoCapitalize="none"
               autoCorrect={false}
@@ -559,11 +594,13 @@ function AddSource({
             />
           </Field>
           <Field
-            label="Stack frame path prefix"
-            hint="Optional. Removed from the front of stack frame paths, so they name files of this repository."
+            label={gt("Stack frame path prefix")}
+            hint={gt(
+              "Optional. Removed from the front of stack frame paths, so they name files of this repository.",
+            )}
           >
             <AppTextInput
-              accessibilityLabel="Stack frame path prefix"
+              accessibilityLabel={gt("Stack frame path prefix")}
               value={stripPathPrefix}
               autoCapitalize="none"
               autoCorrect={false}
@@ -572,15 +609,17 @@ function AddSource({
             />
           </Field>
           <Field
-            label="Auth token"
-            hint="A personal token with org:read, project:read and event:read, plus event:write to resolve issues and add notes. It stays on the server and is shared by every source on this site and organization."
+            label={gt("Auth token")}
+            hint={gt(
+              "A personal token with org:read, project:read and event:read, plus event:write to resolve issues and add notes. It stays on the server and is shared by every source on this site and organization.",
+            )}
           >
             <AppTextInput
-              accessibilityLabel="Auth token"
+              accessibilityLabel={gt("Auth token")}
               value={token}
               secureTextEntry
               autoCapitalize="none"
-              placeholder="Auth token"
+              placeholder={gt("Auth token")}
               onChangeText={setToken}
             />
           </Field>
@@ -588,9 +627,9 @@ function AddSource({
       ) : null}
       {error ? <ErrorBanner message={error} /> : null}
       <View className="flex-row justify-end gap-2">
-        <Action label="Cancel" disabled={pending} onPress={onDone} />
+        <Action label={gt("Cancel")} disabled={pending} onPress={onDone} />
         <Action
-          label={pending ? "Adding…" : "Add source"}
+          label={pending ? gt("Adding…") : gt("Add source")}
           primary
           disabled={pending || config === null}
           onPress={() => void submit()}
@@ -613,6 +652,7 @@ function ReplaceToken({
   source: WorkSource;
   onDone: (message: string | null) => void;
 }) {
+  const gt = useGT();
   const save = useAtomCommand(workCommands.saveSource);
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
@@ -636,26 +676,26 @@ function ReplaceToken({
     // The token is sent once and never kept on the device.
     setToken("");
     if (result._tag === "Success")
-      onDone("Token replaced for every source on this site and account.");
+      onDone(gt("Token replaced for every source on this site and account."));
     else setError(workCommandError(result));
   };
   return (
     <View className="gap-3 pt-1">
-      <Field label="New API token">
+      <Field label={gt("New API token")}>
         <AppTextInput
-          accessibilityLabel="New API token"
+          accessibilityLabel={gt("New API token")}
           value={token}
           secureTextEntry
           autoCapitalize="none"
-          placeholder="Unscoped API token"
+          placeholder={gt("Unscoped API token")}
           onChangeText={setToken}
         />
       </Field>
       {error ? <ErrorBanner message={error} /> : null}
       <View className="flex-row justify-end gap-2">
-        <Action label="Cancel" disabled={pending} onPress={() => onDone(null)} />
+        <Action label={gt("Cancel")} disabled={pending} onPress={() => onDone(null)} />
         <Action
-          label={pending ? "Testing…" : "Save token"}
+          label={pending ? gt("Testing…") : gt("Save token")}
           primary
           disabled={pending || token.trim().length === 0}
           onPress={() => void submit()}

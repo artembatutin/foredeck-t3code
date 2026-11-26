@@ -55,7 +55,7 @@ self.addEventListener(
       self.postMessage(
         {
           type: "error",
-          message: error instanceof Error ? error.message : "Local speech recognition failed.",
+          message: error instanceof Error ? error.message : null,
         },
         { transfer: [] },
       );

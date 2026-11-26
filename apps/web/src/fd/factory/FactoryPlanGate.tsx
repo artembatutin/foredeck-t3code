@@ -30,6 +30,7 @@ import {
   settleFactoryPlanSave,
 } from "@t3tools/client-runtime/fd/factory";
 import type { FactoryTaskId } from "@t3tools/contracts/fd/factory";
+import { T, useGT, useMessages, Var } from "gt-react";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -63,13 +64,9 @@ type Pending = "save" | FactoryPlanDecision | "replan";
 type EditDraft = (change: (draft: FactoryPlanDraft) => FactoryPlanDraft) => void;
 
 /**
- * The plan a delivery waits on at the plan gate, editable in a draft pinned to that delivery:
- * task titles, summaries, criteria and test plans, their order and which stay. Save sends the
- * edited plan; approve and reject ask first, for the plan shown then; replan sends a note to the
- * planner. Nothing applies locally: the view changes when the change epoch refetches the
- * delivery, and a plan changed on the server while the owner edits is flagged for them to keep
- * their edits over it or drop them. The parent keys it by destination, so a draft never outlives
- * its delivery.
+ * The plan a delivery waits on at the plan gate, edited in a draft pinned to that delivery. Nothing
+ * applies locally: the view follows the refetched delivery, and a server-side change mid-edit is
+ * flagged so the owner keeps or drops their edits. Keyed by destination, so no draft outlives it.
  */
 export function FactoryPlanGate({
   gate,
@@ -78,6 +75,8 @@ export function FactoryPlanGate({
   readonly gate: FactoryPlanGateModel;
   readonly itemKey: string;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const updatePlan = useAtomCommand(factoryEnvironment.updatePlan);
   const approvePlan = useAtomCommand(factoryEnvironment.approvePlan);
   const rejectPlan = useAtomCommand(factoryEnvironment.rejectPlan);
@@ -113,7 +112,7 @@ export function FactoryPlanGate({
   ) {
     setConfirming(null);
   }
-  const replanning = note === null ? null : factoryReplanRequest(gate, note);
+  const replanning = note === null ? null : factoryReplanRequest(gate, note, messages);
   const editable = gate.offered.update && pending === null;
   const ownErrors = save._tag === "Invalid" ? save.errors : {};
   const edit: EditDraft = (change) =>
@@ -128,7 +127,7 @@ export function FactoryPlanGate({
     const result = await updatePlan(save.request);
     setPending(null);
     if (result._tag === "Failure")
-      setRefusal(factoryPlanRefusal(result.cause, factoryErrorText(result.cause)));
+      setRefusal(factoryPlanRefusal(result.cause, factoryErrorText(result.cause), messages));
     else {
       setHeld((current) => ({
         ...current,
@@ -145,7 +144,7 @@ export function FactoryPlanGate({
     const result = await (decision === "approve" ? approvePlan : rejectPlan)(outcome.request);
     setPending(null);
     if (result._tag === "Failure")
-      setRefusal(factoryPlanRefusal(result.cause, factoryErrorText(result.cause)));
+      setRefusal(factoryPlanRefusal(result.cause, factoryErrorText(result.cause), messages));
   };
   const ask = (decision: FactoryPlanDecision) => {
     if (factoryPlanDecision(gate, draft, decision, null)._tag === "Confirm") {
@@ -159,7 +158,7 @@ export function FactoryPlanGate({
     const result = await replan(replanning.request);
     setPending(null);
     if (result._tag === "Failure")
-      setRefusal(factoryPlanRefusal(result.cause, factoryErrorText(result.cause)));
+      setRefusal(factoryPlanRefusal(result.cause, factoryErrorText(result.cause), messages));
     else setNote(null);
   };
 
@@ -168,12 +167,17 @@ export function FactoryPlanGate({
   return (
     <section
       className="space-y-3 rounded-lg border border-border/60 bg-card/40 p-3"
-      aria-label="Plan"
+      aria-label={gt("Plan", { $context: "noun, a delivery's plan" })}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="font-medium text-sm">Plan</h4>
+        <h4 className="font-medium text-sm">
+          <T context="noun, a delivery's plan">Plan</T>
+        </h4>
         <span className="text-muted-foreground text-xs">
-          {tasks.length} {tasks.length === 1 ? "task" : "tasks"}, delivered in this order
+          {gt(
+            "{count, plural, one {{count} task, delivered in this order} other {{count} tasks, delivered in this order}}",
+            { count: tasks.length },
+          )}
         </span>
       </div>
       {draft.base.note !== undefined ? (
@@ -185,8 +189,10 @@ export function FactoryPlanGate({
         <Alert variant="warning">
           <TriangleAlertIcon />
           <AlertDescription>
-            The plan changed while you were editing it. Keep your edits over the new plan, or use
-            the new plan as it is.
+            <T>
+              The plan changed while you were editing it. Keep your edits over the new plan, or use
+              the new plan as it is.
+            </T>
           </AlertDescription>
           <AlertAction>
             <div className="flex flex-wrap gap-2">
@@ -196,7 +202,7 @@ export function FactoryPlanGate({
                 disabled={pending !== null}
                 onClick={() => edit(reapplyFactoryPlanEdits)}
               >
-                Keep my edits
+                <T>Keep my edits</T>
               </Button>
               <Button
                 size="xs"
@@ -204,13 +210,13 @@ export function FactoryPlanGate({
                 disabled={pending !== null}
                 onClick={() => edit(discardFactoryPlanEdits)}
               >
-                Use the new plan
+                <T>Use the new plan</T>
               </Button>
             </div>
           </AlertAction>
         </Alert>
       ) : null}
-      <ol className="space-y-2" aria-label="Planned tasks">
+      <ol className="space-y-2" aria-label={gt("Planned tasks")}>
         {tasks.map((task, position) => (
           <PlanTask
             key={task.base.id}
@@ -237,7 +243,7 @@ export function FactoryPlanGate({
             disabled={pending !== null || !actions.approve}
             onClick={() => ask("approve")}
           >
-            Approve plan
+            <T>Approve plan</T>
           </Button>
         ) : null}
         {offered.update ? (
@@ -249,7 +255,7 @@ export function FactoryPlanGate({
               disabled={pending !== null || save._tag !== "Save"}
               onClick={() => void submit()}
             >
-              {pending === "save" ? "Saving…" : "Save plan"}
+              {pending === "save" ? gt("Saving…") : gt("Save plan")}
             </Button>
             <Button
               size="xs"
@@ -257,7 +263,7 @@ export function FactoryPlanGate({
               disabled={pending !== null || state !== "edited"}
               onClick={() => edit((current) => factoryPlanDraft(gate.destination, current.base))}
             >
-              Discard edits
+              <T>Discard edits</T>
             </Button>
           </>
         ) : null}
@@ -268,7 +274,7 @@ export function FactoryPlanGate({
             disabled={pending !== null || note !== null}
             onClick={() => setNote("")}
           >
-            Replan
+            <T>Replan</T>
           </Button>
         ) : null}
         {actions.reject ? (
@@ -278,28 +284,28 @@ export function FactoryPlanGate({
             disabled={pending !== null}
             onClick={() => ask("reject")}
           >
-            Reject plan
+            <T>Reject plan</T>
           </Button>
         ) : null}
       </div>
       {offered.approve && !actions.approve ? (
         <p className="text-muted-foreground text-xs">
           {state === "unedited"
-            ? "Approve once the saved plan has loaded."
-            : "Save or discard your edits to approve."}
+            ? gt("Approve once the saved plan has loaded.")
+            : gt("Save or discard your edits to approve.")}
         </p>
       ) : null}
       {!offered.update && !offered.approve && !offered.reject && !offered.replan ? (
         <p className="text-muted-foreground text-xs">
-          Acting on the plan needs a live connection allowed to run agents.
+          <T>Acting on the plan needs a live connection allowed to run agents.</T>
         </p>
       ) : null}
       {note !== null && replanning !== null ? (
         <div className="space-y-1">
           <Textarea
             size="sm"
-            aria-label="What the planner should change"
-            placeholder="What should the planner change?"
+            aria-label={gt("What the planner should change")}
+            placeholder={gt("What should the planner change?")}
             disabled={pending !== null}
             value={note}
             onChange={(event) => setNote(event.target.value)}
@@ -313,7 +319,7 @@ export function FactoryPlanGate({
               disabled={pending !== null || replanning._tag !== "Send"}
               onClick={() => void sendReplan()}
             >
-              {pending === "replan" ? "Sending…" : "Send to planner"}
+              {pending === "replan" ? gt("Sending…") : gt("Send to planner")}
             </Button>
             <Button
               size="xs"
@@ -321,7 +327,7 @@ export function FactoryPlanGate({
               disabled={pending !== null}
               onClick={() => setNote(null)}
             >
-              Cancel
+              <T>Cancel</T>
             </Button>
           </div>
         </div>
@@ -335,16 +341,31 @@ export function FactoryPlanGate({
         <AlertDialogPopup>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirming?.decision === "reject" ? "Reject" : "Approve"} the plan of {itemKey}?
+              {confirming?.decision === "reject" ? (
+                <T>
+                  Reject the plan of <Var>{itemKey}</Var>?
+                </T>
+              ) : (
+                <T>
+                  Approve the plan of <Var>{itemKey}</Var>?
+                </T>
+              )}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming?.decision === "reject"
-                ? "The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch."
-                : `Factory creates ${tasks.length === 1 ? "a child item" : `${tasks.length} child items`} in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.`}
+                ? gt(
+                    "The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
+                  )
+                : gt(
+                    "{count, plural, =1 {Factory creates a child item in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.} other {Factory creates {count} child items in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.}}",
+                    { count: tasks.length },
+                  )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>Keep waiting</AlertDialogClose>
+            <AlertDialogClose render={<Button variant="outline" />}>
+              <T>Keep waiting</T>
+            </AlertDialogClose>
             <Button
               variant={confirming?.decision === "reject" ? "destructive" : "default"}
               disabled={confirming === null || pending !== null}
@@ -352,7 +373,7 @@ export function FactoryPlanGate({
                 if (confirming !== null) void decide(confirming.decision, confirming);
               }}
             >
-              {confirming?.decision === "reject" ? "Reject plan" : "Approve plan"}
+              {confirming?.decision === "reject" ? gt("Reject plan") : gt("Approve plan")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -398,6 +419,7 @@ function PlanTask({
   readonly disabled: boolean;
   readonly edit: EditDraft;
 }) {
+  const gt = useGT();
   const id = task.base.id;
   const number = position + 1;
   const criteria = task.acceptance.length;
@@ -408,21 +430,25 @@ function PlanTask({
   return (
     <li className="space-y-2.5 rounded-md border border-border/60 bg-background p-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium text-foreground text-sm">Task {number}</span>
+        <span className="font-medium text-foreground text-sm">
+          <T>
+            Task <Var>{number}</Var>
+          </T>
+        </span>
         <span className="font-mono text-muted-foreground">{id}</span>
         <Badge size="sm" variant="outline">
           {task.base.kind}
         </Badge>
         {task.base.risk === "high" ? (
           <Badge size="sm" variant="warning">
-            High risk
+            <T>High risk</T>
           </Badge>
         ) : null}
         <div className="flex-1" />
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={`Move task ${number} up`}
+          aria-label={gt("Move task {number} up", { number })}
           disabled={disabled || position === 0}
           onClick={() => edit((draft) => moveFactoryPlanTask(draft, id, -1))}
         >
@@ -431,7 +457,7 @@ function PlanTask({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={`Move task ${number} down`}
+          aria-label={gt("Move task {number} down", { number })}
           disabled={disabled || position === count - 1}
           onClick={() => edit((draft) => moveFactoryPlanTask(draft, id, 1))}
         >
@@ -440,7 +466,7 @@ function PlanTask({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={`Remove task ${number} from the plan`}
+          aria-label={gt("Remove task {number} from the plan", { number })}
           disabled={disabled || count === 1}
           onClick={() => edit((draft) => removeFactoryPlanTask(draft, id))}
         >
@@ -448,7 +474,7 @@ function PlanTask({
         </Button>
       </div>
       {refused !== undefined ? <p className="text-destructive">{refused}</p> : null}
-      <Field label="Title" error={errors.title}>
+      <Field label={gt("Title", { $context: "a planned task's title" })} error={errors.title}>
         <Input
           size="sm"
           aria-invalid={errors.title !== undefined}
@@ -460,7 +486,7 @@ function PlanTask({
           }}
         />
       </Field>
-      <Field label="Summary" error={errors.summary}>
+      <Field label={gt("Summary", { $context: "a planned task's summary" })} error={errors.summary}>
         <Textarea
           size="sm"
           aria-invalid={errors.summary !== undefined}
@@ -473,7 +499,9 @@ function PlanTask({
         />
       </Field>
       <div className="space-y-2">
-        <span className="text-muted-foreground">Acceptance criteria and their tests</span>
+        <span className="text-muted-foreground">
+          <T>Acceptance criteria and their tests</T>
+        </span>
         {task.acceptance.map((text, index) => {
           const criterion = index + 1;
           return (
@@ -484,7 +512,7 @@ function PlanTask({
                 <span className="pt-1">{criterion}.</span>
                 <Textarea
                   size="sm"
-                  aria-label={`Criterion ${criterion} of task ${number}`}
+                  aria-label={gt("Criterion {criterion} of task {number}", { criterion, number })}
                   aria-invalid={errors[`acceptance.${criterion}`] !== undefined}
                   disabled={disabled}
                   value={text}
@@ -496,7 +524,7 @@ function PlanTask({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={`Remove criterion ${criterion} and its tests`}
+                  aria-label={gt("Remove criterion {criterion} and its tests", { criterion })}
                   disabled={disabled}
                   onClick={() => edit((draft) => removeFactoryPlanCriterion(draft, id, criterion))}
                 >
@@ -529,7 +557,9 @@ function PlanTask({
                 disabled={disabled}
                 onClick={() => edit((draft) => addFactoryTestPlanEntry(draft, id, criterion))}
               >
-                Add a test for criterion {criterion}
+                <T>
+                  Add a test for criterion <Var>{criterion}</Var>
+                </T>
               </Button>
             </div>
           );
@@ -557,12 +587,17 @@ function PlanTask({
           disabled={disabled}
           onClick={() => edit((draft) => addFactoryPlanCriterion(draft, id))}
         >
-          Add a criterion
+          <T>Add a criterion</T>
         </Button>
       </div>
       {task.base.likelyPaths.length > 0 ? (
         <p className="break-words text-muted-foreground">
-          Likely paths: <span className="font-mono">{task.base.likelyPaths.join(", ")}</span>
+          <T>
+            Likely paths:{" "}
+            <Var>
+              <span className="font-mono">{task.base.likelyPaths.join(", ")}</span>
+            </Var>
+          </T>
         </p>
       ) : null}
     </li>
@@ -585,6 +620,7 @@ function TestPlanEntry({
   readonly disabled: boolean;
   readonly edit: EditDraft;
 }) {
+  const gt = useGT();
   const setPaths = (paths: ReadonlyArray<string>) =>
     edit((draft) => editFactoryTestPlanEntry(draft, taskId, index, { paths }));
   const check = errors[`testPlan.${index}.check`];
@@ -595,9 +631,9 @@ function TestPlanEntry({
       <div className="flex items-start gap-2">
         <Textarea
           size="sm"
-          aria-label={`Test for criterion ${entry.criterion}`}
+          aria-label={gt("Test for criterion {criterion}", { criterion: entry.criterion })}
           aria-invalid={check !== undefined}
-          placeholder="How the criterion is checked"
+          placeholder={gt("How the criterion is checked")}
           disabled={disabled}
           value={entry.check}
           onChange={(event) => {
@@ -608,7 +644,9 @@ function TestPlanEntry({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={`Remove this test for criterion ${entry.criterion}`}
+          aria-label={gt("Remove this test for criterion {criterion}", {
+            criterion: entry.criterion,
+          })}
           disabled={disabled}
           onClick={() => edit((draft) => removeFactoryTestPlanEntry(draft, taskId, index))}
         >
@@ -623,7 +661,7 @@ function TestPlanEntry({
           <Input
             size="sm"
             font="mono"
-            aria-label={`Evidence path ${at + 1}`}
+            aria-label={gt("Evidence path {position}", { position: at + 1 })}
             aria-invalid={paths !== undefined}
             disabled={disabled}
             value={path}
@@ -636,7 +674,7 @@ function TestPlanEntry({
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label={`Remove evidence path ${at + 1}`}
+            aria-label={gt("Remove evidence path {position}", { position: at + 1 })}
             disabled={disabled}
             onClick={() => setPaths(entry.paths.filter((_, other) => other !== at))}
           >
@@ -651,7 +689,7 @@ function TestPlanEntry({
         disabled={disabled}
         onClick={() => setPaths([...entry.paths, ""])}
       >
-        Add an evidence path
+        <T>Add an evidence path</T>
       </Button>
     </div>
   );

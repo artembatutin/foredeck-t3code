@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from "../../components/ui/sidebar";
@@ -7,6 +8,7 @@ import { useFactorySupported } from "./hooks";
 
 /** The sidebar's Factory entry, shown once any environment advertises Factory. */
 export function FactorySidebarItem() {
+  const gt = useGT();
   const supported = useFactorySupported();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -17,7 +19,7 @@ export function FactorySidebarItem() {
         <TooltipTrigger
           render={
             <SidebarMenuButton
-              aria-label="Factory"
+              aria-label={gt("Factory", { $context: "navigation item for the Factory page" })}
               size="icon"
               onClick={() => {
                 if (isMobile) setOpenMobile(false);
@@ -28,7 +30,9 @@ export function FactorySidebarItem() {
             </SidebarMenuButton>
           }
         />
-        <TooltipPopup side="top">Factory</TooltipPopup>
+        <TooltipPopup side="top">
+          <T context="navigation item for the Factory page">Factory</T>
+        </TooltipPopup>
       </Tooltip>
     </SidebarMenuItem>
   );

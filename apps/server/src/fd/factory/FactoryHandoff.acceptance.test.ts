@@ -87,14 +87,14 @@ import {
 
 // Real Git, verify commands and rebuilt servers on every path: a loaded machine only takes longer,
 // and nothing here waits on time, so the limit is just where a real hang fails.
-vi.setConfig({ testTimeout: 240_000 });
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- see above.
+vi.setConfig({ testTimeout: 300_000 });
 
 /**
- * The whole handoff on the server's real stack: an idea discussed with the project assistant,
- * captured in real Markdown, authorized, queued and delivered through real Factory on temp Git
- * repositories with a fake provider and a fake PR service, down to its assignment's end. Each
- * assertion reads what the step left in the database, the provider or the port's calls. A restart
- * rebuilds every service over the one database, with core's startup recovery.
+ * The whole handoff on the server's real stack, from an idea discussed with the project assistant
+ * to its assignment's end, through real Markdown, Factory and temp Git repositories with a fake
+ * provider and PR service. A restart rebuilds every service over the one database, with core's
+ * startup recovery.
  */
 
 const factoryService = Factory.FactoryService.FactoryService;
@@ -339,7 +339,6 @@ describe("a single item, from a discussion to its merge", () => {
         stack(spy, { limits: { maxReviewRounds: 10 } }),
       );
     },
-    300_000,
   );
 });
 
@@ -921,73 +920,67 @@ describe("a dispatch cut at each seam, with its services rebuilt", () => {
 });
 
 describe("authority that no longer holds at a delivery's opening", () => {
-  it.live(
-    "revoked after the orphan's insert: one cancelled row, no author, and the notice",
-    () => {
-      const spy = spyOnFactoryPort();
-      return withProject(
-        verifyCommands.passes,
-        (world) =>
-          Effect.gen(function* () {
-            yield* startAssistantThread(world);
-            const ref = yield* agreeAndCapture(world, "export");
-            yield* assignToFactory(world, "export");
-            yield* failStartStep;
-            yield* tick;
-            const root = yield* rootIdOf("export");
-            assert.strictEqual((yield* stateOf(root)).status, "queued");
-            yield* authorizeIdea(world, "export", false);
-            yield* restoreStartStep;
+  it.live("revoked after the orphan's insert: one cancelled row, no author, and the notice", () => {
+    const spy = spyOnFactoryPort();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          yield* startAssistantThread(world);
+          const ref = yield* agreeAndCapture(world, "export");
+          yield* assignToFactory(world, "export");
+          yield* failStartStep;
+          yield* tick;
+          const root = yield* rootIdOf("export");
+          assert.strictEqual((yield* stateOf(root)).status, "queued");
+          yield* authorizeIdea(world, "export", false);
+          yield* restoreStartStep;
 
-            const settled = Effect.gen(function* () {
-              assert.strictEqual(spy.count("cancel"), 1);
-              assert.strictEqual(spy.count("resume"), 0);
-              assert.strictEqual((yield* stateOf(root)).status, "cancelled");
-              assert.lengthOf(yield* deliveriesOf(ref), 1);
-              assert.lengthOf(launchesOf(world, root), 0);
-              assert.strictEqual((yield* assignmentOf("export")).state, "cancelled");
-              assert.deepStrictEqual(yield* managedRootOf(root), {
-                state: "retired",
-                reason: "cancelled",
-              });
-              yield* assertNothingHeld(root, "export");
-              assert.lengthOf(
-                (yield* noticesOf("export")).filter((note) =>
-                  note.startsWith(
-                    `Factory delivery ${root} was cancelled before it started because`,
-                  ),
-                ),
-                1,
-              );
+          const settled = Effect.gen(function* () {
+            assert.strictEqual(spy.count("cancel"), 1);
+            assert.strictEqual(spy.count("resume"), 0);
+            assert.strictEqual((yield* stateOf(root)).status, "cancelled");
+            assert.lengthOf(yield* deliveriesOf(ref), 1);
+            assert.lengthOf(launchesOf(world, root), 0);
+            assert.strictEqual((yield* assignmentOf("export")).state, "cancelled");
+            assert.deepStrictEqual(yield* managedRootOf(root), {
+              state: "retired",
+              reason: "cancelled",
             });
-
-            yield* tick;
-            // The cancel holds the claim's slot and row until the family is known to be quiet.
-            assert.strictEqual((yield* assignmentOf("export")).state, "stopping");
-            assert.strictEqual((yield* slotOf(root))?.state, "held");
-            yield* tick;
-            yield* settled;
-            yield* tick;
-            yield* settled;
-            yield* world.rebuild(
-              Effect.gen(function* () {
-                yield* tick;
-                yield* settled;
-                yield* world.rebuild(
-                  Effect.gen(function* () {
-                    yield* tick;
-                    yield* settled;
-                  }),
-                  { orchestration: true },
-                );
-              }),
+            yield* assertNothingHeld(root, "export");
+            assert.lengthOf(
+              (yield* noticesOf("export")).filter((note) =>
+                note.startsWith(`Factory delivery ${root} was cancelled before it started because`),
+              ),
+              1,
             );
-          }),
-        stack(spy),
-      );
-    },
-    240_000,
-  );
+          });
+
+          yield* tick;
+          // The cancel holds the claim's slot and row until the family is known to be quiet.
+          assert.strictEqual((yield* assignmentOf("export")).state, "stopping");
+          assert.strictEqual((yield* slotOf(root))?.state, "held");
+          yield* tick;
+          yield* settled;
+          yield* tick;
+          yield* settled;
+          yield* world.rebuild(
+            Effect.gen(function* () {
+              yield* tick;
+              yield* settled;
+              yield* world.rebuild(
+                Effect.gen(function* () {
+                  yield* tick;
+                  yield* settled;
+                }),
+                { orchestration: true },
+              );
+            }),
+          );
+        }),
+      stack(spy),
+    );
+  });
 
   it.live("an item edited before its claim's start gets no start and no opening", () => {
     const spy = spyOnFactoryPort();
@@ -1370,7 +1363,6 @@ describe("fair progress against two feedback-heavy roots", () => {
         stack(spy, { limits: { maxReviewRounds: 10, maxFixRounds: 10 } }),
       );
     },
-    300_000,
   );
 });
 
@@ -1468,7 +1460,6 @@ describe("a stop before the first start", () => {
         );
       });
     },
-    240_000,
   );
 
   it.live("parks a queued orphan with its row queued, unasked, across ticks and a rebuild", () => {
@@ -1619,7 +1610,6 @@ describe("a resume of a root parked before its first start", () => {
         stack(spy),
       );
     },
-    240_000,
   );
 
   const spoilers = [
@@ -1831,6 +1821,5 @@ describe("a cancel of a root parked before its first start", () => {
         stack(spy),
       );
     },
-    240_000,
   );
 });

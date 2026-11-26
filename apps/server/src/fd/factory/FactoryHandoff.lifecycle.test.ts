@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import {
   AuthWorkReadScope,
   AuthWorkWriteScope,
@@ -61,6 +61,9 @@ import {
   turns,
   wakeThroughGate,
 } from "./testkit/handoff.ts";
+
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- real Git, verify commands and servers; a hang ceiling, not a hidden wait.
+vi.setConfig({ testTimeout: 240_000 });
 
 /**
  * A Factory assignment's lifecycle on the server's real stack: the real delivery pipeline, the
@@ -688,7 +691,6 @@ describe("a parent's slot on the real stack", () => {
         options(spy),
       );
     },
-    240_000,
   );
 });
 

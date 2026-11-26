@@ -8,6 +8,8 @@ import type {
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { formatDuration } from "@t3tools/shared/orchestrationTiming";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 import {
   currentDelivery,
@@ -38,11 +40,11 @@ export interface FactoryControlPermissions {
 }
 
 const OUTCOME_LABELS: Record<NonNullable<FactoryTimelineEntry["outcome"]>, string> = {
-  passed: "Passed",
-  failed: "Failed",
-  blocked: "Blocked",
-  cancelled: "Cancelled",
-  unknown: "Unknown",
+  passed: msg("Passed", { $context: "stage attempt outcome" }),
+  failed: msg("Failed", { $context: "stage attempt outcome" }),
+  blocked: msg("Blocked", { $context: "stage attempt outcome" }),
+  cancelled: msg("Cancelled", { $context: "stage attempt outcome" }),
+  unknown: msg("Unknown", { $context: "stage attempt outcome" }),
 };
 
 /** A receipt or review of an attempt, as one line. */
@@ -107,12 +109,15 @@ export const factoryDeliveryFamily = (
  * its parent and so the parent's other unapproved children; approved children keep their approval.
  */
 export const FACTORY_CANCEL_TEXT: Record<FactoryDeliveryFamily, string> = {
-  single:
+  single: msg(
     "Its agents stop what they are working on and the delivery ends. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
-  parent:
+  ),
+  parent: msg(
     "Its agents stop what they are working on and the delivery ends, and so does each of its child deliveries not yet approved. Approved children keep their approval. The branch, worktree and commits stay; delivering the item again starts on a new branch.",
-  child:
+  ),
+  child: msg(
     "This delivery is one child of a parent's plan. Cancelling it ends it, its parent and each of the parent's other child deliveries not yet approved, and their agents stop what they are working on. Approved children keep their approval. The shared branch, worktree and commits stay.",
+  ),
 };
 
 /** What a delivery shows of the commit its pull request carries; a gap reads `Not recorded`. */
@@ -147,16 +152,13 @@ export interface FactoryCountersView {
   readonly scope: string | undefined;
 }
 
-const NOT_RECORDED = "Not recorded";
+const NOT_RECORDED = msg("Not recorded");
 
 const COUNTED_SCOPES: Record<NonNullable<FactoryDelivery["allowance"]>["counted"], string> = {
-  whole_delivery: "Approved in your review for the whole delivery. A resume adds none.",
-  since_resume: "Counted since the last resume, which starts them over.",
-  unknown: "This build does not know what these counts cover.",
+  whole_delivery: msg("Approved in your review for the whole delivery. A resume adds none."),
+  since_resume: msg("Counted since the last resume, which starts them over."),
+  unknown: msg("This build does not know what these counts cover."),
 };
-
-const counted = (count: number, one: string, many: string) =>
-  `${count} ${count === 1 ? one : many}`;
 
 /**
  * What the delivery's counts say. Repair turns and attempts are different things, and each is named
@@ -164,13 +166,14 @@ const counted = (count: number, one: string, many: string) =>
  */
 const factoryCounters = (
   delivery: Pick<FactoryDelivery, "allowance" | "rounds">,
+  resolve: MFunctionType,
 ): FactoryCountersView => {
   const { allowance, rounds } = delivery;
   if (allowance === undefined) {
     return {
       lines: [
-        { key: "fix", label: "Fix rounds", text: `${rounds.fix}` },
-        { key: "review", label: "Review rounds", text: `${rounds.review}` },
+        { key: "fix", label: resolve(msg("Fix rounds")), text: `${rounds.fix}` },
+        { key: "review", label: resolve(msg("Review rounds")), text: `${rounds.review}` },
       ],
       attempts: undefined,
       scope: undefined,
@@ -183,20 +186,52 @@ const factoryCounters = (
   ) =>
     count === null
       ? []
-      : [{ key, label, text: `${count.used} used, ${count.remaining} left of ${count.limit}` }];
+      : [
+          {
+            key,
+            label,
+            text: resolve(
+              msg("{used} used, {remaining} left of {limit}", {
+                used: count.used,
+                remaining: count.remaining,
+                limit: count.limit,
+              }),
+            ),
+          },
+        ];
+  const { verify, review } = allowance.attempts;
   return {
     lines: [
-      ...line("fix", "Verification fixes", allowance.verificationFixes),
-      ...line("review", "Review follow-ups", allowance.reviewFollowUps),
-      ...line("fix-commit", "Fix-commit turns", allowance.fixCommitTurns),
+      ...line("fix", resolve(msg("Verification fixes")), allowance.verificationFixes),
+      ...line("review", resolve(msg("Review follow-ups")), allowance.reviewFollowUps),
+      ...line("fix-commit", resolve(msg("Fix-commit turns")), allowance.fixCommitTurns),
     ],
-    attempts: `${counted(allowance.attempts.verify, "verify attempt", "verify attempts")} · ${counted(allowance.attempts.review, "review attempt", "review attempts")}`,
-    scope: COUNTED_SCOPES[allowance.counted],
+    attempts: resolve(
+      msg(
+        "{verify, plural, one {{verify} verify attempt} other {{verify} verify attempts}} · {review, plural, one {{review} review attempt} other {{review} review attempts}}",
+        { verify, review },
+      ),
+    ),
+    scope: resolve(COUNTED_SCOPES[allowance.counted]),
   };
 };
 
-const listedControls = (names: ReadonlyArray<string>) =>
-  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+type FactoryControlName = keyof FactoryControlPermissions;
+
+const controlVerb = (name: FactoryControlName, resolve: MFunctionType) =>
+  name === "stop"
+    ? resolve(msg("stop", { $context: "verb, stop a delivery" }))
+    : name === "resume"
+      ? resolve(msg("resume", { $context: "verb, resume a delivery" }))
+      : resolve(msg("cancel", { $context: "verb, cancel a delivery" }));
+
+const listedControls = (names: ReadonlyArray<FactoryControlName>, resolve: MFunctionType) => {
+  const verbs = names.map((name) => controlVerb(name, resolve));
+  const last = verbs.at(-1);
+  return verbs.length < 2 || last === undefined
+    ? verbs.join("")
+    : resolve(msg("{list} or {last}", { list: verbs.slice(0, -1).join(", "), last }));
+};
 
 /**
  * Why a delivery offers no control an owner might look for, or what stands in for it, so no status
@@ -207,37 +242,72 @@ const factoryControlsNote = (input: {
   readonly connected: boolean;
   readonly permitted: FactoryControlPermissions;
   readonly next: FactoryNextAction;
+  readonly resolve: MFunctionType;
 }): string | undefined => {
-  const { delivery, connected, permitted, next } = input;
+  const { delivery, connected, permitted, next, resolve } = input;
   const { status } = delivery;
   const model = factoryControls(delivery);
   const accepted = (["stop", "resume", "cancel"] as const).filter((name) => model[name]);
   if (accepted.length === 0) {
     switch (status) {
       case "done":
-        return "A finished delivery does not reopen. Delivering the item again, on web or desktop, starts a new one on its own branch.";
+        return resolve(
+          msg(
+            "A finished delivery does not reopen. Delivering the item again, on web or desktop, starts a new one on its own branch.",
+          ),
+        );
       case "cancelled":
-        return "A cancelled delivery does not reopen. Delivering the item again, on web or desktop, starts a new one on its own branch.";
+        return resolve(
+          msg(
+            "A cancelled delivery does not reopen. Delivering the item again, on web or desktop, starts a new one on its own branch.",
+          ),
+        );
       default:
-        return "This build cannot read this delivery, so it offers no controls. Update the app to control it.";
+        return resolve(
+          msg(
+            "This build cannot read this delivery, so it offers no controls. Update the app to control it.",
+          ),
+        );
     }
   }
-  if (!connected) return `Reconnect to ${listedControls(accepted)} this delivery.`;
+  if (!connected) {
+    return resolve(
+      msg("Reconnect to {controls} this delivery.", {
+        controls: listedControls(accepted, resolve),
+      }),
+    );
+  }
   const refused = accepted.filter((name) => !permitted[name]);
   if (refused.length > 0) {
-    return `This connection is not allowed to ${listedControls(refused)} this delivery.`;
+    return resolve(
+      msg("This connection is not allowed to {controls} this delivery.", {
+        controls: listedControls(refused, resolve),
+      }),
+    );
   }
   switch (status) {
     case "queued":
-      return "It has not started, so there is nothing to stop yet. Cancel ends it.";
+      return resolve(msg("It has not started, so there is nothing to stop yet. Cancel ends it."));
     case "waiting":
-      return "It waits on your decision, so there is nothing to stop or resume. Cancel ends it.";
+      return resolve(
+        msg("It waits on your decision, so there is nothing to stop or resume. Cancel ends it."),
+      );
     case "approved":
-      return "It is past its last stage, so there is nothing to stop or resume. Cancel ends it.";
+      return resolve(
+        msg("It is past its last stage, so there is nothing to stop or resume. Cancel ends it."),
+      );
     case "pr_open":
       return next.readyForReview
-        ? "Merge or close the pull request on its host, and Factory follows either. Cancel stops Factory following it and leaves it open."
-        : "It is finishing on its own, so there is nothing to stop or resume. Cancel ends it.";
+        ? resolve(
+            msg(
+              "Merge or close the pull request on its host, and Factory follows either. Cancel stops Factory following it and leaves it open.",
+            ),
+          )
+        : resolve(
+            msg(
+              "It is finishing on its own, so there is nothing to stop or resume. Cancel ends it.",
+            ),
+          );
     default:
       return undefined;
   }
@@ -246,15 +316,19 @@ const factoryControlsNote = (input: {
 const nextActionOf = (
   delivery: FactoryDelivery,
   environmentId: EnvironmentId,
+  resolve: MFunctionType,
 ): FactoryNextActionView => {
   const { pullRequest } = delivery;
-  const next = factoryNextAction({
-    status: delivery.status,
-    needsYou: delivery.needsYou,
-    child: delivery.parentId !== undefined,
-    pullRequest,
-    proceeding: delivery.proceeding,
-  });
+  const next = factoryNextAction(
+    {
+      status: delivery.status,
+      needsYou: delivery.needsYou,
+      child: delivery.parentId !== undefined,
+      pullRequest,
+      proceeding: delivery.proceeding,
+    },
+    resolve,
+  );
   const receipt = delivery.receipts.at(-1);
   const review = delivery.reviews.at(-1);
   const passed = delivery.receipts.reduce<FactoryVerifyReceiptSummary | undefined>(
@@ -270,9 +344,9 @@ const nextActionOf = (
         : null,
     evidence: next.readyForReview
       ? {
-          verifiedCommit: passed === undefined ? NOT_RECORDED : short(passed.headSha),
-          verify: receipt === undefined ? NOT_RECORDED : receiptText(receipt),
-          review: review === undefined ? NOT_RECORDED : reviewText(review),
+          verifiedCommit: passed === undefined ? resolve(NOT_RECORDED) : short(passed.headSha),
+          verify: receipt === undefined ? resolve(NOT_RECORDED) : receiptText(receipt, resolve),
+          review: review === undefined ? resolve(NOT_RECORDED) : reviewText(review, resolve),
         }
       : null,
   };
@@ -307,87 +381,116 @@ export interface FactoryDeliveryView {
 
 const short = (sha: string) => sha.slice(0, 7);
 
-const receiptText = (receipt: FactoryVerifyReceiptSummary): string => {
-  const result = receipt.timedOut
-    ? "Timed out"
-    : receipt.code === 0
-      ? "Passed"
-      : receipt.code === null
-        ? "Ended without an exit code"
-        : `Failed with exit code ${receipt.code}`;
-  return `${result} on ${short(receipt.headSha)} in ${formatDuration(receipt.durationMs)}`;
+const receiptText = (receipt: FactoryVerifyReceiptSummary, resolve: MFunctionType): string => {
+  const sha = short(receipt.headSha);
+  const duration = formatDuration(receipt.durationMs);
+  if (receipt.timedOut) return resolve(msg("Timed out on {sha} in {duration}", { sha, duration }));
+  if (receipt.code === 0) return resolve(msg("Passed on {sha} in {duration}", { sha, duration }));
+  return receipt.code === null
+    ? resolve(msg("Ended without an exit code on {sha} in {duration}", { sha, duration }))
+    : resolve(
+        msg("Failed with exit code {code} on {sha} in {duration}", {
+          code: receipt.code,
+          sha,
+          duration,
+        }),
+      );
 };
 
-const reviewText = (review: FactoryReviewSummary): string => {
-  const verdict = review.verdict === "pass" ? "Pass" : "Changes required";
-  const { high, medium, low } = review.findings;
-  const reviewer = review.reviewer === undefined ? "" : `${review.reviewer.name}: `;
-  return `${reviewer}${verdict}${review.blocking ? ", blocking" : ""} on ${short(review.headSha)}: ${high} high, ${medium} medium, ${low} low`;
+const reviewText = (review: FactoryReviewSummary, resolve: MFunctionType): string => {
+  const values = { sha: short(review.headSha), ...review.findings };
+  const text =
+    review.verdict === "pass"
+      ? review.blocking
+        ? resolve(msg("Pass, blocking on {sha}: {high} high, {medium} medium, {low} low", values))
+        : resolve(msg("Pass on {sha}: {high} high, {medium} medium, {low} low", values))
+      : review.blocking
+        ? resolve(
+            msg(
+              "Changes required, blocking on {sha}: {high} high, {medium} medium, {low} low",
+              values,
+            ),
+          )
+        : resolve(
+            msg("Changes required on {sha}: {high} high, {medium} medium, {low} low", values),
+          );
+  return review.reviewer === undefined ? text : `${review.reviewer.name}: ${text}`;
 };
 
-const receiptLine = (receipt: FactoryVerifyReceiptSummary): FactoryEvidenceLine => ({
-  key: `${receipt.finishedAt}:${receipt.headSha}`,
-  text: receiptText(receipt),
-});
+const receiptLine =
+  (resolve: MFunctionType) =>
+  (receipt: FactoryVerifyReceiptSummary): FactoryEvidenceLine => ({
+    key: `${receipt.finishedAt}:${receipt.headSha}`,
+    text: receiptText(receipt, resolve),
+  });
 
-const reviewLine = (review: FactoryReviewSummary): FactoryReviewLine => ({
-  key: `${review.reviewedAt}:${review.headSha}`,
-  text: reviewText(review),
-  ...factoryReviewNotes(review),
-});
+const reviewLine =
+  (resolve: MFunctionType) =>
+  (review: FactoryReviewSummary): FactoryReviewLine => ({
+    key: `${review.reviewedAt}:${review.headSha}`,
+    text: reviewText(review, resolve),
+    ...factoryReviewNotes(review, resolve),
+  });
 
 /**
  * A Work item's current delivery for its Factory section on every client; null without Factory,
  * before deliveries load, or with no delivery. Controls need the controls model, the session's
  * grant and a connected environment, so a reconnect's backoff offers none but still shows them.
  */
-export function factoryDeliveryView(input: {
-  readonly environmentId: EnvironmentId;
-  readonly itemRef: WorkItemRef;
-  readonly supported: boolean;
-  readonly connected: boolean;
-  /** The project's deliveries; null until they load. */
-  readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
-  readonly permitted: FactoryControlPermissions;
-  /** The item as this surface read it, fresher than the listing's; the listing's otherwise. */
-  readonly item?: {
-    readonly status: WorkItemSummary["status"];
-    readonly nativeStatus: WorkItemSummary["nativeStatus"];
-    readonly assignee: WorkItemSummary["assignee"];
-  };
-}): FactoryDeliveryView | null {
+export function factoryDeliveryView(
+  input: {
+    readonly environmentId: EnvironmentId;
+    readonly itemRef: WorkItemRef;
+    readonly supported: boolean;
+    readonly connected: boolean;
+    /** The project's deliveries; null until they load. */
+    readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
+    readonly permitted: FactoryControlPermissions;
+    /** The item as this surface read it, fresher than the listing's; the listing's otherwise. */
+    readonly item?: {
+      readonly status: WorkItemSummary["status"];
+      readonly nativeStatus: WorkItemSummary["nativeStatus"];
+      readonly assignee: WorkItemSummary["assignee"];
+    };
+  },
+  resolve: MFunctionType = mFallback,
+): FactoryDeliveryView | null {
   if (!input.supported || input.deliveries === null) return null;
   const current = currentDelivery(input.deliveries, input.itemRef);
   if (current === undefined) return null;
   const { connected, permitted } = input;
   const controls = factoryControls(current);
   const timeline = factoryTimeline(current);
-  const nextAction = nextActionOf(current, input.environmentId);
+  const nextAction = nextActionOf(current, input.environmentId, resolve);
   const { item } = input;
   return {
     deliveryId: current.deliveryId,
     family: factoryDeliveryFamily(current),
     label: FACTORY_STATUS_LABELS[current.status],
     nextAction,
-    pendingActions: factoryPendingActions(current.pendingActions),
-    facts: factoryItemFacts({
-      source:
-        item === undefined
-          ? current.source
-          : {
-              status: item.status,
-              statusName: item.nativeStatus?.name ?? null,
-              assignee: item.assignee?.label ?? null,
-            },
-      queuePriority: current.queuePriority,
-      delivery: { status: current.status, stage: current.stage?.name },
-    }),
-    counters: factoryCounters(current),
+    pendingActions: factoryPendingActions(current.pendingActions, resolve),
+    facts: factoryItemFacts(
+      {
+        source:
+          item === undefined
+            ? current.source
+            : {
+                status: item.status,
+                statusName: item.nativeStatus?.name ?? null,
+                assignee: item.assignee?.label ?? null,
+              },
+        queuePriority: current.queuePriority,
+        delivery: { status: current.status, stage: current.stage?.name },
+      },
+      resolve,
+    ),
+    counters: factoryCounters(current, resolve),
     controlsNote: factoryControlsNote({
       delivery: current,
       connected,
       permitted,
       next: nextAction,
+      resolve,
     }),
     needsYou: factoryNeedsYou(current),
     capacityNote: factoryCapacityNote(current),
@@ -406,20 +509,20 @@ export function factoryDeliveryView(input: {
       outcome:
         entry.outcome === null
           ? entry.round === null
-            ? "Current stage"
-            : "In progress"
-          : OUTCOME_LABELS[entry.outcome],
+            ? resolve(msg("Current stage"))
+            : resolve(msg("In progress", { $context: "stage attempt outcome" }))
+          : resolve(OUTCOME_LABELS[entry.outcome]),
       outcomeTone: entry.outcome === null ? "active" : OUTCOME_TONES[entry.outcome],
       startedAt: entry.startedAt,
-      receipts: entry.receipts.map(receiptLine),
-      reviews: entry.reviews.map(reviewLine),
+      receipts: entry.receipts.map(receiptLine(resolve)),
+      reviews: entry.reviews.map(reviewLine(resolve)),
       thread:
         entry.threadId === undefined
           ? null
           : { environmentId: input.environmentId, threadId: entry.threadId },
     })),
-    receipts: timeline.receipts.map(receiptLine),
-    reviews: timeline.reviews.map(reviewLine),
+    receipts: timeline.receipts.map(receiptLine(resolve)),
+    reviews: timeline.reviews.map(reviewLine(resolve)),
   };
 }
 
@@ -443,26 +546,40 @@ export interface FactoryExecutionView {
   readonly note: string;
 }
 
-const NOT_REPORTED = "Not reported";
+const NOT_REPORTED = msg("Not reported");
 
 const ROLE_LABELS: Record<FactoryRoleExecution["role"], string> = {
-  planner: "Planner",
-  author: "Author",
-  reviewer: "Reviewer",
-  unknown: "Role",
+  planner: msg("Planner", { $context: "Factory agent role" }),
+  author: msg("Author", { $context: "Factory agent role" }),
+  reviewer: msg("Reviewer", { $context: "Factory agent role" }),
+  unknown: msg("Role", { $context: "Factory agent role" }),
 };
 
 const BINDING_LABELS: Record<FactoryRoleExecution["binding"], string> = {
-  reviewed: "Reviewed",
-  read_now: "Read now",
-  unknown: "Unknown",
+  reviewed: msg("Reviewed", { $context: "where a role's settings come from" }),
+  read_now: msg("Read now", { $context: "where a role's settings come from" }),
+  unknown: msg("Unknown", { $context: "where a role's settings come from" }),
 };
 
-const selectionText = ({ instanceId, model, options }: ModelSelection): string => {
+const selectionText = (
+  { instanceId, model, options }: ModelSelection,
+  resolve: MFunctionType,
+): string => {
   const values = (options ?? []).map(
-    ({ id, value }) => `${id}: ${typeof value === "string" ? value : value ? "on" : "off"}`,
+    ({ id, value }) =>
+      `${id}: ${
+        typeof value === "string"
+          ? value
+          : value
+            ? resolve(msg("on", { $context: "option value" }))
+            : resolve(msg("off", { $context: "option value" }))
+      }`,
   );
-  return [instanceId, model, ...(values.length === 0 ? ["provider defaults"] : values)].join(" · ");
+  return [
+    instanceId,
+    model,
+    ...(values.length === 0 ? [resolve(msg("provider defaults"))] : values),
+  ].join(" · ");
 };
 
 /**
@@ -473,24 +590,31 @@ const selectionText = ({ instanceId, model, options }: ModelSelection): string =
  */
 export const factoryExecutionView = (
   delivery: Pick<FactoryDelivery, "execution">,
+  resolve: MFunctionType = mFallback,
 ): FactoryExecutionView | null => {
   const { execution } = delivery;
   if (execution === undefined || execution.roles.length === 0) return null;
   const bindings = new Set(execution.roles.map(({ binding }) => binding));
-  const kept = bindings.has("reviewed")
-    ? "Reviewed values stay what you reviewed, whatever the project's settings say later. A high-risk task or a later round can ask for the high-risk effort you reviewed, and a fix-commit turn asks for medium for that turn alone, so a request can differ from them."
-    : "It was started without a review, so these are what its latest turn asked for or what its launch would read now, and a settings change can change its next step.";
+  const note = bindings.has("reviewed")
+    ? msg(
+        "Reviewed values stay what you reviewed, whatever the project's settings say later. A high-risk task or a later round can ask for the high-risk effort you reviewed, and a fix-commit turn asks for medium for that turn alone, so a request can differ from them. These are requests: the provider decides what it runs and how it bills.",
+      )
+    : msg(
+        "It was started without a review, so these are what its latest turn asked for or what its launch would read now, and a settings change can change its next step. These are requests: the provider decides what it runs and how it bills.",
+      );
   return {
     roles: execution.roles.map((entry) => ({
       key: entry.role,
-      label: ROLE_LABELS[entry.role],
-      requested: selectionText(entry.selection),
-      binding: BINDING_LABELS[entry.binding],
-      reviewed: entry.reviewed === undefined ? undefined : selectionText(entry.reviewed),
+      label: resolve(ROLE_LABELS[entry.role]),
+      requested: selectionText(entry.selection, resolve),
+      binding: resolve(BINDING_LABELS[entry.binding]),
+      reviewed: entry.reviewed === undefined ? undefined : selectionText(entry.reviewed, resolve),
       acknowledged:
-        entry.acknowledged === undefined ? NOT_REPORTED : selectionText(entry.acknowledged),
+        entry.acknowledged === undefined
+          ? resolve(NOT_REPORTED)
+          : selectionText(entry.acknowledged, resolve),
     })),
-    note: `${kept} These are requests: the provider decides what it runs and how it bills.`,
+    note: resolve(note),
   };
 };
 

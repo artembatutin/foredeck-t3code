@@ -222,7 +222,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
             {lastFailure ? (
               <Tooltip>
                 <TooltipTrigger render={<p className="line-clamp-2 text-muted-foreground" />}>
-                  Last attempt: {lastFailure}
+                  {gt("Last attempt: {failure}", { failure: lastFailure })}
                 </TooltipTrigger>
                 <TooltipPopup side="top" className="whitespace-pre-wrap">
                   {lastFailureDetail ?? lastFailure}
@@ -232,7 +232,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
             <div className="flex flex-wrap items-center justify-end gap-3">
               {onSwitchModel ? (
                 <Button onClick={onSwitchModel} size="xs">
-                  Switch model
+                  <T>Switch model</T>
                 </Button>
               ) : null}
               {onOpenProviderSetup && hasProviderSetup(status) ? (

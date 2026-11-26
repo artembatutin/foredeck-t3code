@@ -31,12 +31,10 @@ export class FactoryWorkComments extends Context.Service<
   FactoryWorkComments,
   {
     /**
-     * Claims the comment and posts it when this call claimed it; its delivery, status and
-     * transition number make its `clientRequestId`, and its posted text ends with its reference.
-     * A comment another process claimed and never finished (it died mid-post) is looked for
-     * through the item's whole comment history by that reference instead: finished when it is
-     * there, posted when it is not. Nothing interrupts it from the claim to the finish, so a
-     * stopping server finishes a post it began. A finished comment is never posted again.
+     * Claims and posts the comment, with a `clientRequestId` from its delivery, status and
+     * transition and text ending in its reference. A claim another process never finished is
+     * reconciled by that reference in the item's comments. Uninterruptible from claim to finish, so
+     * a stopping server finishes a post it began; a finished comment is never posted again.
      */
     readonly post: (input: {
       readonly itemRef: WorkItemRef;
@@ -87,11 +85,9 @@ const make = Effect.gen(function* () {
     );
 
   /**
-   * Finishes the unfinished comment when its item holds it, and posts it when its item does not.
-   * Work looks through every comment, so a missing reference means the post never landed. A
-   * lookup that fails leaves the comment unfinished, for the next boot: neither posted on a
-   * guess, which could post it twice, nor dropped. The lookup only reads, so a stopping server
-   * may cut it off, leaving the comment the same way.
+   * Finishes the unfinished comment when its item holds its reference, and posts it when not. A
+   * failed lookup leaves it unfinished for the next boot rather than guessing, which could post it
+   * twice or drop it; the lookup only reads, so a stopping server may cut it off the same way.
    */
   const reconcile = (
     itemRef: WorkItemRef,

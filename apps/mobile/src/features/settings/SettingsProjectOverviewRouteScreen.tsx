@@ -385,7 +385,7 @@ function ProjectOverviewContent(props: {
             key={`${member.environmentId}:${member.id}`}
             project={member}
             serverConfig={environment?.serverConfig ?? null}
-            environmentLabel={environment?.label ?? "Environment"}
+            environmentLabel={environment?.label ?? gt("Environment")}
           />
         );
       })}
@@ -398,7 +398,7 @@ function ProjectOverviewContent(props: {
             key={`work:${member.environmentId}:${member.id}`}
             project={member}
             serverConfig={environment?.serverConfig ?? null}
-            environmentLabel={environment?.label ?? "Environment"}
+            environmentLabel={environment?.label ?? gt("Environment")}
           />
         );
       })}
@@ -408,7 +408,7 @@ function ProjectOverviewContent(props: {
           project={member}
           environmentLabel={
             props.environments.find((entry) => entry.environmentId === member.environmentId)
-              ?.label ?? "Environment"
+              ?.label ?? gt("Environment")
           }
         />
       ))}

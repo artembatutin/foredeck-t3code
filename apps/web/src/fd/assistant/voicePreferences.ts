@@ -32,6 +32,7 @@ export function useVoicePreferences() {
 
 export function useLocalVoices() {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors speechSynthesis voices, which load late and change through voiceschanged
   useEffect(() => {
     const update = () =>
       setVoices(rankedLocalVoices(window.speechSynthesis?.getVoices() ?? [], navigator.language));

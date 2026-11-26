@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import {
   AuthWorkReadScope,
   AuthWorkWriteScope,
@@ -51,12 +51,14 @@ import {
   type World,
 } from "./testkit/deliveryHarness.ts";
 
+// oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- real Git, verify commands and servers; a hang ceiling, not a hidden wait.
+vi.setConfig({ testTimeout: 300_000 });
+
 /**
- * Agents on the threads of a Factory delivery the project assistant manages, calling T3's tools
- * through the authenticated MCP endpoint on the server's real stack: what would start, message,
- * schedule, hand off or watch work is refused before its handler runs and writes nothing, and a
- * delegation runs only under the delivery's slot. Everyone else's agents and clients are as
- * before.
+ * Agents on the threads of an assistant-managed Factory delivery, calling T3's tools through the
+ * authenticated MCP endpoint: whatever would start, message, schedule, hand off or watch work is
+ * refused before its handler and writes nothing, and a delegation runs only under the delivery's
+ * slot. Everyone else's agents and clients are as before.
  */
 
 const text = AssistantHandoff.callerPolicyText;
@@ -250,7 +252,6 @@ describe("governed callers of a managed delivery's threads", () => {
         },
       );
     },
-    300_000,
   );
 
   it.live(
@@ -338,7 +339,6 @@ describe("governed callers of a managed delivery's threads", () => {
           ),
         { handoff: {}, automaticTurnGate: true },
       ),
-    300_000,
   );
 
   it.live(
@@ -472,43 +472,39 @@ describe("governed callers of a managed delivery's threads", () => {
           { handoff: {}, automaticTurnGate: true },
         );
       }),
-    240_000,
   );
 
-  it.live(
-    "leaves never-managed deliveries, owner threads and outside clients as they are",
-    () =>
-      withProject(
-        verifyCommands.passes,
-        (world) =>
-          withEndpoint(driver, (endpoint) =>
-            Effect.gen(function* () {
-              // No assistant manages this delivery: its author's agent sends as today.
-              const author = yield* world.start;
-              const authorAgent = yield* endpoint.callerOn(author.threadId);
-              const sent = yield* authorAgent.call("t3_thread_send", {
-                threadId: author.threadId,
-                message: "Note for later.",
-                mode: "queue",
-              });
-              assert.isFalse(sent.isError, sent.text);
-              const queued = yield* runsOf(author.threadId);
-              assert.strictEqual(queued.length, 2);
+  it.live("leaves never-managed deliveries, owner threads and outside clients as they are", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        withEndpoint(driver, (endpoint) =>
+          Effect.gen(function* () {
+            // No assistant manages this delivery: its author's agent sends as today.
+            const author = yield* world.start;
+            const authorAgent = yield* endpoint.callerOn(author.threadId);
+            const sent = yield* authorAgent.call("t3_thread_send", {
+              threadId: author.threadId,
+              message: "Note for later.",
+              mode: "queue",
+            });
+            assert.isFalse(sent.isError, sent.text);
+            const queued = yield* runsOf(author.threadId);
+            assert.strictEqual(queued.length, 2);
 
-              // An approved outside client sends to the same thread.
-              const outside = yield* endpoint.outsideClient;
-              const fromOutside = yield* outside.call("t3_thread_send", {
-                threadId: author.threadId,
-                message: "Another note.",
-                mode: "queue",
-              });
-              assert.isFalse(fromOutside.isError, fromOutside.text);
-              assert.strictEqual((yield* runsOf(author.threadId)).length, 3);
-            }),
-          ),
-        { handoff: {}, automaticTurnGate: true },
-      ),
-    180_000,
+            // An approved outside client sends to the same thread.
+            const outside = yield* endpoint.outsideClient;
+            const fromOutside = yield* outside.call("t3_thread_send", {
+              threadId: author.threadId,
+              message: "Another note.",
+              mode: "queue",
+            });
+            assert.isFalse(fromOutside.isError, fromOutside.text);
+            assert.strictEqual((yield* runsOf(author.threadId)).length, 3);
+          }),
+        ),
+      { handoff: {}, automaticTurnGate: true },
+    ),
   );
 
   it.live(
@@ -578,7 +574,6 @@ describe("governed callers of a managed delivery's threads", () => {
           ),
         { handoff: {}, automaticTurnGate: true },
       ),
-    240_000,
   );
 });
 
@@ -718,6 +713,5 @@ describe("delegation from a managed delivery's threads", () => {
           },
         );
       }),
-    300_000,
   );
 });

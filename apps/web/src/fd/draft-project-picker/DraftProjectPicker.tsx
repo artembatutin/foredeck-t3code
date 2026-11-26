@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -69,6 +70,7 @@ export function DraftProjectPicker({
   onSelectNoProject,
   onAddProject,
 }: DraftProjectPickerProps) {
+  const gt = useGT();
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -99,13 +101,19 @@ export function DraftProjectPicker({
     [
       ...(noProject === "unavailable"
         ? []
-        : [{ value: NO_PROJECT_VALUE, label: "No project", detail: "Chat without a workspace" }]),
+        : [
+            {
+              value: NO_PROJECT_VALUE,
+              label: gt("No project"),
+              detail: gt("Chat without a workspace"),
+            },
+          ]),
       ...entries.map(({ group, targetProject }) => ({
         value: group.projectKey,
         label: group.displayName,
         detail: targetProject.workspaceRoot,
       })),
-      { value: ADD_PROJECT_VALUE, label: "Add project", detail: "" },
+      { value: ADD_PROJECT_VALUE, label: gt("Add project"), detail: "" },
     ],
     (item) => item.value,
     open,
@@ -164,7 +172,11 @@ export function DraftProjectPicker({
     >
       <ComboboxTrigger
         render={<ComposerControl />}
-        aria-label={`Project: ${selectedItem?.label ?? "none chosen"}`}
+        aria-label={
+          selectedItem
+            ? gt("Project: {project}", { project: selectedItem.label })
+            : gt("Project: none chosen")
+        }
         data-draft-project-trigger=""
         className="min-w-0 max-w-full shrink"
       >
@@ -176,7 +188,7 @@ export function DraftProjectPicker({
           <FolderIcon />
         )}
         <span data-composer-control-label className="min-w-0 max-w-28 truncate sm:max-w-48">
-          {selectedItem?.label ?? "Choose project"}
+          {selectedItem?.label ?? gt("Choose project")}
         </span>
         <ChevronDownIcon data-composer-control-chevron className="size-3.5 opacity-60" />
       </ComboboxTrigger>
@@ -187,8 +199,8 @@ export function DraftProjectPicker({
         finalFocus={() => (pickedRef.current ? composerEditor() : true)}
       >
         <ComboboxSearchInput
-          aria-label="Search projects"
-          placeholder="Search projects..."
+          aria-label={gt("Search projects")}
+          placeholder={gt("Search projects...")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
@@ -202,7 +214,9 @@ export function DraftProjectPicker({
             toggleProjectGroupPin(group);
           }}
         />
-        <ComboboxEmpty>No matching projects.</ComboboxEmpty>
+        <ComboboxEmpty>
+          <T>No matching projects.</T>
+        </ComboboxEmpty>
         <ComboboxList>
           {(item: PickerItem) => {
             const entry = entryByKey.get(item.value);
@@ -218,7 +232,7 @@ export function DraftProjectPicker({
                     role="presentation"
                     className="px-2 pt-2 pb-1 font-medium text-muted-foreground/70 text-xs"
                   >
-                    Projects
+                    <T>Projects</T>
                   </div>
                 ) : null}
                 <ComboboxItem hideIndicator selectedFill={false} value={item}>
@@ -271,16 +285,16 @@ export function DraftProjectPicker({
           <span className="flex items-center gap-1">
             <Kbd>↑</Kbd>
             <Kbd>↓</Kbd>
-            Navigate
+            <T context="verb, key hint for moving through the list">Navigate</T>
           </span>
           <span className="flex items-center gap-1">
             <Kbd>↵</Kbd>
-            Select
+            <T context="verb, key hint for choosing the highlighted project">Select</T>
           </span>
           {pinShortcutLabel ? (
             <span className="flex items-center gap-1">
               <Kbd>{pinShortcutLabel}</Kbd>
-              Pin
+              <T context="verb, key hint for pinning a project">Pin</T>
             </span>
           ) : null}
         </div>

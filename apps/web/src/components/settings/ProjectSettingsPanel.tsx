@@ -701,7 +701,7 @@ function ProjectDetail({
               key={`${member.environmentId}:${member.id}`}
               project={member}
               serverConfig={environment?.serverConfig ?? null}
-              environmentLabel={environment?.label ?? "Environment"}
+              environmentLabel={environment?.label ?? gt("Environment")}
             />
           );
         })}
@@ -710,14 +710,14 @@ function ProjectDetail({
             key={`work:${member.environmentId}:${member.id}`}
             project={member}
             serverConfig={environmentById.get(member.environmentId)?.serverConfig ?? null}
-            environmentLabel={environmentById.get(member.environmentId)?.label ?? "Environment"}
+            environmentLabel={environmentById.get(member.environmentId)?.label ?? gt("Environment")}
           />
         ))}
         {group.memberProjects.map((member) => (
           <FactorySettings
             key={`factory:${member.environmentId}:${member.id}`}
             project={member}
-            environmentLabel={environmentById.get(member.environmentId)?.label ?? "Environment"}
+            environmentLabel={environmentById.get(member.environmentId)?.label ?? gt("Environment")}
           />
         ))}
         <ProjectDefaultsSettings category="project" />

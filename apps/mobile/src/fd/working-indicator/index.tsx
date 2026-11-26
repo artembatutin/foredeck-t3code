@@ -24,6 +24,7 @@ export function WorkingSpinner(props: { readonly size: number; readonly colorCla
   const reducedMotion = useReducedMotion();
   const rotation = useSharedValue(0);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts and cancels a Reanimated loop on the UI thread.
   useEffect(() => {
     if (reducedMotion) return;
     rotation.set(withRepeat(withTiming(360, { duration: 1800, easing: Easing.linear }), -1));

@@ -1,6 +1,7 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { WorkStatus } from "@t3tools/contracts/fd/work-management";
 import { useNavigation } from "@react-navigation/native";
+import { msg, useGT } from "gt-react-native";
 import { Children, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 
@@ -13,13 +14,14 @@ import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { Menu } from "../../components/ui/Menu";
 import type { MenuProps } from "../../components/ui/Menu.types";
 import { SheetHeader } from "../../components/ui/SheetHeader";
+import { m } from "../../i18n/messages";
 
 export const STATUS_LABELS: Record<WorkStatus, string> = {
-  todo: "To do",
-  in_progress: "In progress",
-  done: "Done",
-  cancelled: "Cancelled",
-  unknown: "Unknown",
+  todo: msg("To do", { $context: "work item status" }),
+  in_progress: msg("In progress", { $context: "work item status" }),
+  done: msg("Done", { $context: "work item status" }),
+  cancelled: msg("Cancelled", { $context: "work item status" }),
+  unknown: msg("Unknown", { $context: "work item status" }),
 };
 
 /** The symbol a list row leads with for an item's status, as pull request rows do. */
@@ -41,17 +43,20 @@ export function workCommandError(result: {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
-    : "The Work request failed.";
+    : m(msg("The Work request failed."));
 }
 
 /** Shown where this device was paired before Work; passive surfaces show nothing instead. */
 export function WorkRepairNotice() {
+  const gt = useGT();
   return (
     <View className="flex-1 justify-center bg-screen">
       <EmptyState
         variant="plain"
-        title="This connection cannot read Work"
-        detail="It was paired before Work existed. Pair this device again from a session that has Work access."
+        title={gt("This connection cannot read Work")}
+        detail={gt(
+          "It was paired before Work existed. Pair this device again from a session that has Work access.",
+        )}
       />
     </View>
   );

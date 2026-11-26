@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { isValidElement } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
 import {
@@ -7,6 +7,22 @@ import {
   type WorkItemDetail,
 } from "@t3tools/contracts/fd/work-management";
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const resolve = (text: string, values: Record<string, unknown> = {}) => {
+    const options = gt.decodeOptions(text);
+    const source = typeof options?.$_source === "string" ? options.$_source : text;
+    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
+  };
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    ...gt,
+    useGT: () => resolve,
+    useMessages: () => resolve,
+    T: passthrough,
+    Var: passthrough,
+  };
+});
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
 }));
@@ -30,10 +46,10 @@ const item = (revision: string, blockedBy: ReadonlyArray<string>) =>
     blockedBy: blockedBy.map((id) => WorkItemId.make(id)),
   }) as unknown as WorkItemDetail;
 
+const labelOf = (children: unknown) =>
+  isValidElement<{ children?: unknown }>(children) ? children.props.children : children;
 const buttonNamed = (view: ReactTestRenderer, label: string): ReactTestInstance =>
-  view.root.findAll(
-    (node) => node.type === "button" && (node.props.children as ReactNode) === label,
-  )[0]!;
+  view.root.findAll((node) => node.type === "button" && labelOf(node.props.children) === label)[0]!;
 const input = (view: ReactTestRenderer) => view.root.findByType("input");
 
 it("saves blocked-by against the revision the edit began at and recovers from a conflict", async () => {

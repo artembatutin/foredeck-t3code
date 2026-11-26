@@ -2,15 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { isAssistantThread } from "@t3tools/shared/fd/assistant";
 import { useNavigation } from "@react-navigation/native";
+import { T, useGT } from "gt-react-native";
 import { Pressable } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { assistantOverviewAtom } from "./state";
 import { assistantThreadRow } from "./threadRow";
-
-const counted = (count: number, one: string, many: string) =>
-  `${count} ${count === 1 ? one : many}`;
 
 /** Above the assistant thread's feed: the way to its ideas and assignments. Nothing elsewhere. */
 export function AssistantThreadRow(props: {
@@ -28,6 +26,7 @@ function Row(props: {
   readonly projectId: ProjectId;
 }) {
   const { environmentId } = props;
+  const gt = useGT();
   const navigation = useNavigation();
   // Counts come from what the Assistant page last read; the row itself reads nothing.
   const row = assistantThreadRow(
@@ -38,14 +37,21 @@ function Row(props: {
   const counts =
     row.counts === null
       ? null
-      : [
-          counted(row.counts.ideas, "idea", "ideas"),
-          counted(row.counts.assignments, "assignment", "assignments"),
-        ].join(" · ");
+      : gt(
+          "{ideas, plural, one {{ideas} idea} other {{ideas} ideas}} · {assignments, plural, one {{assignments} assignment} other {{assignments} assignments}}",
+          row.counts,
+        );
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={["Ideas and assignments", counts].filter(Boolean).join(", ")}
+      accessibilityLabel={
+        row.counts === null
+          ? gt("Ideas and assignments")
+          : gt(
+              "Ideas and assignments, {ideas, plural, one {{ideas} idea} other {{ideas} ideas}} · {assignments, plural, one {{assignments} assignment} other {{assignments} assignments}}",
+              row.counts,
+            )
+      }
       className="min-h-11 flex-row items-center gap-2 px-4 py-1 active:opacity-70"
       onPress={() =>
         navigation.navigate("Assistant", {
@@ -64,7 +70,7 @@ function Row(props: {
         className="min-w-0 flex-1 font-t3-medium text-foreground-muted"
         numberOfLines={1}
       >
-        Ideas and assignments
+        <T>Ideas and assignments</T>
         {counts ? <Text className="font-sans text-foreground-tertiary"> · {counts}</Text> : null}
       </Text>
       <SymbolView name="chevron.right" size={12} tintColorClassName="accent-chevron" />
