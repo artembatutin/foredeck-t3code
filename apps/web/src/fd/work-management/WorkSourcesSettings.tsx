@@ -1,10 +1,12 @@
 import { WORK_READ_SCOPE, workSupport } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ServerConfig } from "@t3tools/contracts";
-import type {
-  WorkSource,
-  WorkSourceConfig,
-  WorkSourceKind,
+import {
+  WORK_CODE_QUALITY_SEVERITIES,
+  WORK_CODE_QUALITY_SOFTWARE_QUALITIES,
+  type WorkSource,
+  type WorkSourceConfig,
+  type WorkSourceKind,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, Var } from "gt-react";
 import { CircleAlertIcon, CircleCheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
@@ -32,6 +34,24 @@ import { SOURCE_KIND_LABELS, WorkRepairNotice, workCommandError } from "./shared
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
 
 const DEFAULT_DIRECTORY = ".foredeck/work";
+
+const listOf = (text: string) => [
+  ...new Set(
+    text
+      .split(/[\s,]+/)
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0),
+  ),
+];
+
+/** The entries of a comma-separated list that are among `known`, whatever their case. */
+const knownOf = <const Known extends ReadonlyArray<string>>(
+  known: Known,
+  text: string,
+): Array<Known[number]> => {
+  const entered = new Set(listOf(text).map((entry) => entry.toUpperCase()));
+  return known.filter((entry) => entered.has(entry));
+};
 const SENTRY_URL = "https://sentry.io";
 const SENTRY_QUERY = "is:unresolved";
 
@@ -383,6 +403,10 @@ function AddSourceForm({
   const [sentryQuery, setSentryQuery] = useState(SENTRY_QUERY);
   const [environment, setEnvironment] = useState("");
   const [stripPathPrefix, setStripPathPrefix] = useState("");
+  const [severities, setSeverities] = useState("BLOCKER, HIGH");
+  const [qualities, setQualities] = useState("SECURITY");
+  const [ruleKeys, setRuleKeys] = useState("");
+  const [pathFilter, setPathFilter] = useState("");
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -409,17 +433,25 @@ function AddSourceForm({
                 email: email.trim(),
               }
             : null
-          : sentryUrl.trim() && organization.trim() && projects.length > 0
+          : kind === "code-quality"
             ? {
                 kind,
-                baseUrl: sentryUrl.trim(),
-                organization: organization.trim().toLowerCase(),
-                projects,
-                query: sentryQuery.trim(),
-                ...(environment.trim() ? { environment: environment.trim() } : {}),
-                ...(stripPathPrefix.trim() ? { stripPathPrefix: stripPathPrefix.trim() } : {}),
+                severities: knownOf(WORK_CODE_QUALITY_SEVERITIES, severities),
+                softwareQualities: knownOf(WORK_CODE_QUALITY_SOFTWARE_QUALITIES, qualities),
+                ruleKeys: listOf(ruleKeys),
+                ...(pathFilter.trim() ? { pathFilter: pathFilter.trim() } : {}),
               }
-            : null;
+            : sentryUrl.trim() && organization.trim() && projects.length > 0
+              ? {
+                  kind,
+                  baseUrl: sentryUrl.trim(),
+                  organization: organization.trim().toLowerCase(),
+                  projects,
+                  query: sentryQuery.trim(),
+                  ...(environment.trim() ? { environment: environment.trim() } : {}),
+                  ...(stripPathPrefix.trim() ? { stripPathPrefix: stripPathPrefix.trim() } : {}),
+                }
+              : null;
   const label =
     config === null
       ? ""
@@ -429,7 +461,9 @@ function AddSourceForm({
           ? `${config.owner}/${config.name}`
           : config.kind === "jira"
             ? config.projectKey
-            : `${config.organization}/${config.projects.join(", ")}`;
+            : config.kind === "code-quality"
+              ? gt("SonarQube backlog")
+              : `${config.organization}/${config.projects.join(", ")}`;
 
   const submit = async () => {
     if (config === null) return;
@@ -654,6 +688,76 @@ function AddSourceForm({
               onChange={(event) => setToken(event.target.value)}
             />
           </Field>
+        </>
+      ) : null}
+      {kind === "code-quality" ? (
+        <>
+          <div className="flex flex-wrap gap-3">
+            <Field
+              label={gt("Severities")}
+              hint={gt("Any of {values}. Empty lists every severity.", {
+                values: WORK_CODE_QUALITY_SEVERITIES.join(", "),
+              })}
+            >
+              <Input
+                size="sm"
+                font="mono"
+                // oxlint-disable-next-line t3code/no-untranslated-copy -- SonarQube's own severity names
+                placeholder="BLOCKER, HIGH"
+                value={severities}
+                onChange={(event) => setSeverities(event.target.value)}
+              />
+            </Field>
+            <Field
+              label={gt("Software qualities")}
+              hint={gt("Any of {values}. Empty lists every quality.", {
+                values: WORK_CODE_QUALITY_SOFTWARE_QUALITIES.join(", "),
+              })}
+            >
+              <Input
+                size="sm"
+                font="mono"
+                placeholder="SECURITY"
+                value={qualities}
+                onChange={(event) => setQualities(event.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Field
+              label={gt("Rule keys")}
+              hint={gt("Optional. Only these rules, separated by commas.")}
+            >
+              <Input
+                size="sm"
+                font="mono"
+                placeholder="java:S2068"
+                value={ruleKeys}
+                onChange={(event) => setRuleKeys(event.target.value)}
+              />
+            </Field>
+            <Field
+              label={gt("Path filter")}
+              hint={gt("Optional. A folder, or a glob such as {example}.", {
+                example: "src/**/*.ts",
+              })}
+            >
+              <Input
+                size="sm"
+                font="mono"
+                placeholder="src/"
+                value={pathFilter}
+                onChange={(event) => setPathFilter(event.target.value)}
+              />
+            </Field>
+          </div>
+          <p className="text-muted-foreground text-xs">
+            <T>
+              Lists the main branch's issues, one item per rule and file, through the SonarQube
+              connection in this project's settings. An item is done once an analysis no longer
+              finds its issues.
+            </T>
+          </p>
         </>
       ) : null}
       {error ? <SourceNotice message={{ text: error, ok: false }} /> : null}

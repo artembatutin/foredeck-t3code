@@ -186,6 +186,8 @@ function LoadedWorkItem({
   const [labelDraft, setLabelDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<ReadonlyArray<WorkTransition> | null>(null);
+  // SonarQube records why an issue was accepted, so won't do asks for it first.
+  const [acceptReason, setAcceptReason] = useState<string | null>(null);
   const [startTarget, setStartTarget] = useState<StartWorkThreadTarget | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
 
@@ -249,10 +251,13 @@ function LoadedWorkItem({
    * revision the change produced, so it cannot overwrite a later change by anyone else.
    */
   const changeStatus = async (
-    change: { readonly status: WorkNativeStatus } | { readonly transitionId: string },
+    change:
+      | { readonly status: WorkNativeStatus; readonly reason?: string }
+      | { readonly transitionId: string },
     title?: (after: WorkItemSummary) => string,
   ) => {
     setCandidates(null);
+    setAcceptReason(null);
     const before = item;
     const outcome = report(
       workWriteOutcome(await setStatus({ environmentId, input: workStatusInput(before, change) })),
@@ -445,7 +450,9 @@ function LoadedWorkItem({
                 <MenuRadioGroup
                   value={item.status}
                   onValueChange={(value) => {
-                    if (isWorkNativeStatus(value)) void changeStatus({ status: value });
+                    if (!isWorkNativeStatus(value)) return;
+                    if (item.kind === "code-quality" && value === "cancelled") setAcceptReason("");
+                    else void changeStatus({ status: value });
                   }}
                 >
                   {statusOptions.map((status) => (
@@ -457,6 +464,31 @@ function LoadedWorkItem({
               )}
             </MenuPopup>
           </Menu>
+          {acceptReason !== null ? (
+            <form
+              className="flex min-w-64 flex-1 items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (acceptReason.trim().length === 0) return;
+                void changeStatus({ status: "cancelled", reason: acceptReason.trim() });
+              }}
+            >
+              <Input
+                size="sm"
+                autoFocus
+                aria-label={gt("Reason for accepting these issues")}
+                placeholder={gt("Reason, recorded on SonarQube")}
+                value={acceptReason}
+                onChange={(event) => setAcceptReason(event.target.value)}
+              />
+              <Button size="sm" type="submit" disabled={acceptReason.trim().length === 0}>
+                <T context="accept SonarQube issues as won't fix">Accept</T>
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setAcceptReason(null)}>
+                <T>Cancel</T>
+              </Button>
+            </form>
+          ) : null}
           {item.blocked ? (
             <Badge variant="warning">
               <T context="work item is blocked by another item">Blocked</T>

@@ -323,6 +323,32 @@ apps connected to that server, but the host's own site will not show them, and t
 On mobile, open a changed file and mark it viewed from its header. Viewed files collapse,
 and their marks follow the same rules as on web and desktop.
 
+### SonarQube on pull requests
+
+Connect a project to SonarQube Server (Developer Edition or above) or SonarQube Cloud from
+[its settings](./project-settings.md#sonarqube) and a pull request shows SonarQube's analysis
+of it. Analyses still come from your own scanner or pipeline.
+
+- **Checks.** The quality gate is listed as **SonarQube Quality Gate**, in place of the host's own
+  SonarQube job when it has one. It reads **Waiting for analysis** until SonarQube has analysed
+  the pull request, and **Unknown** with what to fix when the server cannot be asked; an unknown
+  gate never counts as a failure. A thread watching the pull request is told the failed
+  conditions and the first new issues when the gate fails.
+- **Code tab.** New issues appear under their lines with the rule and message, and lines of the
+  change that tests do not reach are marked under the code. An issue on a line the diff does not
+  show is listed at the top of its file. Mobile shows the issues, without coverage.
+- **Triage.** On an issue, **Fix in thread** hands it and its rule's guidance to a thread.
+  **Accept** and **False positive** ask for a reason, which is posted on the issue in SonarQube
+  first; **Reopen** undoes either. These need a token with Administer Issues.
+
+Agents read the same analysis with `code_quality_report`. An agent can propose a false positive
+with its reason; the proposal appears on the issue and nothing changes in SonarQube until you
+choose **Apply proposal**.
+
+On an edition without pull request analysis the gate and issues come from the analysis of the
+pull request's source branch, and say so; with neither, the check reads **Not available on this
+edition**.
+
 ## Troubleshooting
 
 - **Not authenticated:** run the provider's login command on the server, then rescan. For Bitbucket,

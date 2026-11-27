@@ -109,7 +109,12 @@ import * as WorkspacePaths from "../../../workspace/WorkspacePaths.ts";
 import { HandoffAdmission, HandoffBackend, ProjectAssistant } from "../../assistant/index.ts";
 import * as AssistantHandoff from "../../assistant-handoff/index.ts";
 import { RepositorySet } from "../../multirepo/index.ts";
+import {
+  PullRequestReviewEvidence,
+  type PullRequestReviewEvidenceSource,
+} from "../../pull-request-checks/index.ts";
 import * as WorkManagement from "../../work-management/index.ts";
+import { FactoryCloseOutPatience } from "../FactoryPullRequest.ts";
 import * as FactoryReactor from "../FactoryReactor.ts";
 import * as Factory from "../index.ts";
 import type { StoredFactoryDelivery } from "../persistence/FactoryDeliveryStore.ts";
@@ -1077,6 +1082,8 @@ interface ServerInput {
   readonly setupScripts: World["setupScripts"];
   readonly commentCalls: Array<CommentCall>;
   readonly wrapWork: (service: WorkServiceShape) => WorkServiceShape;
+  readonly reviewEvidence?: PullRequestReviewEvidenceSource | undefined;
+  readonly closeOutChecks?: number | undefined;
   readonly githubApi: Partial<WorkManagement.WorkGitHubApi["Service"]> | undefined;
   readonly workHost: WorkHost | undefined;
   readonly wrapProviders: ProviderRegistryWrapper | undefined;
@@ -1256,7 +1263,22 @@ const handoffLayer = (input: ServerInput) =>
  */
 const factoryLayer = (input: ServerInput, handoff: ReturnType<typeof handoffLayer>) =>
   (input.manualReactor ? downReactor : factoryReactor).pipe(
-    Layer.provideMerge(Factory.layerLive),
+    Layer.provideMerge(
+      Factory.layerLive.pipe(
+        Layer.provide(
+          Layer.succeed(
+            PullRequestReviewEvidence,
+            input.reviewEvidence ?? (() => Effect.succeed(null)),
+          ),
+        ),
+        Layer.provide(
+          Layer.succeed(FactoryCloseOutPatience, {
+            interval: 0,
+            checks: input.closeOutChecks ?? 0,
+          }),
+        ),
+      ),
+    ),
     Layer.provide(factoryOrchestrator(input.factoryDispatch)),
     Layer.provide(factoryThreads(input.factoryDispatch)),
     Layer.provide(
@@ -1623,6 +1645,10 @@ export const withProject = <A, E>(
     readonly itemTitle?: string;
     /** Wraps the Work service the server runs with, to fail some of its calls. */
     readonly work?: (service: WorkServiceShape) => WorkServiceShape;
+    /** What a pull request's checks hand its reviewer; nothing when absent. */
+    readonly reviewEvidence?: PullRequestReviewEvidenceSource;
+    /** Reads a close-out waits through for a source that closes its own items, without delay. */
+    readonly closeOutChecks?: number;
     /** Fake GitHub transport for tests of the real Work GitHub adapter. */
     readonly githubApi?: Partial<WorkManagement.WorkGitHubApi["Service"]>;
     /** Fake host and stored token for tests of a real Work source that reads over HTTP. */
@@ -1690,6 +1716,8 @@ export const withProject = <A, E>(
         setupScripts,
         commentCalls,
         wrapWork: options.work ?? ((service) => service),
+        reviewEvidence: options.reviewEvidence,
+        closeOutChecks: options.closeOutChecks,
         githubApi: options.githubApi,
         workHost: options.workHost,
         wrapProviders: options.wrapProviders,

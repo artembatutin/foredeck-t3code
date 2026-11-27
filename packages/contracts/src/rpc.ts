@@ -10,6 +10,7 @@ import {
 } from "./fd/assistant/index.ts";
 import { WORK_WS_METHODS, WorkRpcs } from "./fd/work-management/index.ts";
 import { FACTORY_WS_METHODS, FactoryRpcs } from "./fd/factory/index.ts";
+import { CODE_QUALITY_WS_METHODS, CodeQualityRpcs } from "./fd/code-quality/index.ts";
 import { RepositoryTargetError } from "./project.ts";
 import {
   OrchestrationV2SearchThreadError,
@@ -698,6 +699,7 @@ export const WS_METHODS = {
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
   ...WORK_WS_METHODS,
   ...FACTORY_WS_METHODS,
+  ...CODE_QUALITY_WS_METHODS,
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -2620,4 +2622,5 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribePromptSuggestionRpc,
   ...WorkRpcs,
   ...FactoryRpcs,
+  ...CodeQualityRpcs,
 ).middleware(RpcScopeAuthorization);

@@ -159,13 +159,17 @@ export const make = Effect.gen(function* () {
     sources: Effect.fn("HandoffBackend.sources")((projectId) =>
       work.listSources(reader, { projectId, includeDisconnected: false }).pipe(
         Effect.map(({ sources }) =>
-          sources.map(({ sourceId, kind, label, identity, version }) => ({
-            sourceId,
-            kind,
-            label,
-            identity,
-            version,
-          })),
+          // A SonarQube backlog takes no captured item, and a client older than it reads this
+          // list strictly: one such source would fail its whole review.
+          sources
+            .filter(({ kind }) => kind !== "code-quality")
+            .map(({ sourceId, kind, label, identity, version }) => ({
+              sourceId,
+              kind,
+              label,
+              identity,
+              version,
+            })),
         ),
         Effect.mapError(failed("sources")),
       ),

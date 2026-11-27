@@ -24,6 +24,7 @@ import {
   verifyCommands,
   withProject,
   type World,
+  threadProjection,
 } from "./testkit/deliveryHarness.ts";
 import { appendingRemoteUrls } from "./testkit/gitProcesses.ts";
 import {
@@ -216,64 +217,88 @@ describe("Factory follow-through: adopting a wake", () => {
   );
 });
 
+const STATIC_ANALYSIS = "- src/cart.ts:12 [typescript:S1854] Remove this useless assignment.";
+
 describe("Factory follow-through: a round after its run", () => {
   it.live("verifies, reviews and records an unchanged HEAD afresh, then republishes it", () =>
-    withProject(verifyCommands.passes, (world) =>
-      Effect.gen(function* () {
-        const opened = yield* openSingle(world);
-        const { deliveryId, threadId: author, worktreePath, state } = opened;
-        const approved = state.receipts.at(-1)?.headSha ?? assert.fail("No receipt.");
-        const watch = (yield* linkOf(author, fakePullRequest.number)).watch;
-        const comments = world.commentCalls.length;
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const opened = yield* openSingle(world);
+          const { deliveryId, threadId: author, worktreePath, state } = opened;
+          const approved = state.receipts.at(-1)?.headSha ?? assert.fail("No receipt.");
+          const watch = (yield* linkOf(author, fakePullRequest.number)).watch;
+          const comments = world.commentCalls.length;
 
-        const wakeRun = yield* wakeStarted(author, fakePullRequest.number);
-        const woke = (yield* linkOf(author, fakePullRequest.number)).watch;
-        assert.strictEqual(woke?.startedAt, watch?.startedAt);
-        // The author answers the wake without committing anything.
-        yield* world.endRun(wakeRun, "completed");
-        const reviewing = yield* stateOf(deliveryId);
-        assert.strictEqual(reviewing.stage, "review");
-        assert.strictEqual(reviewing.receipts.length, 2);
-        assert.strictEqual(reviewing.receipts[1]?.headSha, approved);
-        // The round's review starts on a fresh reviewer thread.
-        assert.notStrictEqual(reviewing.threads.reviewer, opened.reviewer);
-        yield* reviewPasses(world, deliveryId);
+          const wakeRun = yield* wakeStarted(author, fakePullRequest.number);
+          const woke = (yield* linkOf(author, fakePullRequest.number)).watch;
+          assert.strictEqual(woke?.startedAt, watch?.startedAt);
+          // The author answers the wake without committing anything.
+          yield* world.endRun(wakeRun, "completed");
+          const reviewing = yield* stateOf(deliveryId);
+          assert.strictEqual(reviewing.stage, "review");
+          assert.strictEqual(reviewing.receipts.length, 2);
+          assert.strictEqual(reviewing.receipts[1]?.headSha, approved);
+          // The round's review starts on a fresh reviewer thread.
+          assert.notStrictEqual(reviewing.threads.reviewer, opened.reviewer);
+          // Only that review has a pull request, so only it reads what the checks flag on it.
+          const openingOf = (threadId: ThreadId | null | undefined) =>
+            threadId == null
+              ? Effect.succeed("")
+              : threadProjection(threadId).pipe(
+                  Effect.orDie,
+                  Effect.map((thread) => thread.messages.find(({ role }) => role === "user")?.text),
+                );
+          assert.include(
+            yield* openingOf(reviewing.threads.reviewer),
+            `Evidence from the pull request's checks:\n${STATIC_ANALYSIS}`,
+          );
+          assert.notInclude(yield* openingOf(opened.reviewer), STATIC_ANALYSIS);
+          yield* reviewPasses(world, deliveryId);
 
-        const reopened = yield* stateOf(deliveryId);
-        assert.strictEqual(reopened.status, "pr_open");
-        assert.strictEqual(reopened.stage, "pr");
-        assert.isNull(reopened.awaiting);
-        assert.deepStrictEqual(reopened.pullRequest, state.pullRequest);
-        assert.strictEqual(reopened.reviews.length, 2);
-        assert.deepStrictEqual(reopened.followThrough?.runs, [wakeRun]);
-        // The republish's watch command is later; wakes still count from the first.
-        assert.strictEqual(reopened.followThrough?.watchedAfter, state.followThrough?.watchedAfter);
-        assert.isAbove(
-          reopened.followThrough?.armedAt ?? 0,
-          state.followThrough?.armedAt ?? Number.POSITIVE_INFINITY,
-        );
-        assert.strictEqual(reopened.followThrough?.watchStartedAt, watch?.startedAt);
-        // Published again by its id: a push to the pull request it opened, never a second one.
-        assert.strictEqual(world.pullRequestCalls.length, 2);
-        const [, republished] = world.pullRequestCalls;
-        assert.strictEqual(republished?.input.action, "push");
-        assert.strictEqual(republished?.input.expectedHeadSha, approved);
-        assert.strictEqual(republished?.input.cwd, worktreePath);
-        assert.strictEqual(yield* git(worktreePath, ["rev-parse", "@{upstream}"]), approved);
-        // The watch it started goes on as the wake left it: the republish restarted none.
-        assert.deepStrictEqual((yield* linkOf(author, fakePullRequest.number)).watch, woke);
-        assert.deepStrictEqual((yield* attemptsOf(deliveryId)).slice(-5), [
-          ["follow_through", "passed"],
-          ["verify", "passed"],
-          ["review", "passed"],
-          ["record", "passed"],
-          ["pr", "passed"],
-        ]);
-        assert.deepStrictEqual(commentsSince(world, comments), [
-          `Factory approved commit ${approved} for this item after verify and review, and is updating its pull request. Factory delivery ${deliveryId}, update 3.`,
-          `Factory updated pull request #7 for this item. ${fakePullRequest.url} Factory delivery ${deliveryId}, update 4.`,
-        ]);
-      }),
+          const reopened = yield* stateOf(deliveryId);
+          assert.strictEqual(reopened.status, "pr_open");
+          assert.strictEqual(reopened.stage, "pr");
+          assert.isNull(reopened.awaiting);
+          assert.deepStrictEqual(reopened.pullRequest, state.pullRequest);
+          assert.strictEqual(reopened.reviews.length, 2);
+          assert.deepStrictEqual(reopened.followThrough?.runs, [wakeRun]);
+          // The republish's watch command is later; wakes still count from the first.
+          assert.strictEqual(
+            reopened.followThrough?.watchedAfter,
+            state.followThrough?.watchedAfter,
+          );
+          assert.isAbove(
+            reopened.followThrough?.armedAt ?? 0,
+            state.followThrough?.armedAt ?? Number.POSITIVE_INFINITY,
+          );
+          assert.strictEqual(reopened.followThrough?.watchStartedAt, watch?.startedAt);
+          // Published again by its id: a push to the pull request it opened, never a second one.
+          assert.strictEqual(world.pullRequestCalls.length, 2);
+          const [, republished] = world.pullRequestCalls;
+          assert.strictEqual(republished?.input.action, "push");
+          assert.strictEqual(republished?.input.expectedHeadSha, approved);
+          assert.strictEqual(republished?.input.cwd, worktreePath);
+          assert.strictEqual(yield* git(worktreePath, ["rev-parse", "@{upstream}"]), approved);
+          // The watch it started goes on as the wake left it: the republish restarted none.
+          assert.deepStrictEqual((yield* linkOf(author, fakePullRequest.number)).watch, woke);
+          assert.deepStrictEqual((yield* attemptsOf(deliveryId)).slice(-5), [
+            ["follow_through", "passed"],
+            ["verify", "passed"],
+            ["review", "passed"],
+            ["record", "passed"],
+            ["pr", "passed"],
+          ]);
+          assert.deepStrictEqual(commentsSince(world, comments), [
+            `Factory approved commit ${approved} for this item after verify and review, and is updating its pull request. Factory delivery ${deliveryId}, update 3.`,
+            `Factory updated pull request #7 for this item. ${fakePullRequest.url} Factory delivery ${deliveryId}, update 4.`,
+          ]);
+        }),
+      {
+        reviewEvidence: ({ number }) =>
+          Effect.succeed(number === fakePullRequest.number ? STATIC_ANALYSIS : null),
+      },
     ),
   );
 

@@ -6,6 +6,7 @@ import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
 import * as WorkMigrations from "./persistence/WorkMigrations.ts";
 import * as WorkSourceStore from "./persistence/WorkSourceStore.ts";
 import * as PullRequestClosing from "./pullRequestClosing.ts";
+import * as CodeQualitySource from "./sources/code-quality/CodeQualitySource.ts";
 import * as GitHubIssuesSource from "./sources/github/GitHubIssuesSource.ts";
 import * as JiraSource from "./sources/jira/JiraSource.ts";
 import * as MarkdownSource from "./sources/markdown/MarkdownSource.ts";
@@ -47,7 +48,8 @@ export const layerPullRequestLines = PullRequestClosing.layer;
 
 /**
  * The adapters this server ships. `WORK_MANAGEMENT_CAPABILITY` in the contracts advertises the
- * same kinds; `index.test.ts` keeps the two in step.
+ * same kinds; `index.test.ts` keeps the two in step. The SonarQube backlog reads through the code
+ * quality service in context where this is built, and is inert without one.
  */
 export const layerAdapters = Layer.unwrap(
   Effect.all([
@@ -55,6 +57,7 @@ export const layerAdapters = Layer.unwrap(
     GitHubIssuesSource.make(),
     JiraSource.make(),
     SentrySource.make(),
+    CodeQualitySource.make,
   ]).pipe(Effect.map((adapters) => layerRegistry(adapters))),
 );
 

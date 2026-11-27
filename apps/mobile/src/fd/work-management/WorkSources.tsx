@@ -30,7 +30,12 @@ const KIND_LABELS: Record<WorkSourceKind, string> = {
   github: "GitHub",
   jira: "Jira",
   sentry: "Sentry",
+  "code-quality": "SonarQube",
 };
+
+/** A SonarQube backlog is added in the web client, beside the connection it reads through. */
+type AddableKind = Exclude<WorkSourceKind, "code-quality">;
+const isAddable = (kind: WorkSourceKind): kind is AddableKind => kind !== "code-quality";
 
 const tokened = (source: WorkSource) => source.kind === "jira" || source.kind === "sentry";
 
@@ -294,7 +299,11 @@ function Editor({
         </Text>
       ) : adding ? (
         <View className="border-t border-border-subtle">
-          <AddSource project={project} kinds={kinds} onDone={() => setAdding(false)} />
+          <AddSource
+            project={project}
+            kinds={kinds.filter(isAddable)}
+            onDone={() => setAdding(false)}
+          />
         </View>
       ) : (
         <RowPressable
@@ -316,12 +325,12 @@ function AddSource({
   onDone,
 }: {
   project: EnvironmentProject;
-  kinds: ReadonlyArray<WorkSourceKind>;
+  kinds: ReadonlyArray<AddableKind>;
   onDone: () => void;
 }) {
   const gt = useGT();
   const save = useAtomCommand(workCommands.saveSource);
-  const [kind, setKind] = useState<WorkSourceKind>(kinds[0] ?? "markdown");
+  const [kind, setKind] = useState<AddableKind>(kinds[0] ?? "markdown");
   const [directory, setDirectory] = useState(".foredeck/work");
   const [autoStart, setAutoStart] = useState(true);
   const [owner, setOwner] = useState(project.repositoryIdentity?.owner ?? "");

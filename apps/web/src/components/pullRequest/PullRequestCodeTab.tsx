@@ -155,6 +155,12 @@ import {
   usePullRequestReviewStore,
   type PendingReviewComment,
 } from "./pullRequestReviewStore";
+import {
+  CodeQualityAnnotation,
+  codeQualityFinding,
+  type CodeQualityLineGroup,
+  useCodeQualityAnnotations,
+} from "../../fd/code-quality";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 
@@ -164,6 +170,8 @@ interface ReviewAnnotationGroup {
   readonly draft: boolean;
   readonly image?: { readonly url: string; readonly path: string };
   readonly withheld?: { readonly path: string; readonly status: WithheldFileStatus };
+  /** fd code quality: what SonarQube says at this line. */
+  readonly quality?: CodeQualityLineGroup;
 }
 
 type WithheldFileStatus = "idle" | "loading" | "error" | "empty";
@@ -790,6 +798,14 @@ function PullRequestCodeTab({
     ),
   );
   const fileTreeEntries = diffFileTreeEntries(files);
+  // fd code quality: asked only while this tab shows the head, for the files it has loaded.
+  const quality = useCodeQualityAnnotations({
+    environmentId,
+    projectId: reference.projectId,
+    number: reference.number,
+    paths: filePaths,
+    enabled: commit === null,
+  });
   const threadsByPath = reviewThreadsByPath(detail.reviewThreads);
   // File membership does not guarantee a rendered hunk for the thread.
   const placedThreadIds = (() => {
@@ -891,6 +907,23 @@ function PullRequestCodeTab({
         },
       });
     }
+    for (const group of quality.groupsFor(path, (line) =>
+      isLineInFileDiff(fileDiff, "right", line),
+    )) {
+      const index = annotations.findIndex(
+        (annotation) => annotation.side === "additions" && annotation.lineNumber === group.line,
+      );
+      const shared = annotations[index];
+      if (shared === undefined) {
+        annotations.push({
+          side: "additions",
+          lineNumber: group.line,
+          metadata: { threads: [], pending: [], draft: false, quality: group },
+        });
+      } else {
+        annotations[index] = { ...shared, metadata: { ...shared.metadata, quality: group } };
+      }
+    }
     return {
       fileKey,
       foldKey: buildFileDiffFoldKey(fileDiff),
@@ -902,7 +935,7 @@ function PullRequestCodeTab({
         annotations
           .map(
             ({ side, lineNumber, metadata }) =>
-              `${side}:${lineNumber}:${metadata.image?.url ?? ""}:${metadata.withheld?.status ?? ""}:${metadata.draft ? "d" : ""}:${metadata.pending
+              `${side}:${lineNumber}:${metadata.image?.url ?? ""}:${metadata.withheld?.status ?? ""}:${metadata.quality ? quality.groupVersion(metadata.quality) : ""}:${metadata.draft ? "d" : ""}:${metadata.pending
                 .map((comment) => `${comment.id}:${comment.body}`)
                 .join(",")}:${metadata.threads
                 .map(
@@ -1347,6 +1380,19 @@ function PullRequestCodeTab({
         />
       ) : null}
       <InlineReviewThreads threads={annotation.metadata.threads} renderThread={renderThreadCard} />
+      {annotation.metadata.quality ? (
+        <CodeQualityAnnotation
+          group={annotation.metadata.quality}
+          target={{ environmentId, projectId: reference.projectId, number: reference.number }}
+          canTriage={quality.canTriage}
+          onChanged={quality.refresh}
+          onFix={
+            onFixFinding
+              ? (issue, text) => onFixFinding(codeQualityFinding(issue, text))
+              : undefined
+          }
+        />
+      ) : null}
       {annotation.metadata.pending.map((comment) => (
         <PendingReviewCommentCard
           key={comment.id}

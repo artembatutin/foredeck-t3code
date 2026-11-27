@@ -80,6 +80,7 @@ describe("workManagementSupport", () => {
       "github",
       "jira",
       "sentry",
+      "code-quality",
     ]);
     const support = workManagementSupport(withWork(WORK_MANAGEMENT_CAPABILITY));
     expect(support?.features).toEqual(

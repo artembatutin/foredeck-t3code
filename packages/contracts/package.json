@@ -23,6 +23,10 @@
       "types": "./src/fd/work-management/index.ts",
       "import": "./src/fd/work-management/index.ts"
     },
+    "./fd/code-quality": {
+      "types": "./src/fd/code-quality/index.ts",
+      "import": "./src/fd/code-quality/index.ts"
+    },
     "./fd/factory": {
       "types": "./src/fd/factory/index.ts",
       "import": "./src/fd/factory/index.ts"

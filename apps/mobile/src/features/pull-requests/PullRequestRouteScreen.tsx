@@ -91,6 +91,7 @@ import { usePullRequestConnected } from "./usePullRequestConnected";
 import { usePullRequestLiveChecks } from "./usePullRequestLiveChecks";
 import { pullRequestLabelColor } from "./pullRequestList";
 import { PullRequestReactions } from "./PullRequestReactions";
+import { useCodeQualityRows } from "../../fd/code-quality";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { SourceControlAppAccessNotice } from "./SourceControlAppAccessNotice";
@@ -1057,7 +1058,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const activity = useEnvironmentQuery(composerPullRequests.activity(requestTarget(route.params)));
   const baseData = useMemo(() => getCachedNativeReviewDiffData({ parsedDiff: parsed }), [parsed]);
   const highlightFiles = usePullRequestDiffHighlightFiles(route.params, parsed, baseData.files);
-  const data = useMemo(
+  const reviewData = useMemo(
     () =>
       annotatePullRequestDiff(
         { ...baseData, files: highlightFiles },
@@ -1077,6 +1078,14 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       messages,
     ],
   );
+  // fd code quality: SonarQube's open issues as read-only rows on the head's diff.
+  const data = useCodeQualityRows({
+    environmentId: requestTarget(route.params).environmentId,
+    projectId: requestTarget(route.params).input.projectId,
+    number: route.params.number,
+    data: reviewData,
+    enabled: !commit && !staleDiff,
+  });
   const viewedIds = data.files
     .filter((file) => (commit ? commitViewedPaths.has(file.path) : viewed.isViewed(file.path)))
     .map((file) => file.id);

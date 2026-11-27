@@ -20,6 +20,11 @@ export interface FactoryReviewPromptInput {
   readonly receipt: FactoryVerifyReceipt;
   /** The project reviewer this review runs as; absent for the built-in code review. */
   readonly reviewer?: { readonly name: string; readonly instructions: string };
+  /**
+   * What the open pull request's own checks say of the work, such as the issues SonarQube
+   * flags. Absent on a first review, which runs before the pull request exists.
+   */
+  readonly pullRequestEvidence?: string | undefined;
 }
 
 const TITLE_MAX_CHARS = 100;
@@ -108,6 +113,12 @@ export const verifiedCommitSection = (receipt: FactoryVerifyReceipt) =>
     `- Result: ${describeResult(receipt)} after ${Math.round(receipt.durationMs / 1000)} s, from ${receipt.startedAt} to ${receipt.finishedAt}`,
   ].join("\n");
 
+/** Evidence from the pull request's checks, labelled as text from outside the work. */
+export const pullRequestEvidenceSections = (evidence: string | undefined): ReadonlyArray<string> =>
+  evidence === undefined || evidence.trim().length === 0
+    ? []
+    : [`Evidence from the pull request's checks:\n${evidence.trim()}`];
+
 /**
  * Every review round's rules, review fields and way to submit. `criteria` says which criteria the
  * review's `acceptance` covers, and how they are numbered; an item's by default.
@@ -131,6 +142,7 @@ export const renderReviewPrompt = (
   sections.push(
     `Your task: review the work for this item on branch \`${input.branch}\` in this worktree, the commits in \`${range}\` (for example \`git log ${range}\` and \`git diff ${range}\`).`,
     verifiedCommitSection(receipt),
+    ...pullRequestEvidenceSections(input.pullRequestEvidence),
     ...(input.reviewer === undefined
       ? []
       : [

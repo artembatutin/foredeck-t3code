@@ -1,7 +1,7 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { WorkSourceKind, WorkStatus } from "@t3tools/contracts/fd/work-management";
 import { msg, T, useMessages } from "gt-react";
-import { BugIcon, FileTextIcon, GithubIcon, TicketIcon } from "lucide-react";
+import { BugIcon, FileTextIcon, GithubIcon, ShieldCheckIcon, TicketIcon } from "lucide-react";
 
 import { Badge } from "../../components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../components/ui/empty";
@@ -38,6 +38,7 @@ export const SOURCE_KIND_LABELS: Record<WorkSourceKind, string> = {
   github: "GitHub",
   jira: "Jira",
   sentry: "Sentry",
+  "code-quality": "SonarQube",
 };
 
 export function WorkSourceGlyph({ kind, className }: { kind: WorkSourceKind; className?: string }) {
@@ -48,7 +49,9 @@ export function WorkSourceGlyph({ kind, className }: { kind: WorkSourceKind; cla
         ? TicketIcon
         : kind === "sentry"
           ? BugIcon
-          : FileTextIcon;
+          : kind === "code-quality"
+            ? ShieldCheckIcon
+            : FileTextIcon;
   return <Icon aria-label={SOURCE_KIND_LABELS[kind]} className={className ?? "size-4 shrink-0"} />;
 }
 

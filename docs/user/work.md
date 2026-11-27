@@ -3,7 +3,7 @@
 Work keeps one list of the things you want done in a project and lets you or an
 agent act on them. Items come from **Work sources**: a folder of Markdown task
 files in the repository, a GitHub repository's issues, a Jira Cloud project's
-issues, or Sentry issues. Agents read and update the same items through the
+issues, Sentry issues, or a SonarQube backlog. Agents read and update the same items through the
 `work_*` tools, and a thread started from an item stays linked to it.
 
 ## Open Work
@@ -155,6 +155,27 @@ from Work.
 
 A thread started on a Sentry issue puts `Fixes <short ID>` in its pull request's
 description, which is how Sentry links the fix to the issue.
+
+## SonarQube
+
+A SonarQube source lists a filtered backlog of the main branch's issues, such as blocker and
+high-severity security issues, so they can be handed to a thread or to Factory. It reads through
+the project's [SonarQube connection](./project-settings.md#sonarqube) and its token, so connect
+the project first; the source itself has no address or token. Add it from the web client.
+
+Filter by **Severities** (`BLOCKER`, `HIGH`, `MEDIUM`, `LOW`, `INFO`), **Software qualities**
+(`SECURITY`, `RELIABILITY`, `MAINTAINABILITY`), **Rule keys** and a **Path filter**: a folder, or
+a glob such as `src/**/*.ts`. An empty filter matches everything. To change a filter, disconnect
+the source and add another.
+
+Each item is one rule in one file, however many times the rule fires there, and lists every
+issue's line and message with the rule's guidance. Work reads at most 2,000 issues per list; a
+larger backlog shows what it read, so narrow the filter.
+
+SonarQube decides when an item is done: it turns **Done** once an analysis of the main branch no
+longer finds its issues, and cannot be marked done by hand. **Cancelled** accepts the open issues
+and asks for a reason, which is posted on each one in SonarQube; **To do** reopens them. Only you
+can accept or reopen, not an agent. Comments are added to one of the item's issues.
 
 ## Threads started from an item
 

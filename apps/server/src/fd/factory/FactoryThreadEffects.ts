@@ -45,6 +45,7 @@ import type * as ServerConfig from "../../config.ts";
 import * as EventStore from "../../orchestration-v2/EventStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import { PullRequestReviewEvidence } from "../pull-request-checks/index.ts";
 import * as ProviderSessionManager from "../../orchestration-v2/ProviderSessionManager.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
@@ -660,6 +661,15 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectStore.ProjectStoreV2;
+  const reviewEvidence = yield* PullRequestReviewEvidence;
+  // A first review runs before the pull request exists; a follow-through round's does not.
+  const pullRequestEvidence = (delivery: StoredFactoryDelivery) =>
+    delivery.state.pullRequest === null
+      ? Effect.undefined
+      : reviewEvidence({
+          projectId: delivery.projectId,
+          number: delivery.state.pullRequest.number,
+        }).pipe(Effect.map((evidence) => evidence ?? undefined));
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const factorySettings = yield* FactorySettings.FactorySettings;
   const turnSelections = yield* FactoryTurnSelectionStore.FactoryTurnSelectionStore;
@@ -1639,6 +1649,7 @@ const make = Effect.gen(function* () {
     );
     // A task's reviewer judges its commits; a parent's integrate reviewer its whole branch, by
     // every approved task's criteria.
+    const evidence = role === "reviewer" ? yield* pullRequestEvidence(delivery) : undefined;
     const reviewOpening = ({ baseline, receipt, tasks }: NonNullable<typeof basis>) =>
       tasks === null
         ? {
@@ -1650,6 +1661,7 @@ const make = Effect.gen(function* () {
                 baseline,
                 receipt,
                 ...(pass === undefined ? {} : { reviewer: pass }),
+                pullRequestEvidence: evidence,
               },
               rulesOverride,
             ),
@@ -1664,6 +1676,7 @@ const make = Effect.gen(function* () {
               receipt,
               tasks,
               rulesOverride,
+              pullRequestEvidence: evidence,
             }),
           };
     // Planners and reviewers work in plan mode: they read and judge, and never change the
@@ -1959,6 +1972,7 @@ const make = Effect.gen(function* () {
       previous: { headSha: previous.summary.headSha, findings: evidence.review.findings },
       authorResponse:
         response === null ? null : yield* lastAssistantText(response.threadId, response.runId),
+      pullRequestEvidence: yield* pullRequestEvidence(delivery),
     });
   }, Effect.provideContext(intakeContext));
 

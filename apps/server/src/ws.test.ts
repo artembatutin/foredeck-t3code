@@ -2,6 +2,7 @@ import { ProjectAssistant } from "./fd/assistant/index.ts";
 import * as Factory from "./fd/factory/index.ts";
 import { RepositorySet } from "./fd/multirepo/index.ts";
 import * as WorkManagement from "./fd/work-management/index.ts";
+import * as CodeQuality from "./fd/code-quality/index.ts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { WebSocket } from "@effect/platform-node/NodeWS";
@@ -212,6 +213,7 @@ const layerWsRpcWithFd = (...args: Parameters<typeof layerWsRpc>) =>
     layerAssistantReviewRpc(args[0]),
     WorkManagement.layerWsRpc(args[0]),
     Factory.layerWsRpc,
+    CodeQuality.layerWsRpc(args[0]),
   ).pipe(
     // Merged out too: handlers read some of these per request.
     Layer.provideMerge(

@@ -365,10 +365,14 @@ function changeLines(
     case "checks-failed":
       return [
         `- Checks failed${context.commit}:`,
-        ...listed(
-          change.failed,
-          (check) =>
+        ...listed(change.failed, (check) =>
+          [
             `  - ${check.name}${check.status === "failure" ? "" : ` (${check.status})`}${check.url ? ` ${check.url}` : ""}`,
+            ...(check.details ?? "")
+              .split("\n")
+              .filter((line) => line.trim().length > 0)
+              .map((line) => `    ${line}`),
+          ].join("\n"),
         ),
       ];
     case "checks-awaiting-approval":

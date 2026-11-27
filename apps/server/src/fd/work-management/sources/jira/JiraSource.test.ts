@@ -556,7 +556,12 @@ describe("JiraSource", () => {
       const fake = fakeJira(() => ({ status: 401, body: { message: TOKEN } }));
       const adapter = yield* adapterWith(fake);
       const error = yield* Effect.flip(
-        adapter.test({ config: runtime().config, rootPath: "/repo", secret: TOKEN }),
+        adapter.test({
+          projectId: runtime().projectId,
+          config: runtime().config,
+          rootPath: "/repo",
+          secret: TOKEN,
+        }),
       );
       assert.strictEqual(error._tag, "WorkUnauthenticated");
       assert.strictEqual(error.message, SCOPED_TOKEN_MESSAGE);

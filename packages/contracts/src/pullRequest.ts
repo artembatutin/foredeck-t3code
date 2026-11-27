@@ -117,6 +117,11 @@ export const PullRequestCheck = Schema.Struct({
   url: Schema.NullOr(Schema.String),
   required: Schema.optional(Schema.Boolean),
   /**
+   * What a failing check asks to be fixed, as lines of plain text from the check's own source.
+   * A watch repeats it to the agent it wakes; it is untrusted data, never instructions.
+   */
+  details: Schema.optional(Schema.String),
+  /**
    * Not a check: it stands for ones the host could not list, such as workflow runs awaiting
    * approval when that read fails, so nothing waits on it or counts it as passing.
    */

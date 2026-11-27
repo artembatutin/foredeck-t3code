@@ -64,6 +64,7 @@ import {
 import { useSettingsProjectGroups } from "./useSettingsProjectGroups";
 import { readUnloadedThreadCount } from "../../state/olderSettledShelf";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
+import { CodeQualitySettings } from "../../fd/code-quality";
 import { FactorySettings } from "../../fd/factory";
 import { SavedPromptsSettings } from "../../fd/saved-prompts";
 import { RepositorySettings } from "../../fd/multirepo";
@@ -716,6 +717,13 @@ function ProjectDetail({
         {group.memberProjects.map((member) => (
           <FactorySettings
             key={`factory:${member.environmentId}:${member.id}`}
+            project={member}
+            environmentLabel={environmentById.get(member.environmentId)?.label ?? gt("Environment")}
+          />
+        ))}
+        {group.memberProjects.map((member) => (
+          <CodeQualitySettings
+            key={`code-quality:${member.environmentId}:${member.id}`}
             project={member}
             environmentLabel={environmentById.get(member.environmentId)?.label ?? gt("Environment")}
           />

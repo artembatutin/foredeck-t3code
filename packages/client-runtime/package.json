@@ -647,6 +647,10 @@
       "types": "./src/fd/work-management/index.ts",
       "default": "./src/fd/work-management/index.ts"
     },
+    "./fd/code-quality": {
+      "types": "./src/fd/code-quality/index.ts",
+      "default": "./src/fd/code-quality/index.ts"
+    },
     "./fd/factory": {
       "types": "./src/fd/factory/index.ts",
       "default": "./src/fd/factory/index.ts"

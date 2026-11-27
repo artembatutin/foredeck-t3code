@@ -1,7 +1,11 @@
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 
 import { describeFinding, type FactoryReviewFinding, fence } from "./repair.ts";
-import { reviewInstructionSections, verifiedCommitSection } from "./review.ts";
+import {
+  pullRequestEvidenceSections,
+  reviewInstructionSections,
+  verifiedCommitSection,
+} from "./review.ts";
 
 const RESPONSE_MAX_CHARS = 8_000;
 
@@ -25,6 +29,8 @@ export const renderReviewFollowUpPrompt = (input: {
   };
   /** The last message of the author's fix-review turn; null when it sent none. */
   readonly authorResponse: string | null;
+  /** What the open pull request's own checks say of the work; absent before it exists. */
+  readonly pullRequestEvidence?: string | undefined;
 }): string => {
   const { receipt, previous } = input;
   const range = `${input.baseline}..${receipt.headSha}`;
@@ -37,6 +43,7 @@ export const renderReviewFollowUpPrompt = (input: {
     `Factory review round ${input.round}. The author worked on your previous review on branch \`${input.branch}\`, and the server verified the branch again.`,
     `Your task: review the work again, the commits in \`${range}\`, and check what changed since the commit you last reviewed in \`${previous.headSha}..${receipt.headSha}\`.`,
     verifiedCommitSection(receipt),
+    ...pullRequestEvidenceSections(input.pullRequestEvidence),
     previous.findings.length === 0
       ? `Your previous review of ${previous.headSha} had no findings.`
       : `Your previous findings, on ${previous.headSha}:\n${previous.findings.map(describeFinding).join("\n")}`,

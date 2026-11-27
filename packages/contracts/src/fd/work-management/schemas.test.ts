@@ -1,6 +1,8 @@
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
+import { ForwardCompatibleArray } from "../../baseSchemas.ts";
+import { WORK_MANAGEMENT_CAPABILITY } from "./capability.ts";
 import {
   isWorkNativeStatus,
   parseWorkItemRefString,
@@ -26,6 +28,12 @@ import {
   WorkStatus,
   WorkItemDetail,
   workItemScopeChanged,
+  WorkGitHubSourceConfig,
+  WorkItemSummary,
+  WorkJiraSourceConfig,
+  WorkMarkdownSourceConfig,
+  WorkSentrySourceConfig,
+  WorkSource,
   WorkThreadLink,
 } from "./index.ts";
 
@@ -531,5 +539,104 @@ describe("payloads from a newer server", () => {
       truncated: false,
     });
     expect(links.map((entry) => entry.snapshot.mode ?? null)).toEqual([null, "scope"]);
+  });
+});
+
+// What a client built before the SonarQube backlog decodes with: the same shapes without it.
+const OlderKind = Schema.Literals(["markdown", "github", "jira", "sentry"]);
+const OlderSource = Schema.Struct({
+  ...WorkSource.fields,
+  kind: OlderKind,
+  config: Schema.Union([
+    WorkMarkdownSourceConfig,
+    WorkGitHubSourceConfig,
+    WorkJiraSourceConfig,
+    WorkSentrySourceConfig,
+  ]),
+});
+const OlderItem = Schema.Struct({ ...WorkItemSummary.fields, kind: OlderKind });
+const decodeOlderSources = Schema.decodeUnknownSync(ForwardCompatibleArray(OlderSource));
+const decodeOlderItems = Schema.decodeUnknownSync(ForwardCompatibleArray(OlderItem));
+const decodeOlderKinds = Schema.decodeUnknownSync(ForwardCompatibleArray(OlderKind));
+const decodeSources = Schema.decodeUnknownSync(WorkSourceList);
+const decodeConfig = Schema.decodeUnknownSync(WorkSourceConfig);
+const decodeSetStatus = Schema.decodeUnknownSync(WorkSetStatusInput);
+
+describe("the SonarQube backlog kind", () => {
+  const backlog = {
+    sourceId: "0b9d7f8e-1c2a-4e5b-9a7d-3f6e8c1b2a40",
+    projectId: "project-1",
+    kind: "code-quality",
+    identity: "sonarqube:severity=BLOCKER,HIGH",
+    label: "SonarQube backlog",
+    config: { kind: "code-quality", severities: ["BLOCKER", "HIGH"] },
+    state: "active",
+    version: 1,
+    credential: { configured: false },
+    capabilities: {
+      create: false,
+      statuses: ["todo", "cancelled"],
+      fields: [],
+      comments: "add",
+      transitions: false,
+      people: false,
+    },
+    health: { status: "ok" },
+    updatedAt: "2026-10-20T09:15:00.000Z",
+  };
+  const tasks = {
+    ...backlog,
+    sourceId: uuid,
+    kind: "markdown",
+    identity: ".foredeck/work",
+    config: { kind: "markdown", directory: ".foredeck/work", autoStart: true },
+  };
+  const item = {
+    ref: { sourceId: backlog.sourceId, itemId: "cq-3f9a0c1d2e4b5a6978695a4b" },
+    kind: "code-quality",
+    key: "java:S2068 Login.java",
+    title: "Credentials should not be hard-coded in src/auth/Login.java",
+    status: "todo",
+    nativeStatus: null,
+    blocked: false,
+    priority: "high",
+    labels: ["security"],
+    assignee: null,
+    parent: null,
+    blockedBy: [],
+    url: null,
+    updatedAt: null,
+    revision: "r",
+    invalid: null,
+  };
+
+  it("reads a backlog source, with every filter it leaves out matching all", () => {
+    const [decoded] = decodeSources({ sources: [backlog] }).sources;
+    expect(decoded?.config).toEqual({
+      kind: "code-quality",
+      severities: ["BLOCKER", "HIGH"],
+      softwareQualities: [],
+      ruleKeys: [],
+    });
+    expect(() => decodeConfig({ kind: "code-quality", severities: ["URGENT"] })).toThrow();
+  });
+
+  it("is left out by an older client, which still reads everything else", () => {
+    const sources = decodeOlderSources([backlog, tasks]);
+    expect(sources.map((source) => source.kind)).toEqual(["markdown"]);
+
+    const items = decodeOlderItems([
+      item,
+      { ...item, kind: "markdown", ref: { sourceId: uuid, itemId: "fd-abc123" } },
+    ]);
+    expect(items.map((entry) => entry.ref.itemId)).toEqual(["fd-abc123"]);
+
+    const advertised: unknown = WORK_MANAGEMENT_CAPABILITY.sourceKinds;
+    expect(decodeOlderKinds(advertised)).toEqual(["markdown", "github", "jira", "sentry"]);
+  });
+
+  it("carries the reason an accepted item needs on a status change", () => {
+    const input: unknown = { ref: item.ref, status: "cancelled", reason: "Test fixture." };
+    expect(decodeSetStatus(input).reason).toBe("Test fixture.");
   });
 });

@@ -1,6 +1,7 @@
 import { HandoffAdmission, ProjectAssistant } from "./fd/assistant/index.ts";
 import * as AssistantHandoff from "./fd/assistant-handoff/index.ts";
 import * as WorkManagement from "./fd/work-management/index.ts";
+import * as CodeQuality from "./fd/code-quality/index.ts";
 import * as Factory from "./fd/factory/index.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
@@ -444,7 +445,18 @@ const layerRepositoryIdentityResolver = Layer.effect(
   }),
 ).pipe(Layer.provide(layerSourceControlProviderRegistry), Layer.provide(ProcessRunner.layer));
 
+// One instance answers the checks hook, the diff annotations and agents, so what was read of an
+// analysis is read once. Layers memoize by reference.
+const layerCodeQuality = CodeQuality.layerLive.pipe(
+  Layer.provide(SqlitePersistence.layerConfig),
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provide(ProjectStore.layer),
+  Layer.provide(FetchHttpClient.layer),
+);
+
 const layerPullRequestService = PullRequestService.layer.pipe(
+  // The SonarQube quality gate joins the host's checks on every checks and detail read.
+  Layer.provide(CodeQuality.layerChecks.pipe(Layer.provide(layerCodeQuality))),
   Layer.provide(PullRequestProviderRegistry.layer),
   Layer.provide(PullRequestFilesViewed.layer),
   Layer.provide(PullRequestReadCache.layer),
@@ -764,12 +776,24 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       ProjectAssistant.layerLive.pipe(Layer.provide(AssistantHandoff.layerFactory)),
     ),
     // With the pull request service, whose reads say what a host saved of what Factory published.
-    Layer.provideMerge(Factory.layerLive.pipe(Layer.provide(layerPullRequestService))),
+    Layer.provideMerge(
+      Factory.layerLive.pipe(
+        Layer.provide(layerPullRequestService),
+        // A reviewer of an open pull request sees what SonarQube still flags on it.
+        Layer.provide(CodeQuality.layerReviewEvidence.pipe(Layer.provide(layerCodeQuality))),
+      ),
+    ),
     // Beneath the assistant, which captures through its Work port, and Factory, which asks its
     // admission port before a managed root's work runs.
     Layer.provideMerge(layerAssistantHandoff),
     // Work builds its own GitHub client: the GitHub driver keeps its instance private.
-    Layer.provideMerge(WorkManagement.layerLive.pipe(Layer.provide(WorkManagement.layerGitHub))),
+    // Its SonarQube backlog source reads through the code quality service.
+    Layer.provideMerge(
+      WorkManagement.layerLive.pipe(
+        Layer.provide(WorkManagement.layerGitHub),
+        Layer.provide(layerCodeQuality),
+      ),
+    ),
     Layer.provideMerge(layerOrchestrationApplication),
     // One gate for every automatic turn producer, in the runtime and in the reactors above it.
     // Factory installs its implementation while its layers build; consults before then wait.
@@ -791,6 +815,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provideMerge(ProjectAssistant.layerPersistence),
     Layer.provideMerge(Factory.layerPersistence),
     Layer.provideMerge(layerPersistence),
+    Layer.provideMerge(layerCodeQuality),
     Layer.provideMerge(Layer.mergeAll(Keybindings.layer, UsageLimitSources.layer)),
     Layer.provideMerge(ProviderRegistry.layer),
     Layer.provideMerge(

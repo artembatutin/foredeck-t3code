@@ -40,6 +40,8 @@ const ALLOWED: ReadonlySet<string> = new Set([
   "ci_rerun",
   "comment_on_issue",
   "create_issue",
+  "code_quality_propose_false_positive",
+  "code_quality_report",
   "delete_scheduled_task",
   "device_close",
   "device_list",
