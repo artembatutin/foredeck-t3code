@@ -35,6 +35,7 @@ export type FactoryServiceError =
   | FactoryService.FactoryReplanNoteInvalidError
   | FactoryDeliveryStore.FactoryDeliveryActive
   | FactoryThreadEffects.FactoryProjectMissingError
+  | FactoryThreadEffects.FactoryModelMissingError
   | FactoryBranchUnavailableError
   | FactoryStoreError
   | ThreadLaunch.ThreadLaunchBaseRefError
@@ -58,6 +59,11 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
         reason: "not_configured",
         message:
           "Set a verify command in the project's Factory settings before starting a delivery.",
+      });
+    case "FactoryModelMissingError":
+      return new FactoryError({
+        reason: "model_missing",
+        message: `No model is chosen for Factory's ${error.role}. Choose the ${error.role}'s model in the project's Factory settings, or set the project's default model, before starting a delivery.`,
       });
     case "FactoryDeliveryActive":
       return new FactoryError({
@@ -211,6 +217,7 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
     case "WorkItemNotFound":
       return new FactoryError({ reason: "not_found", message: "Work could not find this item." });
     case "WorkInvalid":
+    case "WorkModelMissing":
       return new FactoryError({
         reason: "invalid_request",
         message: "The item's Work source refused the request for this item.",

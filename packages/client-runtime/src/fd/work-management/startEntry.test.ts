@@ -1,7 +1,9 @@
-import { ThreadId } from "@t3tools/contracts";
+import { ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { WorkError } from "@t3tools/contracts/fd/work-management";
+import * as Cause from "effect/Cause";
 import { describe, expect, it } from "vite-plus/test";
 
-import { workStartEntry } from "./startEntry.ts";
+import { workStartEntry, workStartModelMissing, workStartNeedsModel } from "./startEntry.ts";
 
 const open = ThreadId.make("thread-1");
 
@@ -27,4 +29,37 @@ describe("workStartEntry", () => {
   ])("%j", (input, expected) => {
     expect(workStartEntry(input)).toEqual(expected);
   });
+});
+
+describe("workStartModelMissing", () => {
+  it("reads only Work's model refusal as one", () => {
+    const refusal = (reason: string) =>
+      Cause.fail(new WorkError({ reason: reason as WorkError["reason"], message: "refused" }));
+    expect(workStartModelMissing(refusal("model_missing"))).toBe(true);
+    expect(workStartModelMissing(refusal("invalid_request"))).toBe(false);
+    expect(workStartModelMissing(Cause.fail(new Error("model_missing")))).toBe(false);
+  });
+});
+
+describe("workStartNeedsModel", () => {
+  const chosen = { instanceId: ProviderInstanceId.make("instance"), model: "model" };
+
+  it.each([
+    {
+      name: "settings not read yet",
+      model: undefined,
+      read: false,
+      refused: false,
+      expected: false,
+    },
+    { name: "a project default", model: chosen, read: true, refused: false, expected: false },
+    { name: "no project default", model: null, read: true, refused: false, expected: true },
+    { name: "a default left out", model: undefined, read: true, refused: false, expected: true },
+    { name: "a server refusal", model: chosen, read: true, refused: true, expected: true },
+  ] as const)(
+    "asks for a model only where nothing names one: $name",
+    ({ model, read, refused, expected }) => {
+      expect(workStartNeedsModel(model, read, refused)).toBe(expected);
+    },
+  );
 });

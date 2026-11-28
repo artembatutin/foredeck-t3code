@@ -38,6 +38,7 @@ import * as FactoryDeliveryStore from "../persistence/FactoryDeliveryStore.ts";
 import { queuedDeliveryState } from "../pipeline/state.ts";
 import { unusedCommandSetup as commands } from "../testkit/commandSetup.ts";
 import { wsHandlers } from "./handlers.ts";
+import { requireRoleModel } from "../testkit/roleModel.ts";
 
 const alpha = ProjectId.make("project-alpha");
 const beta = ProjectId.make("project-beta");
@@ -255,6 +256,26 @@ describe("Factory RPC errors", () => {
       },
     },
     {
+      name: "a start with no model chosen for the role it launches",
+      handlers: handlersOver({
+        start: () =>
+          Effect.fail(
+            new FactoryThreadEffects.FactoryModelMissingError({
+              projectId: alpha,
+              role: "planner",
+            }),
+          ),
+      }),
+      call: (handlers) =>
+        handlers[FACTORY_WS_METHODS.factoryDeliveriesStart]({ itemRef: itemRef("fd-aaaaaa") }),
+      wire: {
+        _tag: "FactoryError",
+        reason: "model_missing",
+        message:
+          "No model is chosen for Factory's planner. Choose the planner's model in the project's Factory settings, or set the project's default model, before starting a delivery.",
+      },
+    },
+    {
       name: "a start of an item with an active delivery",
       handlers: handlersOver({
         start: ({ itemRef: ref }) =>
@@ -456,7 +477,7 @@ describe("Factory RPC handlers over real stores", () => {
         Layer.mock(FactoryReview.FactoryReview)({}),
         Layer.mock(FactoryChildren.FactoryChildren)({}),
         Layer.mock(FactoryPlanning.FactoryPlanning)({}),
-        Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({}),
+        Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({ requireRoleModel }),
         Layer.mock(ThreadLaunch.ThreadLaunchService)({}),
         Layer.mock(ProjectStore.ProjectStoreV2)({}),
         Layer.mock(GitVcsDriver.GitVcsDriver)({}),

@@ -62,6 +62,7 @@ import { type FactoryEvent, queuedDeliveryState } from "../pipeline/state.ts";
 import * as FactoryVerifyRunner from "../verify/FactoryVerifyRunner.ts";
 import { unusedCommandSetup as commands } from "../testkit/commandSetup.ts";
 import { wsHandlers } from "./handlers.ts";
+import { requireRoleModel } from "../testkit/roleModel.ts";
 
 const projectId = ProjectId.make("project-alpha");
 const itemRef = (itemId: string) => ({
@@ -285,6 +286,7 @@ const plannerThreads = (calls: PlannerCalls, release: Deferred.Deferred<void>) =
   Layer.succeed(
     FactoryThreadEffects.FactoryThreadEffects,
     FactoryThreadEffects.FactoryThreadEffects.of({
+      requireRoleModel,
       launchThread: () => Effect.die("launch not scripted"),
       sendFixCommitTurn: () => Effect.die("fix-commit turn not scripted"),
       sendPlanRetryTurn: () => Effect.die("plan retry turn not scripted"),

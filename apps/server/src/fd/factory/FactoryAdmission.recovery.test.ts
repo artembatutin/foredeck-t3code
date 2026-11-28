@@ -43,6 +43,7 @@ import {
   verifyCommands,
   withProject,
 } from "./testkit/deliveryHarness.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 type Decision = FactoryAdmission.FactoryAdmissionDecision;
 
@@ -115,6 +116,7 @@ const fakes = (world: World) =>
     }),
     Layer.mock(ThreadLaunch.ThreadLaunchService)({ checkWorktreeBase: () => Effect.void }),
     Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+      requireRoleModel,
       launchThread: (delivery) =>
         Effect.sync(() => {
           world.launches.push(delivery.deliveryId);

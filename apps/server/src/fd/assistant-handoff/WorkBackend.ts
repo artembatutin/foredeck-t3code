@@ -46,6 +46,7 @@ const REASONS: Readonly<Record<WorkDomainError["_tag"], WorkErrorReasonValue>> =
   WorkConflict: "conflict",
   WorkUnsupported: "unsupported",
   WorkInvalid: "invalid_request",
+  WorkModelMissing: "model_missing",
   WorkUnavailable: "unavailable",
   WorkUnauthenticated: "unauthenticated",
   WorkForbidden: "forbidden",

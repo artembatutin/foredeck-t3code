@@ -46,6 +46,7 @@ import { queuedDeliveryState } from "./pipeline/state.ts";
 import type { FactoryDeliveryState, FactoryEvent, FactoryRoundLimits } from "./pipeline/state.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 /**
  * The Work comments a delivery's transitions post, through the real worker, engine, stores,
@@ -152,6 +153,7 @@ const fakeWork = (world: World) =>
 
 /** Every launch fails; every other delivery starts with its author's run going. */
 const fakeThreads = Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+  requireRoleModel,
   launchThread: () => Effect.die("The launch was refused."),
   runEnded: () => Effect.succeedNone,
 });

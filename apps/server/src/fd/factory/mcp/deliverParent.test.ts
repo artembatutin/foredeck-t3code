@@ -41,6 +41,7 @@ import { unusedCommandSetup as commands } from "../testkit/commandSetup.ts";
 import * as FactoryVerifyRunner from "../verify/FactoryVerifyRunner.ts";
 import { toolLayer } from "./handlers.ts";
 import { FactoryToolkit } from "./tools.ts";
+import { requireRoleModel } from "../testkit/roleModel.ts";
 
 const projectId = ProjectId.make("project-alpha");
 const sourceId = WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20");
@@ -63,7 +64,7 @@ const layer = FactoryService.layer.pipe(
     Layer.mergeAll(
       Layer.mock(ProjectStore.ProjectStoreV2)({ get: () => Effect.succeedNone }),
       Layer.mock(ThreadLaunch.ThreadLaunchService)({}),
-      Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({}),
+      Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({ requireRoleModel }),
       Layer.mock(FactoryVerifyRunner.FactoryVerifyRunner)({}),
       Layer.mock(FactoryChildren.FactoryChildren)({}),
       Layer.mock(FactoryPlanning.FactoryPlanning)({}),

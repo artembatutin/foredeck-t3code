@@ -10,8 +10,12 @@ you.
 
 ## Before you start
 
-A delivery cannot start until the project has a verify command. Open the project's settings and
-use **Factory**:
+A delivery cannot start until the project has a verify command and a model for its author. A
+project that lacks either is asked for it where you start: **Start** on an item shows the missing
+fields under **Or hand it to Factory**, with the project's own `verify`, `check` or `test` script
+filled in when it has one, and **Save and deliver** saves them and starts the delivery. Nothing is
+saved until you choose it. A connection that may not change settings sees what is missing and a
+link to the settings instead. Everything else is in the project's settings, under **Factory**:
 
 - **Verify command** runs in the delivery's worktree after each change, on the environment that
   owns the project. It decides whether the work passes, so use the command that runs your checks,
@@ -25,7 +29,8 @@ use **Factory**:
   with the delivery's evidence under T3 home; setup does not produce a verify receipt.
 - **Role models** pick the model for the **Planner**, the **Author** and the **Reviewer** from that
   environment's providers. **Default** uses the project's model, and the planner and the reviewer
-  default to the author's. The planner plans an item delivered as a parent. Below each model are the
+  default to the author's. With no author model and no project default model, a delivery does not
+  start: Factory never picks a model or a provider for you. The planner plans an item delivered as a parent. Below each model are the
   options that model describes, such as reasoning effort and service tier, and none where it
   describes none. An option is a request: the provider decides what it runs and how it bills.
 - **Pipeline** lists the delivery's stages in run order and lets this project change three of
@@ -60,7 +65,8 @@ are not interpreted, so put several steps in a script and run that.
 
 Above each command, **From this project** lists the scripts in the `package.json` of the project's
 checkout, run through the package manager its lockfile names, and tested presets such as a frozen
-install. Choosing one fills in the executable and arguments for you to save. Any other command still
+install. A checkout without a `package.json` is offered a test preset only for a build file it
+holds: `Cargo.toml`, `go.mod`, `pytest.ini` or `pyproject.toml`, or a `Makefile`. Choosing one fills in the executable and arguments for you to save. Any other command still
 works: type it in, and **Custom command** brings back one a suggestion replaced. **Check command**
 looks for the command where this environment would run it and says what is missing, such as an
 executable not on its `PATH`, a runtime its script needs, or a Windows batch script, which has to be
@@ -125,11 +131,14 @@ On web and desktop, start one from an item in Work:
 - **Deliver again** in the item's Factory section, once its last delivery is done or cancelled.
 
 Deliver is offered only on a live connection allowed to run agents, and only while the item has
-no delivery that is not done or cancelled. Starting fails when the project has no verify command,
-and the message names the settings to change. The project's repository needs at least one commit.
+no delivery that is not done or cancelled. A project with no verify command, or no model for its
+author, is asked for it there (see [Before you start](#before-you-start)); from the command
+palette and **Deliver again** the start fails with a message saying which is missing. The project's
+repository needs at least one commit.
 
 Agents start deliveries with the `factory_deliver` tool, as a single item or a parent, or start
-the project's next Ready item (see [Deliver on a schedule](#deliver-on-a-schedule)), and follow
+the project's next Ready item (see [Deliver on a schedule](#deliver-on-a-schedule)). The tool
+refuses a project with no verify command or no author model and says which; you set them. Agents follow
 them with `factory_status`, which reads one delivery or every delivery of an item. Only you decide
 a parent's plan. Agents in plan mode and outside clients you approved as read-only can only read.
 A delivery's threads never run with broader permissions than those of the agent that started it.

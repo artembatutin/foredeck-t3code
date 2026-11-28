@@ -9,6 +9,7 @@ import {
   type OrchestrationV2RunStatus,
   type OrchestrationV2ThreadShell,
   ProjectId,
+  ProviderInstanceId,
   RunId,
   ThreadId,
 } from "@t3tools/contracts";
@@ -51,6 +52,7 @@ const projectId = ProjectId.make("project-alpha");
 const deliveryId = FactoryDeliveryId.make("delivery-1");
 const runId = RunId.make("run-1");
 const branch = "feature/export-button";
+const projectModel = { instanceId: ProviderInstanceId.make("codex"), model: "project-model" };
 
 const owner: WorkManagement.WorkActor = {
   id: "session:owner",
@@ -149,7 +151,7 @@ const fakes = (world: World) =>
             title: "Alpha",
             hasCustomTitle: false,
             workspaceRoot: world.root,
-            defaultModelSelection: null,
+            defaultModelSelection: projectModel,
             defaultThreadEnvMode: null,
             autoPull: false,
             faviconPath: null,

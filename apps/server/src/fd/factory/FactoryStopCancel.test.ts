@@ -62,6 +62,7 @@ import {
   withProject,
 } from "./testkit/deliveryHarness.ts";
 import { endTurnOnly, providerTurnRunning } from "./testkit/familyThreads.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 const projectId = ProjectId.make("project-alpha");
 /** `workBranchName` of the item below. */
@@ -139,6 +140,7 @@ const fakes = (world: World) =>
     }),
     // Each delivery's author gets its own thread: one thread can hold one active stage attempt.
     Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+      requireRoleModel,
       launchThread: (delivery) =>
         Effect.gen(function* () {
           world.launches.push(delivery.deliveryId);

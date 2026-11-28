@@ -58,6 +58,7 @@ type DeliverError = FactoryService.FactoryStartError | ProjectionStoreV2Error;
 const startCode = (error: DeliverError, reason: FactoryErrorReason): FactoryMcpFailure["code"] => {
   switch (error._tag) {
     case "FactoryVerifyCommandMissingError":
+    case "FactoryModelMissingError":
       return "not_configured";
     case "FactoryDeliveryActive":
       return "delivery_active";

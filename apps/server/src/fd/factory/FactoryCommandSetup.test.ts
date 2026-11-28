@@ -160,9 +160,20 @@ it.layer(NodeServices.layer)("FactoryCommandSetup discovery", (it) => {
     );
   });
 
-  it.effect("offers only presets for a checkout without package.json", () =>
+  it.effect("offers only the presets whose marker file a checkout without package.json holds", () =>
     Effect.gen(function* () {
-      const discovery = yield* discoverAt(yield* checkout());
+      const bare = yield* discoverAt(yield* checkout());
+      assert.strictEqual(bare.scripts, "no_package_json");
+      assert.deepStrictEqual(bare.proposals, []);
+      const rust = yield* discoverAt(yield* checkout({ "Cargo.toml": "" }));
+      assert.deepStrictEqual(
+        rust.proposals.map(({ id }) => id),
+        ["preset:cargo-test"],
+      );
+
+      const discovery = yield* discoverAt(
+        yield* checkout({ "Cargo.toml": "", "go.mod": "", "pyproject.toml": "", Makefile: "" }),
+      );
       assert.strictEqual(discovery.scripts, "no_package_json");
       assert.isNull(discovery.packageManager);
       assert.deepStrictEqual(

@@ -27,6 +27,7 @@ import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import { queuedDeliveryState } from "./pipeline/state.ts";
 import type { FactoryDeliveryState, FactoryEvent, FactoryPlanJudgment } from "./pipeline/state.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 const projectId = ProjectId.make("project-alpha");
 const itemRef = {
@@ -89,6 +90,7 @@ const plannerThreads = (calls: PlannerCalls) =>
   Layer.succeed(
     FactoryThreadEffects.FactoryThreadEffects,
     FactoryThreadEffects.FactoryThreadEffects.of({
+      requireRoleModel,
       launchThread: (_delivery, effect) =>
         effect.role === "planner"
           ? Effect.succeed({

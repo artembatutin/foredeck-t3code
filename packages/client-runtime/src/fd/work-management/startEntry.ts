@@ -1,5 +1,9 @@
-import type { ThreadId } from "@t3tools/contracts";
+import type { ModelSelection, ServerProvider, ThreadId } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import { msg } from "gt-i18n";
+
+import { resolveProviderInstanceDisplayName } from "../../state/providerInstanceDisplay.ts";
 
 /** How Work's start dialog and sheet explain the thread path, the same on each client. */
 export const WORK_START_THREAD_TEXT = {
@@ -26,3 +30,69 @@ export const workStartEntry = (input: {
   continueThreadId: input.openThreadId,
   primary: input.openThreadId !== null ? "continue" : input.canStart ? "start" : null,
 });
+
+/** Shown with the model choice where a thread start has no model to run on. */
+export const WORK_START_MODEL_TEXT = {
+  help: msg("This project has no default model. Choose the model this thread runs on."),
+  label: msg("Thread model"),
+  placeholder: msg("Choose a model"),
+};
+
+export interface WorkStartModelChoice {
+  readonly value: string;
+  readonly label: string;
+  readonly selection: ModelSelection;
+}
+
+const modelValue = (selection: ModelSelection) =>
+  JSON.stringify([selection.instanceId, selection.model]);
+
+/** The choice a selection is, or null where the providers no longer offer it. */
+export const workStartModelChoice = (
+  choices: ReadonlyArray<WorkStartModelChoice>,
+  selection: ModelSelection | null,
+): WorkStartModelChoice | null =>
+  selection === null
+    ? null
+    : (choices.find((choice) => choice.value === modelValue(selection)) ?? null);
+
+/**
+ * Whether the start asks for a model: the project names no default, or the server refused a start
+ * this client's settings did not show as lacking one. False until the settings are read.
+ */
+export const workStartNeedsModel = (
+  projectDefaultModel: ModelSelection | null | undefined,
+  settingsRead: boolean,
+  refused: boolean,
+): boolean => refused || (settingsRead && (projectDefaultModel ?? null) === null);
+
+/** The models a thread start may name: every model of each provider the environment offers now. */
+export const workStartModelChoices = (
+  providers: ReadonlyArray<ServerProvider>,
+): ReadonlyArray<WorkStartModelChoice> =>
+  providers
+    .filter((provider) => provider.enabled && provider.availability !== "unavailable")
+    .flatMap((provider) =>
+      provider.models.map((model) => {
+        const selection = { instanceId: provider.instanceId, model: model.slug };
+        return {
+          value: modelValue(selection),
+          label: `${resolveProviderInstanceDisplayName(provider)} · ${model.name}`,
+          selection,
+        };
+      }),
+    );
+
+/** Whether a start was refused because nothing names a model for the thread. */
+export const workStartModelMissing = (cause: Cause.Cause<unknown>): boolean => {
+  const error = Option.getOrNull(Cause.findErrorOption(cause)) as {
+    readonly _tag?: unknown;
+    readonly reason?: unknown;
+  } | null;
+  return (
+    error !== null &&
+    typeof error === "object" &&
+    error._tag === "WorkError" &&
+    error.reason === "model_missing"
+  );
+};

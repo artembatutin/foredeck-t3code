@@ -310,7 +310,7 @@ const refusalDetail = (effect: FactoryEffect, category: FactoryAdmission.Factory
 /**
  * The `effect.failed` detail: what failed and the failure's tag. Never a message or cause, which
  * can carry command output or provider text, except fixed-text ones (setup, prompt override,
- * publication, reviewed delivery and host policy refusals). A refused launch opening reads as a
+ * publication, reviewed delivery, host policy and missing model refusals). A refused launch opening reads as a
  * refused effect.
  */
 const failureDetail = (effect: FactoryEffect, cause: Cause.Cause<unknown>) => {
@@ -323,7 +323,8 @@ const failureDetail = (effect: FactoryEffect, cause: Cause.Cause<unknown>) => {
     FactoryPullRequest.isFactoryPublicationRefusedError(error) ||
     isFactoryPromptOverrideError(error) ||
     isFactoryReviewedExecutionRefusedError(error) ||
-    FactoryThreadEffects.isFactoryRuntimeModeRefusedError(error)
+    FactoryThreadEffects.isFactoryRuntimeModeRefusedError(error) ||
+    FactoryThreadEffects.isFactoryModelMissingError(error)
   ) {
     return `Factory could not ${describeEffect(effect)}. ${error.message}`;
   }

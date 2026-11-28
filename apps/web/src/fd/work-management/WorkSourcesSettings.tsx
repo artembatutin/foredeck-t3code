@@ -332,7 +332,14 @@ function SourcesEditor({
           }
         >
           {adding ? (
-            <AddSourceForm project={project} kinds={kinds} onDone={() => setAdding(false)} />
+            <AddSourceForm
+              project={project}
+              kinds={kinds}
+              onDone={(saved) => {
+                setAdding(false);
+                if (saved !== undefined) note(saved.sourceId, gt("Saved."), true);
+              }}
+            />
           ) : null}
         </SettingsRow>
       )}
@@ -383,7 +390,8 @@ function AddSourceForm({
 }: {
   project: EnvironmentProject;
   kinds: ReadonlyArray<WorkSourceKind>;
-  onDone: () => void;
+  /** The source once saved; none when the form was cancelled. */
+  onDone: (saved?: WorkSource) => void;
 }) {
   const gt = useGT();
   const save = useAtomCommand(workCommands.saveSource);
@@ -481,7 +489,7 @@ function AddSourceForm({
     });
     setPending(false);
     setToken("");
-    if (result._tag === "Success") onDone();
+    if (result._tag === "Success") onDone(result.value);
     else setError(workCommandError(result));
   };
 
@@ -762,7 +770,7 @@ function AddSourceForm({
       ) : null}
       {error ? <SourceNotice message={{ text: error, ok: false }} /> : null}
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" disabled={pending} onClick={onDone}>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => onDone()}>
           <T>Cancel</T>
         </Button>
         <Button size="sm" disabled={pending || config === null} onClick={() => void submit()}>

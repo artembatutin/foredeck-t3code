@@ -47,6 +47,7 @@ import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import type { FactoryDeliveryState } from "./pipeline/state.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 const projectId = ProjectId.make("project-alpha");
 const sourceId = WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20");
@@ -90,6 +91,7 @@ const fakes = (world: World) =>
     }),
     Layer.mock(ThreadLaunch.ThreadLaunchService)({ checkWorktreeBase: () => Effect.void }),
     Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+      requireRoleModel,
       launchThread: (_delivery, effect) =>
         Effect.sync(() => {
           const worktreePath = world.worktree?.cwd ?? "/nowhere";

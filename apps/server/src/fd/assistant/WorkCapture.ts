@@ -120,6 +120,7 @@ const workReasonText: Readonly<Record<WorkErrorReasonValue, string>> = {
   unavailable: "the source is unavailable",
   unauthenticated: "the source needs its credential renewed",
   rate_limited: "the source is rate limiting requests",
+  model_missing: "no model is chosen for the thread",
 };
 
 /** The assistant cannot tell whether the source holds the write. */

@@ -110,7 +110,9 @@ Open the project's settings and use **Factory** to set the verify command a
 author and reviewer models, the fix and review round limits, the verify timeout, blocking review
 severities and high-risk effort. Setup runs in the prepared delivery worktree before the first
 author turn of a single item or each child of a parent; a failure blocks before that turn and
-**Resume** retries it. A project needs a verify command before its items can be delivered.
+**Resume** retries it. A project needs a verify command and a model for its author before its
+items can be delivered; **Start** on a Work item asks for whichever is missing, so a first delivery
+does not need this page.
 Commands are an executable and its arguments, not a shell line. Each environment keeps its own
 Factory settings for its checkout of the project.
 

@@ -264,7 +264,7 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
     sends: [],
     messages: new Map(),
     worktreePath: null,
-    projectModel: null,
+    projectModel,
   };
   return body(world).pipe(Effect.provide(makeLayer(world)), Effect.scoped);
 };

@@ -402,6 +402,18 @@ describe("FactoryService.startNext picks", () => {
         yield* settings
           .set(projectId, decodeSettings({ verifyCommand: verifyCommands.passes }))
           .pipe(Effect.orDie);
+        // Nor without a model for the author: nothing stands in for one nobody chose.
+        const modelless = yield* Effect.flip(startNext({ projectId }));
+        assert.strictEqual(modelless._tag, "FactoryModelMissingError");
+        yield* settings
+          .set(
+            projectId,
+            decodeSettings({
+              verifyCommand: verifyCommands.passes,
+              roles: { author: { instanceId: "codex", model: "test-model" } },
+            }),
+          )
+          .pipe(Effect.orDie);
 
         assert.deepStrictEqual(yield* startNext({ projectId }), {
           type: "nothing_ready",

@@ -45,6 +45,7 @@ import {
   queuedDeliveryState,
 } from "./pipeline/state.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 /**
  * A parent's children across server processes. Each `boot` is one process over the real engine and
@@ -125,6 +126,7 @@ const launched = (deliveryId: FactoryDeliveryId, effectId: number) => ({
 /** Launches report a thread whose first run goes on; every thread is there. */
 const fakeThreads = (world: World) =>
   Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+    requireRoleModel,
     launchThread: (delivery, effect) =>
       Effect.sync(() => {
         world.launches.push({

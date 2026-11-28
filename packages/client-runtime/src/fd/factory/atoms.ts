@@ -321,6 +321,19 @@ export function createFactoryEnvironmentAtoms<R, E>(
         },
       }),
     ),
+    /**
+     * The project's settings as the server holds them now, never the cached read: what a save
+     * made outside the settings form starts from, since a save replaces the whole object.
+     */
+    readSettings: whereSupported(
+      createEnvironmentRpcCommand(runtime, {
+        label: "environment-data:factory:read-settings",
+        tag: WS_METHODS.factorySettingsGet,
+        execute: (input, registry) =>
+          writeWhenServed(registry, "factory", request(WS_METHODS.factorySettingsGet, input)),
+        scheduler,
+      }),
+    ),
     /** What the project's checkout offers as commands. It runs and saves nothing. */
     discoverCommands: whereSupported(
       createEnvironmentRpcCommand(runtime, {

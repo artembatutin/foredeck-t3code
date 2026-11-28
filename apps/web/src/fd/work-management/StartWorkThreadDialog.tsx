@@ -2,10 +2,15 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { usesSharedCheckouts } from "@t3tools/client-runtime/fd/multirepo";
 import {
   defaultWorkWorkspace,
+  WORK_START_MODEL_TEXT,
   WORK_START_THREAD_TEXT,
   workBranchPreview,
+  workStartModelChoice,
+  workStartModelChoices,
+  workStartModelMissing,
+  workStartNeedsModel,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ModelSelection, ProjectId, ThreadId } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkThreadMode } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
@@ -22,9 +27,17 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../../components/ui/dialog";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
 import { useProjects, useServerConfigs } from "../../state/entities";
+import { useEnvironmentProviders } from "../../state/environments";
 import { newThreadId } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -100,19 +113,26 @@ export function StartWorkThreadDialog({
         );
   const sharedCheckouts = usesSharedCheckouts(project);
   const settings = target === null ? undefined : serverConfigs.get(target.environmentId)?.settings;
-  const defaultWorkspace =
+  const resolved =
     settings === undefined || project === undefined
+      ? undefined
+      : resolveProjectSettings(settings, project.id, project).settings;
+  const defaultWorkspace =
+    resolved === undefined
       ? ("root" as const)
       : defaultWorkWorkspace({
-          defaultThreadEnvMode: resolveProjectSettings(settings, project.id, project).settings
-            .defaultThreadEnvMode,
+          defaultThreadEnvMode: resolved.defaultThreadEnvMode,
           sharedCheckouts,
         });
+  const providers = useEnvironmentProviders();
   const [mode, setMode] = useState<WorkThreadMode>("implement");
   const [workspace, setWorkspace] = useState<"root" | "worktree">(defaultWorkspace);
   const [prompt, setPrompt] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [model, setModel] = useState<ModelSelection | null>(null);
+  // The server refused for want of a model this client's settings did not show as missing.
+  const [modelRefused, setModelRefused] = useState(false);
 
   const [formFor, setFormFor] = useState({ target, defaultWorkspace });
   if (formFor.target !== target || formFor.defaultWorkspace !== defaultWorkspace) {
@@ -122,8 +142,21 @@ export function StartWorkThreadDialog({
       setWorkspace(defaultWorkspace);
       setPrompt("");
       setError(null);
+      setModel(null);
+      setModelRefused(false);
     }
   }
+  // No model is chosen for the thread anywhere, so the dialog asks instead of the server guessing.
+  const needsModel = workStartNeedsModel(
+    resolved?.defaultModelSelection,
+    resolved !== undefined,
+    modelRefused,
+  );
+  const modelChoices =
+    target === null || !needsModel
+      ? []
+      : workStartModelChoices(providers.get(target.environmentId) ?? []);
+  const modelChoice = workStartModelChoice(modelChoices, model);
 
   const openThread = (threadId: ThreadId) => {
     if (target === null) return;
@@ -147,11 +180,13 @@ export function StartWorkThreadDialog({
         mode,
         workspaceStrategy: workspace === "root" ? { type: "root" } : { type: "worktree" },
         ...(prompt.trim().length === 0 ? {} : { prompt: prompt.trim() }),
+        ...(needsModel && model !== null ? { modelSelection: model } : {}),
         force,
       },
     });
     setPending(false);
     if (result._tag === "Success") openThread(result.value.threadId);
+    else if (workStartModelMissing(result.cause)) setModelRefused(true);
     else setError(workCommandError(result));
   };
 
@@ -237,6 +272,34 @@ export function StartWorkThreadDialog({
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
             />
+            {needsModel ? (
+              <label className="block space-y-1 text-xs">
+                <span className="text-muted-foreground">
+                  {messages(WORK_START_MODEL_TEXT.help)}
+                </span>
+                <Select
+                  value={modelChoice?.value ?? null}
+                  disabled={pending}
+                  onValueChange={(value) => {
+                    const choice = modelChoices.find((entry) => entry.value === value);
+                    if (choice !== undefined) setModel(choice.selection);
+                  }}
+                >
+                  <SelectTrigger aria-label={messages(WORK_START_MODEL_TEXT.label)} size="sm">
+                    <SelectValue>
+                      {modelChoice?.label ?? messages(WORK_START_MODEL_TEXT.placeholder)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {modelChoices.map((choice) => (
+                      <SelectItem key={choice.value} value={choice.value}>
+                        {choice.label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </label>
+            ) : null}
             {target?.openThreadId ? (
               <p className="text-muted-foreground text-xs">
                 <T>A thread for this item is still open. Continue it, or start another attempt.</T>
@@ -253,7 +316,7 @@ export function StartWorkThreadDialog({
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={pending || !permitted}
+                    disabled={pending || !permitted || (needsModel && model === null)}
                     onClick={() => void submit(true)}
                   >
                     <T>Start another</T>
@@ -269,7 +332,7 @@ export function StartWorkThreadDialog({
               ) : (
                 <Button
                   size="sm"
-                  disabled={pending || !permitted}
+                  disabled={pending || !permitted || (needsModel && model === null)}
                   onClick={() => void submit(false)}
                 >
                   {pending ? gt("Starting...") : gt("Start thread")}

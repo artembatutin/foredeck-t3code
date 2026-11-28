@@ -96,6 +96,7 @@ import {
   runStarted,
   watchPullRequest,
 } from "./testkit/followThrough.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 // oxlint-disable-next-line t3code/no-test-timeout-or-unreasoned-skip -- real Git, verify commands and servers; a hang ceiling, not a hidden wait.
 vi.setConfig({ testTimeout: 180_000 });
@@ -1304,6 +1305,7 @@ const focusedStack = (faults: Faults, port: typeof FactoryAdmission.FactoryAdmis
         EffectOutbox.layer,
         Layer.mock(FactoryWorker.FactoryWorker)({ jobsInFlight: () => Effect.succeed(0) }),
         Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+          requireRoleModel,
           prepareReviewedTurn: () => Effect.void,
           checkThreadHostPolicy: () => Effect.void,
         }),

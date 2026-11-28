@@ -59,6 +59,7 @@ import {
   verifyCommands,
   withProject,
 } from "./testkit/deliveryHarness.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 const encodeDelivery = Schema.encodeSync(FactoryDelivery);
 const decodeDelivery = Schema.decodeSync(FactoryDelivery);
@@ -312,7 +313,10 @@ const layer = FactoryService.layer.pipe(
   Layer.provideMerge(FactoryWorker.layer),
   Layer.provide(
     Layer.mergeAll(
-      Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({ interruptRun: () => Effect.void }),
+      Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+        requireRoleModel,
+        interruptRun: () => Effect.void,
+      }),
       Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void }),
       Layer.mock(FactoryReview.FactoryReview)({}),
       Layer.mock(FactoryChildren.FactoryChildren)({}),

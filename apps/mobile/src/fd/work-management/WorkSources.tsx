@@ -302,7 +302,16 @@ function Editor({
           <AddSource
             project={project}
             kinds={kinds.filter(isAddable)}
-            onDone={() => setAdding(false)}
+            onDone={(saved) => {
+              setAdding(false);
+              if (saved !== undefined) {
+                setResult({
+                  sourceId: saved.sourceId,
+                  message: gt("{source} is saved.", { source: saved.label }),
+                  failed: false,
+                });
+              }
+            }}
           />
         </View>
       ) : (
@@ -326,7 +335,8 @@ function AddSource({
 }: {
   project: EnvironmentProject;
   kinds: ReadonlyArray<AddableKind>;
-  onDone: () => void;
+  /** The source once saved; none when the form was cancelled. */
+  onDone: (saved?: WorkSource) => void;
 }) {
   const gt = useGT();
   const save = useAtomCommand(workCommands.saveSource);
@@ -408,7 +418,7 @@ function AddSource({
     setPending(false);
     // The token is sent once and never kept on the device.
     setToken("");
-    if (result._tag === "Success") onDone();
+    if (result._tag === "Success") onDone(result.value);
     else setError(workCommandError(result));
   };
 
@@ -636,7 +646,7 @@ function AddSource({
       ) : null}
       {error ? <ErrorBanner message={error} /> : null}
       <View className="flex-row justify-end gap-2">
-        <Action label={gt("Cancel")} disabled={pending} onPress={onDone} />
+        <Action label={gt("Cancel")} disabled={pending} onPress={() => onDone()} />
         <Action
           label={pending ? gt("Adding…") : gt("Add source")}
           primary

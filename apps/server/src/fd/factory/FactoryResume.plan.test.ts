@@ -32,6 +32,7 @@ import {
   queuedDeliveryState,
 } from "./pipeline/state.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 const projectId = ProjectId.make("project-alpha");
 const deliveryId = FactoryDeliveryId.make("delivery-parent");
@@ -59,6 +60,7 @@ const scriptedThreads = (world: World) =>
   Layer.succeed(
     FactoryThreadEffects.FactoryThreadEffects,
     FactoryThreadEffects.FactoryThreadEffects.of({
+      requireRoleModel,
       launchThread: (_delivery, effect) =>
         Effect.sync(() => world.launches.push(effect.id)).pipe(
           Effect.as({

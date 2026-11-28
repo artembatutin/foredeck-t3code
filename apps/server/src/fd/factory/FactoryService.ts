@@ -387,6 +387,7 @@ export type FactoryStartError =
   | FactorySettings.FactoryVerifyCommandMissingError
   | ProjectStore.ProjectStoreV2Error
   | FactoryThreadEffects.FactoryProjectMissingError
+  | FactoryThreadEffects.FactoryModelMissingError
   | ThreadLaunch.ThreadLaunchBaseRefError
   | ThreadLaunch.ThreadLaunchBranchExistsError
   | ThreadLaunch.ThreadLaunchBranchConflictError
@@ -1086,6 +1087,10 @@ const make = Effect.gen(function* () {
         if (reviewed.repository.workspaceRoot !== project.workspaceRoot) {
           return yield* new FactoryReviewedExecutionInvalidError({ reason: "repository" });
         }
+      } else {
+        // A review carries its roles' models. Any other start needs the author's: a planner or
+        // reviewer falls back to it, and a parent's children launch on it after the plan.
+        yield* threads.requireRoleModel(project, "author");
       }
       const item = yield* work.getItem(itemReader, { ref: itemRef });
 
@@ -1184,12 +1189,14 @@ const make = Effect.gen(function* () {
 
   const startNext: FactoryService["Service"]["startNext"] = Effect.fn("FactoryService.startNext")(
     function* ({ projectId, label, runtimeModeCeiling }) {
-      if (Option.isNone(yield* projects.get(projectId))) {
+      const project = Option.getOrUndefined(yield* projects.get(projectId));
+      if (project === undefined) {
         return yield* new FactoryThreadEffects.FactoryProjectMissingError({ projectId });
       }
-      // Every start would be refused without one, so a scheduled run hears it even with nothing
+      // Every start would be refused without these, so a scheduled run hears it even with nothing
       // Ready.
       yield* settings.requireDeliverySettings(projectId);
+      yield* threads.requireRoleModel(project, "author");
       const { sources } = yield* work.listSources(itemReader, {
         projectId,
         includeDisconnected: false,

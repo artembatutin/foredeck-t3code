@@ -2,26 +2,36 @@ import { usesSharedCheckouts } from "@t3tools/client-runtime/fd/multirepo";
 import {
   defaultWorkWorkspace,
   runStateOf,
+  WORK_START_MODEL_TEXT,
   WORK_START_THREAD_TEXT,
   workBranchPreview,
+  workStartModelChoice,
+  workStartModelChoices,
+  workStartModelMissing,
+  workStartNeedsModel,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ModelSelection, ProjectId, ServerProvider } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkThreadMode } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { msg, useGT, useMessages } from "gt-react-native";
+import { useAtomValue } from "@effect/atom-react";
 import { type ComponentType, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListSection } from "../../components/ui/ListSection";
+import { Menu } from "../../components/ui/Menu";
 import { Notice } from "../../components/ui/Notice";
 import { useProject, useServerConfigs, useThreadShells } from "../../state/entities";
+import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { mobileStartInput } from "./actions";
 import { Field, Rows, WorkSheet } from "./shared";
@@ -45,6 +55,8 @@ const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string; help: string 
     help: msg("Investigate and reply with a plan; no file changes."),
   },
 ];
+
+const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 
 /**
  * Another way to start the item, which a feature adds to the sheet's body below the thread path,
@@ -81,14 +93,30 @@ export function WorkStartSheet({
   const shells = useThreadShells();
   const sharedCheckouts = usesSharedCheckouts(project ?? undefined);
   const settings = serverConfigs.get(environmentId)?.settings;
-  const defaultWorkspace =
+  const resolved =
     settings === undefined || project === null
+      ? undefined
+      : resolveProjectSettings(settings, project.id, project).settings;
+  const defaultWorkspace =
+    resolved === undefined
       ? ("root" as const)
       : defaultWorkWorkspace({
-          defaultThreadEnvMode: resolveProjectSettings(settings, project.id, project).settings
-            .defaultThreadEnvMode,
+          defaultThreadEnvMode: resolved.defaultThreadEnvMode,
           sharedCheckouts,
         });
+  const providers =
+    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? NO_PROVIDERS;
+  const [model, setModel] = useState<ModelSelection | null>(null);
+  // The server refused for want of a model this device's settings did not show as missing.
+  const [modelRefused, setModelRefused] = useState(false);
+  // No model is chosen for the thread anywhere, so the sheet asks instead of the server guessing.
+  const needsModel = workStartNeedsModel(
+    resolved?.defaultModelSelection,
+    resolved !== undefined,
+    modelRefused,
+  );
+  const modelChoices = needsModel ? workStartModelChoices(providers) : [];
+  const modelChoice = workStartModelChoice(modelChoices, model);
   const [mode, setMode] = useState<WorkThreadMode>("implement");
   const [workspaceChoice, setWorkspaceChoice] = useState<"root" | "worktree" | null>(null);
   const workspace = sharedCheckouts ? "root" : (workspaceChoice ?? defaultWorkspace);
@@ -122,20 +150,22 @@ export function WorkStartSheet({
   const submit = async () => {
     setPending(true);
     setError(null);
-    const outcome = workWriteOutcome(
-      await start({
-        environmentId,
-        input: mobileStartInput({
-          ref: item.ref,
-          mode,
-          workspace,
-          prompt,
-          force: openLink !== undefined,
-        }),
+    const result = await start({
+      environmentId,
+      input: mobileStartInput({
+        ref: item.ref,
+        mode,
+        workspace,
+        prompt,
+        force: openLink !== undefined,
+        modelSelection: needsModel ? model : null,
       }),
-    );
+    });
+    const outcome = workWriteOutcome(result);
     setPending(false);
-    if (outcome._tag === "success") {
+    if (result._tag === "Failure" && workStartModelMissing(result.cause)) {
+      setModelRefused(true);
+    } else if (outcome._tag === "success") {
       navigation.goBack();
       openThread(environmentId, outcome.value.threadId);
     } else if (outcome._tag === "stale") {
@@ -175,7 +205,7 @@ export function WorkStartSheet({
               pending ? gt("Starting…") : openLink ? gt("Start another thread") : gt("Start thread")
             }
             loading={pending}
-            disabled={!permitted}
+            disabled={!permitted || (needsModel && model === null)}
             onPress={() => void submit()}
           />
         </View>
@@ -239,6 +269,39 @@ export function WorkStartSheet({
           onChangeText={setPrompt}
         />
       </Field>
+      {needsModel ? (
+        <ListSection
+          title={gt("Model", { $context: "the AI model a thread runs on" })}
+          footer={m(WORK_START_MODEL_TEXT.help)}
+        >
+          <Menu
+            title={gt("Model", { $context: "the AI model a thread runs on" })}
+            actions={modelChoices.map((choice) => ({
+              id: choice.value,
+              title: choice.label,
+              state: choice.value === modelChoice?.value ? ("on" as const) : ("off" as const),
+            }))}
+            onPressAction={({ nativeEvent }) => {
+              const choice = modelChoices.find((entry) => entry.value === nativeEvent.event);
+              if (choice !== undefined) setModel(choice.selection);
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={m(WORK_START_MODEL_TEXT.label)}
+              accessibilityHint={gt("Opens the choices")}
+              className="active:bg-row-hover"
+            >
+              <ListRowLayout
+                label={modelChoice?.label ?? m(WORK_START_MODEL_TEXT.placeholder)}
+                accessory={
+                  <SymbolView name="chevron.down" size={16} tintColorClassName="accent-chevron" />
+                }
+              />
+            </Pressable>
+          </Menu>
+        </ListSection>
+      ) : null}
       {!permitted ? (
         <Notice
           message={gt(

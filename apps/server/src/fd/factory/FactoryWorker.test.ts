@@ -37,6 +37,7 @@ import { queuedDeliveryState } from "./pipeline/state.ts";
 import type { FactoryDeliveryState, FactoryEvent } from "./pipeline/state.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 type Threads = FactoryThreadEffects.FactoryThreadEffects["Service"];
 type DeliveryStore = FactoryDeliveryStore.FactoryDeliveryStore["Service"];
@@ -64,6 +65,7 @@ const scriptedThreads = (script: ThreadScript) =>
     Effect.gen(function* () {
       const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
       return FactoryThreadEffects.FactoryThreadEffects.of({
+        requireRoleModel,
         launchThread: (delivery, effect) =>
           script.launch?.(store, delivery, effect) ?? Effect.die("launch not scripted"),
         sendFixCommitTurn: (delivery, effect) =>

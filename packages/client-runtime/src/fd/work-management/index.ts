@@ -71,4 +71,14 @@ export {
   type WorkView,
 } from "./model.ts";
 export { workWaitingPanel, type WorkWaitingPanel } from "./waitingPanel.ts";
-export { WORK_START_THREAD_TEXT, workStartEntry, type WorkStartEntry } from "./startEntry.ts";
+export {
+  WORK_START_MODEL_TEXT,
+  WORK_START_THREAD_TEXT,
+  workStartEntry,
+  workStartModelChoice,
+  workStartModelChoices,
+  workStartModelMissing,
+  workStartNeedsModel,
+  type WorkStartEntry,
+  type WorkStartModelChoice,
+} from "./startEntry.ts";

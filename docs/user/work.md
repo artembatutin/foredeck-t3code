@@ -22,13 +22,16 @@ you can reapply your edit or discard it.
 
 **Start** is the one place work on an item begins, and it offers two paths. Start a
 thread and an agent works on the item where you can follow and steer it; choose what
-the thread does, where it works and any extra instructions. Or **Deliver** hands the
+the thread does, where it works and any extra instructions. The thread runs on the
+project's default model; a project without one asks you to choose the model there,
+for that thread, and never picks one itself. Or **Deliver** hands the
 item to [Factory](./factory.md), which writes, verifies and reviews the change on
 its own branch, then opens a pull request. **Deliver as parent** has Factory plan a
 Markdown task into child tasks first; see
 [Deliver a parent](./factory.md#deliver-a-parent). While a thread on the item is
 open, **Continue** returns to it, and a second attempt or a delivery still starts
-from **Start**.
+from **Start**. A project's first delivery is set up there too: Start asks for a
+missing verify command or author model and saves it as it delivers.
 
 Filter by labels to show items carrying every selected label; each applied label can be removed
 on its own. **Assigned to me**
@@ -243,7 +246,7 @@ An agent names an item by the reference in its prompt
 
 Agents in plan mode, and outside clients you approved as read-only, can only
 read. Other agents can update items and start threads, but never with broader
-permissions than their own, and never change source settings. An agent that
+permissions than their own, on the project's default model or else their own, and never change source settings. An agent that
 lists or reads items is told what each one waits on you for, by the same rule as
 the marks in the list. An agent sees at most 16,000 characters of a body, so it
 cannot replace a longer one; edit that item in its source.

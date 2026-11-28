@@ -80,6 +80,16 @@ export class WorkInvalid extends Schema.TaggedError<WorkInvalid>()("WorkInvalid"
   }
 }
 
+/** No model is chosen for the thread: none in the request and none as the project's default. */
+export class WorkModelMissing extends Schema.TaggedError<WorkModelMissing>()(
+  "WorkModelMissing",
+  {},
+) {
+  override get message(): string {
+    return "No model is chosen for this thread. Choose one for the start, or set the project's default model.";
+  }
+}
+
 /** The source is disconnected, unreadable or unreachable right now. */
 export class WorkUnavailable extends Schema.TaggedError<WorkUnavailable>()("WorkUnavailable", {
   detail: Schema.String,
@@ -127,6 +137,7 @@ export type WorkDomainError =
   | WorkConflict
   | WorkUnsupported
   | WorkInvalid
+  | WorkModelMissing
   | WorkUnavailable
   | WorkUnauthenticated
   | WorkForbidden
@@ -142,6 +153,7 @@ export const WorkDomainError = Schema.Union([
   WorkConflict,
   WorkUnsupported,
   WorkInvalid,
+  WorkModelMissing,
   WorkUnavailable,
   WorkUnauthenticated,
   WorkForbidden,
@@ -182,6 +194,8 @@ export const toWorkError = (error: WorkDomainError): WorkError => {
       return new WorkError({ reason: "unsupported", message: error.message });
     case "WorkInvalid":
       return new WorkError({ reason: "invalid_request", message: error.message });
+    case "WorkModelMissing":
+      return new WorkError({ reason: "model_missing", message: error.message });
     case "WorkUnavailable":
       return new WorkError({ reason: "unavailable", message: error.message });
     case "WorkUnauthenticated":

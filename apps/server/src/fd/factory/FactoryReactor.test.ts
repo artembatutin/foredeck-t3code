@@ -52,6 +52,7 @@ import type {
   FactoryTerminalRunStatus,
 } from "./pipeline/state.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 /** A thread as the projection fake holds it; a thread missing from the map does not exist. */
 interface ProjectedThread {
@@ -190,6 +191,7 @@ const threadDeleted = (threadId: ThreadId): OrchestrationV2DomainEvent =>
 
 const fakeThreads = (world: World) =>
   Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+    requireRoleModel,
     launchThread: (delivery) =>
       Effect.gen(function* () {
         world.launchCalls += 1;

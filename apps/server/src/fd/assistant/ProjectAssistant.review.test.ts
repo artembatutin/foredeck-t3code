@@ -192,6 +192,7 @@ const makeFakes = () => {
     sources: [tasks] as ReadonlyArray<HandoffBackend.HandoffSource>,
     preview: previewOf(execution()),
     previewFails: false,
+    previewRefused: false,
     ownerScopes: FULL_GRANT as ReadonlyArray<AuthEnvironmentScope> | null,
     creates: 0,
     updates: 0,
@@ -413,6 +414,12 @@ const layerOf = (fakes: Fakes) => {
         Effect.gen(function* () {
           if (fakes.previewFails) {
             return yield* new HandoffBackend.HandoffFactoryError({ operation: "review" });
+          }
+          if (fakes.previewRefused) {
+            return yield* new HandoffBackend.HandoffFactoryRefused({
+              operation: "review",
+              reason: "no_model",
+            });
           }
           const read = fakes.preview;
           const hook = fakes.onPreview.shift();
@@ -1560,6 +1567,13 @@ describe("a start", () => {
       fakes.previewFails = true;
       const refused = yield* Effect.flip(review());
       assert.strictEqual(refused._tag, "AssistantError");
+      assert.deepStrictEqual(fakes.items, []);
+
+      // A project with no model is refused in Factory's own words, not as a failed operation.
+      fakes.previewFails = false;
+      fakes.previewRefused = true;
+      const modelless = yield* Effect.flip(review());
+      assert.include(modelless.message, "No model is chosen");
       assert.deepStrictEqual(fakes.items, []);
     }).pipe(Effect.provide(layerOf(fakes)));
   });

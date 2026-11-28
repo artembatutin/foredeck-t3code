@@ -301,6 +301,14 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
       : undefined;
   };
 
+  /** Factory's preview, its refusal as the text the owner reads: a project with no model has none. */
+  const previewOf = (input: Parameters<typeof review.preview>[0]) =>
+    review.preview(input).pipe(
+      Effect.catchTags({
+        HandoffFactoryRefused: (refused) => Effect.fail(refusal(refused.message)),
+      }),
+    );
+
   /** The idea as it stands now, and everything a start would do from it. */
   const observe = Effect.fn("OwnerReview.observe")(function* (input: OwnerReviewInput) {
     const stored = yield* captures.get(input.projectId, input.ideaId);
@@ -323,7 +331,7 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
     }
     const manager = yield* threads.getThreadShell(input.managerThreadId);
     const requested: RuntimeMode | null = manager?.runtimeMode ?? null;
-    const preview = yield* review.preview({
+    const preview = yield* previewOf({
       projectId: input.projectId,
       runtimeCeiling: requested ?? "approval-required",
     });
@@ -1093,7 +1101,7 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
     input: OwnerStartInput,
     reviewed: Observed,
   ) {
-    const preview = yield* review.preview({
+    const preview = yield* previewOf({
       projectId: input.projectId,
       runtimeCeiling: reviewed.requested ?? "approval-required",
     });

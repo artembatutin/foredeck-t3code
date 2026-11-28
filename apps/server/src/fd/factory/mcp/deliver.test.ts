@@ -60,6 +60,7 @@ import {
 import * as FactoryVerifyRunner from "../verify/FactoryVerifyRunner.ts";
 import { toolLayer } from "./handlers.ts";
 import { FactoryToolkit } from "./tools.ts";
+import { requireRoleModel } from "../testkit/roleModel.ts";
 
 /** A thread calling the tool, as the access gate reads its shell, or a client from outside T3. */
 type Caller =
@@ -341,6 +342,7 @@ interface StartRefusal {
   readonly cause: string;
   readonly code: string;
   readonly message: string;
+  readonly kind?: "parent";
 }
 
 const decodeSettings = Schema.decodeUnknownSync(FactoryProjectSettings);
@@ -378,7 +380,7 @@ const missingProject = (() => {
       Layer.mergeAll(
         Layer.mock(ProjectStore.ProjectStoreV2)({ get: () => Effect.succeedNone }),
         Layer.mock(ThreadLaunch.ThreadLaunchService)({}),
-        Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({}),
+        Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({ requireRoleModel }),
         Layer.mock(FactoryVerifyRunner.FactoryVerifyRunner)({}),
         Layer.mock(FactoryReview.FactoryReview)({}),
         Layer.mock(FactoryChildren.FactoryChildren)({}),
@@ -424,6 +426,39 @@ describe("factory_deliver start refusals", () => {
       message: "Set a verify command in the project's Factory settings before starting a delivery.",
     },
     {
+      name: "a project with no model chosen for its author",
+      prepare: (world) =>
+        Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
+          settings.set(
+            world.projectId,
+            decodeSettings({ verifyCommand: verifyCommands.passes, roles: { author: null } }),
+          ),
+        ).pipe(Effect.orDie),
+      cause: "FactoryModelMissingError",
+      code: "not_configured",
+      message:
+        "No model is chosen for Factory's author. Choose the author's model in the project's Factory settings, or set the project's default model, before starting a delivery.",
+    },
+    {
+      // Its children launch on the author's model after the plan, so a planner's alone is not enough.
+      name: "a parent of a project with a model for its planner only",
+      kind: "parent",
+      prepare: (world) =>
+        Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
+          settings.set(
+            world.projectId,
+            decodeSettings({
+              verifyCommand: verifyCommands.passes,
+              roles: { planner: { instanceId: "codex", model: "test-model" }, author: null },
+            }),
+          ),
+        ).pipe(Effect.orDie),
+      cause: "FactoryModelMissingError",
+      code: "not_configured",
+      message:
+        "No model is chosen for Factory's author. Choose the author's model in the project's Factory settings, or set the project's default model, before starting a delivery.",
+    },
+    {
       name: "an item that already has an active delivery",
       prepare: (world) => Effect.asVoid(world.start),
       cause: "FactoryDeliveryActive",
@@ -450,20 +485,25 @@ describe("factory_deliver start refusals", () => {
       code: "no_free_branch",
       message: "Factory found no free branch name for a new delivery of this item.",
     },
-  ])("refuses $name with Factory's fixed text", ({ prepare, cause, code, message }) =>
+  ])("refuses $name with Factory's fixed text", ({ prepare, cause, code, message, kind }) =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
         yield* prepare(world);
         const before = yield* deliveriesOf(world);
         const turns = world.provider.started.length;
 
-        const result = yield* deliver(threadIn(world.projectId), { item: world.itemKey });
+        const result = yield* deliver(threadIn(world.projectId), {
+          item: world.itemKey,
+          ...(kind === undefined ? {} : { kind }),
+        });
 
         const failure = assertFailure(result, { _tag: "FactoryMcpFailure", code, message });
         // The service's own text names the project, checkout, branch or delivery; none of it, nor
         // the item's title from the tracker, reaches the agent.
         const factory = yield* FactoryService.FactoryService;
-        const refused = yield* Effect.flip(factory.start({ itemRef: world.itemRef }));
+        const refused = yield* Effect.flip(
+          factory.start({ itemRef: world.itemRef, ...(kind === undefined ? {} : { kind }) }),
+        );
         assert.strictEqual(refused._tag, cause);
         assert.notInclude(failure.message, refused.message);
         for (const hidden of [world.projectId, world.root, world.itemTitle, itemBranch(world)])

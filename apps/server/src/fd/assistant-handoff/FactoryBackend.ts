@@ -40,6 +40,8 @@ const startFailure = (error: FactoryService.FactoryStartError) => {
       return refused("start", "active", error.deliveryId);
     case "FactoryVerifyCommandMissingError":
       return refused("start", "not_configured");
+    case "FactoryModelMissingError":
+      return refused("start", "no_model");
     case "FactoryProjectMissingError":
       return refused("start", "project_missing");
     case "ThreadLaunchBaseRefError":
@@ -96,7 +98,15 @@ export const makeReview = Effect.gen(function* () {
 
   return HandoffBackend.HandoffReview.of({
     preview: Effect.fn("HandoffReview.preview")((input) =>
-      factory.previewReviewedExecution(input).pipe(Effect.mapError(failed("review"))),
+      factory
+        .previewReviewedExecution(input)
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "FactoryModelMissingError"
+              ? refused("review", "no_model")
+              : failed("review")(error),
+          ),
+        ),
     ),
     holds: Effect.fn("HandoffReview.holds")((input) => factory.reviewedExecutionHolds(input)),
     // As the assistant's resume picks it: the child a parent still running waits on, or else the root.

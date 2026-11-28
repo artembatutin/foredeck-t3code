@@ -60,6 +60,7 @@ import * as FactoryEvidence from "../verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "../verify/FactoryVerifyRunner.ts";
 import { toolLayer } from "./handlers.ts";
 import { FactoryToolkit } from "./tools.ts";
+import { requireRoleModel } from "../testkit/roleModel.ts";
 
 /** The project of `liveThreadShell`, so a thread caller resolves keys among these sources. */
 const projectId = ProjectId.make("project:mcp-test");
@@ -135,7 +136,7 @@ const layer = FactoryService.layer.pipe(
   Layer.provide(FactoryEvidence.layer),
   Layer.provide(
     Layer.mergeAll(
-      Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({}),
+      Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({ requireRoleModel }),
       Layer.mock(FactoryVerifyRunner.FactoryVerifyRunner)({}),
       Layer.mock(FactoryRecord.FactoryRecord)({}),
       Layer.mock(FactoryPullRequest.FactoryPullRequest)({}),

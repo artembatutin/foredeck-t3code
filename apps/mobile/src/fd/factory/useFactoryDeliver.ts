@@ -4,6 +4,8 @@ import {
   type FactoryDeliveryKind,
   factoryErrorText,
   factoryNotConfigured,
+  type FactoryStartSetupFix,
+  factoryStartSetupSettings,
   factoryStartRequest,
   recordStarted,
 } from "@t3tools/client-runtime/fd/factory";
@@ -66,5 +68,35 @@ export function useFactoryStart(): (
     }
     setStarted((started) => recordStarted(started, target.environmentId, result.value));
     return null;
+  };
+}
+
+/**
+ * "Save and deliver" of the start sheet: reads the project's settings again, saves them with only
+ * the fix replaced, then starts. Resolves like `useFactoryStart`; nothing starts after a failed
+ * read or save.
+ */
+export function useFactorySetupStart(): (
+  target: FactoryDeliverTarget,
+  fix: FactoryStartSetupFix,
+  kind?: FactoryDeliveryKind,
+) => Promise<FactoryStartFailure | null> {
+  const read = useAtomCommand(factoryEnvironment.readSettings, { reportFailure: false });
+  const save = useAtomCommand(factoryEnvironment.setSettings, { reportFailure: false });
+  const start = useFactoryStart();
+  return async (target, fix, kind) => {
+    const { environmentId, projectId } = target;
+    const fresh = await read({ environmentId, input: { projectId } });
+    if (fresh._tag === "Failure") {
+      return { message: factoryErrorText(fresh.cause), notConfigured: false };
+    }
+    const stored = await save({
+      environmentId,
+      input: { projectId, settings: factoryStartSetupSettings(fresh.value, fix) },
+    });
+    if (stored._tag === "Failure") {
+      return { message: factoryErrorText(stored.cause), notConfigured: false };
+    }
+    return start(target, kind);
   };
 }

@@ -174,3 +174,15 @@ export {
   type FactorySettingsSave,
   type FactorySettingsTarget,
 } from "./settingsSection.ts";
+export {
+  FACTORY_START_SETUP_TEXT,
+  factoryStartSetupDraft,
+  factoryStartSetupMissing,
+  factoryStartSetupNeeded,
+  factoryStartSetupSave,
+  factoryStartSetupSettings,
+  factoryStartSetupText,
+  type FactoryStartSetupFix,
+  type FactoryStartSetupMissing,
+  type FactoryStartSetupSave,
+} from "./startSetup.ts";

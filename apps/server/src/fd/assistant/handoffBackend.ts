@@ -304,10 +304,11 @@ export interface HandoffPendingRequests {
 export class HandoffFactoryRefused extends Schema.TaggedError<HandoffFactoryRefused>()(
   "HandoffFactoryRefused",
   {
-    operation: Schema.Literals(["start", "stop", "cancel", "resume", "rebind"]),
+    operation: Schema.Literals(["start", "stop", "cancel", "resume", "rebind", "review"]),
     reason: Schema.Literals([
       "active",
       "not_configured",
+      "no_model",
       "project_missing",
       "no_base_commit",
       "no_free_branch",
@@ -332,6 +333,8 @@ export class HandoffFactoryRefused extends Schema.TaggedError<HandoffFactoryRefu
         return `The Work item already has an active Factory delivery${this.activeDeliveryId === undefined ? "" : ` (${this.activeDeliveryId})`} that this assignment did not start.`;
       case "not_configured":
         return "The project has no Factory verify command. Set one in the project's Factory settings.";
+      case "no_model":
+        return "No model is chosen for Factory to run on. Choose the author's model in the project's Factory settings, or set the project's default model.";
       case "project_missing":
         return "The project is not on this environment.";
       case "no_base_commit":
@@ -528,7 +531,7 @@ export class HandoffReview extends Context.Reference<{
   readonly preview: (input: {
     readonly projectId: ProjectId;
     readonly runtimeCeiling: RuntimeMode;
-  }) => Effect.Effect<HandoffReviewPreview, HandoffFactoryError>;
+  }) => Effect.Effect<HandoffReviewPreview, HandoffFactoryError | HandoffFactoryRefused>;
   readonly holds: (input: {
     readonly projectId: ProjectId;
     /** What the review was resolved under, before the project and providers narrowed it. */

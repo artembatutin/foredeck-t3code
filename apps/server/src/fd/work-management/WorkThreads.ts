@@ -27,11 +27,10 @@ import * as Semaphore from "effect/Semaphore";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
-import { getAutoBootstrapThreadModelSelection } from "../../serverRuntimeStartup.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { RepositorySet } from "../multirepo/index.ts";
 import { requireGrants, type WorkActor } from "./authority.ts";
-import { type WorkDomainError, WorkInvalid, WorkUnavailable } from "./errors.ts";
+import { type WorkDomainError, WorkInvalid, WorkModelMissing, WorkUnavailable } from "./errors.ts";
 import { renderWorkPrompt, workBranchName, workThreadTitle } from "./model/prompt.ts";
 import { workItemLinkScope } from "./model/scope.ts";
 import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
@@ -217,13 +216,12 @@ const make = Effect.gen(function* () {
         .pipe(Effect.mapError((error) => new WorkInvalid({ detail: error.message })));
     }
 
-    // The same chain a new thread in the UI follows, ending at the automatic selection the
-    // clients show as "Automatic" when nothing is configured.
+    // Owner decision: no model named anywhere refuses the start; nothing picks a provider for it.
     const modelSelection =
-      input.modelSelection ??
-      resolved.defaultModelSelection ??
-      input.fallbackModelSelection ??
-      getAutoBootstrapThreadModelSelection();
+      input.modelSelection ?? resolved.defaultModelSelection ?? input.fallbackModelSelection;
+    if (modelSelection === undefined || modelSelection === null) {
+      return yield* new WorkModelMissing();
+    }
 
     const threadId = input.threadId ?? ThreadId.make(yield* crypto.uuidV4());
     const commandId = CommandId.make(

@@ -955,6 +955,7 @@ const FACTORY_ERROR_REASONS = [
   "invalid_request",
   "not_found",
   "not_configured",
+  "model_missing",
   "conflict",
   "refused",
   "unsupported_source",
@@ -963,9 +964,9 @@ const FACTORY_ERROR_REASONS = [
 
 /**
  * `invalid_request`: not one Factory takes. `not_configured`: settings lack what it needs.
- * `conflict`: the item has an unfinished delivery. `refused`: status or checkout disallows it now.
- * `unsupported_source`: the source cannot hold it (a parent's children need Markdown).
- * `unavailable`: storage or server failed, or a newer server's unknown reason.
+ * `model_missing`: no model chosen for the role a start launches. `conflict`: the item has an
+ * unfinished delivery. `refused`: status or checkout disallows it now. `unsupported_source`: the
+ * source cannot hold it. `unavailable`: storage or server failed, or a newer server's reason.
  */
 export const FactoryErrorReason = literalsOr(FACTORY_ERROR_REASONS, "unavailable");
 export type FactoryErrorReason = typeof FactoryErrorReason.Type;

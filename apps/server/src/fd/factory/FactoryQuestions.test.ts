@@ -35,6 +35,7 @@ import {
   withProject,
   type World,
 } from "./testkit/deliveryHarness.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 /**
  * `factory_ask` through the server's MCP endpoint on the real stack: who may ask whom, the
@@ -540,6 +541,7 @@ describe("a factory_ask question that does not start", () => {
           ]),
       }),
       Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+        requireRoleModel,
         liveRun: () => Effect.succeed(authorRun),
         prepareReviewedTurn: () => Effect.void,
         checkThreadHostPolicy: () => Effect.void,

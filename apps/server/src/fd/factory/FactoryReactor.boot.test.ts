@@ -50,6 +50,7 @@ import type {
   FactoryTerminalRunStatus,
 } from "./pipeline/state.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 /**
  * The boot sweep over deliveries in every status a previous server could leave behind. The
@@ -203,6 +204,7 @@ const runUpdated = (
 
 const fakeThreads = (world: World) =>
   Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+    requireRoleModel,
     launchThread: () =>
       Effect.sync(() => world.calls.push("launch")).pipe(Effect.andThen(Effect.never)),
     sendFixCommitTurn: () => Effect.die("fix-commit turn not scripted"),

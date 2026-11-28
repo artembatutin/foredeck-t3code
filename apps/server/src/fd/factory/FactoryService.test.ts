@@ -52,6 +52,7 @@ import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import { type FactoryEffect, queuedDeliveryState } from "./pipeline/state.ts";
 import { toFactoryDelivery } from "./snapshot.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 const projectId = ProjectId.make("project-alpha");
 const sourceId = WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20");
@@ -207,6 +208,7 @@ const fakes = (world: World) =>
     }),
     // Each delivery's author gets its own thread: one thread can hold one active stage attempt.
     Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+      requireRoleModel,
       launchThread: (delivery, effect) =>
         Effect.sync(() => {
           world.launches.push({ deliveryId: delivery.deliveryId, effect });

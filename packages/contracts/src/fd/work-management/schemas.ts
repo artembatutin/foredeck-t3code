@@ -720,6 +720,7 @@ const WORK_ERROR_REASONS = [
   "unavailable",
   "unauthenticated",
   "rate_limited",
+  "model_missing",
 ] as const;
 export type WorkErrorReasonValue = (typeof WORK_ERROR_REASONS)[number];
 const isWorkErrorReason = Schema.is(Schema.Literals(WORK_ERROR_REASONS));
@@ -727,8 +728,8 @@ const isWorkErrorReason = Schema.is(Schema.Literals(WORK_ERROR_REASONS));
 /**
  * `stale`: the expected revision no longer matches; `current` carries the item as it is now.
  * `conflict`: the request is ambiguous or collides; `candidates` lists transitions to pick from.
- * `unavailable`: the source is disconnected, unreachable, or the reason is one this build
- * does not know (a newer server's reasons decode here rather than failing).
+ * `model_missing`: a thread start names no model and the project has no default one.
+ * `unavailable`: the source is unreachable, or a newer server's reason this build does not know.
  */
 export const WorkErrorReason = Schema.String.pipe(
   Schema.decodeTo(

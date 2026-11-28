@@ -34,12 +34,27 @@ const PACKAGE_MANAGERS = [
   { name: "npm", lockfiles: ["package-lock.json", "npm-shrinkwrap.json"], install: ["ci"] },
 ] as const;
 
-/** For a checkout without `package.json`, whose build nothing here reads. */
-const VERIFY_PRESETS: ReadonlyArray<{ readonly name: string; readonly command: FactoryCommand }> = [
-  { name: "cargo-test", command: { executable: "cargo", args: ["test", "--locked"] } },
-  { name: "go-test", command: { executable: "go", args: ["test", "./..."] } },
-  { name: "pytest", command: { executable: "python3", args: ["-m", "pytest"] } },
-  { name: "make-test", command: { executable: "make", args: ["test"] } },
+/**
+ * For a checkout without `package.json`, whose build nothing here reads: each is offered only
+ * beside a file that says the checkout is built that way.
+ */
+const VERIFY_PRESETS: ReadonlyArray<{
+  readonly name: string;
+  readonly markers: ReadonlyArray<string>;
+  readonly command: FactoryCommand;
+}> = [
+  {
+    name: "cargo-test",
+    markers: ["Cargo.toml"],
+    command: { executable: "cargo", args: ["test", "--locked"] },
+  },
+  { name: "go-test", markers: ["go.mod"], command: { executable: "go", args: ["test", "./..."] } },
+  {
+    name: "pytest",
+    markers: ["pytest.ini", "pyproject.toml"],
+    command: { executable: "python3", args: ["-m", "pytest"] },
+  },
+  { name: "make-test", markers: ["Makefile"], command: { executable: "make", args: ["test"] } },
 ];
 
 const decodePackageJson = Schema.decodeUnknownOption(
@@ -87,8 +102,8 @@ const interpreterOf = (head: string): string | undefined => {
 
 /**
  * What the Factory settings form offers and checks for a project's verify and setup commands.
- * It never runs or saves anything and reads only `package.json`, lockfile presence, and the file a
- * command resolves to. Only a delivery runs the owner's saved command, in its own worktree, through
+ * It never runs or saves anything and reads only `package.json`, whether lockfiles and the presets'
+ * marker files are present, and the file a command resolves to. Only a delivery runs the owner's saved command, in its own worktree, through
  * [`FactoryVerifyRunner`](./verify/FactoryVerifyRunner.ts).
  */
 export class FactoryCommandSetup extends Context.Service<
@@ -155,18 +170,24 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => ({ type: "unreadable" }) as const),
   );
 
-  const lockfilesIn = Effect.fn("FactoryCommandSetup.lockfilesIn")(function* (root: string) {
+  const presentIn = Effect.fn("FactoryCommandSetup.presentIn")(function* (
+    root: string,
+    files: ReadonlyArray<string>,
+  ) {
     const present: Array<string> = [];
-    for (const { lockfiles } of PACKAGE_MANAGERS) {
-      for (const lockfile of lockfiles) {
-        const found = yield* fileSystem
-          .exists(path.join(root, lockfile))
-          .pipe(Effect.orElseSucceed(() => false));
-        if (found) present.push(lockfile);
-      }
+    for (const file of files) {
+      const found = yield* fileSystem
+        .exists(path.join(root, file))
+        .pipe(Effect.orElseSucceed(() => false));
+      if (found) present.push(file);
     }
     return present;
   });
+  const lockfilesIn = (root: string) =>
+    presentIn(
+      root,
+      PACKAGE_MANAGERS.flatMap(({ lockfiles }) => lockfiles),
+    );
 
   /** An executable's interpreter, if its script names one this environment does not have. */
   const missingRuntime = Effect.fn("FactoryCommandSetup.missingRuntime")(
@@ -275,9 +296,15 @@ const make = Effect.gen(function* () {
       omittedScripts,
     });
     if (read.type === "absent") {
+      const markers = yield* presentIn(
+        root,
+        VERIFY_PRESETS.flatMap(({ markers }) => markers),
+      );
       return answer("no_package_json", [
         ...install,
-        ...VERIFY_PRESETS.map(({ name, command }) => proposal("preset", name, "verify", command)),
+        ...VERIFY_PRESETS.filter((preset) =>
+          preset.markers.some((marker) => markers.includes(marker)),
+        ).map(({ name, command }) => proposal("preset", name, "verify", command)),
       ]);
     }
     const parsed = read.type === "text" ? decodePackageJson(read.text) : Option.none();

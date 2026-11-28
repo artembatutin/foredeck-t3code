@@ -46,7 +46,6 @@ import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ProviderInstanceRegistry from "../../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistryMock from "../../provider/testUtils/providerRegistryMock.ts";
-import { getAutoBootstrapThreadModelSelection } from "../../serverRuntimeStartup.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as SourceControlProviderRegistry from "../../sourceControl/SourceControlProviderRegistry.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
@@ -320,7 +319,7 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) =>
       existingAuthor: false,
       worktreePath: null,
       workspaceRoot: "/nowhere",
-      projectModel: null,
+      projectModel,
       launchFailure: null,
       sendFailure: null,
       readsUntilFailure: null,
@@ -638,20 +637,23 @@ describe("FactoryThreadEffects launches", () => {
     ),
   );
 
-  it.effect("uses the automatic selection without an author profile or project default", () =>
+  it.effect("launches nothing without an author profile or project default", () =>
     withWorld((world) =>
       Effect.gen(function* () {
         const { worktree } = yield* makeProject(world);
         world.worktreePath = worktree;
+        world.projectModel = null;
         yield* useSettings({});
         yield* insert();
 
         yield* step({ type: "start" });
         yield* drain;
 
-        assert.deepStrictEqual(
-          world.launches[0]?.modelSelection,
-          getAutoBootstrapThreadModelSelection(),
+        assert.strictEqual(world.launches.length, 0);
+        const state = yield* stored;
+        assert.strictEqual(
+          state.block?.reason === "effect_failed" ? state.block.detail : undefined,
+          "Factory could not launch the author thread. No model is chosen for Factory's author. Choose the author's model in the project's Factory settings, or set the project's default model.",
         );
       }),
     ),

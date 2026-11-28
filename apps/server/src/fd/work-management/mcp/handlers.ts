@@ -40,7 +40,14 @@ const decodeItemId = Schema.decodeUnknownOption(WorkItemId);
 /** A Work failure as an agent sees it: a reason code and a bounded message. */
 const failure = (error: WorkDomainError) => {
   const wire = toWorkError(error);
-  return new WorkMcpFailure({ code: wire.reason, message: wire.message });
+  return new WorkMcpFailure({
+    code: wire.reason,
+    // The tool takes no model, so the wire text's "choose one for the start" is not the agent's to do.
+    message:
+      error._tag === "WorkModelMissing"
+        ? "The project has no default model and this client has none of its own. Ask the owner to set the project's default model."
+        : wire.message,
+  });
 };
 const invalid = (message: string) => new WorkMcpFailure({ code: "invalid_request", message });
 const work = <A>(effect: Effect.Effect<A, WorkDomainError>) => Effect.mapError(effect, failure);

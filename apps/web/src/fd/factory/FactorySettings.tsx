@@ -189,6 +189,7 @@ function SettingsEditor({
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   if (server !== followed) {
     setFollowed(server);
     if (server !== null) {
@@ -218,15 +219,21 @@ function SettingsEditor({
   const errors: FactorySettingsErrors = outcome._tag === "Invalid" ? outcome.errors : {};
   const edited = factorySettingsDraftEdited(draft);
   const disabled = !editable || pending;
+  // "Saved" speaks for this session's last save only while the form still shows that value.
+  if (saved !== null && (edited || JSON.stringify(draft.base) !== saved)) setSaved(null);
 
   const submit = async () => {
     if (outcome._tag !== "Save") return;
     setPending(true);
     setError(null);
+    setSaved(null);
     const result = await save(outcome.request);
     setPending(false);
     if (result._tag === "Failure") setError(factoryErrorText(result.cause));
-    else setDraft(factorySettingsDraftAfterSave(draft, result.value));
+    else {
+      setDraft(factorySettingsDraftAfterSave(draft, result.value));
+      setSaved(JSON.stringify(result.value));
+    }
   };
 
   const commandEditor = (name: FactoryCommandName, title: string, description: string) => (
@@ -388,7 +395,7 @@ function SettingsEditor({
       </label>
       {error ? <p className="text-destructive text-xs">{error}</p> : null}
       {editable ? (
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <Button
             size="sm"
             disabled={pending || outcome._tag !== "Save"}
@@ -407,6 +414,11 @@ function SettingsEditor({
           >
             <T>Discard</T>
           </Button>
+          {saved !== null && !edited && !pending ? (
+            <span role="status" className="text-muted-foreground text-xs">
+              <T context="confirmation after settings were saved">Saved</T>
+            </span>
+          ) : null}
         </div>
       ) : (
         <p className="text-muted-foreground text-sm">
@@ -422,7 +434,7 @@ function SettingsEditor({
  * listed and flagged until the owner changes it, and a model change on a role with saved options
  * waits here for their choice, so nothing saved disappears.
  */
-function RoleEditor({
+export function RoleEditor({
   role,
   label,
   draft,
@@ -584,7 +596,7 @@ const CUSTOM_COMMAND_VALUE = "custom";
  * replaced by a proposal is one choice away. Checking asks the server what it would resolve; nothing
  * runs or saves until a delivery runs the saved command.
  */
-function CommandEditor({
+export function CommandEditor({
   name,
   title,
   description,

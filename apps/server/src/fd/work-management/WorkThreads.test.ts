@@ -21,7 +21,6 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as OrchestrationEventStore from "../../persistence/OrchestrationEventStore.ts";
-import { getAutoBootstrapThreadModelSelection } from "../../serverRuntimeStartup.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import type { WorkActor } from "./authority.ts";
 import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
@@ -35,6 +34,7 @@ import {
 } from "./testkit/fakes.ts";
 import * as WorkService from "./WorkService.ts";
 import * as WorkSyncReactor from "./sync/WorkSyncReactor.ts";
+import { toWorkError } from "./errors.ts";
 import * as WorkThreads from "./WorkThreads.ts";
 
 const projectId = ProjectId.make("project-alpha");
@@ -343,22 +343,25 @@ describe("WorkThreads.start", () => {
     }),
   );
 
-  it.effect("falls back to the automatic model when nothing names one", () =>
+  it.effect("refuses a start nothing names a model for, and launches nothing", () =>
     Effect.gen(function* () {
       const { control, layer } = yield* setup({ noProjectModel: true });
       yield* Effect.gen(function* () {
         const threads = yield* WorkThreads.WorkThreads;
         const item = yield* createItem;
-        yield* threads.start(starter, {
+        const start = {
           ref: item.ref,
           creationSource: "web",
           mode: "scope",
           force: false,
-        });
-        assert.deepStrictEqual(
-          control.launched[0]?.modelSelection,
-          getAutoBootstrapThreadModelSelection(),
-        );
+        } as const;
+        const error = yield* Effect.flip(threads.start(starter, start));
+        assert.strictEqual(error._tag, "WorkModelMissing");
+        assert.strictEqual(toWorkError(error).reason, "model_missing");
+        assert.strictEqual(control.launched.length, 0);
+
+        yield* threads.start(starter, { ...start, modelSelection });
+        assert.deepStrictEqual(control.launched[0]?.modelSelection, modelSelection);
       }).pipe(Effect.provide(layer));
     }),
   );

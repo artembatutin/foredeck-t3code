@@ -52,6 +52,7 @@ import { childReference } from "./plan/childItem.ts";
 import { toFactoryDelivery } from "./snapshot.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
 import { toFactoryError } from "./wireError.ts";
+import { requireRoleModel } from "./testkit/roleModel.ts";
 
 /**
  * A parent's plan approval through the real service, worker, engine, child creation and stores on
@@ -286,6 +287,7 @@ const fakeWork = (world: World) => {
 /** The planner thread is there and runs nothing; a launch fails after it is recorded. */
 const fakeThreads = (world: World) =>
   Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+    requireRoleModel,
     launchThread: (_delivery, effect) =>
       Effect.sync(() => world.launches.push(effect.role)).pipe(
         Effect.andThen(Effect.die("No thread is launched here.")),
