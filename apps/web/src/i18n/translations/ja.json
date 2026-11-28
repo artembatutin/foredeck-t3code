@@ -1222,8 +1222,22 @@
   "a553be36e93303cd": "Ready",
   "370aa80e162adbf6": "Active",
   "045741aa62df51f8": "All",
+  "0f05af24a4395fb8": "Failed",
+  "a51e6cc7733aa88e": "Stopped",
+  "3f49cd1ab12f232e": "Finished, review",
+  "d6e8128aeb0592c1": "No open thread",
+  "3429f6f61b25a0df": "A linked thread is waiting for your answer.",
+  "d1cbc547600c7311": "The last run failed. Open the thread to see why.",
+  "b708efbef36d42dd": "The last run stopped before it finished.",
+  "4f4a75c45f2d9206": "The run finished. Review the result, then mark the item done.",
+  "f4bec98a36f3b570": "This item is in progress, but no open thread is working on it.",
+  "6cc7a8d14992deb1": "completed",
+  "d76a88871ac0b2de": "failed",
+  "530cfad8df5d4bfa": "cancelled",
+  "65b8ae47b4ff8562": "interrupted",
+  "df6e1784d6acef2f": "rolled back",
   "5095275d78cca318": "Ready shows unblocked to-do items that nobody is working on.",
-  "ea4746aedb2149b7": "Active shows items with an open linked thread.",
+  "6908fed0b3ced386": "Active shows items in progress or with an open linked thread.",
   "571ef3a0e3923d5a": "Done shows finished and cancelled items.",
   "4bf7ae362c7310b3": "Items from this project's Work sources appear here.",
   "7609f59f3b8d2402": "matching “{term}”",
@@ -12835,6 +12849,16 @@
   "6f938d5cbd13aeab": "Comments",
   "8a9c4c46c2785c5c": "Unknown",
   "4cc4fd39a81661b3": "New comment",
+  "3c1e2a648abda9dc": [
+    "Mark ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " done?"
+  ],
+  "5a19406dadbbc73a": "Back to todo?",
   "7c0ee9ecf79a4e40": [
     "Read-only: ",
     {
@@ -12868,17 +12892,7 @@
   "d33c29c97c98738e": "Requirements changed since the thread started.",
   "8027a0b493e9fc6b": "Send update to thread",
   "8ed82f9a20e1dd21": "The run stopped.",
-  "5a19406dadbbc73a": "Back to todo?",
   "8be4debb097c0297": "The run completed.",
-  "3c1e2a648abda9dc": [
-    "Mark ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " done?"
-  ],
   "ef990d5741bab1eb": "Description",
   "6db5c6f25d76f933": "Some content could not be shown here; edit the description in Jira.",
   "0aac5f3ef8d468d3": "Some content could not be shown here; edit the description in the source.",

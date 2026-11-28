@@ -65,6 +65,10 @@ const findComment = (ref: WorkItemRef, text: string) =>
     Effect.orDie,
   );
 
+/** The comments' bodies without the reference that ends each. */
+const mergeComments = (calls: ReadonlyArray<{ readonly input: { readonly body: string } }>) =>
+  calls.map(({ input }) => input.body.replace(/ Factory delivery [^ ]+, update \d+\.$/, ""));
+
 describe("Factory follow-through of a single item's pull request", () => {
   it.live("takes only its own pull request's merge on its author thread, and closes it out", () => {
     const writes = statusWrites();
@@ -144,8 +148,11 @@ describe("Factory follow-through of a single item's pull request", () => {
             yield* git(world.root, ["rev-parse", `refs/heads/${state.branch}`]),
             approved,
           );
-          // A merge announces nothing, and the follow-through attempt passed.
-          assert.strictEqual(world.commentCalls.length, comments);
+          // The merge is announced once its close-out is stored, and the follow-through attempt
+          // passed.
+          assert.deepStrictEqual(mergeComments(world.commentCalls.slice(comments)), [
+            `Pull request #${link.number} for this item was merged. Factory is done with it. ${link.url}`,
+          ]);
           assert.deepStrictEqual((yield* attemptsOf(deliveryId)).slice(-2), [
             ["pr", "passed"],
             ["follow_through", "passed"],
@@ -157,7 +164,7 @@ describe("Factory follow-through of a single item's pull request", () => {
           assert.deepStrictEqual(yield* stateOf(deliveryId), done);
           assert.strictEqual(writes.calls.length, 1);
           assert.strictEqual(world.worktreeRemovals.length, 1);
-          assert.strictEqual(world.commentCalls.length, comments);
+          assert.strictEqual(world.commentCalls.length, comments + 1);
         }),
       { work: writes.work },
     );
@@ -402,7 +409,12 @@ describe("Factory follow-through of a parent's pull request", () => {
             yield* git(world.root, ["rev-parse", `refs/heads/${parent.state.branch}`]),
             parent.state.receipts.at(-1)?.headSha,
           );
-          assert.strictEqual(world.commentCalls.length, comments);
+          // The parent's item names the pull request; each child's says its work merged.
+          assert.deepStrictEqual(mergeComments(world.commentCalls.slice(comments)).toSorted(), [
+            `Pull request #${link.number} for this item was merged. Factory is done with it. ${link.url}`,
+            "The work for this item was merged. Factory is done with it.",
+            "The work for this item was merged. Factory is done with it.",
+          ]);
         }),
       { work: writes.work },
     );

@@ -51,10 +51,10 @@ describe("transitionComment for a pull request closed without merging", () => {
     expect(commentOf(running, { type: "cancel" })).toBeUndefined();
   });
 
-  it("says nothing for a merge, its close-out or a repeated close", () => {
+  it("says nothing for a merge before its close-out, or for a repeated close", () => {
     const closingOut = advance(prOpen, merged).delivery;
     expect(transitionComment(prOpen, closingOut)).toBeUndefined();
-    expect(commentOf(closingOut, { type: "closed_out", effectId: 7 })).toBeUndefined();
+    expect(commentOf(closingOut, { type: "closed_out", effectId: 7 })?.status).toBe("done");
     const cancelled = advance(prOpen, closed).delivery;
     expect(commentOf(cancelled, closed)).toBeUndefined();
   });

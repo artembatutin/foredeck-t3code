@@ -382,6 +382,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
 
   const adapter: WorkSourceAdapter = {
     kind: "jira",
+    postsThreadResults: true,
     capabilities: {
       create: true,
       statuses: JIRA_WRITABLE_STATUSES,

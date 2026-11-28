@@ -6,9 +6,12 @@ import {
   ProjectId,
   type ProviderInteractionMode,
   ProviderInstanceId,
+  type OrchestrationV2ThreadShell,
+  RuntimeRequestId,
   type RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -21,7 +24,15 @@ import * as McpToolAccess from "../../../mcp/McpToolAccess.ts";
 import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
-import { fakeAdapter, makeHarness, markdownConfig, owner, projectRow } from "../testkit/fakes.ts";
+import * as WorkLinkStore from "../persistence/WorkLinkStore.ts";
+import {
+  at,
+  fakeAdapter,
+  makeHarness,
+  markdownConfig,
+  owner,
+  projectRow,
+} from "../testkit/fakes.ts";
 import * as WorkService from "../WorkService.ts";
 import * as WorkThreads from "../WorkThreads.ts";
 import { toolLayer } from "./handlers.ts";
@@ -45,6 +56,8 @@ const setup = (
     harness.projects.set(projectId, projectRow(projectId, "/projects/mcp"));
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
     const caller = liveThreadShell(callerId, modes);
+    /** Threads other than the caller, as the tools read them. */
+    const shells = new Map<ThreadId, OrchestrationV2ThreadShell>();
     const dependencies = Layer.mergeAll(
       WorkThreads.layer.pipe(
         Layer.provide(
@@ -77,7 +90,8 @@ const setup = (
         capabilities: new Set(["orchestration" as const]),
       }),
       Layer.mock(ThreadManagement.ThreadManagementService)({
-        getThreadShell: (threadId) => Effect.succeed(threadId === callerId ? caller : null),
+        getThreadShell: (threadId) =>
+          Effect.sync(() => (threadId === callerId ? caller : (shells.get(threadId) ?? null))),
       }),
     );
     // One build, so the tools and the setup share the same in-memory database.
@@ -112,7 +126,8 @@ const setup = (
         ...(body === undefined ? {} : { body }),
       });
     }).pipe(Effect.provide(context));
-    return { call, item, launched, markdown };
+    const provide = Effect.provide(context);
+    return { call, item, launched, markdown, harness, shells, provide };
   });
 
 describe("work MCP tools", () => {
@@ -240,6 +255,68 @@ describe("work MCP tools", () => {
       const result = yield* call("work_read", { item: "not a reference" });
       assert.isTrue(result.isFailure);
       assert.deepInclude(result.result as object, { code: "invalid_request" });
+    }).pipe(Effect.scoped),
+  );
+  it.effect("says what an item waits on its owner for, the same in work_read and work_list", () =>
+    Effect.gen(function* () {
+      const { call, item, harness, shells, provide } = yield* setup({
+        runtimeMode: "full-access",
+      });
+      const linked = ThreadId.make("linked-thread");
+      const idle = liveThreadShell(linked, { activeRunId: null });
+      harness.threads.set(linked, idle);
+      shells.set(linked, idle);
+      yield* Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const links = yield* WorkLinkStore.WorkLinkStore;
+        yield* work.setLink(owner, { ref: item.ref, threadId: linked, action: "link" });
+        yield* links.updateRun(item.ref.sourceId, item.ref.itemId, linked, {
+          status: "completed",
+          at,
+          result: { claimedAt: at, postedAt: at },
+        });
+      }).pipe(provide);
+      const seen = Effect.gen(function* () {
+        const read = (yield* call("work_read", { item: refOf(item) })).result as {
+          readonly waiting: string | null;
+          readonly links: ReadonlyArray<{ readonly state: string; readonly lastRun: unknown }>;
+        };
+        const list = (yield* call("work_list", {})).result as {
+          readonly items: ReadonlyArray<{ readonly waiting: string | null }>;
+        };
+        return {
+          read: read.waiting,
+          list: list.items.map((entry) => entry.waiting),
+          state: read.links[0]?.state,
+          lastRun: read.links[0]?.lastRun,
+        };
+      });
+
+      // The server's own record of the posted result is not an agent's to read.
+      assert.deepStrictEqual(yield* seen, {
+        read: "finished",
+        list: ["finished"],
+        state: "idle",
+        lastRun: { status: "completed", at },
+      });
+
+      shells.set(linked, {
+        ...idle,
+        pendingRuntimeRequest: {
+          id: RuntimeRequestId.make("request-1"),
+          kind: "user_input",
+          createdAt: DateTime.makeUnsafe(at),
+        },
+      });
+      assert.deepInclude(yield* seen, {
+        read: "needs-input",
+        list: ["needs-input"],
+        state: "needs-input",
+      });
+
+      // A closed item waits on no one, whatever its thread asks.
+      yield* call("work_set_status", { item: refOf(item), status: "done" });
+      assert.deepInclude(yield* seen, { read: null, list: [null] });
     }).pipe(Effect.scoped),
   );
 });

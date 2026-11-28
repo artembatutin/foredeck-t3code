@@ -9,11 +9,13 @@ import {
   workFilterSources,
   readWorkListPreferences,
   refreshWork,
-  RUN_STATE_LABELS,
   runStateOf,
   shouldAutoLoadWorkPage,
+  WORK_ITEM_SIGNAL_LABELS,
   WORK_VIEWS,
   workEmptyState,
+  workItemSignal,
+  type WorkItemSignal,
   type WorkPagedSource,
   type WorkRunState,
   type WorkView,
@@ -21,7 +23,7 @@ import {
   workViewStatuses,
   writeWorkListPreferences,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   parseWorkItemRefString,
   type WorkItemSummary,
@@ -39,7 +41,7 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { type ComponentType, memo, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
@@ -149,18 +151,29 @@ export function selectWorkProject<Project extends Pick<EnvironmentProject, "envi
 }
 
 /**
+ * A marker another feature adds to a row of the Work list, after the row's own. The route passes
+ * it in, so Work never imports the feature. It renders nothing when it has nothing to say.
+ */
+export type WorkRowSignal = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly item: WorkItemSummary;
+}>;
+
+/**
  * The Work page: one project's items from all of its sources, with an inline detail. The route
- * may pass `itemSection` for the detail to render beside the item's linked threads, and
- * `startAction` for the item's start dialog to offer.
+ * may pass `itemSection` for the detail to render beside the item's linked threads,
+ * `startAction` for the item's start dialog to offer, and `rowSignal` for each row to show.
  */
 export function WorkRouteView({
   search,
   itemSection,
   startAction,
+  rowSignal,
 }: {
   search: WorkSearch;
   itemSection?: WorkItemSection;
   startAction?: StartWorkThreadAction;
+  rowSignal?: WorkRowSignal;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -271,13 +284,17 @@ export function WorkRouteView({
       .filter((shell) => shell.environmentId === environmentId)
       .map((shell) => [shell.id, shell] as const),
   );
+  const shellOf = (threadId: ThreadId) => byThread.get(threadId);
+  const itemLinks = linksByItem(linksQuery.data?.links ?? []);
   const runStates = new Map<string, ReadonlyArray<WorkRunState>>();
-  for (const [key, links] of linksByItem(linksQuery.data?.links ?? [])) {
+  for (const [key, links] of itemLinks) {
     runStates.set(
       key,
-      links.map((link) => runStateOf(byThread.get(link.threadId))),
+      links.map((link) => runStateOf(shellOf(link.threadId))),
     );
   }
+  // Until the links and the shells are both read, a row says nothing of its threads.
+  const linksKnown = linksQuery.data !== null && projectsKnown;
 
   const sourceById = new Map(shownSources.map((source) => [source.sourceId, source] as const));
   const pending = lists.some(({ pages }) => pages.waiting);
@@ -371,6 +388,8 @@ export function WorkRouteView({
     setQuery("");
     setSearch({ q: undefined, labels: undefined, assignedToMe: false });
   };
+  const selectItem = (item: WorkItemSummary) =>
+    setSearch({ item: workItemRefString(item.ref), assignedToMe });
   const body = !supported ? (
     <Empty>
       <EmptyMedia variant="icon">
@@ -529,15 +548,21 @@ export function WorkRouteView({
           {items.map(({ source, item }) => (
             <WorkItemRow
               key={workItemRefString(item.ref)}
+              environmentId={selectedProject.environmentId}
               source={source}
               item={item}
-              states={runStates.get(workItemRefString(item.ref)) ?? []}
+              signal={workItemSignal(
+                item,
+                linksKnown ? itemLinks.get(workItemRefString(item.ref)) : null,
+                shellOf,
+              )}
+              rowSignal={rowSignal}
               selected={
                 selectedRef !== undefined &&
                 selectedRef.sourceId === item.ref.sourceId &&
                 selectedRef.itemId === item.ref.itemId
               }
-              onSelect={() => setSearch({ item: workItemRefString(item.ref), assignedToMe })}
+              onSelect={selectItem}
             />
           ))}
         </div>
@@ -756,21 +781,25 @@ function ListSkeleton() {
   return <FdListGhost label={gt("Loading work items")} />;
 }
 
-function WorkItemRow({
+// Memoised on primitives: thread shells tick several times a second while a run streams.
+const WorkItemRow = memo(function WorkItemRow({
+  environmentId,
   source,
   item,
-  states,
+  signal,
+  rowSignal: RowSignal,
   selected,
   onSelect,
 }: {
+  environmentId: EnvironmentId;
   source: WorkSource;
   item: WorkItemSummary;
-  states: ReadonlyArray<WorkRunState>;
+  signal: WorkItemSignal | null;
+  rowSignal: WorkRowSignal | undefined;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (item: WorkItemSummary) => void;
 }) {
   const messages = useMessages();
-  const running = states.find((state) => state === "working" || state === "needs-input");
   const sentryFacts = workSentryFactsText(item, {}, messages);
   return (
     <div role="listitem">
@@ -790,11 +819,12 @@ function WorkItemRow({
                 <T context="work item is blocked by another item">Blocked</T>
               </Badge>
             ) : null}
-            {running ? (
-              <Badge size="sm" variant="info">
-                {messages(RUN_STATE_LABELS[running])}
+            {signal === null ? null : (
+              <Badge size="sm" variant={signal === "working" ? "info" : "warning"}>
+                {messages(WORK_ITEM_SIGNAL_LABELS[signal])}
               </Badge>
-            ) : null}
+            )}
+            {RowSignal ? <RowSignal environmentId={environmentId} item={item} /> : null}
           </>
         }
         status={
@@ -815,8 +845,8 @@ function WorkItemRow({
         }
         updatedAt={item.updatedAt}
         selected={selected}
-        onSelect={onSelect}
+        onSelect={() => onSelect(item)}
       />
     </div>
   );
-}
+});

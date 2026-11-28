@@ -86,7 +86,12 @@ describe("Factory's boot sweep of open pull requests", () => {
           assert.strictEqual(item.status, "done");
           assert.strictEqual(writes.calls.length, 1);
           assert.deepStrictEqual(world.worktreeRemovals, [{ cwd: world.root, path: worktreePath }]);
-          assert.strictEqual(world.commentCalls.length, comments);
+          // The merge is announced once.
+          assert.strictEqual(world.commentCalls.length, comments + 1);
+          assert.include(
+            world.commentCalls.at(-1)?.input.body ?? "",
+            `Pull request #${link.number} for this item was merged.`,
+          );
 
           // Server 3 finds nothing to do: no second close-out, comment or item write.
           yield* world.boot(Effect.void);
@@ -94,7 +99,7 @@ describe("Factory's boot sweep of open pull requests", () => {
           assert.deepStrictEqual(yield* itemOf(world.itemRef), item);
           assert.strictEqual(writes.calls.length, 1);
           assert.strictEqual(world.worktreeRemovals.length, 1);
-          assert.strictEqual(world.commentCalls.length, comments);
+          assert.strictEqual(world.commentCalls.length, comments + 1);
         }),
       { manualReactor: true, work: writes.work },
     );

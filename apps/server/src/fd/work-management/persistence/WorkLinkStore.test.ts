@@ -288,10 +288,26 @@ describe("WorkLinkStore", () => {
         { ...link, snapshot: moved, run },
       ]);
 
+      // The result record is written in place and outlives the next run's outcome.
+      const result = {
+        claimedAt: "2026-10-21T10:00:01.000Z",
+        postedAt: "2026-10-21T10:00:02.000Z",
+        pullRequestNumber: 7,
+      };
+      yield* links.updateRunResult(tasksId, itemA, thread1, result);
+      const later = { status: "completed", at: "2026-10-21T11:00:00.000Z" };
+      yield* links.updateRun(tasksId, itemA, thread1, later);
+      assert.deepStrictEqual(yield* links.listByItem(tasksId, itemA), [
+        { ...link, snapshot: moved, run: { ...later, result } },
+      ]);
+
       yield* links.updateRun(tasksId, itemA, thread1, null);
       assert.deepStrictEqual(yield* links.listByItem(tasksId, itemA), [
         { ...link, snapshot: moved, run: null },
       ]);
+      // A link with no run has nowhere to keep a result.
+      yield* links.updateRunResult(tasksId, itemA, thread1, result);
+      assert.isNull((yield* links.listByItem(tasksId, itemA))[0]?.run);
 
       // An unknown key changes nothing.
       yield* links.updateRun(tasksId, itemB, thread1, run);

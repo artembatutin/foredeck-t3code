@@ -434,6 +434,28 @@ export type WorkThreadLinkSource = typeof WorkThreadLinkSource.Type;
 export const WorkThreadLinkOrigin = Schema.Literal("factory");
 export type WorkThreadLinkOrigin = typeof WorkThreadLinkOrigin.Type;
 
+const WorkLinkCommentMarker = {
+  /** Written before the comment is posted, so a crash between the two is found again. */
+  claimedAt: IsoDateTime,
+  /** Written once the comment is known to be on the item; absent while only claimed. */
+  postedAt: Schema.optionalKey(IsoDateTime),
+};
+
+/**
+ * The server's record that it posted a plain thread's result on the item, once per link. Kept
+ * inside the link's `run`, so it needs no column and a link stored before it reads as not posted.
+ */
+export const WorkThreadLinkResult = Schema.Struct({
+  ...WorkLinkCommentMarker,
+  /** The pull request the result comment named; absent when the thread had none then. */
+  pullRequestNumber: Schema.optionalKey(Schema.Int),
+  /** The one later comment, for a pull request that appeared after the result was posted. */
+  pullRequestComment: Schema.optionalKey(
+    Schema.Struct({ ...WorkLinkCommentMarker, pullRequestNumber: Schema.Int }),
+  ),
+});
+export type WorkThreadLinkResult = typeof WorkThreadLinkResult.Type;
+
 /** A thread attached to an item. The snapshot is what the thread was started from. */
 export const WorkThreadLink = Schema.Struct({
   ref: WorkItemRef,
@@ -458,7 +480,14 @@ export const WorkThreadLink = Schema.Struct({
     scopeFingerprint: Schema.optionalKey(Schema.String),
   }),
   /** The last terminal run outcome the server saw: the item-side trace of a stop or failure. */
-  run: Schema.NullOr(Schema.Struct({ status: Schema.String, at: IsoDateTime })),
+  run: Schema.NullOr(
+    Schema.Struct({
+      status: Schema.String,
+      at: IsoDateTime,
+      /** A record from a newer server that this build cannot read decodes as absent. */
+      result: ForwardCompatibleOptional(WorkThreadLinkResult),
+    }),
+  ),
 });
 export type WorkThreadLink = typeof WorkThreadLink.Type;
 

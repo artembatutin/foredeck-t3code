@@ -425,6 +425,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
 
   const adapter: WorkSourceAdapter = {
     kind: "github",
+    postsThreadResults: true,
     capabilities: {
       create: true,
       statuses: GITHUB_WRITABLE_STATUSES,

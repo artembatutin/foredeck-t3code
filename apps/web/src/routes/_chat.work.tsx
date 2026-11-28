@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { FactoryItemSection, FactoryStartDialogAction } from "~/fd/factory";
+import { FactoryItemSection, FactoryStartDialogAction, FactoryWorkRowSignal } from "~/fd/factory";
 import { validateWorkSearch, WorkRouteView } from "~/fd/work-management";
 
 export const Route = createFileRoute("/_chat/work")({
@@ -14,6 +14,7 @@ function WorkRoute() {
       search={Route.useSearch()}
       itemSection={FactoryItemSection}
       startAction={FactoryStartDialogAction}
+      rowSignal={FactoryWorkRowSignal}
     />
   );
 }

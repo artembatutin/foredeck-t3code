@@ -3,7 +3,7 @@ import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/f
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
-import { factoryFleet, type FactoryFleetEnvironment } from "./fleet.ts";
+import { factoryFleet, type FactoryFleetEnvironment, factoryWorkRowSignal } from "./fleet.ts";
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
@@ -193,5 +193,37 @@ describe("factoryFleet", () => {
     const listed = [delivery("d1", "2026-10-26T10:00:00.000Z", { status: "blocked" })];
     expect(keys([env(envA, listed, false), env(envB, null)])).toEqual([]);
     expect(keys([env(envA, listed, false), env(envB, listed)])).toEqual(["env-b:d1"]);
+  });
+});
+
+describe("factoryWorkRowSignal", () => {
+  const item = (id: string) => ({ sourceId, itemId: WorkItemId.make(`item-${id}`) });
+  const rows = factoryFleet([
+    env(envA, [
+      delivery("running", "2026-10-26T10:00:00.000Z"),
+      delivery("blocked", "2026-10-26T09:00:00.000Z", { status: "blocked" }),
+      delivery("review", "2026-10-26T08:00:00.000Z", { status: "pr_open", proceeding: false }),
+      delivery("old", "2026-10-26T07:00:00.000Z", {
+        status: "running",
+        itemRef: item("again"),
+      }),
+      delivery("new", "2026-10-26T11:00:00.000Z", { status: "waiting", itemRef: item("again") }),
+    ]),
+    env(envB, [delivery("running", "2026-10-26T10:00:00.000Z", { status: "stopped" })]),
+  ]);
+  const signal = (environmentId: EnvironmentId, id: string) =>
+    factoryWorkRowSignal(rows, { environmentId, ref: item(id) });
+
+  it("names what a delivery waits on its owner for, and nothing for one that moves on", () => {
+    expect(signal(envA, "blocked")).toBe("Blocked");
+    expect(signal(envA, "review")).toBe("Ready for your review");
+    expect(signal(envA, "again")).toBe("Waiting for your decision");
+    expect(signal(envA, "running")).toBeNull();
+    expect(signal(envA, "none")).toBeNull();
+  });
+
+  it("reads only the item's own environment", () => {
+    expect(signal(envB, "running")).toBe("Stopped");
+    expect(signal(envB, "blocked")).toBeNull();
   });
 });

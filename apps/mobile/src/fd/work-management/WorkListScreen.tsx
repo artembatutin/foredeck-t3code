@@ -7,17 +7,19 @@ import {
   parseWorkLabelFilter,
   workFilterSources,
   refreshWork,
-  RUN_STATE_LABELS,
   runStateOf,
   shouldAutoLoadWorkPage,
+  WORK_ITEM_SIGNAL_LABELS,
   WORK_VIEWS,
   workEmptyState,
+  type WorkItemSignal,
+  workItemSignal,
   type WorkPagedSource,
   type WorkRunState,
   workSentryFactsText,
   workViewStatuses,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   type WorkItemSummary,
   type WorkSource,
@@ -26,7 +28,14 @@ import {
 import { type StaticScreenProps, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react-native";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -50,6 +59,7 @@ import { loadWorkListPreferences, saveWorkListPreferences } from "./preferences"
 import { STATUS_LABELS, STATUS_SYMBOLS, WorkRepairNotice } from "./shared";
 import {
   useReadableWorkEnvironments,
+  useWorkShellsKnown,
   useWorkSupport,
   useWorkWritable,
   workCommands,
@@ -61,13 +71,29 @@ export type WorkListParams = {
   readonly projectId?: ProjectId;
 };
 
+/**
+ * A marker another feature adds to each row, beside Work's own. The app's Stack passes it in when
+ * registering the screen, so Work never imports the feature. Rows are recycled and compared by
+ * Work's own fields, so the component reads its own state to repaint.
+ */
+export type WorkRowSignal = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly item: WorkItemSummary;
+}>;
+
 interface Row {
   readonly key: string;
   readonly source: WorkSource;
   readonly showSource: boolean;
   readonly item: WorkItemSummary;
-  readonly running: WorkRunState | undefined;
+  readonly signal: WorkItemSignal | null;
 }
+
+const sameRow = (left: Row, right: Row) =>
+  left.key === right.key &&
+  left.item.revision === right.item.revision &&
+  left.signal === right.signal &&
+  left.showSource === right.showSource;
 
 const EMPTY_LISTS = Atom.make([] as ReadonlyArray<WorkPagedSource>);
 const OTHER_LABEL = "\u0000other";
@@ -75,7 +101,10 @@ const CLEAR_LABELS = "\u0000clear";
 const ALL_SOURCES = "\u0000all";
 
 /** One project's Work items from every source, with filters, search and pull to refresh. */
-export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
+export function WorkListScreen({
+  route,
+  rowSignal,
+}: StaticScreenProps<WorkListParams> & { readonly rowSignal?: WorkRowSignal | undefined }) {
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
   const gt = useGT();
@@ -191,6 +220,7 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
         }),
   );
   const shells = useThreadShells();
+  const shellsKnown = useWorkShellsKnown(project?.environmentId);
 
   const rows = useMemo((): ReadonlyArray<Row> => {
     if (project === undefined) return [];
@@ -199,8 +229,13 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
         .filter((shell) => shell.environmentId === project.environmentId)
         .map((shell) => [shell.id, shell] as const),
     );
+    const linksOf = linksQuery.data === null ? null : linksByItem(linksQuery.data.links);
+    // Null until the links and the shells are read, so an item in progress is not called
+    // unattended meanwhile.
+    const signalLinks = shellsKnown ? linksOf : null;
+    const shellOf = (threadId: ThreadId) => byThread.get(threadId);
     const states = new Map<string, ReadonlyArray<WorkRunState>>();
-    for (const [key, links] of linksByItem(linksQuery.data?.links ?? [])) {
+    for (const [key, links] of linksOf ?? []) {
       states.set(
         key,
         links.map((link) => runStateOf(byThread.get(link.threadId))),
@@ -221,12 +256,10 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
           source,
           showSource: sources.length > 1,
           item,
-          running: (states.get(key) ?? []).find(
-            (state) => state === "working" || state === "needs-input",
-          ),
+          signal: workItemSignal(item, signalLinks === null ? null : signalLinks.get(key), shellOf),
         };
       });
-  }, [linksQuery.data, lists, project, shells, sources, view]);
+  }, [linksQuery.data, lists, project, shells, shellsKnown, sources, view]);
   const pending = lists.some(({ pages }) => pages.waiting);
   const hasMore = lists.some(({ pages }) => pages.nextCursor !== null);
   const failures = lists.flatMap(({ sourceId, pages }) =>
@@ -564,12 +597,7 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
             estimatedItemSize={76}
             keyExtractor={(row) => row.key}
             recycleItems
-            itemsAreEqual={(left, right) =>
-              left.key === right.key &&
-              left.item.revision === right.item.revision &&
-              left.running === right.running &&
-              left.showSource === right.showSource
-            }
+            itemsAreEqual={sameRow}
             ListHeaderComponent={
               unhealthy.length > 0 || failures.length > 0 ? (
                 <View className="gap-2 px-4 pb-2">
@@ -656,7 +684,14 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
             refreshControl={
               <RefreshControl refreshing={pending && rows.length > 0} onRefresh={refresh} />
             }
-            renderItem={({ item: row }) => <WorkListRow row={row} onPress={openItem} />}
+            renderItem={({ item: row }) => (
+              <WorkListRow
+                row={row}
+                environmentId={project.environmentId}
+                rowSignal={rowSignal}
+                onPress={openItem}
+              />
+            )}
           />
         )}
       </ScreenContent>
@@ -665,7 +700,17 @@ export function WorkListScreen({ route }: StaticScreenProps<WorkListParams>) {
 }
 
 /** One item, in the pull request list's row geometry: meta line, title, labels. */
-function WorkListRow({ row, onPress }: { row: Row; onPress: (row: Row) => void }) {
+function WorkListRow({
+  row,
+  environmentId,
+  rowSignal: RowSignal,
+  onPress,
+}: {
+  row: Row;
+  environmentId: EnvironmentId;
+  rowSignal: WorkRowSignal | undefined;
+  onPress: (row: Row) => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const { item } = row;
@@ -679,7 +724,7 @@ function WorkListRow({ row, onPress }: { row: Row; onPress: (row: Row) => void }
         item.title,
         status,
         item.blocked ? gt("blocked", { $context: "work item state" }) : null,
-        row.running ? m(RUN_STATE_LABELS[row.running]) : null,
+        row.signal ? m(WORK_ITEM_SIGNAL_LABELS[row.signal]) : null,
         item.priority === "high" ? gt("high priority", { $context: "work item priority" }) : null,
         item.assignee ? gt("assigned to {name}", { name: item.assignee.label }) : null,
         row.source.label,
@@ -707,11 +752,18 @@ function WorkListRow({ row, onPress }: { row: Row; onPress: (row: Row) => void }
               <T context="work item state">Blocked</T>
             </Text>
           ) : null}
-          {row.running ? (
-            <Text className="text-2xs font-t3-medium text-primary-text">
-              {m(RUN_STATE_LABELS[row.running])}
+          {row.signal ? (
+            <Text
+              className={
+                row.signal === "working"
+                  ? "text-2xs font-t3-medium text-primary-text"
+                  : "text-2xs font-t3-medium text-adaptive-amber-700-300"
+              }
+            >
+              {m(WORK_ITEM_SIGNAL_LABELS[row.signal])}
             </Text>
           ) : null}
+          {RowSignal ? <RowSignal environmentId={environmentId} item={row.item} /> : null}
           {item.updatedAt ? (
             <Text className="text-2xs tabular-nums text-foreground-tertiary">
               {relativeTime(item.updatedAt, undefined, m)}

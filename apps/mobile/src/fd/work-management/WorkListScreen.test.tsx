@@ -152,6 +152,7 @@ vi.mock("./state", () => ({
   useWorkSupport: () => new Set(["env-a"]),
   useReadableWorkEnvironments: () => ["env-a"],
   useWorkWritable: () => false,
+  useWorkShellsKnown: () => true,
   workCommands: { refresh: "refresh", createItem: "create" },
   workEnvironment: {
     sources: () => ({ sources: world.sources }),

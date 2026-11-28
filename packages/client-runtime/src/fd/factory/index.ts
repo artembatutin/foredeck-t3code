@@ -2,6 +2,7 @@ export { createFactoryEnvironmentAtoms, type EnvironmentTarget } from "./atoms.t
 export {
   FACTORY_FLEET_INPUT,
   factoryFleet,
+  factoryWorkRowSignal,
   type FactoryFleetEnvironment,
   type FactoryFleetRow,
 } from "./fleet.ts";

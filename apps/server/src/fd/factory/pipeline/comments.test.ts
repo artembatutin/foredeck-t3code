@@ -74,6 +74,7 @@ const COMMENTED: ReadonlySet<FactoryDeliveryStatus> = new Set([
   "waiting",
   "approved",
   "pr_open",
+  "done",
 ]);
 
 /** One block of every reason, with facts that are safe to publish. */
@@ -131,7 +132,7 @@ const blockedText = (reason: string) =>
   `Factory is blocked on this item and needs you. ${reason} Resume or cancel the delivery in Foredeck.`;
 
 describe("transitionComment", () => {
-  it("comments on entering blocked, waiting, approved or pr_open from any other status, and on nothing else", () => {
+  it("comments on entering blocked, waiting, approved, pr_open or done from any other status, and on nothing else", () => {
     for (const from of FactoryDeliveryStatus.literals) {
       for (const to of FactoryDeliveryStatus.literals) {
         const comment = transitionComment(inStatus(from), inStatus(to));
@@ -169,6 +170,14 @@ describe("transitionComment", () => {
       status: "pr_open",
       body: "Factory opened pull request #7 for this item. https://github.com/acme/alpha/pull/7",
     });
+    expect(transitionComment(inStatus("pr_open"), { ...inStatus("done"), pullRequest })).toEqual({
+      status: "done",
+      body: "Pull request #7 for this item was merged. Factory is done with it. https://github.com/acme/alpha/pull/7",
+    });
+    // A child has no pull request of its own.
+    expect(transitionComment(inStatus("approved"), inStatus("done"))?.body).toBe(
+      "The work for this item was merged. Factory is done with it.",
+    );
   });
 
   it("names no AI agent, model or provider and carries no attribution in any rendered text", () => {
@@ -176,7 +185,7 @@ describe("transitionComment", () => {
       ...Object.values(everyBlock).map(
         (block) => transitionComment(inStatus("running"), inStatus("blocked", block))?.body,
       ),
-      ...(["waiting", "approved", "pr_open"] as const).map(
+      ...(["waiting", "approved", "pr_open", "done"] as const).map(
         (status) => transitionComment(inStatus("running"), inStatus(status))?.body,
       ),
       // What a delivery stored without a receipt or pull request would render.

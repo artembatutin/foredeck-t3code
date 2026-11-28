@@ -1,4 +1,4 @@
-export { WorkListScreen, type WorkListParams } from "./WorkListScreen";
+export { WorkListScreen, type WorkListParams, type WorkRowSignal } from "./WorkListScreen";
 export { WorkItemScreen, type WorkItemParams } from "./WorkItemScreen";
 export { WorkCommentSheet } from "./WorkCommentSheet";
 export { WorkCreateSheet, type WorkCreateParams } from "./WorkCreateSheet";

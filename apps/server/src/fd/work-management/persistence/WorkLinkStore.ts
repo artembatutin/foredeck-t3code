@@ -4,6 +4,7 @@ import {
   WorkSourceId,
   WorkThreadLink,
   WorkThreadLinkOrigin,
+  WorkThreadLinkResult,
   WorkThreadLinkSource,
 } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";
@@ -118,11 +119,19 @@ export class WorkLinkStore extends Context.Service<
       threadId: ThreadId,
       display: Pick<StoredWorkLink["snapshot"], "key" | "title" | "status" | "url">,
     ) => Effect.Effect<void, WorkStoreError>;
+    /** Replaces the run's outcome. A run given without a `result` keeps the stored one. */
     readonly updateRun: (
       sourceId: WorkSourceId,
       itemId: WorkItemId,
       threadId: ThreadId,
       run: StoredWorkLink["run"],
+    ) => Effect.Effect<void, WorkStoreError>;
+    /** Writes the result record inside the stored run in place; nothing while no run is stored. */
+    readonly updateRunResult: (
+      sourceId: WorkSourceId,
+      itemId: WorkItemId,
+      threadId: ThreadId,
+      result: WorkThreadLinkResult,
     ) => Effect.Effect<void, WorkStoreError>;
   }
 >()("t3/fd/work-management/persistence/WorkLinkStore") {}
@@ -248,9 +257,29 @@ const make = Effect.gen(function* () {
 
   const writeRun = SqlSchema.void({
     Request: Schema.Struct({ ...LinkKey.fields, run: LinkDbRow.fields.run }),
+    // A run ends on every turn; the result record written since the last one must outlive it.
     execute: ({ sourceId, itemId, threadId, run }) => sql`
-      UPDATE fd_work_thread_links SET run_json = ${run}
+      UPDATE fd_work_thread_links
+      SET run_json = CASE
+        WHEN json_extract(${run}, '$.result') IS NULL
+          AND json_extract(run_json, '$.result') IS NOT NULL
+        THEN json_set(${run}, '$.result', json(json_extract(run_json, '$.result')))
+        ELSE ${run}
+      END
       WHERE source_id = ${sourceId} AND item_id = ${itemId} AND thread_id = ${threadId}
+    `,
+  });
+
+  const writeRunResult = SqlSchema.void({
+    Request: Schema.Struct({
+      ...LinkKey.fields,
+      result: Schema.fromJsonString(WorkThreadLinkResult),
+    }),
+    execute: ({ sourceId, itemId, threadId, result }) => sql`
+      UPDATE fd_work_thread_links
+      SET run_json = json_set(run_json, '$.result', json(${result}))
+      WHERE source_id = ${sourceId} AND item_id = ${itemId} AND thread_id = ${threadId}
+        AND run_json IS NOT NULL
     `,
   });
 
@@ -331,6 +360,12 @@ const make = Effect.gen(function* () {
       writeRun({ sourceId, itemId, threadId, run }).pipe(
         Effect.catchTags(storageFailure("updateRun")),
       ),
+    ),
+    updateRunResult: Effect.fn("WorkLinkStore.updateRunResult")(
+      (sourceId, itemId, threadId, result) =>
+        writeRunResult({ sourceId, itemId, threadId, result }).pipe(
+          Effect.catchTags(storageFailure("updateRunResult")),
+        ),
     ),
   });
 });

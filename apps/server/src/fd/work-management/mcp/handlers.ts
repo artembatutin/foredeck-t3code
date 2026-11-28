@@ -2,8 +2,11 @@ import { OrchestratorMcpFailure, type ProjectId, type ThreadId } from "@t3tools/
 import {
   WorkItemId,
   workItemScopeChanged,
+  workItemWaiting,
+  type WorkLinkThreadState,
   WorkMcpFailure,
   WorkSourceId,
+  type WorkThreadLink,
 } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -28,6 +31,8 @@ import * as WorkThreads from "../WorkThreads.ts";
 import { actorFromCaller } from "./actor.ts";
 import { describeSources, parseWorkItemReference, resolveWorkTarget } from "./target.ts";
 import { WorkToolkit } from "./tools.ts";
+
+const THREAD_STATE_CONCURRENCY = 8;
 
 const decodeSourceId = Schema.decodeUnknownOption(WorkSourceId);
 const decodeItemId = Schema.decodeUnknownOption(WorkItemId);
@@ -124,11 +129,50 @@ const threadState = (caller: Caller, threadId: ThreadId) =>
           ? "settled"
           : shell.archivedAt !== null
             ? "archived"
-            : shell.activeRunId !== null
-              ? "running"
-              : "idle",
+            : shell.pendingRuntimeRequest !== null &&
+                shell.pendingRuntimeRequest.kind !== "auth_refresh"
+              ? "needs-input"
+              : shell.activeRunId !== null
+                ? "running"
+                : "idle",
     ),
   );
+type ThreadState = Effect.Success<ReturnType<typeof threadState>>;
+
+/** The state as the waiting rule shared with the clients names it. */
+const ruleState = (state: ThreadState | undefined): WorkLinkThreadState =>
+  state === undefined || state === "deleted" ? "missing" : state === "running" ? "working" : state;
+
+/**
+ * The links of a source's items by item id, read once for the project. Undefined when the source
+ * is not one of the project's or the read fails: nothing is then said about what waits.
+ */
+const sourceLinks = Effect.fn("WorkTools.sourceLinks")(
+  function* (
+    actor: WorkActor,
+    caller: Caller,
+    projectId: ProjectId | undefined,
+    sourceId: WorkSourceId,
+  ) {
+    const service = yield* WorkService.WorkService;
+    const project = yield* resolveProjectId(caller, projectId);
+    const { sources } = yield* service.listSources(actor, {
+      projectId: project,
+      includeDisconnected: false,
+    });
+    if (!sources.some((source) => source.sourceId === sourceId)) return undefined;
+    const { links } = yield* service.listLinks(actor, { projectId: project });
+    const byItem = new Map<WorkItemId, Array<WorkThreadLink>>();
+    for (const link of links) {
+      if (link.ref.sourceId !== sourceId) continue;
+      const group = byItem.get(link.ref.itemId);
+      if (group === undefined) byItem.set(link.ref.itemId, [link]);
+      else group.push(link);
+    }
+    return byItem;
+  },
+  Effect.orElseSucceed(() => undefined),
+);
 
 export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
   work_list: McpToolAccess.reads((params) =>
@@ -147,7 +191,30 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
           limit: params.limit ?? 50,
         }),
       );
-      return { sourceId, ...result };
+      const links = yield* sourceLinks(actor, caller, params.projectId, sourceId);
+      if (links === undefined) return { sourceId, ...result };
+      const linked = result.items.flatMap((item) => links.get(item.ref.itemId) ?? []);
+      const states = new Map(
+        yield* Effect.forEach(
+          [...new Set(linked.map((link) => link.threadId))],
+          (threadId) =>
+            threadState(caller, threadId).pipe(
+              Effect.orElseSucceed(() => undefined),
+              Effect.map((state) => [threadId, state] as const),
+            ),
+          { concurrency: THREAD_STATE_CONCURRENCY },
+        ),
+      );
+      return {
+        sourceId,
+        ...result,
+        items: result.items.map((item) => ({
+          ...item,
+          waiting: workItemWaiting(item, links.get(item.ref.itemId), (link) =>
+            ruleState(states.get(link.threadId)),
+          ),
+        })),
+      };
     }),
   ),
   work_read: McpToolAccess.reads((params) =>
@@ -161,18 +228,21 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         const text = truncateText(comment.body, AGENT_COMMENT_MAX_CHARS);
         return { ...comment, body: text.text, truncated: text.truncated };
       });
-      const links = yield* Effect.forEach(detail.links, (link) =>
-        threadState(caller, link.threadId).pipe(
-          Effect.map((state) => ({
-            threadId: link.threadId,
-            source: link.source,
-            linkedAt: link.linkedAt,
-            state,
-            lastRun: link.run,
-            changedSinceStart: workItemScopeChanged(link, detail),
-          })),
+      const states = new Map(
+        yield* Effect.forEach(detail.links, (link) =>
+          threadState(caller, link.threadId).pipe(
+            Effect.map((state) => [link.threadId, state] as const),
+          ),
         ),
       );
+      const links = detail.links.map((link) => ({
+        threadId: link.threadId,
+        source: link.source,
+        linkedAt: link.linkedAt,
+        state: states.get(link.threadId),
+        lastRun: link.run === null ? null : { status: link.run.status, at: link.run.at },
+        changedSinceStart: workItemScopeChanged(link, detail),
+      }));
       const { links: _links, capabilities, scopeFingerprint: _scope, ...item } = detail;
       return {
         ...item,
@@ -182,6 +252,9 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         comments,
         commentsTruncated: detail.commentsTruncated || detail.comments.length > comments.length,
         links,
+        waiting: workItemWaiting(detail, detail.links, (link) =>
+          ruleState(states.get(link.threadId)),
+        ),
         writableStatuses: capabilities.statuses,
         writableFields: capabilities.fields,
       };

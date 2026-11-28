@@ -54,6 +54,11 @@ describe("work-management composition", () => {
       for (const kind of registry.kinds) {
         assert.strictEqual(registry.get(kind)?.kind, kind);
       }
+      // A thread's result is posted everywhere but on a group of SonarQube issues.
+      assert.deepStrictEqual(
+        registry.kinds.filter((kind) => registry.get(kind)?.postsThreadResults === false),
+        ["code-quality"],
+      );
     }).pipe(
       Effect.provide(
         layerAdapters.pipe(

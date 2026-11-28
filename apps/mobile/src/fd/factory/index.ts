@@ -3,6 +3,7 @@ export { FactoryListScreen } from "./FactoryListScreen";
 export { FactorySettingsEntry } from "./FactorySettingsEntry";
 export { FactorySettingsScreen, type FactorySettingsParams } from "./FactorySettingsScreen";
 export { FactoryStartAction, type FactoryStartActionProps } from "./FactoryStartAction";
+export { FactoryWorkRowSignal } from "./FactoryWorkRowSignal";
 export { useFactoryHeaderAction } from "./useFactoryHeaderAction";
 
 /** Reads and change streams other features follow to show what they do of Factory. */

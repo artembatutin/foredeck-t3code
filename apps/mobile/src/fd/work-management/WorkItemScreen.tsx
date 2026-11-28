@@ -5,11 +5,16 @@ import {
   refreshWork,
   RUN_STATE_LABELS,
   runStateOf,
+  WORK_WAITING_LINES,
   workItemReferenceText,
+  workItemSignal,
+  workRunStatusLabel,
   workSentryFactsText,
   workStatusInput,
   workStatusUndo,
   workUndoMessage,
+  workWaitingLink,
+  workWaitingPanel,
   type WorkWriteOutcome,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -67,7 +72,13 @@ import {
 } from "../../state/use-composer-drafts";
 import { parseStatusActionId, statusActionId } from "./actions";
 import { MenuRow, Rows, STATUS_LABELS, STATUS_SYMBOLS } from "./shared";
-import { useWorkItem, useWorkWritable, workCommands, type WorkItemParams } from "./state";
+import {
+  useWorkItem,
+  useWorkShellsKnown,
+  useWorkWritable,
+  workCommands,
+  type WorkItemParams,
+} from "./state";
 import { useOpenWorkThread } from "./useOpenWorkThread";
 import type { WorkEditField } from "./WorkEditSheet";
 
@@ -207,6 +218,7 @@ function LoadedItem({
   const openThread = useOpenWorkThread();
   const openDetail = useOpenWorkspaceDetail();
   const shells = useThreadShells();
+  const shellsKnown = useWorkShellsKnown(environmentId);
   const markdownStyles = useMarkdownPreviewStyles();
   const setStatus = useAtomCommand(workCommands.setStatus);
   const updateItem = useAtomCommand(workCommands.updateItem);
@@ -236,10 +248,22 @@ function LoadedItem({
       .filter((shell) => shell.environmentId === environmentId)
       .map((shell) => [shell.id, shell] as const),
   );
-  const openLink = item.links.find((link) => {
-    const state = runStateOf(shellById.get(link.threadId));
-    return state === "working" || state === "needs-input" || state === "idle";
+  const shellOf = (threadId: ThreadId) => shellById.get(threadId);
+  const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
+  const waitingLink = workWaitingLink(signal, item.links, shellOf);
+  const waiting = workWaitingPanel({
+    signal,
+    link: waitingLink,
+    item,
+    writable,
+    statuses: item.capabilities.statuses,
   });
+  const openLink =
+    waitingLink ??
+    item.links.find((link) => {
+      const state = runStateOf(shellById.get(link.threadId));
+      return state === "working" || state === "needs-input" || state === "idle";
+    });
 
   /** Shows a write's outcome; a stale write reloads the item so the owner sees why. */
   const report = <A,>(outcome: WorkWriteOutcome<A>): WorkWriteOutcome<A> => {
@@ -365,6 +389,12 @@ function LoadedItem({
     );
     openThread(environmentId, threadId);
   };
+
+  const canMarkDone = writable && item.capabilities.statuses.includes("done");
+  const markDone = () =>
+    void changeStatus({ status: "done" }, gt("{key} marked done", { key: item.key }));
+  const backToTodo = () =>
+    void changeStatus({ status: "todo" }, gt("{key} is back to To do", { key: item.key }));
 
   const statusLabel = item.nativeStatus?.name ?? m(STATUS_LABELS[item.status]);
   const statusActions =
@@ -511,6 +541,37 @@ function LoadedItem({
           ) : null}
           {error ? <ErrorBanner message={error} /> : null}
 
+          {waiting !== null ? (
+            <View className="gap-2 rounded-2xl border border-border bg-card px-3.5 py-3">
+              <View className="flex-row items-start gap-3">
+                <View className="pt-0.5">
+                  <SymbolView
+                    name="exclamationmark.circle"
+                    size={16}
+                    tintColorClassName="accent-adaptive-amber-700-300"
+                  />
+                </View>
+                <Text className="min-w-0 flex-1 text-sm font-t3-medium text-foreground">
+                  {m(WORK_WAITING_LINES[waiting.kind])}
+                </Text>
+              </View>
+              {waiting.markDone ? (
+                <Button
+                  size="compact"
+                  label={gt("Mark {key} done", { key: item.key })}
+                  onPress={markDone}
+                />
+              ) : null}
+              {waiting.backToTodo ? (
+                <Button
+                  size="compact"
+                  label={gt("Move {key} back to To do", { key: item.key })}
+                  onPress={backToTodo}
+                />
+              ) : null}
+            </View>
+          ) : null}
+
           {openLink ? (
             <Button
               fullWidth
@@ -647,14 +708,13 @@ function LoadedItem({
                     shell?.title ?? gt("Thread", { $context: "fallback title of a thread" });
                   const prompts = linkPrompts(link, item);
                   const changed = changedSinceLink(link, item);
-                  const markDone =
-                    writable && prompts.markDone && item.capabilities.statuses.includes("done");
+                  const offerDone = canMarkDone && prompts.markDone;
                   const actions = [
                     ...(changed ? [{ id: "update", title: gt("Send update to thread") }] : []),
                     ...(writable && prompts.backToTodo
                       ? [{ id: "todo", title: gt("Move {key} back to To do", { key: item.key }) }]
                       : []),
-                    ...(markDone
+                    ...(offerDone
                       ? [{ id: "done", title: gt("Mark {key} done", { key: item.key }) }]
                       : []),
                     ...(canLink
@@ -673,9 +733,13 @@ function LoadedItem({
                           label={title}
                           description={[
                             m(RUN_STATE_LABELS[runStateOf(shell)]),
-                            link.run ? gt("last run {status}", { status: link.run.status }) : null,
+                            link.run
+                              ? gt("last run {status}", {
+                                  status: workRunStatusLabel(link.run.status, m),
+                                })
+                              : null,
                             changed ? gt("item changed since it started") : null,
-                            markDone ? gt("ready to mark done") : null,
+                            offerDone ? gt("ready to mark done") : null,
                           ]
                             .filter(Boolean)
                             .join(" · ")}
@@ -687,18 +751,8 @@ function LoadedItem({
                           actions={actions}
                           onPressAction={({ nativeEvent }) => {
                             if (nativeEvent.event === "update") void sendUpdate(link.threadId);
-                            if (nativeEvent.event === "todo") {
-                              void changeStatus(
-                                { status: "todo" },
-                                gt("{key} is back to To do", { key: item.key }),
-                              );
-                            }
-                            if (nativeEvent.event === "done") {
-                              void changeStatus(
-                                { status: "done" },
-                                gt("{key} marked done", { key: item.key }),
-                              );
-                            }
+                            if (nativeEvent.event === "todo") backToTodo();
+                            if (nativeEvent.event === "done") markDone();
                             if (nativeEvent.event === "unlink") confirmUnlink(link, title);
                           }}
                         >

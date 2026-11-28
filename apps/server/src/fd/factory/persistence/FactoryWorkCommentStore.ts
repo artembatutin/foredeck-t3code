@@ -18,6 +18,8 @@ const COMMENTED_STATUSES = [
   "pr_open",
   // Added with follow-through: a pull request closed without merging.
   "cancelled",
+  // Added with the merged comment.
+  "done",
 ] as const satisfies ReadonlyArray<FactoryCommentedStatus>;
 
 /** A transition's Work comment, recorded with the transition. */

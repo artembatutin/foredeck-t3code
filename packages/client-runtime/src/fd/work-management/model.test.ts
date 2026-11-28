@@ -20,7 +20,10 @@ import {
   workItemLinkTarget,
   workItemOwningProject,
   workItemReferenceText,
+  workItemSignal,
+  workRunStatusLabel,
   workSentryFactsText,
+  workWaitingLink,
   writeWorkListPreferences,
 } from "./model.ts";
 import { workViewStatuses } from "./paging.ts";
@@ -76,8 +79,66 @@ describe("itemInView", () => {
     expect(itemInView("ready", todo, ["working"])).toBe(false);
     expect(itemInView("ready", todo, ["settled"])).toBe(true);
     expect(itemInView("active", todo, ["needs-input"])).toBe(true);
+    expect(itemInView("active", todo, ["settled"])).toBe(false);
+    const started = { status: "in_progress", blocked: false } as const;
+    expect(itemInView("active", started, [])).toBe(true);
+    expect(itemInView("active", started, ["settled"])).toBe(true);
+    expect(itemInView("ready", started, [])).toBe(false);
+    expect(itemInView("done", started, [])).toBe(false);
     expect(itemInView("done", { status: "cancelled", blocked: false }, [])).toBe(true);
     expect(itemInView("all", { status: "unknown", blocked: true }, [])).toBe(true);
+  });
+});
+
+describe("workItemSignal", () => {
+  const t2 = ThreadId.make("t2");
+  const shells = (entries: ReadonlyArray<WorkThreadShell>) => {
+    const byId = new Map(entries.map((entry) => [entry.id, entry]));
+    return (threadId: ThreadId) => byId.get(threadId);
+  };
+  const completed = link({ run: { status: "completed", at: "x" } });
+  const failed = link({ threadId: t2, run: { status: "failed", at: "x" } });
+  const inProgress = { status: "in_progress" } as const;
+
+  it("reads one value per item from its links and the live shells", () => {
+    const idle = shells([shell(), shell({ id: t2 })]);
+    expect(workItemSignal(inProgress, [completed], idle)).toBe("finished");
+    expect(workItemSignal(inProgress, [completed, failed], idle)).toBe("failed");
+    const running = shells([shell(), shell({ id: t2, latestRun: { status: "running" } })]);
+    expect(workItemSignal(inProgress, [completed, failed], running)).toBe("working");
+    expect(
+      workItemSignal(inProgress, [completed], shells([shell({ hasPendingApprovals: true })])),
+    ).toBe("needs-input");
+    expect(workItemSignal(inProgress, [completed], shells([shell({ settledAt: "x" })]))).toBe(
+      "unattended",
+    );
+    expect(workItemSignal(inProgress, undefined, idle)).toBe("unattended");
+    expect(workItemSignal({ status: "done" }, [completed], idle)).toBeNull();
+    // A Factory thread still shows as working, but Factory says what its deliveries wait on.
+    const factory = link({ origin: "factory", run: { status: "failed", at: "x" } });
+    expect(workItemSignal(inProgress, [factory], idle)).toBeNull();
+    expect(
+      workItemSignal(inProgress, [factory], shells([shell({ latestRun: { status: "running" } })])),
+    ).toBe("working");
+  });
+
+  it("claims nothing while the links or shells are still loading", () => {
+    expect(workItemSignal(inProgress, null, shells([]))).toBeNull();
+  });
+
+  it("names the thread a wait is about, and none for an unattended item", () => {
+    const idle = shells([shell(), shell({ id: t2 })]);
+    expect(workWaitingLink("failed", [completed, failed], idle)).toBe(failed);
+    expect(workWaitingLink("finished", [completed, failed], idle)).toBe(completed);
+    expect(workWaitingLink("unattended", [completed], idle)).toBeUndefined();
+    expect(workWaitingLink("working", [completed], idle)).toBeUndefined();
+  });
+
+  it("labels every run status, spacing one this build does not know", () => {
+    expect(workRunStatusLabel("completed")).toBe("completed");
+    expect(workRunStatusLabel("rolled_back")).toBe("rolled back");
+    expect(workRunStatusLabel("timed_out")).toBe("timed out");
+    expect(workRunStatusLabel("constructor")).toBe("constructor");
   });
 });
 

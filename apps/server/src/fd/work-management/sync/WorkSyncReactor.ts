@@ -26,6 +26,7 @@ import { isTerminalRunStatus } from "../../../orchestration-v2/ThreadManagementS
 import * as OrchestrationEventStore from "../../../persistence/OrchestrationEventStore.ts";
 import { forkParked } from "../../../serverActivation.ts";
 import { OPEN_LINKS_MAX } from "../model/bounds.ts";
+import { threadResultDue } from "../model/threadResult.ts";
 import * as WorkLinkStore from "../persistence/WorkLinkStore.ts";
 import * as WorkSourceStore from "../persistence/WorkSourceStore.ts";
 import type { WorkSourceAdapter } from "../sources/WorkSourceAdapter.ts";
@@ -42,8 +43,9 @@ const SNAPSHOT_BATCH = 50;
 
 /**
  * Keeps Work current without polling: watches Markdown sources, retires deleted projects' sources,
- * drops links of deleted/settled threads, records linked runs' outcomes, and bumps the epoch. The
- * thread tail is live only, so a boot and periodic sweep reconciles what it missed.
+ * drops links of deleted/settled threads, records linked runs' outcomes and has their results
+ * posted, and bumps the epoch. The thread tail is live only, so a boot and periodic sweep
+ * reconciles what it missed.
  */
 export class WorkSyncReactor extends Context.Service<
   WorkSyncReactor,
@@ -56,8 +58,8 @@ export class WorkSyncReactor extends Context.Service<
     /** Retires sources whose project no longer exists. */
     readonly sweepDeletedProjects: Effect.Effect<void>;
     /**
-     * Drops links whose thread is gone or settled, records run outcomes the live tail missed and
-     * refreshes the rest's snapshots.
+     * Drops links whose thread is gone or settled, records run outcomes the live tail missed, has
+     * results still owed posted and refreshes the rest's snapshots.
      */
     readonly sweepLinks: Effect.Effect<void>;
   }
@@ -76,6 +78,7 @@ type Job =
   | "links"
   | { readonly retire: ProjectId }
   | { readonly unlinkThread: ThreadId; readonly linkedUpTo?: string }
+  | { readonly results: ThreadId }
   | { readonly runEnded: ThreadId; readonly status: string; readonly at: string };
 
 /** Whether `run` should replace what a link recorded: outcomes only move forward in time. */
@@ -262,6 +265,29 @@ const make = Effect.gen(function* () {
       Effect.catchCause(logSkipped("work thread unlink failed")),
     );
 
+  /**
+   * Has the thread's results posted when a link owes one. A run ends on every turn, so one whose
+   * continuation is still to start is left for the run that follows. `runEnded` is whether the
+   * caller just recorded the run's end; only then does a run with no result record owe a comment.
+   */
+  const postResultsOnce = Effect.fn("WorkSyncReactor.postResultsOnce")(
+    function* (threadId: ThreadId, runEnded: boolean) {
+      const rows = yield* links.listByThread(threadId);
+      if (rows.length === 0) return;
+      const shell = yield* projections.getThreadShell(threadId);
+      if (shell === null || !rows.some((link) => threadResultDue(link, shell, runEnded))) return;
+      if (shell.latestRunId !== null) {
+        const { runs } = yield* projections.getThreadRecords(threadId, ["runs"], {
+          runIds: [shell.latestRunId],
+        });
+        const run = runs.find((candidate) => candidate.id === shell.latestRunId);
+        if (run !== undefined && (yield* engine.restartContinuationPending(run))) return;
+      }
+      yield* work.postThreadResults(threadId, { runEnded });
+    },
+    Effect.catchCause(logSkipped("work thread result skipped")),
+  );
+
   const runEndedOnce = Effect.fn("WorkSyncReactor.runEndedOnce")(
     function* (threadId: ThreadId, status: string, at: string) {
       const rows = (yield* links.listByThread(threadId)).filter((link) =>
@@ -272,7 +298,9 @@ const make = Effect.gen(function* () {
         yield* links.updateRun(link.sourceId, link.itemId, link.threadId, { status, at });
       }
       yield* refreshSnapshots(rows);
+      // Told before the post, so the outcome reaches clients however slow the item's source is.
       yield* work.notifyChanged;
+      yield* postResultsOnce(threadId, true);
     },
     Effect.catchCause(logSkipped("work run outcome update failed")),
   );
@@ -299,6 +327,8 @@ const make = Effect.gen(function* () {
   const sweepLinksOnce = Effect.gen(function* () {
     const { links: rows } = yield* links.listAll(OPEN_LINKS_MAX);
     const kept: Array<WorkLinkStore.StoredWorkLink> = [];
+    /** The threads already handed on, and whether as one whose run this sweep saw end. */
+    const owing = new Map<ThreadId, boolean>();
     let changed = 0;
     for (const link of rows) {
       // Checked before the thread: a launch releases its reservation only once its thread
@@ -324,7 +354,21 @@ const make = Effect.gen(function* () {
         yield* links.updateRun(link.sourceId, link.itemId, link.threadId, outcome);
         changed += 1;
       }
-      if (shell.archivedAt === null) kept.push(link);
+      if (shell.archivedAt !== null) continue;
+      kept.push(link);
+      const runEnded = outcome !== null;
+      const handed = owing.get(link.threadId);
+      if (
+        (handed === undefined || (runEnded && !handed)) &&
+        threadResultDue(
+          outcome === null ? link : { ...link, run: { ...link.run, ...outcome } },
+          shell,
+          runEnded,
+        )
+      ) {
+        owing.set(link.threadId, runEnded);
+        yield* postResultsOnce(link.threadId, runEnded);
+      }
     }
     changed += yield* refreshSnapshots(kept);
     if (changed > 0) yield* work.notifyChanged;
@@ -340,6 +384,7 @@ const make = Effect.gen(function* () {
         .pipe(Effect.catchCause(logSkipped("work project retirement failed")));
     }
     if ("unlinkThread" in job) return unlinkThreadOnce(job.unlinkThread, job.linkedUpTo);
+    if ("results" in job) return postResultsOnce(job.results, false);
     return runEndedOnce(job.runEnded, job.status, job.at);
   });
 
@@ -361,6 +406,9 @@ const make = Effect.gen(function* () {
               at: DateTime.formatIso(event.occurredAt),
             })
           : Effect.void;
+      // A pull request found after the result was posted gets its own comment.
+      case "thread.pull-request-link-updated":
+        return worker.enqueue({ results: event.threadId });
       default:
         return Effect.void;
     }

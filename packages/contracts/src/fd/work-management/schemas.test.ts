@@ -404,6 +404,33 @@ describe("WorkThreadLink", () => {
     const baselined = { ...link, snapshot: { ...link.snapshot, scopeFingerprint: "a" } };
     expect(decode(baselined).snapshot.scopeFingerprint).toBe("a");
   });
+
+  it("reads a run stored before results were recorded, and one with a result", () => {
+    const run = { status: "completed", at: "2026-11-28T10:00:00.000Z" };
+    const stored = decode({ ...link, run });
+    expect(stored.run).toEqual(run);
+    expect(stored.run !== null && "result" in stored.run).toBe(false);
+
+    const claimed = { claimedAt: "2026-11-28T10:00:01.000Z" };
+    expect(decode({ ...link, run: { ...run, result: claimed } }).run?.result).toEqual(claimed);
+    const posted = {
+      ...claimed,
+      postedAt: "2026-11-28T10:00:02.000Z",
+      pullRequestNumber: 12,
+      pullRequestComment: { claimedAt: "2026-11-28T11:00:00.000Z", pullRequestNumber: 14 },
+    };
+    const encode = Schema.encodeSync(WorkThreadLink);
+    expect(encode(decode({ ...link, run: { ...run, result: posted } })).run?.result).toEqual(
+      posted,
+    );
+  });
+
+  it("reads a result this build cannot read as absent instead of failing the link", () => {
+    const run = { status: "failed", at: "2026-11-28T10:00:00.000Z" };
+    const decoded = decode({ ...link, run: { ...run, result: { claimedAt: 7 } } });
+    expect(decoded.run?.result).toBeUndefined();
+    expect(decoded.run?.status).toBe("failed");
+  });
 });
 
 describe("workItemScopeChanged", () => {

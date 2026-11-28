@@ -14,8 +14,11 @@ import {
   type WorkSource,
   workItemRefString,
   workItemScopeChanged,
+  workItemWaiting,
+  workLinkWaiting,
   workManagementSupport,
   type WorkThreadLink,
+  type WorkWaitingKind,
 } from "@t3tools/contracts/fd/work-management";
 import * as Schema from "effect/Schema";
 import { mFallback, msg } from "gt-i18n";
@@ -87,25 +90,94 @@ export const WORK_VIEWS: ReadonlyArray<{ readonly value: WorkView; readonly labe
 ];
 
 /**
- * Which views an item belongs to. Ready is an unblocked todo nobody is working on; Active has an
- * open linked thread; Done is finished or cancelled.
+ * Which views an item belongs to. Ready is an unblocked todo nobody is working on; Active is in
+ * progress or has an open linked thread; Done is finished or cancelled.
  */
 export const itemInView = (
   view: WorkView,
   item: Pick<WorkItemSummary, "status" | "blocked">,
   states: ReadonlyArray<WorkRunState>,
 ): boolean => {
-  const active = states.some(isOpen);
+  const open = states.some(isOpen);
   switch (view) {
     case "all":
       return true;
     case "done":
       return item.status === "done" || item.status === "cancelled";
     case "active":
-      return active;
+      return open || item.status === "in_progress";
     case "ready":
-      return item.status === "todo" && !item.blocked && !active;
+      return item.status === "todo" && !item.blocked && !open;
   }
+};
+
+/** What a Work row says of an item: what it waits on its owner for, or that a thread is running. */
+export type WorkItemSignal = WorkWaitingKind | "working";
+
+type WorkSignalLink = Pick<WorkThreadLink, "threadId" | "origin" | "run">;
+type WorkShellLookup = (threadId: ThreadId) => WorkThreadShell | null | undefined;
+
+/**
+ * One string per item for its row, from its links and the live thread shells, by the rule the
+ * server's tools answer with. Pass `null` links until both the links and the shells are read, so
+ * an item in progress is not called unattended while its threads are still loading; `undefined` is
+ * an item with none. A string, so a row that compares it re-renders only when it changes.
+ */
+export const workItemSignal = (
+  item: Pick<WorkItemSummary, "status">,
+  links: ReadonlyArray<WorkSignalLink> | null | undefined,
+  shellOf: WorkShellLookup,
+): WorkItemSignal | null => {
+  if (links === null) return null;
+  const waiting = workItemWaiting(item, links, (link) => runStateOf(shellOf(link.threadId)));
+  if (waiting !== null || links === undefined) return waiting;
+  for (const link of links) {
+    if (runStateOf(shellOf(link.threadId)) === "working") return "working";
+  }
+  return null;
+};
+
+/** The thread an item's wait is about, for the panel's actions; none for an unattended item. */
+export const workWaitingLink = <Link extends WorkSignalLink>(
+  waiting: WorkItemSignal | null,
+  links: ReadonlyArray<Link>,
+  shellOf: WorkShellLookup,
+): Link | undefined =>
+  waiting === null || waiting === "working" || waiting === "unattended"
+    ? undefined
+    : links.find((link) => workLinkWaiting(link, runStateOf(shellOf(link.threadId))) === waiting);
+
+/** Row labels, short enough for a badge. */
+export const WORK_ITEM_SIGNAL_LABELS: Record<WorkItemSignal, string> = {
+  working: RUN_STATE_LABELS.working,
+  "needs-input": RUN_STATE_LABELS["needs-input"],
+  failed: msg("Failed", { $context: "a thread's last run" }),
+  stopped: msg("Stopped", { $context: "a thread's last run" }),
+  finished: msg("Finished, review"),
+  unattended: msg("No open thread"),
+};
+
+/** The one line at the top of an item saying what waits on its owner. */
+export const WORK_WAITING_LINES: Record<WorkWaitingKind, string> = {
+  "needs-input": msg("A linked thread is waiting for your answer."),
+  failed: msg("The last run failed. Open the thread to see why."),
+  stopped: msg("The last run stopped before it finished."),
+  finished: msg("The run finished. Review the result, then mark the item done."),
+  unattended: msg("This item is in progress, but no open thread is working on it."),
+};
+
+const RUN_STATUS_LABELS: Record<string, string> = {
+  completed: msg("completed", { $context: "run outcome, after the words Last run" }),
+  failed: msg("failed", { $context: "run outcome, after the words Last run" }),
+  cancelled: msg("cancelled", { $context: "run outcome, after the words Last run" }),
+  interrupted: msg("interrupted", { $context: "run outcome, after the words Last run" }),
+  rolled_back: msg("rolled back", { $context: "run outcome, after the words Last run" }),
+};
+
+/** A run status as a person reads it; one this build does not know is shown as sent, spaced. */
+export const workRunStatusLabel = (status: string, resolve: MFunctionType = mFallback): string => {
+  const label = Object.hasOwn(RUN_STATUS_LABELS, status) ? RUN_STATUS_LABELS[status] : undefined;
+  return label === undefined ? status.replaceAll("_", " ") : resolve(label);
 };
 
 /** Links grouped by thread, for badges that look a thread up without a request per row. */
@@ -222,7 +294,7 @@ export interface WorkEmptyState {
 
 const VIEW_MEANINGS: Record<WorkView, string> = {
   ready: msg("Ready shows unblocked to-do items that nobody is working on."),
-  active: msg("Active shows items with an open linked thread."),
+  active: msg("Active shows items in progress or with an open linked thread."),
   done: msg("Done shows finished and cancelled items."),
   all: msg("Items from this project's Work sources appear here."),
 };

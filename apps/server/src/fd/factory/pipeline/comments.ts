@@ -13,10 +13,11 @@ import type { FactoryBlock, FactoryDeliveryState } from "./state.ts";
 /**
  * The statuses whose entry is announced: blocked and waiting need the owner; the others report.
  * Cancelled is announced only when the pull request closed: the owner's own cancel needs no word.
+ * Done is the merge, closed out.
  */
 export type FactoryCommentedStatus = Extract<
   FactoryDeliveryStatus,
-  "blocked" | "waiting" | "approved" | "pr_open" | "cancelled"
+  "blocked" | "waiting" | "approved" | "pr_open" | "cancelled" | "done"
 >;
 
 export interface FactoryTransitionComment {
@@ -66,8 +67,8 @@ const blockedBody = (reason: string | undefined) =>
   reason === undefined ? `${BLOCKED} ${BLOCKED_ACTION}` : `${BLOCKED} ${reason} ${BLOCKED_ACTION}`;
 
 /**
- * The comment for moving from `before` to `after`: one for entering blocked, waiting, approved or
- * pr_open from another status, or cancelled because the pull request closed unmerged; none
+ * The comment for moving from `before` to `after`: one for entering blocked, waiting, approved,
+ * pr_open or done from another status, or cancelled because the pull request closed unmerged; none
  * otherwise. A blocked comment keeps the reason's fixed text when it drops the facts. A child's
  * approval opens no pull request: its parent's carries it.
  */
@@ -137,6 +138,18 @@ export const transitionComment = (
         status: "cancelled",
         body: firstPublishable([`${closed} ${pullRequest.url}`], closed),
       };
+    }
+    case "done": {
+      const { pullRequest } = after;
+      // A child's work merged with its parent's pull request.
+      if (pullRequest === null) {
+        return {
+          status: "done",
+          body: "The work for this item was merged. Factory is done with it.",
+        };
+      }
+      const merged = `Pull request #${pullRequest.number} for this item was merged. Factory is done with it.`;
+      return { status: "done", body: firstPublishable([`${merged} ${pullRequest.url}`], merged) };
     }
     default:
       return undefined;

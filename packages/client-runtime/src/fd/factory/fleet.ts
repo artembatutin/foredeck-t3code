@@ -135,3 +135,26 @@ export function factoryFleet(
     ...rows.filter((entry) => entry.needsYou === undefined),
   ];
 }
+
+/**
+ * What a Work row says of an item's delivery: its next action's title when that waits on the owner,
+ * else null, so a delivery that moves on by itself adds nothing to the row. Reads the fleet's
+ * active rows, which list the ones that need the owner first. A string, so a row re-renders only
+ * when it changes.
+ */
+export const factoryWorkRowSignal = (
+  rows: ReadonlyArray<Pick<FactoryFleetRow, "environmentId" | "itemRef" | "nextAction">>,
+  item: { readonly environmentId: EnvironmentId; readonly ref: WorkItemRef },
+): string | null => {
+  for (const row of rows) {
+    if (
+      row.nextAction.forYou &&
+      row.environmentId === item.environmentId &&
+      row.itemRef.sourceId === item.ref.sourceId &&
+      row.itemRef.itemId === item.ref.itemId
+    ) {
+      return row.nextAction.title;
+    }
+  }
+  return null;
+};

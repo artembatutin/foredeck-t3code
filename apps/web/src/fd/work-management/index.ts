@@ -1,4 +1,9 @@
-export { WorkRouteView, validateWorkSearch, type WorkSearch } from "./WorkRouteView";
+export {
+  WorkRouteView,
+  validateWorkSearch,
+  type WorkRowSignal,
+  type WorkSearch,
+} from "./WorkRouteView";
 export { WorkSourcesSettings } from "./WorkSourcesSettings";
 export { LinkedWorkSection } from "./LinkedWorkSection";
 export { ThreadWorkBadge } from "./ThreadWorkBadge";

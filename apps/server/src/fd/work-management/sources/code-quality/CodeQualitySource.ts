@@ -135,6 +135,7 @@ export const makeAdapter = (backlog: CodeQualityBacklog): WorkSourceAdapter => {
 
   return {
     kind: "code-quality",
+    postsThreadResults: false,
     capabilities: {
       create: false,
       statuses: CODE_QUALITY_WRITABLE_STATUSES,

@@ -69,6 +69,11 @@ export interface WorkSourceTestInput {
 export interface WorkSourceAdapter {
   readonly kind: WorkSourceKind;
   readonly capabilities: WorkSourceCapabilities;
+  /**
+   * Whether Work posts a linked thread's result on this kind's items by itself. Off where a
+   * comment cannot be tied to the item, as on a group of SonarQube issues.
+   */
+  readonly postsThreadResults: boolean;
   /** Pure: the identity a config names, unique among a project's live sources of this kind. */
   readonly identity: (config: WorkSourceConfig) => string;
   /** Validates the config (and credential) against the source without changing anything. */

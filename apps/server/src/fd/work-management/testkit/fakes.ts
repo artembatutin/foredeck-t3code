@@ -115,7 +115,15 @@ export const threadShell = (
   overrides: Partial<
     Pick<
       OrchestrationV2ThreadShell,
-      "archivedAt" | "settledAt" | "deletedAt" | "activeRunId" | "latestRunId"
+      | "archivedAt"
+      | "settledAt"
+      | "deletedAt"
+      | "activeRunId"
+      | "latestRunId"
+      | "title"
+      | "pullRequests"
+      | "lastErrorClass"
+      | "pendingRuntimeRequest"
     >
   > = {},
 ): OrchestrationV2ThreadShell => ({
@@ -264,6 +272,8 @@ export const fakeAdapter = (
     readonly onWatchEnd?: Effect.Effect<unknown>;
     /** The id `create` gives its n-th item; `item-<n>` by default. */
     readonly mintId?: (n: number) => string;
+    /** False for a kind whose real adapter takes no thread results, as SonarQube's. */
+    readonly postsThreadResults?: boolean;
   } = {},
 ): FakeAdapter => {
   const items = new Map<string, WorkSourceItemDetail>();
@@ -328,6 +338,7 @@ export const fakeAdapter = (
   const adapter: WorkSourceAdapter = {
     kind,
     capabilities: fakeCapabilities(kind),
+    postsThreadResults: options.postsThreadResults ?? true,
     identity: identityOf,
     test: ({ config, secret }) =>
       Effect.suspend((): Effect.Effect<{ readonly identity: string }, WorkDomainError> => {

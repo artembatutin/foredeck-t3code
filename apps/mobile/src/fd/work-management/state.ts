@@ -11,6 +11,7 @@ import type {
   WorkManagementFeature,
   WorkManagementSupport,
 } from "@t3tools/contracts/fd/work-management";
+import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import { useMemo } from "react";
 
@@ -18,11 +19,27 @@ import { connectionAtomRuntime } from "../../connection/runtime";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
+import { environmentShell } from "../../state/shell";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 
 export const workEnvironment = createWorkEnvironmentAtoms(connectionAtomRuntime);
 export const workCommands = createWorkCommands(connectionAtomRuntime);
 export const workSupportAtom = createWorkSupportAtom(environmentServerConfigsAtom);
+
+const shellsKnownAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => Option.isSome(get(environmentShell.stateValueAtom(environmentId)).snapshot)),
+);
+const SHELLS_UNKNOWN = Atom.make(false);
+
+/**
+ * Whether the environment's thread shells are read, from its cache or its server. Until then a
+ * linked thread looks missing, so nothing is said about what an item waits on.
+ */
+export function useWorkShellsKnown(environmentId: EnvironmentId | undefined): boolean {
+  return useAtomValue(
+    environmentId === undefined ? SHELLS_UNKNOWN : shellsKnownAtom(environmentId),
+  );
+}
 
 export function useWorkSupport(): ReadonlyMap<EnvironmentId, WorkManagementSupport> {
   return useAtomValue(workSupportAtom);

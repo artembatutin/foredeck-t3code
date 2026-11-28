@@ -10,9 +10,11 @@ issues, Sentry issues, or a SonarQube backlog. Agents read and update the same i
 
 Choose **Work** in the sidebar, **Open work** in the command palette, or press
 `mod+shift+u`. Pick a project; the list shows its items from every source.
-**Ready** shows unblocked `todo` items nobody is working on, **Active** items with
-an open linked thread, **Done** finished or cancelled items, and **All**
-everything. Select an item to read, edit, comment, change its status, start a
+**Ready** shows unblocked `todo` items nobody is working on, **Active** items
+that are in progress or have an open linked thread, **Done** finished or
+cancelled items, and **All** everything. A row is marked when its item waits on
+you: a linked thread needs your input, its last run finished, failed or stopped,
+or the item is in progress with no open thread. Select an item to read, edit, comment, change its status, start a
 thread or link one. **Add to prompt** opens a new thread in the item's project
 with a reference to the item in the composer. If an item changes while you edit
 its title or description, Work keeps your edit and shows the current version so
@@ -191,12 +193,19 @@ returns the same thread; choose to start another one only when you want a second
 attempt. Deleting or settling the thread removes the link; unlinking keeps the
 thread.
 
+When the thread's run ends and nothing more is running, Work posts one comment
+on the item saying how the run ended, with the thread's pull request when it has
+one. The comment stays on the item after the link is gone. It is posted once per
+linked thread, not after every turn; a pull request that appears later gets one
+more comment. SonarQube items get no such comment, and deliveries are
+[commented on by Factory](./factory.md#when-a-delivery-needs-you) instead.
+
 When **Mark as in progress on start** is on for a Markdown source (the
 default), a `todo` task moves to `in_progress` when its thread starts, unless
 someone changed the task while the thread was starting. If that
 thread's run fails or is stopped, the item offers **Back to todo?**; when a run
-completes, it offers to mark the item done. Both can be undone, and nothing
-changes on its own. Undo applies only while nobody else has changed the item
+completes, it offers to mark the item done. Both can be undone, and Work never
+closes an item or moves it back by itself. Undo applies only while nobody else has changed the item
 since; otherwise Work tells you and leaves the newer change in place. **Send
 update to thread** appears when the item's title or description changed after its
 thread started, and opens the thread with a note added to its draft; anything you
@@ -227,9 +236,10 @@ An agent names an item by the reference in its prompt
 
 Agents in plan mode, and outside clients you approved as read-only, can only
 read. Other agents can update items and start threads, but never with broader
-permissions than their own, and never change source settings. An agent sees at
-most 16,000 characters of a body, so it cannot replace a longer one; edit that
-item in its source.
+permissions than their own, and never change source settings. An agent that
+lists or reads items is told what each one waits on you for, by the same rule as
+the marks in the list. An agent sees at most 16,000 characters of a body, so it
+cannot replace a longer one; edit that item in its source.
 
 To keep agents from editing task frontmatter by hand, you can add this to your
 project's `AGENTS.md` or `CLAUDE.md`:

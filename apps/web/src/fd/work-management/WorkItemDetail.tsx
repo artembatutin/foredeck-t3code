@@ -15,9 +15,14 @@ import {
   workDraftConflictReady,
   workDraftPatch,
   workItemReferenceText,
+  workItemSignal,
+  workRunStatusLabel,
   workStatusInput,
   workStatusUndo,
   workUndoMessage,
+  WORK_WAITING_LINES,
+  workWaitingLink,
+  workWaitingPanel,
   type WorkWriteOutcome,
   workWriteOutcome,
   workSentryFactsText,
@@ -55,7 +60,7 @@ import { Textarea } from "../../components/ui/textarea";
 import { toastManager } from "../../components/ui/toast";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-import { useThreadShells } from "../../state/entities";
+import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -171,6 +176,7 @@ function LoadedWorkItem({
   const navigate = useNavigate();
   const newThread = useNewThreadHandler();
   const shells = useThreadShells();
+  const shellsKnown = useAllEnvironmentShellsBootstrapped();
   const updateItem = useAtomCommand(workCommands.updateItem);
   const setStatus = useAtomCommand(workCommands.setStatus);
   const comment = useAtomCommand(workCommands.comment);
@@ -354,6 +360,16 @@ function LoadedWorkItem({
     changeStatus({ status: "done" }, () => gt("{key} marked done", { key: item.key }));
 
   const statusOptions: ReadonlyArray<WorkNativeStatus> = item.capabilities.statuses;
+  const shellOf = (threadId: ThreadId) => shellById.get(threadId);
+  const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
+  const waiting = workWaitingPanel({
+    signal,
+    link: workWaitingLink(signal, item.links, shellOf),
+    item,
+    writable,
+    statuses: statusOptions,
+  });
+  const waitingThreadId = waiting?.threadId ?? null;
   return (
     <aside
       className="flex min-h-0 flex-col overflow-y-auto"
@@ -415,6 +431,31 @@ function LoadedWorkItem({
             <XIcon />
           </Button>
         </div>
+
+        {waiting !== null ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
+            <span className="text-warning-foreground">
+              {messages(WORK_WAITING_LINES[waiting.kind])}
+            </span>
+            {waitingThreadId !== null ? (
+              <Button size="xs" variant="outline" onClick={() => openThread(waitingThreadId)}>
+                <T>Open thread</T>
+              </Button>
+            ) : null}
+            {waiting.markDone ? (
+              <Button size="xs" variant="outline" onClick={() => void markDone()}>
+                <T>
+                  Mark <Var>{item.key}</Var> done?
+                </T>
+              </Button>
+            ) : null}
+            {waiting.backToTodo ? (
+              <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
+                <T>Back to todo?</T>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
         {item.invalid ? (
           <p className="text-warning-foreground text-sm">
@@ -582,7 +623,11 @@ function LoadedWorkItem({
             </h3>
             {item.links.map((link) => {
               const shell = shellById.get(link.threadId);
-              const prompts = linkPrompts(link, item);
+              // The top line already offers the waiting thread's prompts.
+              const prompts =
+                link.threadId === waitingThreadId
+                  ? { backToTodo: false, markDone: false }
+                  : linkPrompts(link, item);
               return (
                 <div key={link.threadId} className="space-y-1 rounded-md border p-2">
                   <div className="flex items-center gap-2">
@@ -615,7 +660,7 @@ function LoadedWorkItem({
                   {link.run ? (
                     <p className="text-muted-foreground text-xs">
                       <T>
-                        Last run <Var>{link.run.status}</Var> at{" "}
+                        Last run <Var>{workRunStatusLabel(link.run.status, messages)}</Var> at{" "}
                         <Var>{new Date(link.run.at).toLocaleString()}</Var>
                       </T>
                     </p>

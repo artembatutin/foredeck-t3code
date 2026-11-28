@@ -326,6 +326,7 @@ export const make = Effect.fn("SentrySource.make")(function* (options: SentrySou
 
   const adapter: WorkSourceAdapter = {
     kind: "sentry",
+    postsThreadResults: true,
     capabilities: {
       create: false,
       statuses: SENTRY_WRITABLE_STATUSES,

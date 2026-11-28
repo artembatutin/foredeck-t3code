@@ -41,6 +41,7 @@ export {
   WorkThreadMode,
   WorkThreadLinkSource,
   WorkThreadLinkOrigin,
+  WorkThreadLinkResult,
   WorkThreadLink,
   workItemScopeChanged,
   WorkItemChild,
@@ -85,3 +86,10 @@ export {
   WORK_RPC_INSTRUMENTATION,
 } from "./rpc.ts";
 export { WorkMcpFailure } from "./mcp.ts";
+export {
+  WorkWaitingKind,
+  workItemWaiting,
+  workLinkWaiting,
+  type WorkLinkThreadState,
+  type WorkWaitingLink,
+} from "./waiting.ts";

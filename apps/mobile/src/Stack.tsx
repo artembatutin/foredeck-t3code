@@ -9,6 +9,7 @@ import {
   FactoryListScreen,
   FactorySettingsScreen,
   FactoryStartAction,
+  FactoryWorkRowSignal,
 } from "./fd/factory";
 import {
   WorkCommentSheet,
@@ -660,7 +661,9 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: sheetRoute({ detent: 0.75, androidFit: true }),
     }),
     WorkList: createNativeStackScreen({
-      screen: WorkListScreen,
+      screen: (props: ComponentProps<typeof WorkListScreen>) => (
+        <WorkListScreen {...props} rowSignal={FactoryWorkRowSignal} />
+      ),
       linking: "work",
       options: pageRoute({ header: "solid" }),
     }),

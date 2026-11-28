@@ -5,6 +5,7 @@ import {
   AuthSettingsWriteScope,
   AuthWorkReadScope,
   AuthWorkWriteScope,
+  type OrchestrationV2ThreadShell,
   type ProjectId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -41,11 +42,13 @@ import {
   type WorkSourceTestResult,
   type WorkThreadLink,
   type WorkThreadLinkOrigin,
+  type WorkThreadLinkResult,
 } from "@t3tools/contracts/fd/work-management";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -75,6 +78,14 @@ import { attributeComment } from "./model/attribution.ts";
 import { AGENT_COMMENT_MAX_CHARS, OPEN_LINKS_MAX } from "./model/bounds.ts";
 import { canonicalItemId } from "./model/itemId.ts";
 import { workItemLinkScope } from "./model/scope.ts";
+import {
+  threadPullRequestComment,
+  threadPullRequestReference,
+  threadResultComment,
+  threadResultDue,
+  threadResultPullRequest,
+  threadResultReference,
+} from "./model/threadResult.ts";
 import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
 import * as WorkSourceStore from "./persistence/WorkSourceStore.ts";
 import { directoriesOverlap } from "./sources/sourceRoot.ts";
@@ -91,6 +102,21 @@ const CACHE_CAPACITY = 256;
 const REQUEST_REPLAY_MS = 24 * 60 * 60 * 1000;
 const REQUEST_REPLAY_CAPACITY = 1000;
 const OPEN_LINK_READ_CONCURRENCY = 8;
+/** Longer than the 30-second deadline a source gives a request, so its own timeout reports first. */
+const RESULT_POST_DEADLINE = Duration.seconds(60);
+/** A failed result post waits this long, then twice as long each time, before it is tried again. */
+const RESULT_RETRY_MS = 4 * 60_000;
+const RESULT_RETRY_MAX_MS = 60 * 60_000;
+
+/**
+ * Work posts a thread's result under this actor. It is not an agent's, so no attribution is
+ * added: the text is Work's fixed template.
+ */
+const RESULT_ACTOR: WorkActor = {
+  id: "work:thread-result",
+  grants: [AuthWorkReadScope, AuthWorkWriteScope],
+  label: "Work",
+};
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -184,6 +210,16 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: { readonly ref: WorkItemRef; readonly text: string },
     ) => Effect.Effect<Option.Option<WorkComment>, WorkDomainError>;
+    /**
+     * Posts a thread's result on each item it is linked to, once per link, and once more for a
+     * later pull request. Never fails: a failed post is tried again by a later call, once its wait
+     * has passed. A run with no result record is posted only when the caller just saw it end
+     * (`runEnded`). The caller checks first that no continuation of the run is pending.
+     */
+    readonly postThreadResults: (
+      threadId: ThreadId,
+      options: { readonly runEnded: boolean },
+    ) => Effect.Effect<void>;
     readonly listLinks: (
       actor: WorkActor,
       query: WorkLinksQuery,
@@ -1046,6 +1082,164 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /**
+   * The links whose result could not be posted, and when each may be tried again; a new run of
+   * the thread tries at once. The link's own claim is what makes a later call owe the post; this
+   * only spaces the attempts out.
+   */
+  const resultFailures = new Map<
+    string,
+    { readonly runAt: string; readonly retryAt: number; readonly wait: number }
+  >();
+
+  type CommentMarker = Pick<WorkThreadLinkResult, "claimedAt" | "postedAt">;
+
+  /**
+   * One comment, at most once: claimed in the link before it is posted and marked after. A claim
+   * left without its mark is looked up by `reference` in the item's comments first.
+   */
+  const postOnce = Effect.fn("WorkService.postOnce")(function* (input: {
+    readonly ref: WorkItemRef;
+    readonly marker: CommentMarker | undefined;
+    readonly reference: string;
+    readonly body: string;
+    readonly save: (marker: CommentMarker) => Effect.Effect<void, WorkDomainError>;
+  }) {
+    const { ref, marker, reference } = input;
+    if (marker?.postedAt !== undefined) return;
+    const now = Effect.map(DateTime.now, DateTime.formatIso);
+    const claimedAt = marker?.claimedAt ?? (yield* now);
+    if (marker === undefined) {
+      yield* input.save({ claimedAt });
+    } else {
+      const found = yield* findComment(RESULT_ACTOR, { ref, text: reference }).pipe(
+        Effect.timeout(RESULT_POST_DEADLINE),
+      );
+      if (Option.isSome(found)) return yield* input.save({ claimedAt, postedAt: yield* now });
+    }
+    yield* addComment(RESULT_ACTOR, {
+      ref,
+      body: input.body,
+      clientRequestId: `${ref.sourceId}:${ref.itemId}:${reference}`,
+    }).pipe(Effect.timeout(RESULT_POST_DEADLINE));
+    yield* input.save({ claimedAt, postedAt: yield* now });
+  });
+
+  const postLinkResult = Effect.fn("WorkService.postLinkResult")(function* (
+    link: WorkLinkStore.StoredWorkLink,
+    shell: OrchestrationV2ThreadShell,
+    runEnded: boolean,
+  ) {
+    const { run } = link;
+    const key = `${link.sourceId}\0${link.itemId}\0${link.threadId}`;
+    if (run === null || !threadResultDue(link, shell, runEnded)) {
+      resultFailures.delete(key);
+      return;
+    }
+    const failed = resultFailures.get(key);
+    if (failed?.runAt === run.at && (yield* Clock.currentTimeMillis) < failed.retryAt) return;
+    const stored = Option.getOrUndefined(
+      yield* sources.get(link.sourceId).pipe(Effect.mapError(storeFailure)),
+    );
+    if (stored?.state !== "active" || registry.get(stored.kind)?.postsThreadResults !== true) {
+      return;
+    }
+    const ref = { sourceId: link.sourceId, itemId: link.itemId };
+    const pullRequest = threadResultPullRequest(shell);
+    // A result claimed earlier keeps the pull request it was claimed with, so a comment posted
+    // again after a crash says what its record says.
+    const named = run.result === undefined ? pullRequest?.number : run.result.pullRequestNumber;
+    let recorded = run.result;
+    const save = (next: WorkThreadLinkResult) =>
+      links.updateRunResult(link.sourceId, link.itemId, link.threadId, next).pipe(
+        Effect.mapError(storeFailure),
+        Effect.tap(() =>
+          Effect.sync(() => {
+            recorded = next;
+          }),
+        ),
+      );
+    const followUp = Effect.suspend(() => {
+      if (recorded === undefined || named !== undefined || pullRequest === null) return Effect.void;
+      const result = recorded;
+      const number = result.pullRequestComment?.pullRequestNumber ?? pullRequest.number;
+      return postOnce({
+        ref,
+        marker: result.pullRequestComment,
+        reference: threadPullRequestReference(link.threadId, number),
+        body: threadPullRequestComment(
+          { threadId: link.threadId, title: shell.title },
+          { number, url: number === pullRequest.number ? pullRequest.url : "" },
+        ),
+        save: (marker) =>
+          save({ ...result, pullRequestComment: { ...marker, pullRequestNumber: number } }),
+      });
+    });
+    yield* postOnce({
+      ref,
+      marker: run.result,
+      reference: threadResultReference(link.threadId),
+      body: threadResultComment({
+        threadId: link.threadId,
+        title: shell.title,
+        status: run.status,
+        pullRequest: pullRequest?.number === named ? pullRequest : null,
+        errorClass: shell.lastErrorClass ?? null,
+      }),
+      save: (marker) =>
+        save({
+          ...run.result,
+          ...marker,
+          ...(named === undefined ? {} : { pullRequestNumber: named }),
+        }),
+    }).pipe(
+      Effect.andThen(followUp),
+      Effect.andThen(Effect.sync(() => resultFailures.delete(key))),
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.interrupt
+          : Clock.currentTimeMillis.pipe(
+              Effect.flatMap((now) => {
+                const wait =
+                  failed === undefined
+                    ? RESULT_RETRY_MS
+                    : Math.min(failed.wait * 2, RESULT_RETRY_MAX_MS);
+                // A link removed while it waited is never visited again; its entry goes here.
+                for (const [other, entry] of resultFailures) {
+                  if (entry.retryAt + RESULT_RETRY_MAX_MS < now) resultFailures.delete(other);
+                }
+                resultFailures.set(key, { runAt: run.at, retryAt: now + wait, wait });
+                return Effect.logWarning(
+                  "work could not post a thread's result on its item",
+                  cause,
+                );
+              }),
+            ),
+      ),
+      Effect.annotateLogs({ threadId: link.threadId, itemId: link.itemId }),
+    );
+  });
+
+  const postThreadResults: WorkService["Service"]["postThreadResults"] = Effect.fn(
+    "WorkService.postThreadResults",
+  )(
+    function* (threadId, { runEnded }) {
+      const rows = yield* links.listByThread(threadId);
+      if (rows.length === 0) return;
+      const shell = yield* projections.getThreadShell(threadId);
+      if (shell === null || shell.deletedAt !== null) return;
+      // From claim to mark without interruption, so a stopping server finishes a post it began.
+      for (const link of rows) {
+        yield* Effect.uninterruptible(postLinkResult(link, shell, runEnded));
+      }
+    },
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("work thread results could not be read", cause),
+    ),
+  );
+
   const isOpenThread = (threadId: WorkThreadLink["threadId"]) =>
     projections.getThreadShell(threadId).pipe(
       Effect.map(
@@ -1270,6 +1464,7 @@ const make = Effect.gen(function* () {
     setStatus,
     addComment,
     findComment,
+    postThreadResults,
     listLinks,
     setLink,
     refresh,

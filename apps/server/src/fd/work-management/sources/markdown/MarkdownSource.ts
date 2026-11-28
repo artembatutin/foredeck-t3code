@@ -999,6 +999,7 @@ export const make: Effect.Effect<
   return {
     kind: "markdown",
     capabilities,
+    postsThreadResults: true,
     identity,
     test,
     prepare,

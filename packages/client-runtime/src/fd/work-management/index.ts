@@ -44,6 +44,11 @@ export {
   normalizeWorkLabels,
   parseWorkLabelFilter,
   workFilterSources,
+  WORK_ITEM_SIGNAL_LABELS,
+  WORK_WAITING_LINES,
+  workItemSignal,
+  workRunStatusLabel,
+  workWaitingLink,
   parseWorkItemRouteRef,
   readWorkListPreferences,
   RUN_STATE_LABELS,
@@ -60,7 +65,9 @@ export {
   workSupport,
   writeWorkListPreferences,
   type WorkEmptyState,
+  type WorkItemSignal,
   type WorkRunState,
   type WorkThreadShell,
   type WorkView,
 } from "./model.ts";
+export { workWaitingPanel, type WorkWaitingPanel } from "./waitingPanel.ts";
