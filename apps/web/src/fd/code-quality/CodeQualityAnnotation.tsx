@@ -240,6 +240,7 @@ export function CodeQualityAnnotation({
   readonly onChanged: () => void;
   readonly onFix?: ((issue: CodeQualityIssue, text: string) => void) | undefined;
 }) {
+  const messages = useMessages();
   return (
     <>
       {group.issues.map((issue) => (
@@ -258,7 +259,7 @@ export function CodeQualityAnnotation({
           className="mx-3 my-1 border-warning/60 border-l-2 pl-2 text-muted-foreground text-xs"
           data-code-quality-coverage={run.state}
         >
-          {coverageLabel(run)}
+          {coverageLabel(run, messages)}
         </p>
       ))}
     </>

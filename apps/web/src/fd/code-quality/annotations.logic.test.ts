@@ -32,7 +32,7 @@ describe("coverageRuns", () => {
       { start: 14, end: 14, state: "uncovered" },
       { start: 20, end: 20, state: "uncovered" },
     ]);
-    expect(runs.map(coverageLabel).slice(0, 2)).toEqual([
+    expect(runs.slice(0, 2).map((run) => coverageLabel(run))).toEqual([
       "Lines 11–12 not covered by tests",
       "Line 13 partly covered: some branches are not tested",
     ]);

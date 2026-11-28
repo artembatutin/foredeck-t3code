@@ -1,3 +1,4 @@
+import { msg } from "gt-react";
 import type { PullRequestComment } from "@t3tools/contracts";
 import type {
   CodeQualityFileAnnotations,
@@ -5,6 +6,7 @@ import type {
   CodeQualityLineCoverage,
 } from "@t3tools/contracts/fd/code-quality";
 
+import { m, type MessageResolver } from "../../i18n/messages";
 /** Consecutive changed lines tests miss in the same way, shown as one mark. */
 export interface CoverageRun {
   readonly start: number;
@@ -34,11 +36,20 @@ export const coverageRuns = (
   return runs;
 };
 
-export const coverageLabel = ({ start, end, state }: CoverageRun): string => {
-  const lines = start === end ? `Line ${start}` : `Lines ${start}–${end}`;
+export const coverageLabel = (
+  { start, end, state }: CoverageRun,
+  resolve: MessageResolver = m,
+): string => {
+  if (start === end) {
+    return state === "uncovered"
+      ? resolve(msg("Line {start} not covered by tests", { start }))
+      : resolve(msg("Line {start} partly covered: some branches are not tested", { start }));
+  }
   return state === "uncovered"
-    ? `${lines} not covered by tests`
-    : `${lines} partly covered: some branches are not tested`;
+    ? resolve(msg("Lines {start}–{end} not covered by tests", { start, end }))
+    : resolve(
+        msg("Lines {start}–{end} partly covered: some branches are not tested", { start, end }),
+      );
 };
 
 /**
