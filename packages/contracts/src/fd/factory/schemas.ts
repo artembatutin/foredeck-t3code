@@ -50,6 +50,25 @@ const FACTORY_DELIVERY_STATUSES = [
   "done",
   "cancelled",
 ] as const;
+/** Why a delivery blocked: the tags of the server's block, one per reason. */
+const FACTORY_BLOCK_REASONS = [
+  "run_ended",
+  "thread_deleted",
+  "effect_failed",
+  "unsettled",
+  "verify_failed",
+  "repeated_failure",
+  "receipt_refused",
+  "unsupported_stage",
+  "review_changes_required",
+  "code_changed",
+  "invalid_submission",
+  "plan_empty",
+  "watch_ended",
+  "allowance_exhausted",
+  "reviewed_refused",
+  "record_mismatch",
+] as const;
 const FACTORY_STAGE_NAMES = [
   "plan",
   "approve_plan",
@@ -743,6 +762,11 @@ export const FactoryDelivery = Schema.Struct({
   plan: ForwardCompatibleOptional(FactoryPlan),
   /** Why the delivery waits on the owner, at a gate or blocked; absent when it does not. */
   needsYou: Schema.optionalKey(Schema.String),
+  /**
+   * Which reason blocked it, beside `needsYou`'s sentence. Absent unless blocked, when the server
+   * recorded none, and from older servers; a newer server's reason reads as unknown.
+   */
+  blockReason: Schema.optionalKey(literalsOr([...FACTORY_BLOCK_REASONS, "unknown"], "unknown")),
   /**
    * Set while the effect the delivery awaits is marked as waiting for a project assistant slot.
    * It never means the owner has anything to do. Absent otherwise and from older servers.

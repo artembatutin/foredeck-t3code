@@ -465,8 +465,10 @@ is not offered, the section says why, such as a lost connection or a session wit
 A delivery needs you when it is **Blocked** or **Waiting for you**. The item's Factory section
 highlights its status and shows the reason, such as verify still failing with no fix round left,
 a review still requiring changes with no review round left, the same failure after a repair, or
-code that changed during review. Fix what it names if needed, then **Resume**, or **Cancel
-delivery**.
+code that changed during review. After the reason it says what to do next, for most reasons what
+**Resume** does, so you can tell whether to resume, to change something first, or to **Cancel
+delivery** and deliver the item again. A deleted thread, for example, cannot be brought back:
+resuming goes on without it where it can, and blocks again where the delivery still needs it.
 
 To see what needs you everywhere at once, open **Factory** from the sidebar or the command palette
 on web and desktop, or on mobile tap **Factory** in the threads header (iOS) or toolbar (Android).

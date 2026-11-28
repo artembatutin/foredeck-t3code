@@ -494,7 +494,14 @@ describe("what a delivery reports beyond its status", () => {
 
   it("reads an older server's delivery, which reports none of it", () => {
     const decoded = decode(older);
-    for (const key of ["allowance", "pullRequest", "proceeding", "source", "queuePriority"]) {
+    for (const key of [
+      "allowance",
+      "pullRequest",
+      "proceeding",
+      "source",
+      "queuePriority",
+      "blockReason",
+    ]) {
       expect(decoded).not.toHaveProperty(key);
     }
   });
@@ -507,7 +514,9 @@ describe("what a delivery reports beyond its status", () => {
       proceeding: true,
       source: { key: "#7", title: "Ship", status: "todo", statusName: null, assignee: "Sam" },
       queuePriority: 1,
+      blockReason: "unsettled",
     });
+    expect(decoded.blockReason).toBe("unsettled");
     expect(decoded.allowance?.counted).toBe("whole_delivery");
     expect(decoded.pullRequest?.outcome).toBe("merged");
     expect(decoded.source?.assignee).toBe("Sam");
@@ -520,7 +529,9 @@ describe("what a delivery reports beyond its status", () => {
       allowance: { ...allowance, counted: "per_task" },
       pullRequest: { number: 7, url: "https://github.com/a/b/pull/7", outcome: "reverted" },
       source: { key: "#7", title: "Ship", status: "triage", statusName: null, assignee: null },
+      blockReason: "quota_spent",
     });
+    expect(decoded.blockReason).toBe("unknown");
     expect(decoded.allowance?.counted).toBe("unknown");
     expect(decoded.pullRequest?.outcome).toBe("unknown");
     expect(decoded.source?.status).toBe("unknown");

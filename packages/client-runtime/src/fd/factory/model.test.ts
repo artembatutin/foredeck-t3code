@@ -14,6 +14,7 @@ import {
   factoryCapacityNote,
   factoryControls,
   factoryNeedsYou,
+  factoryNextAction,
   factoryTimeline,
   type FactoryStatus,
   serverFactorySupport,
@@ -145,6 +146,64 @@ describe("status label and needs-you", () => {
   it("falls back to fixed text per status", () => {
     expect(factoryNeedsYou({ status: "blocked" })).toBe("Factory blocked this delivery.");
     expect(factoryNeedsYou({ status: "waiting" })).toBe("Factory is waiting for your decision.");
+  });
+});
+
+describe("a blocked delivery's next step", () => {
+  const GENERAL = "Fix what it names if needed, then resume or cancel it.";
+  // What the server said, then only what Resume does for that reason in the server's engine.
+  const NEXT_STEPS: Record<NonNullable<FactoryDelivery["blockReason"]>, string | null> = {
+    run_ended:
+      "Open that thread to see why. Resume picks the delivery up from the work it has so far, or cancel it.",
+    thread_deleted:
+      "Resume goes on without it where it can, such as with a fresh reviewer; if it blocks again on this thread, cancel it and deliver the item again.",
+    effect_failed: "If that names no next step, resume to try again, or cancel it.",
+    unsettled:
+      "Resume checks the branch again and, if a new commit can fix it and a turn is left for that, asks for one more; it blocks again if the branch still does not settle. Open the delivery's thread to see why, or cancel it.",
+    verify_failed:
+      "Resume runs verify again on the branch as it is now. Check its last verify receipt for what failed, or cancel it.",
+    repeated_failure:
+      "Resume forgets the repeat and starts again from verify on the branch as it is now, or cancel it.",
+    receipt_refused:
+      "Commit or discard anything uncommitted in the worktree and leave it alone while verify runs. Resume then verifies again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
+    unsupported_stage:
+      "Resume reaches that stage and blocks again. Cancel it; delivering the item again needs a server that runs this stage.",
+    review_changes_required:
+      "Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first, or cancel it.",
+    code_changed:
+      "Commit or discard anything uncommitted in the worktree and leave it alone while it is reviewed. Resume then verifies and reviews again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
+    invalid_submission:
+      "Resume asks for a new one, after verifying the branch again where it must, or cancel it.",
+    plan_empty: "Resume asks the planner for a plan again; cancel it if the item needs no work.",
+    watch_ended:
+      "Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
+    // The server's sentence ends in its own instruction.
+    allowance_exhausted: null,
+    reviewed_refused: "Resume once that is fixed (a new review resumes it for you), or cancel it.",
+    record_mismatch:
+      "Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
+    // A newer server's reason.
+    unknown: GENERAL,
+  };
+  const needsYou = "What the server said.";
+
+  it.each(Object.entries(NEXT_STEPS) as ReadonlyArray<[keyof typeof NEXT_STEPS, string | null]>)(
+    "says what to do about %s",
+    (blockReason, nextStep) => {
+      expect(factoryNextAction({ status: "blocked", needsYou, blockReason })).toMatchObject({
+        forYou: true,
+        detail: nextStep === null ? needsYou : `${needsYou} ${nextStep}`,
+      });
+    },
+  );
+
+  it("keeps the general step for a server that names no reason", () => {
+    expect(factoryNextAction({ status: "blocked", needsYou }).detail).toBe(
+      `${needsYou} ${GENERAL}`,
+    );
+    expect(factoryNextAction({ status: "blocked", blockReason: "unsettled" }).detail).toBe(
+      `Factory blocked this delivery. ${GENERAL}`,
+    );
   });
 });
 

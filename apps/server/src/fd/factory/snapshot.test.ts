@@ -515,6 +515,30 @@ describe("toFactoryDelivery", () => {
       needsYou:
         "The worktree no longer holds the verified, reviewed commit: HEAD is not the verified commit, HEAD is not the reviewed commit and the worktree has uncommitted changes.",
     },
+    {
+      block: { reason: "watch_ended" },
+      needsYou: "The pull request's watch ended, so Factory no longer follows its feedback.",
+    },
+    {
+      block: {
+        reason: "allowance_exhausted",
+        allowance: "fix_commit",
+        used: 1,
+        approved: 1,
+        problems: ["x".repeat(400)],
+      },
+      needsYou:
+        "This delivery used 1 of the 1 fix-commit turn its owner approved. Resuming adds none; more takes a fresh review.",
+    },
+    {
+      block: {
+        reason: "reviewed_refused",
+        detail:
+          "This server no longer ships the pipeline reviewed for this delivery. Review the delivery again.",
+      },
+      needsYou:
+        "This server no longer ships the pipeline reviewed for this delivery. Review the delivery again.",
+    },
   ];
 
   it.each(blockCases)("tells the owner why it blocked: $block.reason", ({ block, needsYou }) => {
@@ -522,6 +546,7 @@ describe("toFactoryDelivery", () => {
       stored({ ...running, threads: { author, reviewer }, status: "blocked", block }),
     );
     expect(snapshot.needsYou).toBe(needsYou);
+    expect(snapshot.blockReason).toBe(block.reason);
     expect(roundTrip(snapshot)).toStrictEqual(snapshot);
   });
 
@@ -541,9 +566,27 @@ describe("toFactoryDelivery", () => {
     expect(snapshot.needsYou?.endsWith("…")).toBe(true);
   });
 
+  it("caps a long failure's problems and keeps the instruction that ends it", () => {
+    const instruction = "Check that its branch has a remote, then Resume.";
+    const snapshot = toFactoryDelivery(
+      stored({
+        ...running,
+        status: "blocked",
+        block: {
+          reason: "effect_failed",
+          effect: { id: 2, type: "open_pr" },
+          detail: `Factory could not open the pull request. Factory published nothing: ${"x".repeat(1000)}. ${instruction}`,
+        },
+      }),
+    );
+    expect(snapshot.needsYou).toHaveLength(280 + 1 + instruction.length);
+    expect(snapshot.needsYou?.endsWith(`… ${instruction}`)).toBe(true);
+  });
+
   it("says a blocked delivery without a recorded block still needs its owner", () => {
     const snapshot = toFactoryDelivery(stored({ ...running, status: "blocked", block: null }));
     expect(snapshot.needsYou).toBe("Factory blocked this delivery.");
+    expect(snapshot).not.toHaveProperty("blockReason");
   });
 
   it("reads a status and stage from a newer server as unknown", () => {

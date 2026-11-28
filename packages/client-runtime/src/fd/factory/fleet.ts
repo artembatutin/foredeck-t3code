@@ -90,6 +90,7 @@ const row = ({ environmentId, delivery }: Listed): FactoryFleetRow => ({
   nextAction: factoryNextAction({
     status: delivery.status,
     needsYou: delivery.needsYou,
+    blockReason: delivery.blockReason,
     child: delivery.parentId !== undefined,
     pullRequest: delivery.pullRequest,
     proceeding: delivery.proceeding,

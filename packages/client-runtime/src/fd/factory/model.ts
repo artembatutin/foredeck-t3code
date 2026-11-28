@@ -132,6 +132,139 @@ const followingUp = (resolve: MFunctionType) =>
     ),
   );
 
+type FactoryBlockReason = NonNullable<FactoryDelivery["blockReason"]>;
+
+/**
+ * A blocked delivery's reason with what to do about that reason. Each sentence says only what
+ * Resume does in the server's engine for it; a reason whose server text ends in its own
+ * instruction gets none, and one this build does not know, or an older server's, the general one.
+ */
+const blockedDetail = (
+  reason: string | undefined,
+  code: FactoryBlockReason | null | undefined,
+  resolve: MFunctionType,
+): string => {
+  if (reason === undefined) {
+    return resolve(
+      msg("Factory blocked this delivery. Fix what it names if needed, then resume or cancel it."),
+    );
+  }
+  switch (code) {
+    case "allowance_exhausted":
+      return reason;
+    case "reviewed_refused":
+      return resolve(
+        msg("{reason} Resume once that is fixed (a new review resumes it for you), or cancel it.", {
+          reason,
+        }),
+      );
+    case "effect_failed":
+      // A refusal ends in its own next step; a failure that only names its error has none.
+      return resolve(
+        msg("{reason} If that names no next step, resume to try again, or cancel it.", { reason }),
+      );
+    case "run_ended":
+      return resolve(
+        msg(
+          "{reason} Open that thread to see why. Resume picks the delivery up from the work it has so far, or cancel it.",
+          { reason },
+        ),
+      );
+    case "thread_deleted":
+      return resolve(
+        msg(
+          "{reason} Resume goes on without it where it can, such as with a fresh reviewer; if it blocks again on this thread, cancel it and deliver the item again.",
+          { reason },
+        ),
+      );
+    case "unsupported_stage":
+      return resolve(
+        msg(
+          "{reason} Resume reaches that stage and blocks again. Cancel it; delivering the item again needs a server that runs this stage.",
+          { reason },
+        ),
+      );
+    case "unsettled":
+      return resolve(
+        msg(
+          "{reason} Resume checks the branch again and, if a new commit can fix it and a turn is left for that, asks for one more; it blocks again if the branch still does not settle. Open the delivery's thread to see why, or cancel it.",
+          { reason },
+        ),
+      );
+    case "verify_failed":
+      return resolve(
+        msg(
+          "{reason} Resume runs verify again on the branch as it is now. Check its last verify receipt for what failed, or cancel it.",
+          { reason },
+        ),
+      );
+    case "repeated_failure":
+      return resolve(
+        msg(
+          "{reason} Resume forgets the repeat and starts again from verify on the branch as it is now, or cancel it.",
+          { reason },
+        ),
+      );
+    case "receipt_refused":
+      return resolve(
+        msg(
+          "{reason} Commit or discard anything uncommitted in the worktree and leave it alone while verify runs. Resume then verifies again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
+          { reason },
+        ),
+      );
+    case "review_changes_required":
+      return resolve(
+        msg(
+          "{reason} Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first, or cancel it.",
+          { reason },
+        ),
+      );
+    case "code_changed":
+      return resolve(
+        msg(
+          "{reason} Commit or discard anything uncommitted in the worktree and leave it alone while it is reviewed. Resume then verifies and reviews again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
+          { reason },
+        ),
+      );
+    case "invalid_submission":
+      return resolve(
+        msg(
+          "{reason} Resume asks for a new one, after verifying the branch again where it must, or cancel it.",
+          { reason },
+        ),
+      );
+    case "plan_empty":
+      return resolve(
+        msg(
+          "{reason} Resume asks the planner for a plan again; cancel it if the item needs no work.",
+          { reason },
+        ),
+      );
+    case "record_mismatch":
+      return resolve(
+        msg(
+          "{reason} Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
+          {
+            reason,
+          },
+        ),
+      );
+    case "watch_ended":
+      return resolve(
+        msg(
+          "{reason} Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
+          { reason },
+        ),
+      );
+    case "unknown":
+    case null:
+    case undefined:
+      return resolve(
+        msg("{reason} Fix what it names if needed, then resume or cancel it.", { reason }),
+      );
+  }
+};
+
 /**
  * What a delivery comes to now, from its status alone, on every surface. An open pull request is
  * never completed: it reads as ready for review only with nothing else under way, and only a merge
@@ -142,6 +275,8 @@ export const factoryNextAction = (
   delivery: {
     readonly status: FactoryStatus;
     readonly needsYou?: string | null | undefined;
+    /** Absent from an older server and from a caller that has only the sentence. */
+    readonly blockReason?: FactoryBlockReason | null | undefined;
     /** A child ends approved, since its parent's pull request carries its work. */
     readonly child?: boolean;
     readonly pullRequest?: { readonly outcome?: string | undefined } | undefined;
@@ -176,15 +311,7 @@ export const factoryNextAction = (
     case "blocked":
       return fromYou(
         resolve(msg("Blocked", { $context: "delivery status" })),
-        reason === undefined
-          ? resolve(
-              msg(
-                "Factory blocked this delivery. Fix what it names if needed, then resume or cancel it.",
-              ),
-            )
-          : resolve(
-              msg("{reason} Fix what it names if needed, then resume or cancel it.", { reason }),
-            ),
+        blockedDetail(reason, delivery.blockReason, resolve),
       );
     case "waiting":
       return fromYou(

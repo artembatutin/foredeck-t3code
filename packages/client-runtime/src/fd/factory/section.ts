@@ -323,6 +323,7 @@ const nextActionOf = (
     {
       status: delivery.status,
       needsYou: delivery.needsYou,
+      blockReason: delivery.blockReason,
       child: delivery.parentId !== undefined,
       pullRequest,
       proceeding: delivery.proceeding,

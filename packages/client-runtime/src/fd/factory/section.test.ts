@@ -557,6 +557,15 @@ describe("the next action", () => {
     expect(nextOf({ status: "blocked", needsYou: "Verify failed." })?.detail).toBe(
       "Verify failed. Fix what it names if needed, then resume or cancel it.",
     );
+    expect(
+      nextOf({
+        status: "blocked",
+        needsYou: "The planner found nothing to plan.",
+        blockReason: "plan_empty",
+      })?.detail,
+    ).toBe(
+      "The planner found nothing to plan. Resume asks the planner for a plan again; cancel it if the item needs no work.",
+    );
   });
 
   it("says how a pull request closed without merging ended it", () => {

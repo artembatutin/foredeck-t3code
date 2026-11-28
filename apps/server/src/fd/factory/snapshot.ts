@@ -111,6 +111,22 @@ const stageRunSummary = (
 
 const NEEDS_YOU_MAX_LENGTH = 280;
 
+const capped = (text: string) =>
+  text.length > NEEDS_YOU_MAX_LENGTH ? `${text.slice(0, NEEDS_YOU_MAX_LENGTH - 1)}…` : text;
+
+/**
+ * A failure's fixed text, which may end in what to do about it: what comes before its last
+ * sentence is capped and that sentence kept whole, so a long list of problems never costs the
+ * owner the instruction.
+ */
+const cappedBeforeLastSentence = (detail: string) => {
+  const end = detail.lastIndexOf(". ");
+  const last = detail.slice(end + 2);
+  return end === -1 || last.length > NEEDS_YOU_MAX_LENGTH
+    ? capped(detail)
+    : `${capped(detail.slice(0, end + 1))} ${last}`;
+};
+
 const ALLOWANCES = {
   fix: "fix round",
   review: "review round",
@@ -233,15 +249,13 @@ const gateReason = (state: FactoryDeliveryState): string => {
  */
 export const needsYou = (state: FactoryDeliveryState): string | undefined => {
   if (state.status !== "blocked" && state.status !== "waiting") return undefined;
-  const reason =
-    state.status === "waiting"
-      ? gateReason(state)
-      : state.block === null
-        ? "Factory blocked this delivery."
-        : blockReason(state, state.block);
-  return reason.length > NEEDS_YOU_MAX_LENGTH
-    ? `${reason.slice(0, NEEDS_YOU_MAX_LENGTH - 1)}…`
-    : reason;
+  if (state.status === "waiting") return gateReason(state);
+  const { block } = state;
+  if (block === null) return "Factory blocked this delivery.";
+  const reason = blockReason(state, block);
+  return block.reason === "effect_failed" || block.reason === "reviewed_refused"
+    ? cappedBeforeLastSentence(reason)
+    : capped(reason);
 };
 
 /** Whether the effect the delivery awaits is marked as waiting for a project assistant slot. */
@@ -324,6 +338,9 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
       .map((run) => stageRunSummary(run, evidence)),
     ...(plan === undefined ? {} : { plan: planSnapshot(plan) }),
     ...(reason === undefined ? {} : { needsYou: reason }),
+    ...(state.status === "blocked" && state.block !== null
+      ? { blockReason: state.block.reason }
+      : {}),
     ...(awaitsCapacity(state) ? { capacityWait: true } : {}),
     allowance: allowanceOf(delivery),
     ...(pullRequest === undefined ? {} : { pullRequest }),
