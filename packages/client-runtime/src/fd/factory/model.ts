@@ -265,6 +265,8 @@ const blockedDetail = (
   }
 };
 
+const APPROVED_TITLE = msg("Approved", { $context: "delivery status" });
+
 /**
  * What a delivery comes to now, from its status alone, on every surface. An open pull request is
  * never completed: it reads as ready for review only with nothing else under way, and only a merge
@@ -321,7 +323,7 @@ export const factoryNextAction = (
     case "approved":
       if (delivery.child === true) {
         return nothingFromYou(
-          resolve(msg("Approved", { $context: "delivery status" })),
+          resolve(APPROVED_TITLE),
           resolve(msg("Its parent's pull request carries this work.")),
         );
       }
@@ -331,7 +333,7 @@ export const factoryNextAction = (
           resolve(msg("Approved, with no pull request")),
           resolve(
             msg(
-              "It was approved before Factory opened pull requests, so nothing opens one on its own. Delivering the item again, on web or desktop, starts a new one on its own branch.",
+              "It was approved before Factory opened pull requests, so nothing opens one on its own. Cancel it, then deliver the item again to start a new one on its own branch.",
             ),
           ),
         );
@@ -339,7 +341,7 @@ export const factoryNextAction = (
       return proceeding === true
         ? nothingFromYou(resolve(msg("Opening the pull request")), nothingNeeded())
         : nothingFromYou(
-            resolve(msg("Approved", { $context: "delivery status" })),
+            resolve(APPROVED_TITLE),
             resolve(msg("This server does not say what comes next.")),
           );
     case "pr_open":
@@ -373,14 +375,10 @@ export const factoryNextAction = (
         outcome === "closed"
           ? resolve(
               msg(
-                "Its pull request closed without merging. Its branch, worktree and commits stay. Delivering the item again, on web or desktop, starts a new one on its own branch.",
+                "Its pull request closed without merging; its branch, worktree and commits stay.",
               ),
             )
-          : resolve(
-              msg(
-                "Its branch, worktree and commits stay. Delivering the item again, on web or desktop, starts a new one on its own branch.",
-              ),
-            ),
+          : resolve(msg("Its branch, worktree and commits stay.")),
       );
     case "unknown":
       return nothingFromYou(
@@ -391,6 +389,40 @@ export const factoryNextAction = (
       );
   }
 };
+
+/** Whether a delivery is over: done or cancelled, the two statuses nothing leaves. */
+export const factoryEnded = (status: FactoryStatus) => status === "done" || status === "cancelled";
+
+/**
+ * Whether a delivery's record (allowances, stage history, evidence, facts and roles) starts open:
+ * only while it needs its owner to read it, blocked, waiting for a decision or ready for review.
+ * Everything else, an ended delivery included, starts folded.
+ */
+export const factoryDetailsOpenByDefault = (delivery: {
+  readonly status: FactoryStatus;
+  readonly readyForReview: boolean;
+}): boolean =>
+  delivery.status === "blocked" || delivery.status === "waiting" || delivery.readyForReview;
+
+const TITLE_RESTATES_STATUS: ReadonlySet<FactoryStatus> = new Set([
+  "stopped",
+  "blocked",
+  "waiting",
+  "done",
+  "cancelled",
+  "unknown",
+]);
+
+/**
+ * Whether the next action's title only says what the status badge beside it already does, so a
+ * surface showing both shows the badge alone. Approved restates it only under its plain title.
+ */
+export const factoryTitleRestatesStatus = (
+  status: FactoryStatus,
+  title: string,
+  resolve: MFunctionType = mFallback,
+): boolean =>
+  TITLE_RESTATES_STATUS.has(status) || (status === "approved" && title === resolve(APPROVED_TITLE));
 
 /** One labelled fact about a delivered item. */
 export interface FactoryItemFact {
@@ -438,7 +470,11 @@ export const factoryItemFacts = (
   resolve: MFunctionType = mFallback,
 ): ReadonlyArray<FactoryItemFact> => {
   const { source, queuePriority, delivery } = input;
-  const stage = delivery?.stage ?? undefined;
+  // An ended delivery is at no stage; the one it ended at is in its stage history.
+  const stage =
+    delivery === null || delivery === undefined || factoryEnded(delivery.status)
+      ? undefined
+      : (delivery.stage ?? undefined);
   return [
     {
       key: "source",
@@ -481,8 +517,6 @@ export interface FactoryControls {
   readonly cancel: boolean;
 }
 
-const isTerminal = (status: FactoryStatus) => status === "done" || status === "cancelled";
-
 const NO_CONTROLS: FactoryControls = { stop: false, resume: false, cancel: false };
 
 /**
@@ -501,7 +535,7 @@ export const factoryControls = (
   return {
     stop: status === "running",
     resume: status === "stopping" || status === "stopped" || status === "blocked",
-    cancel: !isTerminal(status),
+    cancel: !factoryEnded(status),
   };
 };
 
@@ -532,8 +566,8 @@ export const currentDelivery = (
       current = delivery;
       continue;
     }
-    const active = !isTerminal(delivery.status);
-    const currentActive = !isTerminal(current.status);
+    const active = !factoryEnded(delivery.status);
+    const currentActive = !factoryEnded(current.status);
     if (active !== currentActive) {
       if (active) current = delivery;
       continue;

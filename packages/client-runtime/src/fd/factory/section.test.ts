@@ -13,6 +13,7 @@ import {
   cancelConfirmationTarget,
   type FactoryControlPermissions,
   factoryDeliveryView,
+  factoryDetailsFold,
   factoryExecutionView,
 } from "./section.ts";
 
@@ -110,6 +111,14 @@ describe("factoryDeliveryView", () => {
       branch: "fd-7k3qa2-ship",
       rounds: { fix: 2, review: 0 },
       controls: { stop: false, resume: true, cancel: true },
+      ended: false,
+      detailsOpenByDefault: true,
+      nextAction: { titleRestatesStatus: true },
+    });
+    expect(view({ deliveries: [delivery("d1")] })).toMatchObject({
+      ended: false,
+      detailsOpenByDefault: false,
+      nextAction: { titleRestatesStatus: false },
     });
     expect(view({ deliveries: [delivery("d1", { status: "blocked" })] })?.needsYou).toBe(
       "Factory blocked this delivery.",
@@ -132,10 +141,24 @@ describe("factoryDeliveryView", () => {
     const history = view({
       deliveries: [
         delivery("d1", { status: "done", createdAt: "2026-10-21T09:00:00.000Z" }),
-        delivery("d2", { status: "cancelled", createdAt: "2026-10-22T09:00:00.000Z" }),
+        delivery("d2", {
+          status: "cancelled",
+          stage: { name: "review", kind: "agent" },
+          createdAt: "2026-10-22T09:00:00.000Z",
+        }),
       ],
     });
-    expect(history).toMatchObject({ deliveryId: "d2", label: "Cancelled", controls: NONE });
+    expect(history).toMatchObject({
+      deliveryId: "d2",
+      label: "Cancelled",
+      controls: NONE,
+      ended: true,
+      detailsOpenByDefault: false,
+      // It is at no stage any more, on the badge's line and among its facts.
+      stage: undefined,
+      nextAction: { detail: "Its branch, worktree and commits stay." },
+    });
+    expect(history?.facts.find((fact) => fact.key === "delivery")?.value).toBe("Cancelled");
     // An open delivery wins over a newer terminal one.
     expect(
       view({
@@ -407,17 +430,18 @@ describe("the next action", () => {
   const nextOf = (overrides: Partial<FactoryDelivery>) =>
     view({ deliveries: [delivery("d1", overrides)] })?.nextAction;
 
-  it.each<[string, Partial<FactoryDelivery>, string, boolean]>([
-    ["queued", { status: "queued" }, "Waiting to start", false],
-    ["running", { status: "running" }, "Factory is working", false],
-    ["stopping", { status: "stopping" }, "Stopping after this step", false],
-    ["stopped", { status: "stopped" }, "Stopped", true],
-    ["blocked", { status: "blocked" }, "Blocked", true],
-    ["waiting", { status: "waiting" }, "Waiting for your decision", true],
+  it.each<[string, Partial<FactoryDelivery>, string, boolean, boolean]>([
+    ["queued", { status: "queued" }, "Waiting to start", false, false],
+    ["running", { status: "running" }, "Factory is working", false, false],
+    ["stopping", { status: "stopping" }, "Stopping after this step", false, false],
+    ["stopped", { status: "stopped" }, "Stopped", true, true],
+    ["blocked", { status: "blocked" }, "Blocked", true, true],
+    ["waiting", { status: "waiting" }, "Waiting for your decision", true, true],
     [
       "opening its pull request",
       { status: "approved", proceeding: true },
       "Opening the pull request",
+      false,
       false,
     ],
     [
@@ -425,18 +449,21 @@ describe("the next action", () => {
       { status: "approved", proceeding: false },
       "Approved, with no pull request",
       true,
+      false,
     ],
-    ["approved, from a server that cannot say", { status: "approved" }, "Approved", false],
+    ["approved, from a server that cannot say", { status: "approved" }, "Approved", false, true],
     [
       "an approved child, whose parent carries its work",
       { status: "approved", parentId: FactoryDeliveryId.make("parent"), proceeding: false },
       "Approved",
       false,
+      true,
     ],
     [
       "running a round of its pull request's feedback",
       { status: "running", pullRequest: opened, stage: { name: "follow_through", kind: "agent" } },
       "Following up on the pull request",
+      false,
       false,
     ],
     [
@@ -444,17 +471,20 @@ describe("the next action", () => {
       { status: "approved", pullRequest: opened, proceeding: true },
       "Following up on the pull request",
       false,
+      false,
     ],
     [
       "pr_open idle",
       { status: "pr_open", pullRequest: opened, proceeding: false },
       "Ready for your review",
       true,
+      false,
     ],
     [
       "pr_open following up",
       { status: "pr_open", pullRequest: opened, proceeding: true },
       "Following up on the pull request",
+      false,
       false,
     ],
     [
@@ -462,12 +492,19 @@ describe("the next action", () => {
       { status: "pr_open", pullRequest: { ...opened, outcome: "merged" }, proceeding: true },
       "Merged, finishing up",
       false,
+      false,
     ],
-    ["done", { status: "done", pullRequest: { ...opened, outcome: "merged" } }, "Done", false],
-    ["cancelled", { status: "cancelled" }, "Cancelled", false],
-    ["of a status this build cannot read", { status: "unknown" }, "Unknown status", false],
-  ])("reads a delivery %s", (_name, overrides, title, forYou) => {
-    expect(nextOf(overrides)).toMatchObject({ title, forYou });
+    [
+      "done",
+      { status: "done", pullRequest: { ...opened, outcome: "merged" } },
+      "Done",
+      false,
+      true,
+    ],
+    ["cancelled", { status: "cancelled" }, "Cancelled", false, true],
+    ["of a status this build cannot read", { status: "unknown" }, "Unknown status", false, true],
+  ])("reads a delivery %s", (_name, overrides, title, forYou, titleRestatesStatus) => {
+    expect(nextOf(overrides)).toMatchObject({ title, forYou, titleRestatesStatus });
   });
 
   it("never reads an open pull request as completed", () => {
@@ -837,6 +874,33 @@ describe("gated controls", () => {
     });
     expect(at({ name: "unknown", kind: "command" })).toEqual(NONE);
     expect(at({ name: "verify", kind: "unknown" })).toEqual(NONE);
+  });
+});
+
+describe("factoryDetailsFold", () => {
+  const blocked = view({ deliveries: [delivery("d1", { status: "blocked" })] })!;
+  const running = view({ deliveries: [delivery("d1")] })!;
+  const done = view({ deliveries: [delivery("d1", { status: "done" })] })!;
+
+  it("opens for a delivery that needs its owner and stays open while it moves on", () => {
+    expect(factoryDetailsFold(running, null).open).toBe(false);
+    const opened = factoryDetailsFold(blocked, null);
+    expect(opened.open).toBe(true);
+    // Resumed, or a follow-up turn started: what the person is reading does not shut on them.
+    expect(factoryDetailsFold(running, opened)).toBe(opened);
+    expect(factoryDetailsFold(blocked, factoryDetailsFold(running, null)).open).toBe(true);
+    expect(factoryDetailsFold(done, opened).open).toBe(false);
+  });
+
+  it("keeps the person's own open or close until the delivery changes", () => {
+    const closed = { deliveryId: blocked.deliveryId, open: false, byPerson: true };
+    const open = { ...closed, open: true };
+    expect(factoryDetailsFold(blocked, closed)).toBe(closed);
+    expect(factoryDetailsFold(running, open)).toBe(open);
+    expect(factoryDetailsFold(done, open)).toBe(open);
+    // A new delivery of the item starts as its own status has it, whatever the last one was left at.
+    const again = view({ deliveries: [delivery("d2", { status: "blocked" })] })!;
+    expect(factoryDetailsFold(again, closed)).toMatchObject({ open: true, byPerson: false });
   });
 });
 

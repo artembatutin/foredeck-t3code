@@ -13,6 +13,8 @@ import {
   FACTORY_STATUS_LABELS,
   factoryCapacityNote,
   factoryControls,
+  factoryDetailsOpenByDefault,
+  factoryEnded,
   factoryNeedsYou,
   factoryNextAction,
   factoryTimeline,
@@ -239,6 +241,39 @@ describe("factoryControls", () => {
       expect(factoryControls({ status, stage: { name: "review", kind: "unknown" } })).toEqual(none);
     },
   );
+});
+
+describe("a delivery's record", () => {
+  const expected: Record<FactoryStatus, [ended: boolean, open: boolean]> = {
+    queued: [false, false],
+    running: [false, false],
+    waiting: [false, true],
+    blocked: [false, true],
+    stopping: [false, false],
+    stopped: [false, false],
+    approved: [false, false],
+    pr_open: [false, false],
+    done: [true, false],
+    cancelled: [true, false],
+    unknown: [false, false],
+  };
+  it.each(STATUSES)("starts open for %s only while it needs its owner", (status) => {
+    const [ended, open] = expected[status];
+    expect(factoryEnded(status)).toBe(ended);
+    expect(factoryDetailsOpenByDefault({ status, readyForReview: false })).toBe(open);
+  });
+
+  it("starts open for a pull request ready for review, and folded while it is followed up", () => {
+    const next = (proceeding: boolean) => factoryNextAction({ status: "pr_open", proceeding });
+    expect(
+      [true, false].map((proceeding) =>
+        factoryDetailsOpenByDefault({
+          status: "pr_open",
+          readyForReview: next(proceeding).readyForReview,
+        }),
+      ),
+    ).toEqual([false, true]);
+  });
 });
 
 describe("currentDelivery", () => {

@@ -3,6 +3,8 @@ import {
   FACTORY_CANCEL_TEXT,
   type FactoryDeliveryKind,
   type FactoryDeliveryView,
+  factoryDetailsFold,
+  type FactoryDetailsFold,
   factoryExecutionView,
   factoryParentDeliverable,
   type FactoryOutcomeTone,
@@ -60,7 +62,8 @@ interface FactoryItemSectionProps {
 
 /**
  * The Work item screen's Factory section: the item's current delivery, or Deliver where the item
- * has none open. Renders nothing on a server without Factory. Registered with the Work item
+ * has none open. A delivery's record sits in one Details fold, and an ended delivery is one line
+ * above it. Renders nothing on a server without Factory. Registered with the Work item
  * screen by the app's Stack.
  */
 export function FactoryItemSection(props: FactoryItemSectionProps) {
@@ -118,6 +121,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
   const [pending, setPending] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [startFailure, setStartFailure] = useState<FactoryStartFailure | null>(null);
+  const [detailsFold, setDetailsFold] = useState<FactoryDetailsFold | null>(null);
 
   const { deliveries, started } = destination;
   const section = mobileFactoryItemSection(
@@ -141,6 +145,9 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
     messages,
   );
   const view = section?.delivery ?? null;
+  const fold = view === null ? null : factoryDetailsFold(view, detailsFold);
+  // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
+  if (fold !== detailsFold) setDetailsFold(fold);
   const gate = mobilePlanGate({
     environmentId,
     itemRef: item.ref,
@@ -266,6 +273,11 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
               {view.stage !== undefined ? (
                 <Text className="text-xs text-foreground-muted">{view.stage}</Text>
               ) : null}
+              {view.ended ? (
+                <Text className="min-w-0 shrink text-xs text-foreground-muted">
+                  {view.nextAction.detail}
+                </Text>
+              ) : null}
             </>
           )
         }
@@ -280,7 +292,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
           })}
         />
       ) : null}
-      {view !== null ? (
+      {view !== null && !view.ended ? (
         <NextAction
           view={view}
           pending={pending}
@@ -300,7 +312,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
               ? gt(
                   "Factory plans, writes, verifies and reviews the change on its own branch, then opens a pull request for you.",
                 )
-              : gt("The last delivery ended. A new one starts on a new branch.")
+              : undefined
           }
         >
           <ListActionRow
@@ -402,7 +414,13 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
         />
       ) : null}
       {view !== null ? (
-        <DeliveryDetails environmentId={environmentId} view={view} onOpenThread={openThread} />
+        <DeliveryDetails
+          environmentId={environmentId}
+          view={view}
+          open={fold?.open === true}
+          onToggle={(open) => setDetailsFold({ deliveryId: view.deliveryId, open, byPerson: true })}
+          onOpenThread={openThread}
+        />
       ) : null}
     </View>
   );
@@ -474,15 +492,17 @@ function NextAction({
             : "gap-1 rounded-2xl bg-grouped-card px-3.5 py-3"
         }
       >
-        <Text
-          className={
-            forYou
-              ? "text-sm font-t3-medium text-warning-foreground"
-              : "text-sm font-t3-medium text-foreground"
-          }
-        >
-          {nextAction.title}
-        </Text>
+        {nextAction.titleRestatesStatus ? null : (
+          <Text
+            className={
+              forYou
+                ? "text-sm font-t3-medium text-warning-foreground"
+                : "text-sm font-t3-medium text-foreground"
+            }
+          >
+            {nextAction.title}
+          </Text>
+        )}
         <Text className={detailClassName}>{nextAction.detail}</Text>
         {nextAction.evidence !== null ? (
           <>
@@ -585,8 +605,63 @@ function FactLine({ label, value, mono }: { label: string; value: string; mono?:
   );
 }
 
-/** The delivery's record: timeline, evidence, allowances, facts and what each role runs on. */
+/**
+ * The delivery's record behind one fold: timeline, evidence, allowances, facts and what each role
+ * runs on, and for an ended delivery what stood in its next-action card.
+ */
 function DeliveryDetails({
+  environmentId,
+  view,
+  open,
+  onToggle,
+  onOpenThread,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly view: FactoryDeliveryView;
+  readonly open: boolean;
+  readonly onToggle: (open: boolean) => void;
+  readonly onOpenThread: (thread: FactoryThreadTarget) => void;
+}) {
+  const gt = useGT();
+  const header = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      className="min-h-11 flex-row items-center gap-2 px-1 active:opacity-70"
+      onPress={() => onToggle(!open)}
+    >
+      <SymbolView
+        name={open ? "chevron.down" : "chevron.right"}
+        size={14}
+        tintColorClassName="accent-chevron"
+      />
+      <Text className="text-sm font-t3-medium text-foreground-muted">
+        {gt("Details", { $context: "heading of a delivery's folded record" })}
+      </Text>
+    </Pressable>
+  );
+  if (!open) return header;
+  const { pullRequestUrl } = view.nextAction;
+  return (
+    <>
+      {header}
+      {view.ended && view.controlsNote !== undefined ? (
+        <Text className="px-1 text-xs text-foreground-muted">{view.controlsNote}</Text>
+      ) : null}
+      {view.ended && pullRequestUrl !== null ? (
+        <Button
+          fullWidth
+          icon="arrow.up.right"
+          label={gt("Open pull request")}
+          onPress={() => void tryOpenExternalUrl(pullRequestUrl, "pull-request")}
+        />
+      ) : null}
+      <DeliveryRecord environmentId={environmentId} view={view} onOpenThread={onOpenThread} />
+    </>
+  );
+}
+
+function DeliveryRecord({
   environmentId,
   view,
   onOpenThread,

@@ -339,25 +339,27 @@ that host allows; see
 [permission modes](./permission-modes.md#when-a-hosts-policy-refuses-a-mode). A parent also shows
 this for the child it waits on, with a link to that child's item, where you resume it.
 
-Four things are shown separately because they are separate: the item's **Work status** and **Human
-assignee** from its source, the project assistant's **Queue priority**, and the **Factory delivery**
+**Details** holds the delivery's record. It opens when the delivery needs you (blocked,
+waiting for your decision, or ready for your review) and stays open as the delivery moves on, until
+it ends. Once you open or close it yourself it stays as you set it until the item is delivered again. In it, four things are shown separately because they are
+separate: the item's **Work status** and **Human assignee** from its source, the project assistant's **Queue priority**, and the **Factory delivery**
 status. Factory never rewrites the item's fields to match; a To do item with an open pull request is
 normal until the merge. The Factory page and the assistant's lists show them the same way, and say
 **Not available** when a source could not be read in time. A change made in Work or to a queue
 priority shows at once; one made directly in a tracker shows when you return to the Factory page, or
 within a few minutes.
 
-The section counts **verification fixes** and **review follow-ups**, the repair turns a failed verify
+Details counts **verification fixes** and **review follow-ups**, the repair turns a failed verify
 or a blocking review took, and **fix-commit turns**, with what each has left, beside how many verify
 and review attempts ran. One repair after a blocking review shows one review follow-up and two
 review attempts. A delivery you [reviewed and started](#review-and-start) counts what you approved
 for the whole delivery; any other delivery counts since its last resume. The timeline lists each
 step in order (author, verify, review, repair, record, pull request) with its attempt and outcome,
 the verify receipt or review it produced, and the findings a review raised. **Open thread** opens the
-thread a step ran on. On mobile, the item's screen in Work shows the same next action, timeline and
+thread a step ran on. On mobile, the item's screen in Work shows the same next action, Details and
 controls, and **Deliver** is in the item's Factory section and its **Start thread** sheet.
 
-The section also says what each role runs on. **Reviewed** is the value your review holds it to, and
+Details also says what each role runs on. **Reviewed** is the value your review holds it to, and
 **Requested** is what its latest turn actually asked for, or what its launch would ask for before it
 has one. They can differ: a high-risk task or a later round can raise the effort to the high-risk
 effort you reviewed, and a fix-commit turn asks for `medium` for that turn alone. **Read now** marks a
@@ -457,7 +459,9 @@ it once the pull request is merged.
   host. Delivering the item again starts a new delivery on a branch of its own, named like the
   first with `-2`, `-3` and so on added.
 
-A delivery that is done or cancelled does not reopen: deliver the item again instead. Where a control
+A delivery that is done or cancelled does not reopen: deliver the item again instead. It shows as
+its status and one sentence on how it ended, beside **Deliver again**, with its record folded under
+**Details**. Where a control
 is not offered, the section says why, such as a lost connection or a session without the permission.
 
 ## When a delivery needs you

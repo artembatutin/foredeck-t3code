@@ -18,6 +18,8 @@ import {
   factoryCapacityNote,
   type FactoryControls,
   factoryControls,
+  factoryDetailsOpenByDefault,
+  factoryEnded,
   type FactoryItemFact,
   factoryItemFacts,
   factoryLinkableUrl,
@@ -29,6 +31,7 @@ import {
   type FactoryReviewNote,
   factoryReviewNotes,
   factoryTimeline,
+  factoryTitleRestatesStatus,
   type FactoryTimelineEntry,
 } from "./model.ts";
 
@@ -129,6 +132,8 @@ export interface FactoryReviewEvidence {
 
 /** The next action with what it needs on hand, at the top of the delivery. */
 export interface FactoryNextActionView extends FactoryNextAction {
+  /** Whether the title only repeats the status badge, so the section shows the badge alone. */
+  readonly titleRestatesStatus: boolean;
   /** Null without a pull request, or for a URL a link should not open. */
   readonly pullRequestUrl: string | null;
   /** The thread whose changes the owner reviews; null unless it is ready for review. */
@@ -253,13 +258,13 @@ const factoryControlsNote = (input: {
       case "done":
         return resolve(
           msg(
-            "A finished delivery does not reopen. Delivering the item again, on web or desktop, starts a new one on its own branch.",
+            "A finished delivery does not reopen. Delivering the item again starts a new one on its own branch.",
           ),
         );
       case "cancelled":
         return resolve(
           msg(
-            "A cancelled delivery does not reopen. Delivering the item again, on web or desktop, starts a new one on its own branch.",
+            "A cancelled delivery does not reopen. Delivering the item again starts a new one on its own branch.",
           ),
         );
       default:
@@ -289,9 +294,7 @@ const factoryControlsNote = (input: {
     case "queued":
       return resolve(msg("It has not started, so there is nothing to stop yet. Cancel ends it."));
     case "waiting":
-      return resolve(
-        msg("It waits on your decision, so there is nothing to stop or resume. Cancel ends it."),
-      );
+      return resolve(msg("There is nothing to stop or resume. Cancel ends it."));
     case "approved":
       return resolve(
         msg("It is past its last stage, so there is nothing to stop or resume. Cancel ends it."),
@@ -338,6 +341,7 @@ const nextActionOf = (
   );
   return {
     ...next,
+    titleRestatesStatus: factoryTitleRestatesStatus(delivery.status, next.title, resolve),
     pullRequestUrl: factoryLinkableUrl(pullRequest?.url),
     reviewThread:
       next.readyForReview && pullRequest?.threadId !== undefined
@@ -358,6 +362,13 @@ export interface FactoryDeliveryView {
   /** What cancelling it ends; see `FACTORY_CANCEL_TEXT`. */
   readonly family: FactoryDeliveryFamily;
   readonly label: string;
+  /**
+   * Whether it is over, done or cancelled. An ended delivery reads as its badge and one outcome
+   * sentence, `nextAction.detail`; the rest is its record.
+   */
+  readonly ended: boolean;
+  /** Whether its record starts open; see `factoryDetailsOpenByDefault` and `factoryDetailsFold`. */
+  readonly detailsOpenByDefault: boolean;
   /** What it comes to now, for the top of the delivery. */
   readonly nextAction: FactoryNextActionView;
   /** What it waits on someone for, each with where that is decided. */
@@ -365,11 +376,12 @@ export interface FactoryDeliveryView {
   /** The item's status, queue priority, assignee and delivery, each labelled as itself. */
   readonly facts: ReadonlyArray<FactoryItemFact>;
   readonly counters: FactoryCountersView;
-  /** Why no control is offered, or what stands in for one. */
+  /** Why no control is offered, or what stands in for one; part of an ended delivery's record. */
   readonly controlsNote: string | undefined;
   readonly needsYou: string | undefined;
   /** That it waits for a project assistant slot, which asks nothing of its owner. */
   readonly capacityNote: string | undefined;
+  /** The stage it is at; undefined once it ended, when it is at none. */
   readonly stage: string | undefined;
   readonly rounds: FactoryDelivery["rounds"];
   readonly branch: string | undefined;
@@ -464,10 +476,16 @@ export function factoryDeliveryView(
   const timeline = factoryTimeline(current);
   const nextAction = nextActionOf(current, input.environmentId, resolve);
   const { item } = input;
+  const ended = factoryEnded(current.status);
   return {
     deliveryId: current.deliveryId,
     family: factoryDeliveryFamily(current),
     label: FACTORY_STATUS_LABELS[current.status],
+    ended,
+    detailsOpenByDefault: factoryDetailsOpenByDefault({
+      status: current.status,
+      readyForReview: nextAction.readyForReview,
+    }),
     nextAction,
     pendingActions: factoryPendingActions(current.pendingActions, resolve),
     facts: factoryItemFacts(
@@ -495,7 +513,8 @@ export function factoryDeliveryView(
     }),
     needsYou: factoryNeedsYou(current),
     capacityNote: factoryCapacityNote(current),
-    stage: current.stage === undefined ? undefined : FACTORY_STAGE_LABELS[current.stage.name],
+    stage:
+      ended || current.stage === undefined ? undefined : FACTORY_STAGE_LABELS[current.stage.name],
     rounds: current.rounds,
     branch: current.branch,
     controls: {
@@ -617,6 +636,28 @@ export const factoryExecutionView = (
     })),
     note: resolve(note),
   };
+};
+
+/** Whether a delivery's record is open on a surface, and whether the person set it so. */
+export interface FactoryDetailsFold {
+  readonly deliveryId: FactoryDeliveryId;
+  readonly open: boolean;
+  readonly byPerson: boolean;
+}
+
+/**
+ * A delivery's fold as a surface holds it, the same object while nothing changes. The person's own
+ * open or close stands until the delivery is replaced. Left alone it opens when the delivery comes
+ * to need its owner and stays open as it moves on, so it never shuts on a reader, until it ends.
+ */
+export const factoryDetailsFold = (
+  delivery: Pick<FactoryDeliveryView, "deliveryId" | "ended" | "detailsOpenByDefault">,
+  fold: FactoryDetailsFold | null,
+): FactoryDetailsFold => {
+  const held = fold !== null && fold.deliveryId === delivery.deliveryId ? fold : null;
+  if (held?.byPerson === true) return held;
+  const open = !delivery.ended && (delivery.detailsOpenByDefault || held?.open === true);
+  return held?.open === open ? held : { deliveryId: delivery.deliveryId, open, byPerson: false };
 };
 
 /**
