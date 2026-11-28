@@ -120,9 +120,9 @@ blocks the delivery with the prompt's name; fix or remove that file and **Resume
 
 On web and desktop, start one from an item in Work:
 
-- **Deliver** in the Factory section of the item's detail.
-- **Deliver** in the **Start a thread** dialog, beside **Start thread**.
+- **Start** on the item, then **Deliver** under **Or hand it to Factory**, below the thread path.
 - **Deliver work item** in the command palette, for the item open in Work.
+- **Deliver again** in the item's Factory section, once its last delivery is done or cancelled.
 
 Deliver is offered only on a live connection allowed to run agents, and only while the item has
 no delivery that is not done or cancelled. Starting fails when the project has no verify command,
@@ -141,8 +141,9 @@ tasks, you approve the plan (unless the project's pipeline approves plans automa
 Factory delivers each task in turn, all on one branch and one
 pull request.
 
-On web and desktop, use **Deliver as parent** beside **Deliver** in the item's Factory section or
-the **Start a thread** dialog, or **Deliver work item as parent** in the command palette. It is
+On web and desktop, use **Deliver as parent** below **Deliver** in the item's **Start** dialog, or
+**Deliver work item as parent** in the command palette. On mobile it is in the item's **Start**
+sheet. It is
 offered where Deliver is, when the environment can plan. Only an item from a Markdown source can
 be a parent, because its tasks become task files in that source. An item from any other source,
 such as a GitHub, Jira or Sentry issue, is refused as a parent and nothing starts; deliver it as a single
@@ -191,7 +192,7 @@ Factory replaces Looper's goal delivery with a parent Work item:
 2. Create a parent item in that source and put the Looper goal text in its description, including
    its requirements, constraints and acceptance criteria. Set the project's Factory verify
    command, and its setup command if the authors need one.
-3. Open the item on web or desktop and choose **Deliver as parent**. Factory starts a planner
+3. Open the item, choose **Start**, then **Deliver as parent**. Factory starts a planner
    on the parent's new branch and worktree.
 4. Review the proposed tasks, edit or replan as needed, then **Approve plan**. Factory creates
    the child items and delivers them in order on one branch, then verifies and reviews the whole
@@ -357,7 +358,8 @@ for the whole delivery; any other delivery counts since its last resume. The tim
 step in order (author, verify, review, repair, record, pull request) with its attempt and outcome,
 the verify receipt or review it produced, and the findings a review raised. **Open thread** opens the
 thread a step ran on. On mobile, the item's screen in Work shows the same next action, Details and
-controls, and **Deliver** is in the item's Factory section and its **Start thread** sheet.
+controls, **Deliver** is in the item's **Start** sheet, and **Deliver again** is in its Factory
+section once a delivery ended.
 
 Details also says what each role runs on. **Reviewed** is the value your review holds it to, and
 **Requested** is what its latest turn actually asked for, or what its launch would ask for before it

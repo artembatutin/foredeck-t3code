@@ -1,12 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   FACTORY_CANCEL_TEXT,
-  type FactoryDeliveryKind,
   type FactoryDeliveryView,
   factoryDetailsFold,
   type FactoryDetailsFold,
   factoryExecutionView,
-  factoryParentDeliverable,
   type FactoryOutcomeTone,
   type FactoryReviewLine,
   type FactoryThreadTarget,
@@ -20,7 +18,6 @@ import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 
-import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -61,10 +58,10 @@ interface FactoryItemSectionProps {
 }
 
 /**
- * The Work item screen's Factory section: the item's current delivery, or Deliver where the item
- * has none open. A delivery's record sits in one Details fold, and an ended delivery is one line
- * above it. Renders nothing on a server without Factory. Registered with the Work item
- * screen by the app's Stack.
+ * The Work item screen's Factory section: the item's current delivery. Its record sits in one
+ * Details fold, and an ended delivery is one line above it with Deliver again, the section's one
+ * start. Renders nothing on a server without Factory and for an item never delivered, whose first
+ * delivery starts from Work's start sheet. Registered with the Work item screen by the app's Stack.
  */
 export function FactoryItemSection(props: FactoryItemSectionProps) {
   // A pending action or error belongs to one destination and item.
@@ -77,7 +74,7 @@ export function FactoryItemSection(props: FactoryItemSectionProps) {
   return <ItemSection key={key} {...props} />;
 }
 
-type Action = "stop" | "resume" | "cancel" | FactoryDeliveryKind;
+type Action = "stop" | "resume" | "cancel" | "start";
 
 const OUTCOME_CLASSES: Record<FactoryOutcomeTone, string> = {
   success: "text-sm font-t3-medium text-adaptive-emerald-600-400",
@@ -182,24 +179,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
         </View>
       );
     }
-    return deliveries === null ? (
-      // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name
-      <View className="gap-2" accessibilityLabel="Factory">
-        <SectionTitle>
-          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name */}
-          Factory
-        </SectionTitle>
-        <View className="flex-row items-center gap-3 px-1 py-2">
-          <AppActivityIndicator
-            colorClassName="accent-icon"
-            accessibilityLabel={gt("Loading Factory deliveries")}
-          />
-          <Text className="text-sm text-foreground-muted">
-            <T>Loading deliveries…</T>
-          </Text>
-        </View>
-      </View>
-    ) : null;
+    return null;
   }
 
   /** Runs one command; the view changes only when the change stream refetches the deliveries. */
@@ -215,11 +195,11 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
   };
   const control = (deliveryId: FactoryDeliveryId) => ({ environmentId, input: { deliveryId } });
 
-  const deliver = async (kind: FactoryDeliveryKind) => {
-    setPending(kind);
+  const deliverAgain = async () => {
+    setPending("start");
     setError(null);
     setStartFailure(null);
-    const failure = await start(target, kind);
+    const failure = await start(target);
     setPending(null);
     setStartFailure(failure);
   };
@@ -251,9 +231,6 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       params: { environmentId: thread.environmentId, threadId: thread.threadId },
     });
 
-  const parentOffered =
-    section.deliver &&
-    factoryParentDeliverable({ ...destination, environmentId, itemRef: item.ref });
   return (
     // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name
     <View className="gap-3" accessibilityLabel="Factory">
@@ -305,40 +282,16 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
           }}
         />
       ) : null}
-      {section.deliver ? (
-        <ListSection
-          footer={
-            view === null
-              ? gt(
-                  "Factory plans, writes, verifies and reviews the change on its own branch, then opens a pull request for you.",
-                )
-              : undefined
-          }
-        >
+      {section.deliverAgain ? (
+        <ListSection>
           <ListActionRow
             icon="hammer"
-            label={
-              view === null
-                ? gt("Deliver", { $context: "verb, start a Factory delivery of this item" })
-                : gt("Deliver again")
-            }
+            label={gt("Deliver again")}
             description={gt("Factory delivers this item on its own.")}
-            loading={pending === "single"}
+            loading={pending === "start"}
             disabled={pending !== null}
-            onPress={() => void deliver("single")}
+            onPress={() => void deliverAgain()}
           />
-          {parentOffered ? (
-            <View className="border-t border-border-subtle">
-              <ListActionRow
-                icon="flowchart"
-                label={gt("Deliver as parent")}
-                description={gt("Factory plans child items first.")}
-                loading={pending === "parent"}
-                disabled={pending !== null}
-                onPress={() => void deliver("parent")}
-              />
-            </View>
-          ) : null}
         </ListSection>
       ) : null}
       {startFailure !== null ? (

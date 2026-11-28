@@ -48,9 +48,10 @@ export const mobileFactorySection = (
   factoryDeliveryView({ ...input, connected: input.connectionState === "connected" }, resolve);
 
 /**
- * What the section shows for the item, or null: its current delivery, and whether Deliver is
- * offered, by the rule every Deliver entry point shares. Deliver and the controls need a live
- * connection; a start this session made counts as the item's delivery until the list holds it.
+ * What the section shows for the item, or null: its current delivery, and whether Deliver again
+ * is offered once it ended, by the rule every Deliver entry point shares. Deliver again and the
+ * controls need a live connection; a start this session made counts as the item's delivery until
+ * the list holds it.
  */
 export const mobileFactoryItemSection = (
   input: MobileFactoryDestination & {

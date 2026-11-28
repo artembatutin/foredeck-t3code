@@ -66,14 +66,10 @@ const OPEN_STATUSES = [
   "unknown",
 ] as const;
 
-describe("Deliver", () => {
-  it("is offered for an item without deliveries where Factory is served and start is permitted", () => {
-    expect(section()).toEqual({ deliver: true, delivery: null });
-    // Another item's open delivery does not reserve this one.
-    expect(section({ deliveries: [delivery("d1", { itemRef: otherRef })] })).toEqual({
-      deliver: true,
-      delivery: null,
-    });
+describe("Deliver again", () => {
+  it("shows nothing for an item never delivered: its first delivery starts from Work", () => {
+    expect(section()).toBeNull();
+    expect(section({ deliveries: [delivery("d1", { itemRef: otherRef })] })).toBeNull();
   });
 
   it("shows nothing on a server without Factory, whatever the item has", () => {
@@ -88,13 +84,12 @@ describe("Deliver", () => {
   });
 
   it("is not offered to a session that may not start deliveries", () => {
-    expect(section({ permitted: { ...ALLOWED, start: false } })).toBeNull();
-    // The item's last delivery still shows, without Deliver.
+    // The item's last delivery still shows, without Deliver again.
     const done = section({
       permitted: { ...ALLOWED, start: false },
       deliveries: [delivery("d1", { status: "done" })],
     });
-    expect(done?.deliver).toBe(false);
+    expect(done?.deliverAgain).toBe(false);
     expect(done?.delivery?.label).toBe("Done");
   });
 
@@ -105,7 +100,7 @@ describe("Deliver", () => {
         delivery("d1", { status: "cancelled", createdAt: "2026-10-21T10:00:00.000Z" }),
       ],
     });
-    expect(view?.deliver).toBe(false);
+    expect(view?.deliverAgain).toBe(false);
     expect(view?.delivery?.deliveryId).toBe("d2");
   });
 
@@ -116,23 +111,23 @@ describe("Deliver", () => {
         delivery("d1", { status: "done", createdAt: "2026-10-21T09:00:00.000Z" }),
       ],
     });
-    expect(view?.deliver).toBe(true);
+    expect(view?.deliverAgain).toBe(true);
     expect(view?.delivery).toMatchObject({ deliveryId: "d2", label: "Cancelled" });
   });
 
   it("counts a delivery the start returned until the list holds it", () => {
     const started = [{ environmentId, delivery: delivery("d3", { status: "queued" }) }];
     expect(section({ started })).toMatchObject({
-      deliver: false,
+      deliverAgain: false,
       delivery: { deliveryId: "d3", label: "Queued" },
     });
     // The list's copy wins once it arrives.
     expect(
       section({ started, deliveries: [delivery("d3", { status: "cancelled" })] }),
-    ).toMatchObject({ deliver: true, delivery: { deliveryId: "d3", label: "Cancelled" } });
+    ).toMatchObject({ deliverAgain: true, delivery: { deliveryId: "d3", label: "Cancelled" } });
   });
 
-  it("follows the shared Deliver rule for the same inputs", () => {
+  it("follows the shared Deliver rule wherever the item has a delivery", () => {
     const histories = [
       null,
       [],
@@ -148,16 +143,18 @@ describe("Deliver", () => {
             for (const started of starts) {
               const permitted = { ...ALLOWED, start };
               const inputs = { supported, connected, deliveries, started, permitted };
-              expect(section(inputs)?.deliver ?? false).toBe(
-                factoryDeliverable({
-                  environmentId,
-                  itemRef,
-                  supported,
-                  connected,
-                  startPermitted: start,
-                  deliveries,
-                  started,
-                }),
+              const view = section(inputs);
+              expect(view?.deliverAgain ?? false).toBe(
+                view !== null &&
+                  factoryDeliverable({
+                    environmentId,
+                    itemRef,
+                    supported,
+                    connected,
+                    startPermitted: start,
+                    deliveries,
+                    started,
+                  }),
               );
             }
           }
@@ -217,7 +214,7 @@ describe("the current delivery", () => {
     expect(
       section({ deliveries: [delivery("d1", { status: "blocked" })] })?.delivery?.needsYou,
     ).toBe("Factory blocked this delivery.");
-    expect(section()?.delivery).toBeNull();
+    expect(section()).toBeNull();
     expect(section({ deliveries: [delivery("d1")] })?.delivery?.needsYou).toBeUndefined();
   });
 
@@ -430,17 +427,16 @@ describe("controls", () => {
     });
     // Connected, then in a reconnect's backoff with the deliveries read before.
     expect(section({ deliveries, connected: false })).toMatchObject({
-      deliver: false,
+      deliverAgain: false,
       delivery: {
         label: "Blocked",
         needsYou: "Review found a high finding.",
         controls: { stop: false, resume: false, cancel: false },
       },
     });
-    // Deliver waits for the connection too.
-    expect(section({ connected: false })).toBeNull();
+    // Deliver again waits for the connection too.
     expect(
-      section({ connected: false, deliveries: [delivery("d1", { status: "done" })] })?.deliver,
+      section({ connected: false, deliveries: [delivery("d1", { status: "done" })] })?.deliverAgain,
     ).toBe(false);
   });
 });

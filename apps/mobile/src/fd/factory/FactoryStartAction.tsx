@@ -1,4 +1,5 @@
 import {
+  FACTORY_START_TEXT,
   factoryDeliverable,
   type FactoryDeliveryKind,
   factoryParentDeliverable,
@@ -6,7 +7,7 @@ import {
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -26,9 +27,10 @@ export interface FactoryStartActionProps {
 }
 
 /**
- * Deliver in the Work start sheet, offered by the shared Deliver rule, and Deliver as parent
- * where the destination plans. Renders nothing where the item cannot be delivered. The app's
- * Stack passes it to the Work item screen, so Work never imports Factory.
+ * Factory's path in the Work start sheet, below the thread path: what handing the item over does,
+ * Deliver by the shared Deliver rule, and Deliver as parent where the destination plans. Renders
+ * nothing where the item cannot be delivered. The app's Stack passes it to the Work item screen,
+ * so Work never imports Factory.
  */
 export function FactoryStartAction({
   environmentId,
@@ -39,6 +41,7 @@ export function FactoryStartAction({
 }: FactoryStartActionProps) {
   const navigation = useNavigation();
   const gt = useGT();
+  const messages = useMessages();
   const target = { environmentId, projectId, itemRef: item.ref };
   const { destination } = useFactoryDeliverState(target);
   const start = useFactoryStart();
@@ -63,10 +66,8 @@ export function FactoryStartAction({
   return (
     <View className="gap-3">
       <ListSection
-        title={gt("Or hand it to Factory")}
-        footer={gt(
-          "Factory writes, verifies and reviews the change on its own branch, then opens a pull request.",
-        )}
+        title={messages(FACTORY_START_TEXT.title)}
+        footer={messages(FACTORY_START_TEXT.body)}
       >
         <ListActionRow
           icon="hammer"
@@ -80,7 +81,7 @@ export function FactoryStartAction({
             <ListActionRow
               icon="flowchart"
               label={gt("Deliver as parent")}
-              description={gt("Factory plans child items first.")}
+              description={messages(FACTORY_START_TEXT.parent)}
               loading={pending === "parent"}
               disabled={busy}
               onPress={() => void deliver("parent")}

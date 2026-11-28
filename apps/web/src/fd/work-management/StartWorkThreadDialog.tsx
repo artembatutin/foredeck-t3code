@@ -2,6 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { usesSharedCheckouts } from "@t3tools/client-runtime/fd/multirepo";
 import {
   defaultWorkWorkspace,
+  WORK_START_THREAD_TEXT,
   workBranchPreview,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -57,9 +58,10 @@ export interface StartWorkThreadTarget {
 }
 
 /**
- * An action another feature adds to the dialog's footer. The route passes it in, so Work never
- * imports the feature. `run` runs it under the dialog's pending state: null closes the dialog,
- * a text keeps it open showing that text.
+ * Another way to start the item, which a feature adds to the dialog's body below the thread path,
+ * with its own heading and explanation. The route passes it in, so Work never imports the feature.
+ * `run` runs it under the dialog's pending state: null closes the dialog, a text keeps it open
+ * showing that text.
  */
 export type StartWorkThreadAction = ComponentType<{
   readonly environmentId: EnvironmentId;
@@ -171,14 +173,20 @@ export function StartWorkThreadDialog({
       <DialogPopup className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            <T>
-              Start a thread from <Var>{target?.item.key}</Var>
+            <T context="title of the dialog that starts work on an item">
+              Start <Var>{target?.item.key}</Var>
             </T>
           </DialogTitle>
           <DialogDescription>{target?.item.title}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-4">
+            <div className="space-y-1">
+              <h3 className="font-medium text-sm">{messages(WORK_START_THREAD_TEXT.title)}</h3>
+              <p className="text-muted-foreground text-xs">
+                {messages(WORK_START_THREAD_TEXT.body)}
+              </p>
+            </div>
             <div className="space-y-1.5">
               <ToggleGroup
                 aria-label={gt("Thread mode")}
@@ -239,6 +247,44 @@ export function StartWorkThreadDialog({
                 <T>This connection cannot start threads on this environment right now.</T>
               </p>
             ) : null}
+            <div className="flex justify-end gap-2">
+              {target?.openThreadId ? (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={pending || !permitted}
+                    onClick={() => void submit(true)}
+                  >
+                    <T>Start another</T>
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => openThread(target.openThreadId!)}
+                  >
+                    <T context="continue the open thread">Continue</T>
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={pending || !permitted}
+                  onClick={() => void submit(false)}
+                >
+                  {pending ? gt("Starting...") : gt("Start thread")}
+                </Button>
+              )}
+            </div>
+            {Action && target !== null ? (
+              <Action
+                environmentId={target.environmentId}
+                projectId={target.projectId}
+                item={target.item}
+                disabled={pending}
+                run={runAction}
+              />
+            ) : null}
             {error ? <p className="text-destructive text-xs">{error}</p> : null}
           </div>
         </DialogPanel>
@@ -251,34 +297,6 @@ export function StartWorkThreadDialog({
           >
             <T>Cancel</T>
           </Button>
-          {Action && target !== null ? (
-            <Action
-              environmentId={target.environmentId}
-              projectId={target.projectId}
-              item={target.item}
-              disabled={pending}
-              run={runAction}
-            />
-          ) : null}
-          {target?.openThreadId ? (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pending || !permitted}
-                onClick={() => void submit(true)}
-              >
-                <T>Start another</T>
-              </Button>
-              <Button size="sm" disabled={pending} onClick={() => openThread(target.openThreadId!)}>
-                <T context="continue the open thread">Continue</T>
-              </Button>
-            </>
-          ) : (
-            <Button size="sm" disabled={pending || !permitted} onClick={() => void submit(false)}>
-              {pending ? gt("Starting...") : gt("Start thread")}
-            </Button>
-          )}
         </DialogFooter>
       </DialogPopup>
     </Dialog>

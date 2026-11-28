@@ -139,6 +139,7 @@ export {
   type FactorySettingsField,
 } from "./settingsDraft.ts";
 export {
+  FACTORY_START_TEXT,
   factoryDeliverable,
   factoryErrorText,
   factoryNotConfigured,

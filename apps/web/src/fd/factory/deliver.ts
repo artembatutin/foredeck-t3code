@@ -1,5 +1,6 @@
 /** The Deliver rules every client shares; kept as this feature's local name for them. */
 export {
+  FACTORY_START_TEXT,
   factoryDeliverable,
   factoryErrorText,
   factoryParentDeliverable,

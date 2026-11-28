@@ -25,10 +25,10 @@ export function factoryItemSection(
   resolve: MessageResolver = m,
 ): FactoryItemSectionView | null {
   const section = sharedItemSection(input, resolve);
-  if (section === null || section.delivery === null) return section;
+  if (section === null) return null;
   const { delivery } = section;
   return {
-    deliver: section.deliver,
+    deliverAgain: section.deliverAgain,
     delivery: {
       ...delivery,
       nextAction: {
@@ -69,6 +69,6 @@ export const cancelConfirmationTarget = (
   view: FactoryItemSectionView | null,
   openedFor: FactoryCancelConfirmation | null,
 ): FactoryDeliveryId | null =>
-  openedFor === null || view?.delivery?.family !== openedFor.family
+  openedFor === null || view?.delivery.family !== openedFor.family
     ? null
     : deliveryCancelTarget(view.delivery, openedFor.deliveryId);

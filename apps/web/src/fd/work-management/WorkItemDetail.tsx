@@ -26,6 +26,7 @@ import {
   type WorkWriteOutcome,
   workWriteOutcome,
   workSentryFactsText,
+  workStartEntry,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -40,7 +41,14 @@ import {
   type WorkTransition,
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
-import { ExternalLinkIcon, LinkIcon, MessageSquarePlusIcon, PlayIcon, XIcon } from "lucide-react";
+import {
+  ExternalLinkIcon,
+  LinkIcon,
+  MessageSquareIcon,
+  MessageSquarePlusIcon,
+  PlayIcon,
+  XIcon,
+} from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { type ComponentType, useState } from "react";
 
@@ -208,6 +216,8 @@ function LoadedWorkItem({
     const state = runStateOf(shellById.get(link.threadId));
     return state === "working" || state === "needs-input" || state === "idle";
   });
+  const entry = workStartEntry({ canStart, openThreadId: openLink?.threadId ?? null });
+  const continueThreadId = entry.continueThreadId;
   const writable = canWrite && item.invalid === null;
   const can = (field: WorkItemDetailValue["capabilities"]["fields"][number]) =>
     writable && item.capabilities.fields.includes(field);
@@ -575,22 +585,22 @@ function LoadedWorkItem({
         ) : null}
 
         <div className="flex flex-wrap gap-2">
+          {continueThreadId !== null ? (
+            <Button size="sm" onClick={() => openThread(continueThreadId)}>
+              <MessageSquareIcon />
+              <T context="continue the open thread">Continue</T>
+            </Button>
+          ) : null}
           <Button
             size="sm"
-            disabled={!canStart && !openLink}
+            variant={entry.primary === "continue" ? "outline" : "default"}
+            disabled={!entry.start}
             onClick={() =>
-              setStartTarget({
-                environmentId,
-                projectId,
-                item,
-                openThreadId: openLink?.threadId ?? null,
-              })
+              setStartTarget({ environmentId, projectId, item, openThreadId: continueThreadId })
             }
           >
             <PlayIcon />
-            {openLink
-              ? gt("Continue", { $context: "continue the open thread" })
-              : gt("Start thread")}
+            {gt("Start", { $context: "button that opens the dialog to start work on an item" })}
           </Button>
           <Button size="sm" variant="outline" onClick={() => void addToPrompt()}>
             <MessageSquarePlusIcon />

@@ -4,6 +4,16 @@ import type { FactoryDelivery, FactoryDeliveryStartInput } from "@t3tools/contra
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
+import { msg } from "gt-i18n";
+
+/** How Work's start dialog and sheet explain handing an item to Factory, the same on each client. */
+export const FACTORY_START_TEXT = {
+  title: msg("Or hand it to Factory"),
+  body: msg(
+    "Factory writes, verifies and reviews the change on its own branch, then opens a pull request.",
+  ),
+  parent: msg("Factory plans child items first."),
+};
 
 /** Shown when a start is refused because the project has no verify command. */
 export const FACTORY_NOT_CONFIGURED_TEXT =

@@ -23,14 +23,16 @@ export interface FactoryItemPermissions extends FactoryControlPermissions {
 }
 
 export interface FactoryItemSectionView {
-  readonly deliver: boolean;
-  readonly delivery: FactoryDeliveryView | null;
+  /** Whether the section offers its one start, Deliver again, beside the delivery that ended. */
+  readonly deliverAgain: boolean;
+  readonly delivery: FactoryDeliveryView;
 }
 
 /**
  * What a Work item's Factory section shows, or null when it shows nothing: on a server without
- * Factory, before the project's deliveries load, and for an item with no delivery the session
- * cannot start. Deliver follows `factoryDeliverable`, the rule every Deliver entry point shares.
+ * Factory, before the project's deliveries load, and for an item never delivered, whose first
+ * delivery starts from Work's start dialog or sheet. Deliver again is offered once the item's
+ * delivery ended, by `factoryDeliverable`, the rule every Deliver entry point shares.
  */
 export function factoryItemSection(
   input: {
@@ -50,9 +52,12 @@ export function factoryItemSection(
 ): FactoryItemSectionView | null {
   const deliveries = deliveriesWithStarted(input);
   if (!input.supported || deliveries === null) return null;
-  const deliver = factoryDeliverable({ ...input, startPermitted: input.permitted.start });
   const delivery = factoryDeliveryView({ ...input, deliveries }, resolve);
-  return delivery === null && !deliver ? null : { deliver, delivery };
+  if (delivery === null) return null;
+  return {
+    deliverAgain: factoryDeliverable({ ...input, startPermitted: input.permitted.start }),
+    delivery,
+  };
 }
 
 /**

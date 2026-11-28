@@ -10,6 +10,7 @@ import {
   workItemSignal,
   workRunStatusLabel,
   workSentryFactsText,
+  workStartEntry,
   workStatusInput,
   workStatusUndo,
   workUndoMessage,
@@ -264,6 +265,8 @@ function LoadedItem({
       const state = runStateOf(shellById.get(link.threadId));
       return state === "working" || state === "needs-input" || state === "idle";
     });
+  const entry = workStartEntry({ canStart, openThreadId: openLink?.threadId ?? null });
+  const { continueThreadId } = entry;
 
   /** Shows a write's outcome; a stale write reloads the item so the owner sees why. */
   const report = <A,>(outcome: WorkWriteOutcome<A>): WorkWriteOutcome<A> => {
@@ -417,15 +420,6 @@ function LoadedItem({
   const url = item.url;
 
   const menuItems: ReadonlyArray<AppBarMenuItem> = [
-    ...(canStart && openLink
-      ? [
-          {
-            id: "start",
-            title: gt("Start another thread"),
-            onPress: () => navigation.navigate("WorkStart", params),
-          },
-        ]
-      : []),
     {
       id: "attach",
       title: gt("Attach to a new thread draft"),
@@ -572,20 +566,23 @@ function LoadedItem({
             </View>
           ) : null}
 
-          {openLink ? (
+          {continueThreadId !== null ? (
             <Button
               fullWidth
               tone="primary"
               icon="text.bubble"
               label={gt("Continue thread")}
-              onPress={() => openThread(environmentId, openLink.threadId)}
+              onPress={() => openThread(environmentId, continueThreadId)}
             />
-          ) : canStart ? (
+          ) : null}
+          {entry.start ? (
             <Button
               fullWidth
-              tone="primary"
+              tone={entry.primary === "start" ? "primary" : "secondary"}
               icon="play"
-              label={gt("Start thread")}
+              label={gt("Start", {
+                $context: "button that opens the sheet to start work on an item",
+              })}
               onPress={() => navigation.navigate("WorkStart", params)}
             />
           ) : null}

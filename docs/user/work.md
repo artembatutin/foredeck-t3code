@@ -14,14 +14,21 @@ Choose **Work** in the sidebar, **Open work** in the command palette, or press
 that are in progress or have an open linked thread, **Done** finished or
 cancelled items, and **All** everything. A row is marked when its item waits on
 you: a linked thread needs your input, its last run finished, failed or stopped,
-or the item is in progress with no open thread. Select an item to read, edit, comment, change its status, start a
-thread or link one. **Add to prompt** opens a new thread in the item's project
+or the item is in progress with no open thread. Select an item to read, edit, comment, change its status, start
+work on it or link a thread. **Add to prompt** opens a new thread in the item's project
 with a reference to the item in the composer. If an item changes while you edit
 its title or description, Work keeps your edit and shows the current version so
-you can reapply your edit or discard it. **Deliver** hands the item to
-[Factory](./factory.md), which takes it through authoring, verification and
-review to one pull request. **Deliver as parent** has Factory plan a Markdown
-task into child tasks first; see [Deliver a parent](./factory.md#deliver-a-parent).
+you can reapply your edit or discard it.
+
+**Start** is the one place work on an item begins, and it offers two paths. Start a
+thread and an agent works on the item where you can follow and steer it; choose what
+the thread does, where it works and any extra instructions. Or **Deliver** hands the
+item to [Factory](./factory.md), which writes, verifies and reviews the change on
+its own branch, then opens a pull request. **Deliver as parent** has Factory plan a
+Markdown task into child tasks first; see
+[Deliver a parent](./factory.md#deliver-a-parent). While a thread on the item is
+open, **Continue** returns to it, and a second attempt or a delivery still starts
+from **Start**.
 
 Filter by labels to show items carrying every selected label; each applied label can be removed
 on its own. **Assigned to me**
@@ -34,9 +41,9 @@ there or in the command palette.
 
 On mobile, open **Work** from the **Foredeck** menu in the threads header (iOS) or
 toolbar (Android). The view and **Assigned to me** choices are remembered on the device. An item's **Details** rows change its status,
-priority, assignee, labels and relationships; **Start thread** asks how and where
-the thread works and takes extra instructions, and offers **Deliver** where the
-server has Factory. Other actions are in the item's menu. Threads show their linked
+priority, assignee, labels and relationships; **Start** offers the same two paths,
+a thread or, where the server has Factory, a delivery, and stays beside **Continue
+thread** while a thread on the item is open. Other actions are in the item's menu. Threads show their linked
 items above the conversation, where **Link Work item** adds one, and **Settings →
 Projects & threads → Overview** manages a project's Work sources.
 

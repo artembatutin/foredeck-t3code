@@ -33,7 +33,7 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import { useProjects, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { factoryErrorText, factoryParentDeliverable } from "./deliver";
+import { factoryErrorText } from "./deliver";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { useFactoryDeliverState, useFactoryStart, useReportOpenWorkItem } from "./hooks";
 import {
@@ -53,10 +53,10 @@ interface FactoryItemSectionProps {
 }
 
 /**
- * The Work item detail's Factory section: Deliver, and the item's current delivery with its next
- * action, controls and plan gate, read from current state. Its record (allowances, stage history,
- * evidence, facts and roles) sits in one Details fold, and an ended delivery is one line above it.
- * Renders nothing on a server without Factory; while mounted it reports its item to the palette.
+ * The Work item detail's Factory section: the item's current delivery, its record in one Details
+ * fold, and Deliver again once it ended. Renders nothing on a server without Factory and for an
+ * item never delivered (Work's start dialog starts the first); it stays mounted then, reporting
+ * its item to the palette's Deliver commands.
  */
 export function FactoryItemSection(props: FactoryItemSectionProps) {
   // A pending action, error or start belongs to one destination and item.
@@ -155,17 +155,11 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       return result._tag === "Failure" ? factoryErrorText(result.cause) : null;
     };
   const delivery = view.delivery;
-  const fold = delivery === null ? null : factoryDetailsFold(delivery, detailsFold);
+  const fold = factoryDetailsFold(delivery, detailsFold);
   // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
   if (fold !== detailsFold) setDetailsFold(fold);
-  const detailsOpen = fold?.open === true;
-  const control =
-    delivery === null ? null : { environmentId, input: { deliveryId: delivery.deliveryId } };
-  const deliverParent = factoryParentDeliverable({
-    ...destination,
-    environmentId,
-    itemRef: item.ref,
-  });
+  const detailsOpen = fold.open;
+  const control = { environmentId, input: { deliveryId: delivery.deliveryId } };
   const gate = factoryItemPlanGate({
     environmentId,
     itemRef: item.ref,
@@ -188,43 +182,28 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
         <h3 className="font-medium text-sm">
           <T context="feature that delivers work items">Factory</T>
         </h3>
-        {delivery !== null ? (
-          <Badge variant={delivery.nextAction.forYou ? "warning" : "outline"}>
-            {delivery.label}
-          </Badge>
-        ) : null}
-        {delivery?.stage !== undefined ? (
+        <Badge variant={delivery.nextAction.forYou ? "warning" : "outline"}>{delivery.label}</Badge>
+        {delivery.stage !== undefined ? (
           <span className="text-muted-foreground text-xs">{delivery.stage}</span>
         ) : null}
-        {delivery?.ended === true ? (
+        {delivery.ended ? (
           <span className="min-w-0 text-muted-foreground text-xs">
             {delivery.nextAction.detail}
           </span>
         ) : null}
         <div className="flex-1" />
-        {deliverParent ? (
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pending !== null}
-            onClick={() => void run("start", () => start(target, "parent"))}
-          >
-            <FactoryIcon />
-            <T>Deliver as parent</T>
-          </Button>
-        ) : null}
-        {view.deliver ? (
+        {view.deliverAgain ? (
           <Button
             size="xs"
             disabled={pending !== null}
             onClick={() => void run("start", () => start(target))}
           >
             <FactoryIcon />
-            {delivery === null ? <T>Deliver</T> : <T>Deliver again</T>}
+            <T>Deliver again</T>
           </Button>
         ) : null}
       </div>
-      {delivery !== null && !delivery.ended ? (
+      {!delivery.ended ? (
         <div
           className="space-y-1 rounded-md border p-2 text-sm"
           aria-label={gt("What this delivery needs next")}
@@ -289,7 +268,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                   <T>Review changes</T>
                 </Button>
               ) : null}
-              {delivery.controls.resume && control !== null ? (
+              {delivery.controls.resume ? (
                 <Button
                   size="xs"
                   // The one way on for a delivery at rest; taking a stop back is the lesser choice.
@@ -305,7 +284,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
                   {pending === "resume" ? gt("Resuming…") : gt("Resume", { $context: "verb" })}
                 </Button>
               ) : null}
-              {delivery.controls.stop && control !== null ? (
+              {delivery.controls.stop ? (
                 <Button
                   size="xs"
                   variant="outline"
@@ -350,29 +329,27 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
           {error}
         </p>
       ) : null}
-      {delivery !== null ? (
-        <PendingActionsList
-          pending={delivery.pendingActions}
-          shownItem={item.ref}
-          projectName={(id) =>
-            projects.find((project) => project.id === id && project.environmentId === environmentId)
-              ?.title
-          }
-          threadName={(id) =>
-            threads.find((thread) => thread.id === id && thread.environmentId === environmentId)
-              ?.title
-          }
-          onOpenThread={(threadId) =>
-            void navigate({
-              to: "/$environmentId/$threadId",
-              params: { environmentId, threadId },
-            })
-          }
-          onOpenItem={(ref, itemProjectId) =>
-            void navigate(workItemLinkTarget({ environmentId, projectId: itemProjectId, ref }))
-          }
-        />
-      ) : null}
+      <PendingActionsList
+        pending={delivery.pendingActions}
+        shownItem={item.ref}
+        projectName={(id) =>
+          projects.find((project) => project.id === id && project.environmentId === environmentId)
+            ?.title
+        }
+        threadName={(id) =>
+          threads.find((thread) => thread.id === id && thread.environmentId === environmentId)
+            ?.title
+        }
+        onOpenThread={(threadId) =>
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: { environmentId, threadId },
+          })
+        }
+        onOpenItem={(ref, itemProjectId) =>
+          void navigate(workItemLinkTarget({ environmentId, projectId: itemProjectId, ref }))
+        }
+      />
       {gate !== null ? (
         // A draft belongs to one delivery; another delivery's plan starts a draft of its own.
         <FactoryPlanGate
@@ -386,170 +363,168 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
           {deliveriesQuery.error}
         </p>
       ) : null}
-      {delivery !== null ? (
-        // Native, so the folded record stays in the document; a toggle is the person's only when
-        // it differs from what was rendered.
-        <details
-          key={delivery.deliveryId}
-          className="group/details text-xs"
-          open={detailsOpen}
-          onToggle={(event) => {
-            const { open } = event.currentTarget;
-            if (open !== detailsOpen) {
-              setDetailsFold({ deliveryId: delivery.deliveryId, open, byPerson: true });
-            }
-          }}
-        >
-          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <ChevronRightIcon className="size-3.5 shrink-0 group-open/details:rotate-90" />
-            <T context="heading of a delivery's folded record">Details</T>
-          </summary>
-          <div className="space-y-2 pt-2">
-            {delivery.ended && delivery.controlsNote !== undefined ? (
-              <p className="text-muted-foreground">{delivery.controlsNote}</p>
-            ) : null}
-            {delivery.ended && delivery.nextAction.pullRequestUrl !== null ? (
-              <Button
-                size="xs"
-                variant="outline"
-                render={
-                  <a href={delivery.nextAction.pullRequestUrl} target="_blank" rel="noreferrer" />
-                }
-              >
-                <T>Open pull request</T>
-                <ArrowUpRightIcon />
-              </Button>
-            ) : null}
-            <div className="space-y-1" aria-label={gt("Delivery counts")}>
-              <h4 className="font-medium text-muted-foreground text-xs">
-                <T>Allowances</T>
-              </h4>
-              <dl className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs">
-                {delivery.counters.lines.map((line) => (
-                  <div key={line.key} className="contents">
-                    <dt className="text-muted-foreground">{line.label}</dt>
-                    <dd className="tabular-nums">{line.text}</dd>
-                  </div>
-                ))}
-                {delivery.counters.attempts !== undefined ? (
-                  <div className="contents">
-                    <dt className="text-muted-foreground">
-                      <T>Attempts run</T>
-                    </dt>
-                    <dd className="tabular-nums">{delivery.counters.attempts}</dd>
-                  </div>
-                ) : null}
-              </dl>
-              {delivery.counters.scope !== undefined ? (
-                <p className="text-muted-foreground text-xs">{delivery.counters.scope}</p>
+      {/* Native, so the folded record stays in the document; a toggle is the person's only when
+          it differs from what was rendered. */}
+      <details
+        key={delivery.deliveryId}
+        className="group/details text-xs"
+        open={detailsOpen}
+        onToggle={(event) => {
+          const { open } = event.currentTarget;
+          if (open !== detailsOpen) {
+            setDetailsFold({ deliveryId: delivery.deliveryId, open, byPerson: true });
+          }
+        }}
+      >
+        <summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <ChevronRightIcon className="size-3.5 shrink-0 group-open/details:rotate-90" />
+          <T context="heading of a delivery's folded record">Details</T>
+        </summary>
+        <div className="space-y-2 pt-2">
+          {delivery.ended && delivery.controlsNote !== undefined ? (
+            <p className="text-muted-foreground">{delivery.controlsNote}</p>
+          ) : null}
+          {delivery.ended && delivery.nextAction.pullRequestUrl !== null ? (
+            <Button
+              size="xs"
+              variant="outline"
+              render={
+                <a href={delivery.nextAction.pullRequestUrl} target="_blank" rel="noreferrer" />
+              }
+            >
+              <T>Open pull request</T>
+              <ArrowUpRightIcon />
+            </Button>
+          ) : null}
+          <div className="space-y-1" aria-label={gt("Delivery counts")}>
+            <h4 className="font-medium text-muted-foreground text-xs">
+              <T>Allowances</T>
+            </h4>
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs">
+              {delivery.counters.lines.map((line) => (
+                <div key={line.key} className="contents">
+                  <dt className="text-muted-foreground">{line.label}</dt>
+                  <dd className="tabular-nums">{line.text}</dd>
+                </div>
+              ))}
+              {delivery.counters.attempts !== undefined ? (
+                <div className="contents">
+                  <dt className="text-muted-foreground">
+                    <T>Attempts run</T>
+                  </dt>
+                  <dd className="tabular-nums">{delivery.counters.attempts}</dd>
+                </div>
               ) : null}
-            </div>
-            {delivery.timeline.length > 0 ? (
-              <div className="space-y-1">
-                <h4 className="font-medium text-muted-foreground text-xs">
-                  <T>Stage history</T>
-                </h4>
-                <ol className="space-y-1" aria-label={gt("Delivery timeline")}>
-                  {delivery.timeline.map(({ thread, ...row }) => (
-                    <li key={row.key} className="space-y-0.5 rounded-md border p-2 text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{row.stage}</span>
-                        {row.round !== null ? (
-                          <span className="text-muted-foreground">
-                            <T>
-                              Attempt <Var>{row.round}</Var>
-                            </T>
-                          </span>
-                        ) : null}
-                        <Badge size="sm" variant={OUTCOME_VARIANTS[row.outcomeTone]}>
-                          {row.outcome}
-                        </Badge>
-                        <div className="flex-1" />
-                        {row.startedAt !== undefined ? (
-                          <span className="text-muted-foreground">
-                            <T>
-                              Started{" "}
-                              <Var>
-                                <FdRelativeTime at={row.startedAt} />
-                              </Var>
-                            </T>
-                          </span>
-                        ) : null}
-                        {thread !== null ? (
-                          <Button
-                            size="xs"
-                            variant="ghost"
-                            onClick={() =>
-                              void navigate({ to: "/$environmentId/$threadId", params: thread })
-                            }
-                          >
-                            <T>Open thread</T>
-                          </Button>
-                        ) : null}
-                      </div>
-                      {row.receipts.map((receipt) => (
-                        <p key={receipt.key}>
-                          <T>
-                            Verify: <Var>{receipt.text}</Var>
-                          </T>
-                        </p>
-                      ))}
-                      {row.reviews.map((review) => (
-                        <ReviewEvidence key={review.key} review={review} />
-                      ))}
-                    </li>
-                  ))}
-                </ol>
-              </div>
+            </dl>
+            {delivery.counters.scope !== undefined ? (
+              <p className="text-muted-foreground text-xs">{delivery.counters.scope}</p>
             ) : null}
-            {delivery.receipts.length > 0 || delivery.reviews.length > 0 ? (
-              <div
-                className="space-y-0.5 rounded-md border p-2 text-xs"
-                aria-label={gt("Receipts and reviews")}
-              >
-                <p className="text-muted-foreground">
-                  <T>Receipts and reviews</T>
-                </p>
-                {delivery.receipts.map((receipt) => (
-                  <p key={receipt.key}>
-                    <T>
-                      Verify: <Var>{receipt.text}</Var>
-                    </T>
-                  </p>
-                ))}
-                {delivery.reviews.map((review) => (
-                  <ReviewEvidence key={review.key} review={review} />
-                ))}
-              </div>
-            ) : null}
+          </div>
+          {delivery.timeline.length > 0 ? (
             <div className="space-y-1">
               <h4 className="font-medium text-muted-foreground text-xs">
-                <T>Item and delivery</T>
+                <T>Stage history</T>
               </h4>
-              <dl
-                className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs"
-                aria-label={gt("Item facts")}
-              >
-                {delivery.facts.map((fact) => (
-                  <div key={fact.key} className="contents">
-                    <dt className="text-muted-foreground">{fact.label}</dt>
-                    <dd>{fact.value}</dd>
-                  </div>
+              <ol className="space-y-1" aria-label={gt("Delivery timeline")}>
+                {delivery.timeline.map(({ thread, ...row }) => (
+                  <li key={row.key} className="space-y-0.5 rounded-md border p-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{row.stage}</span>
+                      {row.round !== null ? (
+                        <span className="text-muted-foreground">
+                          <T>
+                            Attempt <Var>{row.round}</Var>
+                          </T>
+                        </span>
+                      ) : null}
+                      <Badge size="sm" variant={OUTCOME_VARIANTS[row.outcomeTone]}>
+                        {row.outcome}
+                      </Badge>
+                      <div className="flex-1" />
+                      {row.startedAt !== undefined ? (
+                        <span className="text-muted-foreground">
+                          <T>
+                            Started{" "}
+                            <Var>
+                              <FdRelativeTime at={row.startedAt} />
+                            </Var>
+                          </T>
+                        </span>
+                      ) : null}
+                      {thread !== null ? (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          onClick={() =>
+                            void navigate({ to: "/$environmentId/$threadId", params: thread })
+                          }
+                        >
+                          <T>Open thread</T>
+                        </Button>
+                      ) : null}
+                    </div>
+                    {row.receipts.map((receipt) => (
+                      <p key={receipt.key}>
+                        <T>
+                          Verify: <Var>{receipt.text}</Var>
+                        </T>
+                      </p>
+                    ))}
+                    {row.reviews.map((review) => (
+                      <ReviewEvidence key={review.key} review={review} />
+                    ))}
+                  </li>
                 ))}
-                {delivery.branch === undefined ? null : (
-                  <div className="contents">
-                    <dt className="text-muted-foreground">
-                      <T context="git branch">Branch</T>
-                    </dt>
-                    <dd className="break-all font-mono">{delivery.branch}</dd>
-                  </div>
-                )}
-              </dl>
+              </ol>
             </div>
-            <DeliveryRoles environmentId={environmentId} deliveryId={delivery.deliveryId} />
+          ) : null}
+          {delivery.receipts.length > 0 || delivery.reviews.length > 0 ? (
+            <div
+              className="space-y-0.5 rounded-md border p-2 text-xs"
+              aria-label={gt("Receipts and reviews")}
+            >
+              <p className="text-muted-foreground">
+                <T>Receipts and reviews</T>
+              </p>
+              {delivery.receipts.map((receipt) => (
+                <p key={receipt.key}>
+                  <T>
+                    Verify: <Var>{receipt.text}</Var>
+                  </T>
+                </p>
+              ))}
+              {delivery.reviews.map((review) => (
+                <ReviewEvidence key={review.key} review={review} />
+              ))}
+            </div>
+          ) : null}
+          <div className="space-y-1">
+            <h4 className="font-medium text-muted-foreground text-xs">
+              <T>Item and delivery</T>
+            </h4>
+            <dl
+              className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs"
+              aria-label={gt("Item facts")}
+            >
+              {delivery.facts.map((fact) => (
+                <div key={fact.key} className="contents">
+                  <dt className="text-muted-foreground">{fact.label}</dt>
+                  <dd>{fact.value}</dd>
+                </div>
+              ))}
+              {delivery.branch === undefined ? null : (
+                <div className="contents">
+                  <dt className="text-muted-foreground">
+                    <T context="git branch">Branch</T>
+                  </dt>
+                  <dd className="break-all font-mono">{delivery.branch}</dd>
+                </div>
+              )}
+            </dl>
           </div>
-        </details>
-      ) : null}
+          <DeliveryRoles environmentId={environmentId} deliveryId={delivery.deliveryId} />
+        </div>
+      </details>
       <AlertDialog
         open={cancelling !== null}
         onOpenChange={(open) => {

@@ -2,6 +2,7 @@ import { usesSharedCheckouts } from "@t3tools/client-runtime/fd/multirepo";
 import {
   defaultWorkWorkspace,
   runStateOf,
+  WORK_START_THREAD_TEXT,
   workBranchPreview,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -46,9 +47,10 @@ const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string; help: string 
 ];
 
 /**
- * An action another feature adds to the sheet's footer. The app's Stack passes it in, so Work
- * never imports the feature. `run` runs it under the sheet's pending state: null closes the
- * sheet, a text keeps it open showing that text.
+ * Another way to start the item, which a feature adds to the sheet's body below the thread path,
+ * with its own heading and explanation. The app's Stack passes it in, so Work never imports the
+ * feature. `run` runs it under the sheet's pending state: null closes the sheet, a text keeps it
+ * open showing that text.
  */
 export type WorkStartAction = ComponentType<{
   readonly environmentId: EnvironmentId;
@@ -58,7 +60,10 @@ export type WorkStartAction = ComponentType<{
   readonly run: (action: () => Promise<string | null>) => Promise<void>;
 }>;
 
-/** Starts a thread from a Work item: how it works, where, and anything extra to tell it. */
+/**
+ * Starts work on a Work item, the one way in: a thread (how it works, where, and anything extra to
+ * tell it), or whatever path the start action adds below it.
+ */
 export function WorkStartSheet({
   route,
   startAction: StartAction,
@@ -93,7 +98,9 @@ export function WorkStartSheet({
 
   if (item === null) {
     return (
-      <WorkSheet title={gt("Start a thread")}>
+      <WorkSheet
+        title={gt("Start", { $context: "title of the sheet that starts work on an item" })}
+      >
         {query.error === null ? (
           <View className="items-center py-8">
             <AppActivityIndicator colorClassName="accent-icon" />
@@ -156,7 +163,7 @@ export function WorkStartSheet({
 
   return (
     <WorkSheet
-      title={gt("Start a thread")}
+      title={gt("Start", { $context: "title of the sheet that starts work on an item" })}
       subtitle={`${item.key} · ${item.title}`}
       busy={pending}
       footer={
@@ -181,7 +188,7 @@ export function WorkStartSheet({
           )}
         />
       ) : null}
-      <ListSection title={gt("What the thread does")}>
+      <ListSection title={m(WORK_START_THREAD_TEXT.title)} footer={m(WORK_START_THREAD_TEXT.body)}>
         <Rows>
           {MODES.map((entry) => (
             <ListChoiceRow
