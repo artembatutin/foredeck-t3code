@@ -137,6 +137,7 @@ const fakes = (world: World) =>
                 id: runId,
                 userMessageId: world.launches.find((launch) => launch.threadId === threadId)
                   ?.initialMessage?.messageId,
+                requestedAt: DateTime.makeUnsafe(0),
                 ...world.run,
               },
             ],
