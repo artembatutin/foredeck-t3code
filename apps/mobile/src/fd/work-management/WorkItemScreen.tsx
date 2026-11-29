@@ -5,7 +5,9 @@ import {
   refreshWork,
   RUN_STATE_LABELS,
   runStateOf,
+  runWorkUndo,
   WORK_DISMISS_LABEL,
+  workDismissUndo,
   workItemReferenceText,
   workItemSignal,
   workRunStatusLabel,
@@ -13,6 +15,7 @@ import {
   workStartEntry,
   workStatusInput,
   workStatusUndo,
+  type WorkUndo,
   workUndoMessage,
   workWaitingLine,
   workWaitingLink,
@@ -25,9 +28,9 @@ import type {
   WorkItemDetail,
   WorkNativeStatus,
   WorkPriority,
-  WorkSetStatusInput,
   WorkSourceKind,
   WorkThreadLink,
+  WorkTransition,
 } from "@t3tools/contracts/fd/work-management";
 import {
   StackActions,
@@ -62,6 +65,7 @@ import { useMarkdownPreviewStyles } from "../../features/files/FileMarkdownPrevi
 import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { scopedThreadKey } from "../../lib/scopedEntities";
+import { uuidv4 } from "../../lib/uuid";
 import { relativeTime } from "../../lib/time";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useThreadShells } from "../../state/entities";
@@ -193,9 +197,14 @@ export function WorkItemScreen({
   );
 }
 
+interface Undoing {
+  readonly restoreRelease: string;
+  readonly expectedRevision?: string;
+}
+
 interface StatusNotice {
   readonly message: string;
-  readonly undo: WorkSetStatusInput | null;
+  readonly undo: WorkUndo | null;
 }
 
 function LoadedItem({
@@ -228,6 +237,7 @@ function LoadedItem({
   const updateItem = useAtomCommand(workCommands.updateItem);
   const setLink = useAtomCommand(workCommands.setLink);
   const dismissResult = useAtomCommand(workCommands.dismissResult);
+  const restoreResult = useAtomCommand(workCommands.restoreResult);
   const canWrite = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
   const canComment =
     useWorkWritable(environmentId, workCommands.comment, "comments") &&
@@ -288,41 +298,61 @@ function LoadedItem({
     return outcome;
   };
 
-  const runUndo = async (input: WorkSetStatusInput) => {
+  const runUndo = async (undo: WorkUndo) => {
     setNotice(null);
-    const message = workUndoMessage(
-      item.key,
-      workWriteOutcome(await setStatus({ environmentId, input })),
-      m,
-    );
+    const outcome = await runWorkUndo(undo, {
+      setStatus: (input) => setStatus({ environmentId, input }),
+      restoreResult: (input) => restoreResult({ environmentId, input }),
+    });
+    if (outcome._tag === "candidates") {
+      return chooseTransition(outcome.candidates, undefined, {
+        restoreRelease: undo.releaseId,
+        ...(undo.status?.expectedRevision === undefined
+          ? {}
+          : { expectedRevision: undo.status.expectedRevision }),
+      });
+    }
+    const message = workUndoMessage(item.key, outcome, m);
     if (message !== null) setError(message);
   };
 
+  /** An ambiguous Jira status answers with the transitions that reach it. */
+  const chooseTransition = (
+    candidates: ReadonlyArray<WorkTransition>,
+    message: string | undefined,
+    undoing: Undoing | undefined,
+  ) =>
+    Alert.alert(gt("Choose a transition"), undefined, [
+      ...candidates
+        .filter((candidate) => !candidate.requiresFields)
+        .map((candidate) => ({
+          text: candidate.name,
+          onPress: () => void changeStatus({ transitionId: candidate.id }, message, undoing),
+        })),
+      { text: gt("Cancel"), style: "cancel" as const },
+    ]);
+
   /**
    * Changes status guarded by the revision on screen and offers an Undo guarded by the revision
-   * the change produced, so it cannot overwrite a later change by anyone else.
+   * the change produced, so it cannot overwrite a later change by anyone else. `undoing` makes
+   * the change an Undo finished on a picked transition, under that Undo's own revision guard.
    */
   const changeStatus = async (
     change: { readonly status: WorkNativeStatus } | { readonly transitionId: string },
     message?: string,
+    undoing?: Undoing,
   ) => {
     setNotice(null);
     const before = item;
-    const outcome = report(
-      workWriteOutcome(await setStatus({ environmentId, input: workStatusInput(before, change) })),
+    const releaseId = uuidv4();
+    const input = workStatusInput(
+      { ref: before.ref, revision: undoing?.expectedRevision ?? before.revision },
+      change,
+      { releaseId, ...(undoing === undefined ? {} : { restoreRelease: undoing.restoreRelease }) },
     );
+    const outcome = report(workWriteOutcome(await setStatus({ environmentId, input })));
     if (outcome._tag === "candidates") {
-      // An ambiguous Jira status answers with the transitions that reach it.
-      Alert.alert(gt("Choose a transition"), undefined, [
-        ...outcome.candidates
-          .filter((candidate) => !candidate.requiresFields)
-          .map((candidate) => ({
-            text: candidate.name,
-            onPress: () => void changeStatus({ transitionId: candidate.id }, message),
-          })),
-        { text: gt("Cancel"), style: "cancel" as const },
-      ]);
-      return;
+      return chooseTransition(outcome.candidates, message, undoing);
     }
     if (outcome._tag !== "success") return;
     setNotice({
@@ -332,7 +362,7 @@ function LoadedItem({
           key: item.key,
           status: outcome.value.nativeStatus?.name ?? m(STATUS_LABELS[outcome.value.status]),
         }),
-      undo: workStatusUndo(before, outcome.value),
+      undo: workStatusUndo(before, outcome.value, releaseId),
     });
   };
 
@@ -401,10 +431,16 @@ function LoadedItem({
 
   const dismiss = async () => {
     setNotice(null);
+    const releaseId = uuidv4();
     const outcome = report(
-      workWriteOutcome(await dismissResult({ environmentId, input: { ref: item.ref } })),
+      workWriteOutcome(await dismissResult({ environmentId, input: { ref: item.ref, releaseId } })),
     );
-    if (outcome._tag === "success") onReload();
+    if (outcome._tag !== "success") return;
+    onReload();
+    setNotice({
+      message: gt("{key}: result dismissed", { key: item.key }),
+      undo: workDismissUndo(item.ref, releaseId),
+    });
   };
 
   const canMarkDone = writable && item.capabilities.statuses.includes("done");

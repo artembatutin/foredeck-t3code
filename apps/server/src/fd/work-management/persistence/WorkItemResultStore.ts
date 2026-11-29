@@ -17,8 +17,9 @@ import { WorkStoreError } from "./WorkSourceStore.ts";
 
 /**
  * A run or delivery of the item ended and its result waits on the person. The row is both the
- * hold on automatic delivery and the licence to close the item on merge: acting on the item
- * deletes it, so neither outlives the person's own decision.
+ * hold on automatic delivery and the licence to close the item on merge: the person acting on the
+ * item releases it, so neither outlives their decision, and only their Undo restores it. Every
+ * read below sees held rows only.
  */
 export const StoredWorkItemResult = Schema.Struct({
   sourceId: WorkSourceId,
@@ -77,7 +78,31 @@ export class WorkItemResultStore extends Context.Service<
       sourceId: WorkSourceId,
       itemId: WorkItemId,
     ) => Effect.Effect<void, WorkStoreError>;
-    /** Whether a row was removed. */
+    /**
+     * Stops holding the item as of `at`, under `releaseId`. On a row already released it drops the
+     * earlier id: an act since means no Undo restores it. Whether a held row was released.
+     */
+    readonly release: (
+      sourceId: WorkSourceId,
+      itemId: WorkItemId,
+      at: IsoDateTime,
+      releaseId: string | null,
+    ) => Effect.Effect<boolean, WorkStoreError>;
+    /** When the item's row was released under `releaseId`, while it still is. */
+    readonly releasedAt: (
+      sourceId: WorkSourceId,
+      itemId: WorkItemId,
+      releaseId: string,
+    ) => Effect.Effect<Option.Option<IsoDateTime>, WorkStoreError>;
+    /** Holds the item again on the row released under `releaseId`; whether there was one. */
+    readonly restore: (
+      sourceId: WorkSourceId,
+      itemId: WorkItemId,
+      releaseId: string,
+    ) => Effect.Effect<boolean, WorkStoreError>;
+    /** Deletes the rows released before `before`. */
+    readonly purgeReleased: (before: IsoDateTime) => Effect.Effect<void, WorkStoreError>;
+    /** Deletes the item's row, released or not; whether a held one was removed. */
     readonly remove: (
       sourceId: WorkSourceId,
       itemId: WorkItemId,
@@ -119,6 +144,7 @@ const make = Effect.gen(function* () {
         close_refused AS "closeRefused"
       FROM fd_work_item_results
       WHERE ${sql.and([
+        sql`released_at IS NULL`,
         ...(request.sourceId === undefined ? [] : [sql`source_id = ${request.sourceId}`]),
         ...(request.itemId === undefined ? [] : [sql`item_id = ${request.itemId}`]),
         ...(request.threadId === undefined ? [] : [sql`thread_id = ${request.threadId}`]),
@@ -133,11 +159,11 @@ const make = Effect.gen(function* () {
     execute: (row) => sql`
       INSERT INTO fd_work_item_results (
         source_id, item_id, ended, outcome, at, thread_id, pull_request_number, item_status,
-        close_after, close_refused
+        close_after, close_refused, released_at, release_id
       )
       VALUES (
         ${row.sourceId}, ${row.itemId}, ${row.ended}, ${row.outcome}, ${row.at}, ${row.threadId},
-        ${row.pullRequestNumber}, ${row.itemStatus}, ${row.closeAfter}, ${row.closeRefused}
+        ${row.pullRequestNumber}, ${row.itemStatus}, ${row.closeAfter}, ${row.closeRefused}, NULL, NULL
       )
       ON CONFLICT (source_id, item_id) DO UPDATE SET
         ended = excluded.ended,
@@ -147,18 +173,62 @@ const make = Effect.gen(function* () {
         pull_request_number = excluded.pull_request_number,
         item_status = excluded.item_status,
         close_after = excluded.close_after,
-        close_refused = excluded.close_refused
+        close_refused = excluded.close_refused,
+        released_at = NULL,
+        release_id = NULL
     `,
   });
 
   const Deleted = Schema.Struct({ itemId: WorkItemId });
+  const Removed = Schema.Struct({ held: Schema.Int });
   const deleteOne = SqlSchema.findAll({
     Request: ItemKey,
-    Result: Deleted,
+    Result: Removed,
     execute: ({ sourceId, itemId }) => sql`
       DELETE FROM fd_work_item_results
       WHERE source_id = ${sourceId} AND item_id = ${itemId}
+      RETURNING released_at IS NULL AS "held"
+    `,
+  });
+  const releaseOne = SqlSchema.findAll({
+    Request: Schema.Struct({
+      ...ItemKey.fields,
+      at: IsoDateTime,
+      releaseId: Schema.NullOr(Schema.String),
+    }),
+    Result: Schema.Struct({ released: Schema.Int }),
+    execute: ({ sourceId, itemId, at, releaseId }) => sql`
+      UPDATE fd_work_item_results
+      SET release_id = CASE WHEN released_at IS NULL THEN ${releaseId} END,
+        released_at = COALESCE(released_at, ${at})
+      WHERE source_id = ${sourceId} AND item_id = ${itemId}
+      RETURNING released_at = ${at} AS "released"
+    `,
+  });
+  const ReleaseKey = Schema.Struct({ ...ItemKey.fields, releaseId: Schema.String });
+  const findRelease = SqlSchema.findAll({
+    Request: ReleaseKey,
+    Result: Schema.Struct({ releasedAt: IsoDateTime }),
+    execute: ({ sourceId, itemId, releaseId }) => sql`
+      SELECT released_at AS "releasedAt" FROM fd_work_item_results
+      WHERE source_id = ${sourceId} AND item_id = ${itemId} AND release_id = ${releaseId}
+        AND released_at IS NOT NULL
+    `,
+  });
+  const restoreOne = SqlSchema.findAll({
+    Request: ReleaseKey,
+    Result: Deleted,
+    execute: ({ sourceId, itemId, releaseId }) => sql`
+      UPDATE fd_work_item_results SET released_at = NULL, release_id = NULL
+      WHERE source_id = ${sourceId} AND item_id = ${itemId} AND release_id = ${releaseId}
+        AND released_at IS NOT NULL
       RETURNING item_id AS "itemId"
+    `,
+  });
+  const purge = SqlSchema.void({
+    Request: IsoDateTime,
+    execute: (before) => sql`
+      DELETE FROM fd_work_item_results WHERE released_at < ${before}
     `,
   });
   const deleteSource = SqlSchema.findAll({
@@ -218,9 +288,30 @@ const make = Effect.gen(function* () {
     markCloseRefused: Effect.fn("WorkItemResultStore.markCloseRefused")((sourceId, itemId) =>
       refuse({ sourceId, itemId }).pipe(Effect.catchTags(storageFailure("markCloseRefused"))),
     ),
+    release: Effect.fn("WorkItemResultStore.release")((sourceId, itemId, at, releaseId) =>
+      releaseOne({ sourceId, itemId, at, releaseId }).pipe(
+        Effect.map((rows) => rows.some((row) => row.released !== 0)),
+        Effect.catchTags(storageFailure("release")),
+      ),
+    ),
+    releasedAt: Effect.fn("WorkItemResultStore.releasedAt")((sourceId, itemId, releaseId) =>
+      findRelease({ sourceId, itemId, releaseId }).pipe(
+        Effect.map((rows) => Option.fromNullishOr(rows[0]?.releasedAt)),
+        Effect.catchTags(storageFailure("releasedAt")),
+      ),
+    ),
+    restore: Effect.fn("WorkItemResultStore.restore")((sourceId, itemId, releaseId) =>
+      restoreOne({ sourceId, itemId, releaseId }).pipe(
+        Effect.map((rows) => rows.length > 0),
+        Effect.catchTags(storageFailure("restore")),
+      ),
+    ),
+    purgeReleased: Effect.fn("WorkItemResultStore.purgeReleased")((before) =>
+      purge(before).pipe(Effect.catchTags(storageFailure("purgeReleased"))),
+    ),
     remove: Effect.fn("WorkItemResultStore.remove")((sourceId, itemId) =>
       deleteOne({ sourceId, itemId }).pipe(
-        Effect.map((rows) => rows.length > 0),
+        Effect.map((rows) => rows.some((row) => row.held !== 0)),
         Effect.catchTags(storageFailure("remove")),
       ),
     ),

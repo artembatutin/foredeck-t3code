@@ -25,6 +25,8 @@ export {
   workRelationshipPatch,
   workRelationshipText,
   workStatusInput,
+  runWorkUndo,
+  workDismissUndo,
   workStatusUndo,
   workUndoMessage,
   workWriteOutcome,
@@ -32,6 +34,7 @@ export {
   type WorkDraftField,
   type WorkRelationshipDraft,
   type WorkRelationshipField,
+  type WorkUndo,
   type WorkWriteOutcome,
 } from "./writes.ts";
 export {

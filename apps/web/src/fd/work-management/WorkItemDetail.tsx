@@ -9,16 +9,19 @@ import {
   refreshWork,
   RUN_STATE_LABELS,
   runStateOf,
+  runWorkUndo,
   settleWorkDraft,
   type WorkDraft,
   workDraftChanged,
   workDraftConflictReady,
+  workDismissUndo,
   workDraftPatch,
   workItemReferenceText,
   workItemSignal,
   workRunStatusLabel,
   workStatusInput,
   workStatusUndo,
+  type WorkUndo,
   workUndoMessage,
   WORK_DISMISS_LABEL,
   workWaitingLink,
@@ -37,7 +40,6 @@ import {
   type WorkItemRef,
   type WorkItemSummary,
   type WorkNativeStatus,
-  type WorkSetStatusInput,
   type WorkThreadLink,
   type WorkTransition,
 } from "@t3tools/contracts/fd/work-management";
@@ -194,6 +196,7 @@ function LoadedWorkItem({
   const comment = useAtomCommand(workCommands.comment);
   const setLink = useAtomCommand(workCommands.setLink);
   const dismissResult = useAtomCommand(workCommands.dismissResult);
+  const restoreResult = useAtomCommand(workCommands.restoreResult);
   const canDismiss = useWorkWritable(environmentId, workCommands.dismissResult, "items.write");
   const canWrite = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
   const canComment = useWorkWritable(environmentId, workCommands.comment, "comments");
@@ -205,7 +208,11 @@ function LoadedWorkItem({
   const [commentDraft, setCommentDraft] = useState("");
   const [labelDraft, setLabelDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [candidates, setCandidates] = useState<ReadonlyArray<WorkTransition> | null>(null);
+  // An Undo answered with transitions finishes on the one picked, result and all.
+  const [candidates, setCandidates] = useState<{
+    readonly list: ReadonlyArray<WorkTransition>;
+    readonly undo?: { readonly restoreRelease: string; readonly expectedRevision?: string };
+  } | null>(null);
   // SonarQube records why an issue was accepted, so won't do asks for it first.
   const [acceptReason, setAcceptReason] = useState<string | null>(null);
   const [startTarget, setStartTarget] = useState<StartWorkThreadTarget | null>(null);
@@ -261,12 +268,23 @@ function LoadedWorkItem({
       workWriteOutcome(await updateItem({ environmentId, input: { ref: item.ref, ...patch } })),
     );
 
-  const runUndo = async (input: WorkSetStatusInput) => {
-    const message = workUndoMessage(
-      item.key,
-      workWriteOutcome(await setStatus({ environmentId, input })),
-      messages,
-    );
+  const runUndo = async (undo: WorkUndo) => {
+    const outcome = await runWorkUndo(undo, {
+      setStatus: (input) => setStatus({ environmentId, input }),
+      restoreResult: (input) => restoreResult({ environmentId, input }),
+    });
+    if (outcome._tag === "candidates") {
+      return setCandidates({
+        list: outcome.candidates,
+        undo: {
+          restoreRelease: undo.releaseId,
+          ...(undo.status?.expectedRevision === undefined
+            ? {}
+            : { expectedRevision: undo.status.expectedRevision }),
+        },
+      });
+    }
+    const message = workUndoMessage(item.key, outcome, messages);
     if (message !== null) {
       toastManager.add({ type: "error", title: gt("Undo not applied"), description: message });
     }
@@ -281,17 +299,28 @@ function LoadedWorkItem({
       | { readonly status: WorkNativeStatus; readonly reason?: string }
       | { readonly transitionId: string },
     title?: (after: WorkItemSummary) => string,
+    // An Undo finished on a picked transition keeps the Undo's own revision guard.
+    undoing?: { readonly restoreRelease: string; readonly expectedRevision?: string },
   ) => {
     setCandidates(null);
     setAcceptReason(null);
     const before = item;
-    const outcome = report(
-      workWriteOutcome(await setStatus({ environmentId, input: workStatusInput(before, change) })),
+    const releaseId = randomUUID();
+    const input = workStatusInput(
+      { ref: before.ref, revision: undoing?.expectedRevision ?? before.revision },
+      change,
+      { releaseId, ...(undoing === undefined ? {} : { restoreRelease: undoing.restoreRelease }) },
     );
+    const outcome = report(workWriteOutcome(await setStatus({ environmentId, input })));
     // An ambiguous status is answered with its transitions to choose from, not an error.
-    if (outcome._tag === "candidates") setCandidates(outcome.candidates);
+    if (outcome._tag === "candidates") {
+      setCandidates({
+        list: outcome.candidates,
+        ...(undoing === undefined ? {} : { undo: undoing }),
+      });
+    }
     if (outcome._tag !== "success") return;
-    const undo = workStatusUndo(before, outcome.value);
+    const undo = workStatusUndo(before, outcome.value, releaseId);
     toastManager.add({
       type: "success",
       title:
@@ -379,8 +408,19 @@ function LoadedWorkItem({
   const markDone = () =>
     changeStatus({ status: "done" }, () => gt("{key} marked done", { key: item.key }));
 
-  const dismiss = async () =>
-    report(workWriteOutcome(await dismissResult({ environmentId, input: { ref: item.ref } })));
+  const dismiss = async () => {
+    const releaseId = randomUUID();
+    const outcome = report(
+      workWriteOutcome(await dismissResult({ environmentId, input: { ref: item.ref, releaseId } })),
+    );
+    if (outcome._tag !== "success") return;
+    const undo = workDismissUndo(item.ref, releaseId);
+    toastManager.add({
+      type: "success",
+      title: gt("{key}: result dismissed", { key: item.key }),
+      actionProps: { children: gt("Undo"), onClick: () => void runUndo(undo) },
+    });
+  };
 
   const statusOptions: ReadonlyArray<WorkNativeStatus> = item.capabilities.statuses;
   const shellOf = (threadId: ThreadId) => shellById.get(threadId);
@@ -585,13 +625,15 @@ function LoadedWorkItem({
               <T>Several transitions reach that status:</T>
             </p>
             <div className="flex flex-wrap gap-1">
-              {candidates.map((candidate) => (
+              {candidates.list.map((candidate) => (
                 <Button
                   key={candidate.id}
                   size="xs"
                   variant="outline"
                   disabled={candidate.requiresFields}
-                  onClick={() => void changeStatus({ transitionId: candidate.id })}
+                  onClick={() =>
+                    void changeStatus({ transitionId: candidate.id }, undefined, candidates.undo)
+                  }
                 >
                   {candidate.name}
                 </Button>

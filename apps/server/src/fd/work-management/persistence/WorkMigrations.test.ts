@@ -169,6 +169,7 @@ describe("WorkThreadLinkOrigin migration", () => {
         [3, "WorkThreadLinkOrigin"],
         [4, "WorkSourceKindUnchecked"],
         [5, "WorkItemResults"],
+        [6, "WorkItemResultRelease"],
       ]);
       // An open item whose run had already ended is held; no merge seen before now closes it.
       assert.deepStrictEqual(

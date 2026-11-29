@@ -178,6 +178,7 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
       | typeof WS_METHODS.workItemsSetStatus
       | typeof WS_METHODS.workItemsComment
       | typeof WS_METHODS.workItemsDismissResult
+      | typeof WS_METHODS.workItemsRestoreResult
       | typeof WS_METHODS.workLinksSet
       | typeof WS_METHODS.workRefresh
       | typeof WS_METHODS.workThreadsStart,
@@ -201,6 +202,7 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
     setStatus: command("set-status", WS_METHODS.workItemsSetStatus),
     comment: command("comment", WS_METHODS.workItemsComment),
     dismissResult: command("dismiss-result", WS_METHODS.workItemsDismissResult),
+    restoreResult: command("restore-result", WS_METHODS.workItemsRestoreResult),
     setLink: command("set-link", WS_METHODS.workLinksSet),
     refresh: command("refresh", WS_METHODS.workRefresh),
     startThread: command("start-thread", WS_METHODS.workThreadsStart),

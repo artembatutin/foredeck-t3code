@@ -8,6 +8,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import {
+  isWorkNativeStatus,
   workItemHeld,
   WorkItemId,
   type WorkItemRef,
@@ -1019,12 +1020,30 @@ describe("WorkSyncReactor held results", () => {
           // Only the person's own act ends the hold. Done is theirs to set where the source
           // takes it; a source that closes its own items leaves them Dismiss.
           assert.strictEqual(detail.capabilities.statuses.includes("done"), kind.takesDone);
+          // Undo puts back the result the person's own act released.
+          if (kind.takesDone) {
+            yield* work.setStatus(owner, { ref: item.ref, status: "done", releaseId: "done-1" });
+            assert.isFalse(workItemHeld(yield* listed));
+            yield* work.setStatus(owner, {
+              ref: item.ref,
+              status: "todo",
+              restoreRelease: "done-1",
+            });
+          } else {
+            yield* Effect.flip(work.setStatus(owner, { ref: item.ref, status: "done" }));
+            assert.isTrue(workItemHeld(yield* listed));
+            yield* work.dismissResult(owner, { ref: item.ref, releaseId: "dismiss-1" });
+            assert.isFalse(workItemHeld(yield* listed));
+            yield* work.restoreResult(owner, { ref: item.ref, releaseId: "dismiss-1" });
+          }
+          const undone = yield* listed;
+          assert.deepInclude(undone.held, { ended: "thread", outcome: "finished" });
+          assert.isTrue(workItemHeld(undone));
+
           if (kind.takesDone) {
             yield* work.setStatus(owner, { ref: item.ref, status: "done" });
             yield* work.setStatus(owner, { ref: item.ref, status: "todo" });
           } else {
-            yield* Effect.flip(work.setStatus(owner, { ref: item.ref, status: "done" }));
-            assert.isTrue(workItemHeld(yield* listed));
             yield* work.dismissResult(owner, { ref: item.ref });
           }
           const acted = yield* listed;
@@ -1130,6 +1149,23 @@ describe("WorkSyncReactor close on merge", () => {
     { name: "leaves the item on a merged stack member", linkedAs: "stack", closed: false },
     { name: "leaves the item once the person changed its status", act: "status", closed: false },
     { name: "leaves the item once the person dismissed the result", act: "dismiss", closed: false },
+    { name: "closes once the person undid their status change", act: "undo", closed: true },
+    { name: "closes once the person undid their dismissal", act: "undismiss", closed: true },
+    {
+      name: "leaves the item once the person undid their status change too late",
+      act: "late-undo",
+      closed: false,
+    },
+    {
+      name: "leaves the item when a Dismiss is undone after another person answered it",
+      act: "overtaken",
+      closed: false,
+    },
+    {
+      name: "leaves the item when an Undo released nothing after another person's Dismiss",
+      act: "stale-undo",
+      closed: false,
+    },
     { name: "leaves the item once a new thread started on it", act: "start", closed: false },
     {
       name: "leaves the item on a pull request merged before the run was asked for",
@@ -1165,7 +1201,18 @@ describe("WorkSyncReactor close on merge", () => {
     readonly linkedAs?: "stack";
     readonly mergedAt?: string;
     readonly ranAt?: string;
-    readonly act?: "status" | "dismiss" | "start" | "elsewhere" | "newer" | "enable";
+    readonly act?:
+      | "status"
+      | "dismiss"
+      | "undo"
+      | "undismiss"
+      | "late-undo"
+      | "stale-undo"
+      | "overtaken"
+      | "start"
+      | "elsewhere"
+      | "newer"
+      | "enable";
     readonly closed: boolean;
     readonly held?: boolean;
   }>;
@@ -1185,7 +1232,33 @@ describe("WorkSyncReactor close on merge", () => {
         if (row.act === "status") {
           yield* work.setStatus(owner, { ref: item.ref, status: "in_progress" });
         }
-        if (row.act === "dismiss") yield* work.dismissResult(owner, { ref: item.ref });
+        if (row.act === "overtaken") {
+          yield* work.dismissResult(owner, { ref: item.ref, releaseId: "dismiss-1" });
+          yield* work.setStatus(owner, { ref: item.ref, status: "in_progress", releaseId: "s-2" });
+          yield* work.restoreResult(owner, { ref: item.ref, releaseId: "dismiss-1" });
+        }
+        if (row.act === "dismiss" || row.act === "undismiss" || row.act === "stale-undo") {
+          yield* work.dismissResult(owner, { ref: item.ref, releaseId: "dismiss-1" });
+        }
+        if (row.act === "undismiss") {
+          yield* work.restoreResult(owner, { ref: item.ref, releaseId: "dismiss-1" });
+        }
+        if (row.act === "undo" || row.act === "late-undo" || row.act === "stale-undo") {
+          const left = (yield* listed).status;
+          if (!isWorkNativeStatus(left)) return assert.fail(`${left} is not a status to set`);
+          yield* work.setStatus(owner, { ref: item.ref, status: "in_progress", releaseId: "s-1" });
+          if (row.act === "late-undo") yield* TestClock.adjust("16 minutes");
+          const undo = work.setStatus(owner, {
+            ref: item.ref,
+            status: left,
+            restoreRelease: "s-1",
+          });
+          if (row.act === "late-undo") {
+            // Refused whole: the status stays as the person left it, not half undone.
+            assert.strictEqual((yield* Effect.flip(undo))._tag, "WorkConflict");
+            assert.strictEqual((yield* listed).status, "in_progress");
+          } else yield* undo;
+        }
         if (row.act === "start") yield* work.clearResult(item.ref);
         if (row.act === "elsewhere") {
           // Moved by hand in the task file: no session of Work wrote it, so the result stays.

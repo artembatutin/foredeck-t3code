@@ -32,6 +32,7 @@ import {
   type WorkPeopleQuery,
   type WorkPeopleResult,
   type WorkRefreshInput,
+  type WorkRestoreResultInput,
   type WorkSetStatusInput,
   type WorkSource,
   type WorkSourceConfig,
@@ -115,6 +116,10 @@ const RESULT_RETRY_MS = 4 * 60_000;
 const RESULT_RETRY_MAX_MS = 60 * 60_000;
 /** Held results one sweep reads again; each sweep takes the next ones, then starts over. */
 const HELD_SWEEP_MAX = 500;
+/** How long a result the person released stays restorable by their Undo. */
+const RESULT_RESTORE_WINDOW = Duration.minutes(15);
+/** A released result is kept this long, so an Undo past the window is refused, not half done. */
+const RESULT_RELEASE_KEEP = Duration.days(1);
 const HELD_SNAPSHOT_BATCH = 50;
 
 /**
@@ -287,10 +292,18 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkLinkSetInput,
     ) => Effect.Effect<WorkLinkSetResult, WorkDomainError>;
-    /** Drops the result that waits on the person; the item is eligible for delivery again. */
+    /** Releases the result that waits on the person; the item is eligible for delivery again. */
     readonly dismissResult: (
       actor: WorkActor,
       input: WorkDismissResultInput,
+    ) => Effect.Effect<void, WorkDomainError>;
+    /**
+     * Undoes a Dismiss: holds the item again on the result that release let go. Nothing to put back
+     * (it released nothing, or newer work replaced it) is a no-op; an Undo too late fails.
+     */
+    readonly restoreResult: (
+      actor: WorkActor,
+      input: WorkRestoreResultInput,
     ) => Effect.Effect<void, WorkDomainError>;
     /**
      * Records that a linked thread's run ended and waits on the person, which holds the item from
@@ -1187,21 +1200,24 @@ const make = Effect.gen(function* () {
     function* (actor, input) {
       yield* requireGrants(actor, [AuthWorkWriteScope]);
       const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
-      const request = { ...input, ref: yield* canonicalRef(input.ref) };
+      const { releaseId, restoreRelease, ...change } = input;
+      const request = { ...change, ref: yield* canonicalRef(input.ref) };
+      // An Undo puts the status and the result back together, or neither.
+      if (restoreRelease !== undefined) yield* requireRestorable(request.ref, restoreRelease);
       const updated = yield* observed(
         input.ref.sourceId,
         adapter.setStatus(runtime, request, actor),
       );
-      // A person's status change is their answer to whatever waited on them, and a closed item
-      // holds nothing whoever closed it. An agent moving an open item answers nothing.
-      if (actor.id.startsWith("session:") || isClosed(updated.status)) {
-        yield* results
-          .remove(request.ref.sourceId, request.ref.itemId)
-          .pipe(
-            Effect.catchCause((cause) =>
-              Effect.logWarning("work could not drop an item's held result", cause),
-            ),
-          );
+      if (restoreRelease !== undefined && !isClosed(updated.status)) {
+        yield* restoreReleased(request.ref, restoreRelease);
+      } else if (actor.id.startsWith("session:") || isClosed(updated.status)) {
+        // A person's status change is their answer to whatever waited on them, and a closed item
+        // holds nothing whoever closed it. An agent moving an open item answers nothing.
+        yield* releaseResult(request.ref, releaseId).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("work could not release an item's held result", cause),
+          ),
+        );
       }
       yield* sourceChanged(input.ref.sourceId);
       return updated;
@@ -1212,6 +1228,40 @@ const make = Effect.gen(function* () {
     results.remove(ref.sourceId, ref.itemId).pipe(
       Effect.mapError(storeFailure),
       Effect.flatMap((removed) => (removed ? notifyChanged : Effect.void)),
+    );
+
+  /** The person answered the result: it stops holding the item but stays for their Undo. */
+  const releaseResult = (ref: WorkItemRef, releaseId: string | undefined) =>
+    DateTime.now.pipe(
+      Effect.flatMap((now) =>
+        results.release(ref.sourceId, ref.itemId, DateTime.formatIso(now), releaseId ?? null),
+      ),
+      Effect.mapError(storeFailure),
+      Effect.flatMap((released) => (released ? notifyChanged : Effect.void)),
+    );
+
+  /** Refuses an Undo whose release is past the window; one that released nothing passes. */
+  const requireRestorable = Effect.fn("WorkService.requireRestorable")(function* (
+    ref: WorkItemRef,
+    releaseId: string,
+  ) {
+    const releasedAt = yield* results
+      .releasedAt(ref.sourceId, ref.itemId, releaseId)
+      .pipe(Effect.mapError(storeFailure));
+    if (Option.isNone(releasedAt)) return;
+    const since = DateTime.subtractDuration(yield* DateTime.now, RESULT_RESTORE_WINDOW);
+    if (releasedAt.value < DateTime.formatIso(since)) {
+      return yield* new WorkConflict({
+        detail:
+          "Undo is too late to put back the result that waited on you; act on the item again.",
+      });
+    }
+  });
+
+  const restoreReleased = (ref: WorkItemRef, releaseId: string) =>
+    results.restore(ref.sourceId, ref.itemId, releaseId).pipe(
+      Effect.mapError(storeFailure),
+      Effect.flatMap((restored) => (restored ? notifyChanged : Effect.void)),
     );
 
   const clearResult: WorkService["Service"]["clearResult"] = Effect.fn("WorkService.clearResult")(
@@ -1231,7 +1281,16 @@ const make = Effect.gen(function* () {
     "WorkService.dismissResult",
   )(function* (actor, input) {
     yield* requireGrants(actor, [AuthWorkWriteScope]);
-    yield* dropResult(yield* canonicalRef(input.ref));
+    yield* releaseResult(yield* canonicalRef(input.ref), input.releaseId);
+  });
+
+  const restoreResult: WorkService["Service"]["restoreResult"] = Effect.fn(
+    "WorkService.restoreResult",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkWriteScope]);
+    const ref = yield* canonicalRef(input.ref);
+    yield* requireRestorable(ref, input.releaseId);
+    yield* restoreReleased(ref, input.releaseId);
   });
 
   const holdResult = Effect.fn("WorkService.holdResult")(function* (input: {
@@ -1809,6 +1868,9 @@ const make = Effect.gen(function* () {
 
   let sweepOffset = 0;
   const sweepResults: WorkService["Service"]["sweepResults"] = Effect.gen(function* () {
+    yield* results.purgeReleased(
+      DateTime.formatIso(DateTime.subtractDuration(yield* DateTime.now, RESULT_RELEASE_KEEP)),
+    );
     const rows = yield* results.listAll(HELD_SWEEP_MAX, sweepOffset);
     sweepOffset = rows.length < HELD_SWEEP_MAX ? 0 : sweepOffset + HELD_SWEEP_MAX;
     const bySource = new Map<WorkSourceId, Array<WorkItemResultStore.StoredWorkItemResult>>();
@@ -1902,6 +1964,7 @@ const make = Effect.gen(function* () {
     listLinks,
     setLink,
     dismissResult,
+    restoreResult,
     holdThreadResult,
     deliveryEnded,
     clearResult,

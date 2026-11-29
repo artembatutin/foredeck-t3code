@@ -74,6 +74,7 @@ const wsHandlers = (input: {
     [WORK_WS_METHODS.workItemsSetStatus]: (payload) => wire(work.setStatus(actor, payload)),
     [WORK_WS_METHODS.workItemsComment]: (payload) => wire(work.addComment(actor, payload)),
     [WORK_WS_METHODS.workItemsDismissResult]: (payload) => wire(work.dismissResult(actor, payload)),
+    [WORK_WS_METHODS.workItemsRestoreResult]: (payload) => wire(work.restoreResult(actor, payload)),
     [WORK_WS_METHODS.workLinksList]: (query) => wire(work.listLinks(actor, query)),
     [WORK_WS_METHODS.workLinksSet]: (payload) => wire(work.setLink(actor, payload)),
     [WORK_WS_METHODS.workRefresh]: (payload) => wire(work.refresh(actor, payload)),

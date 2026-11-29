@@ -29,12 +29,13 @@ export type WorkWriteOutcome<A> =
 
 const FALLBACK_MESSAGE = "The Work request failed.";
 
+/** A settled command result, as `workWriteOutcome` reads it. */
+type WorkCommandResult<A> =
+  | { readonly _tag: "Success"; readonly value: A }
+  | { readonly _tag: "Failure"; readonly cause: Cause.Cause<unknown> };
+
 /** Reads a settled command result. Non-Work failures keep their own message. */
-export function workWriteOutcome<A>(
-  result:
-    | { readonly _tag: "Success"; readonly value: A }
-    | { readonly _tag: "Failure"; readonly cause: Cause.Cause<unknown> },
-): WorkWriteOutcome<A> {
+export function workWriteOutcome<A>(result: WorkCommandResult<A>): WorkWriteOutcome<A> {
   if (result._tag === "Success") return { _tag: "success", value: result.value };
   const error = Option.getOrNull(Cause.findErrorOption(result.cause)) as {
     readonly _tag?: unknown;
@@ -140,26 +141,72 @@ export const workDraftChanged = (
     ? draft.value.trim().length > 0 && draft.value.trim() !== item.title
     : draft.value !== (item.body ?? "");
 
-/** A status change guarded by the revision the owner was looking at. */
+/**
+ * A status change guarded by the revision the owner was looking at. `releaseId` names the
+ * result it releases, if one waits on the owner, so its Undo can put that result back;
+ * `restoreRelease` makes the change an Undo that puts back the result that release let go.
+ */
 export const workStatusInput = (
   item: Pick<WorkItemSummary, "ref" | "revision">,
   change:
     | { readonly status: WorkNativeStatus; readonly reason?: string }
     | { readonly transitionId: string },
-): WorkSetStatusInput => ({ ref: item.ref, ...change, expectedRevision: item.revision });
+  release?: { readonly releaseId?: string; readonly restoreRelease?: string },
+): WorkSetStatusInput => ({
+  ref: item.ref,
+  ...change,
+  expectedRevision: item.revision,
+  ...release,
+});
 
 /**
- * The Undo for a status change, or null when there is nothing to reverse. It is guarded by the
- * revision the change itself produced, so if anyone (another client, an agent, the source)
- * wrote the item since, the Undo fails as stale instead of overwriting their change.
+ * What an Undo puts back: the status, guarded by the revision the change itself produced (so a
+ * later write by anyone fails it as stale), and the result that change released. The server
+ * applies both or neither.
  */
+export interface WorkUndo {
+  readonly ref: WorkItemRef;
+  readonly status: WorkSetStatusInput | null;
+  readonly releaseId: string;
+}
+
+/** The Undo for a status change made with `releaseId`, or null when there is nothing to reverse. */
 export const workStatusUndo = (
   before: { readonly status: WorkStatus },
   after: Pick<WorkItemSummary, "ref" | "revision" | "status">,
-): WorkSetStatusInput | null =>
+  releaseId: string,
+): WorkUndo | null =>
   isWorkNativeStatus(before.status) && before.status !== after.status
-    ? { ref: after.ref, status: before.status, expectedRevision: after.revision }
+    ? {
+        ref: after.ref,
+        status: workStatusInput(after, { status: before.status }, { restoreRelease: releaseId }),
+        releaseId,
+      }
     : null;
+
+/** The Undo for a Dismiss made with `releaseId`: the result waits on the owner again. */
+export const workDismissUndo = (ref: WorkItemRef, releaseId: string): WorkUndo => ({
+  ref,
+  status: null,
+  releaseId,
+});
+
+/** Runs an Undo in one request; a status that cannot be put back puts back no result either. */
+export const runWorkUndo = async (
+  undo: WorkUndo,
+  run: {
+    readonly setStatus: (input: WorkSetStatusInput) => Promise<WorkCommandResult<unknown>>;
+    readonly restoreResult: (input: {
+      readonly ref: WorkItemRef;
+      readonly releaseId: string;
+    }) => Promise<WorkCommandResult<unknown>>;
+  },
+): Promise<WorkWriteOutcome<unknown>> =>
+  workWriteOutcome(
+    await (undo.status === null
+      ? run.restoreResult({ ref: undo.ref, releaseId: undo.releaseId })
+      : run.setStatus(undo.status)),
+  );
 
 /** What the owner is told when an Undo did not apply. */
 export const workUndoMessage = (

@@ -148,12 +148,20 @@ const WorkItemResults = Effect.gen(function* () {
     ORDER BY json_extract(run_json, '$.at') ASC`;
 });
 
+// A person's act releases a result instead of deleting it, so their Undo can put it back.
+const WorkItemResultRelease = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE fd_work_item_results ADD COLUMN released_at TEXT`;
+  yield* sql`ALTER TABLE fd_work_item_results ADD COLUMN release_id TEXT`;
+});
+
 export const workMigrationEntries = [
   [1, "WorkSources", WorkSources],
   [2, "WorkThreadLinks", WorkThreadLinks],
   [3, "WorkThreadLinkOrigin", WorkThreadLinkOrigin],
   [4, "WorkSourceKindUnchecked", WorkSourceKindUnchecked],
   [5, "WorkItemResults", WorkItemResults],
+  [6, "WorkItemResultRelease", WorkItemResultRelease],
 ] as const;
 
 const run = Migrator.make({});

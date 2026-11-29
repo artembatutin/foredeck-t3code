@@ -58,6 +58,7 @@ export {
   WorkItemPatch,
   WorkSetStatusInput,
   WorkDismissResultInput,
+  WorkRestoreResultInput,
   WorkCommentInput,
   WorkCommentResult,
   WorkLinksQuery,

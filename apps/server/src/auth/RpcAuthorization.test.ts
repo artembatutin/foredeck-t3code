@@ -160,6 +160,9 @@ describe("RPC authorization scopes", () => {
     expect(requiredScopeForRpcMethod(WORK_WS_METHODS.workItemsDismissResult)).toBe(
       AuthWorkWriteScope,
     );
+    expect(requiredScopeForRpcMethod(WORK_WS_METHODS.workItemsRestoreResult)).toBe(
+      AuthWorkWriteScope,
+    );
     expect(requiredScopeForRpcMethod(WORK_WS_METHODS.workSourcesSave)).toBe(AuthSettingsWriteScope);
     expect(requiredScopeForRpcMethod(WORK_WS_METHODS.workThreadsStart)).toBe(
       AuthOrchestrationOperateScope,

@@ -649,6 +649,10 @@ export const WorkSetStatusInput = Schema.Struct({
   expectedRevision: Schema.optionalKey(Schema.String),
   /** Why, where the source asks: SonarQube records it on the issues it accepts. */
   reason: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000))),
+  /** Names the waiting result this change releases, so its Undo can name it back. */
+  releaseId: Schema.optionalKey(WorkClientRequestId),
+  /** This change is an Undo: it holds the item again on the result that release let go. */
+  restoreRelease: Schema.optionalKey(WorkClientRequestId),
 }).check(
   Schema.makeFilter((input) =>
     (input.status === undefined) !== (input.transitionId === undefined)
@@ -658,9 +662,18 @@ export const WorkSetStatusInput = Schema.Struct({
 );
 export type WorkSetStatusInput = typeof WorkSetStatusInput.Type;
 
-/** Drops the result that waits on the person, so the item is eligible for delivery again. */
-export const WorkDismissResultInput = Schema.Struct({ ref: WorkItemRef });
+/** Releases the result that waits on the person, so the item is eligible for delivery again. */
+export const WorkDismissResultInput = Schema.Struct({
+  ref: WorkItemRef,
+  releaseId: Schema.optionalKey(WorkClientRequestId),
+});
 export type WorkDismissResultInput = typeof WorkDismissResultInput.Type;
+/** Undo of a Dismiss: holds the item again on the result that release let go. */
+export const WorkRestoreResultInput = Schema.Struct({
+  ref: WorkItemRef,
+  releaseId: WorkClientRequestId,
+});
+export type WorkRestoreResultInput = typeof WorkRestoreResultInput.Type;
 
 export const WorkCommentInput = Schema.Struct({
   ref: WorkItemRef,

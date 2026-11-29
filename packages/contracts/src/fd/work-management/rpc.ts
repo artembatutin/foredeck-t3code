@@ -13,6 +13,7 @@ import {
   WorkCommentInput,
   WorkCommentResult,
   WorkDismissResultInput,
+  WorkRestoreResultInput,
   WorkError,
   WorkItemCreateInput,
   WorkItemDetail,
@@ -59,6 +60,7 @@ export const WORK_WS_METHODS = {
   workItemsSetStatus: "work.items.setStatus",
   workItemsComment: "work.items.comment",
   workItemsDismissResult: "work.items.dismissResult",
+  workItemsRestoreResult: "work.items.restoreResult",
   workLinksList: "work.links.list",
   workLinksSet: "work.links.set",
   workRefresh: "work.refresh",
@@ -133,6 +135,11 @@ const WsWorkItemsDismissResultRpc = Rpc.make(WORK_WS_METHODS.workItemsDismissRes
   success: Schema.Void,
   error: WorkRpcError,
 });
+const WsWorkItemsRestoreResultRpc = Rpc.make(WORK_WS_METHODS.workItemsRestoreResult, {
+  payload: WorkRestoreResultInput,
+  success: Schema.Void,
+  error: WorkRpcError,
+});
 const WsWorkLinksListRpc = Rpc.make(WORK_WS_METHODS.workLinksList, {
   payload: WorkLinksQuery,
   success: WorkLinksResult,
@@ -175,6 +182,7 @@ export const WorkRpcs = [
   WsWorkItemsSetStatusRpc,
   WsWorkItemsCommentRpc,
   WsWorkItemsDismissResultRpc,
+  WsWorkItemsRestoreResultRpc,
   WsWorkLinksListRpc,
   WsWorkLinksSetRpc,
   WsWorkRefreshRpc,
@@ -207,6 +215,7 @@ export const WORK_CLIENT_GUARDED_RPC_SCOPES = {
   [WORK_WS_METHODS.workItemsSetStatus]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsComment]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsDismissResult]: AuthWorkWriteScope,
+  [WORK_WS_METHODS.workItemsRestoreResult]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workLinksSet]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workThreadsStart]: AuthOrchestrationOperateScope,
 } as const;

@@ -150,11 +150,9 @@ describe("drafts", () => {
 
 describe("status changes and Undo", () => {
   it("guards a status change with the revision on screen", () => {
-    expect(workStatusInput(summary({ revision: "r4" }), { status: "done" })).toEqual({
-      ref,
-      status: "done",
-      expectedRevision: "r4",
-    });
+    expect(
+      workStatusInput(summary({ revision: "r4" }), { status: "done" }, { releaseId: "a" }),
+    ).toEqual({ ref, status: "done", expectedRevision: "r4", releaseId: "a" });
   });
 
   it("undoes its own change when nothing happened in between", () => {
@@ -162,9 +160,18 @@ describe("status changes and Undo", () => {
     const before = store.current();
     const done = store.write(workStatusInput(before, { status: "done" }) as never);
     if (done._tag !== "Success") throw new Error("expected success");
-    const undo = workStatusUndo(before, done.value);
-    expect(undo).toEqual({ ref, status: "in_progress", expectedRevision: done.value.revision });
-    const outcome = workWriteOutcome(store.write(undo as never));
+    const undo = workStatusUndo(before, done.value, "release-1");
+    expect(undo).toEqual({
+      ref,
+      status: {
+        ref,
+        status: "in_progress",
+        expectedRevision: done.value.revision,
+        restoreRelease: "release-1",
+      },
+      releaseId: "release-1",
+    });
+    const outcome = workWriteOutcome(store.write(undo?.status as never));
     expect(outcome._tag).toBe("success");
     expect(store.current().status).toBe("in_progress");
     expect(workUndoMessage("fd-7k3qa2", outcome)).toBeNull();
@@ -178,7 +185,7 @@ describe("status changes and Undo", () => {
     // An agent picks the item up again before the owner presses Undo.
     store.write({ status: "in_progress", title: "Claimed by agent" });
     const outcome = workWriteOutcome(
-      store.write(workStatusUndo(before, backToTodo.value) as never),
+      store.write(workStatusUndo(before, backToTodo.value, "release-1")?.status as never),
     );
     expect(outcome._tag).toBe("stale");
     expect(store.current().title).toBe("Claimed by agent");
@@ -186,8 +193,8 @@ describe("status changes and Undo", () => {
   });
 
   it("has nothing to undo from an unknown status or a no-op", () => {
-    expect(workStatusUndo({ status: "unknown" }, summary({ status: "done" }))).toBeNull();
-    expect(workStatusUndo({ status: "done" }, summary({ status: "done" }))).toBeNull();
+    expect(workStatusUndo({ status: "unknown" }, summary({ status: "done" }), "a")).toBeNull();
+    expect(workStatusUndo({ status: "done" }, summary({ status: "done" }), "a")).toBeNull();
   });
 });
 

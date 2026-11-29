@@ -228,10 +228,11 @@ you. The item says so at the top: finished, failed or stopped, with **Mark
 done?** after a run that finished and **Back to todo?** after one that failed or
 stopped on an item in progress. While the run's thread is still open the line
 opens that thread; once the thread is settled, archived or deleted, or after a
-delivery ended, it offers **Dismiss** instead. Both status changes can be
-undone, but only while nobody else has changed the item since; otherwise Work
-tells you and leaves the newer change in place. Undoing **Mark done** restores
-the status, not the result that waited: a `todo` item is back in **Ready**.
+delivery ended, it offers **Dismiss** instead. Both status changes and
+**Dismiss** can be undone for 15 minutes, and Undo puts back the result that
+waited, so the item is held again. A status change undoes only while nobody else
+has changed the item since; otherwise Work tells you and changes nothing. Once a
+thread or delivery started on the item, Undo restores only the status.
 
 Until you act, the item is held: it shows under **Active**, not **Ready**, and
 nothing delivers it again by itself, neither a
