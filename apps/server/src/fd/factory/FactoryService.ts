@@ -23,6 +23,7 @@ import {
 import { isOwnerDecidedRequest } from "@t3tools/shared/fd/approvals";
 import {
   type WorkItemId,
+  workItemHeld,
   type WorkItemRef,
   workItemRefString,
   type WorkListResult,
@@ -1097,6 +1098,7 @@ const make = Effect.gen(function* () {
       // From reading the item's earlier deliveries to storing this one, no other start of the
       // item runs: a delivery stored meanwhile, then cancelled before its launch made its
       // branch, would otherwise leave this start on the branch it chose.
+      let stored = false;
       const queued = yield* Effect.gen(function* () {
         // A start of the same item and id that got here first holds its row by now.
         const raced = yield* named;
@@ -1158,6 +1160,11 @@ const make = Effect.gen(function* () {
                         ? tasks.insert({ deliveryId, taskId: SINGLE_ITEM_TASK })
                         : Effect.void,
                     ),
+                    Effect.tap(() =>
+                      Effect.sync(() => {
+                        stored = true;
+                      }),
+                    ),
                   ),
             }),
           ),
@@ -1168,6 +1175,18 @@ const make = Effect.gen(function* () {
           }),
         );
       }).pipe((locked) => itemLocks.withLock(workItemRefString(itemRef), locked));
+      // A new delivery answers whatever result waited on the item; a repeat of one already
+      // stored answers nothing. The row is stored by now, so a hold that cannot be dropped must
+      // not keep the delivery from starting: its own end writes the item's result again.
+      if (stored) {
+        yield* Effect.suspend(() => work.clearResult(itemRef)).pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("factory could not drop a delivered item's held result", cause),
+          ),
+        );
+      }
       return yield* started(queued);
     },
   );
@@ -1230,6 +1249,8 @@ const make = Effect.gen(function* () {
             // item may be the first Ready one.
             if (item.invalid !== null) return incomplete;
             if (item.status !== "todo" || item.blocked) continue;
+            // A result of the item waits on the owner: nothing is delivered again until they act.
+            if (workItemHeld(item)) continue;
             if (!filtered && label !== undefined && !item.labels.includes(label)) continue;
             if (active.has(workItemRefString(item.ref))) continue;
             if (yield* hasOpenThread(item.ref)) continue;

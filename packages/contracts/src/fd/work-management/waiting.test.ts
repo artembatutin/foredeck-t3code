@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  type WorkHeldOutcome,
+  workItemHeld,
   workItemWaiting,
   type WorkLinkThreadState,
   workLinkWaiting,
+  workRunOutcome,
   type WorkWaitingKind,
 } from "./waiting.ts";
 
@@ -13,9 +16,9 @@ type Row = readonly [
   origin?: "factory" | undefined,
 ];
 
-const waiting = (status: string, rows: ReadonlyArray<Row>) =>
+const waiting = (status: string, rows: ReadonlyArray<Row>, held?: WorkHeldOutcome) =>
   workItemWaiting(
-    { status },
+    { status, ...(held === undefined ? {} : { held: { outcome: held } }) },
     rows.map(([thread, run, origin]) => ({
       thread,
       run: run === null ? null : { status: run, at: "2026-11-28T10:00:00.000Z" },
@@ -87,14 +90,85 @@ describe("workItemWaiting", () => {
       "finished",
     ],
   ];
+  const heldCases: ReadonlyArray<
+    readonly [
+      name: string,
+      status: string,
+      rows: ReadonlyArray<Row>,
+      WorkWaitingKind | null,
+      held: WorkHeldOutcome,
+    ]
+  > = [
+    ["a held result with no link left", "todo", [], "finished", "finished"],
+    ["a held failure of an item in progress", "in_progress", [], "failed", "failed"],
+    [
+      "a held result behind a settled thread",
+      "todo",
+      [["settled", "completed"]],
+      "stopped",
+      "stopped",
+    ],
+    [
+      "a held result behind Factory's idle thread",
+      "todo",
+      [["idle", null, "factory"]],
+      "finished",
+      "finished",
+    ],
+    ["a held result on a finished item", "done", [], null, "finished"],
+    ["a held result on a cancelled item", "cancelled", [], null, "failed"],
+    [
+      "an open thread's own state beside a held result",
+      "todo",
+      [["idle", "failed"]],
+      "failed",
+      "finished",
+    ],
+    [
+      "an answer wanted beside a held result",
+      "todo",
+      [["needs-input", null]],
+      "needs-input",
+      "finished",
+    ],
+    ["a running thread beside a held result", "todo", [["working", null]], null, "finished"],
+  ];
 
   it.each(cases)("reads %s", (_name, status, rows, expected) => {
     expect(waiting(status, rows)).toBe(expected);
   });
 
+  it.each(heldCases)("reads %s", (_name, status, rows, expected, held) => {
+    expect(waiting(status, rows, held)).toBe(expected);
+  });
+
   it("reads an item with no link list as one with no links", () => {
     expect(workItemWaiting({ status: "in_progress" }, undefined, () => "idle")).toBe("unattended");
     expect(workItemWaiting({ status: "todo" }, undefined, () => "idle")).toBeNull();
+  });
+});
+
+describe("workItemHeld", () => {
+  it.each([
+    ["todo", true, true],
+    ["in_progress", true, true],
+    ["unknown", true, true],
+    ["todo", false, false],
+    ["done", true, false],
+    ["cancelled", true, false],
+  ] as const)("reads a %s item with a held result %j as held %j", (status, held, expected) => {
+    expect(workItemHeld({ status, ...(held ? { held: { outcome: "finished" } } : {}) })).toBe(
+      expected,
+    );
+  });
+
+  it("reads a run status this build does not know as stopped, never finished", () => {
+    expect(["completed", "failed", "cancelled", "someday"].map(workRunOutcome)).toEqual([
+      "finished",
+      "failed",
+      "stopped",
+      "stopped",
+    ]);
   });
 });
 

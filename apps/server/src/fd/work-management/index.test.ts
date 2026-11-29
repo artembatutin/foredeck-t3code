@@ -59,6 +59,12 @@ describe("work-management composition", () => {
         registry.kinds.filter((kind) => registry.get(kind)?.postsThreadResults === false),
         ["code-quality"],
       );
+      // Each adapter says itself whether an item can be closed from here on merge.
+      assert.deepStrictEqual(
+        registry.kinds.filter((kind) => registry.get(kind)?.capabilities.closeOnMerge === true),
+        [...WORK_MANAGEMENT_CAPABILITY.closeOnMergeKinds!],
+      );
+      assert.strictEqual(registry.get("code-quality")?.capabilities.closeOnMerge, false);
     }).pipe(
       Effect.provide(
         layerAdapters.pipe(

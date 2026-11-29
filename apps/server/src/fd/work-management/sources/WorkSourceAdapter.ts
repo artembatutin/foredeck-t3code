@@ -68,6 +68,10 @@ export interface WorkSourceTestInput {
  */
 export interface WorkSourceAdapter {
   readonly kind: WorkSourceKind;
+  /**
+   * `closeOnMerge` is the adapter's own word on whether an item of this kind can be closed from
+   * here when its pull request merges; the service never infers it from the writable statuses.
+   */
   readonly capabilities: WorkSourceCapabilities;
   /**
    * Whether Work posts a linked thread's result on this kind's items by itself. Off where a

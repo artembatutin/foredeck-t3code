@@ -823,6 +823,15 @@ const make = Effect.gen(function* () {
     // that blocked on its submissions awaits nothing while the reviewer's turn goes on. A parent's
     // rounds run on its last child's author thread, which only the child records.
     if (next.delivery.status === "cancelled" && before.status !== "cancelled") {
+      // Held first, so a delivery started again while the threads stop is not held by this one.
+      // Suspended: a hold that cannot be written, or a port that has none, never undoes a cancel.
+      yield* Effect.suspend(() => pullRequests.holdCancelledItem(stored)).pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("factory could not hold a cancelled delivery's item", cause),
+        ),
+      );
       const awaited = before.awaiting?.type === "run" ? before.awaiting : undefined;
       const recorded = new Set([...Object.values(before.threads), followedThread(before)]);
       for (const threadId of recorded) {

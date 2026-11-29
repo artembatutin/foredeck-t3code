@@ -1,4 +1,10 @@
-import { WORK_READ_SCOPE, workSupport } from "@t3tools/client-runtime/fd/work-management";
+import {
+  WORK_CLOSE_ON_MERGE_LABEL,
+  WORK_READ_SCOPE,
+  workCloseOnMerge,
+  workCloseOnMergeSave,
+  workSupport,
+} from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ServerConfig } from "@t3tools/contracts";
 import {
@@ -7,8 +13,9 @@ import {
   type WorkSource,
   type WorkSourceConfig,
   type WorkSourceKind,
+  workSourceClosesOnMerge,
 } from "@t3tools/contracts/fd/work-management";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { CircleAlertIcon, CircleCheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -75,7 +82,11 @@ export function WorkSourcesSettings({
       title={gt("Work sources · {environment}", { environment: environmentLabel })}
     >
       {readable ? (
-        <SourcesEditor project={project} kinds={[...support.sourceKinds]} />
+        <SourcesEditor
+          project={project}
+          kinds={[...support.sourceKinds]}
+          closeOnMergeKinds={support.closeOnMergeKinds}
+        />
       ) : (
         <div className="px-3 py-3 sm:px-4">
           <WorkRepairNotice />
@@ -88,11 +99,15 @@ export function WorkSourcesSettings({
 function SourcesEditor({
   project,
   kinds,
+  closeOnMergeKinds,
 }: {
   project: EnvironmentProject;
   kinds: ReadonlyArray<WorkSourceKind>;
+  /** Empty on a server that does not know the setting, which then shows nothing about it. */
+  closeOnMergeKinds: ReadonlySet<WorkSourceKind>;
 }) {
   const gt = useGT();
+  const resolve = useMessages();
   const environmentId = project.environmentId;
   const query = useEnvironmentQuery(
     workEnvironment.sources({
@@ -174,6 +189,17 @@ function SourcesEditor({
     } else note(source.sourceId, workCommandError(result));
   };
 
+  const setCloseOnMerge = async (source: WorkSource, closeOnMerge: boolean) => {
+    const input = workCloseOnMergeSave(source, closeOnMerge);
+    if (input === null) return;
+    const result = await save({ environmentId, input });
+    if (result._tag === "Failure") return note(source.sourceId, workCommandError(result));
+    // What an earlier failed try left under the source no longer describes it.
+    setMessages((previous) =>
+      Object.fromEntries(Object.entries(previous).filter(([id]) => id !== source.sourceId)),
+    );
+  };
+
   return (
     <>
       {query.error ? (
@@ -189,6 +215,9 @@ function SourcesEditor({
       {sources.map((source) => {
         const active = source.state === "active";
         const tokened = (source.kind === "jira" || source.kind === "sentry") && active;
+        const closing = active
+          ? workCloseOnMerge({ kind: source.kind, kinds: closeOnMergeKinds, source }, resolve)
+          : null;
         return (
           <SettingsRow
             key={source.sourceId}
@@ -294,8 +323,18 @@ function SourcesEditor({
               </>
             }
           >
-            {(replacing === source.sourceId && permitted) || messages[source.sourceId] ? (
+            {closing !== null ||
+            (replacing === source.sourceId && permitted) ||
+            messages[source.sourceId] ? (
               <div className="mt-3 max-w-2xl space-y-3 pb-3.5">
+                {closing !== null ? (
+                  <CloseOnMergeField
+                    closing={closing}
+                    checked={workSourceClosesOnMerge(source.config)}
+                    disabled={!permitted}
+                    onChange={(checked) => void setCloseOnMerge(source, checked)}
+                  />
+                ) : null}
                 {replacing === source.sourceId && permitted ? (
                   <ReplaceTokenForm
                     project={project}
@@ -335,6 +374,7 @@ function SourcesEditor({
             <AddSourceForm
               project={project}
               kinds={kinds}
+              closeOnMergeKinds={closeOnMergeKinds}
               onDone={(saved) => {
                 setAdding(false);
                 if (saved !== undefined) note(saved.sourceId, gt("Saved."), true);
@@ -383,22 +423,52 @@ function Field({
   );
 }
 
+/** The close-on-merge switch with what it does for this kind, or only why the kind has none. */
+function CloseOnMergeField({
+  closing,
+  checked,
+  disabled,
+  onChange,
+}: {
+  readonly closing: { readonly offered: boolean; readonly text: string };
+  readonly checked: boolean;
+  readonly disabled: boolean;
+  readonly onChange: (checked: boolean) => void;
+}) {
+  const resolve = useMessages();
+  return (
+    <div className="space-y-1">
+      {closing.offered ? (
+        <label className="flex items-center gap-2 text-sm">
+          <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />
+          {resolve(WORK_CLOSE_ON_MERGE_LABEL)}
+        </label>
+      ) : null}
+      <p className="text-muted-foreground text-xs">{closing.text}</p>
+    </div>
+  );
+}
+
 function AddSourceForm({
   project,
   kinds,
+  closeOnMergeKinds,
   onDone,
 }: {
   project: EnvironmentProject;
   kinds: ReadonlyArray<WorkSourceKind>;
+  closeOnMergeKinds: ReadonlySet<WorkSourceKind>;
   /** The source once saved; none when the form was cancelled. */
   onDone: (saved?: WorkSource) => void;
 }) {
   const gt = useGT();
+  const resolve = useMessages();
   const save = useAtomCommand(workCommands.saveSource);
   const identity = project.repositoryIdentity;
   const [kind, setKind] = useState<WorkSourceKind>(kinds[0] ?? "markdown");
   const [directory, setDirectory] = useState(DEFAULT_DIRECTORY);
   const [autoStart, setAutoStart] = useState(true);
+  const [closeOnMerge, setCloseOnMerge] = useState(false);
   const [owner, setOwner] = useState(identity?.owner ?? "");
   const [name, setName] = useState(identity?.name ?? "");
   const [host, setHost] = useState("github.com");
@@ -419,6 +489,9 @@ function AddSourceForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const closing = workCloseOnMerge({ kind, kinds: closeOnMergeKinds }, resolve);
+  // Left out when off, so a new source reads as off and an older server is sent nothing new.
+  const closes = closing?.offered === true && closeOnMerge ? { closeOnMerge: true } : {};
   const projects = sentryProjects
     .split(/[\s,]+/)
     .map((slug) => slug.trim().toLowerCase())
@@ -427,10 +500,10 @@ function AddSourceForm({
     kind === "markdown"
       ? directory.trim().length === 0
         ? null
-        : { kind, directory: directory.trim().replace(/\/+$/, ""), autoStart }
+        : { kind, directory: directory.trim().replace(/\/+$/, ""), autoStart, ...closes }
       : kind === "github"
         ? owner.trim() && name.trim() && host.trim()
-          ? { kind, host: host.trim(), owner: owner.trim(), name: name.trim() }
+          ? { kind, host: host.trim(), owner: owner.trim(), name: name.trim(), ...closes }
           : null
         : kind === "jira"
           ? siteUrl.trim() && projectKey.trim() && email.trim()
@@ -439,6 +512,7 @@ function AddSourceForm({
                 siteUrl: siteUrl.trim(),
                 projectKey: projectKey.trim().toUpperCase(),
                 email: email.trim(),
+                ...closes,
               }
             : null
           : kind === "code-quality"
@@ -458,6 +532,7 @@ function AddSourceForm({
                   query: sentryQuery.trim(),
                   ...(environment.trim() ? { environment: environment.trim() } : {}),
                   ...(stripPathPrefix.trim() ? { stripPathPrefix: stripPathPrefix.trim() } : {}),
+                  ...closes,
                 }
               : null;
   const label =
@@ -767,6 +842,14 @@ function AddSourceForm({
             </T>
           </p>
         </>
+      ) : null}
+      {closing !== null ? (
+        <CloseOnMergeField
+          closing={closing}
+          checked={closeOnMerge}
+          disabled={pending}
+          onChange={setCloseOnMerge}
+        />
       ) : null}
       {error ? <SourceNotice message={{ text: error, ok: false }} /> : null}
       <div className="flex justify-end gap-2">

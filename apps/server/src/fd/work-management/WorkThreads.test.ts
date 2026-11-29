@@ -55,6 +55,8 @@ interface LaunchControl {
   failNext: boolean;
   /** The next launch dies with a defect instead of a typed failure. */
   dieNext: boolean;
+  /** Runs once the launched thread exists, as its first run ending during the launch would. */
+  ended: ((threadId: ThreadId) => Effect.Effect<void>) | null;
 }
 
 const setup = (
@@ -80,6 +82,7 @@ const setup = (
       entered: null,
       failNext: false,
       dieNext: false,
+      ended: null,
     };
     const launches = Layer.effect(
       ThreadLaunch.ThreadLaunchService,
@@ -108,6 +111,7 @@ const setup = (
                 });
               }
               harness.threads.set(input.threadId!, threadShell(input.threadId!, projectId));
+              if (control.ended !== null) yield* control.ended(input.threadId!);
               return {
                 threadId: input.threadId!,
                 resumed: false,
@@ -253,9 +257,30 @@ describe("WorkThreads.start", () => {
           threadId: first.threadId,
           resumed: true,
         });
+        // A result that waits on the owner stays through a start that only finds the open
+        // thread; a new thread is their answer to it.
+        const work = yield* WorkService.WorkService;
+        const held = work.getItem(owner, { ref: item.ref }).pipe(Effect.map((read) => read.held));
+        const endedAt = "2026-10-21T09:00:00.000Z";
+        yield* work.holdThreadResult({
+          ref: item.ref,
+          threadId: first.threadId,
+          runStatus: "failed",
+          at: endedAt,
+        });
+        yield* threads.start(starter, input);
+        assert.strictEqual((yield* held)?.outcome, "failed");
         const forced = yield* threads.start(starter, { ...input, force: true });
         assert.notStrictEqual(forced.threadId, first.threadId);
         assert.strictEqual(control.launched.length, 2);
+        assert.isUndefined(yield* held);
+        // A new thread whose first run ended while it launched keeps that run's result.
+        control.ended = (threadId) =>
+          work
+            .holdThreadResult({ ref: item.ref, threadId, runStatus: "completed", at: endedAt })
+            .pipe(Effect.orDie);
+        yield* threads.start(starter, { ...input, force: true });
+        assert.strictEqual((yield* held)?.outcome, "finished");
       }).pipe(Effect.provide(layer));
     }),
   );

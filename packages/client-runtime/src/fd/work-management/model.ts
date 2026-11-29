@@ -12,11 +12,15 @@ import {
   type WorkItemSummary,
   type WorkManagementSupport,
   type WorkSource,
+  type WorkSourceKind,
+  type WorkSourceSaveInput,
+  workItemHeld,
   workItemRefString,
   workItemScopeChanged,
   workItemWaiting,
   workLinkWaiting,
   workManagementSupport,
+  type WorkHeldOutcome,
   type WorkThreadLink,
   type WorkWaitingKind,
 } from "@t3tools/contracts/fd/work-management";
@@ -90,24 +94,26 @@ export const WORK_VIEWS: ReadonlyArray<{ readonly value: WorkView; readonly labe
 ];
 
 /**
- * Which views an item belongs to. Ready is an unblocked todo nobody is working on; Active is in
- * progress or has an open linked thread; Done is finished or cancelled.
+ * Which views an item belongs to. Ready is an unblocked todo nobody is working on and with no
+ * result waiting on its owner; Active is in progress, has an open linked thread or holds such a
+ * result; Done is finished or cancelled.
  */
 export const itemInView = (
   view: WorkView,
-  item: Pick<WorkItemSummary, "status" | "blocked">,
+  item: Pick<WorkItemSummary, "status" | "blocked" | "held">,
   states: ReadonlyArray<WorkRunState>,
 ): boolean => {
   const open = states.some(isOpen);
+  const held = workItemHeld(item);
   switch (view) {
     case "all":
       return true;
     case "done":
       return item.status === "done" || item.status === "cancelled";
     case "active":
-      return open || item.status === "in_progress";
+      return open || held || item.status === "in_progress";
     case "ready":
-      return item.status === "todo" && !item.blocked && !open;
+      return item.status === "todo" && !item.blocked && !open && !held;
   }
 };
 
@@ -124,7 +130,7 @@ type WorkShellLookup = (threadId: ThreadId) => WorkThreadShell | null | undefine
  * an item with none. A string, so a row that compares it re-renders only when it changes.
  */
 export const workItemSignal = (
-  item: Pick<WorkItemSummary, "status">,
+  item: Pick<WorkItemSummary, "status" | "held">,
   links: ReadonlyArray<WorkSignalLink> | null | undefined,
   shellOf: WorkShellLookup,
 ): WorkItemSignal | null => {
@@ -165,6 +171,25 @@ export const WORK_WAITING_LINES: Record<WorkWaitingKind, string> = {
   finished: msg("The run finished. Review the result, then mark the item done."),
   unattended: msg("This item is in progress, but no open thread is working on it."),
 };
+
+/** The top line for an ended delivery, whose result is held with no thread left to open. */
+export const WORK_HELD_DELIVERY_LINES: Record<WorkHeldOutcome, string> = {
+  finished: msg("The delivery finished. Review the result, then mark the item done or dismiss it."),
+  failed: msg("The delivery failed. Deliver again, or dismiss the result."),
+  stopped: msg("The delivery was cancelled. Deliver again, or dismiss the result."),
+};
+
+/** The top line for an ended run whose thread is no longer open, so there is none to open. */
+export const WORK_HELD_THREAD_LINES: Record<WorkHeldOutcome, string> = {
+  finished: msg("The run finished. Review the result, then mark the item done or dismiss it."),
+  failed: msg("The last run failed. Start again, or dismiss the result."),
+  stopped: msg("The last run stopped before it finished. Start again, or dismiss the result."),
+};
+
+/** The same for a finished run of an item its source closes itself, which takes no done here. */
+export const WORK_HELD_THREAD_FINISHED_NO_DONE = msg(
+  "The run finished. Review the result, then dismiss it.",
+);
 
 const RUN_STATUS_LABELS: Record<string, string> = {
   completed: msg("completed", { $context: "run outcome, after the words Last run" }),
@@ -293,8 +318,12 @@ export interface WorkEmptyState {
 }
 
 const VIEW_MEANINGS: Record<WorkView, string> = {
-  ready: msg("Ready shows unblocked to-do items that nobody is working on."),
-  active: msg("Active shows items in progress or with an open linked thread."),
+  ready: msg(
+    "Ready shows unblocked to-do items that nobody is working on and that have no result waiting on you.",
+  ),
+  active: msg(
+    "Active shows items in progress, with an open linked thread or with a result waiting on you.",
+  ),
   done: msg("Done shows finished and cancelled items."),
   all: msg("Items from this project's Work sources appear here."),
 };
@@ -455,3 +484,73 @@ export const workBranchPreview = (
   const key = item.kind === "github" ? `gh-${item.ref.itemId}` : item.ref.itemId;
   return slug.length === 0 ? `work/${key}` : `work/${key}-${slug}`;
 };
+
+const CLOSE_ON_MERGE_TEXT: Record<WorkSourceKind, string> = {
+  markdown: msg(
+    "Sets the item's status to done in its task file when a pull request of its thread or delivery merges while that thread is still open.",
+  ),
+  github: msg(
+    "Closes the issue as completed when a pull request of its thread or delivery merges while that thread is still open.",
+  ),
+  jira: msg(
+    "Moves the issue to Done when a pull request of its thread or delivery merges while that thread is still open, and only when exactly one transition leads to Done.",
+  ),
+  sentry: msg(
+    "Resolves the issue when a pull request of its thread or delivery merges while that thread is still open.",
+  ),
+  "code-quality": msg(
+    "SonarQube closes an issue on its next analysis, so nothing is closed from here.",
+  ),
+};
+
+/** The switch's label, the same on every source that has one. */
+export const WORK_CLOSE_ON_MERGE_LABEL = msg("Close the item when its pull request merges");
+
+/** The action that drops a held result, the same on every surface. */
+export const WORK_DISMISS_LABEL = msg("Dismiss", {
+  $context: "drops a finished run's result from a work item",
+});
+
+/**
+ * What closing on merge means for a kind of source, and whether to offer the switch. A saved
+ * source answers with its own adapter's capability; one not saved yet with the environment's
+ * kinds. A SonarQube backlog gets its reason and no switch. Null says nothing at all, which is
+ * every kind on a server that does not know the setting.
+ */
+export const workCloseOnMerge = (
+  input: {
+    readonly kind: WorkSourceKind;
+    readonly kinds: ReadonlySet<WorkSourceKind>;
+    readonly source?:
+      | { readonly capabilities: Pick<WorkSource["capabilities"], "closeOnMerge"> }
+      | undefined;
+  },
+  resolve: MFunctionType = mFallback,
+): { readonly offered: boolean; readonly text: string } | null => {
+  const { kind, kinds, source } = input;
+  if (kinds.size === 0) return null;
+  const canClose =
+    source === undefined ? kinds.has(kind) : source.capabilities.closeOnMerge === true;
+  const offered = canClose && kind !== "code-quality";
+  return offered || kind === "code-quality"
+    ? { offered, text: resolve(CLOSE_ON_MERGE_TEXT[kind]) }
+    : null;
+};
+
+/**
+ * The save that turns closing on merge on or off for a source, keeping the rest of what it stores.
+ * Null for a SonarQube backlog, which has no such setting.
+ */
+export const workCloseOnMergeSave = (
+  source: Pick<WorkSource, "sourceId" | "projectId" | "label" | "config" | "version">,
+  closeOnMerge: boolean,
+): WorkSourceSaveInput | null =>
+  source.config.kind === "code-quality"
+    ? null
+    : {
+        sourceId: source.sourceId,
+        projectId: source.projectId,
+        label: source.label,
+        config: { ...source.config, closeOnMerge },
+        expectedVersion: source.version,
+      };

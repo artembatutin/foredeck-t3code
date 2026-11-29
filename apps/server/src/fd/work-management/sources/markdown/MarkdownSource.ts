@@ -90,6 +90,7 @@ const capabilities: WorkSourceCapabilities = {
   comments: "add",
   transitions: false,
   people: false,
+  closeOnMerge: true,
 };
 
 const DUPLICATE_ID = {

@@ -1,5 +1,6 @@
-import { type MessageId, ThreadId } from "@t3tools/contracts";
+import { AuthWorkReadScope, type MessageId, ThreadId } from "@t3tools/contracts";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import { workItemHeld } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -13,6 +14,14 @@ import {
   ownerPendingActions,
   withRefusedTurns,
 } from "../factory/index.ts";
+import { type WorkActor, WorkService } from "../work-management/index.ts";
+
+/** Who the port's own read of an item is made as: the server checking it, not an agent. */
+const itemReader: WorkActor = {
+  id: "assistant:handoff",
+  grants: [AuthWorkReadScope],
+  label: "the project assistant",
+};
 
 type Refused = HandoffBackend.HandoffFactoryRefused;
 
@@ -207,6 +216,25 @@ export const makeReview = Effect.gen(function* () {
 export const make = Effect.gen(function* () {
   const factory = yield* FactoryService.FactoryService;
   const settings = yield* FactorySettings.FactorySettings;
+  const work = yield* WorkService.WorkService;
+
+  /**
+   * Whether a start nobody reviewed would deliver an item whose result still waits on the owner.
+   * A delivery already stored under the id is a repeat of a start that was allowed. An item that
+   * cannot be read is left to the start, which says why.
+   */
+  const heldUnreviewed = Effect.fn("HandoffFactory.heldUnreviewed")(function* (
+    deliveryId: FactoryDeliveryId,
+    item: Parameters<typeof work.getItem>[1]["ref"],
+  ) {
+    if (Option.isSome(yield* factory.get(deliveryId).pipe(Effect.mapError(failed("start"))))) {
+      return false;
+    }
+    return yield* work.getItem(itemReader, { ref: item }).pipe(
+      Effect.map(workItemHeld),
+      Effect.orElseSucceed(() => false),
+    );
+  });
 
   return HandoffBackend.HandoffFactory.of({
     verifyConfigured: Effect.fn("HandoffFactory.verifyConfigured")((projectId) =>
@@ -223,18 +251,28 @@ export const make = Effect.gen(function* () {
         .get(FactoryDeliveryId.make(deliveryId))
         .pipe(Effect.map(Option.map(deliveryOf)), Effect.mapError(failed("get"))),
     ),
-    start: Effect.fn("HandoffFactory.start")(
-      ({ deliveryId, item, kind, runtimeModeCeiling, reviewedExecution }) =>
-        factory
-          .start({
-            deliveryId: FactoryDeliveryId.make(deliveryId),
-            itemRef: item,
-            kind,
-            runtimeModeCeiling,
-            ...(reviewedExecution === undefined ? {} : { reviewedExecution }),
-          })
-          .pipe(Effect.map(deliveryOf), Effect.mapError(startFailure)),
-    ),
+    start: Effect.fn("HandoffFactory.start")(function* ({
+      deliveryId,
+      item,
+      kind,
+      runtimeModeCeiling,
+      reviewedExecution,
+    }) {
+      const id = FactoryDeliveryId.make(deliveryId);
+      // The owner's own reviewed start is their answer to the result and goes ahead.
+      if (reviewedExecution === undefined && (yield* heldUnreviewed(id, item))) {
+        return yield* refused("start", "held");
+      }
+      return yield* factory
+        .start({
+          deliveryId: id,
+          itemRef: item,
+          kind,
+          runtimeModeCeiling,
+          ...(reviewedExecution === undefined ? {} : { reviewedExecution }),
+        })
+        .pipe(Effect.map(deliveryOf), Effect.mapError(startFailure));
+    }),
     stop: Effect.fn("HandoffFactory.stop")((deliveryId) =>
       factory.stop(FactoryDeliveryId.make(deliveryId)).pipe(
         Effect.map(deliveryOf),

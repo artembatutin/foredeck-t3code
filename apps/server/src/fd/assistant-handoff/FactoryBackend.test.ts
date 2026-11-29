@@ -3,8 +3,10 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 
 import { FactoryService, FactorySettings, FactoryThreadEffects } from "../factory/index.ts";
+import { WorkService } from "../work-management/index.ts";
 import * as FactoryBackend from "./FactoryBackend.ts";
 
 const projectId = ProjectId.make("project-alpha");
@@ -13,13 +15,35 @@ const modelMissing = new FactoryThreadEffects.FactoryModelMissingError({
   role: "author",
 });
 
-const layer = Layer.mergeAll(
-  Layer.mock(FactoryService.FactoryService)({
-    start: () => Effect.fail(modelMissing),
-    previewReviewedExecution: () => Effect.fail(modelMissing),
-  }),
-  Layer.mock(FactorySettings.FactorySettings)({}),
-);
+const item = {
+  sourceId: WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20"),
+  itemId: WorkItemId.make("fd-aaaaaa"),
+};
+
+/** What the port finds: whether a result of the item waits, and whether the id has a delivery. */
+const makeLayer = (found: { held: boolean; stored: boolean; starts: number }) =>
+  Layer.mergeAll(
+    Layer.mock(FactoryService.FactoryService)({
+      start: () =>
+        Effect.suspend(() => {
+          found.starts += 1;
+          return Effect.fail(modelMissing);
+        }),
+      get: () => Effect.sync(() => (found.stored ? Option.some({} as never) : Option.none())),
+      previewReviewedExecution: () => Effect.fail(modelMissing),
+    }),
+    Layer.mock(FactorySettings.FactorySettings)({}),
+    Layer.mock(WorkService.WorkService)({
+      getItem: () =>
+        Effect.sync(
+          () =>
+            ({
+              status: "todo",
+              ...(found.held ? { held: { outcome: "finished" } } : {}),
+            }) as never,
+        ),
+    }),
+  );
 
 // A refusal retires the assignment with its reason; anything else is retried as an unknown outcome.
 it.effect("refuses a start and a review of a project with no model, naming the model", () =>
@@ -30,10 +54,7 @@ it.effect("refuses a start and a review of a project with no model, naming the m
     const start = yield* Effect.flip(
       factory.start({
         deliveryId: "delivery-1",
-        item: {
-          sourceId: WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20"),
-          itemId: WorkItemId.make("fd-aaaaaa"),
-        },
+        item,
         kind: "single",
         runtimeModeCeiling: "approval-required",
       }),
@@ -46,5 +67,38 @@ it.effect("refuses a start and a review of a project with no model, naming the m
       assert.strictEqual(refused._tag, "HandoffFactoryRefused");
       assert.include(refused.message, "model");
     }
-  }).pipe(Effect.provide(layer)),
+  }).pipe(Effect.provide(makeLayer({ held: false, stored: false, starts: 0 }))),
+);
+
+it.effect(
+  "refuses to deliver a held item by itself, and lets its owner's reviewed start through",
+  () => {
+    const found = { held: true, stored: false, starts: 0 };
+    return Effect.gen(function* () {
+      const factory = yield* FactoryBackend.make;
+      const start = (reviewedExecution?: unknown) =>
+        Effect.flip(
+          factory.start({
+            deliveryId: "delivery-1",
+            item,
+            kind: "single",
+            runtimeModeCeiling: "approval-required",
+            ...(reviewedExecution === undefined ? {} : { reviewedExecution }),
+          }),
+        );
+
+      // Nobody reviewed it and a result waits on the owner: refused before Factory is asked.
+      const refused = yield* start();
+      assert.strictEqual(refused._tag, "HandoffFactoryRefused");
+      assert.include(refused.message, "waits on the owner");
+      assert.strictEqual(found.starts, 0);
+
+      // The owner's own reviewed start is their answer, and a delivery the id already names is a
+      // repeat of a start that was allowed: both reach Factory.
+      yield* start({});
+      found.stored = true;
+      yield* start();
+      assert.strictEqual(found.starts, 2);
+    }).pipe(Effect.provide(makeLayer(found)));
+  },
 );

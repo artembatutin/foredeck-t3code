@@ -2,7 +2,7 @@ import { ThreadId } from "@t3tools/contracts";
 import type { WorkNativeStatus } from "@t3tools/contracts/fd/work-management";
 import { expect, it } from "vite-plus/test";
 
-import { workWaitingPanel } from "./waitingPanel.ts";
+import { workWaitingLine, workWaitingPanel } from "./waitingPanel.ts";
 
 const threadId = ThreadId.make("thread-1");
 type Link = NonNullable<Parameters<typeof workWaitingPanel>[0]["link"]>;
@@ -36,6 +36,8 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     threadId,
     markDone: true,
     backToTodo: false,
+    dismiss: false,
+    held: null,
   });
   expect(panel("finished", link("completed"), { writable: false })?.markDone).toBe(false);
   expect(panel("finished", link("completed"), { statuses: ["todo"] })?.markDone).toBe(false);
@@ -45,6 +47,8 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     threadId,
     markDone: false,
     backToTodo: true,
+    dismiss: false,
+    held: null,
   });
   expect(panel("failed", link("failed"))?.backToTodo).toBe(false);
   expect(panel("needs-input", link("completed"))?.threadId).toBe(threadId);
@@ -54,6 +58,80 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     threadId: null,
     markDone: false,
     backToTodo: true,
+    dismiss: false,
+    held: null,
   });
   expect(panel("unattended", undefined, { statuses: [] })?.backToTodo).toBe(false);
+});
+
+it("offers Dismiss for a held result no open thread carries, and done only where it can be taken", () => {
+  type Input = Parameters<typeof workWaitingPanel>[0];
+  const at = "2026-11-28T10:00:00.000Z";
+  const panel = (
+    signal: Input["signal"],
+    held: NonNullable<Input["item"]["held"]>,
+    options: {
+      status?: Input["item"]["status"];
+      link?: Link;
+      writable?: boolean;
+      statuses?: ReadonlyArray<WorkNativeStatus>;
+    } = {},
+  ) =>
+    workWaitingPanel({
+      signal,
+      link: options.link,
+      item: { status: options.status ?? "todo", held },
+      writable: options.writable ?? true,
+      statuses: options.statuses ?? ALL,
+    });
+  const finished = { ended: "thread", outcome: "finished", at } as const;
+  const cancelled = { ended: "delivery", outcome: "stopped", at } as const;
+
+  expect(panel("finished", finished)).toEqual({
+    kind: "finished",
+    threadId: null,
+    markDone: true,
+    backToTodo: false,
+    dismiss: true,
+    held: "thread",
+  });
+  // SonarQube takes no done from here: the line offers Dismiss alone.
+  expect(panel("finished", finished, { statuses: ["todo", "cancelled"] })).toMatchObject({
+    markDone: false,
+    dismiss: true,
+  });
+  expect(panel("finished", finished, { writable: false })).toMatchObject({
+    markDone: false,
+    dismiss: false,
+  });
+  expect(panel("stopped", cancelled)).toMatchObject({
+    markDone: false,
+    backToTodo: false,
+    dismiss: true,
+    held: "delivery",
+  });
+  expect(panel("stopped", cancelled, { status: "in_progress" })?.backToTodo).toBe(true);
+
+  // An open thread that carries the wait keeps its own actions: dismissing would change nothing.
+  expect(panel("finished", finished, { link: link("completed") })).toMatchObject({
+    threadId,
+    dismiss: false,
+    held: null,
+  });
+  expect(panel("finished", finished, { status: "done" })).toBeNull();
+  expect(panel("working", finished)).toBeNull();
+
+  expect(workWaitingLine({ kind: "stopped", held: "delivery", markDone: false })).toBe(
+    "The delivery was cancelled. Deliver again, or dismiss the result.",
+  );
+  // A held run has no thread left to open, and its line never names an action it lacks.
+  expect(workWaitingLine({ kind: "failed", held: "thread", markDone: false })).toBe(
+    "The last run failed. Start again, or dismiss the result.",
+  );
+  expect(workWaitingLine({ kind: "finished", held: "thread", markDone: false })).toBe(
+    "The run finished. Review the result, then dismiss it.",
+  );
+  expect(workWaitingLine({ kind: "failed", held: null, markDone: false })).toBe(
+    "The last run failed. Open the thread to see why.",
+  );
 });

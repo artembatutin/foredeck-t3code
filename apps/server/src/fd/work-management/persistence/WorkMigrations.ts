@@ -103,11 +103,57 @@ const WorkSourceKindUnchecked = Effect.gen(function* () {
   yield* sql`DROP TABLE fd_work_thread_links_moving`;
 });
 
+// One row per item whose ended run or delivery waits on the person. No reference to the sources
+// table, so rebuilding that never has to move these; retiring a source deletes its rows itself.
+const WorkItemResults = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE fd_work_item_results (
+    source_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    ended TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    at TEXT NOT NULL,
+    thread_id TEXT,
+    pull_request_number INTEGER,
+    item_status TEXT,
+    close_after TEXT,
+    close_refused INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (source_id, item_id)
+  )`;
+  yield* sql`CREATE INDEX fd_work_item_results_thread ON fd_work_item_results (thread_id)`;
+  // Runs that ended before this table existed hold their items too, the latest run of each item.
+  // No merge already seen closes one: close_after is the migration's own moment.
+  yield* sql`INSERT OR REPLACE INTO fd_work_item_results (
+      source_id, item_id, ended, outcome, at, thread_id, pull_request_number, item_status,
+      close_after
+    )
+    SELECT
+      source_id,
+      item_id,
+      'thread',
+      CASE json_extract(run_json, '$.status')
+        WHEN 'completed' THEN 'finished'
+        WHEN 'failed' THEN 'failed'
+        ELSE 'stopped'
+      END,
+      json_extract(run_json, '$.at'),
+      thread_id,
+      json_extract(run_json, '$.result.pullRequestNumber'),
+      json_extract(snapshot_json, '$.status'),
+      strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    FROM fd_work_thread_links
+    WHERE run_json IS NOT NULL
+      AND COALESCE(origin, '') <> 'factory'
+      AND COALESCE(json_extract(snapshot_json, '$.status'), '') NOT IN ('done', 'cancelled')
+    ORDER BY json_extract(run_json, '$.at') ASC`;
+});
+
 export const workMigrationEntries = [
   [1, "WorkSources", WorkSources],
   [2, "WorkThreadLinks", WorkThreadLinks],
   [3, "WorkThreadLinkOrigin", WorkThreadLinkOrigin],
   [4, "WorkSourceKindUnchecked", WorkSourceKindUnchecked],
+  [5, "WorkItemResults", WorkItemResults],
 ] as const;
 
 const run = Migrator.make({});

@@ -339,6 +339,51 @@ describe("FactoryService.startNext picks", () => {
     );
   });
 
+  it.live("skips an item whose result waits on its owner until they dismiss it or deliver it", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const factory = yield* FactoryService.FactoryService;
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-h00001", title: "Held too", status: "todo", day: 9 },
+        ]);
+        const other = refOf(world.itemRef.sourceId, "fd-h00001");
+        // A thread of each item ended and settled: to do, unblocked, no open thread, no delivery.
+        const ended = (ref: WorkItemRef) =>
+          work
+            .holdThreadResult({
+              ref,
+              threadId: ThreadId.make("thread-settled"),
+              runStatus: "completed",
+              at: "2026-11-28T10:00:00.000Z",
+            })
+            .pipe(Effect.orDie);
+        const held = (ref: WorkItemRef) =>
+          work.getItem(owner, { ref }).pipe(
+            Effect.map((item) => item.held?.outcome),
+            Effect.orDie,
+          );
+        yield* ended(world.itemRef);
+        yield* ended(other);
+        const nothing = { type: "nothing_ready", incomplete: false } as const;
+        assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), nothing);
+
+        // Dismissed, the item is Ready again and the next scheduled delivery takes it.
+        yield* work.dismissResult(owner, { ref: other }).pipe(Effect.orDie);
+        const next = started(yield* startNext({ projectId: world.projectId }));
+        assert.strictEqual(key(next.itemRef), key(other));
+        yield* world.launched(next.deliveryId);
+        assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), nothing);
+
+        // A start that names the held item is its owner's answer: it runs and the hold goes.
+        assert.strictEqual(yield* held(world.itemRef), "finished");
+        const named = yield* factory.start({ itemRef: world.itemRef }).pipe(Effect.orDie);
+        yield* world.launched(named.deliveryId);
+        assert.isUndefined(yield* held(world.itemRef));
+      }),
+    ),
+  );
+
   it.live("skips an item while a thread launch for it is in flight", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {

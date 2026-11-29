@@ -16,6 +16,8 @@ import {
   runStateOf,
   type WorkThreadShell,
   workBranchPreview,
+  workCloseOnMerge,
+  workCloseOnMergeSave,
   workEmptyState,
   workItemLinkTarget,
   workItemOwningProject,
@@ -87,6 +89,20 @@ describe("itemInView", () => {
     expect(itemInView("done", started, [])).toBe(false);
     expect(itemInView("done", { status: "cancelled", blocked: false }, [])).toBe(true);
     expect(itemInView("all", { status: "unknown", blocked: true }, [])).toBe(true);
+
+    const result = {
+      ended: "thread",
+      outcome: "finished",
+      at: "2026-11-28T10:00:00.000Z",
+    } as const;
+    const held = { ...todo, held: result };
+    expect(itemInView("ready", held, [])).toBe(false);
+    expect(itemInView("ready", held, ["settled"])).toBe(false);
+    expect(itemInView("active", held, [])).toBe(true);
+    expect(itemInView("done", held, [])).toBe(false);
+    const closed = { status: "done", blocked: false, held: result } as const;
+    expect(itemInView("active", closed, [])).toBe(false);
+    expect(itemInView("done", closed, [])).toBe(true);
   });
 });
 
@@ -361,6 +377,62 @@ describe("helpers", () => {
   });
 });
 
+describe("closing on merge", () => {
+  it("offers the switch only where the server says the adapter can close", () => {
+    const kinds = new Set(["github", "markdown"] as const);
+    const can = { capabilities: { closeOnMerge: true } };
+    const cannot = { capabilities: {} };
+    expect(workCloseOnMerge({ kind: "github", kinds })?.offered).toBe(true);
+    expect(workCloseOnMerge({ kind: "jira", kinds })).toBeNull();
+    expect(workCloseOnMerge({ kind: "jira", kinds, source: can })?.offered).toBe(true);
+    expect(workCloseOnMerge({ kind: "github", kinds, source: cannot })).toBeNull();
+    expect(workCloseOnMerge({ kind: "code-quality", kinds, source: can })).toMatchObject({
+      offered: false,
+    });
+    expect(workCloseOnMerge({ kind: "code-quality", kinds })?.text).toContain("next analysis");
+    // A server that does not know the setting shows nothing, SonarQube's reason included.
+    expect(workCloseOnMerge({ kind: "code-quality", kinds: new Set() })).toBeNull();
+    expect(workCloseOnMerge({ kind: "github", kinds: new Set(), source: can })).toBeNull();
+  });
+
+  it("saves the switch without dropping what the source stores", () => {
+    const source = {
+      sourceId,
+      projectId: ProjectId.make("p1"),
+      label: "Sentry",
+      version: 4,
+      config: {
+        kind: "sentry",
+        baseUrl: "https://de.sentry.io",
+        organization: "acme",
+        projects: ["web"],
+        query: "is:unresolved level:error",
+        stripPathPrefix: "/app",
+      },
+    } as const;
+    expect(workCloseOnMergeSave(source, true)).toEqual({
+      sourceId,
+      projectId: source.projectId,
+      label: "Sentry",
+      config: { ...source.config, closeOnMerge: true },
+      expectedVersion: 4,
+    });
+    expect(
+      workCloseOnMergeSave({ ...source, config: { ...source.config, closeOnMerge: true } }, false)
+        ?.config,
+    ).toEqual({ ...source.config, closeOnMerge: false });
+    expect(
+      workCloseOnMergeSave(
+        {
+          ...source,
+          config: { kind: "code-quality", severities: [], softwareQualities: [], ruleKeys: [] },
+        },
+        true,
+      ),
+    ).toBeNull();
+  });
+});
+
 describe("workEmptyState", () => {
   const none = { labels: [], assignedToMe: false };
 
@@ -386,7 +458,8 @@ describe("workEmptyState", () => {
   it("says what a view holds, and leads out of every view but All", () => {
     expect(workEmptyState({ ...none, view: "ready" })).toEqual({
       title: "Nothing in Ready",
-      detail: "Ready shows unblocked to-do items that nobody is working on.",
+      detail:
+        "Ready shows unblocked to-do items that nobody is working on and that have no result waiting on you.",
       action: "show-all",
     });
     expect(workEmptyState({ ...none, view: "all", term: " " })).toMatchObject({

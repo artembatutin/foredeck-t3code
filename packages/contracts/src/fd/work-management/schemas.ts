@@ -14,6 +14,7 @@ import {
 } from "../../baseSchemas.ts";
 import { ModelSelection } from "../../modelSelection.ts";
 import { RuntimeMode } from "../../providerPolicy.ts";
+import { WORK_HELD_OUTCOMES } from "./waiting.ts";
 
 /**
  * Work contracts. Nothing here imports `environment.ts`, `project.ts` or `orchestrationV2.ts`:
@@ -107,24 +108,33 @@ export type WorkItemTitle = typeof WorkItemTitle.Type;
 
 export const WorkSearchText = Schema.String.check(Schema.isMaxLength(2000));
 
+/**
+ * Close the item when a pull request of its thread or delivery merges. A key rather than a default:
+ * a save without it, from a client built before the setting, keeps what the server has stored.
+ */
+const closeOnMerge = Schema.optionalKey(Schema.Boolean);
+
 /** Per-source configuration. An API token travels separately and is never stored here. */
 export const WorkMarkdownSourceConfig = Schema.Struct({
   kind: Schema.Literal("markdown"),
   directory: WorkProjectDirectory,
   /** Mark a `todo` item `in_progress` when a thread is started from it. */
   autoStart: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  closeOnMerge,
 });
 export const WorkGitHubSourceConfig = Schema.Struct({
   kind: Schema.Literal("github"),
   host: TrimmedNonEmptyString,
   owner: TrimmedNonEmptyString,
   name: TrimmedNonEmptyString,
+  closeOnMerge,
 });
 export const WorkJiraSourceConfig = Schema.Struct({
   kind: Schema.Literal("jira"),
   siteUrl: TrimmedNonEmptyString,
   projectKey: TrimmedNonEmptyString,
   email: TrimmedNonEmptyString,
+  closeOnMerge,
 });
 export const WorkSentrySourceConfig = Schema.Struct({
   kind: Schema.Literal("sentry"),
@@ -141,6 +151,7 @@ export const WorkSentrySourceConfig = Schema.Struct({
   environment: Schema.optionalKey(TrimmedNonEmptyString),
   /** Cut from the front of stack frame paths, so they name files of the repository. */
   stripPathPrefix: Schema.optionalKey(TrimmedNonEmptyString),
+  closeOnMerge,
 });
 export const WORK_CODE_QUALITY_SEVERITIES = ["BLOCKER", "HIGH", "MEDIUM", "LOW", "INFO"] as const;
 export const WORK_CODE_QUALITY_SOFTWARE_QUALITIES = [
@@ -175,6 +186,10 @@ export const WorkSourceConfig = Schema.Union([
   WorkCodeQualitySourceConfig,
 ]);
 export type WorkSourceConfig = typeof WorkSourceConfig.Type;
+
+/** Whether a source is set to close its items on merge. Off unless saved on; never for SonarQube. */
+export const workSourceClosesOnMerge = (config: WorkSourceConfig): boolean =>
+  config.kind !== "code-quality" && config.closeOnMerge === true;
 
 /**
  * A literal set a newer server may grow: a value this build does not know decodes as
@@ -281,6 +296,8 @@ export const WorkSourceCapabilities = Schema.Struct({
   comments: literalsOr(["none", "add"], "none"),
   transitions: Schema.Boolean,
   people: Schema.Boolean,
+  /** The adapter can close an item when its pull request merges. Absent from older servers. */
+  closeOnMerge: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkSourceCapabilities = typeof WorkSourceCapabilities.Type;
 
@@ -369,6 +386,19 @@ export const WorkSentryFacts = Schema.Struct({
 });
 export type WorkSentryFacts = typeof WorkSentryFacts.Type;
 
+/**
+ * A run or delivery of the item ended and its result waits on the person. While it is there the
+ * item is held from automatic delivery; acting on the item (a status change, a new start, Dismiss)
+ * removes it. An outcome this build does not know reads as stopped, never as finished.
+ */
+export const WorkHeldResult = Schema.Struct({
+  ended: literalsOr(["thread", "delivery"], "thread"),
+  outcome: literalsOr(WORK_HELD_OUTCOMES, "stopped"),
+  at: IsoDateTime,
+  pullRequestNumber: Schema.optionalKey(Schema.Int),
+});
+export type WorkHeldResult = typeof WorkHeldResult.Type;
+
 export const WorkItemSummary = Schema.Struct({
   ref: WorkItemRef,
   kind: WorkSourceKind,
@@ -393,6 +423,8 @@ export const WorkItemSummary = Schema.Struct({
   invalid: Schema.NullOr(Schema.Struct({ code: Schema.String, message: Schema.String })),
   /** Only on a Sentry issue. A shape this build cannot read decodes as absent. */
   sentry: ForwardCompatibleOptional(WorkSentryFacts),
+  /** Absent from older servers, and when nothing waits. */
+  held: ForwardCompatibleOptional(WorkHeldResult),
 });
 export type WorkItemSummary = typeof WorkItemSummary.Type;
 
@@ -625,6 +657,10 @@ export const WorkSetStatusInput = Schema.Struct({
   ),
 );
 export type WorkSetStatusInput = typeof WorkSetStatusInput.Type;
+
+/** Drops the result that waits on the person, so the item is eligible for delivery again. */
+export const WorkDismissResultInput = Schema.Struct({ ref: WorkItemRef });
+export type WorkDismissResultInput = typeof WorkDismissResultInput.Type;
 
 export const WorkCommentInput = Schema.Struct({
   ref: WorkItemRef,

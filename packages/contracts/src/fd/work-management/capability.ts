@@ -21,12 +21,16 @@ export const WorkManagementCapability = Schema.Struct({
   version: Schema.Int,
   sourceKinds: ForwardCompatibleArray(WorkSourceKind),
   features: ForwardCompatibleArray(WorkManagementFeature),
+  /** The kinds whose adapter can close an item on merge. Absent from older servers. */
+  closeOnMergeKinds: Schema.optionalKey(ForwardCompatibleArray(WorkSourceKind)),
 });
 export type WorkManagementCapability = typeof WorkManagementCapability.Type;
 
 export interface WorkManagementSupport {
   readonly sourceKinds: ReadonlySet<WorkSourceKind>;
   readonly features: ReadonlySet<WorkManagementFeature>;
+  /** Empty for a server that does not know the setting, so no surface offers it there. */
+  readonly closeOnMergeKinds: ReadonlySet<WorkSourceKind>;
 }
 
 /**
@@ -38,7 +42,11 @@ export function workManagementSupport(capabilities: {
 }): WorkManagementSupport | undefined {
   const work = capabilities.workManagement;
   if (work?.version !== WORK_MANAGEMENT_VERSION) return undefined;
-  return { sourceKinds: new Set(work.sourceKinds), features: new Set(work.features) };
+  return {
+    sourceKinds: new Set(work.sourceKinds),
+    features: new Set(work.features),
+    closeOnMergeKinds: new Set(work.closeOnMergeKinds),
+  };
 }
 
 /**
@@ -48,10 +56,12 @@ export function workManagementSupport(capabilities: {
 export const workManagementCapability = (input: {
   readonly sourceKinds: ReadonlyArray<WorkSourceKind>;
   readonly features: ReadonlyArray<WorkManagementFeature>;
+  readonly closeOnMergeKinds?: ReadonlyArray<WorkSourceKind>;
 }): WorkManagementCapability => ({
   version: WORK_MANAGEMENT_VERSION,
   sourceKinds: input.sourceKinds,
   features: input.features,
+  ...(input.closeOnMergeKinds === undefined ? {} : { closeOnMergeKinds: input.closeOnMergeKinds }),
 });
 
 /**
@@ -62,4 +72,5 @@ export const workManagementCapability = (input: {
 export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManagementCapability({
   sourceKinds: ["markdown", "github", "jira", "sentry", "code-quality"],
   features: ["sources", "items.write", "comments", "links", "threads.start", "people"],
+  closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });

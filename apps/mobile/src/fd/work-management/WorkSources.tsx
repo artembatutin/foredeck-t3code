@@ -1,12 +1,19 @@
-import { WORK_READ_SCOPE, workSupport } from "@t3tools/client-runtime/fd/work-management";
+import {
+  WORK_CLOSE_ON_MERGE_LABEL,
+  WORK_READ_SCOPE,
+  workCloseOnMerge,
+  workCloseOnMergeSave,
+  workSupport,
+} from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ServerConfig } from "@t3tools/contracts";
-import type {
-  WorkSource,
-  WorkSourceConfig,
-  WorkSourceKind,
+import {
+  type WorkSource,
+  type WorkSourceConfig,
+  type WorkSourceKind,
+  workSourceClosesOnMerge,
 } from "@t3tools/contracts/fd/work-management";
-import { T, useGT, Var } from "gt-react-native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useState } from "react";
 import { Alert, View } from "react-native";
 
@@ -54,7 +61,11 @@ export function WorkSources(props: {
       title={gt("Work sources · {environment}", { environment: props.environmentLabel })}
     >
       {readable ? (
-        <Editor project={props.project} kinds={[...support.sourceKinds]} />
+        <Editor
+          project={props.project}
+          kinds={[...support.sourceKinds]}
+          closeOnMergeKinds={support.closeOnMergeKinds}
+        />
       ) : (
         <ListRowLayout
           label={gt("Can't manage Work sources")}
@@ -70,11 +81,14 @@ export function WorkSources(props: {
 function Editor({
   project,
   kinds,
+  closeOnMergeKinds,
 }: {
   project: EnvironmentProject;
   kinds: ReadonlyArray<WorkSourceKind>;
+  closeOnMergeKinds: ReadonlySet<WorkSourceKind>;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const environmentId = project.environmentId;
   const query = useEnvironmentQuery(
     workEnvironment.sources({
@@ -141,6 +155,10 @@ function Editor({
       ) : null}
       {sources.map((source, index) => {
         const unhealthy = source.state === "active" && source.health.status !== "ok";
+        const closing =
+          source.state === "active"
+            ? workCloseOnMerge({ kind: source.kind, kinds: closeOnMergeKinds, source }, m)
+            : null;
         return (
           <View
             key={source.sourceId}
@@ -252,6 +270,28 @@ function Editor({
                   onPress={() => void toggle(source)}
                 />
               </View>
+              {closing !== null ? (
+                <CloseOnMerge
+                  closing={closing}
+                  value={workSourceClosesOnMerge(source.config)}
+                  disabled={!permitted}
+                  onChange={async (closeOnMerge) => {
+                    const input = workCloseOnMergeSave(source, closeOnMerge);
+                    if (input === null) return;
+                    report(
+                      source.sourceId,
+                      await save({ environmentId, input }),
+                      closeOnMerge
+                        ? gt("{source} closes its items when their pull request merges.", {
+                            source: source.label,
+                          })
+                        : gt("{source} no longer closes its items on merge.", {
+                            source: source.label,
+                          }),
+                    );
+                  }}
+                />
+              ) : null}
               {source.config.kind === "jira" && source.state === "active" ? (
                 <Text className="text-xs text-foreground-muted">
                   <T>
@@ -302,6 +342,7 @@ function Editor({
           <AddSource
             project={project}
             kinds={kinds.filter(isAddable)}
+            closeOnMergeKinds={closeOnMergeKinds}
             onDone={(saved) => {
               setAdding(false);
               if (saved !== undefined) {
@@ -328,19 +369,56 @@ function Editor({
   );
 }
 
+/** The close-on-merge switch with what closing means for the source, or the reason it has none. */
+function CloseOnMerge({
+  closing,
+  value,
+  disabled,
+  onChange,
+}: {
+  closing: NonNullable<ReturnType<typeof workCloseOnMerge>>;
+  value: boolean;
+  disabled: boolean;
+  onChange: (closeOnMerge: boolean) => void;
+}) {
+  const m = useMessages();
+  const label = m(WORK_CLOSE_ON_MERGE_LABEL);
+  return (
+    <View className="gap-1">
+      {closing.offered ? (
+        <View className="flex-row items-center gap-3">
+          <Text className="flex-1 text-base text-foreground">{label}</Text>
+          <ThemedSwitch
+            accessibilityLabel={label}
+            accessibilityHint={closing.text}
+            value={value}
+            disabled={disabled}
+            onValueChange={onChange}
+          />
+        </View>
+      ) : null}
+      <Text className="text-xs text-foreground-muted">{closing.text}</Text>
+    </View>
+  );
+}
+
 function AddSource({
   project,
   kinds,
+  closeOnMergeKinds,
   onDone,
 }: {
   project: EnvironmentProject;
   kinds: ReadonlyArray<AddableKind>;
+  closeOnMergeKinds: ReadonlySet<WorkSourceKind>;
   /** The source once saved; none when the form was cancelled. */
   onDone: (saved?: WorkSource) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const save = useAtomCommand(workCommands.saveSource);
   const [kind, setKind] = useState<AddableKind>(kinds[0] ?? "markdown");
+  const [closeOnMerge, setCloseOnMerge] = useState(false);
   const [directory, setDirectory] = useState(".foredeck/work");
   const [autoStart, setAutoStart] = useState(true);
   const [owner, setOwner] = useState(project.repositoryIdentity?.owner ?? "");
@@ -363,14 +441,17 @@ function AddSource({
     .split(/[\s,]+/)
     .map((slug) => slug.trim().toLowerCase())
     .filter((slug) => slug.length > 0);
+  const closing = workCloseOnMerge({ kind, kinds: closeOnMergeKinds }, m);
+  // Left out when off, so a new source reads as off and an older server is sent nothing new.
+  const closes = closing?.offered === true && closeOnMerge ? { closeOnMerge: true } : {};
   const config: WorkSourceConfig | null =
     kind === "markdown"
       ? directory.trim()
-        ? { kind, directory: directory.trim().replace(/\/+$/, ""), autoStart }
+        ? { kind, directory: directory.trim().replace(/\/+$/, ""), autoStart, ...closes }
         : null
       : kind === "github"
         ? owner.trim() && name.trim() && host.trim()
-          ? { kind, host: host.trim(), owner: owner.trim(), name: name.trim() }
+          ? { kind, host: host.trim(), owner: owner.trim(), name: name.trim(), ...closes }
           : null
         : kind === "jira"
           ? siteUrl.trim() && projectKey.trim() && email.trim()
@@ -379,6 +460,7 @@ function AddSource({
                 siteUrl: siteUrl.trim(),
                 projectKey: projectKey.trim().toUpperCase(),
                 email: email.trim(),
+                ...closes,
               }
             : null
           : sentryUrl.trim() && organization.trim() && projects.length > 0
@@ -390,6 +472,7 @@ function AddSource({
                 query: sentryQuery.trim(),
                 ...(environment.trim() ? { environment: environment.trim() } : {}),
                 ...(stripPathPrefix.trim() ? { stripPathPrefix: stripPathPrefix.trim() } : {}),
+                ...closes,
               }
             : null;
 
@@ -643,6 +726,16 @@ function AddSource({
             />
           </Field>
         </>
+      ) : null}
+      {closing !== null ? (
+        <View className="px-1">
+          <CloseOnMerge
+            closing={closing}
+            value={closeOnMerge}
+            disabled={pending}
+            onChange={setCloseOnMerge}
+          />
+        </View>
       ) : null}
       {error ? <ErrorBanner message={error} /> : null}
       <View className="flex-row justify-end gap-2">

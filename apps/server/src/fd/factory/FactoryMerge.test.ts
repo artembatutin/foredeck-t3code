@@ -60,6 +60,15 @@ const attemptsOf = (deliveryId: FactoryDeliveryId) =>
 
 const closedText = (url: string) => `${closedComment} ${url}`;
 
+/** The result of the item that waits on its owner, as Work serves it; undefined when none does. */
+const heldOf = (ref: WorkItemRef) =>
+  Effect.flatMap(WorkService.WorkService, (work) => work.getItem(reader, { ref })).pipe(
+    Effect.map(({ held }) =>
+      held === undefined ? undefined : [held.ended, held.outcome, held.pullRequestNumber ?? null],
+    ),
+    Effect.orDie,
+  );
+
 const findComment = (ref: WorkItemRef, text: string) =>
   Effect.flatMap(WorkService.WorkService, (work) => work.findComment(reader, { ref, text })).pipe(
     Effect.orDie,
@@ -141,6 +150,8 @@ describe("Factory follow-through of a single item's pull request", () => {
             [[`factory:${deliveryId}`, { ref: world.itemRef, status: "done" }]],
           );
           assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+          // Closed by the merge, so nothing is left waiting on the owner.
+          assert.isUndefined(yield* heldOf(world.itemRef));
           assert.deepStrictEqual(world.worktreeRemovals, [{ cwd: world.root, path: worktreePath }]);
           assert.isFalse(yield* world.exists(worktreePath));
           assert.notInclude(yield* git(world.root, ["worktree", "list"]), worktreePath);
@@ -167,6 +178,49 @@ describe("Factory follow-through of a single item's pull request", () => {
           assert.strictEqual(world.commentCalls.length, comments + 1);
         }),
       { work: writes.work },
+    );
+  });
+
+  it.live("holds the item for its owner on a merge when its source does not close on merge", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const factory = yield* service;
+          const work = yield* WorkService.WorkService;
+          const { deliveryId, threadId: author, worktreePath } = yield* openSingle(world);
+          const link = yield* linkOf(author, fakePullRequest.number);
+
+          yield* syncPullRequest(author, link, "merged");
+          // The delivery is done with it all the same; only the item's status is the owner's.
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+          assert.deepStrictEqual(world.worktreeRemovals, [{ cwd: world.root, path: worktreePath }]);
+          assert.deepStrictEqual(writes.calls, []);
+          assert.strictEqual(yield* itemStatus(world.itemRef), "todo");
+          assert.deepStrictEqual(yield* heldOf(world.itemRef), [
+            "delivery",
+            "finished",
+            fakePullRequest.number,
+          ]);
+
+          // Held, it is not delivered again by itself; the owner's own Deliver again is their
+          // answer and takes it.
+          assert.deepStrictEqual(
+            yield* factory.startNext({ projectId: world.projectId }).pipe(Effect.orDie),
+            { type: "nothing_ready", incomplete: false },
+          );
+          const again = yield* factory.start({ itemRef: world.itemRef }).pipe(Effect.orDie);
+          assert.notStrictEqual(again.deliveryId, deliveryId);
+          assert.isUndefined(yield* heldOf(world.itemRef));
+          // Cancelled by its owner, it waits on them again, as stopped.
+          yield* factory.cancel(again.deliveryId).pipe(Effect.orDie);
+          yield* drainFactory;
+          assert.deepStrictEqual(yield* heldOf(world.itemRef), ["delivery", "stopped", null]);
+          yield* work.dismissResult(owner, { ref: world.itemRef }).pipe(Effect.orDie);
+          assert.isUndefined(yield* heldOf(world.itemRef));
+        }),
+      { work: writes.work, closeOnMerge: false },
     );
   });
 
@@ -296,6 +350,9 @@ describe("Factory follow-through of a single item's pull request", () => {
         yield* syncPullRequest(author, link, "closed");
         const cancelled = yield* stateOf(deliveryId);
         assert.strictEqual(cancelled.status, "cancelled");
+        // Nothing merged, so nothing closes the item whatever its source is set to: it waits.
+        assert.strictEqual(yield* itemStatus(world.itemRef), "todo");
+        assert.deepStrictEqual(yield* heldOf(world.itemRef), ["delivery", "stopped", null]);
         assert.strictEqual(cancelled.stage, "follow_through");
         assert.isNull(cancelled.awaiting);
         assert.strictEqual(cancelled.pullRequest?.outcome, "closed");
@@ -420,6 +477,42 @@ describe("Factory follow-through of a parent's pull request", () => {
     );
   });
 
+  it.live(
+    "holds every child item with the parent's when their source does not close on merge",
+    () => {
+      const writes = statusWrites();
+      return withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const parent = yield* openParent(world);
+            const last = parent.children.at(-1) ?? assert.fail("Two children.");
+
+            yield* syncPullRequest(
+              last.author,
+              yield* linkOf(last.author, fakePullRequest.number),
+              "merged",
+            );
+            assert.strictEqual((yield* stateOf(parent.deliveryId)).status, "done");
+            for (const { deliveryId } of parent.children) {
+              assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+            }
+            assert.deepStrictEqual(writes.calls, []);
+            // Each child's item follows its own source's setting, as the parent's does.
+            for (const ref of [...parent.children.map(({ itemRef }) => itemRef), world.itemRef]) {
+              assert.strictEqual(yield* itemStatus(ref), "todo");
+              assert.deepStrictEqual(yield* heldOf(ref), [
+                "delivery",
+                "finished",
+                fakePullRequest.number,
+              ]);
+            }
+          }),
+        { work: writes.work, closeOnMerge: false },
+      );
+    },
+  );
+
   it.live("cancels a closed parent with its approved children, keeping their approvals", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
@@ -442,8 +535,11 @@ describe("Factory follow-through of a parent's pull request", () => {
             status: "cancelled",
           });
         }
-        for (const { itemRef } of parent.children) {
+        // Every child's item waits on the owner with the parent's: the first is unblocked and to
+        // do, and nothing may deliver it alone.
+        for (const { itemRef } of [...parent.children, { itemRef: world.itemRef }]) {
           assert.strictEqual(yield* itemStatus(itemRef), "todo");
+          assert.deepStrictEqual(yield* heldOf(itemRef), ["delivery", "stopped", null]);
         }
         // One comment, on the parent's item.
         assert.deepStrictEqual(

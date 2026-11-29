@@ -390,6 +390,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       comments: "add",
       transitions: true,
       people: true,
+      closeOnMerge: true,
     },
     identity: (config) => (config.kind === "jira" ? jiraIdentity(config) : ""),
     test: Effect.fn("JiraSource.test")(function* ({ config, secret }) {

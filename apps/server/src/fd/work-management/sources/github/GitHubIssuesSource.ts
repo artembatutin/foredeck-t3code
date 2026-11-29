@@ -433,6 +433,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
       comments: "add",
       transitions: false,
       people: true,
+      closeOnMerge: true,
     },
     identity: (config) =>
       config.kind === "github" ? `${config.host}/${config.owner}/${config.name}`.toLowerCase() : "",

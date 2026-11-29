@@ -9,8 +9,11 @@ import {
 } from "@t3tools/contracts";
 import {
   WorkItemId,
+  workItemHeld,
   type WorkItemRef,
   workItemScopeChanged,
+  workSourceClosesOnMerge,
+  type WorkSourceConfig,
   WorkSourceId,
   type WorkThreadLink,
 } from "@t3tools/contracts/fd/work-management";
@@ -99,6 +102,34 @@ describe("WorkService sources", () => {
       });
       assert.strictEqual(renamed.label, "Renamed");
       assert.strictEqual(renamed.version, 2);
+      assert.isFalse(workSourceClosesOnMerge(renamed.config));
+      // Closing on merge is saved on, and a client built before the setting, which sends no
+      // such key, does not turn it off; only a save that says off does.
+      const set = (closeOnMerge: boolean): WorkSourceConfig => ({
+        kind: "markdown",
+        directory: ".foredeck/work",
+        autoStart: true,
+        closeOnMerge,
+      });
+      const closes = Effect.fn(function* (expectedVersion: number, sent: WorkSourceConfig) {
+        const stored = yield* work.saveSource(owner, {
+          sourceId: saved.sourceId,
+          expectedVersion,
+          projectId: alpha,
+          label: "Renamed",
+          config: sent,
+        });
+        return workSourceClosesOnMerge(stored.config);
+      });
+      assert.deepStrictEqual(
+        [
+          yield* closes(2, set(true)),
+          yield* closes(3, config),
+          yield* closes(4, set(false)),
+          yield* closes(5, config),
+        ],
+        [true, true, false, false],
+      );
       assert.strictEqual(
         yield* failureOf(
           work.saveSource(owner, {
@@ -217,6 +248,10 @@ describe("WorkService sources", () => {
       );
       assert.strictEqual(
         yield* failureOf(work.setStatus(reader, { ref, status: "done" })),
+        `denied:${AuthWorkWriteScope}`,
+      );
+      assert.strictEqual(
+        yield* failureOf(work.dismissResult(reader, { ref })),
         `denied:${AuthWorkWriteScope}`,
       );
       assert.strictEqual(
@@ -1153,6 +1188,56 @@ describe("WorkService links", () => {
   });
 });
 
+describe("WorkService held results", () => {
+  it.effect("holds an item until its owner acts, whoever else moves it", () => {
+    const markdown = fakeAdapter("markdown");
+    const harness = seeded(markdown.adapter);
+    return Effect.gen(function* () {
+      const work = yield* WorkService.WorkService;
+      const config = markdownConfig("tasks");
+      const source = yield* work.saveSource(owner, { projectId: alpha, label: "Tasks", config });
+      const item = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Ship" });
+      const thread = ThreadId.make("thread-ended");
+      const held = work
+        .listItems(owner, { sourceId: source.sourceId, limit: 50 })
+        .pipe(Effect.map(({ items }) => workItemHeld(items[0]!)));
+      const ended = work.holdThreadResult({
+        ref: item.ref,
+        threadId: thread,
+        runStatus: "completed",
+        at,
+      });
+
+      yield* ended;
+      assert.isTrue(yield* held);
+      // An agent moving an open item is not the owner's answer; one closing it ends the wait.
+      yield* work.setStatus(agent, { ref: item.ref, status: "in_progress" });
+      assert.isTrue(yield* held);
+      yield* work.setStatus(agent, { ref: item.ref, status: "done" });
+      yield* work.setStatus(agent, { ref: item.ref, status: "todo" });
+      assert.isFalse(yield* held);
+
+      // The owner's own status change answers it, whatever the status.
+      yield* ended;
+      yield* work.setStatus(owner, { ref: item.ref, status: "in_progress" });
+      assert.isFalse(yield* held);
+
+      // A run that ends on an item already closed leaves nothing to wait on.
+      yield* work.setStatus(agent, { ref: item.ref, status: "cancelled" });
+      yield* ended;
+      yield* work.setStatus(agent, { ref: item.ref, status: "todo" });
+      assert.isFalse(yield* held);
+
+      // A source disconnected and added again comes back under its id with nothing held.
+      yield* ended;
+      yield* work.disconnectSource(owner, { sourceId: source.sourceId });
+      const again = yield* work.saveSource(owner, { projectId: alpha, label: "Tasks", config });
+      assert.strictEqual(again.sourceId, source.sourceId);
+      assert.isFalse(yield* held);
+    }).pipe(Effect.provide(harness.layer));
+  });
+});
+
 describe("WorkService links for other modules", () => {
   it.effect("links a launch's thread with its origin under the item's canonical ref, once", () => {
     const jira = fakeAdapter("jira", { mintId: (n) => `ONE-${n}` });
@@ -1312,7 +1397,12 @@ describe("WorkService links for other modules", () => {
         threadShell(factory, alpha, { activeRunId: null, latestRunId: runId }),
       );
       harness.runs.set(factory, [
-        { id: runId, status: "completed", completedAt: DateTime.makeUnsafe(at) },
+        {
+          id: runId,
+          status: "completed",
+          completedAt: DateTime.makeUnsafe(at),
+          requestedAt: DateTime.makeUnsafe(at),
+        },
       ]);
       yield* reactor.sweepLinks;
       yield* reactor.drain;
@@ -1349,7 +1439,9 @@ describe("WorkService links for other modules", () => {
             thread,
             threadShell(thread, alpha, { activeRunId: null, latestRunId: runId }),
           );
-          harness.runs.set(thread, [{ id: runId, status: "failed", completedAt: ended }]);
+          harness.runs.set(thread, [
+            { id: runId, status: "failed", completedAt: ended, requestedAt: ended },
+          ]);
           yield* TestClock.adjust("1 minute");
         }),
       );

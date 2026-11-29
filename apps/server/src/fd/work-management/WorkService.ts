@@ -13,6 +13,9 @@ import {
   type WorkComment,
   type WorkCommentInput,
   type WorkCommentResult,
+  type WorkDismissResultInput,
+  type WorkHeldOutcome,
+  type WorkHeldResult,
   type WorkItemCreateInput,
   type WorkItemDetail,
   type WorkItemGetInput,
@@ -43,6 +46,8 @@ import {
   type WorkThreadLink,
   type WorkThreadLinkOrigin,
   type WorkThreadLinkResult,
+  workRunOutcome,
+  workSourceClosesOnMerge,
 } from "@t3tools/contracts/fd/work-management";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -86,6 +91,7 @@ import {
   threadResultPullRequest,
   threadResultReference,
 } from "./model/threadResult.ts";
+import * as WorkItemResultStore from "./persistence/WorkItemResultStore.ts";
 import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
 import * as WorkSourceStore from "./persistence/WorkSourceStore.ts";
 import { directoriesOverlap } from "./sources/sourceRoot.ts";
@@ -107,6 +113,9 @@ const RESULT_POST_DEADLINE = Duration.seconds(60);
 /** A failed result post waits this long, then twice as long each time, before it is tried again. */
 const RESULT_RETRY_MS = 4 * 60_000;
 const RESULT_RETRY_MAX_MS = 60 * 60_000;
+/** Held results one sweep reads again; each sweep takes the next ones, then starts over. */
+const HELD_SWEEP_MAX = 500;
+const HELD_SNAPSHOT_BATCH = 50;
 
 /**
  * Work posts a thread's result under this actor. It is not an agent's, so no attribution is
@@ -116,6 +125,56 @@ const RESULT_ACTOR: WorkActor = {
   id: "work:thread-result",
   grants: [AuthWorkReadScope, AuthWorkWriteScope],
   label: "Work",
+};
+
+/**
+ * Work closes an item whose pull request merged under this actor, when its source is set to. Not
+ * an agent's, and not a person's session: the write is Work's own.
+ */
+const CLOSE_ACTOR: WorkActor = {
+  id: "work:close-on-merge",
+  grants: [AuthWorkReadScope, AuthWorkWriteScope],
+  label: "Work",
+};
+
+const isClosed = (status: string) => status === "done" || status === "cancelled";
+
+const toHeld = (row: WorkItemResultStore.StoredWorkItemResult): WorkHeldResult => ({
+  ended: row.ended,
+  outcome: row.outcome,
+  at: row.at,
+  ...(row.pullRequestNumber === null ? {} : { pullRequestNumber: row.pullRequestNumber }),
+});
+
+/**
+ * The merged pull request that may close a held item: one linked to the thread whose run ended,
+ * never a stack member, and the one the result named unless that one was closed unmerged; for a
+ * delivery, its own. A merge from before the result's `closeAfter` never counts: not one made
+ * before the run began, nor one already seen when the source was set to close on merge.
+ */
+const mergedPullRequest = (
+  row: WorkItemResultStore.StoredWorkItemResult,
+  shell: OrchestrationV2ThreadShell,
+) => {
+  const closeAfter = row.closeAfter;
+  const linked = (shell.pullRequests ?? []).filter(
+    (link) =>
+      row.ended === "delivery" || (link.source !== "stack" && link.source !== "stack-dismissed"),
+  );
+  const merged = linked.filter((link) => {
+    if (link.snapshot?.state !== "merged") return false;
+    if (closeAfter === null) return true;
+    const mergedAt = link.snapshot.mergedAt;
+    return mergedAt != null && Date.parse(mergedAt) >= Date.parse(closeAfter);
+  });
+  const named =
+    row.pullRequestNumber === null
+      ? undefined
+      : linked.find((link) => link.number === row.pullRequestNumber);
+  if (row.ended === "delivery")
+    return named === undefined ? undefined : merged.find((link) => link === named);
+  if (named === undefined || named.snapshot?.state === "closed") return merged[0];
+  return merged.find((link) => link === named);
 };
 
 const encoder = new TextEncoder();
@@ -228,6 +287,61 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkLinkSetInput,
     ) => Effect.Effect<WorkLinkSetResult, WorkDomainError>;
+    /** Drops the result that waits on the person; the item is eligible for delivery again. */
+    readonly dismissResult: (
+      actor: WorkActor,
+      input: WorkDismissResultInput,
+    ) => Effect.Effect<void, WorkDomainError>;
+    /**
+     * Records that a linked thread's run ended and waits on the person, which holds the item from
+     * automatic delivery until they act. An item already done or cancelled holds nothing. Pass the
+     * item's status when it was just read; without one it is read here.
+     */
+    readonly holdThreadResult: (input: {
+      readonly ref: WorkItemRef;
+      readonly threadId: ThreadId;
+      readonly runStatus: string;
+      readonly at: string;
+      readonly pullRequestNumber?: number | undefined;
+      readonly itemStatus?: string | undefined;
+      /** When the run was asked for, or the link made if later; an earlier merge closes nothing. */
+      readonly closeAfter?: string | undefined;
+    }) => Effect.Effect<void, WorkDomainError>;
+    /**
+     * Another module's delivery of the item ended, which holds the item like an ended thread.
+     * `close` tells the caller to set it done now: its own pull request merged, the item is open
+     * and its source closes on merge. That write drops the hold; a failed one leaves it, and the
+     * sweep tries again while the merged pull request shows.
+     */
+    readonly deliveryEnded: (input: {
+      readonly ref: WorkItemRef;
+      readonly outcome: "done" | "cancelled";
+      /** The delivery's own pull request, and the thread that carries it when one does. */
+      readonly pullRequest?:
+        | { readonly number: number; readonly threadId?: ThreadId | undefined }
+        | undefined;
+      readonly itemStatus?: string | undefined;
+    }) => Effect.Effect<{ readonly close: boolean }, WorkDomainError>;
+    /**
+     * A new thread or delivery started on the item: whatever waited on the person is acted on.
+     * `startedThread` is the thread just started; a result its own run already left stays.
+     */
+    readonly clearResult: (
+      ref: WorkItemRef,
+      options?: { readonly startedThread: ThreadId },
+    ) => Effect.Effect<void, WorkDomainError>;
+    /**
+     * Closes the items whose result this thread holds once a pull request of it merged: only while
+     * the result waits, its source closes on merge, the item is open in the status the run left,
+     * and the merge is no older than the run or the setting. Never fails: a close that did not
+     * happen is logged and the result stays.
+     */
+    readonly closeMergedThread: (threadId: ThreadId) => Effect.Effect<void>;
+    /**
+     * Drops held results whose item reads done or cancelled now (an item never read keeps its
+     * result), then tries the closes still owed. Never fails.
+     */
+    readonly sweepResults: Effect.Effect<void>;
     readonly refresh: (
       actor: WorkActor,
       input: WorkRefreshInput,
@@ -346,6 +460,7 @@ interface ReplayEntry {
 const make = Effect.gen(function* () {
   const sources = yield* WorkSourceStore.WorkSourceStore;
   const links = yield* WorkLinkStore.WorkLinkStore;
+  const results = yield* WorkItemResultStore.WorkItemResultStore;
   const registry = yield* WorkSourceAdapterRegistry;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -654,11 +769,23 @@ const make = Effect.gen(function* () {
     );
 
   const saveSource: WorkService["Service"]["saveSource"] = Effect.fn("WorkService.saveSource")(
-    function* (actor, input) {
+    function* (actor, request) {
       yield* requireGrants(actor, [AuthSettingsWriteScope]);
-      const adapter = yield* adapterFor(input.config.kind);
+      const adapter = yield* adapterFor(request.config.kind);
       const previous =
-        input.sourceId === undefined ? undefined : yield* requireSource(input.sourceId);
+        request.sourceId === undefined ? undefined : yield* requireSource(request.sourceId);
+      // A client built before the setting sends no key; what is stored stays.
+      const input =
+        previous !== undefined &&
+        previous.config.kind !== "code-quality" &&
+        previous.config.closeOnMerge !== undefined &&
+        request.config.kind !== "code-quality" &&
+        request.config.closeOnMerge === undefined
+          ? {
+              ...request,
+              config: { ...request.config, closeOnMerge: previous.config.closeOnMerge },
+            }
+          : request;
       if (previous !== undefined && previous.kind !== input.config.kind) {
         return yield* new WorkInvalid({
           detail: `A ${previous.kind} source cannot become a ${input.config.kind} source; add a new source instead.`,
@@ -710,6 +837,17 @@ const make = Effect.gen(function* () {
         }
       }
       const rootPath = yield* projectRoot(input.projectId);
+      // Turning the setting on is about merges from now on: results already waiting stay for the
+      // person, whatever merged while it was off.
+      if (
+        previous !== undefined &&
+        !workSourceClosesOnMerge(previous.config) &&
+        workSourceClosesOnMerge(input.config)
+      ) {
+        yield* results
+          .deferCloses(previous.sourceId, DateTime.formatIso(yield* DateTime.now))
+          .pipe(Effect.mapError(storeFailure));
+      }
 
       // The token is shared by every source on the same site and account. A replacement is
       // tested before it is stored, so a mistyped token never displaces a working one.
@@ -802,6 +940,8 @@ const make = Effect.gen(function* () {
       .disconnect(input.sourceId, input.expectedVersion)
       .pipe(Effect.catchTags({ WorkStoreError: (error) => Effect.fail(storeFailure(error)) }));
     yield* releaseSecret(stored.secretName);
+    // A source added again comes back under this id; nothing held before may hold it then.
+    yield* results.deleteBySource(stored.sourceId).pipe(Effect.mapError(storeFailure));
     health.delete(stored.sourceId);
     yield* sourceChanged(stored.sourceId);
     return toWorkSource(stored, registry.get(stored.kind));
@@ -888,7 +1028,18 @@ const make = Effect.gen(function* () {
     function* (actor, query) {
       yield* requireGrants(actor, [AuthWorkReadScope]);
       const at = yield* cacheGeneration(query.sourceId);
-      return yield* Cache.get(listCache, encodeListKey([query.sourceId, query, at]));
+      const listed = yield* Cache.get(listCache, encodeListKey([query.sourceId, query, at]));
+      // Merged after the cache, so a result recorded or dismissed shows on the next read.
+      const rows = yield* results.listBySource(query.sourceId).pipe(Effect.mapError(storeFailure));
+      if (rows.length === 0) return listed;
+      const held = new Map(rows.map((row) => [row.itemId, row]));
+      return {
+        ...listed,
+        items: listed.items.map((item) => {
+          const row = held.get(item.ref.itemId);
+          return row === undefined || isClosed(item.status) ? item : { ...item, held: toHeld(row) };
+        }),
+      };
     },
   );
 
@@ -912,12 +1063,16 @@ const make = Effect.gen(function* () {
       const itemLinks = yield* links
         .listByItem(ref.sourceId, ref.itemId)
         .pipe(Effect.mapError(storeFailure));
+      const held = Option.getOrUndefined(
+        yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure)),
+      );
       const { scopeFingerprint: _read, ...read } = detail;
       return {
         ...read,
         links: itemLinks.map(toLink),
         capabilities: adapter.capabilities,
         ...workItemLinkScope(detail),
+        ...(held === undefined || isClosed(detail.status) ? {} : { held: toHeld(held) }),
       };
     },
   );
@@ -1037,10 +1192,248 @@ const make = Effect.gen(function* () {
         input.ref.sourceId,
         adapter.setStatus(runtime, request, actor),
       );
+      // A person's status change is their answer to whatever waited on them, and a closed item
+      // holds nothing whoever closed it. An agent moving an open item answers nothing.
+      if (actor.id.startsWith("session:") || isClosed(updated.status)) {
+        yield* results
+          .remove(request.ref.sourceId, request.ref.itemId)
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("work could not drop an item's held result", cause),
+            ),
+          );
+      }
       yield* sourceChanged(input.ref.sourceId);
       return updated;
     },
   );
+
+  const dropResult = (ref: WorkItemRef) =>
+    results.remove(ref.sourceId, ref.itemId).pipe(
+      Effect.mapError(storeFailure),
+      Effect.flatMap((removed) => (removed ? notifyChanged : Effect.void)),
+    );
+
+  const clearResult: WorkService["Service"]["clearResult"] = Effect.fn("WorkService.clearResult")(
+    function* (input, options) {
+      const ref = yield* canonicalRef(input);
+      if (options !== undefined) {
+        const held = Option.getOrUndefined(
+          yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure)),
+        );
+        if (held?.ended === "thread" && held.threadId === options.startedThread) return;
+      }
+      yield* dropResult(ref);
+    },
+  );
+
+  const dismissResult: WorkService["Service"]["dismissResult"] = Effect.fn(
+    "WorkService.dismissResult",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkWriteScope]);
+    yield* dropResult(yield* canonicalRef(input.ref));
+  });
+
+  const holdResult = Effect.fn("WorkService.holdResult")(function* (input: {
+    readonly ref: WorkItemRef;
+    readonly ended: "thread" | "delivery";
+    readonly outcome: WorkHeldOutcome;
+    readonly at: string;
+    readonly threadId: ThreadId | null;
+    readonly pullRequestNumber: number | null;
+    readonly itemStatus: string | undefined;
+    readonly closeAfter: string | null;
+  }) {
+    const ref = yield* canonicalRef(input.ref);
+    // An item that cannot be read now is held: the sweep drops the result once it reads closed.
+    const status =
+      input.itemStatus ??
+      (yield* snapshots(ref.sourceId, [ref.itemId]).pipe(
+        Effect.map((read) => read[0]?.status),
+        Effect.orElseSucceed(() => undefined),
+      ));
+    if (status !== undefined && isClosed(status)) return yield* dropResult(ref);
+    yield* results
+      .put({
+        sourceId: ref.sourceId,
+        itemId: ref.itemId,
+        ended: input.ended,
+        outcome: input.outcome,
+        at: input.at,
+        threadId: input.threadId,
+        pullRequestNumber: input.pullRequestNumber,
+        itemStatus: status ?? null,
+        closeAfter: input.closeAfter,
+      })
+      .pipe(Effect.mapError(storeFailure));
+    yield* notifyChanged;
+  });
+
+  const holdThreadResult: WorkService["Service"]["holdThreadResult"] = (input) =>
+    holdResult({
+      ref: input.ref,
+      ended: "thread",
+      outcome: workRunOutcome(input.runStatus),
+      at: input.at,
+      threadId: input.threadId,
+      pullRequestNumber: input.pullRequestNumber ?? null,
+      itemStatus: input.itemStatus,
+      closeAfter: input.closeAfter ?? input.at,
+    });
+
+  /** The source when it is set to close its items on merge and its adapter says it can. */
+  const closingSource = (sourceId: WorkSourceId) =>
+    sources.get(sourceId).pipe(
+      Effect.mapError(storeFailure),
+      Effect.map((found) => {
+        const stored = Option.getOrUndefined(found);
+        return stored?.state === "active" &&
+          workSourceClosesOnMerge(stored.config) &&
+          registry.get(stored.kind)?.capabilities.closeOnMerge === true
+          ? stored
+          : undefined;
+      }),
+    );
+
+  /** A refusal no later attempt changes: the source will not take this close as it stands. */
+  const isLastingRefusal = (cause: Cause.Cause<unknown>) => {
+    const error = Cause.squash(cause);
+    return (
+      typeof error === "object" &&
+      error !== null &&
+      "_tag" in error &&
+      (error._tag === "WorkConflict" ||
+        error._tag === "WorkUnsupported" ||
+        error._tag === "WorkInvalid" ||
+        error._tag === "WorkForbidden")
+    );
+  };
+
+  /**
+   * Sets a held item done because its pull request merged. The result is the licence, read again
+   * right before a write conditional on the item just read, so acting on the item meanwhile
+   * cancels the close. A status other than the one the run left (someone moved the item, here or
+   * in its source) or a thread linked to the item later (newer work is open) closes nothing.
+   */
+  const closeHeld = Effect.fn("WorkService.closeHeld")(
+    function* (row: WorkItemResultStore.StoredWorkItemResult, _pullRequestNumber: number) {
+      if (row.closeRefused) return false;
+      if (row.ended === "thread") {
+        const linked = yield* links
+          .listByItem(row.sourceId, row.itemId)
+          .pipe(Effect.mapError(storeFailure));
+        const own = linked.find((link) => link.threadId === row.threadId);
+        const newer = linked.some(
+          (link) =>
+            link.threadId !== row.threadId &&
+            (own === undefined || Date.parse(link.linkedAt) > Date.parse(own.linkedAt)),
+        );
+        if (newer) return false;
+      }
+      const stored = yield* closingSource(row.sourceId);
+      if (stored === undefined) return false;
+      const { adapter, runtime } = yield* resolveStored(stored, false);
+      const ref = { sourceId: row.sourceId, itemId: row.itemId };
+      // Read from the source, never the cache: the tracker may have closed it on the merge itself.
+      const item = yield* observed(ref.sourceId, adapter.get(runtime, ref.itemId));
+      if (isClosed(item.status)) {
+        yield* dropResult(ref);
+        return false;
+      }
+      if (row.itemStatus !== null && row.itemStatus !== item.status) return false;
+      const current = Option.getOrUndefined(
+        yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure)),
+      );
+      if (current === undefined || current.at !== row.at || current.threadId !== row.threadId) {
+        return false;
+      }
+      yield* observed(
+        ref.sourceId,
+        adapter.setStatus(
+          runtime,
+          { ref, status: "done", expectedRevision: item.revision },
+          CLOSE_ACTOR,
+        ),
+      );
+      yield* results.remove(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure));
+      yield* sourceChanged(ref.sourceId);
+      return true;
+    },
+    (effect, row, pullRequestNumber) =>
+      effect.pipe(
+        Effect.timeout(RESULT_POST_DEADLINE),
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : (isLastingRefusal(cause)
+                ? results.markCloseRefused(row.sourceId, row.itemId).pipe(Effect.ignore)
+                : Effect.void
+              ).pipe(
+                Effect.andThen(
+                  Effect.logWarning(
+                    "work could not close an item whose pull request merged",
+                    cause,
+                  ),
+                ),
+                Effect.as(false),
+              ),
+        ),
+        Effect.annotateLogs({ itemId: row.itemId, pullRequestNumber }),
+      ),
+  );
+
+  /** Closes the held item when the thread its result names shows its pull request merged. */
+  const closeIfMerged = Effect.fn("WorkService.closeIfMerged")(
+    function* (row: WorkItemResultStore.StoredWorkItemResult) {
+      if (row.threadId === null || row.closeRefused) return false;
+      const shell = yield* projections.getThreadShell(row.threadId);
+      const merged = shell === null ? undefined : mergedPullRequest(row, shell);
+      return merged === undefined ? false : yield* closeHeld(row, merged.number);
+    },
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("work could not read a held item's thread", cause).pipe(
+            Effect.as(false),
+          ),
+    ),
+  );
+
+  const closeMergedThread: WorkService["Service"]["closeMergedThread"] = Effect.fn(
+    "WorkService.closeMergedThread",
+  )(
+    function* (threadId) {
+      for (const row of yield* results.listByThread(threadId)) yield* closeIfMerged(row);
+    },
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("work could not read a thread's held results", cause),
+    ),
+  );
+
+  const deliveryEnded: WorkService["Service"]["deliveryEnded"] = Effect.fn(
+    "WorkService.deliveryEnded",
+  )(function* (input) {
+    const ref = yield* canonicalRef(input.ref);
+    const at = DateTime.formatIso(yield* DateTime.now);
+    yield* holdResult({
+      ref,
+      ended: "delivery",
+      outcome: input.outcome === "done" ? "finished" : "stopped",
+      at,
+      threadId: input.pullRequest?.threadId ?? null,
+      pullRequestNumber: input.pullRequest?.number ?? null,
+      itemStatus: input.itemStatus,
+      // With the setting on the caller closes now, and a failed close is tried again; with it
+      // off this merge is already seen, so turning the setting on later never acts on it.
+      closeAfter: (yield* closingSource(ref.sourceId)) === undefined ? at : null,
+    });
+    // A delivery ends done only once its own pull request merged; the caller vouches for that.
+    if (input.outcome !== "done" || input.pullRequest === undefined) return { close: false };
+    const held = yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure));
+    return { close: Option.isSome(held) && (yield* closingSource(ref.sourceId)) !== undefined };
+  });
 
   const addComment: WorkService["Service"]["addComment"] = Effect.fn("WorkService.addComment")(
     function* (actor, input) {
@@ -1414,6 +1807,46 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  let sweepOffset = 0;
+  const sweepResults: WorkService["Service"]["sweepResults"] = Effect.gen(function* () {
+    const rows = yield* results.listAll(HELD_SWEEP_MAX, sweepOffset);
+    sweepOffset = rows.length < HELD_SWEEP_MAX ? 0 : sweepOffset + HELD_SWEEP_MAX;
+    const bySource = new Map<WorkSourceId, Array<WorkItemResultStore.StoredWorkItemResult>>();
+    for (const row of rows) {
+      const group = bySource.get(row.sourceId) ?? [];
+      group.push(row);
+      bySource.set(row.sourceId, group);
+    }
+    let dropped = 0;
+    for (const [sourceId, group] of bySource) {
+      for (let index = 0; index < group.length; index += HELD_SNAPSHOT_BATCH) {
+        const batch = group.slice(index, index + HELD_SNAPSHOT_BATCH);
+        // A source that cannot be read keeps its results: not read is never read as closed.
+        const read = yield* snapshots(
+          sourceId,
+          batch.map((row) => row.itemId),
+        ).pipe(Effect.orElseSucceed(() => []));
+        const statuses = new Map(read.map((summary) => [summary.ref.itemId, summary.status]));
+        for (const row of batch) {
+          const status = statuses.get(row.itemId);
+          if (status !== undefined && isClosed(status)) {
+            if (yield* results.remove(row.sourceId, row.itemId)) dropped += 1;
+          } else {
+            yield* closeIfMerged(row);
+          }
+        }
+      }
+    }
+    if (dropped > 0) yield* notifyChanged;
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("work held result sweep failed", cause),
+    ),
+    Effect.withSpan("WorkService.sweepResults"),
+  );
+
   const summariesCache = yield* Cache.makeWith(
     (key: string) => {
       const [sourceId, itemIds] = decodeSummariesKey(key);
@@ -1441,6 +1874,7 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(storeFailure));
     for (const stored of rows) {
       yield* links.deleteBySource(stored.sourceId).pipe(Effect.mapError(storeFailure));
+      yield* results.deleteBySource(stored.sourceId).pipe(Effect.mapError(storeFailure));
       yield* sources
         .disconnect(stored.sourceId)
         .pipe(Effect.catchTags({ WorkStoreError: (error) => Effect.fail(storeFailure(error)) }));
@@ -1467,6 +1901,12 @@ const make = Effect.gen(function* () {
     postThreadResults,
     listLinks,
     setLink,
+    dismissResult,
+    holdThreadResult,
+    deliveryEnded,
+    clearResult,
+    closeMergedThread,
+    sweepResults,
     refresh,
     subscribeRefreshes: SubscriptionRef.changes(epoch),
     resolveSource,

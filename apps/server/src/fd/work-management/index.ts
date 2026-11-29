@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as WorkItemResultStore from "./persistence/WorkItemResultStore.ts";
 import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
 import * as WorkMigrations from "./persistence/WorkMigrations.ts";
 import * as WorkSourceStore from "./persistence/WorkSourceStore.ts";
@@ -36,9 +37,11 @@ export { WorkGitHubApi } from "./sources/github/WorkGitHubApi.ts";
  * Work persistence on the core-migrated SQL client. The `fd_work_migrations` ledger migrates
  * first, so no Work store is ever built against an older schema.
  */
-export const layerPersistence = Layer.mergeAll(WorkSourceStore.layer, WorkLinkStore.layer).pipe(
-  Layer.provide(WorkMigrations.layer),
-);
+export const layerPersistence = Layer.mergeAll(
+  WorkSourceStore.layer,
+  WorkLinkStore.layer,
+  WorkItemResultStore.layer,
+).pipe(Layer.provide(WorkMigrations.layer));
 
 /**
  * Adds `Fixes <short ID>` to the description of a pull request made from a thread started on a

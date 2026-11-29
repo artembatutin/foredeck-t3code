@@ -5,7 +5,7 @@ import {
   refreshWork,
   RUN_STATE_LABELS,
   runStateOf,
-  WORK_WAITING_LINES,
+  WORK_DISMISS_LABEL,
   workItemReferenceText,
   workItemSignal,
   workRunStatusLabel,
@@ -14,6 +14,7 @@ import {
   workStatusInput,
   workStatusUndo,
   workUndoMessage,
+  workWaitingLine,
   workWaitingLink,
   workWaitingPanel,
   type WorkWriteOutcome,
@@ -224,12 +225,14 @@ function LoadedItem({
   const setStatus = useAtomCommand(workCommands.setStatus);
   const updateItem = useAtomCommand(workCommands.updateItem);
   const setLink = useAtomCommand(workCommands.setLink);
+  const dismissResult = useAtomCommand(workCommands.dismissResult);
   const canWrite = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
   const canComment =
     useWorkWritable(environmentId, workCommands.comment, "comments") &&
     item.invalid === null &&
     item.capabilities.comments === "add";
   const canLink = useWorkWritable(environmentId, workCommands.setLink, "links");
+  const canDismiss = useWorkWritable(environmentId, workCommands.dismissResult, "items.write");
   const canStart = useWorkWritable(environmentId, workCommands.startThread, "threads.start");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<StatusNotice | null>(null);
@@ -393,6 +396,14 @@ function LoadedItem({
     openThread(environmentId, threadId);
   };
 
+  const dismiss = async () => {
+    setNotice(null);
+    const outcome = report(
+      workWriteOutcome(await dismissResult({ environmentId, input: { ref: item.ref } })),
+    );
+    if (outcome._tag === "success") onReload();
+  };
+
   const canMarkDone = writable && item.capabilities.statuses.includes("done");
   const markDone = () =>
     void changeStatus({ status: "done" }, gt("{key} marked done", { key: item.key }));
@@ -546,7 +557,7 @@ function LoadedItem({
                   />
                 </View>
                 <Text className="min-w-0 flex-1 text-sm font-t3-medium text-foreground">
-                  {m(WORK_WAITING_LINES[waiting.kind])}
+                  {workWaitingLine(waiting, m)}
                 </Text>
               </View>
               {waiting.markDone ? (
@@ -561,6 +572,14 @@ function LoadedItem({
                   size="compact"
                   label={gt("Move {key} back to To do", { key: item.key })}
                   onPress={backToTodo}
+                />
+              ) : null}
+              {waiting.dismiss && canDismiss ? (
+                <Button
+                  size="compact"
+                  tone="text"
+                  label={m(WORK_DISMISS_LABEL)}
+                  onPress={() => void dismiss()}
                 />
               ) : null}
             </View>

@@ -1649,6 +1649,11 @@ export const withProject = <A, E>(
     readonly reviewEvidence?: PullRequestReviewEvidenceSource;
     /** Reads a close-out waits through for a source that closes its own items, without delay. */
     readonly closeOutChecks?: number;
+    /**
+     * Whether the project's source closes an item when its pull request merges. On here, so a
+     * merged delivery's close-out can be followed to its end; false is what a new source has.
+     */
+    readonly closeOnMerge?: boolean;
     /** Fake GitHub transport for tests of the real Work GitHub adapter. */
     readonly githubApi?: Partial<WorkManagement.WorkGitHubApi["Service"]>;
     /** Fake host and stored token for tests of a real Work source that reads over HTTP. */
@@ -1758,7 +1763,12 @@ export const withProject = <A, E>(
       const source = yield* workService.saveSource(owner, {
         projectId,
         label: "Tasks",
-        config: { kind: "markdown", directory: "tasks", autoStart: false },
+        config: {
+          kind: "markdown",
+          directory: "tasks",
+          autoStart: false,
+          closeOnMerge: options.closeOnMerge ?? true,
+        },
       });
       const item = yield* workService.createItem(owner, {
         sourceId: source.sourceId,

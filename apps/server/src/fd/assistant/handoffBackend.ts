@@ -309,6 +309,7 @@ export class HandoffFactoryRefused extends Schema.TaggedError<HandoffFactoryRefu
       "active",
       "not_configured",
       "no_model",
+      "held",
       "project_missing",
       "no_base_commit",
       "no_free_branch",
@@ -335,6 +336,8 @@ export class HandoffFactoryRefused extends Schema.TaggedError<HandoffFactoryRefu
         return "The project has no Factory verify command. Set one in the project's Factory settings.";
       case "no_model":
         return "No model is chosen for Factory to run on. Choose the author's model in the project's Factory settings, or set the project's default model.";
+      case "held":
+        return "A result of the Work item still waits on the owner, so nothing delivers it again by itself. They mark it done, dismiss the result or start the delivery themselves.";
       case "project_missing":
         return "The project is not on this environment.";
       case "no_base_commit":

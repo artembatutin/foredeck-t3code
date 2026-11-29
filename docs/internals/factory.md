@@ -296,7 +296,9 @@ caller is the delivery's registered reviewer or planner
 
 `factory_deliver` with `next: true`, which scheduled tasks call, runs `FactoryService.startNext`:
 Work's Ready (todo, unblocked, no open linked thread, where an idle thread and a launch Work holds
-in flight count as open, as Work's own starts judge) and no active delivery. It walks the sources
+in flight count as open, as Work's own starts judge, and no
+[result held for the owner](./work-management.md#a-result-that-waits-is-one-row)) and no active
+delivery. It walks the sources
 in Work's order and each source's pages in turn, not merged by update time as the web list shows
 them, which would need every page of every source before any pick. The first such item goes
 through `start`, whose item lock and active-item index settle a race; a pick refused as active is
@@ -880,8 +882,13 @@ be a policy over the owner's threads.
 
 A merge is closed out as a worker effect, while the delivery stays `pr_open`
 ([`FactoryPullRequest.ts`](../../apps/server/src/fd/factory/FactoryPullRequest.ts)): each child
-item done in plan order, then the delivery's own, through Work under a Factory actor, then the
-worktree removed through `GitWorkflowService.removeWorktree` from the project's checkout. The
+item in plan order, then the delivery's own, is handed to Work, which holds it for the owner and
+says whether its source closes on merge; only then is it set done, through Work under a Factory
+actor. That write carries no revision: the delivery's own comments move a Markdown item's while it
+runs. The hold is written inside this effect, before `done` is stored, because the effect is
+durable and a write after the delivery's last step would land on an item just closed. A cancelled
+delivery tells Work from its own step instead, children included, after that step's transaction;
+a crash between the two loses that one hold. Then the worktree is removed through `GitWorkflowService.removeWorktree` from the project's checkout. The
 branch stays. A failed close-out, or one a restart lost, blocks the delivery rather than end it
 done with its items unchanged, and a resume runs all of it again. So each item is read first and
 one already done is left alone: a retry must not set done twice, which Jira refuses when no

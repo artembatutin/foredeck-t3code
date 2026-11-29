@@ -37,10 +37,19 @@ import {
   WorkItemNotFound,
   WorkStale,
   WorkUnauthenticated,
+  WorkUnsupported,
   type WorkDomainError,
 } from "../errors.ts";
 import { BODY_MAX_CHARS, truncateText } from "../model/bounds.ts";
 import { workItemContentFingerprint } from "../model/scope.ts";
+import {
+  CODE_QUALITY_WRITABLE_STATUSES,
+  GITHUB_WRITABLE_STATUSES,
+  JIRA_WRITABLE_STATUSES,
+  MARKDOWN_WRITABLE_STATUSES,
+  SENTRY_WRITABLE_STATUSES,
+} from "../model/status.ts";
+import * as WorkItemResultStore from "../persistence/WorkItemResultStore.ts";
 import * as WorkLinkStore from "../persistence/WorkLinkStore.ts";
 import * as WorkMigrations from "../persistence/WorkMigrations.ts";
 import * as WorkSourceStore from "../persistence/WorkSourceStore.ts";
@@ -147,13 +156,23 @@ export const threadShell = (
   ...overrides,
 });
 
+/** Each kind's real writable statuses, so a test over kinds runs each kind's own path. */
+const FAKE_STATUSES: Record<WorkSourceKind, WorkSourceCapabilities["statuses"]> = {
+  markdown: MARKDOWN_WRITABLE_STATUSES,
+  github: GITHUB_WRITABLE_STATUSES,
+  jira: JIRA_WRITABLE_STATUSES,
+  sentry: SENTRY_WRITABLE_STATUSES,
+  "code-quality": CODE_QUALITY_WRITABLE_STATUSES,
+};
+
 const fakeCapabilities = (kind: WorkSourceKind): WorkSourceCapabilities => ({
   create: true,
-  statuses: ["todo", "in_progress", "done", "cancelled"],
+  statuses: FAKE_STATUSES[kind],
   fields: ["title", "body", "labels"],
   comments: "add",
   transitions: false,
   people: kind !== "markdown",
+  closeOnMerge: kind !== "code-quality",
 });
 
 const fakeDetail = (
@@ -410,6 +429,10 @@ export const fakeAdapter = (
     setStatus: (runtime, input) =>
       call("setStatus", () =>
         find(runtime, input.ref.itemId).pipe(
+          Effect.filterOrFail(
+            () => input.status === undefined || FAKE_STATUSES[kind].includes(input.status),
+            () => new WorkUnsupported({ detail: `A ${kind} item cannot be set ${input.status}.` }),
+          ),
           Effect.flatMap((detail) => checked(detail, input.expectedRevision)),
           Effect.map((detail) =>
             put(runtime, {
@@ -524,16 +547,17 @@ export const makeHarness = (adapters: ReadonlyArray<WorkSourceAdapter>) => {
   /** Run records by thread, as far as the reactor reads them (id, status, completion). */
   const runs = new Map<
     ThreadId,
-    ReadonlyArray<Pick<OrchestrationV2Run, "id" | "status" | "completedAt">>
+    ReadonlyArray<Pick<OrchestrationV2Run, "id" | "status" | "completedAt" | "requestedAt">>
   >();
   const secrets = new Map<string, string>();
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
 
-  const persistence = Layer.mergeAll(WorkSourceStore.layer, WorkLinkStore.layer).pipe(
-    Layer.provide(WorkMigrations.layer),
-    Layer.provideMerge(SqlitePersistence.layerMemory),
-  );
+  const persistence = Layer.mergeAll(
+    WorkSourceStore.layer,
+    WorkLinkStore.layer,
+    WorkItemResultStore.layer,
+  ).pipe(Layer.provide(WorkMigrations.layer), Layer.provideMerge(SqlitePersistence.layerMemory));
   const stores = Layer.mergeAll(
     Layer.mock(ProjectStore.ProjectStoreV2)({
       get: (projectId) =>

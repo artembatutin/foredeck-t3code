@@ -26,7 +26,7 @@ import { isTerminalRunStatus } from "../../../orchestration-v2/ThreadManagementS
 import * as OrchestrationEventStore from "../../../persistence/OrchestrationEventStore.ts";
 import { forkParked } from "../../../serverActivation.ts";
 import { OPEN_LINKS_MAX } from "../model/bounds.ts";
-import { threadResultDue } from "../model/threadResult.ts";
+import { threadResultDue, threadResultPullRequest } from "../model/threadResult.ts";
 import * as WorkLinkStore from "../persistence/WorkLinkStore.ts";
 import * as WorkSourceStore from "../persistence/WorkSourceStore.ts";
 import type { WorkSourceAdapter } from "../sources/WorkSourceAdapter.ts";
@@ -43,9 +43,9 @@ const SNAPSHOT_BATCH = 50;
 
 /**
  * Keeps Work current without polling: watches Markdown sources, retires deleted projects' sources,
- * drops links of deleted/settled threads, records linked runs' outcomes and has their results
- * posted, and bumps the epoch. The thread tail is live only, so a boot and periodic sweep
- * reconciles what it missed.
+ * drops links of deleted/settled threads, records linked runs' outcomes, holds their items for
+ * the person, has their results posted and merged items closed, and bumps the epoch. The thread
+ * tail is live only, so a boot and periodic sweep reconciles what it missed.
  */
 export class WorkSyncReactor extends Context.Service<
   WorkSyncReactor,
@@ -59,7 +59,7 @@ export class WorkSyncReactor extends Context.Service<
     readonly sweepDeletedProjects: Effect.Effect<void>;
     /**
      * Drops links whose thread is gone or settled, records run outcomes the live tail missed, has
-     * results still owed posted and refreshes the rest's snapshots.
+     * results still owed posted, refreshes the rest's snapshots and sweeps the held results.
      */
     readonly sweepLinks: Effect.Effect<void>;
   }
@@ -79,7 +79,12 @@ type Job =
   | { readonly retire: ProjectId }
   | { readonly unlinkThread: ThreadId; readonly linkedUpTo?: string }
   | { readonly results: ThreadId }
-  | { readonly runEnded: ThreadId; readonly status: string; readonly at: string };
+  | {
+      readonly runEnded: ThreadId;
+      readonly status: string;
+      readonly at: string;
+      readonly requestedAt: string;
+    };
 
 /** Whether `run` should replace what a link recorded: outcomes only move forward in time. */
 const isNewerRun = (
@@ -89,6 +94,8 @@ const isNewerRun = (
   link.run === null ||
   Date.parse(link.run.at) < Date.parse(run.at) ||
   (link.run.at === run.at && link.run.status !== run.status);
+
+const itemKey = (link: WorkLinkStore.StoredWorkLink) => `${link.sourceId}\0${link.itemId}`;
 
 /** A settlement ends the links that existed then; one made on purpose afterwards stays. */
 const endedBySettlement = (link: WorkLinkStore.StoredWorkLink, settledAt: string) =>
@@ -215,6 +222,8 @@ const make = Effect.gen(function* () {
     rows: ReadonlyArray<WorkLinkStore.StoredWorkLink>,
   ) {
     let changed = 0;
+    /** What each item read as, by link key; an item not read is absent. */
+    const statuses = new Map<string, string>();
     const bySource = new Map<WorkSourceId, Array<WorkLinkStore.StoredWorkLink>>();
     for (const link of rows) {
       const group = bySource.get(link.sourceId) ?? [];
@@ -235,6 +244,7 @@ const make = Effect.gen(function* () {
         );
         for (const link of group) {
           const summary = byItem.get(link.itemId);
+          if (summary !== undefined) statuses.set(itemKey(link), summary.status);
           if (
             summary === undefined ||
             (summary.key === link.snapshot.key &&
@@ -256,7 +266,50 @@ const make = Effect.gen(function* () {
         }
       }
     }
-    return changed;
+    return { changed, statuses };
+  });
+
+  /**
+   * Holds the items of a thread's plain links for the person: its run ended. Factory says what
+   * its own deliveries wait on, and when they end. Written whether or not a result comment is
+   * posted, so a kind that takes none is held the same. Returns the links whose hold is written
+   * or not owed: only those may record the run, so a hold that failed is tried again by the sweep.
+   */
+  const holdEnded = Effect.fn("WorkSyncReactor.holdEnded")(function* (
+    rows: ReadonlyArray<WorkLinkStore.StoredWorkLink>,
+    shell: OrchestrationV2ThreadShell | null,
+    run: { readonly status: string; readonly at: string; readonly requestedAt: string },
+    statuses: ReadonlyMap<string, string>,
+  ) {
+    const pullRequestNumber = shell === null ? undefined : threadResultPullRequest(shell)?.number;
+    const held: Array<WorkLinkStore.StoredWorkLink> = [];
+    for (const link of rows) {
+      if (link.origin === "factory") {
+        held.push(link);
+        continue;
+      }
+      const written = yield* work
+        .holdThreadResult({
+          ref: { sourceId: link.sourceId, itemId: link.itemId },
+          threadId: link.threadId,
+          runStatus: run.status,
+          at: run.at,
+          pullRequestNumber,
+          itemStatus: statuses.get(itemKey(link)),
+          closeAfter:
+            Date.parse(link.linkedAt) > Date.parse(run.requestedAt)
+              ? link.linkedAt
+              : run.requestedAt,
+        })
+        .pipe(
+          Effect.as(true),
+          Effect.catchCause((cause) =>
+            logSkipped("work item hold skipped")(cause).pipe(Effect.as(false)),
+          ),
+        );
+      if (written) held.push(link);
+    }
+    return held;
   });
 
   const unlinkThreadOnce = (threadId: ThreadId, linkedUpTo: string | undefined) =>
@@ -289,17 +342,26 @@ const make = Effect.gen(function* () {
   );
 
   const runEndedOnce = Effect.fn("WorkSyncReactor.runEndedOnce")(
-    function* (threadId: ThreadId, status: string, at: string) {
+    function* (threadId: ThreadId, status: string, at: string, requestedAt: string) {
       const rows = (yield* links.listByThread(threadId)).filter((link) =>
         isNewerRun(link, { status, at }),
       );
       if (rows.length === 0) return;
-      for (const link of rows) {
+      const { statuses } = yield* refreshSnapshots(rows);
+      const held = yield* holdEnded(
+        rows,
+        yield* projections.getThreadShell(threadId),
+        { status, at, requestedAt },
+        statuses,
+      );
+      // After the hold: a run recorded with no hold written would never be held by the sweep.
+      for (const link of held) {
         yield* links.updateRun(link.sourceId, link.itemId, link.threadId, { status, at });
       }
-      yield* refreshSnapshots(rows);
       // Told before the post, so the outcome reaches clients however slow the item's source is.
       yield* work.notifyChanged;
+      // Its pull request may have merged before the run ended.
+      yield* work.closeMergedThread(threadId);
       yield* postResultsOnce(threadId, true);
     },
     Effect.catchCause(logSkipped("work run outcome update failed")),
@@ -318,7 +380,11 @@ const make = Effect.gen(function* () {
     if (run === undefined || !isTerminalRunStatus(run.status) || run.completedAt === null) {
       return null;
     }
-    const outcome = { status: run.status, at: DateTime.formatIso(run.completedAt) };
+    const outcome = {
+      status: run.status,
+      at: DateTime.formatIso(run.completedAt),
+      requestedAt: DateTime.formatIso(run.requestedAt),
+    };
     return Date.parse(outcome.at) >= Date.parse(link.linkedAt) && isNewerRun(link, outcome)
       ? outcome
       : null;
@@ -335,6 +401,19 @@ const make = Effect.gen(function* () {
       // exists or its link is gone, so this order never mistakes a slow launch for a crash.
       if (yield* work.isLaunching(link.threadId)) continue;
       const shell = yield* projections.getThreadShell(link.threadId);
+      // Read before a settled thread's link goes: an outcome the tail missed still holds its item.
+      const outcome =
+        shell === null || shell.deletedAt !== null
+          ? null
+          : yield* missedOutcome(link, shell).pipe(
+              Effect.catchCause((cause) =>
+                logSkipped("work run outcome recovery skipped")(cause).pipe(Effect.as(null)),
+              ),
+            );
+      // A hold that could not be written keeps its link, settled or not, for the next sweep.
+      if (outcome !== null && (yield* holdEnded([link], shell, outcome, new Map())).length === 0) {
+        continue;
+      }
       if (
         shell === null ||
         shell.deletedAt !== null ||
@@ -345,13 +424,11 @@ const make = Effect.gen(function* () {
           .pipe(Effect.map((deleted) => (deleted ? 1 : 0)));
         continue;
       }
-      const outcome = yield* missedOutcome(link, shell).pipe(
-        Effect.catchCause((cause) =>
-          logSkipped("work run outcome recovery skipped")(cause).pipe(Effect.as(null)),
-        ),
-      );
       if (outcome !== null) {
-        yield* links.updateRun(link.sourceId, link.itemId, link.threadId, outcome);
+        yield* links.updateRun(link.sourceId, link.itemId, link.threadId, {
+          status: outcome.status,
+          at: outcome.at,
+        });
         changed += 1;
       }
       if (shell.archivedAt !== null) continue;
@@ -370,8 +447,9 @@ const make = Effect.gen(function* () {
         yield* postResultsOnce(link.threadId, runEnded);
       }
     }
-    changed += yield* refreshSnapshots(kept);
+    changed += (yield* refreshSnapshots(kept)).changed;
     if (changed > 0) yield* work.notifyChanged;
+    yield* work.sweepResults;
   }).pipe(Effect.catchCause(logSkipped("work link sweep failed")));
 
   const worker = yield* makeDrainableWorker((job: Job) => {
@@ -384,8 +462,12 @@ const make = Effect.gen(function* () {
         .pipe(Effect.catchCause(logSkipped("work project retirement failed")));
     }
     if ("unlinkThread" in job) return unlinkThreadOnce(job.unlinkThread, job.linkedUpTo);
-    if ("results" in job) return postResultsOnce(job.results, false);
-    return runEndedOnce(job.runEnded, job.status, job.at);
+    if ("results" in job) {
+      return work
+        .closeMergedThread(job.results)
+        .pipe(Effect.andThen(postResultsOnce(job.results, false)));
+    }
+    return runEndedOnce(job.runEnded, job.status, job.at, job.requestedAt);
   });
 
   /** Thread lifecycle events Work reacts to; everything else passes by. */
@@ -404,9 +486,11 @@ const make = Effect.gen(function* () {
               runEnded: event.payload.threadId,
               status: event.payload.status,
               at: DateTime.formatIso(event.occurredAt),
+              requestedAt: DateTime.formatIso(event.payload.requestedAt),
             })
           : Effect.void;
-      // A pull request found after the result was posted gets its own comment.
+      // A pull request found after the result was posted gets its own comment; a merged one may
+      // close the item.
       case "thread.pull-request-link-updated":
         return worker.enqueue({ results: event.threadId });
       default:

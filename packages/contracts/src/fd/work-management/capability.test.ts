@@ -54,6 +54,7 @@ describe("workManagementSupport", () => {
     expect(support?.sourceKinds).toEqual(new Set(["markdown"]));
     expect(support?.features).toEqual(new Set(["sources", "links"]));
     expect(support?.features.has("items.write")).toBe(false);
+    expect(support?.closeOnMergeKinds).toEqual(new Set());
   });
 
   it("drops source kinds and features from a newer server", () => {
@@ -86,5 +87,6 @@ describe("workManagementSupport", () => {
     expect(support?.features).toEqual(
       new Set(["sources", "items.write", "comments", "links", "threads.start", "people"]),
     );
+    expect(support?.closeOnMergeKinds).toEqual(new Set(["markdown", "github", "jira", "sentry"]));
   });
 });

@@ -455,6 +455,13 @@ export class FactoryPullRequest extends Context.Service<
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void, FactoryCloseOutItemsError>;
     /**
+     * Tells Work a cancelled delivery's item waits on the owner, so nothing delivers it again by
+     * itself until they act. Never fails: a hold that could not be written is logged.
+     */
+    readonly holdCancelledItem: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    ) => Effect.Effect<void>;
+    /**
      * After the merge, ends the PR stage's watch (it counts as background work that keeps the
      * worktree), then removes the worktree if clean, unused and not the primary checkout; the branch
      * stays. Call only under the delivery's lock while it awaits close-out, so a cancel keeps it.
@@ -1516,19 +1523,52 @@ const make = Effect.gen(function* () {
     // Work keeps what it read for a while, and a tracker's own changes do not reach that: the
     // item read below must be the source's now, or a done one reopened since would stay open.
     yield* work.refresh(writer, { sourceId: delivery.itemRef.sourceId });
+    const { pullRequest } = delivery.state;
+    const threadId = followedThread(delivery.state);
     for (const ref of items) {
-      // An item it cannot read in full is not taken as done.
+      // An item it cannot read in full is not taken as closed.
       const item = yield* work.getItem(writer, { ref });
-      if (item.status === "done" && item.invalid === null) continue;
+      if (item.invalid === null && (item.status === "done" || item.status === "cancelled")) {
+        continue;
+      }
       // A source that takes no done from Work closes its items itself; Factory never says for it
       // that a fix worked.
       if (!item.capabilities.statuses.includes("done")) {
         yield* awaitClosedBySource(delivery.deliveryId, writer, ref);
         continue;
       }
-      yield* work.setStatus(writer, { ref, status: "done" });
+      // Work decides per item, a child's included: the item is held for the owner to mark done
+      // or dismiss, and set done here only where its source is set to close on merge; done drops
+      // the hold. Not conditional on a revision: the delivery's own comments move a Markdown
+      // item's while this runs.
+      const { close } = yield* work.deliveryEnded({
+        ref,
+        outcome: "done",
+        itemStatus: item.invalid === null ? item.status : "unknown",
+        ...(pullRequest === null ? {} : { pullRequest: { number: pullRequest.number, threadId } }),
+      });
+      if (close) {
+        yield* work.setStatus(writer, { ref, status: "done" });
+      }
     }
   });
+
+  const holdCancelledItem: FactoryPullRequest["Service"]["holdCancelledItem"] = Effect.fn(
+    "FactoryPullRequest.holdCancelledItem",
+  )(
+    function* (delivery) {
+      yield* work.deliveryEnded({ ref: delivery.itemRef, outcome: "cancelled" });
+    },
+    (effect, delivery) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("factory could not hold a cancelled delivery's item", cause),
+        ),
+        Effect.annotateLogs({ deliveryId: delivery.deliveryId }),
+      ),
+  );
 
   return FactoryPullRequest.of({
     open,
@@ -1536,6 +1576,7 @@ const make = Effect.gen(function* () {
     recover,
     release,
     closeOutItems,
+    holdCancelledItem,
     closeOutWorktree,
   });
 });

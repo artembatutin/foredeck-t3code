@@ -314,6 +314,21 @@ describe("work MCP tools", () => {
         state: "needs-input",
       });
 
+      // Its thread settled and the link went: the result waits on the item itself, in both tools.
+      yield* Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        yield* work.holdThreadResult({
+          ref: item.ref,
+          threadId: linked,
+          runStatus: "failed",
+          at,
+        });
+        yield* work.setLink(owner, { ref: item.ref, threadId: linked, action: "unlink" });
+      }).pipe(provide);
+      const unlinked = yield* seen;
+      assert.deepStrictEqual([unlinked.read, unlinked.list], ["failed", ["failed"]]);
+      assert.isUndefined(unlinked.state);
+
       // A closed item waits on no one, whatever its thread asks.
       yield* call("work_set_status", { item: refOf(item), status: "done" });
       assert.deepInclude(yield* seen, { read: null, list: [null] });

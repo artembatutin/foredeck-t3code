@@ -44,7 +44,7 @@ links that existed when the thread settled, and records each linked run's
 terminal status, which is how a client knows to offer "Mark done?" or "Back to
 todo?". Factory-origin links (`origin: "factory"`) offer no reverse prompts,
 because a Factory thread's run is one stage of a delivery, and the delivery, not
-the thread, decides the item's status; Work stores the origin but never imports
+the thread, says when it ended; Work stores the origin but never imports
 Factory. Factory launches through `WorkService.linkLaunch`, which writes and
 reserves the link before the launch like Work's own starts. A link written after
 the launch would miss a run that ended first (preparation runs in the background):
@@ -54,6 +54,48 @@ unsettling does not bring the link back. The thread event tail is live only: a
 sweep at boot and every five minutes recovers outcomes committed while the
 reactor was not listening, drops links the tail missed and refreshes the
 displayed snapshot fields. Nothing polls item lists.
+
+## A result that waits is one row
+
+A link dies with its thread's settlement, and core settles threads by itself, so
+"a run ended and the owner has not answered" cannot live on the link.
+`fd_work_item_results` holds one row per item for it, written when a plain
+link's run ends (the reactor, and the sweep before it drops a settled link whose
+outcome the tail missed) and when Factory reports a delivery ended
+(`WorkService.deliveryEnded`). The row is two things at once, on purpose: the
+hold that keeps the item out of Ready and out of every unnamed delivery
+(`workItemHeld` in contracts, shared by `FactoryService.startNext`, the
+assistant's unreviewed start and the clients' views), and the licence to close
+the item when its pull request merges. Two records of that one fact would react
+to the same events with different lifetimes. So a close needs no once-only
+marker: whatever counts as the owner acting (their status write, any write to
+done or cancelled, a new thread or delivery, Dismiss, the source disconnected)
+deletes the row, and a close without a row never happens.
+
+The row also carries what Work cannot see happen. `item_status` is the status
+the run left: a different one at close time means someone moved the item in its
+source, where no write passes through Work. `close_after` is the earliest merge
+that may close: the run's request (or the link, if later), so an old merge on a
+reused thread closes nothing, and the moment the setting was turned on, so
+enabling it never acts on results that already waited. A thread linked to the
+item later than the row's own also refuses the close: a run of the older thread
+that ends afterwards rewrites the row, but newer work is open.
+
+A close is refused for a reason a retry cannot change (several Jira transitions)
+once, and the row remembers it; a passing failure is retried by the sweep while
+the thread the row names still shows the merged pull request. Core stops reading
+the pull requests of settled threads (`PullRequestSyncReactor`), so a merge
+after settlement is never seen; the setting's copy says so rather than promise
+it. The sweep also drops rows whose item reads closed, since a tracker's own
+close never reaches Work; an item it could not read keeps its row.
+
+Whether a kind can be closed from here is the adapter's own declaration
+(`capabilities.closeOnMerge`), not inferred from its writable statuses, and
+`closeOnMerge` in a source's config has no decoding default: a save without the
+key, from a client built before the setting, keeps the stored value.
+
+Nothing tells an agent-named start from a scheduled one, so `factory_deliver`
+with an item and `work_start_thread` deliver a held item and clear its hold.
 
 "Changed since the thread started" compares scope fingerprints, never revisions:
 a revision moves for every comment, Markdown note, status and assignee, which is

@@ -71,6 +71,7 @@ describe("runWorkMigrations", () => {
         [1, "OrchestrationEvents"],
       );
       assert.deepStrictEqual(yield* workTables, [
+        "fd_work_item_results",
         "fd_work_migrations",
         "fd_work_sources",
         "fd_work_thread_links",
@@ -147,14 +148,52 @@ describe("WorkThreadLinkOrigin migration", () => {
           ${sourceId}, 'fd-aaaaaa', 'thread-1', 'started', ${JSON.stringify(snapshot)}, NULL, ${at}
         )
       `;
+      // A run that ended before held results existed, and one on an item closed since.
+      const ended = JSON.stringify({ status: "failed", at });
+      for (const [itemId, status] of [
+        ["fd-bbbbbb", "todo"],
+        ["fd-cccccc", "done"],
+      ] as const) {
+        yield* sql`
+          INSERT INTO fd_work_thread_links (
+            source_id, item_id, thread_id, link_source, snapshot_json, run_json, linked_at
+          )
+          VALUES (
+            ${sourceId}, ${itemId}, 'thread-2', 'started',
+            ${JSON.stringify({ ...snapshot, key: itemId, status })}, ${ended}, ${at}
+          )
+        `;
+      }
 
       assert.deepStrictEqual(yield* WorkMigrations.runWorkMigrations(), [
         [3, "WorkThreadLinkOrigin"],
         [4, "WorkSourceKindUnchecked"],
+        [5, "WorkItemResults"],
       ]);
+      // An open item whose run had already ended is held; no merge seen before now closes it.
+      assert.deepStrictEqual(
+        yield* sql`
+          SELECT item_id, ended, outcome, at, thread_id, item_status, close_after IS NOT NULL AS deferred
+          FROM fd_work_item_results
+        `,
+        [
+          {
+            item_id: "fd-bbbbbb",
+            ended: "thread",
+            outcome: "failed",
+            at,
+            thread_id: "thread-2",
+            item_status: "todo",
+            deferred: 1,
+          },
+        ],
+      );
       assert.deepStrictEqual(yield* workLedger, workManifest);
       assert.deepStrictEqual(
-        yield* sql`SELECT thread_id AS "threadId", origin FROM fd_work_thread_links`,
+        yield* sql`
+          SELECT thread_id AS "threadId", origin FROM fd_work_thread_links
+          WHERE thread_id = 'thread-1'
+        `,
         [{ threadId: "thread-1", origin: null }],
       );
       const stored = yield* WorkLinkStore.WorkLinkStore.pipe(
@@ -211,12 +250,17 @@ describe("Work persistence composition", () => {
       const coreOnly = yield* schemaObjects.pipe(Effect.provide(SqlitePersistence.layerMemory));
       const withWork = yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
-        const counts = yield* sql<{ readonly sources: number; readonly links: number }>`
+        const counts = yield* sql<{
+          readonly sources: number;
+          readonly links: number;
+          readonly results: number;
+        }>`
           SELECT
             (SELECT COUNT(*) FROM fd_work_sources) AS sources,
-            (SELECT COUNT(*) FROM fd_work_thread_links) AS links
+            (SELECT COUNT(*) FROM fd_work_thread_links) AS links,
+            (SELECT COUNT(*) FROM fd_work_item_results) AS results
         `;
-        assert.deepStrictEqual(counts, [{ sources: 0, links: 0 }]);
+        assert.deepStrictEqual(counts, [{ sources: 0, links: 0, results: 0 }]);
         assert.deepStrictEqual(yield* coreLedger, migrationManifest);
         return yield* schemaObjects;
       }).pipe(Effect.provide(productionPersistence));
@@ -228,9 +272,11 @@ describe("Work persistence composition", () => {
       assert.deepStrictEqual(
         withWork.filter((object) => isWorkObject(object.name)).map((object) => object.name),
         [
+          "fd_work_item_results_thread",
           "fd_work_sources_live",
           "fd_work_sources_project",
           "fd_work_thread_links_thread",
+          "fd_work_item_results",
           "fd_work_migrations",
           "fd_work_sources",
           "fd_work_thread_links",

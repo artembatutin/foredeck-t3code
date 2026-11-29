@@ -20,8 +20,9 @@ import {
   workStatusInput,
   workStatusUndo,
   workUndoMessage,
-  WORK_WAITING_LINES,
+  WORK_DISMISS_LABEL,
   workWaitingLink,
+  workWaitingLine,
   workWaitingPanel,
   type WorkWriteOutcome,
   workWriteOutcome,
@@ -189,6 +190,8 @@ function LoadedWorkItem({
   const setStatus = useAtomCommand(workCommands.setStatus);
   const comment = useAtomCommand(workCommands.comment);
   const setLink = useAtomCommand(workCommands.setLink);
+  const dismissResult = useAtomCommand(workCommands.dismissResult);
+  const canDismiss = useWorkWritable(environmentId, workCommands.dismissResult, "items.write");
   const canWrite = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
   const canComment = useWorkWritable(environmentId, workCommands.comment, "comments");
   const canLink = useWorkWritable(environmentId, workCommands.setLink, "links");
@@ -369,6 +372,9 @@ function LoadedWorkItem({
   const markDone = () =>
     changeStatus({ status: "done" }, () => gt("{key} marked done", { key: item.key }));
 
+  const dismiss = async () =>
+    report(workWriteOutcome(await dismissResult({ environmentId, input: { ref: item.ref } })));
+
   const statusOptions: ReadonlyArray<WorkNativeStatus> = item.capabilities.statuses;
   const shellOf = (threadId: ThreadId) => shellById.get(threadId);
   const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
@@ -444,9 +450,7 @@ function LoadedWorkItem({
 
         {waiting !== null ? (
           <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
-            <span className="text-warning-foreground">
-              {messages(WORK_WAITING_LINES[waiting.kind])}
-            </span>
+            <span className="text-warning-foreground">{workWaitingLine(waiting, messages)}</span>
             {waitingThreadId !== null ? (
               <Button size="xs" variant="outline" onClick={() => openThread(waitingThreadId)}>
                 <T>Open thread</T>
@@ -462,6 +466,11 @@ function LoadedWorkItem({
             {waiting.backToTodo ? (
               <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
                 <T>Back to todo?</T>
+              </Button>
+            ) : null}
+            {waiting.dismiss && canDismiss ? (
+              <Button size="xs" variant="ghost" onClick={() => void dismiss()}>
+                {messages(WORK_DISMISS_LABEL)}
               </Button>
             ) : null}
           </div>

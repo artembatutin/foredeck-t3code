@@ -21,6 +21,7 @@ import {
   WorkSearchText,
   WorkSetStatusInput,
   WorkSourceConfig,
+  workSourceClosesOnMerge,
   WorkSourceId,
   WorkSourceSaveInput,
   WorkSourceList,
@@ -176,6 +177,30 @@ describe("WorkSourceConfig", () => {
       projects: ["web"],
       query: "is:unresolved",
     });
+  });
+
+  it.each([
+    { kind: "markdown", directory: ".foredeck/work" },
+    { kind: "github", host: "github.com", owner: "o", name: "r" },
+    {
+      kind: "jira",
+      siteUrl: "https://x.atlassian.net",
+      projectKey: "PROJ",
+      email: "me@example.com",
+    },
+    { kind: "sentry", organization: "acme", projects: ["web"] },
+  ])("reads closing on merge as off for a $kind source until it is saved on", (config) => {
+    const absent = decode(config);
+    expect("closeOnMerge" in absent).toBe(false);
+    expect(workSourceClosesOnMerge(absent)).toBe(false);
+    expect(workSourceClosesOnMerge(decode({ ...config, closeOnMerge: false }))).toBe(false);
+    expect(workSourceClosesOnMerge(decode({ ...config, closeOnMerge: true }))).toBe(true);
+  });
+
+  it("has no closing on merge for a SonarQube backlog", () => {
+    const backlog = decode({ kind: "code-quality", closeOnMerge: true });
+    expect("closeOnMerge" in backlog).toBe(false);
+    expect(workSourceClosesOnMerge(backlog)).toBe(false);
   });
 
   it.each([
@@ -490,6 +515,43 @@ describe("WorkItemDetail", () => {
     };
     expect(decode(older).scopeFingerprint).toBeUndefined();
     expect(decode({ ...older, scopeFingerprint: "a" }).scopeFingerprint).toBe("a");
+    expect(decode(older).held).toBeUndefined();
+    expect(decode(older).capabilities.closeOnMerge).toBeUndefined();
+    expect(
+      decode({ ...older, capabilities: { ...older.capabilities, closeOnMerge: true } }).capabilities
+        .closeOnMerge,
+    ).toBe(true);
+  });
+
+  it("reads a held result, and one from a newer server without dropping the hold", () => {
+    const decode = Schema.decodeUnknownSync(WorkItemSummary);
+    const item = {
+      ref: { sourceId: uuid, itemId: "fd-abc123" },
+      kind: "markdown",
+      key: "fd-abc123",
+      title: "Ship",
+      status: "todo",
+      nativeStatus: null,
+      blocked: false,
+      priority: null,
+      labels: [],
+      assignee: null,
+      parent: null,
+      blockedBy: [],
+      url: null,
+      updatedAt: null,
+      revision: "r",
+      invalid: null,
+    };
+    const at = "2026-11-28T10:00:00.000Z";
+    const held = { ended: "delivery", outcome: "finished", at, pullRequestNumber: 12 };
+    expect(decode({ ...item, held }).held).toEqual(held);
+    expect(decode({ ...item, held: { ended: "review", outcome: "superseded", at } }).held).toEqual({
+      ended: "thread",
+      outcome: "stopped",
+      at,
+    });
+    expect(decode({ ...item, held: { outcome: "finished" } }).held).toBeUndefined();
   });
 });
 

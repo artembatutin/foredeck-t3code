@@ -316,8 +316,17 @@ describe("Factory parent delivery end to end", () => {
         assert.isFalse(state.planApproved);
         assert.deepStrictEqual(state.children, []);
         assert.isNull(state.awaiting);
-        // The source lists no new item, and no task, child delivery or thread turn followed.
-        assert.deepStrictEqual(yield* sourceItems(world), before);
+        // The source lists no new item, and no task, child delivery or thread turn followed. The
+        // item itself now holds the cancelled delivery's result for the owner.
+        const after = yield* sourceItems(world);
+        assert.deepStrictEqual(
+          after.map(({ held }) => [held?.ended, held?.outcome]),
+          [["delivery", "stopped"]],
+        );
+        assert.deepStrictEqual(
+          after.map(({ held: _held, ...item }) => item),
+          before,
+        );
         assert.deepStrictEqual(
           yield* Effect.flatMap(FactoryTaskStore.FactoryTaskStore, (store) =>
             store.listByDelivery(planner.deliveryId),

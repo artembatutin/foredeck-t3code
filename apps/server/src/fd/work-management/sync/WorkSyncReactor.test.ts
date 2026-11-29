@@ -7,7 +7,13 @@ import {
   RunId,
   ThreadId,
 } from "@t3tools/contracts";
-import { WorkItemId, type WorkSourceConfig } from "@t3tools/contracts/fd/work-management";
+import {
+  workItemHeld,
+  WorkItemId,
+  type WorkItemRef,
+  workItemWaiting,
+  type WorkSourceConfig,
+} from "@t3tools/contracts/fd/work-management";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -23,7 +29,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as OrchestrationEventStore from "../../../persistence/OrchestrationEventStore.ts";
-import { WorkUnavailable } from "../errors.ts";
+import { WorkConflict, WorkUnavailable } from "../errors.ts";
 import {
   threadPullRequestComment,
   threadPullRequestReference,
@@ -32,6 +38,7 @@ import {
 } from "../model/threadResult.ts";
 import * as WorkLinkStore from "../persistence/WorkLinkStore.ts";
 import {
+  agent,
   at,
   fakeAdapter,
   makeHarness,
@@ -80,7 +87,7 @@ const runEnded = (threadId: ThreadId, status: string, when = at): OrchestrationV
     type: "run.updated",
     threadId,
     occurredAt: DateTime.makeUnsafe(when),
-    payload: { threadId, status },
+    payload: { threadId, status, requestedAt: DateTime.makeUnsafe(when) },
   }) as unknown as OrchestrationV2DomainEvent;
 
 const pullRequestLinked = (threadId: ThreadId): OrchestrationV2DomainEvent =>
@@ -120,6 +127,13 @@ const githubConfig: WorkSourceConfig = {
   owner: "acme",
   name: "alpha",
 };
+const sentryConfig: WorkSourceConfig = {
+  kind: "sentry",
+  baseUrl: "https://sentry.io",
+  organization: "acme",
+  projects: ["web"],
+  query: "is:unresolved",
+};
 const sonarConfig: WorkSourceConfig = {
   kind: "code-quality",
   severities: [],
@@ -143,8 +157,10 @@ const setup = Effect.gen(function* () {
     onWatchEnd: Deferred.succeed(watchEnded, undefined),
   });
   const github = fakeAdapter("github");
+  // Sentry issues are named by their upper-case short id.
+  const sentry = fakeAdapter("sentry", { mintId: (n) => `WEB-${n}` });
   const sonar = fakeAdapter("code-quality", { postsThreadResults: false });
-  const harness = makeHarness([markdown.adapter, github.adapter, sonar.adapter]);
+  const harness = makeHarness([markdown.adapter, github.adapter, sentry.adapter, sonar.adapter]);
   /** Runs whose continuation has yet to start. */
   const continuing = new Set<RunId>();
   harness.projects.set(alpha, projectRow(alpha, "/projects/alpha"));
@@ -175,6 +191,7 @@ const setup = Effect.gen(function* () {
     watchEnded,
     markdown,
     github,
+    sentry,
     sonar,
     continuing,
     harness,
@@ -462,7 +479,12 @@ describe("WorkSyncReactor", () => {
           }),
         );
         harness.runs.set(thread, [
-          { id: runId, status: "completed", completedAt: DateTime.makeUnsafe(at) },
+          {
+            id: runId,
+            status: "completed",
+            completedAt: DateTime.makeUnsafe(at),
+            requestedAt: DateTime.makeUnsafe(at),
+          },
         ]);
         yield* PubSub.publish(domainEvents, runEnded(thread, "completed"));
         // A run that ended before its thread was linked is not this link's outcome.
@@ -476,6 +498,7 @@ describe("WorkSyncReactor", () => {
             id: oldRun,
             status: "failed",
             completedAt: DateTime.makeUnsafe("1969-12-31T00:00:00.000Z"),
+            requestedAt: DateTime.makeUnsafe("1969-12-31T00:00:00.000Z"),
           },
         ]);
 
@@ -648,7 +671,14 @@ describe("WorkSyncReactor", () => {
           assert.lengthOf(markdown.comments, 0);
           // The run ended and its continuation has yet to start.
           harness.threads.set(thread, threadShell(thread, alpha, { latestRunId: runId }));
-          harness.runs.set(thread, [{ id: runId, status: "completed", completedAt: null }]);
+          harness.runs.set(thread, [
+            {
+              id: runId,
+              status: "completed",
+              completedAt: null,
+              requestedAt: DateTime.makeUnsafe(at),
+            },
+          ]);
           continuing.add(runId);
           yield* turnEnds("2026-10-21T10:01:00.000Z");
           assert.lengthOf(markdown.comments, 0);
@@ -881,6 +911,419 @@ describe("WorkSyncReactor", () => {
           [],
         );
       }).pipe(Effect.scoped, Effect.provide(layer));
+    }),
+  );
+});
+
+/** The thread's pull request as core last read it from the host. */
+const pullRequestIn = (
+  state: "merged" | "closed" | "open",
+  source: "agent" | "stack" = "agent",
+  mergedAt = at,
+) => ({
+  ...pullRequest,
+  source,
+  snapshot: {
+    state,
+    title: "Fix",
+    headBranch: "fix",
+    baseBranch: "main",
+    isDraft: false,
+    updatedAt: at,
+    syncedAt: at,
+    mergedAt: state === "merged" ? mergedAt : null,
+    closedAt: state === "open" ? null : at,
+  },
+});
+
+/**
+ * An item of a source whose linked plain thread just ended its run: the reactor is live and has
+ * recorded the result that waits on the person.
+ */
+const endedRun = Effect.fn(function* (
+  world: Effect.Success<typeof setup>,
+  config: WorkSourceConfig,
+  threadName = "t-ended",
+  ranAt = at,
+) {
+  const work = yield* WorkService.WorkService;
+  const reactor = yield* WorkSyncReactor.WorkSyncReactor;
+  const source = yield* work.saveSource(owner, { projectId: alpha, label: config.kind, config });
+  const item = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Ship" });
+  const thread = ThreadId.make(threadName);
+  world.harness.threads.set(thread, threadShell(thread, alpha));
+  yield* work.setLink(owner, { ref: item.ref, threadId: thread, action: "link" });
+  yield* reactor.start;
+  yield* Deferred.await(world.tailSubscribed);
+  const pull = yield* Stream.toPull(work.subscribeRefreshes);
+  const held = work.getItem(owner, { ref: item.ref }).pipe(Effect.map((detail) => detail.held));
+  yield* PubSub.publish(world.domainEvents, runEnded(thread, "completed", ranAt));
+  while ((yield* held) === undefined) yield* pull;
+  yield* reactor.drain;
+  /** The item as a list serves it, which is what a scheduled delivery reads. */
+  const listed = work
+    .listItems(owner, { sourceId: source.sourceId, limit: 50 })
+    .pipe(
+      Effect.map((result) => result.items.find((entry) => entry.ref.itemId === item.ref.itemId)!),
+    );
+  /** A pull request state reaches the thread; resolves once a sweep has judged it too. */
+  const pullRequestBecomes = Effect.fn(function* (linked: ReturnType<typeof pullRequestIn>) {
+    world.harness.threads.set(thread, threadShell(thread, alpha, { pullRequests: [linked] }));
+    yield* PubSub.publish(world.domainEvents, pullRequestLinked(thread));
+    yield* reactor.sweepLinks;
+    yield* reactor.drain;
+  });
+  return { work, reactor, source, item, thread, pull, listed, pullRequestBecomes };
+});
+
+const closing = (config: WorkSourceConfig): WorkSourceConfig =>
+  config.kind === "code-quality" ? config : { ...config, closeOnMerge: true };
+
+describe("WorkSyncReactor held results", () => {
+  const kinds = [
+    { name: "GitHub", config: githubConfig, adapter: "github", takesDone: true, comments: 1 },
+    { name: "Sentry", config: sentryConfig, adapter: "sentry", takesDone: true, comments: 1 },
+    { name: "SonarQube", config: sonarConfig, adapter: "sonar", takesDone: false, comments: 0 },
+  ] as const;
+
+  it.effect.each(kinds)(
+    "holds a $name item whose run ended after its thread settled and its link went",
+    (kind) =>
+      Effect.gen(function* () {
+        const world = yield* setup;
+        yield* Effect.gen(function* () {
+          const links = yield* WorkLinkStore.WorkLinkStore;
+          const { work, reactor, item, thread, pull, listed } = yield* endedRun(world, kind.config);
+          // The kind's own path: it never moved off to do, and SonarQube takes no comment.
+          assert.strictEqual((yield* listed).status, "todo");
+          assert.lengthOf(world[kind.adapter].comments, kind.comments);
+
+          world.harness.threads.set(
+            thread,
+            threadShell(thread, alpha, { settledAt: DateTime.makeUnsafe(at) }),
+          );
+          yield* PubSub.publish(world.domainEvents, threadEvent("thread.settled", thread));
+          while ((yield* links.listByThread(thread)).length > 0) yield* pull;
+          yield* reactor.drain;
+
+          const waiting = yield* listed;
+          assert.deepInclude(waiting.held, { ended: "thread", outcome: "finished" });
+          assert.isTrue(workItemHeld(waiting));
+          const detail = yield* work.getItem(owner, { ref: item.ref });
+          assert.deepStrictEqual(detail.links, []);
+          assert.strictEqual(
+            workItemWaiting(detail, detail.links, () => "missing"),
+            "finished",
+          );
+
+          // Only the person's own act ends the hold. Done is theirs to set where the source
+          // takes it; a source that closes its own items leaves them Dismiss.
+          assert.strictEqual(detail.capabilities.statuses.includes("done"), kind.takesDone);
+          if (kind.takesDone) {
+            yield* work.setStatus(owner, { ref: item.ref, status: "done" });
+            yield* work.setStatus(owner, { ref: item.ref, status: "todo" });
+          } else {
+            yield* Effect.flip(work.setStatus(owner, { ref: item.ref, status: "done" }));
+            assert.isTrue(workItemHeld(yield* listed));
+            yield* work.dismissResult(owner, { ref: item.ref });
+          }
+          const acted = yield* listed;
+          assert.strictEqual(acted.status, "todo");
+          assert.isFalse(workItemHeld(acted));
+        }).pipe(Effect.scoped, Effect.provide(world.layer));
+      }),
+  );
+
+  it.effect("holds an item whose run ended and whose thread settled while nothing listened", () =>
+    Effect.gen(function* () {
+      const world = yield* setup;
+      yield* Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const links = yield* WorkLinkStore.WorkLinkStore;
+        const reactor = yield* WorkSyncReactor.WorkSyncReactor;
+        const source = yield* work.saveSource(owner, {
+          projectId: alpha,
+          label: "Sentry",
+          config: sentryConfig,
+        });
+        const open = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Ship" });
+        const closed = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Shut" });
+        const runId = RunId.make("run-1");
+        const threadFor = Effect.fn(function* (ref: WorkItemRef, name: string) {
+          const thread = ThreadId.make(name);
+          world.harness.threads.set(thread, threadShell(thread, alpha));
+          yield* work.setLink(owner, { ref, threadId: thread, action: "link" });
+          world.harness.threads.set(
+            thread,
+            threadShell(thread, alpha, {
+              latestRunId: runId,
+              settledAt: DateTime.makeUnsafe(at),
+            }),
+          );
+          world.harness.runs.set(thread, [
+            {
+              id: runId,
+              status: "failed",
+              completedAt: DateTime.makeUnsafe(at),
+              requestedAt: DateTime.makeUnsafe(at),
+            },
+          ]);
+          return thread;
+        });
+        const thread = yield* threadFor(open.ref, "t-down");
+        // The thread's own agent closed this one before its run ended: nothing waits there.
+        const other = yield* threadFor(closed.ref, "t-down-closed");
+        yield* work.setStatus(agent, { ref: closed.ref, status: "done" });
+
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        assert.deepStrictEqual(yield* links.listByThread(thread), []);
+        assert.deepStrictEqual(yield* links.listByThread(other), []);
+        const { items } = yield* work.listItems(owner, { sourceId: source.sourceId, limit: 50 });
+        assert.deepStrictEqual(
+          items.map((item) => [item.title, item.held?.outcome]),
+          [
+            ["Ship", "failed"],
+            ["Shut", undefined],
+          ],
+        );
+      }).pipe(Effect.scoped, Effect.provide(world.layer));
+    }),
+  );
+
+  it.effect("drops a held result once its item reads closed, and keeps one it cannot read", () =>
+    Effect.gen(function* () {
+      const world = yield* setup;
+      yield* Effect.gen(function* () {
+        const { work, reactor, item, listed } = yield* endedRun(world, githubConfig);
+        // Closed in the tracker, where Work never sees the person act; then reopened there.
+        const closeElsewhere = world.github.adapter.setStatus;
+        const runtime = (yield* work.resolveSource(item.ref.sourceId)).runtime;
+        world.github.fail = new WorkUnavailable({ detail: "GitHub is down." });
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        world.github.fail = null;
+        assert.isTrue(workItemHeld(yield* listed));
+
+        yield* closeElsewhere(runtime, { ref: item.ref, status: "done" }, owner);
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        yield* closeElsewhere(runtime, { ref: item.ref, status: "todo" }, owner);
+        yield* work.refresh(owner, { sourceId: item.ref.sourceId });
+        const reopened = yield* listed;
+        assert.strictEqual(reopened.status, "todo");
+        assert.isFalse(workItemHeld(reopened));
+      }).pipe(Effect.scoped, Effect.provide(world.layer));
+    }),
+  );
+});
+
+describe("WorkSyncReactor close on merge", () => {
+  const cases = [
+    { name: "closes once on a merged pull request", closed: true },
+    { name: "leaves the item with the setting off", setting: false, closed: false },
+    {
+      name: "leaves the item on a pull request closed without merging",
+      state: "closed",
+      closed: false,
+    },
+    { name: "leaves the item on a merged stack member", linkedAs: "stack", closed: false },
+    { name: "leaves the item once the person changed its status", act: "status", closed: false },
+    { name: "leaves the item once the person dismissed the result", act: "dismiss", closed: false },
+    { name: "leaves the item once a new thread started on it", act: "start", closed: false },
+    {
+      name: "leaves the item on a pull request merged before the run was asked for",
+      mergedAt: "2026-10-21T08:59:59.000Z",
+      closed: false,
+      held: true,
+    },
+    {
+      name: "leaves the item once its status changed in its source",
+      act: "elsewhere",
+      closed: false,
+      held: true,
+    },
+    {
+      name: "leaves the item while a thread linked later is open on it",
+      act: "newer",
+      closed: false,
+      held: true,
+    },
+    {
+      name: "leaves an item already waiting when the setting is turned on",
+      setting: false,
+      act: "enable",
+      ranAt: "1970-01-01T00:00:00.000Z",
+      mergedAt: "1970-01-01T00:00:01.000Z",
+      closed: false,
+      held: true,
+    },
+  ] as ReadonlyArray<{
+    readonly name: string;
+    readonly setting?: boolean;
+    readonly state?: "closed";
+    readonly linkedAs?: "stack";
+    readonly mergedAt?: string;
+    readonly ranAt?: string;
+    readonly act?: "status" | "dismiss" | "start" | "elsewhere" | "newer" | "enable";
+    readonly closed: boolean;
+    readonly held?: boolean;
+  }>;
+
+  it.effect.each(cases)("$name", (row) =>
+    Effect.gen(function* () {
+      const world = yield* setup;
+      yield* Effect.gen(function* () {
+        const config = markdownConfig("tasks");
+        const { work, source, item, listed, pullRequestBecomes } = yield* endedRun(
+          world,
+          row.setting === false ? config : closing(config),
+          undefined,
+          row.ranAt,
+        );
+        const merged = pullRequestIn(row.state ?? "merged", row.linkedAs, row.mergedAt);
+        if (row.act === "status") {
+          yield* work.setStatus(owner, { ref: item.ref, status: "in_progress" });
+        }
+        if (row.act === "dismiss") yield* work.dismissResult(owner, { ref: item.ref });
+        if (row.act === "start") yield* work.clearResult(item.ref);
+        if (row.act === "elsewhere") {
+          // Moved by hand in the task file: no session of Work wrote it, so the result stays.
+          const { runtime } = yield* work.resolveSource(item.ref.sourceId);
+          yield* world.markdown.adapter.setStatus(
+            runtime,
+            { ref: item.ref, status: "in_progress" },
+            owner,
+          );
+        }
+        if (row.act === "newer") {
+          yield* TestClock.adjust("1 second");
+          const newer = ThreadId.make("t-newer");
+          world.harness.threads.set(newer, threadShell(newer, alpha));
+          yield* work.setLink(owner, { ref: item.ref, threadId: newer, action: "link" });
+        }
+        if (row.act === "enable") {
+          // Merged and seen with the setting off; the switch is about merges from then on.
+          yield* pullRequestBecomes(merged);
+          yield* TestClock.adjust("1 minute");
+          yield* work.saveSource(owner, {
+            sourceId: source.sourceId,
+            projectId: alpha,
+            label: source.label,
+            config: closing(config),
+          });
+        }
+        const writes = world.markdown.count("setStatus");
+
+        yield* pullRequestBecomes(merged);
+        // A second report of the same merge, and a sweep after it, find nothing left to do.
+        yield* pullRequestBecomes(merged);
+
+        const after = yield* listed;
+        assert.strictEqual(world.markdown.count("setStatus") - writes, row.closed ? 1 : 0);
+        assert.strictEqual(after.status === "done", row.closed);
+        // With no close, what the person had not answered still waits on them.
+        assert.strictEqual(workItemHeld(after), row.held ?? (!row.closed && row.act === undefined));
+      }).pipe(Effect.scoped, Effect.provide(world.layer));
+    }),
+  );
+
+  it.effect("never closes again an item the person reopened, across a restart", () =>
+    Effect.gen(function* () {
+      const world = yield* setup;
+      yield* Effect.gen(function* () {
+        const { work, reactor, item, thread, listed, pullRequestBecomes } = yield* endedRun(
+          world,
+          closing(githubConfig),
+        );
+        yield* pullRequestBecomes(pullRequestIn("merged"));
+        assert.strictEqual((yield* listed).status, "done");
+        const writes = world.github.count("setStatus");
+
+        yield* work.setStatus(owner, { ref: item.ref, status: "todo" });
+        // What a restarted server finds: the merged pull request, the settled thread, no event.
+        world.harness.threads.set(
+          thread,
+          threadShell(thread, alpha, {
+            pullRequests: [pullRequestIn("merged")],
+            settledAt: DateTime.makeUnsafe(at),
+          }),
+        );
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        const reopened = yield* listed;
+        assert.strictEqual(reopened.status, "todo");
+        assert.strictEqual(world.github.count("setStatus") - writes, 1);
+      }).pipe(Effect.scoped, Effect.provide(world.layer));
+    }),
+  );
+
+  it.effect("closes after a restart between the merge and the close, link or no link", () =>
+    Effect.gen(function* () {
+      const world = yield* setup;
+      yield* Effect.gen(function* () {
+        const { reactor, thread, listed } = yield* endedRun(world, closing(sentryConfig));
+        // The merge settled the thread while no server ran: no event reaches this reactor.
+        world.harness.threads.set(
+          thread,
+          threadShell(thread, alpha, {
+            pullRequests: [pullRequestIn("merged")],
+            settledAt: DateTime.makeUnsafe(at),
+          }),
+        );
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        assert.strictEqual((yield* listed).status, "done");
+        assert.strictEqual(world.sentry.count("setStatus"), 1);
+      }).pipe(Effect.scoped, Effect.provide(world.layer));
+    }),
+  );
+
+  it.effect("keeps the result when the source fails the close, and stops asking a refusal", () =>
+    Effect.gen(function* () {
+      const world = yield* setup;
+      yield* Effect.gen(function* () {
+        const { listed, pullRequestBecomes } = yield* endedRun(world, closing(githubConfig));
+        world.github.fail = new WorkUnavailable({ detail: "GitHub is down." });
+        yield* pullRequestBecomes(pullRequestIn("merged"));
+        world.github.fail = null;
+        const down = yield* listed;
+        assert.strictEqual(down.status, "todo");
+        assert.isTrue(workItemHeld(down));
+
+        // The next sweep tries again while the result and the merged pull request are there.
+        yield* pullRequestBecomes(pullRequestIn("merged"));
+        assert.strictEqual((yield* listed).status, "done");
+      }).pipe(Effect.scoped, Effect.provide(world.layer));
+      // A source that will not take the close as it stands (several Jira transitions) is asked once.
+      const refusing = yield* setup;
+      yield* Effect.gen(function* () {
+        const { listed, pullRequestBecomes } = yield* endedRun(refusing, closing(githubConfig));
+        refusing.github.fail = new WorkConflict({ detail: "Several transitions lead to Done." });
+        yield* pullRequestBecomes(pullRequestIn("merged"));
+        refusing.github.fail = null;
+        const reads = refusing.github.calls.length;
+        yield* pullRequestBecomes(pullRequestIn("merged"));
+        const refused = yield* listed;
+        assert.strictEqual(refused.status, "todo");
+        assert.isTrue(workItemHeld(refused));
+        assert.deepStrictEqual(
+          refusing.github.calls.slice(reads).filter((call) => call.startsWith("get:")),
+          [],
+        );
+      }).pipe(Effect.scoped, Effect.provide(refusing.layer));
+    }),
+  );
+
+  it.effect("never closes a SonarQube item, whatever its stored settings say", () =>
+    Effect.gen(function* () {
+      const world = yield* setup;
+      yield* Effect.gen(function* () {
+        const { listed, pullRequestBecomes } = yield* endedRun(world, sonarConfig);
+        yield* pullRequestBecomes(pullRequestIn("merged"));
+        assert.isTrue(workItemHeld(yield* listed));
+        assert.strictEqual(world.sonar.count("setStatus"), 0);
+      }).pipe(Effect.scoped, Effect.provide(world.layer));
     }),
   );
 });

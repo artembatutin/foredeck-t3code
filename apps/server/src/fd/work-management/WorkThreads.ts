@@ -330,6 +330,18 @@ const make = Effect.gen(function* () {
         );
     }
 
+    // A new thread is the person's or an agent's answer to whatever result waited on the item.
+    // Its own first run may have ended already; the result that left is not an earlier one.
+    if (!launched.resumed) {
+      yield* work
+        .clearResult(input.ref, { startedThread: launched.threadId })
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("work could not drop an item's held result", cause),
+          ),
+        );
+    }
+
     // The link changed, and a Markdown item may have moved to in progress.
     yield* work.sourceChanged(input.ref.sourceId);
     return { threadId: launched.threadId, resumed: launched.resumed };

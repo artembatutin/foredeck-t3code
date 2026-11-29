@@ -143,6 +143,7 @@ export const makeAdapter = (backlog: CodeQualityBacklog): WorkSourceAdapter => {
       comments: "add",
       transitions: false,
       people: false,
+      closeOnMerge: false,
     },
     identity: (config) => (config.kind === "code-quality" ? backlogIdentity(config) : ""),
     test: Effect.fn("CodeQualitySource.test")(function* ({ projectId, config }) {

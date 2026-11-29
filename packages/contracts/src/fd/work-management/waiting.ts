@@ -14,6 +14,35 @@ const WORK_WAITING_KINDS = ["needs-input", "failed", "stopped", "finished", "una
 export const WorkWaitingKind = Schema.Literals(WORK_WAITING_KINDS);
 export type WorkWaitingKind = typeof WorkWaitingKind.Type;
 
+/** How an ended run or delivery reads once nothing else is open on the item. */
+export const WORK_HELD_OUTCOMES = ["finished", "failed", "stopped"] as const;
+export type WorkHeldOutcome = (typeof WORK_HELD_OUTCOMES)[number];
+
+/** A terminal run status as an outcome. One this build does not know is stopped, never finished. */
+export const workRunOutcome = (runStatus: string): WorkHeldOutcome => {
+  switch (runStatus) {
+    case "completed":
+      return "finished";
+    case "failed":
+      return "failed";
+    default:
+      return "stopped";
+  }
+};
+
+/** The item fields the rule reads; a `WorkItemSummary` satisfies it. */
+export interface WorkWaitingItem {
+  readonly status: string;
+  readonly held?: { readonly outcome: WorkHeldOutcome } | undefined;
+}
+
+/**
+ * Whether a result of the item waits on the person, which keeps it out of Ready and out of every
+ * scheduled or automatic delivery until they act. A closed item holds nothing.
+ */
+export const workItemHeld = (item: WorkWaitingItem): boolean =>
+  item.held !== undefined && item.status !== "done" && item.status !== "cancelled";
+
 /** The link fields the rule reads; a `WorkThreadLink` satisfies it. */
 export interface WorkWaitingLink {
   readonly origin?: string | undefined;
@@ -42,25 +71,17 @@ export const workLinkWaiting = (
 ): Exclude<WorkWaitingKind, "unattended"> | "working" | null => {
   if (link.origin === "factory" || !isOpen(thread)) return null;
   if (thread !== "idle") return thread;
-  if (link.run === null) return null;
-  switch (link.run.status) {
-    case "completed":
-      return "finished";
-    case "failed":
-      return "failed";
-    default:
-      return "stopped";
-  }
+  return link.run === null ? null : workRunOutcome(link.run.status);
 };
 
 /**
- * What an item waits on its owner for, or null. Derived on every read and stored nowhere, so it
- * clears when the owner closes the item, a new run starts or the link goes. A running thread is not
- * waiting, whatever an earlier run of another thread left behind. `unattended` is an item in
- * progress with no open thread at all, a Factory one included.
+ * What an item waits on its owner for, or null. An open thread's own state comes first; the held
+ * result speaks once no open thread does, so the wait outlives a settled thread's link. A running
+ * thread is not waiting, whatever an earlier run left behind. `unattended` is an item in progress
+ * with no open thread at all, a Factory one included, and no result held.
  */
 export const workItemWaiting = <Link extends WorkWaitingLink>(
-  item: { readonly status: string },
+  item: WorkWaitingItem,
   links: ReadonlyArray<Link> | undefined,
   threadOf: (link: Link) => WorkLinkThreadState,
 ): WorkWaitingKind | null => {
@@ -79,5 +100,7 @@ export const workItemWaiting = <Link extends WorkWaitingLink>(
     }
   }
   if (working) return null;
-  return waiting ?? (item.status === "in_progress" && !open ? "unattended" : null);
+  return (
+    waiting ?? item.held?.outcome ?? (item.status === "in_progress" && !open ? "unattended" : null)
+  );
 };

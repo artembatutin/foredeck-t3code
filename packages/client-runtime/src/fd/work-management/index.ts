@@ -44,8 +44,11 @@ export {
   normalizeWorkLabels,
   parseWorkLabelFilter,
   workFilterSources,
+  WORK_CLOSE_ON_MERGE_LABEL,
+  WORK_DISMISS_LABEL,
   WORK_ITEM_SIGNAL_LABELS,
-  WORK_WAITING_LINES,
+  workCloseOnMerge,
+  workCloseOnMergeSave,
   workItemSignal,
   workRunStatusLabel,
   workWaitingLink,
@@ -70,7 +73,7 @@ export {
   type WorkThreadShell,
   type WorkView,
 } from "./model.ts";
-export { workWaitingPanel, type WorkWaitingPanel } from "./waitingPanel.ts";
+export { workWaitingLine, workWaitingPanel, type WorkWaitingPanel } from "./waitingPanel.ts";
 export {
   WORK_START_MODEL_TEXT,
   WORK_START_THREAD_TEXT,

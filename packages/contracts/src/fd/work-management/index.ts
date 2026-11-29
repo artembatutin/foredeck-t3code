@@ -16,6 +16,7 @@ export {
   WORK_CODE_QUALITY_SEVERITIES,
   WORK_CODE_QUALITY_SOFTWARE_QUALITIES,
   WorkSourceConfig,
+  workSourceClosesOnMerge,
   WorkSourceHealthStatus,
   WorkSourceHealth,
   WorkNativeStatus,
@@ -33,6 +34,7 @@ export {
   WorkSourceRefInput,
   WorkSourceTestInput,
   WorkSourceTestResult,
+  WorkHeldResult,
   WorkItemSummary,
   workItemClosingLine,
   WorkSentryFacts,
@@ -55,6 +57,7 @@ export {
   WorkLabelsPatch,
   WorkItemPatch,
   WorkSetStatusInput,
+  WorkDismissResultInput,
   WorkCommentInput,
   WorkCommentResult,
   WorkLinksQuery,
@@ -88,8 +91,13 @@ export {
 export { WorkMcpFailure } from "./mcp.ts";
 export {
   WorkWaitingKind,
+  WORK_HELD_OUTCOMES,
+  workItemHeld,
   workItemWaiting,
   workLinkWaiting,
+  workRunOutcome,
+  type WorkHeldOutcome,
   type WorkLinkThreadState,
+  type WorkWaitingItem,
   type WorkWaitingLink,
 } from "./waiting.ts";

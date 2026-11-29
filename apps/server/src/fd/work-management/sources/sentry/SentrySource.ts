@@ -334,6 +334,7 @@ export const make = Effect.fn("SentrySource.make")(function* (options: SentrySou
       comments: "add",
       transitions: true,
       people: true,
+      closeOnMerge: true,
     },
     identity: (config) => (config.kind === "sentry" ? sentryIdentity(config) : ""),
     test: Effect.fn("SentrySource.test")(function* ({ config, secret }) {

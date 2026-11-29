@@ -117,6 +117,7 @@ describe("Factory's delivery of a Sentry issue", () => {
                 organization: "acme",
                 projects: ["web"],
                 query: "is:unresolved",
+                closeOnMerge: true,
               },
               apiToken: TOKEN,
             });

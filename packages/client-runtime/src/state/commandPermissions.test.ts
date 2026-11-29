@@ -637,12 +637,14 @@ it.effect("Work writes, source saves and thread starts need their own destinatio
     Effect.gen(function* () {
       const registry = yield* setup;
       const update = createCommandPermissions(runtime, WS_METHODS.workItemsUpdate);
+      const dismiss = createCommandPermissions(runtime, WS_METHODS.workItemsDismissResult);
       const save = createCommandPermissions(runtime, WS_METHODS.workSourcesSave);
       const start = createCommandPermissions(runtime, WS_METHODS.workThreadsStart);
       // orchestration:operate alone starts threads but neither writes items nor saves sources.
       registry.set(sessions(env), AsyncResult.success(grant(true)));
       expect(registry.get(start.permissionAtom(env))).toBe(true);
       expect(registry.get(update.permissionAtom(env))).toBe(false);
+      expect(registry.get(dismiss.permissionAtom(env))).toBe(false);
       expect(registry.get(save.permissionAtom(env))).toBe(false);
       expect((yield* update.authorize(registry, env).pipe(Effect.flip))._tag).toBe(
         "EnvironmentAuthorizationError",
@@ -653,6 +655,7 @@ it.effect("Work writes, source saves and thread starts need their own destinatio
         AsyncResult.success({ ...grant(false), scopes, permissions: scopes }),
       );
       expect(registry.get(update.permissionAtom(env))).toBe(true);
+      expect(registry.get(dismiss.permissionAtom(env))).toBe(true);
       expect(registry.get(save.permissionAtom(env))).toBe(true);
       expect(registry.get(start.permissionAtom(env))).toBe(false);
       yield* update.authorize(registry, env);

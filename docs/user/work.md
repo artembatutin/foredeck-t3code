@@ -10,11 +10,12 @@ issues, Sentry issues, or a SonarQube backlog. Agents read and update the same i
 
 Choose **Work** in the sidebar, **Open work** in the command palette, or press
 `mod+shift+u`. Pick a project; the list shows its items from every source.
-**Ready** shows unblocked `todo` items nobody is working on, **Active** items
-that are in progress or have an open linked thread, **Done** finished or
-cancelled items, and **All** everything. A row is marked when its item waits on
-you: a linked thread needs your input, its last run finished, failed or stopped,
-or the item is in progress with no open thread. Select an item to read, edit, comment, change its status, start
+**Ready** shows unblocked `todo` items nobody is working on and that have no
+result waiting on you, **Active** items that are in progress, have an open
+linked thread or have a result waiting on you, **Done** finished or cancelled
+items, and **All** everything. A row is marked when its item waits on you: a
+linked thread needs your input, its last run or delivery finished, failed or
+stopped, or the item is in progress with no open thread. Select an item to read, edit, comment, change its status, start
 work on it or link a thread. **Add to prompt** opens a new thread in the item's project
 with a reference to the item in the composer. If an item changes while you edit
 its title or description, Work keeps your edit and shows the current version so
@@ -38,7 +39,9 @@ on its own. **Assigned to me**
 uses the signed-in GitHub or Jira account, or the Sentry token's; Markdown sources have free-text
 assignees and do not support that filter. These filters are also available on mobile.
 
-To add a source, open the project's settings and use **Work sources**. In a
+To add a source, open the project's settings and use **Work sources**. Each
+source there also has **Close the item when its pull request merges**, off by
+default; see [When work on an item ends](#when-work-on-an-item-ends). In a
 thread, the details panel lists the thread's linked items; use **Link work item**
 there or in the command palette.
 
@@ -185,7 +188,7 @@ issue's line and message with the rule's guidance. Work reads at most 2,000 issu
 larger backlog shows what it read, so narrow the filter.
 
 SonarQube decides when an item is done: it turns **Done** once an analysis of the main branch no
-longer finds its issues, and cannot be marked done by hand. **Cancelled** accepts the open issues
+longer finds its issues, and cannot be marked done by hand or closed on merge. **Cancelled** accepts the open issues
 and asks for a reason, which is posted on each one in SonarQube; **To do** reopens them. Only you
 can accept or reopen, not an agent. Comments are added to one of the item's issues.
 
@@ -212,15 +215,64 @@ more comment. SonarQube items get no such comment, and deliveries are
 
 When **Mark as in progress on start** is on for a Markdown source (the
 default), a `todo` task moves to `in_progress` when its thread starts, unless
-someone changed the task while the thread was starting. If that
-thread's run fails or is stopped, the item offers **Back to todo?**; when a run
-completes, it offers to mark the item done. Both can be undone, and Work never
-closes an item or moves it back by itself. Undo applies only while nobody else has changed the item
-since; otherwise Work tells you and leaves the newer change in place. **Send
+someone changed the task while the thread was starting. **Send
 update to thread** appears when the item's title or description changed after its
 thread started, and opens the thread with a note added to its draft; anything you
 had already typed there stays. Comments, status and assignee changes do not show
 it, since they do not change what the thread was asked to do.
+
+## When work on an item ends
+
+When a thread's run or a Factory delivery of an item ends, the result waits on
+you. The item says so at the top: finished, failed or stopped, with **Mark
+done?** after a run that finished and **Back to todo?** after one that failed or
+stopped on an item in progress. While the run's thread is still open the line
+opens that thread; once the thread is settled, archived or deleted, or after a
+delivery ended, it offers **Dismiss** instead. Both status changes can be
+undone, but only while nobody else has changed the item since; otherwise Work
+tells you and leaves the newer change in place. Undoing **Mark done** restores
+the status, not the result that waited: a `todo` item is back in **Ready**.
+
+Until you act, the item is held: it shows under **Active**, not **Ready**, and
+nothing delivers it again by itself, neither a
+[scheduled delivery](./factory.md#deliver-on-a-schedule) nor the project
+assistant. This holds whether or not its thread is still open; settling or
+deleting the thread does not free the item. Any of these ends the hold:
+
+- changing the item's status yourself, or anyone setting it done or cancelled;
+- starting a thread on it, or **Deliver** and **Deliver again**;
+- **Dismiss**, offered once no open thread carries the result, which leaves the
+  status alone and returns a `todo` item to **Ready**. A SonarQube item, which
+  cannot be marked done by hand, offers only this, so settle its thread first.
+
+An agent you ask to start or deliver a named item does so as you would; only
+deliveries nobody named skip a held item. An item closed in its own tracker
+stops being held within a few minutes.
+
+By default nothing closes an item by itself. Turn on **Close the item when its
+pull request merges** for a source, when you add it or later on its row in
+**Work sources**, and Work closes an item when a pull request of its thread or
+delivery merges:
+
+| Source        | What closing does                                                      |
+| ------------- | ---------------------------------------------------------------------- |
+| Markdown      | Sets the task's status to `done` in its file.                          |
+| GitHub Issues | Closes the issue as completed.                                         |
+| Jira Cloud    | Moves the issue to Done, only when exactly one transition leads there. |
+| Sentry        | Resolves the issue.                                                    |
+| SonarQube     | Nothing: SonarQube closes an issue on its next analysis.               |
+
+It closes only on a merge, never on a pull request closed without merging, and
+only for a pull request linked to the item's own thread (not another pull
+request of its stack) or opened by its delivery. It closes only while the
+result still waits on you: once the item's status changed, here or in its
+source, or you dismissed the result or started again on the item, the merge
+changes nothing. A pull request that merged before the run began closes
+nothing either. Turning the setting on applies to merges from then on: items
+already waiting stay as they are. And it sees the merge only while the
+thread is still open: a pull request merged after you settled its thread closes
+nothing, and the item keeps **Mark done?**. When the source refuses, as Jira
+does with several transitions to Done, the item stays open with **Mark done?**.
 
 ## Agents
 

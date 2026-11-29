@@ -1,12 +1,23 @@
 import type { ThreadId } from "@t3tools/contracts";
-import type {
-  WorkItemSummary,
-  WorkNativeStatus,
-  WorkThreadLink,
-  WorkWaitingKind,
+import {
+  type WorkHeldResult,
+  workItemHeld,
+  type WorkItemSummary,
+  type WorkNativeStatus,
+  type WorkThreadLink,
+  type WorkWaitingKind,
 } from "@t3tools/contracts/fd/work-management";
+import { mFallback } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
-import { linkPrompts, type WorkItemSignal } from "./model.ts";
+import {
+  linkPrompts,
+  WORK_HELD_DELIVERY_LINES,
+  WORK_HELD_THREAD_FINISHED_NO_DONE,
+  WORK_HELD_THREAD_LINES,
+  WORK_WAITING_LINES,
+  type WorkItemSignal,
+} from "./model.ts";
 
 /** The line at the top of an item's panel and the actions it offers; null when nothing waits. */
 export interface WorkWaitingPanel {
@@ -15,31 +26,51 @@ export interface WorkWaitingPanel {
   readonly threadId: ThreadId | null;
   readonly markDone: boolean;
   readonly backToTodo: boolean;
+  /** Drop the held result. Only where no open thread carries the wait, or it would change nothing. */
+  readonly dismiss: boolean;
+  /** What ended, when the wait is a held result rather than an open thread's. */
+  readonly held: WorkHeldResult["ended"] | null;
 }
 
 /**
  * What the panel's top line offers for an item's signal and the link it is about. The status
  * actions are the link's own reverse prompts, so the line never offers a change the link's card
- * would not; an item nobody works on can go back to todo.
+ * would not; an item nobody works on can go back to todo. A held result with no open thread
+ * behind it offers Dismiss, and Mark done only where the source takes done and the run finished.
  */
 export const workWaitingPanel = (input: {
   readonly signal: WorkItemSignal | null;
   readonly link: Pick<WorkThreadLink, "threadId" | "snapshot" | "run" | "origin"> | undefined;
-  readonly item: Pick<WorkItemSummary, "status">;
+  readonly item: Pick<WorkItemSummary, "status" | "held">;
   readonly writable: boolean;
   readonly statuses: ReadonlyArray<WorkNativeStatus>;
 }): WorkWaitingPanel | null => {
   const { signal, link, item, writable, statuses } = input;
   if (signal === null || signal === "working") return null;
   if (link === undefined) {
-    return signal === "unattended"
-      ? {
-          kind: signal,
-          threadId: null,
-          markDone: false,
-          backToTodo: writable && statuses.includes("todo"),
-        }
-      : null;
+    if (signal === "unattended") {
+      return {
+        kind: signal,
+        threadId: null,
+        markDone: false,
+        backToTodo: writable && statuses.includes("todo"),
+        dismiss: false,
+        held: null,
+      };
+    }
+    if (item.held === undefined || !workItemHeld(item) || signal !== item.held.outcome) return null;
+    return {
+      kind: signal,
+      threadId: null,
+      markDone: signal === "finished" && writable && statuses.includes("done"),
+      backToTodo:
+        signal !== "finished" &&
+        item.status === "in_progress" &&
+        writable &&
+        statuses.includes("todo"),
+      dismiss: writable,
+      held: item.held.ended,
+    };
   }
   const prompts = linkPrompts(link, item);
   return {
@@ -47,5 +78,27 @@ export const workWaitingPanel = (input: {
     threadId: link.threadId,
     markDone: prompts.markDone && writable && statuses.includes("done"),
     backToTodo: prompts.backToTodo && writable,
+    dismiss: false,
+    held: null,
   };
+};
+
+/**
+ * The panel's one line. A held result has no open thread behind it, so its wording names only what
+ * the line offers: a delivery's own where a delivery ended, else the run's.
+ */
+export const workWaitingLine = (
+  panel: Pick<WorkWaitingPanel, "kind" | "held" | "markDone">,
+  resolve: MFunctionType = mFallback,
+): string => {
+  const { kind, held } = panel;
+  if (held === null || (kind !== "finished" && kind !== "failed" && kind !== "stopped")) {
+    return resolve(WORK_WAITING_LINES[kind]);
+  }
+  if (held === "delivery") return resolve(WORK_HELD_DELIVERY_LINES[kind]);
+  return resolve(
+    kind === "finished" && !panel.markDone
+      ? WORK_HELD_THREAD_FINISHED_NO_DONE
+      : WORK_HELD_THREAD_LINES[kind],
+  );
 };
