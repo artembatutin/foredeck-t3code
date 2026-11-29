@@ -10,11 +10,15 @@ import {
   type FactoryDeliveryKind,
   factoryDeliverable,
   factoryParentDeliverable,
+  type FactoryStartFailure,
+  factoryStartRefusalText,
 } from "./deliver";
 
 /** The item the Work page's detail shows, as its Factory section reports it. */
 export interface FactoryOpenItem extends FactoryDeliverTarget {
   readonly key: string;
+  /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
+  readonly openStart?: (() => void) | undefined;
 }
 
 /** Open Factory, offered only while some environment advertises Factory. */
@@ -39,17 +43,20 @@ export function factoryOpenPaletteAction(
 }
 
 /**
- * The palette's Factory actions: Deliver for the item open in the Work page's detail, when the
- * shared Deliver rule allows it on that item's environment, and Deliver as parent where that
- * environment also plans. Nothing elsewhere, since only the Work page's detail reports an open
- * item.
+ * The palette's Factory actions: Deliver, and Deliver as parent where it plans, for the item open
+ * in the Work page's detail when the shared Deliver rule allows it. A start refused for a missing
+ * verify command or model opens the Start dialog to set it up; any other refusal is reported.
  */
 export function factoryPaletteActions(
   input: {
     readonly openItem: FactoryOpenItem | null;
     /** What the Deliver rule reads of the open item's environment and project. */
     readonly destination: Omit<FactoryDeliverInput, "environmentId" | "itemRef">;
-    readonly deliver: (target: FactoryDeliverTarget, kind: FactoryDeliveryKind) => Promise<void>;
+    readonly deliver: (
+      target: FactoryDeliverTarget,
+      kind: FactoryDeliveryKind,
+    ) => Promise<FactoryStartFailure | null>;
+    readonly report: (message: string) => void;
   },
   resolve: MessageResolver = m,
 ): ReadonlyArray<CommandPaletteActionItem> {
@@ -59,6 +66,11 @@ export function factoryPaletteActions(
   const destination = { ...input.destination, environmentId, itemRef };
   if (!factoryDeliverable(destination)) return [];
   const target = { environmentId, projectId, itemRef };
+  const deliver = async (kind: FactoryDeliveryKind) => {
+    const text = factoryStartRefusalText(await input.deliver(target, kind), openItem.openStart);
+    if (text !== null) input.report(text);
+  };
+
   return [
     {
       kind: "action",
@@ -67,7 +79,7 @@ export function factoryPaletteActions(
       title: resolve(msg("Deliver work item")),
       description: key,
       icon: <FactoryIcon className={ITEM_ICON_CLASS} />,
-      run: () => input.deliver(target, "single"),
+      run: () => deliver("single"),
     },
     ...(factoryParentDeliverable(destination)
       ? [
@@ -78,7 +90,7 @@ export function factoryPaletteActions(
             title: resolve(msg("Deliver work item as parent")),
             description: key,
             icon: <FactoryIcon className={ITEM_ICON_CLASS} />,
-            run: () => input.deliver(target, "parent"),
+            run: () => deliver("parent"),
           },
         ]
       : []),

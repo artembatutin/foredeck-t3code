@@ -79,6 +79,7 @@ const factory = {
   status: "blocked",
   stage: "verify",
   needsYou: "Verify failed.",
+  blockReason: "verify_failed",
   capacityWait: false,
   automaticWaits: { waiting: 1, blocked: 2 },
   endedDispositions: 3,
@@ -118,11 +119,15 @@ describe("AssistantOverview", () => {
       assignments: [
         {
           ...full.assignments[0],
-          factory: { ...factory, status: "paused", stage: "translate" },
+          factory: { ...factory, status: "paused", stage: "translate", blockReason: "jammed" },
         },
       ],
     });
-    expect(decoded.assignments[0]?.factory).toMatchObject({ status: "unknown", stage: "unknown" });
+    expect(decoded.assignments[0]?.factory).toMatchObject({
+      status: "unknown",
+      stage: "unknown",
+      blockReason: "unknown",
+    });
   });
 
   it("keeps what a Work source says apart from the rank and the delivery, all optional", () => {

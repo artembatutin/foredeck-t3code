@@ -48,6 +48,7 @@ describe("factoryFleet", () => {
         delivery("a-blocked", "2026-10-26T08:00:00.000Z", {
           status: "blocked",
           needsYou: "Verify failed twice with the same failure.",
+          blockReason: "repeated_failure",
         }),
         delivery("a-done", "2026-10-26T11:00:00.000Z", { status: "done" }),
       ]),
@@ -96,6 +97,9 @@ describe("factoryFleet", () => {
       readOnly: false,
     });
     expect(rows[1]!.needsYou).toBe("Verify failed twice with the same failure.");
+    expect(rows[1]!.nextAction.step).toBe(
+      "Resume forgets the repeat and starts again from verify on the branch as it is now, or cancel it.",
+    );
     expect(rows[2]).toMatchObject({ status: "Running", stage: "Author", needsYou: undefined });
     expect(rows[3]).toMatchObject({ status: "PR open", needsYou: undefined });
   });

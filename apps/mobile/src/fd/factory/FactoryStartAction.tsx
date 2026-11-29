@@ -36,7 +36,12 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { CommandEditor, RoleEditor } from "./FactorySettingsScreen";
 import { factoryEnvironment } from "./state";
-import { useFactoryDeliverState, useFactorySetupStart, useFactoryStart } from "./useFactoryDeliver";
+import {
+  useFactoryDeliverState,
+  useFactorySetupRefusal,
+  useFactorySetupStart,
+  useFactoryStart,
+} from "./useFactoryDeliver";
 
 const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 
@@ -51,10 +56,10 @@ export interface FactoryStartActionProps {
 }
 
 /**
- * Factory's path in the Work start sheet: Deliver, and Deliver as parent where the destination
- * plans. A project that lacks a verify command or an author model gets those fields here with
- * "Save and deliver", or the way to Factory settings where this session may not change them. The
- * app's Stack passes it to the Work item screen, so Work never imports Factory.
+ * Factory's path in the Work start sheet: Deliver, and Deliver as parent where it plans. A missing
+ * verify command or author model gets its fields here with "Save and deliver", or Factory settings
+ * without the grant; after a server refusal for that it reads the settings again and, where they
+ * still look complete, shows the server's words. The app's Stack passes it in.
  */
 export function FactoryStartAction({
   environmentId,
@@ -71,8 +76,9 @@ export function FactoryStartAction({
   const start = useFactoryStart();
   const setupStart = useFactorySetupStart();
   const [pending, setPending] = useState<FactoryDeliveryKind | null>(null);
-  // The sheet shows the refusal's text; only the way to fix this one is offered here.
-  const [notConfigured, setNotConfigured] = useState(false);
+  // The sheet shows the text of a refusal of its own run; only one from elsewhere is shown here.
+  const [ranHere, setRanHere] = useState(false);
+  const refused = useFactorySetupRefusal(target);
   const input = { ...destination, environmentId, itemRef: item.ref };
   const deliverable = factoryDeliverable(input);
   const settingsQuery = useEnvironmentQuery(
@@ -90,6 +96,12 @@ export function FactoryStartAction({
   const [discovery, setDiscovery] = useState<FactoryCommandDiscovery | null>(null);
   const [edited, setEdited] = useState<FactorySettingsDraft | null>(null);
   const [verifyTouched, setVerifyTouched] = useState(false);
+
+  const refreshSettings = settingsQuery.refresh;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the project's Factory settings from the server again once it refused a start for setup, since this device's copy may be stale
+  useEffect(() => {
+    if (refused !== null) refreshSettings();
+  }, [refused, refreshSettings]);
 
   const settings = settingsQuery.data;
   // Until both are read nothing is called missing: the server refuses a start that lacks one.
@@ -119,13 +131,12 @@ export function FactoryStartAction({
 
   const deliver = (kind: FactoryDeliveryKind, fix?: FactoryStartSetupFix) => {
     setPending(kind);
-    setNotConfigured(false);
+    setRanHere(true);
     return run(async () => {
-      const refused =
+      const failure =
         fix === undefined ? await start(target, kind) : await setupStart(target, fix, kind);
       setPending(null);
-      setNotConfigured(refused?.notConfigured === true);
-      return refused?.message ?? null;
+      return failure?.message ?? null;
     });
   };
   const busy = disabled || pending !== null;
@@ -254,7 +265,13 @@ export function FactoryStartAction({
           </View>
         ) : null}
       </ListSection>
-      {notConfigured ? openSettings : null}
+      {refused !== null ? (
+        // The server refused although these settings look complete: its words, and where to fix it.
+        <>
+          {ranHere ? null : <Notice message={refused} />}
+          {openSettings}
+        </>
+      ) : null}
     </View>
   );
 }

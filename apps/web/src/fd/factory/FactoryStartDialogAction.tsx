@@ -32,15 +32,20 @@ import {
   factoryParentDeliverable,
 } from "./deliver";
 import { CommandEditor, RoleEditor } from "./FactorySettings";
-import { useFactoryDeliverState, useFactorySetupStart, useFactoryStart } from "./hooks";
+import {
+  useFactoryDeliverState,
+  useFactorySetupRefusal,
+  useFactorySetupStart,
+  useFactoryStart,
+} from "./hooks";
 import { factoryFieldProposals } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
 /**
- * Factory's path in the Work start dialog: Deliver, and Deliver as parent where the destination
- * plans. A project that lacks a verify command or an author model gets those fields here with
- * "Save and deliver", or a link to the settings where this session may not change them. Work's
- * route passes it in; the dialog runs it under its pending state and shows a refusal's text.
+ * Factory's path in the Work start dialog: Deliver, and Deliver as parent where it plans. A missing
+ * verify command or author model gets its fields here with "Save and deliver", or a settings link
+ * without the grant; after a server refusal for that it reads the settings again and, where they
+ * still look complete, shows the server's words. Work's route passes it in.
  */
 export function FactoryStartDialogAction({
   environmentId,
@@ -67,6 +72,12 @@ export function FactoryStartDialogAction({
   const settingsQuery = useEnvironmentQuery(
     deliverable ? factoryEnvironment.settings({ environmentId, input: { projectId } }) : null,
   );
+  const refused = useFactorySetupRefusal(target);
+  const refreshSettings = settingsQuery.refresh;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the project's Factory settings from the server again once it refused a start for setup, since this client's copy may be stale
+  useEffect(() => {
+    if (refused !== null) refreshSettings();
+  }, [refused, refreshSettings]);
   const project = useProjects().find(
     (candidate) => candidate.environmentId === environmentId && candidate.id === projectId,
   );
@@ -80,6 +91,8 @@ export function FactoryStartDialogAction({
   const [discovery, setDiscovery] = useState<FactoryCommandDiscovery | null>(null);
   const [edited, setEdited] = useState<FactorySettingsDraft | null>(null);
   const [verifyTouched, setVerifyTouched] = useState(false);
+  // The dialog shows the text of a refusal of its own run; only one from elsewhere is shown here.
+  const [ranHere, setRanHere] = useState(false);
 
   const settings = settingsQuery.data;
   // Until both are read nothing is called missing: the server refuses a start that lacks one.
@@ -107,6 +120,28 @@ export function FactoryStartDialogAction({
   if (!deliverable) return null;
   const parent = factoryParentDeliverable(input);
   const heading = <h3 className="font-medium text-sm">{messages(FACTORY_START_TEXT.title)}</h3>;
+  const openSettings =
+    project === undefined ? null : (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={disabled}
+        onClick={() =>
+          void navigate({
+            to: "/settings/projects",
+            // Settings key projects by checkout, not by id.
+            search: { project: derivePhysicalProjectKey(project) } as never,
+            hash: "factory",
+          })
+        }
+      >
+        {messages(FACTORY_START_SETUP_TEXT.openSettings)}
+      </Button>
+    );
+  const runStart = (kind?: FactoryDeliveryKind) => {
+    setRanHere(true);
+    return run(async () => (await start(target, kind))?.message ?? null);
+  };
 
   if (settings !== null && factoryStartSetupNeeded(missing)) {
     const sentence = factoryStartSetupText(missing);
@@ -118,23 +153,7 @@ export function FactoryStartDialogAction({
             {sentence === null ? null : messages(sentence)}{" "}
             {messages(FACTORY_START_SETUP_TEXT.readOnly)}
           </p>
-          {project === undefined ? null : (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              onClick={() =>
-                void navigate({
-                  to: "/settings/projects",
-                  // Settings key projects by checkout, not by id.
-                  search: { project: derivePhysicalProjectKey(project) } as never,
-                  hash: "factory",
-                })
-              }
-            >
-              {messages(FACTORY_START_SETUP_TEXT.openSettings)}
-            </Button>
-          )}
+          {openSettings}
         </section>
       );
     }
@@ -149,8 +168,11 @@ export function FactoryStartDialogAction({
     };
     const save = factoryStartSetupSave(missing, draft);
     const proposals = factoryFieldProposals(discovery, "verifyCommand");
-    const saveAndDeliver = (kind: FactoryDeliveryKind) =>
-      save._tag === "Save" ? run(() => setupStart(target, save.fix, kind)) : undefined;
+    const saveAndDeliver = (kind: FactoryDeliveryKind) => {
+      if (save._tag !== "Save") return undefined;
+      setRanHere(true);
+      return run(async () => (await setupStart(target, save.fix, kind))?.message ?? null);
+    };
     return (
       <section className="space-y-3 border-t pt-4">
         {heading}
@@ -213,11 +235,18 @@ export function FactoryStartDialogAction({
   return (
     <section className="space-y-2 border-t pt-4">
       {heading}
+      {refused !== null ? (
+        // The server refused although these settings look complete: its words, and where to fix it.
+        <div className="space-y-2">
+          {ranHere ? null : <p className="text-warning-foreground text-xs">{refused}</p>}
+          {openSettings}
+        </div>
+      ) : null}
       <div className="flex items-center gap-3">
         <p className="min-w-0 flex-1 text-muted-foreground text-xs">
           {messages(FACTORY_START_TEXT.body)}
         </p>
-        <Button size="sm" disabled={disabled} onClick={() => void run(() => start(target))}>
+        <Button size="sm" disabled={disabled} onClick={() => void runStart()}>
           <FactoryIcon />
           <T>Deliver</T>
         </Button>
@@ -231,7 +260,7 @@ export function FactoryStartDialogAction({
             variant="outline"
             size="sm"
             disabled={disabled}
-            onClick={() => void run(() => start(target, "parent"))}
+            onClick={() => void runStart("parent")}
           >
             <FactoryIcon />
             <T>Deliver as parent</T>

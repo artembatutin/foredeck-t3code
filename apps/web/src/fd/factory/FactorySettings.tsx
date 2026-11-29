@@ -47,6 +47,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { factoryErrorText } from "./deliver";
+import { useClearFactorySetupRefusal } from "./hooks";
 import { PipelineEditor } from "./PipelineEditor";
 import {
   type FactorySettingsAccess,
@@ -153,6 +154,7 @@ function SettingsEditor({
     }),
   );
   const save = useAtomCommand(factoryEnvironment.setSettings);
+  const clearSetupRefusal = useClearFactorySetupRefusal();
   // A read as the form opens, which the form reports itself rather than as a failed action.
   const discover = useAtomCommand(factoryEnvironment.discoverCommands, { reportFailure: false });
   const commandSetupPermitted = useAtomValue(
@@ -231,6 +233,7 @@ function SettingsEditor({
     setPending(false);
     if (result._tag === "Failure") setError(factoryErrorText(result.cause));
     else {
+      clearSetupRefusal(target.environmentId, target.projectId);
       setDraft(factorySettingsDraftAfterSave(draft, result.value));
       setSaved(JSON.stringify(result.value));
     }

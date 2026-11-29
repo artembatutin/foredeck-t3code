@@ -132,9 +132,9 @@ On web and desktop, start one from an item in Work:
 
 Deliver is offered only on a live connection allowed to run agents, and only while the item has
 no delivery that is not done or cancelled. A project with no verify command, or no model for its
-author, is asked for it there (see [Before you start](#before-you-start)); from the command
-palette and **Deliver again** the start fails with a message saying which is missing. The project's
-repository needs at least one commit.
+author, is asked for it there (see [Before you start](#before-you-start)); the command palette
+and **Deliver again** open that **Start** dialog for it. The project's repository needs at least
+one commit.
 
 Agents start deliveries with the `factory_deliver` tool, as a single item or a parent, or start
 the project's next Ready item (see [Deliver on a schedule](#deliver-on-a-schedule)). The tool
@@ -501,8 +501,9 @@ resuming goes on without it where it can, and blocks again where the delivery st
 To see what needs you everywhere at once, open **Factory** from the sidebar or the command palette
 on web and desktop, or on mobile tap **Factory** in the threads header (iOS) or toolbar (Android).
 It lists the active deliveries of every connected server that offers Factory, across projects, with
-those that need you first and the reason each one waits. A server that offers Factory but is not
-connected is named instead, and its deliveries return once it reconnects. Opening one takes you to
+those that need you first and the reason each one waits, with a blocked delivery's next step under
+its reason. A blocked delivery the project assistant follows shows the same step. A server that
+offers Factory but is not connected is named instead, and its deliveries return once it reconnects. Opening one takes you to
 its item in Work, where you resume or cancel it.
 
 Factory also posts one comment on the Work item each time a delivery becomes blocked or starts

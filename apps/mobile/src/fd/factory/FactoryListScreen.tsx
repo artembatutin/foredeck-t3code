@@ -40,8 +40,8 @@ export function FactoryListScreen() {
   const projects = useProjects();
   const environments = useWorkspaceEnvironments();
   const rows = useMemo(
-    () => mobileFleetRows(fleet.environments, { projects, environments }),
-    [environments, fleet.environments, projects],
+    () => mobileFleetRows(fleet.environments, { projects, environments }, messages),
+    [environments, fleet.environments, messages, projects],
   );
   const notices = factoryFleetNotices(
     fleet,
@@ -84,8 +84,9 @@ export function FactoryListScreen() {
         contentContainerStyle={{ paddingBottom: 32 }}
         contentInsetAdjustmentBehavior="automatic"
         data={rows}
-        // One item line with a reason measures about 106pt, without one about 86pt.
-        estimatedItemSize={92}
+        // One item line with a reason measures about 106pt, without one about 86pt; a blocked
+        // row's step adds up to two lines.
+        estimatedItemSize={96}
         keyExtractor={(row) => row.key}
         recycleItems
         itemsAreEqual={sameRow}
@@ -151,6 +152,7 @@ function FleetRow({
         row.status,
         row.stage,
         row.needsYou,
+        row.nextStep,
         row.facts,
         row.capacityNote,
       ]
@@ -195,6 +197,11 @@ function FleetRow({
             {row.needsYou}
           </Text>
         ) : null}
+        {row.nextStep !== undefined ? (
+          <Text className="text-sm text-foreground-muted" numberOfLines={2}>
+            {row.nextStep}
+          </Text>
+        ) : null}
         {row.facts.length > 0 ? (
           <Text className="text-xs text-foreground-tertiary" numberOfLines={1}>
             {row.facts}
@@ -218,5 +225,6 @@ const sameRow = (left: MobileFleetRow, right: MobileFleetRow) =>
   left.status === right.status &&
   left.stage === right.stage &&
   left.needsYou === right.needsYou &&
+  left.nextStep === right.nextStep &&
   left.facts === right.facts &&
   left.capacityNote === right.capacityNote;

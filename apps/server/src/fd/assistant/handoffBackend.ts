@@ -9,6 +9,7 @@ import type {
 } from "@t3tools/contracts";
 import {
   type FactoryCommand,
+  type FactoryDelivery,
   type FactoryDeliveryStatus,
   type FactoryFindingSeverity,
   type FactoryPendingAction,
@@ -245,6 +246,8 @@ export class HandoffRedelivery extends Context.Reference<{
   }),
 }) {}
 
+type FactoryBlockCode = NonNullable<FactoryDelivery["blockReason"]>;
+
 /** A Factory delivery as the assistant follows it. */
 export interface HandoffDelivery {
   readonly deliveryId: string;
@@ -266,6 +269,8 @@ export interface HandoffFollow extends HandoffDelivery {
   } | null;
   /** Why it waits on its owner, at a plan gate or blocked; null otherwise. */
   readonly reason: string | null;
+  /** The code of a blocked `reason`; absent otherwise. */
+  readonly blockReason?: FactoryBlockCode;
   /** Whether anything of it is under way now, rather than it resting on its owner. */
   readonly proceeding?: boolean;
   /** The thread it awaits, or else its latest author's. */
@@ -276,6 +281,7 @@ export interface HandoffFollow extends HandoffDelivery {
     readonly status: FactoryDeliveryStatus;
     readonly stage: FactoryStageName | null;
     readonly reason: string | null;
+    readonly blockReason?: FactoryBlockCode;
     readonly threadId: string | null;
   } | null;
   readonly marked: ReadonlyArray<{ readonly deliveryId: string; readonly effectId: number }>;

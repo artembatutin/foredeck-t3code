@@ -3,6 +3,7 @@ import {
   createFactoryFleetAtom,
   FACTORY_FLEET_INPUT,
   factoryFleet,
+  type FactorySetupRefusal,
   type FactoryStartedDelivery,
 } from "@t3tools/client-runtime/fd/factory";
 import { Atom } from "effect/reactivity";
@@ -41,4 +42,9 @@ export const factoryFleetRowsAtom = Atom.make((get) =>
 export const factoryStartedAtom = Atom.make<ReadonlyArray<FactoryStartedDelivery>>([]).pipe(
   Atom.keepAlive,
   Atom.withLabel("factory:started"),
+);
+
+export const factorySetupRefusalAtom = Atom.make<FactorySetupRefusal | null>(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("factory:setup-refusal"),
 );

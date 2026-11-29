@@ -94,6 +94,8 @@ type WorkItemSection = ComponentType<{
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: WorkItemDetail;
+  /** Opens the item's start sheet, whether or not this screen offers its Start button. */
+  readonly onStart: () => void;
 }>;
 
 const SOURCE_NAMES: Record<WorkSourceKind, string> = {
@@ -246,6 +248,7 @@ function LoadedItem({
     itemId: item.ref.itemId,
   };
   const edit = (field: WorkEditField) => navigation.navigate("WorkEdit", { ...params, field });
+  const openStart = () => navigation.navigate("WorkStart", params);
 
   const shellById = new Map(
     shells
@@ -602,7 +605,7 @@ function LoadedItem({
               label={gt("Start", {
                 $context: "button that opens the sheet to start work on an item",
               })}
-              onPress={() => navigation.navigate("WorkStart", params)}
+              onPress={openStart}
             />
           ) : null}
 
@@ -793,7 +796,12 @@ function LoadedItem({
           ) : null}
 
           {ItemSection ? (
-            <ItemSection environmentId={environmentId} projectId={projectId} item={item} />
+            <ItemSection
+              environmentId={environmentId}
+              projectId={projectId}
+              item={item}
+              onStart={openStart}
+            />
           ) : null}
 
           <ListSection

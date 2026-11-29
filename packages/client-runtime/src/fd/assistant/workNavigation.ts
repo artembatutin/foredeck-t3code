@@ -9,7 +9,13 @@ import {
   type FactoryPendingActionsView,
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
-import type { AssistantOverview, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  type AssistantOverview,
+  type EnvironmentId,
+  FACTORY_BLOCKED_NOTE_STEP,
+  type ProjectId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 
@@ -227,6 +233,8 @@ export interface FactoryAssignmentRow {
   readonly reviewed: boolean;
 }
 
+const withoutStep = ({ step: _, ...next }: FactoryNextAction): FactoryNextAction => next;
+
 /** The row of a Factory assignment; null for any other executor, whose row stays as it was. */
 export function factoryAssignmentRow(
   item: Assignment,
@@ -238,30 +246,38 @@ export function factoryAssignmentRow(
   const status = factory?.status ?? null;
   const stage = factory?.stage ?? null;
   const needsYou = factory?.needsYou?.trim() ?? "";
-  const notice = item.notice.trim();
+  const said = item.notice.trim();
+  // The note's general step gives way to the specific one an overview with the code carries.
+  const notice =
+    factory?.blockReason !== undefined && said.endsWith(` ${FACTORY_BLOCKED_NOTE_STEP}`)
+      ? said.slice(0, -FACTORY_BLOCKED_NOTE_STEP.length - 1)
+      : said;
   // Two follow-ups of one kind on one thread read the same.
   const notices = [...new Set(factory?.notices ?? [])];
   const waiting = factory?.automaticWaits.waiting ?? 0;
   const blocked = factory?.automaticWaits.blocked ?? 0;
+  const next =
+    status === null
+      ? null
+      : factoryNextAction(
+          {
+            status,
+            needsYou: factory?.needsYou,
+            blockReason: factory?.blockReason,
+            pullRequest:
+              factory?.pullRequestUrl === null || factory?.pullRequestUrl === undefined
+                ? undefined
+                : factory.pullRequestOutcome === undefined
+                  ? {}
+                  : { outcome: factory.pullRequestOutcome },
+            proceeding: factory?.proceeding,
+          },
+          resolve,
+        );
   return {
     pendingActions: factoryPendingActions(factory?.pendingActions, resolve),
-    nextAction:
-      status === null
-        ? null
-        : factoryNextAction(
-            {
-              status,
-              needsYou: factory?.needsYou,
-              pullRequest:
-                factory?.pullRequestUrl === null || factory?.pullRequestUrl === undefined
-                  ? undefined
-                  : factory.pullRequestOutcome === undefined
-                    ? {}
-                    : { outcome: factory.pullRequestOutcome },
-              proceeding: factory?.proceeding,
-            },
-            resolve,
-          ),
+    // An older server sends no code, and its mirrored note says what to do in its place.
+    nextAction: next === null || factory?.blockReason !== undefined ? next : withoutStep(next),
     facts: factoryItemFacts(
       {
         source: item.source,

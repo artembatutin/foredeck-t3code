@@ -1,8 +1,9 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import {
   addFactoryReviewer,
   chooseFactoryCommandProposal,
   chooseFactoryRoleModel,
+  clearSetupRefusal,
   factoryAddReviewerBlocked,
   type FactoryCommandDraft,
   type FactoryCommandName,
@@ -70,7 +71,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkspaceEnvironments } from "../../state/workspace";
-import { factoryEnvironment } from "./state";
+import { factoryEnvironment, factorySetupRefusalAtom } from "./state";
 
 export type FactorySettingsParams = {
   readonly environmentId: EnvironmentId;
@@ -283,6 +284,7 @@ function SettingsEditor({
     }),
   );
   const save = useAtomCommand(factoryEnvironment.setSettings, { reportFailure: false });
+  const setSetupRefusal = useAtomSet(factorySetupRefusalAtom);
   // A read as the form opens, which the form reports itself rather than as a failed action.
   const discover = useAtomCommand(factoryEnvironment.discoverCommands, { reportFailure: false });
   const commandSetupPermitted = useAtomValue(
@@ -366,6 +368,9 @@ function SettingsEditor({
     setPending(false);
     if (result._tag === "Failure") setError(factoryErrorText(result.cause));
     else {
+      setSetupRefusal((current) =>
+        clearSetupRefusal(current, target.environmentId, target.projectId),
+      );
       setDraft(factorySettingsDraftAfterSave(draft, result.value));
       setSaved(JSON.stringify(result.value));
     }

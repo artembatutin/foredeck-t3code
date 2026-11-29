@@ -265,7 +265,8 @@ function AssistantOverviewPage({
               <ListRow
                 key={item.assignmentId}
                 label={portfolioRowTitle(item, item.assignmentId)}
-                {...(next !== null && (next.readyForReview || !next.forYou)
+                {...(next !== null &&
+                (next.readyForReview || !next.forYou || next.step !== undefined)
                   ? { description: next.detail }
                   : {})}
                 meta={

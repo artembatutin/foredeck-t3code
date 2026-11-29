@@ -139,17 +139,23 @@ export {
   type FactorySettingsField,
 } from "./settingsDraft.ts";
 export {
+  clearSetupRefusal,
   FACTORY_START_TEXT,
   factoryDeliverable,
   factoryErrorText,
-  factoryNotConfigured,
   factoryParentDeliverable,
+  factoryStartFailure,
+  factoryStartRefusalText,
   factoryStartRequest,
+  recordSetupRefusal,
   recordStarted,
+  setupRefusalOf,
   type FactoryDeliverInput,
   type FactoryDeliverTarget,
   type FactoryDeliveryKind,
   type FactoryStartedDelivery,
+  type FactorySetupRefusal,
+  type FactoryStartFailure,
 } from "./deliver.ts";
 export {
   factoryItemPlanGate,

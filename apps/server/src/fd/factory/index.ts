@@ -42,7 +42,7 @@ export * as FactorySettings from "./FactorySettings.ts";
 export * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 export * as FactoryWorker from "./FactoryWorker.ts";
 export { isAdvancing } from "./pipeline/state.ts";
-export { needsYou } from "./snapshot.ts";
+export { blockCode, needsYou } from "./snapshot.ts";
 export { ownerPendingActions, withRefusedTurns } from "./pendingActions.ts";
 export { toolLayer as factoryToolLayer } from "./mcp/handlers.ts";
 export { layerWsRpc, WS_METHOD_TAGS } from "./rpc/handlers.ts";

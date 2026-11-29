@@ -1,5 +1,6 @@
 import {
   type AssistantOverview,
+  FACTORY_BLOCKED_NOTE_STEP,
   type ProjectId,
   type ProviderInteractionMode,
   RuntimeRequestId,
@@ -147,6 +148,10 @@ const isEnded = (status: HandoffBackend.HandoffDelivery["status"]) =>
 const isResumable = (status: HandoffBackend.HandoffDelivery["status"]) =>
   status === "stopping" || status === "stopped" || status === "blocked";
 
+/** Older clients and the project assistant read the step only from this note, so it keeps it. */
+const blockedNote = ({ reason }: Pick<HandoffBackend.HandoffFollow, "reason">) =>
+  `${reason ?? "open it in Work to see why."} ${FACTORY_BLOCKED_NOTE_STEP}`;
+
 /**
  * Where a delivery past queued puts its assignment (note 6.8), with the note saying so: Factory is
  * authoritative, so nothing here is decided but what it says. A parent waits as the child it awaits
@@ -164,7 +169,7 @@ const mirrorOf = (
   if (child?.status === "blocked") {
     return {
       to: "needs-input",
-      note: `Factory delivery ${child.deliveryId}, a task of ${root}, is blocked: ${child.reason ?? "open it in Work to see why"} Resume it once that is fixed, or cancel.`,
+      note: `Factory delivery ${child.deliveryId}, a task of ${root}, is blocked: ${blockedNote(child)}`,
     };
   }
   if (child?.status === "stopping") {
@@ -206,7 +211,7 @@ const mirrorOf = (
     case "blocked":
       return {
         to: "needs-input",
-        note: `Factory delivery ${root} is blocked: ${follow.reason ?? "open it in Work to see why."} Resume it once that is fixed, or cancel.`,
+        note: `Factory delivery ${root} is blocked: ${blockedNote(follow)}`,
       };
     case "done":
     case "cancelled":
@@ -1366,6 +1371,7 @@ export const make = Effect.gen(function* () {
       status: Option.isNone(read) ? ("unknown" as const) : (shown?.status ?? null),
       stage: shown?.stage ?? null,
       needsYou: shown?.reason ?? null,
+      ...(shown?.blockReason === undefined ? {} : { blockReason: shown.blockReason }),
       capacityWait: (follow?.marked.length ?? 0) > 0,
       automaticWaits: { waiting: waiting.length - blocked, blocked },
       endedDispositions: ended.count,

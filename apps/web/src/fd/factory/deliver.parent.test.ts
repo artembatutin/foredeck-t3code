@@ -38,7 +38,9 @@ describe("Deliver as parent", () => {
         destination: { ...input({ planning }) },
         deliver: async (to, kind) => {
           delivered.push([to, kind]);
+          return null;
         },
+        report: () => undefined,
       });
     expect(actionsWith(false).map((action) => action.title)).toEqual(["Deliver work item"]);
     const actions = actionsWith(true);

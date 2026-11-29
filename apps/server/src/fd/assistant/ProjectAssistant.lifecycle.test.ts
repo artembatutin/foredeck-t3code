@@ -375,6 +375,18 @@ describe("what a Factory assignment shows of its delivery", () => {
       says: "Work could not set the item done. Resume it once that is fixed",
     },
     {
+      // The overview carries the code, and an older client or the agent reads the note's step.
+      name: "blocked with its reason's code",
+      delivery: {
+        status: "blocked",
+        awaiting: null,
+        reason: "Verify failed.",
+        blockReason: "verify_failed",
+      },
+      shows: "needs-input",
+      says: "is blocked: Verify failed. Resume it once that is fixed, or cancel.",
+    },
+    {
       name: "an open pull request with nothing awaited",
       delivery: {
         status: "pr_open",
@@ -1068,6 +1080,7 @@ describe("what the overview shows of a Factory assignment", () => {
               status: "blocked",
               stage: "verify",
               reason: "Verify still fails.",
+              blockReason: "verify_failed",
               threadId: "child-thread",
             },
           }),
@@ -1077,6 +1090,7 @@ describe("what the overview shows of a Factory assignment", () => {
           status: "blocked",
           stage: "verify",
           needsYou: "Verify still fails.",
+          blockReason: "verify_failed",
           threadId: ThreadId.make("child-thread"),
         });
       }),

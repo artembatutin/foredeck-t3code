@@ -6,7 +6,7 @@ import {
   type FactoryStartSetupFix,
   factoryStartSetupSettings,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { msg, useMessages } from "gt-react";
@@ -24,8 +24,14 @@ import {
   type FactoryDeliveryKind,
   factoryErrorText,
   type FactoryStartedDelivery,
+  factoryStartFailure,
+  type FactoryStartFailure,
   factoryStartRequest,
+  clearSetupRefusal,
+  recordSetupRefusal,
   recordStarted,
+  type FactorySetupRefusal,
+  setupRefusalOf,
 } from "./deliver";
 import { factoryOpenPaletteAction, type FactoryOpenItem, factoryPaletteActions } from "./palette";
 import { factoryEnvironment } from "./state";
@@ -41,6 +47,26 @@ const openItemAtom = Atom.make<FactoryOpenItem | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("factory:open-work-item"),
 );
+
+const setupRefusalAtom = Atom.make<FactorySetupRefusal | null>(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("factory:setup-refusal"),
+);
+
+/** What the server said when it last refused this target's start for setup; null otherwise. */
+export function useFactorySetupRefusal(target: FactoryDeliverTarget): string | null {
+  return setupRefusalOf(useAtomValue(setupRefusalAtom), target);
+}
+
+/** Drops a setup refusal of the project's items once this client saved its Factory settings. */
+export function useClearFactorySetupRefusal(): (
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+) => void {
+  const setRefusal = useAtomSet(setupRefusalAtom);
+  return (environmentId, projectId) =>
+    setRefusal((current) => clearSetupRefusal(current, environmentId, projectId));
+}
 
 const UNSUPPORTED = Atom.make(false).pipe(Atom.withLabel("factory:unsupported"));
 
@@ -132,18 +158,20 @@ export function useFactoryDeliverState(target: FactoryDeliverTarget | null) {
 
 /**
  * The one start path of every Deliver entry point, single or parent. Resolves to null once the
- * delivery started, counted as open until the deliveries list holds it, or to the refusal's fixed
- * text.
+ * delivery started, counted as open until the deliveries list holds it, or to the refusal.
  */
 export function useFactoryStart(): (
   target: FactoryDeliverTarget,
   kind?: FactoryDeliveryKind,
-) => Promise<string | null> {
+) => Promise<FactoryStartFailure | null> {
   const start = useAtomCommand(factoryEnvironment.start);
   const setStarted = useAtomSet(startedAtom);
+  const setRefusal = useAtomSet(setupRefusalAtom);
   return async (target: FactoryDeliverTarget, kind?: FactoryDeliveryKind) => {
     const result = await start(factoryStartRequest(target, kind));
-    if (result._tag === "Failure") return factoryErrorText(result.cause);
+    const failure = result._tag === "Failure" ? factoryStartFailure(result.cause) : null;
+    setRefusal((current) => recordSetupRefusal(current, target, failure));
+    if (result._tag === "Failure") return failure;
     setStarted((started) => recordStarted(started, target.environmentId, result.value));
     return null;
   };
@@ -158,19 +186,22 @@ export function useFactorySetupStart(): (
   target: FactoryDeliverTarget,
   fix: FactoryStartSetupFix,
   kind?: FactoryDeliveryKind,
-) => Promise<string | null> {
+) => Promise<FactoryStartFailure | null> {
   const read = useAtomCommand(factoryEnvironment.readSettings, { reportFailure: false });
   const save = useAtomCommand(factoryEnvironment.setSettings, { reportFailure: false });
   const start = useFactoryStart();
   return async (target, fix, kind) => {
     const { environmentId, projectId } = target;
     const fresh = await read({ environmentId, input: { projectId } });
-    if (fresh._tag === "Failure") return factoryErrorText(fresh.cause);
+    if (fresh._tag === "Failure")
+      return { message: factoryErrorText(fresh.cause), needsSetup: false };
     const stored = await save({
       environmentId,
       input: { projectId, settings: factoryStartSetupSettings(fresh.value, fix) },
     });
-    if (stored._tag === "Failure") return factoryErrorText(stored.cause);
+    if (stored._tag === "Failure") {
+      return { message: factoryErrorText(stored.cause), needsSetup: false };
+    }
     return start(target, kind);
   };
 }
@@ -178,7 +209,7 @@ export function useFactorySetupStart(): (
 /** Reports the item the Work page's detail shows, for the palette, while the caller is mounted. */
 export function useReportOpenWorkItem(item: FactoryOpenItem) {
   const setOpenItem = useAtomSet(openItemAtom);
-  const { environmentId, projectId, itemRef, key } = item;
+  const { environmentId, projectId, itemRef, key, openStart } = item;
   const { sourceId, itemId } = itemRef;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Holds this item's entry in the palette's open-item atom while mounted and withdraws it on unmount.
   useEffect(() => {
@@ -187,11 +218,12 @@ export function useReportOpenWorkItem(item: FactoryOpenItem) {
       projectId,
       itemRef: { sourceId, itemId },
       key,
+      openStart,
     };
     setOpenItem(reported);
     // Another item's detail may have reported itself first; only this report is withdrawn.
     return () => setOpenItem((current) => (current === reported ? null : current));
-  }, [environmentId, itemId, key, projectId, setOpenItem, sourceId]);
+  }, [environmentId, itemId, key, openStart, projectId, setOpenItem, sourceId]);
 }
 
 /** The command palette's Factory actions; mounted by the palette. */
@@ -215,18 +247,16 @@ export function useFactoryPaletteActions() {
     {
       openItem,
       destination,
-      deliver: async (target, kind) => {
-        const failure = await start(target, kind);
-        if (failure !== null) {
-          toastManager.add({
-            type: "error",
-            title:
-              openItem === null
-                ? m(msg("Could not deliver the item"))
-                : m(msg("Could not deliver {item}", { item: openItem.key })),
-            description: failure,
-          });
-        }
+      deliver: start,
+      report: (failure) => {
+        toastManager.add({
+          type: "error",
+          title:
+            openItem === null
+              ? m(msg("Could not deliver the item"))
+              : m(msg("Could not deliver {item}", { item: openItem.key })),
+          description: failure,
+        });
       },
     },
     messages,

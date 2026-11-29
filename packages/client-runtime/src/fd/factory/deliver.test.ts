@@ -10,13 +10,17 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  clearSetupRefusal,
   FACTORY_NOT_CONFIGURED_TEXT,
   type FactoryDeliverInput,
   factoryDeliverable,
   factoryErrorText,
+  factoryStartFailure,
   factoryParentDeliverable,
   factoryStartRequest,
+  recordSetupRefusal,
   recordStarted,
+  setupRefusalOf,
 } from "./deliver.ts";
 
 const envA = EnvironmentId.make("env-a");
@@ -210,6 +214,37 @@ describe("factoryErrorText", () => {
     );
     expect(text).toBe(FACTORY_NOT_CONFIGURED_TEXT);
     expect(text).toContain("Project settings → Factory");
+  });
+
+  it("asks for setup in place only for a missing verify command or model", () => {
+    const needsSetup = (cause: Cause.Cause<unknown>) => factoryStartFailure(cause).needsSetup;
+    expect(needsSetup(failure("not_configured", "No verify command."))).toBe(true);
+    expect(needsSetup(failure("model_missing", "Choose a model for the author."))).toBe(true);
+    expect(needsSetup(failure("conflict", "Already delivering."))).toBe(false);
+    expect(
+      needsSetup(
+        Cause.fail(decodeFactoryError({ _tag: "FactoryError", reason: "newer", message: "" })),
+      ),
+    ).toBe(false);
+    expect(needsSetup(Cause.fail({ reason: "model_missing" }))).toBe(false);
+    expect(
+      factoryStartFailure(failure("model_missing", "Choose a model for the author.")).message,
+    ).toBe("Choose a model for the author.");
+
+    // The refusal is kept for its target until that target's next start returns, or this client
+    // saves the project's settings; another item's start leaves it.
+    const target = { environmentId: envA, projectId, itemRef };
+    const other = { ...target, itemRef: otherRef };
+    const setup = { message: "Choose a model for the author.", needsSetup: true };
+    const kept = recordSetupRefusal(null, target, setup);
+    expect(setupRefusalOf(kept, target)).toBe("Choose a model for the author.");
+    expect(setupRefusalOf(kept, other)).toBeNull();
+    expect(recordSetupRefusal(kept, target, { message: "Busy.", needsSetup: false })).toBeNull();
+    expect(recordSetupRefusal(kept, other, { message: "Busy.", needsSetup: false })).toBe(kept);
+    expect(recordSetupRefusal(kept, other, null)).toBe(kept);
+    expect(recordSetupRefusal(kept, target, null)).toBeNull();
+    expect(clearSetupRefusal(kept, envA, projectId)).toBeNull();
+    expect(clearSetupRefusal(kept, envB, projectId)).toBe(kept);
   });
 
   it("shows a Factory error's own fixed message for other reasons", () => {

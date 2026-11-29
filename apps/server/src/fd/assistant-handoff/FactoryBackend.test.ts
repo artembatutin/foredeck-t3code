@@ -102,3 +102,63 @@ it.effect(
     }).pipe(Effect.provide(makeLayer(found)));
   },
 );
+
+it.effect(
+  "follows a blocked delivery with its reason's code, and its awaited child with its own",
+  () => {
+    const delivery = (deliveryId: string, state: Record<string, unknown>) => ({
+      deliveryId,
+      projectId,
+      itemRef: item,
+      state: {
+        kind: "single",
+        stage: "verify",
+        children: [],
+        awaiting: null,
+        pullRequest: null,
+        threads: {},
+        admissionWait: null,
+        block: null,
+        ...state,
+      },
+    });
+    const deliveries = new Map<string, ReturnType<typeof delivery>>([
+      ["blocked", delivery("blocked", { status: "blocked", block: { reason: "watch_ended" } })],
+      [
+        "parent",
+        delivery("parent", {
+          kind: "parent",
+          status: "running",
+          children: ["child"],
+          awaiting: { type: "child", deliveryId: "child" },
+        }),
+      ],
+      ["child", delivery("child", { status: "blocked", block: { reason: "verify_failed" } })],
+    ]);
+    return Effect.gen(function* () {
+      const factory = yield* FactoryBackend.make;
+      const blocked = Option.getOrThrow(yield* factory.follow("blocked"));
+      assert.deepInclude(blocked, {
+        reason: "The pull request's watch ended, so Factory no longer follows its feedback.",
+        blockReason: "watch_ended",
+      });
+      const parent = Option.getOrThrow(yield* factory.follow("parent"));
+      assert.isUndefined(parent.blockReason);
+      assert.deepInclude(parent.child, {
+        reason: "Verify failed with no fix round left.",
+        blockReason: "verify_failed",
+      });
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.mock(FactoryService.FactoryService)({
+            get: (id) => Effect.succeed(Option.fromNullishOr(deliveries.get(id)) as never),
+            refusedTurnActions: () => Effect.succeed([]),
+          }),
+          Layer.mock(FactorySettings.FactorySettings)({}),
+          Layer.mock(WorkService.WorkService)({}),
+        ),
+      ),
+    );
+  },
+);

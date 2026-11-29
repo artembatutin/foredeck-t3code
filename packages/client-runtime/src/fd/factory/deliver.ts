@@ -28,15 +28,38 @@ const factoryErrorOf = (cause: Cause.Cause<unknown>) =>
     readonly message?: unknown;
   } | null;
 
-/** Whether a start was refused for a missing verify command, which Project settings fixes. */
-export const factoryNotConfigured = (cause: Cause.Cause<unknown>): boolean => {
+/** What a refused start says, and whether the Start dialog's or sheet's Factory block sets it up. */
+export interface FactoryStartFailure {
+  readonly message: string;
+  /** Refused for a missing verify command or author model, which that block asks for in place. */
+  readonly needsSetup: boolean;
+}
+
+/** A failed start, classified by its typed error rather than its text. */
+export const factoryStartFailure = (cause: Cause.Cause<unknown>): FactoryStartFailure => {
   const error = factoryErrorOf(cause);
-  return (
-    error !== null &&
-    typeof error === "object" &&
-    error._tag === "FactoryError" &&
-    error.reason === "not_configured"
-  );
+  return {
+    message: factoryErrorText(cause),
+    needsSetup:
+      error !== null &&
+      typeof error === "object" &&
+      error._tag === "FactoryError" &&
+      (error.reason === "not_configured" || error.reason === "model_missing"),
+  };
+};
+
+/**
+ * What a Deliver entry point shows once its start returns: nothing after a start, nor after a
+ * refusal that setup fixes, which opens the Start dialog or sheet where it can; else the refusal.
+ */
+export const factoryStartRefusalText = (
+  failure: FactoryStartFailure | null,
+  openStart: (() => void) | undefined,
+): string | null => {
+  if (failure === null) return null;
+  if (!failure.needsSetup || openStart === undefined) return failure.message;
+  openStart();
+  return null;
 };
 
 /**
@@ -106,6 +129,50 @@ export const recordStarted = (
   ),
   { environmentId, delivery },
 ];
+
+/**
+ * The last start the server refused for a missing verify command or model, so the Start dialog
+ * or sheet opened for it reads the settings again and, where they still look complete, shows the
+ * server's words instead of a Deliver it would refuse again.
+ */
+export interface FactorySetupRefusal {
+  readonly target: FactoryDeliverTarget;
+  readonly message: string;
+}
+
+const sameTarget = (left: FactoryDeliverTarget, right: FactoryDeliverTarget) =>
+  left.environmentId === right.environmentId &&
+  left.projectId === right.projectId &&
+  sameItem(left.itemRef, right.itemRef);
+
+/** The refusal kept once a start of `target` returns: set by a setup refusal, else replaced. */
+export const recordSetupRefusal = (
+  current: FactorySetupRefusal | null,
+  target: FactoryDeliverTarget,
+  failure: FactoryStartFailure | null,
+): FactorySetupRefusal | null => {
+  if (failure?.needsSetup === true) return { target, message: failure.message };
+  return current !== null && sameTarget(current.target, target) ? null : current;
+};
+
+/** The refusal kept once this client saved the project's Factory settings: none of its items'. */
+export const clearSetupRefusal = (
+  current: FactorySetupRefusal | null,
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+): FactorySetupRefusal | null =>
+  current !== null &&
+  current.target.environmentId === environmentId &&
+  current.target.projectId === projectId
+    ? null
+    : current;
+
+/** What the server said when it last refused this target's start for setup; null otherwise. */
+export const setupRefusalOf = (
+  refusal: FactorySetupRefusal | null,
+  target: FactoryDeliverTarget,
+): string | null =>
+  refusal !== null && sameTarget(refusal.target, target) ? refusal.message : null;
 
 /**
  * The project's deliveries with the item's just-started delivery added until the list holds it,

@@ -258,6 +258,10 @@ export const needsYou = (state: FactoryDeliveryState): string | undefined => {
     : capped(reason);
 };
 
+/** The code of a blocked delivery's `needsYou`; undefined unless it is blocked on a recorded block. */
+export const blockCode = (state: FactoryDeliveryState) =>
+  state.status === "blocked" && state.block !== null ? state.block.reason : undefined;
+
 /** Whether the effect the delivery awaits is marked as waiting for a project assistant slot. */
 const awaitsCapacity = ({ awaiting, admissionWait }: FactoryDeliveryState) =>
   awaiting?.type === "effect" && admissionWait?.effectId === awaiting.effect.id;
@@ -312,6 +316,7 @@ const pullRequestOf = ({ pullRequest, pullRequestThread, threads }: FactoryDeliv
 export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDelivery => {
   const { state } = delivery;
   const reason = needsYou(state);
+  const code = blockCode(state);
   const plan = acceptedPlan(state);
   const pullRequest = pullRequestOf(state);
   const receipts = state.receipts.map(receiptSummary);
@@ -338,9 +343,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
       .map((run) => stageRunSummary(run, evidence)),
     ...(plan === undefined ? {} : { plan: planSnapshot(plan) }),
     ...(reason === undefined ? {} : { needsYou: reason }),
-    ...(state.status === "blocked" && state.block !== null
-      ? { blockReason: state.block.reason }
-      : {}),
+    ...(code === undefined ? {} : { blockReason: code }),
     ...(awaitsCapacity(state) ? { capacityWait: true } : {}),
     allowance: allowanceOf(delivery),
     ...(pullRequest === undefined ? {} : { pullRequest }),

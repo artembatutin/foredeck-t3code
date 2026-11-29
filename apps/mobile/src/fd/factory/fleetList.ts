@@ -6,6 +6,8 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
+import { m, type MessageResolver } from "../../i18n/messages";
+
 /** The Work item screen's params for a row's item, so Work needs nothing from Factory. */
 export interface MobileFleetTarget {
   readonly name: "WorkItem";
@@ -29,6 +31,8 @@ export interface MobileFleetRow {
   readonly status: string;
   readonly stage: string | undefined;
   readonly needsYou: string | undefined;
+  /** A blocked delivery's step for its reason, under that reason. */
+  readonly nextStep: string | undefined;
   readonly capacityNote: string | undefined;
   /** The item's Work status, queue priority and assignee on one line. */
   readonly facts: string;
@@ -86,6 +90,7 @@ export const mobileFleetFacts = (facts: FactoryFleetRow["facts"]): string =>
 export function mobileFleetRows(
   environments: ReadonlyArray<FactoryFleetEnvironment>,
   labels: MobileFleetLabels,
+  resolve: MessageResolver = m,
 ): ReadonlyArray<MobileFleetRow> {
   const titles = new Map(
     labels.projects.map((project) => [
@@ -97,7 +102,7 @@ export function mobileFleetRows(
     labels.environments.map((entry) => [entry.environmentId, entry.environmentLabel]),
   );
   const multipleEnvironments = environments.filter((entry) => entry.supported).length > 1;
-  return factoryFleet(environments).map((row) => {
+  return factoryFleet(environments, resolve).map((row) => {
     const title = titles.get(JSON.stringify([row.environmentId, row.projectId])) ?? row.projectId;
     return {
       key: row.key,
@@ -109,6 +114,7 @@ export function mobileFleetRows(
       status: row.status,
       stage: row.stage,
       needsYou: row.needsYou,
+      nextStep: row.nextAction.step,
       capacityNote: row.capacityNote,
       facts: mobileFleetFacts(row.facts),
       target: mobileFleetRowTarget(row),

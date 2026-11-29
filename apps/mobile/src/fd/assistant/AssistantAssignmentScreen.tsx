@@ -212,6 +212,7 @@ export function AssistantAssignmentScreen({ route }: StaticScreenProps<Assistant
                 lines={[
                   ...(next !== null && (next.readyForReview || !next.forYou) ? [next.detail] : []),
                   ...row.reasons,
+                  ...(next?.step === undefined ? [] : [next.step]),
                 ]}
               />
             </ListSection>

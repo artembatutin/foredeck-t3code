@@ -321,6 +321,21 @@ describe("a Factory assignment's row", () => {
     // A later note has nothing of it, so both show.
     expect(reasons("Stopping after its step.")).toEqual([needsYou, "Stopping after its step."]);
     expect(reasons("")).toEqual([needsYou]);
+    // With the reason's code its step is the one for that reason; without it, none.
+    expect(row(factoryAssignment("needs-input", blocked)).nextAction?.step).toBeUndefined();
+    const coded = delivery({ status: "blocked", needsYou, blockReason: "verify_failed" });
+    expect(row(factoryAssignment("needs-input", coded)).nextAction?.step).toBe(
+      "Resume runs verify again on the branch as it is now. Check its last verify receipt for what failed, or cancel it.",
+    );
+    // The note keeps its general step for older clients; beside the specific one it is dropped.
+    const general =
+      "Factory delivery d1 is blocked: Verify failed. Resume it once that is fixed, or cancel.";
+    expect(row(factoryAssignment("needs-input", coded, { notice: general })).reasons).toEqual([
+      "Factory delivery d1 is blocked: Verify failed.",
+    ]);
+    expect(row(factoryAssignment("needs-input", blocked, { notice: general })).reasons).toEqual([
+      general,
+    ]);
   });
 
   it("states a slot wait, without asking anything of the owner", () => {

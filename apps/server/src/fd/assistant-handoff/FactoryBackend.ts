@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 import { HandoffBackend } from "../assistant/index.ts";
 import type { FactoryActivity } from "../factory/index.ts";
 import {
+  blockCode,
   FactoryService,
   FactorySettings,
   isAdvancing,
@@ -76,6 +77,12 @@ const deliveryOf = ({ deliveryId, state }: FactoryService.FactoryDeliveryWithRun
   deliveryId,
   status: state.status,
 });
+
+/** The code of the reason beside it, from the same state. */
+const blocked = (state: FactoryService.FactoryDeliveryWithRuns["state"]) => {
+  const code = blockCode(state);
+  return code === undefined ? {} : { blockReason: code };
+};
 
 /** The thread a delivery awaits, or else its latest author's. */
 const openThread = ({ state }: FactoryService.FactoryDeliveryWithRuns) =>
@@ -358,6 +365,7 @@ export const make = Effect.gen(function* () {
               ? null
               : { url: state.pullRequest.url, outcome: state.pullRequest.outcome ?? null },
           reason: needsYou(state) ?? null,
+          ...blocked(state),
           proceeding: isAdvancing(state),
           threadId: openThread(delivery),
           child:
@@ -367,6 +375,7 @@ export const make = Effect.gen(function* () {
                   ...deliveryOf(child),
                   stage: child.state.stage,
                   reason: needsYou(child.state) ?? null,
+                  ...blocked(child.state),
                   threadId: openThread(child),
                 },
           marked: [delivery, ...children].flatMap(markedEffect),

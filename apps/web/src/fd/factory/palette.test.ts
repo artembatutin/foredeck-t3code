@@ -3,7 +3,7 @@ import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/f
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { FactoryDeliverTarget } from "./deliver";
+import type { FactoryDeliverTarget, FactoryStartFailure } from "./deliver";
 import { factoryPaletteActions, type FactoryOpenItem } from "./palette";
 
 const envA = EnvironmentId.make("env-a");
@@ -36,12 +36,14 @@ const delivery = (id: string, overrides: Partial<FactoryDelivery> = {}): Factory
   ...overrides,
 });
 
-/** The palette's actions, and the targets its runs started. */
+/** The palette's actions, the targets its runs started, and the refusals it reported. */
 const palette = (
   openItem: FactoryOpenItem | null,
   destination: Partial<Parameters<typeof factoryPaletteActions>[0]["destination"]> = {},
+  refusal: FactoryStartFailure | null = null,
 ) => {
   const delivered: Array<FactoryDeliverTarget> = [];
+  const reported: Array<string> = [];
   const actions = factoryPaletteActions({
     openItem,
     destination: {
@@ -54,9 +56,11 @@ const palette = (
     },
     deliver: async (target) => {
       delivered.push(target);
+      return refusal;
     },
+    report: (message) => reported.push(message),
   });
-  return { actions, delivered };
+  return { actions, delivered, reported };
 };
 
 describe("factoryPaletteActions", () => {
@@ -89,6 +93,24 @@ describe("factoryPaletteActions", () => {
     expect(actions.map((action) => action.title)).toEqual(["Deliver work item"]);
     await actions[0]!.run();
     expect(delivered).toEqual([{ environmentId: envA, projectId: projectA, itemRef }]);
+  });
+
+  it("opens the Start dialog for a refusal it sets up, and reports any other", async () => {
+    const opened: Array<string> = [];
+    const withStart = { ...openOnA, openStart: () => opened.push("start") };
+    const setup = { message: "Choose a model for the author.", needsSetup: true };
+    const refused = palette(withStart, {}, setup);
+    await refused.actions[0]!.run();
+    expect([opened, refused.reported]).toEqual([["start"], []]);
+
+    const conflict = palette(withStart, {}, { message: "Already delivering.", needsSetup: false });
+    await conflict.actions[0]!.run();
+    expect([opened, conflict.reported]).toEqual([["start"], ["Already delivering."]]);
+
+    // Nothing to open: the refusal's words are all it can show.
+    const unopened = palette(openOnA, {}, setup);
+    await unopened.actions[0]!.run();
+    expect(unopened.reported).toEqual(["Choose a model for the author."]);
   });
 
   it("is not held back by deliveries of the same item on another environment", async () => {

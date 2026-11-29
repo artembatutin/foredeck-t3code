@@ -458,6 +458,9 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                           {reason}
                         </p>
                       ))}
+                      {next?.step !== undefined ? (
+                        <p className="break-words text-xs text-muted-foreground">{next.step}</p>
+                      ) : null}
                       {[...row.waits, ...row.notices].map((line) => (
                         <p key={line} className="break-words text-xs text-muted-foreground">
                           {line}

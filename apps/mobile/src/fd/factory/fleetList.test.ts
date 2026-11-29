@@ -112,6 +112,7 @@ describe("mobileFleetRows", () => {
             status: "blocked",
             stage: { name: "verify", kind: "command" },
             needsYou: "Verify failed twice with the same failure.",
+            blockReason: "repeated_failure",
           }),
           delivery("done", "2026-10-26T11:00:00.000Z", { status: "done" }),
           delivery("unknown", "2026-10-26T06:00:00.000Z", { status: "unknown" }),
@@ -129,6 +130,8 @@ describe("mobileFleetRows", () => {
       status: "Blocked",
       stage: "Verify",
       needsYou: "Verify failed twice with the same failure.",
+      nextStep:
+        "Resume forgets the repeat and starts again from verify on the branch as it is now, or cancel it.",
       target: {
         name: "WorkItem",
         params: {

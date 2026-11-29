@@ -3,17 +3,20 @@ import {
   type FactoryDeliverTarget,
   type FactoryDeliveryKind,
   factoryErrorText,
-  factoryNotConfigured,
+  factoryStartFailure,
+  type FactoryStartFailure,
   type FactoryStartSetupFix,
   factoryStartSetupSettings,
   factoryStartRequest,
+  recordSetupRefusal,
+  setupRefusalOf,
   recordStarted,
 } from "@t3tools/client-runtime/fd/factory";
 
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkspaceEnvironments } from "../../state/workspace";
-import { factoryEnvironment, factoryStartedAtom } from "./state";
+import { factoryEnvironment, factorySetupRefusalAtom, factoryStartedAtom } from "./state";
 
 /** What the shared Deliver rule reads of a target's destination on this device. */
 export function useFactoryDeliverState(target: FactoryDeliverTarget) {
@@ -42,10 +45,9 @@ export function useFactoryDeliverState(target: FactoryDeliverTarget) {
   };
 }
 
-/** Why a start failed: its fixed text, and whether Project settings can fix it. */
-export interface FactoryStartFailure {
-  readonly message: string;
-  readonly notConfigured: boolean;
+/** What the server said when it last refused this target's start for setup; null otherwise. */
+export function useFactorySetupRefusal(target: FactoryDeliverTarget): string | null {
+  return setupRefusalOf(useAtomValue(factorySetupRefusalAtom), target);
 }
 
 /**
@@ -58,14 +60,12 @@ export function useFactoryStart(): (
 ) => Promise<FactoryStartFailure | null> {
   const start = useAtomCommand(factoryEnvironment.start, { reportFailure: false });
   const setStarted = useAtomSet(factoryStartedAtom);
+  const setRefusal = useAtomSet(factorySetupRefusalAtom);
   return async (target, kind) => {
     const result = await start(factoryStartRequest(target, kind));
-    if (result._tag === "Failure") {
-      return {
-        message: factoryErrorText(result.cause),
-        notConfigured: factoryNotConfigured(result.cause),
-      };
-    }
+    const failure = result._tag === "Failure" ? factoryStartFailure(result.cause) : null;
+    setRefusal((current) => recordSetupRefusal(current, target, failure));
+    if (result._tag === "Failure") return failure;
     setStarted((started) => recordStarted(started, target.environmentId, result.value));
     return null;
   };
@@ -88,14 +88,14 @@ export function useFactorySetupStart(): (
     const { environmentId, projectId } = target;
     const fresh = await read({ environmentId, input: { projectId } });
     if (fresh._tag === "Failure") {
-      return { message: factoryErrorText(fresh.cause), notConfigured: false };
+      return { message: factoryErrorText(fresh.cause), needsSetup: false };
     }
     const stored = await save({
       environmentId,
       input: { projectId, settings: factoryStartSetupSettings(fresh.value, fix) },
     });
     if (stored._tag === "Failure") {
-      return { message: factoryErrorText(stored.cause), notConfigured: false };
+      return { message: factoryErrorText(stored.cause), needsSetup: false };
     }
     return start(target, kind);
   };

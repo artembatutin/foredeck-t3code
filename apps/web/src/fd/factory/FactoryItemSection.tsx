@@ -33,7 +33,7 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import { useProjects, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { factoryErrorText } from "./deliver";
+import { factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { useFactoryDeliverState, useFactoryStart, useReportOpenWorkItem } from "./hooks";
 import {
@@ -50,6 +50,8 @@ interface FactoryItemSectionProps {
   readonly projectId: ProjectId;
   readonly item: Pick<WorkItemSummary, "ref" | "key"> &
     Partial<Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">>;
+  /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
+  readonly onStart?: (() => void) | undefined;
 }
 
 /**
@@ -79,14 +81,14 @@ const OUTCOME_VARIANTS = {
   neutral: "outline",
 } as const;
 
-function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps) {
+function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSectionProps) {
   const navigate = useNavigate();
   const gt = useGT();
   const messages = useMessages();
   const projects = useProjects();
   const threads = useThreadShells();
   const target = { environmentId, projectId, itemRef: item.ref };
-  useReportOpenWorkItem({ ...target, key: item.key });
+  useReportOpenWorkItem({ ...target, key: item.key, openStart: onStart });
   const { destination, deliveriesQuery } = useFactoryDeliverState(target);
   const permitted = {
     start: destination.startPermitted,
@@ -196,7 +198,9 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
           <Button
             size="xs"
             disabled={pending !== null}
-            onClick={() => void run("start", () => start(target))}
+            onClick={() =>
+              void run("start", async () => factoryStartRefusalText(await start(target), onStart))
+            }
           >
             <FactoryIcon />
             <T>Deliver again</T>

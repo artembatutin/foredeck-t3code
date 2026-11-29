@@ -5,6 +5,8 @@ import type {
   FactoryDeliveryListInput,
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { mFallback } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 import {
   FACTORY_STAGE_LABELS,
@@ -80,37 +82,42 @@ const compare = (left: Listed, right: Listed) => {
       : 0;
 };
 
-const row = ({ environmentId, delivery }: Listed): FactoryFleetRow => ({
-  key: `${environmentId}:${delivery.deliveryId}`,
-  environmentId,
-  deliveryId: delivery.deliveryId,
-  projectId: delivery.projectId,
-  itemRef: delivery.itemRef,
-  title: delivery.source?.title ?? delivery.itemRef.itemId,
-  nextAction: factoryNextAction({
-    status: delivery.status,
-    needsYou: delivery.needsYou,
-    blockReason: delivery.blockReason,
-    child: delivery.parentId !== undefined,
-    pullRequest: delivery.pullRequest,
-    proceeding: delivery.proceeding,
-  }),
-  facts: factoryItemFacts({
-    source: delivery.source,
-    queuePriority: delivery.queuePriority,
-    delivery: { status: delivery.status, stage: delivery.stage?.name },
-  }),
-  status: FACTORY_STATUS_LABELS[delivery.status],
-  stage: delivery.stage === undefined ? undefined : FACTORY_STAGE_LABELS[delivery.stage.name],
-  needsYou: factoryNeedsYou(delivery),
-  capacityNote: factoryCapacityNote(delivery),
-  branch: delivery.branch,
-  updatedAt: delivery.updatedAt,
-  readOnly:
-    delivery.status === "unknown" ||
-    delivery.stage?.name === "unknown" ||
-    delivery.stage?.kind === "unknown",
-});
+const row =
+  (resolve: MFunctionType) =>
+  ({ environmentId, delivery }: Listed): FactoryFleetRow => ({
+    key: `${environmentId}:${delivery.deliveryId}`,
+    environmentId,
+    deliveryId: delivery.deliveryId,
+    projectId: delivery.projectId,
+    itemRef: delivery.itemRef,
+    title: delivery.source?.title ?? delivery.itemRef.itemId,
+    nextAction: factoryNextAction(
+      {
+        status: delivery.status,
+        needsYou: delivery.needsYou,
+        blockReason: delivery.blockReason,
+        child: delivery.parentId !== undefined,
+        pullRequest: delivery.pullRequest,
+        proceeding: delivery.proceeding,
+      },
+      resolve,
+    ),
+    facts: factoryItemFacts({
+      source: delivery.source,
+      queuePriority: delivery.queuePriority,
+      delivery: { status: delivery.status, stage: delivery.stage?.name },
+    }),
+    status: FACTORY_STATUS_LABELS[delivery.status],
+    stage: delivery.stage === undefined ? undefined : FACTORY_STAGE_LABELS[delivery.stage.name],
+    needsYou: factoryNeedsYou(delivery),
+    capacityNote: factoryCapacityNote(delivery),
+    branch: delivery.branch,
+    updatedAt: delivery.updatedAt,
+    readOnly:
+      delivery.status === "unknown" ||
+      delivery.stage?.name === "unknown" ||
+      delivery.stage?.kind === "unknown",
+  });
 
 /**
  * Every delivery not done or cancelled across the environments that serve Factory, the ones that
@@ -120,6 +127,7 @@ const row = ({ environmentId, delivery }: Listed): FactoryFleetRow => ({
  */
 export function factoryFleet(
   environments: ReadonlyArray<FactoryFleetEnvironment>,
+  resolve: MFunctionType = mFallback,
 ): ReadonlyArray<FactoryFleetRow> {
   const listed: Array<Listed> = [];
   for (const { environmentId, supported, deliveries } of environments) {
@@ -130,7 +138,7 @@ export function factoryFleet(
       listed.push({ environmentId, delivery });
     }
   }
-  const rows = listed.sort(compare).map(row);
+  const rows = listed.sort(compare).map(row(resolve));
   return [
     ...rows.filter((entry) => entry.needsYou !== undefined),
     ...rows.filter((entry) => entry.needsYou === undefined),

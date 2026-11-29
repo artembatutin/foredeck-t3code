@@ -1,5 +1,5 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
+import { factoryFleet, type FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { FactoryIcon } from "lucide-react";
@@ -36,6 +36,7 @@ export function FactoryRouteView() {
   const gt = useGT();
   const messages = useMessages();
   const fleet = useFactoryFleet();
+  const rows = factoryFleet(fleet.environments, messages);
   useLiveRefresh(useRefreshFactoryFleet(), { key: "factory-fleet" });
   const projects = useProjects();
   const { environments } = useEnvironments();
@@ -70,9 +71,9 @@ export function FactoryRouteView() {
       {notices.disconnected !== null ? (
         <p className="text-muted-foreground text-sm">{notices.disconnected}</p>
       ) : null}
-      {fleet.rows.length > 0 ? (
+      {rows.length > 0 ? (
         <ul className="divide-y rounded-lg border" aria-label={gt("Active deliveries")}>
-          {fleet.rows.map((row) => (
+          {rows.map((row) => (
             <FactoryFleetRowItem
               key={row.key}
               row={row}
@@ -172,6 +173,9 @@ function FactoryFleetRowItem({
         </span>
         {row.needsYou !== undefined ? (
           <span className="text-sm text-warning-foreground">{row.needsYou}</span>
+        ) : null}
+        {row.nextAction.step !== undefined ? (
+          <span className="line-clamp-2 text-muted-foreground text-sm">{row.nextAction.step}</span>
         ) : null}
         <dl className="flex flex-wrap gap-x-3 text-xs" aria-label={gt("Item facts")}>
           {row.facts.map((fact) => (

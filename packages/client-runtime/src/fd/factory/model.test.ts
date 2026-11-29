@@ -16,6 +16,7 @@ import {
   factoryDetailsOpenByDefault,
   factoryEnded,
   factoryNeedsYou,
+  factoryBlockedNextStep,
   factoryNextAction,
   factoryTimeline,
   type FactoryStatus,
@@ -192,10 +193,13 @@ describe("a blocked delivery's next step", () => {
   it.each(Object.entries(NEXT_STEPS) as ReadonlyArray<[keyof typeof NEXT_STEPS, string | null]>)(
     "says what to do about %s",
     (blockReason, nextStep) => {
-      expect(factoryNextAction({ status: "blocked", needsYou, blockReason })).toMatchObject({
+      const next = factoryNextAction({ status: "blocked", needsYou, blockReason });
+      expect(next).toMatchObject({
         forYou: true,
         detail: nextStep === null ? needsYou : `${needsYou} ${nextStep}`,
       });
+      expect(next.step).toBe(nextStep ?? undefined);
+      expect(factoryBlockedNextStep(blockReason)).toBe(nextStep);
     },
   );
 
@@ -203,9 +207,10 @@ describe("a blocked delivery's next step", () => {
     expect(factoryNextAction({ status: "blocked", needsYou }).detail).toBe(
       `${needsYou} ${GENERAL}`,
     );
-    expect(factoryNextAction({ status: "blocked", blockReason: "unsettled" }).detail).toBe(
-      `Factory blocked this delivery. ${GENERAL}`,
-    );
+    expect(factoryNextAction({ status: "blocked", blockReason: "unsettled" })).toMatchObject({
+      detail: `Factory blocked this delivery. ${GENERAL}`,
+      step: GENERAL,
+    });
   });
 });
 

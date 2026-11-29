@@ -45,6 +45,8 @@ const AssistantFactoryDelivery = Schema.Struct({
   stage: Schema.NullOr(FactoryStageRunSummary.fields.stage),
   /** Why it waits on its owner, at the plan gate or blocked. */
   needsYou: Schema.NullOr(Schema.String),
+  /** The code of a blocked `needsYou`, from the same delivery; a newer reason reads as `unknown`. */
+  blockReason: FactoryDelivery.fields.blockReason,
   /** An awaited effect is marked as waiting for a project assistant slot. */
   capacityWait: Schema.Boolean,
   /** Automatic follow-ups of the delivery's threads that have not run. */
@@ -76,6 +78,9 @@ const AssistantWorkFacts = Schema.Struct({
   /** The human the source assigns it to, never the agents that work on it. */
   assignee: Schema.NullOr(Schema.String),
 });
+
+/** The general step a blocked Factory assignment's mirrored note ends in, for every client. */
+export const FACTORY_BLOCKED_NOTE_STEP = "Resume it once that is fixed, or cancel.";
 
 /**
  * What the assistant's panel shows. Everything past the original fields is optional: an older

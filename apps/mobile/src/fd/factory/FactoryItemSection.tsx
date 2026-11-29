@@ -7,6 +7,8 @@ import {
   factoryExecutionView,
   type FactoryOutcomeTone,
   type FactoryReviewLine,
+  factoryStartRefusalText,
+  type FactoryStartFailure,
   type FactoryThreadTarget,
 } from "@t3tools/client-runtime/fd/factory";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
@@ -44,17 +46,15 @@ import {
 } from "./itemSection";
 import { mobilePlanGate } from "./planGate";
 import { factoryEnvironment } from "./state";
-import {
-  type FactoryStartFailure,
-  useFactoryDeliverState,
-  useFactoryStart,
-} from "./useFactoryDeliver";
+import { useFactoryDeliverState, useFactoryStart } from "./useFactoryDeliver";
 
 interface FactoryItemSectionProps {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: Pick<WorkItemSummary, "ref" | "key"> &
     Partial<Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">>;
+  /** Opens Work's start sheet for the item, whose Factory block sets up a refused start. */
+  readonly onStart?: (() => void) | undefined;
 }
 
 /**
@@ -84,7 +84,7 @@ const OUTCOME_CLASSES: Record<FactoryOutcomeTone, string> = {
   neutral: "text-sm text-foreground-muted",
 };
 
-function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps) {
+function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSectionProps) {
   const gt = useGT();
   const messages = useMessages();
   const navigation = useNavigation();
@@ -201,7 +201,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
     setStartFailure(null);
     const failure = await start(target);
     setPending(null);
-    setStartFailure(failure);
+    setStartFailure(factoryStartRefusalText(failure, onStart) === null ? null : failure);
   };
 
   // The alert says what cancelling ends for the delivery's family, and the press acts only while
@@ -297,7 +297,7 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
       {startFailure !== null ? (
         <>
           <ErrorBanner message={startFailure.message} />
-          {startFailure.notConfigured ? (
+          {startFailure.needsSetup ? (
             <Button
               label={gt("Open Factory settings")}
               icon="gearshape"

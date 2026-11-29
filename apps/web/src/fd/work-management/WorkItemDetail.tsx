@@ -69,6 +69,7 @@ import { Textarea } from "../../components/ui/textarea";
 import { toastManager } from "../../components/ui/toast";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { randomUUID } from "../../lib/utils";
@@ -96,6 +97,8 @@ export type WorkItemSection = ComponentType<{
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: WorkItemDetailValue;
+  /** Opens the item's start dialog, whatever the Start button's own state. */
+  readonly onStart: () => void;
 }>;
 
 /**
@@ -221,6 +224,10 @@ function LoadedWorkItem({
   });
   const entry = workStartEntry({ canStart, openThreadId: openLink?.threadId ?? null });
   const continueThreadId = entry.continueThreadId;
+  // One identity: the item section reports it to the command palette.
+  const openStart = useStableCallback(() =>
+    setStartTarget({ environmentId, projectId, item, openThreadId: continueThreadId }),
+  );
   const writable = canWrite && item.invalid === null;
   const can = (field: WorkItemDetailValue["capabilities"]["fields"][number]) =>
     writable && item.capabilities.fields.includes(field);
@@ -604,9 +611,7 @@ function LoadedWorkItem({
             size="sm"
             variant={entry.primary === "continue" ? "outline" : "default"}
             disabled={!entry.start}
-            onClick={() =>
-              setStartTarget({ environmentId, projectId, item, openThreadId: continueThreadId })
-            }
+            onClick={openStart}
           >
             <PlayIcon />
             {gt("Start", { $context: "button that opens the dialog to start work on an item" })}
@@ -723,7 +728,12 @@ function LoadedWorkItem({
         ) : null}
 
         {ItemSection ? (
-          <ItemSection environmentId={environmentId} projectId={projectId} item={item} />
+          <ItemSection
+            environmentId={environmentId}
+            projectId={projectId}
+            item={item}
+            onStart={openStart}
+          />
         ) : null}
 
         <section
