@@ -121,6 +121,8 @@ export class ProjectAssistant extends Context.Service<
       assignmentId: string;
       managerThreadId: ThreadId;
       action: "stop" | "resume" | "retry" | "cancel";
+      /** The owner's own control from a client; only theirs answers a result that waits on them. */
+      byOwner?: boolean;
     }) => Effect.Effect<Portfolio.Assignment, AssistantError>;
     readonly answer: (input: {
       assignmentId: string;
@@ -1008,7 +1010,9 @@ const make = Effect.gen(function* () {
             const record = yield* owned(input.assignmentId, input.managerThreadId);
             let work = yield* assignment(input.assignmentId);
             if (work.executor === "factory") {
-              return yield* factoryExecutor.control(work, input.action);
+              return yield* factoryExecutor.control(work, input.action, {
+                byOwner: input.byOwner === true,
+              });
             }
             if (input.action === "stop" || input.action === "cancel") {
               if (

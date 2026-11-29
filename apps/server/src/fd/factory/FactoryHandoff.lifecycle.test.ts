@@ -552,7 +552,7 @@ describe("what a delivery's status shows on the real stack", () => {
           assert.strictEqual((yield* assignmentOf("export")).state, "cancelled");
 
           // Queued again, it has no delivery yet: Work still shows the cancelled one.
-          yield* controlAssignment("export", "retry");
+          yield* controlAssignment("export", "retry", { byOwner: true });
           assert.strictEqual(yield* rankOf(root), 1);
 
           yield* tick;
@@ -977,6 +977,32 @@ describe("a Factory assignment with no review receipt", () => {
           yield* tick;
           assert.strictEqual((yield* assignmentOf("export")).state, "cancelled");
 
+          const assistant = yield* ProjectAssistant.ProjectAssistant;
+          const factory = yield* factoryService;
+          const base = {
+            projectId: world.projectId,
+            ideaId: "export",
+            executor: "factory",
+            managerThreadId: assistantThread,
+            modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5-codex" },
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            looperConfig: null,
+          } as const;
+          // The cancelled delivery's result waits on the owner: the agent's own assignment is refused.
+          yield* assistant.enqueue({ ...base, assignmentId: "export-held" });
+          yield* tick;
+          assert.strictEqual((yield* assignmentOf("export-held")).state, "failed");
+          assert.isTrue(
+            (yield* noticesOf("export-held")).some((text) => text.includes("waits on the owner")),
+          );
+          assert.lengthOf(yield* factory.list({ projectId: world.projectId }), 1);
+          yield* controlAssignment("export-held", "cancel");
+
+          const [cancelled] = yield* factory.list({ projectId: world.projectId });
+          const work = yield* WorkManagementService;
+          yield* work.dismissResult(workWriter, { ref: cancelled!.itemRef });
+
           const fresh = {
             assignmentId: "export-again",
             projectId: world.projectId,
@@ -988,7 +1014,6 @@ describe("a Factory assignment with no review receipt", () => {
             interactionMode: "default",
             looperConfig: null,
           } as const;
-          const assistant = yield* ProjectAssistant.ProjectAssistant;
           assert.strictEqual((yield* assistant.enqueue(fresh)).state, "queued");
           // A repeat of the same request is the same assignment.
           assert.strictEqual((yield* assistant.enqueue(fresh)).state, "queued");
@@ -997,7 +1022,6 @@ describe("a Factory assignment with no review receipt", () => {
           const started = yield* rootIdOf("export-again");
           assert.notStrictEqual(started, root);
           assert.notProperty(yield* stateOf(started), "reviewedExecution");
-          const factory = yield* factoryService;
           assert.lengthOf(yield* factory.list({ projectId: world.projectId }), 2);
           assert.isFalse(
             yield* Effect.flatMap(HandoffAdmission.HandoffAdmission, (admission) =>

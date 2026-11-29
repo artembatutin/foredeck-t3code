@@ -114,7 +114,15 @@ export const isHandoffOwner = (actor: HandoffActor): actor is HandoffOwner => "s
 export class HandoffBackendError extends Schema.TaggedError<HandoffBackendError>()(
   "HandoffBackendError",
   {
-    operation: Schema.Literals(["sources", "read", "find", "create", "update", "writer"]),
+    operation: Schema.Literals([
+      "sources",
+      "read",
+      "find",
+      "create",
+      "update",
+      "writer",
+      "release",
+    ]),
     reason: WorkErrorReason,
     cause: Schema.optionalKey(Schema.Defect()),
   },
@@ -187,6 +195,8 @@ export class HandoffBackend extends Context.Reference<{
       readonly body: string;
     },
   ) => Effect.Effect<void, HandoffBackendError>;
+  /** Drops the item's result that waits on the owner, as their own retry answers it. */
+  readonly releaseHeld: (ref: HandoffItemRef) => Effect.Effect<void, HandoffBackendError>;
 }>("t3/fd/assistant/HandoffBackend", {
   defaultValue: () => ({
     sources: () => unavailable("sources"),
@@ -197,6 +207,7 @@ export class HandoffBackend extends Context.Reference<{
     writer: () => unavailable("writer"),
     create: () => unavailable("create"),
     update: () => unavailable("update"),
+    releaseHeld: () => unavailable("release"),
   }),
 }) {}
 

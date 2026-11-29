@@ -2518,7 +2518,9 @@ export const layerWsRpc = (
         [WS_METHODS.assistantOverview]: () =>
           assistant.overview.pipe(Effect.mapError(assistantError)),
         [WS_METHODS.assistantControl]: (input) =>
-          assistant.control(input).pipe(Effect.asVoid, Effect.mapError(assistantError)),
+          assistant
+            .control({ ...input, byOwner: true })
+            .pipe(Effect.asVoid, Effect.mapError(assistantError)),
         [WS_METHODS.assistantSpeech]: (input) =>
           assistant.speech(input.threadId).pipe(Effect.mapError(assistantError)),
         [WS_METHODS.serverProbe]: (_input) => Effect.succeed({}),

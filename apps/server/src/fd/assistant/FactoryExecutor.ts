@@ -57,6 +57,8 @@ const PENDING_RESUME_STOP =
 const RESUME_KEEPS_ID = "Resume keeps this assignment's delivery; a retry would replace it.";
 const RESUME_MOVED_ON =
   "This delivery moved on since the review was confirmed, so it was not resumed. Review it again.";
+const RETRY_STILL_HELD =
+  "Queued again, but the Work item's waiting result could not be dismissed, so the new delivery may be refused. Dismiss the result on the item, then retry.";
 const RETRY_NEEDS_REVIEW =
   "Not retried: the owner's review authorized one attempt of this idea, and it has been used. A new attempt needs a fresh owner review.";
 
@@ -1135,6 +1137,7 @@ export const make = Effect.gen(function* () {
   const retry = Effect.fn("FactoryExecutor.retry")(function* (
     current: Portfolio.Assignment,
     assignment: HandoffAdmission.FactoryAssignment,
+    byOwner: boolean,
   ) {
     if (
       (current.state !== "failed" && current.state !== "cancelled") ||
@@ -1148,6 +1151,13 @@ export const make = Effect.gen(function* () {
     });
     switch (entered.type) {
       case "queued":
+        // The owner's retry is their answer to the held result, like Deliver again; the agent's
+        // own retry leaves it held, so its start is refused.
+        if (byOwner) {
+          yield* work
+            .releaseHeld(assignment.item)
+            .pipe(Effect.mapError(() => refusal(RETRY_STILL_HELD)));
+        }
         return yield* currentState(assignment.assignmentId);
       case "refused":
         return yield* refusal(`Not retried: ${REFUSED_BECAUSE[entered.category]}.`);
@@ -1576,7 +1586,7 @@ export const make = Effect.gen(function* () {
       function* (
         current: Portfolio.Assignment,
         action: "stop" | "resume" | "retry" | "cancel",
-        options: { readonly owed?: ReviewResumeOwed } = {},
+        options: { readonly owed?: ReviewResumeOwed; readonly byOwner?: boolean } = {},
       ) {
         const assignment = yield* admission.factoryAssignment(current.assignmentId);
         if (assignment === undefined) return yield* refusal("Assignment not found.");
@@ -1607,7 +1617,7 @@ export const make = Effect.gen(function* () {
           case "resume":
             return yield* resume(current, assignment, root, options.owed);
           case "retry":
-            return yield* retry(current, assignment);
+            return yield* retry(current, assignment, options.byOwner === true);
         }
       },
       Effect.catchTags({

@@ -528,13 +528,14 @@ export const assignToFactory = (world: World, idea: string) =>
     }),
   );
 
-/** The assistant's control of an assignment, as its thread asks for it. */
+/** The assistant's control of an assignment, as its thread asks for it, or the owner's from a client. */
 export const controlAssignment = (
   assignmentId: string,
   action: "stop" | "resume" | "retry" | "cancel",
+  options: { readonly byOwner?: boolean } = {},
 ) =>
   Effect.flatMap(ProjectAssistant.ProjectAssistant, (assistant) =>
-    assistant.control({ assignmentId, managerThreadId: assistantThread, action }),
+    assistant.control({ assignmentId, managerThreadId: assistantThread, action, ...options }),
   );
 
 export const tick = Effect.flatMap(

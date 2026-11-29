@@ -562,7 +562,7 @@ describe("a Factory assignment's partial failures", () => {
             assert.lengthOf(yield* deliveriesOf(ref), 1);
 
             // Retried while the outside delivery still runs, it is refused the same way, anew.
-            yield* controlAssignment("export", "retry");
+            yield* controlAssignment("export", "retry", { byOwner: true });
             assert.isNull((yield* linkOf("export")).delivery_id);
             assert.deepStrictEqual(yield* managedRootOf(first), {
               state: "retired",
@@ -576,7 +576,7 @@ describe("a Factory assignment's partial failures", () => {
             // With the outside delivery ended, a retry delivers under a third id.
             yield* world.endRun(outsideAuthor.runId, "failed");
             yield* factory.cancel(outside.deliveryId);
-            yield* controlAssignment("export", "retry");
+            yield* controlAssignment("export", "retry", { byOwner: true });
             yield* tick;
             const third = yield* rootIdOf("export");
             assert.notStrictEqual(third, second);
@@ -1113,7 +1113,14 @@ describe("controls of a delivery whose claim did not hear back, on the real stac
             reason: "cancelled",
           });
 
-          const retried = yield* controlAssignment("export", "retry");
+          // The agent's own retry leaves the cancelled result held, so its start is refused.
+          yield* controlAssignment("export", "retry");
+          yield* tick;
+          assert.strictEqual((yield* assignmentOf("export")).state, "failed");
+          assert.lengthOf(yield* deliveriesOf(ref), 1);
+
+          // The owner's retry answers the result and starts.
+          const retried = yield* controlAssignment("export", "retry", { byOwner: true });
           assert.strictEqual(retried.state, "queued");
           assert.isNull((yield* linkOf("export")).delivery_id);
           assert.strictEqual((yield* linkOf("export")).control, "none");

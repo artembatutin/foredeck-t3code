@@ -652,7 +652,7 @@ describe("what arrives after a delivery's end", () => {
               reason: "cancelled",
             });
 
-            const retried = yield* controlAssignment("export", "retry");
+            const retried = yield* controlAssignment("export", "retry", { byOwner: true });
             assert.strictEqual(retried.state, "queued");
             yield* tick;
             const newRoot = yield* rootIdOf("export");

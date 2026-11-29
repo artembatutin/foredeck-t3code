@@ -186,6 +186,7 @@ const makeWork = (sources: ReadonlyArray<HandoffBackend.HandoffSource>) => {
   const backend: Backend = {
     sources: () => Effect.sync(() => state.sources),
     summaries: () => Effect.succeed([]),
+    releaseHeld: () => Effect.void,
     read: (ref) =>
       Effect.suspend(() => {
         calls.read += 1;

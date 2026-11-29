@@ -157,6 +157,9 @@ export const make = Effect.gen(function* () {
   );
 
   return HandoffBackend.HandoffBackend.of({
+    releaseHeld: Effect.fn("HandoffBackend.releaseHeld")((ref) =>
+      work.clearResult(ref).pipe(Effect.mapError(failed("release"))),
+    ),
     sources: Effect.fn("HandoffBackend.sources")((projectId) =>
       work.listSources(reader, { projectId, includeDisconnected: false }).pipe(
         Effect.map(({ sources }) =>

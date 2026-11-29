@@ -588,7 +588,7 @@ describe("late arrivals after a terminal outcome", () => {
           yield* tick;
           assert.strictEqual((yield* assignmentOf("export")).state, "cancelled");
 
-          const retried = yield* controlAssignment("export", "retry");
+          const retried = yield* controlAssignment("export", "retry", { byOwner: true });
           assert.strictEqual(retried.state, "queued");
           yield* tick;
           const newRoot = yield* rootIdOf("export");
