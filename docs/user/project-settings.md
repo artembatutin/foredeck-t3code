@@ -33,7 +33,10 @@ With a project selected, a provider's switch in **Settings → Providers** turns
 that project only, in either direction: a provider off on the machine can be used in one project,
 and one on everywhere can be kept out of another. That project's model pickers follow the switch,
 and no new turn there can start on a provider it turned off, including queued messages and
-follow-ups from delegated tasks. A turn already running when the switch flips finishes. A delegated
+follow-ups from delegated tasks. Work, Factory and the assistant follow it too: their model
+choices for the project leave the provider out, a default model or a calling agent's model on it is
+skipped, and a Factory role or assistant assignment set to it is refused with a message naming the
+provider. A turn already running when the switch flips finishes. A delegated
 task's result still lands in its parent thread, which sees it on its next turn. Reset returns the project to the
 machine's setting. Every other provider setting stays per machine.
 

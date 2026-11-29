@@ -168,6 +168,7 @@ export {
   factoryDiscoveryNote,
   factoryFieldProposals,
   factoryPendingModelView,
+  factoryProjectProviders,
   factoryRoleChoice,
   factoryReviewerModelChoice,
   factoryRoleDescriptors,

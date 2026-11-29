@@ -29,6 +29,7 @@ import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { RepositorySet } from "../multirepo/index.ts";
+import { firstProjectSelection, projectAllowsSelection } from "../project-providers/index.ts";
 import { requireGrants, type WorkActor } from "./authority.ts";
 import { type WorkDomainError, WorkInvalid, WorkModelMissing, WorkUnavailable } from "./errors.ts";
 import { renderWorkPrompt, workBranchName, workThreadTitle } from "./model/prompt.ts";
@@ -217,9 +218,24 @@ const make = Effect.gen(function* () {
     }
 
     // Owner decision: no model named anywhere refuses the start; nothing picks a provider for it.
+    // A chosen model the project keeps out is refused; a fallback it keeps out is skipped.
+    if (
+      input.modelSelection !== undefined &&
+      !projectAllowsSelection(resolved, project.projectId, input.modelSelection)
+    ) {
+      return yield* new WorkInvalid({
+        detail: `Provider ${input.modelSelection.instanceId} is turned off for this project. Choose another model, or turn the provider on for the project in Settings → Providers.`,
+      });
+    }
     const modelSelection =
-      input.modelSelection ?? resolved.defaultModelSelection ?? input.fallbackModelSelection;
-    if (modelSelection === undefined || modelSelection === null) {
+      input.modelSelection ??
+      firstProjectSelection(
+        resolved,
+        project.projectId,
+        resolved.defaultModelSelection,
+        input.fallbackModelSelection,
+      );
+    if (modelSelection === undefined) {
       return yield* new WorkModelMissing();
     }
 

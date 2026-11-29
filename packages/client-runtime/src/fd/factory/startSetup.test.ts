@@ -69,6 +69,14 @@ describe("factoryStartSetupMissing", () => {
       model: modelMissing,
     });
   });
+
+  it("counts a model whose provider the project turns off as missing", () => {
+    const off = () => false;
+    expect(factoryStartSetupMissing(decode({ roles: { author: model } }), null, off).model).toBe(
+      true,
+    );
+    expect(factoryStartSetupMissing(decode({}), model, off).model).toBe(true);
+  });
 });
 
 describe("factoryVerifyPreselection", () => {

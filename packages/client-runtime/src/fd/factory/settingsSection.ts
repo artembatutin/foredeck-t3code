@@ -8,12 +8,14 @@ import {
   factorySettingsDraftChanged,
   factorySettingsFromDraft,
 } from "./settingsDraft.ts";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ProviderOptionDescriptor,
-  ServerProvider,
+import {
+  type EnvironmentId,
+  type ModelSelection,
+  type ProjectId,
+  type ProviderOptionDescriptor,
+  resolveProjectProviderInstanceEnabled,
+  type ServerProvider,
+  type ServerSettings,
 } from "@t3tools/contracts";
 import type {
   FactoryCommandDiscovery,
@@ -24,6 +26,26 @@ import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 
 import { resolveProviderInstanceDisplayName } from "../../state/providerInstanceDisplay.ts";
+
+/**
+ * The destination's providers as the project sees them: a provider the project turns off is not
+ * offered to its roles, and one it turns on is. Unchanged until the settings are read.
+ */
+export const factoryProjectProviders = (
+  providers: ReadonlyArray<ServerProvider>,
+  settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides"> | undefined,
+  projectId: ProjectId,
+): ReadonlyArray<ServerProvider> =>
+  settings === undefined
+    ? providers
+    : providers.map((provider) => {
+        const enabled = resolveProjectProviderInstanceEnabled(
+          settings,
+          projectId,
+          provider.instanceId,
+        );
+        return enabled === provider.enabled ? provider : { ...provider, enabled };
+      });
 
 /** What a role choice reads of each provider instance the destination reports. */
 const deriveProviderInstanceEntries = (providers: ReadonlyArray<ServerProvider>) =>

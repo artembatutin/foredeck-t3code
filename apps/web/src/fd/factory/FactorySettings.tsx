@@ -42,6 +42,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select";
+import { useServerConfigs } from "../../state/entities";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
@@ -56,6 +57,7 @@ import {
   factoryDiscoveryNote,
   factoryFieldProposals,
   factoryPendingModelView,
+  factoryProjectProviders,
   factoryRoleChoice,
   factoryRoleDescriptors,
   factorySettingsMode,
@@ -111,7 +113,11 @@ export function FactorySettings({
     environmentId: project.environmentId,
     projectId: project.id,
   };
-  const providers = useAtomValue(providersIgnoringCheckedAtAtom(target.environmentId));
+  const providers = factoryProjectProviders(
+    useAtomValue(providersIgnoringCheckedAtAtom(target.environmentId)),
+    useServerConfigs().get(target.environmentId)?.settings,
+    target.projectId,
+  );
   const access: FactorySettingsAccess = {
     supported: useAtomValue(factoryEnvironment.supported(target.environmentId)),
     connected: useConnectedEnvironmentIds().some((id) => id === target.environmentId),

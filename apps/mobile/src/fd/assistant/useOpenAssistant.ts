@@ -132,6 +132,7 @@ export function useOpenAssistant() {
     const modelSelection = resolveAssistantModelSelection({
       providers: serverConfig.providers,
       preferred: [stickyModelSelection, serverConfig.settings.defaultModelSelection],
+      project: { projectId, settings: serverConfig.settings },
     });
     if (!modelSelection) {
       return refused(

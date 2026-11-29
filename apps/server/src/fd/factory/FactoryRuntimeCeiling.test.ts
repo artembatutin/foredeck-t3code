@@ -223,14 +223,16 @@ describe("A delivery's runtime mode ceiling", () => {
       withProject(verifyCommands.passes, (world) =>
         Effect.gen(function* () {
           const factory = yield* Factory.FactoryService.FactoryService;
-          // The launch fails before it creates a thread: the project turned its provider off.
-          yield* overrideProject(world, {
-            defaultRuntimeMode: "approval-required",
-            providerInstances: { [instanceId]: { enabled: false } },
-          });
+          yield* overrideProject(world, { defaultRuntimeMode: "approval-required" });
           const started = yield* factory.start({
             itemRef: world.itemRef,
             runtimeModeCeiling: "auto-accept-edits",
+          });
+          // The launch fails before it creates a thread: the project turned its provider off after
+          // the start, which refuses a provider already off.
+          yield* overrideProject(world, {
+            defaultRuntimeMode: "approval-required",
+            providerInstances: { [instanceId]: { enabled: false } },
           });
           yield* drainFactory;
           const failed = yield* stateOf(started.deliveryId);

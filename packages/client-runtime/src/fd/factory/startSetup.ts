@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@t3tools/contracts";
+import type { ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
 import type {
   FactoryCommand,
   FactoryCommandDiscovery,
@@ -29,10 +29,15 @@ export interface FactoryStartSetupMissing {
 export const factoryStartSetupMissing = (
   settings: Pick<FactoryProjectSettings, "verifyCommand" | "roles">,
   projectDefaultModel: ModelSelection | null | undefined,
-): FactoryStartSetupMissing => ({
-  verifyCommand: settings.verifyCommand === null,
-  model: settings.roles.author === null && (projectDefaultModel ?? null) === null,
-});
+  /** Whether the project allows a provider; a model it turns off is no model for the author. */
+  allows: (instanceId: ProviderInstanceId) => boolean = () => true,
+): FactoryStartSetupMissing => {
+  const author = settings.roles.author ?? projectDefaultModel ?? null;
+  return {
+    verifyCommand: settings.verifyCommand === null,
+    model: author === null || !allows(author.instanceId),
+  };
+};
 
 export const factoryStartSetupNeeded = (missing: FactoryStartSetupMissing): boolean =>
   missing.verifyCommand || missing.model;

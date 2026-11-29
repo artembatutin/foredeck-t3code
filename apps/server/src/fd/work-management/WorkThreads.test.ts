@@ -64,6 +64,7 @@ const setup = (
     readonly threadEnvMode?: "worktree";
     readonly noProjectModel?: boolean;
     readonly kind?: "markdown" | "github";
+    readonly turnedOff?: ProviderInstanceId;
   } = {},
 ) =>
   Effect.sync(() => {
@@ -133,7 +134,17 @@ const setup = (
     const layer = Layer.mergeAll(WorkThreads.layer, reactor).pipe(
       Layer.provide(launches),
       Layer.provideMerge(harness.layer),
-      Layer.provide(ServerSettings.layerTest()),
+      Layer.provide(
+        ServerSettings.layerTest(
+          options.turnedOff === undefined
+            ? {}
+            : {
+                projectSettingsOverrides: {
+                  [projectId]: { providerInstances: { [options.turnedOff]: { enabled: false } } },
+                },
+              },
+        ),
+      ),
       Layer.provide(NodeServices.layer),
       Layer.provide(NodeCrypto.layer),
     );
@@ -387,6 +398,30 @@ describe("WorkThreads.start", () => {
 
         yield* threads.start(starter, { ...start, modelSelection });
         assert.deepStrictEqual(control.launched[0]?.modelSelection, modelSelection);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("never launches on a provider the project turns off", () =>
+    Effect.gen(function* () {
+      const { control, layer } = yield* setup({ turnedOff: modelSelection.instanceId });
+      yield* Effect.gen(function* () {
+        const threads = yield* WorkThreads.WorkThreads;
+        const item = yield* createItem;
+        const start = startInput(item.ref);
+        const allowed = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "opus" };
+
+        const chosen = yield* Effect.flip(threads.start(starter, { ...start, modelSelection }));
+        assert.strictEqual(chosen._tag, "WorkInvalid");
+        // The project default names the provider turned off, so only an allowed fallback runs.
+        const fallbackOff = yield* Effect.flip(
+          threads.start(starter, { ...start, fallbackModelSelection: modelSelection }),
+        );
+        assert.strictEqual(fallbackOff._tag, "WorkModelMissing");
+        assert.strictEqual(control.launched.length, 0);
+
+        yield* threads.start(starter, { ...start, fallbackModelSelection: allowed });
+        assert.deepStrictEqual(control.launched[0]?.modelSelection, allowed);
       }).pipe(Effect.provide(layer));
     }),
   );

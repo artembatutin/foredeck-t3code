@@ -5,6 +5,7 @@ import {
   AuthWorkWriteScope,
   CommandId,
   ProjectId,
+  ProviderInstanceId,
   type RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
@@ -23,6 +24,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ProjectService from "../../project/ProjectService.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import { type WorkActor, WorkService } from "../work-management/index.ts";
 import * as FactoryService from "./FactoryService.ts";
 import * as FactorySettings from "./FactorySettings.ts";
@@ -450,6 +452,31 @@ describe("FactoryService.startNext picks", () => {
         // Nor without a model for the author: nothing stands in for one nobody chose.
         const modelless = yield* Effect.flip(startNext({ projectId }));
         assert.strictEqual(modelless._tag, "FactoryModelMissingError");
+        // Nor on a model whose provider the project turns off.
+        const serverSettings = yield* ServerSettings.ServerSettingsService;
+        yield* serverSettings
+          .updateSettings({
+            projectSettingsOverrides: {
+              [projectId]: {
+                providerInstances: { [ProviderInstanceId.make("off")]: { enabled: false } },
+              },
+            },
+          })
+          .pipe(Effect.orDie);
+        yield* settings
+          .set(
+            projectId,
+            decodeSettings({
+              verifyCommand: verifyCommands.passes,
+              roles: { author: { instanceId: "off", model: "test-model" } },
+            }),
+          )
+          .pipe(Effect.orDie);
+        const turnedOff = yield* Effect.flip(startNext({ projectId }));
+        assert.strictEqual(
+          turnedOff._tag === "FactoryModelMissingError" ? turnedOff.turnedOff : turnedOff._tag,
+          ProviderInstanceId.make("off"),
+        );
         yield* settings
           .set(
             projectId,

@@ -1,4 +1,11 @@
-import { isProviderAvailable, type ModelSelection, type ServerProvider } from "@t3tools/contracts";
+import {
+  isProviderAvailable,
+  type ModelSelection,
+  type ProjectId,
+  resolveProjectProviderInstanceEnabled,
+  type ServerProvider,
+  type ServerSettings,
+} from "@t3tools/contracts";
 
 type AssistantProvider = Pick<
   ServerProvider,
@@ -6,7 +13,6 @@ type AssistantProvider = Pick<
 >;
 
 const canRun = (provider: AssistantProvider): boolean =>
-  provider.enabled &&
   provider.installed &&
   isProviderAvailable(provider as ServerProvider) &&
   provider.auth.status !== "unauthenticated" &&
@@ -15,13 +21,29 @@ const canRun = (provider: AssistantProvider): boolean =>
 /**
  * The model a new assistant starts on, chosen as a new thread's is: the first of `preferred`
  * (this client's last pick, then the environment's default) whose provider can run, else the
- * default model of a provider that can. Null when no provider can run.
+ * default model of a provider that can. A provider its project turns off cannot. Null when no
+ * provider can run.
  */
 export const resolveAssistantModelSelection = (input: {
   readonly providers: ReadonlyArray<AssistantProvider>;
   readonly preferred: ReadonlyArray<ModelSelection | null | undefined>;
+  /** The assistant's project: only providers it allows can run there. */
+  readonly project?: {
+    readonly projectId: ProjectId;
+    readonly settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">;
+  };
 }): ModelSelection | null => {
-  const runnable = input.providers.filter(canRun);
+  const { project } = input;
+  const runnable = input.providers.filter(
+    (provider) =>
+      (project === undefined
+        ? provider.enabled
+        : resolveProjectProviderInstanceEnabled(
+            project.settings,
+            project.projectId,
+            provider.instanceId,
+          )) && canRun(provider),
+  );
   for (const selection of input.preferred) {
     if (selection && runnable.some((provider) => provider.instanceId === selection.instanceId)) {
       return selection;

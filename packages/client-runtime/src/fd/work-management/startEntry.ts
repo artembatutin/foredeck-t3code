@@ -1,4 +1,11 @@
-import type { ModelSelection, ServerProvider, ThreadId } from "@t3tools/contracts";
+import {
+  type ModelSelection,
+  type ProjectId,
+  resolveProjectProviderInstanceEnabled,
+  type ServerProvider,
+  type ServerSettings,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { msg } from "gt-i18n";
@@ -66,12 +73,49 @@ export const workStartNeedsModel = (
   refused: boolean,
 ): boolean => refused || (settingsRead && (projectDefaultModel ?? null) === null);
 
-/** The models a thread start may name: every model of each provider the environment offers now. */
+/** A project's provider switches, from its resolved settings. */
+export interface WorkStartProject {
+  readonly projectId: ProjectId;
+  readonly settings: Pick<
+    ServerSettings,
+    "providerInstances" | "projectSettingsOverrides" | "defaultModelSelection"
+  >;
+}
+
+/** The project's default model, or null where the project turns its provider off, as the server skips it. */
+export const workStartProjectDefault = ({
+  projectId,
+  settings,
+}: WorkStartProject): ModelSelection | null =>
+  settings.defaultModelSelection !== null &&
+  resolveProjectProviderInstanceEnabled(
+    settings,
+    projectId,
+    settings.defaultModelSelection.instanceId,
+  )
+    ? settings.defaultModelSelection
+    : null;
+
+/**
+ * The models a thread start may name: every model of each provider the environment offers now
+ * that the project, once known, allows.
+ */
 export const workStartModelChoices = (
   providers: ReadonlyArray<ServerProvider>,
+  project?: WorkStartProject,
 ): ReadonlyArray<WorkStartModelChoice> =>
   providers
-    .filter((provider) => provider.enabled && provider.availability !== "unavailable")
+    .filter(
+      (provider) =>
+        provider.availability !== "unavailable" &&
+        (project === undefined
+          ? provider.enabled
+          : resolveProjectProviderInstanceEnabled(
+              project.settings,
+              project.projectId,
+              provider.instanceId,
+            )),
+    )
     .flatMap((provider) =>
       provider.models.map((model) => {
         const selection = { instanceId: provider.instanceId, model: model.slug };

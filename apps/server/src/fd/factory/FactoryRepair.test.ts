@@ -263,7 +263,12 @@ const makeLayer = (world: World) =>
     Layer.provide(FactoryVerifyRunner.layer.pipe(Layer.provide(ProcessRunner.layer))),
     Layer.provide(FactoryEvidence.layer),
     Layer.provide(fakes(world)),
-    Layer.provide(ServerSettings.layerTest()),
+    // The fake provider's instance is a configured one, as a custom instance is.
+    Layer.provide(
+      ServerSettings.layerTest({
+        providerInstances: { [instanceId]: { driver: "claudeAgent", enabled: true } },
+      }),
+    ),
     Layer.provideMerge(FactorySettings.layer),
     Layer.provideMerge(Factory.layerPersistence),
     Layer.provideMerge(SqlitePersistence.layerMemory),

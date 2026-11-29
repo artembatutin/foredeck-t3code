@@ -89,7 +89,11 @@ function harness(looperMode = false) {
   let looperStatus: Looper.Status | null = null;
   const looperStops: string[] = [];
   const looperStarts: boolean[] = [];
+  // Projects that turn the assistant's provider off.
+  const turnedOff = new Set<ProjectId>();
   const threadService = Layer.mock(Threads.ThreadManagementService)({
+    isProviderInstanceEnabledForProject: ({ projectId }) =>
+      Effect.succeed(!turnedOff.has(projectId)),
     getThreadShell: (id) =>
       Effect.succeed(
         id === managerId
@@ -237,6 +241,7 @@ function harness(looperMode = false) {
     });
   };
   return {
+    turnedOff,
     launches,
     projections,
     commands,
@@ -355,6 +360,19 @@ it.effect("recovers an accepted launch after service restart without duplicate w
       assert.equal(h.launches.length, 1);
     }).pipe(Effect.provide(h.layer()));
   }).pipe(inMemory);
+});
+
+it.effect("never assigns work to a project on a provider it turns off", () => {
+  const h = harness();
+  h.turnedOff.add(beta);
+  return Effect.gen(function* () {
+    const service = yield* Assistant.ProjectAssistant;
+    const refused = yield* Effect.flip(queue(beta));
+    assert.include(refused.message, "turned off for this project");
+    assert.deepEqual((yield* service.inspect(beta)).assignments, []);
+    yield* service.tick;
+    assert.equal(h.launches.length, 0);
+  }).pipe(Effect.provide(h.layer()), inMemory);
 });
 
 it.effect(

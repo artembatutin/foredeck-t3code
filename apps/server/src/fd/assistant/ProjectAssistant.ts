@@ -936,6 +936,17 @@ const make = Effect.gen(function* () {
                         read: captured,
                       })
                     : null;
+                // Factory runs on its own role models; any other worker runs on the assistant's.
+                if (
+                  authorized === null &&
+                  !(yield* threads.isProviderInstanceEnabledForProject({
+                    projectId: input.projectId,
+                    instanceId: input.modelSelection.instanceId,
+                  }))
+                )
+                  return yield* failure(
+                    `Provider ${input.modelSelection.instanceId} is turned off for this project, so this assistant cannot assign work there. Use the project's own assistant, or turn the provider on for the project in Settings → Providers.`,
+                  );
                 if (
                   input.looperConfig &&
                   (input.runtimeMode !== "full-access" || input.interactionMode !== "default")

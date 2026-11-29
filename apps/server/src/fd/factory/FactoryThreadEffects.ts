@@ -45,6 +45,7 @@ import type * as ServerConfig from "../../config.ts";
 import * as EventStore from "../../orchestration-v2/EventStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import { firstProjectSelection, projectAllowsSelection } from "../project-providers/index.ts";
 import { PullRequestReviewEvidence } from "../pull-request-checks/index.ts";
 import * as ProviderSessionManager from "../../orchestration-v2/ProviderSessionManager.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
@@ -129,15 +130,18 @@ export class FactoryProjectMissingError extends Schema.TaggedError<FactoryProjec
 }
 
 /**
- * No model is chosen for the role: none in Factory's settings and none as the project's default.
- * Nothing picks one for it, so nothing was started or launched.
+ * No model is chosen for the role: none in Factory's settings and none as the project's default,
+ * or `turnedOff` names the provider of the one chosen, which the project keeps out. Nothing picks
+ * another for it, so nothing was started or launched.
  */
 export class FactoryModelMissingError extends Schema.TaggedError<FactoryModelMissingError>()(
   "FactoryModelMissingError",
-  { projectId: ProjectId, role: FactoryRole },
+  { projectId: ProjectId, role: FactoryRole, turnedOff: Schema.optional(ProviderInstanceId) },
 ) {
   override get message(): string {
-    return `No model is chosen for Factory's ${this.role}. Choose the ${this.role}'s model in the project's Factory settings, or set the project's default model.`;
+    return this.turnedOff === undefined
+      ? `No model is chosen for Factory's ${this.role}. Choose the ${this.role}'s model in the project's Factory settings, or set the project's default model.`
+      : `Provider ${this.turnedOff}, chosen for Factory's ${this.role}, is turned off for this project. Choose another ${this.role} model in the project's Factory settings, or turn the provider on for the project in Settings → Providers.`;
   }
 }
 
@@ -660,15 +664,35 @@ const roleSelection = (
 ): ModelSelection | null =>
   (role === "author" ? roles.author : (roles[role] ?? roles.author)) ?? projectDefault ?? null;
 
+/** What a project's providers allow; a role never runs on one the project keeps out. */
+type ProjectProviders = Parameters<typeof projectAllowsSelection>[0];
+
+/** A project's settings as a new thread of it takes them, from `projectDefaults`. */
+type ProjectDefaults = ProjectProviders & {
+  readonly defaultModelSelection: ModelSelection | null | undefined;
+  readonly defaultRuntimeMode: RuntimeMode;
+};
+
 const requireRoleSelection = (
   projectId: ProjectId,
+  providers: ProjectProviders,
   ...[roles, role, projectDefault]: Parameters<typeof roleSelection>
-) => {
-  const selection = roleSelection(roles, role, projectDefault);
-  return selection === null
+) =>
+  requireAllowedSelection(projectId, providers, role, roleSelection(roles, role, projectDefault));
+
+const requireAllowedSelection = (
+  projectId: ProjectId,
+  providers: ProjectProviders,
+  role: FactoryRole,
+  selection: ModelSelection | null,
+) =>
+  selection === null
     ? Effect.fail(new FactoryModelMissingError({ projectId, role }))
-    : Effect.succeed(selection);
-};
+    : projectAllowsSelection(providers, projectId, selection)
+      ? Effect.succeed(selection)
+      : Effect.fail(
+          new FactoryModelMissingError({ projectId, role, turnedOff: selection.instanceId }),
+        );
 
 /**
  * Whether a model's descriptors offer each option a selection names, with a value of its type. A
@@ -1050,7 +1074,7 @@ const make = Effect.gen(function* () {
   const launchSelection = Effect.fn("FactoryThreadEffects.launchSelection")(function* (
     delivery: StoredFactoryDelivery,
     role: FactoryRole,
-    projectDefault: ModelSelection | null | undefined,
+    defaults: ProjectDefaults,
     own: ModelSelection | null = null,
   ) {
     const { reviewedExecution } = delivery.state;
@@ -1058,8 +1082,13 @@ const make = Effect.gen(function* () {
       reviewedExecution ?? (yield* factorySettings.get(delivery.projectId));
     return yield* escalated(
       delivery,
-      (reviewedExecution === undefined ? own : null) ??
-        (yield* requireRoleSelection(delivery.projectId, roles, role, projectDefault)),
+      yield* requireAllowedSelection(
+        delivery.projectId,
+        defaults,
+        role,
+        (reviewedExecution === undefined ? own : null) ??
+          roleSelection(roles, role, defaults.defaultModelSelection),
+      ),
       1,
       highRiskEffort,
     );
@@ -1615,11 +1644,7 @@ const make = Effect.gen(function* () {
           ? "plan"
           : "author",
     );
-    const resolved = resolveProjectSettings(
-      yield* serverSettings.getSettings,
-      project.projectId,
-      project,
-    ).settings;
+    const resolved = yield* projectDefaults(project);
     const item = yield* work.getItem(itemReader(deliveryId), { ref: delivery.itemRef });
     // What the manager is asked about: this very read, which the opening renders. A child's
     // launch also says whether its item still says what its parent's frozen task does.
@@ -1657,12 +1682,7 @@ const make = Effect.gen(function* () {
         ? yield* resolveCommit(project.workspaceRoot, workspace.baseRef)
         : yield* resolveCommit(workspace.worktreePath, "HEAD");
 
-    const modelSelection = yield* launchSelection(
-      delivery,
-      role,
-      resolved.defaultModelSelection,
-      pass?.model,
-    );
+    const modelSelection = yield* launchSelection(delivery, role, resolved, pass?.model);
     const runtimeMode = yield* launchRuntimeMode(
       delivery,
       role,
@@ -2119,10 +2139,16 @@ const make = Effect.gen(function* () {
   const projectDefaults = (
     project: { readonly projectId: ProjectId } & Parameters<typeof resolveProjectSettings>[2],
   ) =>
-    Effect.map(
-      serverSettings.getSettings,
-      (settings) => resolveProjectSettings(settings, project.projectId, project).settings,
-    );
+    Effect.map(serverSettings.getSettings, (settings) => {
+      const resolved = resolveProjectSettings(settings, project.projectId, project).settings;
+      // A machine default the project keeps out is no default for it.
+      return {
+        ...resolved,
+        defaultModelSelection:
+          firstProjectSelection(resolved, project.projectId, resolved.defaultModelSelection) ??
+          null,
+      };
+    });
 
   /**
    * Refuses what any effect of the delivery depends on: its repository and publication target, its
@@ -2170,8 +2196,8 @@ const make = Effect.gen(function* () {
       return yield* refuse("repository");
     }
     if (!pipelines.has(reviewed.pipelineId)) return yield* refuse("pipeline");
-    const { defaultRuntimeMode } = yield* projectDefaults(project);
-    if (runtimeModeRank[defaultRuntimeMode] < runtimeModeRank[reviewed.runtimeCeiling]) {
+    const defaults = yield* projectDefaults(project);
+    if (runtimeModeRank[defaults.defaultRuntimeMode] < runtimeModeRank[reviewed.runtimeCeiling]) {
       return yield* new FactoryReviewedExecutionRefusedError({
         reason: "project_default",
         runtimeMode: reviewed.runtimeCeiling,
@@ -2180,7 +2206,15 @@ const make = Effect.gen(function* () {
     // A parent plans; every delivery's later turns are an author's and a reviewer's.
     const used = state.kind === "parent" ? FactoryRole.literals : (["author", "reviewer"] as const);
     for (const role of used) {
-      yield* checkOfferedMode(reviewed.roles[role].instanceId, reviewed.runtimeCeiling, role);
+      const { instanceId } = reviewed.roles[role];
+      if (!projectAllowsSelection(defaults, projectId, reviewed.roles[role])) {
+        return yield* new FactoryReviewedExecutionRefusedError({
+          reason: "project_provider",
+          role,
+          instanceId,
+        });
+      }
+      yield* checkOfferedMode(instanceId, reviewed.runtimeCeiling, role);
     }
   });
 
@@ -2386,14 +2420,17 @@ const make = Effect.gen(function* () {
   const reviewedValues = Effect.fn("FactoryThreadEffects.reviewedValues")(function* (
     project: { readonly projectId: ProjectId; readonly workspaceRoot: string },
     settings: FactorySettings.FactoryDeliverySettings,
-    defaults: {
-      readonly defaultModelSelection: ModelSelection | null | undefined;
-      readonly defaultRuntimeMode: RuntimeMode;
-    },
+    defaults: ProjectDefaults,
     runtimeCeiling: RuntimeMode,
   ) {
     const selected = (role: FactoryRole) =>
-      requireRoleSelection(project.projectId, settings.roles, role, defaults.defaultModelSelection);
+      requireRoleSelection(
+        project.projectId,
+        defaults,
+        settings.roles,
+        role,
+        defaults.defaultModelSelection,
+      );
     const roles = {
       planner: yield* selected("planner"),
       author: yield* selected("author"),
@@ -2468,10 +2505,7 @@ const make = Effect.gen(function* () {
   const reviewedExecutionOf = Effect.fn("FactoryThreadEffects.reviewedExecutionOf")(function* (
     project: { readonly projectId: ProjectId; readonly workspaceRoot: string },
     settings: FactorySettings.FactoryDeliverySettings,
-    defaults: {
-      readonly defaultModelSelection: ModelSelection | null | undefined;
-      readonly defaultRuntimeMode: RuntimeMode;
-    },
+    defaults: ProjectDefaults,
     input: {
       readonly receiptId: FactoryReviewedExecution["receiptId"];
       readonly reviewVersion: number;
@@ -2520,7 +2554,7 @@ const make = Effect.gen(function* () {
     "FactoryThreadEffects.requireRoleModel",
   )(function* (project, role) {
     const { roles } = yield* factorySettings.get(project.projectId);
-    const { defaultModelSelection } = yield* projectDefaults(project).pipe(
+    const defaults = yield* projectDefaults(project).pipe(
       Effect.mapError(
         (cause) =>
           new FactorySettings.FactorySettingsStorageError({
@@ -2530,7 +2564,13 @@ const make = Effect.gen(function* () {
           }),
       ),
     );
-    return yield* requireRoleSelection(project.projectId, roles, role, defaultModelSelection);
+    return yield* requireRoleSelection(
+      project.projectId,
+      defaults,
+      roles,
+      role,
+      defaults.defaultModelSelection,
+    );
   });
 
   const previewReviewedExecution: FactoryThreadEffects["Service"]["previewReviewedExecution"] =
@@ -2545,7 +2585,13 @@ const make = Effect.gen(function* () {
       const available = yield* providers.getProviders;
       // A role nothing names a model for has nothing to show: the review is refused whole.
       const selected = (role: FactoryRole) =>
-        requireRoleSelection(projectId, settings.roles, role, defaults.defaultModelSelection);
+        requireRoleSelection(
+          projectId,
+          defaults,
+          settings.roles,
+          role,
+          defaults.defaultModelSelection,
+        );
       const selections = {
         planner: yield* selected("planner"),
         author: yield* selected("author"),
@@ -2634,7 +2680,7 @@ const make = Effect.gen(function* () {
           selection: yield* launchSelection(
             delivery,
             role,
-            defaults.defaultModelSelection,
+            defaults,
             // A task's first review pass launches on its own model when it names one.
             role === "reviewer" && state.kind !== "parent" ? reviewPasses(state)[0]?.model : null,
           ),

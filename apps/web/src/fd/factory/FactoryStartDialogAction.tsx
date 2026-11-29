@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   chooseFactoryCommandProposal,
   FACTORY_START_SETUP_TEXT,
+  factoryProjectProviders,
   type FactorySettingsDraft,
   factoryStartSetupDraft,
   factoryStartSetupMissing,
@@ -11,7 +12,11 @@ import {
   restoreFactoryCustomCommand,
 } from "@t3tools/client-runtime/fd/factory";
 import { derivePhysicalProjectKey } from "@t3tools/client-runtime/state/project-grouping";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  resolveProjectProviderInstanceEnabled,
+} from "@t3tools/contracts";
 import type { FactoryCommandDiscovery } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -82,7 +87,11 @@ export function FactoryStartDialogAction({
     (candidate) => candidate.environmentId === environmentId && candidate.id === projectId,
   );
   const serverSettings = useServerConfigs().get(environmentId)?.settings;
-  const providers = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
+  const providers = factoryProjectProviders(
+    useAtomValue(providersIgnoringCheckedAtAtom(environmentId)),
+    serverSettings,
+    projectId,
+  );
   const writePermitted = useAtomValue(factoryEnvironment.setSettings.permissionAtom(environmentId));
   const discoverPermitted = useAtomValue(
     factoryEnvironment.discoverCommands.permissionAtom(environmentId),
@@ -103,6 +112,8 @@ export function FactoryStartDialogAction({
           settings,
           resolveProjectSettings(serverSettings, project.id, project).settings
             .defaultModelSelection,
+          (instanceId) =>
+            resolveProjectProviderInstanceEnabled(serverSettings, project.id, instanceId),
         );
   const discovering = deliverable && missing.verifyCommand && writePermitted && discoverPermitted;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the permission-guarded discovery RPC once the open dialog shows the verify field, and drops a reply that lands after the target changes or the dialog closes

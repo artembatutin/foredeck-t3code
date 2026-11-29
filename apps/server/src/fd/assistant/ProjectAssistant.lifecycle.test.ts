@@ -200,6 +200,7 @@ const layerOf = (fakes: Fakes) => {
   );
   const core = Layer.mergeAll(
     Layer.mock(Threads.ThreadManagementService)({
+      isProviderInstanceEnabledForProject: () => Effect.succeed(true),
       getThreadShell: (id) => Effect.succeed(id === managerId ? manager : null),
       dispatch: (command) =>
         Effect.sync(() => {

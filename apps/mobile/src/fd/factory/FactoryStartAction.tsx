@@ -7,16 +7,22 @@ import {
   type FactoryDeliveryKind,
   factoryFieldProposals,
   factoryParentDeliverable,
+  factoryProjectProviders,
   type FactorySettingsDraft,
-  type FactoryStartSetupFix,
   factoryStartSetupDraft,
+  type FactoryStartSetupFix,
   factoryStartSetupMissing,
   factoryStartSetupNeeded,
   factoryStartSetupSave,
   factoryStartSetupText,
   restoreFactoryCustomCommand,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ProjectId, ServerProvider } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  resolveProjectProviderInstanceEnabled,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import type { FactoryCommandDiscovery } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -86,8 +92,11 @@ export function FactoryStartAction({
   );
   const project = useProject({ environmentId, projectId });
   const serverSettings = useServerConfigs().get(environmentId)?.settings;
-  const providers =
-    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? NO_PROVIDERS;
+  const providers = factoryProjectProviders(
+    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? NO_PROVIDERS,
+    serverSettings,
+    projectId,
+  );
   const writePermitted = useAtomValue(factoryEnvironment.setSettings.permissionAtom(environmentId));
   const discoverPermitted = useAtomValue(
     factoryEnvironment.discoverCommands.permissionAtom(environmentId),
@@ -112,6 +121,8 @@ export function FactoryStartAction({
           settings,
           resolveProjectSettings(serverSettings, project.id, project).settings
             .defaultModelSelection,
+          (instanceId) =>
+            resolveProjectProviderInstanceEnabled(serverSettings, project.id, instanceId),
         );
   const discovering = deliverable && missing.verifyCommand && writePermitted && discoverPermitted;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the permission-guarded discovery RPC once the open sheet shows the verify field, and drops a reply that lands after the target changes or the sheet closes

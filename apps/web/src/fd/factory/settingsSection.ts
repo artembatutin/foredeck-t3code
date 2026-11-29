@@ -3,6 +3,7 @@ export {
   factoryDiscoveryNote,
   factoryFieldProposals,
   factoryPendingModelView,
+  factoryProjectProviders,
   factoryReviewerModelChoice,
   factoryRoleChoice,
   factoryRoleDescriptors,

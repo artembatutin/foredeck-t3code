@@ -58,6 +58,7 @@ export class FactoryReviewedExecutionRefusedError extends Schema.TaggedError<Fac
       "publication_target",
       "pipeline",
       "project_default",
+      "project_provider",
       "model",
       "options",
       "provider_mode",
@@ -85,6 +86,8 @@ export class FactoryReviewedExecutionRefusedError extends Schema.TaggedError<Fac
         return "This server no longer ships the pipeline reviewed for this delivery. Review the delivery again.";
       case "project_default":
         return `The project's default runtime mode is narrower than ${this.runtimeMode}, the mode reviewed for this delivery. ${reviewAgain}`;
+      case "project_provider":
+        return `Provider ${this.instanceId}, reviewed for this delivery's ${this.role}, is turned off for this project. Turn it back on for the project in Settings → Providers, or review the delivery again.`;
       case "model":
         return `Provider ${this.instanceId} no longer offers ${this.model}, the ${this.role} model reviewed for this delivery, and Factory substitutes none. ${reviewAgain}`;
       case "options":

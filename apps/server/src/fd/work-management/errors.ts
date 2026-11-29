@@ -86,7 +86,7 @@ export class WorkModelMissing extends Schema.TaggedError<WorkModelMissing>()(
   {},
 ) {
   override get message(): string {
-    return "No model is chosen for this thread. Choose one for the start, or set the project's default model.";
+    return "No model is chosen for this thread from a provider this project allows. Choose one for the start, or set the project's default model.";
   }
 }
 

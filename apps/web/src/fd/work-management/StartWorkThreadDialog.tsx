@@ -9,6 +9,7 @@ import {
   workStartModelChoices,
   workStartModelMissing,
   workStartNeedsModel,
+  workStartProjectDefault,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ModelSelection, ProjectId, ThreadId } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkThreadMode } from "@t3tools/contracts/fd/work-management";
@@ -147,15 +148,19 @@ export function StartWorkThreadDialog({
     }
   }
   // No model is chosen for the thread anywhere, so the dialog asks instead of the server guessing.
+  const startProject =
+    resolved === undefined || project == null
+      ? undefined
+      : { projectId: project.id, settings: resolved };
   const needsModel = workStartNeedsModel(
-    resolved?.defaultModelSelection,
-    resolved !== undefined,
+    startProject === undefined ? undefined : workStartProjectDefault(startProject),
+    startProject !== undefined,
     modelRefused,
   );
   const modelChoices =
     target === null || !needsModel
       ? []
-      : workStartModelChoices(providers.get(target.environmentId) ?? []);
+      : workStartModelChoices(providers.get(target.environmentId) ?? [], startProject);
   const modelChoice = workStartModelChoice(modelChoices, model);
 
   const openThread = (threadId: ThreadId) => {

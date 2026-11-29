@@ -9,6 +9,7 @@ import {
   workStartModelChoices,
   workStartModelMissing,
   workStartNeedsModel,
+  workStartProjectDefault,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ModelSelection, ProjectId, ServerProvider } from "@t3tools/contracts";
@@ -110,12 +111,16 @@ export function WorkStartSheet({
   // The server refused for want of a model this device's settings did not show as missing.
   const [modelRefused, setModelRefused] = useState(false);
   // No model is chosen for the thread anywhere, so the sheet asks instead of the server guessing.
+  const startProject =
+    resolved === undefined || project == null
+      ? undefined
+      : { projectId: project.id, settings: resolved };
   const needsModel = workStartNeedsModel(
-    resolved?.defaultModelSelection,
-    resolved !== undefined,
+    startProject === undefined ? undefined : workStartProjectDefault(startProject),
+    startProject !== undefined,
     modelRefused,
   );
-  const modelChoices = needsModel ? workStartModelChoices(providers) : [];
+  const modelChoices = needsModel ? workStartModelChoices(providers, startProject) : [];
   const modelChoice = workStartModelChoice(modelChoices, model);
   const [mode, setMode] = useState<WorkThreadMode>("implement");
   const [workspaceChoice, setWorkspaceChoice] = useState<"root" | "worktree" | null>(null);

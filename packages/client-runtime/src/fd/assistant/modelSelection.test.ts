@@ -1,4 +1,4 @@
-import { ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import { ProjectId, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolveAssistantModelSelection } from "./modelSelection.ts";
@@ -63,5 +63,27 @@ describe("resolveAssistantModelSelection", () => {
     },
   ])("$name", ({ providers, preferred, expected }) => {
     expect(resolveAssistantModelSelection({ providers, preferred })).toEqual(expected);
+  });
+
+  it("runs only on a provider the project allows", () => {
+    const projectId = ProjectId.make("work");
+    const settings = {
+      providerInstances: {},
+      projectSettingsOverrides: {
+        [projectId]: {
+          providerInstances: {
+            [ProviderInstanceId.make("codex")]: { enabled: false },
+            [ProviderInstanceId.make("claude")]: { enabled: true },
+          },
+        },
+      },
+    };
+    expect(
+      resolveAssistantModelSelection({
+        providers: [provider("codex"), provider("claude", { enabled: false })],
+        preferred: [selection("codex", "gpt")],
+        project: { projectId, settings },
+      }),
+    ).toEqual(selection("claude", "claude-model"));
   });
 });

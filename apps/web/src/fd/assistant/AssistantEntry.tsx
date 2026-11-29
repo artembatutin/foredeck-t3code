@@ -118,6 +118,7 @@ function useAssistantOpen(projectRef: ScopedProjectRef | null) {
             : null,
           environment.serverConfig.settings.defaultModelSelection,
         ],
+        project: { projectId: projectRef.projectId, settings: environment.serverConfig.settings },
       });
       if (!modelSelection) {
         throw new Error(gt("Sign in a provider in Settings → Providers first."));

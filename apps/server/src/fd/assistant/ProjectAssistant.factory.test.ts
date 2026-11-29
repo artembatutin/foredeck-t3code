@@ -390,6 +390,7 @@ const layerOf = (fakes: Fakes, probe?: typeof HandoffAdmission.HandoffAdmissionP
   );
   const core = Layer.mergeAll(
     Layer.mock(Threads.ThreadManagementService)({
+      isProviderInstanceEnabledForProject: () => Effect.succeed(true),
       // An ordinary worker's thread is unknown here, so its launch stays unconfirmed.
       getThreadShell: (id) =>
         Effect.suspend(() => Effect.succeed(id === managerId ? fakes.manager : null)),

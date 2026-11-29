@@ -63,7 +63,10 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
     case "FactoryModelMissingError":
       return new FactoryError({
         reason: "model_missing",
-        message: `No model is chosen for Factory's ${error.role}. Choose the ${error.role}'s model in the project's Factory settings, or set the project's default model, before starting a delivery.`,
+        message:
+          error.turnedOff === undefined
+            ? `No model is chosen for Factory's ${error.role}. Choose the ${error.role}'s model in the project's Factory settings, or set the project's default model, before starting a delivery.`
+            : error.message,
       });
     case "FactoryDeliveryActive":
       return new FactoryError({

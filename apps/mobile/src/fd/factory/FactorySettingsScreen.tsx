@@ -13,6 +13,7 @@ import {
   factoryFieldProposals,
   type FactoryLimitName,
   factoryPendingModelView,
+  factoryProjectProviders,
   type FactoryPipelineDraft,
   type FactoryReviewerDraft,
   factoryReviewerModelChoice,
@@ -66,7 +67,7 @@ import { Menu } from "../../components/ui/Menu";
 import { Notice } from "../../components/ui/Notice";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { SettingsScreen } from "../../features/settings/components/SettingsScreen";
-import { useProject } from "../../state/entities";
+import { useProject, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -132,8 +133,11 @@ export function FactorySettingsScreen({ route }: StaticScreenProps<FactorySettin
   const environment = useWorkspaceEnvironments().find(
     (entry) => entry.environmentId === target.environmentId,
   );
-  const providers =
-    useAtomValue(serverEnvironment.providersValueAtom(target.environmentId)) ?? NO_PROVIDERS;
+  const providers = factoryProjectProviders(
+    useAtomValue(serverEnvironment.providersValueAtom(target.environmentId)) ?? NO_PROVIDERS,
+    useServerConfigs().get(target.environmentId)?.settings,
+    target.projectId,
+  );
   const access: FactorySettingsAccess = {
     supported: useAtomValue(factoryEnvironment.supported(target.environmentId)),
     connected: environment?.connectionState === "connected",
