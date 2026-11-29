@@ -354,6 +354,8 @@ export interface FactoryDeliveryView {
   readonly nextAction: FactoryNextActionView;
   /** What it delivered and how it was checked, once it ended or is ready for review; see `factoryDeliveryChanges`. */
   readonly changes: ReadonlyArray<string>;
+  /** A parent's children in one line; see `factoryChildRollup`. */
+  readonly childRollup: string | undefined;
   /** What it waits on someone for, each with where that is decided. */
   readonly pendingActions: FactoryPendingActionsView;
   /** The item's status, queue priority, assignee and delivery, each labelled as itself. */
@@ -574,6 +576,68 @@ const factoryDeliveryChanges = (
   return [delivered, checked].filter((parts) => parts.length > 0).map((parts) => parts.join(" · "));
 };
 
+/**
+ * A parent's children in one line, from their own rows in the project's deliveries: approved while
+ * the parent is open, merged once it is done, counting children still approved since their work is
+ * in its pull request. None after a cancel, which cancels every child, and none unless every child
+ * is listed.
+ */
+const factoryChildRollup = (
+  parent: Pick<FactoryDelivery, "status" | "childIds">,
+  deliveries: ReadonlyArray<Pick<FactoryDelivery, "deliveryId" | "status">>,
+  resolve: MFunctionType,
+): string | undefined => {
+  const total = parent.childIds.length;
+  if (total === 0 || parent.status === "cancelled" || parent.status === "unknown") return;
+  const statuses = parent.childIds.map(
+    (id) => deliveries.find((delivery) => delivery.deliveryId === id)?.status,
+  );
+  if (statuses.includes(undefined)) return;
+  const count = (status: FactoryDelivery["status"]) =>
+    statuses.filter((entry) => entry === status).length;
+  if (parent.status === "done") {
+    return resolve(
+      msg("{done} of {total, plural, one {{total} child} other {{total} children}} merged", {
+        done: count("done") + count("approved"),
+        total,
+      }),
+    );
+  }
+  const values = { approved: count("approved"), total };
+  const blocked = count("blocked");
+  const waiting = count("waiting");
+  const running = count("running");
+  if (blocked > 0) {
+    return resolve(
+      msg(
+        "{approved} of {total, plural, one {{total} child} other {{total} children}} approved, {blocked} blocked",
+        { ...values, blocked },
+      ),
+    );
+  }
+  if (waiting > 0) {
+    return resolve(
+      msg(
+        "{approved} of {total, plural, one {{total} child} other {{total} children}} approved, {waiting} waiting",
+        { ...values, waiting },
+      ),
+    );
+  }
+  return running > 0
+    ? resolve(
+        msg(
+          "{approved} of {total, plural, one {{total} child} other {{total} children}} approved, {running} running",
+          { ...values, running },
+        ),
+      )
+    : resolve(
+        msg(
+          "{approved} of {total, plural, one {{total} child} other {{total} children}} approved",
+          values,
+        ),
+      );
+};
+
 /** The thread the item's current delivery linked its pull request to, whose shell carries its size. */
 export const factoryPullRequestThreadId = (
   deliveries: ReadonlyArray<FactoryDelivery> | null,
@@ -631,6 +695,7 @@ export function factoryDeliveryView(
       ended || nextAction.readyForReview
         ? factoryDeliveryChanges(current, input.pullRequestThread, resolve)
         : [],
+    childRollup: factoryChildRollup(current, input.deliveries, resolve),
     pendingActions: factoryPendingActions(current.pendingActions, resolve),
     facts: factoryItemFacts(
       {

@@ -184,7 +184,8 @@ the child before it. They are task files like the ones you write; commit them li
 change. Each child is then delivered in plan order, one at a time, on the parent's branch and
 worktree: a new author thread, verify, review and repair rounds, like a single item, and its own
 Factory section on the child item. A child ends **Approved** without a pull request of its own.
-A blocked child holds the parent until you resume or cancel it.
+A blocked child holds the parent until you resume or cancel it, and the parent's Factory section
+says in one line how many children are approved and how many are blocked or waiting.
 
 Once the last child is approved, the parent integrates: the server runs the verify command again
 on the whole branch, and a reviewer on a new thread checks every change since the branch started

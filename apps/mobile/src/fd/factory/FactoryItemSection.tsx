@@ -269,6 +269,11 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name */}
         Factory
       </SectionTitle>
+      {view?.childRollup !== undefined ? (
+        <Text selectable className="text-xs text-foreground-muted">
+          {view.childRollup}
+        </Text>
+      ) : null}
       {view?.ended === true ? <DeliveryChanges lines={view.changes} /> : null}
       {deliveriesQuery.error !== null ? (
         <ErrorBanner

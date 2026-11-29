@@ -74,6 +74,83 @@ describe("a delivery's family", () => {
   });
 });
 
+describe("a parent's child rollup", () => {
+  const FIVE = ["c1", "c2", "c3", "c4", "c5"].map((id) => FactoryDeliveryId.make(id));
+  const child = (index: number, status: FactoryDelivery["status"]) =>
+    delivery({
+      deliveryId: FactoryDeliveryId.make(`c${index + 1}`),
+      itemRef: { ...itemRef, itemId: WorkItemId.make(`fd-child${index}`) },
+      parentId: FactoryDeliveryId.make("d1"),
+      status,
+    });
+  const rollup = (
+    parent: Partial<FactoryDelivery>,
+    children: ReadonlyArray<FactoryDelivery["status"] | undefined>,
+  ) =>
+    factoryDeliveryView({
+      environmentId,
+      itemRef,
+      supported: true,
+      connected: true,
+      deliveries: [
+        delivery({ childIds: FIVE, ...parent }),
+        ...children.flatMap((status, index) =>
+          status === undefined ? [] : [child(index, status)],
+        ),
+      ],
+      permitted: { stop: true, resume: true, cancel: true },
+    })?.childRollup;
+
+  it.each([
+    [
+      "children running",
+      {},
+      ["approved", "approved", "running", "queued", "queued"],
+      "2 of 5 children approved, 1 running",
+    ],
+    [
+      "a blocked child, named over a running one",
+      {},
+      ["approved", "approved", "approved", "blocked", "queued"],
+      "3 of 5 children approved, 1 blocked",
+    ],
+    [
+      "a waiting child",
+      {},
+      ["approved", "waiting", "queued", "queued", "queued"],
+      "1 of 5 children approved, 1 waiting",
+    ],
+    [
+      "all approved, integrating",
+      { status: "pr_open" },
+      ["approved", "approved", "approved", "approved", "approved"],
+      "5 of 5 children approved",
+    ],
+    [
+      "the parent merged",
+      { status: "done" },
+      ["done", "done", "done", "done", "done"],
+      "5 of 5 children merged",
+    ],
+    [
+      "the parent merged, children still catching up",
+      { status: "done" },
+      ["done", "done", "approved", "approved", "approved"],
+      "5 of 5 children merged",
+    ],
+    [
+      "the parent cancelled",
+      { status: "cancelled" },
+      ["cancelled", "cancelled", "cancelled", "cancelled", "cancelled"],
+      undefined,
+    ],
+    ["a child not listed", {}, ["approved", "approved", undefined, "queued", "queued"], undefined],
+    ["a parent still planning", { childIds: [], status: "waiting" }, [], undefined],
+  ] as const)("%s", (_case, parent, children, line) => {
+    expect(rollup(parent, children)).toBe(line);
+  });
+});
+
 describe("FACTORY_CANCEL_TEXT", () => {
   it("keeps the wording of a delivery on its own", () => {
     expect(FACTORY_CANCEL_TEXT.single).toBe(

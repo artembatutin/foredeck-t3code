@@ -214,6 +214,9 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           </Button>
         ) : null}
       </div>
+      {delivery.childRollup !== undefined ? (
+        <p className="text-muted-foreground text-xs">{delivery.childRollup}</p>
+      ) : null}
       {delivery.ended ? <DeliveryChanges lines={delivery.changes} /> : null}
       {!delivery.ended ? (
         <div
