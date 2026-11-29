@@ -312,21 +312,39 @@ const factoryControlsNote = (input: {
 
 const nextActionOf = (
   delivery: FactoryDelivery,
+  deliveries: ReadonlyArray<FactoryDelivery>,
   environmentId: EnvironmentId,
   resolve: MFunctionType,
 ): FactoryNextActionView => {
   const { pullRequest } = delivery;
-  const next = factoryNextAction(
-    {
-      status: delivery.status,
-      needsYou: delivery.needsYou,
-      blockReason: delivery.blockReason,
-      child: delivery.parentId !== undefined,
-      pullRequest,
-      proceeding: delivery.proceeding,
-    },
-    resolve,
-  );
+  // A running parent waits on its child; the server reports a child's block on the child alone.
+  const childBlocked =
+    delivery.status === "running" &&
+    delivery.childIds.some(
+      (id) => deliveries.find(({ deliveryId }) => deliveryId === id)?.status === "blocked",
+    );
+  const next = childBlocked
+    ? {
+        title: resolve(msg("Waiting on a blocked child")),
+        detail: resolve(
+          msg(
+            "One of its child deliveries is blocked. Resume or cancel it from that child's item; this delivery goes on once the child is approved.",
+          ),
+        ),
+        forYou: true,
+        readyForReview: false,
+      }
+    : factoryNextAction(
+        {
+          status: delivery.status,
+          needsYou: delivery.needsYou,
+          blockReason: delivery.blockReason,
+          child: delivery.parentId !== undefined,
+          pullRequest,
+          proceeding: delivery.proceeding,
+        },
+        resolve,
+      );
   return {
     ...next,
     titleRestatesStatus: factoryTitleRestatesStatus(delivery.status, next.title, resolve),
@@ -678,7 +696,7 @@ export function factoryDeliveryView(
   const { connected, permitted } = input;
   const controls = factoryControls(current);
   const timeline = factoryTimeline(current);
-  const nextAction = nextActionOf(current, input.environmentId, resolve);
+  const nextAction = nextActionOf(current, input.deliveries, input.environmentId, resolve);
   const { item } = input;
   const ended = factoryEnded(current.status);
   return {

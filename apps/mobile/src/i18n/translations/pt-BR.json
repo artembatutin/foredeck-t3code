@@ -1188,6 +1188,8 @@
   "d256eecfbd68edb6": "It is past its last stage, so there is nothing to stop or resume. Cancel ends it.",
   "1c37bc738ceb5551": "Merge or close the pull request on its host, and Factory follows either. Cancel stops Factory following it and leaves it open.",
   "7a1c1d5c15085cae": "It is finishing on its own, so there is nothing to stop or resume. Cancel ends it.",
+  "4507b5a51c22ce27": "Waiting on a blocked child",
+  "0407068336f147c3": "One of its child deliveries is blocked. Resume or cancel it from that child's item; this delivery goes on once the child is approved.",
   "3743defc936f25f3": "Timed out on {sha} in {duration}",
   "a55b8d79f118a18b": "Passed on {sha} in {duration}",
   "1be9869d3eb98594": "Ended without an exit code on {sha} in {duration}",

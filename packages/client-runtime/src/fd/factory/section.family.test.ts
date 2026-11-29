@@ -83,7 +83,7 @@ describe("a parent's child rollup", () => {
       parentId: FactoryDeliveryId.make("d1"),
       status,
     });
-  const rollup = (
+  const view = (
     parent: Partial<FactoryDelivery>,
     children: ReadonlyArray<FactoryDelivery["status"] | undefined>,
   ) =>
@@ -99,7 +99,8 @@ describe("a parent's child rollup", () => {
         ),
       ],
       permitted: { stop: true, resume: true, cancel: true },
-    })?.childRollup;
+    });
+  const rollup = (...args: Parameters<typeof view>) => view(...args)?.childRollup;
 
   it.each([
     [
@@ -148,6 +149,16 @@ describe("a parent's child rollup", () => {
     ["a parent still planning", { childIds: [], status: "waiting" }, [], undefined],
   ] as const)("%s", (_case, parent, children, line) => {
     expect(rollup(parent, children)).toBe(line);
+  });
+
+  it("asks for the owner while the running parent's child is blocked, and not otherwise", () => {
+    const blocked = view({}, ["approved", "approved", "blocked", "queued", "queued"]);
+    expect(blocked?.nextAction).toMatchObject({
+      title: "Waiting on a blocked child",
+      forYou: true,
+    });
+    const running = view({}, ["approved", "approved", "running", "queued", "queued"]);
+    expect(running?.nextAction).toMatchObject({ title: "Factory is working", forYou: false });
   });
 });
 
