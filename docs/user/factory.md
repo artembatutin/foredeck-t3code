@@ -338,10 +338,12 @@ opens. A pull request closed without merging cancels it.
 
 The item's Factory section starts with what the delivery comes to now and what, if anything, it
 needs from you. Once its pull request is open and nothing else is running, it says **Ready for your
-review**, with **Open pull request**, **Review changes** and the verified commit, verify result and
-independent review it was judged on. That is not done: only a merge you make finishes it. A message
-in a thread from earlier in the delivery stays as it was written, so where it says Factory is still
-running, this section and the assistant's **Assignments** list say what is true now.
+review**, with **Open pull request**, **Review changes** and two lines on what it delivered and how
+it was checked: the verified commit, the pull request and its size where the host reports one, then
+its verify runs and reviews with what the last review found by severity. That is not done: only a
+merge you make finishes it. A message in a thread from earlier in the delivery stays as it was
+written, so where it says Factory is still running, this section and the assistant's
+**Assignments** list say what is true now.
 
 **Pending actions** lists what the delivery waits on someone for, here and in the assistant's
 **Assignments**: each says what kind of decision it is, why it is asked, who asks and where it is
@@ -484,9 +486,9 @@ it once the pull request is merged.
   first with `-2`, `-3` and so on added.
 
 A delivery that is done or cancelled does not reopen: deliver the item again instead. It shows as
-its status and one sentence on how it ended, beside **Deliver again**, with its record folded under
-**Details**. Where a control
-is not offered, the section says why, such as a lost connection or a session without the permission.
+its status and one sentence on how it ended, beside **Deliver again**, then the same two lines on
+what it delivered and how it was checked when it got that far, with its record folded under
+**Details**. Where a control is not offered, the section says why, such as a lost connection or a session without the permission.
 
 ## When a delivery needs you
 

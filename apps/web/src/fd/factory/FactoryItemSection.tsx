@@ -1,9 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_CANCEL_TEXT,
   factoryDetailsFold,
   type FactoryDetailsFold,
   factoryExecutionView,
+  factoryPullRequestThreadId,
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
@@ -30,7 +32,7 @@ import { useDiffPanelStore } from "../../diffPanelStore";
 import { PendingActionsList } from "../approvals";
 import { FdRelativeTime } from "../list-rows";
 import { useRightPanelStore } from "../../rightPanelStore";
-import { useProjects, useThreadShells } from "../../state/entities";
+import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { factoryErrorText, factoryStartRefusalText } from "./deliver";
@@ -90,6 +92,10 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const target = { environmentId, projectId, itemRef: item.ref };
   useReportOpenWorkItem({ ...target, key: item.key, openStart: onStart });
   const { destination, deliveriesQuery } = useFactoryDeliverState(target);
+  const pullRequestThreadId = factoryPullRequestThreadId(destination.deliveries, item.ref);
+  const pullRequestThread = useQuietThreadShell(
+    pullRequestThreadId === null ? null : scopeThreadRef(environmentId, pullRequestThreadId),
+  );
   const permitted = {
     start: destination.startPermitted,
     stop: useAtomValue(factoryEnvironment.stop.permissionAtom(environmentId)),
@@ -118,6 +124,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       itemRef: item.ref,
       ...destination,
       permitted,
+      pullRequestThread,
       ...(item.status === undefined ||
       item.nativeStatus === undefined ||
       item.assignee === undefined
@@ -207,6 +214,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           </Button>
         ) : null}
       </div>
+      {delivery.ended ? <DeliveryChanges lines={delivery.changes} /> : null}
       {!delivery.ended ? (
         <div
           className="space-y-1 rounded-md border p-2 text-sm"
@@ -226,22 +234,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           >
             {delivery.nextAction.detail}
           </p>
-          {delivery.nextAction.evidence !== null ? (
-            <dl className="grid grid-cols-[max-content_1fr] gap-x-2 text-xs">
-              <dt className="text-muted-foreground">
-                <T>Verified commit</T>
-              </dt>
-              <dd className="font-mono">{delivery.nextAction.evidence.verifiedCommit}</dd>
-              <dt className="text-muted-foreground">
-                <T context="verification step of a delivery">Verify</T>
-              </dt>
-              <dd>{delivery.nextAction.evidence.verify}</dd>
-              <dt className="text-muted-foreground">
-                <T>Independent review</T>
-              </dt>
-              <dd>{delivery.nextAction.evidence.review}</dd>
-            </dl>
-          ) : null}
+          <DeliveryChanges lines={delivery.changes} />
           {delivery.nextAction.pullRequestUrl !== null ||
           delivery.nextAction.reviewThread !== null ||
           delivery.controls.stop ||
@@ -658,5 +651,16 @@ function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
         <p className="ps-3 text-muted-foreground">{review.omitted}</p>
       ) : null}
     </>
+  );
+}
+
+/** What the delivery delivered and how it was checked, in at most two lines. */
+function DeliveryChanges({ lines }: { readonly lines: ReadonlyArray<string> }) {
+  return lines.length === 0 ? null : (
+    <div className="space-y-0.5 text-muted-foreground text-xs">
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
   );
 }

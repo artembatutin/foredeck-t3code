@@ -15,6 +15,7 @@ import {
   type FactoryControlPermissions,
   factoryDeliveryView,
   type FactoryDeliveryView,
+  type FactoryPullRequestThread,
 } from "./section.ts";
 
 /** Whether this session holds each command's grant where the destination serves Factory. */
@@ -45,6 +46,8 @@ export function factoryItemSection(
     /** Every delivery a start in this session returned, counted until the list holds it. */
     readonly started: ReadonlyArray<FactoryStartedDelivery>;
     readonly permitted: FactoryItemPermissions;
+    /** The shell of the thread the current delivery's pull request is linked to, when held. */
+    readonly pullRequestThread?: FactoryPullRequestThread | null;
     /** The item as the Work page read it, for what its source says now. */
     readonly item?: Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">;
   },

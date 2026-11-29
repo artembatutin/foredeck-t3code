@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_CANCEL_TEXT,
   type FactoryDeliveryView,
@@ -6,6 +7,7 @@ import {
   type FactoryDetailsFold,
   factoryExecutionView,
   type FactoryOutcomeTone,
+  factoryPullRequestThreadId,
   type FactoryReviewLine,
   factoryStartRefusalText,
   type FactoryStartFailure,
@@ -32,7 +34,7 @@ import { StatusPill } from "../../components/StatusPill";
 import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { relativeTime } from "../../lib/time";
-import { useProjects, useThreadShells } from "../../state/entities";
+import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SectionTitle } from "./Control";
@@ -93,6 +95,10 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const threads = useThreadShells();
   const target = { environmentId, projectId, itemRef: item.ref };
   const { destination, connectionState, deliveriesQuery } = useFactoryDeliverState(target);
+  const pullRequestThreadId = factoryPullRequestThreadId(destination.deliveries, item.ref);
+  const pullRequestThread = useQuietThreadShell(
+    pullRequestThreadId === null ? null : scopeThreadRef(environmentId, pullRequestThreadId),
+  );
   const refreshDeliveries = deliveriesQuery.refresh;
   // The item screen's own refresh knows nothing of Factory, so coming back to it reads again.
   useFocusEffect(
@@ -131,6 +137,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       started,
       permitted,
       startPermitted: destination.startPermitted,
+      pullRequestThread,
       ...(item.status === undefined ||
       item.nativeStatus === undefined ||
       item.assignee === undefined
@@ -262,6 +269,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name */}
         Factory
       </SectionTitle>
+      {view?.ended === true ? <DeliveryChanges lines={view.changes} /> : null}
       {deliveriesQuery.error !== null ? (
         <ErrorBanner
           message={gt("Couldn't refresh Factory deliveries: {error}", {
@@ -457,25 +465,7 @@ function NextAction({
           </Text>
         )}
         <Text className={detailClassName}>{nextAction.detail}</Text>
-        {nextAction.evidence !== null ? (
-          <>
-            <Text selectable className={detailClassName}>
-              <T>
-                Verified commit: <Var>{nextAction.evidence.verifiedCommit}</Var>
-              </T>
-            </Text>
-            <Text className={detailClassName}>
-              <T>
-                Verify: <Var>{nextAction.evidence.verify}</Var>
-              </T>
-            </Text>
-            <Text className={detailClassName}>
-              <T>
-                Independent review: <Var>{nextAction.evidence.review}</Var>
-              </T>
-            </Text>
-          </>
-        ) : null}
+        <DeliveryChanges lines={view.changes} className={detailClassName} />
         {view.controlsNote !== undefined ? (
           <Text className={detailClassName}>{view.controlsNote}</Text>
         ) : null}
@@ -831,5 +821,24 @@ function DeliveryRoles({
           ))
         : null}
     </ListSection>
+  );
+}
+
+/** What the delivery delivered and how it was checked, in at most two lines. */
+function DeliveryChanges({
+  lines,
+  className = "text-xs text-foreground-muted",
+}: {
+  readonly lines: ReadonlyArray<string>;
+  readonly className?: string;
+}) {
+  return lines.length === 0 ? null : (
+    <View className="gap-0.5">
+      {lines.map((line) => (
+        <Text key={line} selectable className={className}>
+          {line}
+        </Text>
+      ))}
+    </View>
   );
 }

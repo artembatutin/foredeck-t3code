@@ -1,4 +1,9 @@
-import type { EnvironmentId, ModelSelection, ThreadId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  ModelSelection,
+  ThreadId,
+  ThreadPullRequestLink,
+} from "@t3tools/contracts";
 import type {
   FactoryDelivery,
   FactoryDeliveryId,
@@ -123,13 +128,6 @@ export const FACTORY_CANCEL_TEXT: Record<FactoryDeliveryFamily, string> = {
   ),
 };
 
-/** What a delivery shows of the commit its pull request carries; a gap reads `Not recorded`. */
-export interface FactoryReviewEvidence {
-  readonly verifiedCommit: string;
-  readonly verify: string;
-  readonly review: string;
-}
-
 /** The next action with what it needs on hand, at the top of the delivery. */
 export interface FactoryNextActionView extends FactoryNextAction {
   /** Whether the title only repeats the status badge, so the section shows the badge alone. */
@@ -138,8 +136,6 @@ export interface FactoryNextActionView extends FactoryNextAction {
   readonly pullRequestUrl: string | null;
   /** The thread whose changes the owner reviews; null unless it is ready for review. */
   readonly reviewThread: FactoryThreadTarget | null;
-  /** What the owner reviews on; null unless it is ready for review. */
-  readonly evidence: FactoryReviewEvidence | null;
 }
 
 /** One count a delivery shows, or from an older server one of its rounds. */
@@ -156,8 +152,6 @@ export interface FactoryCountersView {
   /** What the counts cover; undefined from an older server. */
   readonly scope: string | undefined;
 }
-
-const NOT_RECORDED = msg("Not recorded");
 
 const COUNTED_SCOPES: Record<NonNullable<FactoryDelivery["allowance"]>["counted"], string> = {
   whole_delivery: msg("Approved in your review for the whole delivery. A resume adds none."),
@@ -333,12 +327,6 @@ const nextActionOf = (
     },
     resolve,
   );
-  const receipt = delivery.receipts.at(-1);
-  const review = delivery.reviews.at(-1);
-  const passed = delivery.receipts.reduce<FactoryVerifyReceiptSummary | undefined>(
-    (latest, candidate) => (candidate.code === 0 && !candidate.timedOut ? candidate : latest),
-    undefined,
-  );
   return {
     ...next,
     titleRestatesStatus: factoryTitleRestatesStatus(delivery.status, next.title, resolve),
@@ -347,13 +335,6 @@ const nextActionOf = (
       next.readyForReview && pullRequest?.threadId !== undefined
         ? { environmentId, threadId: pullRequest.threadId }
         : null,
-    evidence: next.readyForReview
-      ? {
-          verifiedCommit: passed === undefined ? resolve(NOT_RECORDED) : short(passed.headSha),
-          verify: receipt === undefined ? resolve(NOT_RECORDED) : receiptText(receipt, resolve),
-          review: review === undefined ? resolve(NOT_RECORDED) : reviewText(review, resolve),
-        }
-      : null,
   };
 };
 
@@ -371,6 +352,8 @@ export interface FactoryDeliveryView {
   readonly detailsOpenByDefault: boolean;
   /** What it comes to now, for the top of the delivery. */
   readonly nextAction: FactoryNextActionView;
+  /** What it delivered and how it was checked, once it ended or is ready for review; see `factoryDeliveryChanges`. */
+  readonly changes: ReadonlyArray<string>;
   /** What it waits on someone for, each with where that is decided. */
   readonly pendingActions: FactoryPendingActionsView;
   /** The item's status, queue priority, assignee and delivery, each labelled as itself. */
@@ -445,6 +428,161 @@ const reviewLine =
     ...factoryReviewNotes(review, resolve),
   });
 
+/** The thread a delivery's pull request is linked to, as the client holds its shell. */
+export interface FactoryPullRequestThread {
+  readonly pullRequests?: ReadonlyArray<Pick<ThreadPullRequestLink, "number" | "url" | "snapshot">>;
+}
+
+const passedReceipt = (receipt: FactoryVerifyReceiptSummary) =>
+  receipt.code === 0 && !receipt.timedOut;
+
+const findingsText = (
+  review: Pick<FactoryReviewSummary, "blocking" | "findings">,
+  resolve: MFunctionType,
+) => {
+  const { high, medium, low } = review.findings;
+  const counts = [
+    ...(high > 0 ? [resolve(msg("{high} high", { high }))] : []),
+    ...(medium > 0 ? [resolve(msg("{medium} medium", { medium }))] : []),
+    ...(low > 0 ? [resolve(msg("{low} low", { low }))] : []),
+  ];
+  if (review.blocking) {
+    return counts.length === 0
+      ? resolve(msg("blocking", { $context: "a review that blocks the delivery" }))
+      : resolve(msg("blocking, with {counts}", { counts: counts.join(", ") }));
+  }
+  return counts.length === 0
+    ? resolve(msg("no findings"))
+    : resolve(msg("no blocking findings, {counts}", { counts: counts.join(", ") }));
+};
+
+/**
+ * What a delivery delivered and how it was checked, in at most two lines, from what Factory
+ * stored and the linked thread's pull request snapshot: never a reviewer's or agent's words.
+ * Each part drops out when nothing records it, so a delivery that ran nothing has no lines.
+ */
+const factoryDeliveryChanges = (
+  delivery: Pick<FactoryDelivery, "status" | "receipts" | "reviews" | "allowance" | "pullRequest">,
+  thread: FactoryPullRequestThread | null | undefined,
+  resolve: MFunctionType = mFallback,
+): ReadonlyArray<string> => {
+  const { receipts, reviews, pullRequest } = delivery;
+  const verified = receipts.findLast(passedReceipt);
+  const outcome =
+    pullRequest?.outcome ??
+    (pullRequest === undefined || factoryEnded(delivery.status) ? undefined : "open");
+  const snapshot =
+    pullRequest === undefined
+      ? null
+      : (thread?.pullRequests?.find(
+          (link) => link.number === pullRequest.number && link.url === pullRequest.url,
+        )?.snapshot ?? null);
+  const delivered = [
+    ...(verified === undefined
+      ? []
+      : [resolve(msg("Verified commit {sha}", { sha: short(verified.headSha) }))]),
+    ...(pullRequest === undefined
+      ? []
+      : [
+          outcome === "open"
+            ? resolve(msg("Pull request #{number} open", { number: pullRequest.number }))
+            : outcome === "merged"
+              ? resolve(msg("Pull request #{number} merged", { number: pullRequest.number }))
+              : outcome === "closed"
+                ? resolve(msg("Pull request #{number} closed", { number: pullRequest.number }))
+                : resolve(msg("Pull request #{number}", { number: pullRequest.number })),
+        ]),
+    ...(snapshot?.changedFiles === undefined ||
+    snapshot.additions === undefined ||
+    snapshot.deletions === undefined
+      ? []
+      : [
+          resolve(
+            msg(
+              "{files, plural, one {{files} file} other {{files} files}}, +{additions} −{deletions}",
+              {
+                files: snapshot.changedFiles,
+                additions: snapshot.additions,
+                deletions: snapshot.deletions,
+              },
+            ),
+          ),
+        ]),
+  ];
+  const runs = Math.max(delivery.allowance?.attempts.verify ?? 0, receipts.length);
+  const passed = receipts.filter(passedReceipt).length;
+  const failed = receipts.length - passed;
+  const last = reviews.at(-1);
+  // A commit reviewed again without changing stands on each reviewer's newest pass only.
+  const final = [
+    ...new Map(
+      reviews
+        .filter((entry) => entry.headSha === last?.headSha)
+        .map((entry) => [entry.reviewer?.id, entry] as const),
+    ).values(),
+  ];
+  const checked = [
+    ...(runs === 0
+      ? []
+      : [
+          runs > receipts.length
+            ? resolve(
+                msg(
+                  "{runs, plural, one {{runs} verify run} other {{runs} verify runs}}: {passed} passed, {failed} failed, {unrecorded} with no result",
+                  { runs, passed, failed, unrecorded: runs - receipts.length },
+                ),
+              )
+            : resolve(
+                msg(
+                  "{runs, plural, one {{runs} verify run} other {{runs} verify runs}}: {passed} passed, {failed} failed",
+                  { runs, passed, failed },
+                ),
+              ),
+        ]),
+    ...(last === undefined
+      ? []
+      : [
+          final.length > 1
+            ? resolve(
+                msg(
+                  "{reviews, plural, one {{reviews} review} other {{reviews} reviews}}; the last {count}, on one commit: {findings}",
+                  {
+                    reviews: reviews.length,
+                    count: final.length,
+                    findings: findingsText(
+                      {
+                        blocking: final.some((entry) => entry.blocking),
+                        findings: {
+                          high: final.reduce((sum, entry) => sum + entry.findings.high, 0),
+                          medium: final.reduce((sum, entry) => sum + entry.findings.medium, 0),
+                          low: final.reduce((sum, entry) => sum + entry.findings.low, 0),
+                        },
+                      },
+                      resolve,
+                    ),
+                  },
+                ),
+              )
+            : resolve(
+                msg(
+                  "{reviews, plural, one {{reviews} review} other {{reviews} reviews}}; last one: {findings}",
+                  { reviews: reviews.length, findings: findingsText(last, resolve) },
+                ),
+              ),
+        ]),
+  ];
+  return [delivered, checked].filter((parts) => parts.length > 0).map((parts) => parts.join(" · "));
+};
+
+/** The thread the item's current delivery linked its pull request to, whose shell carries its size. */
+export const factoryPullRequestThreadId = (
+  deliveries: ReadonlyArray<FactoryDelivery> | null,
+  itemRef: WorkItemRef,
+): ThreadId | null =>
+  deliveries === null
+    ? null
+    : (currentDelivery(deliveries, itemRef)?.pullRequest?.threadId ?? null);
+
 /**
  * A Work item's current delivery for its Factory section on every client; null without Factory,
  * before deliveries load, or with no delivery. Controls need the controls model, the session's
@@ -459,6 +597,8 @@ export function factoryDeliveryView(
     /** The project's deliveries; null until they load. */
     readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
     readonly permitted: FactoryControlPermissions;
+    /** The shell of the thread the current delivery's pull request is linked to, when held. */
+    readonly pullRequestThread?: FactoryPullRequestThread | null;
     /** The item as this surface read it, fresher than the listing's; the listing's otherwise. */
     readonly item?: {
       readonly status: WorkItemSummary["status"];
@@ -487,6 +627,10 @@ export function factoryDeliveryView(
       readyForReview: nextAction.readyForReview,
     }),
     nextAction,
+    changes:
+      ended || nextAction.readyForReview
+        ? factoryDeliveryChanges(current, input.pullRequestThread, resolve)
+        : [],
     pendingActions: factoryPendingActions(current.pendingActions, resolve),
     facts: factoryItemFacts(
       {

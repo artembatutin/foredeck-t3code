@@ -15,6 +15,7 @@ import {
   factoryDeliveryView,
   factoryDetailsFold,
   factoryExecutionView,
+  type FactoryPullRequestThread,
 } from "./section.ts";
 
 const environmentId = EnvironmentId.make("env-1");
@@ -521,61 +522,39 @@ describe("the next action", () => {
   });
 
   it("reads ready only with nothing else under way", () => {
-    const moving = nextOf({ status: "pr_open", pullRequest: opened, proceeding: true });
+    const following = view({
+      deliveries: [
+        delivery("d1", {
+          status: "pr_open",
+          pullRequest: opened,
+          proceeding: true,
+          receipts: [receipt("2026-10-21T09:22:00.000Z", 0, 1)],
+        }),
+      ],
+    });
+    const moving = following?.nextAction;
     expect(moving?.readyForReview).toBe(false);
     expect(moving?.reviewThread).toBeNull();
-    expect(moving?.evidence).toBeNull();
+    expect(following?.changes).toEqual([]);
     // Following up, the link stays on hand, without asking the owner to judge a moving branch.
     expect(moving?.pullRequestUrl).toBe(url);
   });
 
-  it("offers the pull request, its changes and what it was judged on while ready", () => {
-    const next = nextOf({
-      status: "pr_open",
-      pullRequest: opened,
-      proceeding: false,
-      receipts: [
-        { ...receipt("2026-10-21T09:12:00.000Z", 1, 1), headSha: "f".repeat(40) },
-        receipt("2026-10-21T09:22:00.000Z", 0, 2),
-      ],
-      reviews: [
-        review({ verdict: "pass", blocking: false, findings: { high: 0, medium: 0, low: 1 } }),
-      ],
-    });
-    expect(next).toMatchObject({
+  it("offers the pull request and its changes while ready", () => {
+    expect(nextOf({ status: "pr_open", pullRequest: opened, proceeding: false })).toMatchObject({
       pullRequestUrl: url,
       reviewThread: { environmentId, threadId: author },
-      evidence: {
-        verifiedCommit: "0123456",
-        verify: "Passed on 0123456 in 1m 5s",
-        review: "Pass on 0123456: 0 high, 0 medium, 1 low",
-      },
-    });
-  });
-
-  it("says a verified commit is not recorded rather than name a failed one", () => {
-    expect(
-      nextOf({
-        status: "pr_open",
-        pullRequest: opened,
-        proceeding: false,
-        receipts: [receipt("2026-10-21T09:12:00.000Z", 1, 1)],
-      })?.evidence,
-    ).toEqual({
-      verifiedCommit: "Not recorded",
-      verify: "Failed with exit code 1 on 0123456 in 1m 5s",
-      review: "Not recorded",
     });
   });
 
   it("reads a delivery from an older server, with no evidence or pull request, honestly", () => {
-    const next = nextOf({ status: "pr_open" });
-    expect(next).toMatchObject({
+    const shown = view({ deliveries: [delivery("d1", { status: "pr_open" })] });
+    expect(shown?.nextAction).toMatchObject({
       title: "Ready for your review",
       pullRequestUrl: null,
       reviewThread: null,
-      evidence: { verifiedCommit: "Not recorded", verify: "Not recorded", review: "Not recorded" },
     });
+    expect(shown?.changes).toEqual([]);
   });
 
   it("links only a pull request a browser should open, whatever else is recorded", () => {
@@ -610,6 +589,200 @@ describe("the next action", () => {
       nextOf({ status: "cancelled", pullRequest: { ...opened, outcome: "closed" } })?.detail,
     ).toContain("closed without merging");
     expect(nextOf({ status: "cancelled" })?.detail).not.toContain("closed without merging");
+  });
+});
+
+describe("what a delivery changed", () => {
+  const OTHER = "f".repeat(40);
+  const opened = { number: 7, url: "https://github.com/acme/alpha/pull/7", threadId: author };
+  const sized = (
+    sizes: { changedFiles?: number; additions?: number; deletions?: number },
+    number = 7,
+    url = opened.url,
+  ) => ({
+    pullRequests: [
+      {
+        number,
+        url,
+        snapshot: {
+          state: "merged" as const,
+          title: "Ship it",
+          headBranch: "fd-7k3qa2-ship",
+          baseBranch: "main",
+          isDraft: false,
+          updatedAt: null,
+          syncedAt: "2026-10-21T10:00:00.000Z",
+          ...sizes,
+        },
+      },
+    ],
+  });
+  const FULL = sized({ changedFiles: 12, additions: 340, deletions: 25 });
+  const allowance = (verify: number, reviewAttempts: number) => ({
+    counted: "whole_delivery" as const,
+    verificationFixes: null,
+    reviewFollowUps: null,
+    fixCommitTurns: { used: 0, limit: 2, remaining: 2 },
+    attempts: { verify, review: reviewAttempts },
+  });
+  const reviewed = (
+    headSha: string,
+    blocking: boolean,
+    findings: FactoryReviewSummary["findings"],
+    reviewerId?: string,
+  ) =>
+    review({
+      headSha,
+      verdict: blocking ? "changes-required" : "pass",
+      blocking,
+      findings,
+      ...(reviewerId === undefined ? {} : { reviewer: { id: reviewerId, name: reviewerId } }),
+    });
+
+  it.each<[string, Partial<FactoryDelivery>, FactoryPullRequestThread | null, string[]]>([
+    [
+      "ended done, with a merged pull request and its size",
+      {
+        status: "done",
+        pullRequest: { ...opened, outcome: "merged" },
+        allowance: allowance(2, 2),
+        receipts: [
+          { ...receipt("2026-10-21T09:12:00.000Z", 1, 1), headSha: OTHER },
+          receipt("2026-10-21T09:22:00.000Z", 0, 2),
+        ],
+        reviews: [
+          reviewed(OTHER, true, { high: 1, medium: 2, low: 0 }),
+          reviewed(HEAD, false, { high: 0, medium: 1, low: 2 }),
+        ],
+      },
+      FULL,
+      [
+        "Verified commit 0123456 · Pull request #7 merged · 12 files, +340 −25",
+        "2 verify runs: 1 passed, 1 failed · 2 reviews; last one: no blocking findings, 1 medium, 2 low",
+      ],
+    ],
+    [
+      "ended cancelled, its pull request closed",
+      {
+        status: "cancelled",
+        pullRequest: { ...opened, outcome: "closed" },
+        receipts: [receipt("2026-10-21T09:22:00.000Z", 0, 1)],
+        reviews: [reviewed(HEAD, true, { high: 1, medium: 0, low: 0 })],
+      },
+      null,
+      [
+        "Verified commit 0123456 · Pull request #7 closed",
+        "1 verify run: 1 passed, 0 failed · 1 review; last one: blocking, with 1 high",
+      ],
+    ],
+    [
+      "ready for review, with verify runs no receipt records",
+      {
+        status: "pr_open",
+        proceeding: false,
+        pullRequest: opened,
+        allowance: allowance(3, 1),
+        receipts: [receipt("2026-10-21T09:22:00.000Z", 0, 1)],
+        reviews: [reviewed(HEAD, false, { high: 0, medium: 0, low: 0 })],
+      },
+      FULL,
+      [
+        "Verified commit 0123456 · Pull request #7 open · 12 files, +340 −25",
+        "3 verify runs: 1 passed, 0 failed, 2 with no result · 1 review; last one: no findings",
+      ],
+    ],
+    [
+      "running, which says nothing yet",
+      { status: "running", receipts: [receipt("2026-10-21T09:22:00.000Z", 0, 1)] },
+      FULL,
+      [],
+    ],
+    ["ended before anything ran", { status: "cancelled" }, null, []],
+    [
+      "ended with several reviewers in its last round",
+      {
+        status: "done",
+        pullRequest: { ...opened, outcome: "merged" },
+        reviews: [
+          reviewed(OTHER, true, { high: 1, medium: 0, low: 0 }, "security"),
+          reviewed(HEAD, false, { high: 0, medium: 1, low: 0 }, "security"),
+          reviewed(HEAD, false, { high: 0, medium: 0, low: 2 }, "style"),
+        ],
+      },
+      null,
+      [
+        "Pull request #7 merged",
+        "3 reviews; the last 2, on one commit: no blocking findings, 1 medium, 2 low",
+      ],
+    ],
+    [
+      "reviewed again on an unchanged commit",
+      {
+        status: "done",
+        pullRequest: { ...opened, outcome: "merged" },
+        reviews: [
+          reviewed(HEAD, true, { high: 1, medium: 0, low: 0 }),
+          reviewed(HEAD, false, { high: 0, medium: 0, low: 1 }),
+        ],
+      },
+      null,
+      ["Pull request #7 merged", "2 reviews; last one: no blocking findings, 1 low"],
+    ],
+    [
+      "with one of several reviewers reviewing an unchanged commit again",
+      {
+        status: "done",
+        pullRequest: { ...opened, outcome: "merged" },
+        reviews: [
+          reviewed(HEAD, true, { high: 1, medium: 0, low: 0 }, "security"),
+          reviewed(HEAD, false, { high: 0, medium: 0, low: 2 }, "style"),
+          reviewed(HEAD, false, { high: 0, medium: 1, low: 0 }, "security"),
+        ],
+      },
+      null,
+      [
+        "Pull request #7 merged",
+        "3 reviews; the last 2, on one commit: no blocking findings, 1 medium, 2 low",
+      ],
+    ],
+    [
+      "with a snapshot of the same number in another repository",
+      { status: "done", pullRequest: { ...opened, outcome: "merged" } },
+      sized(
+        { changedFiles: 12, additions: 340, deletions: 25 },
+        7,
+        "https://github.com/acme/beta/pull/7",
+      ),
+      ["Pull request #7 merged"],
+    ],
+    [
+      "without the shell's snapshot",
+      { status: "done", pullRequest: { ...opened, outcome: "merged" } },
+      { pullRequests: [{ number: 7, url: opened.url, snapshot: null }] },
+      ["Pull request #7 merged"],
+    ],
+    [
+      "with a snapshot of another pull request",
+      { status: "done", pullRequest: { ...opened, outcome: "merged" } },
+      sized({ changedFiles: 12, additions: 340, deletions: 25 }, 8),
+      ["Pull request #7 merged"],
+    ],
+    [
+      "with a stale snapshot missing its sizes",
+      { status: "done", pullRequest: { ...opened, outcome: "merged" } },
+      sized({ changedFiles: 1 }),
+      ["Pull request #7 merged"],
+    ],
+    [
+      "ended cancelled, no longer following an open pull request",
+      { status: "cancelled", pullRequest: opened },
+      null,
+      ["Pull request #7"],
+    ],
+  ])("reads a delivery %s", (_name, overrides, pullRequestThread, lines) => {
+    expect(view({ deliveries: [delivery("d1", overrides)], pullRequestThread })?.changes).toEqual(
+      lines,
+    );
   });
 });
 

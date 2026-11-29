@@ -9,6 +9,7 @@ import {
   type FactoryItemSectionView,
   factoryPendingActionDestination,
   factoryPendingActionTarget,
+  type FactoryPullRequestThread,
   type FactoryStartedDelivery,
 } from "@t3tools/client-runtime/fd/factory";
 import {
@@ -32,6 +33,8 @@ export interface MobileFactoryDestination {
   /** The project's deliveries; null until they load. */
   readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
   readonly permitted: FactoryControlPermissions;
+  /** The shell of the thread the current delivery's pull request is linked to, when held. */
+  readonly pullRequestThread?: FactoryPullRequestThread | null;
   /** The item as the Work item screen read it, for what its source says now. */
   readonly item?: Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">;
 }
