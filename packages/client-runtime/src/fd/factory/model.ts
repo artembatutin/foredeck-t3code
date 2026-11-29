@@ -339,7 +339,7 @@ export const factoryNextAction = (
       if (outcome === "merged") {
         return nothingFromYou(
           resolve(msg("Merged, finishing up")),
-          resolve(msg("Factory is marking the item done and removing its worktree.")),
+          resolve(msg("Factory is finishing the delivery and removing its worktree.")),
         );
       }
       if (proceeding === true) return followingUp(resolve);
@@ -357,7 +357,7 @@ export const factoryNextAction = (
       return nothingFromYou(
         resolve(msg("Done", { $context: "delivery status" })),
         outcome === "merged"
-          ? resolve(msg("Its pull request merged and the item is closed out."))
+          ? resolve(msg("Its pull request merged."))
           : resolve(msg("This delivery has finished.")),
       );
     case "cancelled":
