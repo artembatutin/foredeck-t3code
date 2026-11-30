@@ -354,6 +354,11 @@ export const McpToolUseCase = Schema.Struct({
   }),
   /** Empty to resume a top-level thread without side-chat context after its last tool result. */
   prompt: Schema.String,
+  /**
+   * Repository-relative file whose current contents replace an empty `prompt`, for a first
+   * message T3 renders in code the eval cannot import. A test beside that code keeps it current.
+   */
+  promptFile: Schema.optional(Schema.String),
   /** Records for the context chips `prompt` links, projected as T3 sends them. */
   promptContext: Schema.optional(Schema.Struct({ records: Schema.Array(ComposerContextRecord) })),
   expect: McpToolUseExpect,
@@ -2933,8 +2938,18 @@ const main = Effect.gen(function* () {
           return { ...turn, toolCalls };
         }),
       );
+      if (testCase.promptFile !== undefined && testCase.prompt !== "") {
+        return yield* Effect.die(new Error(`${testCase.id}: set prompt or promptFile, not both.`));
+      }
+      const prompt =
+        testCase.promptFile === undefined
+          ? testCase.prompt
+          : yield* fs.readFileString(
+              path.resolve(import.meta.dirname, "../..", testCase.promptFile),
+            );
       return {
         ...testCase,
+        prompt,
         setup: {
           ...testCase.setup,
           priorTurns,

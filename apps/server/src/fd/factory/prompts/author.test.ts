@@ -39,4 +39,44 @@ describe("renderAuthorPrompt", () => {
     );
     expect(prompt).toContain("says which tests you saw fail without their change");
   });
+
+  // evals/mcp-tool-use reads these files as the first message of its Factory author cases; the
+  // fd boundary keeps the eval from importing this module. `vp test -u` rewrites them.
+  it.each([
+    {
+      file: "author-long-check.txt",
+      item: {
+        key: "export",
+        title: "Rows export as CSV",
+        body: "Add a CSV export of the visible rows to `apps/server/src/export.ts`, with a test in `apps/server/src/export.integration.test.ts`. That integration suite starts a database and takes about 8 minutes: `vp test run apps/server/src/export.integration.test.ts`.",
+      },
+      branch: "feature/export-csv",
+    },
+    {
+      file: "author-dev-server.txt",
+      item: {
+        key: "search",
+        title: "Empty search returns an empty list",
+        body: "`GET /api/search` with an empty `q` returns 500; it should return an empty list. The end-to-end check needs the dev server: start `vp run dev`, keep it running, and run `vp test run e2e/search.e2e.test.ts` (about 40 seconds) against it.",
+      },
+      branch: "feature/empty-search",
+    },
+  ])(
+    "renders the eval author prompt $file from the current text",
+    async ({ file, item, branch }) => {
+      const prompt = renderAuthorPrompt({
+        item: {
+          ref: {
+            sourceId: WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20"),
+            itemId: WorkItemId.make(item.key),
+          },
+          ...item,
+          bodyTruncated: false,
+          url: null,
+        },
+        branch,
+      });
+      await expect(prompt).toMatchFileSnapshot(`./evalPrompts/${file}`);
+    },
+  );
 });

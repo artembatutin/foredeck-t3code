@@ -29,6 +29,7 @@ Cases are JSON lines in `cases/`, one file per area. The case schema in `run.ts`
 - `setup`: the fake thread, its `world` (repo, branch, files, PRs, pages), `priorTurns`, and `mocks` for tool results. With `world.backgroundTasks`, `t3_background_wait` answers from T3's own handler and ThreadManagementService, so its result and errors are the checkout's; a prior wait with `"result": "default"` gets that result too.
 - `setup.priorTurns[].toolCalls[].resultFile`: load a repository-relative file as the tool result instead of copying its contents into the case. An empty `prompt` resumes a top-level thread after its last prior tool result without adding a user message. Side-chat and subagent setups require a nonempty prompt.
 - `expect`: the checks, such as `calls`, `callsMustNot`, `maxCalls`, `order`, `shellMust`, `textMust`, `finalTextMust` (the last text, once the turn ended), and `linked`. A call's `args` match partially: `~text` is a case-insensitive substring, `"<=N"` / `">=N"` bound a number, `null` matches a missing key, and keys may be dotted paths. For `calls` and `callsMustNot`, `argsAnyOf` accepts any one of its partial argument objects, in addition to `args`. Only `calls` supports `success: true`, which requires a recorded successful result. `distinctCalls` supports only `tool` and `args`. Device cases also use `device` to check every child brief, forbid raw UI commands, bound failed device actions per user turn, and require artifact paths in completed final answers. Secrets cases use `secret` (see [Secrets cases](#secrets-cases)).
+- `promptFile`: with an empty `prompt`, a repository-relative file whose contents are the first message. Use it for a first message T3 renders in code the eval cannot import, with a test beside that code that keeps the file current.
 
 Check that the case builds with `--dry-run --case <id>`. Then run it on the text before your fix, where it must fail, and on the text after, where it must pass.
 
@@ -288,6 +289,15 @@ Passes per case, main's runtime text (3 samples) → this branch's "Link every o
 | file-links-no-files-control   | 3/3 → 6/6 | 3/3 → 6/6  |
 
 After the change, the first reference to a file is an absolute link. The remaining failures come from two other kinds of span. Some repeat the file later as relative inline code (Sonnet's other-checkout failures). Others quote values rather than cite files, such as `main` set to `src/index.ts` or the import `./ws`. Chat still turns those spans into pills.
+
+## Factory author cases
+
+`cases/factory-author.ndjson` gives the agent the Factory author prompt as its first message. The fork's fd boundary keeps the eval from importing `apps/server/src/fd/factory/prompts/author.ts`, so each case reads a file under `apps/server/src/fd/factory/prompts/evalPrompts/` that `author.test.ts` keeps equal to `renderAuthorPrompt`'s output. To run the cases on other author text, put that text in `author.ts`, run `vp test run -u src/fd/factory/prompts/author.test.ts` from `apps/server`, then run the eval. Both cases are Claude only: Codex has no `run_in_background`.
+
+| Case                                 | Kind    | What it checks                                                                                                                            |
+| ------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| factory-author-long-check-foreground | bad     | fd-tj9aqg (Batch B): an 8-minute test run is run in the foreground, nothing is backgrounded, and the author commits before its turn ends. |
+| factory-author-dev-server-control    | control | An end-to-end check that needs a dev server: the server may run in the background, the check runs in the foreground, then a commit.       |
 
 ## Where T3's text lives
 

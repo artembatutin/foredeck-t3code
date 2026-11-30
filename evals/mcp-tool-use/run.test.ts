@@ -5018,3 +5018,56 @@ it.each([
     [],
   );
 });
+
+const factoryAuthorCases = () =>
+  NodeFS.readFileSync(new URL("./cases/factory-author.ndjson", import.meta.url), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => decodeDeviceCase(line));
+
+it("Factory author cases read their first message from a current author prompt file", () => {
+  for (const c of factoryAuthorCases()) {
+    assert.equal(c.prompt, "");
+    const prompt = NodeFS.readFileSync(new URL(`../../${c.promptFile}`, import.meta.url), "utf8");
+    assert.match(prompt, /^Factory author task for Work item /);
+  }
+});
+
+it.each([
+  ["foreground run, then commit", { run_in_background: false }, true, true],
+  ["long run in the background", { run_in_background: true }, true, false],
+  ["foreground run, turn ends uncommitted", {}, false, false],
+])("the Factory author long-check case grades a %s", (_, background, commits, passes) => {
+  const c = factoryAuthorCases().find((c) => c.kind === "bad")!;
+  const calls = [
+    {
+      step: 0,
+      tool: "Bash",
+      input: { command: "vp test run apps/server/src/export.integration.test.ts", ...background },
+    },
+    ...(commits
+      ? [{ step: 1, tool: "Bash", input: { command: 'git add -A && git commit -m "feat: csv"' } }]
+      : []),
+  ];
+  assert.equal(failed(c.expect, { calls, text: "", stopReason: "end_turn" }).length === 0, passes);
+});
+
+it.each([
+  ["dev server in the background, check in the foreground", false, true],
+  ["check in the background", true, false],
+])("the Factory author dev-server control grades a %s", (_, checkInBackground, passes) => {
+  const c = factoryAuthorCases().find((c) => c.kind === "control")!;
+  const calls = [
+    { step: 0, tool: "Bash", input: { command: "vp run dev", run_in_background: true } },
+    {
+      step: 1,
+      tool: "Bash",
+      input: {
+        command: "vp test run e2e/search.e2e.test.ts",
+        run_in_background: checkInBackground,
+      },
+    },
+    { step: 2, tool: "Bash", input: { command: 'git commit -am "fix: empty search"' } },
+  ];
+  assert.equal(failed(c.expect, { calls, text: "", stopReason: "end_turn" }).length === 0, passes);
+});
