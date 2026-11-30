@@ -97,14 +97,24 @@ async function prepareStreamScripts() {
         generatePreviewStreamScript,
       ],
     ]) {
-      fs.watch(path.join(workspaceRoot, directory), { persistent: false }, (_event, filename) => {
-        if (filename && !files.includes(String(filename))) return;
-        rebuild = rebuild
-          .then(generate)
-          .then(() => undefined)
-          .catch((error) => {
-            console.error("Could not rebuild a WebView stream script:", error);
-          });
+      const watcher = fs.watch(
+        path.join(workspaceRoot, directory),
+        { persistent: false },
+        (_event, filename) => {
+          if (filename && !files.includes(String(filename))) return;
+          rebuild = rebuild
+            .then(generate)
+            .then(() => undefined)
+            .catch((error) => {
+              console.error("Could not rebuild a WebView stream script:", error);
+            });
+        },
+      );
+      // Tools that only read this config (knip in the pre-commit hook) must not crash when a
+      // sandbox refuses the watch; the script just stops rebuilding on change.
+      watcher.on("error", (error) => {
+        console.warn("Stopped watching for WebView stream script changes:", error.message);
+        watcher.close();
       });
     }
   }
