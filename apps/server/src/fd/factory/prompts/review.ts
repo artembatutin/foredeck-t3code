@@ -50,7 +50,7 @@ const RULES = [
 
 /** The criteria an item's review covers, numbered as its description gives them. */
 const ITEM_CRITERIA =
-  "one entry per acceptance criterion of the item, numbered from 1 in the order its description gives them (when it lists none, the behavior it asks for is criterion 1)";
+  "one entry per acceptance criterion of the item, numbered from 1 in the order its description gives them. When it lists none, infer them yourself: the few observable behaviors it asks for, at most five, each one a test can check";
 
 /** The review's fields, its `acceptance` covering `criteria`. */
 const shape = (criteria: string) =>
@@ -58,7 +58,7 @@ const shape = (criteria: string) =>
     "The review's fields:",
     '- `verdict`: "pass" only when nothing should block this commit, otherwise "changes-required".',
     '- `findings`: each with a short stable `id` (letters, digits, `.`, `_`, `-`), a `severity` of "high", "medium" or "low", `required` (whether the commit must change for it), the repository-relative `file`, the `line` or null, and the causal `detail`.',
-    `- \`acceptance\`: ${criteria}. Each has a \`status\` of "verified", "failed" or "untested", the \`evidence\` you checked, and \`paths\`: repository-relative files in this worktree that prove it, such as its tests. Mark a criterion verified only with such evidence.`,
+    `- \`acceptance\`: ${criteria}. Each has the \`requirement\`, the criterion in one sentence, a \`status\` of "verified", "failed" or "untested", the \`evidence\` you checked, and \`paths\`: repository-relative files in this worktree that prove it, such as its tests. Mark a criterion verified only with such evidence. The owner reads each \`requirement\` in the pull request to see how the item was understood.`,
     "- `missing_evidence`: what you needed to judge the work and could not find; empty when nothing is missing. Every entry blocks the commit. The requirement text above is complete, so a task file absent from this worktree is not missing evidence. The server's verify result above is established, so not running the command again yourself is not missing evidence either.",
   ].join("\n");
 
@@ -78,6 +78,7 @@ const EXAMPLE = `\`\`\`json
   "acceptance": [
     {
       "criterion": 1,
+      "requirement": "The criterion in one sentence.",
       "status": "verified",
       "evidence": "What shows the criterion is met.",
       "paths": ["src/module.test.ts"]

@@ -208,6 +208,8 @@ const FactoryReviewFinding = Schema.Struct({
 
 const FactoryAcceptanceCheck = Schema.Struct({
   criterion: PositiveInt,
+  /** The criterion in the reviewer's words: the item's, or inferred when it lists none. */
+  requirement: Schema.optionalKey(FactoryText(1000)),
   status: FactoryAcceptanceStatus,
   evidence: FactoryText(4000),
   paths: FactoryRepoPaths,
@@ -506,6 +508,12 @@ export const FactoryReviewSummary = Schema.Struct({
   number: Schema.optionalKey(FactoryEvidenceNumber),
   /** Absent from older servers, and for reviews accepted before servers kept details. */
   details: Schema.optionalKey(FactoryReviewDetails),
+  /** The criteria the review judged, as the reviewer stated them; absent when it stated none. */
+  criteria: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({ criterion: PositiveInt, requirement: FactoryReviewDetailText }),
+    ).check(reviewDetailsMax),
+  ),
 });
 export type FactoryReviewSummary = typeof FactoryReviewSummary.Type;
 

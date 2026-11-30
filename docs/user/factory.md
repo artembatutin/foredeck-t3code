@@ -136,6 +136,10 @@ author, is asked for it there (see [Before you start](#before-you-start)); the c
 and **Deliver again** open that **Start** dialog for it. The project's repository needs at least
 one commit and a Git remote for the pull request; without one, nothing starts.
 
+An item does not need acceptance criteria: a title or one line is enough. When it lists none, the
+author and the reviewer each infer the few behaviors it asks for. The pull request description
+lists the criteria the review judged, so check there that the item was understood as you meant.
+
 Agents start deliveries with the `factory_deliver` tool, as a single item or a parent, or start
 the project's next Ready item (see [Deliver on a schedule](#deliver-on-a-schedule)). The tool
 refuses a project with no verify command or no author model and says which; you set them. Agents follow

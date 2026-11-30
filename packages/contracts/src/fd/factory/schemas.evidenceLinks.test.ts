@@ -84,6 +84,8 @@ const REVIEW_KEYS: Record<keyof FactoryReviewSummary, true> = {
   number: true,
   // Its nested keys are held in schemas.findings.test.ts.
   details: true,
+  // The reviewer's wording of each criterion, bounded like `details`.
+  criteria: true,
 };
 const ATTEMPT_KEYS: Record<keyof FactoryStageRunSummary, true> = {
   stage: true,

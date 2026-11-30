@@ -122,10 +122,20 @@ export const renderPullRequestTitle = (
 
 const evidenceLines = ({ receipt, review }: FactoryPullRequestEvidence, indent: string) => {
   const { high, medium, low } = review.summary.findings;
+  const criteria = review.summary.criteria ?? [];
   return [
     `${indent}- Verified commit: \`${receipt.headSha}\``,
     `${indent}- Verify command: \`${cut(commandLine(receipt), COMMAND_MAX_CHARS)}\`, ${describeResult(receipt)}`,
     `${indent}- Review: ${review.summary.verdict} in round ${review.round}, with ${high} high, ${medium} medium and ${low} low severity findings`,
+    // The reviewer's own statement of each criterion, so an item that listed none shows what it read.
+    ...(criteria.length === 0
+      ? []
+      : [
+          `${indent}- Acceptance criteria, as reviewed:`,
+          ...criteria.map(
+            ({ criterion, requirement }) => `${indent}  ${criterion}. ${oneLine(requirement)}`,
+          ),
+        ]),
   ];
 };
 

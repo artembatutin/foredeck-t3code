@@ -101,7 +101,7 @@ describe("renderIntegratePrompt", () => {
   it("keeps a task review's prompt to its own item's criteria", () => {
     const review = renderReviewPrompt({ item, branch: "work/fd-parent", baseline: base, receipt });
     expect(review).toContain(
-      "- `acceptance`: one entry per acceptance criterion of the item, numbered from 1 in the order its description gives them (when it lists none, the behavior it asks for is criterion 1). Each has",
+      "- `acceptance`: one entry per acceptance criterion of the item, numbered from 1 in the order its description gives them. When it lists none, infer them yourself",
     );
     expect(review).not.toContain("Criterion 1:");
   });

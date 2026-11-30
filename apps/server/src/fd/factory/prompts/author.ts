@@ -80,6 +80,7 @@ export const renderAuthorPrompt = (input: {
   ];
   sections.push(input.rulesOverride ?? `Rules:\n${rules.map((rule) => `- ${rule}`).join("\n")}`);
   sections.push(
+    "When the description lists no acceptance criteria, first infer them: the few observable behaviors it asks for, each one a test can check. Build to those, without widening the task.",
     "Finish with a summary that maps each acceptance criterion to the committed test paths that check it, and label anything unverified.",
   );
   return sections.join("\n\n");

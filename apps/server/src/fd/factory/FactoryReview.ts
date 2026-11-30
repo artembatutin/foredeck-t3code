@@ -31,7 +31,7 @@ import type {
   FactoryReviewSource,
 } from "./pipeline/state.ts";
 import { integrateCriteria } from "./prompts/integrate.ts";
-import { reviewDetails } from "./review/details.ts";
+import { reviewCriteria, reviewDetails } from "./review/details.ts";
 import { type FactoryEvidencePathError, validateReviewInWorktree } from "./review/evidencePaths.ts";
 import { parseFencedReview } from "./review/fencedJson.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
@@ -249,12 +249,14 @@ const make = Effect.gen(function* () {
       } satisfies FactoryReviewJudgment;
     }
     const blocking = validation.status === "blocking";
+    const stated = reviewCriteria(review);
     const summary: FactoryReviewSummary = {
       headSha: basis.receipt.headSha,
       verdict: review.verdict,
       blocking,
       findings: validation.findings,
       reviewedAt: DateTime.formatIso(yield* DateTime.now),
+      ...(stated.length === 0 ? {} : { criteria: stated }),
     };
     const evidencePath = yield* writeEvidence({
       version: REVIEW_EVIDENCE_VERSION,

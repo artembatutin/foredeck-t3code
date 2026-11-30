@@ -452,6 +452,7 @@ const passingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "Export downloads the visible rows as CSV.",
       status: "verified",
       evidence: "The export test covers CSV output.",
       paths: ["src/export.test.ts"],
@@ -685,6 +686,9 @@ describe("FactoryService.submitReview accepted reviews", () => {
                 blocking: false,
                 findings: { high: 0, medium: 0, low: 1 },
                 reviewedAt: "1970-01-01T00:00:00.000Z",
+                criteria: [
+                  { criterion: 1, requirement: "Export downloads the visible rows as CSV." },
+                ],
               },
               evidencePath,
               // FactoryReview.findings.test.ts covers the projection's bounds.

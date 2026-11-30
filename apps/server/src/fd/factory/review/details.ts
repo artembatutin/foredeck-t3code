@@ -27,6 +27,14 @@ const capped = <A>(entries: ReadonlyArray<A>) => ({
   omitted: Math.max(0, entries.length - FACTORY_REVIEW_DETAILS_MAX),
 });
 
+/** The criteria a review stated, bounded like its details, in the order it judged them. */
+export const reviewCriteria = (review: FactoryReview) =>
+  capped(
+    review.acceptance.flatMap(({ criterion, requirement }) =>
+      requirement === undefined ? [] : [{ criterion, requirement: truncated(requirement) }],
+    ),
+  ).kept;
+
 /**
  * What clients see of an accepted review, computed once since snapshots never read evidence:
  * findings, unverified criteria and missing evidence, each capped and truncated, the rest counted.
