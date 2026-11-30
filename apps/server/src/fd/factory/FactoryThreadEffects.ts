@@ -92,7 +92,7 @@ import {
 import { childItemFingerprint } from "./plan/childItem.ts";
 import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
-import { renderFixReviewPrompt } from "./prompts/fixReview.ts";
+import { otherBlockingReasons, renderFixReviewPrompt } from "./prompts/fixReview.ts";
 import { renderFixVerifyPrompt } from "./prompts/fixVerify.ts";
 import { integrateThreadTitle, renderIntegratePrompt } from "./prompts/integrate.ts";
 import { FactoryPromptOverrideError, MAX_PROMPT_OVERRIDE_BYTES } from "./prompts/overrides.ts";
@@ -1998,10 +1998,7 @@ const make = Effect.gen(function* () {
     return renderFixReviewPrompt({
       headSha: accepted.summary.headSha,
       findings: findingsToFix(evidence.review, blockingSeverities),
-      // The findings are listed in full above.
-      otherReasons: evidence.blockingReasons
-        .filter(({ rule }) => rule !== "changes_required" && rule !== "blocking_finding")
-        .map(({ description }) => description),
+      otherReasons: otherBlockingReasons(evidence),
       branch: state.branch,
       round: effect.round,
       rulesOverride,
