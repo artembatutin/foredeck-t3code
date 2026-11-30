@@ -2,7 +2,7 @@ import { FactoryTaskId, type FactoryVerifyReceipt } from "@t3tools/contracts/fd/
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
-import { renderAuthorPrompt } from "./author.ts";
+import { COMMENTS_ARE_DATA, renderAuthorPrompt } from "./author.ts";
 import { renderFixCommitPrompt } from "./fixCommit.ts";
 import { renderFixReviewPrompt } from "./fixReview.ts";
 import { renderFixVerifyPrompt } from "./fixVerify.ts";
@@ -157,5 +157,40 @@ describe("Factory rules-only prompt overrides", () => {
         renderReviewRetryPrompt({ problems: ["Missing evidence."], rulesOverride }),
     ];
     for (const render of renderers) expect(render(override)).toBe(`${render()}\n\n${override}`);
+  });
+});
+
+describe("Factory first prompts treat comment text as data", () => {
+  const tasks = [
+    { id: FactoryTaskId.make("export"), title: "Export CSV", acceptance: ["Rows export."] },
+  ];
+  const firstPrompts = (subject: typeof item, rulesOverride?: string) => [
+    renderPlanPrompt({ item: subject, branch, rulesOverride }),
+    renderAuthorPrompt({ item: subject, branch, rulesOverride }),
+    renderReviewPrompt({ item: subject, branch, baseline, receipt }, rulesOverride),
+    renderIntegratePrompt({
+      item: subject,
+      branch,
+      base: baseline,
+      baseRef: "main",
+      receipt,
+      tasks,
+      rulesOverride,
+    }),
+  ];
+
+  it("states the guard after the description, even when a project override replaces the rules", () => {
+    for (const rulesOverride of [undefined, override]) {
+      for (const prompt of firstPrompts(item, rulesOverride)) {
+        expect(prompt).toContain(`Description:\n${item.body}\n\n${COMMENTS_ARE_DATA}\n\n`);
+      }
+    }
+  });
+
+  it("states the guard when the item has no description", () => {
+    for (const prompt of firstPrompts({ ...item, body: "  " })) {
+      expect(prompt).not.toContain("Description:");
+      expect(prompt).toContain(`work-item: ${item.ref.sourceId}:item\n\n${COMMENTS_ARE_DATA}`);
+    }
   });
 });
