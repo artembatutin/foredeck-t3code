@@ -88,9 +88,13 @@ const EXAMPLE = `\`\`\`json
 }
 \`\`\``;
 
+/** Reviewers in Plan mode took the submit tool for a blocked write and fell back to a plan file. */
+const PLAN_MODE =
+  "Plan mode allows the `factory_submit_review` tool, and calling it is how this review ends. Write no plan file and do not call ExitPlanMode.";
+
 /** How a reviewer submits: the tool, and the same JSON last for providers without t3 tools. */
 const SUBMIT = [
-  "Submit your review:",
+  `Submit your review. ${PLAN_MODE}`,
   "1. Call the `factory_submit_review` tool once with the review as its `review` argument. If it reports problems, correct them and call it again.",
   "2. End your final message with the same review as JSON in one fenced ```json block, shaped like this:",
 ].join("\n");
@@ -163,5 +167,6 @@ export const renderReviewRetryPrompt = (input: {
   [
     `Factory could not accept your review:\n${input.problems.map((problem) => `- ${problem}`).join("\n")}`,
     "Correct these problems and submit the whole review again: call the `factory_submit_review` tool, and end your final message with the same review as JSON in one fenced ```json block. Change no file. This is the last attempt before the delivery blocks.",
+    PLAN_MODE,
     ...(input.rulesOverride === undefined ? [] : [input.rulesOverride]),
   ].join("\n\n");

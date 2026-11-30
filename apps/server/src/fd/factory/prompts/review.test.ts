@@ -117,6 +117,18 @@ describe("renderReviewPrompt", () => {
     ]);
   });
 
+  it("says Plan mode allows factory_submit_review and wants no plan file or ExitPlanMode", () => {
+    for (const text of [
+      prompt,
+      renderReviewPrompt({ item, branch: "b", baseline, receipt }, "Rules: x"),
+      renderReviewRetryPrompt({ problems: ["Criterion 2 is repeated."] }),
+    ]) {
+      expect(text).toContain(
+        "Plan mode allows the `factory_submit_review` tool, and calling it is how this review ends. Write no plan file and do not call ExitPlanMode.",
+      );
+    }
+  });
+
   it("says neither an absent task file nor the server's verify result is missing evidence", () => {
     expect(prompt).toContain("a task file absent from this worktree is not missing evidence");
     expect(prompt).toContain("not running the command again yourself is not missing evidence");
