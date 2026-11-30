@@ -90,7 +90,7 @@ const EXAMPLE = `\`\`\`json
 
 /** How a reviewer submits: the tool, and the same JSON last for providers without t3 tools. */
 const SUBMIT = [
-  "Submit your review:",
+  "Submit your review. Plan mode allows the `factory_submit_review` tool, and calling it is how this review ends. Write no plan file and do not call ExitPlanMode.",
   "1. Call the `factory_submit_review` tool once with the review as its `review` argument. If it reports problems, correct them and call it again.",
   "2. End your final message with the same review as JSON in one fenced ```json block, shaped like this:",
 ].join("\n");
