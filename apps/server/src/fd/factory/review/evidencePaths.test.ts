@@ -197,7 +197,7 @@ describe("checkChangedEvidence", () => {
   it.each([
     { name: "a changed file", paths: ["src/a.test.ts"] },
     { name: "one changed file among unchanged ones", paths: ["README.md", "src/a.test.ts"] },
-    { name: "a directory holding a changed file", paths: ["src"] },
+    { name: "a changed file beside the directory holding it", paths: ["src", "src/a.test.ts"] },
   ])("accepts a verified criterion citing $name", ({ paths }) => {
     assert.deepStrictEqual(checkChangedEvidence(reviewWith([{ paths }]), changed), []);
   });
@@ -206,6 +206,8 @@ describe("checkChangedEvidence", () => {
     { name: "only unchanged files", paths: ["README.md", "src/b.ts"] },
     { name: "a name that merely starts like a changed file", paths: ["src/a"] },
     { name: "no paths at all", paths: [] },
+    { name: "only a directory holding a changed file", paths: ["src"] },
+    { name: "only a top-level directory holding changed files", paths: ["src", "docs"] },
   ])("rejects a verified criterion citing $name, naming it", ({ paths }) => {
     const review = reviewWith([{ paths: ["src/a.ts"] }, { paths }]);
     assert.deepStrictEqual(checkChangedEvidence(review, changed), [notChanged(2)]);
