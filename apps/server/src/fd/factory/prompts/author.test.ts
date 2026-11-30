@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { renderAuthorPrompt } from "./author.ts";
 
 describe("renderAuthorPrompt", () => {
-  it("requires self-review, server-owned full verification and stops for credentials or owner decisions", () => {
+  it("requires tests that fail without their change, self-review, server-owned full verification and stops for credentials or owner decisions", () => {
     const prompt = renderAuthorPrompt({
       item: {
         ref: {
@@ -28,5 +28,9 @@ describe("renderAuthorPrompt", () => {
       "Stop and say so when you need credentials you do not have or a decision only the owner can make.",
     );
     expect(prompt).toContain("Optional: if you have the `factory_ask` tool, you may ask");
+    expect(prompt).toContain(
+      "Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.",
+    );
+    expect(prompt).toContain("says which tests you saw fail without their change");
   });
 });

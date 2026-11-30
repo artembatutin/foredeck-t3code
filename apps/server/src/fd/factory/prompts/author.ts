@@ -24,6 +24,7 @@ export const authorThreadTitle = (item: Pick<FactoryAuthorItem, "key" | "title">
 const RULES = [
   "Implement only this task; do not widen its scope.",
   "Add durable regression tests for the behavior and its meaningful failure cases.",
+  "Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.",
   "Never weaken, skip or delete checks or tests, and never adjust expected results to hide a bug.",
   "Run focused checks while you work. The server runs the project's full verification after you finish.",
   "Review your own diff before you commit.",
@@ -81,7 +82,7 @@ export const renderAuthorPrompt = (input: {
   sections.push(input.rulesOverride ?? `Rules:\n${rules.map((rule) => `- ${rule}`).join("\n")}`);
   sections.push(
     "When the description lists no acceptance criteria, first infer them: the few observable behaviors it asks for, each one a test can check. Build to those, without widening the task.",
-    "Finish with a summary that maps each acceptance criterion to the committed test paths that check it, and label anything unverified.",
+    "Finish with a summary that maps each acceptance criterion to the committed test paths that check it, says which tests you saw fail without their change, and labels anything unverified.",
   );
   return sections.join("\n\n");
 };
