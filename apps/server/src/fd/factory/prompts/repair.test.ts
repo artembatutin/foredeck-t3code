@@ -1,7 +1,7 @@
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 import { describe, expect, it } from "vite-plus/test";
 
-import { renderFixReviewPrompt } from "./fixReview.ts";
+import { otherBlockingReasons, renderFixReviewPrompt } from "./fixReview.ts";
 import { renderFixVerifyPrompt } from "./fixVerify.ts";
 import { fence, type FactoryReviewFinding } from "./repair.ts";
 import { renderReviewFollowUpPrompt } from "./reviewFollowUp.ts";
@@ -153,6 +153,78 @@ describe("renderFixReviewPrompt", () => {
     expect(later).toContain(
       `This is repair round 2: the earlier round did not fix it. ${REASSESS}`,
     );
+  });
+});
+
+describe("otherBlockingReasons", () => {
+  const check = (
+    criterion: number,
+    status: "verified" | "failed" | "untested",
+    requirement?: string,
+  ) => ({
+    criterion,
+    ...(requirement === undefined ? {} : { requirement }),
+    status,
+    evidence: `Checked criterion ${criterion}.`,
+    paths: [],
+  });
+
+  it("states each unverified criterion's text and what the review found", () => {
+    expect(
+      otherBlockingReasons({
+        blockingReasons: [
+          { rule: "changes_required", description: "The verdict is changes-required." },
+          { rule: "blocking_finding", description: 'Finding "empty-table" is high severity.' },
+          { rule: "missing_evidence", description: 'Missing evidence: "the import test".' },
+          { rule: "criterion_not_verified", description: "Criterion 2 is failed." },
+          { rule: "criterion_not_verified", description: "Criterion 3 is untested." },
+        ],
+        review: {
+          acceptance: [
+            check(1, "verified", "Exports a CSV."),
+            check(2, "failed", "An empty table exports its header row."),
+            check(3, "untested", 'Quotes a "comma" field.'),
+          ],
+        },
+      }),
+    ).toEqual([
+      'Missing evidence: "the import test".',
+      'Criterion 2 is failed: "An empty table exports its header row.". The review found: Checked criterion 2.',
+      'Criterion 3 is untested: "Quotes a \\"comma\\" field.". The review found: Checked criterion 3.',
+    ]);
+  });
+
+  it("takes an integrate criterion's approved text and states criteria left unanswered", () => {
+    expect(
+      otherBlockingReasons({
+        blockingReasons: [
+          { rule: "criterion_not_verified", description: "Criterion 1 is untested." },
+          { rule: "criterion_absent", description: "Criterion 3 has no acceptance entry." },
+        ],
+        review: {
+          acceptance: [check(1, "untested", "The reviewer's paraphrase."), check(2, "verified")],
+        },
+        criteria: [
+          { criterion: 1, text: "Imports accept a header row." },
+          { criterion: 2, text: "Exports accept a header row." },
+          { criterion: 3, text: "Settings show the delimiter." },
+        ],
+      }),
+    ).toEqual([
+      'Criterion 1 is untested: "Imports accept a header row.". The review found: Checked criterion 1.',
+      'Criterion 3 has no acceptance entry: "Settings show the delimiter.".',
+    ]);
+  });
+
+  it("still names a criterion whose text the review never stated", () => {
+    expect(
+      otherBlockingReasons({
+        blockingReasons: [
+          { rule: "criterion_not_verified", description: "Criterion 1 is failed." },
+        ],
+        review: { acceptance: [check(1, "failed")] },
+      }),
+    ).toEqual(["Criterion 1 is failed. The review found: Checked criterion 1."]);
   });
 });
 
