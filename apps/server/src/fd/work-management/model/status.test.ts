@@ -2,6 +2,9 @@ import type { WorkNativeStatus } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  CODE_QUALITY_WRITABLE_STATUSES,
+  codeQualityStatesFor,
+  fromCodeQualityStates,
   fromGitHubState,
   fromJiraStatusCategory,
   GITHUB_STATE_REASONS,
@@ -14,6 +17,7 @@ import {
   MARKDOWN_WRITABLE_STATUSES,
   SENTRY_TRANSITIONS,
   SENTRY_WRITABLE_STATUSES,
+  toCodeQualityWrite,
   toGitHubState,
   toSentryStatus,
 } from "./status.ts";
@@ -186,5 +190,39 @@ describe("Sentry statuses", () => {
         ["unresolve", "todo"],
       ],
     );
+  });
+});
+
+describe("SonarQube statuses", () => {
+  it("reads an item from its issues: open while any is, done only when an analysis closed all", () => {
+    const cases = [
+      [["open"], "todo"],
+      [["fixed", "open", "accepted"], "todo"],
+      [["accepted"], "cancelled"],
+      [["fixed", "false_positive"], "cancelled"],
+      [["fixed", "fixed"], "done"],
+      // SonarQube purged the fixed issues, or the file is gone.
+      [[], "done"],
+    ] as const;
+    for (const [states, expected] of cases) {
+      expect(fromCodeQualityStates(states), states.join(",")).toBe(expected);
+    }
+  });
+
+  it("writes won't do as accept and to do as reopen, and never writes done", () => {
+    expect(toCodeQualityWrite("cancelled")).toBe("accept");
+    expect(toCodeQualityWrite("todo")).toBe("reopen");
+    expect(toCodeQualityWrite("done")).toBeUndefined();
+    expect(toCodeQualityWrite("in_progress")).toBeUndefined();
+    expect(NATIVE_STATUSES.filter((status) => toCodeQualityWrite(status) !== undefined)).toEqual(
+      CODE_QUALITY_WRITABLE_STATUSES,
+    );
+  });
+
+  it("reads open issues with every closed status, so a half-closed item never lists as closed", () => {
+    expect(codeQualityStatesFor(["todo"])).toEqual(["open"]);
+    expect(codeQualityStatesFor(["cancelled"])).toEqual(["open", "accepted", "false_positive"]);
+    expect(codeQualityStatesFor(["done"])).toContain("open");
+    expect(codeQualityStatesFor(["in_progress"])).toEqual([]);
   });
 });

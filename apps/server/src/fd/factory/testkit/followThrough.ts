@@ -20,6 +20,7 @@ import * as Stream from "effect/Stream";
 
 import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
+import { pullRequestWatchMessage } from "../../../orchestration-v2/pullRequestWatch.ts";
 import { normalizeThreadPullRequestKey } from "../../../sourceControl/threadPullRequests.ts";
 import { type WorkActor, type WorkDomainError, WorkService } from "../../work-management/index.ts";
 import * as Factory from "../index.ts";
@@ -333,10 +334,17 @@ let wakes = 0;
 
 /**
  * What a watch's wake reports, as core's watch reactor sends it: checks that failed, new comments,
- * every check passing, the watch ending because the pull request could not be read, or ending
- * after too many comment-only updates (that last wake carries its comments).
+ * every check passing, no check reported on a host that always reports them, the watch ending
+ * because the pull request could not be read, or ending after too many comment-only updates (that
+ * last wake carries its comments).
  */
-export type WakeReport = "checks-failed" | "remarks" | "checks-passed" | "unreadable" | "exhausted";
+export type WakeReport =
+  | "checks-failed"
+  | "remarks"
+  | "checks-passed"
+  | "no-checks"
+  | "unreadable"
+  | "exhausted";
 
 /**
  * Wakes the thread about the watched pull request of `link`, as core's watch reactor does: one
@@ -368,6 +376,16 @@ export const wakeThread = (
         watch: { ...watch, passed: true, passedChecks: ["ci"] },
         outcome: "completed",
         summary: `${pr}: checks passed`,
+      },
+      "no-checks": {
+        watch: { ...watch, checksAwaitedSince: null, checksPending: false },
+        ...pullRequestWatchMessage({
+          number: link.number,
+          url: link.url,
+          baseBranch: "main",
+          headSha: watch.headSha,
+          report: { changes: [{ kind: "no-checks", minutes: 15 }], next: watch, exhausted: false },
+        }).notification,
       },
       unreadable: {
         watch: null,

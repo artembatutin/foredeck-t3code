@@ -1,5 +1,6 @@
 import { ProjectAssistant } from "./fd/assistant/index.ts";
 import * as WorkManagement from "./fd/work-management/index.ts";
+import * as CodeQuality from "./fd/code-quality/index.ts";
 import * as Factory from "./fd/factory/index.ts";
 import { AssistantOperationError } from "@t3tools/contracts";
 import { RepositoryTargetError } from "@t3tools/contracts";
@@ -726,6 +727,7 @@ const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
 const CoreServerWsRpcGroup = ServerWsRpcGroup.omit(
   ...WorkManagement.WS_METHOD_TAGS,
   ...Factory.WS_METHOD_TAGS,
+  ...CodeQuality.WS_METHOD_TAGS,
   WS_METHODS.assistantReviewGet,
   WS_METHODS.assistantReviewRevise,
   WS_METHODS.assistantReviewStart,
@@ -3906,6 +3908,7 @@ export const layer = Layer.unwrap(
               layerAssistantReviewRpc(session),
               WorkManagement.layerWsRpc(session),
               Factory.layerWsRpc,
+              CodeQuality.layerWsRpc(session),
             ).pipe(
               Layer.provideMerge(RpcSerialization.layerJson),
               // Handler-context reporters see only request defects, not server-wide defects.

@@ -563,6 +563,21 @@ export const chooseFactoryCommandProposal = (
   return { ...draft, [name]: commandDraft(proposal.command), customCommands: custom };
 };
 
+/**
+ * Fills an empty verify command with the checkout's `test` script, the one most projects verify
+ * with. It is a draft value only: the owner still saves it, or clears it.
+ */
+export const withSuggestedVerifyCommand = (
+  draft: FactorySettingsDraft,
+  proposals: ReadonlyArray<FactoryCommandProposal>,
+): FactorySettingsDraft => {
+  if (draft.verifyCommand.executable.length > 0) return draft;
+  const test = proposals.find(({ id }) => id === "script:test");
+  return test === undefined
+    ? draft
+    : chooseFactoryCommandProposal(draft, "verifyCommand", test, proposals);
+};
+
 /** Puts back the custom command a proposal replaced, exactly as it stood. */
 export const restoreFactoryCustomCommand = (
   draft: FactorySettingsDraft,

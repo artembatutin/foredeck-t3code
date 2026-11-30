@@ -9,6 +9,7 @@ import type * as FactoryService from "./FactoryService.ts";
 import type * as FactorySettings from "./FactorySettings.ts";
 import type * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import type { FactoryBranchUnavailableError } from "./git/freshBranch.ts";
+import type { FactoryRemoteMissingError } from "./git/remote.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import type { FactoryReviewedExecutionInvalidError } from "./reviewedExecution.ts";
 import type * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -36,6 +37,7 @@ export type FactoryServiceError =
   | FactoryDeliveryStore.FactoryDeliveryActive
   | FactoryThreadEffects.FactoryProjectMissingError
   | FactoryBranchUnavailableError
+  | FactoryRemoteMissingError
   | FactoryStoreError
   | ThreadLaunch.ThreadLaunchBaseRefError
   | ThreadLaunch.ThreadLaunchBranchConflictError
@@ -148,6 +150,12 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
       return new FactoryError({
         reason: "refused",
         message: "The project's checkout has no commit to start the delivery's worktree from.",
+      });
+    case "FactoryRemoteMissingError":
+      return new FactoryError({
+        reason: "refused",
+        message:
+          "This project's repository has no Git remote, so Factory could not open a pull request for the delivery. Add a remote and push the main branch, then deliver again.",
       });
     case "ThreadLaunchBranchConflictError":
       return new FactoryError({

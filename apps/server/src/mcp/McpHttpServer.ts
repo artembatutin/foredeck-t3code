@@ -5,6 +5,7 @@ import {
 } from "../fd/assistant/index.ts";
 import { WorkToolkit, workToolLayer } from "../fd/work-management/index.ts";
 import { FactoryToolkit, factoryToolLayer } from "../fd/factory/index.ts";
+import { CodeQualityToolkit, codeQualityToolLayer } from "../fd/code-quality/index.ts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -1390,6 +1391,7 @@ export const layerTools = Layer.mergeAll(
   toolkitRegistration(AssistantToolkit, assistantToolLayer),
   toolkitRegistration(WorkToolkit, workToolLayer),
   toolkitRegistration(FactoryToolkit, factoryToolLayer),
+  toolkitRegistration(CodeQualityToolkit, codeQualityToolLayer),
   layerEnvironmentToolkit,
   layerThemeToolkit,
   layerPreviewControlsRegistration,

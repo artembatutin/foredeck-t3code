@@ -126,7 +126,8 @@ On web and desktop, start one from an item in Work:
 
 Deliver is offered only on a live connection allowed to run agents, and only while the item has
 no delivery that is not done or cancelled. Starting fails when the project has no verify command,
-and the message names the settings to change. The project's repository needs at least one commit.
+and the message names the settings to change. The project's repository needs at least one commit
+and a Git remote for the pull request; without one, nothing starts.
 
 Agents start deliveries with the `factory_deliver` tool, as a single item or a parent, or start
 the project's next Ready item (see [Deliver on a schedule](#deliver-on-a-schedule)), and follow
@@ -377,11 +378,20 @@ delivery: once the turn ends, the server verifies the branch again, a reviewer o
 reviews it, and Factory records the approval and pushes the approved commit to the same pull
 request. It does this even when the agent changed nothing, so the pull request only ever holds
 verified, reviewed commits. Feedback that arrives during a round is followed too, once the agent
-is done with the round or the pull request is open again. Checks that all pass start no round.
+is done with the round or the pull request is open again. Checks that all pass start no round,
+nor does a repository that reports no checks at all.
+Comments from the account the pull request was opened under start no round, since agents comment
+under that account too.
 A single item's rounds count against the fix and review rounds the delivery has left, and a round
 that fails or runs out of rounds blocks like any other; **Resume** verifies and reviews again
 before pushing. Turns you send on the thread yourself are yours and start no round, and
 cancelling the delivery leaves them running.
+
+With [SonarQube connected](./project-settings.md#sonarqube), a failed quality gate is one of those
+failing checks, and the wake names its failed conditions and first new issues. The round's
+reviewer is shown the issues SonarQube still flags and does not approve over them; it may propose
+one as a false positive, which you apply or ignore. A delivery's first review runs before the
+pull request exists, so it sees none of this.
 
 For a parent, each round is judged like its integration: the server verifies the whole branch, a
 reviewer on a new thread checks every change since the branch started against every child's
@@ -406,6 +416,11 @@ worktree, unless it has uncommitted changes or a thread is still working in it. 
 stays. The delivery then shows **Done**. If an item cannot be marked done or the worktree cannot be
 removed, the delivery blocks; **Resume** tries again. Cancelling the delivery while it finishes
 keeps the worktree.
+
+Factory never marks a [SonarQube backlog](./work.md#sonarqube) item done itself. After the merge
+it waits up to half an hour for an analysis of the main branch to stop reporting the item's
+issues, then finishes. If none has by then, the delivery blocks; **Resume** once SonarQube has
+analysed the merge.
 
 Closing the pull request without merging cancels the delivery and posts a comment on the item.
 The worktree, branch and commits stay; a parent's approved children keep their approval. A merge

@@ -163,9 +163,12 @@ export const factoryNextAction = (delivery: {
     case "stopped":
       return fromYou("Stopped", "Resume when you want it to go on, or cancel it.");
     case "blocked":
+      // A reason that already says to resume carries its own instruction.
       return fromYou(
         "Blocked",
-        `${reason ?? "Factory blocked this delivery."} Fix what it names if needed, then resume or cancel it.`,
+        reason !== undefined && /\bresume\b/i.test(reason)
+          ? reason
+          : `${reason ?? "Factory blocked this delivery."} Fix what it names if needed, then resume or cancel it.`,
       );
     case "waiting":
       return fromYou(

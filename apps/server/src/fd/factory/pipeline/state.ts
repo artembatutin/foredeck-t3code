@@ -394,8 +394,8 @@ export interface FactoryFollowThrough {
 
 /**
  * What a pull request watch's wake reports, as core committed it: feedback to act on (failed
- * checks, new comments, a conflict), a notice that asks nothing (every check passed), or the end
- * of the watch (core stopped watching it).
+ * checks, new comments, a conflict), a notice that asks nothing (every check passed, or none was
+ * reported), or the end of the watch (core stopped watching it).
  */
 export type FactoryWakeKind = "feedback" | "notice" | "ended";
 

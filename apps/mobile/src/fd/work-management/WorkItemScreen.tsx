@@ -87,6 +87,7 @@ const SOURCE_NAMES: Record<WorkSourceKind, string> = {
   github: "GitHub",
   jira: "Jira",
   sentry: "Sentry",
+  "code-quality": "SonarQube",
 };
 
 const PRIORITIES: ReadonlyArray<{ readonly value: WorkPriority | "none"; readonly label: string }> =
@@ -353,11 +354,14 @@ function LoadedItem({
           title: `${transition.name} → ${transition.toName}`,
           attributes: { disabled: transition.requiresFields },
         }))
-      : item.capabilities.statuses.map((status) => ({
-          id: statusActionId({ status }),
-          title: STATUS_LABELS[status],
-          state: status === item.status ? ("on" as const) : ("off" as const),
-        }));
+      : item.capabilities.statuses
+          // Accepting a SonarQube item takes a reason, which the web client asks for.
+          .filter((status) => item.kind !== "code-quality" || status !== "cancelled")
+          .map((status) => ({
+            id: statusActionId({ status }),
+            title: STATUS_LABELS[status],
+            state: status === item.status ? ("on" as const) : ("off" as const),
+          }));
   const priorityLabel =
     PRIORITIES.find((entry) => entry.value === (item.priority ?? "none"))?.label ?? "No priority";
   const url = item.url;

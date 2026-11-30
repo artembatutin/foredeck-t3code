@@ -33,6 +33,7 @@ export class FactoryMcpFailure extends Schema.TaggedError<FactoryMcpFailure>()(
       "project_missing",
       "no_base_commit",
       "no_free_branch",
+      "no_remote",
       "unsupported_source",
       "not_asker",
       "no_target",

@@ -34,6 +34,7 @@ import {
   setFactoryRoleOption,
   settleFactoryRoleModel,
   updateFactoryReviewer,
+  withSuggestedVerifyCommand,
 } from "./settingsDraft.ts";
 
 const decode = Schema.decodeUnknownSync(FactoryProjectSettings);
@@ -567,6 +568,17 @@ describe("command proposals", () => {
   const test = proposal("test", "pnpm", ["run", "test"]);
   const check = proposal("check", "pnpm", ["run", "check"]);
   const proposals = [test, check];
+
+  it("suggests the test script only for an empty verify command", () => {
+    const empty = factorySettingsDraft(decode({}));
+    expect(withSuggestedVerifyCommand(empty, proposals).verifyCommand).toEqual({
+      executable: "pnpm",
+      args: ["run", "test"],
+    });
+    expect(withSuggestedVerifyCommand(empty, [check])).toBe(empty);
+    const saved = factorySettingsDraft(POPULATED);
+    expect(withSuggestedVerifyCommand(saved, proposals)).toBe(saved);
+  });
 
   it("fills the executable and arguments, as separate fields, with no text to parse", () => {
     const draft = chooseFactoryCommandProposal(

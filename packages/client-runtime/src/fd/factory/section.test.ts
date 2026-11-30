@@ -557,6 +557,21 @@ describe("the next action", () => {
     expect(nextOf({ status: "blocked", needsYou: "Verify failed." })?.detail).toBe(
       "Verify failed. Fix what it names if needed, then resume or cancel it.",
     );
+    const own = "Factory could not read the remote. Check it, then Resume.";
+    expect(nextOf({ status: "blocked", needsYou: own })?.detail).toBe(own);
+  });
+
+  it("names a review that passed but still blocks for what it is", () => {
+    const next = nextOf({
+      status: "pr_open",
+      pullRequest: opened,
+      proceeding: false,
+      receipts: [receipt("2026-10-21T09:22:00.000Z", 0, 2)],
+      reviews: [review({ verdict: "pass", findings: { high: 0, medium: 0, low: 0 } })],
+    });
+    expect(next?.evidence?.review).toBe(
+      "Blocked despite a pass verdict on 0123456: 0 high, 0 medium, 0 low",
+    );
   });
 
   it("says how a pull request closed without merging ended it", () => {

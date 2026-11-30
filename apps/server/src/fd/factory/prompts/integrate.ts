@@ -1,7 +1,11 @@
 import type { FactoryPlanTask, FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 
 import { type FactoryAuthorItem, itemSections } from "./author.ts";
-import { reviewInstructionSections, verifiedCommitSection } from "./review.ts";
+import {
+  pullRequestEvidenceSections,
+  reviewInstructionSections,
+  verifiedCommitSection,
+} from "./review.ts";
 
 /**
  * The integrate reviewer's first message: a parent's whole branch against where it started, after
@@ -22,6 +26,8 @@ export interface FactoryIntegratePromptInput {
   readonly receipt: FactoryVerifyReceipt;
   /** The parent's approved tasks, in plan order. */
   readonly tasks: ReadonlyArray<Pick<FactoryPlanTask, "id" | "title" | "acceptance">>;
+  /** What the open pull request's own checks say of the branch; absent before it exists. */
+  readonly pullRequestEvidence?: string | undefined;
 }
 
 /**
@@ -63,6 +69,7 @@ export const renderIntegratePrompt = (input: FactoryIntegratePromptInput): strin
   sections.push(
     `Your task: review the whole branch \`${input.branch}\` in this worktree against where it started, commit ${input.base} (created from \`${input.baseRef}\`): the commits in \`${range}\` (for example \`git log ${range}\` and \`git diff ${range}\`). Each task below was reviewed on its own as it landed; judge the branch as one change, and check every task's criteria against this commit, as the later tasks may have broken an earlier one's.`,
     verifiedCommitSection(receipt),
+    ...pullRequestEvidenceSections(input.pullRequestEvidence),
     `The approved tasks in plan order, with their acceptance criteria numbered across the plan:\n\n${taskSections(tasks).join("\n\n")}`,
     ...reviewInstructionSections(
       `one entry for each criterion numbered above, 1 to ${count}, with that number as its \`criterion\``,

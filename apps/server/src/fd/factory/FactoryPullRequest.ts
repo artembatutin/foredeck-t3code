@@ -14,6 +14,7 @@ import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -301,10 +302,36 @@ export class FactoryCloseOutChildMissingError extends Schema.TaggedError<Factory
   }
 }
 
+/**
+ * The item's source closes its items itself and has not closed this one: a SonarQube item is done
+ * only once an analysis of the merged fix no longer finds its issues. Nothing was written.
+ */
+export class FactoryCloseOutAwaitingSourceError extends Schema.TaggedError<FactoryCloseOutAwaitingSourceError>()(
+  "FactoryCloseOutAwaitingSourceError",
+  { deliveryId: FactoryDeliveryId, itemId: Schema.String },
+) {
+  override get message(): string {
+    return `Factory delivery ${this.deliveryId} is waiting for the source of item ${this.itemId} to close it; resume once it has.`;
+  }
+}
+
 export type FactoryCloseOutItemsError =
   | FactoryCloseOutChildMissingError
+  | FactoryCloseOutAwaitingSourceError
   | FactoryStoreError
   | WorkDomainError;
+
+/**
+ * How long a close-out waits for a source that closes its own items: it reads the item again
+ * every `interval`, `checks` times, before it blocks for the owner to resume. An analysis of a
+ * merge usually lands within minutes.
+ */
+export class FactoryCloseOutPatience extends Context.Reference<{
+  readonly interval: Duration.Input;
+  readonly checks: number;
+}>("t3/fd/factory/FactoryPullRequest/FactoryCloseOutPatience", {
+  defaultValue: () => ({ interval: "2 minutes", checks: 15 }),
+}) {}
 
 export type FactoryCloseOutWorktreeError =
   | FactoryBranchReadError
@@ -518,6 +545,7 @@ const make = Effect.gen(function* () {
   const projectService = yield* ProjectService.ProjectService;
   const pullRequestDetails = yield* PullRequestService.PullRequestService;
   const work = yield* WorkService.WorkService;
+  const patience = yield* FactoryCloseOutPatience;
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const tasks = yield* FactoryTaskStore.FactoryTaskStore;
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -1465,6 +1493,20 @@ const make = Effect.gen(function* () {
     yield* gitWorkflow.removeWorktree({ cwd: project.workspaceRoot, path: worktreePath });
   });
 
+  const awaitClosedBySource = Effect.fn("FactoryPullRequest.awaitClosedBySource")(function* (
+    deliveryId: FactoryDeliveryId,
+    writer: WorkActor,
+    ref: WorkItemRef,
+  ) {
+    for (let check = 0; check < patience.checks; check += 1) {
+      yield* Effect.sleep(patience.interval);
+      yield* work.refresh(writer, { sourceId: ref.sourceId });
+      const item = yield* work.getItem(writer, { ref });
+      if (item.status === "done" && item.invalid === null) return;
+    }
+    return yield* new FactoryCloseOutAwaitingSourceError({ deliveryId, itemId: ref.itemId });
+  });
+
   const closeOutItems: FactoryPullRequest["Service"]["closeOutItems"] = Effect.fn(
     "FactoryPullRequest.closeOutItems",
   )(function* (delivery) {
@@ -1478,6 +1520,12 @@ const make = Effect.gen(function* () {
       // An item it cannot read in full is not taken as done.
       const item = yield* work.getItem(writer, { ref });
       if (item.status === "done" && item.invalid === null) continue;
+      // A source that takes no done from Work closes its items itself; Factory never says for it
+      // that a fix worked.
+      if (!item.capabilities.statuses.includes("done")) {
+        yield* awaitClosedBySource(delivery.deliveryId, writer, ref);
+        continue;
+      }
       yield* work.setStatus(writer, { ref, status: "done" });
     }
   });

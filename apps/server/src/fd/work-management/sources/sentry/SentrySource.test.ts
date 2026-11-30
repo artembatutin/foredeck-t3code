@@ -617,6 +617,7 @@ describe("SentrySource", () => {
       const adapter = yield* adapterWith(fake);
       const test = (projects: ReadonlyArray<string> = ["web"], secret: string | null = TOKEN) =>
         adapter.test({
+          projectId: ProjectId.make("p"),
           config: { ...config, projects },
           rootPath: "/repo",
           secret: secret ?? undefined,

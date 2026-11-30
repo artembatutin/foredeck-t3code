@@ -230,6 +230,56 @@ describe("Factory follow-through of a single item's pull request", () => {
     );
   });
 
+  it.live("waits for a source that closes its own items, and never sets one done itself", () => {
+    const writes = statusWrites();
+    // The source takes no done from Work, as a SonarQube backlog: only its analysis closes an item.
+    const source = { reads: 0, closedFrom: Number.POSITIVE_INFINITY };
+    const closesItsOwn: typeof writes.work = (work) => {
+      const wrapped = writes.work(work);
+      return {
+        ...wrapped,
+        getItem: (actor, input) =>
+          Effect.map(wrapped.getItem(actor, input), (item) => {
+            source.reads += 1;
+            return {
+              ...item,
+              status: source.reads >= source.closedFrom ? ("done" as const) : item.status,
+              capabilities: { ...item.capabilities, statuses: ["todo", "cancelled"] as const },
+            };
+          }),
+      };
+    };
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const factory = yield* service;
+          const { deliveryId, threadId: author } = yield* openSingle(world);
+
+          // No analysis of the merge yet: the close-out reads twice more, then asks the owner.
+          const before = source.reads;
+          yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+          const blocked = yield* stateOf(deliveryId);
+          assert.strictEqual(blocked.status, "blocked");
+          assert.deepStrictEqual(blocked.block, {
+            reason: "effect_failed",
+            effect: { id: blocked.effectsIssued, type: "close_out" },
+            detail:
+              "Factory could not close out the merged pull request (FactoryCloseOutAwaitingSourceError).",
+          });
+          assert.strictEqual(source.reads - before, 3);
+
+          // The analysis lands while the resumed close-out waits: it finishes, having written nothing.
+          source.closedFrom = source.reads + 2;
+          yield* factory.resume(deliveryId).pipe(Effect.orDie);
+          yield* drainFactory;
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+          assert.deepStrictEqual(writes.calls, []);
+        }),
+      { work: closesItsOwn, closeOutChecks: 2 },
+    );
+  });
+
   it.live("cancels on a close without merging, with one comment, keeping its work", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {

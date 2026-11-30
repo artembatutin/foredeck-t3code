@@ -22,7 +22,13 @@ import { RuntimeMode } from "../../providerPolicy.ts";
  */
 
 /** Source kinds this build understands. A newer server's kinds decode as absent. */
-export const WorkSourceKind = Schema.Literals(["markdown", "github", "jira", "sentry"]);
+export const WorkSourceKind = Schema.Literals([
+  "markdown",
+  "github",
+  "jira",
+  "sentry",
+  "code-quality",
+]);
 export type WorkSourceKind = typeof WorkSourceKind.Type;
 
 // Lowercased so a hand-edited uppercase UUID cannot pose as a second identity.
@@ -42,8 +48,8 @@ export type WorkSourceId = typeof WorkSourceId.Type;
 
 /**
  * The source's own key for an item: `fd-7k3qa2` (Markdown frontmatter id), `123` (GitHub
- * issue number), `PROJ-12` (Jira key) or `WEB-1A2` (Sentry short ID). Humans and agents type it,
- * so it is short.
+ * issue number), `PROJ-12` (Jira key), `WEB-1A2` (Sentry short ID) or `cq-3f9a…` (a SonarQube
+ * rule in one file). Humans and agents type it, so it is short.
  */
 export const WorkItemId = Schema.String.check(
   Schema.isBetweenLength(1, 64),
@@ -136,11 +142,37 @@ export const WorkSentrySourceConfig = Schema.Struct({
   /** Cut from the front of stack frame paths, so they name files of the repository. */
   stripPathPrefix: Schema.optionalKey(TrimmedNonEmptyString),
 });
+export const WORK_CODE_QUALITY_SEVERITIES = ["BLOCKER", "HIGH", "MEDIUM", "LOW", "INFO"] as const;
+export const WORK_CODE_QUALITY_SOFTWARE_QUALITIES = [
+  "SECURITY",
+  "RELIABILITY",
+  "MAINTAINABILITY",
+] as const;
+/**
+ * A filtered backlog of the main branch's SonarQube issues. It names no server or token: both are
+ * the project's code quality connection. An empty list filters nothing.
+ */
+export const WorkCodeQualitySourceConfig = Schema.Struct({
+  kind: Schema.Literal("code-quality"),
+  severities: Schema.Array(Schema.Literals(WORK_CODE_QUALITY_SEVERITIES)).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  softwareQualities: Schema.Array(Schema.Literals(WORK_CODE_QUALITY_SOFTWARE_QUALITIES)).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  /** `<repository>:<rule>`, as SonarQube writes a rule's key. */
+  ruleKeys: Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(200)))
+    .check(Schema.isMaxLength(50))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** A directory, or a glob with `*` and `**`, that an issue's file must match. */
+  pathFilter: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(512))),
+});
 export const WorkSourceConfig = Schema.Union([
   WorkMarkdownSourceConfig,
   WorkGitHubSourceConfig,
   WorkJiraSourceConfig,
   WorkSentrySourceConfig,
+  WorkCodeQualitySourceConfig,
 ]);
 export type WorkSourceConfig = typeof WorkSourceConfig.Type;
 
@@ -260,8 +292,8 @@ export const WorkSource = Schema.Struct({
   projectId: ProjectId,
   kind: WorkSourceKind,
   /**
-   * `<directory>`, `host/owner/name`, `host/PROJECTKEY` or `host/organization/project,project`:
-   * unique among a project's live sources.
+   * `<directory>`, `host/owner/name`, `host/PROJECTKEY`, `host/organization/project,project` or
+   * a SonarQube backlog's filter: unique among a project's live sources.
    */
   identity: Schema.String,
   label: TrimmedNonEmptyString,
@@ -340,7 +372,7 @@ export type WorkSentryFacts = typeof WorkSentryFacts.Type;
 export const WorkItemSummary = Schema.Struct({
   ref: WorkItemRef,
   kind: WorkSourceKind,
-  /** Display key: `fd-7k3qa2`, `#123`, `PROJ-12`, `WEB-1A2`. */
+  /** Display key: `fd-7k3qa2`, `#123`, `PROJ-12`, `WEB-1A2`, `java:S2068 Login.java`. */
   key: Schema.String,
   title: WorkItemTitle,
   status: WorkStatus,
@@ -554,6 +586,8 @@ export const WorkSetStatusInput = Schema.Struct({
   /** A source-native transition, used when `status` alone is ambiguous. */
   transitionId: Schema.optionalKey(Schema.String),
   expectedRevision: Schema.optionalKey(Schema.String),
+  /** Why, where the source asks: SonarQube records it on the issues it accepts. */
+  reason: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000))),
 }).check(
   Schema.makeFilter((input) =>
     (input.status === undefined) !== (input.transitionId === undefined)

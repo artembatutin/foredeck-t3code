@@ -55,6 +55,8 @@ export type WorkSourceItemDetail = Omit<
 > & { readonly scopeFingerprint: string };
 
 export interface WorkSourceTestInput {
+  /** The project the source is for; a SonarQube backlog reads its connection by it. */
+  readonly projectId: ProjectId;
   readonly config: WorkSourceConfig;
   readonly rootPath: string;
   readonly secret: string | undefined;

@@ -69,6 +69,7 @@ import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import { type FactoryBranchUnavailableError, freshBranchName } from "./git/freshBranch.ts";
 import { hasNoCommit } from "./git/headCommit.ts";
+import { FactoryRemoteMissingError, hasNoRemote } from "./git/remote.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
@@ -391,6 +392,7 @@ export type FactoryStartError =
   | ThreadLaunch.ThreadLaunchBranchConflictError
   | ThreadLaunch.ThreadLaunchNotRepositoryError
   | FactoryBranchUnavailableError
+  | FactoryRemoteMissingError
   | FactoryDeliveryIdError
   | FactoryDeliveryIdConflictError
   | FactoryReviewedExecutionInvalidError
@@ -1114,6 +1116,9 @@ const make = Effect.gen(function* () {
             workspaceRoot: project.workspaceRoot,
             baseRef: workspace.baseRef,
           });
+        }
+        if (yield* hasNoRemote(project.workspaceRoot).pipe(Effect.provideContext(gitContext))) {
+          return yield* new FactoryRemoteMissingError({ workspaceRoot: project.workspaceRoot });
         }
         yield* launches.checkWorktreeBase({ projectId, workspaceStrategy: workspace });
 

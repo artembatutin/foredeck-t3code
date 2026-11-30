@@ -134,6 +134,57 @@ export const SENTRY_TRANSITIONS = [
   { id: "unresolve", name: "Unresolve", write: SENTRY_STATUS_WRITE.todo! },
 ] as const satisfies ReadonlyArray<{ id: string; name: string; write: SentryStatusWrite }>;
 
+/** How SonarQube leaves an issue, as the code quality feature reads its `issueStatus`. */
+export type CodeQualityIssueState = "open" | "accepted" | "false_positive" | "fixed";
+
+/**
+ * A backlog item is every issue of one rule in one file. It is open while any of them is; with
+ * none open it is cancelled when one was accepted or dismissed, and done when an analysis closed
+ * them all, or no longer reports any.
+ */
+export const fromCodeQualityStates = (
+  states: ReadonlyArray<CodeQualityIssueState>,
+): WorkNativeStatus => {
+  if (states.includes("open")) return "todo";
+  return states.some((state) => state === "accepted" || state === "false_positive")
+    ? "cancelled"
+    : "done";
+};
+
+/** The issue states a list reads to show items of `status`; none for a status no item has. */
+const CODE_QUALITY_STATES_FOR: Readonly<
+  Record<WorkNativeStatus, ReadonlyArray<CodeQualityIssueState>>
+> = {
+  todo: ["open"],
+  in_progress: [],
+  // An item with an open issue left is not done or cancelled, so open ones are read with them.
+  done: ["open", "accepted", "false_positive", "fixed"],
+  cancelled: ["open", "accepted", "false_positive"],
+};
+
+export const codeQualityStatesFor = (
+  statuses: ReadonlyArray<WorkNativeStatus>,
+): ReadonlyArray<CodeQualityIssueState> => [
+  ...new Set(statuses.flatMap((status) => CODE_QUALITY_STATES_FOR[status])),
+];
+
+/**
+ * What Work writes for a status: won't do accepts the open issues, to do reopens the accepted
+ * and dismissed ones. Done is never written: only an analysis that no longer finds an issue
+ * closes it.
+ */
+const CODE_QUALITY_STATUS_WRITE: Readonly<
+  Record<WorkNativeStatus, "accept" | "reopen" | undefined>
+> = {
+  todo: "reopen",
+  in_progress: undefined,
+  done: undefined,
+  cancelled: "accept",
+};
+
+export const toCodeQualityWrite = (status: WorkNativeStatus): "accept" | "reopen" | undefined =>
+  CODE_QUALITY_STATUS_WRITE[status];
+
 export const MARKDOWN_WRITABLE_STATUSES: ReadonlyArray<WorkNativeStatus> = [
   "todo",
   "in_progress",
@@ -153,6 +204,11 @@ export const JIRA_WRITABLE_STATUSES: ReadonlyArray<WorkNativeStatus> = [
 export const SENTRY_WRITABLE_STATUSES: ReadonlyArray<WorkNativeStatus> = [
   "todo",
   "done",
+  "cancelled",
+];
+
+export const CODE_QUALITY_WRITABLE_STATUSES: ReadonlyArray<WorkNativeStatus> = [
+  "todo",
   "cancelled",
 ];
 

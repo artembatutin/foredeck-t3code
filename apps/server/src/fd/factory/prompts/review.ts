@@ -20,6 +20,11 @@ export interface FactoryReviewPromptInput {
   readonly receipt: FactoryVerifyReceipt;
   /** The project reviewer this review runs as; absent for the built-in code review. */
   readonly reviewer?: { readonly name: string; readonly instructions: string };
+  /**
+   * What the open pull request's own checks say of the work, such as the issues SonarQube
+   * flags. Absent on a first review, which runs before the pull request exists.
+   */
+  readonly pullRequestEvidence?: string | undefined;
 }
 
 const TITLE_MAX_CHARS = 100;
@@ -54,7 +59,7 @@ const shape = (criteria: string) =>
     '- `verdict`: "pass" only when nothing should block this commit, otherwise "changes-required".',
     '- `findings`: each with a short stable `id` (letters, digits, `.`, `_`, `-`), a `severity` of "high", "medium" or "low", `required` (whether the commit must change for it), the repository-relative `file`, the `line` or null, and the causal `detail`.',
     `- \`acceptance\`: ${criteria}. Each has a \`status\` of "verified", "failed" or "untested", the \`evidence\` you checked, and \`paths\`: repository-relative files in this worktree that prove it, such as its tests. Mark a criterion verified only with such evidence.`,
-    "- `missing_evidence`: what you needed to judge the work and could not find; empty when nothing is missing.",
+    "- `missing_evidence`: what you needed to judge the work and could not find; empty when nothing is missing. Every entry blocks the commit. The requirement text above is complete, so a task file absent from this worktree is not missing evidence. The server's verify result above is established, so not running the command again yourself is not missing evidence either.",
   ].join("\n");
 
 const EXAMPLE = `\`\`\`json
@@ -108,6 +113,12 @@ export const verifiedCommitSection = (receipt: FactoryVerifyReceipt) =>
     `- Result: ${describeResult(receipt)} after ${Math.round(receipt.durationMs / 1000)} s, from ${receipt.startedAt} to ${receipt.finishedAt}`,
   ].join("\n");
 
+/** Evidence from the pull request's checks, labelled as text from outside the work. */
+export const pullRequestEvidenceSections = (evidence: string | undefined): ReadonlyArray<string> =>
+  evidence === undefined || evidence.trim().length === 0
+    ? []
+    : [`Evidence from the pull request's checks:\n${evidence.trim()}`];
+
 /**
  * Every review round's rules, review fields and way to submit. `criteria` says which criteria the
  * review's `acceptance` covers, and how they are numbered; an item's by default.
@@ -131,6 +142,7 @@ export const renderReviewPrompt = (
   sections.push(
     `Your task: review the work for this item on branch \`${input.branch}\` in this worktree, the commits in \`${range}\` (for example \`git log ${range}\` and \`git diff ${range}\`).`,
     verifiedCommitSection(receipt),
+    ...pullRequestEvidenceSections(input.pullRequestEvidence),
     ...(input.reviewer === undefined
       ? []
       : [

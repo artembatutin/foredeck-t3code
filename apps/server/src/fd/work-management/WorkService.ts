@@ -685,7 +685,7 @@ const make = Effect.gen(function* () {
       // A source whose token was just cleared is knowingly unauthenticated; testing it would only
       // refuse the save the owner asked for.
       if (input.credential !== "clear") {
-        yield* adapter.test({ config: input.config, rootPath, secret });
+        yield* adapter.test({ projectId: input.projectId, config: input.config, rootPath, secret });
       }
       let secretName: string | null = null;
       if (name !== null) {
@@ -805,21 +805,23 @@ const make = Effect.gen(function* () {
       // lends its token to another host.
       const stored = yield* readSecret(secretNameFor(input.config));
       const secret = input.apiToken ?? Option.getOrUndefined(stored);
-      return yield* adapter.test({ config: input.config, rootPath, secret }).pipe(
-        Effect.map((result): WorkSourceTestResult => ({
-          ok: true,
-          identity: result.identity,
-          ...(result.message === undefined ? {} : { message: result.message }),
-        })),
-        Effect.catchTags({
-          WorkInvalid: (error) => Effect.succeed({ ok: false, message: error.message }),
-          WorkUnavailable: (error) => Effect.succeed({ ok: false, message: error.message }),
-          WorkUnauthenticated: (error) => Effect.succeed({ ok: false, message: error.message }),
-          WorkForbidden: (error) => Effect.succeed({ ok: false, message: error.message }),
-          WorkUnsupported: (error) => Effect.succeed({ ok: false, message: error.message }),
-          WorkRateLimited: (error) => Effect.succeed({ ok: false, message: error.message }),
-        }),
-      );
+      return yield* adapter
+        .test({ projectId: input.projectId, config: input.config, rootPath, secret })
+        .pipe(
+          Effect.map((result): WorkSourceTestResult => ({
+            ok: true,
+            identity: result.identity,
+            ...(result.message === undefined ? {} : { message: result.message }),
+          })),
+          Effect.catchTags({
+            WorkInvalid: (error) => Effect.succeed({ ok: false, message: error.message }),
+            WorkUnavailable: (error) => Effect.succeed({ ok: false, message: error.message }),
+            WorkUnauthenticated: (error) => Effect.succeed({ ok: false, message: error.message }),
+            WorkForbidden: (error) => Effect.succeed({ ok: false, message: error.message }),
+            WorkUnsupported: (error) => Effect.succeed({ ok: false, message: error.message }),
+            WorkRateLimited: (error) => Effect.succeed({ ok: false, message: error.message }),
+          }),
+        );
     },
   );
 

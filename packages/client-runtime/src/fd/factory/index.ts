@@ -106,6 +106,7 @@ export {
 export {
   addFactoryReviewer,
   chooseFactoryCommandProposal,
+  withSuggestedVerifyCommand,
   chooseFactoryRoleModel,
   factoryAddReviewerBlocked,
   factoryCommandToCheck,

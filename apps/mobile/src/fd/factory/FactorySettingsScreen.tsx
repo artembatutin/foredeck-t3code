@@ -35,6 +35,7 @@ import {
   restoreFactoryCustomCommand,
   setFactoryRoleOption,
   settleFactoryRoleModel,
+  withSuggestedVerifyCommand,
   updateFactoryReviewer,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId, ServerProvider } from "@t3tools/contracts";
@@ -292,6 +293,10 @@ function SettingsEditor({
       } else {
         setDiscoveryError(null);
         setDiscovery(result.value);
+        const proposals = factoryFieldProposals(result.value, "verifyCommand");
+        setDraft((current) =>
+          current === null ? current : withSuggestedVerifyCommand(current, proposals),
+        );
       }
     });
     return () => {
@@ -312,7 +317,12 @@ function SettingsEditor({
     setFollowed(server);
     if (server !== null) {
       setDraft(
-        draft === null ? factorySettingsDraft(server) : rebaseFactorySettingsDraft(draft, server),
+        draft === null
+          ? withSuggestedVerifyCommand(
+              factorySettingsDraft(server),
+              factoryFieldProposals(discovery, "verifyCommand"),
+            )
+          : rebaseFactorySettingsDraft(draft, server),
       );
     }
   }

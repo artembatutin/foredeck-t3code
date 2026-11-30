@@ -141,7 +141,9 @@ export const workDraftChanged = (
 /** A status change guarded by the revision the owner was looking at. */
 export const workStatusInput = (
   item: Pick<WorkItemSummary, "ref" | "revision">,
-  change: { readonly status: WorkNativeStatus } | { readonly transitionId: string },
+  change:
+    | { readonly status: WorkNativeStatus; readonly reason?: string }
+    | { readonly transitionId: string },
 ): WorkSetStatusInput => ({ ref: item.ref, ...change, expectedRevision: item.revision });
 
 /**

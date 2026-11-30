@@ -212,6 +212,8 @@ const identityOf = (config: WorkSourceConfig): string => {
       return `${config.siteUrl}/${config.projectKey}`;
     case "sentry":
       return `${config.baseUrl}/${config.organization}/${config.projects.join(",")}`;
+    case "code-quality":
+      return `sonarqube:${config.severities.join(",")}`;
   }
 };
 

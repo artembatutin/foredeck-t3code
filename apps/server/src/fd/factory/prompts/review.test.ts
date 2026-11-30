@@ -45,7 +45,7 @@ const prompt = renderReviewPrompt({ item, branch: "work/fd-aaaaaa", baseline, re
 describe("renderReviewPrompt", () => {
   it("takes the item and the verified commit, and nothing from the author thread", () => {
     expectTypeOf<keyof FactoryReviewPromptInput>().toEqualTypeOf<
-      "item" | "branch" | "baseline" | "receipt" | "reviewer"
+      "item" | "branch" | "baseline" | "receipt" | "reviewer" | "pullRequestEvidence"
     >();
     expectTypeOf<keyof FactoryAuthorItem>().toEqualTypeOf<
       "ref" | "key" | "title" | "url" | "locator" | "body" | "bodyTruncated"
@@ -63,6 +63,21 @@ describe("renderReviewPrompt", () => {
     ]) {
       expect(prompt).toContain(expected);
     }
+  });
+
+  it("carries the pull request's check evidence only when there is some", () => {
+    const evidence = "- src/cart.ts:12 [typescript:S1854] Dead store.";
+    const section = `Evidence from the pull request's checks:\n${evidence}`;
+    expect(prompt).not.toContain("Evidence from the pull request");
+    expect(
+      renderReviewPrompt({
+        item,
+        branch: "work/fd-aaaaaa",
+        baseline,
+        receipt,
+        pullRequestEvidence: ` ${evidence}\n`,
+      }),
+    ).toContain(`${section}\n\n`);
   });
 
   it("summarizes the verify receipt without its log", () => {
@@ -100,6 +115,11 @@ describe("renderReviewPrompt", () => {
       "acceptance",
       "missing_evidence",
     ]);
+  });
+
+  it("says neither an absent task file nor the server's verify result is missing evidence", () => {
+    expect(prompt).toContain("a task file absent from this worktree is not missing evidence");
+    expect(prompt).toContain("not running the command again yourself is not missing evidence");
   });
 
   it("adds a project reviewer's name and instructions before the shared rules", () => {

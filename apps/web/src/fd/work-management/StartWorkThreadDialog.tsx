@@ -54,6 +54,9 @@ export type StartWorkThreadAction = ComponentType<{
   readonly item: StartWorkThreadTarget["item"];
   readonly disabled: boolean;
   readonly run: (action: () => Promise<string | null>) => Promise<void>;
+  /** The dialog's current error, so the action can offer a way to fix its own refusal. */
+  readonly error: string | null;
+  readonly close: () => void;
 }>;
 
 export function StartWorkThreadDialog({
@@ -233,6 +236,8 @@ export function StartWorkThreadDialog({
               item={target.item}
               disabled={pending}
               run={runAction}
+              error={error}
+              close={() => onOpenChange(false)}
             />
           ) : null}
           {target?.openThreadId ? (

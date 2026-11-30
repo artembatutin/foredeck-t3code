@@ -1,4 +1,5 @@
 import { projectCheckouts } from "../fd/multirepo/index.ts";
+import { PullRequestCheckSources } from "../fd/pull-request-checks/index.ts";
 import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
 import { parseDiffFilePaths } from "@t3tools/source-control-core/server/diffFileRevisions";
 import * as Cache from "effect/Cache";
@@ -755,6 +756,7 @@ export const make = Effect.gen(function* () {
   const filesViewedStore = yield* PullRequestFilesViewed.PullRequestFilesViewedRepository;
   const readCache = yield* PullRequestReadCache.PullRequestReadCache;
   const clock = yield* Clock.Clock;
+  const checkSources = yield* PullRequestCheckSources;
 
   /**
    * Where each project's remote is served from, by the remote's recognised base URL: a remote no
@@ -1866,7 +1868,21 @@ export const make = Effect.gen(function* () {
                 host: project.host,
                 number: input.number,
               })
-              .pipe(Effect.mapError(toPullRequestError("detail")), observeRead),
+              .pipe(
+                Effect.mapError(toPullRequestError("detail")),
+                Effect.flatMap((value) =>
+                  checkSources({
+                    projectId: project.project.id,
+                    workspaceRoot: project.project.workspaceRoot,
+                    host: project.host,
+                    repository: project.repository,
+                    number: input.number,
+                    headBranch: value.headBranch,
+                    checks: value.checks,
+                  }).pipe(Effect.map((checks) => ({ ...value, checks }))),
+                ),
+                observeRead,
+              ),
             viewerOf(project),
           ],
           { concurrency: 2 },
@@ -3216,6 +3232,16 @@ export const make = Effect.gen(function* () {
                 })
                 .pipe(
                   Effect.mapError(toPullRequestError("checks")),
+                  Effect.flatMap((value) =>
+                    checkSources({
+                      projectId: project.project.id,
+                      workspaceRoot: project.project.workspaceRoot,
+                      host: project.host,
+                      repository: project.repository,
+                      number: input.number,
+                      checks: value.checks,
+                    }).pipe(Effect.map((checks) => ({ ...value, checks }))),
+                  ),
                   observeRead,
                   Effect.map(({ value, observedAt }) => ({ ...value, observedAt })),
                 ),

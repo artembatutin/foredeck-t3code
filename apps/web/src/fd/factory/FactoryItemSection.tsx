@@ -29,6 +29,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { factoryErrorText, factoryParentDeliverable } from "./deliver";
 import { FactoryPlanGate } from "./FactoryPlanGate";
+import { FactorySettingsLink } from "./FactorySettingsLink";
 import { useFactoryDeliverState, useFactoryStart, useReportOpenWorkItem } from "./hooks";
 import {
   type FactoryCancelConfirmation,
@@ -304,9 +305,12 @@ function ItemSection({ environmentId, projectId, item }: FactoryItemSectionProps
         </div>
       ) : null}
       {error !== null ? (
-        <p className="text-destructive text-sm" role="alert">
-          {error}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-destructive text-sm" role="alert">
+            {error}
+          </p>
+          <FactorySettingsLink environmentId={environmentId} projectId={projectId} error={error} />
+        </div>
       ) : null}
       {delivery !== null ? (
         <PendingActionsList

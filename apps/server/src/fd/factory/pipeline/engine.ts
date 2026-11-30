@@ -1063,7 +1063,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       // runs a stage or waits on its owner, the wake waits for it.
       const idle = delivery.status === "pr_open" && delivery.awaiting === null;
       switch (event.kind) {
-        // Every check passed: nothing to repair.
+        // Every check passed, or none was reported: nothing to repair.
         case "notice":
           return step({ ...delivery, followThrough: owned });
         // Core stopped watching: the delivery no longer hears of its pull request's feedback.

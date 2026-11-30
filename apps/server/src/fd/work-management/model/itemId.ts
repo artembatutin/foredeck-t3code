@@ -13,6 +13,7 @@ export const canonicalItemId = (kind: WorkSourceKind, itemId: WorkItemId): WorkI
     case "sentry":
       return WorkItemId.make(itemId.toUpperCase());
     case "markdown":
+    case "code-quality":
       return itemId;
   }
 };

@@ -114,6 +114,20 @@ author turn of a single item or each child of a parent; a failure blocks before 
 Commands are an executable and its arguments, not a shell line. Each environment keeps its own
 Factory settings for its checkout of the project.
 
+## SonarQube
+
+Open the project's settings and use **SonarQube** to connect the project to its analysis: the
+server URL, the project key (left empty, it is read from `sonar.projectKey` in
+`sonar-project.properties`), the organization for SonarQube Cloud, and a token. The token stays
+on the environment and is stored once per server, so other projects on the same server need
+none; it needs Browse, and Administer Issues to accept or dismiss issues. **Test connection**
+checks all of this without saving. The server must use https.
+
+**Quality gate blocks delivery** is on by default: a failed gate is a failing check, which
+[Factory](./factory.md) and threads watching the pull request act on, and a pull request not yet
+analysed keeps its checks pending. Turn it off to see the gate without anything waiting on it.
+See [SonarQube on pull requests](./source-control.md#sonarqube-on-pull-requests).
+
 ## Worktree branch names
 
 In **Settings → Worktrees → Worktree branch naming**, choose a static prefix,

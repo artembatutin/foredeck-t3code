@@ -327,6 +327,7 @@ export class HandoffFactoryRefused extends Schema.TaggedError<HandoffFactoryRefu
       "project_missing",
       "no_base_commit",
       "no_free_branch",
+      "no_remote",
       "unsupported_source",
       "item_unavailable",
       "reviewed_invalid",
@@ -354,6 +355,8 @@ export class HandoffFactoryRefused extends Schema.TaggedError<HandoffFactoryRefu
         return "The project's repository has no commit for a delivery's worktree to start from.";
       case "no_free_branch":
         return "Factory found no free branch name for a new delivery of the item.";
+      case "no_remote":
+        return "The project's repository has no Git remote for a delivery's pull request. Add one, then try again.";
       case "unsupported_source":
         return "Factory plans a parent only from a Markdown Work source.";
       case "item_unavailable":

@@ -32,6 +32,8 @@ const ASSISTANT_PREFIX = "assistant_";
 
 /** Every other published tool, which reads, or changes nothing that starts a run. */
 const ALLOWED: ReadonlySet<string> = new Set([
+  "code_quality_propose_false_positive",
+  "code_quality_report",
   "delete_scheduled_task",
   "device_close",
   "device_list",

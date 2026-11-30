@@ -4,6 +4,7 @@ import { FactoryIcon } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
 import { factoryDeliverable, factoryParentDeliverable } from "./deliver";
+import { FactorySettingsLink } from "./FactorySettingsLink";
 import { useFactoryDeliverState, useFactoryStart } from "./hooks";
 
 /**
@@ -17,12 +18,16 @@ export function FactoryStartDialogAction({
   item,
   disabled,
   run,
+  error,
+  close,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: { readonly ref: WorkItemRef };
   readonly disabled: boolean;
   readonly run: (action: () => Promise<string | null>) => Promise<void>;
+  readonly error: string | null;
+  readonly close: () => void;
 }) {
   const target = { environmentId, projectId, itemRef: item.ref };
   const { destination } = useFactoryDeliverState(target);
@@ -31,6 +36,12 @@ export function FactoryStartDialogAction({
   if (!factoryDeliverable(input)) return null;
   return (
     <>
+      <FactorySettingsLink
+        environmentId={environmentId}
+        projectId={projectId}
+        error={error}
+        onNavigate={close}
+      />
       {factoryParentDeliverable(input) ? (
         <Button
           variant="outline"

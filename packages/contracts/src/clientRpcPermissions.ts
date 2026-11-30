@@ -14,6 +14,7 @@ import {
   type AuthEnvironmentScope,
 } from "./auth.ts";
 import { WORK_CLIENT_GUARDED_RPC_SCOPES } from "./fd/work-management/index.ts";
+import { CODE_QUALITY_CLIENT_GUARDED_RPC_SCOPES } from "./fd/code-quality/index.ts";
 import { FACTORY_CLIENT_GUARDED_RPC_SCOPES } from "./fd/factory/index.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS } from "./rpc.ts";
@@ -80,6 +81,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   ...WORK_CLIENT_GUARDED_RPC_SCOPES,
   ...FACTORY_CLIENT_GUARDED_RPC_SCOPES,
+  ...CODE_QUALITY_CLIENT_GUARDED_RPC_SCOPES,
   // Force stop kills agent processes, as Stop on a terminal does.
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   // A guest link hands thread access to someone outside, like a pairing link.

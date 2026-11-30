@@ -106,6 +106,7 @@ describe("MarkdownSource", () => {
       const { fs, path, root, adapter } = yield* setup;
       const test = (directory: string) =>
         adapter.test({
+          projectId: ProjectId.make("project-1"),
           config: { kind: "markdown", directory, autoStart: true },
           rootPath: root,
           secret: undefined,
@@ -118,6 +119,7 @@ describe("MarkdownSource", () => {
       assert.strictEqual(rejected.message, "Choose a directory outside Git metadata.");
       const foreign = yield* failure(
         adapter.test({
+          projectId: ProjectId.make("project-1"),
           config: { kind: "github", host: "github.com", owner: "o", name: "n" },
           rootPath: root,
           secret: undefined,

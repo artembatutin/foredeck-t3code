@@ -319,10 +319,16 @@ const receiptText = (receipt: FactoryVerifyReceiptSummary): string => {
 };
 
 const reviewText = (review: FactoryReviewSummary): string => {
-  const verdict = review.verdict === "pass" ? "Pass" : "Changes required";
+  const verdict =
+    review.verdict !== "pass"
+      ? "Changes required"
+      : review.blocking
+        ? "Blocked despite a pass verdict"
+        : "Pass";
   const { high, medium, low } = review.findings;
   const reviewer = review.reviewer === undefined ? "" : `${review.reviewer.name}: `;
-  return `${reviewer}${verdict}${review.blocking ? ", blocking" : ""} on ${short(review.headSha)}: ${high} high, ${medium} medium, ${low} low`;
+  const blocking = review.blocking && review.verdict !== "pass" ? ", blocking" : "";
+  return `${reviewer}${verdict}${blocking} on ${short(review.headSha)}: ${high} high, ${medium} medium, ${low} low`;
 };
 
 const receiptLine = (receipt: FactoryVerifyReceiptSummary): FactoryEvidenceLine => ({
