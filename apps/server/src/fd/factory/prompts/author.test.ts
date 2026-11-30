@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { renderAuthorPrompt } from "./author.ts";
 
 describe("renderAuthorPrompt", () => {
-  it("requires tests that fail without their change, self-review, server-owned full verification and stops for credentials or owner decisions", () => {
+  it("requires tests that fail without their change, self-review, foreground checks, a commit before the turn ends, server-owned full verification and stops for credentials or owner decisions", () => {
     const prompt = renderAuthorPrompt({
       item: {
         ref: {
@@ -26,6 +26,12 @@ describe("renderAuthorPrompt", () => {
     );
     expect(prompt).toContain(
       "Stop and say so when you need credentials you do not have or a decision only the owner can make.",
+    );
+    expect(prompt).toContain(
+      "Run checks in the foreground and wait for their results. Never start one in the background to pick up later: your turn ends with your last message, and nobody reads a result that arrives after it.",
+    );
+    expect(prompt).toContain(
+      "Commit before you end your turn. Work left uncommitted is not delivered.",
     );
     expect(prompt).toContain("Optional: if you have the `factory_ask` tool, you may ask");
     expect(prompt).toContain(
