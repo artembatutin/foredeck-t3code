@@ -913,12 +913,38 @@ describe("invalid submissions", () => {
           ),
         );
         assert.isTrue(second.blocked);
-        const problems = ['Evidence path "src/missing.test.ts" does not exist in the worktree.'];
+        const problems = [
+          'Evidence path "src/missing.test.ts" does not exist in the worktree.',
+          "Criterion 1 is verified, but none of its paths is a file this branch changed; cite a changed file that proves it, such as its test, or mark it untested.",
+        ];
         assert.deepStrictEqual(second.problems, problems);
         const state = yield* stored;
         assert.strictEqual(state.status, "blocked");
         assert.deepStrictEqual(state.block, { reason: "invalid_submission", problems });
         assert.deepStrictEqual(yield* reviewFiles, []);
+      }),
+    ),
+  );
+
+  it.effect("refuses a criterion verified only by files the branch did not change", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* startReview(world);
+        // README.md exists in the worktree but is the baseline's, untouched by the branch.
+        const unchanged = {
+          ...passingReview,
+          acceptance: [{ ...passingReview.acceptance[0], paths: ["README.md"] }],
+        };
+
+        const error = invalidOf(yield* Effect.flip(submit(reviewer, unchanged)));
+
+        assert.isFalse(error.blocked);
+        assert.deepStrictEqual(error.problems, [
+          "Criterion 1 is verified, but none of its paths is a file this branch changed; cite a changed file that proves it, such as its test, or mark it untested.",
+        ]);
+        assert.deepStrictEqual(yield* reviewFiles, []);
+        yield* submit(reviewer, passingReview);
+        assert.deepStrictEqual(yield* reviewFiles, ["review-1.json"]);
       }),
     ),
   );
