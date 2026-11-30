@@ -435,6 +435,15 @@ export class FactoryPullRequest extends Context.Service<
      * for the worker to step. None when Factory holds no watch; fails only when it is still on and
      * could not be ended.
      */
+    /**
+     * How the delivery's open pull request left `open`, as its host holds it now. Core's sync stops
+     * reading a settled thread's links, so this is how Factory hears of that merge. None while it
+     * is open, or when it cannot be read.
+     */
+    readonly readOutcome: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+      threadId: ThreadId,
+    ) => Effect.Effect<FactoryPullRequestOutcome | undefined>;
     readonly release: (delivery: FactoryDeliveryStore.StoredFactoryDelivery) => Effect.Effect<
       Option.Option<{
         readonly threadId: ThreadId;
@@ -1570,8 +1579,18 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const readOutcome: FactoryPullRequest["Service"]["readOutcome"] = Effect.fn(
+    "FactoryPullRequest.readOutcome",
+  )(function* (delivery, threadId) {
+    const { pullRequest } = delivery.state;
+    if (pullRequest === null || pullRequest.outcome !== undefined) return undefined;
+    const state = (yield* readSaved(delivery, pullRequest, threadId))?.state;
+    return state === "merged" || state === "closed" ? state : undefined;
+  });
+
   return FactoryPullRequest.of({
     open,
+    readOutcome,
     watch,
     recover,
     release,

@@ -35,6 +35,7 @@ import {
   reviewPasses,
   runStarted as started,
   runStatus,
+  settleThread,
   type WakeReport,
   wakeDroppedBeforeStart,
   wakeThread,
@@ -663,5 +664,27 @@ describe("Factory follow-through: the owner's watch through a round", () => {
           assert.deepStrictEqual((yield* linkOf(author, fakePullRequest.number)).watch, kept);
         }),
       ),
+  );
+});
+
+describe("Factory follow-through of a pull request on a settled thread", () => {
+  it.live("closes out a merge its host reports after core stopped reading the thread", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author } = yield* world.boot(openSingle(world));
+          // The owner settles the author thread, so core's sync stops reading its link, and the
+          // pull request then merges on the host.
+          yield* settleThread(author);
+          world.setHostedPullRequestState(fakePullRequest.number, "merged");
+
+          yield* world.boot(Effect.void);
+          const done = yield* stateOf(deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.strictEqual(done.pullRequest?.outcome, "merged");
+        }),
+      { manualReactor: true },
+    ),
   );
 });

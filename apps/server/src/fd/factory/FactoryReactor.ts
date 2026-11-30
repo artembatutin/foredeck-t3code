@@ -11,6 +11,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as TxRef from "effect/TxRef";
@@ -69,7 +70,17 @@ interface PullRequestEnded {
 }
 
 /** A run created by a command on a thread a Factory launch made, which may be a watch's wake. */
-type Job = "boot" | FactoryThreadEvent | LiveRun | PullRequestEnded | RunCreated | RequestChanged;
+type Job =
+  | "boot"
+  | "settled-pull-requests"
+  | FactoryThreadEvent
+  | LiveRun
+  | PullRequestEnded
+  | RunCreated
+  | RequestChanged;
+
+/** How often Factory asks the host about open pull requests whose thread core no longer syncs. */
+const SETTLED_PULL_REQUEST_INTERVAL = "5 minutes";
 
 /** A runtime request opened or closed on a thread, which a delivery's listing may show. */
 interface RequestChanged {
@@ -243,6 +254,34 @@ const make = Effect.gen(function* () {
   });
 
   /**
+   * Core's sync stops reading a settled thread's pull requests, so a delivery whose thread was
+   * settled before its pull request merged would never hear of it: Factory asks the host itself.
+   */
+  const refreshSettledPullRequests = deliveries.listActive().pipe(
+    Effect.flatMap((active) =>
+      Effect.forEach(
+        active,
+        (delivery) =>
+          Effect.gen(function* () {
+            if (!followsPullRequest(delivery)) return;
+            const threadId = yield* pullRequestThread(delivery);
+            if (threadId === undefined) return;
+            const shell = yield* projections.getThreadShell(threadId);
+            if (
+              shell === null ||
+              (shell.settledAt === null && shell.settledOverride !== "settled")
+            ) {
+              return;
+            }
+            yield* worker.refreshPullRequest(delivery.deliveryId, threadId);
+          }).pipe(Effect.catchCause(logSkipped("factory settled pull request refresh skipped"))),
+        { discard: true },
+      ),
+    ),
+    Effect.catchCause(logSkipped("factory settled pull request refresh failed")),
+  );
+
+  /**
    * Catches one delivery up with what happened while no server ran it: family repair, then pull
    * request end and wakes, then a run's end or thread deletion. An awaited effect was lost and
    * blocks unless stored or awaiting admission (`failInterruptedEffect`, `recoverPullRequest`).
@@ -309,6 +348,7 @@ const make = Effect.gen(function* () {
 
   const jobs = yield* makeDrainableWorker((job: Job) => {
     if (job === "boot") return bootSweep;
+    if (job === "settled-pull-requests") return refreshSettledPullRequests;
     if (job.type === "request.changed") return announceRequest(job);
     if (job.type === "run.live") return worker.stopCancelledRun(job);
     if (job.type === "pr.ended") {
@@ -371,6 +411,12 @@ const make = Effect.gen(function* () {
       const position = yield* eventSink.latestSequence();
       yield* TxRef.set(handled, position);
       yield* jobs.enqueue("boot");
+      // Queued behind the boot sweep, then again on its interval.
+      yield* Effect.forkScoped(
+        jobs
+          .enqueue("settled-pull-requests")
+          .pipe(Effect.repeat(Schedule.spaced(SETTLED_PULL_REQUEST_INTERVAL))),
+      );
       yield* Deferred.succeed(ready, undefined);
       yield* Stream.runForEach(eventSink.stream({ afterSequence: position }), (stored) =>
         onDomainEvent(stored).pipe(Effect.andThen(TxRef.set(handled, stored.sequence))),

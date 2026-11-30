@@ -10,6 +10,7 @@ import {
   type GitRunStackedActionInput,
   type GitRunStackedActionResult,
   type PullRequestDetail,
+  type PullRequestState,
   MessageId,
   NodeId,
   type OrchestrationV2ProviderThread,
@@ -690,30 +691,31 @@ export interface CommentCall {
 /** The pull request the fake PR service opens for a world's first branch. */
 export const fakePullRequest = { number: 7, url: "https://github.com/acme/alpha/pull/7" };
 
+interface HostedPullRequest {
+  readonly number: number;
+  readonly url: string;
+  title: string;
+  body: string;
+  state: PullRequestState;
+}
+
 /**
  * The fake host's pull requests, one per branch as a real host's are: the first is
  * `fakePullRequest` and each later branch takes the next number. Saved as `create_pr` sent them.
  */
 const hostedPullRequests = () => {
-  const byBranch = new Map<
-    string,
-    {
-      readonly number: number;
-      readonly url: string;
-      title: string;
-      body: string;
-    }
-  >();
+  const byBranch = new Map<string, HostedPullRequest>();
   return {
     of: (branch: string) => {
       const known = byBranch.get(branch);
       if (known !== undefined) return known;
       const number = fakePullRequest.number + byBranch.size;
-      const hosted = {
+      const hosted: HostedPullRequest = {
         number,
         url: `https://github.com/acme/alpha/pull/${number}`,
         title: "",
         body: "",
+        state: "open",
       };
       byBranch.set(branch, hosted);
       return hosted;
@@ -722,6 +724,11 @@ const hostedPullRequests = () => {
     reword: (number: number, title: string) => {
       for (const hosted of byBranch.values()) {
         if (hosted.number === number) hosted.title = title;
+      }
+    },
+    setState: (number: number, state: PullRequestState) => {
+      for (const hosted of byBranch.values()) {
+        if (hosted.number === number) hosted.state = state;
       }
     },
   };
@@ -863,6 +870,7 @@ const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
           title: saved.title,
           body: saved.body,
           headBranch,
+          state: saved.state,
         } as unknown as PullRequestDetail);
       }),
   });
@@ -1510,6 +1518,8 @@ export interface World {
   readonly pullRequestCalls: ReadonlyArray<PullRequestCall>;
   /** Rewords a pull request on the fake host, as someone could there at any time. */
   readonly rewordPullRequest: (number: number, title: string) => void;
+  /** Merges or closes a pull request on the fake host only, as a merge outside T3 does. */
+  readonly setHostedPullRequestState: (number: number, state: PullRequestState) => void;
   /** Every worktree removal Factory asked the Git workflow for, in order. */
   readonly worktreeRemovals: ReadonlyArray<VcsRemoveWorktreeInput>;
   /**
@@ -1908,6 +1918,7 @@ export const withProject = <A, E>(
         hostEnvironment,
         pullRequestCalls,
         rewordPullRequest: hosted.reword,
+        setHostedPullRequestState: hosted.setState,
         worktreeRemovals,
         publishHooks,
         publishing,

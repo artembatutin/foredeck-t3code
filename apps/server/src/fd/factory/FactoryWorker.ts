@@ -174,6 +174,15 @@ export class FactoryWorker extends Context.Service<
      * pull request, so a resume must not publish again; `none` otherwise. The boot sweep and every
      * resume call this; a failed read changes nothing.
      */
+    /**
+     * Steps the merge or close of the delivery's open pull request as its host reports it (see
+     * `FactoryPullRequest.readOutcome`), read through the thread it is linked to. The engine takes
+     * it only for the pull request the delivery opened, and only once; a failed read changes nothing.
+     */
+    readonly refreshPullRequest: (
+      deliveryId: FactoryDeliveryId,
+      threadId: ThreadId,
+    ) => Effect.Effect<void, FactoryStoreError>;
     readonly recoverPullRequest: (
       deliveryId: FactoryDeliveryId,
     ) => Effect.Effect<"none" | "unknown" | "recovered", FactoryStoreError>;
@@ -1468,6 +1477,21 @@ const make = Effect.gen(function* () {
       }),
     );
 
+  const refreshPullRequest: FactoryWorker["Service"]["refreshPullRequest"] = Effect.fn(
+    "FactoryWorker.refreshPullRequest",
+  )(function* (deliveryId, threadId) {
+    const delivery = Option.getOrUndefined(yield* deliveries.get(deliveryId));
+    const pullRequest = delivery?.state.pullRequest;
+    if (delivery === undefined || isTerminal(delivery.state) || pullRequest == null) return;
+    const outcome = yield* pullRequests.readOutcome(delivery, threadId);
+    if (outcome === undefined) return;
+    yield* step(deliveryId, {
+      type: outcome === "merged" ? "pr.merged" : "pr.closed",
+      number: pullRequest.number,
+      url: pullRequest.url,
+    });
+  });
+
   const recoverPullRequest: FactoryWorker["Service"]["recoverPullRequest"] = (deliveryId) =>
     locks.withLock(
       deliveryId,
@@ -1717,6 +1741,7 @@ const make = Effect.gen(function* () {
       Effect.sync(() => inFlight(deliveryId)),
     ),
     recoverPullRequest,
+    refreshPullRequest,
     takeChildApproval,
     finishFamily,
     stopCancelledRun,
