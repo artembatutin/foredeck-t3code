@@ -329,6 +329,9 @@ const failureDetail = (effect: FactoryEffect, cause: Cause.Cause<unknown>) => {
     return `Factory could not ${describeEffect(effect)}. ${error.message}`;
   }
   const tag = typeof error === "object" && error !== null && "_tag" in error ? error._tag : null;
+  if (tag === "SourceControlProviderError") {
+    return `Factory could not ${describeEffect(effect)}: the branch's remote host refused or could not be reached. Check that the remote is a repository on a host Factory opens pull requests on, such as GitHub, and that this environment is signed in to it under Settings → Source control.`;
+  }
   const kind = typeof tag === "string" && SAFE_TAG.test(tag) ? tag : "unexpected error";
   return `Factory could not ${describeEffect(effect)} (${kind}).`;
 };

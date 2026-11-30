@@ -117,6 +117,11 @@ describe("renderReviewPrompt", () => {
     ]);
   });
 
+  it("says neither an absent task file nor the server's verify result is missing evidence", () => {
+    expect(prompt).toContain("a task file absent from this worktree is not missing evidence");
+    expect(prompt).toContain("not running the command again yourself is not missing evidence");
+  });
+
   it("adds a project reviewer's name and instructions before the shared rules", () => {
     const reviewer = { name: "Security", instructions: "Check every new endpoint for auth." };
     const text = renderReviewPrompt({ item, branch: "b", baseline, receipt, reviewer });

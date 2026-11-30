@@ -1,7 +1,13 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  ProjectId,
+  RunId,
+  SourceControlProviderError,
+  SourceControlProviderKind,
+  ThreadId,
+} from "@t3tools/contracts";
 import { FactoryDeliveryId, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Deferred from "effect/Deferred";
@@ -794,6 +800,32 @@ describe("FactoryWorker failures and stale results", () => {
           runs.map(({ stage, threadId, outcome }) => ({ stage, threadId, outcome })),
           [{ stage: "author", threadId: null, outcome: "blocked" }],
         );
+      }),
+    ),
+  );
+
+  it.effect("names what to check, not the host's output, when the source control host fails", () =>
+    withWorker((script) =>
+      Effect.gen(function* () {
+        script.launch = () =>
+          Effect.fail(
+            new SourceControlProviderError({
+              provider: SourceControlProviderKind.make("github"),
+              operation: "createPullRequest",
+              cwd: "/repo",
+              detail: "gh: token=hunter2 is not valid",
+            }),
+          );
+        yield* insert();
+
+        yield* step({ type: "start" });
+        yield* drain;
+
+        const { state } = yield* stored;
+        const detail = state.block?.reason === "effect_failed" ? state.block.detail : "";
+        assert.include(detail, "Factory could not launch the author thread: the branch's remote");
+        assert.include(detail, "Settings → Source control");
+        assert.notInclude(JSON.stringify(state), "hunter2");
       }),
     ),
   );

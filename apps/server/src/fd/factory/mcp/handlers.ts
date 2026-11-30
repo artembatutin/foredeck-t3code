@@ -68,6 +68,8 @@ const startCode = (error: DeliverError, reason: FactoryErrorReason): FactoryMcpF
       return "no_base_commit";
     case "FactoryBranchUnavailableError":
       return "no_free_branch";
+    case "FactoryRemoteMissingError":
+      return "no_remote";
     case "FactoryParentSourceUnsupportedError":
       return "unsupported_source";
     default:

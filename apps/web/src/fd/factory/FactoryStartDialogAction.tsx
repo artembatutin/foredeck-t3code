@@ -11,7 +11,6 @@ import {
   factoryStartSetupText,
   restoreFactoryCustomCommand,
 } from "@t3tools/client-runtime/fd/factory";
-import { derivePhysicalProjectKey } from "@t3tools/client-runtime/state/project-grouping";
 import {
   type EnvironmentId,
   type ProjectId,
@@ -20,7 +19,6 @@ import {
 import type { FactoryCommandDiscovery } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -30,6 +28,7 @@ import { useProjects, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useOpenProjectSettings } from "../work-management";
 import {
   FACTORY_START_TEXT,
   type FactoryDeliveryKind,
@@ -67,7 +66,7 @@ export function FactoryStartDialogAction({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const navigate = useNavigate();
+  const openProjectSettings = useOpenProjectSettings();
   const target = { environmentId, projectId, itemRef: item.ref };
   const { destination } = useFactoryDeliverState(target);
   const start = useFactoryStart();
@@ -137,14 +136,7 @@ export function FactoryStartDialogAction({
         variant="outline"
         size="sm"
         disabled={disabled}
-        onClick={() =>
-          void navigate({
-            to: "/settings/projects",
-            // Settings key projects by checkout, not by id.
-            search: { project: derivePhysicalProjectKey(project) } as never,
-            hash: "factory",
-          })
-        }
+        onClick={() => openProjectSettings(project, "factory")}
       >
         {messages(FACTORY_START_SETUP_TEXT.openSettings)}
       </Button>

@@ -809,7 +809,7 @@ describe("Factory follow-through: a stop with a wake pending", () => {
 });
 
 describe("Factory follow-through: what a wake reports", () => {
-  it.live("takes new comments as a round, and passing checks as nothing to repair", () =>
+  it.live("takes new comments as a round, and passing or absent checks as nothing to repair", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
         const { deliveryId, threadId: author, state } = yield* openSingle(world);
@@ -831,11 +831,19 @@ describe("Factory follow-through: what a wake reports", () => {
         yield* world.endRun(passed, "completed");
         assert.deepStrictEqual(yield* stateOf(deliveryId), noticed);
 
+        // A repository without CI reports no checks: there is nothing to repair either.
+        const none = yield* wakeStarted(author, fakePullRequest.number, undefined, "no-checks");
+        yield* world.endRun(none, "completed");
+        assert.deepStrictEqual(yield* stateOf(deliveryId), {
+          ...noticed,
+          followThrough: { ...noticed.followThrough!, runs: [passed, none] },
+        });
+
         const remarks = yield* wakeStarted(author, fakePullRequest.number, undefined, "remarks");
         const adopted = yield* stateOf(deliveryId);
         assert.strictEqual(adopted.status, "running");
         assert.deepStrictEqual(adopted.awaiting, { type: "run", threadId: author, runId: remarks });
-        assert.deepStrictEqual(adopted.followThrough?.runs, [passed, remarks]);
+        assert.deepStrictEqual(adopted.followThrough?.runs, [passed, none, remarks]);
       }),
     ),
   );

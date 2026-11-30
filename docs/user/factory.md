@@ -134,7 +134,7 @@ Deliver is offered only on a live connection allowed to run agents, and only whi
 no delivery that is not done or cancelled. A project with no verify command, or no model for its
 author, is asked for it there (see [Before you start](#before-you-start)); the command palette
 and **Deliver again** open that **Start** dialog for it. The project's repository needs at least
-one commit.
+one commit and a Git remote for the pull request; without one, nothing starts.
 
 Agents start deliveries with the `factory_deliver` tool, as a single item or a parent, or start
 the project's next Ready item (see [Deliver on a schedule](#deliver-on-a-schedule)). The tool
@@ -399,7 +399,10 @@ delivery: once the turn ends, the server verifies the branch again, a reviewer o
 reviews it, and Factory records the approval and pushes the approved commit to the same pull
 request. It does this even when the agent changed nothing, so the pull request only ever holds
 verified, reviewed commits. Feedback that arrives during a round is followed too, once the agent
-is done with the round or the pull request is open again. Checks that all pass start no round.
+is done with the round or the pull request is open again. Checks that all pass start no round,
+nor does a repository that reports no checks at all.
+Comments from the account the pull request was opened under start no round, since agents comment
+under that account too.
 A single item's rounds count against the fix and review rounds the delivery has left, and a round
 that fails or runs out of rounds blocks like any other; **Resume** verifies and reviews again
 before pushing. Turns you send on the thread yourself are yours and start no round, and

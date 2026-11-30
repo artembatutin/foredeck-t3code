@@ -48,10 +48,13 @@ export const WATCH_SYNC_COMMAND = "thread.pull-request-watch.sync";
 
 export type FactoryWakeEvent = Extract<FactoryEvent, { readonly type: "pr.feedback" }>;
 
+/** Core's summary of a wake reporting only that no check registered, as for a repository without CI. */
+const noChecksSummary = (number: number) => `#${number}: no checks reported`;
+
 /**
  * The wake a run starts, read from the command that created it (a watch's sync storing the wake as
  * the run's message) and what it committed: a watch it ended is the watch's end, a notification of
- * completed work reports only passing checks, and anything else is feedback. None for any other
+ * completed work or of no checks alone asks nothing, and anything else is feedback. None for any other
  * run, such as a turn the owner or Factory sent.
  */
 export const wakeOf = (
@@ -79,7 +82,8 @@ export const wakeOf = (
   const kind: FactoryWakeKind =
     watch === undefined
       ? "ended"
-      : wake.notification?.outcome === "completed"
+      : wake.notification?.outcome === "completed" ||
+          wake.notification?.summary === noChecksSummary(link.payload.number)
         ? "notice"
         : "feedback";
   return {

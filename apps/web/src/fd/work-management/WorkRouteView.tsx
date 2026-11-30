@@ -1,6 +1,5 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { derivePhysicalProjectKey } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   itemInView,
@@ -93,6 +92,7 @@ import {
 import { WorkLabelFilter } from "./WorkLabelFilter";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
+import { useOpenProjectSettings } from "./projectSettingsLink";
 import { WorkItemDetail, type WorkItemSection } from "./WorkItemDetail";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
@@ -178,6 +178,7 @@ export function WorkRouteView({
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
+  const openProjectSettings = useOpenProjectSettings();
   const setSearch = (patch: {
     readonly [Key in keyof WorkSearch]?: WorkSearch[Key] | undefined;
   }) => {
@@ -471,16 +472,7 @@ export function WorkRouteView({
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button
-          size="sm"
-          onClick={() =>
-            void navigate({
-              to: "/settings/projects",
-              // Settings key projects by checkout, not by id.
-              search: { project: derivePhysicalProjectKey(selectedProject) } as never,
-            })
-          }
-        >
+        <Button size="sm" onClick={() => openProjectSettings(selectedProject, "work-sources")}>
           <PlusIcon />
           <T>Add a source</T>
         </Button>

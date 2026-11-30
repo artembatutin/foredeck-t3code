@@ -98,6 +98,8 @@ interface World {
   baseRefused: boolean;
   /** Whether the repository has a commit at HEAD. */
   committed: boolean;
+  /** Whether the repository has a remote. */
+  hasRemote: boolean;
   /** Runs inside each base check, before its answer. */
   onCheck: Effect.Effect<void> | null;
   /** What each `currentSummaries` asked for, by source. */
@@ -234,6 +236,15 @@ const fakes = (world: World) =>
     Layer.mock(GitVcsDriver.GitVcsDriver)({
       execute: ({ cwd, args }) =>
         Effect.sync(() => {
+          if (args[0] === "remote") {
+            return {
+              exitCode: ChildProcessSpawner.ExitCode(0),
+              stdout: world.hasRemote ? "origin\n" : "",
+              stderr: "",
+              stdoutTruncated: false,
+              stderrTruncated: false,
+            };
+          }
           if (args[0] === "rev-parse") {
             return {
               exitCode: ChildProcessSpawner.ExitCode(world.committed ? 0 : 1),
@@ -283,6 +294,7 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
     itemReadable: true,
     baseRefused: false,
     committed: true,
+    hasRemote: true,
     onCheck: null,
     summaryReads: [],
     summaries: null,
@@ -654,6 +666,19 @@ describe("FactoryService.start", () => {
         world.baseRefused = true;
         const error = yield* Effect.flip(start(canonicalRef));
         assert.strictEqual(error._tag, "ThreadLaunchBaseRefError");
+        yield* assertNothingStarted(world);
+      }),
+    ),
+  );
+
+  it.effect("refuses a repository with no remote before any agent work", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* useVerify;
+        world.hasRemote = false;
+        const error = yield* Effect.flip(start(canonicalRef));
+        assert.strictEqual(error._tag, "FactoryRemoteMissingError");
+        assert.deepStrictEqual(world.checks, []);
         yield* assertNothingStarted(world);
       }),
     ),
