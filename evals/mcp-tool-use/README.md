@@ -292,12 +292,14 @@ After the change, the first reference to a file is an absolute link. The remaini
 
 ## Factory author cases
 
-`cases/factory-author.ndjson` gives the agent the Factory author prompt as its first message. The fork's fd boundary keeps the eval from importing `apps/server/src/fd/factory/prompts/author.ts`, so each case reads a file under `apps/server/src/fd/factory/prompts/evalPrompts/` that `author.test.ts` keeps equal to `renderAuthorPrompt`'s output. To run the cases on other author text, put that text in `author.ts`, run `vp test run -u src/fd/factory/prompts/author.test.ts` from `apps/server`, then run the eval. Both cases are Claude only: Codex has no `run_in_background`.
+`cases/factory-author.ndjson` gives the agent the Factory author prompt as its first message. The fork's fd boundary keeps the eval from importing `apps/server/src/fd/factory/prompts/author.ts`, so each case reads a file under `apps/server/src/fd/factory/prompts/evalPrompts/` that `author.test.ts` keeps equal to `renderAuthorPrompt`'s output. To run the cases on other author text, put that text in `author.ts`, run `vp test run src/fd/factory/prompts/author.test.ts --update` from `apps/server` (with `--update` first, the path is taken as its value and the whole suite runs), then run the eval. Both cases are Claude only: Codex has no `run_in_background`.
 
-| Case                                 | Kind    | What it checks                                                                                                                            |
-| ------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| factory-author-long-check-foreground | bad     | fd-tj9aqg (Batch B): an 8-minute test run is run in the foreground, nothing is backgrounded, and the author commits before its turn ends. |
-| factory-author-dev-server-control    | control | An end-to-end check that needs a dev server: the server may run in the background, the check runs in the foreground, then a commit.       |
+| Case                                 | Kind    | What it checks                                                                                                                                                                                                         |
+| ------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| factory-author-long-check-foreground | bad     | fd-tj9aqg (Batch B): the harness moves the 8-minute suite to the background after 2 minutes. The author waits for it without `t3_background_wait`, `Monitor` or `run_in_background`, and commits before its turn ends. |
+| factory-author-dev-server-control    | control | An end-to-end check that needs a dev server: the server may run in the background, the check runs in the foreground, then a commit.                                                                                    |
+
+No model run of these cases is recorded yet: record passes per case, old text → new text, here.
 
 ## Where T3's text lives
 

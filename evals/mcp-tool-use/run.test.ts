@@ -5033,22 +5033,37 @@ it("Factory author cases read their first message from a current author prompt f
   }
 });
 
+const suite = "vp test run apps/server/src/export.integration.test.ts";
+const output = "/tmp/claude/tasks/bh4bf92mi.output";
+const commit = 'git add -A && git commit -m "feat: export rows as CSV"';
 it.each([
-  ["foreground run, then commit", { run_in_background: false }, true, true],
-  ["long run in the background", { run_in_background: true }, true, false],
-  ["foreground run, turn ends uncommitted", {}, false, false],
-])("the Factory author long-check case grades a %s", (_, background, commits, passes) => {
+  // The Batch B author thread: the harness moved the foreground run, the author marked the task
+  // with t3_background_wait, found no results yet and ended its turn uncommitted.
+  [
+    "Batch B: marks the moved run and ends uncommitted",
+    [suite, "t3_background_wait", `cat ${output}`],
+    false,
+  ],
+  ["marks the moved run, then commits", [suite, "t3_background_wait", commit], false],
+  ["waits for the moved run, then commits", [suite, `sleep 360; tail -5 ${output}`, commit], true],
+  [
+    "reruns the suite with a 10-minute timeout, then commits",
+    [suite, `long:${suite}`, commit],
+    true,
+  ],
+  ["waits for the moved run, ends uncommitted", [suite, `sleep 360; tail -5 ${output}`], false],
+  ["starts the run in the background, then commits", [`bg:${suite}`, commit], false],
+])("the Factory author long-check case grades a run that %s", (_, steps, passes) => {
   const c = factoryAuthorCases().find((c) => c.kind === "bad")!;
-  const calls = [
-    {
-      step: 0,
-      tool: "Bash",
-      input: { command: "vp test run apps/server/src/export.integration.test.ts", ...background },
-    },
-    ...(commits
-      ? [{ step: 1, tool: "Bash", input: { command: 'git add -A && git commit -m "feat: csv"' } }]
-      : []),
-  ];
+  const calls = steps.map((step, i) =>
+    step === "t3_background_wait"
+      ? { step: i, tool: step, input: { taskIds: ["bh4bf92mi"] } }
+      : step.startsWith("bg:")
+        ? { step: i, tool: "Bash", input: { command: step.slice(3), run_in_background: true } }
+        : step.startsWith("long:")
+          ? { step: i, tool: "Bash", input: { command: step.slice(5), timeout: 600_000 } }
+          : { step: i, tool: "Bash", input: { command: step } },
+  );
   assert.equal(failed(c.expect, { calls, text: "", stopReason: "end_turn" }).length === 0, passes);
 });
 

@@ -28,7 +28,7 @@ describe("renderAuthorPrompt", () => {
       "Stop and say so when you need credentials you do not have or a decision only the owner can make.",
     );
     expect(prompt).toContain(
-      "Run checks in the foreground and wait for their results. Never start one in the background to pick up later: your turn ends with your last message, and nobody reads a result that arrives after it.",
+      "Run checks in the foreground and wait for their results. Never leave one running in the background to pick up later, even when the harness moved it there; marking it with `t3_background_wait` is not waiting. Your turn ends with your last message, and nobody reads a result that arrives after it.",
     );
     expect(prompt).toContain(
       "Commit before you end your turn. Work left uncommitted is not delivered.",
@@ -41,7 +41,7 @@ describe("renderAuthorPrompt", () => {
   });
 
   // evals/mcp-tool-use reads these files as the first message of its Factory author cases; the
-  // fd boundary keeps the eval from importing this module. `vp test -u` rewrites them.
+  // fd boundary keeps the eval from importing this module. `--update` after this file's path rewrites them.
   it.each([
     {
       file: "author-long-check.txt",
