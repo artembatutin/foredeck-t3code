@@ -1,6 +1,7 @@
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { FactoryReviewBlockingRule } from "../review/validate.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./fixReview.ts";
 import { renderFixVerifyPrompt } from "./fixVerify.ts";
 import { fence, type FactoryReviewFinding } from "./repair.ts";
@@ -180,6 +181,7 @@ describe("otherBlockingReasons", () => {
           { rule: "criterion_not_verified", description: "Criterion 3 is untested." },
         ],
         review: {
+          findings: [emptyTable],
           acceptance: [
             check(1, "verified", "Exports a CSV."),
             check(2, "failed", "An empty table exports its header row."),
@@ -188,6 +190,7 @@ describe("otherBlockingReasons", () => {
         },
       }),
     ).toEqual([
+      "The verdict is changes-required.",
       'Missing evidence: "the import test".',
       'Criterion 2 is failed: "An empty table exports its header row.". The review found: Checked criterion 2.',
       'Criterion 3 is untested: "Quotes a \\"comma\\" field.". The review found: Checked criterion 3.',
@@ -202,6 +205,7 @@ describe("otherBlockingReasons", () => {
           { rule: "criterion_absent", description: "Criterion 3 has no acceptance entry." },
         ],
         review: {
+          findings: [],
           acceptance: [check(1, "untested", "The reviewer's paraphrase."), check(2, "verified")],
         },
         criteria: [
@@ -222,9 +226,60 @@ describe("otherBlockingReasons", () => {
         blockingReasons: [
           { rule: "criterion_not_verified", description: "Criterion 1 is failed." },
         ],
-        review: { acceptance: [check(1, "failed")] },
+        review: { findings: [], acceptance: [check(1, "failed")] },
       }),
     ).toEqual(["Criterion 1 is failed. The review found: Checked criterion 1."]);
+  });
+
+  it("states a changes-required verdict that has no finding", () => {
+    const evidence = {
+      blockingReasons: [
+        { rule: "changes_required", description: "The verdict is changes-required." },
+      ],
+      review: { findings: [], acceptance: [] },
+    };
+    const reasons = otherBlockingReasons(evidence);
+    expect(reasons).toEqual([
+      "The verdict is changes-required, though the review lists no finding.",
+    ]);
+    expect(
+      renderFixReviewPrompt({
+        headSha: "a".repeat(40),
+        findings: [],
+        otherReasons: reasons,
+        branch,
+        round: 1,
+      }),
+    ).toContain(
+      "Also blocking:\n- The verdict is changes-required, though the review lists no finding.",
+    );
+  });
+
+  it("keeps the description of a rule it does not know", () => {
+    expect(
+      otherBlockingReasons({
+        blockingReasons: [{ rule: "stale_baseline", description: "The baseline moved." }],
+        review: { findings: [], acceptance: [] },
+      }),
+    ).toEqual(["The baseline moved."]);
+  });
+
+  it("states every rule the validator can report", () => {
+    const description = (rule: FactoryReviewBlockingRule) => `Reported ${rule}.`;
+    const rules = {
+      changes_required: true,
+      blocking_finding: false,
+      missing_evidence: true,
+      criterion_not_verified: true,
+      criterion_absent: true,
+    } satisfies Record<FactoryReviewBlockingRule, boolean>;
+    for (const [rule, stated] of Object.entries(rules) as [FactoryReviewBlockingRule, boolean][]) {
+      const reasons = otherBlockingReasons({
+        blockingReasons: [{ rule, description: description(rule) }],
+        review: { findings: [], acceptance: [] },
+      });
+      expect(reasons, rule).toHaveLength(stated ? 1 : 0);
+    }
   });
 });
 
