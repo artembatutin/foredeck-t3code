@@ -1,38 +1,64 @@
 import type { FactoryReview } from "@t3tools/contracts/fd/factory";
 
+import type { FactoryReviewBlockingRule } from "../review/validate.ts";
 import { describeFinding, type FactoryReviewFinding, repairRules } from "./repair.ts";
 
-/**
- * A blocking review's reasons besides its findings: missing evidence as judged, then each
- * criterion it left unverified with its text, the approved integrate criterion or else the
- * reviewer's `requirement`, and what the reviewer found. Mirrors `validate.ts`'s blocking reasons.
- */
-export const otherBlockingReasons = (evidence: {
+type Evidence = {
   readonly blockingReasons: ReadonlyArray<{ readonly rule: string; readonly description: string }>;
-  readonly review: Pick<FactoryReview, "acceptance">;
+  readonly review: Pick<FactoryReview, "acceptance" | "findings">;
   /** An integrate review's criteria; absent for a task's own review. */
   readonly criteria?: ReadonlyArray<{ readonly criterion: number; readonly text: string }>;
-}): string[] => {
-  const planned = new Map(evidence.criteria?.map(({ criterion, text }) => [criterion, text]));
-  const answered = new Set(evidence.review.acceptance.map((check) => check.criterion));
-  return [
-    ...evidence.blockingReasons
-      .filter(({ rule }) => rule === "missing_evidence")
-      .map(({ description }) => description),
-    ...evidence.review.acceptance.flatMap(({ criterion, requirement, status, evidence: found }) => {
-      if (status === "verified") return [];
-      const text = planned.get(criterion) ?? requirement;
-      const stated = text === undefined ? "" : `: ${JSON.stringify(text)}`;
-      return [`Criterion ${criterion} is ${status}${stated}. The review found: ${found}`];
-    }),
-    ...[...planned]
-      .filter(([criterion]) => !answered.has(criterion))
-      .map(
-        ([criterion, text]) =>
-          `Criterion ${criterion} has no acceptance entry: ${JSON.stringify(text)}.`,
-      ),
-  ];
 };
+
+const stateText = (text: string | undefined) =>
+  text === undefined ? "" : `: ${JSON.stringify(text)}`;
+
+/** The criterion a `criterion_*` reason names, from the description `validate.ts` wrote. */
+const namedCriterion = (description: string) => Number(/^Criterion (\d+)\b/.exec(description)?.[1]);
+
+/** Keyed by every rule `validate.ts` reports, so a new rule fails to typecheck until it is stated. */
+const stateReason: Record<
+  FactoryReviewBlockingRule,
+  (evidence: Evidence, description: string) => string | null
+> = {
+  changes_required: (evidence) =>
+    evidence.review.findings.length === 0
+      ? "The verdict is changes-required, though the review lists no finding."
+      : "The verdict is changes-required.",
+  // The prompt's findings list each blocking finding in full.
+  blocking_finding: () => null,
+  missing_evidence: (_evidence, description) => description,
+  criterion_not_verified: (evidence, description) => {
+    const criterion = namedCriterion(description);
+    const check = evidence.review.acceptance.find((entry) => entry.criterion === criterion);
+    if (check === undefined) return description;
+    const text =
+      evidence.criteria?.find((planned) => planned.criterion === criterion)?.text ??
+      check.requirement;
+    return `Criterion ${criterion} is ${check.status}${stateText(text)}. The review found: ${check.evidence}`;
+  },
+  criterion_absent: (evidence, description) => {
+    const criterion = namedCriterion(description);
+    const text = evidence.criteria?.find((planned) => planned.criterion === criterion)?.text;
+    return text === undefined
+      ? description
+      : `Criterion ${criterion} has no acceptance entry${stateText(text)}.`;
+  },
+};
+
+const isBlockingRule = (rule: string): rule is FactoryReviewBlockingRule =>
+  Object.hasOwn(stateReason, rule);
+
+/**
+ * Each reason the validator reported for blocking the review besides its findings, in its order.
+ * An unverified criterion carries its text (the approved integrate criterion or else the reviewer's
+ * `requirement`) and what the reviewer found; a rule this build does not know keeps its description.
+ */
+export const otherBlockingReasons = (evidence: Evidence): string[] =>
+  evidence.blockingReasons.flatMap(({ rule, description }) => {
+    const stated = isBlockingRule(rule) ? stateReason[rule](evidence, description) : description;
+    return stated === null ? [] : [stated];
+  });
 
 /**
  * The repair turn an author gets when an accepted review blocks its commit: the findings to fix
@@ -43,7 +69,7 @@ export const renderFixReviewPrompt = (input: {
   /** The commit the review judged. */
   readonly headSha: string;
   readonly findings: ReadonlyArray<FactoryReviewFinding>;
-  /** Blocking reasons that are not findings: criteria not verified, missing evidence. */
+  /** Blocking reasons that are not findings, from `otherBlockingReasons`. */
   readonly otherReasons: ReadonlyArray<string>;
   readonly branch: string;
   /** This fix-review round, from 1. */
