@@ -12580,6 +12580,18 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             } satisfies PermissionResult;
           }
 
+          // Plan mode routes every MCP call here, so the allowlisted submit tools need the same pass.
+          if (
+            context.input.runtimePolicy.interactionMode === "plan" &&
+            CLAUDE_READ_ONLY_T3_MCP_SUBMIT_TOOLS.includes(toolName)
+          ) {
+            return {
+              behavior: "allow",
+              updatedInput: toolInput,
+              toolUseID: callbackOptions.toolUseID,
+            } satisfies PermissionResult;
+          }
+
           if (
             context.input.runtimePolicy.interactionMode === "plan" &&
             context.input.runtimePolicy.approvalPolicy === "never"

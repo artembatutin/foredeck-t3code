@@ -5628,6 +5628,37 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
     );
 
+    it.effect.each([
+      { runtimeMode: "full-access", approvalPolicy: undefined },
+      { runtimeMode: "auto", approvalPolicy: "never" },
+    ] as const)(
+      "lets Factory submit tools through $runtimeMode Plan without asking",
+      ({ runtimeMode, approvalPolicy }) =>
+        Effect.gen(function* () {
+          const turn = yield* openPlanTurn(runtimeMode, approvalPolicy);
+          for (const toolName of ClaudeAdapterV2.CLAUDE_READ_ONLY_T3_MCP_SUBMIT_TOOLS) {
+            const toolInput = { verdict: "approve" };
+            const permission = yield* requestWrite(turn, toolName, toolInput);
+            assert.equal(permission.first.type, "decision", `${toolName} waited for approval`);
+            if (permission.first.type !== "decision") return;
+            assert.equal(permission.first.result?.behavior, "allow");
+            if (permission.first.result?.behavior === "allow") {
+              assert.deepEqual(permission.first.result.updatedInput, toolInput);
+            }
+          }
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(
+            Layer.mergeAll(
+              IdAllocator.layer,
+              McpProviderSessions.layer,
+              NodeServices.layer,
+              NodeCrypto.layer,
+            ),
+          ),
+        ),
+    );
+
     it.effect(
       "returns approval feedback to the requesting tool without sending a parent prompt",
       () =>
