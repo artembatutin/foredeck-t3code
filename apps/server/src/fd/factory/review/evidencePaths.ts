@@ -105,15 +105,38 @@ export const checkEvidencePaths = Effect.fn("checkEvidencePaths")(function* (
 });
 
 /**
- * `validateReview` plus the evidence path check. Path problems make the review invalid, reported
- * together with its structural problems.
+ * Problems with verified criteria none of whose paths is a file the branch changed, or a
+ * directory holding one: evidence the branch left untouched cannot show the branch's work.
+ */
+export const checkChangedEvidence = (
+  review: FactoryReview,
+  changedPaths: ReadonlyArray<string>,
+): ReadonlyArray<FactoryReviewProblem> => {
+  // Review paths decode normalized, as git names files: no `.` segment or trailing slash.
+  const cites = (cited: string) =>
+    changedPaths.some((changed) => changed === cited || changed.startsWith(`${cited}/`));
+  return review.acceptance
+    .filter((check) => check.status === "verified" && !check.paths.some(cites))
+    .map((check) => ({
+      rule: "evidence_not_changed",
+      description: `Criterion ${check.criterion} is verified, but none of its paths is a file this branch changed; cite a changed file that proves it, such as its test, or mark it untested.`,
+    }));
+};
+
+/**
+ * `validateReview` plus the evidence path checks, `changedPaths` being the files the branch
+ * changed. Path problems make the review invalid, reported together with its structural problems.
  */
 export const validateReviewInWorktree = Effect.fn("validateReviewInWorktree")(function* (
   worktreePath: string,
   review: FactoryReview,
   context: FactoryReviewContext,
+  changedPaths: ReadonlyArray<string>,
 ) {
-  const pathProblems = yield* checkEvidencePaths(worktreePath, review);
+  const pathProblems = [
+    ...(yield* checkEvidencePaths(worktreePath, review)),
+    ...checkChangedEvidence(review, changedPaths),
+  ];
   const validation = validateReview(review, context);
   if (pathProblems.length === 0) return validation;
   const problems = validation.status === "invalid" ? validation.problems : [];

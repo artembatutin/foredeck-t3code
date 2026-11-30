@@ -17,7 +17,8 @@ export type FactoryReviewProblemRule =
   | "repeated_criterion"
   | "criterion_out_of_range"
   | "evidence_path_missing"
-  | "evidence_path_outside_worktree";
+  | "evidence_path_outside_worktree"
+  | "evidence_not_changed";
 
 /** A structural problem the reviewer can correct, so the description says exactly what to fix. */
 export interface FactoryReviewProblem {

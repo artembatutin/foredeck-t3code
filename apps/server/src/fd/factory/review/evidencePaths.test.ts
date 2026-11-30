@@ -6,8 +6,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { checkEvidencePaths, validateReviewInWorktree } from "./evidencePaths.ts";
-import type { FactoryReviewContext } from "./validate.ts";
+import {
+  checkChangedEvidence,
+  checkEvidencePaths,
+  validateReviewInWorktree,
+} from "./evidencePaths.ts";
+import type { FactoryReviewContext, FactoryReviewProblem } from "./validate.ts";
 
 const decodeReview = Schema.decodeUnknownSync(FactoryReview);
 
@@ -55,7 +59,8 @@ describe("checkEvidencePaths", () => {
       ]);
 
       assert.deepStrictEqual(yield* checkEvidencePaths(worktree, review), []);
-      assert.deepStrictEqual(yield* validateReviewInWorktree(worktree, review, context), {
+      const changed = ["src/a.ts", "link.ts"];
+      assert.deepStrictEqual(yield* validateReviewInWorktree(worktree, review, context, changed), {
         status: "passing",
         findings: { high: 0, medium: 0, low: 0 },
       });
@@ -67,15 +72,18 @@ describe("checkEvidencePaths", () => {
       const { worktree } = yield* makeDirectories;
       const review = reviewWith([{ paths: ["src/a.ts", "src/missing.test.ts"] }]);
 
-      assert.deepStrictEqual(yield* validateReviewInWorktree(worktree, review, context), {
-        status: "invalid",
-        problems: [
-          {
-            rule: "evidence_path_missing",
-            description: 'Evidence path "src/missing.test.ts" does not exist in the worktree.',
-          },
-        ],
-      });
+      assert.deepStrictEqual(
+        yield* validateReviewInWorktree(worktree, review, context, ["src/a.ts"]),
+        {
+          status: "invalid",
+          problems: [
+            {
+              rule: "evidence_path_missing",
+              description: 'Evidence path "src/missing.test.ts" does not exist in the worktree.',
+            },
+          ],
+        },
+      );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -88,19 +96,22 @@ describe("checkEvidencePaths", () => {
       const longPath = Array.from({ length: 4 }, () => "b".repeat(250)).join("/");
       const review = reviewWith([{ paths: [longName, longPath] }]);
 
-      assert.deepStrictEqual(yield* validateReviewInWorktree(worktree, review, context), {
-        status: "invalid",
-        problems: [
-          {
-            rule: "evidence_path_missing",
-            description: `Evidence path "${longName}" does not exist in the worktree.`,
-          },
-          {
-            rule: "evidence_path_missing",
-            description: `Evidence path "${longPath}" does not exist in the worktree.`,
-          },
-        ],
-      });
+      assert.deepStrictEqual(
+        yield* validateReviewInWorktree(worktree, review, context, [longName]),
+        {
+          status: "invalid",
+          problems: [
+            {
+              rule: "evidence_path_missing",
+              description: `Evidence path "${longName}" does not exist in the worktree.`,
+            },
+            {
+              rule: "evidence_path_missing",
+              description: `Evidence path "${longPath}" does not exist in the worktree.`,
+            },
+          ],
+        },
+      );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -112,8 +123,9 @@ describe("checkEvidencePaths", () => {
       yield* fileSystem.symlink(path.join(outside, "secret.txt"), path.join(worktree, "leak.txt"));
       yield* fileSystem.symlink(outside, path.join(worktree, "src", "out"));
       const review = reviewWith([{ paths: ["leak.txt"] }, { paths: ["src/out/secret.txt"] }]);
+      const changed = ["leak.txt", "src/out/secret.txt"];
 
-      assert.deepStrictEqual(yield* validateReviewInWorktree(worktree, review, context), {
+      assert.deepStrictEqual(yield* validateReviewInWorktree(worktree, review, context, changed), {
         status: "invalid",
         problems: [
           {
@@ -139,7 +151,7 @@ describe("checkEvidencePaths", () => {
       ]);
 
       assert.deepStrictEqual(yield* checkEvidencePaths(worktree, review), []);
-      const validation = yield* validateReviewInWorktree(worktree, review, context);
+      const validation = yield* validateReviewInWorktree(worktree, review, context, ["src/a.ts"]);
       assert.strictEqual(validation.status, "blocking");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
@@ -152,10 +164,10 @@ describe("checkEvidencePaths", () => {
         { criterion: 1, paths: ["src/a.ts"] },
       ]);
 
-      const validation = yield* validateReviewInWorktree(worktree, review, context);
+      const validation = yield* validateReviewInWorktree(worktree, review, context, ["src/a.ts"]);
       assert.deepStrictEqual(
         validation.status === "invalid" && validation.problems.map((problem) => problem.rule),
-        ["repeated_criterion", "evidence_path_missing"],
+        ["repeated_criterion", "evidence_path_missing", "evidence_not_changed"],
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
@@ -170,6 +182,57 @@ describe("checkEvidencePaths", () => {
       );
       assert.strictEqual(error._tag, "FactoryEvidencePathError");
       assert.strictEqual(error.path, gone);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});
+
+const notChanged = (criterion: number): FactoryReviewProblem => ({
+  rule: "evidence_not_changed",
+  description: `Criterion ${criterion} is verified, but none of its paths is a file this branch changed; cite a changed file that proves it, such as its test, or mark it untested.`,
+});
+
+describe("checkChangedEvidence", () => {
+  const changed = ["src/a.ts", "src/a.test.ts", "docs/guide.md"];
+
+  it.each([
+    { name: "a changed file", paths: ["src/a.test.ts"] },
+    { name: "one changed file among unchanged ones", paths: ["README.md", "src/a.test.ts"] },
+    { name: "a directory holding a changed file", paths: ["src"] },
+  ])("accepts a verified criterion citing $name", ({ paths }) => {
+    assert.deepStrictEqual(checkChangedEvidence(reviewWith([{ paths }]), changed), []);
+  });
+
+  it.each([
+    { name: "only unchanged files", paths: ["README.md", "src/b.ts"] },
+    { name: "a name that merely starts like a changed file", paths: ["src/a"] },
+    { name: "no paths at all", paths: [] },
+  ])("rejects a verified criterion citing $name, naming it", ({ paths }) => {
+    const review = reviewWith([{ paths: ["src/a.ts"] }, { paths }]);
+    assert.deepStrictEqual(checkChangedEvidence(review, changed), [notChanged(2)]);
+  });
+
+  it("rejects every verified criterion when the branch changed nothing", () => {
+    const review = reviewWith([{ paths: ["src/a.ts"] }, { paths: ["src/a.test.ts"] }]);
+    assert.deepStrictEqual(checkChangedEvidence(review, []), [notChanged(1), notChanged(2)]);
+  });
+
+  it("does not judge the paths of failed or untested criteria", () => {
+    const review = reviewWith([
+      { status: "untested", paths: ["README.md"] },
+      { status: "failed", paths: [] },
+    ]);
+    assert.deepStrictEqual(checkChangedEvidence(review, changed), []);
+  });
+
+  it.effect("makes the review invalid when a verified criterion cites only unchanged files", () =>
+    Effect.gen(function* () {
+      const { worktree } = yield* makeDirectories;
+      const review = reviewWith([{ paths: ["src/a.ts"] }]);
+
+      assert.deepStrictEqual(yield* validateReviewInWorktree(worktree, review, context, []), {
+        status: "invalid",
+        problems: [notChanged(1)],
+      });
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

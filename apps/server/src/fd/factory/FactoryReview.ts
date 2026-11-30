@@ -21,6 +21,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import type * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import type { FactoryBranchReadError, FactoryWorktreeMissingError } from "./git/branchFacts.ts";
+import { readChangedPaths } from "./git/changedPaths.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
 import { failureFingerprint } from "./pipeline/fingerprint.ts";
@@ -238,10 +239,21 @@ const make = Effect.gen(function* () {
       delivery.state.reviewedExecution ?? (yield* settings.get(delivery.projectId));
     const criteria = basis.tasks === null ? null : integrateCriteria(basis.tasks);
     // A single item has no planned criteria; a planned child's count arrives with planning.
-    const validation = yield* validateReviewInWorktree(basis.worktreePath, review, {
-      criteriaCount: criteria?.length ?? null,
-      blockingSeverities,
-    }).pipe(Effect.provideContext(context));
+    const validation = yield* readChangedPaths(
+      basis.worktreePath,
+      basis.baseline,
+      basis.receipt.headSha,
+    ).pipe(
+      Effect.flatMap((changedPaths) =>
+        validateReviewInWorktree(
+          basis.worktreePath,
+          review,
+          { criteriaCount: criteria?.length ?? null, blockingSeverities },
+          changedPaths,
+        ),
+      ),
+      Effect.provideContext(context),
+    );
     if (validation.status === "invalid") {
       return {
         type: "invalid",

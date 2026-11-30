@@ -58,7 +58,7 @@ const shape = (criteria: string) =>
     "The review's fields:",
     '- `verdict`: "pass" only when nothing should block this commit, otherwise "changes-required".',
     '- `findings`: each with a short stable `id` (letters, digits, `.`, `_`, `-`), a `severity` of "high", "medium" or "low", `required` (whether the commit must change for it), the repository-relative `file`, the `line` or null, and the causal `detail`.',
-    `- \`acceptance\`: ${criteria}. Each has the \`requirement\`, the criterion in one sentence, a \`status\` of "verified", "failed" or "untested", the \`evidence\` you checked, and \`paths\`: repository-relative files in this worktree that prove it, such as its tests. Mark a criterion verified only with such evidence. The owner reads each \`requirement\` in the pull request to see how the item was understood.`,
+    `- \`acceptance\`: ${criteria}. Each has the \`requirement\`, the criterion in one sentence, a \`status\` of "verified", "failed" or "untested", the \`evidence\` you checked, and \`paths\`: repository-relative files in this worktree that prove it, such as its tests. Mark a criterion verified only with such evidence, at least one of its paths a file this branch changed. The owner reads each \`requirement\` in the pull request to see how the item was understood.`,
     "- `missing_evidence`: what you needed to judge the work and could not find; empty when nothing is missing. Every entry blocks the commit. The requirement text above is complete, so a task file absent from this worktree is not missing evidence. The server's verify result above is established, so not running the command again yourself is not missing evidence either.",
   ].join("\n");
 
