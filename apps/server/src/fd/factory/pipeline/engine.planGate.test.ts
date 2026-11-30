@@ -288,7 +288,12 @@ describe("an owner's replan", () => {
 });
 
 describe("automatic plan approval", () => {
-  const automaticPipeline = { codeReview: true, planApproval: "automatic", reviewers: [] } as const;
+  const automaticPipeline = {
+    codeReview: true,
+    planApproval: "automatic",
+    merge: "owner",
+    reviewers: [],
+  } as const;
   const automatic = fold(
     queuedDeliveryState({
       kind: "parent",
@@ -333,7 +338,7 @@ describe("automatic plan approval", () => {
       reviewVersion: 1,
       ...(pipeline ? { pipeline } : {}),
     }) as FactoryReviewedExecution;
-  const owner = { codeReview: true, planApproval: "owner", reviewers: [] } as const;
+  const owner = { codeReview: true, planApproval: "owner", merge: "owner", reviewers: [] } as const;
 
   it.each([
     { name: "a review that kept the owner's approval", own: automaticPipeline, bound: owner },

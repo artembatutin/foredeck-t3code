@@ -54,6 +54,7 @@ export interface FactoryPipelineDraft {
   readonly codeReview: boolean;
   readonly planApproval: FactoryPipelineSettings["planApproval"];
   readonly reviewers: ReadonlyArray<FactoryReviewerDraft>;
+  readonly merge: FactoryPipelineSettings["merge"];
 }
 
 /**
@@ -98,6 +99,7 @@ const commandDraft = (command: FactoryCommand | null): FactoryCommandDraft =>
 const pipelineDraft = (pipeline: FactoryPipelineSettings): FactoryPipelineDraft => ({
   codeReview: pipeline.codeReview,
   planApproval: pipeline.planApproval,
+  merge: pipeline.merge,
   reviewers: pipeline.reviewers.map(({ id, name, instructions, model }) => ({
     id,
     name,
@@ -215,7 +217,12 @@ const pipelineFromDraft = (
     );
     return { id: reviewer.id, name, instructions, model: reviewer.model };
   });
-  return { codeReview: draft.codeReview, planApproval: draft.planApproval, reviewers };
+  return {
+    codeReview: draft.codeReview,
+    planApproval: draft.planApproval,
+    reviewers,
+    merge: draft.merge,
+  };
 };
 
 /**
@@ -288,6 +295,7 @@ const sameSelection = (left: ModelSelection | null, right: ModelSelection | null
 const samePipeline = (left: FactoryPipelineDraft, right: FactoryPipelineDraft) =>
   left.codeReview === right.codeReview &&
   left.planApproval === right.planApproval &&
+  left.merge === right.merge &&
   left.reviewers.length === right.reviewers.length &&
   left.reviewers.every((reviewer, index) => {
     const other = right.reviewers[index];

@@ -925,7 +925,12 @@ describe("FactoryThreadEffects runs that ended before their result was stored", 
           queuedDeliveryState({
             branch,
             baseRef: "main",
-            pipeline: { codeReview: false, planApproval: "owner", reviewers: [security] },
+            pipeline: {
+              codeReview: false,
+              planApproval: "owner",
+              merge: "owner",
+              reviewers: [security],
+            },
           }),
         );
 
@@ -1234,7 +1239,12 @@ describe("what each role of a delivery runs on", () => {
           store.update(deliveryId, {
             ...queued,
             threads: { author },
-            pipeline: { codeReview: false, planApproval: "owner", reviewers: [security] },
+            pipeline: {
+              codeReview: false,
+              planApproval: "owner",
+              merge: "owner",
+              reviewers: [security],
+            },
           }),
         );
         assert.deepStrictEqual(roleOf(yield* execution, "reviewer")?.selection, reported);

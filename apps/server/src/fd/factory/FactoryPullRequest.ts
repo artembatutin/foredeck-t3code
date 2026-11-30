@@ -292,6 +292,21 @@ export class FactoryPullRequestUnwatchableError extends Schema.TaggedError<Facto
   }
 }
 
+/**
+ * The host refused to merge, or could not be asked to. Its message is fixed text, safe to show,
+ * since a host's own reason may quote anything.
+ */
+export class FactoryPullRequestMergeError extends Schema.TaggedError<FactoryPullRequestMergeError>()(
+  "FactoryPullRequestMergeError",
+  { deliveryId: FactoryDeliveryId, number: Schema.Number, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return `The host did not merge pull request #${this.number}, for example over a conflict or a required check. Merge it yourself, or Resume to try again.`;
+  }
+}
+
+export const isFactoryPullRequestMergeError = Schema.is(FactoryPullRequestMergeError);
+
 /** A parent's child delivery is not stored, so its Work item is unknown; no item was set done. */
 export class FactoryCloseOutChildMissingError extends Schema.TaggedError<FactoryCloseOutChildMissingError>()(
   "FactoryCloseOutChildMissingError",
@@ -366,6 +381,8 @@ export type FactoryPullRequestRecovery =
 
 export type FactoryPullRequestError =
   | FactoryPullRequestBasisMissingError
+  | FactoryPullRequestMergeError
+  | FactoryPullRequestUnwatchableError
   | FactoryPullRequestUnapprovedError
   | FactoryPullRequestNotOpenedError
   | FactoryPublicationRefusedError
@@ -444,6 +461,14 @@ export class FactoryPullRequest extends Context.Service<
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
       threadId: ThreadId,
     ) => Effect.Effect<FactoryPullRequestOutcome | undefined>;
+    /**
+     * Merges the delivery's open pull request, refused by the host unless its head is still the
+     * commit the delivery was approved for. Reports whether the host now holds it merged: a merge
+     * queue may only take it in, and the watch reports that merge later.
+     */
+    readonly merge: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    ) => Effect.Effect<boolean, FactoryPullRequestError>;
     readonly release: (delivery: FactoryDeliveryStore.StoredFactoryDelivery) => Effect.Effect<
       Option.Option<{
         readonly threadId: ThreadId;
@@ -1588,8 +1613,42 @@ const make = Effect.gen(function* () {
     return state === "merged" || state === "closed" ? state : undefined;
   });
 
+  const merge: FactoryPullRequest["Service"]["merge"] = Effect.fn("FactoryPullRequest.merge")(
+    function* (delivery) {
+      const { deliveryId, state } = delivery;
+      const { pullRequest } = state;
+      if (pullRequest === null)
+        return yield* new FactoryPullRequestBasisMissingError({ deliveryId });
+      const basis =
+        state.kind === "parent" ? yield* parentBasisOf(delivery) : yield* basisOf(delivery);
+      // A merge a restart cut short before its result was stored is not asked for again.
+      if ((yield* readSaved(delivery, pullRequest, basis.author))?.state === "merged") return true;
+      const key = yield* pullRequestKey(basis.author, pullRequest).pipe(
+        Effect.orElseSucceed(() => null),
+      );
+      if (key === null) return yield* new FactoryPullRequestUnwatchableError({ deliveryId });
+      yield* pullRequestDetails
+        .runAction({
+          projectId: delivery.projectId,
+          host: key.host,
+          repository: key.repository,
+          number: pullRequest.number,
+          action: "merge",
+          expectedHeadSha: basis.approvedSha,
+        })
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new FactoryPullRequestMergeError({ deliveryId, number: pullRequest.number, cause }),
+          ),
+        );
+      return (yield* readSaved(delivery, pullRequest, basis.author))?.state === "merged";
+    },
+  );
+
   return FactoryPullRequest.of({
     open,
+    merge,
     readOutcome,
     watch,
     recover,

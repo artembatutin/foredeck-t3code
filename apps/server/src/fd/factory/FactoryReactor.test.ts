@@ -670,6 +670,7 @@ describe("FactoryReactor thread deletion", () => {
                     pipeline: {
                       codeReview: true,
                       planApproval: "owner",
+                      merge: "owner",
                       reviewers: [
                         { id: "security", name: "Security", instructions: "Auth.", model: null },
                       ],

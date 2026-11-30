@@ -587,7 +587,12 @@ describe("FactoryPlanning", () => {
           ...owner,
           state: {
             ...owner.state,
-            pipeline: { codeReview: true, planApproval: "automatic", reviewers: [] },
+            pipeline: {
+              codeReview: true,
+              planApproval: "automatic",
+              merge: "owner",
+              reviewers: [],
+            },
           },
         } satisfies StoredFactoryDelivery;
         // A line separator no Markdown title can store; the plan's own validation takes it.

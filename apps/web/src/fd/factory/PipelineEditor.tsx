@@ -161,6 +161,25 @@ export function PipelineEditor({
         </li>
         <Stage label={gt("Pull request")} detail={gt("Opens a pull request with the change.")} />
         <Stage
+          label={gt("Merge", { $context: "delivery stage that merges the pull request" })}
+          detail={
+            pipeline.merge === "automatic"
+              ? gt("Merges the pull request as soon as it opens, its reviews passed.")
+              : gt("Waits for you to merge the pull request.")
+          }
+          control={
+            <Switch
+              size="sm"
+              aria-label={gt("Merge automatically")}
+              disabled={disabled}
+              checked={pipeline.merge === "automatic"}
+              onCheckedChange={(checked) =>
+                setPipeline({ merge: checked === true ? "automatic" : "owner" })
+              }
+            />
+          }
+        />
+        <Stage
           label={gt("Follow-through", { $context: "delivery stage that watches the pull request" })}
           detail={gt("Watches the pull request until it is merged or closed.")}
         />

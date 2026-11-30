@@ -112,6 +112,7 @@ const limits = { maxFixRounds: 3, maxReviewRounds: 1 };
 const pipeline = {
   codeReview: false,
   planApproval: "owner",
+  merge: "owner",
   reviewers: [{ id: "security", name: "Security", instructions: "Check auth.", model: null }],
 } satisfies FactoryPipelineSettings;
 

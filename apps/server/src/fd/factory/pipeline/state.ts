@@ -154,6 +154,11 @@ export type FactoryEffectRequest =
    */
   | { readonly type: "open_pr" }
   /**
+   * A pipeline that merges by itself: merge the delivery's open pull request at the commit its
+   * task was approved for.
+   */
+  | { readonly type: "merge_pr" }
+  /**
    * Follow-through after the delivery's pull request merged: set its Work item done, after every
    * child item for a parent, and remove its worktree when it is clean, keeping the branch.
    */
@@ -712,6 +717,11 @@ export type FactoryEvent =
       readonly number: number;
       readonly url: string;
     }
+  /**
+   * A `merge_pr` result: whether the host now holds the pull request merged, or only took the
+   * merge in, as a merge queue does, for the watch to report.
+   */
+  | { readonly type: "pr.merge_requested"; readonly effectId: number; readonly merged: boolean }
   /** A `close_out` result: the items are done and the worktree is removed, or kept. */
   | { readonly type: "closed_out"; readonly effectId: number }
   /** A merged parent's close-out finished: its approved child is done with it. */
@@ -1205,6 +1215,7 @@ const legacyPipeline: FactoryPipelineSettings = {
   codeReview: true,
   planApproval: "owner",
   reviewers: [],
+  merge: "owner",
 };
 
 /** The pipeline the delivery runs: its review's when reviewed, else the one it was created with. */

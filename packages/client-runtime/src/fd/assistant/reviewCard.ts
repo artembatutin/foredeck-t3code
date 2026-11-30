@@ -317,6 +317,14 @@ const pipelineFacts = (
           ? resolve(msg("Automatic: planned tasks start without waiting for you"))
           : resolve(msg("You approve each plan")),
     },
+    {
+      key: "merge",
+      label: resolve(msg("Pull request merge")),
+      value:
+        pipeline.merge === "automatic"
+          ? resolve(msg("Automatic: Factory merges each pull request once its reviews pass"))
+          : resolve(msg("You merge each pull request")),
+    },
   ];
 };
 

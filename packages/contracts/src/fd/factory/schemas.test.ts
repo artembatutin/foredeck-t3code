@@ -132,7 +132,7 @@ describe("FactoryProjectSettings", () => {
       blockingSeverities: ["high"],
       highRiskEffort: "xhigh",
       pipelineId: "standard",
-      pipeline: { codeReview: true, planApproval: "owner", reviewers: [] },
+      pipeline: { codeReview: true, planApproval: "owner", reviewers: [], merge: "owner" },
     });
   });
 

@@ -129,7 +129,7 @@ export const reviewPasses = (world: World, deliveryId: FactoryDeliveryId) =>
   }).pipe(Effect.orDie);
 
 /** The author commits, verify passes and the reviewer passes it, on the delivery's threads. */
-const authorAndReview = (
+export const authorAndReview = (
   world: World,
   author: { readonly deliveryId: FactoryDeliveryId; readonly runId: RunId },
   worktreePath: string,

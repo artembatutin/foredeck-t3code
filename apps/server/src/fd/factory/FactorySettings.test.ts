@@ -51,7 +51,7 @@ describe("FactorySettings", () => {
         blockingSeverities: ["high"],
         highRiskEffort: "xhigh",
         pipelineId: "standard",
-        pipeline: { codeReview: true, planApproval: "owner", reviewers: [] },
+        pipeline: { codeReview: true, planApproval: "owner", merge: "owner", reviewers: [] },
       });
       assert.strictEqual(yield* settingsRows, 0);
 
@@ -77,8 +77,18 @@ describe("FactorySettings", () => {
 
       const reviewer = { id: "security", name: "Security", instructions: "Auth.", model: null };
       const refused = [
-        { codeReview: false, planApproval: "owner" as const, reviewers: [] },
-        { codeReview: true, planApproval: "owner" as const, reviewers: [reviewer, reviewer] },
+        {
+          codeReview: false,
+          planApproval: "owner" as const,
+          merge: "owner" as const,
+          reviewers: [],
+        },
+        {
+          codeReview: true,
+          planApproval: "owner" as const,
+          merge: "owner" as const,
+          reviewers: [reviewer, reviewer],
+        },
       ];
       const reasons = [];
       for (const pipeline of refused) {
@@ -91,7 +101,12 @@ describe("FactorySettings", () => {
       assert.deepStrictEqual(yield* settings.get(alpha), verifiable);
       const reviewersOnly = {
         ...verifiable,
-        pipeline: { codeReview: false, planApproval: "automatic" as const, reviewers: [reviewer] },
+        pipeline: {
+          codeReview: false,
+          planApproval: "automatic" as const,
+          merge: "automatic" as const,
+          reviewers: [reviewer],
+        },
       };
       yield* settings.set(alpha, reviewersOnly);
       assert.deepStrictEqual(yield* settings.get(alpha), reviewersOnly);

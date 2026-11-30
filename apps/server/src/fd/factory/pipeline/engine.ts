@@ -35,6 +35,7 @@ import type {
   FactoryEvent,
   FactoryOpenedPullRequest,
   FactoryPlanJudgment,
+  FactoryPullRequestOutcome,
   FactoryRepairedStage,
   FactoryResumeCheck,
   FactoryReviewedAllowance,
@@ -710,6 +711,30 @@ const isEffectOf = <T extends FactoryEffect["type"]>(
 ): effect is Extract<FactoryEffect, { readonly type: T }> => effect.type === type;
 
 /** The awaited effect when a worker result of `type` names it; undefined when the result is stale. */
+/**
+ * The delivery once its open pull request merged, on to its close-out, or closed without merging,
+ * ended with its worktree, branch and commits kept. Unchanged without an open pull request.
+ */
+const leftOpen = (
+  delivery: FactoryDeliveryState,
+  outcome: FactoryPullRequestOutcome,
+): FactoryAdvance => {
+  const { pullRequest } = delivery;
+  if (isTerminal(delivery) || pullRequest === null || pullRequest.outcome !== undefined) {
+    return unchanged(delivery);
+  }
+  const following = {
+    ...delivery,
+    stage: standardStages.follow_through.name,
+    pullRequest: { ...pullRequest, outcome },
+    block: null,
+    checkpoint: null,
+  };
+  return outcome === "merged"
+    ? issue({ ...following, status: "pr_open" }, { type: "close_out" })
+    : step({ ...releasingWatch(following), status: "cancelled", awaiting: null });
+};
+
 const awaitedEffect = <T extends FactoryEffect["type"]>(
   delivery: FactoryDeliveryState,
   effectId: number,
@@ -919,30 +944,18 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       // later report of either changes nothing. Taken in a follow-through round too, whatever it
       // awaits: what the round would publish no longer matters to a pull request that left open.
       const { pullRequest } = delivery;
-      if (
-        isTerminal(delivery) ||
-        pullRequest === null ||
-        pullRequest.outcome !== undefined ||
-        pullRequest.number !== event.number ||
-        pullRequest.url !== event.url
-      ) {
+      return pullRequest?.number !== event.number || pullRequest.url !== event.url
+        ? unchanged(delivery)
+        : leftOpen(delivery, event.type === "pr.merged" ? "merged" : "closed");
+    }
+    case "pr.merge_requested": {
+      // A merge the watch reported first already took the delivery on to its close-out.
+      if (awaitedEffect(delivery, event.effectId, "merge_pr") === undefined) {
         return unchanged(delivery);
       }
-      const merged = event.type === "pr.merged";
-      const following = {
-        ...delivery,
-        stage: standardStages.follow_through.name,
-        pullRequest: {
-          ...pullRequest,
-          outcome: merged ? ("merged" as const) : ("closed" as const),
-        },
-        block: null,
-        checkpoint: null,
-      };
-      // Closed without merging, the delivery ends; its worktree, branch and commits stay.
-      return merged
-        ? issue({ ...following, status: "pr_open" }, { type: "close_out" })
-        : step({ ...releasingWatch(following), status: "cancelled", awaiting: null });
+      if (event.merged) return leftOpen(delivery, "merged");
+      const queued = { ...delivery, awaiting: null };
+      return adoptPending(queued) ?? step(queued);
     }
     case "pr.feedback": {
       // Only a wake of its own (see `ownsWake`), each run once: on the thread its pull request is
@@ -1290,6 +1303,8 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       if (next.followThrough?.watchEnded === true) {
         return blocked(next, { reason: "watch_ended" });
       }
+      // Its reviews passed to get here, so a pipeline that merges by itself merges it now.
+      if (deliveryPipeline(next).merge === "automatic") return issue(next, { type: "merge_pr" });
       return adoptPending(next) ?? step(next);
     }
 

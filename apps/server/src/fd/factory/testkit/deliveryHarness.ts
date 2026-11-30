@@ -705,7 +705,9 @@ interface HostedPullRequest {
  */
 const hostedPullRequests = () => {
   const byBranch = new Map<string, HostedPullRequest>();
+  const merges: Array<{ readonly number: number; readonly expectedHeadSha?: string }> = [];
   return {
+    merges,
     of: (branch: string) => {
       const known = byBranch.get(branch);
       if (known !== undefined) return known;
@@ -862,6 +864,16 @@ const fakePullRequests = (
 const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
   Layer.mock(PullRequestService.PullRequestService)({
     invalidate: () => Effect.void,
+    runAction: ({ action, number, expectedHeadSha }) =>
+      Effect.sync(() => {
+        if (action !== "merge") return assert.fail(`The fake host takes no ${action}.`);
+        hosted.merges.push({
+          number,
+          ...(expectedHeadSha === undefined ? {} : { expectedHeadSha }),
+        });
+        hosted.setState(number, "merged");
+        return undefined;
+      }),
     detail: ({ number }) =>
       Effect.suspend(() => {
         const [headBranch, saved] =
@@ -1520,6 +1532,11 @@ export interface World {
   readonly rewordPullRequest: (number: number, title: string) => void;
   /** Merges or closes a pull request on the fake host only, as a merge outside T3 does. */
   readonly setHostedPullRequestState: (number: number, state: PullRequestState) => void;
+  /** The merges the fake host took, in order, with the head each required. */
+  readonly hostedMerges: ReadonlyArray<{
+    readonly number: number;
+    readonly expectedHeadSha?: string;
+  }>;
   /** Every worktree removal Factory asked the Git workflow for, in order. */
   readonly worktreeRemovals: ReadonlyArray<VcsRemoveWorktreeInput>;
   /**
@@ -1645,6 +1662,8 @@ export const withProject = <A, E>(
   body: (world: World) => Effect.Effect<A, E, Services>,
   options: {
     readonly limits?: { readonly maxFixRounds?: number; readonly maxReviewRounds?: number };
+    /** Who merges the project's pull requests: the owner, as a new project has it, by default. */
+    readonly merge?: "owner" | "automatic";
     /** The runtime modes the provider advertises; none, so it runs any, when absent. */
     readonly supportedRuntimeModes?: ReadonlyArray<RuntimeMode>;
     /** What the provider's host says of its modes; absent, as for any adapter but one. */
@@ -1794,6 +1813,7 @@ export const withProject = <A, E>(
           verifyCommand,
           roles: { author: modelSelection },
           limits: options.limits ?? {},
+          pipeline: { merge: options.merge ?? "owner" },
         }),
       );
 
@@ -1919,6 +1939,7 @@ export const withProject = <A, E>(
         pullRequestCalls,
         rewordPullRequest: hosted.reword,
         setHostedPullRequestState: hosted.setState,
+        hostedMerges: hosted.merges,
         worktreeRemovals,
         publishHooks,
         publishing,

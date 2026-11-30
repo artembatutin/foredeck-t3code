@@ -11,6 +11,7 @@ import type {
   FactoryOpenedPullRequest,
   FactoryResumeCheck,
 } from "./state.ts";
+import type { FactoryPipelineSettings } from "@t3tools/contracts/fd/factory";
 
 const author = ThreadId.make("thread-author");
 const reviewer = ThreadId.make("thread-reviewer");
@@ -52,57 +53,68 @@ const run = (delivery: FactoryDeliveryState, ...events: FactoryEvent[]): Factory
     effects: [],
   });
 
-/** A single item whose pull request is open, awaiting nothing. */
-const prOpen = run(
-  queuedDeliveryState({ branch: "fd/item-7", baseRef: "main" }),
-  { type: "start" },
-  {
-    type: "thread.launched",
-    effectId: 1,
-    threadId: author,
-    runId: authorRun,
-    worktreePath,
-    baseline: "b".repeat(40),
-  },
-  { type: "run.finished", threadId: author, runId: authorRun, status: "completed" },
-  { type: "settle.checked", effectId: 2, result: { status: "settled" } },
-  { type: "command.finished", effectId: 3, outcome: { type: "receipt", receipt } },
-  {
-    type: "thread.launched",
-    effectId: 4,
-    threadId: reviewer,
-    runId: reviewRun,
-    worktreePath,
-    baseline: head,
-  },
-  {
-    type: "review.submitted",
-    round: 1,
-    threadId: reviewer,
-    runId: reviewRun,
-    judgment: {
-      type: "accepted",
-      review: {
-        source: "mcp",
-        summary: {
-          headSha: head,
-          verdict: "pass",
-          blocking: false,
-          findings: { high: 0, medium: 0, low: 0 },
-          reviewedAt: "2026-10-24T10:05:00.000Z",
+/** A single item on `pipeline` whose pull request just opened. */
+const openPullRequest = (pipeline?: FactoryPipelineSettings) =>
+  run(
+    queuedDeliveryState({
+      branch: "fd/item-7",
+      baseRef: "main",
+      ...(pipeline === undefined ? {} : { pipeline }),
+    }),
+    { type: "start" },
+    {
+      type: "thread.launched",
+      effectId: 1,
+      threadId: author,
+      runId: authorRun,
+      worktreePath,
+      baseline: "b".repeat(40),
+    },
+    { type: "run.finished", threadId: author, runId: authorRun, status: "completed" },
+    { type: "settle.checked", effectId: 2, result: { status: "settled" } },
+    { type: "command.finished", effectId: 3, outcome: { type: "receipt", receipt } },
+    {
+      type: "thread.launched",
+      effectId: 4,
+      threadId: reviewer,
+      runId: reviewRun,
+      worktreePath,
+      baseline: head,
+    },
+    {
+      type: "review.submitted",
+      round: 1,
+      threadId: reviewer,
+      runId: reviewRun,
+      judgment: {
+        type: "accepted",
+        review: {
+          source: "mcp",
+          summary: {
+            headSha: head,
+            verdict: "pass",
+            blocking: false,
+            findings: { high: 0, medium: 0, low: 0 },
+            reviewedAt: "2026-10-24T10:05:00.000Z",
+          },
+          evidencePath: "/t3/userdata/fd-factory/delivery-1/review-1.json",
         },
-        evidencePath: "/t3/userdata/fd-factory/delivery-1/review-1.json",
       },
     },
-  },
-  { type: "run.finished", threadId: reviewer, runId: reviewRun, status: "completed" },
-  {
-    type: "approval.recorded",
-    effectId: 5,
-    outcome: { type: "approved", evidencePath: "/t3/userdata/fd-factory/delivery-1/approval.json" },
-  },
-  { type: "pr.opened", effectId: 6, pullRequest },
-).delivery;
+    { type: "run.finished", threadId: reviewer, runId: reviewRun, status: "completed" },
+    {
+      type: "approval.recorded",
+      effectId: 5,
+      outcome: {
+        type: "approved",
+        evidencePath: "/t3/userdata/fd-factory/delivery-1/approval.json",
+      },
+    },
+    { type: "pr.opened", effectId: 6, pullRequest },
+  );
+
+/** A single item whose pull request is open, awaiting nothing. */
+const prOpen = openPullRequest().delivery;
 
 const merged: FactoryEvent = { type: "pr.merged", number: 42, url: pullRequest.url };
 const closed: FactoryEvent = { type: "pr.closed", number: 42, url: pullRequest.url };
@@ -298,5 +310,63 @@ describe("Factory engine: a parent's merge and its children", () => {
     ]) {
       expect(advance(state, { type: "parent.done" }).delivery).toBe(state);
     }
+  });
+});
+
+describe("Factory engine: a pipeline that merges pull requests by itself", () => {
+  const MERGE = 7;
+  const merging = openPullRequest({
+    codeReview: true,
+    planApproval: "owner",
+    reviewers: [],
+    merge: "automatic",
+  });
+  const mergeRequested = (merged: boolean): FactoryEvent => ({
+    type: "pr.merge_requested",
+    effectId: MERGE,
+    merged,
+  });
+
+  it("merges the pull request once it opens, still pr_open", () => {
+    const effect = { id: MERGE, type: "merge_pr" } as const;
+    expect(merging.effects).toEqual([effect]);
+    expect(merging.delivery.status).toBe("pr_open");
+    expect(merging.delivery.awaiting).toEqual({ type: "effect", effect });
+  });
+
+  it("closes out a merge the host made, or the watch reported first, once", () => {
+    for (const first of [mergeRequested(true), merged]) {
+      const closing = advance(merging.delivery, first);
+      const effect = { id: MERGE + 1, type: "close_out" } as const;
+      expect(closing.effects).toEqual([effect]);
+      expect(closing.delivery.pullRequest?.outcome).toBe("merged");
+      for (const later of [mergeRequested(true), merged]) {
+        expect(advance(closing.delivery, later).delivery).toBe(closing.delivery);
+      }
+    }
+  });
+
+  it("waits on the watch when the host only queued the merge", () => {
+    const queued = advance(merging.delivery, mergeRequested(false));
+    expect(queued.effects).toEqual([]);
+    expect(queued.delivery).toEqual({ ...merging.delivery, awaiting: null });
+    expect(advance(queued.delivery, merged).effects).toEqual([
+      { id: MERGE + 1, type: "close_out" },
+    ]);
+  });
+
+  it("blocks when the host refuses, and still takes the owner's merge", () => {
+    const blocked = advance(merging.delivery, {
+      type: "effect.failed",
+      effectId: MERGE,
+      detail: "Factory could not merge the pull request.",
+    }).delivery;
+    expect(blocked.status).toBe("blocked");
+    expect(blocked.block).toEqual({
+      reason: "effect_failed",
+      effect: { id: MERGE, type: "merge_pr" },
+      detail: "Factory could not merge the pull request.",
+    });
+    expect(advance(blocked, merged).effects).toEqual([{ id: MERGE + 1, type: "close_out" }]);
   });
 });

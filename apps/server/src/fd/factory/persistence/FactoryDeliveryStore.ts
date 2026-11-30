@@ -142,6 +142,8 @@ const StoredEffect = Schema.Union([
   Schema.Struct({ id: PositiveInt, type: Schema.Literal("create_children") }),
   // Added with the per-child phase.
   Schema.Struct({ id: PositiveInt, type: Schema.Literal("start_child"), child: FactoryDeliveryId }),
+  // Added with automatic merge.
+  Schema.Struct({ id: PositiveInt, type: Schema.Literal("merge_pr") }),
 ]);
 
 const StoredCommit = { headSha: Schema.String, tree: Schema.String };

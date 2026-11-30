@@ -751,6 +751,7 @@ export const make = Effect.fn("OwnerReview.make")(function* <StoreError>(
               codeReview: execution.pipeline.codeReview,
               planApproval: execution.pipeline.planApproval,
               reviewers: execution.pipeline.reviewers.map(({ name }) => clip.text(name)),
+              merge: execution.pipeline.merge,
             },
           }),
       runtime: { requested, ceiling: execution?.runtimeCeiling ?? null },

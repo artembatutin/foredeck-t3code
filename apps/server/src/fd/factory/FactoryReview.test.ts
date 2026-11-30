@@ -768,6 +768,7 @@ describe("FactoryService.submitReview accepted reviews", () => {
         yield* startReview(world, undefined, {
           codeReview: true,
           planApproval: "owner",
+          merge: "owner",
           reviewers: [
             { id: "security", name: "Security", instructions: "Check auth.", model: null },
           ],

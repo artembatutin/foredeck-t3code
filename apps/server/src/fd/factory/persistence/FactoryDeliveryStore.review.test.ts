@@ -173,6 +173,7 @@ const reviewStates: ReadonlyArray<readonly [string, FactoryDeliveryState]> = [
       reviewingWith({
         codeReview: false,
         planApproval: "automatic",
+        merge: "owner",
         reviewers: [reviewerOf("security"), reviewerOf("docs")],
       }),
       submitted({

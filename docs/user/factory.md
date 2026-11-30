@@ -5,8 +5,8 @@ branch and worktree, verifies its commits by running the project's verify comman
 has a reviewer agent on a fresh, separate thread check the verified commit, and sends failed
 checks or blocking findings back to the author as repair rounds. A repeated failure on the same
 tree ends the repairs early. Once a commit passes verify and review, Factory records its
-approval and opens one pull request for the branch. Factory never merges it; merging is up to
-you.
+approval and opens one pull request for the branch. Merging it is up to you, unless the
+project's pipeline has **Merge automatically** on.
 
 ## Before you start
 
@@ -33,7 +33,7 @@ link to the settings instead. Everything else is in the project's settings, unde
   start: Factory never picks a model or a provider for you. The planner plans an item delivered as a parent. Below each model are the
   options that model describes, such as reasoning effort and service tier, and none where it
   describes none. An option is a request: the provider decides what it runs and how it bills.
-- **Pipeline** lists the delivery's stages in run order and lets this project change three of
+- **Pipeline** lists the delivery's stages in run order and lets this project change four of
   them. **Approve plan** set to **Automatic** starts a parent's tasks as soon as its plan is ready,
   with no chance to edit, reject or replan it first. **Code review** turns the built-in review off.
   **Add reviewer** adds up to five reviewers of your own, each with a name, instructions saying what
@@ -43,7 +43,11 @@ link to the settings instead. Everything else is in the project's settings, unde
   every reviewer then reviews the fixed commit again, so more reviewers mean more review turns. A
   reviewer's name is shown in front of its review. A
   pipeline needs at least one review: the code review or a reviewer of yours. A parent's
-  whole-branch review stays the built-in one. A delivery you
+  whole-branch review stays the built-in one. **Merge automatically** has Factory merge each pull
+  request as soon as it opens, which it does only after every review passed, at the commit those
+  reviews judged. If the host refuses, for example over a conflict or a required check, the
+  delivery blocks: merge it yourself, or **Resume** to try again. A delivery keeps the setting it
+  started with. A delivery you
   [reviewed and started](#review-and-start) runs every reviewer on the reviewer model you reviewed,
   not on a reviewer's own.
 - **Limits** set how many **Fix rounds** and **Review rounds** a delivery may spend, and the
@@ -458,9 +462,8 @@ waits on you with **Deliver again** and **Dismiss**, and a cancelled parent's ch
 same way. The worktree, branch and commits stay; a parent's approved children keep their approval. A merge
 or close during a feedback round ends the round the same way.
 
-Factory notices a merge or close made outside the app only while that thread is not settled. A
-thread with an open pull request does not settle on its own; if you settle it yourself, unsettle
-it once the pull request is merged.
+Factory notices a merge or close made outside the app on that thread. If you settle the thread,
+Factory checks the pull request on its host instead, within about five minutes.
 
 ## Stop, resume or cancel
 

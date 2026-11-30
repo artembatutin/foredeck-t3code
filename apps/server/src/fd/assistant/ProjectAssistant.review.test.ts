@@ -573,6 +573,7 @@ describe("the owner's review snapshot", () => {
         pipeline: {
           codeReview: false,
           planApproval: "automatic",
+          merge: "owner",
           reviewers: [
             { id: "security", name: "Security", instructions: "Find leaks.", model: null },
           ],
@@ -631,6 +632,7 @@ describe("the owner's review snapshot", () => {
       assert.deepStrictEqual(snapshot.pipeline, {
         codeReview: false,
         planApproval: "automatic",
+        merge: "owner",
         reviewers: ["Security"],
       });
 
@@ -792,7 +794,7 @@ describe("the owner's review snapshot", () => {
       name: "what the pipeline runs",
       move: moved((values) => ({
         ...values,
-        pipeline: { codeReview: false, planApproval: "automatic", reviewers: [] },
+        pipeline: { codeReview: false, planApproval: "automatic", merge: "owner", reviewers: [] },
       })),
     },
     {

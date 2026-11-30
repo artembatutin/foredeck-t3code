@@ -795,6 +795,19 @@ function PipelineSection({
           />
         </View>
         <View className="border-t border-border-subtle">
+          <ListToggleRow
+            label={gt("Merge automatically", { $context: "Factory pipeline stage" })}
+            description={
+              pipeline.merge === "automatic"
+                ? gt("Merges the pull request as soon as it opens, its reviews passed.")
+                : gt("Waits for you to merge the pull request.")
+            }
+            disabled={disabled}
+            value={pipeline.merge === "automatic"}
+            onValueChange={(automatic) => setPipeline({ merge: automatic ? "automatic" : "owner" })}
+          />
+        </View>
+        <View className="border-t border-border-subtle">
           <ListRowLayout
             label={gt("Follow-through", { $context: "Factory pipeline stage" })}
             description={gt("Watches the pull request until it is merged or closed.")}

@@ -49,7 +49,12 @@ const docs: FactoryReviewerSpec = {
   model: null,
 };
 const pipeline = (codeReview: boolean, ...reviewers: FactoryReviewerSpec[]) =>
-  ({ codeReview, planApproval: "owner", reviewers }) satisfies FactoryPipelineSettings;
+  ({
+    codeReview,
+    planApproval: "owner",
+    merge: "owner",
+    reviewers,
+  }) satisfies FactoryPipelineSettings;
 
 const summary = (blocking: boolean): FactoryReviewSummary => ({
   headSha: head,

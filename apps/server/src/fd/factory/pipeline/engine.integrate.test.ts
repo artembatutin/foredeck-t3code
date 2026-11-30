@@ -67,6 +67,7 @@ const onLast = fold(
     pipeline: {
       codeReview: false,
       planApproval: "owner",
+      merge: "owner",
       reviewers: [taskReviewer("security"), taskReviewer("docs")],
     },
   }),

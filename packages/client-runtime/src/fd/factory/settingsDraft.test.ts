@@ -58,6 +58,7 @@ const POPULATED = decode({
   pipeline: {
     codeReview: false,
     planApproval: "automatic",
+    merge: "automatic",
     reviewers: [
       {
         id: "security",
@@ -650,6 +651,7 @@ describe("pipeline", () => {
       codeReview: false,
       planApproval: "owner",
       reviewers: [{ id: "reviewer-1", name: "Docs", instructions: "Check it.", model: null }],
+      merge: "owner",
     });
     expect(errorsOf(removeFactoryReviewer(added, "reviewer-1"))["pipeline.review"]).toBeDefined();
   });

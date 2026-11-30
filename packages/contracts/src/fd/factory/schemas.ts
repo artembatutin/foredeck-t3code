@@ -273,6 +273,10 @@ export const FactoryPipelineSettings = Schema.Struct({
   reviewers: Schema.Array(FactoryReviewerSpec)
     .check(Schema.isMaxLength(FACTORY_REVIEWERS_MAX))
     .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** `automatic` merges a delivery's pull request as soon as it opens, its reviews passed. */
+  merge: Schema.Literals(["owner", "automatic"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("owner" as const)),
+  ),
 });
 export type FactoryPipelineSettings = typeof FactoryPipelineSettings.Type;
 

@@ -2149,6 +2149,7 @@ describe("an owner's review and start", () => {
               pipeline: {
                 codeReview: false,
                 planApproval: "automatic",
+                merge: "owner",
                 reviewers: [security(model)],
               },
             });
@@ -2157,6 +2158,7 @@ describe("an owner's review and start", () => {
             assert.deepStrictEqual(reviewed.pipeline, {
               codeReview: false,
               planApproval: "automatic",
+              merge: "owner",
               reviewers: [{ ...security("other-model"), model: null }],
             });
             // A reviewer's own model is not part of a review, so moving it leaves the review standing.

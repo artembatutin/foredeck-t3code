@@ -28,6 +28,7 @@ import {
 } from "./testkit/deliveryHarness.ts";
 import { appendingRemoteUrls } from "./testkit/gitProcesses.ts";
 import {
+  authorAndReview,
   awaitedRun,
   closedComment,
   itemStatus,
@@ -1073,6 +1074,37 @@ describe("Factory follow-through: a watch the owner started first", () => {
           owners,
         );
       }),
+    ),
+  );
+});
+
+describe("Factory merging a pull request by itself", () => {
+  it.live("merges the reviewed commit once its pull request opens, then closes the item out", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const author = yield* world.start;
+          yield* authorAndReview(
+            world,
+            author,
+            author.worktreePath,
+            "feat: add the export button",
+            "export const x = 1;\n",
+          );
+          yield* drainFactory;
+          const done = yield* stateOf(author.deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.strictEqual(done.pullRequest?.outcome, "merged");
+          assert.deepStrictEqual(world.hostedMerges, [
+            {
+              number: fakePullRequest.number,
+              expectedHeadSha: done.reviews.at(-1)?.summary.headSha,
+            },
+          ]);
+          assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+        }),
+      { merge: "automatic" },
     ),
   );
 });

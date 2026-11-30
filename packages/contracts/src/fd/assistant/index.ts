@@ -313,6 +313,8 @@ export const AssistantReviewSnapshot = Schema.Struct({
       codeReview: Schema.Boolean,
       planApproval: Schema.Literals(["owner", "automatic"]),
       reviewers: Schema.Array(Schema.String),
+      /** Absent from an older server, whose pull requests the owner merges. */
+      merge: Schema.optionalKey(Schema.Literals(["owner", "automatic"])),
     }),
   ),
   runtime: Schema.Struct({

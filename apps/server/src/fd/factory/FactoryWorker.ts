@@ -301,6 +301,8 @@ const describeEffect = (effect: FactoryEffect) => {
       return "record the approval";
     case "open_pr":
       return "open the pull request";
+    case "merge_pr":
+      return "merge the pull request";
     case "close_out":
       return "close out the merged pull request";
     case "create_children":
@@ -330,6 +332,7 @@ const failureDetail = (effect: FactoryEffect, cause: Cause.Cause<unknown>) => {
   if (
     FactoryVerifyRunner.isFactorySetupFailedError(error) ||
     FactoryPullRequest.isFactoryPublicationRefusedError(error) ||
+    FactoryPullRequest.isFactoryPullRequestMergeError(error) ||
     isFactoryPromptOverrideError(error) ||
     isFactoryReviewedExecutionRefusedError(error) ||
     FactoryThreadEffects.isFactoryRuntimeModeRefusedError(error) ||
@@ -647,6 +650,14 @@ const make = Effect.gen(function* () {
             pullRequest,
             pullRequestThread: threadId,
             ...(publicationFailure === undefined ? {} : { publicationFailure }),
+          })),
+        );
+      case "merge_pr":
+        return pullRequests.merge(delivery).pipe(
+          Effect.map((merged): FactoryEvent => ({
+            type: "pr.merge_requested",
+            effectId: effect.id,
+            merged,
           })),
         );
       case "close_out":
