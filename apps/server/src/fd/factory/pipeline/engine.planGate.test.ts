@@ -288,12 +288,17 @@ describe("an owner's replan", () => {
 });
 
 describe("automatic plan approval", () => {
+  const automaticPipeline: FactoryPipelineSettings = {
+    codeReview: true,
+    planApproval: "automatic",
+    reviewers: [],
+  };
   const automatic = fold(
     queuedDeliveryState({
       kind: "parent",
       branch: "fd/item-7",
       baseRef: "main",
-      pipeline: { codeReview: true, planApproval: "automatic", reviewers: [] },
+      pipeline: automaticPipeline,
     }),
     { type: "start" },
     {
@@ -335,9 +340,9 @@ describe("automatic plan approval", () => {
   const owner = { codeReview: true, planApproval: "owner", reviewers: [] } as const;
 
   it.each([
-    { name: "a review that kept the owner's approval", own: automatic.pipeline, bound: owner },
-    { name: "a review stored before pipelines", own: automatic.pipeline, bound: undefined },
-    { name: "a review that approves automatically", own: owner, bound: automatic.pipeline },
+    { name: "a review that kept the owner's approval", own: automaticPipeline, bound: owner },
+    { name: "a review stored before pipelines", own: automaticPipeline, bound: undefined },
+    { name: "a review that approves automatically", own: owner, bound: automaticPipeline },
   ])("follows $name over the pipeline the delivery was created with", ({ own, bound }) => {
     const step = advance(
       fold(
