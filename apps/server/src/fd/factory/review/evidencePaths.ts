@@ -105,18 +105,17 @@ export const checkEvidencePaths = Effect.fn("checkEvidencePaths")(function* (
 });
 
 /**
- * Problems with verified criteria none of whose paths is a file the branch changed, or a
- * directory holding one: evidence the branch left untouched cannot show the branch's work.
+ * Problems with verified criteria none of whose paths is itself a file the branch changed:
+ * evidence the branch left untouched, or a directory merely holding a change, shows no work.
  */
 export const checkChangedEvidence = (
   review: FactoryReview,
   changedPaths: ReadonlyArray<string>,
 ): ReadonlyArray<FactoryReviewProblem> => {
   // Review paths decode normalized, as git names files: no `.` segment or trailing slash.
-  const cites = (cited: string) =>
-    changedPaths.some((changed) => changed === cited || changed.startsWith(`${cited}/`));
+  const changed = new Set(changedPaths);
   return review.acceptance
-    .filter((check) => check.status === "verified" && !check.paths.some(cites))
+    .filter((check) => check.status === "verified" && !check.paths.some((p) => changed.has(p)))
     .map((check) => ({
       rule: "evidence_not_changed",
       description: `Criterion ${check.criterion} is verified, but none of its paths is a file this branch changed; cite a changed file that proves it, such as its test, or mark it untested.`,
