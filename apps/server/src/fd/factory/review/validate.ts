@@ -16,6 +16,7 @@ export type FactoryReviewProblemRule =
   | "duplicate_finding_id"
   | "repeated_criterion"
   | "criterion_out_of_range"
+  | "requirement_missing"
   | "evidence_path_missing"
   | "evidence_path_outside_worktree"
   | "evidence_not_changed";
@@ -90,6 +91,16 @@ const structuralProblems = (
         problems.push({
           rule: "criterion_out_of_range",
           description: `Criterion ${criterion} is outside 1..${criteriaCount}; the task has ${criteriaCount} acceptance criteria.`,
+        });
+      }
+    }
+  } else {
+    // Without planned criteria the review's own words are the only record of what it judged.
+    for (const check of review.acceptance) {
+      if (check.requirement === undefined) {
+        problems.push({
+          rule: "requirement_missing",
+          description: `Criterion ${check.criterion} has no requirement; state the criterion it checks in one sentence.`,
         });
       }
     }

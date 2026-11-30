@@ -23,6 +23,7 @@ const finding = (overrides: Partial<Finding> = {}): Finding => ({
 
 const check = (criterion: number, overrides: Partial<Check> = {}): Check => ({
   criterion,
+  requirement: `Criterion ${criterion} holds.`,
   status: "verified",
   evidence: "The focused test covers it.",
   paths: ["apps/server/src/a.test.ts"],
@@ -249,6 +250,27 @@ describe("validateReview structural problems", () => {
 
   it("accepts any criterion number when no criteria are planned", () => {
     const result = validateReview(review({ acceptance: [check(7)] }), singleItem);
+    expect(result.status).toBe("passing");
+  });
+
+  it("reports a single-item entry without a requirement as invalid, naming its criterion", () => {
+    const { requirement: _omitted, ...unstated } = check(2);
+    const result = validateReview(review({ acceptance: [check(1), unstated] }), singleItem);
+    expect(result).toEqual({
+      status: "invalid",
+      problems: [
+        {
+          rule: "requirement_missing",
+          description:
+            "Criterion 2 has no requirement; state the criterion it checks in one sentence.",
+        },
+      ],
+    });
+  });
+
+  it("accepts a planned entry without a requirement, since the plan states its criteria", () => {
+    const { requirement: _omitted, ...unstated } = check(1);
+    const result = validateReview(review({ acceptance: [unstated, check(2)] }), planned);
     expect(result.status).toBe("passing");
   });
 
