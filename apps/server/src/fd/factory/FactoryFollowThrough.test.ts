@@ -1096,11 +1096,10 @@ describe("Factory merging a pull request by itself", () => {
           const done = yield* stateOf(author.deliveryId);
           assert.strictEqual(done.status, "done");
           assert.strictEqual(done.pullRequest?.outcome, "merged");
+          const reviewedHead = done.reviews.at(-1)?.summary.headSha;
+          assert.isDefined(reviewedHead);
           assert.deepStrictEqual(world.hostedMerges, [
-            {
-              number: fakePullRequest.number,
-              expectedHeadSha: done.reviews.at(-1)?.summary.headSha,
-            },
+            { number: fakePullRequest.number, expectedHeadSha: reviewedHead },
           ]);
           assert.strictEqual(yield* itemStatus(world.itemRef), "done");
         }),
