@@ -53,6 +53,7 @@ const passingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "Users can export the visible rows.",
       status: "verified",
       evidence: "The export is committed.",
       paths: ["export.ts"],
