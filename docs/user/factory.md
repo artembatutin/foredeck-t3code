@@ -52,7 +52,10 @@ link to the settings instead. Everything else is in the project's settings, unde
   not on a reviewer's own.
 - **Limits** set how many **Fix rounds** and **Review rounds** a delivery may spend, and the
   **Verify timeout** in minutes. A delivery counts these as verification fixes and review
-  follow-ups: repair turns that answer a failed verify or a blocking review.
+  follow-ups: repair turns that answer a failed verify or a blocking review. **Deliveries at
+  once** caps how many of the project's deliveries can be in progress before a
+  [scheduled delivery](#deliver-on-a-schedule) starts another; leave it empty, the default, for
+  no limit.
 - **Blocking severities** choose which review findings require a fix, even when the review's
   verdict passes. **High** is selected by default; select any combination of High, Medium and
   Low, including none. A changes-required verdict, an unverified acceptance criterion or missing
@@ -236,7 +239,11 @@ order the source lists them, and starts the first such item. To deliver only som
 them and add the label to the prompt, as in "call `factory_deliver` with `next: true`, this
 project's id and the label `autopilot`".
 
-When nothing is Ready, nothing starts and the agent is told so; the next run looks again. If
+When nothing is Ready, nothing starts and the agent is told so; the next run looks again. To keep
+parallel deliveries from colliding or a stuck backlog from growing, set **Deliveries at once** in
+the project's Factory **Limits**. While that many of the project's deliveries are not done or
+cancelled, blocked ones and ones with an open pull request included, a run starts nothing and the
+agent is told how many are in progress. A delivery you start yourself is never limited. If
 Factory cannot read a Work source completely, or the source lists a task file Work cannot read,
 it starts nothing listed after it and says the list was incomplete; check the source in Work.
 Like any delivery, it needs the project's verify command, and its threads never run with broader

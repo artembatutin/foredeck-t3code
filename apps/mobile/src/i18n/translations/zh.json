@@ -2302,6 +2302,8 @@
   "52245679c473e47c": "Factory settings",
   "9d86c0c3d955a7dc": "Verify command, role models, pipeline, limits and review policy.",
   "2190e6810be0789e": "Verify timeout (minutes)",
+  "ae7ddc8f74480072": "同时交付数",
+  "f18e82aaa535b076": "无限制",
   "3b8062a1c9c41363": "High",
   "f586d4b1a9a2f1ee": "Medium",
   "50d0a8e8b226ebfe": "Low",
@@ -2377,6 +2379,7 @@
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "25adc12314cdb81f": "Limits",
   "39e9287a863ff4e5": "A delivery keeps the round limits it started with.",
+  "487356168636cdfe": "当项目进行中的交付达到“同时交付数”时，计划交付不会启动下一个条目。你自己启动的交付不受限制。",
   "e2d0914178fa1168": "Saved",
   "d9bf4f94bee0df3a": [
     {

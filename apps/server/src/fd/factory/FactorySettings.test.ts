@@ -47,7 +47,12 @@ describe("FactorySettings", () => {
         verifyCommand: null,
         setupCommand: null,
         roles: { planner: null, author: null, reviewer: null },
-        limits: { maxFixRounds: 2, maxReviewRounds: 2, verifyTimeoutMinutes: 30 },
+        limits: {
+          maxFixRounds: 2,
+          maxReviewRounds: 2,
+          verifyTimeoutMinutes: 30,
+          maxActiveDeliveries: null,
+        },
         blockingSeverities: ["high"],
         highRiskEffort: "xhigh",
         pipelineId: "standard",

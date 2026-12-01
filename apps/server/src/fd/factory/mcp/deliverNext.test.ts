@@ -20,6 +20,7 @@ import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import { type WorkActor, WorkService } from "../../work-management/index.ts";
 import * as FactoryService from "../FactoryService.ts";
+import * as FactorySettings from "../FactorySettings.ts";
 import {
   drainFactory,
   drainOrchestration,
@@ -177,6 +178,28 @@ describe("factory_deliver next", () => {
           message: "No Work item of the project is Ready, so nothing was started.",
         });
         assert.lengthOf(yield* deliveriesOf(world), 1);
+
+        // With one delivery at once, the project is at its limit before anything is listed.
+        const settings = yield* FactorySettings.FactorySettings;
+        const current = yield* settings.get(world.projectId).pipe(Effect.orDie);
+        yield* settings
+          .set(world.projectId, {
+            ...current,
+            limits: { ...current.limits, maxActiveDeliveries: 1 },
+          })
+          .pipe(Effect.orDie);
+        const limited = yield* deliver(threadIn(world.projectId), {
+          next: true,
+          projectId: world.projectId,
+        });
+        assert.isFalse(limited.isFailure, JSON.stringify(limited.result));
+        assert.deepStrictEqual(limited.result, {
+          atLimit: true,
+          active: 1,
+          limit: 1,
+          message:
+            "Nothing was started: the project has 1 delivery in progress and allows 1 at once. Factory starts the next item once one is done or cancelled.",
+        });
       }),
     ),
   );

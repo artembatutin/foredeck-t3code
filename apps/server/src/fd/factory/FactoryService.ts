@@ -427,12 +427,14 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
 };
 
 /**
- * What `startNext` did: started a delivery of the first Ready item, or found none it could start.
+ * What `startNext` did: started a delivery of the first Ready item, found none it could start, or
+ * started none because `active` of the project's deliveries are in progress, its `limit` at once.
  * `incomplete` says a source could not be listed whole, so an item it did not show may be Ready.
  */
 export type FactoryStartNextResult =
   | { readonly type: "started"; readonly delivery: FactoryDeliveryWithRuns }
-  | { readonly type: "nothing_ready"; readonly incomplete: boolean };
+  | { readonly type: "nothing_ready"; readonly incomplete: boolean }
+  | { readonly type: "at_limit"; readonly active: number; readonly limit: number };
 
 /**
  * Factory's deliveries for transports, MCP tools and scheduled tasks. Each returned delivery
@@ -497,9 +499,9 @@ export class FactoryService extends Context.Service<
     >;
     /**
      * Starts the first Work-Ready item without an active delivery, optionally by `label`, through
-     * `start`; one a concurrent start took is skipped. Nothing Ready is a result. An unreadable or
-     * stale page ends the walk as incomplete, since an item it hid could be the first Ready one.
-     * Refused as `start` refuses.
+     * `start`; one a concurrent start took is skipped. Nothing Ready, or the project's Deliveries
+     * at once in progress, is a result. An unreadable or stale page ends the walk as incomplete,
+     * since an item it hid could be the first Ready one. Refused as `start` refuses.
      */
     readonly startNext: (input: {
       readonly projectId: ProjectId;
@@ -798,6 +800,8 @@ const make = Effect.gen(function* () {
   // Starts of one item, by its canonical spelling. One server owns a T3 home, so an in-process
   // lock is enough, as for Work's thread starts.
   const itemLocks = yield* KeyedLock.make<string>();
+  // Serializes a project's next starts, so two of them never both count below its limit.
+  const nextLocks = yield* KeyedLock.make<ProjectId>();
 
   /** What one source says of the items a listing shows, or nothing if it cannot say in time. */
   const listedSummaries = (sourceId: WorkSourceId, itemIds: ReadonlyArray<WorkItemId>) =>
@@ -1219,16 +1223,23 @@ const make = Effect.gen(function* () {
       }
       // Every start would be refused without these, so a scheduled run hears it even with nothing
       // Ready.
-      yield* settings.requireDeliverySettings(projectId);
+      const { limits } = yield* settings.requireDeliverySettings(projectId);
       yield* threads.requireRoleModel(project, "author");
+      const inProgress = yield* deliveries.listActive();
+      // A child runs inside its parent's delivery, so the parent alone counts against the limit.
+      const ownActive = inProgress.filter(
+        (delivery) => delivery.projectId === projectId && delivery.parentId === null,
+      ).length;
+      const limit = limits.maxActiveDeliveries;
+      if (limit !== null && ownActive >= limit) {
+        return { type: "at_limit", active: ownActive, limit } as const;
+      }
       const { sources } = yield* work.listSources(itemReader, {
         projectId,
         includeDisconnected: false,
       });
       // `start` refuses these too; skipping them first saves reading their items and branches.
-      const active = new Set(
-        (yield* deliveries.listActive()).map(({ itemRef }) => workItemRefString(itemRef)),
-      );
+      const active = new Set(inProgress.map(({ itemRef }) => workItemRefString(itemRef)));
       const incomplete: FactoryStartNextResult = { type: "nothing_ready", incomplete: true };
       for (const source of sources) {
         // Markdown lists unreadable task files as unlabeled items of unknown status, which its own
@@ -1267,13 +1278,15 @@ const make = Effect.gen(function* () {
               // A concurrent start took it first; the next Ready item is this call's.
               Effect.catchTags({ FactoryDeliveryActive: () => Effect.succeedNone }),
             );
-            if (Option.isSome(started)) return { type: "started", delivery: started.value };
+            if (Option.isSome(started))
+              return { type: "started", delivery: started.value } as const;
           }
           cursor = page.value.nextCursor;
         } while (cursor !== null);
       }
-      return { type: "nothing_ready", incomplete: false };
+      return { type: "nothing_ready", incomplete: false } as const;
     },
+    (effect, { projectId }) => nextLocks.withLock(projectId, effect),
   );
 
   const submitReview: FactoryService["Service"]["submitReview"] = Effect.fn(
