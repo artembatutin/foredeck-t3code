@@ -100,6 +100,8 @@ interface World {
   committed: boolean;
   /** Whether the repository has a remote. */
   hasRemote: boolean;
+  /** Whether the checkout's branch tracks `origin/main` and is behind it after the fetch. */
+  behindUpstream: boolean;
   /** Runs inside each base check, before its answer. */
   onCheck: Effect.Effect<void> | null;
   /** What each `currentSummaries` asked for, by source. */
@@ -236,6 +238,24 @@ const fakes = (world: World) =>
     Layer.mock(GitVcsDriver.GitVcsDriver)({
       execute: ({ cwd, args }) =>
         Effect.sync(() => {
+          const answer = (exitCode: number, stdout: string) => ({
+            exitCode: ChildProcessSpawner.ExitCode(exitCode),
+            stdout,
+            stderr: "",
+            stdoutTruncated: false,
+            stderrTruncated: false,
+          });
+          if (args[0] === "symbolic-ref") return answer(0, "refs/heads/main\n");
+          if (args[0] === "for-each-ref" && args[1]?.startsWith("--format=%(upstream)")) {
+            return answer(
+              0,
+              world.behindUpstream ? "refs/remotes/origin/main\0origin\0refs/heads/main\n" : "\n",
+            );
+          }
+          if (args[0] === "fetch" || args[0] === "merge-base") return answer(0, "");
+          if (args[0] === "rev-parse" && args.length === 3) {
+            return answer(0, `${"c".repeat(40)}\n${"d".repeat(40)}\n`);
+          }
           if (args[0] === "remote") {
             return {
               exitCode: ChildProcessSpawner.ExitCode(0),
@@ -295,6 +315,7 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
     baseRefused: false,
     committed: true,
     hasRemote: true,
+    behindUpstream: false,
     onCheck: null,
     summaryReads: [],
     summaries: null,
@@ -456,6 +477,29 @@ describe("FactoryService.start", () => {
           runId: RunId.make(`run-${started.deliveryId}`),
         });
         assert.deepStrictEqual(yield* rowCounts, { deliveries: 1, stageRuns: 1, tasks: 1 });
+      }),
+    ),
+  );
+
+  it.effect("starts the delivery from the remote branch the checkout is behind", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        yield* useVerify;
+        world.behindUpstream = true;
+        const started = yield* start(canonicalRef);
+        yield* drain;
+        const workspace = {
+          type: "worktree",
+          baseRef: "refs/remotes/origin/main",
+          branch,
+        } as const;
+        assert.strictEqual(started.state.baseRef, workspace.baseRef);
+        assert.deepStrictEqual(world.checks, [workspace]);
+        assert.deepStrictEqual(world.launches.at(-1)?.effect.workspace, {
+          type: "worktree",
+          branch,
+          baseRef: workspace.baseRef,
+        });
       }),
     ),
   );

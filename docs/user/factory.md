@@ -141,7 +141,11 @@ Deliver is offered only on a live connection allowed to run agents, and only whi
 no delivery that is not done or cancelled. A project with no verify command, or no model for its
 author, is asked for it there (see [Before you start](#before-you-start)); the command palette
 and **Deliver again** open that **Start** dialog for it. The project's repository needs at least
-one commit and a Git remote for the pull request; without one, nothing starts.
+one commit and a Git remote for the pull request; without one, nothing starts. Each delivery
+first fetches the branch your checkout tracks and, when your checkout is only behind it, starts
+from that remote branch, so it includes pull requests already merged on the host. A checkout with
+commits of its own, no upstream, or a failed fetch starts from its current commit. Your checkout
+itself is never moved.
 
 An item does not need acceptance criteria: a title or one line is enough. When it lists none, the
 author and the reviewer each infer the few behaviors it asks for. The pull request description
