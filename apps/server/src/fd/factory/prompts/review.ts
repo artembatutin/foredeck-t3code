@@ -106,7 +106,7 @@ export const describeResult = (receipt: FactoryVerifyReceipt) => {
 };
 
 /** The verify command a receipt ran, as one line. */
-export const commandLine = (receipt: FactoryVerifyReceipt) =>
+export const commandLine = (receipt: Pick<FactoryVerifyReceipt, "command">) =>
   [receipt.command.executable, ...receipt.command.args].join(" ");
 
 /** The commit a review judges and how the server verified it. */

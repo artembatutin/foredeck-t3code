@@ -3,22 +3,43 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { renderAuthorPrompt } from "./author.ts";
 
+const item = {
+  ref: {
+    sourceId: WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20"),
+    itemId: WorkItemId.make("export"),
+  },
+  key: "export",
+  title: "Export rows",
+  body: "Export the visible rows.",
+  bodyTruncated: false,
+  url: null,
+};
+
 describe("renderAuthorPrompt", () => {
-  it("requires tests that fail without their change, self-review, foreground checks, a commit before the turn ends, server-owned full verification and stops for credentials or owner decisions", () => {
+  it("names the project's verify command and has the author pass it before its final commit", () => {
     const prompt = renderAuthorPrompt({
-      item: {
-        ref: {
-          sourceId: WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20"),
-          itemId: WorkItemId.make("export"),
-        },
-        key: "export",
-        title: "Export rows",
-        body: "Export the visible rows.",
-        bodyTruncated: false,
-        url: null,
-      },
+      item,
       branch: "feature/export",
+      verifyCommand: "vp run check:changed",
     });
+
+    expect(prompt).toContain(
+      "Once your work is ready, run the project's verify command `vp run check:changed` in the foreground, fix what it reports, and commit only after it passes; the server runs it again after you finish.",
+    );
+    expect(prompt).toContain("If you cannot run it, say so and why in your summary.");
+    expect(prompt).not.toContain(
+      "Run focused checks while you work. The server runs the project's full verification after you finish.",
+    );
+  });
+
+  it("leaves verification to the server when the project has no verify command", () => {
+    const prompt = renderAuthorPrompt({ item, branch: "feature/export", verifyCommand: null });
+
+    expect(prompt).not.toContain("verify command");
+  });
+
+  it("requires tests that fail without their change, self-review, foreground checks, a commit before the turn ends, server-owned full verification and stops for credentials or owner decisions", () => {
+    const prompt = renderAuthorPrompt({ item, branch: "feature/export", verifyCommand: null });
 
     expect(prompt).toContain("Review your own diff before you commit.");
     expect(prompt).toContain(

@@ -25,6 +25,7 @@ import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import type { FactoryDeliveryState } from "./pipeline/state.ts";
 import { childItemFingerprint } from "./plan/childItem.ts";
 import { renderAuthorPrompt } from "./prompts/author.ts";
+import { commandLine } from "./prompts/review.ts";
 import { renderPlanPrompt } from "./prompts/plan.ts";
 import {
   authorCommits,
@@ -326,6 +327,7 @@ describe("a managed root's new-worktree launches", () => {
             const opening = renderAuthorPrompt({
               item: yield* readItem(world.itemRef),
               branch: state.branch,
+              verifyCommand: commandLine({ command: verifyCommands.passes }),
             });
             const thread = yield* threadProjection(threadId).pipe(Effect.orDie);
             assert.deepStrictEqual(

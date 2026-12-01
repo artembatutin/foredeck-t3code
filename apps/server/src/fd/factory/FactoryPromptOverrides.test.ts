@@ -8,7 +8,7 @@ import * as Path from "effect/Path";
 import { WorkService } from "../work-management/index.ts";
 import * as Factory from "./index.ts";
 import { renderAuthorPrompt } from "./prompts/author.ts";
-import { renderReviewPrompt } from "./prompts/review.ts";
+import { commandLine, renderReviewPrompt } from "./prompts/review.ts";
 import { MAX_PROMPT_OVERRIDE_BYTES } from "./prompts/overrides.ts";
 import {
   authorCommits,
@@ -53,6 +53,7 @@ const passingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "Users can export the visible rows.",
       status: "verified",
       evidence: "The export is committed.",
       paths: ["export.ts"],
@@ -99,7 +100,11 @@ describe("Factory canonical project prompt overrides", () => {
         const initial = yield* stateOf(author.deliveryId);
         assert.strictEqual(
           turnOf(world, author.runId).message.text,
-          renderAuthorPrompt({ item, branch: initial.branch }),
+          renderAuthorPrompt({
+            item,
+            branch: initial.branch,
+            verifyCommand: commandLine({ command: verifyCommands.passes }),
+          }),
         );
         yield* authorCommits(author.worktreePath, "feat: export rows");
         yield* world.endRun(author.runId, "completed");
