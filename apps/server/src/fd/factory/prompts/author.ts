@@ -28,15 +28,23 @@ const FOCUSED_CHECKS =
 const verifyRule = (verifyCommand: string) =>
   `Run focused checks while you work. Once your work is ready, run the project's verify command \`${verifyCommand}\` in the foreground, fix what it reports, and commit only after it passes; the server runs it again after you finish. If you cannot run it, say so and why in your summary.`;
 
+/** Rules every author turn states, first and repair alike; one copy so the prompts cannot drift. */
+export const TEST_FAILS_WITHOUT_CHANGE =
+  "Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.";
+export const CHECKS_IN_FOREGROUND =
+  "Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.";
+export const COMMIT_BEFORE_ENDING =
+  "Commit your work before you end your turn; work left uncommitted is not delivered.";
+
 const RULES = [
   "Implement only this task; do not widen its scope.",
   "Add durable regression tests for the behavior and its meaningful failure cases.",
-  "Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.",
+  TEST_FAILS_WITHOUT_CHANGE,
   "Never weaken, skip or delete checks or tests, and never adjust expected results to hide a bug.",
   FOCUSED_CHECKS,
-  "Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.",
+  CHECKS_IN_FOREGROUND,
   "Review your own diff before you commit.",
-  "Commit your work before you end your turn; work left uncommitted is not delivered.",
+  COMMIT_BEFORE_ENDING,
   "Commit with Conventional Commits (`type(scope): summary`) and leave the worktree clean: nothing staged, modified or untracked.",
   "Never push, merge, switch branches, edit outside this worktree or rewrite existing commits.",
   "Never name an AI agent, model or provider in commits, and add no AI attribution (Generated-by, Assisted-by, generated with, AI co-authors).",
