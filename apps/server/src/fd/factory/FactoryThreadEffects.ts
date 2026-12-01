@@ -2032,12 +2032,20 @@ const make = Effect.gen(function* () {
 
   /**
    * A turn's prompt, led by the item as it now reads when its description changed after the
-   * thread started, so the thread judges the criteria the item asks for now.
+   * thread started, so the thread judges the criteria the item asks for now. A managed root's
+   * turns render no item scope: only an opening its manager allowed does.
    */
-  const currentItemText = (delivery: StoredFactoryDelivery, threadId: ThreadId, text: string) =>
-    work
-      .getItem(itemReader(delivery.deliveryId), { ref: delivery.itemRef })
-      .pipe(Effect.map((item) => withCurrentItem(text, item, threadId)));
+  const currentItemText = Effect.fn("FactoryThreadEffects.currentItemText")(function* (
+    delivery: StoredFactoryDelivery,
+    threadId: ThreadId,
+    text: string,
+  ) {
+    if ((yield* admission.management(delivery.parentId ?? delivery.deliveryId)) !== "never") {
+      return text;
+    }
+    const item = yield* work.getItem(itemReader(delivery.deliveryId), { ref: delivery.itemRef });
+    return withCurrentItem(text, item, threadId);
+  });
 
   const carriesFactoryTurn: FactoryThreadEffects["Service"]["carriesFactoryTurn"] = (
     threadId,
