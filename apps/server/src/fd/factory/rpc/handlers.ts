@@ -11,8 +11,10 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 import { RpcInstrumentation } from "../../../observability/RpcInstrumentation.ts";
 import * as ServerRuntimeStartup from "../../../serverRuntimeStartup.ts";
 import * as FactoryCommandSetup from "../FactoryCommandSetup.ts";
+import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
+import type { StoredMainCheck } from "../persistence/FactorySettingsStore.ts";
 import { toFactoryDelivery } from "../snapshot.ts";
 import { type FactoryServiceError, toFactoryError } from "../wireError.ts";
 
@@ -34,6 +36,12 @@ const snapshot = (
   effect: Effect.Effect<FactoryService.FactoryDeliveryWithRuns, FactoryServiceError>,
 ) => effect.pipe(Effect.map(toFactoryDelivery), Effect.mapError(toFactoryError));
 
+/** A main check as clients see it: its log's path stays on the server. */
+const mainCheckResult = Option.match({
+  onNone: () => null,
+  onSome: ({ logPath: _, ...result }: StoredMainCheck) => result,
+});
+
 const forDelivery = <A, E>(deliveryId: FactoryDeliveryId, effect: Effect.Effect<A, E>) =>
   Effect.annotateCurrentSpan({ "factory.delivery_id": deliveryId }).pipe(Effect.andThen(effect));
 
@@ -45,9 +53,10 @@ export const wsHandlers = (input: {
   readonly factory: FactoryService.FactoryService["Service"];
   readonly settings: FactorySettings.FactorySettings["Service"];
   readonly commands: FactoryCommandSetup.FactoryCommandSetup["Service"];
+  readonly mainCheck: FactoryMainCheck.FactoryMainCheck["Service"];
   readonly startup: ServerRuntimeStartup.ServerRuntimeStartup["Service"];
 }) => {
-  const { factory, settings, commands, startup } = input;
+  const { factory, settings, commands, mainCheck, startup } = input;
   // Direct WebSocket calls are not gated on command readiness, so delivery controls and the plan
   // gate's actions, which run and interrupt threads, queue like core's commands.
   const command = (
@@ -61,6 +70,12 @@ export const wsHandlers = (input: {
       settings
         .set(payload.projectId, payload.settings)
         .pipe(Effect.as(payload.settings), Effect.mapError(toFactoryError)),
+    [FACTORY_WS_METHODS.factoryMainCheckGet]: ({ projectId }) =>
+      settings
+        .mainCheck(projectId)
+        .pipe(Effect.map(mainCheckResult), Effect.mapError(toFactoryError)),
+    [FACTORY_WS_METHODS.factoryMainCheckRun]: ({ projectId }) =>
+      mainCheck.run(projectId).pipe(Effect.map(mainCheckResult), Effect.mapError(toFactoryError)),
     [FACTORY_WS_METHODS.factoryCommandsDiscover]: ({ projectId }) =>
       commands.discover(projectId).pipe(Effect.mapError(toFactoryError)),
     [FACTORY_WS_METHODS.factoryCommandsValidate]: ({ projectId, command }) =>
@@ -118,7 +133,8 @@ export const layerWsRpc = FactoryServerRpcGroup.toLayer(
     const factory = yield* FactoryService.FactoryService;
     const settings = yield* FactorySettings.FactorySettings;
     const commands = yield* FactoryCommandSetup.FactoryCommandSetup;
+    const mainCheck = yield* FactoryMainCheck.FactoryMainCheck;
     const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
-    return wsHandlers({ factory, settings, commands, startup });
+    return wsHandlers({ factory, settings, commands, mainCheck, startup });
   }),
 );

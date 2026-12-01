@@ -39,6 +39,7 @@ import * as FactoryPlanning from "../FactoryPlanning.ts";
 import * as FactoryPullRequest from "../FactoryPullRequest.ts";
 import * as FactoryRecord from "../FactoryRecord.ts";
 import * as FactoryReview from "../FactoryReview.ts";
+import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
 import * as FactoryThreadEffects from "../FactoryThreadEffects.ts";
@@ -61,6 +62,10 @@ import * as FactoryVerifyRunner from "../verify/FactoryVerifyRunner.ts";
 import { toolLayer } from "./handlers.ts";
 import { FactoryToolkit } from "./tools.ts";
 import { requireRoleModel } from "../testkit/roleModel.ts";
+
+const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
+  run: () => Effect.die("The main check is not run in this test."),
+});
 
 /** A thread calling the tool, as the access gate reads its shell, or a client from outside T3. */
 type Caller =
@@ -218,6 +223,7 @@ describe("a client's start, over the Factory RPC", () => {
           settings: yield* FactorySettings.FactorySettings,
           commands,
           // Ready, so a client's command runs at once.
+          mainCheck: noMainCheck,
           startup: ServerRuntimeStartup.ServerRuntimeStartup.of({
             awaitCommandReady: Effect.void,
             markHttpListening: Effect.void,
@@ -373,7 +379,9 @@ const missingProject = (() => {
   const sourceId = WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20");
   const itemRef = { sourceId, itemId: WorkItemId.make("fd-aaaaaa") };
   const layer = FactoryService.layer.pipe(
-    Layer.provideMerge(FactoryWorker.layer),
+    Layer.provideMerge(
+      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+    ),
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provide(

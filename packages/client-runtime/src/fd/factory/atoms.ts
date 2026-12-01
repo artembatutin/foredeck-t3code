@@ -239,6 +239,35 @@ export function createFactoryEnvironmentAtoms<R, E>(
         refreshTrigger,
       }),
     ),
+    /** The project's last main check, null before its first; refetched as Factory changes. */
+    mainCheck: supportedOnly(
+      "factory:main-check",
+      createEnvironmentRpcQueryAtomFamily(runtime, {
+        label: "environment-data:factory:main-check",
+        tag: WS_METHODS.factoryMainCheckGet,
+        execute: (input) => readWhenServed(request(WS_METHODS.factoryMainCheckGet, input)),
+        staleTimeMs: 30_000,
+        refreshTrigger,
+      }),
+    ),
+    /** Runs the project's main check now, answering its result; null when none is set. */
+    runMainCheck: whereSupported(
+      createEnvironmentRpcCommand(runtime, {
+        label: "environment-data:factory:run-main-check",
+        tag: WS_METHODS.factoryMainCheckRun,
+        execute: (input, registry) =>
+          writeWhenServed(
+            registry,
+            "factory",
+            requestGuarded(WS_METHODS.factoryMainCheckRun, input),
+          ),
+        scheduler,
+        concurrency: {
+          mode: "serial",
+          key: ({ environmentId, input }) => lane(environmentId, "main-check", input.projectId),
+        },
+      }),
+    ),
     /**
      * A single start, or with `kind: "parent"` a parent's, which needs planning: offer it only
      * where `planning` holds. A server from before planning would refuse the kind, and a parent

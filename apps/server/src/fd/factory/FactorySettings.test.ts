@@ -46,6 +46,7 @@ describe("FactorySettings", () => {
       assert.deepStrictEqual(yield* settings.get(alpha), {
         verifyCommand: null,
         setupCommand: null,
+        mainCheckCommand: null,
         roles: { planner: null, author: null, reviewer: null },
         limits: {
           maxFixRounds: 2,
@@ -190,6 +191,14 @@ describe("FactorySettings", () => {
           Effect.fail(
             new FactoryStoreError({ operation: "settings.set", cause: new Error(secret) }),
           ),
+        getMainCheck: () =>
+          Effect.fail(
+            new FactoryStoreError({ operation: "mainCheck.get", cause: new Error(secret) }),
+          ),
+        setMainCheck: () =>
+          Effect.fail(
+            new FactoryStoreError({ operation: "mainCheck.set", cause: new Error(secret) }),
+          ),
       }),
     );
     return Effect.gen(function* () {
@@ -198,6 +207,17 @@ describe("FactorySettings", () => {
         yield* Effect.flip(settings.get(alpha)),
         yield* Effect.flip(settings.requireDeliverySettings(alpha)),
         yield* Effect.flip(settings.set(alpha, verifiable)),
+        yield* Effect.flip(settings.mainCheck(alpha)),
+        yield* Effect.flip(
+          settings.recordMainCheck(alpha, {
+            commit: "abc",
+            passed: true,
+            code: 0,
+            timedOut: false,
+            finishedAt: "2026-12-01T00:00:00.000Z",
+            logPath: "/logs/main-check-1.log",
+          }),
+        ),
       ];
       for (const error of failures) {
         assert.strictEqual(error._tag, "FactorySettingsStorageError");
@@ -208,7 +228,7 @@ describe("FactorySettings", () => {
         failures.map((error) =>
           error._tag === "FactorySettingsStorageError" ? error.operation : null,
         ),
-        ["get", "get", "set"],
+        ["get", "get", "set", "get main check", "set main check"],
       );
     }).pipe(
       Effect.provide(

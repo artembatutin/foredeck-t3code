@@ -19,6 +19,7 @@ import {
   FactoryDeliveryRefInput,
   FactoryDeliveryStartInput,
   FactoryError,
+  FactoryMainCheckResult,
   FactoryPlanReplanInput,
   FactoryPlanUpdateInput,
   FactoryProjectSettings,
@@ -34,6 +35,8 @@ import {
 export const FACTORY_WS_METHODS = {
   factorySettingsGet: "factory.settings.get",
   factorySettingsSet: "factory.settings.set",
+  factoryMainCheckGet: "factory.mainCheck.get",
+  factoryMainCheckRun: "factory.mainCheck.run",
   factoryCommandsDiscover: "factory.commands.discover",
   factoryCommandsValidate: "factory.commands.validate",
   factoryDeliveriesStart: "factory.deliveries.start",
@@ -60,6 +63,18 @@ const WsFactorySettingsGetRpc = Rpc.make(FACTORY_WS_METHODS.factorySettingsGet, 
 const WsFactorySettingsSetRpc = Rpc.make(FACTORY_WS_METHODS.factorySettingsSet, {
   payload: FactorySettingsSetInput,
   success: FactoryProjectSettings,
+  error: FactoryRpcError,
+});
+/** The project's last main check; null before its first. */
+const WsFactoryMainCheckGetRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckGet, {
+  payload: FactorySettingsGetInput,
+  success: Schema.NullOr(FactoryMainCheckResult),
+  error: FactoryRpcError,
+});
+/** Runs the project's main check now and answers its result; null when no main check is set. */
+const WsFactoryMainCheckRunRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckRun, {
+  payload: FactorySettingsGetInput,
+  success: Schema.NullOr(FactoryMainCheckResult),
   error: FactoryRpcError,
 });
 /**
@@ -150,6 +165,8 @@ const WsFactoryDeliveriesSubscribeRpc = Rpc.make(FACTORY_WS_METHODS.factoryDeliv
 export const FactoryRpcs = [
   WsFactorySettingsGetRpc,
   WsFactorySettingsSetRpc,
+  WsFactoryMainCheckGetRpc,
+  WsFactoryMainCheckRunRpc,
   WsFactoryCommandsDiscoverRpc,
   WsFactoryCommandsValidateRpc,
   WsFactoryDeliveriesStartRpc,
@@ -168,6 +185,7 @@ export const FactoryRpcs = [
 /** Reads, authorized server-side only; the client never guards them. */
 export const FACTORY_RPC_READ_SCOPES = {
   [FACTORY_WS_METHODS.factorySettingsGet]: AuthOrchestrationReadScope,
+  [FACTORY_WS_METHODS.factoryMainCheckGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesList]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesSubscribe]: AuthOrchestrationReadScope,
@@ -182,6 +200,7 @@ export const FACTORY_CLIENT_GUARDED_RPC_SCOPES = {
   [FACTORY_WS_METHODS.factorySettingsSet]: AuthSettingsWriteScope,
   [FACTORY_WS_METHODS.factoryCommandsDiscover]: AuthSettingsWriteScope,
   [FACTORY_WS_METHODS.factoryCommandsValidate]: AuthSettingsWriteScope,
+  [FACTORY_WS_METHODS.factoryMainCheckRun]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryDeliveriesStart]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryDeliveriesStop]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryDeliveriesResume]: AuthOrchestrationOperateScope,

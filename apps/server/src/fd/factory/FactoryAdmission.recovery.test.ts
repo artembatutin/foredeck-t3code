@@ -33,6 +33,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -112,7 +113,11 @@ const fakes = (world: World) =>
       getItem: () => Effect.succeed(item),
     }),
     Layer.mock(ProjectStore.ProjectStoreV2)({
-      get: (id) => Effect.succeedSome({ projectId: id } as unknown as ProjectStore.ProjectRow),
+      get: (id) =>
+        Effect.succeedSome({
+          projectId: id,
+          workspaceRoot: "/projects/alpha",
+        } as unknown as ProjectStore.ProjectRow),
     }),
     Layer.mock(ThreadLaunch.ThreadLaunchService)({ checkWorktreeBase: () => Effect.void }),
     Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
@@ -137,12 +142,12 @@ const fakes = (world: World) =>
     Layer.mock(FactoryPlanning.FactoryPlanning)({}),
     Layer.mock(FactoryRecord.FactoryRecord)({}),
     Layer.mock(FactoryPullRequest.FactoryPullRequest)({}),
-    // No ref holds the item's branch name, so a start keeps it.
+    // The project has an `origin`, and no ref holds the item's branch name, so a start keeps it.
     Layer.mock(GitVcsDriver.GitVcsDriver)({
-      execute: () =>
+      execute: ({ args }) =>
         Effect.succeed({
           exitCode: ChildProcessSpawner.ExitCode(0),
-          stdout: "",
+          stdout: args[0] === "remote" ? "origin\n" : "",
           stderr: "",
           stdoutTruncated: false,
           stderrTruncated: false,
@@ -156,7 +161,9 @@ const fakes = (world: World) =>
 const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
   const world: World = { launches: [], failMarks: 0, decide: () => Effect.succeed(proceed) };
   const layer = FactoryService.layer.pipe(
-    Layer.provideMerge(FactoryWorker.layer),
+    Layer.provideMerge(
+      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+    ),
     Layer.provide(fakes(world)),
     Layer.provide(markFailingStore(world)),
     Layer.provideMerge(FactorySettings.layer),

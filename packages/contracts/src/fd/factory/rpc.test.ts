@@ -46,12 +46,14 @@ describe("Factory RPC methods", () => {
     expect(Object.keys(FACTORY_RPC_INSTRUMENTATION).sort()).toEqual([...methods].sort());
   });
 
-  it("guard exactly the nine mutations and the two reads that serve one, each with its grant", () => {
+  it("guard exactly the ten mutations and the two reads that serve one, each with its grant", () => {
     expect(FACTORY_CLIENT_GUARDED_RPC_SCOPES).toEqual({
       "factory.settings.set": AuthSettingsWriteScope,
       // They answer with what the server's checkout and environment hold, and serve only that write.
       "factory.commands.discover": AuthSettingsWriteScope,
       "factory.commands.validate": AuthSettingsWriteScope,
+      // It runs the project's main check command on the server.
+      "factory.mainCheck.run": AuthOrchestrationOperateScope,
       "factory.deliveries.start": AuthOrchestrationOperateScope,
       "factory.deliveries.stop": AuthOrchestrationOperateScope,
       "factory.deliveries.resume": AuthOrchestrationOperateScope,
@@ -65,6 +67,7 @@ describe("Factory RPC methods", () => {
     });
     expect(FACTORY_RPC_READ_SCOPES).toEqual({
       "factory.settings.get": AuthOrchestrationReadScope,
+      "factory.mainCheck.get": AuthOrchestrationReadScope,
       "factory.deliveries.get": AuthOrchestrationReadScope,
       "factory.deliveries.list": AuthOrchestrationReadScope,
       "factory.deliveries.subscribe": AuthOrchestrationReadScope,

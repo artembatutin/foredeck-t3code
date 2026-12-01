@@ -21,6 +21,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
@@ -145,6 +146,7 @@ const fallbackPlanning = (fallback: FactoryPlanJudgment) =>
 /** The worker on in-memory SQLite with a scripted planner; no command, review or PR runs. */
 const makeLayer = (calls: PlannerCalls, fallback: FactoryPlanJudgment) =>
   FactoryWorker.layer.pipe(
+    Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({})),
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provide(plannerThreads(calls)),
     Layer.provide(Layer.mock(FactoryReview.FactoryReview)({})),

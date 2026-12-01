@@ -19,6 +19,7 @@ export {
   FactoryReview,
   FactoryIntegrateReview,
   FactoryProjectSettings,
+  FactoryMainCheckResult,
   FACTORY_REVIEWERS_MAX,
   FactoryReviewerSpec,
   FactoryPipelineSettings,

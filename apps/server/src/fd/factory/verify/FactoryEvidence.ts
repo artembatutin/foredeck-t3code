@@ -1,3 +1,4 @@
+import type { ProjectId } from "@t3tools/contracts";
 import type { FactoryDeliveryId, FactoryTaskId } from "@t3tools/contracts/fd/factory";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -51,6 +52,13 @@ export class FactoryEvidence extends Context.Service<
       deliveryId: FactoryDeliveryId,
       taskId: FactoryTaskId | null,
     ) => Effect.Effect<string, FactoryEvidenceError>;
+    /**
+     * The next `main-check-<n>` run in the project's main check folder,
+     * `<stateDir>/fd-factory/main-check/<projectId>/`, created on demand.
+     */
+    readonly nextMainCheck: (
+      projectId: ProjectId,
+    ) => Effect.Effect<FactoryEvidenceRun, FactoryEvidenceError>;
     /** The delivery's `plan.json` path in its folder, created on demand. */
     readonly planFile: (
       deliveryId: FactoryDeliveryId,
@@ -64,32 +72,38 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const root = path.join(config.stateDir, "fd-factory");
 
-  const directoryOf = (deliveryId: FactoryDeliveryId) => {
-    const directory = path.join(root, deliveryId);
-    return fileSystem.makeDirectory(directory, { recursive: true }).pipe(
+  const directoryOf = (deliveryId: FactoryDeliveryId) => ensure(path.join(root, deliveryId));
+
+  const ensure = (directory: string) =>
+    fileSystem.makeDirectory(directory, { recursive: true }).pipe(
       Effect.as(directory),
       Effect.catchTags({
         PlatformError: (cause) =>
           Effect.fail(new FactoryEvidenceError({ operation: "create", path: directory, cause })),
       }),
     );
-  };
+
+  const nextIn = Effect.fn("FactoryEvidence.nextIn")(function* (directory: string, prefix: string) {
+    const names = yield* fileSystem.readDirectory(directory).pipe(
+      Effect.catchTags({
+        PlatformError: (cause) =>
+          Effect.fail(new FactoryEvidenceError({ operation: "list", path: directory, cause })),
+      }),
+    );
+    const pattern = new RegExp(`^${prefix}-(\\d+)\\.`);
+    const number = Math.max(0, ...names.map((name) => Number(pattern.exec(name)?.[1] ?? 0))) + 1;
+    return {
+      number,
+      file: (extension: "log" | "json") => path.join(directory, `${prefix}-${number}.${extension}`),
+    };
+  });
 
   return FactoryEvidence.of({
     nextRun: Effect.fn("FactoryEvidence.nextRun")(function* (deliveryId, prefix) {
-      const directory = yield* directoryOf(deliveryId);
-      const names = yield* fileSystem.readDirectory(directory).pipe(
-        Effect.catchTags({
-          PlatformError: (cause) =>
-            Effect.fail(new FactoryEvidenceError({ operation: "list", path: directory, cause })),
-        }),
-      );
-      const pattern = new RegExp(`^${prefix}-(\\d+)\\.`);
-      const number = Math.max(0, ...names.map((name) => Number(pattern.exec(name)?.[1] ?? 0))) + 1;
-      return {
-        number,
-        file: (extension) => path.join(directory, `${prefix}-${number}.${extension}`),
-      };
+      return yield* nextIn(yield* directoryOf(deliveryId), prefix);
+    }),
+    nextMainCheck: Effect.fn("FactoryEvidence.nextMainCheck")(function* (projectId) {
+      return yield* nextIn(yield* ensure(path.join(root, "main-check", projectId)), "main-check");
     }),
     approvalFile: Effect.fn("FactoryEvidence.approvalFile")(function* (deliveryId, taskId) {
       const name = taskId === null ? "approval.json" : `approval-${taskId}.json`;

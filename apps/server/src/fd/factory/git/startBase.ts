@@ -2,6 +2,41 @@ import * as Effect from "effect/Effect";
 
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 
+const run = (cwd: string, operation: string, args: ReadonlyArray<string>, timeoutMs = 30_000) =>
+  Effect.flatMap(GitVcsDriver.GitVcsDriver, (git) =>
+    git.execute({ operation, cwd, args, allowNonZeroExit: true, timeoutMs }),
+  );
+
+/**
+ * The remote-tracking ref of the branch the checkout at `cwd` tracks, freshly fetched; undefined
+ * when the checkout is on no branch, tracks no remote branch, or the fetch fails. The checkout
+ * itself is never changed.
+ */
+export const fetchedUpstream = Effect.fn("FactoryStartBase.fetchedUpstream")(
+  function* (cwd: string) {
+    const head = yield* run(cwd, "FactoryStartBase.head", ["symbolic-ref", "--quiet", "HEAD"]);
+    if (head.exitCode !== 0) return undefined;
+    const tracking = yield* run(cwd, "FactoryStartBase.upstream", [
+      "for-each-ref",
+      "--format=%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref)",
+      head.stdout.trim(),
+    ]);
+    const [upstream = "", remote = "", remoteRef = ""] = tracking.stdout.trim().split("\0");
+    // An upstream on a local branch (remote ".") has nothing to fetch.
+    if (tracking.exitCode !== 0 || !upstream.startsWith("refs/remotes/") || !remote || !remoteRef) {
+      return undefined;
+    }
+    const fetched = yield* run(
+      cwd,
+      "FactoryStartBase.fetch",
+      ["fetch", "--quiet", "--no-tags", "--", remote, `+${remoteRef}:${upstream}`],
+      120_000,
+    );
+    return fetched.exitCode === 0 ? upstream : undefined;
+  },
+  Effect.catchTags({ GitCommandError: () => Effect.undefined }),
+);
+
 /**
  * The ref a new delivery's worktree starts from: the remote branch the checkout's branch tracks,
  * freshly fetched, when the checkout is only behind it, so a delivery started after a merge on the
@@ -10,36 +45,16 @@ import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
  */
 export const deliveryBaseRef = Effect.fn("FactoryStartBase.deliveryBaseRef")(
   function* (cwd: string) {
-    const git = yield* GitVcsDriver.GitVcsDriver;
-    const run = (operation: string, args: ReadonlyArray<string>, timeoutMs = 30_000) =>
-      git.execute({ operation, cwd, args, allowNonZeroExit: true, timeoutMs });
-
-    const head = yield* run("FactoryStartBase.head", ["symbolic-ref", "--quiet", "HEAD"]);
-    if (head.exitCode !== 0) return "HEAD";
-    const tracking = yield* run("FactoryStartBase.upstream", [
-      "for-each-ref",
-      "--format=%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref)",
-      head.stdout.trim(),
-    ]);
-    const [upstream = "", remote = "", remoteRef = ""] = tracking.stdout.trim().split("\0");
-    // An upstream on a local branch (remote ".") has nothing to fetch.
-    if (tracking.exitCode !== 0 || !upstream.startsWith("refs/remotes/") || !remote || !remoteRef) {
-      return "HEAD";
-    }
-    const fetched = yield* run(
-      "FactoryStartBase.fetch",
-      ["fetch", "--quiet", "--no-tags", "--", remote, `+${remoteRef}:${upstream}`],
-      120_000,
-    );
-    if (fetched.exitCode !== 0) return "HEAD";
-    const commits = yield* run("FactoryStartBase.commits", [
+    const upstream = yield* fetchedUpstream(cwd);
+    if (upstream === undefined) return "HEAD";
+    const commits = yield* run(cwd, "FactoryStartBase.commits", [
       "rev-parse",
       "HEAD^{commit}",
       `${upstream}^{commit}`,
     ]);
     const [headCommit, upstreamCommit] = commits.stdout.trim().split("\n");
     if (commits.exitCode !== 0 || headCommit === upstreamCommit) return "HEAD";
-    const behind = yield* run("FactoryStartBase.behind", [
+    const behind = yield* run(cwd, "FactoryStartBase.behind", [
       "merge-base",
       "--is-ancestor",
       "HEAD",

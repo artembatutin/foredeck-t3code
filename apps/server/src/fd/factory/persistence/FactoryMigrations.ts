@@ -178,6 +178,16 @@ const FactoryAutomaticTurns = Effect.gen(function* () {
   )`;
 });
 
+const FactoryMainChecks = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  // Each project's last main check result, kept apart from its settings so a run never rewrites them.
+  yield* sql`CREATE TABLE fd_factory_main_checks (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    result_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`;
+});
+
 export const factoryMigrationEntries = [
   [1, "FactorySettings", FactorySettings],
   [2, "FactoryDeliveries", FactoryDeliveries],
@@ -191,6 +201,7 @@ export const factoryMigrationEntries = [
   [10, "FactorySelectionHistory", FactorySelectionHistory],
   [11, "FactoryRetireSelectionHistoryTrigger", FactoryRetireSelectionHistoryTrigger],
   [12, "FactoryAutomaticTurns", FactoryAutomaticTurns],
+  [13, "FactoryMainChecks", FactoryMainChecks],
 ] as const;
 
 const run = Migrator.make({});

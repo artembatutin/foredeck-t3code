@@ -12789,6 +12789,8 @@
   "e977aebd103800db": "Factory · {environment}",
   "d2c69904b713702c": "Runs in the delivery's worktree after each change. Required before delivering.",
   "53e4309ce72bd5f2": "Optional. Runs in the delivery's worktree before each author starts.",
+  "704c2f593481476e": "main 检查",
+  "b125d4e4551d6ab2": "可选。每次合并后，在设置命令之后于基础分支的最新提交上运行。只要它失败，计划的交付就不会启动下一项。",
   "731c9be7011a1a27": "{role} model",
   "dc1981080ed30b6b": "{role} saved options",
   "2c1379eff13ae6e1": "(the new model does not offer this)",
@@ -12801,6 +12803,27 @@
   "95664f629b29cf7e": "{command} argument {position}",
   "1446df34be837696": "Remove argument {position}",
   "321df332c71150b8": "Check command",
+  "1ad4f567bbe84c08": "尚未检查 main。",
+  "c9a770765e214aab": [
+    "上次 main 检查在 ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " 上通过。"
+  ],
+  "b10d2c3e948f7d13": [
+    "上次 main 检查在 ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " 上失败。在 main 检查通过之前，计划的交付不会启动任何内容。"
+  ],
+  "495b414a02c547fc": "正在检查 main…",
+  "9e9d02452f9864fb": "立即检查 main",
   "76c0e414a4a14beb": "Loading Factory settings…",
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "81d1d462953f8254": "Role models",

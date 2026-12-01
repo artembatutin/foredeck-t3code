@@ -47,6 +47,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
+import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as Factory from "./index.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
@@ -112,7 +113,13 @@ const childReview = {
   verdict: "pass",
   findings: [],
   acceptance: [
-    { criterion: 1, status: "verified", evidence: "The export works.", paths: ["export.ts"] },
+    {
+      criterion: 1,
+      requirement: "The export works.",
+      status: "verified",
+      evidence: "The export works.",
+      paths: ["export.ts"],
+    },
   ],
   missing_evidence: [],
 };
@@ -135,6 +142,7 @@ const integrateReview = (criteria: number, verdict: "pass" | "changes-required" 
         ],
   acceptance: Array.from({ length: criteria }, (_, index) => ({
     criterion: index + 1,
+    requirement: `The branch meets criterion ${index + 1}.`,
     status: "verified",
     evidence: "The whole branch still meets it.",
     paths: ["export.ts"],
@@ -566,7 +574,9 @@ const shellOf = (threadId: ThreadId): OrchestrationV2ThreadShell | null =>
  * submission issues no effect, so the services that perform effects are stubs.
  */
 const layer = FactoryService.layer.pipe(
-  Layer.provideMerge(FactoryWorker.layer),
+  Layer.provideMerge(
+    FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+  ),
   // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
   Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
   Layer.provide(FactoryReview.layer),

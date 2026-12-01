@@ -127,6 +127,7 @@ describe("FactoryProjectSettings", () => {
     expect(decode({ verifyCommand })).toEqual({
       verifyCommand,
       setupCommand: null,
+      mainCheckCommand: null,
       roles: { planner: null, author: null, reviewer: null },
       limits: {
         maxFixRounds: 2,
@@ -145,18 +146,21 @@ describe("FactoryProjectSettings", () => {
     expect(decode({}).verifyCommand).toBeNull();
   });
 
-  it("keeps a setup command, a role model and partial limits", () => {
+  it("keeps a setup command, a main check, a role model and partial limits", () => {
     const setupCommand = { executable: "vp", args: ["i"] };
+    const mainCheckCommand = { executable: "vp", args: ["test", "run"] };
     const reviewer = { instanceId: "codex", model: "gpt-6-astra" };
     const settings = decode({
       verifyCommand,
       setupCommand,
+      mainCheckCommand,
       roles: { reviewer },
       limits: { maxReviewRounds: 4, maxActiveDeliveries: 3 },
       pipeline: { reviewers: reviewers(5) },
     });
     expect(settings.pipeline.reviewers).toEqual(reviewers(5));
     expect(settings.setupCommand).toEqual(setupCommand);
+    expect(settings.mainCheckCommand).toEqual(mainCheckCommand);
     expect(settings.roles).toEqual({ planner: null, author: null, reviewer });
     expect(settings.limits).toEqual({
       maxFixRounds: 2,
@@ -172,6 +176,7 @@ describe("FactoryProjectSettings", () => {
     ["args that are not an array", { verifyCommand: { executable: "vp", args: "test run" } }],
     ["a shell line instead of a command", { verifyCommand: "vp test run" }],
     ["setup args that are not an array", { setupCommand: { executable: "vp", args: { 0: "i" } } }],
+    ["a blank main check executable", { mainCheckCommand: { executable: " ", args: [] } }],
     ["an unknown blocking severity", { verifyCommand, blockingSeverities: ["critical"] }],
     ["a negative round limit", { verifyCommand, limits: { maxFixRounds: -1 } }],
     ["a zero verify timeout", { verifyCommand, limits: { verifyTimeoutMinutes: 0 } }],

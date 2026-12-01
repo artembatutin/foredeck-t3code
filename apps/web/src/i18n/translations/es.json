@@ -12759,6 +12759,8 @@
   "e977aebd103800db": "Factory · {environment}",
   "d2c69904b713702c": "Runs in the delivery's worktree after each change. Required before delivering.",
   "53e4309ce72bd5f2": "Optional. Runs in the delivery's worktree before each author starts.",
+  "704c2f593481476e": "Comprobación de main",
+  "b125d4e4551d6ab2": "Opcional. Se ejecuta en el último commit de la rama base tras cada merge, después del comando de preparación. Mientras falle, una entrega programada no inicia el siguiente elemento.",
   "731c9be7011a1a27": "{role} model",
   "dc1981080ed30b6b": "{role} saved options",
   "2c1379eff13ae6e1": "(the new model does not offer this)",
@@ -12771,6 +12773,27 @@
   "95664f629b29cf7e": "{command} argument {position}",
   "1446df34be837696": "Remove argument {position}",
   "321df332c71150b8": "Check command",
+  "1ad4f567bbe84c08": "Main aún no se ha comprobado.",
+  "c9a770765e214aab": [
+    "La última comprobación de main pasó en ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "b10d2c3e948f7d13": [
+    "La última comprobación de main falló en ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Las entregas programadas no inician nada hasta que una comprobación de main pase."
+  ],
+  "495b414a02c547fc": "Comprobando main…",
+  "9e9d02452f9864fb": "Comprobar main ahora",
   "76c0e414a4a14beb": "Loading Factory settings…",
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "81d1d462953f8254": "Role models",

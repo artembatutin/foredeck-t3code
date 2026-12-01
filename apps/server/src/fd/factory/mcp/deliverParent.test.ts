@@ -30,6 +30,7 @@ import * as FactoryPlanning from "../FactoryPlanning.ts";
 import * as FactoryPullRequest from "../FactoryPullRequest.ts";
 import * as FactoryRecord from "../FactoryRecord.ts";
 import * as FactoryReview from "../FactoryReview.ts";
+import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
 import * as FactoryThreadEffects from "../FactoryThreadEffects.ts";
@@ -42,6 +43,10 @@ import * as FactoryVerifyRunner from "../verify/FactoryVerifyRunner.ts";
 import { toolLayer } from "./handlers.ts";
 import { FactoryToolkit } from "./tools.ts";
 import { requireRoleModel } from "../testkit/roleModel.ts";
+
+const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
+  run: () => Effect.die("The main check is not run in this test."),
+});
 
 const projectId = ProjectId.make("project-alpha");
 const sourceId = WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20");
@@ -57,7 +62,9 @@ const MESSAGE =
  * and stops at the project.
  */
 const layer = FactoryService.layer.pipe(
-  Layer.provideMerge(FactoryWorker.layer),
+  Layer.provideMerge(
+    FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+  ),
   // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
   Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
   Layer.provide(
@@ -161,6 +168,7 @@ describe("a parent start of an item outside Markdown", () => {
         factory: yield* FactoryService.FactoryService,
         settings: yield* FactorySettings.FactorySettings,
         commands,
+        mainCheck: noMainCheck,
         startup: ServerRuntimeStartup.ServerRuntimeStartup.of({
           awaitCommandReady: Effect.void,
           markHttpListening: Effect.void,

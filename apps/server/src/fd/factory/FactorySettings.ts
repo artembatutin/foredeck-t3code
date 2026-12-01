@@ -8,19 +8,22 @@ import * as Schema from "effect/Schema";
 
 import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactorySettingsStore from "./persistence/FactorySettingsStore.ts";
+import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
 import { pipelines } from "./pipeline/definitions.ts";
 
 /** Reading or writing a project's settings failed; the store's failure stays in `cause`. */
 export class FactorySettingsStorageError extends Schema.TaggedError<FactorySettingsStorageError>()(
   "FactorySettingsStorageError",
   {
-    operation: Schema.Literals(["get", "set"]),
+    operation: Schema.Literals(["get", "set", "get main check", "set main check"]),
     projectId: ProjectId,
     cause: Schema.Defect(),
   },
 ) {
   override get message(): string {
-    return `Factory could not ${this.operation} the settings of project ${this.projectId}.`;
+    return this.operation === "get" || this.operation === "set"
+      ? `Factory could not ${this.operation} the settings of project ${this.projectId}.`
+      : `Factory could not ${this.operation === "get main check" ? "read" : "store"} the main check of project ${this.projectId}.`;
   }
 }
 
@@ -95,6 +98,15 @@ export class FactorySettings extends Context.Service<
       FactoryDeliverySettings,
       FactorySettingsStorageError | FactoryVerifyCommandMissingError
     >;
+    /** The project's last main check; none before its first. */
+    readonly mainCheck: (
+      projectId: ProjectId,
+    ) => Effect.Effect<Option.Option<StoredMainCheck>, FactorySettingsStorageError>;
+    /** Stores the project's last main check, moving the change epoch once stored. */
+    readonly recordMainCheck: (
+      projectId: ProjectId,
+      result: StoredMainCheck,
+    ) => Effect.Effect<void, FactorySettingsStorageError>;
   }
 >()("t3/fd/factory/FactorySettings") {}
 
@@ -143,6 +155,42 @@ const make = Effect.gen(function* () {
             ? Effect.fail(new FactoryVerifyCommandMissingError({ projectId }))
             : Effect.succeed({ ...settings, verifyCommand }),
         ),
+      ),
+    ),
+    mainCheck: Effect.fn("FactorySettings.mainCheck")((projectId) =>
+      store.getMainCheck(projectId).pipe(
+        Effect.catchTags({
+          FactoryStoreError: (cause) =>
+            Effect.fail(
+              new FactorySettingsStorageError({
+                operation: "get main check",
+                projectId,
+                cause,
+              }),
+            ),
+        }),
+      ),
+    ),
+    recordMainCheck: Effect.fn("FactorySettings.recordMainCheck")((projectId, result) =>
+      changes.transact(store.setMainCheck(projectId, result)).pipe(
+        Effect.catchTags({
+          FactoryStoreError: (cause) =>
+            Effect.fail(
+              new FactorySettingsStorageError({
+                operation: "set main check",
+                projectId,
+                cause,
+              }),
+            ),
+          SqlError: (cause) =>
+            Effect.fail(
+              new FactorySettingsStorageError({
+                operation: "set main check",
+                projectId,
+                cause,
+              }),
+            ),
+        }),
       ),
     ),
   });

@@ -291,7 +291,8 @@ export const factoryFieldProposals = (
   name: FactoryCommandName,
 ): ReadonlyArray<FactoryCommandProposal> => {
   if (discovery === null) return [];
-  const wanted = name === "verifyCommand" ? "verify" : "setup";
+  // A main check runs a project's tests as verify does, so verify's proposals suit it.
+  const wanted = name === "setupCommand" ? "setup" : "verify";
   return [
     ...discovery.proposals.filter(({ purpose }) => purpose === wanted),
     ...discovery.proposals.filter(({ purpose }) => purpose === "any"),

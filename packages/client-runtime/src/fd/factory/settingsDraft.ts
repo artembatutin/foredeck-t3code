@@ -36,7 +36,7 @@ export interface FactoryCommandDraft {
 
 export type FactoryRoleName = keyof FactoryProjectSettings["roles"];
 export type FactoryLimitName = keyof FactoryProjectSettings["limits"];
-export type FactoryCommandName = "verifyCommand" | "setupCommand";
+export type FactoryCommandName = "verifyCommand" | "setupCommand" | "mainCheckCommand";
 
 /** The model the owner picked for a role with saved options, held until they say what of those. */
 export interface FactoryRolePendingModel {
@@ -67,6 +67,7 @@ export interface FactorySettingsDraft {
   readonly base: FactoryProjectSettings;
   readonly verifyCommand: FactoryCommandDraft;
   readonly setupCommand: FactoryCommandDraft;
+  readonly mainCheckCommand: FactoryCommandDraft;
   readonly roles: FactoryProjectSettings["roles"];
   readonly limits: Readonly<Record<FactoryLimitName, string>>;
   readonly blockingSeverities: FactoryProjectSettings["blockingSeverities"];
@@ -115,6 +116,7 @@ export const factorySettingsDraft = (settings: FactoryProjectSettings): FactoryS
   base: settings,
   verifyCommand: commandDraft(settings.verifyCommand),
   setupCommand: commandDraft(settings.setupCommand),
+  mainCheckCommand: commandDraft(settings.mainCheckCommand),
   roles: settings.roles,
   blockingSeverities: [...settings.blockingSeverities],
   highRiskEffort: settings.highRiskEffort,
@@ -257,6 +259,7 @@ export const factorySettingsFromDraft = (
   const errors: FactorySettingsErrors = {};
   const verifyCommand = commandFromDraft("verifyCommand", draft.verifyCommand, errors);
   const setupCommand = commandFromDraft("setupCommand", draft.setupCommand, errors);
+  const mainCheckCommand = commandFromDraft("mainCheckCommand", draft.mainCheckCommand, errors);
   const highRiskEffort = draft.highRiskEffort.trim();
   if (highRiskEffort.length === 0) {
     errors.highRiskEffort = "Enter an effort value.";
@@ -296,6 +299,7 @@ export const factorySettingsFromDraft = (
       ...draft.base,
       verifyCommand,
       setupCommand,
+      mainCheckCommand,
       roles: draft.roles,
       limits,
       blockingSeverities,
@@ -342,6 +346,7 @@ export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolea
   return (
     !sameCommand(draft.verifyCommand, unedited.verifyCommand) ||
     !sameCommand(draft.setupCommand, unedited.setupCommand) ||
+    !sameCommand(draft.mainCheckCommand, unedited.mainCheckCommand) ||
     draft.highRiskEffort !== unedited.highRiskEffort ||
     (["high", "medium", "low"] as const).some(
       (severity) =>

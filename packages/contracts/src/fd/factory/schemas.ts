@@ -296,6 +296,13 @@ export const FactoryProjectSettings = Schema.Struct({
   setupCommand: Schema.NullOr(FactoryCommand).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  /**
+   * When set, runs on the base branch's merged commit after each merged delivery closes out, under
+   * the verify timeout. While its last run failed, a scheduled `next` starts nothing.
+   */
+  mainCheckCommand: Schema.NullOr(FactoryCommand).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   /** The model for each role's threads; null uses the default (the reviewer's is the author's). */
   roles: Schema.Struct({
     planner: RoleProfile,
@@ -827,6 +834,19 @@ export type FactoryDelivery = typeof FactoryDelivery.Type;
 
 export const FactorySettingsGetInput = Schema.Struct({ projectId: ProjectId });
 export type FactorySettingsGetInput = typeof FactorySettingsGetInput.Type;
+
+/**
+ * The last run of a project's main check: the commit it checked and whether it passed (exited 0
+ * in time). `code` is null when it timed out or a signal ended it. Its log stays on the server.
+ */
+export const FactoryMainCheckResult = Schema.Struct({
+  commit: Schema.String,
+  passed: Schema.Boolean,
+  code: Schema.NullOr(Schema.Int),
+  timedOut: Schema.Boolean,
+  finishedAt: Schema.String,
+});
+export type FactoryMainCheckResult = typeof FactoryMainCheckResult.Type;
 
 /** Replaces the project's settings; absent keys take the defaults. */
 export const FactorySettingsSetInput = Schema.Struct({

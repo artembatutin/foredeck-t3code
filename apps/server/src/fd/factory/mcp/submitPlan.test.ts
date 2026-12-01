@@ -50,6 +50,7 @@ import * as FactorySettings from "../FactorySettings.ts";
 import * as FactoryThreadEffects from "../FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "../FactoryWorkComments.ts";
 import * as FactoryWorker from "../FactoryWorker.ts";
+import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as Factory from "../index.ts";
 import * as FactoryDeliveryStore from "../persistence/FactoryDeliveryStore.ts";
 import * as FactoryTaskStore from "../persistence/FactoryTaskStore.ts";
@@ -103,7 +104,9 @@ const shellOf = (threadId: ThreadId): OrchestrationV2ThreadShell | null => {
  * so the services that perform effects are stubs, and of the projection only shells are read.
  */
 const layer = FactoryService.layer.pipe(
-  Layer.provideMerge(FactoryWorker.layer),
+  Layer.provideMerge(
+    FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+  ),
   // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
   Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
   Layer.provide(FactoryPlanning.layer),

@@ -113,3 +113,9 @@ When two or more deliveries are blocked for the same reason at the same stage, F
 loop: `factory_deliver` with `next` starts nothing and answers `paused` with the reason, stage and
 blocked items. Fix that cause, then resume or cancel one of them; the next run picks up again.
 Deliveries started by hand from Work are not paused.
+
+With a **Main check** set in the project's Factory settings, Factory runs it on the base branch
+after each merge. While the last one failed, `factory_deliver` with `next` starts nothing and
+answers `paused` with reason `main_check_failed`, the commit and the log path. Fix main, then use
+**Check main now** in the Factory settings; the loop resumes once a main check passes. Hand-started
+deliveries are not held.

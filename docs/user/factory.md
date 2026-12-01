@@ -27,6 +27,12 @@ link to the settings instead. Everything else is in the project's settings, unde
   failure to start blocks the delivery before that turn; fix the problem and **Resume** to retry.
   It does not run for planning, review, repairs or pull request feedback rounds. Setup logs stay
   with the delivery's evidence under T3 home; setup does not produce a verify receipt.
+- **Main check** is optional. When set, after a delivery's pull request merges and its item closes
+  out, the server runs it on the base branch's latest commit, in a fresh worktree it removes
+  afterwards, after the setup command when there is one. It uses the verify timeout, and its log
+  stays under T3 home. While the last main check failed, a
+  [scheduled delivery](#deliver-on-a-schedule) starts nothing. The settings show the last result
+  and its commit; **Check main now** runs it again.
 - **Role models** pick the model for the **Planner**, the **Author** and the **Reviewer** from that
   environment's providers. **Default** uses the project's model, and the planner and the reviewer
   default to the author's. With no author model and no project default model, a delivery does not
@@ -258,6 +264,12 @@ Factory pauses the schedule: each run starts nothing and tells the agent the rea
 the blocked items, since every new item would likely block the same way. Fix the cause, then
 resume or cancel one of those deliveries; the next run starts the next Ready item. Blocks for
 different reasons do not pause it, and you can still start a delivery yourself from Work.
+
+When the project has a **Main check** and the last one failed, each run starts nothing and tells
+the agent the commit it failed on and the log's path, so new work does not pile onto a broken
+base branch. Fix the base branch, then use **Check main now** in the project's Factory settings;
+once a main check passes, the next run picks up again, as it also does when the check after the
+next merge passes. A delivery you start yourself is not held.
 
 ## Review and start
 
