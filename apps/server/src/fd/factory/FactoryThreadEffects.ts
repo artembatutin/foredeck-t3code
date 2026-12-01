@@ -1986,7 +1986,8 @@ const make = Effect.gen(function* () {
       const tail = yield* readLogTail(receipt.logPath);
       return renderFixVerifyPrompt({
         receipt,
-        tail,
+        tail: tail.text,
+        tailCut: tail.cut,
         branch: state.branch,
         round: effect.round,
         rulesOverride,

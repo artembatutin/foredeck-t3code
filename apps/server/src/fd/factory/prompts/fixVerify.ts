@@ -13,6 +13,8 @@ export const renderFixVerifyPrompt = (input: {
   readonly receipt: FactoryVerifyReceipt;
   /** The end of the run's log. */
   readonly tail: string;
+  /** Whether the log is longer than `tail`. */
+  readonly tailCut?: boolean | undefined;
   readonly branch: string;
   /** This fix-verify round, from 1. */
   readonly round: number;
@@ -26,6 +28,11 @@ export const renderFixVerifyPrompt = (input: {
     input.tail.trim().length === 0
       ? "The command printed nothing."
       : `The end of its output:\n${fence(input.tail, "text")}`,
+    ...(input.tailCut === true
+      ? [
+          `This is only the end of a longer log, and the cause may come before it. Before you change code, read the whole log at \`${receipt.logPath}\`, or run the command again in the foreground if you cannot read that path.`,
+        ]
+      : []),
     "Your task: find why this check fails and fix it in this worktree, then stop.",
     input.rulesOverride ?? repairRules({ branch: input.branch, round: input.round }),
     "Reply with the cause you found, what you changed and the committed tests that cover it.",
