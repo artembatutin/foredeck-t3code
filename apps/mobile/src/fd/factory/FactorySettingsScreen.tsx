@@ -276,6 +276,60 @@ function ChoiceRow({
   );
 }
 
+/** The last main check's result, with Check main now. Hidden when the server serves no main check. */
+function MainCheckStatus({
+  target,
+  configured,
+}: {
+  readonly target: FactorySettingsTarget;
+  readonly configured: boolean;
+}) {
+  const gt = useGT();
+  const { environmentId, projectId } = target;
+  const query = useEnvironmentQuery(
+    factoryEnvironment.mainCheck({ environmentId, input: { projectId } }),
+  );
+  const run = useAtomCommand(factoryEnvironment.runMainCheck, { reportFailure: false });
+  const permitted = useAtomValue(factoryEnvironment.runMainCheck.permissionAtom(environmentId));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (query.error !== null) return null;
+  const last = query.data;
+  const commit = last === null ? "" : last.commit.slice(0, 12);
+  const check = async () => {
+    setPending(true);
+    setError(null);
+    const result = await run({ environmentId, input: { projectId } });
+    setPending(false);
+    if (result._tag === "Failure") setError(factoryErrorText(result.cause));
+  };
+  return (
+    <>
+      <ListSection
+        footer={
+          last === null
+            ? gt("Main has not been checked yet.")
+            : last.passed
+              ? gt("The last main check passed on {commit}.", { commit })
+              : gt(
+                  "The last main check failed on {commit}. Scheduled deliveries start nothing until a main check passes.",
+                  { commit },
+                )
+        }
+      >
+        <ListActionRow
+          icon="checkmark.circle"
+          label={pending ? gt("Checking main…") : gt("Check main now")}
+          loading={pending}
+          disabled={!configured || !permitted}
+          onPress={() => void check()}
+        />
+      </ListSection>
+      {error !== null ? <ErrorBanner message={error} /> : null}
+    </>
+  );
+}
+
 function SettingsEditor({
   target,
   access,
@@ -428,6 +482,14 @@ function SettingsEditor({
         gt("Setup command"),
         gt("Optional. Runs in the delivery's worktree before each author starts."),
       )}
+      {commandEditor(
+        "mainCheckCommand",
+        gt("Main check"),
+        gt(
+          "Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.",
+        ),
+      )}
+      <MainCheckStatus target={target} configured={draft.base.mainCheckCommand !== null} />
       {discoveryError !== null ? (
         <ErrorBanner message={discoveryError} />
       ) : discoveryNote !== undefined ? (

@@ -444,7 +444,9 @@ export type FactoryStartNextResult =
       readonly reason: FactoryBlock["reason"];
       readonly stage: FactoryStageName | null;
       readonly items: ReadonlyArray<string>;
-    };
+    }
+  /** The project's last main check failed on `commit`; nothing starts until one passes. */
+  | { readonly type: "main_failing"; readonly commit: string; readonly logPath: string };
 
 /**
  * Factory's deliveries for transports, MCP tools and scheduled tasks. Each returned delivery
@@ -509,9 +511,9 @@ export class FactoryService extends Context.Service<
     >;
     /**
      * Starts the first Work-Ready item without an active delivery, optionally by `label`, through
-     * `start`; one a concurrent start took is skipped. Nothing Ready, the limit reached, or two
-     * deliveries blocked alike (each new item would block too) is a result. An unreadable or stale
-     * page ends the walk as incomplete. Refused as `start` refuses.
+     * `start`; one a concurrent start took is skipped. Nothing Ready, the limit reached, two
+     * deliveries blocked alike (each new item would block too) or a failed main check is a
+     * result. An unreadable or stale page ends the walk as incomplete. Refused as `start` refuses.
      */
     readonly startNext: (input: {
       readonly projectId: ProjectId;
@@ -1255,8 +1257,15 @@ const make = Effect.gen(function* () {
       }
       // Every start would be refused without these, so a scheduled run hears it even with nothing
       // Ready.
-      const { limits } = yield* settings.requireDeliverySettings(projectId);
+      const { limits, mainCheckCommand } = yield* settings.requireDeliverySettings(projectId);
       yield* threads.requireRoleModel(project, "author");
+      // A failing main fails every new item's verify too. An unset main check holds nothing.
+      if (mainCheckCommand !== null) {
+        const last = Option.getOrUndefined(yield* settings.mainCheck(projectId));
+        if (last !== undefined && !last.passed) {
+          return { type: "main_failing", commit: last.commit, logPath: last.logPath } as const;
+        }
+      }
       // Checked before the limit: the shared block is what the owner has to act on.
       const paused = yield* sharedBlock(projectId);
       if (paused !== undefined) return paused;

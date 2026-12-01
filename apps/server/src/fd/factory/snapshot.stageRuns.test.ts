@@ -36,6 +36,7 @@ import * as FactoryPlanning from "./FactoryPlanning.ts";
 import * as FactoryPullRequest from "./FactoryPullRequest.ts";
 import * as FactoryRecord from "./FactoryRecord.ts";
 import * as FactoryReview from "./FactoryReview.ts";
+import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as FactoryService from "./FactoryService.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
@@ -60,6 +61,10 @@ import {
   withProject,
 } from "./testkit/deliveryHarness.ts";
 import { requireRoleModel } from "./testkit/roleModel.ts";
+
+const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
+  run: () => Effect.die("The main check is not run in this test."),
+});
 
 const encodeDelivery = Schema.encodeSync(FactoryDelivery);
 const decodeDelivery = Schema.decodeSync(FactoryDelivery);
@@ -310,7 +315,9 @@ const recordedStageRuns = Layer.effect(
  * cancel's interrupts reach no thread.
  */
 const layer = FactoryService.layer.pipe(
-  Layer.provideMerge(FactoryWorker.layer),
+  Layer.provideMerge(
+    FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+  ),
   Layer.provide(
     Layer.mergeAll(
       Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
@@ -551,7 +558,13 @@ describe("stage attempts of listed deliveries", () => {
       yield* seed;
       const factory = yield* FactoryService.FactoryService;
       const settings = yield* FactorySettings.FactorySettings;
-      const rpc = wsHandlers({ factory, settings, commands, startup: readyStartup });
+      const rpc = wsHandlers({
+        factory,
+        settings,
+        commands,
+        mainCheck: noMainCheck,
+        startup: readyStartup,
+      });
       const expected = Option.getOrThrow(yield* factory.get(ids.old));
       const snapshot = toFactoryDelivery(expected);
       expect(snapshot.stageRuns.map(({ stage, outcome }) => [stage, outcome])).toEqual([
@@ -589,7 +602,13 @@ describe("stage attempts of listed deliveries", () => {
       }
       const factory = yield* FactoryService.FactoryService;
       const settings = yield* FactorySettings.FactorySettings;
-      const rpc = wsHandlers({ factory, settings, commands, startup: readyStartup });
+      const rpc = wsHandlers({
+        factory,
+        settings,
+        commands,
+        mainCheck: noMainCheck,
+        startup: readyStartup,
+      });
 
       const snapshot = yield* rpc[FACTORY_WS_METHODS.factoryDeliveriesGet]({ deliveryId: ids.mid });
       expect(snapshot.stageRuns).toHaveLength(FACTORY_SNAPSHOT_STAGE_RUNS_MAX);

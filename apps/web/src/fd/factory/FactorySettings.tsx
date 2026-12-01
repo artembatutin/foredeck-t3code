@@ -148,6 +148,65 @@ export function FactorySettings({
   );
 }
 
+/**
+ * The project's last main check and Check main now, which runs the saved main check. A server
+ * from before main checks fails the read, and shows nothing here.
+ */
+function MainCheckStatus({
+  target,
+  configured,
+}: {
+  target: FactorySettingsTarget;
+  configured: boolean;
+}) {
+  const { environmentId, projectId } = target;
+  const query = useEnvironmentQuery(
+    factoryEnvironment.mainCheck({ environmentId, input: { projectId } }),
+  );
+  const run = useAtomCommand(factoryEnvironment.runMainCheck);
+  const permitted = useAtomValue(factoryEnvironment.runMainCheck.permissionAtom(environmentId));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (query.error !== null) return null;
+  const last = query.data;
+  const check = async () => {
+    setPending(true);
+    setError(null);
+    const result = await run({ environmentId, input: { projectId } });
+    setPending(false);
+    if (result._tag === "Failure") setError(factoryErrorText(result.cause));
+  };
+  return (
+    <div className="space-y-1 text-xs">
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-muted-foreground">
+          {last === null ? (
+            <T>Main has not been checked yet.</T>
+          ) : last.passed ? (
+            <T>
+              The last main check passed on <Var>{last.commit.slice(0, 12)}</Var>.
+            </T>
+          ) : (
+            <T>
+              The last main check failed on <Var>{last.commit.slice(0, 12)}</Var>. Scheduled
+              deliveries start nothing until a main check passes.
+            </T>
+          )}
+        </p>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={!configured || !permitted || pending}
+          onClick={() => void check()}
+        >
+          {pending ? <T>Checking main…</T> : <T>Check main now</T>}
+        </Button>
+      </div>
+      {error !== null ? <p className="text-destructive">{error}</p> : null}
+    </div>
+  );
+}
+
 function SettingsEditor({
   target,
   access,
@@ -290,6 +349,14 @@ function SettingsEditor({
         gt("Setup command"),
         gt("Optional. Runs in the delivery's worktree before each author starts."),
       )}
+      {commandEditor(
+        "mainCheckCommand",
+        gt("Main check"),
+        gt(
+          "Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.",
+        ),
+      )}
+      <MainCheckStatus target={target} configured={draft.base.mainCheckCommand !== null} />
       {discoveryError !== null ? (
         <p className="text-destructive text-xs">{discoveryError}</p>
       ) : factoryDiscoveryNote(discovery, messages) !== undefined ? (

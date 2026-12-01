@@ -104,6 +104,17 @@ const paused = (result: Extract<FactoryService.FactoryStartNextResult, { type: "
   message: `Nothing was started: the autopilot is paused, because ${result.items.length} of the project's deliveries (${result.items.join(", ")}) are blocked with ${result.reason}${result.stage === null ? "" : ` at ${result.stage}`}. It stays paused until the owner resumes or cancels one of them.`,
 });
 
+/** What a next call answers when it started nothing because the last main check failed. */
+const mainFailing = (
+  result: Extract<FactoryService.FactoryStartNextResult, { type: "main_failing" }>,
+) => ({
+  paused: true,
+  reason: "main_check_failed",
+  commit: result.commit,
+  logPath: result.logPath,
+  message: `Nothing was started: the autopilot is paused, because the project's main check failed on commit ${result.commit} (log: ${result.logPath}). It stays paused until a main check passes: after the next merge, or when the owner runs Check main now in the project's Factory settings.`,
+});
+
 /** What a next call answers when it started nothing. */
 const nothingReady = (incomplete: boolean) => ({
   nothingReady: true,
@@ -319,6 +330,8 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
               return { delivery: toFactoryDelivery(result.delivery) };
             case "paused":
               return paused(result);
+            case "main_failing":
+              return mainFailing(result);
             case "at_limit":
               return atLimit(result.active, result.limit);
             case "nothing_ready":

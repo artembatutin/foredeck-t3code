@@ -12711,6 +12711,8 @@
   "e977aebd103800db": "Factory · {environment}",
   "d2c69904b713702c": "Runs in the delivery's worktree after each change. Required before delivering.",
   "53e4309ce72bd5f2": "Optional. Runs in the delivery's worktree before each author starts.",
+  "704c2f593481476e": "main 검사",
+  "b125d4e4551d6ab2": "선택 사항입니다. 각 병합 후 설정 명령 다음에 기본 브랜치의 최신 커밋에서 실행됩니다. 실패하는 동안 예약된 전달은 다음 항목을 시작하지 않습니다.",
   "731c9be7011a1a27": "{role} model",
   "dc1981080ed30b6b": "{role} saved options",
   "2c1379eff13ae6e1": "(the new model does not offer this)",
@@ -12723,6 +12725,27 @@
   "95664f629b29cf7e": "{command} argument {position}",
   "1446df34be837696": "Remove argument {position}",
   "321df332c71150b8": "Check command",
+  "1ad4f567bbe84c08": "main을 아직 검사하지 않았습니다.",
+  "c9a770765e214aab": [
+    "마지막 main 검사가 ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "에서 통과했습니다."
+  ],
+  "b10d2c3e948f7d13": [
+    "마지막 main 검사가 ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "에서 실패했습니다. main 검사가 통과할 때까지 예약된 전달은 아무것도 시작하지 않습니다."
+  ],
+  "495b414a02c547fc": "main 검사 중…",
+  "9e9d02452f9864fb": "지금 main 검사",
   "76c0e414a4a14beb": "Loading Factory settings…",
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "81d1d462953f8254": "Role models",

@@ -5,6 +5,7 @@ import type * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import type * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import type * as ServerRuntimeStartup from "../../serverRuntimeStartup.ts";
 import type { WorkDomainError } from "../work-management/index.ts";
+import type * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import type * as FactoryService from "./FactoryService.ts";
 import type * as FactorySettings from "./FactorySettings.ts";
 import type * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
@@ -46,9 +47,30 @@ export type FactoryServiceError =
   | ThreadLaunch.ThreadLaunchNotRepositoryError
   | ProjectStore.ProjectStoreV2Error
   | ProjectionStore.ProjectionStoreV2Error
-  | ServerRuntimeStartup.ServerRuntimeStartupError;
+  | ServerRuntimeStartup.ServerRuntimeStartupError
+  | FactoryMainCheck.FactoryMainCheckRunError;
 
 const STORAGE_FAILED = "Factory could not read or save its records. Try again.";
+
+const mainCheckFailure = ({ reason }: FactoryMainCheck.FactoryMainCheckError): FactoryError => {
+  switch (reason) {
+    case "no_project":
+      return new FactoryError({
+        reason: "not_found",
+        message: "The project is not on this environment.",
+      });
+    case "no_commit":
+      return new FactoryError({
+        reason: "refused",
+        message: "Factory could not read the base branch's latest commit to check main.",
+      });
+    case "worktree":
+      return new FactoryError({
+        reason: "unavailable",
+        message: "Factory could not add a worktree to check main. Try again.",
+      });
+  }
+};
 
 /**
  * The wire error for one service error: Factory's fixed text and bounded attributes, never a
@@ -202,6 +224,21 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
             ? "A Factory pipeline needs the code review or at least one reviewer."
             : "Each reviewer in a Factory pipeline needs its own id.",
       });
+    case "FactoryMainCheckError":
+      return mainCheckFailure(error);
+    case "FactoryVerifyShellRequiredError":
+      return new FactoryError({
+        reason: "refused",
+        message:
+          "Factory runs commands without a shell, but the main check resolves to a Windows batch script. Set it to the program itself.",
+      });
+    case "FactoryVerifyCommandError":
+      return new FactoryError({
+        reason: "refused",
+        message: "Factory could not start the main check; check its executable.",
+      });
+    case "FactoryEvidenceError":
+      return new FactoryError({ reason: "unavailable", message: STORAGE_FAILED });
     case "FactoryDeliveryIdError":
       return new FactoryError({
         reason: "unavailable",

@@ -169,7 +169,7 @@ describe("RPC authorization scopes", () => {
     );
   });
 
-  it("keeps Factory reads behind orchestration:read and guards its nine controls and two setup reads", () => {
+  it("keeps Factory reads behind orchestration:read and guards its ten controls and two setup reads", () => {
     for (const method of Object.values(FACTORY_WS_METHODS)) {
       expect(Object.hasOwn(RPC_REQUIRED_SCOPES, method)).toBe(true);
     }
@@ -182,6 +182,7 @@ describe("RPC authorization scopes", () => {
         FACTORY_WS_METHODS.factorySettingsSet,
         FACTORY_WS_METHODS.factoryCommandsDiscover,
         FACTORY_WS_METHODS.factoryCommandsValidate,
+        FACTORY_WS_METHODS.factoryMainCheckRun,
         FACTORY_WS_METHODS.factoryDeliveriesStart,
         FACTORY_WS_METHODS.factoryDeliveriesStop,
         FACTORY_WS_METHODS.factoryDeliveriesResume,
@@ -200,6 +201,7 @@ describe("RPC authorization scopes", () => {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
     }
     for (const method of [
+      FACTORY_WS_METHODS.factoryMainCheckRun,
       FACTORY_WS_METHODS.factoryDeliveriesStart,
       FACTORY_WS_METHODS.factoryDeliveriesStop,
       FACTORY_WS_METHODS.factoryDeliveriesResume,
@@ -898,6 +900,8 @@ describe("Factory RPC authorization", () => {
               group.of({
                 [FACTORY_WS_METHODS.factorySettingsGet]: reached("settings.get"),
                 [FACTORY_WS_METHODS.factorySettingsSet]: reached("settings.set"),
+                [FACTORY_WS_METHODS.factoryMainCheckGet]: reached("mainCheck.get"),
+                [FACTORY_WS_METHODS.factoryMainCheckRun]: reached("mainCheck.run"),
                 [FACTORY_WS_METHODS.factoryCommandsDiscover]: reached("commands.discover"),
                 [FACTORY_WS_METHODS.factoryCommandsValidate]: reached("commands.validate"),
                 [FACTORY_WS_METHODS.factoryDeliveriesStart]: reached("start"),
@@ -950,6 +954,15 @@ describe("Factory RPC authorization", () => {
         }),
     },
     {
+      name: "mainCheck.run without orchestration:operate",
+      missing: AuthOrchestrationOperateScope,
+      // Its answer may be null, which the case's call type does not hold.
+      call: (client: FactoryClient) =>
+        client[FACTORY_WS_METHODS.factoryMainCheckRun]({ projectId }).pipe(
+          Effect.as({ answered: true }),
+        ),
+    },
+    {
       name: "start without orchestration:operate",
       missing: AuthOrchestrationOperateScope,
       call: (client: FactoryClient) =>
@@ -1000,6 +1013,15 @@ describe("Factory RPC authorization", () => {
       name: "settings.get without orchestration:read",
       missing: AuthOrchestrationReadScope,
       call: (client: FactoryClient) => client[FACTORY_WS_METHODS.factorySettingsGet]({ projectId }),
+    },
+    {
+      name: "mainCheck.get without orchestration:read",
+      missing: AuthOrchestrationReadScope,
+      // Its answer may be null, which the case's call type does not hold.
+      call: (client: FactoryClient) =>
+        client[FACTORY_WS_METHODS.factoryMainCheckGet]({ projectId }).pipe(
+          Effect.as({ answered: true }),
+        ),
     },
     {
       name: "get without orchestration:read",

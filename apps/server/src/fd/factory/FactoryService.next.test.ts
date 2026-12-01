@@ -9,7 +9,11 @@ import {
   type RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
-import { FactoryDeliveryId, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import {
+  type FactoryCommand,
+  FactoryDeliveryId,
+  FactoryProjectSettings,
+} from "@t3tools/contracts/fd/factory";
 import {
   type WorkItemRef,
   workItemRefString,
@@ -1030,6 +1034,73 @@ describe("FactoryService.startNext pauses on a shared block", () => {
         const next = started(yield* startNext({ projectId: world.projectId }));
         assert.notInclude([key(first.itemRef), key(second.itemRef)], key(next.itemRef));
         yield* world.launched(next.deliveryId);
+      }),
+    ),
+  );
+});
+
+/** Sets the project's main check, null for none, keeping its other settings. */
+const mainCheckCommand = (projectId: ProjectId, command: FactoryCommand | null) =>
+  Effect.gen(function* () {
+    const settings = yield* FactorySettings.FactorySettings;
+    const current = yield* settings.get(projectId);
+    yield* settings.set(projectId, { ...current, mainCheckCommand: command });
+  }).pipe(Effect.orDie);
+
+/** Records the project's last main check as passed or failed on `commit`. */
+const mainChecked = (projectId: ProjectId, commit: string, passed: boolean) =>
+  Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
+    settings.recordMainCheck(projectId, {
+      commit,
+      passed,
+      code: passed ? 0 : 1,
+      timedOut: false,
+      finishedAt: "2026-12-01T00:00:00.000Z",
+      logPath: `/state/fd-factory/main-check/${projectId}/main-check-${commit}.log`,
+    }),
+  ).pipe(Effect.orDie);
+
+describe("FactoryService.startNext with a main check", () => {
+  it.live("starts nothing while the last main check failed, until one passes", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* FactoryService.FactoryService;
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-m00001", title: "First", status: "todo", day: 3 },
+          { id: "fd-m00002", title: "Second", status: "todo", day: 2 },
+          { id: "fd-m00003", title: "Third", status: "todo", day: 1 },
+        ]);
+        yield* mainCheckCommand(world.projectId, { executable: "vp", args: ["test", "run"] });
+        yield* mainChecked(world.projectId, "c0ffee1", false);
+
+        const delivered = yield* deliveredItems(world);
+        assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+          type: "main_failing",
+          commit: "c0ffee1",
+          logPath: `/state/fd-factory/main-check/${world.projectId}/main-check-c0ffee1.log`,
+        });
+        assert.deepStrictEqual(yield* deliveredItems(world), delivered);
+
+        // A delivery the owner starts by hand is not held.
+        const byHand = yield* factory
+          .start({ itemRef: refOf(tasks, "fd-m00003") })
+          .pipe(Effect.orDie);
+        yield* world.launched(byHand.deliveryId);
+
+        // A later main check that passes ends the hold.
+        yield* mainChecked(world.projectId, "c0ffee2", true);
+        const next = started(yield* startNext({ projectId: world.projectId }));
+        assert.strictEqual(key(next.itemRef), key(refOf(tasks, "fd-m00001")));
+        yield* world.launched(next.deliveryId);
+
+        // Failed again, but with the main check unset, nothing holds.
+        yield* mainChecked(world.projectId, "c0ffee4", false);
+        assert.strictEqual((yield* startNext({ projectId: world.projectId })).type, "main_failing");
+        yield* mainCheckCommand(world.projectId, null);
+        const after = started(yield* startNext({ projectId: world.projectId }));
+        assert.strictEqual(key(after.itemRef), key(refOf(tasks, "fd-m00002")));
+        yield* world.launched(after.deliveryId);
       }),
     ),
   );

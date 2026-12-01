@@ -12764,6 +12764,8 @@
   "e977aebd103800db": "Factory · {environment}",
   "d2c69904b713702c": "Runs in the delivery's worktree after each change. Required before delivering.",
   "53e4309ce72bd5f2": "Optional. Runs in the delivery's worktree before each author starts.",
+  "704c2f593481476e": "Проверка main",
+  "b125d4e4551d6ab2": "Необязательно. Запускается на последнем коммите базовой ветки после каждого слияния, после команды подготовки. Пока она не проходит, запланированная поставка не запускает следующий элемент.",
   "731c9be7011a1a27": "{role} model",
   "dc1981080ed30b6b": "{role} saved options",
   "2c1379eff13ae6e1": "(the new model does not offer this)",
@@ -12776,6 +12778,27 @@
   "95664f629b29cf7e": "{command} argument {position}",
   "1446df34be837696": "Remove argument {position}",
   "321df332c71150b8": "Check command",
+  "1ad4f567bbe84c08": "Main ещё не проверялась.",
+  "c9a770765e214aab": [
+    "Последняя проверка main прошла на ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "b10d2c3e948f7d13": [
+    "Последняя проверка main не прошла на ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Запланированные поставки ничего не запускают, пока проверка main не пройдёт."
+  ],
+  "495b414a02c547fc": "Проверка main…",
+  "9e9d02452f9864fb": "Проверить main сейчас",
   "76c0e414a4a14beb": "Loading Factory settings…",
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "81d1d462953f8254": "Role models",

@@ -206,6 +206,46 @@ describe("factory_deliver next", () => {
     ),
   );
 
+  it.live("says the autopilot is paused while the last main check failed", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const settings = yield* FactorySettings.FactorySettings;
+        const current = yield* settings.get(world.projectId).pipe(Effect.orDie);
+        yield* settings
+          .set(world.projectId, {
+            ...current,
+            mainCheckCommand: { executable: "vp", args: ["test", "run"] },
+          })
+          .pipe(Effect.orDie);
+        const logPath = "/state/fd-factory/main-check/project/main-check-3.log";
+        yield* settings
+          .recordMainCheck(world.projectId, {
+            commit: "8511c96",
+            passed: false,
+            code: 1,
+            timedOut: false,
+            finishedAt: "2026-12-01T00:00:00.000Z",
+            logPath,
+          })
+          .pipe(Effect.orDie);
+
+        const paused = yield* deliver(threadIn(world.projectId), {
+          next: true,
+          projectId: world.projectId,
+        });
+        assert.isFalse(paused.isFailure, JSON.stringify(paused.result));
+        assert.deepStrictEqual(paused.result, {
+          paused: true,
+          reason: "main_check_failed",
+          commit: "8511c96",
+          logPath,
+          message: `Nothing was started: the autopilot is paused, because the project's main check failed on commit 8511c96 (log: ${logPath}). It stays paused until a main check passes: after the next merge, or when the owner runs Check main now in the project's Factory settings.`,
+        });
+        assert.lengthOf(yield* deliveriesOf(world), 0);
+      }),
+    ),
+  );
+
   it.live("says the autopilot is paused while two deliveries share a block", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {

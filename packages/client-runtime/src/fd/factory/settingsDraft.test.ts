@@ -42,6 +42,7 @@ const DEFAULTS = decode({});
 const POPULATED = decode({
   verifyCommand: { executable: "node", args: ["scripts/verify.ts", "--grep", "a b"] },
   setupCommand: { executable: "vp", args: ["i", "--frozen-lockfile"] },
+  mainCheckCommand: { executable: "vp", args: ["test", "run"] },
   roles: {
     planner: { instanceId: "codex", model: "gpt-5.5" },
     author: {
@@ -131,6 +132,25 @@ describe("factorySettingsDraft round trip", () => {
     const settings = valid({ ...draft, setupCommand: { ...draft.setupCommand, executable: "" } });
     expect(settings.setupCommand).toBeNull();
     expect(settings.verifyCommand).toStrictEqual(POPULATED.verifyCommand);
+  });
+
+  it("saves an edited main check as a change, and clears it like the setup command", () => {
+    const draft = factorySettingsDraft(POPULATED);
+    const edited = { ...draft, mainCheckCommand: { executable: "vp", args: ["run", "check"] } };
+    expect(factorySettingsDraftChanged(edited)).toBe(true);
+    expect(valid(edited).mainCheckCommand).toStrictEqual({
+      executable: "vp",
+      args: ["run", "check"],
+    });
+    const cleared = valid({
+      ...draft,
+      mainCheckCommand: { ...draft.mainCheckCommand, executable: "" },
+    });
+    expect(cleared).toStrictEqual({ ...POPULATED, mainCheckCommand: null });
+    expect(factorySettingsDraft(DEFAULTS).mainCheckCommand).toStrictEqual({
+      executable: "",
+      args: [],
+    });
   });
 
   it("trims the executable it saves", () => {

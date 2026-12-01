@@ -28,6 +28,7 @@ import * as FactoryChildren from "../FactoryChildren.ts";
 import * as FactoryCommandSetup from "../FactoryCommandSetup.ts";
 import * as FactoryPlanning from "../FactoryPlanning.ts";
 import * as FactoryReview from "../FactoryReview.ts";
+import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
 import * as FactoryThreadEffects from "../FactoryThreadEffects.ts";
@@ -39,6 +40,10 @@ import { queuedDeliveryState } from "../pipeline/state.ts";
 import { unusedCommandSetup as commands } from "../testkit/commandSetup.ts";
 import { wsHandlers } from "./handlers.ts";
 import { requireRoleModel } from "../testkit/roleModel.ts";
+
+const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
+  run: () => Effect.die("The main check is not run in this test."),
+});
 
 const alpha = ProjectId.make("project-alpha");
 const beta = ProjectId.make("project-beta");
@@ -79,8 +84,11 @@ describe("what a client's reads follow", () => {
         get: () => unset,
         set: () => unset,
         requireDeliverySettings: () => unset,
+        mainCheck: () => unset,
+        recordMainCheck: () => unset,
       }),
       commands,
+      mainCheck: noMainCheck,
       startup: readyStartup,
     });
     return rpc[FACTORY_WS_METHODS.factoryDeliveriesSubscribe]().pipe(
@@ -100,6 +108,8 @@ describe("what the settings form asks of a checkout", () => {
     get: () => unset,
     set: () => unset,
     requireDeliverySettings: () => unset,
+    mainCheck: () => unset,
+    recordMainCheck: () => unset,
   });
   const command = { executable: "pnpm", args: ["run", "test"] };
 
@@ -131,6 +141,7 @@ describe("what the settings form asks of a checkout", () => {
             return Effect.succeed(validation);
           },
         }),
+        mainCheck: noMainCheck,
         startup: readyStartup,
       });
       expect(yield* rpc[FACTORY_WS_METHODS.factoryCommandsDiscover]({ projectId: alpha })).toBe(
@@ -153,6 +164,7 @@ describe("what the settings form asks of a checkout", () => {
           discover: () => Effect.fail(missing),
           validate: () => Effect.fail(missing),
         }),
+        mainCheck: noMainCheck,
         startup: readyStartup,
       });
       const notFound = { _tag: "FactoryError", reason: "not_found" };
@@ -225,11 +237,20 @@ describe("Factory RPC errors", () => {
       ),
     set: () => unexpected,
     requireDeliverySettings: () => unexpected,
+    mainCheck: () => unexpected,
+    recordMainCheck: () => unexpected,
   });
   const handlersOver = (
     factory: Partial<FactoryService.FactoryService["Service"]>,
     startup = readyStartup,
-  ) => wsHandlers({ factory: stubFactory(factory), settings: stubSettings, commands, startup });
+  ) =>
+    wsHandlers({
+      factory: stubFactory(factory),
+      settings: stubSettings,
+      commands,
+      mainCheck: noMainCheck,
+      startup,
+    });
   type Handlers = ReturnType<typeof handlersOver>;
   interface ErrorCase {
     readonly name: string;
@@ -501,7 +522,13 @@ describe("Factory RPC handlers over real stores", () => {
   const handlers = Effect.gen(function* () {
     const factory = yield* FactoryService.FactoryService;
     const settings = yield* FactorySettings.FactorySettings;
-    return wsHandlers({ factory, settings, commands, startup: readyStartup });
+    return wsHandlers({
+      factory,
+      settings,
+      commands,
+      mainCheck: noMainCheck,
+      startup: readyStartup,
+    });
   });
 
   /** Stores a queued delivery; the test clock moves a second after each, so none share a time. */

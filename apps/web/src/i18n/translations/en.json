@@ -12774,6 +12774,8 @@
   "e977aebd103800db": "Factory · {environment}",
   "d2c69904b713702c": "Runs in the delivery's worktree after each change. Required before delivering.",
   "53e4309ce72bd5f2": "Optional. Runs in the delivery's worktree before each author starts.",
+  "704c2f593481476e": "Main check",
+  "b125d4e4551d6ab2": "Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.",
   "731c9be7011a1a27": "{role} model",
   "dc1981080ed30b6b": "{role} saved options",
   "2c1379eff13ae6e1": "(the new model does not offer this)",
@@ -12786,6 +12788,27 @@
   "95664f629b29cf7e": "{command} argument {position}",
   "1446df34be837696": "Remove argument {position}",
   "321df332c71150b8": "Check command",
+  "1ad4f567bbe84c08": "Main has not been checked yet.",
+  "c9a770765e214aab": [
+    "The last main check passed on ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "b10d2c3e948f7d13": [
+    "The last main check failed on ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Scheduled deliveries start nothing until a main check passes."
+  ],
+  "495b414a02c547fc": "Checking main…",
+  "9e9d02452f9864fb": "Check main now",
   "76c0e414a4a14beb": "Loading Factory settings…",
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "81d1d462953f8254": "Role models",

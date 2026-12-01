@@ -7,6 +7,7 @@ import { RepositorySet } from "../multirepo/index.ts";
 import * as FactoryAutomaticTurns from "./FactoryAutomaticTurns.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
 import * as FactoryCommandSetup from "./FactoryCommandSetup.ts";
+import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
 import * as FactoryPullRequest from "./FactoryPullRequest.ts";
 import * as FactoryQuestions from "./FactoryQuestions.ts";
@@ -38,6 +39,7 @@ export * as FactoryQuestions from "./FactoryQuestions.ts";
 export * as FactoryReactor from "./FactoryReactor.ts";
 export * as FactoryService from "./FactoryService.ts";
 export * as FactoryCommandSetup from "./FactoryCommandSetup.ts";
+export * as FactoryMainCheck from "./FactoryMainCheck.ts";
 export * as FactorySettings from "./FactorySettings.ts";
 export * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 export * as FactoryWorker from "./FactoryWorker.ts";
@@ -72,6 +74,8 @@ export const layerLive = FactoryService.layer.pipe(
   Layer.merge(FactoryAutomaticTurns.layer),
   Layer.merge(FactoryQuestions.layer),
   Layer.provideMerge(FactoryWorker.layer),
+  // Merged out for the RPC handlers' Check main now.
+  Layer.provideMerge(FactoryMainCheck.layer),
   Layer.provide(
     Layer.mergeAll(
       FactoryThreadEffects.layer.pipe(

@@ -1,6 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the log is hashed as it streams.
 import * as NodeCrypto from "node:crypto";
 
+import type { ProjectId } from "@t3tools/contracts";
 import {
   type FactoryCommand,
   type FactoryDeliveryId,
@@ -168,6 +169,22 @@ export class FactoryVerifyRunner extends Context.Service<
       readonly command: FactoryCommand;
       readonly timeoutMinutes: number;
     }) => Effect.Effect<void, FactorySetupFailedError | FactoryEvidence.FactoryEvidenceError>;
+    /**
+     * Runs a project's main check commands in order in a worktree of the commit checked, each
+     * under the timeout, all into one new `main-check-<n>.log` in the project's main check folder.
+     * Stops at the first that does not exit 0 in time and answers how that one ended.
+     */
+    readonly mainCheck: (input: {
+      readonly projectId: ProjectId;
+      readonly worktreePath: string;
+      readonly commands: ReadonlyArray<FactoryCommand>;
+      readonly timeoutMinutes: number;
+    }) => Effect.Effect<
+      { readonly code: number | null; readonly timedOut: boolean; readonly logPath: string },
+      | FactoryVerifyCommandError
+      | FactoryVerifyShellRequiredError
+      | FactoryEvidence.FactoryEvidenceError
+    >;
   }
 >()("t3/fd/factory/verify/FactoryVerifyRunner") {}
 
@@ -194,6 +211,8 @@ const make = Effect.gen(function* () {
     readonly timeoutMinutes: number;
     readonly cwd: string;
     readonly logPath: string;
+    /** Appends to a log an earlier command of the same run wrote. */
+    readonly append?: boolean;
     /** The error for a command that could not be run or read. */
     readonly failed: (cause: ProcessRunner.ProcessRunError) => E;
   }) {
@@ -205,7 +224,7 @@ const make = Effect.gen(function* () {
       });
     // `wx`: a log is never overwritten, even by a concurrent run that picked the same number.
     const log = yield* fileSystem
-      .open(input.logPath, { flag: "wx" })
+      .open(input.logPath, { flag: input.append === true ? "a" : "wx" })
       .pipe(Effect.mapError(writeFailed));
     const hash = NodeCrypto.createHash("sha256");
     const append = (bytes: Uint8Array) =>
@@ -356,6 +375,37 @@ const make = Effect.gen(function* () {
       }
       if (code === null) return yield* new FactorySetupFailedError({ ending: "signaled" });
       if (code !== 0) return yield* new FactorySetupFailedError({ ending: "exited", code });
+    }),
+    mainCheck: Effect.fn("FactoryVerifyRunner.mainCheck")(function* (input) {
+      const resolvedCommands = [];
+      // Every command is checked before any runs, as `run` checks its one.
+      for (const command of input.commands) {
+        const resolved = yield* resolveFactoryCommand(command, input.worktreePath).pipe(
+          Effect.provideService(Path.Path, path),
+        );
+        if (resolved.shell) {
+          return yield* new FactoryVerifyShellRequiredError({ path: input.worktreePath });
+        }
+        if (yield* missedOnWindows(resolved)) {
+          return yield* new FactoryVerifyCommandError({ path: input.worktreePath });
+        }
+        resolvedCommands.push({ executable: resolved.command, args: command.args });
+      }
+      const logPath = (yield* evidence.nextMainCheck(input.projectId)).file("log");
+      let ended = { code: null as number | null, timedOut: false };
+      for (const [index, command] of resolvedCommands.entries()) {
+        const { code, timedOut } = yield* runLogged({
+          ...command,
+          timeoutMinutes: input.timeoutMinutes,
+          cwd: input.worktreePath,
+          logPath,
+          append: index > 0,
+          failed: (cause) => new FactoryVerifyCommandError({ path: input.worktreePath, cause }),
+        });
+        ended = { code, timedOut };
+        if (timedOut || code !== 0) break;
+      }
+      return { ...ended, logPath };
     }),
   });
 });

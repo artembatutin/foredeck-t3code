@@ -49,6 +49,7 @@ import * as FactoryPlanning from "../FactoryPlanning.ts";
 import * as FactoryPullRequest from "../FactoryPullRequest.ts";
 import * as FactoryRecord from "../FactoryRecord.ts";
 import * as FactoryReview from "../FactoryReview.ts";
+import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
 import * as FactoryThreadEffects from "../FactoryThreadEffects.ts";
@@ -63,6 +64,10 @@ import * as FactoryVerifyRunner from "../verify/FactoryVerifyRunner.ts";
 import { unusedCommandSetup as commands } from "../testkit/commandSetup.ts";
 import { wsHandlers } from "./handlers.ts";
 import { requireRoleModel } from "../testkit/roleModel.ts";
+
+const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
+  run: () => Effect.die("The main check is not run in this test."),
+});
 
 const projectId = ProjectId.make("project-alpha");
 const itemRef = (itemId: string) => ({
@@ -157,8 +162,11 @@ describe("Factory plan RPC errors", () => {
         get: () => unexpected,
         set: () => unexpected,
         requireDeliverySettings: () => unexpected,
+        mainCheck: () => unexpected,
+        recordMainCheck: () => unexpected,
       }),
       commands,
+      mainCheck: noMainCheck,
       startup: readyStartup,
     });
   type Handlers = ReturnType<typeof handlersOver>;
@@ -324,7 +332,9 @@ const plannerThreads = (calls: PlannerCalls, release: Deferred.Deferred<void>) =
 /** The real service and worker on in-memory SQLite; only the planner thread is scripted. */
 const makeLayer = (calls: PlannerCalls, release: Deferred.Deferred<void>) =>
   FactoryService.layer.pipe(
-    Layer.provideMerge(FactoryWorker.layer),
+    Layer.provideMerge(
+      FactoryWorker.layer.pipe(Layer.provide(Layer.mock(FactoryMainCheck.FactoryMainCheck)({}))),
+    ),
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provide(plannerThreads(calls, release)),
     Layer.provide(
@@ -394,7 +404,13 @@ describe("Factory plan RPC handlers over the real service", () => {
         const factory = yield* FactoryService.FactoryService;
         const settings = yield* FactorySettings.FactorySettings;
         const worker = yield* FactoryWorker.FactoryWorker;
-        const rpc = wsHandlers({ factory, settings, commands, startup: readyStartup });
+        const rpc = wsHandlers({
+          factory,
+          settings,
+          commands,
+          mainCheck: noMainCheck,
+          startup: readyStartup,
+        });
         const epoch = factory.subscribe.pipe(Stream.runHead, Effect.map(Option.getOrThrow));
         /** Runs a refused call: its wire reason, with the epoch where it was. */
         const refusedWith = (call: Effect.Effect<object, FactoryError>) =>
@@ -551,8 +567,11 @@ describe("Factory plan RPC authorization", () => {
           get: () => unexpected,
           set: () => unexpected,
           requireDeliverySettings: () => unexpected,
+          mainCheck: () => unexpected,
+          recordMainCheck: () => unexpected,
         }),
         commands,
+        mainCheck: noMainCheck,
         startup: readyStartup,
       });
       const client = yield* RpcTest.makeClient(group).pipe(
@@ -660,7 +679,15 @@ describe("Factory plan RPCs over the wire", () => {
       Effect.provide(
         Layer.mergeAll(
           group.toLayer(
-            Effect.succeed(wsHandlers({ factory, settings, commands, startup: readyStartup })),
+            Effect.succeed(
+              wsHandlers({
+                factory,
+                settings,
+                commands,
+                mainCheck: noMainCheck,
+                startup: readyStartup,
+              }),
+            ),
           ),
           RpcAuthorization.layer(AuthEnvironmentScope.literals),
         ),

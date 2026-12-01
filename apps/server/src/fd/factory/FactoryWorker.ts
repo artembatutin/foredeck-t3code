@@ -1,4 +1,4 @@
-import type { RunId, ThreadId } from "@t3tools/contracts";
+import type { ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 import {
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
   FactoryDeliveryId,
@@ -22,6 +22,7 @@ import type * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as FactoryAdmission from "./FactoryAdmission.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
+import * as FactoryMainCheck from "./FactoryMainCheck.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
 import * as FactoryPullRequest from "./FactoryPullRequest.ts";
 import * as FactoryRecord from "./FactoryRecord.ts";
@@ -456,6 +457,7 @@ const make = Effect.gen(function* () {
   const poster = yield* FactoryWorkComments.FactoryWorkComments;
   const changes = yield* FactoryChanges.FactoryChanges;
   const admission = yield* FactoryAdmission.FactoryAdmission;
+  const mainCheck = yield* FactoryMainCheck.FactoryMainCheck;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
   const scope = yield* Effect.scope;
   const locks = yield* KeyedLock.make<FactoryDeliveryId>();
@@ -519,6 +521,23 @@ const make = Effect.gen(function* () {
   const queueEndPush = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
     TxRef.update(outstanding, (count) => count + 1).pipe(
       Effect.andThen(endPushLane.enqueue(delivery)),
+    );
+
+  // A project's main check runs on a lane of its own after a merged delivery closes out, so a slow
+  // check never holds up a delivery. Suspended: a `run` that throws fails here, not the close-out.
+  const mainCheckLane = yield* makeDrainableWorker((projectId: ProjectId) =>
+    Effect.suspend(() => mainCheck.run(projectId)).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.interrupt
+          : Effect.logWarning("factory could not run the main check", cause),
+      ),
+      Effect.ensuring(TxRef.update(outstanding, (count) => count - 1)),
+    ),
+  );
+  const queueMainCheck = (projectId: ProjectId) =>
+    TxRef.update(outstanding, (count) => count + 1).pipe(
+      Effect.andThen(mainCheckLane.enqueue(projectId)),
     );
 
   const checkSettle = (state: FactoryDeliveryState): Effect.Effect<FactorySettleResult> =>
@@ -891,6 +910,8 @@ const make = Effect.gen(function* () {
     // Done once its merged pull request is closed out: the parent's approved children with it.
     if (next.delivery.status === "done" && before.status !== "done") {
       for (const childId of before.children) yield* finishChild(childId);
+      // A child's work merges with its parent's pull request, whose close-out checks main.
+      if (stored.parentId === null) yield* queueMainCheck(stored.projectId);
     }
     // Cancelled, a delivery that took a wake its watch sent stops what that wake runs. One still
     // queued is stopped as it goes live (see `stopCancelledRun`).

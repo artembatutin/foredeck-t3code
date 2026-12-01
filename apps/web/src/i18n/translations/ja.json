@@ -12714,6 +12714,8 @@
   "e977aebd103800db": "Factory · {environment}",
   "d2c69904b713702c": "Runs in the delivery's worktree after each change. Required before delivering.",
   "53e4309ce72bd5f2": "Optional. Runs in the delivery's worktree before each author starts.",
+  "704c2f593481476e": "main チェック",
+  "b125d4e4551d6ab2": "任意。各マージの後、セットアップコマンドの後にベースブランチの最新コミットで実行されます。失敗している間、予定された配信は次の項目を開始しません。",
   "731c9be7011a1a27": "{role} model",
   "dc1981080ed30b6b": "{role} saved options",
   "2c1379eff13ae6e1": "(the new model does not offer this)",
@@ -12726,6 +12728,27 @@
   "95664f629b29cf7e": "{command} argument {position}",
   "1446df34be837696": "Remove argument {position}",
   "321df332c71150b8": "Check command",
+  "1ad4f567bbe84c08": "main はまだチェックされていません。",
+  "c9a770765e214aab": [
+    "最後の main チェックは ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "で成功しました。"
+  ],
+  "b10d2c3e948f7d13": [
+    "最後の main チェックは ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "で失敗しました。main チェックが成功するまで、予定された配信は何も開始しません。"
+  ],
+  "495b414a02c547fc": "main をチェック中…",
+  "9e9d02452f9864fb": "今すぐ main をチェック",
   "76c0e414a4a14beb": "Loading Factory settings…",
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "81d1d462953f8254": "Role models",

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope, type ProjectId } from "@t3tools/contracts";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Deferred from "effect/Deferred";
@@ -57,6 +57,12 @@ const attemptsOf = (deliveryId: FactoryDeliveryId) =>
     Effect.orDie,
     Effect.map((runs) => runs.map(({ stage, outcome }) => [stage, outcome])),
   );
+
+/** The project's last main check, as Factory stored it. */
+const lastMainCheck = (projectId: ProjectId) =>
+  Effect.flatMap(Factory.FactorySettings.FactorySettings, (settings) =>
+    settings.mainCheck(projectId),
+  ).pipe(Effect.orDie);
 
 const closedText = (url: string) => `${closedComment} ${url}`;
 
@@ -176,10 +182,60 @@ describe("Factory follow-through of a single item's pull request", () => {
           assert.strictEqual(writes.calls.length, 1);
           assert.strictEqual(world.worktreeRemovals.length, 1);
           assert.strictEqual(world.commentCalls.length, comments + 1);
+          // The project sets no main check, so none ran.
+          assert.isTrue(Option.isNone(yield* lastMainCheck(world.projectId)));
         }),
       { work: writes.work },
     );
   });
+
+  it.live("checks main once a merge closes out, holding the next start while it fails", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const settings = yield* Factory.FactorySettings.FactorySettings;
+        const current = yield* settings.get(world.projectId).pipe(Effect.orDie);
+        yield* settings
+          .set(world.projectId, {
+            ...current,
+            mainCheckCommand: {
+              executable: process.execPath,
+              args: ["-e", `console.error("main is red"); process.exit(1);`],
+            },
+          })
+          .pipe(Effect.orDie);
+        const { deliveryId, threadId: author } = yield* openSingle(world);
+        // Nothing checks main before the merge.
+        assert.isTrue(Option.isNone(yield* lastMainCheck(world.projectId)));
+
+        yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+        const checked = Option.getOrThrow(yield* lastMainCheck(world.projectId));
+        assert.deepInclude(checked, {
+          commit: yield* git(world.root, ["rev-parse", "HEAD"]),
+          passed: false,
+          code: 1,
+        });
+        const fileSystem = yield* FileSystem.FileSystem;
+        assert.include(yield* fileSystem.readFileString(checked.logPath), "main is red");
+        // Its worktree is gone; only the project's checkout is left.
+        assert.lengthOf(
+          (yield* git(world.root, ["worktree", "list", "--porcelain"]))
+            .split("\n")
+            .filter((line) => line.startsWith("worktree ")),
+          1,
+        );
+        const next = yield* service.pipe(
+          Effect.flatMap((factory) => factory.startNext({ projectId: world.projectId })),
+          Effect.orDie,
+        );
+        assert.deepStrictEqual(next, {
+          type: "main_failing",
+          commit: checked.commit,
+          logPath: checked.logPath,
+        });
+      }),
+    ),
+  );
 
   it.live("holds the item for its owner on a merge when its source does not close on merge", () => {
     const writes = statusWrites();
