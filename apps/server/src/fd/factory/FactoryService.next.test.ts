@@ -811,6 +811,30 @@ describe("FactoryService.startNext with Deliveries at once", () => {
     ),
   );
 
+  it.live("starts one item when two calls at a limit of one run together", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-g00005", title: "Another", status: "todo", day: 1 },
+        ]);
+        yield* deliveriesAtOnce(world.projectId, 1);
+
+        const results = yield* Effect.all(
+          [startNext({ projectId: world.projectId }), startNext({ projectId: world.projectId })],
+          { concurrency: "unbounded" },
+        );
+        const starts = results.filter((result) => result.type === "started");
+        assert.lengthOf(starts, 1);
+        for (const { delivery } of starts) yield* world.launched(delivery.deliveryId);
+        assert.deepStrictEqual(
+          results.filter((result) => result.type !== "started"),
+          [{ type: "at_limit", active: 1, limit: 1 }],
+        );
+        assert.lengthOf(yield* deliveredItems(world), 1);
+      }),
+    ),
+  );
+
   it.live("counts only the project's own deliveries", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {

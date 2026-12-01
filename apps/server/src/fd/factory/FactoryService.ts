@@ -800,6 +800,8 @@ const make = Effect.gen(function* () {
   // Starts of one item, by its canonical spelling. One server owns a T3 home, so an in-process
   // lock is enough, as for Work's thread starts.
   const itemLocks = yield* KeyedLock.make<string>();
+  // Serializes a project's next starts, so two of them never both count below its limit.
+  const nextLocks = yield* KeyedLock.make<ProjectId>();
 
   /** What one source says of the items a listing shows, or nothing if it cannot say in time. */
   const listedSummaries = (sourceId: WorkSourceId, itemIds: ReadonlyArray<WorkItemId>) =>
@@ -1230,7 +1232,7 @@ const make = Effect.gen(function* () {
       ).length;
       const limit = limits.maxActiveDeliveries;
       if (limit !== null && ownActive >= limit) {
-        return { type: "at_limit", active: ownActive, limit };
+        return { type: "at_limit", active: ownActive, limit } as const;
       }
       const { sources } = yield* work.listSources(itemReader, {
         projectId,
@@ -1276,13 +1278,15 @@ const make = Effect.gen(function* () {
               // A concurrent start took it first; the next Ready item is this call's.
               Effect.catchTags({ FactoryDeliveryActive: () => Effect.succeedNone }),
             );
-            if (Option.isSome(started)) return { type: "started", delivery: started.value };
+            if (Option.isSome(started))
+              return { type: "started", delivery: started.value } as const;
           }
           cursor = page.value.nextCursor;
         } while (cursor !== null);
       }
-      return { type: "nothing_ready", incomplete: false };
+      return { type: "nothing_ready", incomplete: false } as const;
     },
+    (effect, { projectId }) => nextLocks.withLock(projectId, effect),
   );
 
   const submitReview: FactoryService["Service"]["submitReview"] = Effect.fn(
