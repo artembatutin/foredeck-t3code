@@ -18,6 +18,7 @@ import {
   FactoryPlanField,
   FactoryReplanNote,
   type FactoryReviewedExecution,
+  type FactoryStageName,
   FactoryTaskId,
 } from "@t3tools/contracts/fd/factory";
 import { isOwnerDecidedRequest } from "@t3tools/shared/fd/approvals";
@@ -82,6 +83,7 @@ import {
   acceptedReview,
   type FactoryAcceptedPlan,
   type FactoryAcceptedReview,
+  type FactoryBlock,
   type FactoryDeliveryKind,
   type FactoryEvent,
   type FactoryLaunchEffect,
@@ -429,10 +431,18 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
 /**
  * What `startNext` did: started a delivery of the first Ready item, or found none it could start.
  * `incomplete` says a source could not be listed whole, so an item it did not show may be Ready.
+ * `paused` says two or more of the project's deliveries are blocked for one reason at one stage,
+ * naming their items oldest first; nothing starts until the owner resumes or cancels one.
  */
 export type FactoryStartNextResult =
   | { readonly type: "started"; readonly delivery: FactoryDeliveryWithRuns }
-  | { readonly type: "nothing_ready"; readonly incomplete: boolean };
+  | { readonly type: "nothing_ready"; readonly incomplete: boolean }
+  | {
+      readonly type: "paused";
+      readonly reason: FactoryBlock["reason"];
+      readonly stage: FactoryStageName | null;
+      readonly items: ReadonlyArray<string>;
+    };
 
 /**
  * Factory's deliveries for transports, MCP tools and scheduled tasks. Each returned delivery
@@ -497,8 +507,8 @@ export class FactoryService extends Context.Service<
     >;
     /**
      * Starts the first Work-Ready item without an active delivery, optionally by `label`, through
-     * `start`; one a concurrent start took is skipped. Nothing Ready is a result. An unreadable or
-     * stale page ends the walk as incomplete, since an item it hid could be the first Ready one.
+     * `start`; one a concurrent start took skips it. An unreadable or stale page ends the walk as
+     * incomplete. Two project deliveries blocked alike pause it, as each new item would block too.
      * Refused as `start` refuses.
      */
     readonly startNext: (input: {
@@ -1211,6 +1221,25 @@ const make = Effect.gen(function* () {
     return false;
   });
 
+  /** The first block reason and stage two or more of the project's deliveries share, if any. */
+  const sharedBlock = Effect.fn("FactoryService.sharedBlock")(function* (projectId: ProjectId) {
+    const groups = new Map<string, Extract<FactoryStartNextResult, { type: "paused" }>>();
+    const listed = yield* deliveries.list({ projectId, activeOnly: true });
+    for (const { itemRef, state } of listed.toReversed()) {
+      if (state.status !== "blocked" || state.block === null) continue;
+      const key = `${state.block.reason} ${state.stage ?? ""}`;
+      const group = groups.get(key);
+      const item = workItemRefString(itemRef);
+      groups.set(
+        key,
+        group === undefined
+          ? { type: "paused", reason: state.block.reason, stage: state.stage, items: [item] }
+          : { ...group, items: [...group.items, item] },
+      );
+    }
+    return [...groups.values()].find(({ items }) => items.length >= 2);
+  });
+
   const startNext: FactoryService["Service"]["startNext"] = Effect.fn("FactoryService.startNext")(
     function* ({ projectId, label, runtimeModeCeiling }) {
       const project = Option.getOrUndefined(yield* projects.get(projectId));
@@ -1221,6 +1250,8 @@ const make = Effect.gen(function* () {
       // Ready.
       yield* settings.requireDeliverySettings(projectId);
       yield* threads.requireRoleModel(project, "author");
+      const paused = yield* sharedBlock(projectId);
+      if (paused !== undefined) return paused;
       const { sources } = yield* work.listSources(itemReader, {
         projectId,
         includeDisconnected: false,

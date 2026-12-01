@@ -57,8 +57,8 @@ Caps that apply under any preset:
 
 - At most N open deliveries at once.
 - At most M new items a day.
-- A pause when two deliveries block for the same reason. Today that pause is only a recommendation
-  in the scheduled reply.
+- A pause when two deliveries block for the same reason at the same stage. `factory_deliver` with
+  `next` enforces it today.
 
 **Self-modification always asks.** Even under Autonomous, a proposal that changes Factory's own
 safety needs the owner:

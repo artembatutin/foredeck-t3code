@@ -95,6 +95,15 @@ const nextFailure = (error: DeliverError) =>
       })
     : startFailure(error);
 
+/** What a next call answers when it started nothing because deliveries share a block. */
+const paused = (result: Extract<FactoryService.FactoryStartNextResult, { type: "paused" }>) => ({
+  paused: true,
+  reason: result.reason,
+  stage: result.stage,
+  items: result.items,
+  message: `Nothing was started: the autopilot is paused, because ${result.items.length} of the project's deliveries (${result.items.join(", ")}) are blocked with ${result.reason}${result.stage === null ? "" : ` at ${result.stage}`}. It stays paused until the owner resumes or cancels one of them.`,
+});
+
 /** What a next call answers when it started nothing. */
 const nothingReady = (incomplete: boolean) => ({
   nothingReady: true,
@@ -297,9 +306,14 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
               runtimeModeCeiling: started.runtimeMode,
             })
             .pipe(Effect.mapError(nextFailure));
-          return result.type === "started"
-            ? { delivery: toFactoryDelivery(result.delivery) }
-            : nothingReady(result.incomplete);
+          switch (result.type) {
+            case "started":
+              return { delivery: toFactoryDelivery(result.delivery) };
+            case "paused":
+              return paused(result);
+            case "nothing_ready":
+              return nothingReady(result.incomplete);
+          }
         }
         if (item === undefined) return yield* invalidRequest(exactlyOne);
         if (label !== undefined) return yield* invalidRequest("label applies only with next.");
