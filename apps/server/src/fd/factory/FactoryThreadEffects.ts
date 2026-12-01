@@ -1945,7 +1945,8 @@ const make = Effect.gen(function* () {
       commandId: CommandId.make(`factory-${kind}:${delivery.deliveryId}:${effect.id}`),
       threadId: effect.threadId,
       messageId: turnMessageId(kind, delivery.deliveryId, effect.id),
-      text,
+      // Every turn goes to a thread that already read the item, maybe before it was edited.
+      text: yield* currentItemText(delivery, effect.threadId, text),
       attachments: [],
       ...(selection === undefined ? {} : { modelSelection: selection }),
       // After whatever the thread is still doing; never steering or interrupting it.
@@ -2840,21 +2841,13 @@ const make = Effect.gen(function* () {
       },
     ),
     sendRepairTurn: Effect.fn("FactoryThreadEffects.sendRepairTurn")(function* (delivery, effect) {
-      const text = yield* currentItemText(
-        delivery,
-        effect.threadId,
-        yield* repairText(delivery, effect),
-      );
+      const text = yield* repairText(delivery, effect);
       const selection = yield* turnSelection(delivery, "author", effect.threadId, effect.round);
       return yield* sendTurn(delivery, effect, effect.kind, text, selection);
     }),
     sendReviewFollowUpTurn: Effect.fn("FactoryThreadEffects.sendReviewFollowUpTurn")(
       function* (delivery, effect) {
-        const text = yield* currentItemText(
-          delivery,
-          effect.threadId,
-          yield* followUpText(delivery),
-        );
+        const text = yield* followUpText(delivery);
         const selection = yield* turnSelection(delivery, "reviewer", effect.threadId, effect.round);
         return yield* sendTurn(delivery, effect, "review-follow-up", text, selection);
       },
