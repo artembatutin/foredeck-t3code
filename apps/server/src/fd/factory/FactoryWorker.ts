@@ -503,6 +503,23 @@ const make = Effect.gen(function* () {
   );
   const queueComment = (job: CommentJob) =>
     TxRef.update(outstanding, (count) => count + 1).pipe(Effect.andThen(commentLane.enqueue(job)));
+  // A cancelled delivery's branch is pushed on a lane of its own, so a slow remote never holds up
+  // the cancel. Suspended: a port that has none never undoes a cancel.
+  const endPushLane = yield* makeDrainableWorker(
+    (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
+      Effect.suspend(() => pullRequests.pushEnded(delivery)).pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("factory could not push a cancelled delivery's branch", cause),
+        ),
+        Effect.ensuring(TxRef.update(outstanding, (count) => count - 1)),
+      ),
+  );
+  const queueEndPush = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
+    TxRef.update(outstanding, (count) => count + 1).pipe(
+      Effect.andThen(endPushLane.enqueue(delivery)),
+    );
 
   const checkSettle = (state: FactoryDeliveryState): Effect.Effect<FactorySettleResult> =>
     readSettle(state).pipe(Effect.provideContext(gitContext));
@@ -869,6 +886,7 @@ const make = Effect.gen(function* () {
       // approved, and stop what their threads run. An approved child keeps its approval evidence,
       // but no longer holds its item: no pull request will carry its work.
       for (const childId of before.children) yield* cancelChild(childId);
+      yield* queueEndPush(stored);
     }
     // Done once its merged pull request is closed out: the parent's approved children with it.
     if (next.delivery.status === "done" && before.status !== "done") {
