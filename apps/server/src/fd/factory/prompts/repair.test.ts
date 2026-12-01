@@ -126,6 +126,28 @@ describe("renderFixVerifyPrompt", () => {
     expect(prompt).not.toContain(REASSESS);
   });
 
+  it("says a cut log is longer and where to read all of it", () => {
+    const cut = renderFixVerifyPrompt({
+      receipt: receipt(),
+      tail,
+      tailCut: true,
+      branch,
+      round: 1,
+    });
+    expect(cut).toContain(`The end of its output:\n\`\`\`text\n${tail}\n\`\`\``);
+    expect(cut).toContain(
+      "This is only the end of a longer log, and the cause may come before it. Before you change code, read the whole log at `/t3/userdata/fd-factory/delivery-1/verify-1.log`, or run the command again in the foreground if you cannot read that path.",
+    );
+  });
+
+  it("keeps a log that fits unchanged", () => {
+    expect(
+      renderFixVerifyPrompt({ receipt: receipt(), tail, tailCut: false, branch, round: 1 }),
+    ).toBe(prompt);
+    expect(prompt).not.toContain("longer log");
+    expect(prompt).not.toContain(receipt().logPath);
+  });
+
   it("names a timeout", () => {
     expect(
       renderFixVerifyPrompt({

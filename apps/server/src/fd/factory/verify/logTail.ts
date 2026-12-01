@@ -10,8 +10,8 @@ const TAIL_BYTES = 6 * 1024;
 const decoder = new TextDecoder();
 
 /**
- * The end of a verify log: its last 6 KiB, from the first full line when the log is longer.
- * Only that much is read, however long the log grew.
+ * The end of a verify log: its last 6 KiB, from the first full line when the log is longer,
+ * and whether the log was cut. Only that much is read, however long the log grew.
  */
 export const readLogTail = Effect.fn("FactoryEvidence.readLogTail")(function* (logPath: string) {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -23,7 +23,7 @@ export const readLogTail = Effect.fn("FactoryEvidence.readLogTail")(function* (l
     const text = decoder.decode(Option.getOrElse(bytes, () => new Uint8Array()));
     // A cut log starts mid-line, maybe mid-character.
     const whole = start > 0n && text.includes("\n") ? text.slice(text.indexOf("\n") + 1) : text;
-    return whole.trimEnd();
+    return { text: whole.trimEnd(), cut: start > 0n };
   }).pipe(
     Effect.scoped,
     Effect.catchTags({
