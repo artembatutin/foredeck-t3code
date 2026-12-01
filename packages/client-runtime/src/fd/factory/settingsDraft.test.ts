@@ -51,7 +51,7 @@ const POPULATED = decode({
     },
     reviewer: null,
   },
-  limits: { maxFixRounds: 4, maxReviewRounds: 1, verifyTimeoutMinutes: 90 },
+  limits: { maxFixRounds: 4, maxReviewRounds: 1, verifyTimeoutMinutes: 90, maxActiveDeliveries: 3 },
   blockingSeverities: ["high", "medium"],
   highRiskEffort: "max",
   pipelineId: "custom-pipeline",
@@ -163,6 +163,22 @@ describe("factorySettingsFromDraft validation", () => {
     rejects(withLimit("verifyTimeoutMinutes", text), "limits.verifyTimeoutMinutes");
   });
 
+  it.each(["0", "-1", "2.5", "two"])("rejects maxActiveDeliveries %j", (text) => {
+    rejects(withLimit("maxActiveDeliveries", text), "limits.maxActiveDeliveries");
+  });
+
+  it("saves an empty Deliveries at once as no limit, and a number as its limit", () => {
+    const draft = factorySettingsDraft(POPULATED);
+    expect(draft.limits.maxActiveDeliveries).toBe("3");
+    expect(factorySettingsDraft(DEFAULTS).limits.maxActiveDeliveries).toBe("");
+    const cleared = withLimit("maxActiveDeliveries", " ", draft);
+    expect(factorySettingsDraftChanged(cleared)).toBe(true);
+    expect(valid(cleared).limits.maxActiveDeliveries).toBeNull();
+    const one = valid(withLimit("maxActiveDeliveries", "1", draft));
+    expect(one.limits.maxActiveDeliveries).toBe(1);
+    expect(decode(encode(one))).toStrictEqual(one);
+  });
+
   it("accepts the boundary values, which the schema accepts too", () => {
     for (const [maxFixRounds, maxReviewRounds, verifyTimeoutMinutes] of [
       ["0", "0", "1"],
@@ -178,6 +194,7 @@ describe("factorySettingsFromDraft validation", () => {
         maxFixRounds: Number(maxFixRounds),
         maxReviewRounds: Number(maxReviewRounds),
         verifyTimeoutMinutes: Number(verifyTimeoutMinutes),
+        maxActiveDeliveries: 3,
       });
       expect(decode(encode(settings))).toStrictEqual(settings);
     }

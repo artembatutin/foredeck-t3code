@@ -85,10 +85,16 @@ const ROLES: ReadonlyArray<{ readonly role: FactoryRoleName; readonly label: str
   { role: "reviewer", label: msg("Reviewer", { $context: "Factory agent role" }) },
 ];
 
-const LIMITS: ReadonlyArray<{ readonly limit: FactoryLimitName; readonly label: string }> = [
+const LIMITS: ReadonlyArray<{
+  readonly limit: FactoryLimitName;
+  readonly label: string;
+  /** What an empty field means; absent where it must hold a number. */
+  readonly placeholder?: string;
+}> = [
   { limit: "maxFixRounds", label: msg("Fix rounds") },
   { limit: "maxReviewRounds", label: msg("Review rounds") },
   { limit: "verifyTimeoutMinutes", label: msg("Verify timeout (minutes)") },
+  { limit: "maxActiveDeliveries", label: msg("Deliveries at once"), placeholder: msg("No limit") },
 ];
 
 const SEVERITIES = [
@@ -458,12 +464,13 @@ function SettingsEditor({
         <Text textRole="footnote" className="px-2 font-t3-medium text-foreground-muted">
           <T>Limits</T>
         </Text>
-        {LIMITS.map(({ limit, label }) => (
+        {LIMITS.map(({ limit, label, placeholder }) => (
           <Field key={limit} label={messages(label)} error={errors[`limits.${limit}`]}>
             <AppTextInput
               accessibilityLabel={messages(label)}
               keyboardType="number-pad"
               editable={!disabled}
+              placeholder={placeholder === undefined ? undefined : messages(placeholder)}
               value={draft.limits[limit]}
               onChangeText={(value) =>
                 setDraft({ ...draft, limits: { ...draft.limits, [limit]: value } })
@@ -472,7 +479,11 @@ function SettingsEditor({
           </Field>
         ))}
         <Text textRole="footnote" className="px-2 text-foreground-muted">
-          <T>A delivery keeps the round limits it started with.</T>
+          <T>A delivery keeps the round limits it started with.</T>{" "}
+          <T>
+            While the project has Deliveries at once in progress, a scheduled delivery starts no
+            next item. A delivery you start yourself is never limited.
+          </T>
         </Text>
       </View>
       <ListSection

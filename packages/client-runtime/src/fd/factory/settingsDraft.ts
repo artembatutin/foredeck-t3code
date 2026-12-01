@@ -18,6 +18,8 @@ import type { MFunctionType } from "gt-i18n/types";
 export const FACTORY_SETTINGS_BOUNDS = {
   rounds: { minimum: 0, maximum: 10 },
   verifyTimeoutMinutes: { minimum: 1, maximum: 1440 },
+  /** Empty for no limit. */
+  maxActiveDeliveries: { minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
   executableLength: 1024,
   argLength: 8192,
   argCount: 256,
@@ -120,6 +122,10 @@ export const factorySettingsDraft = (settings: FactoryProjectSettings): FactoryS
     maxFixRounds: String(settings.limits.maxFixRounds),
     maxReviewRounds: String(settings.limits.maxReviewRounds),
     verifyTimeoutMinutes: String(settings.limits.verifyTimeoutMinutes),
+    maxActiveDeliveries:
+      settings.limits.maxActiveDeliveries === null
+        ? ""
+        : String(settings.limits.maxActiveDeliveries),
   },
   pipeline: pipelineDraft(settings.pipeline),
   pendingRoles: {},
@@ -164,6 +170,22 @@ const limitFromDraft = (
   const value = /^\s*-?\d+\s*$/.test(text) ? Number(text) : Number.NaN;
   if (!Number.isSafeInteger(value) || value < bounds.minimum || value > bounds.maximum) {
     errors[`limits.${name}`] = `Enter a whole number from ${bounds.minimum} to ${bounds.maximum}.`;
+  }
+  return value;
+};
+
+/** A limit that an empty field turns off. */
+const optionalLimitFromDraft = (
+  name: FactoryLimitName,
+  text: string,
+  bounds: { readonly minimum: number; readonly maximum: number },
+  errors: FactorySettingsErrors,
+): number | null => {
+  if (text.trim().length === 0) return null;
+  const value = /^\s*-?\d+\s*$/.test(text) ? Number(text) : Number.NaN;
+  if (!Number.isSafeInteger(value) || value < bounds.minimum || value > bounds.maximum) {
+    errors[`limits.${name}`] =
+      `Enter a whole number of at least ${bounds.minimum}, or leave it empty for no limit.`;
   }
   return value;
 };
@@ -244,7 +266,7 @@ export const factorySettingsFromDraft = (
   const blockingSeverities = (["high", "medium", "low"] as const).filter((severity) =>
     draft.blockingSeverities.includes(severity),
   );
-  const { rounds, verifyTimeoutMinutes } = FACTORY_SETTINGS_BOUNDS;
+  const { rounds, verifyTimeoutMinutes, maxActiveDeliveries } = FACTORY_SETTINGS_BOUNDS;
   const limits = {
     maxFixRounds: limitFromDraft("maxFixRounds", draft.limits.maxFixRounds, rounds, errors),
     maxReviewRounds: limitFromDraft(
@@ -257,6 +279,12 @@ export const factorySettingsFromDraft = (
       "verifyTimeoutMinutes",
       draft.limits.verifyTimeoutMinutes,
       verifyTimeoutMinutes,
+      errors,
+    ),
+    maxActiveDeliveries: optionalLimitFromDraft(
+      "maxActiveDeliveries",
+      draft.limits.maxActiveDeliveries,
+      maxActiveDeliveries,
       errors,
     ),
   };
@@ -321,9 +349,9 @@ export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolea
         unedited.blockingSeverities.includes(severity),
     ) ||
     FACTORY_ROLE_NAMES.some((role) => !sameSelection(draft.roles[role], unedited.roles[role])) ||
-    (["maxFixRounds", "maxReviewRounds", "verifyTimeoutMinutes"] as const).some(
-      (limit) => draft.limits[limit] !== unedited.limits[limit],
-    ) ||
+    (
+      ["maxFixRounds", "maxReviewRounds", "verifyTimeoutMinutes", "maxActiveDeliveries"] as const
+    ).some((limit) => draft.limits[limit] !== unedited.limits[limit]) ||
     !samePipeline(draft.pipeline, unedited.pipeline)
   );
 };

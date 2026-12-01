@@ -128,7 +128,12 @@ describe("FactoryProjectSettings", () => {
       verifyCommand,
       setupCommand: null,
       roles: { planner: null, author: null, reviewer: null },
-      limits: { maxFixRounds: 2, maxReviewRounds: 2, verifyTimeoutMinutes: 30 },
+      limits: {
+        maxFixRounds: 2,
+        maxReviewRounds: 2,
+        verifyTimeoutMinutes: 30,
+        maxActiveDeliveries: null,
+      },
       blockingSeverities: ["high"],
       highRiskEffort: "xhigh",
       pipelineId: "standard",
@@ -147,7 +152,7 @@ describe("FactoryProjectSettings", () => {
       verifyCommand,
       setupCommand,
       roles: { reviewer },
-      limits: { maxReviewRounds: 4 },
+      limits: { maxReviewRounds: 4, maxActiveDeliveries: 3 },
       pipeline: { reviewers: reviewers(5) },
     });
     expect(settings.pipeline.reviewers).toEqual(reviewers(5));
@@ -157,6 +162,7 @@ describe("FactoryProjectSettings", () => {
       maxFixRounds: 2,
       maxReviewRounds: 4,
       verifyTimeoutMinutes: 30,
+      maxActiveDeliveries: 3,
     });
   });
 
@@ -169,6 +175,8 @@ describe("FactoryProjectSettings", () => {
     ["an unknown blocking severity", { verifyCommand, blockingSeverities: ["critical"] }],
     ["a negative round limit", { verifyCommand, limits: { maxFixRounds: -1 } }],
     ["a zero verify timeout", { verifyCommand, limits: { verifyTimeoutMinutes: 0 } }],
+    ["zero deliveries at once", { verifyCommand, limits: { maxActiveDeliveries: 0 } }],
+    ["a fractional delivery limit", { verifyCommand, limits: { maxActiveDeliveries: 1.5 } }],
     ["a sixth reviewer", { pipeline: { reviewers: reviewers(6) } }],
     [
       "a reviewer with a blank name",

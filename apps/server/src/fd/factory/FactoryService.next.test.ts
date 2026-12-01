@@ -9,7 +9,7 @@ import {
   type RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
-import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import { FactoryDeliveryId, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import {
   type WorkItemRef,
   workItemRefString,
@@ -28,6 +28,8 @@ import * as ServerSettings from "../../serverSettings.ts";
 import { type WorkActor, WorkService } from "../work-management/index.ts";
 import * as FactoryService from "./FactoryService.ts";
 import * as FactorySettings from "./FactorySettings.ts";
+import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
+import { queuedDeliveryState } from "./pipeline/state.ts";
 import { git, verifyCommands, type World, withProject } from "./testkit/deliveryHarness.ts";
 
 const owner: WorkActor = {
@@ -743,4 +745,100 @@ describe("FactoryService.startNext with concurrent starts", () => {
       { work: faulty(faults) },
     );
   });
+});
+
+/** Sets the project's Deliveries at once, null for no limit, keeping its other settings. */
+const deliveriesAtOnce = (projectId: ProjectId, maxActiveDeliveries: number | null) =>
+  Effect.gen(function* () {
+    const settings = yield* FactorySettings.FactorySettings;
+    const current = yield* settings.get(projectId);
+    yield* settings.set(projectId, {
+      ...current,
+      limits: { ...current.limits, maxActiveDeliveries },
+    });
+  }).pipe(Effect.orDie);
+
+describe("FactoryService.startNext with Deliveries at once", () => {
+  it.live("starts nothing while the project has its limit in progress, and none by default", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* FactoryService.FactoryService;
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-g00001", title: "First", status: "todo", day: 4 },
+          { id: "fd-g00002", title: "Second", status: "todo", day: 3 },
+          { id: "fd-g00003", title: "Third", status: "todo", day: 2 },
+          { id: "fd-g00004", title: "Fourth", status: "todo", day: 1 },
+        ]);
+        const harness = yield* world.start;
+        assert.isDefined(harness);
+
+        // With no limit set, every call starts the next Ready item, however many are running.
+        const first = started(yield* startNext({ projectId: world.projectId }));
+        assert.strictEqual(key(first.itemRef), key(refOf(tasks, "fd-g00001")));
+        yield* world.launched(first.deliveryId);
+        const second = started(yield* startNext({ projectId: world.projectId }));
+        assert.strictEqual(key(second.itemRef), key(refOf(tasks, "fd-g00002")));
+        yield* world.launched(second.deliveryId);
+
+        // At its limit the project starts nothing, and says how many are in progress.
+        yield* deliveriesAtOnce(world.projectId, 3);
+        const delivered = yield* deliveredItems(world);
+        assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+          type: "at_limit",
+          active: 3,
+          limit: 3,
+        });
+        assert.deepStrictEqual(yield* deliveredItems(world), delivered);
+
+        // A delivery the owner starts by hand is never limited.
+        const byHand = yield* factory
+          .start({ itemRef: refOf(tasks, "fd-g00004") })
+          .pipe(Effect.orDie);
+        yield* world.launched(byHand.deliveryId);
+        assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+          type: "at_limit",
+          active: 4,
+          limit: 3,
+        });
+
+        // Below the limit the next Ready item starts.
+        yield* deliveriesAtOnce(world.projectId, 5);
+        const third = started(yield* startNext({ projectId: world.projectId }));
+        assert.strictEqual(key(third.itemRef), key(refOf(tasks, "fd-g00003")));
+        yield* world.launched(third.deliveryId);
+      }),
+    ),
+  );
+
+  it.live("counts only the project's own deliveries", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+        // A blocked delivery of another project: in progress, and not this project's.
+        yield* store
+          .insert({
+            deliveryId: FactoryDeliveryId.make("delivery-elsewhere"),
+            projectId: ProjectId.make("project-elsewhere"),
+            itemRef: refOf(world.itemRef.sourceId, "fd-x00001"),
+            state: {
+              ...queuedDeliveryState({ branch: "work/elsewhere", baseRef: "HEAD" }),
+              status: "blocked",
+              block: { reason: "watch_ended" },
+            },
+          })
+          .pipe(Effect.orDie);
+        yield* deliveriesAtOnce(world.projectId, 1);
+
+        const next = started(yield* startNext({ projectId: world.projectId }));
+        assert.strictEqual(key(next.itemRef), key(world.itemRef));
+        yield* world.launched(next.deliveryId);
+        assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+          type: "at_limit",
+          active: 1,
+          limit: 1,
+        });
+      }),
+    ),
+  );
 });

@@ -308,6 +308,13 @@ export const FactoryProjectSettings = Schema.Struct({
     verifyTimeoutMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })).pipe(
       Schema.withDecodingDefault(Effect.succeed(30)),
     ),
+    /**
+     * How many of the project's deliveries may be in progress before `next` starts none; null
+     * has no limit. Starting a named item is never limited.
+     */
+    maxActiveDeliveries: Schema.NullOr(PositiveInt).pipe(
+      Schema.withDecodingDefault(Effect.succeed(null)),
+    ),
   }).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /** Review findings at these severities block the delivery. */
   blockingSeverities: Schema.Array(FactoryFindingSeverity).pipe(

@@ -71,10 +71,16 @@ const ROLES: ReadonlyArray<{ readonly role: FactoryRoleName; readonly label: str
   { role: "reviewer", label: msg("Reviewer", { $context: "Factory agent role" }) },
 ];
 
-const LIMITS: ReadonlyArray<{ readonly limit: FactoryLimitName; readonly label: string }> = [
+const LIMITS: ReadonlyArray<{
+  readonly limit: FactoryLimitName;
+  readonly label: string;
+  /** What an empty field means; absent where it must hold a number. */
+  readonly placeholder?: string;
+}> = [
   { limit: "maxFixRounds", label: msg("Fix rounds") },
   { limit: "maxReviewRounds", label: msg("Review rounds") },
   { limit: "verifyTimeoutMinutes", label: msg("Verify timeout (minutes)") },
+  { limit: "maxActiveDeliveries", label: msg("Deliveries at once"), placeholder: msg("No limit") },
 ];
 
 const SEVERITIES = [
@@ -327,8 +333,8 @@ function SettingsEditor({
         <h4 className="font-medium text-sm">
           <T>Limits</T>
         </h4>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {LIMITS.map(({ limit, label }) => (
+        <div className="grid gap-2 sm:grid-cols-4">
+          {LIMITS.map(({ limit, label, placeholder }) => (
             <label key={limit} className="space-y-1 text-xs">
               <span className="text-muted-foreground">{messages(label)}</span>
               <Input
@@ -338,6 +344,7 @@ function SettingsEditor({
                 aria-label={messages(label)}
                 aria-invalid={errors[`limits.${limit}`] !== undefined}
                 disabled={disabled}
+                placeholder={placeholder === undefined ? undefined : messages(placeholder)}
                 value={draft.limits[limit]}
                 onChange={(event) =>
                   setDraft({ ...draft, limits: { ...draft.limits, [limit]: event.target.value } })
@@ -350,7 +357,11 @@ function SettingsEditor({
           ))}
         </div>
         <p className="text-muted-foreground text-xs">
-          <T>A delivery keeps the round limits it started with.</T>
+          <T>A delivery keeps the round limits it started with.</T>{" "}
+          <T>
+            While the project has Deliveries at once in progress, a scheduled delivery starts no
+            next item. A delivery you start yourself is never limited.
+          </T>
         </p>
       </div>
       <fieldset className="space-y-2" disabled={disabled}>

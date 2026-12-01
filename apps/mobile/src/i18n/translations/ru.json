@@ -2301,6 +2301,8 @@
   "52245679c473e47c": "Factory settings",
   "9d86c0c3d955a7dc": "Verify command, role models, pipeline, limits and review policy.",
   "2190e6810be0789e": "Verify timeout (minutes)",
+  "ae7ddc8f74480072": "Поставок одновременно",
+  "f18e82aaa535b076": "Без ограничения",
   "3b8062a1c9c41363": "High",
   "f586d4b1a9a2f1ee": "Medium",
   "50d0a8e8b226ebfe": "Low",
@@ -2376,6 +2378,7 @@
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "25adc12314cdb81f": "Limits",
   "39e9287a863ff4e5": "A delivery keeps the round limits it started with.",
+  "487356168636cdfe": "Пока в проекте выполняется столько поставок, сколько указано в поле «Поставок одновременно», запланированная поставка не запускает следующий элемент. Поставка, которую вы запускаете сами, никогда не ограничивается.",
   "e2d0914178fa1168": "Saved",
   "d9bf4f94bee0df3a": [
     {

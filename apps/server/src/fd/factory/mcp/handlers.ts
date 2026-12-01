@@ -104,6 +104,14 @@ const nothingReady = (incomplete: boolean) => ({
     : "No Work item of the project is Ready, so nothing was started.",
 });
 
+/** What a next call answers when the project already has its limit of deliveries in progress. */
+const atLimit = (active: number, limit: number) => ({
+  atLimit: true,
+  active,
+  limit,
+  message: `Nothing was started: the project has ${active} ${active === 1 ? "delivery" : "deliveries"} in progress and allows ${limit} at once. Factory starts the next item once one is done or cancelled.`,
+});
+
 /** The item a tool names, resolved among its project's sources as `work_read` does. */
 const resolveItem = Effect.fn("handlers.resolveItem")(function* (params: {
   readonly item: string;
@@ -297,9 +305,14 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
               runtimeModeCeiling: started.runtimeMode,
             })
             .pipe(Effect.mapError(nextFailure));
-          return result.type === "started"
-            ? { delivery: toFactoryDelivery(result.delivery) }
-            : nothingReady(result.incomplete);
+          switch (result.type) {
+            case "started":
+              return { delivery: toFactoryDelivery(result.delivery) };
+            case "at_limit":
+              return atLimit(result.active, result.limit);
+            case "nothing_ready":
+              return nothingReady(result.incomplete);
+          }
         }
         if (item === undefined) return yield* invalidRequest(exactlyOne);
         if (label !== undefined) return yield* invalidRequest("label applies only with next.");
