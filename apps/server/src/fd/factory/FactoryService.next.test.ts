@@ -30,7 +30,14 @@ import * as FactoryService from "./FactoryService.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import { queuedDeliveryState } from "./pipeline/state.ts";
-import { git, verifyCommands, type World, withProject } from "./testkit/deliveryHarness.ts";
+import {
+  drainFactory,
+  git,
+  stateOf,
+  verifyCommands,
+  type World,
+  withProject,
+} from "./testkit/deliveryHarness.ts";
 
 const owner: WorkActor = {
   id: "session:owner",
@@ -862,6 +869,167 @@ describe("FactoryService.startNext with Deliveries at once", () => {
           active: 1,
           limit: 1,
         });
+      }),
+    ),
+  );
+});
+
+/** Three more Ready items in the harness's source, so four in all. */
+const moreReady = (world: World) =>
+  writeTasks(world, "tasks", [
+    { id: "fd-g00001", title: "First", status: "todo", day: 3 },
+    { id: "fd-g00002", title: "Second", status: "todo", day: 2 },
+    { id: "fd-g00003", title: "Third", status: "todo", day: 1 },
+  ]);
+
+/** Starts the next Ready item and blocks it: its author's run fails at the author stage. */
+const blockNext = (world: World) =>
+  Effect.gen(function* () {
+    const next = started(yield* startNext({ projectId: world.projectId }));
+    const author = yield* world.launched(next.deliveryId);
+    yield* world.endRun(author.runId, "failed");
+    const state = yield* stateOf(next.deliveryId);
+    assert.strictEqual(state.status, "blocked");
+    assert.deepInclude(state, { stage: "author" });
+    assert.strictEqual(state.block?.reason, "run_ended");
+    return next;
+  });
+
+/** Rewrites a stored delivery's engine state, as a block at another reason or stage leaves it. */
+const restate = (
+  delivery: FactoryService.FactoryDeliveryWithRuns,
+  change: (
+    state: FactoryDeliveryStore.StoredFactoryDelivery["state"],
+  ) => FactoryDeliveryStore.StoredFactoryDelivery["state"],
+) =>
+  Effect.gen(function* () {
+    const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+    const state = yield* stateOf(delivery.deliveryId);
+    yield* store.update(delivery.deliveryId, change(state));
+  }).pipe(Effect.orDie);
+
+describe("FactoryService.startNext pauses on a shared block", () => {
+  it.live.each(["resumed", "cancelled"] as const)(
+    "starts nothing while two deliveries share a block, and the next item once one is %s",
+    (unblock) =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          const factory = yield* FactoryService.FactoryService;
+          yield* moreReady(world);
+          const first = yield* blockNext(world);
+          const second = yield* blockNext(world);
+
+          const paused = {
+            type: "paused",
+            reason: "run_ended",
+            stage: "author",
+            items: [key(first.itemRef), key(second.itemRef)],
+          } as const;
+          assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), paused);
+          assert.deepStrictEqual(yield* deliveredItems(world), [...paused.items]);
+
+          // A delivery started by hand from Work is not paused.
+          const remaining = [
+            world.itemRef,
+            refOf(world.itemRef.sourceId, "fd-g00001"),
+            refOf(world.itemRef.sourceId, "fd-g00002"),
+            refOf(world.itemRef.sourceId, "fd-g00003"),
+          ].filter((ref) => !paused.items.includes(key(ref)));
+          const byHand = yield* factory.start({ itemRef: remaining[0]! }).pipe(Effect.orDie);
+          yield* world.launched(byHand.deliveryId);
+          assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), paused);
+
+          if (unblock === "resumed") {
+            yield* factory.resume(first.deliveryId).pipe(Effect.orDie);
+          } else {
+            yield* factory.cancel(first.deliveryId).pipe(Effect.orDie);
+          }
+          yield* drainFactory;
+          assert.notStrictEqual((yield* stateOf(first.deliveryId)).status, "blocked");
+          const next = started(yield* startNext({ projectId: world.projectId }));
+          assert.strictEqual(key(next.itemRef), key(remaining[1]!));
+          yield* world.launched(next.deliveryId);
+        }),
+      ),
+  );
+
+  it.live("reports the shared block before the project's limit", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* moreReady(world);
+        const first = yield* blockNext(world);
+        const second = yield* blockNext(world);
+        yield* deliveriesAtOnce(world.projectId, 2);
+        assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+          type: "paused",
+          reason: "run_ended",
+          stage: "author",
+          items: [key(first.itemRef), key(second.itemRef)],
+        });
+      }),
+    ),
+  );
+
+  it.live.each<{
+    readonly name: string;
+    readonly vary: (
+      blocked: readonly [
+        FactoryService.FactoryDeliveryWithRuns,
+        FactoryService.FactoryDeliveryWithRuns,
+      ],
+    ) => Effect.Effect<
+      void,
+      never,
+      FactoryService.FactoryService | FactoryDeliveryStore.FactoryDeliveryStore
+    >;
+  }>([
+    {
+      name: "one block alone",
+      vary: ([, second]) =>
+        Effect.flatMap(FactoryService.FactoryService, (factory) =>
+          factory.cancel(second.deliveryId).pipe(Effect.orDie, Effect.asVoid),
+        ),
+    },
+    {
+      name: "blocks for different reasons",
+      vary: ([, second]) =>
+        restate(second, (state) => ({ ...state, block: { reason: "verify_failed" } })),
+    },
+    {
+      name: "blocks for the same reason at different stages",
+      vary: ([, second]) => restate(second, (state) => ({ ...state, stage: "verify" })),
+    },
+    {
+      name: "another project's blocks",
+      vary: ([first, second]) =>
+        Effect.gen(function* () {
+          const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+          const factory = yield* FactoryService.FactoryService;
+          const state = yield* stateOf(first.deliveryId);
+          yield* factory.cancel(second.deliveryId).pipe(Effect.orDie);
+          for (const itemId of ["fd-z00001", "fd-z00002"]) {
+            yield* store
+              .insert({
+                deliveryId: FactoryDeliveryId.make(`delivery-elsewhere-${itemId}`),
+                projectId: ProjectId.make("project-elsewhere"),
+                itemRef: refOf(first.itemRef.sourceId, itemId),
+                state,
+              })
+              .pipe(Effect.orDie);
+          }
+        }).pipe(Effect.orDie),
+    },
+  ])("starts the next Ready item past $name", ({ vary }) =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* moreReady(world);
+        const first = yield* blockNext(world);
+        const second = yield* blockNext(world);
+        yield* vary([first, second]);
+        yield* drainFactory;
+        const next = started(yield* startNext({ projectId: world.projectId }));
+        assert.notInclude([key(first.itemRef), key(second.itemRef)], key(next.itemRef));
+        yield* world.launched(next.deliveryId);
       }),
     ),
   );

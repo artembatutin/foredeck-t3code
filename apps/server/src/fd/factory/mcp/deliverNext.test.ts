@@ -7,7 +7,8 @@ import {
   ProjectId,
   ThreadId,
 } from "@t3tools/contracts";
-import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import { WorkItemId, workItemRefString } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { Tool } from "effect/ai";
@@ -20,6 +21,7 @@ import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import { type WorkActor, WorkService } from "../../work-management/index.ts";
 import * as FactoryService from "../FactoryService.ts";
+import * as FactoryDeliveryStore from "../persistence/FactoryDeliveryStore.ts";
 import * as FactorySettings from "../FactorySettings.ts";
 import {
   drainFactory,
@@ -199,6 +201,45 @@ describe("factory_deliver next", () => {
           limit: 1,
           message:
             "Nothing was started: the project has 1 delivery in progress and allows 1 at once. Factory starts the next item once one is done or cancelled.",
+        });
+      }),
+    ),
+  );
+
+  it.live("says the autopilot is paused while two deliveries share a block", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const result = yield* deliver(threadIn(world.projectId), {
+          next: true,
+          projectId: world.projectId,
+        });
+        const { delivery } = result.result as {
+          readonly delivery: { readonly deliveryId: FactoryDeliveryId };
+        };
+        const author = yield* world.launched(delivery.deliveryId);
+        yield* world.endRun(author.runId, "failed");
+        // A second item of the project blocked the same way.
+        const other = { sourceId: world.itemRef.sourceId, itemId: WorkItemId.make("fd-p00001") };
+        const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+        yield* store.insert({
+          deliveryId: FactoryDeliveryId.make("delivery-other"),
+          projectId: world.projectId,
+          itemRef: other,
+          state: yield* stateOf(delivery.deliveryId),
+        });
+
+        const paused = yield* deliver(threadIn(world.projectId), {
+          next: true,
+          projectId: world.projectId,
+        });
+        assert.isFalse(paused.isFailure, JSON.stringify(paused.result));
+        const items = [workItemRefString(world.itemRef), workItemRefString(other)];
+        assert.deepStrictEqual(paused.result, {
+          paused: true,
+          reason: "run_ended",
+          stage: "author",
+          items,
+          message: `Nothing was started: the autopilot is paused, because 2 of the project's deliveries (${items.join(", ")}) are blocked with run_ended at author. It stays paused until the owner resumes or cancels one of them.`,
         });
       }),
     ),

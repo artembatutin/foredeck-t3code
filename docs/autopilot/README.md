@@ -108,6 +108,7 @@ A run that finds no Ready item starts nothing and says so; that is the normal id
 failure. Add items, or pause the schedule. With **New thread each run** every idle run still leaves
 a thread behind; a one-thread destination with a fresh session per run avoids that.
 
-When two deliveries block for the same reason, the schedule's reply starts with
-`PAUSE RECOMMENDED`. Fix that cause before releasing more items, or every new item will block the
-same way.
+When two or more deliveries are blocked for the same reason at the same stage, Factory pauses the
+loop: `factory_deliver` with `next` starts nothing and answers `paused` with the reason, stage and
+blocked items. Fix that cause, then resume or cancel one of them; the next run picks up again.
+Deliveries started by hand from Work are not paused.

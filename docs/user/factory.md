@@ -249,6 +249,12 @@ it starts nothing listed after it and says the list was incomplete; check the so
 Like any delivery, it needs the project's verify command, and its threads never run with broader
 permissions than the task's agent.
 
+When two or more of the project's deliveries are blocked for the same reason at the same stage,
+Factory pauses the schedule: each run starts nothing and tells the agent the reason, the stage and
+the blocked items, since every new item would likely block the same way. Fix the cause, then
+resume or cancel one of those deliveries; the next run starts the next Ready item. Blocks for
+different reasons do not pause it, and you can still start a delivery yourself from Work.
+
 ## Review and start
 
 On desktop, web and mobile, the project assistant's **Ideas** list offers **Review** on each idea. It shows
