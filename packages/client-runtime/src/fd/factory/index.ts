@@ -194,3 +194,4 @@ export {
   type FactoryStartSetupMissing,
   type FactoryStartSetupSave,
 } from "./startSetup.ts";
+export { decodeFactoryReviewBlock } from "./reviewBlock.ts";
