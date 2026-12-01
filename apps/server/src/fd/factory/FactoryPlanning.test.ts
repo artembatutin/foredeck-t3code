@@ -177,7 +177,7 @@ const fakes = (world: World) =>
         ),
     }),
     Layer.mock(WorkService.WorkService)({
-      getItem: () => Effect.succeed(item as unknown as WorkItemDetail),
+      getItem: () => Effect.succeed({ ...item, links: [] } as unknown as WorkItemDetail),
       linkLaunch: (input, launch) =>
         Effect.sync(() => world.links.push(input)).pipe(Effect.andThen(launch)),
     }),

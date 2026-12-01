@@ -113,6 +113,22 @@ const editItem = (ref: WorkItemRef, patch: { readonly title?: string; readonly b
     yield* work.updateItem(owner, { ref, expectedRevision: current.revision, ...patch });
   }).pipe(Effect.orDie);
 
+/**
+ * Changes what the item says each time, so that a turn rendering it would show the change; the
+ * markers it used, to check which turns show them.
+ */
+const scopeEdits = (ref: WorkItemRef) => {
+  const markers: Array<string> = [];
+  return {
+    markers,
+    edit: Effect.suspend(() => {
+      const marker = `Scope edit ${markers.length + 1}`;
+      markers.push(marker);
+      return editItem(ref, { title: `${marker} title`, body: `${marker} body.` });
+    }),
+  };
+};
+
 /** The thread's shell; null when no thread has that id. */
 const shellOf = (threadId: ThreadId) =>
   Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
@@ -704,22 +720,6 @@ describe("a managed root's existing-worktree launches", () => {
 });
 
 describe("a managed root's turns", () => {
-  /**
-   * Changes what the item says each time, so that a turn rendering it would show the change; the
-   * markers it used, for checking that none shows.
-   */
-  const scopeEdits = (ref: WorkItemRef) => {
-    const markers: Array<string> = [];
-    return {
-      markers,
-      edit: Effect.suspend(() => {
-        const marker = `Scope edit ${markers.length + 1}`;
-        markers.push(marker);
-        return editItem(ref, { title: `${marker} title`, body: `${marker} body.` });
-      }),
-    };
-  };
-
   it.live(
     "render no item scope in a single item's fix-commit, fix-verify, review retry, fix-review and follow-up turns, and are never asked about",
     () => {
@@ -855,5 +855,118 @@ describe("a managed root's turns", () => {
         { admission: manager.port },
       );
     },
+  );
+});
+
+describe("an unmanaged root's turns", () => {
+  const CHANGED = "changed after this thread started";
+
+  /** The run's turn is a Factory message of `kind`; its text. */
+  const turnOf = (world: World, threadId: ThreadId, runId: RunId, kind: string) =>
+    Effect.gen(function* () {
+      const messageId = yield* runMessageId(threadId, runId);
+      assert.match(messageId ?? "", new RegExp(`^factory-${kind}-message:`));
+      return turnText(world, runId);
+    });
+  /** The turn leads with the item as the edit `marker` left it, replacing what it said before. */
+  const assertCurrent = (text: string, marker: string) => {
+    assert.isTrue(text.startsWith(`Work item `), text);
+    assert.include(text, `${CHANGED}: ${marker} title`);
+    assert.include(text, `Description:\n${marker} body.`);
+    assert.include(text, "It replaces the one you were given earlier");
+  };
+
+  it.live(
+    "lead a single item's fix-commit, fix-verify, review retry, fix-review and follow-up turns with its current description once it changed after their thread started",
+    () =>
+      withProject(verifyUntilFixed, (world) =>
+        Effect.gen(function* () {
+          const factory = yield* service;
+          const edits = scopeEdits(world.itemRef);
+
+          const author = yield* world.start;
+          const { deliveryId } = author;
+          // Unedited, the author's fix-commit turn is its own prompt alone.
+          yield* world.endRun(author.runId, "completed");
+          const fixCommit = yield* awaitedRun(deliveryId);
+          const unchanged = yield* turnOf(world, author.threadId, fixCommit.runId, "fix-commit");
+          assert.notInclude(unchanged, CHANGED);
+          assert.isTrue(unchanged.startsWith("Factory checked branch"), unchanged);
+
+          yield* edits.edit;
+          yield* authorCommits(author.worktreePath, "feat: add the export button");
+          yield* world.endRun(fixCommit.runId, "completed");
+          const fixVerify = yield* awaitedRun(deliveryId);
+          assertCurrent(
+            yield* turnOf(world, author.threadId, fixVerify.runId, "fix-verify"),
+            "Scope edit 1",
+          );
+
+          // The reviewer starts from the item as it reads now, so only a later edit is news to it.
+          yield* commitFixed(author.worktreePath);
+          yield* world.endRun(fixVerify.runId, "completed");
+          const reviewer = yield* awaitedRun(deliveryId);
+          yield* edits.edit;
+          const reviewTurn =
+            world.provider.started.find(({ runId }) => runId === reviewer.runId) ??
+            assert.fail("The reviewer's turn did not start.");
+          yield* world.provider.say(reviewTurn, fenced({ verdict: "maybe" }));
+          yield* world.endRun(reviewer.runId, "completed");
+          const retry = yield* awaitedRun(deliveryId);
+          assertCurrent(
+            yield* turnOf(world, reviewer.threadId, retry.runId, "review-retry"),
+            "Scope edit 2",
+          );
+
+          yield* factory.submitReview({ threadId: reviewer.threadId, review: blockingReview });
+          yield* world.endRun(retry.runId, "completed");
+          const fixReview = yield* awaitedRun(deliveryId);
+          assertCurrent(
+            yield* turnOf(world, author.threadId, fixReview.runId, "fix-review"),
+            "Scope edit 2",
+          );
+
+          yield* authorCommits(author.worktreePath, "fix: export a header row", "x = 2;\n");
+          yield* world.endRun(fixReview.runId, "completed");
+          const followUp = yield* awaitedRun(deliveryId);
+          assertCurrent(
+            yield* turnOf(world, reviewer.threadId, followUp.runId, "review-follow-up"),
+            "Scope edit 2",
+          );
+        }).pipe(Effect.orDie),
+      ),
+  );
+
+  it.live(
+    "lead a parent's replan turn with its current description once it changed, and leave an unedited plan retry as it is",
+    () =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          const factory = yield* service;
+          const edits = scopeEdits(world.itemRef);
+          const planner = yield* world.startWith({ kind: "parent" });
+          const { deliveryId, threadId } = planner;
+
+          const planTurn =
+            world.provider.started.find(({ runId }) => runId === planner.runId) ??
+            assert.fail("The planner's turn did not start.");
+          yield* world.provider.say(planTurn, fenced({ tasks: "none" }));
+          yield* world.endRun(planner.runId, "completed");
+          const retry = yield* awaitedRun(deliveryId);
+          assert.notInclude(yield* turnOf(world, threadId, retry.runId, "plan-retry"), CHANGED);
+
+          // The owner edits the item at the plan gate and sends the plan back.
+          yield* factory.submitPlan({ threadId, plan: oneTask });
+          yield* world.endRun(retry.runId, "completed");
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "waiting");
+          yield* edits.edit;
+          yield* factory.replan({ deliveryId, note: "Keep the header with the export." });
+          yield* drainFactory;
+          const replan = yield* awaitedRun(deliveryId);
+          const text = yield* turnOf(world, threadId, replan.runId, "replan");
+          assertCurrent(text, "Scope edit 1");
+          assert.include(text, "> Keep the header with the export.");
+        }).pipe(Effect.orDie),
+      ),
   );
 });

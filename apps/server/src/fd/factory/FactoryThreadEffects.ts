@@ -94,6 +94,7 @@ import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./prompts/fixReview.ts";
 import { renderFixVerifyPrompt } from "./prompts/fixVerify.ts";
+import { withCurrentItem } from "./prompts/itemUpdate.ts";
 import { integrateThreadTitle, renderIntegratePrompt } from "./prompts/integrate.ts";
 import { FactoryPromptOverrideError, MAX_PROMPT_OVERRIDE_BYTES } from "./prompts/overrides.ts";
 import {
@@ -1944,7 +1945,8 @@ const make = Effect.gen(function* () {
       commandId: CommandId.make(`factory-${kind}:${delivery.deliveryId}:${effect.id}`),
       threadId: effect.threadId,
       messageId: turnMessageId(kind, delivery.deliveryId, effect.id),
-      text,
+      // Every turn goes to a thread that already read the item, maybe before it was edited.
+      text: yield* currentItemText(delivery, effect.threadId, text),
       attachments: [],
       ...(selection === undefined ? {} : { modelSelection: selection }),
       // After whatever the thread is still doing; never steering or interrupting it.
@@ -2028,6 +2030,23 @@ const make = Effect.gen(function* () {
       pullRequestEvidence: yield* pullRequestEvidence(delivery),
     });
   }, Effect.provideContext(intakeContext));
+
+  /**
+   * A turn's prompt, led by the item as it now reads when its description changed after the
+   * thread started, so the thread judges the criteria the item asks for now. A managed root's
+   * turns render no item scope: only an opening its manager allowed does.
+   */
+  const currentItemText = Effect.fn("FactoryThreadEffects.currentItemText")(function* (
+    delivery: StoredFactoryDelivery,
+    threadId: ThreadId,
+    text: string,
+  ) {
+    if ((yield* admission.management(delivery.parentId ?? delivery.deliveryId)) !== "never") {
+      return text;
+    }
+    const item = yield* work.getItem(itemReader(delivery.deliveryId), { ref: delivery.itemRef });
+    return withCurrentItem(text, item, threadId);
+  });
 
   const carriesFactoryTurn: FactoryThreadEffects["Service"]["carriesFactoryTurn"] = (
     threadId,

@@ -19,7 +19,11 @@ import {
   FactoryProjectSettings,
   type FactoryReviewedExecution,
 } from "@t3tools/contracts/fd/factory";
-import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import {
+  WorkItemId,
+  type WorkItemDetail,
+  WorkSourceId,
+} from "@t3tools/contracts/fd/work-management";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -222,7 +226,10 @@ const fakes = (world: World) =>
           }),
         ),
     }),
-    Layer.mock(WorkService.WorkService)({}),
+    // No thread is linked to the item here, so a repair turn's prompt is its own.
+    Layer.mock(WorkService.WorkService)({
+      getItem: () => Effect.succeed({ links: [] } as unknown as WorkItemDetail),
+    }),
     Layer.mock(ProviderRegistry.ProviderRegistry)({
       getProviders: Effect.sync(
         () =>

@@ -226,7 +226,7 @@ const fakes = (world: World) =>
         ),
     }),
     Layer.mock(WorkService.WorkService)({
-      getItem: () => Effect.succeed(item as unknown as WorkItemDetail),
+      getItem: () => Effect.succeed({ ...item, links: [] } as unknown as WorkItemDetail),
       linkLaunch: (_input, launch) => launch,
     }),
     Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed(providers) }),
@@ -451,6 +451,7 @@ const blockingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "Users can export the current table as CSV.",
       status: "verified",
       evidence: "The export test covers CSV output.",
       paths: ["src/export.test.ts"],
