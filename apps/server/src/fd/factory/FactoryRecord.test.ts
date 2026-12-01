@@ -226,6 +226,7 @@ const passingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "The export writes CSV output.",
       status: "verified",
       evidence: "The export test covers CSV output.",
       paths: ["src/export.test.ts"],

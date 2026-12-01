@@ -149,6 +149,7 @@ describe("stage attempts of a delivery that ran", () => {
             acceptance: [
               {
                 criterion: 1,
+                requirement: "The export module is committed.",
                 status: "verified",
                 evidence: "The export module is committed.",
                 paths: ["export.ts"],

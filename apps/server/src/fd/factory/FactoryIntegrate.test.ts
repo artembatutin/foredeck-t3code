@@ -113,7 +113,13 @@ const childReview = {
   verdict: "pass",
   findings: [],
   acceptance: [
-    { criterion: 1, status: "verified", evidence: "The export works.", paths: ["export.ts"] },
+    {
+      criterion: 1,
+      requirement: "The export works.",
+      status: "verified",
+      evidence: "The export works.",
+      paths: ["export.ts"],
+    },
   ],
   missing_evidence: [],
 };
@@ -136,6 +142,7 @@ const integrateReview = (criteria: number, verdict: "pass" | "changes-required" 
         ],
   acceptance: Array.from({ length: criteria }, (_, index) => ({
     criterion: index + 1,
+    requirement: `The branch meets criterion ${index + 1}.`,
     status: "verified",
     evidence: "The whole branch still meets it.",
     paths: ["export.ts"],
