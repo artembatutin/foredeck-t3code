@@ -32,7 +32,7 @@ executor). New work belongs in those two, not in a parallel orchestrator.
 - It reads evidence rather than guessing:
   - Factory delivery records (`factory_status`) and review evidence under the T3 home.
   - Verify logs and merged pull requests.
-  - The ledger and item notes.
+  - Item notes and its own earlier notes (`rater.md`).
   - Open issues, and the non-negotiables in `AGENTS.md` (performance, every surface, remote).
 - Each proposal carries the evidence it came from and a score on a fixed rubric:
 
@@ -77,7 +77,7 @@ The system may improve how it works, not loosen how it is checked.
      `status: todo` and the label `proposed`, not `autopilot`. You approve a proposal by relabeling
      it.
    - Switch the delivery schedule to a one-thread destination so idle runs stop adding threads.
-   - Track in the ledger how many proposals you accept and how many of them merge without a block.
+   - Track in `rater.md` how many proposals you accept and how many of them merge without a block.
      This tells us whether the rater is worth trusting before it gets any authority.
 2. **Route proposals through the assistant (small code).**
    - Proposals become assistant briefs with a priority rank, so the portfolio, not file order,
@@ -89,7 +89,7 @@ The system may improve how it works, not loosen how it is checked.
 3. **Presets and caps in Factory settings.**
    - The three presets set the intake, plan and merge gates together.
    - Caps are enforced by the server, not by a prompt.
-   - Batch results stay in Work and the ledger, with no new dashboard.
+   - Batch results stay in Work and `rater.md`, with no new dashboard.
 
 ## Decisions for the owner
 

@@ -78,19 +78,20 @@ deliveries started afterwards.
 2. **Check the project.** Factory needs a verify command and an author model, and the repository
    needs a remote. For t3code the verify command is `vp run check:changed`.
 3. **Let the schedule pick them up.** The scheduled task starts at most one delivery per run, in
-   source order. The task used here:
+   source order. Use a cheap model; the task only starts and reports. The task used here:
 
-   > Call factory_deliver with next: true, this project's id and the label `autopilot`. Then call
-   > factory_status for each `autopilot` item, and update its row in
-   > `/Users/artembatutin/Documents/foredeck/factory-run/ledger.md`. Never resume, retry, cancel,
-   > merge or change settings. If two deliveries are blocked for the same reason, start your reply
-   > with "PAUSE RECOMMENDED: <reason>". Reply in 3 lines or fewer.
+   > First bring the project checkout up to date: run `git fetch origin` and
+   > `git merge --ff-only origin/main` while main is checked out. If it does not fast-forward, start
+   > nothing and say why. Then call factory_deliver with next: true, this project's id and the label
+   > `autopilot`, and reply in one line with what it started, or why it started nothing. Never
+   > resume, retry, cancel, merge or change settings.
 
    The agent only starts and reports. Unblocking is yours, on purpose: a blocked delivery usually
-   means the item or Factory needs fixing, not another attempt.
+   means the item or Factory needs fixing, not another attempt. Factory pauses the loop by itself
+   when deliveries share a block (see [When the loop goes quiet](#when-the-loop-goes-quiet)).
 
-4. **Watch.** Work → the item's Factory section shows the stage, the threads and why it blocked.
-   The ledger keeps one row per item with rounds, blocked reasons and the criteria as reviewed.
+4. **Watch.** Work → the item's Factory section shows the stage, the threads, the rounds and why it
+   blocked.
 5. **Unblock.** Read the blocking review or verify log first.
    - The author can fix it with another round: **Resume**.
    - The item asked for the wrong thing: edit the item, then **Cancel delivery** and
