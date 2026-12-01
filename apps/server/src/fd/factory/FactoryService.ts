@@ -72,6 +72,7 @@ import * as FactoryWorker from "./FactoryWorker.ts";
 import { type FactoryBranchUnavailableError, freshBranchName } from "./git/freshBranch.ts";
 import { hasNoCommit } from "./git/headCommit.ts";
 import { FactoryRemoteMissingError, hasNoRemote } from "./git/remote.ts";
+import { deliveryBaseRef } from "./git/startBase.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
@@ -1129,18 +1130,21 @@ const make = Effect.gen(function* () {
         // exists: the launch itself would accept a base with no commit and fail inside the
         // thread. Core's check lets HEAD through in a repository with no commits yet, so Factory
         // looks for one itself.
-        const workspace = { type: "worktree", baseRef: "HEAD", branch } as const;
         if (yield* hasNoCommit(project.workspaceRoot).pipe(Effect.provideContext(gitContext))) {
           return yield* new ThreadLaunch.ThreadLaunchBaseRefError({
             projectId,
             projectTitle: project.title,
             workspaceRoot: project.workspaceRoot,
-            baseRef: workspace.baseRef,
+            baseRef: "HEAD",
           });
         }
         if (yield* hasNoRemote(project.workspaceRoot).pipe(Effect.provideContext(gitContext))) {
           return yield* new FactoryRemoteMissingError({ workspaceRoot: project.workspaceRoot });
         }
+        const baseRef = yield* deliveryBaseRef(project.workspaceRoot).pipe(
+          Effect.provideContext(gitContext),
+        );
+        const workspace = { type: "worktree", baseRef, branch } as const;
         yield* launches.checkWorktreeBase({ projectId, workspaceStrategy: workspace });
 
         const deliveryId = intended ?? FactoryDeliveryId.make(yield* crypto.uuidV4());
