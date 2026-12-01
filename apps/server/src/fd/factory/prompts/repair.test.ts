@@ -4,6 +4,12 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 import { describe, expect, it } from "vite-plus/test";
 
 import type { FactoryReviewBlockingRule } from "../review/validate.ts";
+import {
+  CHECKS_IN_FOREGROUND,
+  COMMIT_BEFORE_ENDING,
+  renderAuthorPrompt,
+  TEST_FAILS_WITHOUT_CHANGE,
+} from "./author.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./fixReview.ts";
 import { renderFixVerifyPrompt } from "./fixVerify.ts";
 import { type FactoryCurrentItem, withCurrentItem } from "./itemUpdate.ts";
@@ -107,6 +113,27 @@ const expectCurrentItemLeads = (sent: string, prompt: string) => {
   expect(sent.endsWith(`\n\n${prompt}`)).toBe(true);
 };
 
+const authorPrompt = renderAuthorPrompt({
+  item: {
+    ref: itemRef,
+    key: "fd-aaaaaa",
+    title: "Add the export button",
+    url: null,
+    body: "Users can export the current table as CSV.",
+    bodyTruncated: false,
+  },
+  branch,
+  verifyCommand: null,
+});
+
+/** Each rule a repair turn shares with the first author prompt, rendered as the same rule line. */
+const expectAuthorTurnRules = (prompt: string) => {
+  for (const rule of [CHECKS_IN_FOREGROUND, COMMIT_BEFORE_ENDING, TEST_FAILS_WITHOUT_CHANGE]) {
+    expect(authorPrompt).toContain(`\n- ${rule}\n`);
+    expect(prompt).toContain(`\n- ${rule}`);
+  }
+};
+
 describe("renderFixVerifyPrompt", () => {
   const prompt = renderFixVerifyPrompt({ receipt: receipt(), tail, branch, round: 1 });
 
@@ -124,6 +151,10 @@ describe("renderFixVerifyPrompt", () => {
       expect(prompt).toContain(expected);
     }
     expect(prompt).not.toContain(REASSESS);
+  });
+
+  it("states the author's foreground, commit-before-ending and failing-test rules", () => {
+    expectAuthorTurnRules(prompt);
   });
 
   it("says a cut log is longer and where to read all of it", () => {
@@ -223,6 +254,10 @@ describe("renderFixReviewPrompt", () => {
     expect(prompt).toContain("goes through the findings by id");
     expect(prompt).toContain("The reviewer checks your reply against the code.");
     expect(prompt).not.toContain(REASSESS);
+  });
+
+  it("states the author's foreground, commit-before-ending and failing-test rules", () => {
+    expectAuthorTurnRules(prompt);
   });
 
   it("leads with the item's current description when it changed after the author started", () => {
