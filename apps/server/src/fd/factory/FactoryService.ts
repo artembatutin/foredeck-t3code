@@ -18,6 +18,7 @@ import {
   FactoryPlanField,
   FactoryReplanNote,
   type FactoryReviewedExecution,
+  type FactoryStageName,
   FactoryTaskId,
 } from "@t3tools/contracts/fd/factory";
 import { isOwnerDecidedRequest } from "@t3tools/shared/fd/approvals";
@@ -82,6 +83,7 @@ import {
   acceptedReview,
   type FactoryAcceptedPlan,
   type FactoryAcceptedReview,
+  type FactoryBlock,
   type FactoryDeliveryKind,
   type FactoryEvent,
   type FactoryLaunchEffect,
@@ -427,14 +429,21 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
 };
 
 /**
- * What `startNext` did: started a delivery of the first Ready item, found none it could start, or
- * started none because `active` of the project's deliveries are in progress, its `limit` at once.
- * `incomplete` says a source could not be listed whole, so an item it did not show may be Ready.
+ * What `startNext` did. `incomplete` says a source could not be listed whole, so an item it did
+ * not show may be Ready. `at_limit` has `active` deliveries in progress, its `limit` at once.
+ * `paused` names, oldest first, two or more of the project's deliveries blocked for one reason at
+ * one stage; nothing starts until the owner resumes or cancels one.
  */
 export type FactoryStartNextResult =
   | { readonly type: "started"; readonly delivery: FactoryDeliveryWithRuns }
   | { readonly type: "nothing_ready"; readonly incomplete: boolean }
-  | { readonly type: "at_limit"; readonly active: number; readonly limit: number };
+  | { readonly type: "at_limit"; readonly active: number; readonly limit: number }
+  | {
+      readonly type: "paused";
+      readonly reason: FactoryBlock["reason"];
+      readonly stage: FactoryStageName | null;
+      readonly items: ReadonlyArray<string>;
+    };
 
 /**
  * Factory's deliveries for transports, MCP tools and scheduled tasks. Each returned delivery
@@ -499,9 +508,9 @@ export class FactoryService extends Context.Service<
     >;
     /**
      * Starts the first Work-Ready item without an active delivery, optionally by `label`, through
-     * `start`; one a concurrent start took is skipped. Nothing Ready, or the project's Deliveries
-     * at once in progress, is a result. An unreadable or stale page ends the walk as incomplete,
-     * since an item it hid could be the first Ready one. Refused as `start` refuses.
+     * `start`; one a concurrent start took is skipped. Nothing Ready, the limit reached, or two
+     * deliveries blocked alike (each new item would block too) is a result. An unreadable or stale
+     * page ends the walk as incomplete. Refused as `start` refuses.
      */
     readonly startNext: (input: {
       readonly projectId: ProjectId;
@@ -1215,6 +1224,25 @@ const make = Effect.gen(function* () {
     return false;
   });
 
+  /** The first block reason and stage two or more of the project's deliveries share, if any. */
+  const sharedBlock = Effect.fn("FactoryService.sharedBlock")(function* (projectId: ProjectId) {
+    const groups = new Map<string, Extract<FactoryStartNextResult, { type: "paused" }>>();
+    const listed = yield* deliveries.list({ projectId, activeOnly: true });
+    for (const { itemRef, state } of listed.toReversed()) {
+      if (state.status !== "blocked" || state.block === null) continue;
+      const key = `${state.block.reason} ${state.stage ?? ""}`;
+      const group = groups.get(key);
+      const item = workItemRefString(itemRef);
+      groups.set(
+        key,
+        group === undefined
+          ? { type: "paused", reason: state.block.reason, stage: state.stage, items: [item] }
+          : { ...group, items: [...group.items, item] },
+      );
+    }
+    return [...groups.values()].find(({ items }) => items.length >= 2);
+  });
+
   const startNext: FactoryService["Service"]["startNext"] = Effect.fn("FactoryService.startNext")(
     function* ({ projectId, label, runtimeModeCeiling }) {
       const project = Option.getOrUndefined(yield* projects.get(projectId));
@@ -1225,6 +1253,9 @@ const make = Effect.gen(function* () {
       // Ready.
       const { limits } = yield* settings.requireDeliverySettings(projectId);
       yield* threads.requireRoleModel(project, "author");
+      // Checked before the limit: the shared block is what the owner has to act on.
+      const paused = yield* sharedBlock(projectId);
+      if (paused !== undefined) return paused;
       const inProgress = yield* deliveries.listActive();
       // A child runs inside its parent's delivery, so the parent alone counts against the limit.
       const ownActive = inProgress.filter(
