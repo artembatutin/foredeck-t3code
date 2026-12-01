@@ -508,7 +508,7 @@ Factory checks the pull request on its host instead, within about five minutes.
 - **Cancel delivery** asks first, then interrupts what the delivery's agents are working on and
   ends it. Cancelling a parent also ends its child deliveries. Cancelling a child ends its parent
   and the parent's other children. Approved children keep their recorded approval, and their
-  items can be delivered again. The branch, worktree and commits stay. Verification or a pull request the server has
+  items can be delivered again. The branch, worktree and commits stay. Factory pushes a branch with commits its remote lacks to the remote under the same name, after the same checks as a pull request and without opening one; a push those checks refuse is skipped, and the cancel stands. Verification or a pull request the server has
   already started finishes, but no longer changes the delivery. A pull request stays open on its
   host. Delivering the item again starts a new delivery on a branch of its own, named like the
   first with `-2`, `-3` and so on added.

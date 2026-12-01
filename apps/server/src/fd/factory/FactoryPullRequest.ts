@@ -496,6 +496,15 @@ export class FactoryPullRequest extends Context.Service<
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
     /**
+     * Pushes an ended delivery's branch to its remote under the same name when it holds commits
+     * beyond its baseline that the remote lacks, through the PR stage's gate and push: never forced,
+     * no pull request. None for a child, whose parent's branch it is. Never fails: a push the gate
+     * refuses, or one that fails, is logged with its reason.
+     */
+    readonly pushEnded: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    ) => Effect.Effect<void>;
+    /**
      * After the merge, ends the PR stage's watch (it counts as background work that keeps the
      * worktree), then removes the worktree if clean, unused and not the primary checkout; the branch
      * stays. Call only under the delivery's lock while it awaits close-out, so a cancel keeps it.
@@ -779,6 +788,7 @@ const make = Effect.gen(function* () {
     return {
       ...facts,
       target,
+      outgoing,
       ancestry: outgoing === null ? null : outgoing.filter(({ sha }) => !own.has(sha)),
     };
   });
@@ -1509,6 +1519,8 @@ const make = Effect.gen(function* () {
     "FactoryPullRequest.closeOutWorktree",
   )(function* (delivery) {
     yield* endMergedWatch(delivery);
+    // Before the worktree goes: a commit made since the merge reaches the remote.
+    yield* pushEnded(delivery);
     const { worktreePath } = delivery.state;
     if (worktreePath === null) return;
     const project = Option.getOrUndefined(
@@ -1604,6 +1616,53 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const pushEnded: FactoryPullRequest["Service"]["pushEnded"] = Effect.fn(
+    "FactoryPullRequest.pushEnded",
+  )(
+    function* (delivery) {
+      const { deliveryId, projectId, state } = delivery;
+      const { worktreePath } = state;
+      if (delivery.parentId !== null || worktreePath === null || state.baseline === null) return;
+      const { headSha } = yield* readWorktreeState(worktreePath).pipe(
+        Effect.provideContext(context),
+      );
+      const facts = yield* publicationFacts(delivery, { worktreePath, approvedSha: headSha });
+      if (facts.commits.length === 0 || facts.outgoing?.length === 0) return;
+      yield* requirePublishable(
+        delivery,
+        evaluatePublication({ facts, expectedBranch: state.branch }),
+      );
+      const target = yield* checkedTarget(delivery, facts);
+      const actionId = `factory-end-push:${deliveryId}:${headSha}`;
+      yield* refusedOffTarget(
+        delivery,
+        gitWorkflow.runStackedAction(
+          {
+            actionId,
+            cwd: worktreePath,
+            action: "push",
+            ...(state.threads.author === undefined ? {} : { threadId: state.threads.author }),
+            projectId,
+            expectedHeadSha: headSha,
+          },
+          { actionId, expectedPushTarget: target },
+        ),
+      );
+      yield* Effect.logInfo("factory pushed an ended delivery's branch");
+    },
+    (effect, delivery) =>
+      effect.pipe(
+        Effect.catchCause((cause) => {
+          if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
+          const error = Cause.squash(cause);
+          return isFactoryPublicationRefusedError(error)
+            ? Effect.logWarning(`factory did not push an ended delivery's branch: ${error.message}`)
+            : Effect.logWarning("factory could not push an ended delivery's branch", cause);
+        }),
+        Effect.annotateLogs({ deliveryId: delivery.deliveryId }),
+      ),
+  );
+
   const readOutcome: FactoryPullRequest["Service"]["readOutcome"] = Effect.fn(
     "FactoryPullRequest.readOutcome",
   )(function* (delivery, threadId) {
@@ -1655,6 +1714,7 @@ const make = Effect.gen(function* () {
     release,
     closeOutItems,
     holdCancelledItem,
+    pushEnded,
     closeOutWorktree,
   });
 });

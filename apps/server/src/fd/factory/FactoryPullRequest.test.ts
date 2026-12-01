@@ -360,6 +360,7 @@ const passingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "The export button downloads the visible rows as CSV.",
       status: "verified",
       evidence: "The export test covers CSV output.",
       paths: ["src/export.test.ts"],
@@ -541,6 +542,8 @@ describe("the PR stage", () => {
             `   - Verified commit: \`${reviewed}\``,
             `   - Verify command: \`${process.execPath} -e ${verifyScript}\`, exit code 0`,
             "   - Review: pass in round 1, with 0 high, 0 medium and 1 low severity findings",
+            "   - Acceptance criteria, as reviewed:",
+            "     1. The export button downloads the visible rows as CSV.",
           ].join("\n"),
         );
         assert.notMatch(input?.prBody ?? "", FORBIDDEN);
