@@ -399,6 +399,7 @@ const passingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "Users can export the current table as CSV.",
       status: "verified",
       evidence: "The export test covers CSV output.",
       paths: ["src/export.test.ts"],
@@ -746,7 +747,13 @@ const harnessReview = {
   verdict: "pass",
   findings: [],
   acceptance: [
-    { criterion: 1, status: "verified", evidence: "The button exports.", paths: ["export.ts"] },
+    {
+      criterion: 1,
+      requirement: "The button exports the table.",
+      status: "verified",
+      evidence: "The button exports.",
+      paths: ["export.ts"],
+    },
   ],
   missing_evidence: [],
 };

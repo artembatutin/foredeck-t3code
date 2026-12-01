@@ -451,6 +451,7 @@ const blockingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "Users can export the current table as CSV.",
       status: "verified",
       evidence: "The export test covers CSV output.",
       paths: ["src/export.test.ts"],
