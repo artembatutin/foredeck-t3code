@@ -261,6 +261,7 @@ const passingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "Export downloads the visible rows as CSV.",
       status: "verified",
       evidence: "The export test covers CSV output.",
       paths: ["src/export.test.ts"],
