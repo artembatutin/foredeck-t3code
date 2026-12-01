@@ -99,6 +99,7 @@ const item = {
   key: "fd-aaaaaa",
   title: "Add the export button",
   url: "https://tracker.example.com/items/fd-aaaaaa",
+  links: [],
 } as unknown as WorkItemDetail;
 const branch = workBranchName(item);
 const author = ThreadId.make("thread-author");

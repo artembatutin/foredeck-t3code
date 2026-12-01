@@ -94,6 +94,7 @@ import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./prompts/fixReview.ts";
 import { renderFixVerifyPrompt } from "./prompts/fixVerify.ts";
+import { withCurrentItem } from "./prompts/itemUpdate.ts";
 import { integrateThreadTitle, renderIntegratePrompt } from "./prompts/integrate.ts";
 import { FactoryPromptOverrideError, MAX_PROMPT_OVERRIDE_BYTES } from "./prompts/overrides.ts";
 import {
@@ -2029,6 +2030,15 @@ const make = Effect.gen(function* () {
     });
   }, Effect.provideContext(intakeContext));
 
+  /**
+   * A turn's prompt, led by the item as it now reads when its description changed after the
+   * thread started, so the thread judges the criteria the item asks for now.
+   */
+  const currentItemText = (delivery: StoredFactoryDelivery, threadId: ThreadId, text: string) =>
+    work
+      .getItem(itemReader(delivery.deliveryId), { ref: delivery.itemRef })
+      .pipe(Effect.map((item) => withCurrentItem(text, item, threadId)));
+
   const carriesFactoryTurn: FactoryThreadEffects["Service"]["carriesFactoryTurn"] = (
     threadId,
     runId,
@@ -2822,13 +2832,21 @@ const make = Effect.gen(function* () {
       },
     ),
     sendRepairTurn: Effect.fn("FactoryThreadEffects.sendRepairTurn")(function* (delivery, effect) {
-      const text = yield* repairText(delivery, effect);
+      const text = yield* currentItemText(
+        delivery,
+        effect.threadId,
+        yield* repairText(delivery, effect),
+      );
       const selection = yield* turnSelection(delivery, "author", effect.threadId, effect.round);
       return yield* sendTurn(delivery, effect, effect.kind, text, selection);
     }),
     sendReviewFollowUpTurn: Effect.fn("FactoryThreadEffects.sendReviewFollowUpTurn")(
       function* (delivery, effect) {
-        const text = yield* followUpText(delivery);
+        const text = yield* currentItemText(
+          delivery,
+          effect.threadId,
+          yield* followUpText(delivery),
+        );
         const selection = yield* turnSelection(delivery, "reviewer", effect.threadId, effect.round);
         return yield* sendTurn(delivery, effect, "review-follow-up", text, selection);
       },

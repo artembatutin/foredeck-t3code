@@ -1,9 +1,12 @@
+import { ThreadId } from "@t3tools/contracts";
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
+import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { FactoryReviewBlockingRule } from "../review/validate.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./fixReview.ts";
 import { renderFixVerifyPrompt } from "./fixVerify.ts";
+import { type FactoryCurrentItem, withCurrentItem } from "./itemUpdate.ts";
 import { fence, type FactoryReviewFinding } from "./repair.ts";
 import { renderReviewFollowUpPrompt } from "./reviewFollowUp.ts";
 
@@ -45,6 +48,64 @@ const naming: FactoryReviewFinding = {
 };
 
 const REASSESS = "Reassess the root cause";
+
+const itemRef = {
+  sourceId: WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20"),
+  itemId: WorkItemId.make("fd-aaaaaa"),
+};
+const authorThread = ThreadId.make("thread-author");
+const reviewerThread = ThreadId.make("thread-reviewer");
+const EDITED = "Users can export the current table as CSV. No eval is required.";
+
+/**
+ * The item as a turn reads it now, edited to `EDITED` after both threads started, and the scope
+ * each thread's link recorded when it started.
+ */
+const currentItem = (
+  started: Readonly<Record<ThreadId, string>>,
+  scopeFingerprint = "scope-edited",
+): FactoryCurrentItem => ({
+  ref: itemRef,
+  key: "fd-aaaaaa",
+  title: "Add the export button",
+  url: null,
+  locator: "tasks/fd-aaaaaa.md",
+  body: EDITED,
+  bodyTruncated: false,
+  scopeFingerprint,
+  links: Object.entries(started).map(([threadId, fingerprint]) => ({
+    ref: itemRef,
+    threadId: ThreadId.make(threadId),
+    source: "started" as const,
+    origin: "factory" as const,
+    linkedAt: "2026-10-24T09:00:00.000Z",
+    snapshot: {
+      key: "fd-aaaaaa",
+      title: "Add the export button",
+      status: "in_progress" as const,
+      url: null,
+      revision: "revision-1",
+      autoStarted: false,
+      scopeFingerprint: fingerprint,
+    },
+    run: null,
+  })),
+});
+
+/** What a thread is told once its item changed under it, ahead of the turn's own prompt. */
+const expectCurrentItemLeads = (sent: string, prompt: string) => {
+  expect(sent).toContain(
+    [
+      "Work item fd-aaaaaa changed after this thread started: Add the export button",
+      "File: tasks/fd-aaaaaa.md",
+    ].join("\n"),
+  );
+  expect(sent).toContain(`Description:\n${EDITED}`);
+  expect(sent).toContain(
+    "It replaces the one you were given earlier: judge every criterion as the item now reads",
+  );
+  expect(sent.endsWith(`\n\n${prompt}`)).toBe(true);
+};
 
 describe("renderFixVerifyPrompt", () => {
   const prompt = renderFixVerifyPrompt({ receipt: receipt(), tail, branch, round: 1 });
@@ -140,6 +201,21 @@ describe("renderFixReviewPrompt", () => {
     expect(prompt).toContain("goes through the findings by id");
     expect(prompt).toContain("The reviewer checks your reply against the code.");
     expect(prompt).not.toContain(REASSESS);
+  });
+
+  it("leads with the item's current description when it changed after the author started", () => {
+    const sent = withCurrentItem(
+      prompt,
+      currentItem({ [authorThread]: "scope-first", [reviewerThread]: "scope-edited" }),
+      authorThread,
+    );
+    expectCurrentItemLeads(sent, prompt);
+  });
+
+  it("is unchanged when the item still says what it did when the author started", () => {
+    // A note or status move leaves the scope as it was; only the reviewer's link is older.
+    const item = currentItem({ [authorThread]: "scope-edited", [reviewerThread]: "scope-first" });
+    expect(withCurrentItem(prompt, item, authorThread)).toBe(prompt);
   });
 
   it("leaves out empty sections and asks a later round to reassess", () => {
@@ -331,6 +407,26 @@ describe("renderReviewFollowUpPrompt", () => {
     expect(prompt).toContain("Review independently and read-only");
     expect(prompt).toContain("factory_submit_review");
     expect(prompt).toContain("```json");
+  });
+
+  it("leads with the item's current description when it changed after the reviewer started", () => {
+    const sent = withCurrentItem(
+      prompt,
+      currentItem({ [authorThread]: "scope-first", [reviewerThread]: "scope-first" }),
+      reviewerThread,
+    );
+    expectCurrentItemLeads(sent, prompt);
+    expect(sent).toContain("Factory review round 2.");
+  });
+
+  it("is unchanged when the item still says what it did when the reviewer started", () => {
+    for (const item of [
+      currentItem({ [authorThread]: "scope-first", [reviewerThread]: "scope-edited" }),
+      // A thread not linked to the item has no start to compare with.
+      currentItem({ [authorThread]: "scope-first" }),
+    ]) {
+      expect(withCurrentItem(prompt, item, reviewerThread)).toBe(prompt);
+    }
   });
 
   it("says when the author sent no reply", () => {
