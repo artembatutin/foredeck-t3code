@@ -63,7 +63,9 @@ describe("Factory rules-only prompt overrides", () => {
     replacesRulesOnly((rulesOverride) => renderPlanPrompt({ item, branch, rulesOverride }));
   });
   it("author replaces rules and preserves item, branch and final summary instructions", () => {
-    replacesRulesOnly((rulesOverride) => renderAuthorPrompt({ item, branch, rulesOverride }));
+    replacesRulesOnly((rulesOverride) =>
+      renderAuthorPrompt({ item, branch, verifyCommand: null, rulesOverride }),
+    );
   });
   it("review replaces rules and preserves item, commit, receipt, fields and submit instructions", () => {
     replacesRulesOnly((rulesOverride) =>
@@ -166,7 +168,7 @@ describe("Factory first prompts treat comment text as data", () => {
   ];
   const firstPrompts = (subject: typeof item, rulesOverride?: string) => [
     renderPlanPrompt({ item: subject, branch, rulesOverride }),
-    renderAuthorPrompt({ item: subject, branch, rulesOverride }),
+    renderAuthorPrompt({ item: subject, branch, verifyCommand: null, rulesOverride }),
     renderReviewPrompt({ item: subject, branch, baseline, receipt }, rulesOverride),
     renderIntegratePrompt({
       item: subject,

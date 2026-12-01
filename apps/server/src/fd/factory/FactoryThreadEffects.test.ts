@@ -473,7 +473,11 @@ describe("what a thread is called", () => {
 
   it("takes the item's short title, while its prompt keeps every criterion", () => {
     assert.strictEqual(authorThreadTitle(described), "fd-aaaaaa: Add the export button");
-    const text = renderAuthorPrompt({ item: described, branch: "feature/fd-aaaaaa" });
+    const text = renderAuthorPrompt({
+      item: described,
+      branch: "feature/fd-aaaaaa",
+      verifyCommand: null,
+    });
     assert.include(text, "1. The export writes a header row.");
     assert.include(text, "2. A comma stays inside its field.");
   });
@@ -485,7 +489,11 @@ describe("what a thread is called", () => {
     assert.isTrue(authorThreadTitle(legacy).startsWith("fd-aaaaaa: Format Format"));
     // The label is cut on its own: the item and what its prompt says of it are as they were.
     assert.strictEqual(legacy.title, stored);
-    const text = renderAuthorPrompt({ item: legacy, branch: "feature/fd-aaaaaa" });
+    const text = renderAuthorPrompt({
+      item: legacy,
+      branch: "feature/fd-aaaaaa",
+      verifyCommand: null,
+    });
     assert.include(text, stored);
     assert.include(text, "2. A comma stays inside its field.");
   });
@@ -579,7 +587,7 @@ describe("FactoryThreadEffects launches", () => {
             [
               {
                 messageId: MessageId.make(`factory-launch-message:${deliveryId}:1`),
-                text: renderAuthorPrompt({ item, branch }),
+                text: renderAuthorPrompt({ item, branch, verifyCommand: null }),
                 attachments: [],
               },
             ],

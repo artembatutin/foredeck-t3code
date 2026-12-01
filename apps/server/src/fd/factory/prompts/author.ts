@@ -21,12 +21,19 @@ const truncate = (text: string, max: number) =>
 export const authorThreadTitle = (item: Pick<FactoryAuthorItem, "key" | "title">): string =>
   truncate(`${item.key}: ${item.title}`, TITLE_MAX_CHARS).text;
 
+const FOCUSED_CHECKS =
+  "Run focused checks while you work. The server runs the project's full verification after you finish.";
+
+/** The author runs what the server will, so a first verify run does not spend a fix round. */
+const verifyRule = (verifyCommand: string) =>
+  `Run focused checks while you work. Once your work is ready, run the project's verify command \`${verifyCommand}\` in the foreground, fix what it reports, and commit only after it passes; the server runs it again after you finish. If you cannot run it, say so and why in your summary.`;
+
 const RULES = [
   "Implement only this task; do not widen its scope.",
   "Add durable regression tests for the behavior and its meaningful failure cases.",
   "Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.",
   "Never weaken, skip or delete checks or tests, and never adjust expected results to hide a bug.",
-  "Run focused checks while you work. The server runs the project's full verification after you finish.",
+  FOCUSED_CHECKS,
   "Run checks in the foreground and wait for their results. When a check ends up in the background, wait for it to finish and read its result before you go on; never end your turn planning to pick a result up later.",
   "Review your own diff before you commit.",
   "Commit your work before you end your turn; work left uncommitted is not delivered.",
@@ -76,9 +83,11 @@ export const itemSections = (item: FactoryAuthorItem, heading: string): Array<st
 export const renderAuthorPrompt = (input: {
   readonly item: FactoryAuthorItem;
   readonly branch: string;
+  /** The delivery's verify command as one line; null when the project has none. */
+  readonly verifyCommand: string | null;
   readonly rulesOverride?: string | undefined;
 }): string => {
-  const { item } = input;
+  const { item, verifyCommand } = input;
   const sections = itemSections(
     item,
     `Factory author task for Work item ${item.key}: ${item.title}`,
@@ -88,7 +97,9 @@ export const renderAuthorPrompt = (input: {
     "Optional: if you have the `factory_ask` tool, you may ask this delivery's planner or reviewers what a task, criterion or finding means. Do not ask what you can read yourself.",
   );
   const rules = [
-    ...RULES,
+    ...RULES.map((rule) =>
+      rule === FOCUSED_CHECKS && verifyCommand !== null ? verifyRule(verifyCommand) : rule,
+    ),
     // The worktree's copy of a Markdown task file is not the canonical one.
     ...(item.locator === undefined ? [] : [`Do not edit \`${item.locator}\` in this worktree.`]),
   ];

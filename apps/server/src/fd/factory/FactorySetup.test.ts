@@ -31,6 +31,7 @@ import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import { advance } from "./pipeline/engine.ts";
 import { queuedDeliveryState } from "./pipeline/state.ts";
 import { renderAuthorPrompt } from "./prompts/author.ts";
+import { commandLine } from "./prompts/review.ts";
 import {
   authorCommits,
   drainFactory,
@@ -215,7 +216,11 @@ describe("Factory setup before a single item's author", () => {
         const item = yield* Effect.flatMap(WorkService.WorkService, (work) =>
           work.getItem(reader, { ref: world.itemRef }),
         ).pipe(Effect.orDie);
-        const opening = renderAuthorPrompt({ item, branch: state.branch });
+        const opening = renderAuthorPrompt({
+          item,
+          branch: state.branch,
+          verifyCommand: commandLine({ command: passingVerify }),
+        });
         const thread = yield* threadProjection(threadId).pipe(Effect.orDie);
         assert.deepStrictEqual(
           thread.messages.map(({ id, text }) => ({ id, text })),

@@ -104,6 +104,7 @@ import {
   renderReplanPrompt,
 } from "./prompts/plan.ts";
 import {
+  commandLine,
   renderReviewPrompt,
   renderReviewRetryPrompt,
   reviewThreadTitle,
@@ -1736,6 +1737,11 @@ const make = Effect.gen(function* () {
               pullRequestEvidence: evidence,
             }),
           };
+    // What the verify stage will run: a reviewed delivery's command, else the project's.
+    const { verifyCommand } =
+      role === "author"
+        ? (state.reviewedExecution ?? (yield* factorySettings.get(projectId)))
+        : { verifyCommand: null };
     // Planners and reviewers work in plan mode: they read and judge, and never change the
     // worktree.
     const opening =
@@ -1749,7 +1755,13 @@ const make = Effect.gen(function* () {
             }
           : {
               title: authorThreadTitle(item),
-              text: renderAuthorPrompt({ item, branch: state.branch, rulesOverride }),
+              text: renderAuthorPrompt({
+                item,
+                branch: state.branch,
+                verifyCommand:
+                  verifyCommand === null ? null : commandLine({ command: verifyCommand }),
+                rulesOverride,
+              }),
               interactionMode: "default" as const,
             };
     // Derived from the effect, so a retried launch replays its receipt instead of starting a
