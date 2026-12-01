@@ -128,7 +128,11 @@ const fakes = (world: World) =>
       getItem: () => Effect.succeed(item),
     }),
     Layer.mock(ProjectStore.ProjectStoreV2)({
-      get: (id) => Effect.succeedSome({ projectId: id } as unknown as ProjectStore.ProjectRow),
+      get: (id) =>
+        Effect.succeedSome({
+          projectId: id,
+          workspaceRoot: "/projects/alpha",
+        } as unknown as ProjectStore.ProjectRow),
     }),
     Layer.mock(ThreadLaunch.ThreadLaunchService)({
       checkWorktreeBase: ({ workspaceStrategy }) =>
@@ -177,12 +181,12 @@ const fakes = (world: World) =>
     Layer.mock(FactoryPlanning.FactoryPlanning)({}),
     Layer.mock(FactoryRecord.FactoryRecord)({}),
     Layer.mock(FactoryPullRequest.FactoryPullRequest)({}),
-    // No ref holds the item's branch name, so a start keeps it.
+    // The project has an `origin`, and no ref holds the item's branch name, so a start keeps it.
     Layer.mock(GitVcsDriver.GitVcsDriver)({
-      execute: () =>
+      execute: ({ args }) =>
         Effect.succeed({
           exitCode: ChildProcessSpawner.ExitCode(0),
-          stdout: "",
+          stdout: args[0] === "remote" ? "origin\n" : "",
           stderr: "",
           stdoutTruncated: false,
           stderrTruncated: false,
@@ -724,7 +728,13 @@ const passingReview = {
   verdict: "pass",
   findings: [],
   acceptance: [
-    { criterion: 1, status: "verified", evidence: "The button exports.", paths: ["export.ts"] },
+    {
+      criterion: 1,
+      requirement: "Users can export the visible rows.",
+      status: "verified",
+      evidence: "The button exports.",
+      paths: ["export.ts"],
+    },
   ],
   missing_evidence: [],
 };
