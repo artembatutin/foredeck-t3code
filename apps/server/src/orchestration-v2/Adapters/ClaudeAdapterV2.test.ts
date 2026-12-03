@@ -8215,6 +8215,103 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
   );
 
+  it.effect("asks to sign in to an MCP server once across threads", () =>
+    Effect.gen(function* () {
+      let allocations = 0;
+      const server = "plugin:postman:postman";
+      const harness = yield* makeWakeHarnessWithOptions({
+        freshQueueOnReopen: true,
+        allocateSessionId: Effect.sync(() => `native-session-sign-in-${++allocations}`),
+        mcp: {
+          mcpServerStatus: Effect.succeed([{ name: server, status: "needs-auth" }]),
+          readMcpResource: () => Effect.die("unexpected MCP resource read"),
+          callMcpTool: () => Effect.die("unexpected MCP tool call"),
+        },
+      });
+      const runTurn = Effect.fnUntraced(function* (
+        runtime: typeof harness.runtime,
+        threadId: ThreadId,
+        providerThread: OrchestrationV2ProviderThread,
+        sessionId: string,
+      ) {
+        yield* runtime.startTurn(
+          makeClaudeTestTurnInput({
+            threadId,
+            providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make(`mcp-sign-in-across-${sessionId}`),
+            text: "Plan the sprint",
+            attachments: [],
+          }),
+        );
+        yield* harness.offerAndWait(
+          claudeSdkFrame({
+            type: "system",
+            subtype: "init",
+            uuid: `mcp-sign-in-across-init-${sessionId}`,
+            session_id: sessionId,
+            mcp_servers: [{ name: server, status: "pending" }],
+          }),
+        );
+        yield* harness.offerAndWait(
+          makeResultFrame({ uuid: `mcp-sign-in-across-result-${sessionId}`, result: "Planned" }),
+        );
+        yield* Queue.take(harness.terminalReceipts);
+      });
+
+      yield* runTurn(
+        harness.runtime,
+        harness.threadId,
+        harness.providerThread,
+        "native-session-sign-in-1",
+      );
+
+      const secondThreadId = ThreadId.make("thread-claude-wake-second");
+      const second = yield* harness.adapter.openSession({
+        threadId: secondThreadId,
+        providerSessionId: ProviderSessionId.make("provider-session-claude-wake-second"),
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        runtimePolicy: CLAUDE_TEST_RUNTIME_POLICY,
+      });
+      const secondProviderThread = yield* second.ensureThread({
+        threadId: secondThreadId,
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        runtimePolicy: CLAUDE_TEST_RUNTIME_POLICY,
+      });
+      yield* second.events.pipe(
+        Stream.runForEach((event) =>
+          Effect.gen(function* () {
+            harness.events.push(event);
+            if (event.type === "turn.terminal") {
+              yield* Queue.offer(harness.terminalReceipts, event);
+            }
+          }),
+        ),
+        Effect.forkScoped,
+      );
+      yield* runTurn(second, secondThreadId, secondProviderThread, "native-session-sign-in-2");
+
+      const signIns = harness.events.flatMap((event) =>
+        event.type === "turn_item.updated" &&
+        event.turnItem.type === "system_notice" &&
+        event.turnItem.mcpSignIn !== undefined
+          ? [event.turnItem.threadId]
+          : [],
+      );
+      assert.deepEqual(signIns, [harness.threadId]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
   // regression: #38284 an MCP app's update-model-context note must reach Claude's next turn
   it.effect("sends MCP app model context with the next Claude turn", () =>
     Effect.gen(function* () {
