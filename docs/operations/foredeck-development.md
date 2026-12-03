@@ -420,6 +420,7 @@ adds migrations. Add focused behavior tests, including the ordinary unconfigured
 permissions, and reconnect/replay when affected. Drain asynchronous workers in tests.
 UI automation and repository-wide checks require explicit authorization. Focused
 local verification is the default for this fork.
+After translating Foredeck strings, run `vp run i18n:fork`; it lists fork-only keys still holding their English seed.
 
 ## Dependencies beyond package installation
 
