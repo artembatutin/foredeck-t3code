@@ -860,8 +860,8 @@ edited on the host, and a host the pull request service cannot read blocks here 
 
 ## Follow-through reads the link core's sync stores
 
-Factory never merges, and it never asks the host about its pull request. It learns of a merge or
-close from the snapshot core's
+Factory merges only when the delivery's pipeline has Merge automatically on, and it never asks the
+host about its pull request. It learns of a merge or close from the snapshot core's
 [pull request sync](../../apps/server/src/orchestration-v2/PullRequestSyncReactor.ts) commits as
 `thread.pull-request-link-updated`, on the thread the PR stage linked the pull request to: the
 author's, or a parent's last child's author's. Merge notifications are not enough, since they

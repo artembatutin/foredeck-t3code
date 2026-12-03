@@ -195,7 +195,7 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
       return new FactoryError({
         reason: "refused",
         message:
-          "This project's repository has no Git remote, so Factory could not open a pull request for the delivery. Add a remote and push the main branch, then deliver again.",
+          "Nothing started: this project's repository has no Git remote, and Factory needs one to open the delivery's pull request. Add one with `git remote add origin <url>`, push the main branch, then deliver again.",
       });
     case "ThreadLaunchBranchConflictError":
       return new FactoryError({

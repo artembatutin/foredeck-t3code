@@ -517,7 +517,10 @@ describe("the next action", () => {
       title: "Ready for your review",
       readyForReview: true,
     });
-    expect(shown?.nextAction.detail).toContain("Factory never merges");
+    expect(shown?.nextAction.detail).not.toContain("never merges");
+    expect(shown?.nextAction.detail).toMatch(/merge/i);
+    expect(shown?.nextAction.detail).toContain("from its thread");
+    expect(shown?.nextAction.detail).toContain("on its host");
     expect(`${shown?.nextAction.title} ${shown?.nextAction.detail}`).not.toMatch(/complete|done/i);
   });
 
