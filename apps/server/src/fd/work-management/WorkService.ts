@@ -47,6 +47,7 @@ import {
   type WorkThreadLink,
   type WorkThreadLinkOrigin,
   type WorkThreadLinkResult,
+  type WorkThreadMode,
   workRunOutcome,
   workSourceClosesOnMerge,
 } from "@t3tools/contracts/fd/work-management";
@@ -99,6 +100,7 @@ import { directoriesOverlap } from "./sources/sourceRoot.ts";
 import {
   type WorkSourceAdapter,
   WorkSourceAdapterRegistry,
+  type WorkSourceItemDetail,
   type WorkSourceRuntime,
 } from "./sources/WorkSourceAdapter.ts";
 
@@ -138,6 +140,16 @@ const RESULT_ACTOR: WorkActor = {
  */
 const CLOSE_ACTOR: WorkActor = {
   id: "work:close-on-merge",
+  grants: [AuthWorkReadScope, AuthWorkWriteScope],
+  label: "Work",
+};
+
+/**
+ * A thread another module launched (a Factory delivery) moves its Markdown item to in progress
+ * under this actor. The Markdown adapter does not attribute status writes.
+ */
+const AUTO_START_ACTOR: WorkActor = {
+  id: "work:auto-start",
   grants: [AuthWorkReadScope, AuthWorkWriteScope],
   label: "Work",
 };
@@ -398,6 +410,20 @@ export class WorkService extends Context.Service<
      */
     readonly reserveLaunch: (threadId: ThreadId) => Effect.Effect<void, never, Scope.Scope>;
     readonly isLaunching: (threadId: ThreadId) => Effect.Effect<boolean>;
+    /**
+     * Moves a `todo` item of a Markdown source set to start on launch to in progress, conditional
+     * on the item the thread was started from, and marks the thread's link auto-started. A refused
+     * or failed write is logged and skipped. Returns whether the item moved; the caller tells the
+     * source it changed.
+     */
+    readonly autoStartItem: (input: {
+      readonly actor: WorkActor;
+      readonly source: ResolvedSource;
+      readonly ref: WorkItemRef;
+      readonly threadId: ThreadId;
+      readonly item: WorkSourceItemDetail;
+      readonly mode?: WorkThreadMode | undefined;
+    }) => Effect.Effect<boolean>;
     /**
      * Runs another module's thread launch for an item, writing the item's link (canonical ref,
      * that module's origin) first so the thread's runs always find it. A launch ending without a
@@ -1783,6 +1809,42 @@ const make = Effect.gen(function* () {
       Effect.catchCause((cause) => Effect.logWarning("work launch reservation left", cause)),
     );
 
+  const autoStartItem: WorkService["Service"]["autoStartItem"] = Effect.fn(
+    "WorkService.autoStartItem",
+  )(function* ({ actor, source, ref, threadId, item, mode }) {
+    const { stored, adapter, runtime } = source;
+    // Only Markdown moves on its own; remote trackers keep their workflow. The move is
+    // conditional on the item the thread was started from, so an item someone finished,
+    // cancelled or changed during the launch is left alone.
+    if (stored.config.kind !== "markdown" || !stored.config.autoStart || item.status !== "todo") {
+      return false;
+    }
+    return yield* adapter
+      .setStatus(runtime, { ref, status: "in_progress", expectedRevision: item.revision }, actor)
+      .pipe(
+        Effect.flatMap((updated) =>
+          links.updateSnapshot(ref.sourceId, ref.itemId, threadId, {
+            key: updated.key,
+            title: updated.title,
+            status: updated.status,
+            url: updated.url,
+            revision: updated.revision,
+            ...(mode === undefined ? {} : { mode }),
+            autoStarted: true,
+            // The write was conditional on the item the thread started from, and moved only
+            // its status, so what the thread saw stays what it is compared with.
+            ...workItemLinkScope(item),
+          }),
+        ),
+        Effect.as(true),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("work item auto-start status change skipped", cause).pipe(
+            Effect.as(false),
+          ),
+        ),
+      );
+  });
+
   const linkLaunch: WorkService["Service"]["linkLaunch"] = Effect.fn("WorkService.linkLaunch")(
     function* (input, launch) {
       const ref = yield* canonicalRef(input.ref);
@@ -1822,7 +1884,27 @@ const make = Effect.gen(function* () {
           Effect.scoped,
         ),
       );
-      if (inserted) yield* notifyChanged;
+      if (inserted) {
+        // A first launch starts the item like a Work thread start; nothing here fails a launch
+        // whose thread already exists.
+        const moved = yield* resolveSource(ref.sourceId).pipe(
+          Effect.flatMap((source) =>
+            autoStartItem({
+              actor: AUTO_START_ACTOR,
+              source,
+              ref,
+              threadId: input.threadId,
+              item: detail,
+            }),
+          ),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("work item auto-start status change skipped", cause).pipe(
+              Effect.as(false),
+            ),
+          ),
+        );
+        yield* moved ? sourceChanged(ref.sourceId) : notifyChanged;
+      }
       return launched;
     },
   );
@@ -1981,6 +2063,7 @@ const make = Effect.gen(function* () {
     canonicalRef,
     reserveLaunch,
     isLaunching,
+    autoStartItem,
     linkLaunch,
   });
 });
