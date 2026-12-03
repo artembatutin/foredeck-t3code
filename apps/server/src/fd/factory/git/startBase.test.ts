@@ -5,9 +5,11 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 
 import * as ServerConfig from "../../../config.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
+import { STATUS_UPSTREAM_REFRESH_ENV } from "../../../vcs/GitVcsDriverCore.ts";
 import * as VcsProcess from "../../../vcs/VcsProcess.ts";
 import { deliveryBaseRef } from "./startBase.ts";
 
@@ -122,6 +124,32 @@ describe("deliveryBaseRef", () => {
       yield* git(checkout, ["fetch", "--quiet", "origin"]);
       yield* git(checkout, ["remote", "set-url", "origin", "/nonexistent/remote.git"]);
       assert.strictEqual(yield* deliveryBaseRef(checkout), "HEAD");
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("fetches without prompting for credentials", () =>
+    Effect.gen(function* () {
+      const { checkout, merge } = yield* repositories;
+      yield* merge;
+      const calls = yield* Ref.make<ReadonlyArray<GitVcsDriver.ExecuteGitInput>>([]);
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      const recording = GitVcsDriver.GitVcsDriver.of({
+        ...driver,
+        execute: (input) =>
+          Effect.andThen(
+            Ref.update(calls, (all) => [...all, input]),
+            driver.execute(input),
+          ),
+      });
+
+      yield* deliveryBaseRef(checkout).pipe(
+        Effect.provideService(GitVcsDriver.GitVcsDriver, recording),
+      );
+      const fetches = (yield* Ref.get(calls)).filter(
+        (input) => input.operation === "FactoryStartBase.fetch",
+      );
+      assert.strictEqual(fetches.length, 1);
+      assert.deepStrictEqual(fetches[0]?.env, STATUS_UPSTREAM_REFRESH_ENV);
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 });
