@@ -664,6 +664,7 @@ describe("ChatMarkdown workspace file opens", () => {
         scratchThread,
         "/repo-a/packages/state/filesystem.ts",
         undefined,
+        undefined,
       ),
     );
   });
