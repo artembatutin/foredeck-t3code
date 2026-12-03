@@ -641,10 +641,12 @@ export type FactoryInterrupt = Parameters<
 
 /**
  * Core's thread management as Factory's services see it: each interrupt they ask for runs
- * `hooks.beforeInterrupt` first, so a test can refuse it as core would refuse one.
+ * `hooks.beforeInterrupt` first, and each command they dispatch through it
+ * `hooks.beforeThreadDispatch`, so a test can refuse either as core would.
  */
 const factoryThreads = (hooks: {
   beforeInterrupt?: ((input: FactoryInterrupt) => Effect.Effect<void>) | undefined;
+  beforeThreadDispatch?: ((command: FactoryDispatch) => Effect.Effect<void>) | undefined;
 }) =>
   Layer.effect(
     ThreadManagement.ThreadManagementService,
@@ -654,6 +656,10 @@ const factoryThreads = (hooks: {
         interruptThread: (input) =>
           Effect.suspend(() => hooks.beforeInterrupt?.(input) ?? Effect.void).pipe(
             Effect.andThen(threads.interruptThread(input)),
+          ),
+        dispatch: (command) =>
+          Effect.suspend(() => hooks.beforeThreadDispatch?.(command) ?? Effect.void).pipe(
+            Effect.andThen(threads.dispatch(command)),
           ),
       }),
     ),
@@ -1590,12 +1596,14 @@ export interface World {
       | undefined;
   };
   /**
-   * Run before each command Factory's services dispatch to the orchestrator (`before`), before
-   * each thread shell they read from it (`beforeShell`), and before each interrupt they ask a
-   * thread for (`beforeInterrupt`), when set.
+   * Run before each command Factory's services dispatch to the orchestrator (`before`) or
+   * through core's thread management (`beforeThreadDispatch`), before each thread shell they read
+   * from it (`beforeShell`), and before each interrupt they ask a thread for (`beforeInterrupt`),
+   * when set.
    */
   readonly factoryDispatch: {
     before?: ((command: FactoryDispatch) => Effect.Effect<void>) | undefined;
+    beforeThreadDispatch?: ((command: FactoryDispatch) => Effect.Effect<void>) | undefined;
     beforeShell?: ((threadId: ThreadId) => Effect.Effect<void>) | undefined;
     beforeInterrupt?: ((input: FactoryInterrupt) => Effect.Effect<void>) | undefined;
   };

@@ -1,0 +1,172 @@
+import { assert, describe, it } from "@effect/vitest";
+import type { ThreadId } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+
+import * as Factory from "./index.ts";
+import {
+  drainFactory,
+  fakePullRequest,
+  stateOf,
+  verifyCommands,
+  withProject,
+  type World,
+} from "./testkit/deliveryHarness.ts";
+import {
+  itemStatus,
+  linkOf,
+  openParent,
+  openSingle,
+  syncPullRequest,
+  threadShell,
+  unsettleThread,
+} from "./testkit/followThrough.ts";
+
+/**
+ * A delivery's close-out settles the threads its launches made, as the owner's Settle does, on
+ * the server's real stack: never one someone wrote in since, nor any of a cancelled delivery.
+ */
+
+/** The threads Factory's settles named, in order, as they reached core's thread management. */
+const settlesOf = (world: World) => {
+  const settled: Array<ThreadId> = [];
+  world.factoryDispatch.beforeThreadDispatch = (command) =>
+    Effect.sync(() => {
+      if (command.type === "thread.settle") settled.push(command.threadId);
+    });
+  return settled;
+};
+
+const isSettled = (threadId: ThreadId) =>
+  Effect.map(threadShell(threadId), (shell) => shell.settledAt !== null);
+
+const merge = (author: ThreadId) =>
+  Effect.gen(function* () {
+    yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+  });
+
+describe("Factory's close-out settles its delivery's threads", () => {
+  it.live("settles a merged delivery's idle threads once, as an owner can unsettle", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const settled = settlesOf(world);
+        const { deliveryId, threadId: author, reviewer } = yield* openSingle(world);
+        assert.isFalse(yield* isSettled(author));
+        assert.isFalse(yield* isSettled(reviewer));
+
+        yield* merge(author);
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+        assert.isTrue(yield* isSettled(author));
+        assert.isTrue(yield* isSettled(reviewer));
+        assert.sameMembers(settled, [author, reviewer]);
+
+        // The owner's Unsettle undoes it, and a merge synced again settles nothing more.
+        yield* unsettleThread(author);
+        yield* merge(author);
+        assert.isFalse(yield* isSettled(author));
+        assert.sameMembers(settled, [author, reviewer]);
+      }),
+    ),
+  );
+
+  it.live("settles a merged parent's threads and its children's", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { deliveryId, children } = yield* openParent(world);
+        const last = children.at(-1) ?? assert.fail("No children.");
+        yield* merge(last.author);
+        const done = yield* stateOf(deliveryId);
+        assert.strictEqual(done.status, "done");
+        const planner = done.threads.planner ?? assert.fail("No planner thread.");
+        for (const threadId of [planner, ...children.map(({ author }) => author)]) {
+          assert.isTrue(yield* isSettled(threadId), `${threadId} is not settled.`);
+        }
+      }),
+    ),
+  );
+
+  it.live("leaves open a thread the owner wrote in after Factory's last turn", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const settled = settlesOf(world);
+        const { deliveryId, threadId: author, reviewer } = yield* openSingle(world);
+        const own = yield* world.ownerTurn(author, "Why did you name it that?");
+        assert.strictEqual(yield* world.endRun(own, "completed"), "completed");
+
+        yield* merge(author);
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+        assert.isFalse(yield* isSettled(author));
+        assert.isTrue(yield* isSettled(reviewer));
+        assert.deepStrictEqual(settled, [reviewer]);
+      }),
+    ),
+  );
+
+  it.live("settles nothing of a delivery its owner cancels while it closes out", () =>
+    Effect.gen(function* () {
+      const writing = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      return yield* withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const settled = settlesOf(world);
+            const { deliveryId, threadId: author, reviewer } = yield* openSingle(world);
+
+            // The merge's close-out waits in its item write while the owner's cancel is accepted.
+            yield* syncPullRequest(
+              author,
+              yield* linkOf(author, fakePullRequest.number),
+              "merged",
+              { drain: false },
+            );
+            yield* Deferred.await(writing);
+            const cancelled = yield* Effect.flatMap(
+              Factory.FactoryService.FactoryService,
+              (factory) => factory.cancel(deliveryId),
+            ).pipe(Effect.orDie);
+            assert.strictEqual(cancelled.state.status, "cancelled");
+            yield* Deferred.succeed(release, undefined);
+            yield* drainFactory;
+
+            assert.strictEqual((yield* stateOf(deliveryId)).status, "cancelled");
+            assert.isFalse(yield* isSettled(author));
+            assert.isFalse(yield* isSettled(reviewer));
+            assert.deepStrictEqual(settled, []);
+          }),
+        {
+          work: (work) => ({
+            ...work,
+            setStatus: (actor, input) =>
+              Deferred.succeed(writing, undefined).pipe(
+                Effect.andThen(Deferred.await(release)),
+                Effect.andThen(work.setStatus(actor, input)),
+              ),
+          }),
+        },
+      );
+    }),
+  );
+
+  it.live("closes out whatever its settles do", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { deliveryId, threadId: author, reviewer, worktreePath } = yield* openSingle(world);
+        // Core refuses the author thread's settle; the reviewer's is settled still.
+        world.factoryDispatch.beforeThreadDispatch = (command) =>
+          command.type === "thread.settle" && command.threadId === author
+            ? Effect.die("core refused the settle")
+            : Effect.void;
+
+        yield* merge(author);
+        const done = yield* stateOf(deliveryId);
+        assert.strictEqual(done.status, "done");
+        assert.isNull(done.awaiting);
+        assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+        assert.deepStrictEqual(world.worktreeRemovals, [{ cwd: world.root, path: worktreePath }]);
+        assert.isFalse(yield* isSettled(author));
+        assert.isTrue(yield* isSettled(reviewer));
+      }),
+    ),
+  );
+});

@@ -90,6 +90,7 @@ const scriptedThreads = (world: World) =>
       carriesFactoryTurn: () => Effect.die("factory turn read not scripted"),
       liveRunsOn: () => Effect.die("live runs read not scripted"),
       launchedLiveRuns: Effect.die("live runs read not scripted"),
+      settleFinished: () => Effect.void,
       runEnded: (_threadId, runId) =>
         Effect.sync(() =>
           runId === planRun && world.launchState === "ended"
