@@ -1,10 +1,24 @@
 import * as Effect from "effect/Effect";
 
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
+import { STATUS_UPSTREAM_REFRESH_ENV } from "../../../vcs/GitVcsDriverCore.ts";
 
-const run = (cwd: string, operation: string, args: ReadonlyArray<string>, timeoutMs = 30_000) =>
+const run = (
+  cwd: string,
+  operation: string,
+  args: ReadonlyArray<string>,
+  timeoutMs = 30_000,
+  env?: NodeJS.ProcessEnv,
+) =>
   Effect.flatMap(GitVcsDriver.GitVcsDriver, (git) =>
-    git.execute({ operation, cwd, args, allowNonZeroExit: true, timeoutMs }),
+    git.execute({
+      operation,
+      cwd,
+      args,
+      allowNonZeroExit: true,
+      timeoutMs,
+      ...(env !== undefined ? { env } : {}),
+    }),
   );
 
 /**
@@ -31,6 +45,7 @@ export const fetchedUpstream = Effect.fn("FactoryStartBase.fetchedUpstream")(
       "FactoryStartBase.fetch",
       ["fetch", "--quiet", "--no-tags", "--", remote, `+${remoteRef}:${upstream}`],
       120_000,
+      STATUS_UPSTREAM_REFRESH_ENV,
     );
     return fetched.exitCode === 0 ? upstream : undefined;
   },
