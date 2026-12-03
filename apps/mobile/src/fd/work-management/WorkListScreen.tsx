@@ -1,5 +1,6 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react-native";
+import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   itemInView,
   linksByItem,
@@ -8,6 +9,7 @@ import {
   workFilterSources,
   refreshWork,
   runStateOf,
+  selectWorkProject,
   shouldAutoLoadWorkPage,
   WORK_ITEM_SIGNAL_LABELS,
   WORK_VIEWS,
@@ -119,25 +121,18 @@ export function WorkListScreen({
         .sort((left, right) => left.title.localeCompare(right.title)),
     [allProjects, readable],
   );
-  // The project the route names, until the owner picks another; none named shows the first.
-  const [selected, setSelected] = useState<{
-    environmentId: EnvironmentId;
-    projectId: ProjectId;
-  } | null>(
+  // The project the route names, until the owner picks another; none named reopens the last pick.
+  const [selected, setSelected] = useState<string | null>(
     route.params?.environmentId !== undefined && route.params.projectId !== undefined
-      ? { environmentId: route.params.environmentId, projectId: route.params.projectId }
+      ? scopedProjectKey(scopeProjectRef(route.params.environmentId, route.params.projectId))
       : null,
   );
-  const project =
-    selected === null
-      ? projects[0]
-      : projects.find(
-          (candidate) =>
-            candidate.environmentId === selected.environmentId &&
-            candidate.id === selected.projectId,
-        );
-  const projectUnavailable = selected !== null && project === undefined;
   const [preferences, setPreferences] = useState(loadWorkListPreferences);
+  const { project, unavailable: projectUnavailable } = selectWorkProject(
+    projects,
+    selected ?? undefined,
+    preferences.project,
+  );
   const view = preferences.view;
   const assignedToMe = preferences.assignedToMe;
   const remember = (next: typeof preferences) => {
@@ -434,19 +429,14 @@ export function WorkListScreen({
                 label={project.title}
                 accessibilityLabel={gt`Choose a project`}
                 actions={projects.map((entry) => ({
-                  id: `${entry.environmentId}\u0000${entry.id}`,
+                  id: scopedProjectKey(scopeProjectRef(entry.environmentId, entry.id)),
                   title: entry.title,
                   state: entry === project ? ("on" as const) : ("off" as const),
                 }))}
-                onSelect={(event) => {
-                  const [environmentId, projectId] = event.split("\u0000");
-                  if (environmentId && projectId) {
-                    setSourceFilter(null);
-                    setSelected({
-                      environmentId: environmentId as EnvironmentId,
-                      projectId: projectId as ProjectId,
-                    });
-                  }
+                onSelect={(key) => {
+                  setSourceFilter(null);
+                  setSelected(key);
+                  remember({ ...preferences, project: key });
                 }}
               />
             ) : null}

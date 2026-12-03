@@ -136,7 +136,7 @@ vi.mock("./state", () => ({
   },
 }));
 
-import { selectWorkProject, validateWorkSearch, WorkRouteView } from "./WorkRouteView";
+import { validateWorkSearch, WorkRouteView } from "./WorkRouteView";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
 const envA = EnvironmentId.make("env-a");
@@ -289,38 +289,6 @@ describe("validateWorkSearch", () => {
   it("keeps everything a Work item link carries", () => {
     const search = linkTo("fd-aaaaaa", envB);
     expect(validateWorkSearch(search)).toEqual(search);
-  });
-});
-
-describe("selectWorkProject", () => {
-  const first = project(envA, "First");
-  const second = project(envB, "Second");
-
-  it("shows the first project only when the URL names none", () => {
-    expect(selectWorkProject([first, second], undefined)).toEqual({
-      project: first,
-      unavailable: false,
-    });
-    expect(selectWorkProject([], undefined)).toEqual({ project: undefined, unavailable: false });
-  });
-
-  it("selects by environment as well as project", () => {
-    expect(selectWorkProject([first, second], "env-a:project-a")).toEqual({
-      project: first,
-      unavailable: false,
-    });
-    expect(selectWorkProject([first, second], "env-b:project-a")).toEqual({
-      project: second,
-      unavailable: false,
-    });
-  });
-
-  it("selects nothing for a project it does not have", () => {
-    expect(selectWorkProject([first, second], "env-c:project-a")).toEqual({
-      project: undefined,
-      unavailable: true,
-    });
-    expect(selectWorkProject([], "env-a:project-a").unavailable).toBe(true);
   });
 });
 

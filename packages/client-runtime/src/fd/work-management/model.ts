@@ -397,6 +397,8 @@ export const workFilterSources = <Source extends Pick<WorkSource, "capabilities"
 export const WorkListPreferences = Schema.Struct({
   view: Schema.Literals(["ready", "active", "all", "done"]),
   assignedToMe: Schema.Boolean,
+  /** The scoped key of the project last picked, `<environmentId>:<projectId>`. */
+  project: Schema.optionalKey(Schema.String),
 });
 export type WorkListPreferences = typeof WorkListPreferences.Type;
 
@@ -415,6 +417,33 @@ export const readWorkListPreferences = (stored: string | null): WorkListPreferen
 
 export const writeWorkListPreferences = (preferences: WorkListPreferences): string =>
   JSON.stringify(preferences);
+
+/**
+ * The project a Work list shows: the one requested (a link or a pick) in that exact environment,
+ * else the remembered one while it still resolves, else the first. A requested project this
+ * client cannot read selects nothing, so a link never shows another project's list or an item
+ * under the wrong project; a remembered one that is gone falls back quietly.
+ */
+export const selectWorkProject = <
+  Project extends { readonly environmentId: EnvironmentId; readonly id: ProjectId },
+>(
+  projects: ReadonlyArray<Project>,
+  requested: string | undefined,
+  remembered: string | undefined,
+): { readonly project: Project | undefined; readonly unavailable: boolean } => {
+  const find = (key: string) =>
+    projects.find(
+      (entry) => scopedProjectKey(scopeProjectRef(entry.environmentId, entry.id)) === key,
+    );
+  if (requested !== undefined) {
+    const project = find(requested);
+    return { project, unavailable: project === undefined };
+  }
+  return {
+    project: (remembered === undefined ? undefined : find(remembered)) ?? projects[0],
+    unavailable: false,
+  };
+};
 
 /**
  * The workspace a thread started from an item uses unless the owner picks: a worktree where the

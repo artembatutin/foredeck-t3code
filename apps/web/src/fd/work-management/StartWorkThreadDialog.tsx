@@ -129,7 +129,9 @@ export function StartWorkThreadDialog({
   const [mode, setMode] = useState<WorkThreadMode>("implement");
   const [workspace, setWorkspace] = useState<"root" | "worktree">(defaultWorkspace);
   const [prompt, setPrompt] = useState("");
-  const [pending, setPending] = useState(false);
+  // Which start is running; either one holds every control so nothing starts twice.
+  const [running, setRunning] = useState<"thread" | "action" | null>(null);
+  const pending = running !== null;
   const [error, setError] = useState<string | null>(null);
   const [model, setModel] = useState<ModelSelection | null>(null);
   // The server refused for want of a model this client's settings did not show as missing.
@@ -174,7 +176,7 @@ export function StartWorkThreadDialog({
 
   const submit = async (force: boolean) => {
     if (target === null) return;
-    setPending(true);
+    setRunning("thread");
     setError(null);
     const result = await start({
       environmentId: target.environmentId,
@@ -189,17 +191,17 @@ export function StartWorkThreadDialog({
         force,
       },
     });
-    setPending(false);
+    setRunning(null);
     if (result._tag === "Success") openThread(result.value.threadId);
     else if (workStartModelMissing(result.cause)) setModelRefused(true);
     else setError(workCommandError(result));
   };
 
   const runAction = async (action: () => Promise<string | null>) => {
-    setPending(true);
+    setRunning("action");
     setError(null);
     const failure = await action();
-    setPending(false);
+    setRunning(null);
     if (failure === null) onOpenChange(false);
     else setError(failure);
   };
@@ -340,7 +342,7 @@ export function StartWorkThreadDialog({
                   disabled={pending || !permitted || (needsModel && model === null)}
                   onClick={() => void submit(false)}
                 >
-                  {pending ? gt`Starting...` : gt`Start thread`}
+                  {running === "thread" ? gt`Starting...` : gt`Start thread`}
                 </Button>
               )}
             </div>
