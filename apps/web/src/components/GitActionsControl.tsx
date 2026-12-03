@@ -62,6 +62,7 @@ import {
   type DefaultBranchConfirmableAction,
   requiresDefaultBranchConfirmation,
   resolveChangesTotals,
+  hasChangesToShow,
   resolveDefaultBranchActionDialogCopy,
   resolveFeatureBranchUnavailableReason,
   resolveGitActionProgressPresentation,
@@ -1107,10 +1108,10 @@ function CheckoutGitActionsControl({
         )
       : null,
   );
-  const resolvedChangesTotals = resolveChangesTotals(
-    gitStatusForActions,
-    changesPreview.data?.sources.find((source) => source.kind === "branch-range"),
+  const branchPreviewSource = changesPreview.data?.sources.find(
+    (source) => source.kind === "branch-range",
   );
+  const resolvedChangesTotals = resolveChangesTotals(gitStatusForActions, branchPreviewSource);
   const changesTotals = resolvedChangesTotals ?? { insertions: 0, deletions: 0 };
   const changesBreakdown = resolvedChangesTotals?.breakdown ?? null;
   const changesBaseLabel = resolvedChangesTotals
@@ -1745,7 +1746,10 @@ function CheckoutGitActionsControl({
         </div>
       )}
 
-      {showChanges && isRepo && !quietEmptyDraft ? (
+      {showChanges &&
+      isRepo &&
+      !quietEmptyDraft &&
+      (Boolean(gitStatusError) || hasChangesToShow(gitStatusForActions, branchPreviewSource)) ? (
         <Tooltip>
           <TooltipTrigger
             render={

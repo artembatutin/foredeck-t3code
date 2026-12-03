@@ -5,6 +5,7 @@ import { assert, describe, it } from "vite-plus/test";
 import {
   buildMenuItems,
   type DefaultBranchConfirmableAction,
+  hasChangesToShow,
   hasUsableGitMenuContent,
   requiresDefaultBranchConfirmation,
   resolveChangesTotals,
@@ -415,6 +416,81 @@ describe("resolveChangesTotals", () => {
         }),
       ),
       { insertions: 2, deletions: 0 },
+    );
+  });
+});
+
+describe("hasChangesToShow", () => {
+  const branchRange = {
+    id: "branch-range",
+    kind: "branch-range",
+    title: "Changes vs main",
+    baseRef: "main",
+    headRef: "feature/test",
+    diff: "",
+    diffHash: "hash",
+    truncated: false,
+  } as const;
+  const dirtyTree = {
+    hasWorkingTreeChanges: true,
+    workingTree: {
+      files: [{ path: "a.ts", insertions: 2, deletions: 1 }],
+      insertions: 2,
+      deletions: 1,
+    },
+  };
+
+  it("hides a clean tree with no branchChanges", () => {
+    assert.isFalse(hasChangesToShow(status()));
+  });
+
+  it("hides a branch with no changes against its base", () => {
+    assert.isFalse(
+      hasChangesToShow(status({ branchChanges: { baseRef: "main", insertions: 0, deletions: 0 } })),
+    );
+  });
+
+  it("hides a clean tree whose branch preview lists no files", () => {
+    assert.isFalse(hasChangesToShow(status(), { ...branchRange, files: [] }));
+  });
+
+  it("hides while status has not loaded", () => {
+    assert.isFalse(hasChangesToShow(null));
+    assert.isFalse(hasChangesToShow(undefined));
+  });
+
+  it("shows a dirty working tree, even when the branch preview lists no files", () => {
+    assert.isTrue(hasChangesToShow(status(dirtyTree)));
+    assert.isTrue(hasChangesToShow(status(dirtyTree), { ...branchRange, files: [] }));
+  });
+
+  it("shows branch changes with lines", () => {
+    assert.isTrue(
+      hasChangesToShow(status({ branchChanges: { baseRef: "main", insertions: 3, deletions: 0 } })),
+    );
+  });
+
+  it("shows a working-tree file with no line changes", () => {
+    assert.isTrue(
+      hasChangesToShow(
+        status({
+          hasWorkingTreeChanges: true,
+          workingTree: {
+            files: [{ path: "empty.txt", insertions: 0, deletions: 0 }],
+            insertions: 0,
+            deletions: 0,
+          },
+        }),
+      ),
+    );
+  });
+
+  it("shows a branch preview file with no line changes", () => {
+    assert.isTrue(
+      hasChangesToShow(status(), {
+        ...branchRange,
+        files: [{ path: "logo.png", previousPath: null, additions: 0, deletions: 0 }],
+      }),
     );
   });
 });
