@@ -12,6 +12,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { T, Var } from "gt-react";
 import { Atom } from "effect/reactivity";
 
+import { rewindDialogMode } from "~/fd/rewind";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { DeviceSetup } from "../device/DeviceSetup";
@@ -246,6 +247,7 @@ export function RevertConfirmHost(props: {
           checkpoint,
           taskFolder: taskFolderQuery.data?.taskFolder,
         });
+  const mode = rewindDialogMode({ worktreePath: props.worktreePath, fileRestore });
   const confirm = (restoreFiles: boolean) => {
     if (pending === null || (restoreFiles && fileRestore === null)) return;
     closeThreadOverlay(revertConfirmAtom);
@@ -264,16 +266,30 @@ export function RevertConfirmHost(props: {
             <T>Edit from here?</T>
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {fileRestore === "repositories" ? (
+            {mode === "no-worktree" ? (
+              <T>
+                Rewind chat to before this message. Your prompt and attachments return to the
+                composer and later messages are removed. Files stay as they are: restoring files
+                needs a worktree thread. This can’t be undone.
+              </T>
+            ) : mode === "no-snapshot" ? (
+              <T>
+                Rewind chat to before this message. Your prompt and attachments return to the
+                composer and later messages are removed. Files stay as they are: there is no file
+                snapshot for this point. This can’t be undone.
+              </T>
+            ) : mode === "repositories" ? (
               <T>
                 Rewind chat to before this message. Your prompt and attachments return to the
                 composer. “Revert repositories too” also undoes your own edits in this thread’s
-                repository worktrees. Files in the project folder itself stay as they are.
+                repository worktrees. Files in the project folder itself stay as they are. Later
+                messages are removed. This can’t be undone.
               </T>
             ) : (
               <T>
                 Rewind chat to before this message. Your prompt and attachments return to the
-                composer. “Revert files too” also undoes your own edits.
+                composer. “Revert files too” also undoes your own edits. Later messages are removed.
+                This can’t be undone.
               </T>
             )}
           </AlertDialogDescription>
@@ -282,20 +298,20 @@ export function RevertConfirmHost(props: {
           <AlertDialogClose render={<Button variant="outline" />}>
             <T>Cancel</T>
           </AlertDialogClose>
-          <Button
-            variant="destructive-outline"
-            disabled={fileRestore === null}
-            onClick={() => confirm(true)}
-          >
-            {fileRestore === "repositories" ? (
-              <T>Revert repositories too</T>
-            ) : (
-              <T>Revert files too</T>
-            )}
-          </Button>
-          <Button onClick={() => confirm(false)}>
-            <T>Revert and keep changes</T>
-          </Button>
+          {mode === "files" || mode === "repositories" ? (
+            <>
+              <Button variant="destructive-outline" onClick={() => confirm(true)}>
+                {mode === "repositories" ? <T>Revert repositories too</T> : <T>Revert files too</T>}
+              </Button>
+              <Button onClick={() => confirm(false)}>
+                <T>Rewind chat only</T>
+              </Button>
+            </>
+          ) : (
+            <Button onClick={() => confirm(false)}>
+              <T>Rewind chat</T>
+            </Button>
+          )}
         </AlertDialogFooter>
       </AlertDialogPopup>
     </AlertDialog>
