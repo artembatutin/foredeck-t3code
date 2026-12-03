@@ -687,6 +687,20 @@ export type ChangesLineTotals = {
   readonly breakdown: PullRequestChangeBreakdown;
 };
 
+// A changed file with zero line counts (rename, empty or binary file) still counts.
+export function hasChangesToShow(
+  status: VcsStatusResult | null | undefined,
+  branchPreview?: ReviewDiffPreviewSource | null,
+): boolean {
+  if (!status) return false;
+  const totals = resolveChangesTotals(status, branchPreview);
+  return (
+    (totals !== null && (totals.insertions > 0 || totals.deletions > 0)) ||
+    status.workingTree.files.length > 0 ||
+    (branchPreview?.files?.length ?? 0) > 0
+  );
+}
+
 // `branchChanges ?? workingTree` treats `{0,0}` as present, so a zero branch total hid a dirty
 // working tree and the Changes row read +0 while Diff still showed the work.
 // The Diff panel's branch comparison wins when it has file stats, so a remembered base or

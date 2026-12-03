@@ -66,10 +66,12 @@ export function WorktreeBaseBranchPicker({
   const selectedRef =
     branches.refs.find((branch) => branch.name === value) ??
     selectedRefQuery.data?.refs.find((branch) => branch.name === value);
+  const hasPrimaryRemote = branches.data?.hasPrimaryRemote ?? null;
   const label = resolveBranchTriggerLabel(
     {
       activeWorktreePath: null,
       effectiveEnvMode: "worktree",
+      hasPrimaryRemote,
       resolvedActiveBranch: value || null,
       resolvedActiveBranchIsRemote: selectedRef ? selectedRef.isRemote === true : null,
       startFromOrigin,
@@ -130,7 +132,11 @@ export function WorktreeBaseBranchPicker({
       onLoadNext={branches.loadNext}
       statusText={statusText}
       isLoadingRefs={branches.isLoadingFirstPage}
-      originControl={{ checked: startFromOrigin, onCheckedChange: onStartFromOriginChange }}
+      originControl={
+        hasPrimaryRemote === false
+          ? undefined
+          : { checked: startFromOrigin, onCheckedChange: onStartFromOriginChange }
+      }
       popupProps={{ align: "start", side: "bottom", className: "flex w-80 flex-col" }}
       renderItem={(name, index) => {
         const branch = branchByName.get(name);

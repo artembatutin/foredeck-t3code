@@ -799,10 +799,12 @@ export function BranchToolbarBranchSelector({
     useAtomValue(primaryServerKeybindingsAtom),
     "composer.branch",
   );
+  const hasPrimaryRemote = branchRefState.data?.hasPrimaryRemote ?? null;
   const triggerLabel = resolveBranchTriggerLabel(
     {
       activeWorktreePath,
       effectiveEnvMode,
+      hasPrimaryRemote,
       resolvedActiveBranch,
       resolvedActiveBranchIsRemote,
       startFromOrigin,
@@ -951,7 +953,7 @@ export function BranchToolbarBranchSelector({
             : "branch"
       }
       originControl={
-        isSelectingWorktreeBase
+        isSelectingWorktreeBase && hasPrimaryRemote !== false
           ? { checked: startFromOrigin, onCheckedChange: onStartFromOriginChange }
           : undefined
       }

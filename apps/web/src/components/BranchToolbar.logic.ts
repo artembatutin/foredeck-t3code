@@ -286,6 +286,8 @@ export function resolveBranchTriggerLabel(
   input: {
     activeWorktreePath: string | null;
     effectiveEnvMode: EnvMode;
+    /** `null` while refs load, so the label keeps its remote wording instead of flickering. */
+    hasPrimaryRemote: boolean | null;
     resolvedActiveBranch: string | null;
     resolvedActiveBranchIsRemote: boolean | null;
     startFromOrigin: boolean;
@@ -295,6 +297,7 @@ export function resolveBranchTriggerLabel(
   const {
     activeWorktreePath,
     effectiveEnvMode,
+    hasPrimaryRemote,
     resolvedActiveBranch,
     resolvedActiveBranchIsRemote,
     startFromOrigin,
@@ -304,7 +307,7 @@ export function resolveBranchTriggerLabel(
   }
   if (effectiveEnvMode === "worktree" && !activeWorktreePath) {
     // Only the server can determine a local branch's configured remote.
-    return startFromOrigin && resolvedActiveBranchIsRemote === false
+    return startFromOrigin && hasPrimaryRemote !== false && resolvedActiveBranchIsRemote === false
       ? resolve(msg`From ${{ branch: resolvedActiveBranch }} (remote)`)
       : resolve(msg`From ${{ branch: resolvedActiveBranch }}`);
   }

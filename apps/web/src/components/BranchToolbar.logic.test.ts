@@ -15,6 +15,7 @@ import {
   resolveEffectiveEnvMode,
   resolveBranchToolbarPrBranch,
   resolveBranchToolbarValue,
+  resolveBranchTriggerLabel,
   resolveConfirmedSelectedRef,
   resolveDefaultWorktreeBaseBranch,
   resolveLocalCheckoutBranchMismatch,
@@ -497,4 +498,42 @@ describe("resolveConfirmedSelectedRef", () => {
       expected,
     );
   });
+});
+
+describe("resolveBranchTriggerLabel", () => {
+  const worktreeDraft = {
+    activeWorktreePath: null,
+    effectiveEnvMode: "worktree",
+    resolvedActiveBranch: "main",
+    resolvedActiveBranchIsRemote: false,
+    startFromOrigin: true,
+  } as const;
+
+  it.each([true, null])(
+    "says a local base starts from remote when hasPrimaryRemote is %s",
+    (hasPrimaryRemote) => {
+      expect(resolveBranchTriggerLabel({ ...worktreeDraft, hasPrimaryRemote })).toBe(
+        "From main (remote)",
+      );
+    },
+  );
+
+  it("drops the remote wording in a repository without a remote", () => {
+    expect(resolveBranchTriggerLabel({ ...worktreeDraft, hasPrimaryRemote: false })).toBe(
+      "From main",
+    );
+  });
+
+  it.each([true, false, null])(
+    "shows the branch alone outside worktree mode when hasPrimaryRemote is %s",
+    (hasPrimaryRemote) => {
+      expect(
+        resolveBranchTriggerLabel({
+          ...worktreeDraft,
+          effectiveEnvMode: "local",
+          hasPrimaryRemote,
+        }),
+      ).toBe("main");
+    },
+  );
 });
