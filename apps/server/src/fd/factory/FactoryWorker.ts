@@ -505,11 +505,12 @@ const make = Effect.gen(function* () {
   );
   const queueComment = (job: CommentJob) =>
     TxRef.update(outstanding, (count) => count + 1).pipe(Effect.andThen(commentLane.enqueue(job)));
-  // A cancelled delivery's branch is pushed on a lane of its own, so a slow remote never holds up
-  // the cancel. Suspended: a port that has none never undoes a cancel.
+  // A cancelled delivery's branch is pushed, then its worktree removed, on a lane of its own, so a
+  // slow remote never holds up the cancel. Suspended: a port that has none never undoes a cancel.
   const endPushLane = yield* makeDrainableWorker(
     (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
       Effect.suspend(() => pullRequests.pushEnded(delivery)).pipe(
+        Effect.andThen(Effect.suspend(() => pullRequests.removeEndedWorktree(delivery))),
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.interrupt
@@ -1242,9 +1243,9 @@ const make = Effect.gen(function* () {
 
   /**
    * Feeds back a close-out whose items are done: removes the worktree, then stores the result,
-   * both under the delivery's lock, and only while the delivery still awaits this close-out. A
-   * cancel accepted while the items were set therefore keeps its worktree, and one that comes
-   * later finds the delivery done. A removal that fails fails the effect.
+   * both under the delivery's lock, and only while the delivery still awaits this close-out, so a
+   * cancel accepted while the items were set removes it by its own lane instead. A removal that
+   * fails is logged and the close-out goes on.
    */
   const closeOutWorktree = (job: Job, event: FactoryEvent) => {
     const { deliveryId } = job.delivery;
@@ -1262,17 +1263,13 @@ const make = Effect.gen(function* () {
           // Stale: the engine takes nothing of it.
           return yield* stepLocked(deliveryId, event);
         }
-        const removed = yield* Effect.exit(
-          Effect.suspend(() => pullRequests.closeOutWorktree(current)),
+        yield* Effect.suspend(() => pullRequests.closeOutWorktree(current)).pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("factory could not remove a closed-out worktree", cause),
+          ),
         );
-        if (Exit.isFailure(removed)) {
-          if (Cause.hasInterruptsOnly(removed.cause)) return yield* Effect.interrupt;
-          return yield* stepLocked(deliveryId, {
-            type: "effect.failed",
-            effectId: job.effect.id,
-            detail: failureDetail(job.effect, removed.cause),
-          });
-        }
         closed = true;
         return yield* stepLocked(deliveryId, event);
       }),
@@ -1429,10 +1426,31 @@ const make = Effect.gen(function* () {
       .map((delivery) => delivery.deliveryId);
   });
 
+  /**
+   * A run on a thread a cancelled family launched has ended: its branch is pushed and its worktree
+   * removed once its threads have stopped (see `removeEndedWorktree`), so it is tried again here.
+   */
+  const removeAfterCancelledRun = Effect.fn("FactoryWorker.removeAfterCancelledRun")(function* (
+    threadId: ThreadId,
+  ) {
+    const launchedBy = FactoryThreadEffects.launchDeliveryId(threadId);
+    if (launchedBy === undefined) return;
+    const launcher = Option.getOrUndefined(yield* deliveries.get(launchedBy));
+    if (launcher === undefined) return;
+    const root =
+      launcher.parentId === null
+        ? launcher
+        : Option.getOrUndefined(yield* deliveries.get(launcher.parentId));
+    if (root?.state.status === "cancelled") yield* queueEndPush(root);
+  });
+
   const stepThread: FactoryWorker["Service"]["stepThread"] = (event) =>
     ownersOf(event).pipe(
       Effect.flatMap((owners) =>
         Effect.forEach(owners, (deliveryId) => step(deliveryId, event), { discard: true }),
+      ),
+      Effect.andThen(
+        event.type === "run.finished" ? removeAfterCancelledRun(event.threadId) : Effect.void,
       ),
     );
 

@@ -415,8 +415,9 @@ thread starts would name, or the first of `-2`, `-3`, … after it that no earli
 item recorded and no ref in the repository holds
 ([`freshBranch.ts`](../../apps/server/src/fd/factory/git/freshBranch.ts)). The recorded names
 matter as much as the refs: a delivery cancelled while its launch was preparing creates its branch
-after the next start has looked. A cancelled or finished delivery keeps its branch, worktree and
-commits; continuing that work is a resume of that delivery, never a new one. A repository Git
+after the next start has looked. A cancelled or finished delivery keeps its branch and commits (its
+worktree may go, see the close-out below); continuing that work is a resume of that delivery, never
+a new one. A repository Git
 cannot read is left to the launch to report, as `checkWorktreeBase` leaves a base it cannot
 resolve. A repository with no commit yet is refused at start, though: core launches a thread there
 without a worktree and its base check lets `HEAD` through, so Factory reads HEAD itself
@@ -890,20 +891,26 @@ durable and a write after the delivery's last step would land on an item just cl
 delivery tells Work from its own step instead, children included, after that step's transaction;
 a crash between the two loses that one hold. Then the worktree is removed through `GitWorkflowService.removeWorktree` from the project's checkout. The
 branch stays. A failed close-out, or one a restart lost, blocks the delivery rather than end it
-done with its items unchanged, and a resume runs all of it again. So each item is read first and
+done with its items unchanged (a failed removal only logs: it never blocks the close-out), and a resume runs all of it again. So each item is read first and
 one already done is left alone: a retry must not set done twice, which Jira refuses when no
 transition leads from Done to Done, and a Markdown write would restamp. Work keeps its reads for
 15 seconds, and only its own writes move that cache on, not a change made in the tracker, so the
 close-out refreshes Work before it reads: a done it remembered must not stand in for an item
 reopened since, or for one its source can no longer read in full, which is never taken as done.
 
-Removing the worktree is the one step that destroys anything, and a cancel keeps the checkout
-(owner decision). The item writes can take long and run outside the delivery's lock, so a cancel
-can be accepted meanwhile; the removal therefore runs under the lock, only while the delivery still
-awaits that very close-out, and the result is stored in the same hold
+Removing the worktree is the one step that destroys anything. A merged and a cancelled delivery
+share one rule (`removeEndedWorktree`, owner decision): unattended cancels and redeliveries must
+not fill the disk, so a worktree goes once nothing in it is lost. A cancel's removal runs on its
+push lane after the push, and again after each run end on a thread its family launched, because
+the interrupts it sends end those runs later. A child's end removes nothing: its parent's covers
+the worktree they share. The item writes can take long and run outside the delivery's lock, so a
+cancel can be accepted meanwhile; the close-out's removal therefore runs under the lock, only while
+the delivery still awaits that very close-out, and the result is stored in the same hold
 ([`FactoryWorker.ts`](../../apps/server/src/fd/factory/FactoryWorker.ts)). Items a close-out set
-before the cancel stay set, as other effects' writes do. The worktree stays when it has changes,
-when it is the project's checkout, and when a thread works in it: a run, run activity or
+before the cancel stay set, as other effects' writes do. The worktree stays when a commit up to its
+head is missing from its branch on the remote (asked of the remote, as the push gate does, not of
+a tracking ref), when it has changes, when it is the project's checkout, and when a thread works in
+it: a run, run activity or
 background tasks in it, the rule core's checkout coordination applies, which covers only shared
 checkouts and branch changes. A thread works in its worktree, in the repositories it is bound to,
 or else in its project's root, which can be the delivery's worktree or a folder inside it. Settled

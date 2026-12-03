@@ -748,17 +748,27 @@ const remoteHead = (world: { readonly root: string }, branch: string) =>
     Effect.map((line) => line.split("\t")[0] ?? ""),
   );
 
-/** Starts a delivery of the item, has its author commit `subject`, cancels it and lets it settle. */
-const cancelledWithCommit = (world: HarnessWorld, subject: string) =>
+/**
+ * Starts a delivery of the item, has its author commit `subject`, runs `beforeCancel` in its
+ * worktree, cancels it and lets it settle.
+ */
+const cancelledWithCommit = <E = never, R = never>(
+  world: HarnessWorld,
+  subject: string,
+  beforeCancel?: (worktreePath: string) => Effect.Effect<unknown, E, R>,
+) =>
   Effect.gen(function* () {
     const factory = yield* Factory.FactoryService.FactoryService;
     const author = yield* world.start;
     yield* authorCommits(author.worktreePath, subject);
     const head = yield* git(author.worktreePath, ["rev-parse", "HEAD"]);
+    if (beforeCancel !== undefined) yield* beforeCancel(author.worktreePath);
     const { state } = yield* factory.cancel(author.deliveryId);
     yield* drainFactory;
     yield* world.endRun(author.runId, "cancelled");
-    return { deliveryId: author.deliveryId, branch: state.branch, head, state };
+    yield* drainFactory;
+    const { worktreePath } = author;
+    return { deliveryId: author.deliveryId, branch: state.branch, head, state, worktreePath };
   }).pipe(Effect.orDie);
 
 describe("stop and cancel on the server's real stack", () => {
@@ -855,6 +865,10 @@ describe("stop and cancel on the server's real stack", () => {
           [`provider-turn:${reviewTurn?.attemptId}`],
         );
 
+        // The worktree stays while the reviewer still works in it.
+        assert.isTrue(yield* fileSystem.exists(author.worktreePath));
+        assert.deepStrictEqual(world.worktreeRemovals, []);
+
         // Its run then completes anyway, and its review arrives: neither changes the delivery.
         yield* world.endRun(reviewer.runId, "completed");
         const refused = yield* Effect.flip(
@@ -872,9 +886,12 @@ describe("stop and cancel on the server's real stack", () => {
           [["push", authored]],
         );
 
-        // The worktree, its branch and the author's commit stay.
-        assert.isTrue(yield* fileSystem.exists(author.worktreePath));
-        assert.strictEqual(yield* git(author.worktreePath, ["rev-parse", "HEAD"]), authored);
+        // Its threads stopped and its branch on origin, the clean worktree goes, once; the branch
+        // and the author's commit stay.
+        assert.isFalse(yield* fileSystem.exists(author.worktreePath));
+        assert.deepStrictEqual(world.worktreeRemovals, [
+          { cwd: world.root, path: author.worktreePath },
+        ]);
         assert.strictEqual(
           yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.state.branch}`]),
           authored,
@@ -905,11 +922,6 @@ describe("stop and cancel on the server's real stack", () => {
         assert.strictEqual(
           world.provider.started.filter((turn) => turn.threadId === restart.threadId).length,
           1,
-        );
-        assert.strictEqual(yield* git(author.worktreePath, ["rev-parse", "HEAD"]), authored);
-        assert.strictEqual(
-          yield* git(author.worktreePath, ["branch", "--show-current"]),
-          cancelled.state.branch,
         );
         assert.strictEqual(
           yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.state.branch}`]),
@@ -1185,6 +1197,115 @@ describe("stop and cancel on the server's real stack", () => {
     ).pipe(Effect.orDie),
   );
 
+  it.live("removes a cancelled delivery's clean worktree once its branch is on origin", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const cancelled = yield* cancelledWithCommit(world, "feat: add the export button");
+        assert.strictEqual(yield* remoteHead(world, cancelled.branch), cancelled.head);
+        assert.deepStrictEqual(world.worktreeRemovals, [
+          { cwd: world.root, path: cancelled.worktreePath },
+        ]);
+        assert.isFalse(yield* world.exists(cancelled.worktreePath));
+        // The local branch stays, at the author's commit, and the delivery stays cancelled.
+        assert.strictEqual(
+          yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.branch}`]),
+          cancelled.head,
+        );
+        assert.deepStrictEqual(yield* harnessStateOf(cancelled.deliveryId), cancelled.state);
+      }),
+    ).pipe(Effect.orDie),
+  );
+
+  it.live("keeps a cancelled delivery's worktree whose head is not on origin", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        // The publication checks refuse its commit, so its branch never reaches origin.
+        const unpushed = yield* cancelledWithCommit(
+          world,
+          "feat: add the export button with Claude",
+        );
+        assert.strictEqual(yield* remoteHead(world, unpushed.branch), "");
+        // The item's next delivery, whose branch reaches origin, has its worktree removed.
+        const next = yield* cancelledWithCommit(world, "feat: add the export button");
+
+        assert.isTrue(yield* world.exists(unpushed.worktreePath));
+        assert.strictEqual(yield* git(unpushed.worktreePath, ["rev-parse", "HEAD"]), unpushed.head);
+        assert.deepStrictEqual(world.worktreeRemovals, [
+          { cwd: world.root, path: next.worktreePath },
+        ]);
+        assert.deepStrictEqual(yield* harnessStateOf(unpushed.deliveryId), unpushed.state);
+      }),
+    ).pipe(Effect.orDie),
+  );
+
+  it.live("keeps a cancelled delivery's worktree with an uncommitted change", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dirty = yield* cancelledWithCommit(world, "feat: add the export button", (cwd) =>
+          fileSystem.writeFileString(path.join(cwd, "notes.txt"), "not committed\n"),
+        );
+        // Its branch reached origin; only the change keeps it.
+        assert.strictEqual(yield* remoteHead(world, dirty.branch), dirty.head);
+        const next = yield* cancelledWithCommit(world, "feat: add the export button");
+
+        assert.isTrue(yield* world.exists(path.join(dirty.worktreePath, "notes.txt")));
+        assert.deepStrictEqual(world.worktreeRemovals, [
+          { cwd: world.root, path: next.worktreePath },
+        ]);
+        assert.deepStrictEqual(yield* harnessStateOf(dirty.deliveryId), dirty.state);
+      }),
+    ).pipe(Effect.orDie),
+  );
+
+  it.live("leaves a delivery cancelled when its worktree's removal fails", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        // Git refuses to remove a locked worktree.
+        const locked = yield* cancelledWithCommit(world, "feat: add the export button", (cwd) =>
+          git(world.root, ["worktree", "lock", "--reason", "kept by a test", cwd]),
+        );
+        // Tried, at the cancel and again when its run ended, and refused each time.
+        assert.isNotEmpty(world.worktreeRemovals);
+        for (const removal of world.worktreeRemovals) {
+          assert.deepStrictEqual(removal, { cwd: world.root, path: locked.worktreePath });
+        }
+        assert.isTrue(yield* world.exists(locked.worktreePath));
+        assert.strictEqual(locked.state.status, "cancelled");
+        assert.deepStrictEqual(yield* harnessStateOf(locked.deliveryId), locked.state);
+        assert.strictEqual(
+          yield* git(world.root, ["rev-parse", `refs/heads/${locked.branch}`]),
+          locked.head,
+        );
+      }),
+    ).pipe(Effect.orDie),
+  );
+
+  it.live("keeps a closed-out delivery's worktree whose head is not on origin", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { deliveryId, threadId, worktreePath, state } = yield* openSingle(world);
+        const approved = state.receipts.at(-1)?.headSha ?? assert.fail("No receipt.");
+        // A commit after the merge that the publication checks refuse: the close-out cannot
+        // push it, so the branch on origin lacks the clean worktree's head.
+        yield* authorCommits(
+          worktreePath,
+          "fix: keep the export button enabled with Claude",
+          "export const x = 2;\n",
+        );
+        const later = yield* git(worktreePath, ["rev-parse", "HEAD"]);
+
+        yield* syncPullRequest(threadId, yield* linkOf(threadId, fakePullRequest.number), "merged");
+
+        assert.strictEqual((yield* harnessStateOf(deliveryId)).status, "done");
+        assert.strictEqual(yield* remoteHead(world, state.branch), approved);
+        assert.deepStrictEqual(world.worktreeRemovals, []);
+        assert.strictEqual(yield* git(worktreePath, ["rev-parse", "HEAD"]), later);
+      }),
+    ).pipe(Effect.orDie),
+  );
+
   it.live("pushes a commit made after the merge when the delivery closes out", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
@@ -1209,6 +1330,13 @@ describe("stop and cancel on the server's real stack", () => {
           [["push", later]],
         );
         assert.strictEqual(yield* remoteHead(world, state.branch), later);
+        // Its head now on origin, the clean worktree goes by the same rule as a cancel's.
+        assert.deepStrictEqual(world.worktreeRemovals, [{ cwd: world.root, path: worktreePath }]);
+        assert.isFalse(yield* world.exists(worktreePath));
+        assert.strictEqual(
+          yield* git(world.root, ["rev-parse", `refs/heads/${state.branch}`]),
+          later,
+        );
       }),
     ).pipe(Effect.orDie),
   );

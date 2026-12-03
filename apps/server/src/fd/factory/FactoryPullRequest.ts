@@ -2,7 +2,6 @@ import {
   AuthWorkReadScope,
   AuthWorkWriteScope,
   CommandId,
-  type GitCommandError,
   type GitManagerServiceError,
   type GitRunStackedActionResult,
   type OrchestrationV2StoredEvent,
@@ -349,12 +348,6 @@ export class FactoryCloseOutPatience extends Context.Reference<{
   defaultValue: () => ({ interval: "2 minutes", checks: 15 }),
 }) {}
 
-export type FactoryCloseOutWorktreeError =
-  | FactoryBranchReadError
-  | ProjectStore.ProjectStoreV2Error
-  | ProjectionStore.ProjectionStoreV2Error
-  | GitCommandError;
-
 export type FactoryPullRequestWatchError =
   | FactoryPullRequestUnwatchableError
   | Orchestrator.OrchestratorV2Error
@@ -506,13 +499,22 @@ export class FactoryPullRequest extends Context.Service<
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
     ) => Effect.Effect<void>;
     /**
+     * Removes an ended delivery's worktree, never forced, when it is clean, no thread works in it,
+     * it is not the project's own checkout, and every commit up to its head is on its branch on
+     * the remote; the local branch stays. None for a child, whose parent's worktree it shares.
+     * Never fails: a worktree it keeps, or cannot remove, is logged with the reason.
+     */
+    readonly removeEndedWorktree: (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    ) => Effect.Effect<void>;
+    /**
      * After the merge, ends the PR stage's watch (it counts as background work that keeps the
-     * worktree), then removes the worktree if clean, unused and not the primary checkout; the branch
-     * stays. Call only under the delivery's lock while it awaits close-out, so a cancel keeps it.
+     * worktree), pushes the branch (see `pushEnded`), then removes the worktree by
+     * `removeEndedWorktree`'s rule. Never fails.
      */
     readonly closeOutWorktree: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
-    ) => Effect.Effect<void, FactoryCloseOutWorktreeError>;
+    ) => Effect.Effect<void>;
   }
 >()("t3/fd/factory/FactoryPullRequest") {}
 
@@ -1526,35 +1528,65 @@ const make = Effect.gen(function* () {
     return false;
   });
 
+  const removeEndedWorktree: FactoryPullRequest["Service"]["removeEndedWorktree"] = Effect.fn(
+    "FactoryPullRequest.removeEndedWorktree",
+  )(
+    function* (delivery) {
+      const { worktreePath, branch } = delivery.state;
+      if (delivery.parentId !== null || worktreePath === null) return;
+      const kept = (reason: string) =>
+        Effect.logInfo(`factory kept an ended delivery's worktree: ${reason}`);
+      const project = Option.getOrUndefined(
+        yield* projects.get(delivery.projectId, { includeDeleted: true }),
+      );
+      if (project === undefined) return yield* kept("its project is not stored");
+      const current = yield* readWorktreeState(worktreePath).pipe(
+        Effect.asSome,
+        Effect.catchTags({ FactoryWorktreeMissingError: () => Effect.succeedNone }),
+        Effect.provideContext(context),
+      );
+      if (Option.isNone(current)) return;
+      const root = yield* resolved(worktreePath);
+      if (root === (yield* resolved(project.workspaceRoot))) return;
+      if (!current.value.clean) return yield* kept("it has changes");
+      // A thread that has not written anything yet still works there: its run is left alone.
+      if (yield* inUse(root)) return yield* kept("a thread is working in it");
+      const target = yield* readPushTarget({ worktreePath, branch }).pipe(
+        Effect.provideContext(context),
+      );
+      const unpushed =
+        target === null
+          ? null
+          : yield* readOutgoingCommits({
+              worktreePath,
+              target,
+              headSha: current.value.headSha,
+              branchOnly: true,
+            }).pipe(Effect.provideContext(context));
+      if (unpushed === null) return yield* kept("whether its branch is on the remote is unknown");
+      if (unpushed.length > 0) return yield* kept("its head is not on its branch on the remote");
+      // Not forced: Git refuses a worktree that changed since it was read.
+      yield* gitWorkflow.removeWorktree({ cwd: project.workspaceRoot, path: worktreePath });
+      yield* Effect.logInfo("factory removed an ended delivery's worktree");
+    },
+    (effect, delivery) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("factory could not remove an ended delivery's worktree", cause),
+        ),
+        Effect.annotateLogs({ deliveryId: delivery.deliveryId }),
+      ),
+  );
+
   const closeOutWorktree: FactoryPullRequest["Service"]["closeOutWorktree"] = Effect.fn(
     "FactoryPullRequest.closeOutWorktree",
   )(function* (delivery) {
     yield* endMergedWatch(delivery);
     // Before the worktree goes: a commit made since the merge reaches the remote.
     yield* pushEnded(delivery);
-    const { worktreePath } = delivery.state;
-    if (worktreePath === null) return;
-    const project = Option.getOrUndefined(
-      yield* projects.get(delivery.projectId, { includeDeleted: true }),
-    );
-    const kept = (reason: string) =>
-      Effect.logInfo(`factory kept a merged delivery's worktree: ${reason}`).pipe(
-        Effect.annotateLogs({ deliveryId: delivery.deliveryId }),
-      );
-    if (project === undefined) return yield* kept("its project is not stored");
-    const current = yield* readWorktreeState(worktreePath).pipe(
-      Effect.asSome,
-      Effect.catchTags({ FactoryWorktreeMissingError: () => Effect.succeedNone }),
-      Effect.provideContext(context),
-    );
-    if (Option.isNone(current)) return;
-    const root = yield* resolved(worktreePath);
-    if (root === (yield* resolved(project.workspaceRoot))) return;
-    if (!current.value.clean) return yield* kept("it has changes");
-    // A thread that has not written anything yet still works there: its run is left alone.
-    if (yield* inUse(root)) return yield* kept("a thread is working in it");
-    // Not forced: Git refuses a worktree that changed since it was read, and the effect fails.
-    yield* gitWorkflow.removeWorktree({ cwd: project.workspaceRoot, path: worktreePath });
+    yield* removeEndedWorktree(delivery);
   });
 
   const awaitClosedBySource = Effect.fn("FactoryPullRequest.awaitClosedBySource")(function* (
@@ -1726,6 +1758,7 @@ const make = Effect.gen(function* () {
     closeOutItems,
     holdCancelledItem,
     pushEnded,
+    removeEndedWorktree,
     closeOutWorktree,
   });
 });
