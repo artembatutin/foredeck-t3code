@@ -20,6 +20,7 @@
     "icons:export": "node scripts/fd/branding/export-icons.ts",
     "icons:check": "node scripts/fd/branding/export-icons.ts --check",
     "i18n:check": "node scripts/i18n-check.ts",
+    "i18n:fork": "node scripts/fd/untranslatedForkCopy.ts",
     "licenses:sync": "node scripts/sync-third-party-license-notices.ts",
     "icons:export:android": "node scripts/fd/branding/export-icons.ts",
     "build": "vp run --filter './apps/*' build",
