@@ -185,7 +185,8 @@
       "b3af2d0249539492": "\"Labels · {count}\" reads the same in German.",
       "d85b0500fe8e692f": "\"Repository\" is the German term upstream uses too.",
       "55d57efa28595707": "Placeholder for a Latin-script repository slug, as on web.",
-      "da54d92d55d5ca65": "\"Optional.\" is used as-is in German."
+      "da54d92d55d5ca65": "\"Optional.\" is used as-is in German.",
+      "e2308f51e089a1a7": "\"Optional\" is used as-is in German."
     },
     "es": {
       "97f1b372c651e479": "Upstream Spanish keeps \"Pull request\"; the rest is a variable.",
