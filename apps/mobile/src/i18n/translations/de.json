@@ -7777,6 +7777,11 @@
   "75bf02408ddcbd6e": "Startet die Aufgaben, sobald der Plan fertig ist.",
   "6e857d3949855e8e": "Der Server dieses Projekts bietet Factory nicht an.",
   "40309c478a2760c2": "Öffnet die Auswahl",
+  "1451ab1cc5faee23": [
+    "Diese App liegt ",
+    ["count"],
+    " Factory-Änderungen hinter main. Installiere sie neu, um sie zu nutzen."
+  ],
   "e015671bb687bb49": "Main wurde noch nicht geprüft.",
   "6941677467f917c3": ["Die letzte Main-Prüfung war erfolgreich auf ", ["commit"], "."],
   "b00bac6267adffbd": [

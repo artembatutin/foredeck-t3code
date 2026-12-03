@@ -10,6 +10,7 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 
 import { RpcInstrumentation } from "../../../observability/RpcInstrumentation.ts";
 import * as ServerRuntimeStartup from "../../../serverRuntimeStartup.ts";
+import * as FactoryBuildBehind from "../FactoryBuildBehind.ts";
 import * as FactoryCommandSetup from "../FactoryCommandSetup.ts";
 import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
@@ -54,9 +55,10 @@ export const wsHandlers = (input: {
   readonly settings: FactorySettings.FactorySettings["Service"];
   readonly commands: FactoryCommandSetup.FactoryCommandSetup["Service"];
   readonly mainCheck: FactoryMainCheck.FactoryMainCheck["Service"];
+  readonly buildBehind: FactoryBuildBehind.FactoryBuildBehind["Service"];
   readonly startup: ServerRuntimeStartup.ServerRuntimeStartup["Service"];
 }) => {
-  const { factory, settings, commands, mainCheck, startup } = input;
+  const { factory, settings, commands, mainCheck, buildBehind, startup } = input;
   // Direct WebSocket calls are not gated on command readiness, so delivery controls and the plan
   // gate's actions, which run and interrupt threads, queue like core's commands.
   const command = (
@@ -76,6 +78,7 @@ export const wsHandlers = (input: {
         .pipe(Effect.map(mainCheckResult), Effect.mapError(toFactoryError)),
     [FACTORY_WS_METHODS.factoryMainCheckRun]: ({ projectId }) =>
       mainCheck.run(projectId).pipe(Effect.map(mainCheckResult), Effect.mapError(toFactoryError)),
+    [FACTORY_WS_METHODS.factoryBuildBehindGet]: ({ projectId }) => buildBehind.get(projectId),
     [FACTORY_WS_METHODS.factoryCommandsDiscover]: ({ projectId }) =>
       commands.discover(projectId).pipe(Effect.mapError(toFactoryError)),
     [FACTORY_WS_METHODS.factoryCommandsValidate]: ({ projectId, command }) =>
@@ -134,7 +137,8 @@ export const layerWsRpc = FactoryServerRpcGroup.toLayer(
     const settings = yield* FactorySettings.FactorySettings;
     const commands = yield* FactoryCommandSetup.FactoryCommandSetup;
     const mainCheck = yield* FactoryMainCheck.FactoryMainCheck;
+    const buildBehind = yield* FactoryBuildBehind.FactoryBuildBehind;
     const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
-    return wsHandlers({ factory, settings, commands, mainCheck, startup });
+    return wsHandlers({ factory, settings, commands, mainCheck, buildBehind, startup });
   }),
 );

@@ -49,6 +49,7 @@ import * as FactoryPlanning from "../FactoryPlanning.ts";
 import * as FactoryPullRequest from "../FactoryPullRequest.ts";
 import * as FactoryRecord from "../FactoryRecord.ts";
 import * as FactoryReview from "../FactoryReview.ts";
+import * as FactoryBuildBehind from "../FactoryBuildBehind.ts";
 import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
@@ -68,6 +69,8 @@ import { requireRoleModel } from "../testkit/roleModel.ts";
 const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
   run: () => Effect.die("The main check is not run in this test."),
 });
+
+const noBuildBehind = FactoryBuildBehind.FactoryBuildBehind.of({ get: () => Effect.succeed(0) });
 
 const projectId = ProjectId.make("project-alpha");
 const itemRef = (itemId: string) => ({
@@ -167,6 +170,7 @@ describe("Factory plan RPC errors", () => {
       }),
       commands,
       mainCheck: noMainCheck,
+      buildBehind: noBuildBehind,
       startup: readyStartup,
     });
   type Handlers = ReturnType<typeof handlersOver>;
@@ -409,6 +413,7 @@ describe("Factory plan RPC handlers over the real service", () => {
           settings,
           commands,
           mainCheck: noMainCheck,
+          buildBehind: noBuildBehind,
           startup: readyStartup,
         });
         const epoch = factory.subscribe.pipe(Stream.runHead, Effect.map(Option.getOrThrow));
@@ -572,6 +577,7 @@ describe("Factory plan RPC authorization", () => {
         }),
         commands,
         mainCheck: noMainCheck,
+        buildBehind: noBuildBehind,
         startup: readyStartup,
       });
       const client = yield* RpcTest.makeClient(group).pipe(
@@ -685,6 +691,7 @@ describe("Factory plan RPCs over the wire", () => {
                 settings,
                 commands,
                 mainCheck: noMainCheck,
+                buildBehind: noBuildBehind,
                 startup: readyStartup,
               }),
             ),

@@ -39,6 +39,7 @@ import * as FactoryPlanning from "../FactoryPlanning.ts";
 import * as FactoryPullRequest from "../FactoryPullRequest.ts";
 import * as FactoryRecord from "../FactoryRecord.ts";
 import * as FactoryReview from "../FactoryReview.ts";
+import * as FactoryBuildBehind from "../FactoryBuildBehind.ts";
 import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
@@ -66,6 +67,8 @@ import { requireRoleModel } from "../testkit/roleModel.ts";
 const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
   run: () => Effect.die("The main check is not run in this test."),
 });
+
+const noBuildBehind = FactoryBuildBehind.FactoryBuildBehind.of({ get: () => Effect.succeed(0) });
 
 /** A thread calling the tool, as the access gate reads its shell, or a client from outside T3. */
 type Caller =
@@ -224,6 +227,7 @@ describe("a client's start, over the Factory RPC", () => {
           commands,
           // Ready, so a client's command runs at once.
           mainCheck: noMainCheck,
+          buildBehind: noBuildBehind,
           startup: ServerRuntimeStartup.ServerRuntimeStartup.of({
             awaitCommandReady: Effect.void,
             markHttpListening: Effect.void,

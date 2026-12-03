@@ -8579,6 +8579,11 @@
   "75bf02408ddcbd6e": "Uruchamia zadania, gdy tylko plan jest gotowy.",
   "6e857d3949855e8e": "Serwer tego projektu nie oferuje Factory.",
   "40309c478a2760c2": "Otwiera opcje wyboru",
+  "1451ab1cc5faee23": [
+    "Liczba zmian Factory z main, których brakuje tej aplikacji: ",
+    ["count"],
+    ". Zainstaluj ją ponownie, aby ich użyć."
+  ],
   "e015671bb687bb49": "Main nie został jeszcze sprawdzony.",
   "6941677467f917c3": ["Ostatnie sprawdzenie main powiodło się na ", ["commit"], "."],
   "b00bac6267adffbd": [

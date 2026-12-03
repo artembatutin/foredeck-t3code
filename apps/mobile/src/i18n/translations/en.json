@@ -7579,6 +7579,11 @@
   "75bf02408ddcbd6e": "Starts the tasks as soon as the plan is ready.",
   "6e857d3949855e8e": "This project's server does not offer Factory.",
   "40309c478a2760c2": "Opens the choices",
+  "1451ab1cc5faee23": [
+    "This app is ",
+    ["count"],
+    " Factory changes behind main. Reinstall to use them."
+  ],
   "e015671bb687bb49": "Main has not been checked yet.",
   "6941677467f917c3": ["The last main check passed on ", ["commit"], "."],
   "b00bac6267adffbd": [

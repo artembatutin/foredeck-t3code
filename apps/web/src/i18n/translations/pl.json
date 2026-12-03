@@ -24716,6 +24716,14 @@
   "66968192662190fa": [["command"], ": argument ", ["position"]],
   "59e4a9160264f7a8": ["Usuń argument ", ["position"]],
   "6961eb2f5b2c4d11": "Polecenie sprawdzające",
+  "114e5480448ab223": [
+    "Liczba zmian Factory z main, których brakuje tej aplikacji: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Zainstaluj ją ponownie, aby ich użyć."
+  ],
   "1ad4f567bbe84c08": "Main nie został jeszcze sprawdzony.",
   "4e58c6914696725d": [
     "Ostatnie sprawdzenie main powiodło się na ",

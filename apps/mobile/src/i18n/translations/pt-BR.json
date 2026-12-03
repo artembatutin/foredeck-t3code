@@ -7722,6 +7722,11 @@
   "75bf02408ddcbd6e": "Inicia as tarefas assim que o plano fica pronto.",
   "6e857d3949855e8e": "O servidor deste projeto não oferece o Factory.",
   "40309c478a2760c2": "Abre as opções",
+  "1451ab1cc5faee23": [
+    "Este app está ",
+    ["count"],
+    " alterações do Factory atrás de main. Reinstale para usá-las."
+  ],
   "e015671bb687bb49": "A main ainda não foi verificada.",
   "6941677467f917c3": ["A última verificação da main passou em ", ["commit"], "."],
   "b00bac6267adffbd": [

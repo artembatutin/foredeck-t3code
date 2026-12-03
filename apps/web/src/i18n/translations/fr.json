@@ -23229,6 +23229,14 @@
   "66968192662190fa": ["Argument ", ["position"], " ", ["command"]],
   "59e4a9160264f7a8": ["Retirer l’argument ", ["position"]],
   "6961eb2f5b2c4d11": "Commande de contrôle",
+  "114e5480448ab223": [
+    "Cette app a ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " modifications de Factory de retard sur main. Réinstallez-la pour les utiliser."
+  ],
   "1ad4f567bbe84c08": "Main n'a pas encore été vérifiée.",
   "4e58c6914696725d": [
     "La dernière vérification de main a réussi sur ",

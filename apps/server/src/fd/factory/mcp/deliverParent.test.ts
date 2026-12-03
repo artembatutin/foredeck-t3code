@@ -30,6 +30,7 @@ import * as FactoryPlanning from "../FactoryPlanning.ts";
 import * as FactoryPullRequest from "../FactoryPullRequest.ts";
 import * as FactoryRecord from "../FactoryRecord.ts";
 import * as FactoryReview from "../FactoryReview.ts";
+import * as FactoryBuildBehind from "../FactoryBuildBehind.ts";
 import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
@@ -47,6 +48,8 @@ import { requireRoleModel } from "../testkit/roleModel.ts";
 const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
   run: () => Effect.die("The main check is not run in this test."),
 });
+
+const noBuildBehind = FactoryBuildBehind.FactoryBuildBehind.of({ get: () => Effect.succeed(0) });
 
 const projectId = ProjectId.make("project-alpha");
 const sourceId = WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20");
@@ -169,6 +172,7 @@ describe("a parent start of an item outside Markdown", () => {
         settings: yield* FactorySettings.FactorySettings,
         commands,
         mainCheck: noMainCheck,
+        buildBehind: noBuildBehind,
         startup: ServerRuntimeStartup.ServerRuntimeStartup.of({
           awaitCommandReady: Effect.void,
           markHttpListening: Effect.void,

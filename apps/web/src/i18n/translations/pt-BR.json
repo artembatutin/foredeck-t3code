@@ -23143,6 +23143,14 @@
   "66968192662190fa": ["Argumento ", ["position"], " de ", ["command"]],
   "59e4a9160264f7a8": ["Remover argumento ", ["position"]],
   "6961eb2f5b2c4d11": "Comando de checagem",
+  "114e5480448ab223": [
+    "Este app está ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " alterações do Factory atrás de main. Reinstale para usá-las."
+  ],
   "1ad4f567bbe84c08": "A main ainda não foi verificada.",
   "4e58c6914696725d": [
     "A última verificação da main passou em ",

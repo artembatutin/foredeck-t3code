@@ -22819,6 +22819,14 @@
   "66968192662190fa": [["command"], " argument ", ["position"]],
   "59e4a9160264f7a8": ["Remove argument ", ["position"]],
   "6961eb2f5b2c4d11": "Check command",
+  "114e5480448ab223": [
+    "This app is ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " Factory changes behind main. Reinstall to use them."
+  ],
   "1ad4f567bbe84c08": "Main has not been checked yet.",
   "4e58c6914696725d": [
     "The last main check passed on ",

@@ -37,6 +37,7 @@ export const FACTORY_WS_METHODS = {
   factorySettingsSet: "factory.settings.set",
   factoryMainCheckGet: "factory.mainCheck.get",
   factoryMainCheckRun: "factory.mainCheck.run",
+  factoryBuildBehindGet: "factory.build.behind",
   factoryCommandsDiscover: "factory.commands.discover",
   factoryCommandsValidate: "factory.commands.validate",
   factoryDeliveriesStart: "factory.deliveries.start",
@@ -75,6 +76,15 @@ const WsFactoryMainCheckGetRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckGet
 const WsFactoryMainCheckRunRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckRun, {
   payload: FactorySettingsGetInput,
   success: Schema.NullOr(FactoryMainCheckResult),
+  error: FactoryRpcError,
+});
+/**
+ * How many commits on the project's base branch, as last fetched, change Factory since the running
+ * server's build commit. Zero when the build is current or cannot be compared.
+ */
+const WsFactoryBuildBehindGetRpc = Rpc.make(FACTORY_WS_METHODS.factoryBuildBehindGet, {
+  payload: FactorySettingsGetInput,
+  success: NonNegativeInt,
   error: FactoryRpcError,
 });
 /**
@@ -167,6 +177,7 @@ export const FactoryRpcs = [
   WsFactorySettingsSetRpc,
   WsFactoryMainCheckGetRpc,
   WsFactoryMainCheckRunRpc,
+  WsFactoryBuildBehindGetRpc,
   WsFactoryCommandsDiscoverRpc,
   WsFactoryCommandsValidateRpc,
   WsFactoryDeliveriesStartRpc,
@@ -186,6 +197,7 @@ export const FactoryRpcs = [
 export const FACTORY_RPC_READ_SCOPES = {
   [FACTORY_WS_METHODS.factorySettingsGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryMainCheckGet]: AuthOrchestrationReadScope,
+  [FACTORY_WS_METHODS.factoryBuildBehindGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesList]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesSubscribe]: AuthOrchestrationReadScope,
