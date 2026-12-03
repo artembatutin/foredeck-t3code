@@ -248,6 +248,7 @@ const layerWsRpcWithFd = (...args: Parameters<typeof layerWsRpc>) =>
         Layer.mock(Factory.FactorySettings.FactorySettings)({}),
         Layer.mock(Factory.FactoryCommandSetup.FactoryCommandSetup)({}),
         Layer.mock(Factory.FactoryMainCheck.FactoryMainCheck)({}),
+        Layer.mock(Factory.FactoryBuildBehind.FactoryBuildBehind)({}),
       ),
     ),
   );
@@ -1234,6 +1235,7 @@ it.live.each([
         Layer.mock(Factory.FactorySettings.FactorySettings)({}),
         Layer.mock(Factory.FactoryCommandSetup.FactoryCommandSetup)({}),
         Layer.mock(Factory.FactoryMainCheck.FactoryMainCheck)({}),
+        Layer.mock(Factory.FactoryBuildBehind.FactoryBuildBehind)({}),
       );
       const context = yield* Layer.build(
         HttpRouter.serve(Ws.layer, { disableListenLog: true }).pipe(

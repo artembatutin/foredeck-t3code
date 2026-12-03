@@ -7755,6 +7755,11 @@
   "75bf02408ddcbd6e": "Démarre les tâches dès que le plan est prêt.",
   "6e857d3949855e8e": "Le serveur de ce projet ne propose pas Factory.",
   "40309c478a2760c2": "Ouvre les choix",
+  "1451ab1cc5faee23": [
+    "Cette app a ",
+    ["count"],
+    " modifications de Factory de retard sur main. Réinstallez-la pour les utiliser."
+  ],
   "e015671bb687bb49": "Main n'a pas encore été vérifiée.",
   "6941677467f917c3": ["La dernière vérification de main a réussi sur ", ["commit"], "."],
   "b00bac6267adffbd": [

@@ -145,6 +145,23 @@ export function FactorySettings({
   );
 }
 
+/** One line when the server's build lacks Factory changes on the project's base branch. */
+function BuildBehindNotice({ target }: { target: FactorySettingsTarget }) {
+  const { environmentId, projectId } = target;
+  const query = useEnvironmentQuery(
+    factoryEnvironment.buildBehind({ environmentId, input: { projectId } }),
+  );
+  const count = query.data ?? 0;
+  if (query.error !== null || count === 0) return null;
+  return (
+    <p className="text-warning-foreground text-xs">
+      <T>
+        This app is <Var>{count}</Var> Factory changes behind main. Reinstall to use them.
+      </T>
+    </p>
+  );
+}
+
 /**
  * The project's last main check and Check main now, which runs the saved main check. A server
  * from before main checks fails the read, and shows nothing here.
@@ -330,6 +347,7 @@ function SettingsEditor({
   return (
     <div className="space-y-5 p-4">
       {query.error ? <p className="text-destructive text-sm">{query.error}</p> : null}
+      <BuildBehindNotice target={target} />
       <p className="text-muted-foreground text-xs">
         <T>
           These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed.

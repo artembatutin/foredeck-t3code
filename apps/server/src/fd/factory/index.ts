@@ -5,6 +5,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
 import { RepositorySet } from "../multirepo/index.ts";
 import * as FactoryAutomaticTurns from "./FactoryAutomaticTurns.ts";
+import * as FactoryBuildBehind from "./FactoryBuildBehind.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
 import * as FactoryCommandSetup from "./FactoryCommandSetup.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
@@ -38,6 +39,7 @@ export * as FactoryAdmission from "./FactoryAdmission.ts";
 export * as FactoryQuestions from "./FactoryQuestions.ts";
 export * as FactoryReactor from "./FactoryReactor.ts";
 export * as FactoryService from "./FactoryService.ts";
+export * as FactoryBuildBehind from "./FactoryBuildBehind.ts";
 export * as FactoryCommandSetup from "./FactoryCommandSetup.ts";
 export * as FactoryMainCheck from "./FactoryMainCheck.ts";
 export * as FactorySettings from "./FactorySettings.ts";
@@ -76,6 +78,8 @@ export const layerLive = FactoryService.layer.pipe(
   Layer.provideMerge(FactoryWorker.layer),
   // Merged out for the RPC handlers' Check main now.
   Layer.provideMerge(FactoryMainCheck.layer),
+  // Merged out for the RPC handlers' build comparison.
+  Layer.provideMerge(FactoryBuildBehind.layer),
   Layer.provide(
     Layer.mergeAll(
       FactoryThreadEffects.layer.pipe(

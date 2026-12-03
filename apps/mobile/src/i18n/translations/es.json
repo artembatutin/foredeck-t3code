@@ -7718,6 +7718,11 @@
   "75bf02408ddcbd6e": "Inicia las tareas en cuanto el plan está listo.",
   "6e857d3949855e8e": "El servidor de este proyecto no ofrece Factory.",
   "40309c478a2760c2": "Abre las opciones",
+  "1451ab1cc5faee23": [
+    "Esta app va ",
+    ["count"],
+    " cambios de Factory por detrás de main. Reinstálala para usarlos."
+  ],
   "e015671bb687bb49": "Main aún no se ha comprobado.",
   "6941677467f917c3": ["La última comprobación de main pasó en ", ["commit"], "."],
   "b00bac6267adffbd": [

@@ -22986,6 +22986,14 @@
   "66968192662190fa": ["Argument ", ["position"], " för ", ["command"]],
   "59e4a9160264f7a8": ["Ta bort argument ", ["position"]],
   "6961eb2f5b2c4d11": "Kontrollera kommandot",
+  "114e5480448ab223": [
+    "Den här appen ligger ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " Factory-ändringar efter main. Installera om den för att använda dem."
+  ],
   "1ad4f567bbe84c08": "Main har inte kontrollerats ännu.",
   "4e58c6914696725d": [
     "Den senaste main-kontrollen lyckades på ",

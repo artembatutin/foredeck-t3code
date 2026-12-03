@@ -28,6 +28,7 @@ import * as FactoryChildren from "../FactoryChildren.ts";
 import * as FactoryCommandSetup from "../FactoryCommandSetup.ts";
 import * as FactoryPlanning from "../FactoryPlanning.ts";
 import * as FactoryReview from "../FactoryReview.ts";
+import * as FactoryBuildBehind from "../FactoryBuildBehind.ts";
 import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactorySettings from "../FactorySettings.ts";
@@ -44,6 +45,8 @@ import { requireRoleModel } from "../testkit/roleModel.ts";
 const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
   run: () => Effect.die("The main check is not run in this test."),
 });
+
+const noBuildBehind = FactoryBuildBehind.FactoryBuildBehind.of({ get: () => Effect.succeed(0) });
 
 const alpha = ProjectId.make("project-alpha");
 const beta = ProjectId.make("project-beta");
@@ -89,6 +92,7 @@ describe("what a client's reads follow", () => {
       }),
       commands,
       mainCheck: noMainCheck,
+      buildBehind: noBuildBehind,
       startup: readyStartup,
     });
     return rpc[FACTORY_WS_METHODS.factoryDeliveriesSubscribe]().pipe(
@@ -142,6 +146,7 @@ describe("what the settings form asks of a checkout", () => {
           },
         }),
         mainCheck: noMainCheck,
+        buildBehind: noBuildBehind,
         startup: readyStartup,
       });
       expect(yield* rpc[FACTORY_WS_METHODS.factoryCommandsDiscover]({ projectId: alpha })).toBe(
@@ -165,6 +170,7 @@ describe("what the settings form asks of a checkout", () => {
           validate: () => Effect.fail(missing),
         }),
         mainCheck: noMainCheck,
+        buildBehind: noBuildBehind,
         startup: readyStartup,
       });
       const notFound = { _tag: "FactoryError", reason: "not_found" };
@@ -249,6 +255,7 @@ describe("Factory RPC errors", () => {
       settings: stubSettings,
       commands,
       mainCheck: noMainCheck,
+      buildBehind: noBuildBehind,
       startup,
     });
   type Handlers = ReturnType<typeof handlersOver>;
@@ -527,6 +534,7 @@ describe("Factory RPC handlers over real stores", () => {
       settings,
       commands,
       mainCheck: noMainCheck,
+      buildBehind: noBuildBehind,
       startup: readyStartup,
     });
   });

@@ -250,6 +250,16 @@ export function createFactoryEnvironmentAtoms<R, E>(
         refreshTrigger,
       }),
     ),
+    /** Factory changes on the project's base branch the server's build lacks; the server caches it. */
+    buildBehind: supportedOnly(
+      "factory:build-behind",
+      createEnvironmentRpcQueryAtomFamily(runtime, {
+        label: "environment-data:factory:build-behind",
+        tag: WS_METHODS.factoryBuildBehindGet,
+        execute: (input) => readWhenServed(request(WS_METHODS.factoryBuildBehindGet, input)),
+        staleTimeMs: 5 * 60_000,
+      }),
+    ),
     /** Runs the project's main check now, answering its result; null when none is set. */
     runMainCheck: whereSupported(
       createEnvironmentRpcCommand(runtime, {

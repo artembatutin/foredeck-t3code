@@ -7665,6 +7665,11 @@
   "75bf02408ddcbd6e": "Startar uppgifterna så snart planen är klar.",
   "6e857d3949855e8e": "Det här projektets server erbjuder inte Factory.",
   "40309c478a2760c2": "Öppnar alternativen",
+  "1451ab1cc5faee23": [
+    "Den här appen ligger ",
+    ["count"],
+    " Factory-ändringar efter main. Installera om den för att använda dem."
+  ],
   "e015671bb687bb49": "Main har inte kontrollerats ännu.",
   "6941677467f917c3": ["Den senaste main-kontrollen lyckades på ", ["commit"], "."],
   "b00bac6267adffbd": [

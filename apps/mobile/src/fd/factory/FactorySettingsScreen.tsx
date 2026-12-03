@@ -276,6 +276,22 @@ function ChoiceRow({
   );
 }
 
+/** One line when the server's build lacks Factory changes on the project's base branch. */
+function BuildBehindNotice({ target }: { readonly target: FactorySettingsTarget }) {
+  const gt = useGT();
+  const { environmentId, projectId } = target;
+  const query = useEnvironmentQuery(
+    factoryEnvironment.buildBehind({ environmentId, input: { projectId } }),
+  );
+  const count = query.data ?? 0;
+  if (query.error !== null || count === 0) return null;
+  return (
+    <Notice
+      message={gt`This app is ${{ count }} Factory changes behind main. Reinstall to use them.`}
+    />
+  );
+}
+
 /** The last main check's result, with Check main now. Hidden when the server serves no main check. */
 function MainCheckStatus({
   target,
@@ -467,6 +483,7 @@ function SettingsEditor({
         />
       ) : null}
       {query.error !== null ? <ErrorBanner message={query.error} /> : null}
+      <BuildBehindNotice target={target} />
       {commandEditor(
         "verifyCommand",
         gt`Verify command`,
