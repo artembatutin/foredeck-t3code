@@ -1248,7 +1248,8 @@ const make = Effect.gen(function* () {
    */
   const closeOutWorktree = (job: Job, event: FactoryEvent) => {
     const { deliveryId } = job.delivery;
-    return locks.withLock(
+    let closed = false;
+    const fed = locks.withLock(
       deliveryId,
       Effect.gen(function* () {
         const current = Option.getOrUndefined(yield* deliveries.get(deliveryId));
@@ -1272,10 +1273,32 @@ const make = Effect.gen(function* () {
             detail: failureDetail(job.effect, removed.cause),
           });
         }
+        closed = true;
         return yield* stepLocked(deliveryId, event);
       }),
     );
+    return Effect.tap(fed, (stored) =>
+      closed && Option.isSome(stored) && stored.value.state.status === "done"
+        ? settleFamily(stored.value)
+        : Effect.void,
+    );
   };
+
+  /** Settles the idle threads of a delivery just closed out, and its children's; never fails. */
+  const settleFamily = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
+    Effect.forEach(delivery.state.children, (childId) =>
+      deliveries.get(childId).pipe(Effect.map(Option.toArray)),
+    ).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.interrupt
+          : Effect.logWarning(
+              "factory could not read a closed-out delivery's children",
+              cause,
+            ).pipe(Effect.as([])),
+      ),
+      Effect.flatMap((children) => threads.settleFinished([delivery, ...children.flat()])),
+    );
 
   /**
    * Feeds back an opened pull request under the delivery's lock while it still awaits the effect:

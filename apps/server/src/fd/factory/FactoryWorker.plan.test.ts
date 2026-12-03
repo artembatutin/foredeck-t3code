@@ -118,6 +118,7 @@ const plannerThreads = (calls: PlannerCalls) =>
       carriesFactoryTurn: () => Effect.die("factory turn read not scripted"),
       liveRunsOn: () => Effect.die("live runs read not scripted"),
       launchedLiveRuns: Effect.die("live runs read not scripted"),
+      settleFinished: () => Effect.void,
       // Every run is still going; its end arrives as a step.
       runEnded: () => Effect.succeedNone,
       checkReviewed: () => Effect.die("reviewed check not scripted"),

@@ -477,7 +477,8 @@ child items are treated the same way, each by its own source's setting, and item
 cancelled are left as they are; with the setting off you mark each child item done yourself, and
 until then each still blocks the next. Then Factory removes the delivery's worktree,
 unless it has uncommitted changes or a thread is still working in it. The branch always stays. The
-delivery then shows **Done**. If an item that should be marked done cannot be, or the worktree
+delivery then shows **Done**, and Factory settles the delivery's idle threads, except one you wrote
+in after Factory's last turn there; **Unsettle** reopens any of them. If an item that should be marked done cannot be, or the worktree
 cannot be removed, the delivery blocks; **Resume** tries again. Cancelling the delivery while it
 finishes keeps the worktree.
 

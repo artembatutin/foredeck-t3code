@@ -31,6 +31,7 @@ import {
 } from "@t3tools/shared/fd/approvals";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { getProviderOptionCurrentValue, modelSelectionsEqual } from "@t3tools/shared/model";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -567,6 +568,15 @@ export class FactoryThreadEffects extends Context.Service<
       delivery: StoredFactoryDelivery,
       run: { readonly threadId: ThreadId; readonly runId?: RunId },
     ) => Effect.Effect<void, FactoryThreadEffectFailure>;
+    /**
+     * Settles each thread the deliveries' launches made that is still open and idle, with the
+     * command the owner's Settle dispatches, so Unsettle undoes it. A thread someone wrote in
+     * after Factory's last message stays open. Never fails: a thread it cannot read or settle is
+     * logged, and the others are settled still.
+     */
+    readonly settleFinished: (
+      deliveries: ReadonlyArray<StoredFactoryDelivery>,
+    ) => Effect.Effect<void>;
   }
 >()("t3/fd/factory/FactoryThreadEffects") {}
 
@@ -2096,6 +2106,64 @@ const make = Effect.gen(function* () {
     return factory ? live.runId : undefined;
   });
 
+  const settleIdle = Effect.fn("FactoryThreadEffects.settleIdle")(function* (
+    deliveryId: FactoryDeliveryId,
+    threadId: ThreadId,
+  ) {
+    const shell = yield* projections.getThreadShell(threadId);
+    if (
+      shell === null ||
+      shell.deletedAt !== null ||
+      shell.archivedAt !== null ||
+      shell.settledAt !== null ||
+      shell.settledOverride === "settled" ||
+      shell.activeRunId !== null
+    ) {
+      return;
+    }
+    const { runs, messages } = yield* projections.getThreadRecords(threadId, ["runs", "messages"], {
+      messageRoles: ["user"],
+    });
+    // Wakes, notices and compactions are the system's; any other message not Factory's was written.
+    const lastWritten = messages.findLast(
+      (message) => FACTORY_MESSAGE.test(message.id) || message.createdBy !== "system",
+    );
+    if (lastWritten === undefined || !FACTORY_MESSAGE.test(lastWritten.id)) return;
+    const latest = runs.reduce<(typeof runs)[number] | undefined>(
+      (found, run) => (found === undefined || run.ordinal > found.ordinal ? run : found),
+      undefined,
+    );
+    yield* threads.dispatch({
+      type: "thread.settle",
+      commandId: CommandId.make(`factory-settle:${deliveryId}:${threadId}`),
+      threadId,
+      // Core refuses it if a turn arrived since these reads.
+      ...(latest === undefined ? {} : { expectedLatestRunId: latest.id }),
+    });
+  });
+
+  const settleFinished: FactoryThreadEffects["Service"]["settleFinished"] = (finished) =>
+    Effect.forEach(
+      finished.flatMap(({ deliveryId, state }) =>
+        Array.from({ length: state.effectsIssued }, (_, index) => ({
+          deliveryId,
+          threadId: launchThreadId(deliveryId, index + 1),
+        })),
+      ),
+      ({ deliveryId, threadId }) =>
+        settleIdle(deliveryId, threadId).pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("factory could not settle a finished delivery's thread", {
+                  threadId,
+                  cause,
+                }),
+          ),
+        ),
+      { discard: true },
+    );
+
   const liveRunsOn: FactoryThreadEffects["Service"]["liveRunsOn"] = (threadIds) =>
     Effect.forEach(threadIds, (threadId) =>
       projections
@@ -2914,6 +2982,7 @@ const make = Effect.gen(function* () {
     ),
     carriesFactoryTurn,
     liveRunsOn,
+    settleFinished,
     launchedLiveRuns: projections
       .getRecoveryThreadIds("runtime")
       .pipe(
