@@ -2,6 +2,7 @@ import {
   resolveRepositoryFileReference,
   scopeRepositoryAssetResource,
 } from "@t3tools/client-runtime/fd/multirepo";
+import { FactoryReviewCodeBlock } from "../fd/factory";
 import { openRepositoryFile, useRepositoryFileAccess } from "../fd/multirepo";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -1917,6 +1918,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
       isStreaming,
       onRunShellCommand,
       previewMarkdownFences,
+      cwd,
+      imageBaseDir,
+      fileLinkChip,
     } = use(ChatMarkdownRendererContext);
     const text = use(ChatMarkdownTextContext);
     const codeBlock = extractCodeBlock(children);
@@ -1977,7 +1981,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         </PreviewableMarkdownFence>
       );
     }
-    return (
+    const plainCodeBlock = (
       <MarkdownCodeBlock
         code={codeBlock.code}
         language={language}
@@ -1993,6 +1997,27 @@ const CHAT_MARKDOWN_COMPONENTS = {
         {highlightedCode}
       </MarkdownCodeBlock>
     );
+    // fd: a closed block holding a Factory review renders as a review card.
+    if (language === "json" && isClosedCodeFence(node, text, codeBlock.code)) {
+      return (
+        <FactoryReviewCodeBlock
+          code={codeBlock.code}
+          fenceTitle={fenceTitle}
+          theme={resolvedTheme}
+          renderFilePath={(path, line) => {
+            const reference = line === null ? path : `${path}:${line}`;
+            const meta = resolveInlineCodeFileLinkMeta(reference, cwd, imageBaseDir ?? cwd);
+            if (!meta) return <code>{reference}</code>;
+            const source = inlineCodeFilePathCandidate(reference) ?? reference;
+            return fileLinkChip(meta, `\`${reference}\``, source);
+          }}
+          fallback={plainCodeBlock}
+        >
+          {highlightedCode}
+        </FactoryReviewCodeBlock>
+      );
+    }
+    return plainCodeBlock;
   },
 } satisfies MarkdownComponents;
 
