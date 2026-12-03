@@ -25,8 +25,8 @@ import {
   type WorkWaitingKind,
 } from "@t3tools/contracts/fd/work-management";
 import * as Schema from "effect/Schema";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import { scopedProjectKey, scopeProjectRef } from "../../environment/scoped.ts";
 
@@ -154,11 +154,11 @@ export const workWaitingLink = <Link extends WorkSignalLink>(
     : links.find((link) => workLinkWaiting(link, runStateOf(shellOf(link.threadId))) === waiting);
 
 /** Row labels, short enough for a badge. */
-export const WORK_ITEM_SIGNAL_LABELS: Record<WorkItemSignal, string> = {
+export const WORK_ITEM_SIGNAL_LABELS: Record<WorkItemSignal, string | Msg> = {
   working: RUN_STATE_LABELS.working,
   "needs-input": RUN_STATE_LABELS["needs-input"],
-  failed: msg("Failed", { $context: "a thread's last run" }),
-  stopped: msg("Stopped", { $context: "a thread's last run" }),
+  failed: msg({ context: "a thread's last run" })`Failed`,
+  stopped: msg({ context: "a thread's last run" })`Stopped`,
   finished: msg("Finished, review"),
   unattended: msg("No open thread"),
 };
@@ -191,16 +191,16 @@ export const WORK_HELD_THREAD_FINISHED_NO_DONE = msg(
   "The run finished. Review the result, then dismiss it.",
 );
 
-const RUN_STATUS_LABELS: Record<string, string> = {
-  completed: msg("completed", { $context: "run outcome, after the words Last run" }),
-  failed: msg("failed", { $context: "run outcome, after the words Last run" }),
-  cancelled: msg("cancelled", { $context: "run outcome, after the words Last run" }),
-  interrupted: msg("interrupted", { $context: "run outcome, after the words Last run" }),
-  rolled_back: msg("rolled back", { $context: "run outcome, after the words Last run" }),
+const RUN_STATUS_LABELS: Record<string, string | Msg> = {
+  completed: msg({ context: "run outcome, after the words Last run" })`completed`,
+  failed: msg({ context: "run outcome, after the words Last run" })`failed`,
+  cancelled: msg({ context: "run outcome, after the words Last run" })`cancelled`,
+  interrupted: msg({ context: "run outcome, after the words Last run" })`interrupted`,
+  rolled_back: msg({ context: "run outcome, after the words Last run" })`rolled back`,
 };
 
 /** A run status as a person reads it; one this build does not know is shown as sent, spaced. */
-export const workRunStatusLabel = (status: string, resolve: MFunctionType = mFallback): string => {
+export const workRunStatusLabel = (status: string, resolve: M = mFallback): string => {
   const label = Object.hasOwn(RUN_STATUS_LABELS, status) ? RUN_STATUS_LABELS[status] : undefined;
   return label === undefined ? status.replaceAll("_", " ") : resolve(label);
 };
@@ -341,7 +341,7 @@ export const workEmptyState = (
     readonly labels: ReadonlyArray<string>;
     readonly assignedToMe: boolean;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): WorkEmptyState => {
   const term = input.term?.trim() ?? "";
   const viewEntry = WORK_VIEWS.find((entry) => entry.value === input.view);
@@ -350,38 +350,29 @@ export const workEmptyState = (
     const narrowed = [
       ...(term === ""
         ? []
-        : [
-            resolve(msg("matching “{term}”", { term: shortened(term), $context: "filter clause" })),
-          ]),
+        : [resolve(msg({ context: "filter clause" })`matching “${{ term: shortened(term) }}”`)]),
       ...(input.labels.length === 0
         ? []
         : [
             resolve(
-              msg("labelled {labels}", {
-                labels: input.labels.join(" and "),
-                $context: "filter clause",
-              }),
+              msg({ context: "filter clause" })`labelled ${{ labels: input.labels.join(" and ") }}`,
             ),
           ]),
-      ...(input.assignedToMe
-        ? [resolve(msg("assigned to you", { $context: "filter clause" }))]
-        : []),
+      ...(input.assignedToMe ? [resolve(msg({ context: "filter clause" })`assigned to you`)] : []),
     ].join(", ");
     return {
       title: resolve(msg("No items match these filters")),
       detail: resolve(
-        msg("Nothing {filters} is in {view}.", {
-          filters: narrowed,
-          view: viewLabel,
-          $context: "filters are clauses such as matching a term or assigned to you",
-        }),
+        msg({
+          context: "filters are clauses such as matching a term or assigned to you",
+        })`Nothing ${{ filters: narrowed }} is in ${{ view: viewLabel }}.`,
       ),
       action: "clear-filters",
     };
   }
   if (term !== "") {
     return {
-      title: resolve(msg("Nothing matches “{term}”", { term: shortened(term) })),
+      title: resolve(msg`Nothing matches “${{ term: shortened(term) }}”`),
       detail: resolve(msg("Try fewer words, or search by key or label.")),
       action: "clear-search",
     };
@@ -389,7 +380,7 @@ export const workEmptyState = (
   return input.view === "all"
     ? { title: resolve(msg("No items")), detail: resolve(VIEW_MEANINGS.all), action: null }
     : {
-        title: resolve(msg("Nothing in {view}", { view: viewLabel })),
+        title: resolve(msg`Nothing in ${{ view: viewLabel }}`),
         detail: resolve(VIEW_MEANINGS[input.view]),
         action: "show-all",
       };
@@ -444,27 +435,21 @@ const compactCount = new Intl.NumberFormat("en", { notation: "compact", maximumF
 export const workSentryFactsText = (
   item: Pick<WorkItemSummary, "sentry">,
   options: { readonly firstSeen?: boolean } = {},
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null =>
   item.sentry === undefined
     ? null
     : [
         item.sentry.level,
         resolve(
-          msg("{count, plural, one {{compact} event} other {{compact} events}}", {
-            count: item.sentry.events,
-            compact: compactCount.format(item.sentry.events),
-          }),
+          msg`${plural({ count: item.sentry.events }, { one: part`${{ compact: compactCount.format(item.sentry.events) }} event`, other: part`${{ compact: compactCount.format(item.sentry.events) }} events` })}`,
         ),
         resolve(
-          msg("{count, plural, one {{compact} user} other {{compact} users}}", {
-            count: item.sentry.users,
-            compact: compactCount.format(item.sentry.users),
-          }),
+          msg`${plural({ count: item.sentry.users }, { one: part`${{ compact: compactCount.format(item.sentry.users) }} user`, other: part`${{ compact: compactCount.format(item.sentry.users) }} users` })}`,
         ),
         item.sentry.culprit,
         options.firstSeen === true && item.sentry.firstSeen !== null
-          ? resolve(msg("first seen {day}", { day: item.sentry.firstSeen.slice(0, 10) }))
+          ? resolve(msg`first seen ${{ day: item.sentry.firstSeen.slice(0, 10) }}`)
           : null,
       ]
         .filter((part) => part !== null && part.length > 0)
@@ -507,9 +492,9 @@ const CLOSE_ON_MERGE_TEXT: Record<WorkSourceKind, string> = {
 export const WORK_CLOSE_ON_MERGE_LABEL = msg("Close the item when its pull request merges");
 
 /** The action that drops a held result, the same on every surface. */
-export const WORK_DISMISS_LABEL = msg("Dismiss", {
-  $context: "drops a finished run's result from a work item",
-});
+export const WORK_DISMISS_LABEL = msg({
+  context: "drops a finished run's result from a work item",
+})`Dismiss`;
 
 /**
  * What closing on merge means for a kind of source, and whether to offer the switch. A saved
@@ -525,7 +510,7 @@ export const workCloseOnMerge = (
       | { readonly capabilities: Pick<WorkSource["capabilities"], "closeOnMerge"> }
       | undefined;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): { readonly offered: boolean; readonly text: string } | null => {
   const { kind, kinds, source } = input;
   if (kinds.size === 0) return null;

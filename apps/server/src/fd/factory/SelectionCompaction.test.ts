@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   CommandId,
   EventId,
@@ -25,6 +26,7 @@ const layer = Layer.merge(ProjectionMaintenance.layer, ProjectionReplay.layer).p
   Layer.provideMerge(
     Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
       Layer.provideMerge(SqlitePersistence.layerMemory),
+      Layer.provide(NodeCrypto.layerDigest),
     ),
   ),
 );

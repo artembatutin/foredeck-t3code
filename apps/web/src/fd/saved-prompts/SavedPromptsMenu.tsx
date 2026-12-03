@@ -53,7 +53,7 @@ export function SavedPromptsMenu(props: {
 
   return (
     <Menu>
-      <MenuTrigger render={<ComposerControl />} aria-label={gt("Saved prompts")}>
+      <MenuTrigger render={<ComposerControl />} aria-label={gt`Saved prompts`}>
         <BookmarkIcon />
       </MenuTrigger>
       <MenuPopup align="start" className="w-72">

@@ -21,11 +21,11 @@ export function FactorySettingsEntry(props: {
   const supported = useAtomValue(factoryEnvironment.supported(environmentId));
   if (!supported) return null;
   return (
-    <ListSection title={gt("Factory · {environment}", { environment: props.environmentLabel })}>
+    <ListSection title={gt`Factory · ${{ environment: props.environmentLabel }}`}>
       <ListRow
         icon="hammer"
-        label={gt("Factory settings")}
-        description={gt("Verify command, role models, pipeline, limits and review policy.")}
+        label={gt`Factory settings`}
+        description={gt`Verify command, role models, pipeline, limits and review policy.`}
         onPress={() => navigation.navigate("FactorySettings", { environmentId, projectId })}
       />
     </ListSection>

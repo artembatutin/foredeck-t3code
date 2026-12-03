@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   CommandId,
   EventId,
@@ -25,7 +26,7 @@ const layer = Layer.mergeAll(
   RuntimeLayer.layerEventSink,
   ProjectStore.layer,
   ProjectionStore.layer,
-).pipe(Layer.provideMerge(Sqlite.layerMemory));
+).pipe(Layer.provideMerge(Sqlite.layerMemory), Layer.provide(NodeCrypto.layerDigest));
 const projectId = ProjectId.make("project");
 const threadId = ThreadId.make("thread");
 const repositories = [

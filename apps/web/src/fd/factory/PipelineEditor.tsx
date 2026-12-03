@@ -10,7 +10,7 @@ import {
   updateFactoryReviewer,
 } from "@t3tools/client-runtime/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -29,17 +29,17 @@ import { factoryReviewerModelChoice } from "./settingsSection";
 
 const PLAN_APPROVAL: ReadonlyArray<{
   readonly value: FactoryPipelineDraft["planApproval"];
-  readonly label: string;
+  readonly label: string | Msg;
   readonly detail: string;
 }> = [
   {
     value: "owner",
-    label: msg("Owner", { $context: "who approves a delivery plan" }),
+    label: msg({ context: "who approves a delivery plan" })`Owner`,
     detail: msg("Waits for you to approve the plan."),
   },
   {
     value: "automatic",
-    label: msg("Automatic", { $context: "plan approval mode" }),
+    label: msg({ context: "plan approval mode" })`Automatic`,
     detail: msg("Starts the tasks as soon as the plan is ready."),
   },
 ];
@@ -79,11 +79,11 @@ export function PipelineEditor({
       </p>
       <ol className="divide-y rounded-md border text-xs">
         <Stage
-          label={gt("Plan", { $context: "delivery stage that plans the work" })}
-          detail={gt("Splits a larger delivery into tasks.")}
+          label={gt({ context: "delivery stage that plans the work" })`Plan`}
+          detail={gt`Splits a larger delivery into tasks.`}
         />
         <Stage
-          label={gt("Approve plan")}
+          label={gt`Approve plan`}
           detail={approval === undefined ? undefined : messages(approval.detail)}
           control={
             <Select
@@ -94,7 +94,7 @@ export function PipelineEditor({
                 if (next !== undefined) setPipeline({ planApproval: next.value });
               }}
             >
-              <SelectTrigger aria-label={gt("Plan approval")} size="sm">
+              <SelectTrigger aria-label={gt`Plan approval`} size="sm">
                 <SelectValue>
                   {approval === undefined ? undefined : messages(approval.label)}
                 </SelectValue>
@@ -110,20 +110,20 @@ export function PipelineEditor({
           }
         />
         <Stage
-          label={gt("Author", { $context: "delivery stage that writes the change" })}
-          detail={gt("Makes the change.")}
+          label={gt({ context: "delivery stage that writes the change" })`Author`}
+          detail={gt`Makes the change.`}
         />
         <Stage
-          label={gt("Verify", { $context: "delivery stage that runs the verify command" })}
-          detail={gt("Runs the verify command.")}
+          label={gt({ context: "delivery stage that runs the verify command" })`Verify`}
+          detail={gt`Runs the verify command.`}
         />
         <Stage
-          label={gt("Code review")}
-          detail={gt("The built-in review of the change.")}
+          label={gt`Code review`}
+          detail={gt`The built-in review of the change.`}
           control={
             <Switch
               size="sm"
-              aria-label={gt("Code review")}
+              aria-label={gt`Code review`}
               disabled={disabled}
               checked={pipeline.codeReview}
               onCheckedChange={(checked) => setPipeline({ codeReview: Boolean(checked) })}
@@ -159,18 +159,18 @@ export function PipelineEditor({
             <span className="text-muted-foreground">{addBlocked}</span>
           ) : null}
         </li>
-        <Stage label={gt("Pull request")} detail={gt("Opens a pull request with the change.")} />
+        <Stage label={gt`Pull request`} detail={gt`Opens a pull request with the change.`} />
         <Stage
-          label={gt("Merge", { $context: "delivery stage that merges the pull request" })}
+          label={gt({ context: "delivery stage that merges the pull request" })`Merge`}
           detail={
             pipeline.merge === "automatic"
-              ? gt("Merges the pull request as soon as it opens, its reviews passed.")
-              : gt("Waits for you to merge the pull request.")
+              ? gt`Merges the pull request as soon as it opens, its reviews passed.`
+              : gt`Waits for you to merge the pull request.`
           }
           control={
             <Switch
               size="sm"
-              aria-label={gt("Merge automatically")}
+              aria-label={gt`Merge automatically`}
               disabled={disabled}
               checked={pipeline.merge === "automatic"}
               onCheckedChange={(checked) =>
@@ -180,8 +180,8 @@ export function PipelineEditor({
           }
         />
         <Stage
-          label={gt("Follow-through", { $context: "delivery stage that watches the pull request" })}
-          detail={gt("Watches the pull request until it is merged or closed.")}
+          label={gt({ context: "delivery stage that watches the pull request" })`Follow-through`}
+          detail={gt`Watches the pull request until it is merged or closed.`}
         />
       </ol>
       {errors["pipeline.review"] ? (
@@ -235,7 +235,7 @@ function ReviewerEditor({
   onRemove: () => void;
 }) {
   const gt = useGT();
-  const title = reviewer.name.trim() || gt("Reviewer {position}", { position });
+  const title = reviewer.name.trim() || gt`Reviewer ${{ position }}`;
   const nameError = errors[`pipeline.reviewers.${reviewer.id}.name`];
   const instructionsError = errors[`pipeline.reviewers.${reviewer.id}.instructions`];
   const choice = factoryReviewerModelChoice(providers, reviewer.model);
@@ -248,7 +248,7 @@ function ReviewerEditor({
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label={gt("Move {title} earlier", { title })}
+            aria-label={gt`Move ${{ title }} earlier`}
             disabled={disabled || first}
             onClick={() => onMove(-1)}
           >
@@ -257,7 +257,7 @@ function ReviewerEditor({
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label={gt("Move {title} later", { title })}
+            aria-label={gt`Move ${{ title }} later`}
             disabled={disabled || last}
             onClick={() => onMove(1)}
           >
@@ -266,7 +266,7 @@ function ReviewerEditor({
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label={gt("Remove {title}", { title })}
+            aria-label={gt`Remove ${{ title }}`}
             disabled={disabled}
             onClick={onRemove}
           >
@@ -280,9 +280,9 @@ function ReviewerEditor({
         </span>
         <Input
           size="sm"
-          aria-label={gt("{title} name", { title })}
+          aria-label={gt`${{ title }} name`}
           aria-invalid={nameError !== undefined}
-          placeholder={gt("For example Security")}
+          placeholder={gt`For example Security`}
           disabled={disabled}
           value={reviewer.name}
           onChange={(event) => onChange({ name: event.target.value })}
@@ -295,9 +295,9 @@ function ReviewerEditor({
         </span>
         <Textarea
           size="sm"
-          aria-label={gt("{title} instructions", { title })}
+          aria-label={gt`${{ title }} instructions`}
           aria-invalid={instructionsError !== undefined}
-          placeholder={gt("What this reviewer checks")}
+          placeholder={gt`What this reviewer checks`}
           disabled={disabled}
           value={reviewer.instructions}
           onChange={(event) => onChange({ instructions: event.target.value })}
@@ -318,7 +318,7 @@ function ReviewerEditor({
             if (option !== undefined) onChange({ model: option.selection });
           }}
         >
-          <SelectTrigger aria-label={gt("{title} model", { title })} size="sm">
+          <SelectTrigger aria-label={gt`${{ title }} model`} size="sm">
             <SelectValue>{selected?.label}</SelectValue>
           </SelectTrigger>
           <SelectPopup>

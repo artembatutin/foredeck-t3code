@@ -44,6 +44,7 @@ import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import * as ProviderInstanceRegistry from "../../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistryMock from "../../provider/testUtils/providerRegistryMock.ts";
@@ -245,6 +246,12 @@ const makeLayer = (world: World) =>
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provideMerge(FactoryPullRequest.layer),
+    // No checkout here has a hosted remote, so links fall back to the project's identity.
+    Layer.provide(
+      Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
+        resolve: () => Effect.succeed(null),
+      }),
+    ),
     Layer.provide(FactoryReview.layer),
     Layer.provide(FactoryRecord.layer),
     Layer.provide(FactoryThreadEffects.layer),

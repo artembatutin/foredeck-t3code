@@ -39,6 +39,14 @@ import * as ProviderRegistryMock from "../../../provider/testUtils/providerRegis
 import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
 import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
 import * as EnvironmentTheme from "../../../environmentTheme.ts";
+import * as FeedbackStore from "../../../feedback/FeedbackStore.ts";
+import * as MilestoneHub from "../../../milestones/MilestoneHub.ts";
+import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
+import * as ThreadViewers from "../../../orchestration-v2/ThreadViewers.ts";
+import * as HandoffTestkit from "../../../peer/handoff/ThreadHandoff.testkit.ts";
+import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
+import * as Workflows from "../../../workflows/Workflows.ts";
+import * as TaskFolders from "../../../workspace/TaskFolders.ts";
 import * as ScheduledTaskService from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as ServerSecretStore from "../../../auth/ServerSecretStore.ts";
@@ -103,7 +111,7 @@ const layerStubs = (driver: ProviderDriverKind) =>
       getEnvironmentId: Effect.succeed("environment-factory-delivery" as never),
     }),
     Layer.mock(AssetSigner.AssetSigner)({}),
-    Layer.mock(McpProviderSessions.McpProviderSessions)({}),
+    McpProviderSessions.layer,
     Layer.mock(PeerForwarding.PeerForwarding)({}),
     Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
     Layer.mock(PeerLinks.PeerLinks)({}),
@@ -111,6 +119,15 @@ const layerStubs = (driver: ProviderDriverKind) =>
     Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({ get: () => Effect.succeed(null) }),
     PreviewAutomationBroker.layer,
     PreviewBrowser.layer,
+    // Core's tools beside Factory's; none of these callers moves a thread or files feedback.
+    Layer.mock(FeedbackStore.FeedbackStore)({}),
+    HandoffTestkit.layerUnused,
+    Layer.mock(HostResources.HostResources)({}),
+    Layer.mock(TaskFolders.TaskFolders)({}),
+    Layer.mock(ThreadImportService.ThreadImportService)({}),
+    Layer.mock(Workflows.Workflows)({}),
+    ThreadViewers.layer,
+    MilestoneHub.layer,
   );
 
 /** What a tool call answered: whether it is an error, and its text. */

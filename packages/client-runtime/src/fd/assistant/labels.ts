@@ -1,6 +1,6 @@
 import type { AssistantOverview } from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type Msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import type { FactoryAssignmentRow, AssignmentAction } from "./workNavigation.ts";
 
@@ -14,26 +14,26 @@ export const ASSIGNMENT_CANCEL_TEXT = msg(
 /** How long a burst of Factory and Work changes settles before the overview is read again. */
 export const OVERVIEW_CHANGE_SETTLE_MS = 400;
 
-const ASSIGNMENT_STATE_LABELS: Record<string, string> = {
-  draft: msg("Draft", { $context: "assignment status" }),
-  queued: msg("Queued", { $context: "assignment status" }),
-  launching: msg("Starting", { $context: "assignment status" }),
-  "launch-uncertain": msg("Needs review", { $context: "assignment status" }),
-  running: msg("Running", { $context: "assignment status" }),
-  "needs-input": msg("Needs input", { $context: "assignment status" }),
-  stopping: msg("Stopping", { $context: "assignment status" }),
-  stopped: msg("Stopped", { $context: "assignment status" }),
-  "awaiting-verification": msg("To verify", { $context: "assignment status" }),
-  failed: msg("Failed", { $context: "assignment status" }),
-  completed: msg("Completed", { $context: "assignment status" }),
-  cancelled: msg("Cancelled", { $context: "assignment status" }),
+const ASSIGNMENT_STATE_LABELS: Record<string, string | Msg> = {
+  draft: msg({ context: "assignment status" })`Draft`,
+  queued: msg({ context: "assignment status" })`Queued`,
+  launching: msg({ context: "assignment status" })`Starting`,
+  "launch-uncertain": msg({ context: "assignment status" })`Needs review`,
+  running: msg({ context: "assignment status" })`Running`,
+  "needs-input": msg({ context: "assignment status" })`Needs input`,
+  stopping: msg({ context: "assignment status" })`Stopping`,
+  stopped: msg({ context: "assignment status" })`Stopped`,
+  "awaiting-verification": msg({ context: "assignment status" })`To verify`,
+  failed: msg({ context: "assignment status" })`Failed`,
+  completed: msg({ context: "assignment status" })`Completed`,
+  cancelled: msg({ context: "assignment status" })`Cancelled`,
 };
 
-export const ASSIGNMENT_ACTION_LABELS: Record<AssignmentAction, string> = {
-  stop: msg("Stop", { $context: "verb, stops an assignment" }),
-  resume: msg("Resume", { $context: "verb, resumes an assignment" }),
-  retry: msg("Retry", { $context: "verb, retries an assignment" }),
-  cancel: msg("Cancel", { $context: "verb, cancels an assignment" }),
+export const ASSIGNMENT_ACTION_LABELS: Record<AssignmentAction, string | Msg> = {
+  stop: msg({ context: "verb, stops an assignment" })`Stop`,
+  resume: msg({ context: "verb, resumes an assignment" })`Resume`,
+  retry: msg({ context: "verb, retries an assignment" })`Retry`,
+  cancel: msg({ context: "verb, cancels an assignment" })`Cancel`,
 };
 
 export type AssignmentTone = "success" | "error" | "warning" | "neutral";
@@ -45,7 +45,7 @@ export type AssignmentTone = "success" | "error" | "warning" | "neutral";
 export function assignmentStatus(
   item: Pick<Assignment, "state">,
   row: Pick<FactoryAssignmentRow, "nextAction"> | null,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): { readonly label: string; readonly tone: AssignmentTone } {
   const next = row?.nextAction ?? null;
   const known = ASSIGNMENT_STATE_LABELS[item.state];

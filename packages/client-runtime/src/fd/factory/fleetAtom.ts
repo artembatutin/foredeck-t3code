@@ -2,8 +2,8 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type { FactoryDelivery } from "@t3tools/contracts/fd/factory";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import type { EnvironmentConnectionPhase } from "../../connection/presentation.ts";
 import type { FactoryFleetEnvironment } from "./fleet.ts";
@@ -98,7 +98,7 @@ export interface FactoryFleetNotices {
 export function factoryFleetNotices(
   fleet: Pick<FactoryFleetState, "environments" | "failed" | "disconnected">,
   labels: ReadonlyMap<EnvironmentId, string>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryFleetNotices {
   const names = (environmentIds: ReadonlyArray<EnvironmentId>) =>
     environmentIds.map((environmentId) => labels.get(environmentId) ?? environmentId).join(", ");
@@ -107,15 +107,12 @@ export function factoryFleetNotices(
     failed:
       fleet.failed.length === 0
         ? null
-        : resolve(msg("Could not read deliveries on {servers}.", { servers: names(fleet.failed) })),
+        : resolve(msg`Could not read deliveries on ${{ servers: names(fleet.failed) }}.`),
     disconnected:
       fleet.disconnected.length === 0
         ? null
         : resolve(
-            msg(
-              "{count, plural, =1 {Not connected to {servers}; its deliveries are not shown.} other {Not connected to {servers}; their deliveries are not shown.}}",
-              { count: fleet.disconnected.length, servers: names(fleet.disconnected) },
-            ),
+            msg`${plural({ count: fleet.disconnected.length }, { "=1": part`Not connected to ${{ servers: names(fleet.disconnected) }}; its deliveries are not shown.`, other: part`Not connected to ${{ servers: names(fleet.disconnected) }}; their deliveries are not shown.` })}`,
           ),
     empty: fleet.environments.length > 0 ? resolve(msg("No active deliveries")) : null,
   };

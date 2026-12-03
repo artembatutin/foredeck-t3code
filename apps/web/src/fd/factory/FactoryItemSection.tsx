@@ -185,7 +185,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   return (
     <section
       className="space-y-2"
-      aria-label={gt("Factory", { $context: "feature that delivers work items" })}
+      aria-label={gt({ context: "feature that delivers work items" })`Factory`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium text-sm">
@@ -221,7 +221,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       {!delivery.ended ? (
         <div
           className="space-y-1 rounded-md border p-2 text-sm"
-          aria-label={gt("What this delivery needs next")}
+          aria-label={gt`What this delivery needs next`}
         >
           {delivery.nextAction.titleRestatesStatus ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
@@ -281,7 +281,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                     )
                   }
                 >
-                  {pending === "resume" ? gt("Resuming…") : gt("Resume", { $context: "verb" })}
+                  {pending === "resume" ? gt`Resuming…` : gt({ context: "verb" })`Resume`}
                 </Button>
               ) : null}
               {delivery.controls.stop ? (
@@ -296,7 +296,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                     )
                   }
                 >
-                  {pending === "stop" ? gt("Stopping…") : gt("Stop after step")}
+                  {pending === "stop" ? gt`Stopping…` : gt`Stop after step`}
                 </Button>
               ) : null}
               {delivery.controls.cancel ? (
@@ -311,7 +311,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                     })
                   }
                 >
-                  {pending === "cancel" ? gt("Cancelling…") : gt("Cancel delivery")}
+                  {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
                 </Button>
               ) : null}
             </div>
@@ -396,7 +396,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               <ArrowUpRightIcon />
             </Button>
           ) : null}
-          <div className="space-y-1" aria-label={gt("Delivery counts")}>
+          <div className="space-y-1" aria-label={gt`Delivery counts`}>
             <h4 className="font-medium text-muted-foreground text-xs">
               <T>Allowances</T>
             </h4>
@@ -425,7 +425,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               <h4 className="font-medium text-muted-foreground text-xs">
                 <T>Stage history</T>
               </h4>
-              <ol className="space-y-1" aria-label={gt("Delivery timeline")}>
+              <ol className="space-y-1" aria-label={gt`Delivery timeline`}>
                 {delivery.timeline.map(({ thread, ...row }) => (
                   <li key={row.key} className="space-y-0.5 rounded-md border p-2 text-xs">
                     <div className="flex items-center gap-2">
@@ -481,7 +481,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           {delivery.receipts.length > 0 || delivery.reviews.length > 0 ? (
             <div
               className="space-y-0.5 rounded-md border p-2 text-xs"
-              aria-label={gt("Receipts and reviews")}
+              aria-label={gt`Receipts and reviews`}
             >
               <p className="text-muted-foreground">
                 <T>Receipts and reviews</T>
@@ -504,7 +504,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             </h4>
             <dl
               className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs"
-              aria-label={gt("Item facts")}
+              aria-label={gt`Item facts`}
             >
               {delivery.facts.map((fact) => (
                 <div key={fact.key} className="contents">
@@ -634,13 +634,13 @@ function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
         </T>
       </p>
       {review.notes.length > 0 ? (
-        <ul className="space-y-1 ps-3" aria-label={gt("Review findings")}>
+        <ul className="space-y-1 ps-3" aria-label={gt`Review findings`}>
           {review.notes.map((note) => (
             <li key={note.key}>
               <p>
                 <span className="font-medium">{note.label}</span>
-                {note.required ? ` · ${gt("Required", { $context: "review finding" })}` : null}
-                {note.blocking ? ` · ${gt("Blocking", { $context: "review finding" })}` : null}
+                {note.required ? ` · ${gt({ context: "review finding" })`Required`}` : null}
+                {note.blocking ? ` · ${gt({ context: "review finding" })`Blocking`}` : null}
                 {note.location !== undefined ? (
                   <span className="font-mono text-muted-foreground"> {note.location}</span>
                 ) : null}

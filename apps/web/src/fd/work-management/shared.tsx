@@ -1,18 +1,18 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { WorkSourceKind, WorkStatus } from "@t3tools/contracts/fd/work-management";
-import { msg, T, useMessages } from "gt-react";
+import { msg, T, useMessages, type Msg } from "gt-react";
 import { BugIcon, FileTextIcon, GithubIcon, ShieldCheckIcon, TicketIcon } from "lucide-react";
 
 import { Badge } from "../../components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../components/ui/empty";
 import { m } from "../../i18n/messages";
 
-export const STATUS_LABELS: Record<WorkStatus, string> = {
-  todo: msg("To do", { $context: "work item status" }),
-  in_progress: msg("In progress", { $context: "work item status" }),
-  done: msg("Done", { $context: "work item status" }),
-  cancelled: msg("Cancelled", { $context: "work item status" }),
-  unknown: msg("Unknown", { $context: "work item status" }),
+export const STATUS_LABELS: Record<WorkStatus, string | Msg> = {
+  todo: msg({ context: "work item status" })`To do`,
+  in_progress: msg({ context: "work item status" })`In progress`,
+  done: msg({ context: "work item status" })`Done`,
+  cancelled: msg({ context: "work item status" })`Cancelled`,
+  unknown: msg({ context: "work item status" })`Unknown`,
 };
 
 const STATUS_VARIANTS: Record<

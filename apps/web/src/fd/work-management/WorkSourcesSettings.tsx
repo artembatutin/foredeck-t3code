@@ -79,7 +79,7 @@ export function WorkSourcesSettings({
   return (
     <SettingsSection
       id="work-sources"
-      title={gt("Work sources · {environment}", { environment: environmentLabel })}
+      title={gt`Work sources · ${{ environment: environmentLabel }}`}
     >
       {readable ? (
         <SourcesEditor
@@ -132,20 +132,18 @@ function SourcesEditor({
   const addSourceDescription = github
     ? jira
       ? sentry
-        ? gt(
-            "Track a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues.",
-          )
-        : gt("Track a folder of Markdown tasks, a GitHub repository or a Jira project.")
+        ? gt`Track a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues.`
+        : gt`Track a folder of Markdown tasks, a GitHub repository or a Jira project.`
       : sentry
-        ? gt("Track a folder of Markdown tasks, a GitHub repository or Sentry issues.")
-        : gt("Track a folder of Markdown tasks, a GitHub repository.")
+        ? gt`Track a folder of Markdown tasks, a GitHub repository or Sentry issues.`
+        : gt`Track a folder of Markdown tasks, a GitHub repository.`
     : jira
       ? sentry
-        ? gt("Track a folder of Markdown tasks, a Jira project or Sentry issues.")
-        : gt("Track a folder of Markdown tasks or a Jira project.")
+        ? gt`Track a folder of Markdown tasks, a Jira project or Sentry issues.`
+        : gt`Track a folder of Markdown tasks or a Jira project.`
       : sentry
-        ? gt("Track a folder of Markdown tasks or Sentry issues.")
-        : gt("Track a folder of Markdown tasks.");
+        ? gt`Track a folder of Markdown tasks or Sentry issues.`
+        : gt`Track a folder of Markdown tasks.`;
 
   const testSource = async (source: WorkSource) => {
     const result = await test({
@@ -153,12 +151,12 @@ function SourcesEditor({
       input: { projectId: project.id, sourceId: source.sourceId, config: source.config },
     });
     if (result._tag === "Success" && result.value.ok)
-      note(source.sourceId, gt("Connection works."), true);
+      note(source.sourceId, gt`Connection works.`, true);
     else
       note(
         source.sourceId,
         result._tag === "Success"
-          ? (result.value.message ?? gt("The source could not be read."))
+          ? (result.value.message ?? gt`The source could not be read.`)
           : workCommandError(result),
       );
   };
@@ -185,7 +183,7 @@ function SourcesEditor({
       },
     });
     if (result._tag === "Success") {
-      note(source.sourceId, gt("Token removed for every source on this site and account."), true);
+      note(source.sourceId, gt`Token removed for every source on this site and account.`, true);
     } else note(source.sourceId, workCommandError(result));
   };
 
@@ -290,14 +288,14 @@ function SourcesEditor({
                   onClick={() => void toggle(source)}
                 >
                   {active
-                    ? gt("Disconnect", { $context: "verb, disconnects a work source" })
-                    : gt("Restore", { $context: "verb, restores a work source" })}
+                    ? gt({ context: "verb, disconnects a work source" })`Disconnect`
+                    : gt({ context: "verb, restores a work source" })`Restore`}
                 </Button>
                 {tokened ? (
                   <Menu>
                     <MenuTrigger
                       disabled={!permitted}
-                      aria-label={gt("More actions for {source}", { source: source.label })}
+                      aria-label={gt`More actions for ${{ source: source.label }}`}
                       render={<Button size="icon-xs" variant="ghost" />}
                     >
                       <EllipsisIcon />
@@ -310,7 +308,7 @@ function SourcesEditor({
                           )
                         }
                       >
-                        {source.credential.configured ? gt("Replace token") : gt("Set token")}
+                        {source.credential.configured ? gt`Replace token` : gt`Set token`}
                       </MenuItem>
                       {source.credential.configured ? (
                         <MenuItem onClick={() => void clearToken(source)}>
@@ -359,7 +357,7 @@ function SourcesEditor({
         </div>
       ) : (
         <SettingsRow
-          title={gt("Add a source")}
+          title={gt`Add a source`}
           description={addSourceDescription}
           control={
             adding ? undefined : (
@@ -377,7 +375,7 @@ function SourcesEditor({
               closeOnMergeKinds={closeOnMergeKinds}
               onDone={(saved) => {
                 setAdding(false);
-                if (saved !== undefined) note(saved.sourceId, gt("Saved."), true);
+                if (saved !== undefined) note(saved.sourceId, gt`Saved.`, true);
               }}
             />
           ) : null}
@@ -545,7 +543,7 @@ function AddSourceForm({
           : config.kind === "jira"
             ? config.projectKey
             : config.kind === "code-quality"
-              ? gt("SonarQube backlog")
+              ? gt`SonarQube backlog`
               : `${config.organization}/${config.projects.join(", ")}`;
 
   const submit = async () => {
@@ -571,9 +569,9 @@ function AddSourceForm({
   return (
     <div className="mt-3 max-w-2xl space-y-3 pb-3.5">
       {kinds.length > 1 ? (
-        <Field label={gt("Kind", { $context: "type of work source" })}>
+        <Field label={gt({ context: "type of work source" })`Kind`}>
           <Select value={kind} onValueChange={(value) => setKind(value as WorkSourceKind)}>
-            <SelectTrigger aria-label={gt("Source kind")} className="w-44" size="sm">
+            <SelectTrigger aria-label={gt`Source kind`} className="w-44" size="sm">
               <SelectValue>{SOURCE_KIND_LABELS[kind]}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
@@ -589,10 +587,8 @@ function AddSourceForm({
       {kind === "markdown" ? (
         <>
           <Field
-            label={gt("Task folder")}
-            hint={gt(
-              "A folder of the project's main checkout. It is created if missing; commit task files like any other change.",
-            )}
+            label={gt`Task folder`}
+            hint={gt`A folder of the project's main checkout. It is created if missing; commit task files like any other change.`}
           >
             <Input
               size="sm"
@@ -611,7 +607,7 @@ function AddSourceForm({
       {kind === "github" ? (
         <>
           <div className="flex flex-wrap gap-3">
-            <Field label={gt("Owner", { $context: "GitHub repository owner" })}>
+            <Field label={gt({ context: "GitHub repository owner" })`Owner`}>
               <Input
                 size="sm"
                 placeholder="owner"
@@ -619,7 +615,7 @@ function AddSourceForm({
                 onChange={(event) => setOwner(event.target.value)}
               />
             </Field>
-            <Field label={gt("Repository", { $context: "GitHub repository name" })}>
+            <Field label={gt({ context: "GitHub repository name" })`Repository`}>
               <Input
                 size="sm"
                 placeholder="repository"
@@ -629,10 +625,8 @@ function AddSourceForm({
             </Field>
           </div>
           <Field
-            label={gt("GitHub host")}
-            hint={gt(
-              "Uses the GitHub token from Source Control settings; it needs Issues read and write.",
-            )}
+            label={gt`GitHub host`}
+            hint={gt`Uses the GitHub token from Source Control settings; it needs Issues read and write.`}
           >
             <Input
               size="sm"
@@ -645,7 +639,7 @@ function AddSourceForm({
       ) : null}
       {kind === "jira" ? (
         <>
-          <Field label={gt("Jira site")}>
+          <Field label={gt`Jira site`}>
             <Input
               size="sm"
               type="url"
@@ -655,7 +649,7 @@ function AddSourceForm({
             />
           </Field>
           <div className="flex flex-wrap gap-3">
-            <Field label={gt("Project key")}>
+            <Field label={gt`Project key`}>
               <Input
                 size="sm"
                 placeholder="PROJ"
@@ -663,7 +657,7 @@ function AddSourceForm({
                 onChange={(event) => setProjectKey(event.target.value)}
               />
             </Field>
-            <Field label={gt("Atlassian email")}>
+            <Field label={gt`Atlassian email`}>
               <Input
                 size="sm"
                 type="email"
@@ -675,13 +669,11 @@ function AddSourceForm({
             </Field>
           </div>
           <Field
-            label={gt("API token")}
-            hint={gt(
-              "An unscoped Atlassian API token. It stays on the server and is shared by every source on this site and account.",
-            )}
+            label={gt`API token`}
+            hint={gt`An unscoped Atlassian API token. It stays on the server and is shared by every source on this site and account.`}
           >
             <SecretInput
-              placeholder={gt("API token")}
+              placeholder={gt`API token`}
               value={token}
               onChange={(event) => setToken(event.target.value)}
             />
@@ -691,10 +683,8 @@ function AddSourceForm({
       {kind === "sentry" ? (
         <>
           <Field
-            label={gt("Sentry site")}
-            hint={gt(
-              "A regional organization uses its region's URL, such as https://de.sentry.io; a self-hosted site uses its own.",
-            )}
+            label={gt`Sentry site`}
+            hint={gt`A regional organization uses its region's URL, such as https://de.sentry.io; a self-hosted site uses its own.`}
           >
             <Input
               size="sm"
@@ -705,7 +695,7 @@ function AddSourceForm({
             />
           </Field>
           <div className="flex flex-wrap gap-3">
-            <Field label={gt("Organization slug")}>
+            <Field label={gt`Organization slug`}>
               <Input
                 size="sm"
                 placeholder="organization"
@@ -713,7 +703,7 @@ function AddSourceForm({
                 onChange={(event) => setOrganization(event.target.value)}
               />
             </Field>
-            <Field label={gt("Project slugs")} hint={gt("One or more, separated by commas.")}>
+            <Field label={gt`Project slugs`} hint={gt`One or more, separated by commas.`}>
               <Input
                 size="sm"
                 // oxlint-disable-next-line t3code/no-untranslated-copy -- example project slugs
@@ -724,7 +714,7 @@ function AddSourceForm({
             </Field>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Field label={gt("Issue search")}>
+            <Field label={gt`Issue search`}>
               <Input
                 size="sm"
                 font="mono"
@@ -734,8 +724,8 @@ function AddSourceForm({
               />
             </Field>
             <Field
-              label={gt("Environment", { $context: "Sentry environment filter" })}
-              hint={gt("Optional.")}
+              label={gt({ context: "Sentry environment filter" })`Environment`}
+              hint={gt`Optional.`}
             >
               <Input
                 size="sm"
@@ -746,10 +736,8 @@ function AddSourceForm({
             </Field>
           </div>
           <Field
-            label={gt("Stack frame path prefix")}
-            hint={gt(
-              "Optional. Removed from the front of stack frame paths, so they name files of this repository.",
-            )}
+            label={gt`Stack frame path prefix`}
+            hint={gt`Optional. Removed from the front of stack frame paths, so they name files of this repository.`}
           >
             <Input
               size="sm"
@@ -760,13 +748,11 @@ function AddSourceForm({
             />
           </Field>
           <Field
-            label={gt("Auth token")}
-            hint={gt(
-              "A personal token with org:read, project:read and event:read, plus event:write to resolve issues and add notes. It stays on the server and is shared by every source on this site and organization.",
-            )}
+            label={gt`Auth token`}
+            hint={gt`A personal token with org:read, project:read and event:read, plus event:write to resolve issues and add notes. It stays on the server and is shared by every source on this site and organization.`}
           >
             <SecretInput
-              placeholder={gt("Auth token")}
+              placeholder={gt`Auth token`}
               value={token}
               onChange={(event) => setToken(event.target.value)}
             />
@@ -777,10 +763,8 @@ function AddSourceForm({
         <>
           <div className="flex flex-wrap gap-3">
             <Field
-              label={gt("Severities")}
-              hint={gt("Any of {values}. Empty lists every severity.", {
-                values: WORK_CODE_QUALITY_SEVERITIES.join(", "),
-              })}
+              label={gt`Severities`}
+              hint={gt`Any of ${{ values: WORK_CODE_QUALITY_SEVERITIES.join(", ") }}. Empty lists every severity.`}
             >
               <Input
                 size="sm"
@@ -792,10 +776,8 @@ function AddSourceForm({
               />
             </Field>
             <Field
-              label={gt("Software qualities")}
-              hint={gt("Any of {values}. Empty lists every quality.", {
-                values: WORK_CODE_QUALITY_SOFTWARE_QUALITIES.join(", "),
-              })}
+              label={gt`Software qualities`}
+              hint={gt`Any of ${{ values: WORK_CODE_QUALITY_SOFTWARE_QUALITIES.join(", ") }}. Empty lists every quality.`}
             >
               <Input
                 size="sm"
@@ -808,8 +790,8 @@ function AddSourceForm({
           </div>
           <div className="flex flex-wrap gap-3">
             <Field
-              label={gt("Rule keys")}
-              hint={gt("Optional. Only these rules, separated by commas.")}
+              label={gt`Rule keys`}
+              hint={gt`Optional. Only these rules, separated by commas.`}
             >
               <Input
                 size="sm"
@@ -820,10 +802,8 @@ function AddSourceForm({
               />
             </Field>
             <Field
-              label={gt("Path filter")}
-              hint={gt("Optional. A folder, or a glob such as {example}.", {
-                example: "src/**/*.ts",
-              })}
+              label={gt`Path filter`}
+              hint={gt`Optional. A folder, or a glob such as ${{ example: "src/**/*.ts" }}.`}
             >
               <Input
                 size="sm"
@@ -857,7 +837,7 @@ function AddSourceForm({
           <T>Cancel</T>
         </Button>
         <Button size="sm" disabled={pending || config === null} onClick={() => void submit()}>
-          {pending ? gt("Adding...") : gt("Add source")}
+          {pending ? gt`Adding...` : gt`Add source`}
         </Button>
       </div>
     </div>
@@ -902,14 +882,14 @@ function ReplaceTokenForm({
     // The token is sent once and never kept here.
     setToken("");
     if (result._tag === "Success") {
-      onDone(gt("Token replaced for every source on this site and account."));
+      onDone(gt`Token replaced for every source on this site and account.`);
     } else setError(workCommandError(result));
   };
   return (
     <div className="space-y-3">
-      <Field label={gt("New API token")}>
+      <Field label={gt`New API token`}>
         <SecretInput
-          placeholder={gt("New API token")}
+          placeholder={gt`New API token`}
           value={token}
           onChange={(event) => setToken(event.target.value)}
         />
@@ -924,7 +904,7 @@ function ReplaceTokenForm({
           disabled={pending || token.trim().length === 0}
           onClick={() => void submit()}
         >
-          {pending ? gt("Testing...") : gt("Save token")}
+          {pending ? gt`Testing...` : gt`Save token`}
         </Button>
       </div>
     </div>

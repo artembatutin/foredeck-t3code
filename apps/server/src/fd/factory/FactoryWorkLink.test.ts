@@ -155,6 +155,7 @@ const fakes = (world: World) =>
             defaultModelSelection: projectModel,
             defaultThreadEnvMode: null,
             autoPull: false,
+            trackedFolders: [],
             faviconPath: null,
             projectIcon: null,
             scripts: [],

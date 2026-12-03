@@ -47,11 +47,3 @@ export const FOREDECK_MOBILE_TYPOGRAPHY = {
   },
   display: { fontSize: type.tabRootTitle.fontSize, lineHeight: type.tabRootTitle.lineHeight },
 } as const;
-
-export function getForedeckSystemFontFamily(
-  weight: "regular" | "medium" | "bold",
-  platform: string,
-) {
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- platform font family names
-  return platform === "ios" ? "System" : weight === "medium" ? "sans-serif-medium" : "sans-serif";
-}

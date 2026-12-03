@@ -21,6 +21,7 @@ import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "../../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import { makeDevinCloudAdapterV2 } from "./adapter.ts";
@@ -51,6 +52,11 @@ const runtimePolicyFor = (client: HttpClient.HttpClient, instanceId: ProviderIns
   RuntimePolicy.layerFromProjectStore.pipe(
     Layer.provide(ServerSettings.layerTest().pipe(Layer.orDie)),
     Layer.provide(Layer.mock(RepositorySet.RepositorySet)({})),
+    Layer.provide(
+      Layer.mock(WorkspaceFolders.WorkspaceFolders)({
+        forThread: () => Effect.succeed({ folders: [], extraRoots: [] }),
+      }),
+    ),
     Layer.provide(
       Layer.unwrap(
         DevinCloudDriver.create({

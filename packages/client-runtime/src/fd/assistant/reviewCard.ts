@@ -1,7 +1,7 @@
 import type { AssistantReviewSnapshot } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type Msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 /**
  * The surface's editable text. A list keeps its entries apart, since one entry can run over several
@@ -122,7 +122,7 @@ const UNSAVED = msg("Save or discard your edits first: a start uses what is save
 export function reviewStartAvailability(
   snapshot: Pick<AssistantReviewSnapshot, "start">,
   context: { readonly permitted: boolean; readonly edited: boolean },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   // What stands in the way whatever the owner types, apart from their own unsaved draft.
   const blockers = [
@@ -143,7 +143,7 @@ export function reviewStartAvailability(
 /** Says what a start would freeze, without implying anything is frozen yet. */
 export const reviewFreezeNote = (
   mode: AssistantReviewSnapshot["start"]["mode"],
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) =>
   mode === "amend"
     ? resolve(
@@ -157,16 +157,16 @@ export const reviewFreezeNote = (
         ),
       );
 
-const SCOPE_FIELD_LABELS: Record<string, string> = {
-  title: msg("Title", { $context: "work item field" }),
-  goal: msg("Goal", { $context: "work item field" }),
+const SCOPE_FIELD_LABELS: Record<string, string | Msg> = {
+  title: msg({ context: "work item field" })`Title`,
+  goal: msg({ context: "work item field" })`Goal`,
   acceptanceCriteria: msg("Acceptance criteria"),
-  constraints: msg("Restrictions", { $context: "work item field" }),
-  decisions: msg("Decisions", { $context: "work item field" }),
+  constraints: msg({ context: "work item field" })`Restrictions`,
+  decisions: msg({ context: "work item field" })`Decisions`,
 };
 
 /** A changed scope field under the name its own section has here. */
-export const reviewScopeFieldLabel = (field: string, resolve: MFunctionType = mFallback) => {
+export const reviewScopeFieldLabel = (field: string, resolve: M = mFallback) => {
   const label = SCOPE_FIELD_LABELS[field];
   return label === undefined ? field : resolve(label);
 };
@@ -178,7 +178,7 @@ export const reviewScopeFieldLabel = (field: string, resolve: MFunctionType = mF
 export const reviewKindNote = (
   kind: AssistantReviewSnapshot["target"]["kind"],
   pipeline: AssistantReviewSnapshot["pipeline"],
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) =>
   kind === "single"
     ? resolve(msg("One delivery and one pull request."))
@@ -200,7 +200,7 @@ export interface ReviewFact {
 /** Where a start would capture and deliver. */
 export const reviewDestinationFacts = (
   { repository, source, sourcesOmitted, item }: AssistantReviewSnapshot["target"],
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<ReviewFact> => [
   {
     key: "repository",
@@ -224,7 +224,7 @@ export const reviewDestinationFacts = (
         {
           key: "omitted",
           label: resolve(msg("More sources")),
-          value: resolve(msg("{count} not listed here", { count: sourcesOmitted })),
+          value: resolve(msg`${{ count: sourcesOmitted }} not listed here`),
         },
       ]
     : []),
@@ -237,10 +237,10 @@ export const reviewDestinationFacts = (
 
 const optionText = (
   option: AssistantReviewSnapshot["roles"]["author"]["options"][number],
-  resolve: MFunctionType,
+  resolve: M,
 ) => {
   const text = `${option.id}: ${String(option.value)}`;
-  return option.supported ? text : resolve(msg("{option} (not supported)", { option: text }));
+  return option.supported ? text : resolve(msg`${{ option: text }} (not supported)`);
 };
 
 /** A provider confirms what it runs only once it runs, which every role's request is read beside. */
@@ -252,33 +252,33 @@ export const REVIEW_PROVIDER_NOTE = msg(
 export function reviewRoleFact(
   name: string,
   role: AssistantReviewSnapshot["roles"]["author"],
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReviewFact {
   const options = [
     ...role.options.map((option) => optionText(option, resolve)),
     ...(role.optionsOmitted > 0
-      ? [resolve(msg("… and {count} more", { count: role.optionsOmitted }))]
+      ? [resolve(msg`… and ${{ count: role.optionsOmitted }} more`)]
       : []),
   ].join(", ");
   return {
     key: name,
     label: name,
     value: [
-      role.offered ? role.model : resolve(msg("{model} (not offered)", { model: role.model })),
+      role.offered ? role.model : resolve(msg`${{ model: role.model }} (not offered)`),
       ...(options === "" ? [] : [options]),
     ].join(" · "),
   };
 }
 
-const commandText = (command: AssistantReviewSnapshot["verifyCommand"], resolve: MFunctionType) =>
+const commandText = (command: AssistantReviewSnapshot["verifyCommand"], resolve: M) =>
   command === null
-    ? resolve(msg("None", { $context: "no command configured" }))
+    ? resolve(msg({ context: "no command configured" })`None`)
     : [command.executable, ...command.args].join(" ");
 
 /** Which reviews run and who approves a plan, once the server says what pipeline it would bind. */
 const pipelineFacts = (
   pipeline: AssistantReviewSnapshot["pipeline"],
-  resolve: MFunctionType,
+  resolve: M,
 ): ReadonlyArray<ReviewFact> => {
   if (pipeline === undefined) return [];
   const passes = [
@@ -286,15 +286,15 @@ const pipelineFacts = (
     ...pipeline.reviewers,
   ];
   const order =
-    passes.join(resolve(msg(", then ", { $context: "joins review passes in order" }))) ||
-    resolve(msg("None", { $context: "no review passes" }));
+    passes.join(resolve(msg({ context: "joins review passes in order" })`, then `)) ||
+    resolve(msg({ context: "no review passes" })`None`);
   return [
     {
       key: "passes",
-      label: resolve(msg("Reviews", { $context: "review passes of a delivery" })),
+      label: resolve(msg({ context: "review passes of a delivery" })`Reviews`),
       value: pipeline.codeReview
         ? order
-        : resolve(msg("{passes}. The built-in code review is off.", { passes: order })),
+        : resolve(msg`${{ passes: order }}. The built-in code review is off.`),
     },
     ...(pipeline.reviewers.length === 0
       ? []
@@ -339,9 +339,9 @@ export const reviewLimitFacts = (
     | "highRiskEffort"
     | "pipeline"
   >,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<ReviewFact> => {
-  const upTo = (count: number) => resolve(msg("Up to {count}", { count }));
+  const upTo = (count: number) => resolve(msg`Up to ${{ count }}`);
   return [
     {
       key: "verify",
@@ -372,9 +372,7 @@ export const reviewLimitFacts = (
     {
       key: "timeout",
       label: resolve(msg("Verify timeout")),
-      value: resolve(
-        msg("{count} minutes per command", { count: snapshot.limits.verifyTimeoutMinutes }),
-      ),
+      value: resolve(msg`${{ count: snapshot.limits.verifyTimeoutMinutes }} minutes per command`),
     },
     // Nothing limits a delivery's total time, which reads worse left unsaid.
     { key: "total", label: resolve(msg("Total time")), value: resolve(msg("Not limited")) },
@@ -383,7 +381,7 @@ export const reviewLimitFacts = (
       label: resolve(msg("Blocking severities")),
       value:
         snapshot.blockingSeverities.join(", ") ||
-        resolve(msg("None", { $context: "no severities block" })),
+        resolve(msg({ context: "no severities block" })`None`),
     },
     { key: "effort", label: resolve(msg("High-risk effort")), value: snapshot.highRiskEffort },
   ];
@@ -392,7 +390,7 @@ export const reviewLimitFacts = (
 /** The overrides that exist, or that none does, so the common case stays one line. */
 export function reviewOverrideFact(
   overrides: AssistantReviewSnapshot["overrides"],
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReviewFact {
   const present = overrides.filter(({ state }) => state === "present").map(({ prompt }) => prompt);
   return {
@@ -401,16 +399,13 @@ export function reviewOverrideFact(
     value: overrides.some(({ state }) => state === "unknown")
       ? resolve(msg("Could not be read"))
       : present.length === 0
-        ? resolve(msg("None", { $context: "no prompt overrides" }))
+        ? resolve(msg({ context: "no prompt overrides" })`None`)
         : present.join(", "),
   };
 }
 
 /** The reason a request failed, in the words the server gave it. */
-export function reviewFailureText(
-  cause: Cause.Cause<unknown>,
-  resolve: MFunctionType = mFallback,
-): string {
+export function reviewFailureText(cause: Cause.Cause<unknown>, resolve: M = mFallback): string {
   const squashed = Cause.squash(cause);
   return squashed instanceof Error && squashed.message.trim() !== ""
     ? squashed.message

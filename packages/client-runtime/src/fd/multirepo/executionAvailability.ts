@@ -4,7 +4,7 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 export function repositoryExecutionBlockReason(
   input: {
@@ -16,7 +16,7 @@ export function repositoryExecutionBlockReason(
       | undefined;
     readonly runtimeMode: RuntimeMode;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (!input.isMultiRepository) return null;
   if (input.serverProtocolVersion !== MULTIREPO_PROTOCOL_VERSION)
@@ -30,9 +30,6 @@ export function repositoryExecutionBlockReason(
         ),
       )
     : resolve(
-        msg(
-          "{name} cannot use multiple repositories in this permission mode. Choose a supported provider or mode.",
-          { name },
-        ),
+        msg`${{ name }} cannot use multiple repositories in this permission mode. Choose a supported provider or mode.`,
       );
 }

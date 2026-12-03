@@ -324,11 +324,6 @@ it.layer(base)("GitManager publishing an expected commit", (it) => {
 
     it.effect.each([
       {
-        // `fd/x` is pushed to `origin` as `x` once a remote is called `fd`.
-        name: "a remote whose name starts the branch's",
-        change: (repo: string, remote: string) => git(repo, ["remote", "add", "fd", remote]),
-      },
-      {
         name: "a pushRemote that names another remote",
         change: (repo: string, remote: string) =>
           git(repo, ["remote", "add", "fork", remote]).pipe(
@@ -360,7 +355,9 @@ it.layer(base)("GitManager publishing an expected commit", (it) => {
         const { repo, remote, host, approved, run } = yield* setup;
         const driver = yield* GitVcsDriver.GitVcsDriver;
         // After every check the action makes, before it pushes.
-        const moved = git(repo, ["remote", "add", "fd", remote]);
+        const moved = git(repo, ["remote", "add", "fork", remote]).pipe(
+          Effect.andThen(git(repo, ["config", `branch.${branch}.pushRemote`, "fork"])),
+        );
 
         const error = yield* Effect.flip(
           run({ expectedHeadSha: approved }, moved, checkedAt(remote)),

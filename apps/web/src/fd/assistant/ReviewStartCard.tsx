@@ -271,7 +271,7 @@ export function ReviewStartCard({
               <T>Review and start</T>
             </DialogTitle>
             <DialogDescription role={error === null ? "status" : "alert"}>
-              {error ?? gt("Reading what a start would capture and run…")}
+              {error ?? gt`Reading what a start would capture and run…`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -396,39 +396,36 @@ export function ReviewStartCard({
               </AlertDescription>
             </Alert>
           ) : null}
-          <Group title={gt("What is delivered")}>
-            <Section title={gt("Title", { $context: "work item field" })}>
+          <Group title={gt`What is delivered`}>
+            <Section title={gt({ context: "work item field" })`Title`}>
               <Input
-                aria-label={gt("Short title")}
+                aria-label={gt`Short title`}
                 placeholder={snapshot.title.text}
                 maxLength={80}
                 {...text("title")}
               />
             </Section>
-            <Section title={gt("Goal", { $context: "work item field" })}>
-              <Textarea
-                aria-label={gt("Goal", { $context: "work item field" })}
-                {...text("goal")}
-              />
+            <Section title={gt({ context: "work item field" })`Goal`}>
+              <Textarea aria-label={gt({ context: "work item field" })`Goal`} {...text("goal")} />
             </Section>
-            <Section title={gt("Acceptance criteria")}>
+            <Section title={gt`Acceptance criteria`}>
               <Entries
-                label={gt("Acceptance criterion")}
-                addLabel={gt("Add acceptance criterion")}
+                label={gt`Acceptance criterion`}
+                addLabel={gt`Add acceptance criterion`}
                 {...list("acceptanceCriteria")}
               />
             </Section>
-            <Section title={gt("Restrictions", { $context: "work item field" })}>
+            <Section title={gt({ context: "work item field" })`Restrictions`}>
               <Entries
-                label={gt("Restriction", { $context: "work item field entry" })}
-                addLabel={gt("Add restriction")}
+                label={gt({ context: "work item field entry" })`Restriction`}
+                addLabel={gt`Add restriction`}
                 {...list("constraints")}
               />
             </Section>
-            <Section title={gt("Decisions", { $context: "work item field" })}>
+            <Section title={gt({ context: "work item field" })`Decisions`}>
               <Entries
-                label={gt("Decision", { $context: "work item field entry" })}
-                addLabel={gt("Add decision")}
+                label={gt({ context: "work item field entry" })`Decision`}
+                addLabel={gt`Add decision`}
                 {...list("decisions")}
               />
             </Section>
@@ -438,17 +435,17 @@ export function ReviewStartCard({
               </p>
             ) : null}
             {snapshot.openQuestions.length > 0 ? (
-              <Section title={gt("Open questions")}>
+              <Section title={gt`Open questions`}>
                 <Lines items={snapshot.openQuestions} />
               </Section>
             ) : null}
             {snapshot.conversationNotes.items.length > 0 ? (
-              <Section title={gt("Conversation notes, not delivered")}>
+              <Section title={gt`Conversation notes, not delivered`}>
                 <Lines items={snapshot.conversationNotes.items} />
               </Section>
             ) : null}
             {snapshot.scopeChanges !== null && snapshot.scopeChanges.length > 0 ? (
-              <Section title={gt("Changed since the last capture")}>
+              <Section title={gt`Changed since the last capture`}>
                 {snapshot.scopeChanges.map(({ field: changed, previous, next }) => (
                   <div key={changed} className="space-y-0.5 text-xs">
                     <p className="font-medium">{reviewScopeFieldLabel(changed, messages)}</p>
@@ -473,13 +470,13 @@ export function ReviewStartCard({
               </Section>
             ) : null}
           </Group>
-          <Group title={gt("Where it goes")}>
+          <Group title={gt`Where it goes`}>
             <Facts facts={reviewDestinationFacts(where, messages)} />
             <Choice
-              label={gt("Deliver as")}
+              label={gt`Deliver as`}
               options={[
-                { value: "single", label: gt("Single item") },
-                { value: "parent", label: gt("Plan into tasks") },
+                { value: "single", label: gt`Single item` },
+                { value: "parent", label: gt`Plan into tasks` },
               ]}
               value={where.kindFixed ? where.kind : kind}
               disabled={pending || where.kindFixed}
@@ -491,11 +488,11 @@ export function ReviewStartCard({
             />
             <p className="text-muted-foreground text-xs">
               {reviewKindNote(where.kindFixed ? where.kind : kind, snapshot.pipeline, messages)}
-              {where.kindFixed ? ` ${gt("An attempt under way keeps how it was started.")}` : ""}
+              {where.kindFixed ? ` ${gt`An attempt under way keeps how it was started.`}` : ""}
             </p>
             {where.sources.length > 1 ? (
               <Choice
-                label={gt("Work source")}
+                label={gt`Work source`}
                 options={where.sources.map((source) => ({
                   value: source.sourceId,
                   label: source.label,
@@ -515,24 +512,24 @@ export function ReviewStartCard({
               </p>
             ) : null}
           </Group>
-          <Group title={gt("What it runs with")}>
-            <Section title={gt("Roles")}>
+          <Group title={gt`What it runs with`}>
+            <Section title={gt`Roles`}>
               <Facts
                 facts={[
                   reviewRoleFact(
-                    gt("Author", { $context: "delivery role" }),
+                    gt({ context: "delivery role" })`Author`,
                     snapshot.roles.author,
                     messages,
                   ),
                   reviewRoleFact(
-                    gt("Reviewer", { $context: "delivery role" }),
+                    gt({ context: "delivery role" })`Reviewer`,
                     snapshot.roles.reviewer,
                     messages,
                   ),
                   ...(where.kind === "parent"
                     ? [
                         reviewRoleFact(
-                          gt("Planner", { $context: "delivery role" }),
+                          gt({ context: "delivery role" })`Planner`,
                           snapshot.roles.planner,
                           messages,
                         ),
@@ -540,15 +537,15 @@ export function ReviewStartCard({
                     : []),
                   {
                     key: "runtime",
-                    label: gt("Runtime mode"),
-                    value: snapshot.runtime.ceiling ?? gt("Could not be resolved"),
+                    label: gt`Runtime mode`,
+                    value: snapshot.runtime.ceiling ?? gt`Could not be resolved`,
                   },
                   reviewOverrideFact(snapshot.overrides, messages),
                 ]}
               />
               <p className="text-muted-foreground text-xs">{messages(REVIEW_PROVIDER_NOTE)}</p>
             </Section>
-            <Section title={gt("Allowances and checks")}>
+            <Section title={gt`Allowances and checks`}>
               <Facts facts={reviewLimitFacts(snapshot, messages)} />
             </Section>
           </Group>
@@ -573,8 +570,8 @@ export function ReviewStartCard({
               role={closeRefused ? "alert" : undefined}
             >
               {closeRefused
-                ? gt("Save or discard your edits before closing.")
-                : gt("Unsaved edits. A start uses what is saved.")}
+                ? gt`Save or discard your edits before closing.`
+                : gt`Unsaved edits. A start uses what is saved.`}
             </p>
           ) : null}
           {edited ? (

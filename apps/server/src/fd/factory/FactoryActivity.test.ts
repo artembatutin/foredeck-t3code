@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   CommandId,
   EventId,
@@ -175,6 +176,7 @@ const activityStack = (faults: Faults) => {
     Layer.provideMerge(RuntimeLayer.layerEventSink),
     Layer.provideMerge(Factory.layerPersistence),
     Layer.provideMerge(SqlitePersistence.layerMemory),
+    Layer.provide(NodeCrypto.layerDigest),
   );
 };
 

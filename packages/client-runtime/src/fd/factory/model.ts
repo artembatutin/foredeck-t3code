@@ -17,8 +17,8 @@ import {
   factorySupport,
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkStatus } from "@t3tools/contracts/fd/work-management";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 /**
  * Pure Factory presentation rules shared by web and mobile, so both surfaces agree on what a
@@ -124,7 +124,7 @@ const fromYou = (title: string, detail: string): FactoryNextAction => ({
   readyForReview: false,
 });
 
-const followingUp = (resolve: MFunctionType) =>
+const followingUp = (resolve: M) =>
   nothingFromYou(
     resolve(msg("Following up on the pull request")),
     resolve(
@@ -144,7 +144,7 @@ type FactoryBlockReason = NonNullable<FactoryDelivery["blockReason"]>;
  */
 export const factoryBlockedNextStep = (
   code: FactoryBlockReason | null | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null => {
   switch (code) {
     case "allowance_exhausted":
@@ -239,27 +239,27 @@ export const factoryBlockedNextStep = (
   }
 };
 
-const generalStep = (resolve: MFunctionType) =>
+const generalStep = (resolve: M) =>
   resolve(msg("Fix what it names if needed, then resume or cancel it."));
 
 /** A blocked delivery's reason, then the step for it alone; without a reason, the general step. */
 const blocked = (
   reason: string | undefined,
   code: FactoryBlockReason | null | undefined,
-  resolve: MFunctionType,
+  resolve: M,
 ): FactoryNextAction => {
   const step = reason === undefined ? generalStep(resolve) : factoryBlockedNextStep(code, resolve);
   const said = reason ?? resolve(msg("Factory blocked this delivery."));
   return {
     ...fromYou(
-      resolve(msg("Blocked", { $context: "delivery status" })),
+      resolve(msg({ context: "delivery status" })`Blocked`),
       step === null ? said : `${said} ${step}`,
     ),
     ...(step === null ? {} : { step }),
   };
 };
 
-const APPROVED_TITLE = msg("Approved", { $context: "delivery status" });
+const APPROVED_TITLE = msg({ context: "delivery status" })`Approved`;
 
 /**
  * What a delivery comes to now, from its status alone, on every surface. An open pull request is
@@ -278,7 +278,7 @@ export const factoryNextAction = (
     readonly pullRequest?: { readonly outcome?: string | undefined } | undefined;
     readonly proceeding?: boolean | undefined;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryNextAction => {
   const { status, pullRequest, proceeding } = delivery;
   const outcome = pullRequest?.outcome;
@@ -301,7 +301,7 @@ export const factoryNextAction = (
       );
     case "stopped":
       return fromYou(
-        resolve(msg("Stopped", { $context: "delivery status" })),
+        resolve(msg({ context: "delivery status" })`Stopped`),
         resolve(msg("Resume when you want it to go on, or cancel it.")),
       );
     case "blocked":
@@ -355,14 +355,14 @@ export const factoryNextAction = (
       };
     case "done":
       return nothingFromYou(
-        resolve(msg("Done", { $context: "delivery status" })),
+        resolve(msg({ context: "delivery status" })`Done`),
         outcome === "merged"
           ? resolve(msg("Its pull request merged."))
           : resolve(msg("This delivery has finished.")),
       );
     case "cancelled":
       return nothingFromYou(
-        resolve(msg("Cancelled", { $context: "delivery status" })),
+        resolve(msg({ context: "delivery status" })`Cancelled`),
         outcome === "closed"
           ? resolve(
               msg(
@@ -411,7 +411,7 @@ const TITLE_RESTATES_STATUS: ReadonlySet<FactoryStatus> = new Set([
 export const factoryTitleRestatesStatus = (
   status: FactoryStatus,
   title: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): boolean =>
   TITLE_RESTATES_STATUS.has(status) || (status === "approved" && title === resolve(APPROVED_TITLE));
 
@@ -422,12 +422,12 @@ export interface FactoryItemFact {
   readonly value: string;
 }
 
-const WORK_STATUS_LABELS: Record<WorkStatus, string> = {
-  todo: msg("To do", { $context: "Work item status" }),
-  in_progress: msg("In progress", { $context: "Work item status" }),
-  done: msg("Done", { $context: "Work item status" }),
-  cancelled: msg("Cancelled", { $context: "Work item status" }),
-  unknown: msg("Unknown", { $context: "Work item status" }),
+const WORK_STATUS_LABELS: Record<WorkStatus, string | Msg> = {
+  todo: msg({ context: "Work item status" })`To do`,
+  in_progress: msg({ context: "Work item status" })`In progress`,
+  done: msg({ context: "Work item status" })`Done`,
+  cancelled: msg({ context: "Work item status" })`Cancelled`,
+  unknown: msg({ context: "Work item status" })`Unknown`,
 };
 
 /** What an item fact reads while the item's source could not be read. */
@@ -458,7 +458,7 @@ export const factoryItemFacts = (
       | null
       | undefined;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<FactoryItemFact> => {
   const { source, queuePriority, delivery } = input;
   // An ended delivery is at no stage; the one it ended at is in its stage history.
@@ -480,7 +480,7 @@ export const factoryItemFacts = (
       label: resolve(msg("Queue priority")),
       value:
         queuePriority === null || queuePriority === undefined
-          ? resolve(msg("Not set", { $context: "queue priority" }))
+          ? resolve(msg({ context: "queue priority" })`Not set`)
           : `P${queuePriority}`,
     },
     {
@@ -496,7 +496,7 @@ export const factoryItemFacts = (
       label: resolve(msg("Factory delivery")),
       value:
         delivery === null || delivery === undefined
-          ? resolve(msg("Not started", { $context: "Factory delivery" }))
+          ? resolve(msg({ context: "Factory delivery" })`Not started`)
           : `${FACTORY_STATUS_LABELS[delivery.status]}${stage === undefined ? "" : ` · ${FACTORY_STAGE_LABELS[stage]}`}`,
     },
   ];
@@ -706,7 +706,7 @@ const more = (count: number, one: string, many: string) =>
  */
 export const factoryReviewNotes = (
   review: FactoryReviewSummary,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryReviewNotes => {
   const { details } = review;
   if (details === undefined) return { notes: [], omitted: undefined };
@@ -722,10 +722,7 @@ export const factoryReviewNotes = (
     ...details.criteria.map((criterion) => ({
       key: `criterion:${criterion.criterion}`,
       label: resolve(
-        msg("Criterion {criterion} {status}", {
-          criterion: criterion.criterion,
-          status: criterion.status,
-        }),
+        msg`Criterion ${{ criterion: criterion.criterion }} ${{ status: criterion.status }}`,
       ),
       required: false,
       blocking: true,
@@ -811,16 +808,13 @@ export const factoryPendingActionTarget = (
     readonly project: (projectId: ProjectId) => string | undefined;
     readonly thread: (threadId: ThreadId) => string | undefined;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string => {
   const project = names.project(row.projectId) ?? row.projectId;
   return row.threadId === null
-    ? resolve(msg("Project: {project}", { project }))
+    ? resolve(msg`Project: ${{ project }}`)
     : resolve(
-        msg("Project: {project} · Thread: {thread}", {
-          project,
-          thread: names.thread(row.threadId) ?? row.threadId,
-        }),
+        msg`Project: ${{ project }} · Thread: ${{ thread: names.thread(row.threadId) ?? row.threadId }}`,
       );
 };
 
@@ -830,7 +824,7 @@ export const factoryPendingActionTarget = (
  */
 export const factoryPendingActions = (
   pending: FactoryPendingActions | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryPendingActionsView => {
   if (pending === undefined) return { rows: [], note: undefined };
   const { omitted } = pending;
@@ -839,10 +833,7 @@ export const factoryPendingActions = (
       ? []
       : [
           resolve(
-            msg(
-              "{omitted, plural, one {{omitted} more is not listed here.} other {{omitted} more are not listed here.}}",
-              { omitted },
-            ),
+            msg`${plural({ omitted }, { one: part`${{ omitted }} more is not listed here.`, other: part`${{ omitted }} more are not listed here.` })}`,
           ),
         ]),
     ...(pending.complete

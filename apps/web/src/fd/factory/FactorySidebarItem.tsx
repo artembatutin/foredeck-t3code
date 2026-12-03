@@ -19,7 +19,7 @@ export function FactorySidebarItem() {
         <TooltipTrigger
           render={
             <SidebarMenuButton
-              aria-label={gt("Factory", { $context: "navigation item for the Factory page" })}
+              aria-label={gt({ context: "navigation item for the Factory page" })`Factory`}
               size="icon"
               onClick={() => {
                 if (isMobile) setOpenMobile(false);

@@ -16,7 +16,7 @@ import type { EnvironmentId, ModelSelection, ProjectId, ServerProvider } from "@
 import type { WorkItemSummary, WorkThreadMode } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { type ComponentType, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -39,20 +39,20 @@ import { Field, Rows, WorkSheet } from "./shared";
 import { useWorkItem, useWorkWritable, workCommands, type WorkItemParams } from "./state";
 import { useOpenWorkThread } from "./useOpenWorkThread";
 
-const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string; help: string }> = [
+const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string | Msg; help: string }> = [
   {
     value: "implement",
-    label: msg("Implement", { $context: "work thread mode" }),
+    label: msg({ context: "work thread mode" })`Implement`,
     help: msg("Do the work and open one pull request."),
   },
   {
     value: "plan",
-    label: msg("Plan", { $context: "work thread mode" }),
+    label: msg({ context: "work thread mode" })`Plan`,
     help: msg("Write a plan, then stop and ask."),
   },
   {
     value: "scope",
-    label: msg("Scope", { $context: "work thread mode" }),
+    label: msg({ context: "work thread mode" })`Scope`,
     help: msg("Investigate and reply with a plan; no file changes."),
   },
 ];
@@ -131,15 +131,13 @@ export function WorkStartSheet({
 
   if (item === null) {
     return (
-      <WorkSheet
-        title={gt("Start", { $context: "title of the sheet that starts work on an item" })}
-      >
+      <WorkSheet title={gt({ context: "title of the sheet that starts work on an item" })`Start`}>
         {query.error === null ? (
           <View className="items-center py-8">
             <AppActivityIndicator colorClassName="accent-icon" />
           </View>
         ) : (
-          <ErrorBanner message={gt("Couldn't load this item: {error}", { error: query.error })} />
+          <ErrorBanner message={gt`Couldn't load this item: ${{ error: query.error }}`} />
         )}
       </WorkSheet>
     );
@@ -175,15 +173,11 @@ export function WorkStartSheet({
       openThread(environmentId, outcome.value.threadId);
     } else if (outcome._tag === "stale") {
       setError(
-        gt("{key} changed since it was loaded. It has been reloaded; try again.", {
-          key: item.key,
-        }),
+        gt`${{ key: item.key }} changed since it was loaded. It has been reloaded; try again.`,
       );
       query.refresh();
     } else {
-      setError(
-        outcome._tag === "failed" ? outcome.message : gt("The thread could not be started."),
-      );
+      setError(outcome._tag === "failed" ? outcome.message : gt`The thread could not be started.`);
     }
   };
 
@@ -198,7 +192,7 @@ export function WorkStartSheet({
 
   return (
     <WorkSheet
-      title={gt("Start", { $context: "title of the sheet that starts work on an item" })}
+      title={gt({ context: "title of the sheet that starts work on an item" })`Start`}
       subtitle={`${item.key} · ${item.title}`}
       busy={pending}
       footer={
@@ -206,9 +200,7 @@ export function WorkStartSheet({
           <Button
             fullWidth
             tone="contrast"
-            label={
-              pending ? gt("Starting…") : openLink ? gt("Start another thread") : gt("Start thread")
-            }
+            label={pending ? gt`Starting…` : openLink ? gt`Start another thread` : gt`Start thread`}
             loading={pending}
             disabled={!permitted || (needsModel && model === null)}
             onPress={() => void submit()}
@@ -218,9 +210,7 @@ export function WorkStartSheet({
     >
       {openLink ? (
         <Notice
-          message={gt(
-            "A thread for this item is still open. Starting another runs a second attempt beside it.",
-          )}
+          message={gt`A thread for this item is still open. Starting another runs a second attempt beside it.`}
         />
       ) : null}
       <ListSection title={m(WORK_START_THREAD_TEXT.title)} footer={m(WORK_START_THREAD_TEXT.body)}>
@@ -236,24 +226,24 @@ export function WorkStartSheet({
           ))}
         </Rows>
       </ListSection>
-      <ListSection title={gt("Where it works")}>
+      <ListSection title={gt`Where it works`}>
         <Rows>
           <ListChoiceRow
-            label={gt("Project checkout")}
+            label={gt`Project checkout`}
             description={
               sharedCheckouts
-                ? gt("This project's repositories use their shared checkouts.")
-                : gt("Works in the project's main checkout.")
+                ? gt`This project's repositories use their shared checkouts.`
+                : gt`Works in the project's main checkout.`
             }
             selected={workspace === "root"}
             onPress={() => setWorkspaceChoice("root")}
           />
           <ListChoiceRow
-            label={gt("New worktree")}
+            label={gt`New worktree`}
             description={
               sharedCheckouts
-                ? gt("Not available for projects with several repositories.")
-                : gt("Works on branch {branch}.", { branch: workBranchPreview(item) })
+                ? gt`Not available for projects with several repositories.`
+                : gt`Works on branch ${{ branch: workBranchPreview(item) }}.`
             }
             selected={workspace === "worktree"}
             disabled={sharedCheckouts}
@@ -261,12 +251,9 @@ export function WorkStartSheet({
           />
         </Rows>
       </ListSection>
-      <Field
-        label={gt("Extra instructions")}
-        hint={gt("Optional. Added after the item's own text.")}
-      >
+      <Field label={gt`Extra instructions`} hint={gt`Optional. Added after the item's own text.`}>
         <AppTextInput
-          accessibilityLabel={gt("Extra instructions")}
+          accessibilityLabel={gt`Extra instructions`}
           className="min-h-24"
           multiline
           textAlignVertical="top"
@@ -276,11 +263,11 @@ export function WorkStartSheet({
       </Field>
       {needsModel ? (
         <ListSection
-          title={gt("Model", { $context: "the AI model a thread runs on" })}
+          title={gt({ context: "the AI model a thread runs on" })`Model`}
           footer={m(WORK_START_MODEL_TEXT.help)}
         >
           <Menu
-            title={gt("Model", { $context: "the AI model a thread runs on" })}
+            title={gt({ context: "the AI model a thread runs on" })`Model`}
             actions={modelChoices.map((choice) => ({
               id: choice.value,
               title: choice.label,
@@ -294,7 +281,7 @@ export function WorkStartSheet({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={m(WORK_START_MODEL_TEXT.label)}
-              accessibilityHint={gt("Opens the choices")}
+              accessibilityHint={gt`Opens the choices`}
               className="active:bg-row-hover"
             >
               <ListRowLayout
@@ -309,9 +296,7 @@ export function WorkStartSheet({
       ) : null}
       {!permitted ? (
         <Notice
-          message={gt(
-            "This connection cannot start threads on this environment right now. Reconnect, or pair this device again with permission to start threads.",
-          )}
+          message={gt`This connection cannot start threads on this environment right now. Reconnect, or pair this device again with permission to start threads.`}
         />
       ) : null}
       {error ? <ErrorBanner message={error} /> : null}

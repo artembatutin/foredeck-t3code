@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert } from "@effect/vitest";
+import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   AuthSettingsWriteScope,
@@ -106,6 +107,9 @@ import * as TextGeneration from "../../../textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../../../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../../../vcs/VcsProcess.ts";
+import * as TaskFolders from "../../../workspace/TaskFolders.ts";
+import * as TaskFolderStore from "../../../workspace/TaskFolderStore.ts";
+import * as WorkspaceFolders from "../../../workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../../../workspace/WorkspacePaths.ts";
 import { HandoffAdmission, HandoffBackend, ProjectAssistant } from "../../assistant/index.ts";
 import * as AssistantHandoff from "../../assistant-handoff/index.ts";
@@ -737,12 +741,18 @@ const hostedPullRequests = () => {
 };
 type HostedPullRequests = ReturnType<typeof hostedPullRequests>;
 
+/** No checkout here has a hosted remote, so links fall back to the project's identity. */
+const noRepositoryIdentity = Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+  resolve: () => Effect.succeed(null),
+});
+
+/** The project's tracked folders as the server reads them: none, as no project tracks any. */
+const workspaceFolders = WorkspaceFolders.layer.pipe(Layer.provide(TaskFolderStore.layer));
+
 const projectEnrichment = ProjectEnrichmentService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
-      Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
-        resolve: () => Effect.succeed(null),
-      }),
+      noRepositoryIdentity,
       Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
         resolvePath: () => Effect.succeed(null),
         invalidate: () => Effect.void,
@@ -948,6 +958,11 @@ const threadLaunch = (setupScripts: World["setupScripts"]) =>
         // Every project here is a Git repository.
         Layer.mock(CheckpointStore.CheckpointStore)({
           isGitRepository: () => Effect.succeed(true),
+        }),
+        // Nor does any track folders, so every worktree is a single checkout.
+        Layer.mock(TaskFolders.TaskFolders)({
+          plan: () => Effect.succeed(null),
+          find: () => Effect.succeed(null),
         }),
         gitWorkflow,
         hookedSetupScripts(setupScripts),
@@ -1182,6 +1197,9 @@ const coreLayer = (input: ServerInput) => {
   const serverConfig = ServerConfig.layerTest(input.root, input.t3Home);
   const runtimePolicy = RuntimePolicy.layerFromProjectStore.pipe(
     Layer.provide(RepositorySet.layerDefault),
+    Layer.provide(workspaceFolders),
+    // No project here tracks folders or is in a task folder, so nothing reaches Git.
+    Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
     Layer.provide(providerInstances(input.supportedRuntimeModes, input.hostPolicy)),
     Layer.provide(ProjectStore.layer),
     Layer.provide(database),
@@ -1208,6 +1226,7 @@ const coreLayer = (input: ServerInput) => {
     Layer.provideMerge(ThreadManagement.layer),
     Layer.provideMerge(orchestration),
     Layer.provideMerge(sourceControlRegistry(input.hostEnvironment)),
+    Layer.provideMerge(Layer.merge(workspaceFolders, noRepositoryIdentity)),
     Layer.provideMerge(
       Layer.mergeAll(
         ProjectStore.layer,
@@ -1228,6 +1247,7 @@ const coreLayer = (input: ServerInput) => {
     ),
     Layer.provideMerge(database),
     Layer.provideMerge(ServerSettings.layerTest()),
+    Layer.provideMerge(FeatureFlags.layerTest()),
     Layer.provideMerge(serverConfig),
     Layer.provideMerge(NodeCrypto.layer),
     Layer.provideMerge(DocumentText.layer.pipe(Layer.provide(NodeServices.layer))),

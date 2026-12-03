@@ -254,7 +254,7 @@ export function useFactoryPaletteActions() {
           title:
             openItem === null
               ? m(msg("Could not deliver the item"))
-              : m(msg("Could not deliver {item}", { item: openItem.key })),
+              : m(msg`Could not deliver ${{ item: openItem.key }}`),
           description: failure,
         });
       },

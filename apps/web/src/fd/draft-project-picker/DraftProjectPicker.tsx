@@ -104,8 +104,8 @@ export function DraftProjectPicker({
         : [
             {
               value: NO_PROJECT_VALUE,
-              label: gt("No project"),
-              detail: gt("Chat without a workspace"),
+              label: gt`No project`,
+              detail: gt`Chat without a workspace`,
             },
           ]),
       ...entries.map(({ group, targetProject }) => ({
@@ -113,7 +113,7 @@ export function DraftProjectPicker({
         label: group.displayName,
         detail: targetProject.workspaceRoot,
       })),
-      { value: ADD_PROJECT_VALUE, label: gt("Add project"), detail: "" },
+      { value: ADD_PROJECT_VALUE, label: gt`Add project`, detail: "" },
     ],
     (item) => item.value,
     open,
@@ -173,9 +173,7 @@ export function DraftProjectPicker({
       <ComboboxTrigger
         render={<ComposerControl />}
         aria-label={
-          selectedItem
-            ? gt("Project: {project}", { project: selectedItem.label })
-            : gt("Project: none chosen")
+          selectedItem ? gt`Project: ${{ project: selectedItem.label }}` : gt`Project: none chosen`
         }
         data-draft-project-trigger=""
         className="min-w-0 max-w-full shrink"
@@ -188,7 +186,7 @@ export function DraftProjectPicker({
           <FolderIcon />
         )}
         <span data-composer-control-label className="min-w-0 max-w-28 truncate sm:max-w-48">
-          {selectedItem?.label ?? gt("Choose project")}
+          {selectedItem?.label ?? gt`Choose project`}
         </span>
         <ChevronDownIcon data-composer-control-chevron className="size-3.5 opacity-60" />
       </ComboboxTrigger>
@@ -199,8 +197,8 @@ export function DraftProjectPicker({
         finalFocus={() => (pickedRef.current ? composerEditor() : true)}
       >
         <ComboboxSearchInput
-          aria-label={gt("Search projects")}
-          placeholder={gt("Search projects...")}
+          aria-label={gt`Search projects`}
+          placeholder={gt`Search projects...`}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {

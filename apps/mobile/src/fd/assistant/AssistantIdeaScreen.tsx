@@ -52,21 +52,19 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
   if (idea === undefined) {
     return (
       <AssistantPage
-        title={gt("Idea", { $context: "page title, an idea the assistant saved" })}
+        title={gt({ context: "page title, an idea the assistant saved" })`Idea`}
         refreshing={refreshing}
         onRefresh={refresh}
       >
         <EmptyState
           variant="plain"
-          title={overview === null ? gt("Loading this idea") : gt("This idea is no longer listed")}
+          title={overview === null ? gt`Loading this idea` : gt`This idea is no longer listed`}
           detail={
             overview === null
-              ? gt("Reading the assistant's ideas.")
-              : gt(
-                  "The assistant may have removed or replaced it. Go back to see its current ideas.",
-                )
+              ? gt`Reading the assistant's ideas.`
+              : gt`The assistant may have removed or replaced it. Go back to see its current ideas.`
           }
-          actionLabel={gt("Back to the assistant")}
+          actionLabel={gt`Back to the assistant`}
           onAction={() => navigation.goBack()}
         />
       </AssistantPage>
@@ -83,7 +81,7 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
 
   return (
     <AssistantPage
-      title={gt("Idea", { $context: "page title, an idea the assistant saved" })}
+      title={gt({ context: "page title, an idea the assistant saved" })`Idea`}
       refreshing={refreshing}
       onRefresh={refresh}
       footer={
@@ -91,7 +89,7 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
           <Button
             fullWidth
             tone="primary"
-            label={gt("Review and start")}
+            label={gt`Review and start`}
             disabled={manager === null}
             onPress={() =>
               navigation.navigate("AssistantReview", { environmentId, projectId, ideaId })
@@ -115,13 +113,13 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
         <View className="flex-row flex-wrap items-center gap-2">
           <StagePill stage={stage} />
           {idea.priority !== null ? (
-            <TonePill label={gt("Queue P{priority}", { priority: idea.priority })} tone="neutral" />
+            <TonePill label={gt`Queue P${{ priority: idea.priority }}`} tone="neutral" />
           ) : null}
-          {idea.authorized ? <TonePill label={gt("Approved to start")} tone="success" /> : null}
+          {idea.authorized ? <TonePill label={gt`Approved to start`} tone="success" /> : null}
         </View>
       </View>
 
-      <ListSection title={gt("Where it stands")}>
+      <ListSection title={gt`Where it stands`}>
         <TextRows
           lines={[
             ...(capture ? [capture.text] : []),
@@ -132,13 +130,13 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
       </ListSection>
 
       {idea.goal.trim() !== "" && idea.goal !== title ? (
-        <ListSection title={gt("Goal", { $context: "work item field" })}>
+        <ListSection title={gt({ context: "work item field" })`Goal`}>
           <TextRows lines={[idea.goal]} />
         </ListSection>
       ) : null}
 
       {facts !== null && facts.length > 0 ? (
-        <ListSection title={gt("Work item")}>
+        <ListSection title={gt`Work item`}>
           {facts.map((fact) => (
             <FactRow key={fact.key} label={fact.label} value={fact.value} />
           ))}
@@ -146,11 +144,11 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
       ) : null}
 
       {item !== null || workerThread !== null ? (
-        <ListSection title={gt("Open", { $context: "section title, links to open" })}>
+        <ListSection title={gt({ context: "section title, links to open" })`Open`}>
           {item !== null ? (
             <ListRow
               icon={{ ios: "checklist", android: "check" }}
-              label={gt("Open in Work")}
+              label={gt`Open in Work`}
               description={item.key ?? undefined}
               onPress={() =>
                 navigation.navigate("WorkItem", {
@@ -165,7 +163,7 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
           {workerThread !== null ? (
             <ListRow
               icon="text.bubble"
-              label={gt("Open worker thread")}
+              label={gt`Open worker thread`}
               onPress={() =>
                 openDetail({ name: "Thread", params: { environmentId, threadId: workerThread } })
               }

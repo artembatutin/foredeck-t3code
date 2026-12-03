@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { type EnvironmentId } from "@t3tools/contracts";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, plural, part } from "gt-react-native";
 import { vcsEnvironment } from "../../state/vcs";
 import { useEnvironmentQuery } from "../../state/query";
 import type { useRepositoryWorkspace } from "./useRepositoryWorkspace";
@@ -36,7 +36,7 @@ export function RepositoryStatus({
         className="py-2"
       >
         <Text className="text-sm text-foreground">
-          {open ? gt("Hide repository status") : gt("Repository status")}
+          {open ? gt`Hide repository status` : gt`Repository status`}
         </Text>
       </Pressable>
       {open ? (
@@ -75,16 +75,8 @@ export function RepositoryStatus({
                 <Text className="text-sm text-foreground">{repository.name}</Text>
                 <Text className="text-xs text-muted">
                   {status
-                    ? gt(
-                        "{branch} · {files, plural, one {{files} changed file} other {{files} changed files}} · +{insertions} −{deletions}",
-                        {
-                          branch: status.branch ?? gt("Detached HEAD"),
-                          files: status.files,
-                          insertions: status.insertions,
-                          deletions: status.deletions,
-                        },
-                      )
-                    : (error ?? gt("Repository status is unavailable."))}
+                    ? gt`${{ branch: status.branch ?? gt`Detached HEAD` }} · ${plural({ files: status.files }, { one: part`${{ files: status.files }} changed file`, other: part`${{ files: status.files }} changed files` })} · +${{ insertions: status.insertions }} −${{ deletions: status.deletions }}`
+                    : (error ?? gt`Repository status is unavailable.`)}
                 </Text>
               </Pressable>
             ))}

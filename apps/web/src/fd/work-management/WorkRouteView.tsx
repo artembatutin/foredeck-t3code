@@ -528,7 +528,7 @@ export function WorkRouteView({
                 ) : (
                   <Button size="sm" variant="outline" onClick={clearFilters}>
                     <XIcon />
-                    {empty.action === "clear-search" ? gt("Clear search") : gt("Clear filters")}
+                    {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
                   </Button>
                 )}
               </EmptyContent>
@@ -536,7 +536,7 @@ export function WorkRouteView({
           </Empty>
         )
       ) : (
-        <div className="space-y-0.5" role="list" aria-label={gt("Work items")}>
+        <div className="space-y-0.5" role="list" aria-label={gt`Work items`}>
           {items.map(({ source, item }) => (
             <WorkItemRow
               key={workItemRefString(item.ref)}
@@ -587,7 +587,7 @@ export function WorkRouteView({
           )}
         >
           <WorkspacePageHeader electron={isElectron} className="bg-background">
-            <WorkspaceBreadcrumb ariaLabel={gt("Work breadcrumb")}>
+            <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
               <WorkspaceBreadcrumbItem current>
                 <h1 className="truncate">
                   <T context="title of the work items page">Work</T>
@@ -618,10 +618,10 @@ export function WorkRouteView({
             <Button
               size="icon-sm"
               variant="ghost"
-              aria-label={gt("Refresh work")}
+              aria-label={gt`Refresh work`}
               title={
                 lastRefreshed > 0
-                  ? gt("Refreshed {time}", { time: new Date(lastRefreshed).toLocaleTimeString() })
+                  ? gt`Refreshed ${{ time: new Date(lastRefreshed).toLocaleTimeString() }}`
                   : undefined
               }
               disabled={environmentId === null}
@@ -639,8 +639,8 @@ export function WorkRouteView({
                       <SearchIcon aria-hidden />
                     </InputGroupAddon>
                     <InputGroupInput
-                      aria-label={gt("Search work")}
-                      placeholder={gt("Search by title, key or label")}
+                      aria-label={gt`Search work`}
+                      placeholder={gt`Search by title, key or label`}
                       type="search"
                       size="sm"
                       value={query}
@@ -655,7 +655,7 @@ export function WorkRouteView({
                       setSearch({ project: value as string, source: undefined, item: undefined })
                     }
                   >
-                    <SelectTrigger aria-label={gt("Project")} className="w-48" size="sm">
+                    <SelectTrigger aria-label={gt`Project`} className="w-48" size="sm">
                       <SelectValue>{selectedProject.title}</SelectValue>
                     </SelectTrigger>
                     <SelectPopup>
@@ -679,13 +679,13 @@ export function WorkRouteView({
                       }
                     >
                       <SelectTrigger
-                        aria-label={gt("Source", { $context: "work source filter" })}
+                        aria-label={gt({ context: "work source filter" })`Source`}
                         className="w-44"
                         size="sm"
                       >
                         <SelectValue>
                           {sources.find((source) => source.sourceId === search.source)?.label ??
-                            gt("All sources")}
+                            gt`All sources`}
                         </SelectValue>
                       </SelectTrigger>
                       <SelectPopup>
@@ -701,7 +701,7 @@ export function WorkRouteView({
                     </Select>
                   ) : null}
                   <ToggleGroup
-                    aria-label={gt("View", { $context: "noun, which work list view is shown" })}
+                    aria-label={gt({ context: "noun, which work list view is shown" })`View`}
                     value={[view]}
                     onValueChange={(next) => {
                       const value = WORK_VIEWS.find((entry) => entry.value === next[0]);
@@ -770,7 +770,7 @@ const EMPTY_LISTS_ATOM = Atom.make([] as ReadonlyArray<WorkPagedSource>);
 
 function ListSkeleton() {
   const gt = useGT();
-  return <FdListGhost label={gt("Loading work items")} />;
+  return <FdListGhost label={gt`Loading work items`} />;
 }
 
 // Memoised on primitives: thread shells tick several times a second while a run streams.

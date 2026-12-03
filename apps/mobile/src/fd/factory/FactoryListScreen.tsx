@@ -53,7 +53,7 @@ export function FactoryListScreen() {
       // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name
       title="Factory"
       onBack={() => navigation.goBack()}
-      refresh={{ accessibilityLabel: gt("Refresh deliveries"), onPress: refresh }}
+      refresh={{ accessibilityLabel: gt`Refresh deliveries`, onPress: refresh }}
     />
   );
 
@@ -64,10 +64,10 @@ export function FactoryListScreen() {
         <View className="flex-1 justify-center">
           <EmptyState
             variant="plain"
-            title={notices.available ? gt("Factory is offline") : gt("Factory isn't available")}
+            title={notices.available ? gt`Factory is offline` : gt`Factory isn't available`}
             detail={
               notices.disconnected ??
-              gt("Connect to a server that offers Factory to follow its deliveries here.")
+              gt`Connect to a server that offers Factory to follow its deliveries here.`
             }
           />
         </View>
@@ -97,9 +97,7 @@ export function FactoryListScreen() {
           notices.failed !== null || notices.disconnected !== null ? (
             <View className="gap-2 px-4 pt-2 pb-3">
               {notices.failed !== null ? (
-                <ErrorBanner
-                  message={gt("{failed} Pull down to try again.", { failed: notices.failed })}
-                />
+                <ErrorBanner message={gt`${{ failed: notices.failed }} Pull down to try again.`} />
               ) : null}
               {notices.disconnected !== null ? <Notice message={notices.disconnected} /> : null}
             </View>
@@ -110,15 +108,15 @@ export function FactoryListScreen() {
             <View className="items-center py-12">
               <AppActivityIndicator
                 colorClassName="accent-icon"
-                accessibilityLabel={gt("Loading deliveries")}
+                accessibilityLabel={gt`Loading deliveries`}
               />
             </View>
           ) : (
             <EmptyState
               variant="plain"
-              title={gt("No active deliveries")}
-              detail={gt("Deliver an item from Work and its progress shows here.")}
-              actionLabel={gt("Open Work")}
+              title={gt`No active deliveries`}
+              detail={gt`Deliver an item from Work and its progress shows here.`}
+              actionLabel={gt`Open Work`}
               onAction={() => navigation.navigate("WorkList", {})}
             />
           )

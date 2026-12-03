@@ -244,11 +244,14 @@ describe("the caller policy's screen", () => {
     "schedule_task",
     "run_scheduled_task_now",
     "t3_worktree_handoff",
+    "t3_thread_handoff",
+    "t3_thread_import",
     "t3_environment_link",
     "t3_environment_unlink",
     // Action-taking tools without a known action.
     "t3_queue",
     "t3_thread_transfer",
+    "t3_workflow",
     "watch_pull_request",
     "work_start_thread",
     "factory_deliver",
@@ -276,6 +279,9 @@ describe("the caller policy's screen", () => {
         ["t3_queue", "promote_to_steer"],
         ["t3_thread_transfer", "fork"],
         ["t3_thread_transfer", "merge_back"],
+        ["t3_workflow", "start"],
+        ["t3_workflow", "signal"],
+        ["t3_workflow", "store_set"],
       ] as const) {
         assert.deepStrictEqual(
           yield* screen(active, author, [call(tool, { action })]),
@@ -287,6 +293,8 @@ describe("the caller policy's screen", () => {
         ["t3_queue", "cancel"],
         ["t3_thread_transfer", "status"],
         ["t3_pending_request", "read"],
+        ["t3_workflow", "read"],
+        ["t3_workflow", "cancel"],
       ] as const) {
         assert.deepStrictEqual(yield* screen(active, author, [call(tool, { action })]), allowed);
       }

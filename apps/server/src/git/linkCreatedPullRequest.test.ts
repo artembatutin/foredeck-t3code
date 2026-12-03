@@ -6,6 +6,7 @@ import {
   type GitRunStackedActionResult,
   type OrchestrationV2ServerCommand as OrchestrationCommand,
   type OrchestrationProjectShell,
+  type OrchestrationV2ThreadShell,
   SourceControlProviderKind,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -20,6 +21,7 @@ import {
 } from "../orchestration-v2/testkit/pullRequestFixtures.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { refreshPushedPullRequests } from "./refreshPushedPullRequests.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { createdPullRequestKey, linkCreatedPullRequest } from "./linkCreatedPullRequest.ts";
@@ -75,13 +77,36 @@ function prResult(pr: GitRunStackedActionResult["pr"]): Pick<GitRunStackedAction
 const layerDependenciesFor = (
   dispatch: Orchestrator.OrchestratorV2Shape["dispatch"],
   threadShell: PullRequestTestThread | null = thread,
+  workspaceBinding?: OrchestrationV2ThreadShell["workspaceBinding"],
 ) =>
   Layer.mergeAll(
+    // Only the tracked repository answers: anywhere else falls back to the project's identity.
+    Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
+      resolve: (cwd) =>
+        Effect.succeed(
+          cwd === "/work/tracked"
+            ? {
+                ...project.repositoryIdentity!,
+                canonicalKey: "github.acme.test/platform/tracked",
+                locator: {
+                  source: "git-remote" as const,
+                  remoteName: "origin",
+                  remoteUrl: "git@github.acme.test:Platform/Tracked.git",
+                },
+                displayName: "Platform/Tracked",
+                name: "Tracked",
+              }
+            : null,
+        ),
+    }),
     Layer.mock(ProjectService.ProjectService)({
       getShell: () => Effect.succeedSome(project),
     }),
     Layer.mock(Orchestrator.OrchestratorV2)({
-      getThreadShell: () => Effect.succeed(threadShell ? v2PullRequestThread(threadShell) : null),
+      getThreadShell: () =>
+        Effect.succeed(
+          threadShell ? { ...v2PullRequestThread(threadShell), workspaceBinding } : null,
+        ),
       dispatch,
     }),
   );
@@ -104,7 +129,7 @@ describe("createdPullRequestKey", () => {
           number: 12,
           url: "https://github.com/Other/Fork/pull/12",
         }),
-        project,
+        project.repositoryIdentity,
       ),
     ).toEqual({
       host: "github.com",
@@ -118,7 +143,7 @@ describe("createdPullRequestKey", () => {
     expect(
       createdPullRequestKey(
         prResult({ status: "opened_existing", number: 3, url: "https://ghe.internal/x/3" }),
-        project,
+        project.repositoryIdentity,
       ),
     ).toEqual({
       host: "github.acme.test",
@@ -133,32 +158,6 @@ describe("createdPullRequestKey", () => {
       ),
     ).toBeNull();
   });
-
-  it("does not misattribute an opaque URL to a multi-repository project's primary", () => {
-    const multi = {
-      ...project,
-      repositories: [
-        { id: "one", name: "One", rootPath: "/one" },
-        { id: "two", name: "Two", rootPath: "/two" },
-      ],
-    };
-    expect(
-      createdPullRequestKey(
-        prResult({ status: "created", number: 3, url: "https://ghe.internal/x/3" }),
-        multi,
-      ),
-    ).toBeNull();
-    expect(
-      createdPullRequestKey(
-        prResult({
-          status: "created",
-          number: 3,
-          url: "https://github.com/other/repo/pull/3",
-        }),
-        multi,
-      )?.repository,
-    ).toBe("other/repo");
-  });
 });
 
 describe("linkCreatedPullRequest", () => {
@@ -172,10 +171,21 @@ describe("linkCreatedPullRequest", () => {
           number: 42,
           url: "https://github.com/t3tools/t3code/pull/42",
         }),
+        cwd: "/work/project",
+        commandId,
+      }).pipe(Effect.provide(layerDependenciesFor(dispatch)));
+      // An unreadable URL is keyed by the repository the action ran in, not the project's.
+      yield* linkCreatedPullRequest({
+        threadId: THREAD_ID,
+        result: prResult({ status: "created", number: 7, url: "https://ghe.internal/x/7" }),
+        cwd: "/work/tracked",
         commandId,
       }).pipe(Effect.provide(layerDependenciesFor(dispatch)));
 
-      expect(yield* Ref.get(commands)).toEqual([
+      expect(
+        (yield* Ref.get(commands)).map((command) => "repository" in command && command.repository),
+      ).toEqual(["t3tools/t3code", "platform/tracked"]);
+      expect((yield* Ref.get(commands)).slice(0, 1)).toEqual([
         {
           type: "thread.pull-request.link",
           commandId: "server:pr-created-link:test",
@@ -187,6 +197,31 @@ describe("linkCreatedPullRequest", () => {
           source: "created",
         },
       ]);
+    }),
+  );
+
+  it.effect("does not misattribute an opaque URL to a multi-repository thread's primary", () =>
+    Effect.gen(function* () {
+      const { commands, dispatch } = yield* recordingDispatch();
+      const binding = {
+        version: 1 as const,
+        defaultCwd: "/one",
+        repositories: [
+          { id: "one", name: "One", rootPath: "/one" },
+          { id: "two", name: "Two", rootPath: "/two" },
+        ],
+      };
+      for (const url of ["https://ghe.internal/x/3", "https://github.com/other/repo/pull/3"]) {
+        yield* linkCreatedPullRequest({
+          threadId: THREAD_ID,
+          result: prResult({ status: "created", number: 3, url }),
+          cwd: "/two",
+          commandId,
+        }).pipe(Effect.provide(layerDependenciesFor(dispatch, thread, binding)));
+      }
+      expect(
+        (yield* Ref.get(commands)).map((command) => "repository" in command && command.repository),
+      ).toEqual(["other/repo"]);
     }),
   );
 });

@@ -10,11 +10,13 @@ import { FormField, FormSection } from "../../../components/ui/FormSection";
 import { ListChoiceRow } from "../../../components/ui/ListChoiceRow";
 import { ListSection } from "../../../components/ui/ListSection";
 import { useEnvironmentQuery } from "../../../state/query";
+import { usePaginatedBranches } from "../../../state/queries";
 import { useThreadSelection } from "../../../state/use-thread-selection";
 import { useSelectedThreadGitActions } from "../../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../../state/use-selected-thread-git-state";
 import { useSelectedThreadWorktree } from "../../../state/use-selected-thread-worktree";
 import { vcsEnvironment } from "../../../state/vcs";
+import { useRefreshBranchesOnFocus } from "../use-refresh-branches-on-focus";
 import { SheetActionButton } from "./gitSheetComponents";
 
 type GitBranchesSheetProps = StaticScreenProps<{
@@ -27,6 +29,7 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
   const navigation = useNavigation();
   const { selectedThread } = useThreadSelection();
   const { selectedThreadCwd, repositoryTarget, repositoryWorkspace } = useSelectedThreadWorktree();
+  useRefreshBranchesOnFocus(selectedThread?.environmentId, selectedThreadCwd);
   const gitState = useSelectedThreadGitState();
   const gitActions = useSelectedThreadGitActions();
   const { canChangeThreadBranch } = gitActions;
@@ -42,8 +45,21 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
 
   const currentBranch = gitStatus.data?.refName ?? selectedThread?.branch ?? null;
   const currentWorktreePath = selectedThreadCwd;
-  const availableBranches = gitState.selectedThreadBranches;
-  const branchesLoading = gitState.selectedThreadBranchesLoading;
+  const branchPages = usePaginatedBranches({
+    environmentId: selectedThread?.environmentId ?? null,
+    cwd: selectedThreadCwd,
+    query: null,
+    refKind: "local",
+  });
+  // The saved first page shows until the live pages answer, including offline.
+  // Servers older than refKind return remote refs too.
+  const availableBranches =
+    branchPages.data === null
+      ? gitState.selectedThreadBranches
+      : branchPages.refs.filter((branch) => !branch.isRemote);
+  // Live ref pages stay waiting for changes, so only an unanswered first page is loading.
+  const branchesLoading =
+    branchPages.data === null && branchPages.isPending && availableBranches.length === 0;
   const busy = gitState.gitOperationLabel !== null;
 
   const [newBranchName, setNewBranchName] = useState("");
@@ -52,9 +68,11 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
     worktreeBaseBranchOverride ?? (currentBranch === null ? "main" : currentBranch);
   const [worktreeBranchName, setWorktreeBranchName] = useState("");
 
+  const isThisCheckout = (branch: (typeof availableBranches)[number]) =>
+    branch.current || branch.worktreePath === currentWorktreePath;
   const disabledExistingBranchNames: Array<string> = [];
   for (const branch of availableBranches) {
-    if (branch.worktreePath !== null && branch.worktreePath !== currentWorktreePath) {
+    if (branch.worktreePath !== null && !isThisCheckout(branch)) {
       disabledExistingBranchNames.push(branch.name);
     }
   }
@@ -62,29 +80,27 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
 
   return (
     <FitSheet
-      header={
-        <SheetHeader title={gt("Branches & worktrees")} onClose={() => navigation.goBack()} />
-      }
+      header={<SheetHeader title={gt`Branches & worktrees`} onClose={() => navigation.goBack()} />}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
-      <FormSection title={gt("New branch")}>
+      <FormSection title={gt`New branch`}>
         <FormField
           value={newBranchName}
           onChangeText={setNewBranchName}
           placeholder="feature/mobile-polish"
-          accessibilityLabel={gt("New branch name")}
+          accessibilityLabel={gt`New branch name`}
         />
         <SheetActionButton
           icon="plus"
-          label={gt("Create & checkout")}
+          label={gt`Create & checkout`}
           tone="primary"
           disabled={!canChangeThreadBranch || busy || newBranchName.trim().length === 0}
           onPress={() => {
             const branch = sanitizeFeatureBranchName(newBranchName.trim());
             if (branch.length === 0) return;
             void gitActions.onCreateSelectedThreadBranch(branch).then((result) => {
-              if (result === null) return;
+              if (result === null || !navigation.isFocused()) return;
               setNewBranchName("");
               navigation.goBack();
             });
@@ -92,29 +108,29 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
         />
       </FormSection>
 
-      <FormSection title={gt("New worktree")}>
+      <FormSection title={gt`New worktree`}>
         {repositoryWorkspace.isMultiRepository ? (
           <Text className="text-foreground-secondary text-sm">
-            {gt("Multi-repository conversations use shared checkouts. Worktrees are unavailable.")}
+            {gt`Multi-repository conversations use shared checkouts. Worktrees are unavailable.`}
           </Text>
         ) : null}
         <FormField
-          label={gt("Base branch")}
+          label={gt`Base branch`}
           value={worktreeBaseBranch}
           onChangeText={setWorktreeBaseBranchOverride}
           placeholder="main"
-          accessibilityLabel={gt("Worktree base branch")}
+          accessibilityLabel={gt`Worktree base branch`}
         />
         <FormField
-          label={gt("New branch")}
+          label={gt`New branch`}
           value={worktreeBranchName}
           onChangeText={setWorktreeBranchName}
           placeholder="feature/mobile-thread"
-          accessibilityLabel={gt("Worktree branch name")}
+          accessibilityLabel={gt`Worktree branch name`}
         />
         <SheetActionButton
           icon="square.split.2x1"
-          label={gt("Create worktree")}
+          label={gt`Create worktree`}
           tone="primary"
           disabled={
             !gitActions.canCreateWorktree ||
@@ -129,7 +145,7 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
             void gitActions
               .onCreateSelectedThreadWorktree({ baseBranch, newBranch })
               .then((result) => {
-                if (result === null) return;
+                if (result === null || !navigation.isFocused()) return;
                 setWorktreeBranchName("");
                 navigation.goBack();
               });
@@ -138,24 +154,24 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
       </FormSection>
 
       <ListSection
-        title={gt("Existing branches")}
+        title={gt`Existing branches`}
         footer={
           branchesLoading
-            ? gt("Loading branches...")
+            ? gt`Loading branches...`
             : availableBranches.length === 0
-              ? gt("No local branches found.")
+              ? gt`No local branches found.`
               : undefined
         }
       >
         {availableBranches.map((branch, index) => {
           const disabled = disabledExistingBranches.has(branch.name);
           const subtitle = branch.worktreePath
-            ? branch.worktreePath === currentWorktreePath
-              ? gt("Checked out in this thread")
-              : gt("Checked out in another worktree")
+            ? isThisCheckout(branch)
+              ? gt`Checked out in this thread`
+              : gt`Checked out in another worktree`
             : branch.isDefault
-              ? gt("Default branch")
-              : gt("Local branch");
+              ? gt`Default branch`
+              : gt`Local branch`;
 
           return (
             <ListChoiceRow
@@ -167,7 +183,7 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
               disabled={!canChangeThreadBranch || busy || disabled}
               onPress={() => {
                 void gitActions.onCheckoutSelectedThreadBranch(branch.name).then((result) => {
-                  if (result === null) return;
+                  if (result === null || !navigation.isFocused()) return;
                   navigation.goBack();
                 });
               }}
@@ -175,6 +191,14 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
           );
         })}
       </ListSection>
+      {branchPages.data?.nextCursor != null ? (
+        <SheetActionButton
+          icon="arrow.down.circle"
+          label={gt`Load more`}
+          disabled={branchPages.isFetchingNextPage}
+          onPress={branchPages.loadNext}
+        />
+      ) : null}
     </FitSheet>
   );
 }

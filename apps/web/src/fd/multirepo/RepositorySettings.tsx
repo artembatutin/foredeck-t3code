@@ -55,7 +55,7 @@ export function RepositorySettings({
       .finally(() => setSaving(false));
   };
   return (
-    <SettingsSection title={gt("Repositories · {environment}", { environment: environmentLabel })}>
+    <SettingsSection title={gt`Repositories · ${{ environment: environmentLabel }}`}>
       <div className="space-y-4 p-4">
         <p className="text-sm text-muted-foreground">{m(repositoryMembershipHelp)}</p>
         {!supported ? (
@@ -75,7 +75,7 @@ export function RepositorySettings({
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
                 <Input
-                  aria-label={gt("Repository {number} name", { number: index + 1 })}
+                  aria-label={gt`Repository ${{ number: index + 1 }} name`}
                   value={repository.name}
                   disabled={disabled}
                   onChange={(event) => update(index, { name: event.target.value })}
@@ -83,7 +83,7 @@ export function RepositorySettings({
               </div>
               {index === 0 ? (
                 <span className="text-xs text-muted-foreground">
-                  {gt("Primary", { $context: "the first, main repository of a project" })}
+                  {gt({ context: "the first, main repository of a project" })`Primary`}
                 </span>
               ) : (
                 <>
@@ -119,14 +119,11 @@ export function RepositorySettings({
               )}
             </div>
             <Input
-              aria-label={gt("Repository {number} path on {environment}", {
-                number: index + 1,
-                environment: environmentLabel,
-              })}
+              aria-label={gt`Repository ${{ number: index + 1 }} path on ${{ environment: environmentLabel }}`}
               value={repository.rootPath}
               readOnly={repository.id !== undefined || index === 0}
               disabled={disabled}
-              placeholder={gt("Absolute path on this environment")}
+              placeholder={gt`Absolute path on this environment`}
               onChange={(event) => update(index, { rootPath: event.target.value })}
             />
           </div>
@@ -145,7 +142,7 @@ export function RepositorySettings({
             disabled={disabled || draft === null || !validRepositoryDraft(repositories)}
             onClick={() => void saveRepositories()}
           >
-            {saving ? gt("Saving…") : gt("Save repositories")}
+            {saving ? gt`Saving…` : gt`Save repositories`}
           </Button>
           {draft !== null ? (
             <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>

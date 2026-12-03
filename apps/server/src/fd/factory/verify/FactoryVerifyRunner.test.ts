@@ -1061,6 +1061,7 @@ describe("a bare command on simulated Windows, through the real process runner",
   const finished = ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
     exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+    exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
     isRunning: Effect.succeed(false),
     kill: () => Effect.void,
     unref: Effect.succeed(Effect.void),
@@ -1118,8 +1119,10 @@ describe("a bare command on simulated Windows, through the real process runner",
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const server = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-windows-server-" });
-      yield* fileSystem.makeDirectory(path.join(server, "bin"));
-      // Where the win32 rules ask for `.\bin\verify.cmd`, on any host: a file of that name here.
+      // Where the win32 rules ask for `.\bin\verify.cmd`, on any host: a file of that name here,
+      // and one in the PATH entry's directory, which the lookup lists first.
+      yield* fileSystem.makeDirectory(path.join(server, ".\\bin"));
+      yield* fileSystem.writeFileString(path.join(server, ".\\bin", "verify.cmd"), "@echo off\n");
       yield* fileSystem.writeFileString(path.join(server, "bin\\verify.cmd"), "@echo off\n");
       return yield* Effect.acquireUseRelease(
         Effect.sync(() => {

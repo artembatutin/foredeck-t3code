@@ -77,6 +77,7 @@ const projectRow = (overrides: Partial<ProjectRow> = {}): ProjectRow => ({
   defaultModelSelection: null,
   defaultThreadEnvMode: null,
   autoPull: false,
+  trackedFolders: [],
   faviconPath: null,
   projectIcon: null,
   scripts: [],

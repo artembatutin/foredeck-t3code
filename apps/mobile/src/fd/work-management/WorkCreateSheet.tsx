@@ -78,14 +78,14 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
 
   return (
     <WorkSheet
-      title={gt("New item")}
+      title={gt`New item`}
       subtitle={project?.title}
       busy={pending}
       footer={
         <Button
           fullWidth
           tone="contrast"
-          label={pending ? gt("Creating…") : gt("Create item")}
+          label={pending ? gt`Creating…` : gt`Create item`}
           loading={pending}
           disabled={source === undefined || title.trim().length === 0}
           onPress={() => void submit()}
@@ -98,9 +98,7 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
             <AppActivityIndicator colorClassName="accent-icon" />
           </View>
         ) : (
-          <ErrorBanner
-            message={gt("Couldn't load Work sources: {error}", { error: sourcesQuery.error })}
-          />
+          <ErrorBanner message={gt`Couldn't load Work sources: ${{ error: sourcesQuery.error }}`} />
         )
       ) : source === undefined ? (
         <Text className="px-1 text-sm text-foreground-muted">
@@ -109,7 +107,7 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
       ) : (
         <>
           {sources.length > 1 ? (
-            <ListSection title={gt("Create in")}>
+            <ListSection title={gt`Create in`}>
               <Rows>
                 {sources.map((entry) => (
                   <ListChoiceRow
@@ -122,18 +120,18 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
               </Rows>
             </ListSection>
           ) : null}
-          <Field label={gt("Title")}>
+          <Field label={gt`Title`}>
             <AppTextInput
-              accessibilityLabel={gt("Title")}
-              placeholder={gt("What needs doing?")}
+              accessibilityLabel={gt`Title`}
+              placeholder={gt`What needs doing?`}
               value={title}
               autoFocus
               onChangeText={setTitle}
             />
           </Field>
-          <Field label={gt("Description")} hint={gt("Optional. Markdown is supported.")}>
+          <Field label={gt`Description`} hint={gt`Optional. Markdown is supported.`}>
             <AppTextInput
-              accessibilityLabel={gt("Description")}
+              accessibilityLabel={gt`Description`}
               className="min-h-24"
               multiline
               textAlignVertical="top"
@@ -142,9 +140,9 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
             />
           </Field>
           {takesLabels ? (
-            <Field label={gt("Labels")} hint={gt("Optional. Separate several labels with commas.")}>
+            <Field label={gt`Labels`} hint={gt`Optional. Separate several labels with commas.`}>
               <AppTextInput
-                accessibilityLabel={gt("Labels")}
+                accessibilityLabel={gt`Labels`}
                 value={labelText}
                 autoCapitalize="none"
                 autoCorrect={false}

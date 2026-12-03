@@ -14,4 +14,10 @@ describe("Foredeck desktop startup appearance", () => {
     expect(html).toContain('role="status">Connecting to WSL…');
     expect(html).toContain("prefers-reduced-motion:reduce");
   });
+
+  it("reports database upgrade progress in place of the WSL label", () => {
+    const url = buildConnectingSplashDataUrl(false, { current: 2, total: 5 });
+    const html = decodeURIComponent(url.slice(url.indexOf(",") + 1));
+    expect(html).toContain('role="status">Upgrading database (2 of 5)');
+  });
 });

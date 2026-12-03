@@ -41,6 +41,7 @@ import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
@@ -259,6 +260,12 @@ const makeLayer = (world: World) =>
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provideMerge(FactoryPullRequest.layer),
+    // No checkout here has a hosted remote, so links fall back to the project's identity.
+    Layer.provide(
+      Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
+        resolve: () => Effect.succeed(null),
+      }),
+    ),
     Layer.provide(FactoryReview.layer),
     Layer.provide(Layer.mock(FactoryChildren.FactoryChildren)({})),
     Layer.provide(Layer.mock(FactoryPlanning.FactoryPlanning)({})),
@@ -2041,11 +2048,6 @@ describe("the PR stage", () => {
 
     // How Git publishes `feature/<x>` as `<x>`, by the driver's own rules (branchFacts.test.ts).
     const redirections = [
-      {
-        name: "on origin without its prefix, once a remote is called feature",
-        arrange: (cwd: string, other: string) => git(cwd, ["remote", "add", "feature", other]),
-        remote: "origin",
-      },
       {
         name: "on the head of an upstream it aliases",
         arrange: (cwd: string, other: string) =>

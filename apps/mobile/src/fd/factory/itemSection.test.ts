@@ -332,7 +332,7 @@ describe("factoryCommandError", () => {
   });
 
   it("falls back to fixed text for a failure without a message", () => {
-    expect(factoryCommandError(AsyncResult.failure(Cause.fail("lost")))).toBe(
+    expect(factoryCommandError(AsyncResult.failure(Cause.fail({ reason: "lost" })))).toBe(
       "Factory could not complete the request. Try again.",
     );
   });

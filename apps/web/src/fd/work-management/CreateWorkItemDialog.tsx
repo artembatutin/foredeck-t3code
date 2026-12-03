@@ -97,22 +97,22 @@ export function CreateWorkItemDialog({
         <DialogPanel>
           <div className="space-y-2">
             <Input
-              aria-label={gt("Title", { $context: "work item title field" })}
-              placeholder={gt("Title", { $context: "work item title field" })}
+              aria-label={gt({ context: "work item title field" })`Title`}
+              placeholder={gt({ context: "work item title field" })`Title`}
               value={title}
               autoFocus
               onChange={(event) => setTitle(event.target.value)}
             />
             <Textarea
-              aria-label={gt("Description", { $context: "work item description field" })}
-              placeholder={gt("Description (Markdown)")}
+              aria-label={gt({ context: "work item description field" })`Description`}
+              placeholder={gt`Description (Markdown)`}
               value={body}
               onChange={(event) => setBody(event.target.value)}
             />
             {source?.capabilities.fields.includes("labels") ? (
               <Input
-                aria-label={gt("Labels", { $context: "work item labels field" })}
-                placeholder={gt("Labels, comma-separated")}
+                aria-label={gt({ context: "work item labels field" })`Labels`}
+                placeholder={gt`Labels, comma-separated`}
                 value={labels}
                 onChange={(event) => setLabels(event.target.value)}
               />
@@ -134,9 +134,7 @@ export function CreateWorkItemDialog({
             disabled={pending || title.trim().length === 0}
             onClick={() => void submit()}
           >
-            {pending
-              ? gt("Creating...")
-              : gt("Create", { $context: "button that creates a work item" })}
+            {pending ? gt`Creating...` : gt({ context: "button that creates a work item" })`Create`}
           </Button>
         </DialogFooter>
       </DialogPopup>

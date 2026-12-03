@@ -13,16 +13,13 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
-  const resolve = (text: string, values: Record<string, unknown> = {}) => {
-    const options = gt.decodeOptions(text);
-    const source = typeof options?.$_source === "string" ? options.$_source : text;
-    return gt.gtFallback(source, { ...options, ...values, $locale: "en" });
-  };
+  // GT's testing entry renders the English source with no provider and no React.
+  const sourceGT = await (await import("gt-react/testing")).getGT();
   const passthrough = ({ children }: { children?: unknown }) => children ?? null;
   return {
     ...gt,
-    useGT: () => resolve,
-    useMessages: () => resolve,
+    useGT: () => sourceGT,
+    useMessages: () => gt.mFallback,
     T: passthrough,
     Var: passthrough,
   };

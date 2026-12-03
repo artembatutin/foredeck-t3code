@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type EnvironmentId } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { vcsEnvironment } from "../../state/vcs";
 import { useEnvironmentQuery } from "../../state/query";
 import { Button } from "../../components/ui/button";
@@ -66,19 +66,11 @@ export function RepositoryStatus({
               </Button>
               {status ? (
                 <p className="text-xs text-muted-foreground">
-                  {gt(
-                    "{branch} · {files, plural, one {{files} changed file} other {{files} changed files}} · +{insertions} −{deletions}",
-                    {
-                      branch: status.branch ?? gt("Detached HEAD"),
-                      files: status.files,
-                      insertions: status.insertions,
-                      deletions: status.deletions,
-                    },
-                  )}
+                  {gt`${{ branch: status.branch ?? gt`Detached HEAD` }} · ${plural({ files: status.files }, { one: part`${{ files: status.files }} changed file`, other: part`${{ files: status.files }} changed files` })} · +${{ insertions: status.insertions }} −${{ deletions: status.deletions }}`}
                 </p>
               ) : (
                 <p role="status" className="text-xs text-destructive">
-                  {error ?? gt("Repository status is unavailable.")}
+                  {error ?? gt`Repository status is unavailable.`}
                 </p>
               )}
             </div>

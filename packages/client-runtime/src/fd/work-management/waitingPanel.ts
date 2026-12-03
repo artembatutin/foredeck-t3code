@@ -8,7 +8,7 @@ import {
   type WorkWaitingKind,
 } from "@t3tools/contracts/fd/work-management";
 import { mFallback } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import {
   linkPrompts,
@@ -89,7 +89,7 @@ export const workWaitingPanel = (input: {
  */
 export const workWaitingLine = (
   panel: Pick<WorkWaitingPanel, "kind" | "held" | "markDone">,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string => {
   const { kind, held } = panel;
   if (held === null || (kind !== "finished" && kind !== "failed" && kind !== "stopped")) {

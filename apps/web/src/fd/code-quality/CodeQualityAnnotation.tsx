@@ -20,9 +20,9 @@ export interface CodeQualityTarget {
 }
 
 const STATUS_LABELS = {
-  accepted: msg("Accepted", { $context: "a SonarQube issue accepted as won't fix" }),
+  accepted: msg({ context: "a SonarQube issue accepted as won't fix" })`Accepted`,
   false_positive: msg("False positive"),
-  fixed: msg("Fixed", { $context: "a SonarQube issue an analysis closed" }),
+  fixed: msg({ context: "a SonarQube issue an analysis closed" })`Fixed`,
 } as const;
 
 const failureText = (result: {
@@ -125,7 +125,7 @@ function IssueCard({
             // oxlint-disable-next-line react/no-array-index-key -- steps are ordered and never reorder.
             <li key={index}>
               <span className="font-mono">
-                {location.path ?? gt("unknown file")}
+                {location.path ?? gt`unknown file`}
                 {location.line === null ? "" : `:${location.line}`}
               </span>{" "}
               {location.message}
@@ -152,17 +152,17 @@ function IssueCard({
           <Input
             size="sm"
             autoFocus
-            aria-label={gt("Reason")}
+            aria-label={gt`Reason`}
             placeholder={
-              asking === "accept" ? gt("Why this is accepted") : gt("Why this is a false positive")
+              asking === "accept" ? gt`Why this is accepted` : gt`Why this is a false positive`
             }
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
           <Button type="submit" size="xs" disabled={pending || reason.trim().length === 0}>
             {asking === "accept"
-              ? gt("Accept", { $context: "verb, accepts a SonarQube issue as won't fix" })
-              : gt("Mark false positive")}
+              ? gt({ context: "verb, accepts a SonarQube issue as won't fix" })`Accept`
+              : gt`Mark false positive`}
           </Button>
           <Button type="button" size="xs" variant="ghost" onClick={() => setAsking(null)}>
             <T>Cancel</T>

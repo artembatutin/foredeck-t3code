@@ -27,7 +27,7 @@ import type {
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -65,10 +65,10 @@ import {
 } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
-const ROLES: ReadonlyArray<{ readonly role: FactoryRoleName; readonly label: string }> = [
-  { role: "planner", label: msg("Planner", { $context: "Factory agent role" }) },
-  { role: "author", label: msg("Author", { $context: "Factory agent role" }) },
-  { role: "reviewer", label: msg("Reviewer", { $context: "Factory agent role" }) },
+const ROLES: ReadonlyArray<{ readonly role: FactoryRoleName; readonly label: string | Msg }> = [
+  { role: "planner", label: msg({ context: "Factory agent role" })`Planner` },
+  { role: "author", label: msg({ context: "Factory agent role" })`Author` },
+  { role: "reviewer", label: msg({ context: "Factory agent role" })`Reviewer` },
 ];
 
 const LIMITS: ReadonlyArray<{
@@ -86,17 +86,17 @@ const LIMITS: ReadonlyArray<{
 const SEVERITIES = [
   {
     severity: "high",
-    label: msg("High", { $context: "review finding severity" }),
+    label: msg({ context: "review finding severity" })`High`,
     blocks: msg("high blocks review"),
   },
   {
     severity: "medium",
-    label: msg("Medium", { $context: "review finding severity" }),
+    label: msg({ context: "review finding severity" })`Medium`,
     blocks: msg("medium blocks review"),
   },
   {
     severity: "low",
-    label: msg("Low", { $context: "review finding severity" }),
+    label: msg({ context: "review finding severity" })`Low`,
     blocks: msg("low blocks review"),
   },
 ] as const;
@@ -133,10 +133,7 @@ export function FactorySettings({
   };
   if (factorySettingsMode(access) === "hidden") return null;
   return (
-    <SettingsSection
-      id="factory"
-      title={gt("Factory · {environment}", { environment: environmentLabel })}
-    >
+    <SettingsSection id="factory" title={gt`Factory · ${{ environment: environmentLabel }}`}>
       {/* A draft belongs to one destination; another one starts from its own settings. */}
       <SettingsEditor
         key={JSON.stringify([target.environmentId, target.projectId])}
@@ -341,20 +338,18 @@ function SettingsEditor({
       </p>
       {commandEditor(
         "verifyCommand",
-        gt("Verify command"),
-        gt("Runs in the delivery's worktree after each change. Required before delivering."),
+        gt`Verify command`,
+        gt`Runs in the delivery's worktree after each change. Required before delivering.`,
       )}
       {commandEditor(
         "setupCommand",
-        gt("Setup command"),
-        gt("Optional. Runs in the delivery's worktree before each author starts."),
+        gt`Setup command`,
+        gt`Optional. Runs in the delivery's worktree before each author starts.`,
       )}
       {commandEditor(
         "mainCheckCommand",
-        gt("Main check"),
-        gt(
-          "Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.",
-        ),
+        gt`Main check`,
+        gt`Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.`,
       )}
       <MainCheckStatus target={target} configured={draft.base.mainCheckCommand !== null} />
       {discoveryError !== null ? (
@@ -465,7 +460,7 @@ function SettingsEditor({
         </span>
         <Input
           size="sm"
-          aria-label={gt("High-risk effort")}
+          aria-label={gt`High-risk effort`}
           aria-invalid={errors.highRiskEffort !== undefined}
           disabled={disabled}
           value={draft.highRiskEffort}
@@ -488,7 +483,7 @@ function SettingsEditor({
             disabled={pending || outcome._tag !== "Save"}
             onClick={() => void submit()}
           >
-            {pending ? gt("Saving...") : gt("Save")}
+            {pending ? gt`Saving...` : gt`Save`}
           </Button>
           <Button
             size="sm"
@@ -560,9 +555,9 @@ export function RoleEditor({
               onDraft(chooseFactoryRoleModel(draft, role, option.selection));
           }}
         >
-          <SelectTrigger aria-label={gt("{role} model", { role: label })} size="sm">
+          <SelectTrigger aria-label={gt`${{ role: label }} model`} size="sm">
             <SelectValue>
-              {selected?.label ?? gt("Default", { $context: "default model choice" })}
+              {selected?.label ?? gt({ context: "default model choice" })`Default`}
             </SelectValue>
           </SelectTrigger>
           <SelectPopup>
@@ -582,7 +577,7 @@ export function RoleEditor({
       {pending !== null ? (
         <div
           className="space-y-1 rounded-md border p-2 text-xs"
-          aria-label={gt("{role} saved options", { role: label })}
+          aria-label={gt`${{ role: label }} saved options`}
         >
           <p>
             <T>
@@ -594,7 +589,7 @@ export function RoleEditor({
             {pending.options.map((option) => (
               <li key={option.id}>
                 {option.id}: {option.value}
-                {option.offered ? "" : ` ${gt("(the new model does not offer this)")}`}
+                {option.offered ? "" : ` ${gt`(the new model does not offer this)`}`}
               </li>
             ))}
           </ul>
@@ -642,7 +637,7 @@ export function RoleEditor({
             }}
           >
             <SelectTrigger
-              aria-label={gt("{role} {option}", { role: label, option: control.label })}
+              aria-label={gt`${{ role: label }} ${{ option: control.label }}`}
               size="sm"
             >
               <SelectValue>
@@ -769,8 +764,8 @@ export function CommandEditor({
               if (proposal !== undefined) onPropose(proposal, proposals);
             }}
           >
-            <SelectTrigger aria-label={gt("{command} suggestion", { command: title })} size="sm">
-              <SelectValue>{matched?.label ?? gt("Custom command")}</SelectValue>
+            <SelectTrigger aria-label={gt`${{ command: title }} suggestion`} size="sm">
+              <SelectValue>{matched?.label ?? gt`Custom command`}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
               {proposals.map((proposal) => (
@@ -779,7 +774,7 @@ export function CommandEditor({
                 </SelectItem>
               ))}
               <SelectItem value={CUSTOM_COMMAND_VALUE}>
-                {customKept ? gt("Custom command (the one you had)") : gt("Custom command")}
+                {customKept ? gt`Custom command (the one you had)` : gt`Custom command`}
               </SelectItem>
             </SelectPopup>
           </Select>
@@ -788,9 +783,9 @@ export function CommandEditor({
       <Input
         size="sm"
         font="mono"
-        aria-label={gt("{command} executable", { command: title })}
+        aria-label={gt`${{ command: title }} executable`}
         aria-invalid={executableError !== undefined}
-        placeholder={gt("Executable, for example {example}", { example: "node" })}
+        placeholder={gt`Executable, for example ${{ example: "node" }}`}
         disabled={disabled}
         value={command.executable}
         onChange={(event) => onChange({ ...command, executable: event.target.value })}
@@ -809,10 +804,7 @@ export function CommandEditor({
           <Input
             size="sm"
             font="mono"
-            aria-label={gt("{command} argument {position}", {
-              command: title,
-              position: index + 1,
-            })}
+            aria-label={gt`${{ command: title }} argument ${{ position: index + 1 }}`}
             disabled={disabled}
             value={arg}
             onChange={(event) => setArg(index, event.target.value)}
@@ -820,7 +812,7 @@ export function CommandEditor({
           <Button
             size="icon-sm"
             variant="ghost"
-            aria-label={gt("Remove argument {position}", { position: index + 1 })}
+            aria-label={gt`Remove argument ${{ position: index + 1 }}`}
             disabled={disabled}
             onClick={() =>
               onChange({ ...command, args: command.args.filter((_, at) => at !== index) })
@@ -847,7 +839,7 @@ export function CommandEditor({
             disabled={disabled || checking || toCheck === null}
             onClick={() => void runCheck()}
           >
-            {checking ? gt("Checking...") : gt("Check command")}
+            {checking ? gt`Checking...` : gt`Check command`}
           </Button>
         ) : null}
         {command.executable.length > 0 || command.args.length > 0 ? (

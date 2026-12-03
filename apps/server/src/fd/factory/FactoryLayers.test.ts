@@ -40,6 +40,7 @@ import * as ThreadManagement from "../../orchestration-v2/ThreadManagementServic
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import * as ProviderInstanceRegistry from "../../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistryMock from "../../provider/testUtils/providerRegistryMock.ts";
@@ -47,6 +48,7 @@ import * as ServerActivation from "../../serverActivation.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as SourceControlProviderRegistry from "../../sourceControl/SourceControlProviderRegistry.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
 import * as Work from "../work-management/index.ts";
 import * as FactoryAdmission from "./FactoryAdmission.ts";
 import { launchThreadId } from "./FactoryThreadEffects.ts";
@@ -135,6 +137,8 @@ const serverServices = Layer.mergeAll(
   Layer.mock(PullRequestService.PullRequestService)({}),
   Layer.mock(ServerSettings.ServerSettingsService)({}),
   Layer.mock(GitVcsDriver.GitVcsDriver)({}),
+  Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
+  Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
   ProviderRegistryMock.layer(),
   Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({}),
   ProjectStore.layer,

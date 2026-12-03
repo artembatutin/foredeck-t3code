@@ -18,6 +18,8 @@ const REFUSED: ReadonlySet<string> = new Set([
   "schedule_task",
   "run_scheduled_task_now",
   "t3_worktree_handoff",
+  "t3_thread_handoff",
+  "t3_thread_import",
   "t3_environment_link",
   "t3_environment_unlink",
   "watch_pull_request",
@@ -87,6 +89,9 @@ const ALLOWED: ReadonlySet<string> = new Set([
   "t3_environment_links",
   "t3_environment_preferences_update",
   "t3_environment_read",
+  "t3_feedback",
+  "t3_mcp_server_update",
+  "t3_mcp_servers_read",
   "t3_preview_close",
   "t3_preview_list",
   "t3_project_clone",
@@ -95,6 +100,7 @@ const ALLOWED: ReadonlySet<string> = new Set([
   "t3_project_list",
   "t3_project_read",
   "t3_project_update",
+  "t3_submit_output",
   "t3_theme_read",
   "t3_theme_set",
   "t3_thread_configure",
@@ -138,6 +144,21 @@ const ACTIONS: Readonly<Record<string, Readonly<Record<string, CallerToolClass>>
     promote_to_steer: "refuse",
   },
   t3_thread_transfer: { status: "allow", fork: "refuse", merge_back: "refuse" },
+  // Starting, waking or retrying a run, or writing what runs wait on, would act outside the slot.
+  t3_workflow: {
+    list: "allow",
+    read: "allow",
+    questions: "allow",
+    store: "allow",
+    hooks: "allow",
+    cancel: "allow",
+    start: "refuse",
+    signal: "refuse",
+    resume: "refuse",
+    withdraw: "refuse",
+    store_set: "refuse",
+    store_delete: "refuse",
+  },
 };
 
 const actionOf = (args: unknown) =>

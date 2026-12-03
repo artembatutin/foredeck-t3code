@@ -1,7 +1,7 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { WorkStatus } from "@t3tools/contracts/fd/work-management";
 import { useNavigation } from "@react-navigation/native";
-import { msg, useGT } from "gt-react-native";
+import { msg, useGT, type Msg } from "gt-react-native";
 import { Children, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 
@@ -16,12 +16,12 @@ import type { MenuProps } from "../../components/ui/Menu.types";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { m } from "../../i18n/messages";
 
-export const STATUS_LABELS: Record<WorkStatus, string> = {
-  todo: msg("To do", { $context: "work item status" }),
-  in_progress: msg("In progress", { $context: "work item status" }),
-  done: msg("Done", { $context: "work item status" }),
-  cancelled: msg("Cancelled", { $context: "work item status" }),
-  unknown: msg("Unknown", { $context: "work item status" }),
+export const STATUS_LABELS: Record<WorkStatus, string | Msg> = {
+  todo: msg({ context: "work item status" })`To do`,
+  in_progress: msg({ context: "work item status" })`In progress`,
+  done: msg({ context: "work item status" })`Done`,
+  cancelled: msg({ context: "work item status" })`Cancelled`,
+  unknown: msg({ context: "work item status" })`Unknown`,
 };
 
 /** The symbol a list row leads with for an item's status, as pull request rows do. */
@@ -53,10 +53,8 @@ export function WorkRepairNotice() {
     <View className="flex-1 justify-center bg-screen">
       <EmptyState
         variant="plain"
-        title={gt("This connection cannot read Work")}
-        detail={gt(
-          "It was paired before Work existed. Pair this device again from a session that has Work access.",
-        )}
+        title={gt`This connection cannot read Work`}
+        detail={gt`It was paired before Work existed. Pair this device again from a session that has Work access.`}
       />
     </View>
   );

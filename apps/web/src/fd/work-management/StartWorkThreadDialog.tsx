@@ -15,7 +15,7 @@ import type { EnvironmentId, ModelSelection, ProjectId, ThreadId } from "@t3tool
 import type { WorkItemSummary, WorkThreadMode } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { type ComponentType, useState } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -45,20 +45,20 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { workCommandError } from "./shared";
 import { useWorkWritable, workCommands } from "./state";
 
-const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string; help: string }> = [
+const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string | Msg; help: string }> = [
   {
     value: "scope",
-    label: msg("Scope", { $context: "thread mode that investigates without changing files" }),
+    label: msg({ context: "thread mode that investigates without changing files" })`Scope`,
     help: msg("Investigate and reply with a plan; no file changes."),
   },
   {
     value: "plan",
-    label: msg("Plan", { $context: "thread mode that writes a plan and stops" }),
+    label: msg({ context: "thread mode that writes a plan and stops" })`Plan`,
     help: msg("Write a plan, then stop and ask."),
   },
   {
     value: "implement",
-    label: msg("Implement", { $context: "thread mode that does the work" }),
+    label: msg({ context: "thread mode that does the work" })`Implement`,
     help: msg("Do the work and open one pull request."),
   },
 ];
@@ -229,7 +229,7 @@ export function StartWorkThreadDialog({
             </div>
             <div className="space-y-1.5">
               <ToggleGroup
-                aria-label={gt("Thread mode")}
+                aria-label={gt`Thread mode`}
                 className="w-full *:flex-1"
                 value={[mode]}
                 onValueChange={(next) => {
@@ -249,7 +249,7 @@ export function StartWorkThreadDialog({
             </div>
             <div className="space-y-1.5">
               <ToggleGroup
-                aria-label={gt("Workspace", { $context: "where the new thread works" })}
+                aria-label={gt({ context: "where the new thread works" })`Workspace`}
                 className="w-full *:flex-1"
                 value={[workspace]}
                 onValueChange={(next) => {
@@ -265,15 +265,15 @@ export function StartWorkThreadDialog({
               </ToggleGroup>
               <p className="truncate text-muted-foreground text-xs">
                 {workspace === "worktree" && target !== null
-                  ? gt("Branch {branch}", { branch: workBranchPreview(target.item) })
+                  ? gt`Branch ${{ branch: workBranchPreview(target.item) }}`
                   : sharedCheckouts
-                    ? gt("This project's repositories use their shared checkouts.")
-                    : gt("Works in the project's main checkout.")}
+                    ? gt`This project's repositories use their shared checkouts.`
+                    : gt`Works in the project's main checkout.`}
               </p>
             </div>
             <Textarea
-              aria-label={gt("Extra instructions")}
-              placeholder={gt("Extra instructions (optional)")}
+              aria-label={gt`Extra instructions`}
+              placeholder={gt`Extra instructions (optional)`}
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
             />
@@ -340,7 +340,7 @@ export function StartWorkThreadDialog({
                   disabled={pending || !permitted || (needsModel && model === null)}
                   onClick={() => void submit(false)}
                 >
-                  {pending ? gt("Starting...") : gt("Start thread")}
+                  {pending ? gt`Starting...` : gt`Start thread`}
                 </Button>
               )}
             </div>

@@ -24,9 +24,7 @@ export function ThreadWorkBadge({
         render={
           <span
             role="img"
-            aria-label={gt("Linked work: {keys}", {
-              keys: links.map((link) => link.snapshot.key).join(", "),
-            })}
+            aria-label={gt`Linked work: ${{ keys: links.map((link) => link.snapshot.key).join(", ") }}`}
             className="inline-flex shrink-0 items-center gap-0.5 text-muted-foreground text-xs"
           />
         }

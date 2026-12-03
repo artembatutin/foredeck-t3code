@@ -30,7 +30,7 @@ import {
   settleFactoryPlanSave,
 } from "@t3tools/client-runtime/fd/factory";
 import type { FactoryTaskId } from "@t3tools/contracts/fd/factory";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -167,17 +167,14 @@ export function FactoryPlanGate({
   return (
     <section
       className="space-y-3 rounded-lg border border-border/60 bg-card/40 p-3"
-      aria-label={gt("Plan", { $context: "noun, a delivery's plan" })}
+      aria-label={gt({ context: "noun, a delivery's plan" })`Plan`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="font-medium text-sm">
           <T context="noun, a delivery's plan">Plan</T>
         </h4>
         <span className="text-muted-foreground text-xs">
-          {gt(
-            "{count, plural, one {{count} task, delivered in this order} other {{count} tasks, delivered in this order}}",
-            { count: tasks.length },
-          )}
+          {gt`${plural({ count: tasks.length }, { one: part`${{ count: tasks.length }} task, delivered in this order`, other: part`${{ count: tasks.length }} tasks, delivered in this order` })}`}
         </span>
       </div>
       {draft.base.note !== undefined ? (
@@ -216,7 +213,7 @@ export function FactoryPlanGate({
           </AlertAction>
         </Alert>
       ) : null}
-      <ol className="space-y-2" aria-label={gt("Planned tasks")}>
+      <ol className="space-y-2" aria-label={gt`Planned tasks`}>
         {tasks.map((task, position) => (
           <PlanTask
             key={task.base.id}
@@ -255,7 +252,7 @@ export function FactoryPlanGate({
               disabled={pending !== null || save._tag !== "Save"}
               onClick={() => void submit()}
             >
-              {pending === "save" ? gt("Saving…") : gt("Save plan")}
+              {pending === "save" ? gt`Saving…` : gt`Save plan`}
             </Button>
             <Button
               size="xs"
@@ -291,8 +288,8 @@ export function FactoryPlanGate({
       {offered.approve && !actions.approve ? (
         <p className="text-muted-foreground text-xs">
           {state === "unedited"
-            ? gt("Approve once the saved plan has loaded.")
-            : gt("Save or discard your edits to approve.")}
+            ? gt`Approve once the saved plan has loaded.`
+            : gt`Save or discard your edits to approve.`}
         </p>
       ) : null}
       {!offered.update && !offered.approve && !offered.reject && !offered.replan ? (
@@ -304,8 +301,8 @@ export function FactoryPlanGate({
         <div className="space-y-1">
           <Textarea
             size="sm"
-            aria-label={gt("What the planner should change")}
-            placeholder={gt("What should the planner change?")}
+            aria-label={gt`What the planner should change`}
+            placeholder={gt`What should the planner change?`}
             disabled={pending !== null}
             value={note}
             onChange={(event) => setNote(event.target.value)}
@@ -319,7 +316,7 @@ export function FactoryPlanGate({
               disabled={pending !== null || replanning._tag !== "Send"}
               onClick={() => void sendReplan()}
             >
-              {pending === "replan" ? gt("Sending…") : gt("Send to planner")}
+              {pending === "replan" ? gt`Sending…` : gt`Send to planner`}
             </Button>
             <Button
               size="xs"
@@ -353,13 +350,8 @@ export function FactoryPlanGate({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming?.decision === "reject"
-                ? gt(
-                    "The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
-                  )
-                : gt(
-                    "{count, plural, =1 {Factory creates a child item in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.} other {Factory creates {count} child items in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.}}",
-                    { count: tasks.length },
-                  )}
+                ? gt`The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.`
+                : gt`${plural({ count: tasks.length }, { "=1": "Factory creates a child item in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.", other: part`Factory creates ${{ count: tasks.length }} child items in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.` })}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -373,7 +365,7 @@ export function FactoryPlanGate({
                 if (confirming !== null) void decide(confirming.decision, confirming);
               }}
             >
-              {confirming?.decision === "reject" ? gt("Reject plan") : gt("Approve plan")}
+              {confirming?.decision === "reject" ? gt`Reject plan` : gt`Approve plan`}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -448,7 +440,7 @@ function PlanTask({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={gt("Move task {number} up", { number })}
+          aria-label={gt`Move task ${{ number }} up`}
           disabled={disabled || position === 0}
           onClick={() => edit((draft) => moveFactoryPlanTask(draft, id, -1))}
         >
@@ -457,7 +449,7 @@ function PlanTask({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={gt("Move task {number} down", { number })}
+          aria-label={gt`Move task ${{ number }} down`}
           disabled={disabled || position === count - 1}
           onClick={() => edit((draft) => moveFactoryPlanTask(draft, id, 1))}
         >
@@ -466,7 +458,7 @@ function PlanTask({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={gt("Remove task {number} from the plan", { number })}
+          aria-label={gt`Remove task ${{ number }} from the plan`}
           disabled={disabled || count === 1}
           onClick={() => edit((draft) => removeFactoryPlanTask(draft, id))}
         >
@@ -474,7 +466,7 @@ function PlanTask({
         </Button>
       </div>
       {refused !== undefined ? <p className="text-destructive">{refused}</p> : null}
-      <Field label={gt("Title", { $context: "a planned task's title" })} error={errors.title}>
+      <Field label={gt({ context: "a planned task's title" })`Title`} error={errors.title}>
         <Input
           size="sm"
           aria-invalid={errors.title !== undefined}
@@ -486,7 +478,7 @@ function PlanTask({
           }}
         />
       </Field>
-      <Field label={gt("Summary", { $context: "a planned task's summary" })} error={errors.summary}>
+      <Field label={gt({ context: "a planned task's summary" })`Summary`} error={errors.summary}>
         <Textarea
           size="sm"
           aria-invalid={errors.summary !== undefined}
@@ -512,7 +504,7 @@ function PlanTask({
                 <span className="pt-1">{criterion}.</span>
                 <Textarea
                   size="sm"
-                  aria-label={gt("Criterion {criterion} of task {number}", { criterion, number })}
+                  aria-label={gt`Criterion ${{ criterion }} of task ${{ number }}`}
                   aria-invalid={errors[`acceptance.${criterion}`] !== undefined}
                   disabled={disabled}
                   value={text}
@@ -524,7 +516,7 @@ function PlanTask({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={gt("Remove criterion {criterion} and its tests", { criterion })}
+                  aria-label={gt`Remove criterion ${{ criterion }} and its tests`}
                   disabled={disabled}
                   onClick={() => edit((draft) => removeFactoryPlanCriterion(draft, id, criterion))}
                 >
@@ -631,9 +623,9 @@ function TestPlanEntry({
       <div className="flex items-start gap-2">
         <Textarea
           size="sm"
-          aria-label={gt("Test for criterion {criterion}", { criterion: entry.criterion })}
+          aria-label={gt`Test for criterion ${{ criterion: entry.criterion }}`}
           aria-invalid={check !== undefined}
-          placeholder={gt("How the criterion is checked")}
+          placeholder={gt`How the criterion is checked`}
           disabled={disabled}
           value={entry.check}
           onChange={(event) => {
@@ -644,9 +636,7 @@ function TestPlanEntry({
         <Button
           size="icon-xs"
           variant="ghost"
-          aria-label={gt("Remove this test for criterion {criterion}", {
-            criterion: entry.criterion,
-          })}
+          aria-label={gt`Remove this test for criterion ${{ criterion: entry.criterion }}`}
           disabled={disabled}
           onClick={() => edit((draft) => removeFactoryTestPlanEntry(draft, taskId, index))}
         >
@@ -661,7 +651,7 @@ function TestPlanEntry({
           <Input
             size="sm"
             font="mono"
-            aria-label={gt("Evidence path {position}", { position: at + 1 })}
+            aria-label={gt`Evidence path ${{ position: at + 1 }}`}
             aria-invalid={paths !== undefined}
             disabled={disabled}
             value={path}
@@ -674,7 +664,7 @@ function TestPlanEntry({
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label={gt("Remove evidence path {position}", { position: at + 1 })}
+            aria-label={gt`Remove evidence path ${{ position: at + 1 }}`}
             disabled={disabled}
             onClick={() => setPaths(entry.paths.filter((_, other) => other !== at))}
           >

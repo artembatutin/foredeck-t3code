@@ -2,7 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type { FactoryDelivery } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { mFallback } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import {
   deliveriesWithStarted,
@@ -51,7 +51,7 @@ export function factoryItemSection(
     /** The item as the Work page read it, for what its source says now. */
     readonly item?: Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryItemSectionView | null {
   const deliveries = deliveriesWithStarted(input);
   if (!input.supported || deliveries === null) return null;

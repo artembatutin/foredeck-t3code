@@ -57,14 +57,14 @@ function LinkedWorkRows({
   return (
     <ThreadDetailsSection
       headingId={`thread-work-${threadId}`}
-      title={gt("Work", { $context: "thread details section listing linked work items" })}
+      title={gt({ context: "thread details section listing linked work items" })`Work`}
       actions={
         canWrite ? (
           <ThreadDetailsControl
             panel={false}
             size="icon-xs"
             variant="ghost"
-            aria-label={gt("Link work item")}
+            aria-label={gt`Link work item`}
             onClick={() => openLinkWorkItemDialog(scopeThreadRef(environmentId, threadId))}
           >
             <PlusIcon />
@@ -97,7 +97,7 @@ function LinkedWorkRows({
                   <span className="min-w-0 truncate">{link.snapshot.title}</span>
                   <span className="ml-auto shrink-0 text-muted-foreground text-xs">
                     {projectId === undefined && sourcesRead
-                      ? gt("Project unavailable")
+                      ? gt`Project unavailable`
                       : messages(STATUS_LABELS[link.snapshot.status])}
                   </span>
                 </ThreadDetailsControl>

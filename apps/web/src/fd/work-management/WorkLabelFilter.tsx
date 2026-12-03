@@ -36,7 +36,7 @@ export function WorkLabelFilter({
       }}
     >
       {labels.length > 0 ? (
-        <ul className="flex flex-wrap items-center gap-1" aria-label={gt("Label filters")}>
+        <ul className="flex flex-wrap items-center gap-1" aria-label={gt`Label filters`}>
           {labels.map((label) => (
             <li key={label}>
               <Badge
@@ -45,7 +45,7 @@ export function WorkLabelFilter({
                 render={
                   <button
                     type="button"
-                    aria-label={gt("Remove label filter {label}", { label })}
+                    aria-label={gt`Remove label filter ${{ label }}`}
                     onClick={() => onApply(labels.filter((other) => other !== label))}
                   />
                 }
@@ -60,8 +60,8 @@ export function WorkLabelFilter({
       <div className="w-40">
         <InputGroup>
           <InputGroupInput
-            aria-label={gt("Filter by labels")}
-            placeholder={labels.length > 0 ? gt("Add another label") : gt("Filter by label")}
+            aria-label={gt`Filter by labels`}
+            placeholder={labels.length > 0 ? gt`Add another label` : gt`Filter by label`}
             size="sm"
             value={text}
             onChange={(event) => setText(event.target.value)}

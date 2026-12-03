@@ -178,11 +178,9 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             Factory
           </SectionTitle>
           <ErrorBanner
-            message={gt("Couldn't read Factory deliveries: {error}", {
-              error: deliveriesQuery.error,
-            })}
+            message={gt`Couldn't read Factory deliveries: ${{ error: deliveriesQuery.error }}`}
           />
-          <Button label={gt("Try again")} onPress={refreshDeliveries} />
+          <Button label={gt`Try again`} onPress={refreshDeliveries} />
         </View>
       );
     }
@@ -215,12 +213,12 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   // the delivery is still of that family.
   const confirmCancel = (openedFor: MobileCancelConfirmation) => {
     Alert.alert(
-      gt("Cancel the delivery of {item}?", { item: item.key }),
+      gt`Cancel the delivery of ${{ item: item.key }}?`,
       messages(FACTORY_CANCEL_TEXT[openedFor.family]),
       [
-        { text: gt("Keep it"), style: "cancel" },
+        { text: gt`Keep it`, style: "cancel" },
         {
-          text: gt("Cancel delivery"),
+          text: gt`Cancel delivery`,
           style: "destructive",
           onPress: () => {
             const cancelled = mobileCancelTarget(latestView.current, openedFor);
@@ -277,9 +275,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       {view?.ended === true ? <DeliveryChanges lines={view.changes} /> : null}
       {deliveriesQuery.error !== null ? (
         <ErrorBanner
-          message={gt("Couldn't refresh Factory deliveries: {error}", {
-            error: deliveriesQuery.error,
-          })}
+          message={gt`Couldn't refresh Factory deliveries: ${{ error: deliveriesQuery.error }}`}
         />
       ) : null}
       {view !== null && !view.ended ? (
@@ -299,8 +295,8 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         <ListSection>
           <ListActionRow
             icon="hammer"
-            label={gt("Deliver again")}
-            description={gt("Factory delivers this item on its own.")}
+            label={gt`Deliver again`}
+            description={gt`Factory delivers this item on its own.`}
             loading={pending === "start"}
             disabled={pending !== null}
             onPress={() => void deliverAgain()}
@@ -312,7 +308,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           <ErrorBanner message={startFailure.message} />
           {startFailure.needsSetup ? (
             <Button
-              label={gt("Open Factory settings")}
+              label={gt`Open Factory settings`}
               icon="gearshape"
               onPress={() => navigation.navigate("FactorySettings", { environmentId, projectId })}
             />
@@ -322,7 +318,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       {error !== null ? <ErrorBanner message={error} /> : null}
       {view !== null &&
       (view.pendingActions.rows.length > 0 || view.pendingActions.note !== undefined) ? (
-        <ListSection title={gt("Pending actions")} footer={view.pendingActions.note}>
+        <ListSection title={gt`Pending actions`} footer={view.pendingActions.note}>
           {mobilePendingActionRows(
             {
               environmentId,
@@ -422,7 +418,7 @@ function NextAction({
           {
             key: "review",
             icon: "magnifyingglass",
-            label: gt("Review changes"),
+            label: gt`Review changes`,
             onPress: onReview,
           } as const,
         ]
@@ -432,7 +428,7 @@ function NextAction({
           {
             key: "resume",
             icon: "play",
-            label: gt("Resume", { $context: "verb, resume a delivery" }),
+            label: gt({ context: "verb, resume a delivery" })`Resume`,
             onPress: onResume,
           } as const,
         ]
@@ -442,7 +438,7 @@ function NextAction({
           {
             key: "stop",
             icon: "pause",
-            label: gt("Stop after this step"),
+            label: gt`Stop after this step`,
             onPress: onStop,
           } as const,
         ]
@@ -451,7 +447,7 @@ function NextAction({
   return (
     <View className="gap-3">
       <View
-        accessibilityLabel={gt("What this delivery needs next")}
+        accessibilityLabel={gt`What this delivery needs next`}
         className={
           forYou
             ? "gap-1 rounded-2xl bg-warning px-3.5 py-3"
@@ -483,7 +479,7 @@ function NextAction({
           fullWidth
           tone="primary"
           icon="arrow.up.right"
-          label={gt("Open pull request")}
+          label={gt`Open pull request`}
           onPress={() => void tryOpenExternalUrl(pullRequestUrl, "pull-request")}
         />
       ) : resumeIsPrimary ? (
@@ -492,8 +488,8 @@ function NextAction({
           tone="primary"
           label={
             pending === "resume"
-              ? gt("Resuming…")
-              : gt("Resume", { $context: "verb, resume a delivery" })
+              ? gt`Resuming…`
+              : gt({ context: "verb, resume a delivery" })`Resume`
           }
           loading={pending === "resume"}
           disabled={pending !== null}
@@ -521,7 +517,7 @@ function NextAction({
               <ListActionRow
                 icon="xmark.circle.fill"
                 tone="danger"
-                label={gt("Cancel delivery")}
+                label={gt`Cancel delivery`}
                 loading={pending === "cancel"}
                 disabled={pending !== null}
                 onPress={onCancel}
@@ -584,7 +580,7 @@ function DeliveryDetails({
         tintColorClassName="accent-chevron"
       />
       <Text className="text-sm font-t3-medium text-foreground-muted">
-        {gt("Details", { $context: "heading of a delivery's folded record" })}
+        {gt({ context: "heading of a delivery's folded record" })`Details`}
       </Text>
     </Pressable>
   );
@@ -600,7 +596,7 @@ function DeliveryDetails({
         <Button
           fullWidth
           icon="arrow.up.right"
-          label={gt("Open pull request")}
+          label={gt`Open pull request`}
           onPress={() => void tryOpenExternalUrl(pullRequestUrl, "pull-request")}
         />
       ) : null}
@@ -623,7 +619,7 @@ function DeliveryRecord({
   return (
     <>
       {view.timeline.length > 0 ? (
-        <ListSection title={gt("Timeline")}>
+        <ListSection title={gt`Timeline`}>
           {view.timeline.map(({ thread, ...row }, index) => {
             const body = (
               <View className="min-w-0 flex-1 gap-1">
@@ -632,7 +628,7 @@ function DeliveryRecord({
                   {row.round !== null ? (
                     <Text className="text-sm font-sans text-foreground-muted">
                       {" "}
-                      {gt("· Attempt {round}", { round: row.round })}
+                      {gt`· Attempt ${{ round: row.round }}`}
                     </Text>
                   ) : null}
                 </Text>
@@ -641,9 +637,7 @@ function DeliveryRecord({
                   {row.startedAt !== undefined ? (
                     <Text className="font-sans text-foreground-tertiary">
                       {" "}
-                      {gt("· started {time} ago", {
-                        time: relativeTime(row.startedAt, undefined, messages),
-                      })}
+                      {gt`· started ${{ time: relativeTime(row.startedAt, undefined, messages) }} ago`}
                     </Text>
                   ) : null}
                 </Text>
@@ -677,15 +671,8 @@ function DeliveryRecord({
                     accessibilityRole="button"
                     accessibilityLabel={
                       row.round !== null
-                        ? gt("Open the thread of {stage}, attempt {round}, {outcome}", {
-                            stage: row.stage,
-                            round: row.round,
-                            outcome: row.outcome,
-                          })
-                        : gt("Open the thread of {stage}, {outcome}", {
-                            stage: row.stage,
-                            outcome: row.outcome,
-                          })
+                        ? gt`Open the thread of ${{ stage: row.stage }}, attempt ${{ round: row.round }}, ${{ outcome: row.outcome }}`
+                        : gt`Open the thread of ${{ stage: row.stage }}, ${{ outcome: row.outcome }}`
                     }
                     className="active:bg-row-hover"
                     onPress={() => onOpenThread(thread)}
@@ -701,7 +688,7 @@ function DeliveryRecord({
         </ListSection>
       ) : null}
       {view.receipts.length > 0 || view.reviews.length > 0 ? (
-        <ListSection title={gt("Receipts and reviews")}>
+        <ListSection title={gt`Receipts and reviews`}>
           <View className="gap-1 px-4 py-3">
             {view.receipts.map((receipt) => (
               <Text key={receipt.key} className="text-xs text-foreground">
@@ -716,27 +703,27 @@ function DeliveryRecord({
           </View>
         </ListSection>
       ) : null}
-      <ListSection title={gt("Item and delivery")}>
-        <View className="gap-1.5 px-4 py-3" accessibilityLabel={gt("Item facts")}>
+      <ListSection title={gt`Item and delivery`}>
+        <View className="gap-1.5 px-4 py-3" accessibilityLabel={gt`Item facts`}>
           {view.facts.map((fact) => (
             <FactLine key={fact.key} label={fact.label} value={fact.value} />
           ))}
           {view.branch === undefined ? null : (
             <FactLine
-              label={gt("Branch", { $context: "git branch of a delivery" })}
+              label={gt({ context: "git branch of a delivery" })`Branch`}
               value={view.branch}
               mono
             />
           )}
         </View>
       </ListSection>
-      <ListSection title={gt("Allowances")} footer={view.counters.scope}>
+      <ListSection title={gt`Allowances`} footer={view.counters.scope}>
         <View className="gap-1.5 px-4 py-3">
           {view.counters.lines.map((line) => (
             <FactLine key={line.key} label={line.label} value={line.text} />
           ))}
           {view.counters.attempts !== undefined ? (
-            <FactLine label={gt("Attempts run")} value={`${view.counters.attempts}`} />
+            <FactLine label={gt`Attempts run`} value={`${view.counters.attempts}`} />
           ) : null}
         </View>
       </ListSection>
@@ -759,8 +746,8 @@ function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
         <View key={note.key} className="ps-3">
           <Text className="text-xs font-t3-medium text-foreground">
             {note.label}
-            {note.required ? ` · ${gt("Required", { $context: "review note severity" })}` : ""}
-            {note.blocking ? ` · ${gt("Blocking", { $context: "review note severity" })}` : ""}
+            {note.required ? ` · ${gt({ context: "review note severity" })`Required`}` : ""}
+            {note.blocking ? ` · ${gt({ context: "review note severity" })`Blocking`}` : ""}
             {note.location !== undefined ? ` ${note.location}` : ""}
           </Text>
           <Text selectable className="text-xs text-foreground">
@@ -799,11 +786,11 @@ function DeliveryRoles({
     <ListSection footer={open ? execution.note : undefined}>
       <ListActionRow
         icon={open ? "chevron.down" : "chevron.right"}
-        label={gt("What each role runs on")}
+        label={gt`What each role runs on`}
         detail={
           open
-            ? gt("Hide", { $context: "action, collapses a list" })
-            : gt("Show", { $context: "action, expands a list" })
+            ? gt({ context: "action, collapses a list" })`Hide`
+            : gt({ context: "action, expands a list" })`Show`
         }
         onPress={() => setOpen((shown) => !shown)}
       />
@@ -815,9 +802,9 @@ function DeliveryRoles({
                 description={[
                   role.reviewed ?? role.requested,
                   role.reviewed !== undefined
-                    ? gt("Requested: {requested}", { requested: role.requested })
+                    ? gt`Requested: ${{ requested: role.requested }}`
                     : null,
-                  gt("Provider reported: {acknowledged}", { acknowledged: role.acknowledged }),
+                  gt`Provider reported: ${{ acknowledged: role.acknowledged }}`,
                 ]
                   .filter(Boolean)
                   .join("\n")}

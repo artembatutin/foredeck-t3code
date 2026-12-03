@@ -35,19 +35,12 @@ export function ModelMetadata({
       ) : null}
       {model.contextWindow && model.maxOutputTokens ? (
         <div>
-          {gt("{context} context · {output} max output tokens", {
-            context: model.contextWindow.toLocaleString(),
-            output: model.maxOutputTokens.toLocaleString(),
-          })}
+          {gt`${{ context: model.contextWindow.toLocaleString() }} context · ${{ output: model.maxOutputTokens.toLocaleString() }} max output tokens`}
         </div>
       ) : model.contextWindow ? (
-        <div>
-          {gt("{context} context tokens", { context: model.contextWindow.toLocaleString() })}
-        </div>
+        <div>{gt`${{ context: model.contextWindow.toLocaleString() }} context tokens`}</div>
       ) : model.maxOutputTokens ? (
-        <div>
-          {gt("{output} max output tokens", { output: model.maxOutputTokens.toLocaleString() })}
-        </div>
+        <div>{gt`${{ output: model.maxOutputTokens.toLocaleString() }} max output tokens`}</div>
       ) : null}
     </div>
   );

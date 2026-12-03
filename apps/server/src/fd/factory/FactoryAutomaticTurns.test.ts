@@ -1,4 +1,5 @@
 import { assert, describe, it, vi } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
@@ -1322,6 +1323,7 @@ const focusedStack = (faults: Faults, port: typeof FactoryAdmission.FactoryAdmis
     Layer.provideMerge(ProjectionStore.layer),
     Layer.provideMerge(Factory.layerPersistence),
     Layer.provideMerge(SqlitePersistence.layerMemory),
+    Layer.provide(NodeCrypto.layerDigest),
   );
 };
 

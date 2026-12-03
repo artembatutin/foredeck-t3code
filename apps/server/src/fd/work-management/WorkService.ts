@@ -546,9 +546,7 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const readSecret = (
-    name: string | null,
-  ): Effect.Effect<Option.Option<string>, WorkUnavailable> =>
+  const readSecret = (name: string | null): Effect.Effect<Option.Option<string>, WorkUnavailable> =>
     name === null
       ? Effect.succeedNone
       : secrets

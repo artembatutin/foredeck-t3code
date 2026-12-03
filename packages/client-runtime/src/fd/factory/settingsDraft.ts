@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts/fd/factory";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 /** The bounds `FactoryProjectSettings` decodes with; the draft refuses anything outside them. */
 export const FACTORY_SETTINGS_BOUNDS = {
@@ -499,16 +499,14 @@ const choiceOf = (value: ProviderOptionSelectionValue, label: string): FactoryRo
   selection: value,
 });
 
-const onOff = (value: boolean, resolve: MFunctionType) =>
+const onOff = (value: boolean, resolve: M) =>
   value
-    ? resolve(msg("On", { $context: "option value" }))
-    : resolve(msg("Off", { $context: "option value" }));
+    ? resolve(msg({ context: "option value" })`On`)
+    : resolve(msg({ context: "option value" })`Off`);
 
-const notOffered = (value: ProviderOptionSelectionValue, resolve: MFunctionType) =>
+const notOffered = (value: ProviderOptionSelectionValue, resolve: M) =>
   resolve(
-    msg("{value} (not offered)", {
-      value: typeof value === "string" ? value : onOff(value, resolve),
-    }),
+    msg`${{ value: typeof value === "string" ? value : onOff(value, resolve) }} (not offered)`,
   );
 
 /**
@@ -520,7 +518,7 @@ const notOffered = (value: ProviderOptionSelectionValue, resolve: MFunctionType)
 export const factoryRoleOptionControls = (
   selection: ModelSelection | null,
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<FactoryRoleOptionControl> => {
   if (selection === null) return [];
   const saved = selection.options ?? [];
@@ -544,7 +542,7 @@ export const factoryRoleOptionControls = (
           label:
             fallback === undefined
               ? resolve(msg("Provider default"))
-              : resolve(msg("Provider default ({fallback})", { fallback })),
+              : resolve(msg`Provider default (${{ fallback }})`),
           selection: null,
         },
         ...offered,

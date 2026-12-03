@@ -16,8 +16,8 @@ import {
   type ProjectId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, part, plural, type Msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 type Assignment = AssistantOverview["assignments"][number];
 type Idea = AssistantOverview["ideas"][number];
@@ -75,12 +75,12 @@ const DELIVERING = new Set([
 export function ideaStage(
   idea: Idea,
   assignment: Assignment | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): IdeaStage {
   if (assignment !== undefined && DELIVERING.has(assignment.state)) {
     return {
       stage: "delivery",
-      label: resolve(msg("In delivery", { $context: "idea stage" })),
+      label: resolve(msg({ context: "idea stage" })`In delivery`),
       detail: resolve(
         msg("A worker was started for this idea. Its progress is under Assignments."),
       ),
@@ -90,7 +90,7 @@ export function ideaStage(
   if (state === undefined) {
     return {
       stage: "discussion",
-      label: resolve(msg("Discussion", { $context: "idea stage" })),
+      label: resolve(msg({ context: "idea stage" })`Discussion`),
       detail: resolve(
         msg("Not captured in Work, and no worker has started. Keep shaping it with the assistant."),
       ),
@@ -99,19 +99,19 @@ export function ideaStage(
   if (state === "captured") {
     return {
       stage: "captured",
-      label: resolve(msg("Captured", { $context: "idea stage" })),
+      label: resolve(msg({ context: "idea stage" })`Captured`),
       detail: resolve(msg("Capturing started no worker. Review it to start one.")),
     };
   }
   return state === "pending"
     ? {
         stage: "capturing",
-        label: resolve(msg("Capturing", { $context: "idea stage" })),
+        label: resolve(msg({ context: "idea stage" })`Capturing`),
         detail: resolve(msg("Capturing starts no worker.")),
       }
     : {
         stage: "unconfirmed",
-        label: resolve(msg("Capture unconfirmed", { $context: "idea stage" })),
+        label: resolve(msg({ context: "idea stage" })`Capture unconfirmed`),
         detail: resolve(msg("No worker has started.")),
       };
 }
@@ -205,8 +205,8 @@ export const portfolioRowTitle = (
   fallback: string,
 ) => row.title?.trim() || row.goal || fallback;
 
-const counted = (count: number, text: string, resolve: MFunctionType) =>
-  count === 0 ? [] : [resolve(text, { count })];
+const counted = (count: number, text: (count: number) => string | Msg, resolve: M) =>
+  count === 0 ? [] : [resolve(text(count))];
 
 /** A Factory assignment's row, beyond what every assignment shows. */
 export interface FactoryAssignmentRow {
@@ -239,7 +239,7 @@ const withoutStep = ({ step: _, ...next }: FactoryNextAction): FactoryNextAction
 export function factoryAssignmentRow(
   item: Assignment,
   environmentId: EnvironmentId,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryAssignmentRow | null {
   if (item.executor !== "factory") return null;
   const { factory, workItem } = item;
@@ -295,23 +295,20 @@ export function factoryAssignmentRow(
       ...(item.state === "queued" || factory?.capacityWait ? [FACTORY_CAPACITY_WAIT_NOTE] : []),
       ...counted(
         waiting,
-        msg(
-          "{count, plural, one {{count} automatic follow-up is waiting for a project assistant slot.} other {{count} automatic follow-ups are waiting for a project assistant slot.}}",
-        ),
+        (count) =>
+          msg`${plural({ count }, { one: part`${{ count }} automatic follow-up is waiting for a project assistant slot.`, other: part`${{ count }} automatic follow-ups are waiting for a project assistant slot.` })}`,
         resolve,
       ),
       ...counted(
         blocked,
-        msg(
-          "{count, plural, one {{count} automatic follow-up is blocked until what was authorized is restored.} other {{count} automatic follow-ups are blocked until what was authorized is restored.}}",
-        ),
+        (count) =>
+          msg`${plural({ count }, { one: part`${{ count }} automatic follow-up is blocked until what was authorized is restored.`, other: part`${{ count }} automatic follow-ups are blocked until what was authorized is restored.` })}`,
         resolve,
       ),
       ...counted(
         factory?.endedDispositions ?? 0,
-        msg(
-          "{count, plural, one {{count} automatic follow-up was not done, because the delivery had ended or the server restarted.} other {{count} automatic follow-ups were not done, because the delivery had ended or the server restarted.}}",
-        ),
+        (count) =>
+          msg`${plural({ count }, { one: part`${{ count }} automatic follow-up was not done, because the delivery had ended or the server restarted.`, other: part`${{ count }} automatic follow-ups were not done, because the delivery had ended or the server restarted.` })}`,
         resolve,
       ),
     ],
@@ -329,7 +326,7 @@ export function factoryAssignmentRow(
 export function ideaFacts(
   idea: Idea,
   assignment: Assignment | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<FactoryItemFact> | null {
   if (idea.capture === undefined) return null;
   const { factory } = assignment ?? {};
@@ -347,11 +344,7 @@ export function ideaFacts(
 }
 
 /** What an idea's row says of its Work capture, and where its item opens. */
-export function ideaCaptureRow(
-  idea: Idea,
-  environmentId: EnvironmentId,
-  resolve: MFunctionType = mFallback,
-) {
+export function ideaCaptureRow(idea: Idea, environmentId: EnvironmentId, resolve: M = mFallback) {
   const { capture } = idea;
   if (capture === undefined) return null;
   const { item, state } = capture;
@@ -360,7 +353,7 @@ export function ideaCaptureRow(
     state === "captured"
       ? key === undefined
         ? resolve(msg("Captured as a Work item."))
-        : resolve(msg("Captured as {key}.", { key }))
+        : resolve(msg`Captured as ${{ key }}.`)
       : state === "pending"
         ? resolve(msg("Being captured as a Work item."))
         : resolve(

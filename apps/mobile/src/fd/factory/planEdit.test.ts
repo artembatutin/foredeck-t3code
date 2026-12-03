@@ -472,7 +472,7 @@ describe("a refused save or approval on mobile (criterion 4)", () => {
     const after = refused(edit, new FactoryError({ reason: "refused", message }));
     expect(after.draft).toBe(edit.draft);
     expect(after.refusal).toEqual({ message, fields: {}, tasks: {} });
-    const lost = refused(edit, "socket closed");
+    const lost = refused(edit, { reason: "socket closed" });
     expect(lost.refusal?.message).toBe("Factory could not complete the request. Try again.");
   });
 

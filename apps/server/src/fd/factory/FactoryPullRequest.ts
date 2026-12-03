@@ -33,6 +33,7 @@ import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../../pullRequest/PullRequestService.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import { type WorkActor, type WorkDomainError, WorkService } from "../work-management/index.ts";
@@ -593,6 +594,7 @@ const make = Effect.gen(function* () {
   const events = yield* EventStore.EventStoreV2;
   const crypto = yield* SecureRandom.SecureRandom;
   const projectService = yield* ProjectService.ProjectService;
+  const identities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const pullRequestDetails = yield* PullRequestService.PullRequestService;
   const work = yield* WorkService.WorkService;
   const patience = yield* FactoryCloseOutPatience;
@@ -607,6 +609,7 @@ const make = Effect.gen(function* () {
     | GitVcsDriver.GitVcsDriver
     | Orchestrator.OrchestratorV2
     | ProjectService.ProjectService
+    | RepositoryIdentityResolver.RepositoryIdentityResolver
     | FactoryEvidence.FactoryEvidence
   >();
 
@@ -1014,6 +1017,7 @@ const make = Effect.gen(function* () {
       // hold another commit, so the owner finds it.
       yield* linkCreatedPullRequest({
         threadId: basis.author,
+        cwd: basis.worktreePath,
         result,
         commandId: Effect.succeed(linkCommandId(deliveryId, effect.id)),
       }).pipe(Effect.provideContext(context));
@@ -1048,9 +1052,9 @@ const make = Effect.gen(function* () {
   );
 
   /**
-   * The identity the pull request is linked under on the thread: from its URL, or the thread's
-   * project for one its URL cannot name, as `linkCreatedPullRequest` reads it. Null when neither
-   * names it.
+   * The identity the pull request is linked under on the thread: from its URL, or the repository
+   * of the thread's checkout for one its URL cannot name, as `linkCreatedPullRequest` reads it.
+   * Null when neither names it.
    */
   const pullRequestKey = Effect.fn("FactoryPullRequest.pullRequestKey")(function* (
     threadId: ThreadId,
@@ -1061,9 +1065,16 @@ const make = Effect.gen(function* () {
       thread === null
         ? undefined
         : Option.getOrUndefined(yield* projectService.getShell(thread.projectId));
+    const cwd = thread?.worktreePath ?? project?.workspaceRoot;
+    const resolved = cwd === undefined ? null : yield* identities.resolve(cwd);
+    // As core links it: the primary of several repositories cannot stand in for the checkout's.
+    const fallback =
+      (thread?.workspaceBinding?.repositories?.length ?? 0) > 1
+        ? undefined
+        : project?.repositoryIdentity;
     return createdPullRequestKey(
       { pr: { status: "opened_existing", number: pullRequest.number, url: pullRequest.url } },
-      project && { ...project, repositories: thread?.workspaceBinding?.repositories ?? [] },
+      resolved ?? fallback,
     );
   });
 

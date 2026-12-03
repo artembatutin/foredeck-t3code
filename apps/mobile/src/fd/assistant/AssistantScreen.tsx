@@ -51,13 +51,11 @@ export function AssistantScreen({ route }: StaticScreenProps<AssistantParams>) {
 
   if (environment === undefined) {
     return (
-      <AssistantPage title={gt("Assistant")}>
+      <AssistantPage title={gt`Assistant`}>
         <EmptyState
           variant="plain"
-          title={gt("The assistant isn't available")}
-          detail={gt(
-            "Connect to a server that offers Factory, from a device allowed to run agents on it, to talk goals through with the Project assistant.",
-          )}
+          title={gt`The assistant isn't available`}
+          detail={gt`Connect to a server that offers Factory, from a device allowed to run agents on it, to talk goals through with the Project assistant.`}
         />
       </AssistantPage>
     );
@@ -113,7 +111,7 @@ function AssistantOverviewPage({
 
   return (
     <AssistantPage
-      title={gt("Assistant")}
+      title={gt`Assistant`}
       subtitle={
         [project?.title, environments.length > 1 ? environment.label : null]
           .filter((part) => part != null)
@@ -123,7 +121,7 @@ function AssistantOverviewPage({
         ...(projects.length > 1
           ? [
               {
-                title: gt("Choose a project"),
+                title: gt`Choose a project`,
                 icon: "folder" as const,
                 items: projects.map((entry) => ({
                   id: entry.id,
@@ -137,12 +135,12 @@ function AssistantOverviewPage({
         ...(environments.length > 1
           ? [
               {
-                title: gt("Choose an environment"),
+                title: gt`Choose an environment`,
                 icon: "server.rack" as const,
                 items: environments.map((entry) => ({
                   id: entry.environmentId,
                   title: entry.label,
-                  ...(entry.connected ? {} : { subtitle: gt("Not connected") }),
+                  ...(entry.connected ? {} : { subtitle: gt`Not connected` }),
                   selected: entry.environmentId === environmentId,
                   onPress: () => onSelect(entry.environmentId),
                 })),
@@ -156,11 +154,8 @@ function AssistantOverviewPage({
       <View className="gap-3">
         <Text textRole="body" className="text-foreground-muted">
           {project
-            ? gt(
-                "Talk a goal for {project} through. Its assistant saves ideas, captures them in Work and hands them to Factory.",
-                { project: project.title },
-              )
-            : gt("Add a project on this environment to use its assistant.")}
+            ? gt`Talk a goal for ${{ project: project.title }} through. Its assistant saves ideas, captures them in Work and hands them to Factory.`
+            : gt`Add a project on this environment to use its assistant.`}
         </Text>
         <Button
           fullWidth
@@ -168,10 +163,10 @@ function AssistantOverviewPage({
           icon="text.bubble"
           label={
             pending
-              ? gt("Opening conversation…")
+              ? gt`Opening conversation…`
               : thread
-                ? gt("Open conversation")
-                : gt("Start conversation")
+                ? gt`Open conversation`
+                : gt`Start conversation`
           }
           loading={pending}
           disabled={projectId === null || (!connected && thread === null)}
@@ -182,8 +177,8 @@ function AssistantOverviewPage({
           <ListSection>
             <ListRow
               icon="person.crop.circle"
-              label={gt("Open provider settings")}
-              description={gt("Sign in a provider on this environment.")}
+              label={gt`Open provider settings`}
+              description={gt`Sign in a provider on this environment.`}
               onPress={() => navigation.navigate("SettingsProviderAccounts")}
             />
           </ListSection>
@@ -194,23 +189,16 @@ function AssistantOverviewPage({
         <Notice
           message={
             overview === null
-              ? gt("Not connected to {environment}. Reconnect to see its ideas and assignments.", {
-                  environment: environment.label,
-                })
-              : gt(
-                  "Not connected to {environment}. This is what it last answered; reconnect to refresh it.",
-                  { environment: environment.label },
-                )
+              ? gt`Not connected to ${{ environment: environment.label }}. Reconnect to see its ideas and assignments.`
+              : gt`Not connected to ${{ environment: environment.label }}. This is what it last answered; reconnect to refresh it.`
           }
         />
       ) : failed ? (
-        <ListSection footer={gt("Saved ideas and assignments are unchanged.")}>
+        <ListSection footer={gt`Saved ideas and assignments are unchanged.`}>
           <ListActionRow
             icon="arrow.clockwise"
-            label={gt("Status unavailable")}
-            description={gt(
-              "The assistant's status could not be read. Check the connection, then try again.",
-            )}
+            label={gt`Status unavailable`}
+            description={gt`The assistant's status could not be read. Check the connection, then try again.`}
             loading={refreshing}
             onPress={refresh}
           />
@@ -219,8 +207,8 @@ function AssistantOverviewPage({
 
       {ideas.length > 0 ? (
         <ListSection
-          title={gt("Ideas")}
-          footer={gt("An idea starts no worker until you review and start it.")}
+          title={gt`Ideas`}
+          footer={gt`An idea starts no worker until you review and start it.`}
         >
           {ideas.map((idea) => {
             const stage = ideaStage(idea, ideaAssignment(idea, assignments), messages);
@@ -232,13 +220,10 @@ function AssistantOverviewPage({
                   <View className="flex-row flex-wrap items-center gap-2 pt-1">
                     <StagePill stage={stage} />
                     {idea.priority !== null ? (
-                      <TonePill
-                        label={gt("Queue P{priority}", { priority: idea.priority })}
-                        tone="neutral"
-                      />
+                      <TonePill label={gt`Queue P${{ priority: idea.priority }}`} tone="neutral" />
                     ) : null}
                     {idea.authorized ? (
-                      <TonePill label={gt("Approved to start")} tone="success" />
+                      <TonePill label={gt`Approved to start`} tone="success" />
                     ) : null}
                   </View>
                 }
@@ -256,7 +241,7 @@ function AssistantOverviewPage({
       ) : null}
 
       {assignments.length > 0 ? (
-        <ListSection title={gt("Assignments")}>
+        <ListSection title={gt`Assignments`}>
           {assignments.map((item) => {
             const row = factoryAssignmentRow(item, environmentId, messages);
             const status = assignmentStatus(item, row, messages);
@@ -289,10 +274,8 @@ function AssistantOverviewPage({
       {overview !== null && ideas.length === 0 && assignments.length === 0 ? (
         <EmptyState
           variant="plain"
-          title={gt("No ideas or assignments yet")}
-          detail={gt(
-            "Open the conversation and describe what you want done. Ideas the assistant saves and work it starts show here.",
-          )}
+          title={gt`No ideas or assignments yet`}
+          detail={gt`Open the conversation and describe what you want done. Ideas the assistant saves and work it starts show here.`}
         />
       ) : null}
     </AssistantPage>

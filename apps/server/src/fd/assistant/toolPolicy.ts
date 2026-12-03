@@ -18,6 +18,8 @@ const controlsWorker = (name: string, args: unknown) => {
       return input?.modelSelection !== undefined;
     case "t3_queue":
       return input?.action === "cancel" || input?.action === "reorder";
+    case "t3_workflow":
+      return input?.action === "cancel";
     default:
       return false;
   }

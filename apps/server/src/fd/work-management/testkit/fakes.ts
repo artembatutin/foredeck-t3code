@@ -108,6 +108,7 @@ export const projectRow = (
   defaultModelSelection: null,
   defaultThreadEnvMode: null,
   autoPull: false,
+  trackedFolders: [],
   faviconPath: null,
   projectIcon: null,
   scripts: [],

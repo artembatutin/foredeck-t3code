@@ -6,7 +6,7 @@ import type {
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { mFallback } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import {
   FACTORY_STAGE_LABELS,
@@ -83,7 +83,7 @@ const compare = (left: Listed, right: Listed) => {
 };
 
 const row =
-  (resolve: MFunctionType) =>
+  (resolve: M) =>
   ({ environmentId, delivery }: Listed): FactoryFleetRow => ({
     key: `${environmentId}:${delivery.deliveryId}`,
     environmentId,
@@ -127,7 +127,7 @@ const row =
  */
 export function factoryFleet(
   environments: ReadonlyArray<FactoryFleetEnvironment>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<FactoryFleetRow> {
   const listed: Array<Listed> = [];
   for (const { environmentId, supported, deliveries } of environments) {

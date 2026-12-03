@@ -21,15 +21,13 @@ export function RepositoryHistory({
     <div className="shrink-0 space-y-2 border-b border-border px-3 py-2">
       <p className="text-xs text-muted-foreground">
         {runId === null
-          ? gt("Conversation snapshots · select a repository to read its diff")
-          : gt("Turn {turn} snapshots · select a repository to read its diff", {
-              turn: history.toTurnCount,
-            })}
+          ? gt`Conversation snapshots · select a repository to read its diff`
+          : gt`Turn ${{ turn: history.toTurnCount }} snapshots · select a repository to read its diff`}
       </p>
       <div
         className="flex gap-3 overflow-x-auto"
         role="tablist"
-        aria-label={gt("Historical repository groups")}
+        aria-label={gt`Historical repository groups`}
       >
         {history.groups.map(({ repository, available, message }) => (
           <div key={repository.id} className="min-w-40 space-y-1">

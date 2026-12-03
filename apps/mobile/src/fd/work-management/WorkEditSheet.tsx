@@ -63,7 +63,7 @@ export function WorkEditSheet({ route }: StaticScreenProps<WorkEditParams>) {
             <AppActivityIndicator colorClassName="accent-icon" />
           </View>
         ) : (
-          <ErrorBanner message={gt("Couldn't load this item: {error}", { error: query.error })} />
+          <ErrorBanner message={gt`Couldn't load this item: ${{ error: query.error }}`} />
         )}
       </WorkSheet>
     );
@@ -104,9 +104,7 @@ function useItemUpdate({ environmentId, item, reload }: SheetProps) {
     if (outcome._tag === "failed") setError(outcome.message);
     else if (outcome._tag === "stale") {
       setError(
-        gt("{key} changed since it was loaded. It has been reloaded; try again.", {
-          key: item.key,
-        }),
+        gt`${{ key: item.key }} changed since it was loaded. It has been reloaded; try again.`,
       );
       reload();
     } else setError(null);
@@ -132,7 +130,7 @@ function TextSheet({
   const [draft, setDraft] = useState(() => beginWorkDraft(field, item));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const label = field === "title" ? gt("Title") : gt("Description");
+  const label = field === "title" ? gt`Title` : gt`Description`;
   const current = field === "title" ? (draft.conflict?.current?.title ?? item.title) : item.body;
   const loaded = workDraftConflictReady(draft, item.revision);
 
@@ -159,14 +157,14 @@ function TextSheet({
         <Button
           fullWidth
           tone="contrast"
-          label={pending ? gt("Saving…") : gt("Save")}
+          label={pending ? gt`Saving…` : gt`Save`}
           loading={pending}
           disabled={draft.conflict !== null || (field === "title" && draft.value.trim() === "")}
           onPress={() => void save()}
         />
       }
     >
-      <Field label={label} {...(field === "body" ? { hint: gt("Markdown is supported.") } : {})}>
+      <Field label={label} {...(field === "body" ? { hint: gt`Markdown is supported.` } : {})}>
         <AppTextInput
           accessibilityLabel={label}
           className={field === "body" ? "min-h-48" : undefined}
@@ -181,25 +179,23 @@ function TextSheet({
         <View className="gap-3">
           <Notice
             icon="exclamationmark.triangle"
-            message={`${gt("{key} changed while you were editing.", { key: item.key })} ${
+            message={`${gt`${{ key: item.key }} changed while you were editing.`} ${
               loaded
-                ? gt("Current version: {current}", {
-                    current: current.trim().length === 0 ? gt("(empty)") : current,
-                  })
-                : gt("Loading the current version…")
+                ? gt`Current version: ${{ current: current.trim().length === 0 ? gt`(empty)` : current }}`
+                : gt`Loading the current version…`
             }`}
           />
           <View className="flex-row gap-3">
             <Button
               size="compact"
-              label={gt("Reapply my edit")}
+              label={gt`Reapply my edit`}
               disabled={!loaded}
               onPress={() => setDraft((previous) => rebaseWorkDraft(previous, item.revision))}
             />
             <Button
               size="compact"
               tone="text"
-              label={gt("Discard my edit")}
+              label={gt`Discard my edit`}
               onPress={() => navigation.goBack()}
             />
           </View>
@@ -248,7 +244,7 @@ function AssigneeSheet(props: SheetProps) {
             fullWidth
             tone="contrast"
             label={
-              pending ? gt("Assigning…") : gt("Assign", { $context: "verb, assigns the work item" })
+              pending ? gt`Assigning…` : gt({ context: "verb, assigns the work item" })`Assign`
             }
             loading={pending}
             disabled={freeText.length === 0}
@@ -257,13 +253,13 @@ function AssigneeSheet(props: SheetProps) {
         )
       }
     >
-      <Field label={knowsPeople ? gt("Find a person") : gt("Assignee")}>
+      <Field label={knowsPeople ? gt`Find a person` : gt`Assignee`}>
         <AppTextInput
-          accessibilityLabel={knowsPeople ? gt("Find a person") : gt("Assignee")}
+          accessibilityLabel={knowsPeople ? gt`Find a person` : gt`Assignee`}
           placeholder={
             knowsPeople
-              ? gt("Name or email")
-              : (item.assignee?.label ?? gt("Name", { $context: "placeholder, a person's name" }))
+              ? gt`Name or email`
+              : (item.assignee?.label ?? gt({ context: "placeholder, a person's name" })`Name`)
           }
           value={search}
           autoFocus
@@ -274,7 +270,7 @@ function AssigneeSheet(props: SheetProps) {
       </Field>
       {knowsPeople ? (
         people.error !== null ? (
-          <ErrorBanner message={gt("Couldn't search people: {error}", { error: people.error })} />
+          <ErrorBanner message={gt`Couldn't search people: ${{ error: people.error }}`} />
         ) : found.length > 0 ? (
           <ListSection>
             <Rows>
@@ -290,14 +286,14 @@ function AssigneeSheet(props: SheetProps) {
           </ListSection>
         ) : (
           <Text className="px-1 text-sm text-foreground-muted">
-            {people.isPending || people.data === null ? gt("Searching…") : gt("No one matches.")}
+            {people.isPending || people.data === null ? gt`Searching…` : gt`No one matches.`}
           </Text>
         )
       ) : null}
       {item.assignee !== null ? (
         <Button
           tone="text"
-          label={gt("Unassign {person}", { person: item.assignee.label })}
+          label={gt`Unassign ${{ person: item.assignee.label }}`}
           onPress={() => void choose(null)}
         />
       ) : null}
@@ -323,12 +319,12 @@ function LabelsSheet(props: SheetProps) {
   };
   return (
     <WorkSheet title={m(TITLES.labels)} subtitle={item.key} busy={pending}>
-      <Field label={gt("Add a label")} hint={gt("Separate several labels with commas.")}>
+      <Field label={gt`Add a label`} hint={gt`Separate several labels with commas.`}>
         <View className="flex-row items-center gap-2">
           <View className="min-w-0 flex-1">
             <AppTextInput
-              accessibilityLabel={gt("Add a label")}
-              placeholder={gt("Label", { $context: "noun, a work item label" })}
+              accessibilityLabel={gt`Add a label`}
+              placeholder={gt({ context: "noun, a work item label" })`Label`}
               value={text}
               autoFocus
               autoCapitalize="none"
@@ -340,7 +336,7 @@ function LabelsSheet(props: SheetProps) {
           </View>
           <Button
             size="compact"
-            label={gt("Add", { $context: "verb, adds a label" })}
+            label={gt({ context: "verb, adds a label" })`Add`}
             disabled={added.length === 0}
             onPress={() => void add()}
           />
@@ -351,14 +347,14 @@ function LabelsSheet(props: SheetProps) {
           <T>This item has no labels.</T>
         </Text>
       ) : (
-        <Field label={gt("Labels")} hint={gt("Tap a label to remove it.")}>
+        <Field label={gt`Labels`} hint={gt`Tap a label to remove it.`}>
           <View className="flex-row flex-wrap gap-2">
             {item.labels.map((label) => (
               <Chip
                 key={label}
                 label={label}
                 trailingIcon="xmark"
-                accessibilityLabel={gt("Remove label {label}", { label })}
+                accessibilityLabel={gt`Remove label ${{ label }}`}
                 onPress={() => void update({ labels: { add: [], remove: [label] } })}
               />
             ))}
@@ -383,8 +379,7 @@ function RelationshipSheet(props: SheetProps & { field: WorkRelationshipField })
   const [draft, setDraft] = useState(() => beginWorkRelationshipDraft(item, field));
   const [invalid, setInvalid] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
-  const label =
-    field === "parent" ? gt("Parent", { $context: "parent work item" }) : gt("Blocked by");
+  const label = field === "parent" ? gt({ context: "parent work item" })`Parent` : gt`Blocked by`;
   const current = workRelationshipText(item, field);
   const newer = item.revision !== draft.baseRevision;
   const save = async () => {
@@ -404,7 +399,7 @@ function RelationshipSheet(props: SheetProps & { field: WorkRelationshipField })
         <Button
           fullWidth
           tone="contrast"
-          label={pending ? gt("Saving…") : gt("Save")}
+          label={pending ? gt`Saving…` : gt`Save`}
           loading={pending}
           disabled={conflict}
           onPress={() => void save()}
@@ -415,13 +410,13 @@ function RelationshipSheet(props: SheetProps & { field: WorkRelationshipField })
         label={label}
         hint={
           field === "parent"
-            ? gt("One item id from the same source. Leave empty for no parent.")
-            : gt("Item ids from the same source, separated by commas.")
+            ? gt`One item id from the same source. Leave empty for no parent.`
+            : gt`Item ids from the same source, separated by commas.`
         }
       >
         <AppTextInput
           accessibilityLabel={label}
-          placeholder={field === "parent" ? gt("Item id") : gt("Item ids")}
+          placeholder={field === "parent" ? gt`Item id` : gt`Item ids`}
           value={draft.value}
           autoFocus
           autoCapitalize="none"
@@ -436,20 +431,19 @@ function RelationshipSheet(props: SheetProps & { field: WorkRelationshipField })
             icon="exclamationmark.triangle"
             message={
               newer
-                ? gt("{key} changed while you were editing. Now: {current}", {
-                    key: item.key,
+                ? gt`${{ key: item.key }} changed while you were editing. Now: ${{
                     current:
                       current.length === 0
-                        ? gt("none", { $context: "no related work items" })
+                        ? gt({ context: "no related work items" })`none`
                         : current,
-                  })
-                : gt("{key} changed while you were editing. Loading it…", { key: item.key })
+                  }}`
+                : gt`${{ key: item.key }} changed while you were editing. Loading it…`
             }
           />
           <View className="flex-row gap-3">
             <Button
               size="compact"
-              label={gt("Reapply my edit")}
+              label={gt`Reapply my edit`}
               disabled={!newer}
               onPress={() => {
                 setDraft({ ...draft, baseRevision: item.revision });
@@ -459,7 +453,7 @@ function RelationshipSheet(props: SheetProps & { field: WorkRelationshipField })
             <Button
               size="compact"
               tone="text"
-              label={gt("Discard my edit")}
+              label={gt`Discard my edit`}
               onPress={() => navigation.goBack()}
             />
           </View>

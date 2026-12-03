@@ -13,7 +13,7 @@ import type {
   WorkItemPatch,
   WorkPriority,
 } from "@t3tools/contracts/fd/work-management";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -29,13 +29,15 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popov
 import { useEnvironmentQuery } from "../../state/query";
 import { workEnvironment } from "./state";
 
-const PRIORITIES: ReadonlyArray<{ readonly value: WorkPriority | "none"; readonly label: string }> =
-  [
-    { value: "high", label: msg("High", { $context: "work item priority" }) },
-    { value: "medium", label: msg("Medium", { $context: "work item priority" }) },
-    { value: "low", label: msg("Low", { $context: "work item priority" }) },
-    { value: "none", label: msg("No priority") },
-  ];
+const PRIORITIES: ReadonlyArray<{
+  readonly value: WorkPriority | "none";
+  readonly label: string | Msg;
+}> = [
+  { value: "high", label: msg({ context: "work item priority" })`High` },
+  { value: "medium", label: msg({ context: "work item priority" })`Medium` },
+  { value: "low", label: msg({ context: "work item priority" })`Low` },
+  { value: "none", label: msg("No priority") },
+];
 
 export const PRIORITY_SUMMARIES: Record<WorkPriority, string> = {
   high: msg("high priority"),
@@ -64,9 +66,7 @@ export function WorkItemFieldControls({
       {can("priority") ? (
         <Menu>
           <MenuTrigger render={<Button size="sm" variant="outline" />}>
-            {item.priority === null
-              ? gt("No priority")
-              : messages(PRIORITY_SUMMARIES[item.priority])}
+            {item.priority === null ? gt`No priority` : messages(PRIORITY_SUMMARIES[item.priority])}
           </MenuTrigger>
           <MenuPopup align="start">
             <MenuRadioGroup
@@ -129,13 +129,13 @@ function AssigneePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button size="sm" variant="outline" />}>
-        {item.assignee?.label ?? gt("Unassigned")}
+        {item.assignee?.label ?? gt`Unassigned`}
       </PopoverTrigger>
       <PopoverPopup width="sm" align="start" padding="compact">
         <div className="space-y-2">
           <Input
-            aria-label={gt("Find a person")}
-            placeholder={item.capabilities.people ? gt("Find a person") : gt("Assignee")}
+            aria-label={gt`Find a person`}
+            placeholder={item.capabilities.people ? gt`Find a person` : gt`Assignee`}
             value={search}
             size="sm"
             autoFocus
@@ -157,7 +157,7 @@ function AssigneePicker({
               ))
             ) : freeText.length > 0 ? (
               <PersonRow
-                label={gt("Assign to {person}", { person: freeText })}
+                label={gt`Assign to ${{ person: freeText }}`}
                 onSelect={() => choose(freeText)}
               />
             ) : null}
@@ -208,8 +208,8 @@ export function WorkRelationshipEditor({
   const [conflict, setConflict] = useState(false);
   const label =
     field === "parent"
-      ? gt("Parent", { $context: "parent work item field" })
-      : gt("Blocked by", { $context: "work items blocking this one" });
+      ? gt({ context: "parent work item field" })`Parent`
+      : gt({ context: "work items blocking this one" })`Blocked by`;
   const current = workRelationshipText(item, field);
   const save = async () => {
     if (draft === null || conflict) return;
@@ -252,7 +252,7 @@ export function WorkRelationshipEditor({
       <div className="flex items-center gap-2">
         <Input
           aria-label={label}
-          placeholder={field === "parent" ? gt("Item id") : gt("Item ids, comma-separated")}
+          placeholder={field === "parent" ? gt`Item id` : gt`Item ids, comma-separated`}
           value={draft.value}
           size="sm"
           autoFocus
@@ -274,14 +274,11 @@ export function WorkRelationshipEditor({
         <div className="space-y-1 text-xs" role="alert">
           <p>
             {newer
-              ? gt("{key} changed while you were editing. Now: {current}", {
-                  key: item.key,
+              ? gt`${{ key: item.key }} changed while you were editing. Now: ${{
                   current:
-                    current.length === 0
-                      ? gt("none", { $context: "no related work items" })
-                      : current,
-                })
-              : gt("{key} changed while you were editing. Loading it...", { key: item.key })}
+                    current.length === 0 ? gt({ context: "no related work items" })`none` : current,
+                }}`
+              : gt`${{ key: item.key }} changed while you were editing. Loading it...`}
           </p>
           <div className="flex gap-2">
             <Button

@@ -130,9 +130,7 @@ function LinkWorkItemDialog({
           <div className="space-y-2">
             {available.length === 0 ? (
               <p className="text-muted-foreground text-sm">
-                {sources.isPending
-                  ? gt("Loading sources...")
-                  : gt("This project has no Work sources.")}
+                {sources.isPending ? gt`Loading sources...` : gt`This project has no Work sources.`}
               </p>
             ) : (
               <div className="flex gap-2">
@@ -141,7 +139,7 @@ function LinkWorkItemDialog({
                     value={selected}
                     onValueChange={(value) => setSourceId(value as WorkSourceId)}
                   >
-                    <SelectTrigger aria-label={gt("Work source")} className="w-44" size="sm">
+                    <SelectTrigger aria-label={gt`Work source`} className="w-44" size="sm">
                       <SelectValue>
                         {available.find((source) => source.sourceId === selected)?.label}
                       </SelectValue>
@@ -157,8 +155,8 @@ function LinkWorkItemDialog({
                 ) : null}
                 <div className="min-w-0 flex-1">
                   <Input
-                    aria-label={gt("Search items")}
-                    placeholder={gt("Search items")}
+                    aria-label={gt`Search items`}
+                    placeholder={gt`Search items`}
                     value={search}
                     autoFocus
                     onChange={(event) => setSearch(event.target.value)}

@@ -34,7 +34,7 @@ import {
   useNavigation,
   usePreventRemove,
 } from "@react-navigation/native";
-import { msg, T, useGT, useMessages } from "gt-react-native";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
@@ -63,26 +63,26 @@ type ListField = "acceptanceCriteria" | "constraints" | "decisions";
 
 const LIST_FIELDS: ReadonlyArray<{
   readonly name: ListField;
-  readonly title: string;
-  readonly entry: string;
+  readonly title: string | Msg;
+  readonly entry: (number: number) => string | Msg;
   readonly add: string;
 }> = [
   {
     name: "acceptanceCriteria",
     title: msg("Acceptance criteria"),
-    entry: msg("Acceptance criterion {number}"),
+    entry: (number) => msg`Acceptance criterion ${{ number }}`,
     add: msg("Add acceptance criterion"),
   },
   {
     name: "constraints",
-    title: msg("Restrictions", { $context: "work item field" }),
-    entry: msg("Restriction {number}"),
+    title: msg({ context: "work item field" })`Restrictions`,
+    entry: (number) => msg`Restriction ${{ number }}`,
     add: msg("Add restriction"),
   },
   {
     name: "decisions",
-    title: msg("Decisions", { $context: "work item field" }),
-    entry: msg("Decision {number}"),
+    title: msg({ context: "work item field" })`Decisions`,
+    entry: (number) => msg`Decision ${{ number }}`,
     add: msg("Add decision"),
   },
 ];
@@ -97,14 +97,12 @@ export function AssistantReviewScreen({ route }: StaticScreenProps<AssistantRevi
   const manager = useAssistantThread(route.params.environmentId, route.params.projectId);
   if (manager === null) {
     return (
-      <AssistantPage title={gt("Review and start")}>
+      <AssistantPage title={gt`Review and start`}>
         <EmptyState
           variant="plain"
-          title={gt("Open the conversation first")}
-          detail={gt(
-            "A review belongs to the assistant's conversation on this environment. Open it from the Assistant page, then review this idea.",
-          )}
-          actionLabel={gt("Back", { $context: "button, returns to the previous screen" })}
+          title={gt`Open the conversation first`}
+          detail={gt`A review belongs to the assistant's conversation on this environment. Open it from the Assistant page, then review this idea.`}
+          actionLabel={gt({ context: "button, returns to the previous screen" })`Back`}
           onAction={() => navigation.goBack()}
         />
       </AssistantPage>
@@ -200,37 +198,33 @@ function Review({
   usePreventRemove(edited || pending !== null, ({ data }) => {
     if (leaving.current) return navigation.dispatch(data.action);
     if (pending !== null) {
-      Dialog.alert(gt("Still working"), gt("Wait for this to finish before leaving."));
+      Dialog.alert(gt`Still working`, gt`Wait for this to finish before leaving.`);
       return;
     }
-    Dialog.alert(
-      gt("Discard your edits?"),
-      gt("A start uses what is saved. Unsaved edits are lost."),
-      [
-        { text: gt("Keep editing"), style: "cancel" },
-        {
-          text: gt("Discard edits"),
-          style: "destructive",
-          onPress: () => {
-            leaving.current = true;
-            navigation.dispatch(data.action);
-          },
+    Dialog.alert(gt`Discard your edits?`, gt`A start uses what is saved. Unsaved edits are lost.`, [
+      { text: gt`Keep editing`, style: "cancel" },
+      {
+        text: gt`Discard edits`,
+        style: "destructive",
+        onPress: () => {
+          leaving.current = true;
+          navigation.dispatch(data.action);
         },
-      ],
-    );
+      },
+    ]);
   });
 
   if (snapshot === null || editing === null) {
     return (
-      <AssistantPage title={gt("Review and start")}>
+      <AssistantPage title={gt`Review and start`}>
         <EmptyState
           variant="plain"
-          title={error === null ? gt("Reading the review") : gt("The review could not be read")}
-          detail={error ?? gt("Reading what a start would capture and run.")}
+          title={error === null ? gt`Reading the review` : gt`The review could not be read`}
+          detail={error ?? gt`Reading what a start would capture and run.`}
           {...(error === null
             ? {}
             : {
-                actionLabel: gt("Try again"),
+                actionLabel: gt`Try again`,
                 onAction: () => {
                   setError(null);
                   void refresh();
@@ -303,7 +297,7 @@ function Review({
             <Button
               fullWidth
               tone="primary"
-              label={pending === "save" ? gt("Saving edits…") : gt("Save edits")}
+              label={pending === "save" ? gt`Saving edits…` : gt`Save edits`}
               loading={pending === "save"}
               disabled={pending !== null || reviewing || !canEdit || overtaken}
               onPress={() => void save()}
@@ -311,7 +305,7 @@ function Review({
             <Button
               fullWidth
               tone="text"
-              label={gt("Discard edits")}
+              label={gt`Discard edits`}
               disabled={pending !== null}
               onPress={() => setEditing(reviewEditingOf(snapshot))}
             />
@@ -320,7 +314,7 @@ function Review({
           <Button
             fullWidth
             tone="primary"
-            label={pending === "start" ? gt("Starting…") : availability.action}
+            label={pending === "start" ? gt`Starting…` : availability.action}
             loading={pending === "start"}
             disabled={pending !== null || reviewing || !availability.canStart}
             onPress={() => void confirm()}
@@ -335,7 +329,7 @@ function Review({
       {availability.blockers.length > 0 ? (
         <ListSection
           title={
-            snapshot.start.mode === "amend" ? gt("It cannot resume yet") : gt("It cannot start yet")
+            snapshot.start.mode === "amend" ? gt`It cannot resume yet` : gt`It cannot start yet`
           }
         >
           <TextRows lines={availability.blockers} />
@@ -344,23 +338,21 @@ function Review({
 
       {overtaken ? (
         <ErrorBanner
-          message={gt(
-            "This idea changed after you began editing, so your edits cannot be saved over it. Discard them to see what it says now.",
-          )}
+          message={gt`This idea changed after you began editing, so your edits cannot be saved over it. Discard them to see what it says now.`}
         />
       ) : null}
       {error !== null ? <ErrorBanner message={error} /> : null}
       {edited && !overtaken ? (
-        <Notice message={gt("Unsaved edits. A start uses what is saved.")} />
+        <Notice message={gt`Unsaved edits. A start uses what is saved.`} />
       ) : null}
 
       <View className="gap-4">
         <Text textRole="headline" className="font-t3-semibold text-foreground">
           <T>What is delivered</T>
         </Text>
-        <Field label={gt("Title", { $context: "work item field" })}>
+        <Field label={gt({ context: "work item field" })`Title`}>
           <AppTextInput
-            accessibilityLabel={gt("Short title")}
+            accessibilityLabel={gt`Short title`}
             placeholder={snapshot.title.text}
             maxLength={ASSISTANT_TITLE_MAX}
             editable={editable}
@@ -368,9 +360,9 @@ function Review({
             onChangeText={(title) => setEditing({ ...editing, draft: { ...draft, title } })}
           />
         </Field>
-        <Field label={gt("Goal", { $context: "work item field" })}>
+        <Field label={gt({ context: "work item field" })`Goal`}>
           <AppTextInput
-            accessibilityLabel={gt("Goal", { $context: "work item field" })}
+            accessibilityLabel={gt({ context: "work item field" })`Goal`}
             className="min-h-24"
             multiline
             textAlignVertical="top"
@@ -391,7 +383,7 @@ function Review({
                 // The list only grows at its end, and an emptied box stays until it is saved away.
                 // oxlint-disable-next-line react/no-array-index-key
                 key={index}
-                accessibilityLabel={messages(entry, { number: index + 1 })}
+                accessibilityLabel={messages(entry(index + 1))}
                 multiline
                 textAlignVertical="top"
                 editable={editable}
@@ -428,24 +420,24 @@ function Review({
       </View>
 
       {snapshot.openQuestions.length > 0 ? (
-        <ListSection title={gt("Open questions")}>
+        <ListSection title={gt`Open questions`}>
           <TextRows lines={snapshot.openQuestions} />
         </ListSection>
       ) : null}
       {snapshot.conversationNotes.items.length > 0 ? (
-        <ListSection title={gt("Conversation notes, not delivered")}>
+        <ListSection title={gt`Conversation notes, not delivered`}>
           <TextRows muted lines={snapshot.conversationNotes.items} />
         </ListSection>
       ) : null}
       {snapshot.scopeChanges !== null && snapshot.scopeChanges.length > 0 ? (
-        <ListSection title={gt("Changed since the last capture")}>
+        <ListSection title={gt`Changed since the last capture`}>
           {snapshot.scopeChanges.map(({ field, previous, next }) => (
             <FactRow
               key={field}
               label={reviewScopeFieldLabel(field, messages)}
               value={[
-                ...previous.map((line) => gt("Was: {line}", { line })),
-                ...next.map((line) => gt("Now: {line}", { line })),
+                ...previous.map((line) => gt`Was: ${{ line }}`),
+                ...next.map((line) => gt`Now: ${{ line }}`),
               ].join("\n")}
             />
           ))}
@@ -453,19 +445,17 @@ function Review({
       ) : null}
 
       <ListSection
-        title={gt("Deliver as")}
+        title={gt`Deliver as`}
         footer={
           where.kindFixed
-            ? gt("{note} An attempt under way keeps how it was started.", {
-                note: reviewKindNote(shownKind, snapshot.pipeline, messages),
-              })
+            ? gt`${{ note: reviewKindNote(shownKind, snapshot.pipeline, messages) }} An attempt under way keeps how it was started.`
             : reviewKindNote(shownKind, snapshot.pipeline, messages)
         }
       >
         {(
           [
-            { value: "single", label: gt("Single item") },
-            { value: "parent", label: gt("Plan into tasks") },
+            { value: "single", label: gt`Single item` },
+            { value: "parent", label: gt`Plan into tasks` },
           ] as const
         ).map((option) => (
           <ListChoiceRow
@@ -479,7 +469,7 @@ function Review({
       </ListSection>
 
       {where.sources.length > 1 ? (
-        <ListSection title={gt("Work source")}>
+        <ListSection title={gt`Work source`}>
           {where.sources.map((source) => (
             <ListChoiceRow
               key={source.sourceId}
@@ -494,29 +484,29 @@ function Review({
       ) : null}
 
       <ListSection
-        title={gt("Where it goes")}
-        footer={reviewing ? gt("Updating the review for your selection…") : undefined}
+        title={gt`Where it goes`}
+        footer={reviewing ? gt`Updating the review for your selection…` : undefined}
       >
         <Facts facts={reviewDestinationFacts(where, messages)} />
       </ListSection>
 
-      <ListSection title={gt("What it runs with")} footer={messages(REVIEW_PROVIDER_NOTE)}>
+      <ListSection title={gt`What it runs with`} footer={messages(REVIEW_PROVIDER_NOTE)}>
         <Facts
           facts={[
             reviewRoleFact(
-              gt("Author", { $context: "delivery role" }),
+              gt({ context: "delivery role" })`Author`,
               snapshot.roles.author,
               messages,
             ),
             reviewRoleFact(
-              gt("Reviewer", { $context: "delivery role" }),
+              gt({ context: "delivery role" })`Reviewer`,
               snapshot.roles.reviewer,
               messages,
             ),
             ...(where.kind === "parent"
               ? [
                   reviewRoleFact(
-                    gt("Planner", { $context: "delivery role" }),
+                    gt({ context: "delivery role" })`Planner`,
                     snapshot.roles.planner,
                     messages,
                   ),
@@ -524,15 +514,15 @@ function Review({
               : []),
             {
               key: "runtime",
-              label: gt("Runtime mode"),
-              value: snapshot.runtime.ceiling ?? gt("Could not be resolved"),
+              label: gt`Runtime mode`,
+              value: snapshot.runtime.ceiling ?? gt`Could not be resolved`,
             },
             reviewOverrideFact(snapshot.overrides, messages),
           ]}
         />
       </ListSection>
 
-      <ListSection title={gt("Allowances and checks")}>
+      <ListSection title={gt`Allowances and checks`}>
         <Facts facts={reviewLimitFacts(snapshot, messages)} />
       </ListSection>
 
@@ -540,8 +530,8 @@ function Review({
         <ListSection>
           <ListActionRow
             icon="arrow.clockwise"
-            label={gt("Check again")}
-            description={gt("Read the review again after fixing what stands in the way.")}
+            label={gt`Check again`}
+            description={gt`Read the review again after fixing what stands in the way.`}
             disabled={pending !== null}
             onPress={() => void refresh()}
           />

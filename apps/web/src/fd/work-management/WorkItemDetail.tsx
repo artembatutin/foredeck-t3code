@@ -142,7 +142,7 @@ export function WorkItemDetail({
       <aside className="flex min-h-0 flex-col gap-3 p-4">
         <div className="flex items-center justify-between">
           {query.error ? <p className="text-destructive text-sm">{query.error}</p> : <Spinner />}
-          <Button size="icon-sm" variant="ghost" aria-label={gt("Close item")} onClick={onClose}>
+          <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
             <XIcon />
           </Button>
         </div>
@@ -247,9 +247,7 @@ function LoadedWorkItem({
         break;
       case "stale":
         setError(
-          gt("{key} changed since it was loaded. It has been reloaded; try again.", {
-            key: item.key,
-          }),
+          gt`${{ key: item.key }} changed since it was loaded. It has been reloaded; try again.`,
         );
         onRefresh();
         break;
@@ -286,7 +284,7 @@ function LoadedWorkItem({
     }
     const message = workUndoMessage(item.key, outcome, messages);
     if (message !== null) {
-      toastManager.add({ type: "error", title: gt("Undo not applied"), description: message });
+      toastManager.add({ type: "error", title: gt`Undo not applied`, description: message });
     }
   };
 
@@ -328,7 +326,7 @@ function LoadedWorkItem({
         `${item.key}: ${outcome.value.nativeStatus?.name ?? messages(STATUS_LABELS[outcome.value.status])}`,
       ...(undo === null
         ? {}
-        : { actionProps: { children: gt("Undo"), onClick: () => void runUndo(undo) } }),
+        : { actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) } }),
     });
   };
 
@@ -403,10 +401,10 @@ function LoadedWorkItem({
 
   const sentryFacts = workSentryFactsText(item, { firstSeen: true }, messages);
   const backToTodo = () =>
-    changeStatus({ status: "todo" }, () => gt("{key} is back to To do", { key: item.key }));
+    changeStatus({ status: "todo" }, () => gt`${{ key: item.key }} is back to To do`);
 
   const markDone = () =>
-    changeStatus({ status: "done" }, () => gt("{key} marked done", { key: item.key }));
+    changeStatus({ status: "done" }, () => gt`${{ key: item.key }} marked done`);
 
   const dismiss = async () => {
     const releaseId = randomUUID();
@@ -417,8 +415,8 @@ function LoadedWorkItem({
     const undo = workDismissUndo(item.ref, releaseId);
     toastManager.add({
       type: "success",
-      title: gt("{key}: result dismissed", { key: item.key }),
-      actionProps: { children: gt("Undo"), onClick: () => void runUndo(undo) },
+      title: gt`${{ key: item.key }}: result dismissed`,
+      actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) },
     });
   };
 
@@ -436,7 +434,7 @@ function LoadedWorkItem({
   return (
     <aside
       className="flex min-h-0 flex-col overflow-y-auto"
-      aria-label={gt("{key} details", { key: item.key })}
+      aria-label={gt`${{ key: item.key }} details`}
     >
       <div className="flex flex-col gap-4 p-4">
         <div className="flex items-start gap-2">
@@ -446,7 +444,7 @@ function LoadedWorkItem({
             {titleDraft !== null ? (
               <>
                 <Input
-                  aria-label={gt("Title", { $context: "work item title field" })}
+                  aria-label={gt({ context: "work item title field" })`Title`}
                   value={titleDraft.value}
                   autoFocus
                   onChange={(event) =>
@@ -490,7 +488,7 @@ function LoadedWorkItem({
               </h2>
             )}
           </div>
-          <Button size="icon-sm" variant="ghost" aria-label={gt("Close item")} onClick={onClose}>
+          <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
             <XIcon />
           </Button>
         </div>
@@ -583,8 +581,8 @@ function LoadedWorkItem({
               <Input
                 size="sm"
                 autoFocus
-                aria-label={gt("Reason for accepting these issues")}
-                placeholder={gt("Reason, recorded on SonarQube")}
+                aria-label={gt`Reason for accepting these issues`}
+                placeholder={gt`Reason, recorded on SonarQube`}
                 value={acceptReason}
                 onChange={(event) => setAcceptReason(event.target.value)}
               />
@@ -656,7 +654,7 @@ function LoadedWorkItem({
             onClick={openStart}
           >
             <PlayIcon />
-            {gt("Start", { $context: "button that opens the dialog to start work on an item" })}
+            {gt({ context: "button that opens the dialog to start work on an item" })`Start`}
           </Button>
           <Button size="sm" variant="outline" onClick={() => void addToPrompt()}>
             <MessageSquarePlusIcon />
@@ -683,7 +681,7 @@ function LoadedWorkItem({
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
         {item.links.length > 0 ? (
-          <section className="space-y-2" aria-label={gt("Linked threads")}>
+          <section className="space-y-2" aria-label={gt`Linked threads`}>
             <h3 className="font-medium text-sm">
               <T>Linked threads</T>
             </h3>
@@ -780,7 +778,7 @@ function LoadedWorkItem({
 
         <section
           className="space-y-2"
-          aria-label={gt("Description", { $context: "work item description field" })}
+          aria-label={gt({ context: "work item description field" })`Description`}
         >
           <div className="flex items-center gap-2">
             <h3 className="font-medium text-sm">
@@ -811,7 +809,7 @@ function LoadedWorkItem({
           {bodyDraft !== null ? (
             <div className="space-y-2">
               <Textarea
-                aria-label={gt("Description", { $context: "work item description field" })}
+                aria-label={gt({ context: "work item description field" })`Description`}
                 value={bodyDraft.value}
                 onChange={(event) =>
                   setBodyDraft((current) =>
@@ -847,14 +845,14 @@ function LoadedWorkItem({
             </div>
           ) : (
             <p className="whitespace-pre-wrap text-sm">
-              {item.body.trim().length === 0 ? gt("No description.") : item.body}
+              {item.body.trim().length === 0 ? gt`No description.` : item.body}
             </p>
           )}
         </section>
 
         <section
           className="space-y-2"
-          aria-label={gt("Labels", { $context: "work item labels field" })}
+          aria-label={gt({ context: "work item labels field" })`Labels`}
         >
           <h3 className="font-medium text-sm">
             <T context="work item labels field">Labels</T>
@@ -866,7 +864,7 @@ function LoadedWorkItem({
                 {can("labels") ? (
                   <button
                     type="button"
-                    aria-label={gt("Remove {label}", { label })}
+                    aria-label={gt`Remove ${{ label }}`}
                     onClick={() => void changeLabels({ add: [], remove: [label] })}
                   >
                     <XIcon className="size-3" />
@@ -876,8 +874,8 @@ function LoadedWorkItem({
             ))}
             {can("labels") ? (
               <Input
-                aria-label={gt("Add label")}
-                placeholder={gt("Add label")}
+                aria-label={gt`Add label`}
+                placeholder={gt`Add label`}
                 value={labelDraft}
                 size="sm"
                 onChange={(event) => setLabelDraft(event.target.value)}
@@ -898,7 +896,7 @@ function LoadedWorkItem({
         item.blocking.length > 0 ||
         can("parent") ||
         can("blockedBy") ? (
-          <section className="space-y-1 text-sm" aria-label={gt("Relationships")}>
+          <section className="space-y-1 text-sm" aria-label={gt`Relationships`}>
             <h3 className="font-medium text-sm">
               <T>Relationships</T>
             </h3>
@@ -935,7 +933,7 @@ function LoadedWorkItem({
           </section>
         ) : null}
 
-        <section className="space-y-2" aria-label={gt("Comments")}>
+        <section className="space-y-2" aria-label={gt`Comments`}>
           <h3 className="font-medium text-sm">
             <T>Comments</T>
           </h3>
@@ -947,7 +945,7 @@ function LoadedWorkItem({
             item.comments.map((entry) => (
               <div key={entry.id} className="space-y-0.5">
                 <p className="text-muted-foreground text-xs">
-                  {entry.author?.label ?? gt("Unknown", { $context: "unknown comment author" })} ·{" "}
+                  {entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`} ·{" "}
                   {new Date(entry.createdAt).toLocaleString()}
                 </p>
                 <p className="whitespace-pre-wrap text-sm">{entry.body}</p>
@@ -962,8 +960,8 @@ function LoadedWorkItem({
           {canComment && item.invalid === null && item.capabilities.comments === "add" ? (
             <div className="space-y-2">
               <Textarea
-                aria-label={gt("New comment")}
-                placeholder={gt("Add a comment")}
+                aria-label={gt`New comment`}
+                placeholder={gt`Add a comment`}
                 value={commentDraft}
                 onChange={(event) => setCommentDraft(event.target.value)}
               />
@@ -1040,7 +1038,7 @@ export function DraftConflict({
             <T>Current version:</T>
           </p>
           <p className="max-h-40 overflow-y-auto whitespace-pre-wrap">
-            {current.trim().length === 0 ? gt("(empty)") : current}
+            {current.trim().length === 0 ? gt`(empty)` : current}
           </p>
         </>
       ) : (

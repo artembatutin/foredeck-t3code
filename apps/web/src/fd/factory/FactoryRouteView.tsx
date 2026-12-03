@@ -72,7 +72,7 @@ export function FactoryRouteView() {
         <p className="text-muted-foreground text-sm">{notices.disconnected}</p>
       ) : null}
       {rows.length > 0 ? (
-        <ul className="divide-y rounded-lg border" aria-label={gt("Active deliveries")}>
+        <ul className="divide-y rounded-lg border" aria-label={gt`Active deliveries`}>
           {rows.map((row) => (
             <FactoryFleetRowItem
               key={row.key}
@@ -125,7 +125,7 @@ export function FactoryRouteView() {
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="flex min-h-0 flex-1 flex-col bg-background">
         <WorkspacePageHeader electron={isElectron} className="bg-background">
-          <WorkspaceBreadcrumb ariaLabel={gt("Factory breadcrumb")}>
+          <WorkspaceBreadcrumb ariaLabel={gt`Factory breadcrumb`}>
             <WorkspaceBreadcrumbItem current>
               <h1 className="truncate">
                 <T context="feature that delivers work items">Factory</T>
@@ -177,7 +177,7 @@ function FactoryFleetRowItem({
         {row.nextAction.step !== undefined ? (
           <span className="line-clamp-2 text-muted-foreground text-sm">{row.nextAction.step}</span>
         ) : null}
-        <dl className="flex flex-wrap gap-x-3 text-xs" aria-label={gt("Item facts")}>
+        <dl className="flex flex-wrap gap-x-3 text-xs" aria-label={gt`Item facts`}>
           {row.facts.map((fact) => (
             <div key={fact.key} className="flex gap-1">
               <dt className="text-muted-foreground">{fact.label}</dt>

@@ -42,14 +42,12 @@ export const coverageLabel = (
 ): string => {
   if (start === end) {
     return state === "uncovered"
-      ? resolve(msg("Line {start} not covered by tests", { start }))
-      : resolve(msg("Line {start} partly covered: some branches are not tested", { start }));
+      ? resolve(msg`Line ${{ start }} not covered by tests`)
+      : resolve(msg`Line ${{ start }} partly covered: some branches are not tested`);
   }
   return state === "uncovered"
-    ? resolve(msg("Lines {start}–{end} not covered by tests", { start, end }))
-    : resolve(
-        msg("Lines {start}–{end} partly covered: some branches are not tested", { start, end }),
-      );
+    ? resolve(msg`Lines ${{ start }}–${{ end }} not covered by tests`)
+    : resolve(msg`Lines ${{ start }}–${{ end }} partly covered: some branches are not tested`);
 };
 
 /**

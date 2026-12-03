@@ -1,13 +1,13 @@
 import type { OrchestrationV2ThreadProjection, RunId } from "@t3tools/contracts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 import { selectRepositoryCheckpoints } from "./checkpointSelection.ts";
 
 /** All repository groups use the same recorded turn, including unavailable siblings. */
 export function repositoryHistoryGroups(
   projection: OrchestrationV2ThreadProjection,
   runId: RunId | null,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) {
   const toTurnCount =
     runId === null
@@ -62,9 +62,7 @@ export function repositoryHistoryGroups(
             : snapshot.filesAvailable === false
               ? resolve(msg("File list unavailable"))
               : resolve(
-                  msg("{count, plural, one {{count} changed file} other {{count} changed files}}", {
-                    count: snapshot.files.length,
-                  }),
+                  msg`${plural({ count: snapshot.files.length }, { one: part`${{ count: snapshot.files.length }} changed file`, other: part`${{ count: snapshot.files.length }} changed files` })}`,
                 ),
         files: available && runId !== null ? snapshot.files : [],
       };

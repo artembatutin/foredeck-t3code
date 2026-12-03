@@ -1,3 +1,4 @@
+import type { TaskFolderError } from "@t3tools/contracts";
 import { FACTORY_REPLAN_NOTE_MAX_LENGTH, FactoryError } from "@t3tools/contracts/fd/factory";
 
 import type * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
@@ -45,6 +46,7 @@ export type FactoryServiceError =
   | ThreadLaunch.ThreadLaunchBranchExistsError
   | ThreadLaunch.ThreadLaunchBranchConflictError
   | ThreadLaunch.ThreadLaunchNotRepositoryError
+  | TaskFolderError
   | ProjectStore.ProjectStoreV2Error
   | ProjectionStore.ProjectionStoreV2Error
   | ServerRuntimeStartup.ServerRuntimeStartupError
@@ -205,6 +207,12 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
       return new FactoryError({
         reason: "refused",
         message: "The project's folder is not a Git repository, so a delivery cannot start.",
+      });
+    // Core plans a multi-repository project's worktree before any row exists.
+    case "TaskFolderError":
+      return new FactoryError({
+        reason: "refused",
+        message: "The project's repositories cannot be laid out in a worktree for the delivery.",
       });
     case "FactoryBranchUnavailableError":
       return new FactoryError({

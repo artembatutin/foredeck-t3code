@@ -22,10 +22,8 @@ export function RepositoryHistory({
     <View className="gap-2 border-b border-border px-4 py-3">
       <Text className="text-xs text-muted">
         {runId === null
-          ? gt("Conversation snapshots · select a repository to read its diff")
-          : gt("Turn {turn} snapshots · select a repository to read its diff", {
-              turn: history.toTurnCount,
-            })}
+          ? gt`Conversation snapshots · select a repository to read its diff`
+          : gt`Turn ${{ turn: history.toTurnCount }} snapshots · select a repository to read its diff`}
       </Text>
       <ScrollView horizontal>
         <View className="flex-row gap-3" accessibilityRole="tablist">

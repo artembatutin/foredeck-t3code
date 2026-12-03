@@ -13,7 +13,7 @@ import * as Cause from "effect/Cause";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import { currentDelivery } from "./model.ts";
 import {
@@ -288,7 +288,7 @@ export type FactoryReplanRequest =
 export const factoryReplanRequest = (
   gate: FactoryPlanGate,
   note: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryReplanRequest => {
   if (!gate.offered.replan) return { _tag: "Unavailable" };
   const trimmed = note.trim();
@@ -298,9 +298,7 @@ export const factoryReplanRequest = (
   if (trimmed.length > FACTORY_REPLAN_NOTE_MAX_LENGTH) {
     return {
       _tag: "Invalid",
-      message: resolve(
-        msg("Use at most {max} characters.", { max: FACTORY_REPLAN_NOTE_MAX_LENGTH }),
-      ),
+      message: resolve(msg`Use at most ${{ max: FACTORY_REPLAN_NOTE_MAX_LENGTH }} characters.`),
     };
   }
   return {
@@ -329,13 +327,11 @@ const isDraftField = (field: string): field is FactoryPlanTaskField => DRAFT_FIE
 export const FACTORY_PLAN_FIELD_REFUSED = msg("Factory refused this as written.");
 export const FACTORY_PLAN_TASK_REFUSED = msg("Factory refused this task as written.");
 
-const refusedFieldText = (field: FactoryPlanTaskField, resolve: MFunctionType) => {
+const refusedFieldText = (field: FactoryPlanTaskField, resolve: M) => {
   const missingTest = /^acceptance\.(\d+)\.testPlan$/.exec(field);
   return missingTest === null
     ? resolve(FACTORY_PLAN_FIELD_REFUSED)
-    : resolve(
-        msg("Add a test plan entry for criterion {criterion}.", { criterion: missingTest[1] }),
-      );
+    : resolve(msg`Add a test plan entry for criterion ${{ criterion: missingTest[1] }}.`);
 };
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -350,7 +346,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 export const factoryPlanRefusal = (
   cause: Cause.Cause<unknown>,
   message: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryPlanRefusal => {
   const fields: Record<string, FactoryPlanTaskErrors> = {};
   const tasks: Record<string, string> = {};

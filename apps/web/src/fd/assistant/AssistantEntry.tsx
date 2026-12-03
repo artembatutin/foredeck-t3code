@@ -43,12 +43,13 @@ import {
 } from "./assistantOpening";
 import { readArchivedThreads } from "./commands";
 
-const refusal = (failure: unknown, resolve: MessageResolver) =>
-  new Error(
-    resolve(msg("{reason} Check the connection to this environment and try again."), {
-      reason: failure instanceof Error ? failure.message : resolve(msg("The environment refused.")),
-    }),
+const refusal = (failure: unknown, resolve: MessageResolver) => {
+  const reason =
+    failure instanceof Error ? failure.message : resolve(msg("The environment refused."));
+  return new Error(
+    resolve(msg`${{ reason }} Check the connection to this environment and try again.`),
   );
+};
 
 /** Opening one project's assistant: restores or creates its thread, then shows it. */
 function useAssistantOpen(projectRef: ScopedProjectRef | null) {
@@ -68,9 +69,7 @@ function useAssistantOpen(projectRef: ScopedProjectRef | null) {
   const openOnceShellArrives = async (environmentId: EnvironmentId, threadId: ThreadId) => {
     if (!(await waitForThreadShell(scopeThreadRef(environmentId, threadId)))) {
       throw new Error(
-        gt(
-          "The assistant was saved, but has not reached this window yet. Check the connection to this environment and try again.",
-        ),
+        gt`The assistant was saved, but has not reached this window yet. Check the connection to this environment and try again.`,
       );
     }
     await navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });
@@ -95,7 +94,7 @@ function useAssistantOpen(projectRef: ScopedProjectRef | null) {
       }
       const environment = readEnvironment(environmentId);
       if (environment?.connection.phase !== "connected" || !environment.serverConfig) {
-        throw new Error(gt("Connect to this environment before opening the assistant."));
+        throw new Error(gt`Connect to this environment before opening the assistant.`);
       }
       // Archiving takes a thread out of the active shells, and replaying its create changes
       // nothing, so the archive decides whether to restore this Assistant or create it.
@@ -121,7 +120,7 @@ function useAssistantOpen(projectRef: ScopedProjectRef | null) {
         project: { projectId: projectRef.projectId, settings: environment.serverConfig.settings },
       });
       if (!modelSelection) {
-        throw new Error(gt("Sign in a provider in Settings → Providers first."));
+        throw new Error(gt`Sign in a provider in Settings → Providers first.`);
       }
       // Creating a shell does not enqueue a message or start a provider turn.
       const { defaultRuntimeMode } = environment.serverConfig.settings;
@@ -148,8 +147,8 @@ function useAssistantOpen(projectRef: ScopedProjectRef | null) {
       .catch((error: unknown) => {
         toastManager.add({
           type: "error",
-          title: gt("Could not open the assistant"),
-          description: error instanceof Error ? error.message : gt("Please try again."),
+          title: gt`Could not open the assistant`,
+          description: error instanceof Error ? error.message : gt`Please try again.`,
         });
       })
       .finally(() => {
@@ -175,10 +174,10 @@ export function AssistantEntry({
     <SidebarHeaderIconButton
       label={
         opening
-          ? gt("Opening assistant…")
+          ? gt`Opening assistant…`
           : projectRef
-            ? gt("Project assistant")
-            : gt("Open a project to use its assistant")
+            ? gt`Project assistant`
+            : gt`Open a project to use its assistant`
       }
       isActive={active}
       aria-current={active ? "page" : undefined}
@@ -205,7 +204,7 @@ export function ProjectRowAssistantButton(props: {
     scopeProjectRef(props.environmentId, props.projectId),
   );
   if (props.isScratch) return null;
-  const label = gt("Assistant for {project}", { project: props.projectName });
+  const label = gt`Assistant for ${{ project: props.projectName }}`;
   return (
     <Tooltip>
       <TooltipTrigger

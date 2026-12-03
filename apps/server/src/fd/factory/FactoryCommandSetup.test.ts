@@ -823,8 +823,10 @@ it.layer(NodeServices.layer)("FactoryCommandSetup validation", (it) => {
         const path = yield* Path.Path;
         const host = yield* checkout();
         const target = yield* checkout();
-        yield* fileSystem.makeDirectory(path.join(host, "bin"));
-        // Where the win32 rules ask for `.\bin\verify.cmd`, on any host: a file of that name here.
+        // Where the win32 rules ask for `.\bin\verify.cmd`, on any host: a file of that name here,
+        // and one in the PATH entry's directory, which the lookup lists first.
+        yield* fileSystem.makeDirectory(path.join(host, ".\\bin"));
+        yield* fileSystem.writeFileString(path.join(host, ".\\bin", "verify.cmd"), "@echo off\n");
         yield* fileSystem.writeFileString(path.join(host, "bin\\verify.cmd"), "@echo off\n");
 
         yield* serverRunningIn(
@@ -899,7 +901,13 @@ it.layer(NodeServices.layer)("FactoryCommandSetup validation", (it) => {
             stat: (file) =>
               files.includes(file)
                 ? Effect.succeed({ type: "File" } as unknown as FileSystem.File.Info)
-                : noop.stat(file),
+                : files.some((listed) => listed.startsWith(`${file}\\`))
+                  ? // No mtime, so the lookup probes each name instead of listing the directory.
+                    Effect.succeed({
+                      type: "Directory",
+                      mtime: Option.none(),
+                    } as unknown as FileSystem.File.Info)
+                  : noop.stat(file),
             exists: (file) => Effect.succeed(files.includes(file)),
           }),
         ),

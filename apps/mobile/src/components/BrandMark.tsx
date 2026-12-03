@@ -9,10 +9,10 @@ import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 const appVariant = Constants.expoConfig?.extra?.appVariant;
 const DEFAULT_STAGE_LABEL =
   appVariant === "development"
-    ? msg("Dev", { $context: "app release stage badge" })
+    ? msg({ context: "app release stage badge" })`Dev`
     : appVariant === "preview"
-      ? msg("Preview", { $context: "app release stage badge" })
-      : msg("Beta", { $context: "app release stage badge" });
+      ? msg({ context: "app release stage badge" })`Preview`
+      : msg({ context: "app release stage badge" })`Beta`;
 
 export function BrandMark(props: { readonly compact?: boolean; readonly stageLabel?: string }) {
   const m = useMessages();

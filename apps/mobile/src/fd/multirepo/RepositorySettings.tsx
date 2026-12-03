@@ -85,7 +85,7 @@ export function RepositorySettings({
   };
   return (
     <ListSection
-      title={gt("Repositories · {environment}", { environment: environmentLabel })}
+      title={gt`Repositories · ${{ environment: environmentLabel }}`}
       footer={m(repositoryMembershipHelp)}
     >
       <View className="gap-4 p-4">
@@ -105,13 +105,11 @@ export function RepositorySettings({
           <View key={repository.id ?? index} className="gap-2">
             <View className="flex-row flex-wrap items-center gap-2">
               <Text className="text-sm font-t3-medium text-foreground">
-                {index === 0
-                  ? gt("Primary repository")
-                  : gt("Repository {number}", { number: index + 1 })}
+                {index === 0 ? gt`Primary repository` : gt`Repository ${{ number: index + 1 }}`}
               </Text>
               {index > 1 ? (
                 <Action
-                  label={gt("Move up")}
+                  label={gt`Move up`}
                   disabled={disabled}
                   onPress={() =>
                     setDraft(
@@ -128,48 +126,45 @@ export function RepositorySettings({
               ) : null}
               {index > 0 ? (
                 <Action
-                  label={gt("Remove")}
+                  label={gt`Remove`}
                   disabled={disabled}
                   onPress={() => setDraft(repositories.filter((_, i) => i !== index))}
                 />
               ) : null}
             </View>
             <AppTextInput
-              accessibilityLabel={gt("Repository {number} name", { number: index + 1 })}
+              accessibilityLabel={gt`Repository ${{ number: index + 1 }} name`}
               className="min-h-11 rounded-xl bg-card px-3 text-base text-foreground"
               value={repository.name}
               editable={!disabled}
-              placeholder={gt("Repository name")}
+              placeholder={gt`Repository name`}
               onChangeText={(name) => update(index, { name })}
             />
             <AppTextInput
-              accessibilityLabel={gt("Repository {number} path on {environment}", {
-                number: index + 1,
-                environment: environmentLabel,
-              })}
+              accessibilityLabel={gt`Repository ${{ number: index + 1 }} path on ${{ environment: environmentLabel }}`}
               className="min-h-11 rounded-xl bg-card px-3 text-base text-foreground"
               value={repository.rootPath}
               editable={!disabled && index !== 0 && repository.id === undefined}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder={gt("Absolute path on this environment")}
+              placeholder={gt`Absolute path on this environment`}
               onChangeText={(rootPath) => update(index, { rootPath })}
             />
           </View>
         ))}
         <View className="flex-row flex-wrap gap-2">
           <Action
-            label={gt("Add repository")}
+            label={gt`Add repository`}
             disabled={disabled || repositories.length >= 16}
             onPress={() => setDraft([...repositories, { name: "", rootPath: "" }])}
           />
           <Action
-            label={saving ? gt("Saving…") : gt("Save repositories")}
+            label={saving ? gt`Saving…` : gt`Save repositories`}
             disabled={disabled || draft === null || !validRepositoryDraft(repositories)}
             onPress={() => void saveRepositories()}
           />
           {draft !== null ? (
-            <Action label={gt("Cancel")} disabled={saving} onPress={() => setDraft(null)} />
+            <Action label={gt`Cancel`} disabled={saving} onPress={() => setDraft(null)} />
           ) : null}
         </View>
       </View>

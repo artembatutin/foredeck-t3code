@@ -20,9 +20,9 @@ export function RepositorySelector({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button size="xs" variant="secondary" />}
-        aria-label={gt("Select repository")}
+        aria-label={gt`Select repository`}
       >
-        {workspace.selected?.name ?? gt("Select repository")}
+        {workspace.selected?.name ?? gt`Select repository`}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuRadioGroup

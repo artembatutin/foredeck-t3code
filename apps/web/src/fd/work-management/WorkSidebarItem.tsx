@@ -19,7 +19,7 @@ export function WorkSidebarItem() {
         <TooltipTrigger
           render={
             <SidebarMenuButton
-              aria-label={gt("Work", { $context: "navigation item for the work items page" })}
+              aria-label={gt({ context: "navigation item for the work items page" })`Work`}
               size="icon"
               onClick={() => {
                 if (isMobile) setOpenMobile(false);

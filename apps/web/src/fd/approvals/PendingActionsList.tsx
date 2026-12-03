@@ -34,7 +34,7 @@ export function PendingActionsList({
   const messages = useMessages();
   if (pending.rows.length === 0 && pending.note === undefined) return null;
   return (
-    <div className="space-y-1" role="group" aria-label={gt("Pending actions")}>
+    <div className="space-y-1" role="group" aria-label={gt`Pending actions`}>
       <p className="font-medium text-xs">
         <T>Pending actions</T>
       </p>

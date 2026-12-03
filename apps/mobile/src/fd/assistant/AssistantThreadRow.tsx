@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { isAssistantThread } from "@t3tools/shared/fd/assistant";
 import { useNavigation } from "@react-navigation/native";
-import { T, useGT } from "gt-react-native";
+import { T, part, plural, useGT } from "gt-react-native";
 import { Pressable } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -34,23 +34,19 @@ function Row(props: {
     props.threadId,
     props.projectId,
   );
+  const ideas = row.counts?.ideas ?? 0;
+  const assignments = row.counts?.assignments ?? 0;
   const counts =
     row.counts === null
       ? null
-      : gt(
-          "{ideas, plural, one {{ideas} idea} other {{ideas} ideas}} · {assignments, plural, one {{assignments} assignment} other {{assignments} assignments}}",
-          row.counts,
-        );
+      : gt`${plural({ ideas }, { one: part`${{ ideas }} idea`, other: part`${{ ideas }} ideas` })} · ${plural({ assignments }, { one: part`${{ assignments }} assignment`, other: part`${{ assignments }} assignments` })}`;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
         row.counts === null
-          ? gt("Ideas and assignments")
-          : gt(
-              "Ideas and assignments, {ideas, plural, one {{ideas} idea} other {{ideas} ideas}} · {assignments, plural, one {{assignments} assignment} other {{assignments} assignments}}",
-              row.counts,
-            )
+          ? gt`Ideas and assignments`
+          : gt`Ideas and assignments, ${plural({ ideas }, { one: part`${{ ideas }} idea`, other: part`${{ ideas }} ideas` })} · ${plural({ assignments }, { one: part`${{ assignments }} assignment`, other: part`${{ assignments }} assignments` })}`
       }
       className="min-h-11 flex-row items-center gap-2 px-4 py-1 active:opacity-70"
       onPress={() =>

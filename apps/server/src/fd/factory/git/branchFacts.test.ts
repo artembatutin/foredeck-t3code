@@ -884,11 +884,10 @@ it.layer(layer)("readOutgoingCommits", (it) => {
       onto: "item-7",
     },
     {
-      // The push leaves out a leading remote name, though it goes to another remote.
+      // Another remote's name leading the branch's does not shorten a push to this one.
       name: "a remote whose name starts the branch's",
       arrange: (cwd, other) => git(cwd, ["remote", "add", "feature", other]),
       lands: "origin",
-      onto: "item-7",
     },
   ];
 

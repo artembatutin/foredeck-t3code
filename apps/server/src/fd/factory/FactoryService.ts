@@ -3,6 +3,7 @@ import {
   type ProjectId,
   type RuntimeMode,
   type RuntimeRequestId,
+  type TaskFolderError,
   ThreadId,
 } from "@t3tools/contracts";
 import {
@@ -397,6 +398,7 @@ export type FactoryStartError =
   | ThreadLaunch.ThreadLaunchBranchExistsError
   | ThreadLaunch.ThreadLaunchBranchConflictError
   | ThreadLaunch.ThreadLaunchNotRepositoryError
+  | TaskFolderError
   | FactoryBranchUnavailableError
   | FactoryRemoteMissingError
   | FactoryDeliveryIdError

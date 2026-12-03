@@ -74,8 +74,8 @@ export function LinkThreadDialog({
         <DialogPanel>
           <div className="space-y-2">
             <Input
-              aria-label={gt("Search threads")}
-              placeholder={gt("Search threads")}
+              aria-label={gt`Search threads`}
+              placeholder={gt`Search threads`}
               value={query}
               autoFocus
               onChange={(event) => setQuery(event.target.value)}

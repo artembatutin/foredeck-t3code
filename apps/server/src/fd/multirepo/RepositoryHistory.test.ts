@@ -29,11 +29,13 @@ import * as CheckpointService from "../../orchestration-v2/CheckpointService.ts"
 import * as CheckpointCaptureService from "../../orchestration-v2/CheckpointCaptureService.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ThreadCommandExecutor from "../../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import { OrchestratorProjectionError } from "../../orchestration-v2/Orchestrator.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import * as VcsDriverRegistry from "../../vcs/VcsDriverRegistry.ts";
+import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
 import * as RepositoryCheckpoints from "./RepositoryCheckpoints.ts";
 
 const threadId = ThreadId.make("repository-history");
@@ -47,8 +49,15 @@ const storeLayer = CheckpointStore.layer.pipe(
   Layer.provide(gitLayer),
   Layer.provide(NodeServices.layer),
 );
+// The repositories are the binding's; the project tracks no folders of its own.
+const noTrackedFolders = Layer.mock(WorkspaceFolders.WorkspaceFolders)({
+  forThread: () => Effect.succeed({ folders: [], extraRoots: [] }),
+  submodules: () => Effect.succeed([]),
+});
 const checkpointLayer = CheckpointService.layer.pipe(
-  Layer.provideMerge(Layer.mergeAll(storeLayer, IdAllocator.layer)),
+  Layer.provideMerge(
+    Layer.mergeAll(storeLayer, IdAllocator.layer, ThreadCommandExecutor.layer, noTrackedFolders),
+  ),
   Layer.provideMerge(NodeCrypto.layer),
 );
 const queryLayer = CheckpointDiffQuery.layer.pipe(

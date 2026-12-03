@@ -22,14 +22,14 @@ export function useForedeckHeaderMenu(): AppBarMenu | null {
   if (assistant)
     items.push({
       id: "assistant",
-      title: gt("Assistant"),
+      title: gt`Assistant`,
       ...menuIcon("bubble.left.and.bubble.right"),
       onPress: assistant.onPress,
     });
   if (work)
     items.push({
       id: "work",
-      title: gt("Work", { $context: "work items screen title" }),
+      title: gt({ context: "work items screen title" })`Work`,
       ...menuIcon("checklist"),
       onPress: work.onPress,
     });

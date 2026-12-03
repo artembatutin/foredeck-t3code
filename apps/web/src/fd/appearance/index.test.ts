@@ -122,7 +122,7 @@ describe("Foredeck appearance", () => {
     expect(variables.has("--fd-scrim")).toBe(false);
     expect(variables.has("--fd-brand-period")).toBe(false);
     applyForedeckThemeVariables(FOREDECK_THEME_ID, "light");
-    applyThemeColorPreview(FOREDECK_THEME.colors, "light");
+    applyThemeColorPreview(FOREDECK_THEME.colors, "light", FOREDECK_THEME.syntax);
     expect(variables.has("--success")).toBe(false);
     expect(variables.has("--fd-scrim")).toBe(false);
   });

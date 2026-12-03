@@ -104,9 +104,7 @@ export function AssistantVoiceControls(props: {
     const voice = selectLocalVoice(voices, navigator.language, voiceURI);
     if (!voice) {
       setError(
-        gt(
-          "No suitable local voice is available for your language. You can keep typing or dictating.",
-        ),
+        gt`No suitable local voice is available for your language. You can keep typing or dictating.`,
       );
       return;
     }
@@ -124,7 +122,7 @@ export function AssistantVoiceControls(props: {
       if (generation.current !== id) return;
       setSpeaking(false);
       if (!["canceled", "interrupted"].includes(event.error))
-        setError(gt("Speech stopped. The written response is available."));
+        setError(gt`Speech stopped. The written response is available.`);
     });
     speechSynthesis.speak(utterance);
   };
@@ -182,9 +180,7 @@ export function AssistantVoiceControls(props: {
     } catch (cause) {
       if (id === generation.current) {
         setPhase("ready");
-        setError(
-          cause instanceof Error ? cause.message : gt("Recording failed; try again or type."),
-        );
+        setError(cause instanceof Error ? cause.message : gt`Recording failed; try again or type.`);
       }
     }
   };
@@ -210,14 +206,14 @@ export function AssistantVoiceControls(props: {
         setError(
           cause instanceof Error
             ? cause.message
-            : gt("Microphone access failed. You can type instead."),
+            : gt`Microphone access failed. You can type instead.`,
         );
       }
     }
   });
   const enable = () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError(gt("Recording needs HTTPS or the desktop app. You can type instead."));
+      setError(gt`Recording needs HTTPS or the desktop app. You can type instead.`);
       return;
     }
     requested.current = true;
@@ -235,7 +231,7 @@ export function AssistantVoiceControls(props: {
       setError(message);
     };
     current.addEventListener("error", () =>
-      fail(gt("Local recognition could not load. Retry or type a message.")),
+      fail(gt`Local recognition could not load. Retry or type a message.`),
     );
     current.addEventListener("message", (event: MessageEvent<Reply>) => {
       if (worker.current !== current) return;
@@ -246,9 +242,9 @@ export function AssistantVoiceControls(props: {
         setPhase("ready");
         if (reply.text.trim()) onTranscript(reply.text.trim());
         else {
-          setError(gt("No speech detected. Try again."));
+          setError(gt`No speech detected. Try again.`);
         }
-      } else fail(reply.message ?? gt("Local speech recognition failed."));
+      } else fail(reply.message ?? gt`Local speech recognition failed.`);
     });
     current.postMessage({ type: "load" }, []);
   };
@@ -261,35 +257,35 @@ export function AssistantVoiceControls(props: {
   }, [phase, props.disabled]);
   const thinking = props.thinking && mode === "conversation" && phase !== "off";
   const status = speaking
-    ? gt("Speaking", { $context: "voice status" })
+    ? gt({ context: "voice status" })`Speaking`
     : phase === "recording"
-      ? gt("Listening", { $context: "voice status" })
+      ? gt({ context: "voice status" })`Listening`
       : phase === "transcribing"
-        ? gt("Transcribing", { $context: "voice status" })
+        ? gt({ context: "voice status" })`Transcribing`
         : thinking
-          ? gt("Thinking", { $context: "voice status" })
+          ? gt({ context: "voice status" })`Thinking`
           : phase === "loading"
-            ? gt("Loading {progress}%", { progress })
+            ? gt`Loading ${{ progress }}%`
             : phase === "requesting"
-              ? gt("Microphone…", { $context: "voice status, asking for microphone access" })
+              ? gt({ context: "voice status, asking for microphone access" })`Microphone…`
               : "";
   const processing = ["loading", "requesting", "transcribing"].includes(phase);
   const label = speaking
-    ? gt("Interrupt speech")
+    ? gt`Interrupt speech`
     : phase === "recording"
-      ? gt("Finish recording")
+      ? gt`Finish recording`
       : processing
-        ? gt("Cancel recording")
+        ? gt`Cancel recording`
         : error
-          ? gt("Retry microphone")
+          ? gt`Retry microphone`
           : mode === "conversation"
-            ? gt("Voice conversation")
-            : gt("Dictate on this device");
+            ? gt`Voice conversation`
+            : gt`Dictate on this device`;
   // The composer also has server dictation behind a plain mic, so idle says how this one differs.
   const idleDetail =
     mode === "conversation"
-      ? gt("Speak, send, and hear the reply read aloud")
-      : gt("Transcribed on this computer, then added to the message");
+      ? gt`Speak, send, and hear the reply read aloud`
+      : gt`Transcribed on this computer, then added to the message`;
   const visualState = speaking
     ? "speaking"
     : phase === "recording"

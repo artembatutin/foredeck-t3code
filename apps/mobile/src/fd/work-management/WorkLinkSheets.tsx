@@ -59,11 +59,11 @@ export function WorkLinkThreadSheet({ route }: StaticScreenProps<WorkItemParams>
     else setError(workCommandError(result));
   };
   return (
-    <WorkSheet title={gt("Link a thread")} subtitle={item?.key} busy={pending}>
-      <Field label={gt("Search threads")}>
+    <WorkSheet title={gt`Link a thread`} subtitle={item?.key} busy={pending}>
+      <Field label={gt`Search threads`}>
         <AppTextInput
-          accessibilityLabel={gt("Search threads")}
-          placeholder={gt("Thread title")}
+          accessibilityLabel={gt`Search threads`}
+          placeholder={gt`Thread title`}
           value={query}
           autoCapitalize="none"
           autoCorrect={false}
@@ -75,8 +75,8 @@ export function WorkLinkThreadSheet({ route }: StaticScreenProps<WorkItemParams>
       {candidates.length === 0 ? (
         <Text className="px-1 text-sm text-foreground-muted">
           {query.trim().length === 0
-            ? gt("This project has no other threads to link.")
-            : gt("No thread in this project matches.")}
+            ? gt`This project has no other threads to link.`
+            : gt`No thread in this project matches.`}
         </Text>
       ) : (
         <ListSection>
@@ -152,8 +152,8 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
   };
   return (
     <WorkSheet
-      title={gt("Link a Work item")}
-      subtitle={gt("Attach an item of this project")}
+      title={gt`Link a Work item`}
+      subtitle={gt`Attach an item of this project`}
       busy={pending}
     >
       {sourcesQuery.data !== null && sources.length === 0 ? (
@@ -162,10 +162,10 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
         </Text>
       ) : (
         <>
-          <Field label={gt("Search items")}>
+          <Field label={gt`Search items`}>
             <AppTextInput
-              accessibilityLabel={gt("Search items")}
-              placeholder={gt("Title or key")}
+              accessibilityLabel={gt`Search items`}
+              placeholder={gt`Title or key`}
               value={search}
               autoCapitalize="none"
               autoCorrect={false}
@@ -176,7 +176,7 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
             <View className="flex-row">
               <ListFilterMenu
                 label={source.label}
-                accessibilityLabel={gt("Choose a source")}
+                accessibilityLabel={gt`Choose a source`}
                 actions={sources.map((entry) => ({
                   id: entry.sourceId,
                   title: entry.label,
@@ -193,7 +193,7 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
       {!canLink ? <Notice message={m(CANNOT_LINK)} /> : null}
       {sourcesQuery.error ? <ErrorBanner message={sourcesQuery.error} /> : null}
       {list.error ? (
-        <ErrorBanner message={gt("Couldn't read items: {error}", { error: list.error })} />
+        <ErrorBanner message={gt`Couldn't read items: ${{ error: list.error }}`} />
       ) : null}
       {error ? <ErrorBanner message={error} /> : null}
       {items.length > 0 ? (
@@ -219,7 +219,7 @@ export function WorkLinkItemSheet({ route }: StaticScreenProps<WorkLinkItemParam
         </ListSection>
       ) : source !== undefined && list.error === null ? (
         <Text className="px-1 text-sm text-foreground-muted">
-          {list.data === null ? gt("Loading items…") : gt("No item matches.")}
+          {list.data === null ? gt`Loading items…` : gt`No item matches.`}
         </Text>
       ) : null}
     </WorkSheet>

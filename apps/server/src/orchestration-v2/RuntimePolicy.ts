@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import { RepositorySet, resolveRuntimeWorkspace } from "../fd/multirepo/index.ts";
 
@@ -80,16 +81,6 @@ export interface RuntimePolicyV2Shape {
 export class RuntimePolicyV2 extends Context.Service<RuntimePolicyV2, RuntimePolicyV2Shape>()(
   "t3/orchestration-v2/RuntimePolicy/RuntimePolicyV2",
 ) {}
-
-export const layer: Layer.Layer<RuntimePolicyV2> = Layer.succeed(RuntimePolicyV2, {
-  resolve: Effect.fn("RuntimePolicyV2.resolve")(function (input) {
-    return Effect.succeed({
-      runtimeMode: input.thread.runtimeMode,
-      interactionMode: input.thread.interactionMode,
-      cwd: input.thread.worktreePath,
-    });
-  }),
-});
 
 /**
  * The mode a provider runs a thread in. A mode the provider does not offer
@@ -155,11 +146,13 @@ export const layerFromProjectStore: Layer.Layer<
   | ProviderInstanceRegistry.ProviderInstanceRegistry
   | RepositorySet.RepositorySet
   | ServerSettings.ServerSettingsService
+  | WorkspaceFolders.WorkspaceFolders
 > = Layer.effect(
   RuntimePolicyV2,
   Effect.gen(function* () {
     const projects = yield* ProjectStore.ProjectStoreV2;
     const repositories = yield* RepositorySet.RepositorySet;
+    const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     // The same ceiling the orchestrator enforces, fixed for the server's life.
     const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
@@ -172,6 +165,22 @@ export const layerFromProjectStore: Layer.Layer<
           instance === undefined
             ? undefined
             : (yield* instance.snapshot.getSnapshot).supportedRuntimeModes;
+        // The turn can still run in its own cwd, as a single-folder thread does.
+        const trackedFolders = workspaceFolders
+          .forThread({
+            projectId: input.thread.projectId,
+            worktreePath: input.thread.worktreePath,
+          })
+          .pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Could not resolve the thread's tracked folders.", cause).pipe(
+                Effect.as(undefined),
+              ),
+            ),
+            Effect.map((workspace) =>
+              workspace === undefined || workspace.folders.length === 0 ? {} : { workspace },
+            ),
+          );
         if (input.thread.workspaceBinding !== undefined) {
           const binding = input.thread.workspaceBinding;
           const workspace = yield* Effect.gen(function* () {
@@ -216,6 +225,7 @@ export const layerFromProjectStore: Layer.Layer<
             interactionMode: input.thread.interactionMode,
             ...workspace,
             ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
+            ...(RepositorySet.isMultiRepo(binding.repositories) ? {} : yield* trackedFolders),
           });
         }
         const cwd =
@@ -248,6 +258,7 @@ export const layerFromProjectStore: Layer.Layer<
           interactionMode: input.thread.interactionMode,
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
+          ...(yield* trackedFolders),
         });
       }),
     });

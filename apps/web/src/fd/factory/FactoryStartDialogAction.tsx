@@ -204,7 +204,7 @@ export function FactoryStartDialogAction({
         {missing.model ? (
           <RoleEditor
             role="author"
-            label={gt("Author", { $context: "Factory agent role" })}
+            label={gt({ context: "Factory agent role" })`Author`}
             draft={draft}
             providers={providers}
             disabled={disabled}

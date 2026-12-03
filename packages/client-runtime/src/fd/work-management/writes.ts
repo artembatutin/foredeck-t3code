@@ -12,7 +12,7 @@ import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 /**
  * Write rules shared by web and mobile: drafts that keep the revision they were started from,
@@ -212,20 +212,17 @@ export const runWorkUndo = async (
 export const workUndoMessage = (
   key: string,
   outcome: WorkWriteOutcome<unknown>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null => {
   switch (outcome._tag) {
     case "success":
       return null;
     case "stale":
       return resolve(
-        msg(
-          "{key} changed after that action, so Undo was not applied. Review it and change it by hand.",
-          { key },
-        ),
+        msg`${{ key }} changed after that action, so Undo was not applied. Review it and change it by hand.`,
       );
     case "candidates":
-      return resolve(msg("{key} has several ways back; change its status by hand.", { key }));
+      return resolve(msg`${{ key }} has several ways back; change its status by hand.`);
     case "failed":
       return outcome.message;
   }

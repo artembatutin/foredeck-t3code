@@ -22,8 +22,8 @@ import type {
   FactoryCommandProposal,
   FactorySettingsSetInput,
 } from "@t3tools/contracts/fd/factory";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import { resolveProviderInstanceDisplayName } from "../../state/providerInstanceDisplay.ts";
 
@@ -154,14 +154,14 @@ export function factoryRoleChoice(
   providers: ReadonlyArray<ServerProvider>,
   stored: ModelSelection | null,
   pending?: FactoryRolePendingModel,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryRoleChoice {
   const entries = deriveProviderInstanceEntries(providers);
   const offered = entries.filter((entry) => entry.enabled && entry.isAvailable);
   const options: Array<FactoryRoleOption> = [
     {
       value: FACTORY_DEFAULT_ROLE_VALUE,
-      label: resolve(msg("Default", { $context: "default model choice" })),
+      label: resolve(msg({ context: "default model choice" })`Default`),
       selection: null,
       unavailable: false,
     },
@@ -187,10 +187,7 @@ export function factoryRoleChoice(
     options.push({
       value: valueOf(stored),
       label: resolve(
-        msg("{provider} · {model} (unavailable)", {
-          provider: known?.displayName ?? stored.instanceId,
-          model: stored.model,
-        }),
+        msg`${{ provider: known?.displayName ?? stored.instanceId }} · ${{ model: stored.model }} (unavailable)`,
       ),
       selection: stored,
       unavailable: true,
@@ -203,7 +200,7 @@ export function factoryRoleChoice(
 export const factoryReviewerModelChoice = (
   providers: ReadonlyArray<ServerProvider>,
   stored: ModelSelection | null,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryRoleChoice => {
   const choice = factoryRoleChoice(providers, stored, undefined, resolve);
   return {
@@ -252,7 +249,7 @@ export const factoryPendingModelView = (
   providers: ReadonlyArray<ServerProvider>,
   draft: FactorySettingsDraft,
   role: FactoryRoleName,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryPendingModelView | null => {
   const pending = draft.pendingRoles[role];
   const current = draft.roles[role];
@@ -277,8 +274,8 @@ export const factoryPendingModelView = (
         typeof value === "string"
           ? value
           : value
-            ? resolve(msg("On", { $context: "option value" }))
-            : resolve(msg("Off", { $context: "option value" })),
+            ? resolve(msg({ context: "option value" })`On`)
+            : resolve(msg({ context: "option value" })`Off`),
       offered: controls.some((control) => control.id === id && !control.unsupported),
     })),
     canKeepOptions: next !== null,
@@ -302,7 +299,7 @@ export const factoryFieldProposals = (
 /** What the owner should know of how discovery read the checkout; undefined when nothing. */
 export const factoryDiscoveryNote = (
   discovery: FactoryCommandDiscovery | null,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ) => {
   if (discovery === null) return undefined;
   const notes: Array<string> = [];
@@ -319,10 +316,7 @@ export const factoryDiscoveryNote = (
   if (discovery.lockfiles.length > 1) {
     notes.push(
       resolve(
-        msg("This project has several lockfiles ({lockfiles}); commands use {packageManager}.", {
-          lockfiles: discovery.lockfiles.join(", "),
-          packageManager: `${discovery.packageManager}`,
-        }),
+        msg`This project has several lockfiles (${{ lockfiles: discovery.lockfiles.join(", ") }}); commands use ${{ packageManager: `${discovery.packageManager}` }}.`,
       ),
     );
   }
@@ -330,10 +324,7 @@ export const factoryDiscoveryNote = (
   if (omittedScripts > 0) {
     notes.push(
       resolve(
-        msg(
-          "{omittedScripts, plural, one {{omittedScripts} more script is not listed; enter one below.} other {{omittedScripts} more scripts are not listed; enter one below.}}",
-          { omittedScripts },
-        ),
+        msg`${plural({ omittedScripts }, { one: part`${{ omittedScripts }} more script is not listed; enter one below.`, other: part`${{ omittedScripts }} more scripts are not listed; enter one below.` })}`,
       ),
     );
   }

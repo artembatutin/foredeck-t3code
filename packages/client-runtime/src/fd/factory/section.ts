@@ -13,8 +13,8 @@ import type {
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { formatDuration } from "@t3tools/shared/orchestrationTiming";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import {
   currentDelivery,
@@ -47,12 +47,12 @@ export interface FactoryControlPermissions {
   readonly cancel: boolean;
 }
 
-const OUTCOME_LABELS: Record<NonNullable<FactoryTimelineEntry["outcome"]>, string> = {
-  passed: msg("Passed", { $context: "stage attempt outcome" }),
-  failed: msg("Failed", { $context: "stage attempt outcome" }),
-  blocked: msg("Blocked", { $context: "stage attempt outcome" }),
-  cancelled: msg("Cancelled", { $context: "stage attempt outcome" }),
-  unknown: msg("Unknown", { $context: "stage attempt outcome" }),
+const OUTCOME_LABELS: Record<NonNullable<FactoryTimelineEntry["outcome"]>, string | Msg> = {
+  passed: msg({ context: "stage attempt outcome" })`Passed`,
+  failed: msg({ context: "stage attempt outcome" })`Failed`,
+  blocked: msg({ context: "stage attempt outcome" })`Blocked`,
+  cancelled: msg({ context: "stage attempt outcome" })`Cancelled`,
+  unknown: msg({ context: "stage attempt outcome" })`Unknown`,
 };
 
 /** A receipt or review of an attempt, as one line. */
@@ -165,7 +165,7 @@ const COUNTED_SCOPES: Record<NonNullable<FactoryDelivery["allowance"]>["counted"
  */
 const factoryCounters = (
   delivery: Pick<FactoryDelivery, "allowance" | "rounds">,
-  resolve: MFunctionType,
+  resolve: M,
 ): FactoryCountersView => {
   const { allowance, rounds } = delivery;
   if (allowance === undefined) {
@@ -190,11 +190,7 @@ const factoryCounters = (
             key,
             label,
             text: resolve(
-              msg("{used} used, {remaining} left of {limit}", {
-                used: count.used,
-                remaining: count.remaining,
-                limit: count.limit,
-              }),
+              msg`${{ used: count.used }} used, ${{ remaining: count.remaining }} left of ${{ limit: count.limit }}`,
             ),
           },
         ];
@@ -206,10 +202,7 @@ const factoryCounters = (
       ...line("fix-commit", resolve(msg("Fix-commit turns")), allowance.fixCommitTurns),
     ],
     attempts: resolve(
-      msg(
-        "{verify, plural, one {{verify} verify attempt} other {{verify} verify attempts}} · {review, plural, one {{review} review attempt} other {{review} review attempts}}",
-        { verify, review },
-      ),
+      msg`${plural({ verify }, { one: part`${{ verify }} verify attempt`, other: part`${{ verify }} verify attempts` })} · ${plural({ review }, { one: part`${{ review }} review attempt`, other: part`${{ review }} review attempts` })}`,
     ),
     scope: resolve(COUNTED_SCOPES[allowance.counted]),
   };
@@ -217,19 +210,19 @@ const factoryCounters = (
 
 type FactoryControlName = keyof FactoryControlPermissions;
 
-const controlVerb = (name: FactoryControlName, resolve: MFunctionType) =>
+const controlVerb = (name: FactoryControlName, resolve: M) =>
   name === "stop"
-    ? resolve(msg("stop", { $context: "verb, stop a delivery" }))
+    ? resolve(msg({ context: "verb, stop a delivery" })`stop`)
     : name === "resume"
-      ? resolve(msg("resume", { $context: "verb, resume a delivery" }))
-      : resolve(msg("cancel", { $context: "verb, cancel a delivery" }));
+      ? resolve(msg({ context: "verb, resume a delivery" })`resume`)
+      : resolve(msg({ context: "verb, cancel a delivery" })`cancel`);
 
-const listedControls = (names: ReadonlyArray<FactoryControlName>, resolve: MFunctionType) => {
+const listedControls = (names: ReadonlyArray<FactoryControlName>, resolve: M) => {
   const verbs = names.map((name) => controlVerb(name, resolve));
   const last = verbs.at(-1);
   return verbs.length < 2 || last === undefined
     ? verbs.join("")
-    : resolve(msg("{list} or {last}", { list: verbs.slice(0, -1).join(", "), last }));
+    : resolve(msg`${{ list: verbs.slice(0, -1).join(", ") }} or ${{ last }}`);
 };
 
 /**
@@ -241,7 +234,7 @@ const factoryControlsNote = (input: {
   readonly connected: boolean;
   readonly permitted: FactoryControlPermissions;
   readonly next: FactoryNextAction;
-  readonly resolve: MFunctionType;
+  readonly resolve: M;
 }): string | undefined => {
   const { delivery, connected, permitted, next, resolve } = input;
   const { status } = delivery;
@@ -271,17 +264,13 @@ const factoryControlsNote = (input: {
   }
   if (!connected) {
     return resolve(
-      msg("Reconnect to {controls} this delivery.", {
-        controls: listedControls(accepted, resolve),
-      }),
+      msg`Reconnect to ${{ controls: listedControls(accepted, resolve) }} this delivery.`,
     );
   }
   const refused = accepted.filter((name) => !permitted[name]);
   if (refused.length > 0) {
     return resolve(
-      msg("This connection is not allowed to {controls} this delivery.", {
-        controls: listedControls(refused, resolve),
-      }),
+      msg`This connection is not allowed to ${{ controls: listedControls(refused, resolve) }} this delivery.`,
     );
   }
   switch (status) {
@@ -314,7 +303,7 @@ const nextActionOf = (
   delivery: FactoryDelivery,
   deliveries: ReadonlyArray<FactoryDelivery>,
   environmentId: EnvironmentId,
-  resolve: MFunctionType,
+  resolve: M,
 ): FactoryNextActionView => {
   const { pullRequest } = delivery;
   // A running parent waits on its child; the server reports a child's block on the child alone.
@@ -397,51 +386,48 @@ export interface FactoryDeliveryView {
 
 const short = (sha: string) => sha.slice(0, 7);
 
-const receiptText = (receipt: FactoryVerifyReceiptSummary, resolve: MFunctionType): string => {
+const receiptText = (receipt: FactoryVerifyReceiptSummary, resolve: M): string => {
   const sha = short(receipt.headSha);
   const duration = formatDuration(receipt.durationMs);
-  if (receipt.timedOut) return resolve(msg("Timed out on {sha} in {duration}", { sha, duration }));
-  if (receipt.code === 0) return resolve(msg("Passed on {sha} in {duration}", { sha, duration }));
+  if (receipt.timedOut) return resolve(msg`Timed out on ${{ sha }} in ${{ duration }}`);
+  if (receipt.code === 0) return resolve(msg`Passed on ${{ sha }} in ${{ duration }}`);
   return receipt.code === null
-    ? resolve(msg("Ended without an exit code on {sha} in {duration}", { sha, duration }))
+    ? resolve(msg`Ended without an exit code on ${{ sha }} in ${{ duration }}`)
     : resolve(
-        msg("Failed with exit code {code} on {sha} in {duration}", {
-          code: receipt.code,
-          sha,
-          duration,
-        }),
+        msg`Failed with exit code ${{ code: receipt.code }} on ${{ sha }} in ${{ duration }}`,
       );
 };
 
-const reviewText = (review: FactoryReviewSummary, resolve: MFunctionType): string => {
+const reviewText = (review: FactoryReviewSummary, resolve: M): string => {
   const values = { sha: short(review.headSha), ...review.findings };
   const text =
     review.verdict === "pass"
       ? review.blocking
-        ? resolve(msg("Pass, blocking on {sha}: {high} high, {medium} medium, {low} low", values))
-        : resolve(msg("Pass on {sha}: {high} high, {medium} medium, {low} low", values))
-      : review.blocking
         ? resolve(
-            msg(
-              "Changes required, blocking on {sha}: {high} high, {medium} medium, {low} low",
-              values,
-            ),
+            msg`Pass, blocking on ${{ sha: values.sha }}: ${{ high: values.high }} high, ${{ medium: values.medium }} medium, ${{ low: values.low }} low`,
           )
         : resolve(
-            msg("Changes required on {sha}: {high} high, {medium} medium, {low} low", values),
+            msg`Pass on ${{ sha: values.sha }}: ${{ high: values.high }} high, ${{ medium: values.medium }} medium, ${{ low: values.low }} low`,
+          )
+      : review.blocking
+        ? resolve(
+            msg`Changes required, blocking on ${{ sha: values.sha }}: ${{ high: values.high }} high, ${{ medium: values.medium }} medium, ${{ low: values.low }} low`,
+          )
+        : resolve(
+            msg`Changes required on ${{ sha: values.sha }}: ${{ high: values.high }} high, ${{ medium: values.medium }} medium, ${{ low: values.low }} low`,
           );
   return review.reviewer === undefined ? text : `${review.reviewer.name}: ${text}`;
 };
 
 const receiptLine =
-  (resolve: MFunctionType) =>
+  (resolve: M) =>
   (receipt: FactoryVerifyReceiptSummary): FactoryEvidenceLine => ({
     key: `${receipt.finishedAt}:${receipt.headSha}`,
     text: receiptText(receipt, resolve),
   });
 
 const reviewLine =
-  (resolve: MFunctionType) =>
+  (resolve: M) =>
   (review: FactoryReviewSummary): FactoryReviewLine => ({
     key: `${review.reviewedAt}:${review.headSha}`,
     text: reviewText(review, resolve),
@@ -456,24 +442,21 @@ export interface FactoryPullRequestThread {
 const passedReceipt = (receipt: FactoryVerifyReceiptSummary) =>
   receipt.code === 0 && !receipt.timedOut;
 
-const findingsText = (
-  review: Pick<FactoryReviewSummary, "blocking" | "findings">,
-  resolve: MFunctionType,
-) => {
+const findingsText = (review: Pick<FactoryReviewSummary, "blocking" | "findings">, resolve: M) => {
   const { high, medium, low } = review.findings;
   const counts = [
-    ...(high > 0 ? [resolve(msg("{high} high", { high }))] : []),
-    ...(medium > 0 ? [resolve(msg("{medium} medium", { medium }))] : []),
-    ...(low > 0 ? [resolve(msg("{low} low", { low }))] : []),
+    ...(high > 0 ? [resolve(msg`${{ high }} high`)] : []),
+    ...(medium > 0 ? [resolve(msg`${{ medium }} medium`)] : []),
+    ...(low > 0 ? [resolve(msg`${{ low }} low`)] : []),
   ];
   if (review.blocking) {
     return counts.length === 0
-      ? resolve(msg("blocking", { $context: "a review that blocks the delivery" }))
-      : resolve(msg("blocking, with {counts}", { counts: counts.join(", ") }));
+      ? resolve(msg({ context: "a review that blocks the delivery" })`blocking`)
+      : resolve(msg`blocking, with ${{ counts: counts.join(", ") }}`);
   }
   return counts.length === 0
     ? resolve(msg("no findings"))
-    : resolve(msg("no blocking findings, {counts}", { counts: counts.join(", ") }));
+    : resolve(msg`no blocking findings, ${{ counts: counts.join(", ") }}`);
 };
 
 /**
@@ -484,7 +467,7 @@ const findingsText = (
 const factoryDeliveryChanges = (
   delivery: Pick<FactoryDelivery, "status" | "receipts" | "reviews" | "allowance" | "pullRequest">,
   thread: FactoryPullRequestThread | null | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<string> => {
   const { receipts, reviews, pullRequest } = delivery;
   const verified = receipts.findLast(passedReceipt);
@@ -500,17 +483,17 @@ const factoryDeliveryChanges = (
   const delivered = [
     ...(verified === undefined
       ? []
-      : [resolve(msg("Verified commit {sha}", { sha: short(verified.headSha) }))]),
+      : [resolve(msg`Verified commit ${{ sha: short(verified.headSha) }}`)]),
     ...(pullRequest === undefined
       ? []
       : [
           outcome === "open"
-            ? resolve(msg("Pull request #{number} open", { number: pullRequest.number }))
+            ? resolve(msg`Pull request #${{ number: pullRequest.number }} open`)
             : outcome === "merged"
-              ? resolve(msg("Pull request #{number} merged", { number: pullRequest.number }))
+              ? resolve(msg`Pull request #${{ number: pullRequest.number }} merged`)
               : outcome === "closed"
-                ? resolve(msg("Pull request #{number} closed", { number: pullRequest.number }))
-                : resolve(msg("Pull request #{number}", { number: pullRequest.number })),
+                ? resolve(msg`Pull request #${{ number: pullRequest.number }} closed`)
+                : resolve(msg`Pull request #${{ number: pullRequest.number }}`),
         ]),
     ...(snapshot?.changedFiles === undefined ||
     snapshot.additions === undefined ||
@@ -518,14 +501,7 @@ const factoryDeliveryChanges = (
       ? []
       : [
           resolve(
-            msg(
-              "{files, plural, one {{files} file} other {{files} files}}, +{additions} −{deletions}",
-              {
-                files: snapshot.changedFiles,
-                additions: snapshot.additions,
-                deletions: snapshot.deletions,
-              },
-            ),
+            msg`${plural({ files: snapshot.changedFiles }, { one: part`${{ files: snapshot.changedFiles }} file`, other: part`${{ files: snapshot.changedFiles }} files` })}, +${{ additions: snapshot.additions }} −${{ deletions: snapshot.deletions }}`,
           ),
         ]),
   ];
@@ -547,16 +523,10 @@ const factoryDeliveryChanges = (
       : [
           runs > receipts.length
             ? resolve(
-                msg(
-                  "{runs, plural, one {{runs} verify run} other {{runs} verify runs}}: {passed} passed, {failed} failed, {unrecorded} with no result",
-                  { runs, passed, failed, unrecorded: runs - receipts.length },
-                ),
+                msg`${plural({ runs }, { one: part`${{ runs }} verify run`, other: part`${{ runs }} verify runs` })}: ${{ passed }} passed, ${{ failed }} failed, ${{ unrecorded: runs - receipts.length }} with no result`,
               )
             : resolve(
-                msg(
-                  "{runs, plural, one {{runs} verify run} other {{runs} verify runs}}: {passed} passed, {failed} failed",
-                  { runs, passed, failed },
-                ),
+                msg`${plural({ runs }, { one: part`${{ runs }} verify run`, other: part`${{ runs }} verify runs` })}: ${{ passed }} passed, ${{ failed }} failed`,
               ),
         ]),
     ...(last === undefined
@@ -564,30 +534,22 @@ const factoryDeliveryChanges = (
       : [
           final.length > 1
             ? resolve(
-                msg(
-                  "{reviews, plural, one {{reviews} review} other {{reviews} reviews}}; the last {count}, on one commit: {findings}",
-                  {
-                    reviews: reviews.length,
-                    count: final.length,
-                    findings: findingsText(
-                      {
-                        blocking: final.some((entry) => entry.blocking),
-                        findings: {
-                          high: final.reduce((sum, entry) => sum + entry.findings.high, 0),
-                          medium: final.reduce((sum, entry) => sum + entry.findings.medium, 0),
-                          low: final.reduce((sum, entry) => sum + entry.findings.low, 0),
-                        },
+                msg`${plural({ reviews: reviews.length }, { one: part`${{ reviews: reviews.length }} review`, other: part`${{ reviews: reviews.length }} reviews` })}; the last ${{ count: final.length }}, on one commit: ${{
+                  findings: findingsText(
+                    {
+                      blocking: final.some((entry) => entry.blocking),
+                      findings: {
+                        high: final.reduce((sum, entry) => sum + entry.findings.high, 0),
+                        medium: final.reduce((sum, entry) => sum + entry.findings.medium, 0),
+                        low: final.reduce((sum, entry) => sum + entry.findings.low, 0),
                       },
-                      resolve,
-                    ),
-                  },
-                ),
+                    },
+                    resolve,
+                  ),
+                }}`,
               )
             : resolve(
-                msg(
-                  "{reviews, plural, one {{reviews} review} other {{reviews} reviews}}; last one: {findings}",
-                  { reviews: reviews.length, findings: findingsText(last, resolve) },
-                ),
+                msg`${plural({ reviews: reviews.length }, { one: part`${{ reviews: reviews.length }} review`, other: part`${{ reviews: reviews.length }} reviews` })}; last one: ${{ findings: findingsText(last, resolve) }}`,
               ),
         ]),
   ];
@@ -603,7 +565,7 @@ const factoryDeliveryChanges = (
 const factoryChildRollup = (
   parent: Pick<FactoryDelivery, "status" | "childIds">,
   deliveries: ReadonlyArray<Pick<FactoryDelivery, "deliveryId" | "status">>,
-  resolve: MFunctionType,
+  resolve: M,
 ): string | undefined => {
   const total = parent.childIds.length;
   if (total === 0 || parent.status === "cancelled" || parent.status === "unknown") return;
@@ -615,10 +577,7 @@ const factoryChildRollup = (
     statuses.filter((entry) => entry === status).length;
   if (parent.status === "done") {
     return resolve(
-      msg("{done} of {total, plural, one {{total} child} other {{total} children}} merged", {
-        done: count("done") + count("approved"),
-        total,
-      }),
+      msg`${{ done: count("done") + count("approved") }} of ${plural({ total }, { one: part`${{ total }} child`, other: part`${{ total }} children` })} merged`,
     );
   }
   const values = { approved: count("approved"), total };
@@ -627,32 +586,20 @@ const factoryChildRollup = (
   const running = count("running");
   if (blocked > 0) {
     return resolve(
-      msg(
-        "{approved} of {total, plural, one {{total} child} other {{total} children}} approved, {blocked} blocked",
-        { ...values, blocked },
-      ),
+      msg`${{ approved: values.approved }} of ${plural({ total: values.total }, { one: part`${{ total: values.total }} child`, other: part`${{ total: values.total }} children` })} approved, ${{ blocked }} blocked`,
     );
   }
   if (waiting > 0) {
     return resolve(
-      msg(
-        "{approved} of {total, plural, one {{total} child} other {{total} children}} approved, {waiting} waiting",
-        { ...values, waiting },
-      ),
+      msg`${{ approved: values.approved }} of ${plural({ total: values.total }, { one: part`${{ total: values.total }} child`, other: part`${{ total: values.total }} children` })} approved, ${{ waiting }} waiting`,
     );
   }
   return running > 0
     ? resolve(
-        msg(
-          "{approved} of {total, plural, one {{total} child} other {{total} children}} approved, {running} running",
-          { ...values, running },
-        ),
+        msg`${{ approved: values.approved }} of ${plural({ total: values.total }, { one: part`${{ total: values.total }} child`, other: part`${{ total: values.total }} children` })} approved, ${{ running }} running`,
       )
     : resolve(
-        msg(
-          "{approved} of {total, plural, one {{total} child} other {{total} children}} approved",
-          values,
-        ),
+        msg`${{ approved: values.approved }} of ${plural({ total: values.total }, { one: part`${{ total: values.total }} child`, other: part`${{ total: values.total }} children` })} approved`,
       );
 };
 
@@ -688,7 +635,7 @@ export function factoryDeliveryView(
       readonly assignee: WorkItemSummary["assignee"];
     };
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryDeliveryView | null {
   if (!input.supported || input.deliveries === null) return null;
   const current = currentDelivery(input.deliveries, input.itemRef);
@@ -757,7 +704,7 @@ export function factoryDeliveryView(
         entry.outcome === null
           ? entry.round === null
             ? resolve(msg("Current stage"))
-            : resolve(msg("In progress", { $context: "stage attempt outcome" }))
+            : resolve(msg({ context: "stage attempt outcome" })`In progress`)
           : resolve(OUTCOME_LABELS[entry.outcome]),
       outcomeTone: entry.outcome === null ? "active" : OUTCOME_TONES[entry.outcome],
       startedAt: entry.startedAt,
@@ -795,31 +742,28 @@ export interface FactoryExecutionView {
 
 const NOT_REPORTED = msg("Not reported");
 
-const ROLE_LABELS: Record<FactoryRoleExecution["role"], string> = {
-  planner: msg("Planner", { $context: "Factory agent role" }),
-  author: msg("Author", { $context: "Factory agent role" }),
-  reviewer: msg("Reviewer", { $context: "Factory agent role" }),
-  unknown: msg("Role", { $context: "Factory agent role" }),
+const ROLE_LABELS: Record<FactoryRoleExecution["role"], string | Msg> = {
+  planner: msg({ context: "Factory agent role" })`Planner`,
+  author: msg({ context: "Factory agent role" })`Author`,
+  reviewer: msg({ context: "Factory agent role" })`Reviewer`,
+  unknown: msg({ context: "Factory agent role" })`Role`,
 };
 
-const BINDING_LABELS: Record<FactoryRoleExecution["binding"], string> = {
-  reviewed: msg("Reviewed", { $context: "where a role's settings come from" }),
-  read_now: msg("Read now", { $context: "where a role's settings come from" }),
-  unknown: msg("Unknown", { $context: "where a role's settings come from" }),
+const BINDING_LABELS: Record<FactoryRoleExecution["binding"], string | Msg> = {
+  reviewed: msg({ context: "where a role's settings come from" })`Reviewed`,
+  read_now: msg({ context: "where a role's settings come from" })`Read now`,
+  unknown: msg({ context: "where a role's settings come from" })`Unknown`,
 };
 
-const selectionText = (
-  { instanceId, model, options }: ModelSelection,
-  resolve: MFunctionType,
-): string => {
+const selectionText = ({ instanceId, model, options }: ModelSelection, resolve: M): string => {
   const values = (options ?? []).map(
     ({ id, value }) =>
       `${id}: ${
         typeof value === "string"
           ? value
           : value
-            ? resolve(msg("on", { $context: "option value" }))
-            : resolve(msg("off", { $context: "option value" }))
+            ? resolve(msg({ context: "option value" })`on`)
+            : resolve(msg({ context: "option value" })`off`)
       }`,
   );
   return [
@@ -837,7 +781,7 @@ const selectionText = (
  */
 export const factoryExecutionView = (
   delivery: Pick<FactoryDelivery, "execution">,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): FactoryExecutionView | null => {
   const { execution } = delivery;
   if (execution === undefined || execution.roles.length === 0) return null;

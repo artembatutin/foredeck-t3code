@@ -219,7 +219,7 @@ export function FactoryStartAction({
         {missing.model ? (
           <RoleEditor
             role="author"
-            label={gt("Author", { $context: "Factory agent role" })}
+            label={gt({ context: "Factory agent role" })`Author`}
             draft={draft}
             providers={providers}
             disabled={busy}
@@ -258,7 +258,7 @@ export function FactoryStartAction({
       >
         <ListActionRow
           icon="hammer"
-          label={gt("Deliver", { $context: "verb, start a Factory delivery of this item" })}
+          label={gt({ context: "verb, start a Factory delivery of this item" })`Deliver`}
           loading={pending === "single"}
           disabled={busy}
           onPress={() => void deliver("single")}
@@ -267,7 +267,7 @@ export function FactoryStartAction({
           <View className="border-t border-border-subtle">
             <ListActionRow
               icon="flowchart"
-              label={gt("Deliver as parent")}
+              label={gt`Deliver as parent`}
               description={messages(FACTORY_START_TEXT.parent)}
               loading={pending === "parent"}
               disabled={busy}

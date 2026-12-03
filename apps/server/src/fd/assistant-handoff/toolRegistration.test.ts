@@ -34,6 +34,13 @@ import { ProviderRegistry } from "../../provider/ProviderRegistry.ts";
 import { PullRequestReviewGuideService } from "../../pullRequest/PullRequestReviewGuideService.ts";
 import { PullRequestService } from "../../pullRequest/PullRequestService.ts";
 import { EnvironmentThemeService } from "../../environmentTheme.ts";
+import { FeedbackStore } from "../../feedback/FeedbackStore.ts";
+import * as HandoffTestkit from "../../peer/handoff/ThreadHandoff.testkit.ts";
+import { HostResources } from "../../resourceTelemetry/HostResources.ts";
+import { ThreadImportService } from "../../orchestration-v2/ThreadImportService.ts";
+import * as ThreadViewers from "../../orchestration-v2/ThreadViewers.ts";
+import { Workflows } from "../../workflows/Workflows.ts";
+import { TaskFolders } from "../../workspace/TaskFolders.ts";
 import { ScheduledTaskService } from "../../scheduledTasks/ScheduledTaskService.ts";
 import { SecretRequests } from "../../secrets/SecretRequests.ts";
 import { ServerSettingsService } from "../../serverSettings.ts";
@@ -59,6 +66,9 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(AssetSigner)({}),
   Layer.mock(DeviceService)({}),
   Layer.mock(DocumentText)({}),
+  Layer.mock(FeedbackStore)({}),
+  HandoffTestkit.layerUnused,
+  Layer.mock(HostResources)({}),
   Layer.mock(GitManager)({}),
   Layer.mock(GitVcsDriver)({}),
   Layer.mock(GitWorkflowService)({}),
@@ -89,10 +99,14 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ServerSettingsService)({}),
   Layer.mock(SourceControlRepositoryService)({}),
   Layer.mock(ThreadIssueService)({}),
+  Layer.mock(TaskFolders)({}),
+  Layer.mock(ThreadImportService)({}),
   Layer.mock(ThreadLaunchService)({}),
   Layer.mock(ThreadManagementService)({}),
   Layer.mock(ThreadSearch)({}),
+  ThreadViewers.layer,
   Layer.mock(VcsStatusBroadcaster)({}),
+  Layer.mock(Workflows)({}),
 ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
 const layerAdvertisedTools = McpHttpServer.layerTools.pipe(

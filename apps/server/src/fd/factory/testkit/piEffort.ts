@@ -49,6 +49,7 @@ export const makePiEffort = Effect.fnUntraced(function* (
         // Outside the PID range, as in the adapter's own tests. Nothing is spawned or killed.
         pid: ChildProcessSpawner.ProcessId(999_999_999),
         exitCode: Effect.never,
+        exitStatus: Effect.never,
         isRunning: Effect.succeed(true),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),

@@ -78,7 +78,7 @@ const STAGE_VARIANTS = {
 function ItemFacts({ facts }: { facts: ReadonlyArray<FactoryItemFact> }) {
   const gt = useGT();
   return (
-    <dl className="grid grid-cols-[max-content_1fr] gap-x-2 text-xs" aria-label={gt("Item facts")}>
+    <dl className="grid grid-cols-[max-content_1fr] gap-x-2 text-xs" aria-label={gt`Item facts`}>
       {facts.map((fact) => (
         <div key={fact.key} className="contents">
           <dt className="text-muted-foreground">{fact.label}</dt>
@@ -283,11 +283,11 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
 
   return (
     <section
-      aria-label={gt("Ideas and assignments")}
+      aria-label={gt`Ideas and assignments`}
       className="flex flex-wrap items-center gap-1 px-3 pt-2"
     >
       {ideas.length > 0 ? (
-        <PortfolioPopover title={gt("Ideas")} count={ideas.length} icon={<LightbulbIcon />}>
+        <PortfolioPopover title={gt`Ideas`} count={ideas.length} icon={<LightbulbIcon />}>
           {(close) =>
             ideas.map((idea) => {
               const threadId = workerThread(ideaAssignment(idea, work));
@@ -299,9 +299,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                   type="button"
                   size="xs"
                   variant="outline"
-                  aria-label={gt("Review and start: {title}", {
-                    title: portfolioRowTitle(idea, idea.ideaId),
-                  })}
+                  aria-label={gt`Review and start: ${{ title: portfolioRowTitle(idea, idea.ideaId) }}`}
                   onClick={() => {
                     setReviewing({ projectId: idea.projectId, ideaId: idea.ideaId });
                     close();
@@ -335,9 +333,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                   <button
                     type="button"
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-3 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    aria-label={gt("Open work for {title}", {
-                      title: portfolioRowTitle(idea, idea.ideaId),
-                    })}
+                    aria-label={gt`Open work for ${{ title: portfolioRowTitle(idea, idea.ideaId) }}`}
                     onClick={() => openWorker(threadId, close)}
                   >
                     {label}
@@ -385,7 +381,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
       ) : null}
       {work.length > 0 ? (
         <PortfolioPopover
-          title={gt("Assignments")}
+          title={gt`Assignments`}
           count={work.length}
           icon={<BriefcaseBusinessIcon />}
         >
@@ -510,7 +506,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                     <button
                       type="button"
                       className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                      aria-label={gt("Open work: {title}", { title })}
+                      aria-label={gt`Open work: ${{ title }}`}
                       onClick={() => openWorker(threadId, close)}
                     >
                       {label}
@@ -544,7 +540,7 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
                               type="button"
                               size="icon-xs"
                               variant="ghost"
-                              aria-label={gt("Manage work: {title}", { title })}
+                              aria-label={gt`Manage work: ${{ title }}`}
                             />
                           }
                         >
@@ -592,13 +588,13 @@ export function AssignmentsPanel({ threadRef }: { threadRef: ScopedThreadRef }) 
           <AlertDialogHeader>
             <AlertDialogTitle>
               {cancelDeliveryId !== null
-                ? gt("Cancel the delivery of {title}?", { title: cancelTitle })
-                : gt("Cancel {title}?", { title: cancelTitle })}
+                ? gt`Cancel the delivery of ${{ title: cancelTitle }}?`
+                : gt`Cancel ${{ title: cancelTitle }}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {cancelDeliveryId !== null
                 ? cancelFamily === null
-                  ? gt("Checking what cancelling it ends…")
+                  ? gt`Checking what cancelling it ends…`
                   : messages(FACTORY_CANCEL_TEXT[cancelFamily])
                 : messages(ASSIGNMENT_CANCEL_TEXT)}
             </AlertDialogDescription>

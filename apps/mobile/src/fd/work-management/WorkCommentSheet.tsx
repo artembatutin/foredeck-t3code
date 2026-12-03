@@ -37,13 +37,13 @@ export function WorkCommentSheet({ route }: StaticScreenProps<WorkItemParams>) {
 
   return (
     <WorkSheet
-      title={gt("Add comment")}
+      title={gt`Add comment`}
       busy={pending}
       footer={
         <Button
           fullWidth
           tone="contrast"
-          label={pending ? gt("Posting…") : gt("Post comment")}
+          label={pending ? gt`Posting…` : gt`Post comment`}
           loading={pending}
           disabled={body.trim().length === 0}
           onPress={() => void submit()}
@@ -51,11 +51,11 @@ export function WorkCommentSheet({ route }: StaticScreenProps<WorkItemParams>) {
       }
     >
       <Field
-        label={gt("Comment", { $context: "noun, comment text field" })}
-        hint={gt("Markdown is supported. Comments cannot be edited afterwards.")}
+        label={gt({ context: "noun, comment text field" })`Comment`}
+        hint={gt`Markdown is supported. Comments cannot be edited afterwards.`}
       >
         <AppTextInput
-          accessibilityLabel={gt("Comment", { $context: "noun, comment text field" })}
+          accessibilityLabel={gt({ context: "noun, comment text field" })`Comment`}
           className="min-h-32"
           multiline
           autoFocus

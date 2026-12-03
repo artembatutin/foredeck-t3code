@@ -132,7 +132,7 @@ function ConnectionEditor({
   const submit = async () => {
     const saved = await run(save({ environmentId: project.environmentId, input: entered }), () => ({
       ok: true,
-      text: gt("Connected."),
+      text: gt`Connected.`,
     }));
     if (!saved) return;
     setToken("");
@@ -167,21 +167,13 @@ function ConnectionEditor({
   return (
     <>
       <SettingsRow
-        title={gt("Connection")}
+        title={gt`Connection`}
         description={
           connection === null
-            ? gt(
-                "Show a pull request's quality gate, new issues and uncovered lines from SonarQube.",
-              )
+            ? gt`Show a pull request's quality gate, new issues and uncovered lines from SonarQube.`
             : connection.hasToken
-              ? gt("{projectKey} on {serverUrl}", {
-                  projectKey: connection.projectKey,
-                  serverUrl: connection.serverUrl,
-                })
-              : gt("{projectKey} on {serverUrl} · no token stored", {
-                  projectKey: connection.projectKey,
-                  serverUrl: connection.serverUrl,
-                })
+              ? gt`${{ projectKey: connection.projectKey }} on ${{ serverUrl: connection.serverUrl }}`
+              : gt`${{ projectKey: connection.projectKey }} on ${{ serverUrl: connection.serverUrl }} · no token stored`
         }
         control={
           editing ? null : (
@@ -213,8 +205,8 @@ function ConnectionEditor({
                 }}
               >
                 {connection === null
-                  ? gt("Connect", { $context: "verb, connects a project to SonarQube" })
-                  : gt("Edit", { $context: "verb, edits a connection" })}
+                  ? gt({ context: "verb, connects a project to SonarQube" })`Connect`
+                  : gt({ context: "verb, edits a connection" })`Edit`}
               </Button>
               {connection === null ? null : (
                 <Button
@@ -248,10 +240,8 @@ function ConnectionEditor({
             }}
           >
             <Field
-              label={gt("Server URL")}
-              hint={gt("SonarQube Server, or {url} for SonarQube Cloud.", {
-                url: "https://sonarcloud.io",
-              })}
+              label={gt`Server URL`}
+              hint={gt`SonarQube Server, or ${{ url: "https://sonarcloud.io" }} for SonarQube Cloud.`}
             >
               <Input
                 size="sm"
@@ -262,17 +252,11 @@ function ConnectionEditor({
             </Field>
             <div className="flex flex-wrap gap-3">
               <Field
-                label={gt("Project key")}
+                label={gt`Project key`}
                 hint={
                   detected.projectKey === null
-                    ? gt("Or set {property} in {file}.", {
-                        property: "sonar.projectKey",
-                        file: "sonar-project.properties",
-                      })
-                    : gt("Leave empty to use {projectKey} from {file}.", {
-                        projectKey: detected.projectKey,
-                        file: "sonar-project.properties",
-                      })
+                    ? gt`Or set ${{ property: "sonar.projectKey" }} in ${{ file: "sonar-project.properties" }}.`
+                    : gt`Leave empty to use ${{ projectKey: detected.projectKey }} from ${{ file: "sonar-project.properties" }}.`
                 }
               >
                 <Input
@@ -282,7 +266,7 @@ function ConnectionEditor({
                   onChange={(event) => setProjectKey(event.target.value)}
                 />
               </Field>
-              <Field label={gt("Organization")} hint={gt("SonarQube Cloud only.")}>
+              <Field label={gt`Organization`} hint={gt`SonarQube Cloud only.`}>
                 <Input
                   size="sm"
                   value={organization}
@@ -291,10 +275,8 @@ function ConnectionEditor({
               </Field>
             </div>
             <Field
-              label={gt("Token", { $context: "an API token" })}
-              hint={gt(
-                "Stored on this environment once per server; every project on the server uses it. It needs Browse, and Administer Issues to accept or dismiss issues.",
-              )}
+              label={gt({ context: "an API token" })`Token`}
+              hint={gt`Stored on this environment once per server; every project on the server uses it. It needs Browse, and Administer Issues to accept or dismiss issues.`}
             >
               <SecretInput
                 size="sm"
@@ -305,7 +287,7 @@ function ConnectionEditor({
             </Field>
             <div className="flex items-center gap-2">
               <Button type="submit" size="xs" disabled={pending || !complete}>
-                {pending ? gt("Checking...") : gt("Save", { $context: "verb, saves a connection" })}
+                {pending ? gt`Checking...` : gt({ context: "verb, saves a connection" })`Save`}
               </Button>
               <Button
                 type="button"
@@ -331,14 +313,12 @@ function ConnectionEditor({
       </SettingsRow>
       {connection === null ? null : (
         <SettingsRow
-          title={gt("Quality gate blocks delivery")}
-          description={gt(
-            "A failed quality gate counts as a failing check, so Factory and threads watching the pull request act on it. Off reports the gate without holding anything.",
-          )}
+          title={gt`Quality gate blocks delivery`}
+          description={gt`A failed quality gate counts as a failing check, so Factory and threads watching the pull request act on it. Off reports the gate without holding anything.`}
           control={
             <Switch
               size="sm"
-              aria-label={gt("Quality gate blocks delivery")}
+              aria-label={gt`Quality gate blocks delivery`}
               disabled={pending || !writable}
               checked={connection.gateBlocksDelivery}
               onCheckedChange={(checked) => void setBlocks(Boolean(checked))}

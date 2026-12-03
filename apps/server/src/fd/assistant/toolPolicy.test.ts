@@ -51,6 +51,8 @@ it("routes manager worker mutations through the queue without restricting ordina
     { tool: "t3_queue", arguments: { action: "promote_to_steer" } },
     { tool: "t3_queue", arguments: { action: "cancel" } },
     { tool: "t3_queue", arguments: { action: "reorder" } },
+    { tool: "t3_workflow", arguments: { action: "cancel" } },
+    { tool: "t3_workflow", arguments: { action: "start" } },
     // An action-taking tool without a known action is refused.
     { tool: "t3_queue" },
   ];
