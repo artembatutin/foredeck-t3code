@@ -6641,11 +6641,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
       Effect.provideService(Path.Path, path),
     );
 
-  // Outlives sessions: idle release reopens one every few minutes. A connected server is forgotten,
-  // so losing its sign-in later is announced again.
+  // Keyed by server, not thread: every thread's process loads the same servers, so the notice shows
+  // once across threads. A connected server is forgotten, so losing its sign-in is announced again.
   const announcedMcpSignIns = new Set<string>();
-  const mcpSignInKey = (nativeThreadId: string, server: string) =>
-    `${nativeThreadId}\u0000${server}`;
 
   return ProviderAdapter.ProviderAdapterV2.of({
     instanceId: adapterOptions.instanceId,
@@ -9666,12 +9664,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           );
           liveQuery.checkMcpSignIns = statuses.some((status) => status.status === "pending");
           for (const status of statuses) {
-            const key = mcpSignInKey(liveQuery.nativeThreadId, status.name);
-            if (status.status === "connected") announcedMcpSignIns.delete(key);
+            if (status.status === "connected") announcedMcpSignIns.delete(status.name);
             // Every claude.ai connector the user never connected reports this too.
             if (status.status !== "needs-auth" || status.scope === "claudeai") continue;
-            if (announcedMcpSignIns.has(key)) continue;
-            announcedMcpSignIns.add(key);
+            if (announcedMcpSignIns.has(status.name)) continue;
+            announcedMcpSignIns.add(status.name);
             const nativeItemId = `mcp-sign-in:${context.providerTurnId}:${status.name}`;
             const now = yield* DateTime.now;
             yield* emitProviderEvent({
@@ -14799,9 +14796,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   if (message.type === "system" && message.subtype === "init") {
                     for (const server of message.mcp_servers ?? []) {
                       if (server.status === "connected") {
-                        announcedMcpSignIns.delete(
-                          mcpSignInKey(context.nativeThreadId, server.name),
-                        );
+                        announcedMcpSignIns.delete(server.name);
                       }
                     }
                     // Recorded frames from older CLIs can omit the list.
