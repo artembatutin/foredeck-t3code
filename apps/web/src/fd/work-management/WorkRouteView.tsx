@@ -1,6 +1,5 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   itemInView,
   linksByItem,
@@ -9,6 +8,7 @@ import {
   readWorkListPreferences,
   refreshWork,
   runStateOf,
+  selectWorkProject,
   shouldAutoLoadWorkPage,
   WORK_ITEM_SIGNAL_LABELS,
   WORK_VIEWS,
@@ -135,22 +135,6 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
 }
 
 /**
- * The project a Work page shows: the one its URL names, in that exact environment, or the first
- * when it names none. A named project this client cannot read selects nothing, so a link never
- * shows another project's list or an item under the wrong project.
- */
-export function selectWorkProject<Project extends Pick<EnvironmentProject, "environmentId" | "id">>(
-  projects: ReadonlyArray<Project>,
-  key: string | undefined,
-): { readonly project: Project | undefined; readonly unavailable: boolean } {
-  if (key === undefined) return { project: projects[0], unavailable: false };
-  const project = projects.find(
-    (entry) => scopedProjectKey(scopeProjectRef(entry.environmentId, entry.id)) === key,
-  );
-  return { project, unavailable: project === undefined };
-}
-
-/**
  * A marker another feature adds to a row of the Work list, after the row's own. The route passes
  * it in, so Work never imports the feature. It renders nothing when it has nothing to say.
  */
@@ -198,6 +182,7 @@ export function WorkRouteView({
   const { project: selectedProject, unavailable: projectUnavailable } = selectWorkProject(
     projects,
     search.project,
+    readStoredPreferences().project,
   );
   const environmentId = selectedProject?.environmentId ?? null;
   const view = search.view ?? readStoredPreferences().view;
@@ -651,9 +636,20 @@ export function WorkRouteView({
                     value={scopedProjectKey(
                       scopeProjectRef(selectedProject.environmentId, selectedProject.id),
                     )}
-                    onValueChange={(value) =>
-                      setSearch({ project: value as string, source: undefined, item: undefined })
-                    }
+                    onValueChange={(value) => {
+                      try {
+                        window.localStorage.setItem(
+                          PREFERENCES_KEY,
+                          writeWorkListPreferences({
+                            ...readStoredPreferences(),
+                            project: value as string,
+                          }),
+                        );
+                      } catch {
+                        // The URL still carries the project when storage is unavailable.
+                      }
+                      setSearch({ project: value as string, source: undefined, item: undefined });
+                    }}
                   >
                     <SelectTrigger aria-label={gt`Project`} className="w-48" size="sm">
                       <SelectValue>{selectedProject.title}</SelectValue>

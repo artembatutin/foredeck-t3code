@@ -59,6 +59,7 @@ export {
   readWorkListPreferences,
   RUN_STATE_LABELS,
   runStateOf,
+  selectWorkProject,
   WORK_READ_SCOPE,
   WORK_VIEWS,
   workEmptyState,

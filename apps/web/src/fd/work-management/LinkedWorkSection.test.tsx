@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   setLink: vi.fn(),
   links: [] as Array<object>,
+  // False until the thread's links publish, as a links query that has not been read yet.
+  linksRead: true,
   // Each environment's sources as the server lists them for a request.
   sources: vi.fn(),
   requested: [] as Array<{ environmentId: string; input: { includeDisconnected: boolean } }>,
@@ -62,7 +64,12 @@ vi.mock("./state", () => ({
   useWorkWritable: () => true,
   workCommands: { setLink: "set-link" },
   workEnvironment: {
-    links: () => ({ read: () => ({ data: { links: mocks.links }, error: null }) }),
+    links: () => ({
+      read: () =>
+        mocks.linksRead
+          ? { data: { links: mocks.links }, error: null }
+          : { data: null, error: null },
+    }),
     sources: (request: { environmentId: string; input: { includeDisconnected: boolean } }) => {
       mocks.requested.push(request);
       return { read: () => mocks.sources(request) };
@@ -122,6 +129,16 @@ const publish = (view: SourcesView) =>
     mocks.published += 1;
     for (const reader of mocks.readers) reader();
   });
+const publishLinks = (links: Array<object>) =>
+  act(async () => {
+    mocks.links = links;
+    mocks.linksRead = true;
+    mocks.published += 1;
+    for (const reader of mocks.readers) reader();
+  });
+const textOf = (node: ReactTestInstance | string): string =>
+  typeof node === "string" ? node : node.children.map(textOf).join("");
+const texts = (view: ReactTestRenderer) => view.root.findAllByType("p").map(textOf);
 const click = (button: ReactTestInstance) =>
   act(async () => {
     button.props.onClick();
@@ -129,6 +146,7 @@ const click = (button: ReactTestInstance) =>
 
 beforeEach(() => {
   mocks.links = [];
+  mocks.linksRead = true;
   mocks.requested = [];
 });
 
@@ -138,6 +156,27 @@ afterEach(async () => {
   });
   views = [];
   vi.resetAllMocks();
+});
+
+describe("before the thread's links are read", () => {
+  it("says nothing of the links, then shows them once they arrive", async () => {
+    mocks.linksRead = false;
+    mocks.sources.mockReturnValue(listed({ sourceId: ownSource, projectId: itemOwner }));
+    const view = await render();
+    expect(texts(view)).not.toContain("No linked work items.");
+    expect(view.root.findAllByType("li")).toHaveLength(0);
+
+    await publishLinks([link(ownSource, "fd-aaaaaa")]);
+    expect(rowText(view, "fd-aaaaaa")).toContain("Title of fd-aaaaaa");
+    expect(texts(view)).not.toContain("No linked work items.");
+  });
+
+  it("says there are none once an empty list is read", async () => {
+    mocks.linksRead = false;
+    const view = await render();
+    await publishLinks([]);
+    expect(texts(view)).toContain("No linked work items.");
+  });
 });
 
 describe("opening a linked item", () => {

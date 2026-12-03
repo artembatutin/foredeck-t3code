@@ -126,7 +126,9 @@ export function WorkStartSheet({
   const [workspaceChoice, setWorkspaceChoice] = useState<"root" | "worktree" | null>(null);
   const workspace = sharedCheckouts ? "root" : (workspaceChoice ?? defaultWorkspace);
   const [prompt, setPrompt] = useState("");
-  const [pending, setPending] = useState(false);
+  // Which start is running; either one holds every control so nothing starts twice.
+  const [running, setRunning] = useState<"thread" | "action" | null>(null);
+  const pending = running !== null;
   const [error, setError] = useState<string | null>(null);
 
   if (item === null) {
@@ -151,7 +153,7 @@ export function WorkStartSheet({
   });
 
   const submit = async () => {
-    setPending(true);
+    setRunning("thread");
     setError(null);
     const result = await start({
       environmentId,
@@ -165,7 +167,7 @@ export function WorkStartSheet({
       }),
     });
     const outcome = workWriteOutcome(result);
-    setPending(false);
+    setRunning(null);
     if (result._tag === "Failure" && workStartModelMissing(result.cause)) {
       setModelRefused(true);
     } else if (outcome._tag === "success") {
@@ -182,10 +184,10 @@ export function WorkStartSheet({
   };
 
   const runAction = async (action: () => Promise<string | null>) => {
-    setPending(true);
+    setRunning("action");
     setError(null);
     const failure = await action();
-    setPending(false);
+    setRunning(null);
     if (failure === null) navigation.goBack();
     else setError(failure);
   };
@@ -200,9 +202,15 @@ export function WorkStartSheet({
           <Button
             fullWidth
             tone="contrast"
-            label={pending ? gt`Starting…` : openLink ? gt`Start another thread` : gt`Start thread`}
-            loading={pending}
-            disabled={!permitted || (needsModel && model === null)}
+            label={
+              running === "thread"
+                ? gt`Starting…`
+                : openLink
+                  ? gt`Start another thread`
+                  : gt`Start thread`
+            }
+            loading={running === "thread"}
+            disabled={pending || !permitted || (needsModel && model === null)}
             onPress={() => void submit()}
           />
         </View>

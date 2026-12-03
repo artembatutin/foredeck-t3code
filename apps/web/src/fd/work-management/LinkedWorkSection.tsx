@@ -72,7 +72,7 @@ function LinkedWorkRows({
         ) : null
       }
     >
-      {links.length === 0 ? (
+      {query.data === null ? null : links.length === 0 ? (
         <p className="px-2 text-muted-foreground text-xs">
           <T>No linked work items.</T>
         </p>

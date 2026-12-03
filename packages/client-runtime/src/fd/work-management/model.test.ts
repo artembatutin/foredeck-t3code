@@ -14,6 +14,7 @@ import {
   linksByThread,
   readWorkListPreferences,
   runStateOf,
+  selectWorkProject,
   type WorkThreadShell,
   workBranchPreview,
   workCloseOnMerge,
@@ -374,6 +375,68 @@ describe("helpers", () => {
     });
     expect(readWorkListPreferences("{bad")).toEqual({ view: "ready", assignedToMe: false });
     expect(readWorkListPreferences(null).view).toBe("ready");
+  });
+
+  it("remembers the picked project and still reads preferences stored without one", () => {
+    const picked = { view: "active", assignedToMe: false, project: "env-b:project-a" } as const;
+    expect(readWorkListPreferences(writeWorkListPreferences(picked))).toEqual(picked);
+    expect(readWorkListPreferences('{"view":"done","assignedToMe":true}')).toEqual({
+      view: "done",
+      assignedToMe: true,
+    });
+  });
+});
+
+describe("selectWorkProject", () => {
+  const projectId = ProjectId.make("project-a");
+  const first = { environmentId: EnvironmentId.make("env-a"), id: projectId, title: "First" };
+  const second = { environmentId: EnvironmentId.make("env-b"), id: projectId, title: "Second" };
+  const projects = [first, second];
+
+  it("shows the first project when nothing is requested or remembered", () => {
+    expect(selectWorkProject(projects, undefined, undefined)).toEqual({
+      project: first,
+      unavailable: false,
+    });
+    expect(selectWorkProject([], undefined, undefined)).toEqual({
+      project: undefined,
+      unavailable: false,
+    });
+  });
+
+  it("selects by environment as well as project", () => {
+    expect(selectWorkProject(projects, "env-a:project-a", undefined).project).toBe(first);
+    expect(selectWorkProject(projects, "env-b:project-a", undefined).project).toBe(second);
+    expect(selectWorkProject(projects, undefined, "env-b:project-a").project).toBe(second);
+  });
+
+  it("prefers the requested project over the remembered one", () => {
+    expect(selectWorkProject(projects, "env-a:project-a", "env-b:project-a")).toEqual({
+      project: first,
+      unavailable: false,
+    });
+  });
+
+  it("selects nothing for a requested project it does not have, whatever is remembered", () => {
+    expect(selectWorkProject(projects, "env-c:project-a", "env-b:project-a")).toEqual({
+      project: undefined,
+      unavailable: true,
+    });
+    expect(selectWorkProject([], "env-a:project-a", undefined).unavailable).toBe(true);
+  });
+
+  it("reopens on the remembered project when nothing is requested", () => {
+    expect(selectWorkProject(projects, undefined, "env-b:project-a")).toEqual({
+      project: second,
+      unavailable: false,
+    });
+  });
+
+  it("falls back to the first project when the remembered one is gone", () => {
+    expect(selectWorkProject(projects, undefined, "env-c:project-a")).toEqual({
+      project: first,
+      unavailable: false,
+    });
   });
 });
 
