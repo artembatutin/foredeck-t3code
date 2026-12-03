@@ -396,8 +396,7 @@ this for the child it waits on, with a link to that child's item, where you resu
 waiting for your decision, or ready for your review) and stays open as the delivery moves on, until
 it ends. Once you open or close it yourself it stays as you set it until the item is delivered again. In it, four things are shown separately because they are
 separate: the item's **Work status** and **Human assignee** from its source, the project assistant's **Queue priority**, and the **Factory delivery**
-status. Factory never rewrites the item's fields to match; a To do item with an open pull request is
-normal until the merge. The Factory page and the assistant's lists show them the same way, and say
+status. Factory never rewrites the item's fields to match its delivery. The Factory page and the assistant's lists show them the same way, and say
 **Not available** when a source could not be read in time. A change made in Work or to a queue
 priority shows at once; one made directly in a tracker shows when you return to the Factory page, or
 within a few minutes.
@@ -422,10 +421,12 @@ reported for that role's thread, or **Not reported** where it reported nothing, 
 about whether your request was honored.
 
 Factory's threads are linked to the item but do not offer **Mark done?** or **Back to todo?**
-while the delivery runs. Factory does not change the item's status until its pull request merges,
-and then only where the item's source is set to close on merge. Once a delivery ends, done or
-cancelled, the item itself says so and offers **Mark done?**, where its source takes it, and
-**Dismiss**; **Deliver again** stays in the Factory section.
+while the delivery runs. The item's status changes on its own only twice: to in progress when the
+delivery starts, for a To do item of a Markdown source with **Mark as in progress on start** on, and
+to done once its pull request merges, where the item's source is set to close on merge. Once a
+delivery ends, done or cancelled, the item itself says so and offers **Mark done?**, where its
+source takes it, and **Dismiss**; **Deliver again** stays in the Factory section. After a cancelled
+delivery, an item left in progress also offers **Back to todo?**, so Factory can pick it again.
 
 ## When the pull request gets feedback
 

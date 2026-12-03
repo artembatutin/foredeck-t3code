@@ -214,8 +214,8 @@ more comment. SonarQube items get no such comment, and deliveries are
 [commented on by Factory](./factory.md#when-a-delivery-needs-you) instead.
 
 When **Mark as in progress on start** is on for a Markdown source (the
-default), a `todo` task moves to `in_progress` when its thread starts, unless
-someone changed the task while the thread was starting. **Send
+default), a `todo` task moves to `in_progress` when its thread or its Factory
+delivery starts, unless someone changed the task while it was starting. **Send
 update to thread** appears when the item's title or description changed after its
 thread started, and opens the thread with a note added to its draft; anything you
 had already typed there stays. Comments, status and assignee changes do not show

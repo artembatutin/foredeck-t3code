@@ -1456,6 +1456,116 @@ describe("WorkService links for other modules", () => {
     }).pipe(Effect.provide(layer));
   });
 
+  describe("a Factory launch on a Markdown source set to start on launch", () => {
+    const thread = ThreadId.make("thread-factory");
+
+    /** Creates an item, lets `prepare` move it, reads it as Factory does, then launches. */
+    const launching = (options: {
+      readonly autoStart?: boolean;
+      readonly prepare?: (
+        work: WorkService.WorkService["Service"],
+        ref: WorkItemRef,
+      ) => Effect.Effect<unknown, WorkDomainError>;
+      readonly during?: (
+        work: WorkService.WorkService["Service"],
+        ref: WorkItemRef,
+      ) => Effect.Effect<unknown, WorkDomainError>;
+    }) => {
+      const markdown = fakeAdapter("markdown");
+      const harness = seeded(markdown.adapter);
+      const run = Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const source = yield* work.saveSource(owner, {
+          projectId: alpha,
+          label: "Tasks",
+          config: { kind: "markdown", directory: "tasks", autoStart: options.autoStart ?? true },
+        });
+        const { ref } = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Ship" });
+        if (options.prepare) yield* options.prepare(work, ref);
+        const before = yield* work.getItem(reader, { ref });
+        const launch = () =>
+          work.linkLaunch(
+            { ref, threadId: thread, origin: "factory" },
+            Effect.gen(function* () {
+              if (options.during) yield* options.during(work, ref);
+              harness.threads.set(thread, threadShell(thread, alpha));
+            }),
+          );
+        yield* launch();
+        const status = () => work.getItem(reader, { ref }).pipe(Effect.map((item) => item.status));
+        const snapshot = () =>
+          work
+            .listLinks(owner, { threadId: thread })
+            .pipe(Effect.map(({ links }) => links[0]?.snapshot));
+        return { work, ref, before, launch, status, snapshot };
+      });
+      return { markdown, harness, run };
+    };
+
+    it.effect("moves a todo item to in progress and marks the link auto-started", () => {
+      const { markdown, harness, run } = launching({});
+      return Effect.gen(function* () {
+        const { before, status, snapshot } = yield* run;
+        assert.strictEqual(before.status, "todo");
+        assert.strictEqual(yield* status(), "in_progress");
+        assert.strictEqual(markdown.count("setStatus"), 1);
+        const link = yield* snapshot();
+        assert.strictEqual(link?.status, "in_progress");
+        assert.strictEqual(link?.autoStarted, true);
+        assert.strictEqual(link?.revision, `${before.revision}+`);
+        assert.isUndefined(link?.mode);
+        assert.isDefined(before.scopeFingerprint);
+        assert.strictEqual(link?.scopeFingerprint, before.scopeFingerprint);
+      }).pipe(Effect.provide(harness.layer));
+    });
+
+    it.effect("leaves the item todo when the source does not start items on launch", () => {
+      const { markdown, harness, run } = launching({ autoStart: false });
+      return Effect.gen(function* () {
+        const { status, snapshot } = yield* run;
+        assert.strictEqual(yield* status(), "todo");
+        assert.strictEqual(markdown.count("setStatus"), 0);
+        assert.strictEqual((yield* snapshot())?.autoStarted, false);
+      }).pipe(Effect.provide(harness.layer));
+    });
+
+    it.effect("never moves a done item back", () => {
+      const { harness, run } = launching({
+        prepare: (work, ref) => work.setStatus(owner, { ref, status: "done" }),
+      });
+      return Effect.gen(function* () {
+        const { status, snapshot } = yield* run;
+        assert.strictEqual(yield* status(), "done");
+        assert.strictEqual((yield* snapshot())?.autoStarted, false);
+      }).pipe(Effect.provide(harness.layer));
+    });
+
+    it.effect("leaves an item finished during the launch done", () => {
+      const { harness, run } = launching({
+        during: (work, ref) => work.setStatus(owner, { ref, status: "done" }),
+      });
+      return Effect.gen(function* () {
+        const { status, snapshot } = yield* run;
+        assert.strictEqual(yield* status(), "done");
+        assert.strictEqual((yield* snapshot())?.autoStarted, false);
+      }).pipe(Effect.provide(harness.layer));
+    });
+
+    it.effect("writes the status only on the thread's first launch", () => {
+      const { markdown, harness, run } = launching({});
+      return Effect.gen(function* () {
+        const { work, ref, launch, status } = yield* run;
+        assert.strictEqual(markdown.count("setStatus"), 1);
+        // Someone moved it back; a relaunch of the same thread leaves that alone.
+        yield* work.setStatus(owner, { ref, status: "todo" });
+        yield* work.getItem(reader, { ref });
+        yield* launch();
+        assert.strictEqual(markdown.count("setStatus"), 2);
+        assert.strictEqual(yield* status(), "todo");
+      }).pipe(Effect.provide(harness.layer));
+    });
+  });
+
   describe("a link's scope baseline", () => {
     const thread = ThreadId.make("thread-linked");
     const notes = "## Notes\n\n- 2026-10-20T10:40:00Z (bot) Verify passed.\n";

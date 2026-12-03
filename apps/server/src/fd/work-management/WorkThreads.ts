@@ -160,9 +160,8 @@ const make = Effect.gen(function* () {
     actor: WorkActor,
     input: WorkThreadStart,
   ) {
-    const { stored, adapter, runtime } = yield* work.resolveSource(input.ref.sourceId, {
-      interactive: true,
-    });
+    const source = yield* work.resolveSource(input.ref.sourceId, { interactive: true });
+    const { stored, adapter, runtime } = source;
     const item = yield* adapter.get(runtime, input.ref.itemId);
 
     if (!input.force) {
@@ -310,40 +309,15 @@ const make = Effect.gen(function* () {
       ),
     );
 
-    // Only Markdown moves on its own; remote trackers keep their workflow. The move is
-    // conditional on the item the thread was started from, so an item someone finished,
-    // cancelled or changed during the launch is left alone.
-    if (
-      !launched.resumed &&
-      stored.config.kind === "markdown" &&
-      stored.config.autoStart &&
-      item.status === "todo"
-    ) {
-      yield* adapter
-        .setStatus(
-          runtime,
-          { ref: input.ref, status: "in_progress", expectedRevision: item.revision },
-          actor,
-        )
-        .pipe(
-          Effect.flatMap((updated) =>
-            links.updateSnapshot(input.ref.sourceId, input.ref.itemId, threadId, {
-              key: updated.key,
-              title: updated.title,
-              status: updated.status,
-              url: updated.url,
-              revision: updated.revision,
-              mode: input.mode,
-              autoStarted: true,
-              // The write was conditional on the item the thread started from, and moved only
-              // its status, so what the thread saw stays what it is compared with.
-              ...scope,
-            }),
-          ),
-          Effect.catchCause((cause) =>
-            Effect.logWarning("work item auto-start status change skipped", cause),
-          ),
-        );
+    if (!launched.resumed) {
+      yield* work.autoStartItem({
+        actor,
+        source,
+        ref: input.ref,
+        threadId,
+        item,
+        mode: input.mode,
+      });
     }
 
     // A new thread is the person's or an agent's answer to whatever result waited on the item.
