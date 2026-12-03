@@ -1033,6 +1033,19 @@ export const decisionWatch = () => {
 };
 
 /**
+ * Ends a delegated run's turn without draining core's effects, so the steer its result takes into
+ * the parent's running turn reaches the provider only after the test ends that turn.
+ */
+export const endsUndrained = (world: World, runId: RunId) =>
+  Effect.gen(function* () {
+    const turn =
+      world.provider.started.find((candidate) => candidate.runId === runId) ??
+      assert.fail(`No provider turn started run ${runId}.`);
+    yield* world.provider.endTurn(turn, "completed");
+    yield* runReached(runId, ended);
+  });
+
+/**
  * A governed item at its open pull request and released, with the owner's turn running on its
  * thread: a task the owner delegated there has ended, and its result, admitted at the free head,
  * was steered into that turn. Then both slots go to others, and the turn ends before the steer
@@ -1051,7 +1064,7 @@ export const completionSteerFellBack = (
     const threadId = opened.threadId;
     const ownerRun = yield* world.ownerTurn(threadId, "Check the export before you merge.");
     const delegate = yield* delegateFrom(threadId, ownerRun, "user");
-    yield* world.endRun(delegate.runId, "completed");
+    yield* endsUndrained(world, delegate.runId);
     yield* watch.decided("delegated_completion", "admitted");
     yield* watch.dispatched("automatic_turn");
 
@@ -1065,7 +1078,7 @@ export const completionSteerFellBack = (
       world.provider.started.find((candidate) => candidate.runId === ownerRun) ??
       assert.fail("The owner's turn did not start.");
     yield* world.provider.endTurn(turn, "completed");
-    yield* runReached(ownerRun, ["waiting", ...ended]);
+    yield* runReached(ownerRun, ended);
     yield* drainOrchestration;
     yield* watch.decided("delegated_completion", "demand");
 

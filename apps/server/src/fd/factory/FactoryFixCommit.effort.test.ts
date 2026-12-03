@@ -82,11 +82,15 @@ import {
   authorCommits,
   drainFactory,
   drainOrchestration,
+  ended,
   instanceId as integratedInstanceId,
+  onRecordingSession,
+  runReached,
   stateOf,
   verifyCommands,
   withProject,
 } from "./testkit/deliveryHarness.ts";
+import { runStarted } from "./testkit/followThrough.ts";
 import { makePiEffort, piEffortLayer } from "./testkit/piEffort.ts";
 
 const projectId = ProjectId.make("project-mechanical");
@@ -555,7 +559,7 @@ describe("Factory fix-commit effort", () => {
                   id: EventId.make("test-active-owner-binding"),
                   threadId: author.threadId,
                   occurredAt: active.providerThread.updatedAt,
-                  payload: active.providerThread,
+                  payload: onRecordingSession(active.providerThread),
                 },
               ],
             });
@@ -620,6 +624,7 @@ describe("Factory fix-commit effort", () => {
             );
             yield* pi.end();
             yield* world.endRun(ownerRun, "completed");
+            yield* runStarted(fixing.runId);
             const mechanical = world.provider.started.find(({ runId }) => runId === fixing.runId)!;
             yield* pi.run(mechanical);
             assert.strictEqual(pi.thinking(), "medium");
@@ -867,6 +872,7 @@ describe("Factory fix-commit effort", () => {
           });
           const ownerRun = ownerTurn.run.id;
           yield* world.endRun(author.runId, "completed");
+          yield* runStarted(ownerRun);
           const queued = (yield* stateOf(author.deliveryId)).awaiting;
           if (queued?.type !== "run") return assert.fail("No mechanical turn queued.");
           const pending = yield* projection();
@@ -1020,6 +1026,7 @@ describe("Factory fix-commit effort", () => {
               assert.isNull(saved[0]!.mechanical);
               assert.deepStrictEqual(saved[0]!.before, before);
               yield* world.endRun(ownerRun, "completed");
+              yield* runStarted(second.runId);
               const started = (yield* projection()).runs.find(({ id }) => id === second.runId)!;
               assert.strictEqual(started.status, "running");
               assert.deepStrictEqual(started.modelSelection, atEffort(before, "medium"));
@@ -1113,6 +1120,7 @@ describe("Factory fix-commit effort", () => {
               creationSource: "web",
             });
             yield* world.endRun(author.runId, "completed");
+            yield* runStarted(owner.run.id);
             const fixing = (yield* stateOf(author.deliveryId)).awaiting;
             if (fixing?.type !== "run") return assert.fail("No mechanical turn queued.");
             assert.strictEqual(
@@ -1145,7 +1153,7 @@ describe("Factory fix-commit effort", () => {
                 Effect.provide(ProjectionMaintenance.layer.pipe(Layer.provide(EventStore.layer))),
               );
             yield* world.endRun(owner.run.id, "completed");
-            yield* drainOrchestration;
+            yield* runStarted(fixing.runId);
             // Core applies the queued mechanical selection over the owner's newer choice.
             assert.deepStrictEqual(
               (yield* projection()).thread.modelSelection,
@@ -1246,7 +1254,7 @@ describe("Factory fix-commit effort", () => {
                           id: EventId.make(`test-loaded:${input.threadId}`),
                           threadId: input.threadId,
                           occurredAt: providerThread.updatedAt,
-                          payload: providerThread,
+                          payload: onRecordingSession(providerThread),
                         },
                       ],
                     })
@@ -1496,6 +1504,7 @@ describe("Factory fix-commit effort", () => {
                   })
                 : undefined;
             yield* world.endRun(author.runId, "completed");
+            if (ownerTurn !== undefined) yield* runStarted(ownerTurn.run.id);
             const fixing = (yield* stateOf(author.deliveryId)).awaiting;
             if (fixing?.type !== "run") return assert.fail("No mechanical turn requested.");
             if (ownerTurn !== undefined) {
@@ -1511,7 +1520,11 @@ describe("Factory fix-commit effort", () => {
                   threadId: author.threadId,
                 }),
               );
-            if (ownerTurn !== undefined) yield* world.endRun(ownerTurn.run.id, "completed");
+            if (ownerTurn !== undefined) {
+              yield* world.endRun(ownerTurn.run.id, "completed");
+              // Core dequeues the mechanical turn in a reaction once the owner's run settles.
+              yield* runReached(fixing.runId, ["starting", ...ended]);
+            }
             yield* drainOrchestration;
             // Exhaust core's four scheduled startup retries without waiting on wall time.
             for (let retry = 0; retry < 4; retry++) {

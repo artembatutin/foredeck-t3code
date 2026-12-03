@@ -169,7 +169,7 @@ export const endTurnOnly = (world: World, runId: RunId) =>
       world.provider.started.find((candidate) => candidate.runId === runId) ??
       assert.fail(`No provider turn started run ${runId}.`);
     yield* world.provider.endTurn(turn, "completed");
-    yield* runReached(runId, ["waiting", ...ended]);
+    yield* runReached(runId, ended);
     yield* drainOrchestration;
     yield* Effect.flatMap(FactoryReactor.FactoryReactor, (reactor) => reactor.drain);
   });

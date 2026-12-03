@@ -194,19 +194,14 @@ describe("Factory follow-through cancelled", () => {
             runId: wakeRun,
           });
 
-          // Cancelled while the owner's turn runs: that turn goes on, and the wake run, queued
-          // behind it, cannot be stopped before it starts.
+          // Cancelled while the owner's turn runs: the wake run, queued behind it, is dropped
+          // before it starts, and that turn goes on.
           yield* factory.cancel(deliveryId).pipe(Effect.orDie);
           yield* drainFactory;
           yield* drainOrchestration;
-          assert.deepStrictEqual(interruptedTurns(world), []);
-          assert.strictEqual(yield* runStatus(author, wakeRun), "queued");
-          assert.strictEqual(yield* world.endRun(ownerRun, "completed"), "completed");
-
-          // The cancel ended the watch, so core drops the wake once the owner's turn ends.
-          yield* drainFactory;
-          yield* drainOrchestration;
           yield* wakeDroppedBeforeStart(world, author, wakeRun);
+          assert.deepStrictEqual(interruptedTurns(world), []);
+          assert.strictEqual(yield* world.endRun(ownerRun, "completed"), "completed");
           assert.deepStrictEqual(interruptedTurns(world), []);
           assert.strictEqual((yield* stateOf(deliveryId)).status, "cancelled");
         }),
@@ -623,6 +618,7 @@ describe("Factory follow-through cancelled with the last comment-limit wake", ()
         assert.deepStrictEqual(yield* cancelledRuns(author, deliveryId), []);
         assert.strictEqual(yield* world.endRun(ownerRun, "completed"), "completed");
 
+        yield* started(last);
         yield* drainFactory;
         yield* drainOrchestration;
         assert.deepStrictEqual(yield* cancelledRuns(author, deliveryId), [last]);

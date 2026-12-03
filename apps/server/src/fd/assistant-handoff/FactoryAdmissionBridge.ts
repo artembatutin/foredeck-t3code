@@ -278,7 +278,7 @@ export const makeRedelivery = Effect.gen(function* () {
           return admission.moot(demand.id).pipe(Effect.as("moot" as const), failedAs(demand.kind));
         }
         // The worker reads the cohort again before it dispatches, under the thread's lock.
-        return requests
+        const offer = requests
           .offer({
             threadId: ThreadId.make(demand.threadId),
             providerThreadId: ProviderThreadId.make(demand.providerThreadId),
@@ -292,6 +292,15 @@ export const makeRedelivery = Effect.gen(function* () {
             delivery: "message_text",
           })
           .pipe(Effect.as("offered" as const));
+        // A completion read since leaves the worker nothing to dispatch, and its reservation
+        // would hold the slot until the lease expired.
+        return Effect.flatMap(currency(demand), (current) =>
+          current === "not_current"
+            ? admission
+                .moot(demand.id)
+                .pipe(Effect.as("moot" as const), failedAs("delegated_completion"))
+            : offer,
+        );
       case "background_wake":
         // Admitted only once the root's authority and a fresh read of its item confirm it.
         return Effect.gen(function* () {

@@ -1,4 +1,5 @@
 import type {
+  OrchestrationV2Run,
   OrchestrationV2StoredEvent,
   RunId,
   ThreadId,
@@ -17,6 +18,7 @@ import * as Stream from "effect/Stream";
 import * as TxRef from "effect/TxRef";
 
 import * as CommandReceiptStore from "../../orchestration-v2/CommandReceiptStore.ts";
+import * as EffectOutbox from "../../orchestration-v2/EffectOutbox.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import { forkParked } from "../../serverActivation.ts";
@@ -116,6 +118,7 @@ const make = Effect.gen(function* () {
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const worker = yield* FactoryWorker.FactoryWorker;
   const changes = yield* FactoryChanges.FactoryChanges;
+  const outbox = yield* EffectOutbox.EffectOutboxV2;
   const ready = yield* Deferred.make<void>();
   // The sequence of the last event the tail has read; jobs for events up to it are queued.
   const handled = yield* TxRef.make(0);
@@ -123,15 +126,36 @@ const make = Effect.gen(function* () {
   const logSkipped = (message: string) => (cause: unknown) =>
     Effect.logWarning(message, cause).pipe(Effect.asVoid);
 
+  /**
+   * Whether core still captures a completed run's turn-end checkpoint. Core commits that capture
+   * with the run's update repeated, and Factory takes the run's end from it, as it did when core
+   * completed runs only after capture. The effect id is `RunExecutionService`'s.
+   */
+  const settling = (run: Pick<OrchestrationV2Run, "id" | "status" | "checkpointId">) =>
+    run.status !== "completed" || run.checkpointId !== null
+      ? Effect.succeed(false)
+      : outbox.get(`effect:checkpoint.capture:${run.id}`).pipe(
+          Effect.map(
+            Option.exists((effect) => effect.status === "pending" || effect.status === "running"),
+          ),
+          Effect.orElseSucceed(() => false),
+        );
+
   /** How the awaited run or its thread ended, as the projection has it; null while it runs. */
   const projectedEnd = (threadId: ThreadId, runId: RunId) =>
     projections.getThreadRecords(threadId, ["runs"], { runIds: [runId] }).pipe(
-      Effect.map(({ thread, runs }): FactoryThreadEvent | null => {
-        if (thread.deletedAt !== null) return { type: "thread.deleted", threadId };
-        const status = runs.find((run) => run.id === runId)?.status;
-        return isTerminalRunStatus(status)
-          ? { type: "run.finished", threadId, runId, status }
-          : null;
+      Effect.flatMap(({ thread, runs }) => {
+        if (thread.deletedAt !== null) {
+          return Effect.succeed<FactoryThreadEvent | null>({ type: "thread.deleted", threadId });
+        }
+        const run = runs.find((candidate) => candidate.id === runId);
+        if (run === undefined || !isTerminalRunStatus(run.status)) return Effect.succeed(null);
+        const { status } = run;
+        return settling(run).pipe(
+          Effect.map((pending): FactoryThreadEvent | null =>
+            pending ? null : { type: "run.finished", threadId, runId, status },
+          ),
+        );
       }),
       Effect.catchTags({
         ProjectionStoreThreadNotFoundError: () =>
@@ -379,9 +403,11 @@ const make = Effect.gen(function* () {
         const created = launched ? runCreated(stored) : undefined;
         const wake = created === undefined ? Effect.void : jobs.enqueue(created);
         if (isTerminalRunStatus(status)) {
-          return event.type === "run.updated"
-            ? jobs.enqueue({ type: "run.finished", threadId, runId, status })
-            : wake;
+          if (event.type !== "run.updated") return wake;
+          const finished = jobs.enqueue({ type: "run.finished", threadId, runId, status });
+          return Effect.flatMap(settling(event.payload), (pending) =>
+            pending ? Effect.void : finished,
+          );
         }
         return LIVE_RUN_STATUSES.has(status) && launched
           ? wake.pipe(Effect.andThen(jobs.enqueue({ type: "run.live", threadId, runId })))
@@ -452,5 +478,5 @@ const make = Effect.gen(function* () {
  * tell a watch's wake from any other run.
  */
 export const layer = Layer.effect(FactoryReactor, make).pipe(
-  Layer.provide(CommandReceiptStore.layer),
+  Layer.provide(Layer.merge(CommandReceiptStore.layer, EffectOutbox.layer)),
 );

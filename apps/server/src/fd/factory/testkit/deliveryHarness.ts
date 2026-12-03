@@ -133,6 +133,16 @@ import { spawningThrough } from "./gitProcesses.ts";
 
 const projectId = ProjectId.make("project-factory-delivery");
 const driver = ProviderDriverKind.make("codex");
+
+/**
+ * A thread a real adapter loaded for the recording session, which runs its turns: core opens that
+ * session only for threads bound to its driver.
+ */
+export const onRecordingSession = (thread: OrchestrationV2ProviderThread) => ({
+  ...thread,
+  driver,
+  nativeThreadRef: thread.nativeThreadRef === null ? null : { ...thread.nativeThreadRef, driver },
+});
 /** The fake provider's instance, which every Factory thread here runs on. */
 export const instanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId, model: "test-model" };
@@ -245,7 +255,7 @@ export const makeFakeProvider = Effect.sync(() => {
               Effect.andThen(
                 Effect.suspend(
                   () =>
-                    threadLoads.ensure?.(ensureInput) ??
+                    threadLoads.ensure?.(ensureInput).pipe(Effect.map(onRecordingSession)) ??
                     Effect.succeed({
                       id: ProviderThreadId.make(`provider-thread:${ensureInput.threadId}`),
                       driver,
@@ -275,7 +285,8 @@ export const makeFakeProvider = Effect.sync(() => {
               Effect.andThen(
                 Effect.suspend(
                   () =>
-                    threadLoads.resume?.(resumeInput) ?? Effect.succeed(resumeInput.providerThread),
+                    threadLoads.resume?.(resumeInput).pipe(Effect.map(onRecordingSession)) ??
+                    Effect.succeed(resumeInput.providerThread),
                 ),
               ),
             ),
@@ -1861,17 +1872,19 @@ export const withProject = <A, E>(
 
       const endRun: World["endRun"] = (runId, status) =>
         Effect.gen(function* () {
+          if (!provider.started.some((candidate) => candidate.runId === runId)) {
+            // Core starts a queued run in a reaction once the run ahead of it settles.
+            yield* runReached(runId, ["starting", ...ended]);
+            yield* drainOrchestration;
+          }
           const turn = provider.started.find((candidate) => candidate.runId === runId);
           if (turn === undefined) return assert.fail(`No provider turn started run ${runId}.`);
           yield* provider.endTurn(turn, status);
-          // The ingestor commits the turn's end; what finishes the run after it is a queued effect.
-          yield* runReached(runId, ["waiting", ...ended]);
+          // The turn's end settles the run; its checkpoint capture follows as a queued effect.
+          const reached = yield* runReached(runId, ended);
           yield* drainOrchestration;
-          const run = (yield* threadProjection(turn.threadId)).runs.find(
-            (candidate) => candidate.id === runId,
-          );
           yield* drainFactory;
-          return run?.status ?? assert.fail(`Run ${runId} is gone.`);
+          return reached;
         }).pipe(Effect.orDie);
 
       let ownerTurns = 0;

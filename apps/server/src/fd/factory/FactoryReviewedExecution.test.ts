@@ -1490,12 +1490,22 @@ describe("a reviewed delivery's threads no role names", () => {
         reviewed,
         thread: child.childThreadId,
         run: child.runId,
-        // At rest with its slot free, so nothing but the review keeps a wake from running.
+        // At rest with its slot free, so nothing but the review keeps a wake from running. The
+        // author reads the child's result, as task_status does, so no completion is owed to it.
         park: Effect.gen(function* () {
           yield* authorCommits(author.worktreePath, "feat: add the export button");
           yield* world.endRun(author.runId, "completed");
           yield* reviewPassed(world, root);
           yield* world.endRun(child.runId, "completed");
+          yield* Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
+            orchestrator.dispatch({
+              type: "delegated_task.completion-delivery.acknowledge",
+              commandId: CommandId.make("author-reads-child"),
+              parentThreadId: author.threadId,
+              taskId: child.taskId,
+              observedByRunId: author.runId,
+            }),
+          ).pipe(Effect.orDie);
           yield* tick;
         }),
       };

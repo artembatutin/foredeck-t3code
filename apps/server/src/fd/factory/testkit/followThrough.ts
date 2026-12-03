@@ -466,7 +466,7 @@ export const endWhileDown = (world: World, runId: RunId) =>
       world.provider.started.find((candidate) => candidate.runId === runId) ??
       assert.fail(`No provider turn started run ${runId}.`);
     yield* world.provider.endTurn(turn, "completed");
-    yield* runReached(runId, ["waiting", ...ended]);
+    yield* runReached(runId, ended);
     yield* drainOrchestration;
   });
 
@@ -535,12 +535,13 @@ export const runStatus = (threadId: ThreadId, runId: RunId) =>
   );
 
 /**
- * Asserts core dropped a queued pull request wake before it started: a cancel ends the delivery's
- * watch, and core cancels a wake its watch no longer owes when the run ahead of it ends. No
- * provider turn ran it, so there is nothing for Factory to stop.
+ * Asserts a queued pull request wake was dropped before it started: a cancel ends the delivery's
+ * watch, and core cancels a wake its watch no longer owes when the run ahead of it settles (an
+ * event reaction, so this awaits the wake's end). No provider turn ran it.
  */
 export const wakeDroppedBeforeStart = (world: World, threadId: ThreadId, runId: RunId) =>
   Effect.gen(function* () {
+    assert.strictEqual(yield* runReached(runId, ["starting", ...ended]), "cancelled");
     assert.strictEqual(yield* runStatus(threadId, runId), "cancelled");
     assert.isFalse(
       world.provider.started.some((turn) => turn.runId === runId),

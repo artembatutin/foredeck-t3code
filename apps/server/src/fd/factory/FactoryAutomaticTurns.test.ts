@@ -1193,7 +1193,7 @@ describe("core's producers consulting Factory's gate on the real stack", () => {
             yield* Deferred.await(delivered);
             // The author's turn ends before the steer reaches its provider.
             yield* world.provider.endTurn(authorTurn, "completed");
-            yield* runReached(author.runId, ["waiting", ...ended]);
+            yield* runReached(author.runId, ended);
             yield* drainOrchestration;
             const [offer, steer] = reached;
             assert.deepStrictEqual(

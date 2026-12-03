@@ -744,7 +744,7 @@ describe("a governed parent's answers to its child", () => {
                 world.provider.started.find((candidate) => candidate.runId === child.runId) ??
                 assert.fail("The child's turn did not start.");
               yield* world.provider.endTurn(turn, "completed");
-              yield* runReached(child.runId, ["waiting", ...ended]);
+              yield* runReached(child.runId, ended);
               yield* drainOrchestration;
               yield* drainFactory;
               yield* refuse(message, messageText, "completed child");

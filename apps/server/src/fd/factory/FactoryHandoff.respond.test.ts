@@ -569,7 +569,7 @@ describe("answers by a managed delivery's agents", () => {
               // The child completes; its message-capable question stays pending, and stays
               // refused before and after a rebuild, with no answer's message anywhere.
               yield* world.provider.endTurn(turnOf(world, child.runId), "completed");
-              yield* runReached(child.runId, ["waiting", ...ended]);
+              yield* runReached(child.runId, ended);
               yield* drainOrchestration;
               yield* drainFactory;
               yield* refuse(message, messageText, "completed child");
@@ -634,7 +634,7 @@ describe("answers by a managed delivery's agents", () => {
               // The owner's own turn on the child thread is no work of the root's: its live
               // question is the owner's to answer.
               yield* world.provider.endTurn(turnOf(world, child.runId), "completed");
-              yield* runReached(child.runId, ["waiting", ...ended]);
+              yield* runReached(child.runId, ended);
               yield* drainOrchestration;
               yield* drainFactory;
               const ownerRun = yield* world.ownerTurn(child.childThreadId, "Also check a header.");
@@ -781,7 +781,7 @@ describe("answers by a managed delivery's agents", () => {
               );
               // With the child's turn over, message answers start turns as they always have.
               yield* world.provider.endTurn(turnOf(world, child.runId), "completed");
-              yield* runReached(child.runId, ["waiting", ...ended]);
+              yield* runReached(child.runId, ended);
               yield* drainOrchestration;
               yield* drainFactory;
               const answeredBy = (requestId: RuntimeRequestId) =>

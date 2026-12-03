@@ -140,6 +140,17 @@ const runStatus = (threadId: ThreadId, runId: RunId) =>
     Effect.orDie,
   );
 
+// Core completes a run at turn end and captures its checkpoint afterwards; until then it is completing.
+const runCheckpointed = (threadId: ThreadId, runId: RunId) =>
+  threadProjection(threadId).pipe(
+    Effect.map(({ runs }) => {
+      const run =
+        runs.find((candidate) => candidate.id === runId) ?? assert.fail(`Run ${runId} is gone.`);
+      return { status: run.status, checkpointed: run.checkpointId !== null };
+    }),
+    Effect.orDie,
+  );
+
 const recordedTurn = (threadId: ThreadId, messageId: MessageId) =>
   Effect.flatMap(
     SqlClient.SqlClient,
@@ -378,14 +389,17 @@ describe("governed callers of a managed delivery's threads", () => {
                         (candidate) => candidate.runId === author.runId,
                       ) ?? assert.fail("The author's turn did not start.");
                     yield* world.provider.endTurn(turn, "completed");
-                    yield* runReached(author.runId, ["waiting", ...ended]);
+                    yield* runReached(author.runId, ended);
                     const gate = yield* Deferred.make<void>();
                     const completion = yield* Deferred.await(gate).pipe(
                       Effect.andThen(drainOrchestration),
                       Effect.andThen(drainFactory),
                       Effect.forkChild,
                     );
-                    assert.strictEqual(yield* runStatus(author.threadId, author.runId), "waiting");
+                    assert.deepStrictEqual(yield* runCheckpointed(author.threadId, author.runId), {
+                      status: "completed",
+                      checkpointed: false,
+                    });
                     const held = yield* writtenRows;
                     // The agent's own completing turn, and the same turn from a family thread.
                     for (const caller of [authorAgent, childAgent]) {
@@ -396,14 +410,17 @@ describe("governed callers of a managed delivery's threads", () => {
                       );
                     }
                     assert.deepStrictEqual(yield* writtenRows, held);
-                    assert.strictEqual(yield* runStatus(author.threadId, author.runId), "waiting");
+                    assert.deepStrictEqual(yield* runCheckpointed(author.threadId, author.runId), {
+                      status: "completed",
+                      checkpointed: false,
+                    });
                     // The completion goes on: nothing the sends could have queued follows it.
                     yield* Deferred.succeed(gate, undefined);
                     yield* Fiber.join(completion);
-                    assert.strictEqual(
-                      yield* runStatus(author.threadId, author.runId),
-                      "completed",
-                    );
+                    assert.deepStrictEqual(yield* runCheckpointed(author.threadId, author.runId), {
+                      status: "completed",
+                      checkpointed: true,
+                    });
                     const reviewer = yield* awaitedRun(author.deliveryId);
                     reviewerThread = reviewer.threadId;
                     yield* drainOrchestration;
@@ -537,7 +554,7 @@ describe("governed callers of a managed delivery's threads", () => {
                 world.provider.started.find((candidate) => candidate.runId === author.runId) ??
                 assert.fail("The author's turn did not start.");
               yield* world.provider.endTurn(turn, "completed");
-              yield* runReached(author.runId, ["waiting", ...ended]);
+              yield* runReached(author.runId, ended);
               yield* drainOrchestration;
               yield* drainFactory;
               yield* drainOrchestration;

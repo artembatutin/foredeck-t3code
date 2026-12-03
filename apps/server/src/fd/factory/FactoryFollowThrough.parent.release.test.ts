@@ -312,20 +312,14 @@ describe("Factory follow-through of a parent cancelled after its PR stage", () =
             runId: wake,
           });
 
-          // Cancelled while the owner's turn runs: that turn goes on, and the wake, queued behind
-          // it, cannot be stopped before it starts.
+          // Cancelled while the owner's turn runs: the wake, queued behind it, is dropped before
+          // it starts, and that turn goes on.
           yield* cancel(targetOf(parent, child));
           yield* drainFactory;
           yield* drainOrchestration;
-          assert.deepStrictEqual(interruptedTurns(world), []);
-          assert.strictEqual(yield* runStatus(last.author, wake), "queued");
-          assert.strictEqual(yield* world.endRun(ownerRun, "completed"), "completed");
-
-          // The cancel ended the parent's watch on the approved child's thread, so core drops
-          // the wake once the owner's turn ends.
-          yield* drainFactory;
-          yield* drainOrchestration;
           yield* wakeDroppedBeforeStart(world, last.author, wake);
+          assert.deepStrictEqual(interruptedTurns(world), []);
+          assert.strictEqual(yield* world.endRun(ownerRun, "completed"), "completed");
           assert.deepStrictEqual(interruptedTurns(world), []);
           yield* assertWorkKept(world, parent, child);
         }),

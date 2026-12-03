@@ -34,6 +34,7 @@ import {
   consultRunning,
   decisionWatch,
   demandsOf,
+  endsUndrained,
   fill,
   manage,
   noticesOf,
@@ -309,14 +310,14 @@ describe("a released family's automatic work", () => {
             assert.fail("The author's turn did not start.");
           const delegate = yield* delegateFrom(author.threadId, author.runId);
           // The result is admitted at the free head and steered into the author's running turn.
-          yield* world.endRun(delegate.runId, "completed");
+          yield* endsUndrained(world, delegate.runId);
           yield* watch.decided("delegated_completion", "admitted");
           assert.strictEqual((yield* slotOf(managed.root))?.state, "held");
 
           // The author's turn ends before the steer reaches its provider: the follow-up waits.
           yield* authorCommits(author.worktreePath, "feat: add the export button");
           yield* world.provider.endTurn(authorTurn, "completed");
-          yield* runReached(author.runId, ["waiting", ...ended]);
+          yield* runReached(author.runId, ended);
           yield* drainOrchestration;
           yield* watch.decided("delegated_completion", "demand");
           const [demand] = yield* demandsOf(managed.root);

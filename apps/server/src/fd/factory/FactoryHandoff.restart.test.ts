@@ -438,11 +438,7 @@ describe("what waits for a slot across a restart", () => {
             Effect.gen(function* () {
               yield* drainOrchestration;
               yield* release(fillers[0]!);
-              yield* tick;
-              // Reserved, and the redelivery finds nothing current; its lease ends it.
-              const sql = yield* SqlClient.SqlClient;
-              yield* sql`UPDATE fd_assistant_slots SET lease_until = '2000-01-01T00:00:00.000Z'
-                WHERE root_delivery_id = ${managed.root}`;
+              // Reserved, and the redelivery finds nothing current, so it moots the completion.
               yield* tick;
               yield* nothingLeft(managed.root);
               assert.deepInclude(yield* grantOutcomesOf(managed.root), {
@@ -493,7 +489,7 @@ describe("what waits for a slot across a restart", () => {
 
           // The turn ends before the steer reaches its provider: core's follow-up runs at once.
           yield* world.provider.endTurn(turn, "completed");
-          yield* runReached(ownerRun, ["waiting", ...ended]);
+          yield* runReached(ownerRun, ended);
           yield* drainOrchestration;
           const followUp = yield* runOfMessage(messageId);
           yield* runStarted(followUp);
