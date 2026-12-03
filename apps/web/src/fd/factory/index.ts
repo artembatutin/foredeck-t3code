@@ -1,4 +1,5 @@
 export { FactoryItemSection } from "./FactoryItemSection";
+export { FactoryReviewCodeBlock } from "./FactoryReviewCodeBlock";
 export { FactoryRouteView } from "./FactoryRouteView";
 export { FactorySettings } from "./FactorySettings";
 export { FactorySidebarItem } from "./FactorySidebarItem";
