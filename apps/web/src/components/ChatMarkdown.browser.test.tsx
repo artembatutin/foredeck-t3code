@@ -118,6 +118,17 @@ vi.mock(import("../remoteOpen"), async (original) => ({
 const { renderDiagram } = vi.hoisted(() => ({
   renderDiagram: vi.fn<(source: string) => Promise<string> | undefined>(),
 }));
+// Holds a language's highlighter pending so a test can see the block before it is colored.
+const heldHighlighters = vi.hoisted(() => new Map<string, Promise<unknown>>());
+vi.mock(import("../lib/syntaxHighlighting"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    getSyntaxHighlighterPromise: (language: string) =>
+      (heldHighlighters.get(language) as ReturnType<typeof actual.getSyntaxHighlighterPromise>) ??
+      actual.getSyntaxHighlighterPromise(language),
+  };
+});
 // Control rendering latency without running Mermaid layout.
 vi.mock(import("./chat/MermaidDiagram"), async (original) => {
   const { use } = await import("react");
@@ -384,6 +395,28 @@ it("highlights a code block's own source when an earlier block of the same lengt
   }
   await using screen = await renderText(`\`\`\`ts\n${second}\n\`\`\``);
   await vi.waitFor(() => expect(highlightedText(screen.container)).toBe(second));
+});
+
+it("shows a code block's plain text while its highlighter loads", async () => {
+  setup();
+  const code = '{ "pendingHighlightProbe": true }';
+  const { promise, resolve } = Promise.withResolvers<unknown>();
+  heldHighlighters.set("yaml", promise);
+  try {
+    await using screen = await renderText(`\`\`\`yaml\n${code}\n\`\`\``);
+    const block = screen.container.querySelector<HTMLElement>(".chat-markdown-codeblock")!;
+    expect(block.querySelector(".chat-markdown-shiki")).toBeNull();
+    await expect.element(page.elementLocator(block).getByText(code)).toBeVisible();
+    expect(block.querySelectorAll("pre[aria-hidden]")).toHaveLength(0);
+
+    heldHighlighters.delete("yaml");
+    resolve(getSyntaxHighlighterPromise("yaml"));
+    await vi.waitFor(() =>
+      expect(block.querySelector(".chat-markdown-shiki")?.textContent?.trim()).toBe(code),
+    );
+  } finally {
+    heldHighlighters.delete("yaml");
+  }
 });
 
 describe("Markdown fence previews", () => {

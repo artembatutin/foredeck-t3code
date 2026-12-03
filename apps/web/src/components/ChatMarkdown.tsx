@@ -1935,13 +1935,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         resetKeys={[codeBlock.code, language, diffThemeName, isStreaming]}
         fallback={<pre {...props}>{children}</pre>}
       >
-        <Suspense
-          fallback={
-            <pre {...props} className="invisible" aria-hidden>
-              {children}
-            </pre>
-          }
-        >
+        <Suspense fallback={<pre {...props}>{children}</pre>}>
           <SuspenseShikiCodeBlock
             className={codeBlock.className}
             code={codeBlock.code}
