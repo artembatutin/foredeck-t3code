@@ -30,7 +30,9 @@ export const select = Effect.fn("RepositoryHistory.select")(function* (
   };
 });
 
-/** A stopped multi-repository turn still owns its recorded snapshots. */
+/** A stopped turn owns its captured snapshots; failed runs are captured only in multi-repository threads. */
 export const isReadableRun = (status: string, multiRepository: boolean) =>
   status === "completed" ||
-  (multiRepository && (status === "cancelled" || status === "interrupted" || status === "failed"));
+  status === "cancelled" ||
+  status === "interrupted" ||
+  (multiRepository && status === "failed");

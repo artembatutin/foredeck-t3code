@@ -178,17 +178,108 @@ it.effect.each([false, true])(
           },
         ],
       );
-      const stoppedTurnError = yield* query
-        .getTurnDiff({ threadId, fromTurnCount: 1, toTurnCount: 2 })
-        .pipe(Effect.flip);
-      assert.instanceOf(stoppedTurnError, CheckpointRefUnavailableError);
+      if (stoppedRunCheckpoint) {
+        yield* query.getTurnDiff({ threadId, fromTurnCount: 1, toTurnCount: 2 });
+        const stoppedTurnCall = diffCheckpoints.mock.calls.at(-1)?.[0];
+        assert.deepEqual(
+          { from: stoppedTurnCall?.fromCheckpointRef, to: stoppedTurnCall?.toCheckpointRef },
+          { from: "refs/t3/test/ordinal/1", to: "refs/t3/test/ordinal/2" },
+        );
+      } else {
+        const stoppedTurnError = yield* query
+          .getTurnDiff({ threadId, fromTurnCount: 1, toTurnCount: 2 })
+          .pipe(Effect.flip);
+        assert.instanceOf(stoppedTurnError, CheckpointRefUnavailableError);
+        assert.deepEqual(
+          { checkpoint: stoppedTurnError.checkpoint, turnCount: stoppedTurnError.turnCount },
+          { checkpoint: "to", turnCount: 2 },
+        );
+      }
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+function makeProjectionEndingInRun(status: "interrupted" | "cancelled" | "failed") {
+  const checkpoint = (
+    ordinalWithinScope: number,
+    runId: RunId | null,
+  ): ProjectionCheckpointContext["checkpoints"][number] => ({
+    scopeId: firstScopeId,
+    runId,
+    ordinalWithinScope,
+    appRunOrdinal: runId === null ? null : ordinalWithinScope,
+    status: "ready",
+    ref: CheckpointRef.make(`refs/t3/test/ordinal/${ordinalWithinScope}`),
+  });
+  return {
+    runs: [
+      { id: firstRunId, ordinal: 1, status: "completed" },
+      { id: secondRunId, ordinal: 2, status },
+    ],
+    checkpointScopes: [{ id: firstScopeId, runId: secondRunId, kind: "root_run", cwd: "/repo" }],
+    checkpoints: [checkpoint(0, null), checkpoint(1, firstRunId), checkpoint(2, secondRunId)],
+  } satisfies ProjectionCheckpointContext;
+}
+
+it.effect.each(["interrupted", "cancelled"] as const)(
+  "diffs a captured %s latest turn in a single-repository thread",
+  (status) => {
+    const diffCheckpoints = vi.fn((_input: CheckpointStore.DiffCheckpointsInput) =>
+      Effect.succeed("diff --git a/stopped b/stopped"),
+    );
+    const layer = layerFor({
+      projection: Effect.succeed(makeProjectionEndingInRun(status)),
+      diffCheckpoints,
+    });
+
+    return Effect.gen(function* () {
+      const query = yield* CheckpointDiffQuery.CheckpointDiffQuery;
+      const result = yield* query.getTurnDiff({ threadId, fromTurnCount: 1, toTurnCount: 2 });
+
+      assert.strictEqual(result.diff, "diff --git a/stopped b/stopped");
+      yield* query.getFullThreadDiff({ threadId, toTurnCount: 2 });
       assert.deepEqual(
-        { checkpoint: stoppedTurnError.checkpoint, turnCount: stoppedTurnError.turnCount },
-        { checkpoint: "to", turnCount: 2 },
+        diffCheckpoints.mock.calls.map(([input]) => ({
+          from: input.fromCheckpointRef,
+          to: input.toCheckpointRef,
+        })),
+        [
+          { from: "refs/t3/test/ordinal/1", to: "refs/t3/test/ordinal/2" },
+          {
+            from: yield* checkpointRefForScopeOrdinal({
+              scopeId: firstScopeId,
+              ordinalWithinScope: 0,
+            }),
+            to: "refs/t3/test/ordinal/2",
+          },
+        ],
       );
     }).pipe(Effect.provide(layer));
   },
 );
+
+it.effect("refuses a failed turn's checkpoint in a single-repository thread", () => {
+  const diffCheckpoints = vi.fn((_input: CheckpointStore.DiffCheckpointsInput) =>
+    Effect.succeed("diff"),
+  );
+  const layer = layerFor({
+    projection: Effect.succeed(makeProjectionEndingInRun("failed")),
+    diffCheckpoints,
+  });
+
+  return Effect.gen(function* () {
+    const query = yield* CheckpointDiffQuery.CheckpointDiffQuery;
+    const error = yield* query
+      .getTurnDiff({ threadId, fromTurnCount: 1, toTurnCount: 2 })
+      .pipe(Effect.flip);
+
+    assert.oneOf(error._tag, [
+      "CheckpointTurnRangeUnavailableError",
+      "CheckpointRefUnavailableError",
+    ]);
+    assert.strictEqual(diffCheckpoints.mock.calls.length, 0);
+  }).pipe(Effect.provide(layer));
+});
 
 const layerVcsProcess = VcsProcess.layer.pipe(Layer.provide(NodeServices.layer));
 const layerStore = CheckpointStore.layer.pipe(
