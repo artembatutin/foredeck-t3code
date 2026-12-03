@@ -153,14 +153,15 @@ export const readPushTarget = Effect.fn("FactoryBranchFacts.pushTarget")(
 /**
  * Commits a push of `headSha` to `target` would newly publish, oldest first, that any pinned push
  * URL lacks, asked of the destination itself: tracking refs can be stale. Missing destination tips
- * are fetched first (objects only), or all history would count as outgoing. Null when this cannot
- * be established.
+ * are fetched first (objects only), or all history would count as outgoing. With `branchOnly`, only
+ * the target branch there counts as holding a commit. Null when this cannot be established.
  */
 export const readOutgoingCommits = Effect.fn("FactoryBranchFacts.outgoing")(
   function* (input: {
     readonly worktreePath: string;
     readonly target: GitVcsDriver.GitCheckedPushTarget;
     readonly headSha: string;
+    readonly branchOnly?: boolean;
   }) {
     const git = yield* GitVcsDriver.GitVcsDriver;
     const cwd = input.worktreePath;
@@ -209,9 +210,13 @@ export const readOutgoingCommits = Effect.fn("FactoryBranchFacts.outgoing")(
       }
       const ask = pinned.repository;
       const advertised = linesOf(
-        yield* run("advertised", ["ls-remote", "--heads", "--tags", "--refs", "--", ask], {
-          env: pinned.env,
-        }),
+        yield* run(
+          "advertised",
+          input.branchOnly === true
+            ? ["ls-remote", "--heads", "--refs", "--", ask, `refs/heads/${input.target.branch}`]
+            : ["ls-remote", "--heads", "--tags", "--refs", "--", ask],
+          { env: pinned.env },
+        ),
       ).map((line) => {
         const at = line.search(/\s/);
         return { sha: line.slice(0, at), name: line.slice(at + 1) };

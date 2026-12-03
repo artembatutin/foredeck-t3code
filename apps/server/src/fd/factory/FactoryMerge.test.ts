@@ -412,11 +412,11 @@ describe("Factory follow-through of a single item's pull request", () => {
         assert.strictEqual(cancelled.stage, "follow_through");
         assert.isNull(cancelled.awaiting);
         assert.strictEqual(cancelled.pullRequest?.outcome, "closed");
-        // The item is left as it was, and the worktree, branch and commits stay.
+        // The item is left as it was, and the branch and commits stay. The branch is on origin,
+        // so the clean worktree goes.
         assert.strictEqual(yield* itemStatus(world.itemRef), "todo");
-        assert.isTrue(yield* world.exists(worktreePath));
-        assert.deepStrictEqual(world.worktreeRemovals, []);
-        assert.strictEqual(yield* git(worktreePath, ["rev-parse", "HEAD"]), approved);
+        assert.isFalse(yield* world.exists(worktreePath));
+        assert.deepStrictEqual(world.worktreeRemovals, [{ cwd: world.root, path: worktreePath }]);
         assert.strictEqual(
           yield* git(world.root, ["rev-parse", `refs/heads/${state.branch}`]),
           approved,
@@ -607,15 +607,18 @@ describe("Factory follow-through of a parent's pull request", () => {
             ],
           ],
         );
-        assert.isTrue(yield* world.exists(parent.worktreePath));
-        assert.deepStrictEqual(world.worktreeRemovals, []);
+        // The worktree the children share goes once, with the parent's end.
+        assert.isFalse(yield* world.exists(parent.worktreePath));
+        assert.deepStrictEqual(world.worktreeRemovals, [
+          { cwd: world.root, path: parent.worktreePath },
+        ]);
       }),
     ),
   );
 });
 
 describe("Factory's close-out keeps what it must and is safe to run again", () => {
-  it.live("keeps the worktree of a delivery its owner cancels while its item is set done", () =>
+  it.live("removes the worktree once when its owner cancels while its item is set done", () =>
     Effect.gen(function* () {
       const writing = yield* Deferred.make<void>();
       const release = yield* Deferred.make<void>();
@@ -648,11 +651,12 @@ describe("Factory's close-out keeps what it must and is safe to run again", () =
             yield* Deferred.succeed(release, undefined);
             yield* drainFactory;
 
-            // The cancel keeps the checkout, and the close-out's result changes nothing.
+            // The close-out's result changes nothing; the cancel removes the worktree, once.
             assert.deepStrictEqual(yield* stateOf(deliveryId), cancelled.state);
-            assert.isTrue(yield* world.exists(worktreePath));
-            assert.deepStrictEqual(world.worktreeRemovals, []);
-            assert.strictEqual(yield* git(worktreePath, ["rev-parse", "HEAD"]), approved);
+            assert.isFalse(yield* world.exists(worktreePath));
+            assert.deepStrictEqual(world.worktreeRemovals, [
+              { cwd: world.root, path: worktreePath },
+            ]);
             assert.strictEqual(
               yield* git(world.root, ["rev-parse", `refs/heads/${state.branch}`]),
               approved,
@@ -732,63 +736,40 @@ describe("Factory's close-out keeps what it must and is safe to run again", () =
     );
   });
 
-  it.live(
-    "resumes a close-out whose removal failed after its item was set, writing it once",
-    () => {
-      const writes = statusWrites();
-      return withProject(
-        verifyCommands.passes,
-        (world) =>
-          Effect.gen(function* () {
-            const factory = yield* service;
-            const { deliveryId, threadId: author, worktreePath, state } = yield* openSingle(world);
-            const approved = state.receipts.at(-1)?.headSha ?? assert.fail("No receipt.");
-            // Git refuses to remove a locked worktree.
-            yield* git(world.root, [
-              "worktree",
-              "lock",
-              "--reason",
-              "kept by a test",
-              worktreePath,
-            ]);
+  it.live("closes out though its worktree cannot be removed, and keeps it", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author, worktreePath, state } = yield* openSingle(world);
+          const approved = state.receipts.at(-1)?.headSha ?? assert.fail("No receipt.");
+          // Git refuses to remove a locked worktree.
+          yield* git(world.root, ["worktree", "lock", "--reason", "kept by a test", worktreePath]);
 
-            yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
-            const blocked = yield* stateOf(deliveryId);
-            assert.strictEqual(blocked.status, "blocked");
-            assert.deepStrictEqual(blocked.block, {
-              reason: "effect_failed",
-              effect: { id: blocked.effectsIssued, type: "close_out" },
-              detail: "Factory could not close out the merged pull request (GitCommandError).",
-            });
-            // The item was set; the worktree, branch and approval stay.
-            assert.deepStrictEqual(writes.written, [{ ref: world.itemRef, status: "done" }]);
-            assert.strictEqual(world.worktreeRemovals.length, 1);
-            assert.isTrue(yield* world.exists(worktreePath));
-            assert.strictEqual(
-              yield* git(world.root, ["rev-parse", `refs/heads/${state.branch}`]),
-              approved,
-            );
-            const fileSystem = yield* FileSystem.FileSystem;
-            const path = yield* Path.Path;
-            assert.isTrue(
-              yield* fileSystem.exists(
-                path.join(world.evidenceDir(deliveryId), "approval-item.json"),
-              ),
-            );
-
-            // Unlocked, a resume removes the worktree and sets nothing again.
-            yield* git(world.root, ["worktree", "unlock", worktreePath]);
-            yield* factory.resume(deliveryId).pipe(Effect.orDie);
-            yield* drainFactory;
-            assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
-            assert.strictEqual(writes.calls.length, 1);
-            assert.strictEqual(world.worktreeRemovals.length, 2);
-            assert.isFalse(yield* world.exists(worktreePath));
-          }),
-        { work: writes.work },
-      );
-    },
-  );
+          yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+          // The removal was tried and failed; the close-out went on.
+          const done = yield* stateOf(deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.isNull(done.block);
+          assert.deepStrictEqual(writes.written, [{ ref: world.itemRef, status: "done" }]);
+          assert.strictEqual(world.worktreeRemovals.length, 1);
+          assert.isTrue(yield* world.exists(worktreePath));
+          assert.strictEqual(
+            yield* git(world.root, ["rev-parse", `refs/heads/${state.branch}`]),
+            approved,
+          );
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          assert.isTrue(
+            yield* fileSystem.exists(
+              path.join(world.evidenceDir(deliveryId), "approval-item.json"),
+            ),
+          );
+        }),
+      { work: writes.work },
+    );
+  });
 
   it.live("resumes a parent's close-out that failed partway, setting each item done once", () => {
     const writes = statusWrites();

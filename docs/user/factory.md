@@ -476,11 +476,11 @@ and is held from scheduled delivery until you act. On, Factory marks the item do
 child items are treated the same way, each by its own source's setting, and items already done or
 cancelled are left as they are; with the setting off you mark each child item done yourself, and
 until then each still blocks the next. Then Factory removes the delivery's worktree,
-unless it has uncommitted changes or a thread is still working in it. The branch always stays. The
+unless it has uncommitted changes, a thread is still working in it, or a commit is missing from the
+branch on the remote. The branch always stays. The
 delivery then shows **Done**, and Factory settles the delivery's idle threads, except one you wrote
-in after Factory's last turn there; **Unsettle** reopens any of them. If an item that should be marked done cannot be, or the worktree
-cannot be removed, the delivery blocks; **Resume** tries again. Cancelling the delivery while it
-finishes keeps the worktree.
+in after Factory's last turn there; **Unsettle** reopens any of them. If an item that should be marked done cannot be, the delivery blocks; **Resume** tries again. A
+worktree that cannot be removed stays, and the delivery is done anyway.
 
 Factory never marks a [SonarQube backlog](./work.md#sonarqube) item done itself. After the merge
 it waits up to half an hour for an analysis of the main branch to stop reporting the item's
@@ -522,7 +522,7 @@ Factory checks the pull request on its host instead, within about five minutes.
 - **Cancel delivery** asks first, then interrupts what the delivery's agents are working on and
   ends it. Cancelling a parent also ends its child deliveries. Cancelling a child ends its parent
   and the parent's other children. Approved children keep their recorded approval, and their
-  items can be delivered again. The branch, worktree and commits stay. Factory pushes a branch with commits its remote lacks to the remote under the same name, after the same checks as a pull request and without opening one; a push those checks refuse is skipped, and the cancel stands. Verification or a pull request the server has
+  items can be delivered again. The branch and commits stay. Factory pushes a branch with commits its remote lacks to the remote under the same name, after the same checks as a pull request and without opening one; a push those checks refuse is skipped, and the cancel stands. Once the delivery's threads have stopped, Factory removes its worktree when every commit is on the branch on the remote, nothing is uncommitted and no thread is working in it, and otherwise keeps it. Verification or a pull request the server has
   already started finishes, but no longer changes the delivery. A pull request stays open on its
   host. Delivering the item again starts a new delivery on a branch of its own, named like the
   first with `-2`, `-3` and so on added.

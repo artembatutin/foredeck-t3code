@@ -267,6 +267,27 @@ it.layer(layer)("readOutgoingCommits", (it) => {
     }),
   );
 
+  it.effect("counts only the branch itself as holding a commit when asked to", () =>
+    Effect.gen(function* () {
+      const { cwd, headSha } = yield* makePublished;
+      const onBranch = readPushTarget({ worktreePath: cwd, branch }).pipe(
+        Effect.flatMap((target) =>
+          target === null
+            ? Effect.succeed(null)
+            : readOutgoingCommits({ worktreePath: cwd, target, headSha, branchOnly: true }),
+        ),
+        Effect.map((commits) => commits?.map(({ subject }) => subject) ?? null),
+      );
+      // Held by other branches, one named like it under a prefix, but not by this branch.
+      yield* git(cwd, ["push", "origin", "HEAD:refs/heads/main", `HEAD:refs/heads/x/${branch}`]);
+      assert.deepStrictEqual(yield* onBranch, allThree);
+      yield* git(cwd, ["push", "origin", `HEAD~1:refs/heads/${branch}`]);
+      assert.deepStrictEqual(yield* onBranch, ["feat: work"]);
+      yield* git(cwd, ["push", "origin", `HEAD:refs/heads/${branch}`]);
+      assert.deepStrictEqual(yield* onBranch, []);
+    }),
+  );
+
   it.effect("judges by a tip it lacks, whose objects it brings here and no ref", () =>
     Effect.gen(function* () {
       const { cwd, origin, baselineSha, outgoing } = yield* makePublished;
