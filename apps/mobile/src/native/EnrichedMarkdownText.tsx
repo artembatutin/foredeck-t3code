@@ -20,6 +20,7 @@ import {
   type SelectionCopyEvent,
   type TextSelectionMenuConfig,
 } from "react-native-enriched-markdown";
+import { factoryReviewCodeBlock } from "../fd/factory";
 import { codeFenceRenderer } from "./codeBlockMarkdown";
 import { HighlightedCodeBlock } from "./HighlightedCodeBlock";
 import { MermaidCodeBlock } from "./MermaidCodeBlock";
@@ -191,6 +192,12 @@ function codeBlockElement(
   accessibilityLabels: AccessibilityLabels,
   selectionMenuConfig: TextSelectionMenuConfig,
 ): ReactElement | undefined {
+  // fd: a closed block holding a Factory review renders as a review card.
+  const factoryReview =
+    block.isComplete && block.language.toLowerCase() === "json"
+      ? factoryReviewCodeBlock(block.code, textStyle, scheme)
+      : undefined;
+  if (factoryReview) return factoryReview;
   const renderer = codeFenceRenderer(block.language, mathRenderingEnabled);
   if (renderer.kind === "mermaid") {
     return block.isComplete ? (

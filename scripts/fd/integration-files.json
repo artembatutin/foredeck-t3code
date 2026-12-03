@@ -73,6 +73,7 @@
     "apps/mobile/src/lib/markdownMedia.ts": "Preserves explicit repository authorization for nested PDF and media preview requests.",
     "apps/mobile/src/lib/markdownMediaSource.test.ts": "Verifies nested media in a secondary checkout keeps explicit repository authorization.",
     "apps/mobile/src/lib/markdownMediaSource.ts": "Converts workspace media to explicit repository resources when a saved file scope is supplied.",
+    "apps/mobile/src/native/EnrichedMarkdownText.tsx": "Hands a closed json code block to the fd Factory review card, which renders a decoded review and keeps the native code block otherwise.",
     "apps/mobile/src/lib/mobileTheme.test.ts": "Verifies mobile palette resolution, contrast and legacy theme choice behavior with the new default.",
     "apps/mobile/src/lib/mobileTheme.ts": "Connects shared fd native palette roles to the existing theme resolver and keeps explicit legacy/named selections available.",
     "apps/mobile/src/lib/mobileThemeRuntime.ts": "Keeps unconfigured Foredeck and explicitly saved legacy/Material You choices on distinct registered runtime variants.",
