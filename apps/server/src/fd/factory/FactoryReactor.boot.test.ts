@@ -61,6 +61,12 @@ import { requireRoleModel } from "./testkit/roleModel.ts";
  * reactor and the worker.
  */
 
+interface ProjectedRun {
+  readonly id: RunId;
+  readonly status: OrchestrationV2RunStatus;
+  readonly restartContinuationOfRunId?: RunId;
+}
+
 /** What the fakes report, and what they saw. */
 interface World {
   /** Each thread's runs as the projection holds them; a thread missing from it does not exist. */
@@ -68,10 +74,7 @@ interface World {
     ThreadId,
     {
       readonly deleted: boolean;
-      readonly runs: ReadonlyArray<{
-        readonly id: RunId;
-        readonly status: OrchestrationV2RunStatus;
-      }>;
+      readonly runs: ReadonlyArray<ProjectedRun>;
     }
   >;
   readonly events: Array<OrchestrationV2StoredEvent>;
@@ -367,7 +370,7 @@ const drainAll = Effect.gen(function* () {
 const project = (
   world: World,
   threadId: ThreadId,
-  runs: ReadonlyArray<{ readonly id: RunId; readonly status: OrchestrationV2RunStatus }>,
+  runs: ReadonlyArray<ProjectedRun>,
   deleted = false,
 ) => world.projections.set(threadId, { deleted, runs });
 
@@ -500,6 +503,109 @@ describe("FactoryReactor boot sweep of stopping deliveries", () => {
         assert.deepStrictEqual(world.calls, []);
       }),
     ),
+  );
+});
+
+describe("FactoryReactor restart continuations of stopping deliveries", () => {
+  /**
+   * Stopped while the author's run went on, then a shutdown cut that run and the relaunch carried
+   * it on in a continuation: the sweep finds the delivery stopping, awaiting the cut run.
+   */
+  const restarted = (f: Fixture, worktree: { readonly cwd: string; readonly baseline: string }) =>
+    Effect.gen(function* () {
+      const continued = RunId.make(`${f.authorRun}-continued`);
+      yield* seed(f, fold(authoring(f, worktree.cwd, worktree.baseline), stop), {
+        threadId: f.author,
+        runId: f.authorRun,
+      });
+      return continued;
+    });
+  const cut = (f: Fixture, continued: RunId, status: OrchestrationV2RunStatus) => [
+    { id: f.authorRun, status: "cancelled" as const },
+    { id: continued, status, restartContinuationOfRunId: f.authorRun },
+  ];
+
+  it.effect("awaits the continuation and stops at verify once it completes", () =>
+    withReactor((harness) =>
+      Effect.gen(function* () {
+        const { world } = harness;
+        const f = fixture("continued");
+        const continued = yield* restarted(f, yield* settledWorktree);
+        project(world, f.author, cut(f, continued, "running"));
+
+        yield* sweep(harness);
+        const awaiting = yield* stateOf(f);
+        assert.strictEqual(awaiting.status, "stopping");
+        assert.deepStrictEqual(awaiting.awaiting, {
+          type: "run",
+          threadId: f.author,
+          runId: continued,
+        });
+
+        project(world, f.author, cut(f, continued, "completed"));
+        yield* harness.commit(runUpdated(f.author, continued, "completed"));
+        yield* drainAll;
+
+        const state = yield* stateOf(f);
+        assert.strictEqual(state.status, "stopped");
+        assert.strictEqual(state.checkpoint, "verify");
+        assert.isNull(state.awaiting);
+        assert.isNull(state.block);
+        assert.deepStrictEqual(
+          (yield* attemptsOf(f)).map(({ stage, runId, outcome }) => [stage, runId, outcome]),
+          [["author", continued, "passed"]],
+        );
+        assert.deepStrictEqual(world.calls, []);
+      }),
+    ),
+  );
+
+  it.effect("stops at verify when the continuation completed while down", () =>
+    withReactor((harness) =>
+      Effect.gen(function* () {
+        const { world } = harness;
+        const f = fixture("continued-down");
+        const continued = yield* restarted(f, yield* settledWorktree);
+        project(world, f.author, cut(f, continued, "completed"));
+
+        yield* sweep(harness);
+
+        const state = yield* stateOf(f);
+        assert.strictEqual(state.status, "stopped");
+        assert.strictEqual(state.checkpoint, "verify");
+        assert.isNull(state.awaiting);
+        assert.deepStrictEqual(world.calls, []);
+      }),
+    ),
+  );
+
+  it.effect.each(["failed", "cancelled"] as const)(
+    "blocks with run_ended naming a %s continuation",
+    (status) =>
+      withReactor((harness) =>
+        Effect.gen(function* () {
+          const { world } = harness;
+          const f = fixture(`continued-${status}`);
+          const continued = yield* restarted(f, yield* settledWorktree);
+          project(world, f.author, cut(f, continued, "running"));
+          yield* sweep(harness);
+
+          project(world, f.author, cut(f, continued, status));
+          yield* harness.commit(runUpdated(f.author, continued, status));
+          yield* drainAll;
+
+          const state = yield* stateOf(f);
+          assert.strictEqual(state.status, "blocked");
+          assert.isNull(state.awaiting);
+          assert.deepStrictEqual(state.block, {
+            reason: "run_ended",
+            threadId: f.author,
+            runId: continued,
+            runStatus: status,
+          });
+          assert.deepStrictEqual(world.calls, []);
+        }),
+      ),
   );
 });
 

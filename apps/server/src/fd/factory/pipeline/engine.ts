@@ -1160,7 +1160,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
 
     case "run.continued": {
       if (
-        delivery.status !== "running" ||
+        !runsStages(delivery) ||
         awaiting?.type !== "run" ||
         awaiting.threadId !== event.threadId ||
         awaiting.runId !== event.continues
