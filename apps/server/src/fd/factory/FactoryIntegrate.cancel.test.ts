@@ -70,6 +70,13 @@ const service = Factory.FactoryService.FactoryService;
 const isReviewInvalid = Schema.is(FactoryService.FactoryReviewInvalidError);
 const isCancelRefused = Schema.is(FactoryService.FactoryCancelRefusedError);
 
+/** The commit `branch` holds on the project's remote; empty when it holds no such branch. */
+const remoteHead = (world: { readonly root: string }, branch: string) =>
+  git(world.root, ["ls-remote", "origin", `refs/heads/${branch}`]).pipe(
+    Effect.map((line) => line.split("\t")[0] ?? ""),
+    Effect.orDie,
+  );
+
 const head = (worktreePath: string) => git(worktreePath, ["rev-parse", "HEAD"]).pipe(Effect.orDie);
 
 const taskRows = (parentId: FactoryDeliveryId) =>
@@ -315,14 +322,19 @@ describe("cancelling a parent after a resume replaced its blocked integrate revi
         assert.strictEqual(approvedChild.status, "approved");
         assert.deepStrictEqual(yield* taskRows(parentId), tasks);
 
-        // The worktree, the parent's branch and every commit stay.
-        assert.isTrue(yield* fileSystem.exists(worktreePath));
-        assert.strictEqual(yield* head(worktreePath), committed);
+        // Both reviewers stopped and its branch on origin, the clean worktree goes; the parent's
+        // branch keeps every commit, locally and on origin.
+        assert.isFalse(yield* fileSystem.exists(worktreePath));
         assert.strictEqual(
           yield* git(world.root, ["rev-parse", `refs/heads/${branch}`]).pipe(Effect.orDie),
           committed,
         );
-        assert.deepStrictEqual(world.pullRequestCalls, []);
+        assert.strictEqual(yield* remoteHead(world, branch), committed);
+        // No pull request: the cancel only pushed the branch.
+        assert.deepStrictEqual(
+          world.pullRequestCalls.map(({ input }) => [input.action, input.expectedHeadSha]),
+          [["push", committed]],
+        );
       }),
     ).pipe(Effect.orDie),
   );

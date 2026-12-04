@@ -207,6 +207,12 @@ const authorDone = (world: World, childId: FactoryDeliveryId, subject: string, t
     return author;
   }).pipe(Effect.orDie);
 
+/** The commit `branch` holds on the project's remote; empty when it holds no such branch. */
+const remoteHead = (world: { readonly root: string }, branch: string) =>
+  git(world.root, ["ls-remote", "origin", `refs/heads/${branch}`]).pipe(
+    Effect.map((line) => line.split("\t")[0] ?? ""),
+  );
+
 const head = (worktreePath: string) => git(worktreePath, ["rev-parse", "HEAD"]).pipe(Effect.orDie);
 
 /** The `approval-<taskId>.json` a child's record wrote to its own evidence. */
@@ -512,13 +518,14 @@ describe("an approved parent's children", () => {
         assert.deepStrictEqual(yield* stateOf(second), secondCancelled);
         assert.strictEqual(turnsOf(world, author.threadId).length, 1);
 
-        // The worktree, its branch and the child's commit stay.
-        assert.isTrue(yield* fileSystem.exists(parent.worktreePath));
-        assert.strictEqual(yield* head(parent.worktreePath), committed);
+        // Its threads stopped and its branch on origin, the clean worktree goes; the branch keeps
+        // the child's commit, locally and on origin.
+        assert.isFalse(yield* fileSystem.exists(parent.worktreePath));
         assert.strictEqual(
           yield* git(world.root, ["rev-parse", `refs/heads/${parent.branch}`]),
           committed,
         );
+        assert.strictEqual(yield* remoteHead(world, parent.branch), committed);
       }),
     ),
   );
@@ -649,13 +656,14 @@ describe("an approved parent's children", () => {
           );
           assert.strictEqual(turnsOf(world, author.threadId).length, 1);
 
-          // The worktree, its branch and every commit stay.
-          assert.isTrue(yield* fileSystem.exists(parent.worktreePath));
-          assert.strictEqual(yield* head(parent.worktreePath), committed);
+          // Its threads stopped and its branch on origin, the clean worktree goes; the branch keeps
+          // every commit, locally and on origin.
+          assert.isFalse(yield* fileSystem.exists(parent.worktreePath));
           assert.strictEqual(
             yield* git(world.root, ["rev-parse", `refs/heads/${parent.branch}`]),
             committed,
           );
+          assert.strictEqual(yield* remoteHead(world, parent.branch), committed);
         }),
       ),
   );
