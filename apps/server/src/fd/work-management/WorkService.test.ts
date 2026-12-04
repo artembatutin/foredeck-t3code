@@ -1470,9 +1470,10 @@ describe("WorkService links for other modules", () => {
         work: WorkService.WorkService["Service"],
         ref: WorkItemRef,
       ) => Effect.Effect<unknown, WorkDomainError>;
+      readonly wrap?: (adapter: WorkSourceAdapter) => WorkSourceAdapter;
     }) => {
       const markdown = fakeAdapter("markdown");
-      const harness = seeded(markdown.adapter);
+      const harness = seeded(options.wrap?.(markdown.adapter) ?? markdown.adapter);
       const run = Effect.gen(function* () {
         const work = yield* WorkService.WorkService;
         const source = yield* work.saveSource(owner, {
@@ -1637,6 +1638,64 @@ describe("WorkService links for other modules", () => {
           );
           assert.strictEqual(yield* work.undoAutoStart({ ref, threadIds: [thread] }), false);
           assert.strictEqual(yield* status(), "in_progress");
+        }).pipe(Effect.provide(harness.layer));
+      });
+
+      it.effect(
+        "withdraws a start still launching: the item stays todo, never auto-started",
+        () => {
+          const { markdown, harness, run } = launching({
+            during: (work, ref) =>
+              work
+                .undoAutoStart({ ref, threadIds: [thread] })
+                .pipe(Effect.tap((undone) => Effect.sync(() => assert.isFalse(undone)))),
+          });
+          return Effect.gen(function* () {
+            const { status, snapshot } = yield* run;
+            assert.strictEqual(yield* status(), "todo");
+            assert.strictEqual((yield* snapshot())?.autoStarted, false);
+            assert.strictEqual(markdown.count("setStatus"), 0);
+          }).pipe(Effect.provide(harness.layer));
+        },
+      );
+
+      it.effect("starts an item when an undo during its launch names other threads", () => {
+        const { harness, run } = launching({
+          during: (work, ref) =>
+            work.undoAutoStart({ ref, threadIds: [ThreadId.make("thread-other")] }),
+        });
+        return Effect.gen(function* () {
+          const { status, snapshot } = yield* run;
+          assert.strictEqual(yield* status(), "in_progress");
+          assert.strictEqual((yield* snapshot())?.autoStarted, true);
+        }).pipe(Effect.provide(harness.layer));
+      });
+
+      it.effect("moves the item back when the undo comes while the start is written", () => {
+        const gate = { entered: Deferred.makeUnsafe<void>(), release: Deferred.makeUnsafe<void>() };
+        const created: { ref?: WorkItemRef } = {};
+        const { markdown, harness, run } = launching({
+          prepare: (_, ref) => Effect.sync(() => (created.ref = ref)),
+          wrap: (adapter) => ({
+            ...adapter,
+            setStatus: (runtime, input, actor) =>
+              Deferred.succeed(gate.entered, undefined).pipe(
+                Effect.andThen(Deferred.await(gate.release)),
+                Effect.andThen(adapter.setStatus(runtime, input, actor)),
+              ),
+          }),
+        });
+        return Effect.gen(function* () {
+          const work = yield* WorkService.WorkService;
+          const running = yield* Effect.forkChild(run);
+          yield* Deferred.await(gate.entered);
+          const ref = created.ref!;
+          // The link is not auto-started yet, so this undo alone moves nothing.
+          assert.strictEqual(yield* work.undoAutoStart({ ref, threadIds: [thread] }), false);
+          yield* Deferred.succeed(gate.release, undefined);
+          const { status } = yield* Fiber.join(running);
+          assert.strictEqual(yield* status(), "todo");
+          assert.strictEqual(markdown.count("setStatus"), 2);
         }).pipe(Effect.provide(harness.layer));
       });
 
