@@ -21,6 +21,7 @@ import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../../config.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
+import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProcessRunner from "../../processRunner.ts";
@@ -164,6 +165,11 @@ const fakeThreads = Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
  * so its sweep changes only a delivery awaiting an effect the previous process lost.
  */
 const fakeOrchestration = Layer.mergeAll(
+  // No run here is cut by a restart.
+  Layer.mock(Orchestrator.OrchestratorV2)({
+    restartContinuationPending: () => Effect.succeed(false),
+    awaitRestartContinuation: () => Effect.void,
+  }),
   Layer.mock(EventSink.EventSinkV2)({
     latestSequence: () => Effect.succeed(0),
     stream: () => Stream.empty,

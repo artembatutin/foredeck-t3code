@@ -1158,6 +1158,28 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       );
     }
 
+    case "run.continued": {
+      if (
+        delivery.status !== "running" ||
+        awaiting?.type !== "run" ||
+        awaiting.threadId !== event.threadId ||
+        awaiting.runId !== event.continues
+      ) {
+        return unchanged(delivery);
+      }
+      const run = { threadId: event.threadId, runId: event.runId };
+      const { reviewResponse } = delivery;
+      return step({
+        ...delivery,
+        // The follow-up review reads the author's reply by its run.
+        reviewResponse:
+          reviewResponse?.threadId === event.threadId && reviewResponse.runId === event.continues
+            ? { ...reviewResponse, runId: event.runId }
+            : reviewResponse,
+        awaiting: { type: "run", ...run },
+      });
+    }
+
     case "thread.deleted":
       // A parent's follow-through rounds run on the thread its pull request is linked to.
       return Object.values(delivery.threads).includes(event.threadId) ||

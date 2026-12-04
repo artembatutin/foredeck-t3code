@@ -983,6 +983,7 @@ describe("a parent's pull request", () => {
                     stream: () => Stream.never,
                   }),
                   Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
+                  Layer.mock(Orchestrator.OrchestratorV2)({}),
                 ),
               ),
             ),

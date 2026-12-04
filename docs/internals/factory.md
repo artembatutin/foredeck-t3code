@@ -546,7 +546,8 @@ delivery) is interrupted when that delivery is cancelled and the run carries on 
 sent, judged by the message that began the chain of continuations. The reactor checks as runs go
 live, and the boot sweep checks the runs already live. The owner's own turns on such a thread
 are theirs, and a launch still preparing its workspace is left to the late-launch interrupt, so a
-cancelled launch still makes its branch and worktree. The worker takes a parent's lock before a child's, never the other way:
+cancelled launch still makes its branch and worktree. A delivery that is not cancelled awaits
+its run's restart continuation instead, and blocks with `run_ended` only when none comes. The worker takes a parent's lock before a child's, never the other way:
 a child's approval or cancel reaches its parent only once the child's step has released its lock
 ([`FactoryWorker.ts`](../../apps/server/src/fd/factory/FactoryWorker.ts)). An approval stored
 while no server handed it on is handed on by the boot sweep, once, since the parent then waits for

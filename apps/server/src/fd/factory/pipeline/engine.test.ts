@@ -25,6 +25,7 @@ const otherThread = ThreadId.make("thread-other");
 const firstRun = RunId.make("run-1");
 const fixRun = RunId.make("run-2");
 const otherRun = RunId.make("run-other");
+const continuedRun = RunId.make("run-continued");
 const worktreePath = "/worktrees/item-7";
 const baseline = "b".repeat(40);
 
@@ -548,6 +549,7 @@ describe("stale events", () => {
     "thread.launched",
     "turn.started",
     "run.finished",
+    "run.continued",
     "thread.deleted",
     "settle.checked",
     "command.finished",
@@ -576,10 +578,10 @@ describe("stale events", () => {
   const ANSWERED: Readonly<Record<keyof typeof STATES, ReadonlyArray<FactoryEvent["type"]>>> = {
     queued: ["start"],
     "author, awaiting the launch": ["thread.launched", "effect.failed"],
-    "author, awaiting the run": ["run.finished", "thread.deleted"],
+    "author, awaiting the run": ["run.finished", "run.continued", "thread.deleted"],
     "author, awaiting the settle check": ["settle.checked", "thread.deleted", "effect.failed"],
     "author, awaiting the fix-commit turn": ["turn.started", "thread.deleted", "effect.failed"],
-    "author, awaiting the fix-commit run": ["run.finished", "thread.deleted"],
+    "author, awaiting the fix-commit run": ["run.finished", "run.continued", "thread.deleted"],
     "author, awaiting the second settle check": [
       "settle.checked",
       "thread.deleted",
@@ -613,6 +615,8 @@ describe("stale events", () => {
         return turnStarted(effectId, fixRun);
       case "run.finished":
         return runFinished(runId, "completed", threadId);
+      case "run.continued":
+        return { type, threadId, runId: continuedRun, continues: runId };
       case "thread.deleted":
         return { type, threadId: author };
       case "settle.checked":
@@ -688,10 +692,52 @@ describe("stale events", () => {
       settleChecked(VERIFY, settled),
     ],
     ["another thread's deletion", awaitingRun, { type: "thread.deleted", threadId: otherThread }],
+    [
+      "a continuation of another run on the author thread",
+      awaitingRun,
+      { type: "run.continued", threadId: author, runId: continuedRun, continues: otherRun },
+    ],
+    [
+      "a continuation of the awaited run's id on another thread",
+      awaitingRun,
+      { type: "run.continued", threadId: otherThread, runId: continuedRun, continues: firstRun },
+    ],
   ] as const)("ignore %s", (_, delivery, event: FactoryEvent) => {
     const result = advance(delivery, event);
     expect(result.delivery).toBe(delivery);
     expect(result.effects).toEqual([]);
+  });
+
+  it("await a run's restart continuation in its place, and nothing else", () => {
+    expect(
+      advance(awaitingRun, {
+        type: "run.continued",
+        threadId: author,
+        runId: continuedRun,
+        continues: firstRun,
+      }),
+    ).toEqual({
+      delivery: {
+        ...awaitingRun,
+        awaiting: { type: "run", threadId: author, runId: continuedRun },
+      },
+      effects: [],
+    });
+  });
+
+  it("move the author's reply to a fix-review run's restart continuation", () => {
+    const replying = {
+      ...awaitingFixRun,
+      reviewResponse: { threadId: author, runId: fixRun, answers: 1 },
+    };
+    const continued = advance(replying, {
+      type: "run.continued",
+      threadId: author,
+      runId: continuedRun,
+      continues: fixRun,
+    }).delivery;
+    expect(continued.awaiting).toEqual({ type: "run", threadId: author, runId: continuedRun });
+    expect(continued.reviewResponse).toEqual({ threadId: author, runId: continuedRun, answers: 1 });
   });
 
   it("let the fix-commit turn's own run through after a stale report of an earlier run", () => {

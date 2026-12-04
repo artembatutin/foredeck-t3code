@@ -15,6 +15,7 @@ import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../../config.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
+import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
@@ -158,6 +159,11 @@ const fakeThreads = (world: World) =>
 
 /** An empty event log, and every run a delivery awaits still going. */
 const fakeOrchestration = Layer.mergeAll(
+  // No run here is cut by a restart.
+  Layer.mock(Orchestrator.OrchestratorV2)({
+    restartContinuationPending: () => Effect.succeed(false),
+    awaitRestartContinuation: () => Effect.void,
+  }),
   Layer.mock(EventSink.EventSinkV2)({
     latestSequence: () => Effect.succeed(0),
     stream: () => Stream.empty,
