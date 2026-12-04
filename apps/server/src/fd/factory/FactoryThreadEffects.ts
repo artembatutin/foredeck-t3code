@@ -577,6 +577,12 @@ export class FactoryThreadEffects extends Context.Service<
     readonly settleFinished: (
       deliveries: ReadonlyArray<StoredFactoryDelivery>,
     ) => Effect.Effect<void>;
+    /**
+     * Once Factory accepts a reviewer's review, declines every approval still pending on its
+     * thread, as nobody answers an unattended reviewer. Questions are left. Never fails: a
+     * request it cannot read or decline is logged and skipped.
+     */
+    readonly declineReviewerApprovals: (threadId: ThreadId) => Effect.Effect<void>;
   }
 >()("t3/fd/factory/FactoryThreadEffects") {}
 
@@ -2164,6 +2170,43 @@ const make = Effect.gen(function* () {
       { discard: true },
     );
 
+  const logDeclineFailure = (threadId: ThreadId) => (cause: Cause.Cause<unknown>) =>
+    Cause.hasInterruptsOnly(cause)
+      ? Effect.interrupt
+      : Effect.logWarning("factory could not decline a reviewer's approval request", {
+          threadId,
+          cause,
+        });
+
+  const declineReviewerApprovals: FactoryThreadEffects["Service"]["declineReviewerApprovals"] = (
+    threadId,
+  ) =>
+    projections.getThreadRecords(threadId, ["runtimeRequests"]).pipe(
+      Effect.flatMap(({ runtimeRequests }) =>
+        Effect.forEach(
+          // The split the client's pending-approval pill makes.
+          runtimeRequests.filter(
+            (request) =>
+              request.status === "pending" &&
+              request.kind !== "user_input" &&
+              request.kind !== "auth_refresh",
+          ),
+          (request) =>
+            threads
+              .dispatch({
+                type: "runtime-request.respond",
+                commandId: CommandId.make(`factory-decline:${request.id}`),
+                threadId,
+                requestId: request.id,
+                decision: "decline",
+              })
+              .pipe(Effect.catchCause(logDeclineFailure(threadId))),
+          { discard: true },
+        ),
+      ),
+      Effect.catchCause(logDeclineFailure(threadId)),
+    );
+
   const liveRunsOn: FactoryThreadEffects["Service"]["liveRunsOn"] = (threadIds) =>
     Effect.forEach(threadIds, (threadId) =>
       projections
@@ -2983,6 +3026,7 @@ const make = Effect.gen(function* () {
     carriesFactoryTurn,
     liveRunsOn,
     settleFinished,
+    declineReviewerApprovals,
     launchedLiveRuns: projections
       .getRecoveryThreadIds("runtime")
       .pipe(

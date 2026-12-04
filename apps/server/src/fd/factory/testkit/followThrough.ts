@@ -5,6 +5,7 @@ import {
   MessageId,
   type PullRequestState,
   type RunId,
+  type RuntimeRequestId,
   type ThreadId,
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
@@ -596,3 +597,42 @@ export const editTaskFile = (world: World, ref: WorkItemRef, edit: (text: string
     }
     return assert.fail(`No task file holds item ${ref.itemId}.`);
   }).pipe(Effect.orDie);
+
+/**
+ * The provider asks for approval of a sandboxed network command in the run's turn, as a
+ * reviewer's checks do; returns the request once core stores it pending.
+ */
+export const approvalAsked = (world: World, runId: RunId) =>
+  Effect.gen(function* () {
+    const turn =
+      world.provider.started.find((candidate) => candidate.runId === runId) ??
+      assert.fail(`No provider turn started run ${runId}.`);
+    const requestId = yield* world.provider.askApproval(
+      turn,
+      "command",
+      'npx -c "vp run check:changed"',
+      "SandboxNetworkAccess: registry.npmjs.org",
+    );
+    const sink = yield* EventSink.EventSinkV2;
+    yield* sink.stream().pipe(
+      Stream.filter(
+        ({ event }) =>
+          event.type === "runtime-request.updated" &&
+          event.payload.id === requestId &&
+          event.payload.status === "pending",
+      ),
+      Stream.runHead,
+    );
+    yield* drainOrchestration;
+    return requestId;
+  }).pipe(Effect.orDie);
+
+/** The answers the provider was given to the request, by decision. */
+export const answersTo = (world: World, requestId: RuntimeRequestId) =>
+  world.provider.responded
+    .filter((response) => response.requestId === requestId)
+    .map(({ decision }) => decision);
+
+/** The id of the request the thread's shell shows pending; null when it shows none. */
+export const pendingRequestOn = (threadId: ThreadId) =>
+  Effect.map(threadShell(threadId), (shell) => shell.pendingRuntimeRequest?.id ?? null);

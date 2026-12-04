@@ -22,8 +22,15 @@ import {
   stateOf,
   verifyCommands,
   withProject,
+  type World,
 } from "./testkit/deliveryHarness.ts";
-import { reviewPasses } from "./testkit/followThrough.ts";
+import {
+  answersTo,
+  approvalAsked,
+  passingReview as reviewOfOne,
+  pendingRequestOn,
+  reviewPasses,
+} from "./testkit/followThrough.ts";
 import { appendingRemoteUrls } from "./testkit/gitProcesses.ts";
 
 /** What the reviewer first finds wrong with the author's commit. */
@@ -463,6 +470,98 @@ describe("Factory single-item delivery to its pull request", () => {
         assert.strictEqual(
           yield* git(worktreePath, ["ls-remote", "origin", `refs/heads/${open.branch}`]),
           `${approved}\trefs/heads/${open.branch}`,
+        );
+      }),
+    ),
+  );
+});
+
+/** Runs the author to its first review and returns the reviewer's started run. */
+const reviewing = (world: World) =>
+  Effect.gen(function* () {
+    const author = yield* world.start;
+    yield* authorCommits(author.worktreePath, "feat: add the export button");
+    yield* world.endRun(author.runId, "completed");
+    const reviewer = yield* awaitedRun(author.deliveryId);
+    yield* turnStarted(reviewer.runId);
+    return { author, reviewer };
+  });
+
+describe("Factory declines a reviewer's leftover approval requests", () => {
+  it.live("declines the reviewer's pending approval once its review is accepted", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { reviewer } = yield* reviewing(world);
+        const requestId = yield* approvalAsked(world, reviewer.runId);
+        assert.strictEqual(yield* pendingRequestOn(reviewer.threadId), requestId);
+
+        const accepted = yield* submitReview(reviewer.threadId, reviewOfOne());
+        assert.isFalse(accepted.review.summary.blocking);
+        yield* drainOrchestration;
+        assert.deepStrictEqual(answersTo(world, requestId), ["decline"]);
+        assert.isNull(yield* pendingRequestOn(reviewer.threadId));
+      }),
+    ),
+  );
+
+  it.live("leaves an approval pending on the author thread unanswered", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { author, reviewer } = yield* reviewing(world);
+        // The owner works on the author thread while the reviewer reviews.
+        const own = yield* world.ownerTurn(author.threadId, "Tidy the imports.");
+        const authorRequest = yield* approvalAsked(world, own);
+        const reviewerRequest = yield* approvalAsked(world, reviewer.runId);
+
+        yield* submitReview(reviewer.threadId, reviewOfOne());
+        yield* drainOrchestration;
+        assert.deepStrictEqual(answersTo(world, reviewerRequest), ["decline"]);
+        assert.deepStrictEqual(answersTo(world, authorRequest), []);
+        assert.strictEqual(yield* pendingRequestOn(author.threadId), authorRequest);
+      }),
+    ),
+  );
+
+  it.live("declines nothing for an invalid review", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { reviewer } = yield* reviewing(world);
+        const requestId = yield* approvalAsked(world, reviewer.runId);
+
+        const refused = yield* Effect.flatMap(Factory.FactoryService.FactoryService, (service) =>
+          service.submitReview({ threadId: reviewer.threadId, review: { verdict: "pass" } }),
+        ).pipe(Effect.flip);
+        assert.strictEqual(refused._tag, "FactoryReviewInvalidError");
+        yield* drainOrchestration;
+        assert.deepStrictEqual(answersTo(world, requestId), []);
+        assert.strictEqual(yield* pendingRequestOn(reviewer.threadId), requestId);
+      }),
+    ),
+  );
+
+  it.live("accepts the review even when core refuses the decline", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { author, reviewer } = yield* reviewing(world);
+        const requestId = yield* approvalAsked(world, reviewer.runId);
+        const declines: Array<string> = [];
+        world.factoryDispatch.beforeThreadDispatch = (command) =>
+          command.type === "runtime-request.respond"
+            ? Effect.sync(() => declines.push(command.requestId)).pipe(
+                Effect.andThen(Effect.die("core refused the response")),
+              )
+            : Effect.void;
+
+        const accepted = yield* submitReview(reviewer.threadId, reviewOfOne());
+        assert.isFalse(accepted.review.summary.blocking);
+        assert.deepStrictEqual(declines, [requestId]);
+        assert.deepStrictEqual(answersTo(world, requestId), []);
+        yield* world.endRun(reviewer.runId, "completed");
+        const reviewed = yield* stateOf(author.deliveryId);
+        assert.strictEqual(reviewed.status, "pr_open");
+        assert.deepStrictEqual(
+          reviewed.reviews.map(({ source }) => source),
+          ["mcp"],
         );
       }),
     ),

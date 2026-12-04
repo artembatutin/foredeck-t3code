@@ -1387,6 +1387,7 @@ const make = Effect.gen(function* () {
     const { judgment } = value;
     switch (judgment.type) {
       case "accepted":
+        yield* threads.declineReviewerApprovals(threadId);
         return { deliveryId, review: { ...judgment.review, round: value.round } };
       case "invalid":
         return yield* new FactoryReviewInvalidError({

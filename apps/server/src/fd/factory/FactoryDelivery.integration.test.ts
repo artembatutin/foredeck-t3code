@@ -25,6 +25,13 @@ import {
   verifyCommands,
   withProject,
 } from "./testkit/deliveryHarness.ts";
+import {
+  answersTo,
+  approvalAsked,
+  awaitedRun,
+  passingReview,
+  pendingRequestOn,
+} from "./testkit/followThrough.ts";
 
 /**
  * Waits until the provider's running turn on the thread (of `runId` when given) is stored, as core
@@ -204,6 +211,38 @@ describe("Factory single-item delivery", () => {
           "",
         );
         assert.strictEqual(world.provider.started.length, 2);
+      }),
+    ),
+  );
+
+  it.live("declines the reviewer's pending approval once its fallback review is accepted", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const author = yield* world.start;
+        yield* authorCommits(author.worktreePath, "feat: add the export button");
+        yield* world.endRun(author.runId, "completed");
+        const reviewer = yield* awaitedRun(author.deliveryId);
+        assert.strictEqual(yield* runReached(reviewer.runId, ["starting", ...ended]), "starting");
+        yield* drainOrchestration;
+        const requestId = yield* approvalAsked(world, reviewer.runId);
+        assert.strictEqual(yield* pendingRequestOn(reviewer.threadId), requestId);
+
+        const turn =
+          world.provider.started.find(({ runId }) => runId === reviewer.runId) ??
+          assert.fail("The reviewer's turn did not start.");
+        yield* world.provider.say(
+          turn,
+          `Reviewed.\n\n\`\`\`json\n${JSON.stringify(passingReview())}\n\`\`\``,
+        );
+        yield* world.endRun(reviewer.runId, "completed");
+        const reviewed = yield* stateOf(author.deliveryId);
+        assert.deepStrictEqual(
+          reviewed.reviews.map(({ source }) => source),
+          ["fallback"],
+        );
+        yield* drainOrchestration;
+        assert.deepStrictEqual(answersTo(world, requestId), ["decline"]);
+        assert.isNull(yield* pendingRequestOn(reviewer.threadId));
       }),
     ),
   );
