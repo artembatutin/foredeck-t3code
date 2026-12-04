@@ -274,11 +274,38 @@ describe("validateReview structural problems", () => {
     expect(result.status).toBe("passing");
   });
 
+  const namedProblem = {
+    rule: "requirement_names_ai_tool",
+    description:
+      "Criterion 2's requirement names an AI agent, model or provider, which Factory never publishes; restate it without that name, including in a file name, scope value or domain.",
+  };
+
+  it("reports a single-item requirement that names an AI tool as invalid, naming its criterion", () => {
+    const named = check(2, { requirement: "The claude scope stays enabled." });
+    const result = validateReview(review({ acceptance: [check(1), named] }), singleItem);
+    expect(result).toEqual({ status: "invalid", problems: [namedProblem] });
+  });
+
+  it("reports a planned requirement that names an AI tool as invalid, naming its criterion", () => {
+    const named = check(2, { requirement: "Requests reach openai.com through the proxy." });
+    const result = validateReview(review({ acceptance: [check(1), named] }), planned);
+    expect(result).toEqual({ status: "invalid", problems: [namedProblem] });
+  });
+
+  it("accepts a requirement that mentions an everyday cursor", () => {
+    const cursor = check(2, { requirement: "Store the pagination cursor in the page state." });
+    for (const context of [planned, singleItem]) {
+      expect(validateReview(review({ acceptance: [check(1), cursor] }), context).status).toBe(
+        "passing",
+      );
+    }
+  });
+
   it("reports every structural problem together", () => {
     const result = validateReview(
       review({
         findings: [finding({ id: "a" }), finding({ id: "a" })],
-        acceptance: [check(1), check(1), check(4)],
+        acceptance: [check(1), check(1), check(4, { requirement: "The gemini doc is linked." })],
       }),
       planned,
     );
@@ -286,6 +313,7 @@ describe("validateReview structural problems", () => {
       "duplicate_finding_id",
       "repeated_criterion",
       "criterion_out_of_range",
+      "requirement_names_ai_tool",
     ]);
   });
 });

@@ -4,6 +4,8 @@ import type {
   FactoryReviewSummary,
 } from "@t3tools/contracts/fd/factory";
 
+import { namesAiTool } from "../git/publishedText.ts";
+
 /** What a review is judged against. */
 export interface FactoryReviewContext {
   /** The task's planned acceptance criteria; null for a single item without a plan. */
@@ -17,6 +19,7 @@ export type FactoryReviewProblemRule =
   | "repeated_criterion"
   | "criterion_out_of_range"
   | "requirement_missing"
+  | "requirement_names_ai_tool"
   | "evidence_path_missing"
   | "evidence_path_outside_worktree"
   | "evidence_not_changed";
@@ -103,6 +106,15 @@ const structuralProblems = (
           description: `Criterion ${check.criterion} has no requirement; state the criterion it checks in one sentence.`,
         });
       }
+    }
+  }
+  // Both kinds of summary print a stated requirement in the pull request, whose gate refuses these.
+  for (const check of review.acceptance) {
+    if (check.requirement !== undefined && namesAiTool(check.requirement)) {
+      problems.push({
+        rule: "requirement_names_ai_tool",
+        description: `Criterion ${check.criterion}'s requirement names an AI agent, model or provider, which Factory never publishes; restate it without that name, including in a file name, scope value or domain.`,
+      });
     }
   }
   return problems;
