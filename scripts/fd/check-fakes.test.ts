@@ -3,12 +3,18 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { refFromArgs, selectFakeTests } from "./check-fakes.ts";
 
-const service = (name: string) =>
-  `export class ${name} extends Context.Service<${name}, { readonly run: () => void }>()("${name}") {}\n`;
+const service = (name: string, members: ReadonlyArray<string>) =>
+  `export class ${name} extends Context.Service<\n  ${name},\n  {\n` +
+  members.map((member) => `    readonly ${member}: () => Effect.Effect<void>;\n`).join("") +
+  `  }\n>()("${name}") {}\n`;
 
 const dir = "apps/server/src/fd/factory";
 const changed = `${dir}/FactoryThreadEffects.ts`;
-const sources = new Map([[changed, service("FactoryThreadEffects")]]);
+const sources = new Map([
+  [changed, service("FactoryThreadEffects", ["launchThread", "declineReviewerApprovals"])],
+]);
+const baseSources = new Map([[changed, service("FactoryThreadEffects", ["launchThread"])]]);
+const gained = { members: ["declineReviewerApprovals"] };
 const fake = (specifier: string) =>
   `import * as FactoryThreadEffects from "${specifier}";\n` +
   "const layer = Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({});\n";
@@ -19,6 +25,7 @@ describe("selectFakeTests", () => {
       selectFakeTests({
         changedFiles: [changed],
         sources,
+        baseSources,
         testFiles: new Map([
           [`${dir}/FactoryRecord.test.ts`, fake("./FactoryThreadEffects.ts")],
           [
@@ -37,16 +44,19 @@ describe("selectFakeTests", () => {
         test: `${dir}/FactoryRecord.test.ts`,
         service: "FactoryThreadEffects",
         changedFile: changed,
+        ...gained,
       },
       {
         test: "apps/server/src/fd/mcp/handlers.test.ts",
         service: "FactoryThreadEffects",
         changedFile: changed,
+        ...gained,
       },
       {
         test: "apps/server/src/fd/other/Barrel.test.ts",
         service: "FactoryThreadEffects",
         changedFile: changed,
+        ...gained,
       },
     ]);
   });
@@ -56,6 +66,7 @@ describe("selectFakeTests", () => {
       selectFakeTests({
         changedFiles: [changed],
         sources,
+        baseSources,
         testFiles: new Map([
           [
             `${dir}/FactoryUses.test.ts`,
@@ -73,6 +84,7 @@ describe("selectFakeTests", () => {
       selectFakeTests({
         changedFiles: [changed],
         sources,
+        baseSources,
         testFiles: new Map([
           [`${dir}/FactoryThreadEffects.test.ts`, fake("./FactoryThreadEffects.ts")],
           [`${dir}/FactoryThreadEffects.launch.test.ts`, fake("./FactoryThreadEffects.ts")],
@@ -87,6 +99,7 @@ describe("selectFakeTests", () => {
       selectFakeTests({
         changedFiles: [changed, test],
         sources,
+        baseSources,
         testFiles: new Map([[test, fake("./FactoryThreadEffects.ts")]]),
       }),
     ).toEqual([]);
@@ -97,10 +110,63 @@ describe("selectFakeTests", () => {
     expect(
       selectFakeTests({
         changedFiles: [helper],
-        sources: new Map([[helper, "export const FactoryThreadEffects = 1;\n"]]),
+        sources: new Map([
+          [helper, "export interface Shape {\n  readonly declineReviewerApprovals: number;\n}\n"],
+        ]),
+        baseSources: new Map([[helper, "export interface Shape {}\n"]]),
         testFiles: new Map([[`${dir}/FactoryRecord.test.ts`, fake("./FactoryThreadEffects.ts")]]),
       }),
     ).toEqual([]);
+  });
+
+  it("skips a fake that stubs every member the service gained", () => {
+    expect(
+      selectFakeTests({
+        changedFiles: [changed],
+        sources,
+        baseSources,
+        testFiles: new Map([
+          [
+            `${dir}/FactoryRecord.test.ts`,
+            fake("./FactoryThreadEffects.ts").replace(
+              "({})",
+              "({ declineReviewerApprovals: () => Effect.void })",
+            ),
+          ],
+        ]),
+      }),
+    ).toEqual([]);
+  });
+
+  it("selects nothing when the changed service gained no member", () => {
+    expect(
+      selectFakeTests({
+        changedFiles: [changed],
+        sources: new Map([
+          [changed, `${baseSources.get(changed)}export const layer = Layer.succeed();\n`],
+        ]),
+        baseSources,
+        testFiles: new Map([[`${dir}/FactoryRecord.test.ts`, fake("./FactoryThreadEffects.ts")]]),
+      }),
+    ).toEqual([]);
+  });
+
+  it("treats every member of a new service file as gained", () => {
+    expect(
+      selectFakeTests({
+        changedFiles: [changed],
+        sources: baseSources,
+        baseSources: new Map(),
+        testFiles: new Map([[`${dir}/FactoryRecord.test.ts`, fake("./FactoryThreadEffects.ts")]]),
+      }),
+    ).toEqual([
+      {
+        test: `${dir}/FactoryRecord.test.ts`,
+        service: "FactoryThreadEffects",
+        changedFile: changed,
+        members: ["launchThread"],
+      },
+    ]);
   });
 
   it("never selects a test because of a changed test file", () => {
@@ -108,9 +174,10 @@ describe("selectFakeTests", () => {
     expect(
       selectFakeTests({
         changedFiles: [changedTest],
-        sources: new Map([[changedTest, service("FactoryThreadEffects")]]),
+        sources: new Map([[changedTest, service("FactoryThreadEffects", ["run", "stop"])]]),
+        baseSources: new Map([[changedTest, service("FactoryThreadEffects", ["run"])]]),
         testFiles: new Map([
-          [changedTest, service("FactoryThreadEffects")],
+          [changedTest, service("FactoryThreadEffects", ["run", "stop"])],
           [`${dir}/FactoryRecord.test.ts`, fake("./FactoryThreadEffects.test.ts")],
         ]),
       }),

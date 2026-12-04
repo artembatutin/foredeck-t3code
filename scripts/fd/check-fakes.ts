@@ -1,8 +1,6 @@
-// Runs check:changed, then the server test files that fake a service a changed file defines.
-// `Layer.mock` typechecks with any subset of a service's methods and dies only when a test calls a
-// missing one, so a new service method can break fakes far from the files check:changed runs.
-//
-//   vp run fd:check [check:changed arguments]
+// `vp run fd:check [check:changed arguments]`: check:changed, then the server tests whose
+// `Layer.mock` fake of a changed service misses a member the service gained. Such a fake
+// typechecks and dies only when a test calls the missing member, far from check:changed's tests.
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
@@ -14,13 +12,15 @@ import * as Path from "effect/Path";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { vitePlusCommand } from "../check-changed-command.ts";
-import { comparisonBase, gitLines } from "../check-changed.ts";
+import { comparisonBase, git, gitLines } from "../check-changed.ts";
 
 const SERVER = "apps/server/";
 const SERVER_SRC = "apps/server/src/";
 const CODE = /\.(?:[cm]?[jt]sx?|astro)$/;
 const TEST = /\.test\.[cm]?[jt]sx?$/;
 const SERVICE = /\bclass\s+([A-Za-z_$][\w$]*)\s+extends\s+Context\.Service\b/g;
+// Service shapes declare their members `readonly name: ...`.
+const MEMBER = /^\s*readonly\s+([A-Za-z_$][\w$]*)\??\s*:/gm;
 const MOCK = /\bLayer\.mock\(\s*([A-Za-z_$][\w$]*)(?:\.([A-Za-z_$][\w$]*))?\s*[,)]/g;
 const NAMESPACE_IMPORT = /\bimport\s+\*\s+as\s+([A-Za-z_$][\w$]*)\s+from\s+["']([^"']+)["']/g;
 const NAMED_IMPORT =
@@ -30,6 +30,8 @@ export interface FakeSelection {
   readonly test: string;
   readonly service: string;
   readonly changedFile: string;
+  // Members the service gained that the test file never names, so its fake cannot stub them.
+  readonly members: ReadonlyArray<string>;
 }
 
 const dirname = (file: string) => file.slice(0, file.lastIndexOf("/"));
@@ -101,23 +103,30 @@ export const checkChangedTests = (
   return tests;
 };
 
-/**
- * Pure selection: `sources` holds the changed files that still exist, `testFiles` every server
- * test file, each by repository path. A fake counts when the test imports the changed module
- * itself, or the `index.ts` of the changed file's directory.
- */
+const members = (content: string) =>
+  new Set([...content.matchAll(MEMBER)].map(([, name]) => name!));
+
+// Pure over file contents (`baseSources` lacks new files). Selects a test that fakes a changed
+// service, imported from its module or its directory's index.ts, and never names a `readonly`
+// member the service gained.
 export const selectFakeTests = (input: {
   readonly changedFiles: ReadonlyArray<string>;
   readonly sources: ReadonlyMap<string, string>;
+  readonly baseSources: ReadonlyMap<string, string>;
   readonly testFiles: ReadonlyMap<string, string>;
 }): Array<FakeSelection> => {
-  const services = new Map<string, Set<string>>();
+  const services = new Map<
+    string,
+    { readonly names: ReadonlySet<string>; readonly gained: ReadonlyArray<string> }
+  >();
   for (const file of input.changedFiles) {
     if (!file.startsWith(SERVER_SRC) || !CODE.test(file) || TEST.test(file)) continue;
     const content = input.sources.get(file);
     if (content === undefined) continue;
     const names = new Set([...content.matchAll(SERVICE)].map(([, name]) => name!));
-    if (names.size > 0) services.set(file, names);
+    const before = members(input.baseSources.get(file) ?? "");
+    const gained = [...members(content)].filter((member) => !before.has(member));
+    if (names.size > 0 && gained.length > 0) services.set(file, { names, gained });
   }
   if (services.size === 0) return [];
   const alreadyRun = checkChangedTests(input.changedFiles, input.testFiles.keys());
@@ -126,14 +135,17 @@ export const selectFakeTests = (input: {
     if (!test.startsWith(SERVER_SRC) || alreadyRun.has(test)) continue;
     const reasons = new Map<string, FakeSelection>();
     for (const fake of fakedServices(test, content)) {
-      for (const [changedFile, names] of services) {
+      for (const [changedFile, { names, gained }] of services) {
         if (!names.has(fake.service)) continue;
         const barrel = `${dirname(changedFile)}/index.ts`;
-        if (fake.modules.some((module) => module === changedFile || module === barrel)) {
+        if (!fake.modules.some((module) => module === changedFile || module === barrel)) continue;
+        const unnamed = gained.filter((member) => !new RegExp(`\\b${member}\\b`).test(content));
+        if (unnamed.length > 0) {
           reasons.set(`${fake.service}\0${changedFile}`, {
             test,
             service: fake.service,
             changedFile,
+            members: unnamed,
           });
         }
       }
@@ -186,10 +198,13 @@ const select = Effect.fn("fdCheck.select")(function* (root: string, args: Readon
   const read = (file: string) =>
     fs.readFileString(path.join(root, file)).pipe(Effect.option, Effect.map(Option.getOrUndefined));
   const sources = new Map<string, string>();
+  const baseSources = new Map<string, string>();
   for (const file of changedFiles) {
     if (!file.startsWith(SERVER_SRC) || TEST.test(file)) continue;
     const content = yield* read(file);
     if (content !== undefined) sources.set(file, content);
+    const before = yield* git(root, ["show", `${base}:${file}`]).pipe(Effect.option);
+    if (Option.isSome(before)) baseSources.set(file, before.value.toString());
   }
   const testFiles = new Map<string, string>();
   for (const entry of yield* fs.readDirectory(path.join(root, SERVER_SRC), { recursive: true })) {
@@ -198,7 +213,11 @@ const select = Effect.fn("fdCheck.select")(function* (root: string, args: Readon
     const content = yield* read(file);
     if (content !== undefined) testFiles.set(file, content);
   }
-  return { ref, base, selection: selectFakeTests({ changedFiles, sources, testFiles }) };
+  return {
+    ref,
+    base,
+    selection: selectFakeTests({ changedFiles, sources, baseSources, testFiles }),
+  };
 });
 
 const fdCheck = Effect.fn("fdCheck")(function* (args: ReadonlyArray<string>) {
@@ -218,10 +237,12 @@ const fdCheck = Effect.fn("fdCheck")(function* (args: ReadonlyArray<string>) {
   const { ref, base, selection } = selected;
   const tests = [...new Set(selection.map(({ test }) => test))];
   yield* Console.log(
-    `\nfd:check: ${tests.length} test files fake a service changed since ${base.slice(0, 12)} (${ref})`,
+    `\nfd:check: ${tests.length} test files fake a service that gained members since ${base.slice(0, 12)} (${ref})`,
   );
-  for (const { test, service, changedFile } of selection) {
-    yield* Console.log(`  ${test}  fakes ${service} (${changedFile})`);
+  for (const { test, service, changedFile, members } of selection) {
+    yield* Console.log(
+      `  ${test}  fakes ${service} (${changedFile}) without ${members.join(", ")}`,
+    );
   }
   if (tests.length === 0) return checkChanged;
 
