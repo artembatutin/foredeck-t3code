@@ -479,7 +479,8 @@ until then each still blocks the next. Then Factory removes the delivery's workt
 unless it has uncommitted changes, a thread is still working in it, or a commit is missing from the
 branch on the remote. The branch always stays. The
 delivery then shows **Done**, and Factory settles the delivery's idle threads, except one you wrote
-in after Factory's last turn there; **Unsettle** reopens any of them. If an item that should be marked done cannot be, the delivery blocks; **Resume** tries again. A
+in after Factory's last turn there, one where you watch a pull request, and one waiting to resume
+after a usage limit; **Unsettle** reopens any of them. If an item that should be marked done cannot be, the delivery blocks; **Resume** tries again. A
 worktree that cannot be removed stays, and the delivery is done anyway.
 
 Factory never marks a [SonarQube backlog](./work.md#sonarqube) item done itself. After the merge

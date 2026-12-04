@@ -97,7 +97,10 @@ const layer = FactoryService.layer.pipe(
   Layer.provide(FactoryEvidence.layer),
   Layer.provide(
     Layer.mergeAll(
-      Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({ requireRoleModel }),
+      Layer.mock(FactoryThreadEffects.FactoryThreadEffects)({
+        requireRoleModel,
+        declineReviewerApprovals: () => Effect.void,
+      }),
       Layer.mock(FactoryVerifyRunner.FactoryVerifyRunner)({}),
       Layer.mock(FactoryRecord.FactoryRecord)({}),
       Layer.mock(FactoryPullRequest.FactoryPullRequest)({}),

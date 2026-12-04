@@ -102,6 +102,7 @@ const fakes = (world: World) =>
             : { threadId: reviewer, runId: reviewRun, worktreePath, baseline };
         }),
       runEnded: () => Effect.succeedNone,
+      declineReviewerApprovals: () => Effect.void,
     }),
     // Every review here arrives through the tool, never the fenced fallback.
     Layer.mock(ProjectionStore.ProjectionStoreV2)({}),

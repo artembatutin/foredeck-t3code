@@ -569,10 +569,9 @@ export class FactoryThreadEffects extends Context.Service<
       run: { readonly threadId: ThreadId; readonly runId?: RunId },
     ) => Effect.Effect<void, FactoryThreadEffectFailure>;
     /**
-     * Settles each thread the deliveries' launches made that is still open and idle, with the
-     * command the owner's Settle dispatches, so Unsettle undoes it. A thread someone wrote in
-     * after Factory's last message stays open. Never fails: a thread it cannot read or settle is
-     * logged, and the others are settled still.
+     * Settles each open, idle thread the deliveries' launches made, as the owner's Settle does.
+     * One someone wrote in after Factory's last message, or with a pull request watch or an armed
+     * limit resume a settle would end, stays open. Never fails: a failure is logged per thread.
      */
     readonly settleFinished: (
       deliveries: ReadonlyArray<StoredFactoryDelivery>,
@@ -2123,7 +2122,11 @@ const make = Effect.gen(function* () {
       shell.archivedAt !== null ||
       shell.settledAt !== null ||
       shell.settledOverride === "settled" ||
-      shell.activeRunId !== null
+      shell.activeRunId !== null ||
+      // Settling also ends every watch, the owner's too, and disarms a limit resume unseen: both
+      // are work still pending there, left for their own paths to end.
+      (shell.pullRequests ?? []).some((link) => link.watch !== undefined) ||
+      shell.limitRecovery?.autoResume === true
     ) {
       return;
     }

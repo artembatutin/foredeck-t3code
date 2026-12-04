@@ -12,6 +12,7 @@ import {
   fakePullRequest,
   runReached,
   stateOf,
+  threadProjection,
   verifyCommands,
   withProject,
   type World,
@@ -28,7 +29,9 @@ import {
   syncPullRequest,
   threadShell,
   unsettleThread,
+  watchPullRequest,
 } from "./testkit/followThrough.ts";
+import { usageLimitFailure, withLimitSweep } from "./testkit/handoff.ts";
 
 /**
  * A delivery's close-out settles the threads its launches made, as the owner's Settle does, on
@@ -131,6 +134,57 @@ describe("Factory's close-out settles its delivery's threads", () => {
         assert.isTrue(yield* isSettled(reviewer));
         assert.deepStrictEqual(settled, [reviewer]);
       }),
+    ),
+  );
+
+  it.live("leaves open a thread the owner's watch is on, and keeps that watch", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const settled = settlesOf(world);
+        const { deliveryId, threadId: author, reviewer } = yield* openSingle(world);
+        // The owner watches another pull request on the author thread; settling would end it.
+        const link = yield* linkOf(author, fakePullRequest.number);
+        const other = { ...link, number: 8, url: "https://github.com/acme/alpha/pull/8" };
+        yield* watchPullRequest(author, other);
+        const owners = (yield* linkOf(author, other.number, other.url)).watch;
+        assert.isDefined(owners);
+
+        yield* merge(author);
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+        assert.isUndefined((yield* linkOf(author, fakePullRequest.number)).watch);
+        assert.deepStrictEqual((yield* linkOf(author, other.number, other.url)).watch, owners);
+        assert.isFalse(yield* isSettled(author));
+        assert.isTrue(yield* isSettled(reviewer));
+        assert.deepStrictEqual(settled, [reviewer]);
+      }),
+    ),
+  );
+
+  it.live("leaves open a thread whose limit resume is armed, still armed", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        withLimitSweep((sweep) =>
+          Effect.gen(function* () {
+            const settled = settlesOf(world);
+            const { deliveryId, threadId: author, reviewer } = yield* openSingle(world);
+            const { runs } = yield* threadProjection(reviewer);
+            const run = runs.at(-1) ?? assert.fail("The reviewer ran nothing.");
+            yield* usageLimitFailure(reviewer, run.id);
+            yield* sweep;
+            const armed = (yield* threadShell(reviewer)).limitRecovery;
+            assert.strictEqual(armed?.autoResume, true);
+
+            yield* merge(author);
+            assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+            // Settling would disarm it unseen; it stays for the limit sweep to present.
+            assert.isFalse(yield* isSettled(reviewer));
+            assert.deepStrictEqual((yield* threadShell(reviewer)).limitRecovery, armed);
+            assert.isTrue(yield* isSettled(author));
+            assert.deepStrictEqual(settled, [author]);
+          }),
+        ),
+      { automaticTurnGate: true },
     ),
   );
 
