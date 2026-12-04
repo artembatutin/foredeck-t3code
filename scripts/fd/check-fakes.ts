@@ -5,6 +5,7 @@
 //   vp run fd:check [check:changed arguments]
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -229,11 +230,12 @@ const fdCheck = Effect.fn("fdCheck")(function* (args: ReadonlyArray<string>) {
     "run",
     ...tests.map((test) => test.slice(SERVER.length)),
   ]);
-  const started = Date.now();
+  const started = yield* Clock.currentTimeMillis;
   const fakes = yield* run(command, commandArgs, path.join(root, SERVER));
+  const seconds = ((yield* Clock.currentTimeMillis) - started) / 1000;
   yield* Console.log(
     `\nfd:check: check:changed ${checkChanged ? "pass" : "FAIL"}, ` +
-      `service fakes ${fakes ? "pass" : "FAIL"} (${tests.length} files, ${((Date.now() - started) / 1000).toFixed(1)}s)`,
+      `service fakes ${fakes ? "pass" : "FAIL"} (${tests.length} files, ${seconds.toFixed(1)}s)`,
   );
   return checkChanged && fakes;
 });
