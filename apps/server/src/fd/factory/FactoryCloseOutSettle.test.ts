@@ -5,18 +5,26 @@ import * as Effect from "effect/Effect";
 
 import * as Factory from "./index.ts";
 import {
+  authorCommits,
   drainFactory,
+  drainOrchestration,
+  ended,
   fakePullRequest,
+  runReached,
   stateOf,
   verifyCommands,
   withProject,
   type World,
 } from "./testkit/deliveryHarness.ts";
 import {
+  approvalAsked,
+  awaitedRun,
   itemStatus,
   linkOf,
   openParent,
   openSingle,
+  passingReview,
+  pendingRequestOn,
   syncPullRequest,
   threadShell,
   unsettleThread,
@@ -65,6 +73,30 @@ describe("Factory's close-out settles its delivery's threads", () => {
         yield* merge(author);
         assert.isFalse(yield* isSettled(author));
         assert.sameMembers(settled, [author, reviewer]);
+      }),
+    ),
+  );
+
+  it.live("settles a reviewer thread that asked for an approval before its review", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const author = yield* world.start;
+        yield* authorCommits(author.worktreePath, "feat: add the export button");
+        yield* world.endRun(author.runId, "completed");
+        const reviewer = yield* awaitedRun(author.deliveryId);
+        assert.strictEqual(yield* runReached(reviewer.runId, ["starting", ...ended]), "starting");
+        yield* drainOrchestration;
+        yield* approvalAsked(world, reviewer.runId);
+        yield* Effect.flatMap(Factory.FactoryService.FactoryService, (factory) =>
+          factory.submitReview({ threadId: reviewer.threadId, review: passingReview() }),
+        ).pipe(Effect.orDie);
+        yield* world.endRun(reviewer.runId, "completed");
+        assert.strictEqual((yield* stateOf(author.deliveryId)).status, "pr_open");
+
+        yield* merge(author.threadId);
+        assert.strictEqual((yield* stateOf(author.deliveryId)).status, "done");
+        assert.isTrue(yield* isSettled(reviewer.threadId));
+        assert.isNull(yield* pendingRequestOn(reviewer.threadId));
       }),
     ),
   );

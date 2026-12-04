@@ -648,6 +648,11 @@ const make = Effect.gen(function* () {
         );
       case "read_fallback_review":
         return reviews.judgeFallback(delivery, effect).pipe(
+          Effect.tap((judgment) =>
+            judgment.type === "accepted"
+              ? threads.declineReviewerApprovals(effect.threadId)
+              : Effect.void,
+          ),
           Effect.map((judgment): FactoryEvent => ({
             type: "review.read",
             effectId: effect.id,
