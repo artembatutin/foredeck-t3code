@@ -597,7 +597,7 @@ export type FactoryEvent =
   | { readonly type: "thread.deleted"; readonly threadId: ThreadId }
   /**
    * Core's restart continuation `runId` carries on the run `continues` on the same thread, which
-   * a shutdown cut: a running delivery awaiting `continues` awaits it instead.
+   * a shutdown cut: a delivery running its stages and awaiting `continues` awaits it instead.
    */
   | {
       readonly type: "run.continued";

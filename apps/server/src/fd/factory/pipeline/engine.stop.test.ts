@@ -292,6 +292,57 @@ describe("stop after the current step", () => {
   });
 });
 
+describe("a restart continuation while stopping", () => {
+  const continuedRun = RunId.make("run-continued");
+  const continued: FactoryEvent = {
+    type: "run.continued",
+    threadId: author,
+    runId: continuedRun,
+    continues: authorRun,
+  };
+
+  it("awaits the continuation, as a running delivery does", () => {
+    const stopped = stopping(authoring);
+    const step = advance(stopped, continued);
+    expect(step).toEqual({
+      delivery: { ...stopped, awaiting: { type: "run", threadId: author, runId: continuedRun } },
+      effects: [],
+    });
+    expect(advance({ ...stopped, status: "running" }, continued).delivery).toEqual({
+      ...step.delivery,
+      status: "running",
+    });
+  });
+
+  it("stops at verify once the completed continuation's branch settles", () => {
+    const checking = advance(
+      advance(stopping(authoring), continued).delivery,
+      finished(author, continuedRun),
+    );
+    expect(checking.effects).toEqual([
+      { id: 2, type: "check_settle", threadId: author, runId: continuedRun },
+    ]);
+    expect(checking.delivery.status).toBe("stopping");
+    expect(advance(checking.delivery, settled(2))).toEqual(stoppedAt(checking.delivery, "verify"));
+  });
+
+  it.each(["failed", "cancelled"] as const)(
+    "blocks with run_ended naming a %s continuation",
+    (status) => {
+      const awaiting = advance(stopping(authoring), continued).delivery;
+      expect(advance(awaiting, finished(author, continuedRun, status))).toEqual({
+        delivery: {
+          ...awaiting,
+          status: "blocked",
+          awaiting: null,
+          block: { reason: "run_ended", threadId: author, runId: continuedRun, runStatus: status },
+        },
+        effects: [],
+      });
+    },
+  );
+});
+
 describe("failures while stopping", () => {
   it("blocks a run that ended without completing, as a running delivery would", () => {
     const step = advance(stopping(authoring), finished(author, authorRun, "failed"));
