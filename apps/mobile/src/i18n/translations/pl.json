@@ -6161,6 +6161,14 @@
           ["count"],
           " automatyczne działanie następcze czeka na wolne miejsce asystenta projektu."
         ],
+        "few": [
+          ["count"],
+          " automatyczne działania następcze czekają na wolne miejsce asystenta projektu."
+        ],
+        "many": [
+          ["count"],
+          " automatycznych działań następczych czeka na wolne miejsce asystenta projektu."
+        ],
         "other": [
           ["count"],
           " automatyczne działania następcze czekają na wolne miejsce asystenta projektu."
@@ -6177,6 +6185,14 @@
           ["count"],
           " automatyczne działanie następcze jest zablokowane, dopóki to, co autoryzowano, nie zostanie przywrócone."
         ],
+        "few": [
+          ["count"],
+          " automatyczne działania następcze są zablokowane, dopóki to, co autoryzowano, nie zostanie przywrócone."
+        ],
+        "many": [
+          ["count"],
+          " automatycznych działań następczych jest zablokowanych, dopóki to, co autoryzowano, nie zostanie przywrócone."
+        ],
         "other": [
           ["count"],
           " automatyczne działania następcze są zablokowane, dopóki to, co autoryzowano, nie zostanie przywrócone."
@@ -6192,6 +6208,14 @@
         "one": [
           ["count"],
           " automatyczne działanie następcze nie zostało wykonane, bo dostarczenie się zakończyło lub serwer został zrestartowany."
+        ],
+        "few": [
+          ["count"],
+          " automatyczne działania następcze nie zostały wykonane, bo dostarczenie się zakończyło lub serwer został zrestartowany."
+        ],
+        "many": [
+          ["count"],
+          " automatycznych działań następczych nie zostało wykonanych, bo dostarczenie się zakończyło lub serwer został zrestartowany."
         ],
         "other": [
           ["count"],
@@ -8469,7 +8493,7 @@
   "91e82906d5d90f4b": ["Odrzucić plan: ", ["item"], "?"],
   "dccdabf9f000daf3": "Dostarczenie kończy się jako anulowane i nie powstają żadne elementy podrzędne. Gałąź, worktree i commity pozostają; ponowne dostarczenie elementu zaczyna się na nowej gałęzi.",
   "c2573f6fb7a89ae1": "Odrzuć plan",
-  "23b8e007bfbc9c79": "Planowanie",
+  "23b8e007bfbc9c79": "Plan",
   "6b7bb4a9cfce9ea4": [
     [
       "count",
@@ -8521,7 +8545,7 @@
   "0bf2e5c3d87fc4f3": "Usuń kryterium",
   "d176fcc63f190f39": ["Kryterium ", ["criterion"], " zadania ", ["number"]],
   "b80961f8247a3d23": "Dodaj kryterium",
-  "43610c6c45f4584b": "Testuj",
+  "43610c6c45f4584b": "Test",
   "a68dec61ec3cdaaf": ["Akcje testu kryterium ", ["criterion"]],
   "e9ab6f03ac29397d": "Dodaj ścieżkę dowodu",
   "9bf9a6385c6f60ba": "Usuń test",
@@ -8655,7 +8679,7 @@
   "66968192662190fa": [["command"], ": argument ", ["position"]],
   "59e4a9160264f7a8": ["Usuń argument ", ["position"]],
   "4209f0b66bb8820d": "Dodaj argument",
-  "6961eb2f5b2c4d11": "Polecenie sprawdzające",
+  "6961eb2f5b2c4d11": "Sprawdź polecenie",
   "54af5cb55bfb740f": "Pyta serwer, co by rozpoznał. Nic nie jest uruchamiane.",
   "bdcdd717b7d6bdb4": "Usuń polecenie",
   "476f2c64188894cf": "To są wartości domyślne dla przyszłych dostarczeń. Zrecenzowane przez Ciebie dostarczenie zachowuje to, co zrecenzowano. Każde inne dostarczenie odczytuje je ponownie w trakcie działania, z wyjątkiem limitów rund i potoku.",
