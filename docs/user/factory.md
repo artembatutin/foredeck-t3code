@@ -421,12 +421,12 @@ reported for that role's thread, or **Not reported** where it reported nothing, 
 about whether your request was honored.
 
 Factory's threads are linked to the item but do not offer **Mark done?** or **Back to todo?**
-while the delivery runs. The item's status changes on its own only twice: to in progress when the
-delivery starts, for a To do item of a Markdown source with **Mark as in progress on start** on, and
+while the delivery runs. The item's status changes on its own only three times: to in progress
+when the delivery starts, for a To do item of a Markdown source with **Mark as in progress on
+start** on; back to To do when that delivery is cancelled while the item is still in progress; and
 to done once its pull request merges, where the item's source is set to close on merge. Once a
 delivery ends, done or cancelled, the item itself says so and offers **Mark done?**, where its
-source takes it, and **Dismiss**; **Deliver again** stays in the Factory section. After a cancelled
-delivery, an item left in progress also offers **Back to todo?**, so Factory can pick it again.
+source takes it, and **Dismiss**; **Deliver again** stays in the Factory section.
 
 ## When the pull request gets feedback
 

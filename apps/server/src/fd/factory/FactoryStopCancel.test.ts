@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import { AuthWorkReadScope, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 import {
   FactoryDeliveryId,
   type FactoryDeliveryStatus,
@@ -32,7 +32,7 @@ import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
-import { WorkService } from "../work-management/index.ts";
+import { type WorkActor, WorkService } from "../work-management/index.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
 import * as FactoryPullRequest from "./FactoryPullRequest.ts";
@@ -772,6 +772,33 @@ const cancelledWithCommit = <E = never, R = never>(
   }).pipe(Effect.orDie);
 
 describe("stop and cancel on the server's real stack", () => {
+  it.live("cancels a delivery that started its item: the item goes back to todo", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const reader: WorkActor = {
+            id: "test:reader",
+            grants: [AuthWorkReadScope],
+            label: "reader",
+          };
+          const work = yield* WorkService.WorkService;
+          const factory = yield* Factory.FactoryService.FactoryService;
+          const status = work
+            .getItem(reader, { ref: world.itemRef })
+            .pipe(Effect.map((item) => item.status));
+          const author = yield* world.start;
+          assert.strictEqual(yield* status, "in_progress");
+
+          yield* factory.cancel(author.deliveryId);
+          yield* drainFactory;
+          assert.strictEqual(yield* status, "todo");
+          assert.strictEqual((yield* harnessStateOf(author.deliveryId)).status, "cancelled");
+        }),
+      { autoStart: true },
+    ).pipe(Effect.orDie),
+  );
+
   it.live("stops after the author's step: the branch settles and nothing is verified", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
