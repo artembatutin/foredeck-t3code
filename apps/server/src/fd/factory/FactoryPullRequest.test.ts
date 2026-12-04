@@ -213,6 +213,7 @@ const fakes = (world: World) =>
             : { threadId: reviewer, runId: reviewRun, worktreePath, baseline };
         }),
       runEnded: () => Effect.succeedNone,
+      declineReviewerApprovals: () => Effect.void,
       threadState: () => Effect.succeed("present"),
     }),
     Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
