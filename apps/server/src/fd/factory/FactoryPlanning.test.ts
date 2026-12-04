@@ -180,7 +180,9 @@ const fakes = (world: World) =>
     Layer.mock(WorkService.WorkService)({
       getItem: () => Effect.succeed({ ...item, links: [] } as unknown as WorkItemDetail),
       linkLaunch: (input, launch) =>
-        Effect.sync(() => world.links.push(input)).pipe(Effect.andThen(launch)),
+        Effect.sync(() =>
+          world.links.push({ ref: input.ref, threadId: input.threadId, origin: input.origin }),
+        ).pipe(Effect.andThen(launch)),
     }),
     // No provider advertises its runtime modes here, so a launch asks for its bound.
     Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
