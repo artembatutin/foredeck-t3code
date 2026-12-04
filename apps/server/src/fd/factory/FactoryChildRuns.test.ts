@@ -830,6 +830,11 @@ describe("an approved parent's children", () => {
             assert.strictEqual(world.provider.interrupted.length, turns.length);
             assert.deepStrictEqual(yield* deliveryRows, before);
 
+            // Its threads stopped and its branch on origin, the clean worktree went; the branch
+            // keeps the commit, locally and on origin.
+            assert.isFalse(yield* fileSystem.exists(parent.worktreePath));
+            assert.strictEqual(yield* remoteHead(world, parent.branch), committed);
+
             // The owner's own turn on that thread is theirs, and runs on.
             const own = yield* world.boot(
               Effect.gen(function* () {
@@ -860,7 +865,7 @@ describe("an approved parent's children", () => {
             assert.isTrue(world.provider.started.some(({ runId }) => runId === own));
             assert.strictEqual(world.provider.interrupted.length, turns.length);
 
-            // The worktree, its branch and the commit stay.
+            // Core recreated the worktree from its branch for that turn, at the commit.
             assert.isTrue(yield* fileSystem.exists(parent.worktreePath));
             assert.strictEqual(yield* head(parent.worktreePath), committed);
             assert.strictEqual(
