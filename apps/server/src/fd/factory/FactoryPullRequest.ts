@@ -46,6 +46,7 @@ import {
   watchStartedBy,
 } from "./followThrough.ts";
 import { readBranchApproval } from "./FactoryRecord.ts";
+import { launchThreadId } from "./FactoryThreadEffects.ts";
 import {
   FactoryBranchReadError,
   type FactoryWorktreeMissingError,
@@ -1657,9 +1658,14 @@ const make = Effect.gen(function* () {
           ),
         );
       // Only the status this delivery set: Work leaves an item someone moved or works on since.
+      // Every thread its launches made, one still launching included: the state names a thread
+      // only once its launch returns.
       const threadIds = [
         ...Object.values(delivery.state.threads),
         followedThread(delivery.state),
+        ...Array.from({ length: delivery.state.effectsIssued }, (_, index) =>
+          launchThreadId(delivery.deliveryId, index + 1),
+        ),
       ].filter((threadId) => threadId !== undefined);
       yield* work.undoAutoStart({ ref: delivery.itemRef, threadIds });
     },

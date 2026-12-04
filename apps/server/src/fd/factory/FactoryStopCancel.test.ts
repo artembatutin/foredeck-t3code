@@ -1,7 +1,13 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { AuthWorkReadScope, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthWorkReadScope,
+  AuthWorkWriteScope,
+  ProjectId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
 import {
   FactoryDeliveryId,
   type FactoryDeliveryStatus,
@@ -798,6 +804,106 @@ describe("stop and cancel on the server's real stack", () => {
       { autoStart: true },
     ).pipe(Effect.orDie),
   );
+
+  describe("cancelled while its first thread launches", () => {
+    const writer: WorkActor = {
+      id: "test:writer",
+      grants: [AuthWorkReadScope, AuthWorkWriteScope],
+      label: "writer",
+    };
+
+    /**
+     * Starts a delivery whose first launch waits on `go`, runs `during` there, then cancels. The
+     * launch waits inside its Work link by default, or before Factory writes the link.
+     */
+    const cancelledMidLaunch = (
+      during: (
+        work: WorkService.WorkService["Service"],
+        ref: WorkItemRef,
+      ) => Effect.Effect<unknown>,
+      held: "linked" | "before-link" = "linked",
+    ) => {
+      const hold = {
+        entered: Deferred.makeUnsafe<void>(),
+        go: Deferred.makeUnsafe<void>(),
+      };
+      return withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const work = yield* WorkService.WorkService;
+            const factory = yield* Factory.FactoryService.FactoryService;
+            const { deliveryId } = yield* factory.start({ itemRef: world.itemRef });
+            yield* Deferred.await(hold.entered);
+            yield* during(work, world.itemRef);
+
+            yield* factory.cancel(deliveryId);
+            yield* Deferred.succeed(hold.go, undefined);
+            yield* drainFactory;
+            yield* drainOrchestration;
+            yield* drainFactory;
+            const item = yield* work.getItem(writer, { ref: world.itemRef });
+            const { links } = yield* work.listLinks(writer, { ref: world.itemRef });
+            return {
+              status: item.status,
+              autoStarted: links.filter((link) => link.snapshot.autoStarted).length,
+              linked: links.length,
+              delivery: (yield* harnessStateOf(deliveryId)).status,
+            };
+          }),
+        {
+          autoStart: true,
+          work: (service) => ({
+            ...service,
+            linkLaunch: (input, launch) =>
+              held === "linked"
+                ? service.linkLaunch(
+                    input,
+                    Deferred.succeed(hold.entered, undefined).pipe(
+                      Effect.andThen(Deferred.await(hold.go)),
+                      Effect.andThen(launch),
+                    ),
+                  )
+                : Deferred.succeed(hold.entered, undefined).pipe(
+                    Effect.andThen(Deferred.await(hold.go)),
+                    Effect.andThen(service.linkLaunch(input, launch)),
+                  ),
+          }),
+        },
+      ).pipe(Effect.orDie);
+    };
+
+    it.live("leaves the item at todo once the launch finishes, with no auto-started link", () =>
+      Effect.gen(function* () {
+        const ended = yield* cancelledMidLaunch(() => Effect.void);
+        assert.strictEqual(ended.delivery, "cancelled");
+        assert.isAbove(ended.linked, 0);
+        assert.strictEqual(ended.status, "todo");
+        assert.strictEqual(ended.autoStarted, 0);
+      }),
+    );
+
+    it.live("leaves the item at todo when the cancel comes before the launch links it", () =>
+      Effect.gen(function* () {
+        const ended = yield* cancelledMidLaunch(() => Effect.void, "before-link");
+        assert.strictEqual(ended.delivery, "cancelled");
+        assert.isAbove(ended.linked, 0);
+        assert.strictEqual(ended.status, "todo");
+        assert.strictEqual(ended.autoStarted, 0);
+      }),
+    );
+
+    it.live("leaves an item someone moved during the launch where they put it", () =>
+      Effect.gen(function* () {
+        const ended = yield* cancelledMidLaunch((work, ref) =>
+          work.setStatus(writer, { ref, status: "in_progress" }).pipe(Effect.orDie),
+        );
+        assert.strictEqual(ended.delivery, "cancelled");
+        assert.strictEqual(ended.status, "in_progress");
+        assert.strictEqual(ended.autoStarted, 0);
+      }),
+    );
+  });
 
   it.live("stops after the author's step: the branch settles and nothing is verified", () =>
     withProject(verifyCommands.passes, (world) =>

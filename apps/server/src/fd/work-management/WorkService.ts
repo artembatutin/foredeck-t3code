@@ -427,7 +427,8 @@ export class WorkService extends Context.Service<
     /**
      * Moves a Markdown item back to `todo` when one of `threadIds` auto-started it, no thread
      * outside them linked it since, and the item read fresh is still exactly `in_progress`. The
-     * write is conditional on that read. Returns whether the item moved; never fails.
+     * write is conditional on that read. A first `linkLaunch` of one of `threadIds` still under
+     * way skips its start, or undoes it once written. Returns whether the item moved; never fails.
      */
     readonly undoAutoStart: (input: {
       readonly ref: WorkItemRef;
@@ -436,13 +437,15 @@ export class WorkService extends Context.Service<
     /**
      * Runs another module's thread launch for an item, writing the item's link (canonical ref,
      * that module's origin) first so the thread's runs always find it. A launch ending without a
-     * thread removes the link; relaunching keeps the one link.
+     * thread removes the link; relaunching keeps the one link. `cancelled`, read once the link
+     * is written, skips the item's start when the launch's work was cancelled before then.
      */
     readonly linkLaunch: <A, E>(
       input: {
         readonly ref: WorkItemRef;
         readonly threadId: ThreadId;
         readonly origin: WorkThreadLinkOrigin;
+        readonly cancelled?: Effect.Effect<boolean> | undefined;
       },
       launch: Effect.Effect<A, E>,
     ) => Effect.Effect<A, E | WorkDomainError>;
@@ -540,6 +543,11 @@ const make = Effect.gen(function* () {
   const health = new Map<WorkSourceId, WorkSourceHealth>();
   const replays = new Map<string, ReplayEntry>();
   const launching = new Map<ThreadId, number>();
+  /**
+   * A first launch's auto-start, from the link's insert until `linkLaunch` returns. An undo naming
+   * the thread meanwhile withdraws it: see `linkLaunch` for why that leaves no start behind.
+   */
+  const pendingStarts = new Map<ThreadId, { withdrawn: boolean }>();
 
   const reserveLaunch: WorkService["Service"]["reserveLaunch"] = (threadId) =>
     Effect.acquireRelease(
@@ -1858,6 +1866,11 @@ const make = Effect.gen(function* () {
     "WorkService.undoAutoStart",
   )(
     function* (input) {
+      // Before anything yields, so a start still in flight sees it (see `linkLaunch`).
+      for (const threadId of input.threadIds) {
+        const pending = pendingStarts.get(threadId);
+        if (pending !== undefined) pending.withdrawn = true;
+      }
       const ref = yield* canonicalRef(input.ref);
       const linked = yield* links
         .listByItem(ref.sourceId, ref.itemId)
@@ -1925,42 +1938,59 @@ const make = Effect.gen(function* () {
           },
         })
         .pipe(Effect.mapError(storeFailure));
+      // Only the launch that inserts the link starts the item, so one start per thread.
+      const pending = { withdrawn: false };
+      const forget = Effect.sync(() => {
+        if (pendingStarts.get(input.threadId) === pending) pendingStarts.delete(input.threadId);
+      });
       // Written before the launch: the launch prepares the thread in the background, and a run
       // that ended before a later link was written would never be recorded on it. Whatever ends
       // the launch without its thread (a failure, a defect, the caller going away) removes it.
       const { launched, inserted } = yield* Effect.uninterruptibleMask((restore) =>
         reserveLaunch(input.threadId).pipe(
           Effect.andThen(reserve),
-          Effect.flatMap(({ inserted }) =>
-            restore(launch).pipe(Effect.map((launched) => ({ launched, inserted }))),
-          ),
+          Effect.flatMap(({ inserted }) => {
+            if (inserted) pendingStarts.set(input.threadId, pending);
+            return restore(launch).pipe(Effect.map((launched) => ({ launched, inserted })));
+          }),
           Effect.onExit((exit) =>
             Exit.isSuccess(exit) ? Effect.void : releaseUnlaunched(ref, input.threadId),
           ),
           Effect.scoped,
         ),
-      );
+      ).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : forget)));
       if (inserted) {
-        // A first launch starts the item like a Work thread start; nothing here fails a launch
-        // whose thread already exists.
-        const moved = yield* resolveSource(ref.sourceId).pipe(
-          Effect.flatMap((source) =>
-            autoStartItem({
-              actor: AUTO_START_ACTOR,
-              source,
-              ref,
-              threadId: input.threadId,
-              item: detail,
-            }),
-          ),
-          Effect.catchCause((cause) =>
-            Effect.logWarning("work item auto-start status change skipped", cause).pipe(
-              Effect.as(false),
-            ),
-          ),
-        );
+        // Nothing here fails a launch whose thread exists. A cancel stored before `pending` was
+        // registered is read by `cancelled`. Any later one's undo marks `pending` before it yields:
+        // one before this check skips the start, one while the start is written finds no
+        // auto-started link so the start undoes itself, and one after undoes the link it finds.
+        const cancelled = input.cancelled === undefined ? false : yield* input.cancelled;
+        const moved =
+          cancelled || pending.withdrawn
+            ? false
+            : yield* resolveSource(ref.sourceId).pipe(
+                Effect.flatMap((source) =>
+                  autoStartItem({
+                    actor: AUTO_START_ACTOR,
+                    source,
+                    ref,
+                    threadId: input.threadId,
+                    item: detail,
+                  }),
+                ),
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("work item auto-start status change skipped", cause).pipe(
+                    Effect.as(false),
+                  ),
+                ),
+                Effect.ensuring(forget),
+              );
+        if (moved && pending.withdrawn) {
+          yield* undoAutoStart({ ref, threadIds: [input.threadId] });
+        }
         yield* moved ? sourceChanged(ref.sourceId) : notifyChanged;
       }
+      yield* forget;
       return launched;
     },
   );
