@@ -59,7 +59,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import type { ChildProcess } from "effect/process";
-import { explicitBare } from "./gitCommand.ts";
+import { git } from "./gitCommand.ts";
 
 import * as ServerSecretStore from "../../../auth/ServerSecretStore.ts";
 import * as CheckpointStore from "../../../checkpointing/CheckpointStore.ts";
@@ -1208,6 +1208,20 @@ const automaticTurnGate = (
     : inertGateInstaller;
 
 /**
+ * The driver with every new worktree's index refreshed before it is returned. A test commits as
+ * the author as soon as the launch returns, and core otherwise swaps a refreshed index in about a
+ * second later under index.lock, which fails a Git command that starts in that moment.
+ */
+const refreshingIndexBeforeReturning = Layer.effect(
+  GitVcsDriver.GitVcsDriver,
+  Effect.map(GitVcsDriver.GitVcsDriver, (driver) => ({
+    ...driver,
+    createWorktree: (worktree, options) =>
+      driver.createWorktree(worktree, { ...options, refreshIndexBeforeReturning: true }),
+  })),
+);
+
+/**
  * The server's orchestration stack around the fake provider, on the harness's database, with the
  * project root and T3 home in temp folders: everything Factory runs on. Turns run under the
  * server's runtime policy, which runs a mode the provider does not advertise as one it does.
@@ -1264,10 +1278,14 @@ const coreLayer = (input: ServerInput) => {
         CommandReceiptStore.layer,
         IdAllocator.layer,
         hookedProcessRunner(input.processes),
-        GitVcsDriver.layer.pipe(
+        refreshingIndexBeforeReturning.pipe(
           Layer.provide(
-            spawningThrough(
-              (command) => input.gitProcesses.before?.(command) ?? Effect.succeed(command),
+            GitVcsDriver.layer.pipe(
+              Layer.provide(
+                spawningThrough(
+                  (command) => input.gitProcesses.before?.(command) ?? Effect.succeed(command),
+                ),
+              ),
             ),
           ),
         ),
@@ -1485,12 +1503,7 @@ const makeServer = (input: ServerInput, parent: Scope.Scope) =>
     };
   });
 
-export const git = (cwd: string, args: ReadonlyArray<string>) =>
-  Effect.flatMap(GitVcsDriver.GitVcsDriver, (driver) =>
-    Effect.flatMap(explicitBare(cwd, args), (args) =>
-      driver.execute({ operation: "test.git", cwd, args, timeoutMs: 30_000 }),
-    ),
-  ).pipe(Effect.map((result) => result.stdout.trim()));
+export { git };
 
 const decodeSettings = Schema.decodeUnknownSync(FactoryProjectSettings);
 

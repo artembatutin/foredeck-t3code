@@ -1,9 +1,60 @@
 import { assert, it } from "@effect/vitest";
 import { ProviderSessionId, RunId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 
-import { makeFakeProvider, verifyCommands, withProject } from "./deliveryHarness.ts";
+import {
+  authorCommits,
+  git,
+  makeFakeProvider,
+  verifyCommands,
+  withProject,
+} from "./deliveryHarness.ts";
+
+const second = (stat: FileSystem.File.Info) =>
+  Math.floor(Option.getOrThrow(stat.mtime).getTime() / 1000);
+
+// Core refreshes a new worktree's index and, when that lands in the checkout's own second, swaps a
+// second refresh in later under index.lock. A test commits as the author right after the launch,
+// so a swap still to come could fail that commit (fd-jkf3vr).
+it.live("hands the author a worktree whose index core has finished refreshing", () =>
+  withProject(verifyCommands.passes, (world) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const indexFiles: Array<string> = [];
+      world.gitProcesses.before = (command) => {
+        const indexFile = command.options.env?.GIT_INDEX_FILE;
+        if (indexFile !== undefined) {
+          indexFiles.push(Redacted.isRedacted(indexFile) ? Redacted.value(indexFile) : indexFile);
+        }
+        return Effect.succeed(command);
+      };
+      const author = yield* world.start;
+
+      const index = path.resolve(
+        author.worktreePath,
+        yield* git(author.worktreePath, ["rev-parse", "--git-path", "index"]),
+      );
+      const indexSecond = second(yield* fileSystem.stat(index));
+      const tracked = (yield* git(author.worktreePath, ["ls-files"])).split("\n");
+      for (const file of tracked) {
+        const fileSecond = second(yield* fileSystem.stat(path.join(author.worktreePath, file)));
+        assert.isBelow(fileSecond, indexSecond, `${file} is racily clean in the index`);
+      }
+      yield* authorCommits(author.worktreePath, "feat: add the export button");
+      assert.deepStrictEqual(
+        indexFiles.filter((file) => file.endsWith(".t3-refresh")),
+        [],
+        "core refreshed a copy of the index to swap in later",
+      );
+    }),
+  ),
+);
 
 it.live("keeps each simulated session's turn events on its own stream", () =>
   withProject(verifyCommands.passes, (world) =>
