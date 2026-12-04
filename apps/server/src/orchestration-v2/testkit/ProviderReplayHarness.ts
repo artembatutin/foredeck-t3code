@@ -280,7 +280,7 @@ export function layerProviderReplay<Transcript extends ProviderReplayTranscript,
   return layerWithRegistry(scenario, layerRegistry, options);
 }
 
-export function layerWithRegistry<Error>(
+export function layerWithRegistry<Error, TurnStartWorkspaceR = never>(
   scenario: Pick<OrchestratorV2ProviderReplayScenario, "name" | "runtimePolicyOverride">,
   registryLayer: Layer.Layer<
     ProviderAdapterRegistry.ProviderAdapterRegistryV2,
@@ -289,6 +289,20 @@ export function layerWithRegistry<Error>(
   >,
   options: {
     readonly runtimePolicyLayer?: Layer.Layer<RuntimePolicy.RuntimePolicyV2>;
+    /**
+     * The managed worktrees folder of the server the test builds around this core, which shares
+     * one config in production, so turn start recreates that server's missing worktrees.
+     */
+    readonly worktreesDir?: string;
+    /**
+     * Turn start's project, Git workflow, task folder and setup script services, in place of the
+     * mocks that find no project, so it recreates a missing worktree as the server does.
+     */
+    readonly turnStartWorkspace?: Layer.Layer<
+      Layer.Success<typeof ProviderTurnStartServiceTestkit.layer>,
+      never,
+      TurnStartWorkspaceR
+    >;
     readonly databaseLayer?: Layer.Layer<
       SqlClient.SqlClient,
       MigrationError | PlatformError.PlatformError | SqlError
@@ -315,11 +329,24 @@ export function layerWithRegistry<Error>(
   | ProviderSessionManager.ProviderSessionManagerV2
   | CommandOutputRecorder.CommandOutputRecorder
   | ThreadCommandExecutor.ThreadCommandExecutor,
-  Error | MigrationError | PlatformError.PlatformError | SqlError
+  Error | MigrationError | PlatformError.PlatformError | SqlError,
+  Exclude<TurnStartWorkspaceR, EventSink.EventSinkV2>
 > {
+  const turnStartWorkspace: Layer.Layer<
+    Layer.Success<typeof ProviderTurnStartServiceTestkit.layer>,
+    never,
+    TurnStartWorkspaceR
+  > = options.turnStartWorkspace ?? ProviderTurnStartServiceTestkit.layer;
   const layerServerConfig = Layer.effect(
     ServerConfig.ServerConfig,
-    makeReplayServerConfig(scenario.name).pipe(Effect.orDie),
+    makeReplayServerConfig(scenario.name).pipe(
+      Effect.map((config) =>
+        options.worktreesDir === undefined
+          ? config
+          : { ...config, worktreesDir: options.worktreesDir },
+      ),
+      Effect.orDie,
+    ),
   ).pipe(Layer.provide(NodeServices.layer));
   // A thread without a worktree would otherwise fall back to process.cwd(), so checkpoints
   // would run git against the checkout running the tests and race its other users.
@@ -631,7 +658,8 @@ export function layerWithRegistry<Error>(
     layerCommandOutputHubProvided,
     ThreadCommandExecutor.layer,
   ).pipe(
-    Layer.provide(ProviderTurnStartServiceTestkit.layer),
+    // A project write records events through this core's own sink, as on the server.
+    Layer.provide(turnStartWorkspace.pipe(Layer.provide(layerEventSinkProvided))),
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
 

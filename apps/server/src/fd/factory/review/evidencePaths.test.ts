@@ -23,6 +23,7 @@ const reviewWith = (acceptance: ReadonlyArray<Partial<Check> & { paths: string[]
     findings: [],
     acceptance: acceptance.map((entry, index) => ({
       criterion: index + 1,
+      requirement: "The change does what the task asks.",
       status: "verified",
       evidence: "The focused test covers it.",
       ...entry,

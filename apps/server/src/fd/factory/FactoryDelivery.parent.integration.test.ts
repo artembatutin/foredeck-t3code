@@ -71,6 +71,7 @@ const passingReview = (criteria: number) => ({
   findings: [],
   acceptance: Array.from({ length: criteria }, (_, index) => ({
     criterion: index + 1,
+    requirement: `The change meets acceptance criterion ${index + 1}.`,
     status: "verified",
     evidence: "The export does what the criterion says.",
     paths: ["export.ts"],

@@ -778,6 +778,12 @@ const projectEnrichment = ProjectEnrichmentService.layer.pipe(
   ),
 );
 
+/** No project here tracks folders, so every worktree is a single checkout. */
+const noTaskFolders = Layer.mock(TaskFolders.TaskFolders)({
+  plan: () => Effect.succeed(null),
+  find: () => Effect.succeed(null),
+});
+
 /** A project has no setup script here, and no thread or branch name is generated. */
 const noSetupScript = Layer.succeed(ProjectSetupScriptRunner.ProjectSetupScriptRunner, {
   runForThread: () => Effect.succeed({ status: "no-script" as const }),
@@ -976,11 +982,7 @@ const threadLaunch = (setupScripts: World["setupScripts"]) =>
         Layer.mock(CheckpointStore.CheckpointStore)({
           isGitRepository: () => Effect.succeed(true),
         }),
-        // Nor does any track folders, so every worktree is a single checkout.
-        Layer.mock(TaskFolders.TaskFolders)({
-          plan: () => Effect.succeed(null),
-          find: () => Effect.succeed(null),
-        }),
+        noTaskFolders,
         gitWorkflow,
         hookedSetupScripts(setupScripts),
         noTextGeneration,
@@ -1149,6 +1151,8 @@ interface ServerInput {
   readonly hostEnvironment: World["hostEnvironment"];
   readonly root: string;
   readonly t3Home: string;
+  /** The T3 home's managed worktrees folder, where Factory's worktrees live. */
+  readonly worktreesDir: string;
   /** The harness's one database, already built: every build of the server shares it. */
   readonly database: Layer.Layer<Layer.Success<typeof SqlitePersistence.layerMemory>>;
 }
@@ -1234,6 +1238,15 @@ const coreLayer = (input: ServerInput) => {
       databaseLayer: database,
       runEffectWorker: false,
       runtimePolicyLayer: runtimePolicy,
+      // Factory's worktrees and the services core restores one with, as the server does, so a turn
+      // sent on a delivery's thread after Factory removed its worktree finds it recreated.
+      worktreesDir: input.worktreesDir,
+      turnStartWorkspace: Layer.mergeAll(
+        projectService,
+        gitWorkflow,
+        noTaskFolders,
+        hookedSetupScripts(input.setupScripts),
+      ).pipe(Layer.orDie),
       runContinuationWorker: input.automaticTurnGate,
     },
   );
@@ -1804,6 +1817,7 @@ export const withProject = <A, E>(
         hostEnvironment,
         root,
         t3Home,
+        worktreesDir: path.join(t3Home, "worktrees"),
         // One database for every build of the server, as a T3 home keeps across restarts.
         database: Layer.succeedContext(yield* Layer.build(SqlitePersistence.layerMemory)),
       },
