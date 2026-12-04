@@ -7,6 +7,7 @@ import type { FactoryReviewBlockingRule } from "../review/validate.ts";
 import {
   CHECKS_IN_FOREGROUND,
   COMMIT_BEFORE_ENDING,
+  DEPENDENT_TESTS,
   renderAuthorPrompt,
   TEST_FAILS_WITHOUT_CHANGE,
 } from "./author.ts";
@@ -128,7 +129,12 @@ const authorPrompt = renderAuthorPrompt({
 
 /** Each rule a repair turn shares with the first author prompt, rendered as the same rule line. */
 const expectAuthorTurnRules = (prompt: string) => {
-  for (const rule of [CHECKS_IN_FOREGROUND, COMMIT_BEFORE_ENDING, TEST_FAILS_WITHOUT_CHANGE]) {
+  for (const rule of [
+    CHECKS_IN_FOREGROUND,
+    COMMIT_BEFORE_ENDING,
+    DEPENDENT_TESTS,
+    TEST_FAILS_WITHOUT_CHANGE,
+  ]) {
     expect(authorPrompt).toContain(`\n- ${rule}\n`);
     expect(prompt).toContain(`\n- ${rule}`);
   }

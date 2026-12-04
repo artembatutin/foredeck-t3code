@@ -1,6 +1,11 @@
 import type { FactoryReview } from "@t3tools/contracts/fd/factory";
 
-import { CHECKS_IN_FOREGROUND, COMMIT_BEFORE_ENDING, TEST_FAILS_WITHOUT_CHANGE } from "./author.ts";
+import {
+  CHECKS_IN_FOREGROUND,
+  COMMIT_BEFORE_ENDING,
+  DEPENDENT_TESTS,
+  TEST_FAILS_WITHOUT_CHANGE,
+} from "./author.ts";
 
 /** What the repair and later review prompts share. Pure, like every prompt. */
 
@@ -32,6 +37,7 @@ export const repairRules = (input: { readonly branch: string; readonly round: nu
     "Add or update durable regression tests for what you fix.",
     TEST_FAILS_WITHOUT_CHANGE,
     "Run focused checks while you work. The server verifies the commit again after your turn.",
+    DEPENDENT_TESTS,
     CHECKS_IN_FOREGROUND,
     COMMIT_BEFORE_ENDING,
     `Work on \`${input.branch}\`: never push, merge, switch branches, edit outside this worktree or rewrite existing commits.`,
