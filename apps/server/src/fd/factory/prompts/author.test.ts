@@ -1,7 +1,7 @@
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
-import { renderAuthorPrompt } from "./author.ts";
+import { DEPENDENT_TESTS, renderAuthorPrompt } from "./author.ts";
 
 const item = {
   ref: {
@@ -59,5 +59,28 @@ describe("renderAuthorPrompt", () => {
       "Make sure each new test fails without its change: run it against the code before your change and watch it fail for the reason it checks. Rework a test that passes there; it proves nothing.",
     );
     expect(prompt).toContain("says which tests you saw fail without their change");
+  });
+
+  it("has the author run the tests that import or mock what it changed, with or without a verify command", () => {
+    for (const verifyCommand of [null, "vp run fd:check"]) {
+      const prompt = renderAuthorPrompt({ item, branch: "feature/export", verifyCommand });
+
+      expect(prompt).toContain(`\n- ${DEPENDENT_TESTS}\n`);
+    }
+    expect(DEPENDENT_TESTS).toBe(
+      "Before you commit, find the test files that import or mock what you changed (search for the changed module, service or method name) and run them in the foreground too; the project's verification runs only the tests beside the files you changed. When you add a method to a service, update every test mock of that service that reaches it. Fix a test your change broke: change the test only where this task asks for the new behavior, otherwise fix the code.",
+    );
+  });
+
+  it("drops the dependent-tests rule with the rest when a project overrides the rules", () => {
+    const prompt = renderAuthorPrompt({
+      item,
+      branch: "feature/export",
+      verifyCommand: "vp run fd:check",
+      rulesOverride: "Project rules",
+    });
+
+    expect(prompt).toContain("Project rules");
+    expect(prompt).not.toContain(DEPENDENT_TESTS);
   });
 });
