@@ -420,6 +420,7 @@ adds migrations. Add focused behavior tests, including the ordinary unconfigured
 permissions, and reconnect/replay when affected. Drain asynchronous workers in tests.
 UI automation and repository-wide checks require explicit authorization. Focused
 local verification is the default for this fork.
+Fork deliveries verify with `vp run fd:check`: it runs `check:changed`, then every server test that fakes a changed service with `Layer.mock`, since such a fake breaks only at run time when the service gains a method and no CI runs the full suite.
 After translating Foredeck strings, run `vp run i18n:fork`; it lists fork-only keys still holding their English seed.
 
 ## Dependencies beyond package installation
