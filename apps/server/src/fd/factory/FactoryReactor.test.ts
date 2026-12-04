@@ -27,6 +27,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
+import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
@@ -58,7 +59,11 @@ import { requireRoleModel } from "./testkit/roleModel.ts";
 /** A thread as the projection fake holds it; a thread missing from the map does not exist. */
 interface ProjectedThread {
   readonly deleted: boolean;
-  readonly runs: ReadonlyArray<{ readonly id: RunId; readonly status: OrchestrationV2RunStatus }>;
+  readonly runs: ReadonlyArray<{
+    readonly id: RunId;
+    readonly status: OrchestrationV2RunStatus;
+    readonly restartContinuationOfRunId?: RunId;
+  }>;
 }
 
 /** What the fakes report, and what they saw. */
@@ -85,6 +90,10 @@ interface World {
   onRunRead: ((threadId: ThreadId, runId: RunId) => Effect.Effect<void>) | null;
   /** Warnings logged, by message. */
   readonly warnings: Array<string>;
+  /** Runs whose restart continuation core's outbox holds pending. */
+  readonly pendingContinuations: Set<RunId>;
+  /** Resolves a run's continuation wait once it settles; see `settleContinuation`. */
+  readonly continuationSettled: Map<RunId, Deferred.Deferred<void>>;
 }
 
 const at = "2026-10-24T08:00:00.000Z";
@@ -314,6 +323,8 @@ const setup = Effect.gen(function* () {
     unreadable: new Set(),
     onRunRead: null,
     warnings: [],
+    pendingContinuations: new Set(),
+    continuationSettled: new Map(),
   };
   const logger = Logger.make(({ logLevel, message }) => {
     const [first] = Array.isArray(message) ? message : [message];
@@ -338,6 +349,21 @@ const setup = Effect.gen(function* () {
     Layer.provideMerge(worker),
     Layer.provide(fakeEventSink(world, live, tailSubscribed)),
     Layer.provide(fakeProjections(world)),
+    Layer.provide(
+      Layer.mock(Orchestrator.OrchestratorV2)({
+        restartContinuationPending: (run) =>
+          Effect.sync(() => world.pendingContinuations.has(run.id)),
+        awaitRestartContinuation: (run) =>
+          Effect.suspend(() =>
+            world.pendingContinuations.has(run.id)
+              ? // Core's settle wakes the waiter from another fiber, some turns later.
+                Deferred.await(continuationSettled(world, run.id)).pipe(
+                  Effect.andThen(Effect.repeat(Effect.yieldNow, { times: 50 })),
+                )
+              : Effect.void,
+          ),
+      }),
+    ),
     Layer.provideMerge(FactorySettings.layer),
     Layer.provideMerge(Factory.layerPersistence),
     Layer.provideMerge(SqlitePersistence.layerMemory),
@@ -355,6 +381,21 @@ const setup = Effect.gen(function* () {
 });
 
 type Harness = Effect.Success<typeof setup>;
+
+const continuationSettled = (world: World, runId: RunId) => {
+  const known = world.continuationSettled.get(runId);
+  if (known !== undefined) return known;
+  const created = Deferred.makeUnsafe<void>();
+  world.continuationSettled.set(runId, created);
+  return created;
+};
+
+/** Core's outbox settles the run's restart continuation, as a decline or a start does. */
+const settleContinuation = (world: World, runId: RunId) =>
+  Effect.suspend(() => {
+    world.pendingContinuations.delete(runId);
+    return Deferred.succeed(continuationSettled(world, runId), undefined);
+  });
 
 /** Runs `body` against a fresh database, worker and reactor. */
 const withReactor = <A, E, R>(body: (harness: Harness) => Effect.Effect<A, E, R>) =>
@@ -521,6 +562,111 @@ describe("FactoryReactor run ends", () => {
           threadId: f.thread,
           runId: f.run,
           runStatus: "failed",
+        });
+      }),
+    ),
+  );
+});
+
+describe("FactoryReactor restart continuations", () => {
+  /** A delivery whose author thread its launch made, so its runs' continuations are followed. */
+  const launchFixture = (name: string): Fixture => {
+    const f = fixture(name);
+    return { ...f, thread: FactoryThreadEffects.launchThreadId(f.id, 1) };
+  };
+  const runCreated = (
+    threadId: ThreadId,
+    runId: RunId,
+    restartContinuationOfRunId: RunId,
+  ): OrchestrationV2DomainEvent =>
+    ({
+      type: "run.created",
+      threadId,
+      runId,
+      occurredAt: DateTime.makeUnsafe(at),
+      payload: { id: runId, threadId, status: "running", restartContinuationOfRunId },
+    }) as unknown as OrchestrationV2DomainEvent;
+
+  it.effect("awaits the continuation of an author run cut while it is pending, and goes on", () =>
+    withReactor((harness) =>
+      Effect.gen(function* () {
+        const { world } = harness;
+        const f = launchFixture("cut");
+        const continued = RunId.make("run-cut-continued");
+        yield* launch(world, f);
+        yield* listen(harness);
+
+        // A shutdown cuts the run after core recorded its restart intent.
+        world.pendingContinuations.add(f.run);
+        world.projections.set(f.thread, {
+          deleted: false,
+          runs: [{ id: f.run, status: "cancelled" }],
+        });
+        yield* harness.commit(runUpdated(f.thread, f.run, "cancelled"));
+        yield* drain;
+        const held = yield* stateOf(f);
+        assert.strictEqual(held.status, "running");
+        assert.isNull(held.block);
+        assert.deepStrictEqual(held.awaiting, { type: "run", threadId: f.thread, runId: f.run });
+
+        // Core starts the continuation; its entry has not settled yet.
+        world.projections.set(f.thread, {
+          deleted: false,
+          runs: [
+            { id: f.run, status: "cancelled" },
+            { id: continued, status: "running", restartContinuationOfRunId: f.run },
+          ],
+        });
+        yield* harness.commit(runCreated(f.thread, continued, f.run));
+        yield* drain;
+        const awaiting = yield* stateOf(f);
+        assert.strictEqual(awaiting.status, "running");
+        assert.deepStrictEqual(awaiting.awaiting, {
+          type: "run",
+          threadId: f.thread,
+          runId: continued,
+        });
+        const [attempt] = yield* attemptsOf(f);
+        assert.strictEqual(attempt?.runId, continued);
+        assert.isNull(attempt?.outcome);
+
+        yield* harness.commit(runUpdated(f.thread, continued, "completed"));
+        yield* drain;
+        assert.deepStrictEqual((yield* stateOf(f)).awaiting, {
+          type: "effect",
+          effect: { id: 2, type: "check_settle", threadId: f.thread, runId: continued },
+        });
+      }),
+    ),
+  );
+
+  it.effect("blocks on a cut author run's end once its continuation is declined", () =>
+    withReactor((harness) =>
+      Effect.gen(function* () {
+        const { world } = harness;
+        const f = launchFixture("declined");
+        yield* launch(world, f);
+        yield* listen(harness);
+
+        world.pendingContinuations.add(f.run);
+        world.projections.set(f.thread, {
+          deleted: false,
+          runs: [{ id: f.run, status: "cancelled" }],
+        });
+        yield* harness.commit(runUpdated(f.thread, f.run, "cancelled"));
+        yield* drain;
+        assert.strictEqual((yield* stateOf(f)).status, "running");
+
+        // A decline settles the entry and emits no thread event.
+        yield* settleContinuation(world, f.run);
+        yield* drain;
+        const state = yield* stateOf(f);
+        assert.strictEqual(state.status, "blocked");
+        assert.deepStrictEqual(state.block, {
+          reason: "run_ended",
+          threadId: f.thread,
+          runId: f.run,
+          runStatus: "cancelled",
         });
       }),
     ),

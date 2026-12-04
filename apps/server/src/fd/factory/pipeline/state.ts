@@ -596,6 +596,16 @@ export type FactoryEvent =
     }
   | { readonly type: "thread.deleted"; readonly threadId: ThreadId }
   /**
+   * Core's restart continuation `runId` carries on the run `continues` on the same thread, which
+   * a shutdown cut: a running delivery awaiting `continues` awaits it instead.
+   */
+  | {
+      readonly type: "run.continued";
+      readonly threadId: ThreadId;
+      readonly runId: RunId;
+      readonly continues: RunId;
+    }
+  /**
    * A later run on the author thread of a delivery blocked `unsettled` completed, and the worker
    * read the branch settled: the delivery goes on to verify.
    */
@@ -806,7 +816,7 @@ export interface FactoryHostRefusal {
 /** The events the reactor observes on a thread; they name the thread, not the delivery. */
 export type FactoryThreadEvent = Extract<
   FactoryEvent,
-  { readonly type: "run.finished" | "thread.deleted" }
+  { readonly type: "run.finished" | "run.continued" | "thread.deleted" }
 >;
 
 export type FactoryBlock =

@@ -153,9 +153,10 @@ export class FactoryWorker extends Context.Service<
       E | FactoryStoreError
     >;
     /**
-     * Steps the deliveries the event's thread belongs to. A run's end goes to the delivery whose
-     * active attempt names the thread; a deletion to every active delivery that records or follows
-     * it. A delivery storing a launch or turn result naming the thread gets either.
+     * Steps the deliveries the event's thread belongs to. A run's end or continuation goes to the
+     * delivery whose active attempt names the thread; a deletion to every active delivery that
+     * records or follows it. A delivery storing a launch or turn result naming the thread gets
+     * either.
      */
     readonly stepThread: (event: FactoryThreadEvent) => Effect.Effect<void, FactoryStoreError>;
     /**
@@ -1412,7 +1413,7 @@ const make = Effect.gen(function* () {
     // The entry first: once it is gone, the store that held it has recorded the thread.
     const storingFor = storing.get(event.threadId);
     if (storingFor !== undefined) return [storingFor];
-    if (event.type === "run.finished") {
+    if (event.type === "run.finished" || event.type === "run.continued") {
       const attempt = yield* stageRuns.findActiveByThread(event.threadId);
       return Option.toArray(Option.map(attempt, (run) => run.deliveryId));
     }

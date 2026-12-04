@@ -1017,9 +1017,18 @@ describe("FactoryService.activity on the server's real stack", () => {
             yield* recovery.reconcile("shutdown");
             yield* world.rebuild(
               Effect.gen(function* () {
-                // Core's recovery cut the author's run; Factory blocked on it.
+                // Core's recovery cut the author's run; Factory awaits its continuation.
                 yield* drainFactory;
                 assert.strictEqual(yield* continuationOf(author.runId), "pending");
+                const awaitingCut = {
+                  type: "run",
+                  threadId: author.threadId,
+                  runId: author.runId,
+                } as const;
+                const pending = yield* stateOf(author.deliveryId);
+                assert.strictEqual(pending.status, "running");
+                assert.isNull(pending.block);
+                assert.deepStrictEqual(pending.awaiting, awaitingCut);
                 if (owners !== undefined) {
                   const held = (yield* threadProjection(author.threadId).pipe(
                     Effect.orDie,
@@ -1027,20 +1036,28 @@ describe("FactoryService.activity on the server's real stack", () => {
                   assert.strictEqual(held?.status, "queued");
                   assert.isTrue(held?.queueHeld === true);
                 }
-                assert.deepStrictEqual(
-                  yield* reportOf(author.deliveryId),
-                  report("parked", { busy: true }),
-                );
+                assert.deepStrictEqual(yield* reportOf(author.deliveryId), report("proceeding"));
                 const draining = yield* Effect.forkChild(drainOrchestration);
                 yield* Deferred.await(reachedContinuation);
                 assert.strictEqual(yield* continuationOf(author.runId), "running");
-                assert.deepStrictEqual(
-                  yield* reportOf(author.deliveryId),
-                  report("parked", { busy: true }),
-                );
+                const consulting = yield* stateOf(author.deliveryId);
+                assert.strictEqual(consulting.status, "running");
+                assert.deepStrictEqual(consulting.awaiting, awaitingCut);
+                assert.deepStrictEqual(yield* reportOf(author.deliveryId), report("proceeding"));
                 yield* Deferred.succeed(release, undefined);
                 yield* Fiber.join(draining);
                 assert.notInclude(["pending", "running"], yield* continuationOf(author.runId));
+                // Declined, no run carries it on: Factory takes the cut run's end once it checks
+                // it again.
+                yield* drainFactory;
+                const declined = yield* stateOf(author.deliveryId);
+                assert.strictEqual(declined.status, "blocked");
+                assert.deepStrictEqual(declined.block, {
+                  reason: "run_ended",
+                  threadId: author.threadId,
+                  runId: author.runId,
+                  runStatus: "cancelled",
+                });
                 assert.deepStrictEqual(yield* reportOf(author.deliveryId), report("parked"));
               }),
               { orchestration: true },

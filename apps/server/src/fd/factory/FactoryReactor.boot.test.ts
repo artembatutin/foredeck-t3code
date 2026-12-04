@@ -25,6 +25,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../../config.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
+import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
@@ -285,6 +286,13 @@ const setup = Effect.gen(function* () {
     Layer.provideMerge(worker),
     Layer.provide(fakeEventSink(world, live, tailSubscribed)),
     Layer.provide(fakeProjections(world)),
+    // No run here is cut by a restart.
+    Layer.provide(
+      Layer.mock(Orchestrator.OrchestratorV2)({
+        restartContinuationPending: () => Effect.succeed(false),
+        awaitRestartContinuation: () => Effect.void,
+      }),
+    ),
     Layer.provideMerge(FactorySettings.layer),
     Layer.provideMerge(Factory.layerPersistence),
     Layer.provideMerge(SqlitePersistence.layerMemory),

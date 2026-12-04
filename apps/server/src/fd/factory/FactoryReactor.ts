@@ -6,7 +6,7 @@ import type {
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
-import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
+import { type DrainableWorker, makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -20,7 +20,9 @@ import * as TxRef from "effect/TxRef";
 import * as CommandReceiptStore from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as EffectOutbox from "../../orchestration-v2/EffectOutbox.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
+import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import { latestRestartContinuation } from "../../orchestration-v2/RestartBackgroundNote.ts";
 import { forkParked } from "../../serverActivation.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactoryOwnership from "./FactoryOwnership.ts";
@@ -64,6 +66,16 @@ interface LiveRun {
   readonly runId: RunId;
 }
 
+/**
+ * A run on a thread a Factory launch made ended without completing; see `takeRunEnd`. Also the
+ * check of such an end again once its held restart continuation settled.
+ */
+interface RunEnded {
+  readonly type: "run.ended";
+  readonly threadId: ThreadId;
+  readonly runId: RunId;
+}
+
 /** A pull request event for the deliveries whose pull request is linked to the thread. */
 interface PullRequestEnded {
   readonly type: "pr.ended";
@@ -77,6 +89,7 @@ type Job =
   | "settled-pull-requests"
   | FactoryThreadEvent
   | LiveRun
+  | RunEnded
   | PullRequestEnded
   | RunCreated
   | RequestChanged;
@@ -119,9 +132,13 @@ const make = Effect.gen(function* () {
   const worker = yield* FactoryWorker.FactoryWorker;
   const changes = yield* FactoryChanges.FactoryChanges;
   const outbox = yield* EffectOutbox.EffectOutboxV2;
+  const engine = yield* Orchestrator.OrchestratorV2;
+  const scope = yield* Effect.scope;
   const ready = yield* Deferred.make<void>();
   // The sequence of the last event the tail has read; jobs for events up to it are queued.
   const handled = yield* TxRef.make(0);
+  // Ends held while their run's restart continuation is pending, until checked again.
+  const held = yield* TxRef.make<ReadonlyMap<RunId, OrchestrationV2Run>>(new Map());
 
   const logSkipped = (message: string) => (cause: unknown) =>
     Effect.logWarning(message, cause).pipe(Effect.asVoid);
@@ -140,28 +157,6 @@ const make = Effect.gen(function* () {
           ),
           Effect.orElseSucceed(() => false),
         );
-
-  /** How the awaited run or its thread ended, as the projection has it; null while it runs. */
-  const projectedEnd = (threadId: ThreadId, runId: RunId) =>
-    projections.getThreadRecords(threadId, ["runs"], { runIds: [runId] }).pipe(
-      Effect.flatMap(({ thread, runs }) => {
-        if (thread.deletedAt !== null) {
-          return Effect.succeed<FactoryThreadEvent | null>({ type: "thread.deleted", threadId });
-        }
-        const run = runs.find((candidate) => candidate.id === runId);
-        if (run === undefined || !isTerminalRunStatus(run.status)) return Effect.succeed(null);
-        const { status } = run;
-        return settling(run).pipe(
-          Effect.map((pending): FactoryThreadEvent | null =>
-            pending ? null : { type: "run.finished", threadId, runId, status },
-          ),
-        );
-      }),
-      Effect.catchTags({
-        ProjectionStoreThreadNotFoundError: () =>
-          Effect.succeed<FactoryThreadEvent>({ type: "thread.deleted", threadId }),
-      }),
-    );
 
   /**
    * The thread a delivery's pull request is linked to: its author's, or for a parent, which has
@@ -326,8 +321,9 @@ const make = Effect.gen(function* () {
       } else if (awaiting?.type === "effect") {
         yield* worker.failInterruptedEffect(deliveryId);
       } else if (awaiting?.type === "run") {
-        const ended = yield* projectedEnd(awaiting.threadId, awaiting.runId);
-        if (ended !== null) yield* worker.step(deliveryId, ended);
+        yield* takeRunEnd(awaiting.threadId, awaiting.runId, (event) =>
+          worker.step(deliveryId, event),
+        );
       }
       // Blocked on a PR stage whose result the restart lost, as the step above may have just
       // stored or an earlier server did, it records what that stage's watch command proves. A
@@ -370,11 +366,92 @@ const make = Effect.gen(function* () {
       Effect.catchCause(logSkipped("factory request change skipped")),
     );
 
-  const jobs = yield* makeDrainableWorker((job: Job) => {
+  /**
+   * Waits, off the job queue, for the restart continuation core may start for `run`, then checks
+   * its end again: either a run carries it on by then, or it is taken as it ended. A declined
+   * continuation emits no thread event, so nothing else would.
+   */
+  const hold = (threadId: ThreadId, run: OrchestrationV2Run) =>
+    TxRef.update(held, (runs) => new Map(runs).set(run.id, run)).pipe(
+      Effect.andThen(
+        engine.awaitRestartContinuation(run).pipe(
+          Effect.andThen(jobs.enqueue({ type: "run.ended", threadId, runId: run.id })),
+          Effect.ensuring(
+            TxRef.update(held, (runs) => {
+              const rest = new Map(runs);
+              rest.delete(run.id);
+              return rest;
+            }),
+          ),
+          Effect.forkIn(scope),
+        ),
+      ),
+      Effect.asVoid,
+    );
+
+  /**
+   * Takes the run's end through `deliver`: each restart continuation that carried it on, in
+   * order, then the last run's end. An end that did not complete is held while that run's
+   * continuation is pending (see `hold`), a completed one while `settling`.
+   */
+  const takeRunEnd = Effect.fn("FactoryReactor.takeRunEnd")(function* (
+    threadId: ThreadId,
+    runId: RunId,
+    deliver: (event: FactoryThreadEvent) => Effect.Effect<unknown, FactoryStoreError>,
+  ) {
+    const records = yield* projections
+      .getThreadRecords(threadId, ["runs"])
+      .pipe(
+        Effect.asSome,
+        Effect.catchTags({ ProjectionStoreThreadNotFoundError: () => Effect.succeedNone }),
+      );
+    if (Option.isNone(records) || records.value.thread.deletedAt !== null) {
+      return yield* deliver({ type: "thread.deleted", threadId });
+    }
+    const { runs } = records.value;
+    const first = runs.find((candidate) => candidate.id === runId);
+    if (first === undefined) return;
+    const last = latestRestartContinuation(runs, first);
+    const hops: Array<OrchestrationV2Run> = [];
+    for (let run = last; run.id !== first.id && hops.length < runs.length;) {
+      hops.unshift(run);
+      const continues = runs.find((candidate) => candidate.id === run.restartContinuationOfRunId);
+      if (continues === undefined) break;
+      run = continues;
+    }
+    for (const run of hops) {
+      if (run.restartContinuationOfRunId === undefined) continue;
+      yield* deliver({
+        type: "run.continued",
+        threadId,
+        runId: run.id,
+        continues: run.restartContinuationOfRunId,
+      });
+    }
+    const { status } = last;
+    if (!isTerminalRunStatus(status)) return;
+    const pending =
+      status === "completed"
+        ? yield* settling(last)
+        : yield* engine.restartContinuationPending(last);
+    if (pending) {
+      if (status !== "completed") yield* hold(threadId, last);
+      return;
+    }
+    yield* deliver({ type: "run.finished", threadId, runId: last.id, status });
+  });
+
+  // Annotated: `hold` enqueues jobs, so inferring it would be circular.
+  const jobs: DrainableWorker<Job> = yield* makeDrainableWorker((job: Job) => {
     if (job === "boot") return bootSweep;
     if (job === "settled-pull-requests") return refreshSettledPullRequests;
     if (job.type === "request.changed") return announceRequest(job);
     if (job.type === "run.live") return worker.stopCancelledRun(job);
+    if (job.type === "run.ended") {
+      return takeRunEnd(job.threadId, job.runId, worker.stepThread).pipe(
+        Effect.catchCause(logSkipped("factory run end skipped")),
+      );
+    }
     if (job.type === "pr.ended") {
       return stepPullRequest(job).pipe(
         Effect.catchCause(logSkipped("factory pull request event skipped")),
@@ -401,9 +478,18 @@ const make = Effect.gen(function* () {
         const { id: runId, threadId, status } = event.payload;
         const launched = launchDeliveryId(threadId) !== undefined;
         const created = launched ? runCreated(stored) : undefined;
-        const wake = created === undefined ? Effect.void : jobs.enqueue(created);
+        const continues = event.payload.restartContinuationOfRunId;
+        const wake = (
+          launched && event.type === "run.created" && continues !== undefined
+            ? jobs.enqueue({ type: "run.continued", threadId, runId, continues })
+            : Effect.void
+        ).pipe(Effect.andThen(created === undefined ? Effect.void : jobs.enqueue(created)));
         if (isTerminalRunStatus(status)) {
           if (event.type !== "run.updated") return wake;
+          // Core may carry it on in a restart continuation.
+          if (launched && status !== "completed") {
+            return jobs.enqueue({ type: "run.ended", threadId, runId });
+          }
           const finished = jobs.enqueue({ type: "run.finished", threadId, runId, status });
           return Effect.flatMap(settling(event.payload), (pending) =>
             pending ? Effect.void : finished,
@@ -468,6 +554,22 @@ const make = Effect.gen(function* () {
       Effect.tx,
     );
     yield* jobs.drain;
+    // A held end whose continuation settled is about to be checked again; one still pending is not
+    // waited for, as nothing may ever settle it.
+    while (true) {
+      const settled: Array<RunId> = [];
+      for (const run of (yield* TxRef.get(held)).values()) {
+        if (!(yield* engine.restartContinuationPending(run))) settled.push(run.id);
+      }
+      if (settled.length === 0) return;
+      yield* TxRef.get(held).pipe(
+        Effect.flatMap((runs) =>
+          settled.some((runId) => runs.has(runId)) ? Effect.txRetry : Effect.void,
+        ),
+        Effect.tx,
+      );
+      yield* jobs.drain;
+    }
   });
 
   return FactoryReactor.of({ start, drain });

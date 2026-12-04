@@ -1,7 +1,17 @@
 import { assert, describe, it } from "@effect/vitest";
+import type { RunId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
+
+import * as EffectOutbox from "../../orchestration-v2/EffectOutbox.ts";
+import * as EventSink from "../../orchestration-v2/EventSink.ts";
+import * as ProviderRuntimeRecoveryService from "../../orchestration-v2/ProviderRuntimeRecoveryService.ts";
+import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
+import { isTerminalRunStatus } from "./pipeline/state.ts";
 
 import {
   authorCommits,
@@ -15,6 +25,41 @@ import {
   verifyCommands,
   withProject,
 } from "./testkit/deliveryHarness.ts";
+
+/**
+ * Waits until the provider's running turn on the thread (of `runId` when given) is stored, as core
+ * recovery reads it.
+ */
+const providerTurnRunning = (threadId: ThreadId, runId?: RunId) =>
+  Effect.flatMap(EventSink.EventSinkV2, (sink) =>
+    sink.stream().pipe(
+      Stream.filter(
+        ({ event }) =>
+          event.type === "provider-turn.updated" &&
+          event.threadId === threadId &&
+          (runId === undefined || event.runId === runId) &&
+          event.payload.status === "running",
+      ),
+      Stream.runHead,
+    ),
+  ).pipe(Effect.orDie);
+
+/** Core's runtime recovery, over the server's stores: its shutdown and startup reconciles. */
+const coreRecovery = Effect.service(
+  ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService,
+).pipe(
+  Effect.provide(ProviderRuntimeRecoveryService.layer.pipe(Layer.provide(EffectOutbox.layer))),
+);
+
+/** The restart continuation core's outbox holds for the run, by its status; none if it holds none. */
+const restartIntent = (runId: string) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+    sql<{ readonly status: string }>`
+      SELECT status FROM orchestration_v2_effect_outbox
+      WHERE effect_id = ${`effect:restart-continuation:${runId}`}
+        AND effect_type = 'provider-runtime.continue'
+    `.pipe(Effect.map((rows) => rows.map(({ status }) => status))),
+  ).pipe(Effect.orDie);
 
 describe("Factory single-item delivery", () => {
   it.live("launches the author on a new worktree, verifies, reviews and approves it", () =>
@@ -323,6 +368,79 @@ describe("Factory single-item delivery", () => {
           assert.strictEqual(world.provider.started.length, 1);
         }),
       ),
+  );
+
+  it.live.each(["still pending", "already running"] as const)(
+    "awaits the author run's restart continuation, its continuation %s as Factory boots, and goes on once it completes",
+    (continuation) =>
+      withProject(
+        verifyCommands.passes,
+        (world) =>
+          Effect.gen(function* () {
+            const recovery = yield* coreRecovery;
+
+            // Server 1: the author works when the owner quits, and core's shutdown cuts its turn
+            // after recording restart intent for it.
+            const author = yield* world.boot(
+              Effect.gen(function* () {
+                const author = yield* world.start;
+                yield* providerTurnRunning(author.threadId);
+                return author;
+              }),
+            );
+            yield* recovery.prepareForShutdown;
+            yield* recovery.reconcile("shutdown");
+
+            // Server 2: core recovery runs first; the continuation waits in core's outbox.
+            yield* recovery.reconcile("startup");
+            assert.deepStrictEqual(yield* restartIntent(author.runId), ["pending"]);
+            // Core's effect worker delivers it before Factory's sweep runs.
+            if (continuation === "already running") yield* drainOrchestration;
+            yield* world.boot(
+              Effect.gen(function* () {
+                yield* drainOrchestration;
+                yield* drainFactory;
+                yield* drainOrchestration;
+              }),
+            );
+            assert.deepStrictEqual(yield* restartIntent(author.runId), ["succeeded"]);
+
+            const continued = (yield* threadProjection(author.threadId)).runs.find(
+              (run) => run.restartContinuationOfRunId === author.runId,
+            );
+            if (continued === undefined) return assert.fail("Core did not continue the turn.");
+            assert.isFalse(isTerminalRunStatus(continued.status));
+            const state = yield* stateOf(author.deliveryId);
+            assert.strictEqual(state.status, "running");
+            assert.strictEqual(state.stage, "author");
+            assert.isNull(state.block);
+            assert.deepStrictEqual(state.awaiting, {
+              type: "run",
+              threadId: author.threadId,
+              runId: continued.id,
+            });
+            const attempts = yield* Effect.flatMap(
+              FactoryStageRunStore.FactoryStageRunStore,
+              (runs) => runs.listByDelivery(author.deliveryId),
+            ).pipe(Effect.orDie);
+            assert.deepStrictEqual(
+              attempts.map(({ stage, runId, outcome }) => ({ stage, runId, outcome })),
+              [{ stage: "author", runId: continued.id, outcome: null }],
+            );
+
+            // The continuation's turn commits and completes: the delivery goes on as after an
+            // uncut author run.
+            yield* authorCommits(author.worktreePath, "feat: add the export button");
+            yield* world.boot(world.endRun(continued.id, "completed"));
+            const after = yield* stateOf(author.deliveryId);
+            assert.strictEqual(after.status, "running");
+            assert.strictEqual(after.stage, "review");
+            assert.isNull(after.block);
+            assert.strictEqual(after.receipts.length, 1);
+            assert.strictEqual(after.receipts[0]?.code, 0);
+          }),
+        { manualReactor: true },
+      ).pipe(Effect.orDie),
   );
 
   it.live.each([
