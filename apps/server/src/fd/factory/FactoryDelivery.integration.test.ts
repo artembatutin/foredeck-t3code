@@ -255,6 +255,48 @@ describe("Factory single-item delivery", () => {
     ),
   );
 
+  it.live("goes on by itself once a later completed author run leaves the branch settled", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const author = yield* world.start;
+        const noCommit = "No commit was added since the baseline.";
+        yield* world.endRun(author.runId, "completed");
+        const repairing = yield* stateOf(author.deliveryId);
+        const { awaiting } = repairing;
+        if (awaiting?.type !== "run") return assert.fail("The fix-commit turn started no run.");
+        yield* world.endRun(awaiting.runId, "completed");
+        yield* drainOrchestration;
+        yield* drainFactory;
+        const blocked = yield* stateOf(author.deliveryId);
+        assert.deepStrictEqual(blocked.block, { reason: "unsettled", problems: [noCommit] });
+        assert.strictEqual(world.provider.started.length, 2);
+
+        // A later run that commits nothing leaves the block exactly as it was, with no new turn.
+        const idle = yield* world.ownerTurn(author.threadId, "Are the translations done?");
+        yield* world.endRun(idle, "completed");
+        yield* drainFactory;
+        assert.deepStrictEqual(yield* stateOf(author.deliveryId), blocked);
+        assert.strictEqual(world.provider.started.length, 3);
+        assert.strictEqual(world.provider.started[2]?.runId, idle);
+
+        // The author commits, and the next completed run on its thread lifts the block.
+        yield* authorCommits(author.worktreePath, "feat: export x");
+        const head = yield* git(author.worktreePath, ["rev-parse", "HEAD"]);
+        const committed = yield* world.ownerTurn(author.threadId, "Merged and committed?");
+        yield* world.endRun(committed, "completed");
+        yield* drainOrchestration;
+        yield* drainFactory;
+        const state = yield* stateOf(author.deliveryId);
+        assert.notStrictEqual(state.status, "blocked");
+        assert.strictEqual(state.fixCommitTurns, 1);
+        assert.deepStrictEqual(
+          state.receipts.map((receipt) => [receipt.headSha, receipt.code]),
+          [[head, 0]],
+        );
+      }),
+    ),
+  );
+
   it.live.each(["failed", "cancelled"] as const)(
     "blocks naming the author run when it ends %s, and never verifies",
     (status) =>

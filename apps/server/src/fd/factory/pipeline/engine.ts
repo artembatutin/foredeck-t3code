@@ -1004,6 +1004,13 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
               });
       }
     }
+    case "branch.settled":
+      // Not an owner resume: rounds, fix-commit turns and fingerprints stay as they were.
+      return delivery.status === "blocked" &&
+        delivery.block?.reason === "unsettled" &&
+        delivery.threads.author === event.threadId
+        ? begin({ ...delivery, status: "running", block: null }, standardStages.verify)
+        : unchanged(delivery);
     case "parent.done":
       // Its parent's pull request carried its work, and is merged and closed out.
       return delivery.kind === "child" && delivery.status === "approved"

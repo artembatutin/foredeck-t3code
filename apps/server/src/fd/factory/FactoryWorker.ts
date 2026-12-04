@@ -1444,10 +1444,35 @@ const make = Effect.gen(function* () {
     if (root?.state.status === "cancelled") yield* queueEndPush(root);
   });
 
+  /**
+   * A completed run no delivery took, on the author thread of the delivery that launched it while
+   * that delivery is blocked `unsettled`: a branch the run left settled lifts the block. The engine
+   * checks the block again under the lock, so an owner's resume or cancel since this read wins.
+   */
+  const settleAfterBlock = Effect.fn("FactoryWorker.settleAfterBlock")(function* (
+    threadId: ThreadId,
+  ) {
+    const launchedBy = FactoryThreadEffects.launchDeliveryId(threadId);
+    if (launchedBy === undefined) return;
+    const launcher = Option.getOrUndefined(yield* deliveries.get(launchedBy));
+    const state = launcher?.state;
+    if (
+      state?.status !== "blocked" ||
+      state.block?.reason !== "unsettled" ||
+      state.threads.author !== threadId
+    ) {
+      return;
+    }
+    const settle = yield* checkSettle(state);
+    if (settle.status === "settled") yield* step(launchedBy, { type: "branch.settled", threadId });
+  });
+
   const stepThread: FactoryWorker["Service"]["stepThread"] = (event) =>
     ownersOf(event).pipe(
       Effect.flatMap((owners) =>
-        Effect.forEach(owners, (deliveryId) => step(deliveryId, event), { discard: true }),
+        owners.length === 0 && event.type === "run.finished" && event.status === "completed"
+          ? settleAfterBlock(event.threadId)
+          : Effect.forEach(owners, (deliveryId) => step(deliveryId, event), { discard: true }),
       ),
       Effect.andThen(
         event.type === "run.finished" ? removeAfterCancelledRun(event.threadId) : Effect.void,
