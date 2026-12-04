@@ -1564,6 +1564,93 @@ describe("WorkService links for other modules", () => {
         assert.strictEqual(yield* status(), "todo");
       }).pipe(Effect.provide(harness.layer));
     });
+
+    describe("undoing the start once its delivery is cancelled", () => {
+      it.effect("moves an item the thread auto-started back to todo", () => {
+        const { markdown, harness, run } = launching({});
+        return Effect.gen(function* () {
+          const { work, ref, status } = yield* run;
+          assert.strictEqual(yield* work.undoAutoStart({ ref, threadIds: [thread] }), true);
+          assert.strictEqual(yield* status(), "todo");
+          assert.strictEqual(markdown.count("setStatus"), 2);
+        }).pipe(Effect.provide(harness.layer));
+      });
+
+      it.effect("writes against the item read now, not the revision the link recorded", () => {
+        const { harness, run } = launching({});
+        return Effect.gen(function* () {
+          const { work, ref, status, snapshot } = yield* run;
+          const current = yield* work.getItem(reader, { ref });
+          yield* work.updateItem(owner, {
+            ref,
+            body: "Ship it, with notes.",
+            expectedRevision: current.revision,
+          });
+          const moved = yield* work.getItem(reader, { ref });
+          assert.notStrictEqual(moved.revision, (yield* snapshot())?.revision);
+          assert.strictEqual(yield* work.undoAutoStart({ ref, threadIds: [thread] }), true);
+          assert.strictEqual(yield* status(), "todo");
+        }).pipe(Effect.provide(harness.layer));
+      });
+
+      it.effect("leaves an item the owner set in progress alone", () => {
+        const { markdown, harness, run } = launching({ autoStart: false });
+        return Effect.gen(function* () {
+          const { work, ref, status } = yield* run;
+          yield* work.setStatus(owner, { ref, status: "in_progress" });
+          assert.strictEqual(markdown.count("setStatus"), 1);
+          assert.strictEqual(yield* work.undoAutoStart({ ref, threadIds: [thread] }), false);
+          assert.strictEqual(yield* status(), "in_progress");
+          assert.strictEqual(markdown.count("setStatus"), 1);
+        }).pipe(Effect.provide(harness.layer));
+      });
+
+      it.effect("leaves an item set done since done", () => {
+        const { harness, run } = launching({});
+        return Effect.gen(function* () {
+          const { work, ref, status } = yield* run;
+          yield* work.setStatus(owner, { ref, status: "done" });
+          assert.strictEqual(yield* work.undoAutoStart({ ref, threadIds: [thread] }), false);
+          assert.strictEqual(yield* status(), "done");
+        }).pipe(Effect.provide(harness.layer));
+      });
+
+      it.effect("leaves an item another thread auto-started in progress", () => {
+        const { harness, run } = launching({});
+        return Effect.gen(function* () {
+          const { work, ref, status } = yield* run;
+          const other = ThreadId.make("thread-other");
+          assert.strictEqual(yield* work.undoAutoStart({ ref, threadIds: [other] }), false);
+          assert.strictEqual(yield* status(), "in_progress");
+        }).pipe(Effect.provide(harness.layer));
+      });
+
+      it.effect("leaves an item a thread linked since works on in progress", () => {
+        const { harness, run } = launching({});
+        return Effect.gen(function* () {
+          const { work, ref, status } = yield* run;
+          const other = ThreadId.make("thread-again");
+          yield* TestClock.adjust("1 minute");
+          yield* work.linkLaunch(
+            { ref, threadId: other, origin: "factory" },
+            Effect.sync(() => harness.threads.set(other, threadShell(other, alpha))),
+          );
+          assert.strictEqual(yield* work.undoAutoStart({ ref, threadIds: [thread] }), false);
+          assert.strictEqual(yield* status(), "in_progress");
+        }).pipe(Effect.provide(harness.layer));
+      });
+
+      it.effect("returns false without failing when the source fails", () => {
+        const { markdown, harness, run } = launching({});
+        return Effect.gen(function* () {
+          const { work, ref, status } = yield* run;
+          markdown.fail = new WorkRateLimited({});
+          assert.strictEqual(yield* work.undoAutoStart({ ref, threadIds: [thread] }), false);
+          markdown.fail = null;
+          assert.strictEqual(yield* status(), "in_progress");
+        }).pipe(Effect.provide(harness.layer));
+      });
+    });
   });
 
   describe("a link's scope baseline", () => {

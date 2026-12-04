@@ -484,7 +484,8 @@ export class FactoryPullRequest extends Context.Service<
     ) => Effect.Effect<void, FactoryCloseOutItemsError>;
     /**
      * Tells Work a cancelled delivery's item waits on the owner, so nothing delivers it again by
-     * itself until they act. Never fails: a hold that could not be written is logged.
+     * itself until they act, and moves the item back to `todo` when this delivery auto-started it
+     * and it is still in progress. Never fails: a hold or move that could not be written is logged.
      */
     readonly holdCancelledItem: (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
@@ -1646,7 +1647,21 @@ const make = Effect.gen(function* () {
     "FactoryPullRequest.holdCancelledItem",
   )(
     function* (delivery) {
-      yield* work.deliveryEnded({ ref: delivery.itemRef, outcome: "cancelled" });
+      yield* work
+        .deliveryEnded({ ref: delivery.itemRef, outcome: "cancelled" })
+        .pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("factory could not hold a cancelled delivery's item", cause),
+          ),
+        );
+      // Only the status this delivery set: Work leaves an item someone moved or works on since.
+      const threadIds = [
+        ...Object.values(delivery.state.threads),
+        followedThread(delivery.state),
+      ].filter((threadId) => threadId !== undefined);
+      yield* work.undoAutoStart({ ref: delivery.itemRef, threadIds });
     },
     (effect, delivery) =>
       effect.pipe(

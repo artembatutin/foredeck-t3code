@@ -1735,6 +1735,8 @@ export const withProject = <A, E>(
      * merged delivery's close-out can be followed to its end; false is what a new source has.
      */
     readonly closeOnMerge?: boolean;
+    /** Whether the project's source starts an item on launch; false, as a new source has it. */
+    readonly autoStart?: boolean;
     /** Fake GitHub transport for tests of the real Work GitHub adapter. */
     readonly githubApi?: Partial<WorkManagement.WorkGitHubApi["Service"]>;
     /** Fake host and stored token for tests of a real Work source that reads over HTTP. */
@@ -1848,7 +1850,7 @@ export const withProject = <A, E>(
         config: {
           kind: "markdown",
           directory: "tasks",
-          autoStart: false,
+          autoStart: options.autoStart ?? false,
           closeOnMerge: options.closeOnMerge ?? true,
         },
       });

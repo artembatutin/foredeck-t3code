@@ -425,6 +425,15 @@ export class WorkService extends Context.Service<
       readonly mode?: WorkThreadMode | undefined;
     }) => Effect.Effect<boolean>;
     /**
+     * Moves a Markdown item back to `todo` when one of `threadIds` auto-started it, no thread
+     * outside them linked it since, and the item read fresh is still exactly `in_progress`. The
+     * write is conditional on that read. Returns whether the item moved; never fails.
+     */
+    readonly undoAutoStart: (input: {
+      readonly ref: WorkItemRef;
+      readonly threadIds: ReadonlyArray<ThreadId>;
+    }) => Effect.Effect<boolean>;
+    /**
      * Runs another module's thread launch for an item, writing the item's link (canonical ref,
      * that module's origin) first so the thread's runs always find it. A launch ending without a
      * thread removes the link; relaunching keeps the one link.
@@ -1845,6 +1854,53 @@ const make = Effect.gen(function* () {
       );
   });
 
+  const undoAutoStart: WorkService["Service"]["undoAutoStart"] = Effect.fn(
+    "WorkService.undoAutoStart",
+  )(
+    function* (input) {
+      const ref = yield* canonicalRef(input.ref);
+      const linked = yield* links
+        .listByItem(ref.sourceId, ref.itemId)
+        .pipe(Effect.mapError(storeFailure));
+      const own = linked.find(
+        (link) => input.threadIds.includes(link.threadId) && link.snapshot.autoStarted,
+      );
+      if (own === undefined) return false;
+      // A Work thread, or a delivery started again, linked since: that work owns the status now.
+      const newer = linked.some(
+        (link) =>
+          !input.threadIds.includes(link.threadId) &&
+          Date.parse(link.linkedAt) > Date.parse(own.linkedAt),
+      );
+      if (newer) return false;
+      const { stored, adapter, runtime } = yield* resolveSource(ref.sourceId);
+      if (stored.config.kind !== "markdown") return false;
+      // Read from the source, never the cache, and not the snapshot's revision: comments and the
+      // owner's edits move a Markdown item's revision after the start.
+      const item = yield* observed(ref.sourceId, adapter.get(runtime, ref.itemId));
+      if (item.status !== "in_progress") return false;
+      yield* observed(
+        ref.sourceId,
+        adapter.setStatus(
+          runtime,
+          { ref, status: "todo", expectedRevision: item.revision },
+          AUTO_START_ACTOR,
+        ),
+      );
+      yield* sourceChanged(ref.sourceId);
+      return true;
+    },
+    (effect, input) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("work item auto-start undo skipped", cause).pipe(Effect.as(false)),
+        ),
+        Effect.annotateLogs({ itemId: input.ref.itemId }),
+      ),
+  );
+
   const linkLaunch: WorkService["Service"]["linkLaunch"] = Effect.fn("WorkService.linkLaunch")(
     function* (input, launch) {
       const ref = yield* canonicalRef(input.ref);
@@ -2064,6 +2120,7 @@ const make = Effect.gen(function* () {
     reserveLaunch,
     isLaunching,
     autoStartItem,
+    undoAutoStart,
     linkLaunch,
   });
 });
