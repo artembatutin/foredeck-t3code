@@ -1659,6 +1659,33 @@ describe("WorkService links for other modules", () => {
         },
       );
 
+      it.effect("skips the start of a launch whose work was cancelled before the link", () => {
+        const markdown = fakeAdapter("markdown");
+        const harness = seeded(markdown.adapter);
+        return Effect.gen(function* () {
+          const work = yield* WorkService.WorkService;
+          const source = yield* work.saveSource(owner, {
+            projectId: alpha,
+            label: "Tasks",
+            config: { kind: "markdown", directory: "tasks", autoStart: true },
+          });
+          const { ref } = yield* work.createItem(owner, {
+            sourceId: source.sourceId,
+            title: "Ship",
+          });
+          yield* work.getItem(reader, { ref });
+          yield* work.linkLaunch(
+            { ref, threadId: thread, origin: "factory", cancelled: Effect.succeed(true) },
+            Effect.sync(() => harness.threads.set(thread, threadShell(thread, alpha))),
+          );
+          const item = yield* work.getItem(reader, { ref });
+          assert.strictEqual(item.status, "todo");
+          const { links } = yield* work.listLinks(owner, { threadId: thread });
+          assert.strictEqual(links[0]?.snapshot.autoStarted, false);
+          assert.strictEqual(markdown.count("setStatus"), 0);
+        }).pipe(Effect.provide(harness.layer));
+      });
+
       it.effect("starts an item when an undo during its launch names other threads", () => {
         const { harness, run } = launching({
           during: (work, ref) =>

@@ -1846,7 +1846,24 @@ const make = Effect.gen(function* () {
     // before the launch returns is recorded on the link; a launch that creates no thread leaves
     // no link.
     const launched = yield* work.linkLaunch(
-      { ref: delivery.itemRef, threadId, origin: "factory" },
+      {
+        ref: delivery.itemRef,
+        threadId,
+        origin: "factory",
+        // Nothing stops a launch its delivery's cancel overtook; its item must not start.
+        cancelled: deliveries.get(deliveryId).pipe(
+          Effect.map(
+            (stored) => Option.isSome(stored) && stored.value.state.status === "cancelled",
+          ),
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("factory could not read a launching delivery", cause).pipe(
+                  Effect.as(false),
+                ),
+          ),
+        ),
+      },
       launches.launch(
         runless === undefined ? { ...launchInput, initialMessage: openingMessage } : launchInput,
       ),

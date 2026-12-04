@@ -812,12 +812,16 @@ describe("stop and cancel on the server's real stack", () => {
       label: "writer",
     };
 
-    /** Starts a delivery whose first launch waits on `go`, runs `during` there, then cancels. */
+    /**
+     * Starts a delivery whose first launch waits on `go`, runs `during` there, then cancels. The
+     * launch waits inside its Work link by default, or before Factory writes the link.
+     */
     const cancelledMidLaunch = (
       during: (
         work: WorkService.WorkService["Service"],
         ref: WorkItemRef,
       ) => Effect.Effect<unknown>,
+      held: "linked" | "before-link" = "linked",
     ) => {
       const hold = {
         entered: Deferred.makeUnsafe<void>(),
@@ -852,13 +856,18 @@ describe("stop and cancel on the server's real stack", () => {
           work: (service) => ({
             ...service,
             linkLaunch: (input, launch) =>
-              service.linkLaunch(
-                input,
-                Deferred.succeed(hold.entered, undefined).pipe(
-                  Effect.andThen(Deferred.await(hold.go)),
-                  Effect.andThen(launch),
-                ),
-              ),
+              held === "linked"
+                ? service.linkLaunch(
+                    input,
+                    Deferred.succeed(hold.entered, undefined).pipe(
+                      Effect.andThen(Deferred.await(hold.go)),
+                      Effect.andThen(launch),
+                    ),
+                  )
+                : Deferred.succeed(hold.entered, undefined).pipe(
+                    Effect.andThen(Deferred.await(hold.go)),
+                    Effect.andThen(service.linkLaunch(input, launch)),
+                  ),
           }),
         },
       ).pipe(Effect.orDie);
@@ -867,6 +876,16 @@ describe("stop and cancel on the server's real stack", () => {
     it.live("leaves the item at todo once the launch finishes, with no auto-started link", () =>
       Effect.gen(function* () {
         const ended = yield* cancelledMidLaunch(() => Effect.void);
+        assert.strictEqual(ended.delivery, "cancelled");
+        assert.isAbove(ended.linked, 0);
+        assert.strictEqual(ended.status, "todo");
+        assert.strictEqual(ended.autoStarted, 0);
+      }),
+    );
+
+    it.live("leaves the item at todo when the cancel comes before the launch links it", () =>
+      Effect.gen(function* () {
+        const ended = yield* cancelledMidLaunch(() => Effect.void, "before-link");
         assert.strictEqual(ended.delivery, "cancelled");
         assert.isAbove(ended.linked, 0);
         assert.strictEqual(ended.status, "todo");

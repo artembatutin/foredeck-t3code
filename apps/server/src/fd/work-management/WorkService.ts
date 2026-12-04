@@ -437,13 +437,15 @@ export class WorkService extends Context.Service<
     /**
      * Runs another module's thread launch for an item, writing the item's link (canonical ref,
      * that module's origin) first so the thread's runs always find it. A launch ending without a
-     * thread removes the link; relaunching keeps the one link.
+     * thread removes the link; relaunching keeps the one link. `cancelled`, read once the link
+     * is written, skips the item's start when the launch's work was cancelled before then.
      */
     readonly linkLaunch: <A, E>(
       input: {
         readonly ref: WorkItemRef;
         readonly threadId: ThreadId;
         readonly origin: WorkThreadLinkOrigin;
+        readonly cancelled?: Effect.Effect<boolean> | undefined;
       },
       launch: Effect.Effect<A, E>,
     ) => Effect.Effect<A, E | WorkDomainError>;
@@ -1958,28 +1960,31 @@ const make = Effect.gen(function* () {
         ),
       ).pipe(Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : forget)));
       if (inserted) {
-        // Nothing here fails a launch whose thread exists. An undo marks `pending` before it
-        // yields: one before this check skips the start, one while the start is written finds no
+        // Nothing here fails a launch whose thread exists. A cancel stored before `pending` was
+        // registered is read by `cancelled`. Any later one's undo marks `pending` before it yields:
+        // one before this check skips the start, one while the start is written finds no
         // auto-started link so the start undoes itself, and one after undoes the link it finds.
-        const moved = pending.withdrawn
-          ? false
-          : yield* resolveSource(ref.sourceId).pipe(
-              Effect.flatMap((source) =>
-                autoStartItem({
-                  actor: AUTO_START_ACTOR,
-                  source,
-                  ref,
-                  threadId: input.threadId,
-                  item: detail,
-                }),
-              ),
-              Effect.catchCause((cause) =>
-                Effect.logWarning("work item auto-start status change skipped", cause).pipe(
-                  Effect.as(false),
+        const cancelled = input.cancelled === undefined ? false : yield* input.cancelled;
+        const moved =
+          cancelled || pending.withdrawn
+            ? false
+            : yield* resolveSource(ref.sourceId).pipe(
+                Effect.flatMap((source) =>
+                  autoStartItem({
+                    actor: AUTO_START_ACTOR,
+                    source,
+                    ref,
+                    threadId: input.threadId,
+                    item: detail,
+                  }),
                 ),
-              ),
-              Effect.ensuring(forget),
-            );
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("work item auto-start status change skipped", cause).pipe(
+                    Effect.as(false),
+                  ),
+                ),
+                Effect.ensuring(forget),
+              );
         if (moved && pending.withdrawn) {
           yield* undoAutoStart({ ref, threadIds: [input.threadId] });
         }
