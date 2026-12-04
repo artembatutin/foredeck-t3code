@@ -6218,6 +6218,14 @@
           ["count"],
           " automatyczne działanie następcze czeka na wolne miejsce asystenta projektu."
         ],
+        "few": [
+          ["count"],
+          " automatyczne działania następcze czekają na wolne miejsce asystenta projektu."
+        ],
+        "many": [
+          ["count"],
+          " automatycznych działań następczych czeka na wolne miejsce asystenta projektu."
+        ],
         "other": [
           ["count"],
           " automatyczne działania następcze czekają na wolne miejsce asystenta projektu."
@@ -6234,6 +6242,14 @@
           ["count"],
           " automatyczne działanie następcze jest zablokowane, dopóki to, co autoryzowano, nie zostanie przywrócone."
         ],
+        "few": [
+          ["count"],
+          " automatyczne działania następcze są zablokowane, dopóki to, co autoryzowano, nie zostanie przywrócone."
+        ],
+        "many": [
+          ["count"],
+          " automatycznych działań następczych jest zablokowanych, dopóki to, co autoryzowano, nie zostanie przywrócone."
+        ],
         "other": [
           ["count"],
           " automatyczne działania następcze są zablokowane, dopóki to, co autoryzowano, nie zostanie przywrócone."
@@ -6249,6 +6265,14 @@
         "one": [
           ["count"],
           " automatyczne działanie następcze nie zostało wykonane, bo dostarczenie się zakończyło lub serwer został zrestartowany."
+        ],
+        "few": [
+          ["count"],
+          " automatyczne działania następcze nie zostały wykonane, bo dostarczenie się zakończyło lub serwer został zrestartowany."
+        ],
+        "many": [
+          ["count"],
+          " automatycznych działań następczych nie zostało wykonanych, bo dostarczenie się zakończyło lub serwer został zrestartowany."
         ],
         "other": [
           ["count"],
@@ -24715,7 +24739,7 @@
   "c89d94841d13007d": ["Plik wykonywalny, na przykład ", ["example"]],
   "66968192662190fa": [["command"], ": argument ", ["position"]],
   "59e4a9160264f7a8": ["Usuń argument ", ["position"]],
-  "6961eb2f5b2c4d11": "Polecenie sprawdzające",
+  "6961eb2f5b2c4d11": "Sprawdź polecenie",
   "114e5480448ab223": [
     "Liczba zmian Factory z main, których brakuje tej aplikacji: ",
     {

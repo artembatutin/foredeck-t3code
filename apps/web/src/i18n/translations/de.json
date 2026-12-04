@@ -5547,7 +5547,7 @@
   "5b9b968c62c968f9": "Du genehmigst jeden Plan",
   "60db63c4727d2ad6": "Pull-Request-Merge",
   "b635155d74d7945c": "Automatisch: Factory mergt jeden Pull Request, sobald seine Reviews bestanden sind",
-  "9c6511fad02c8e4b": "Sie mergen jeden Pull Request selbst",
+  "9c6511fad02c8e4b": "Du mergst jeden Pull Request selbst",
   "957bf9f5c477d73d": ["Bis zu ", ["count"]],
   "214f0406fe78fe6b": "Verifizierungsbefehl",
   "2132a135644e8a3e": "Setup-Befehl",
@@ -23204,7 +23204,7 @@
   "c89d94841d13007d": ["Ausführbare Datei, zum Beispiel ", ["example"]],
   "66968192662190fa": [["command"], " Argument ", ["position"]],
   "59e4a9160264f7a8": ["Argument ", ["position"], " entfernen"],
-  "6961eb2f5b2c4d11": "Prüfbefehl",
+  "6961eb2f5b2c4d11": "Befehl prüfen",
   "114e5480448ab223": [
     "Diese App liegt ",
     {
@@ -23284,7 +23284,7 @@
   "9c70fa5cf69593ab": "Öffnet einen Pull Request mit der Änderung.",
   "6a3eb16b2c49b761": "Merge",
   "fb469e665b620638": "Mergt den Pull Request, sobald er geöffnet ist, da seine Reviews bestanden sind.",
-  "71581fbb39618f43": "Wartet darauf, dass Sie den Pull Request mergen.",
+  "71581fbb39618f43": "Wartet darauf, dass du den Pull Request mergst.",
   "f44c928dbb458d78": "Automatisch mergen",
   "bb06f1331416354b": "Nachverfolgung",
   "9de1413350bd0636": "Beobachtet den Pull Request, bis er gemergt oder geschlossen ist.",

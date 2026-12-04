@@ -186,7 +186,11 @@
       "d85b0500fe8e692f": "\"Repository\" is the German term upstream uses too.",
       "55d57efa28595707": "Placeholder for a Latin-script repository slug, as on web.",
       "da54d92d55d5ca65": "\"Optional.\" is used as-is in German.",
-      "e2308f51e089a1a7": "\"Optional\" is used as-is in German."
+      "e2308f51e089a1a7": "\"Optional\" is used as-is in German.",
+      "23b8e007bfbc9c79": "\"Plan\" is the German term upstream uses too.",
+      "c0f7d347e8675153": "\"Plan\" is the German term upstream uses too.",
+      "12a9d02104e5a484": "\"Plan\" is the German term upstream uses too.",
+      "43610c6c45f4584b": "\"Test\" is the German noun upstream uses too."
     },
     "es": {
       "97f1b372c651e479": "Upstream Spanish keeps \"Pull request\"; the rest is a variable.",
@@ -215,7 +219,10 @@
       "d99fdd2957bc8d75": "\"Arguments\" is used as-is in French.",
       "85ef4df5a8c9ef62": "\"Parent\" is used as-is in French.",
       "84f089e57edd3908": "\"source\" is the French term upstream uses too.",
-      "837993cecee361ca": "\"Conversation\" is the French term upstream uses too."
+      "837993cecee361ca": "\"Conversation\" is the French term upstream uses too.",
+      "23b8e007bfbc9c79": "\"Plan\" is the French term upstream uses too.",
+      "c0f7d347e8675153": "\"Plan\" is the French term upstream uses too.",
+      "43610c6c45f4584b": "\"Test\" is the French noun upstream uses too."
     },
     "ja": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -236,7 +243,9 @@
       "133d9d64620c1517": "\"Model\" is the Polish term upstream uses too.",
       "1549d85e18cf0cb3": "\"Pull request\" is the Polish term upstream uses too.",
       "7242c806018112d4": "\"Status\" is used as-is in Polish.",
-      "f761fab16084afea": "\"Model\" is the Polish term upstream uses too."
+      "f761fab16084afea": "\"Model\" is the Polish term upstream uses too.",
+      "23b8e007bfbc9c79": "\"Plan\" is the Polish term upstream uses too.",
+      "43610c6c45f4584b": "\"Test\" is the Polish noun upstream uses too."
     },
     "pt-BR": {
       "97f1b372c651e479": "Upstream Brazilian Portuguese keeps \"Pull request\"; the rest is a variable.",
@@ -261,7 +270,11 @@
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable.",
       "1b4f572fe5c14704": "\"Pipeline\" is used as-is in Swedish.",
       "1549d85e18cf0cb3": "\"Pull request\" is the Swedish term upstream uses too.",
-      "7242c806018112d4": "\"Status\" is used as-is in Swedish."
+      "7242c806018112d4": "\"Status\" is used as-is in Swedish.",
+      "23b8e007bfbc9c79": "\"Plan\" is the Swedish term upstream uses too.",
+      "c0f7d347e8675153": "\"Plan\" is the Swedish term upstream uses too.",
+      "12a9d02104e5a484": "\"Plan\" is the Swedish term upstream uses too.",
+      "43610c6c45f4584b": "\"Test\" is the Swedish noun upstream uses too."
     },
     "zh": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",

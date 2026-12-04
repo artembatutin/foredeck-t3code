@@ -23228,7 +23228,7 @@
   "c89d94841d13007d": ["Exécutable, par exemple ", ["example"]],
   "66968192662190fa": ["Argument ", ["position"], " ", ["command"]],
   "59e4a9160264f7a8": ["Retirer l’argument ", ["position"]],
-  "6961eb2f5b2c4d11": "Commande de contrôle",
+  "6961eb2f5b2c4d11": "Vérifier la commande",
   "114e5480448ab223": [
     "Cette app a ",
     {
