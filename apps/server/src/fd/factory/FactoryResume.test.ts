@@ -231,6 +231,7 @@ const fakes = (world: World) =>
           }
           return Effect.succeed(Option.fromUndefinedOr(world.ended.get(runId)));
         }),
+      declineReviewerApprovals: () => Effect.void,
     }),
     Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
     fakeGitWorkflow(world),

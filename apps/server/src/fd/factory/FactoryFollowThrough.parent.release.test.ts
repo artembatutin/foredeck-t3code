@@ -38,8 +38,8 @@ import {
 /**
  * A parent's follow-through cancelled or closed out on the real stack. Its PR's watch is on its last
  * child's author thread; cancelling parent or child ends it and stops its wake runs, never the
- * owner's turns, keeping branch, worktree and approved children. A merged close-out ends the watch
- * before judging the shared worktree's use. Nothing polls or sleeps: each step drains.
+ * owner's turns, keeping branch and approved children; a cancel that leaves no watch or run there
+ * removes its clean worktree. A merged close-out ends the watch before judging the shared worktree's use. Nothing polls or sleeps: each step drains.
  */
 
 const service = Factory.FactoryService.FactoryService;
@@ -143,21 +143,34 @@ const targetOf = (
 ) => (child ? parent.last.deliveryId : parent.deliveryId);
 
 /**
- * The parent's work stays after a cancel: its worktree at the same HEAD, its branch, its tasks'
- * approvals, and its approved children's records, the children ended with it. A child its owner cancelled ends cancelled
- * with everything else it recorded, its receipts and reviews included.
+ * The parent's work stays after a cancel: its branch at the approved commit here and on origin,
+ * its tasks' approvals and its children's records, ended with it. Its clean worktree is removed,
+ * or kept at that HEAD while a watch is still on there.
  */
 const assertWorkKept = (
   world: World,
   parent: Effect.Success<ReturnType<typeof openedParent>>,
   child: boolean,
+  worktree: "removed" | "kept",
 ) =>
   Effect.gen(function* () {
-    assert.isTrue(yield* world.exists(parent.worktreePath));
-    assert.deepStrictEqual(world.worktreeRemovals, []);
-    assert.strictEqual(yield* git(parent.worktreePath, ["rev-parse", "HEAD"]), parent.head);
+    if (worktree === "removed") {
+      assert.deepStrictEqual(world.worktreeRemovals, [
+        { cwd: world.root, path: parent.worktreePath },
+      ]);
+      assert.isFalse(yield* world.exists(parent.worktreePath));
+    } else {
+      assert.deepStrictEqual(world.worktreeRemovals, []);
+      assert.strictEqual(yield* git(parent.worktreePath, ["rev-parse", "HEAD"]), parent.head);
+    }
     assert.strictEqual(
       yield* git(world.root, ["rev-parse", `refs/heads/${parent.state.branch}`]),
+      parent.head,
+    );
+    assert.strictEqual(
+      (yield* git(world.root, ["ls-remote", "origin", `refs/heads/${parent.state.branch}`])).split(
+        "\t",
+      )[0],
       parent.head,
     );
     assert.deepStrictEqual((yield* rowsOf(parent.deliveryId)).tasks, parent.parentRows.tasks);
@@ -246,7 +259,8 @@ describe("Factory follow-through of a parent cancelled after its PR stage", () =
             ).pipe(Effect.orDie, Effect.map(Option.getOrThrow));
             assert.strictEqual(receipt.status, "accepted");
           }
-          yield* assertWorkKept(world, parent, child);
+          // The owner's watch is work still on its thread, so the worktree stays for it.
+          yield* assertWorkKept(world, parent, child, owners ? "kept" : "removed");
         }),
       ),
   );
@@ -289,7 +303,7 @@ describe("Factory follow-through of a parent cancelled after its PR stage", () =
           assert.deepStrictEqual(yield* cancelledRuns(last.author, deliveryId), [wake]);
           assert.strictEqual(yield* runStatus(last.author, ownerRun), "running");
           assert.strictEqual(yield* world.endRun(ownerRun, "completed"), "completed");
-          yield* assertWorkKept(world, parent, child);
+          yield* assertWorkKept(world, parent, child, "removed");
         }),
       ),
   );
@@ -321,7 +335,7 @@ describe("Factory follow-through of a parent cancelled after its PR stage", () =
           assert.deepStrictEqual(interruptedTurns(world), []);
           assert.strictEqual(yield* world.endRun(ownerRun, "completed"), "completed");
           assert.deepStrictEqual(interruptedTurns(world), []);
-          yield* assertWorkKept(world, parent, child);
+          yield* assertWorkKept(world, parent, child, "removed");
         }),
       ),
   );
@@ -365,7 +379,7 @@ describe("Factory follow-through of a parent: a release whose command fails", ()
             assert.isUndefined((yield* linkOf(last.author, fakePullRequest.number)).watch);
             yield* world.boot(Effect.void);
             assert.deepStrictEqual(yield* stateOf(deliveryId), released);
-            yield* assertWorkKept(world, parent, child);
+            yield* assertWorkKept(world, parent, child, "kept");
           }),
         { manualReactor: true },
       ),

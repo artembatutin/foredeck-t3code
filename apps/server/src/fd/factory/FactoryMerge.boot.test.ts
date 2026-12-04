@@ -144,13 +144,16 @@ describe("Factory's boot sweep of open pull requests", () => {
           );
           const item = yield* itemOf(world.itemRef);
           assert.strictEqual(item.status, "todo");
-          assert.isTrue(yield* world.exists(worktreePath));
+          // Its branch on origin and its threads idle, the clean worktree goes, once.
+          const removed = [{ cwd: world.root, path: worktreePath }];
+          assert.deepStrictEqual(world.worktreeRemovals, removed);
+          assert.isFalse(yield* world.exists(worktreePath));
 
           yield* world.boot(Effect.void);
           assert.deepStrictEqual(yield* stateOf(deliveryId), cancelled);
           assert.strictEqual(world.commentCalls.length, comments + 1);
           assert.deepStrictEqual(yield* itemOf(world.itemRef), item);
-          assert.deepStrictEqual(world.worktreeRemovals, []);
+          assert.deepStrictEqual(world.worktreeRemovals, removed);
         }),
       { manualReactor: true },
     ),
