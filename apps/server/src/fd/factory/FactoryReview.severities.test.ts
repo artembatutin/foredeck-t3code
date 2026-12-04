@@ -29,6 +29,7 @@ const review = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "The repository supplies the requested export module.",
       status: "verified",
       evidence: "The committed export module supplies the requested export.",
       paths: ["export.ts"],

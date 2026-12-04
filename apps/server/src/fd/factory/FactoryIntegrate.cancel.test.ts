@@ -55,7 +55,13 @@ const childReview = {
   verdict: "pass",
   findings: [],
   acceptance: [
-    { criterion: 1, status: "verified", evidence: "The export works.", paths: ["export.ts"] },
+    {
+      criterion: 1,
+      requirement: "The export button downloads the visible rows as CSV.",
+      status: "verified",
+      evidence: "The export works.",
+      paths: ["export.ts"],
+    },
   ],
   missing_evidence: [],
 };

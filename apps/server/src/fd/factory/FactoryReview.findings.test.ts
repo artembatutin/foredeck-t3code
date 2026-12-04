@@ -77,17 +77,25 @@ const crowdedReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "The export button downloads the visible rows as CSV.",
       status: "verified",
       evidence: "The export test covers CSV output.",
       paths: ["export.ts"],
     },
     {
       criterion: 2,
+      requirement: "A name containing a comma stays in one CSV field.",
       status: "failed",
       evidence: "A comma in a name splits the row.",
       paths: ["export.ts"],
     },
-    { criterion: 3, status: "untested", evidence: "Nothing exports an empty table.", paths: [] },
+    {
+      criterion: 3,
+      requirement: "Exporting an empty table downloads a CSV with only the header row.",
+      status: "untested",
+      evidence: "Nothing exports an empty table.",
+      paths: [],
+    },
   ],
   missing_evidence: ["A test that exports an empty table."],
 } satisfies FactoryReview;

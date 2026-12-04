@@ -33,6 +33,7 @@ const blockingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "The export writes a header row before any record.",
       status: "failed",
       evidence: "The exported file starts with a data row.",
       paths: ["export.ts"],
@@ -48,6 +49,7 @@ const passingReview = {
   acceptance: [
     {
       criterion: 1,
+      requirement: "The export writes a header row before any record.",
       status: "verified",
       evidence: "The export now writes its header row first.",
       paths: ["export.ts"],
