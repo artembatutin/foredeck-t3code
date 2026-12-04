@@ -421,6 +421,43 @@ describe("settling the branch", () => {
     ).toEqual(blockedState(rechecked.delivery, { reason: "unsettled", problems }));
   });
 
+  it("goes on to verify when a later author run leaves an unsettled block's branch settled", () => {
+    const repair = advance(awaitingSettle, settleChecked(FIRST_CHECK, repairable));
+    const rechecked = run(repair.delivery, turnStarted(FIX_TURN, fixRun), runFinished(fixRun));
+    const unsettled = advance(rechecked.delivery, settleChecked(SECOND_CHECK, repairable)).delivery;
+    expect(unsettled.block?.reason).toBe("unsettled");
+
+    const settledLater = advance(unsettled, { type: "branch.settled", threadId: author });
+    expect(settledLater).toEqual(
+      issued(
+        { ...unsettled, status: "running", block: null, stage: "verify" },
+        { id: SECOND_CHECK + 1, type: "run_command", stage: "verify" },
+      ),
+    );
+    expect(settledLater.delivery.fixCommitTurns).toBe(unsettled.fixCommitTurns);
+
+    // Guards: another thread, another block reason, and a stopped delivery change nothing.
+    expect(advance(unsettled, { type: "branch.settled", threadId: otherThread })).toEqual({
+      delivery: unsettled,
+      effects: [],
+    });
+    const onRun = blockedState(unsettled, {
+      reason: "run_ended",
+      threadId: author,
+      runId: fixRun,
+      runStatus: "failed",
+    }).delivery;
+    expect(advance(onRun, { type: "branch.settled", threadId: author })).toEqual({
+      delivery: onRun,
+      effects: [],
+    });
+    const stopped = { ...unsettled, status: "stopped" as const, block: null };
+    expect(advance(stopped, { type: "branch.settled", threadId: author })).toEqual({
+      delivery: stopped,
+      effects: [],
+    });
+  });
+
   it("runs verify when the fix-commit turn settles the branch", () => {
     expect(advance(awaitingSecondSettle, settleChecked(SECOND_CHECK, settled))).toEqual(
       issued(

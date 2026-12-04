@@ -509,7 +509,9 @@ Factory checks the pull request on its host instead, within about five minutes.
   pull request for the commit it approved. It also gets a fresh set of repair rounds within the
   limits it started with, unless you reviewed it, which keeps counting. If you deleted its author's
   thread, or its reviewer's thread while the reviewer still has to check the author's reply, it
-  blocks again; cancel it and deliver the item anew.
+  blocks again; cancel it and deliver the item anew. A single item or child blocked because its
+  branch did not settle goes on by itself when a later turn in its author's thread ends with the
+  work committed. It then verifies and reviews with the rounds it has already used.
 - **Resume** on a **Stopped** or **Blocked** parent goes on from where it is. Before you approve
   its plan, a parent stopped where the plan waits for you waits for you again on the same plan,
   without verifying, even if you deleted the planner's thread; otherwise its planner gets a new

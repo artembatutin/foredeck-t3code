@@ -595,6 +595,11 @@ export type FactoryEvent =
       readonly status: FactoryTerminalRunStatus;
     }
   | { readonly type: "thread.deleted"; readonly threadId: ThreadId }
+  /**
+   * A later run on the author thread of a delivery blocked `unsettled` completed, and the worker
+   * read the branch settled: the delivery goes on to verify.
+   */
+  | { readonly type: "branch.settled"; readonly threadId: ThreadId }
   /** A `check_settle` result. */
   | {
       readonly type: "settle.checked";
