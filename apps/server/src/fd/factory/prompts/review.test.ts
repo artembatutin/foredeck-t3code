@@ -134,6 +134,12 @@ describe("renderReviewPrompt", () => {
     expect(prompt).toContain("not running the command again yourself is not missing evidence");
   });
 
+  it("says a requirement names no AI agent, model or provider", () => {
+    expect(prompt).toContain(
+      "The owner reads each `requirement` in the pull request to see how the item was understood. A `requirement` names no AI agent, model or provider, not even inside a file name, scope value or domain.",
+    );
+  });
+
   it("adds a project reviewer's name and instructions before the shared rules", () => {
     const reviewer = { name: "Security", instructions: "Check every new endpoint for auth." };
     const text = renderReviewPrompt({ item, branch: "b", baseline, receipt, reviewer });
