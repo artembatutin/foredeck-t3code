@@ -1,7 +1,7 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { PenIcon, SettingsIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
@@ -15,6 +15,7 @@ import {
   type SidebarThreadStatus,
 } from "~/components/Sidebar.logic";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip";
+import { settingsNavigationFor } from "~/fd/work-management";
 import { cn } from "~/lib/utils";
 import { useUiStateStore } from "~/uiStateStore";
 
@@ -150,6 +151,7 @@ export const SidebarThreadRail = memo(function SidebarThreadRail(props: {
   onThreadActivate: (ref: ScopedThreadRef) => void;
 }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const gt = useGT();
   return (
     <TooltipProvider delay={300}>
@@ -199,7 +201,7 @@ export const SidebarThreadRail = memo(function SidebarThreadRail(props: {
             <button
               type="button"
               aria-label={gt`Settings`}
-              onClick={() => void navigate({ to: "/settings" })}
+              onClick={() => void navigate(settingsNavigationFor(router))}
               className={railButtonClassName}
             >
               <SettingsIcon className="size-4" />
