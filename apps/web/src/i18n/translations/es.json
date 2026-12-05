@@ -5912,6 +5912,15 @@
   "1fc0701c013bf711": "Esta fuente no permite que Foredeck cambie etiquetas.",
   "60433e987b638e4a": "Los elementos se pueden poner en cola cuando el inicio automático esté activado.",
   "27363553cd8c8b1e": "En cola para Factory, pero el inicio automático está desactivado, así que no se inicia.",
+  "9e587f71b046ef83": "Modelo del planificador",
+  "3319e8b3f7dfc9cc": "Modelo del autor",
+  "7183c9128b366d76": "Modelo del revisor",
+  "c8c2dbd62b3bd0c6": "Entregas a la vez",
+  "825520337bcfdb8f": "Comprobación de main",
+  "648fefa4920f9d84": "Inicio",
+  "a677482890c3c918": "Aprobar plan",
+  "71bd2e95345758b0": "Revisores",
+  "6a3eb16b2c49b761": "Fusión",
   "79e6565235a1f62c": "Activado",
   "426602b704f7645a": "Desactivado",
   "2e6f385545eadb77": [["value"], " (no disponible)"],
@@ -15257,7 +15266,6 @@
     ]
   ],
   "b834492b2dc4da77": "Revisión descartada",
-  "71bd2e95345758b0": "Revisores",
   "cc01216ec16e1229": [
     "Descripción de la ",
     [
@@ -23018,7 +23026,6 @@
     ]
   ],
   "c2573f6fb7a89ae1": "Rechazar plan",
-  "a677482890c3c918": "Aprobar plan",
   "958c3610060101c3": ["Subir la tarea ", ["number"]],
   "5b0ea9901075775c": ["Bajar la tarea ", ["number"]],
   "f19792f736e815fd": ["Quitar la tarea ", ["number"], " del plan"],
@@ -23108,7 +23115,6 @@
     ": las entregas programadas están en espera porque la última comprobación de main falló. Arregla la rama base y luego usa Comprobar main ahora en la configuración de Factory del proyecto."
   ],
   "29a0c5ba98134495": "Tiempo límite de verificación (minutos)",
-  "c8c2dbd62b3bd0c6": "Entregas a la vez",
   "cc84de5aae856d4e": "Sin límite",
   "a3601fb989a2cba9": "Alta",
   "9d1d4dddf374e2a7": "alta bloquea la revisión",
@@ -23119,8 +23125,8 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "Se ejecuta en el worktree de la entrega después de cada cambio. Obligatorio antes de entregar.",
   "33e1e38f218475a4": "Opcional. Se ejecuta en el worktree de la entrega antes de que empiece cada autor.",
-  "825520337bcfdb8f": "Comprobación de main",
   "6d44bdaf235441cb": "Opcional. Se ejecuta en el último commit de la rama base tras cada merge, después del comando de preparación. Mientras falle, una entrega programada no inicia el siguiente elemento.",
+  "428c610aa6c254a6": ["Sin guardar: ", ["settings"]],
   "9b5aaf076dc5f160": ["Modelo de ", ["role"]],
   "6e4eb80265881c6d": ["Opciones guardadas de ", ["role"]],
   "1305dd60249b695e": "(el modelo nuevo no ofrece esto)",
@@ -23172,7 +23178,7 @@
   "eb1255001a34d33b": "Los hallazgos con estas gravedades requieren una corrección aunque el veredicto de la revisión sea aprobado.",
   "6ea80a8668ba41d7": "Esfuerzo para alto riesgo",
   "62bb357b3b2b9205": "Se usa en tareas de alto riesgo y rondas posteriores cuando el modelo lo ofrece; nunca reduce el esfuerzo.",
-  "e2d0914178fa1168": "Guardado",
+  "75ede00ad6cfbb99": "Guardado. Las nuevas entregas usan estos ajustes. Una entrega que ya está en curso conserva el pipeline y los límites de rondas con los que empezó.",
   "567d5003ab534eea": "Cambiar los ajustes de Factory necesita una conexión activa con el permiso de ajustes.",
   "7f2d0b4bac21ef98": "Este entorno ya no ofrece ese modelo; seguirá guardado hasta que lo cambies.",
   "00365497a93aa3f6": [
@@ -23213,7 +23219,6 @@
   "ab0c4365c9078422": "Espera a que apruebes el plan.",
   "df03cf49f18f8149": "Automático",
   "75bf02408ddcbd6e": "Inicia las tareas en cuanto el plan está listo.",
-  "648fefa4920f9d84": "Inicio",
   "2507f6257f7127e0": [
     "Inicia por sí solo los elementos Listos con la etiqueta ",
     ["label"],
@@ -23229,7 +23234,6 @@
   "2c22bdc0a7ad571c": "Ejecuta el comando de verificación.",
   "ef3ed534739dc33f": "La revisión integrada del cambio.",
   "9c70fa5cf69593ab": "Abre un pull request con el cambio.",
-  "6a3eb16b2c49b761": "Fusión",
   "fb469e665b620638": "Fusiona el pull request en cuanto se abre, ya que sus revisiones pasaron.",
   "71581fbb39618f43": "Espera a que fusiones el pull request.",
   "f44c928dbb458d78": "Fusionar automáticamente",

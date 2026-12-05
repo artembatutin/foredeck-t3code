@@ -124,6 +124,7 @@ export {
   factoryRoleOptionControls,
   factorySettingsDraft,
   factorySettingsDraftAfterSave,
+  factorySettingsDraftChanges,
   factorySettingsDraftEdited,
   matchingFactoryProposal,
   moveFactoryReviewer,

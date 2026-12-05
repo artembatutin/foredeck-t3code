@@ -5921,6 +5921,15 @@
   "1fc0701c013bf711": "Esta fonte não permite que o Foredeck altere etiquetas.",
   "60433e987b638e4a": "Os itens podem ser colocados na fila quando o início automático estiver ativado.",
   "27363553cd8c8b1e": "Na fila do Factory, mas o início automático está desativado, então ele não inicia.",
+  "9e587f71b046ef83": "Modelo do planejador",
+  "3319e8b3f7dfc9cc": "Modelo do autor",
+  "7183c9128b366d76": "Modelo do revisor",
+  "c8c2dbd62b3bd0c6": "Entregas simultâneas",
+  "825520337bcfdb8f": "Verificação da main",
+  "648fefa4920f9d84": "Início",
+  "a677482890c3c918": "Aprovar plano",
+  "71bd2e95345758b0": "Revisores",
+  "6a3eb16b2c49b761": "Merge",
   "79e6565235a1f62c": "Ativado",
   "426602b704f7645a": "Desativado",
   "2e6f385545eadb77": [["value"], " (não oferecido)"],
@@ -15302,7 +15311,6 @@
     ]
   ],
   "b834492b2dc4da77": "Revisão dispensada",
-  "71bd2e95345758b0": "Revisores",
   "cc01216ec16e1229": [
     "Descrição ",
     [
@@ -23042,7 +23050,6 @@
     ]
   ],
   "c2573f6fb7a89ae1": "Rejeitar plano",
-  "a677482890c3c918": "Aprovar plano",
   "958c3610060101c3": ["Mover a tarefa ", ["number"], " para cima"],
   "5b0ea9901075775c": ["Mover a tarefa ", ["number"], " para baixo"],
   "f19792f736e815fd": ["Remover a tarefa ", ["number"], " do plano"],
@@ -23132,7 +23139,6 @@
     ": as entregas agendadas estão em espera porque a última verificação da main falhou. Corrija o branch base e use Verificar a main agora nas configurações do Factory do projeto."
   ],
   "29a0c5ba98134495": "Tempo limite da verificação (minutos)",
-  "c8c2dbd62b3bd0c6": "Entregas simultâneas",
   "cc84de5aae856d4e": "Sem limite",
   "a3601fb989a2cba9": "Alta",
   "9d1d4dddf374e2a7": "alta bloqueia a revisão",
@@ -23143,8 +23149,8 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "Executa no worktree da entrega após cada alteração. Obrigatório antes de entregar.",
   "33e1e38f218475a4": "Opcional. Executa no worktree da entrega antes de cada autor começar.",
-  "825520337bcfdb8f": "Verificação da main",
   "6d44bdaf235441cb": "Opcional. Executa no commit mais recente da branch base após cada merge, depois do comando de preparação. Enquanto falhar, uma entrega agendada não inicia o próximo item.",
+  "428c610aa6c254a6": ["Não salvo: ", ["settings"]],
   "9b5aaf076dc5f160": ["Modelo de ", ["role"]],
   "6e4eb80265881c6d": ["Opções salvas de ", ["role"]],
   "1305dd60249b695e": "(o novo modelo não oferece isto)",
@@ -23196,7 +23202,7 @@
   "eb1255001a34d33b": "Apontamentos com estas severidades exigem correção mesmo quando o veredito da revisão é aprovado.",
   "6ea80a8668ba41d7": "Esforço de alto risco",
   "62bb357b3b2b9205": "Usado em tarefas de alto risco e em rodadas posteriores quando o modelo oferece; nunca reduz o esforço.",
-  "e2d0914178fa1168": "Salvo",
+  "75ede00ad6cfbb99": "Salvo. Novas entregas usam estas configurações. Uma entrega já em andamento mantém o pipeline e os limites de rodadas com que começou.",
   "567d5003ab534eea": "Alterar as configurações do Factory exige uma conexão ativa com a permissão de configurações.",
   "7f2d0b4bac21ef98": "Este ambiente não oferece mais esse modelo; ele continua salvo até você alterá-lo.",
   "00365497a93aa3f6": [
@@ -23237,7 +23243,6 @@
   "ab0c4365c9078422": "Aguarda você aprovar o plano.",
   "df03cf49f18f8149": "Automático",
   "75bf02408ddcbd6e": "Inicia as tarefas assim que o plano fica pronto.",
-  "648fefa4920f9d84": "Início",
   "2507f6257f7127e0": [
     "Inicia sozinho os itens Prontos com o rótulo ",
     ["label"],
@@ -23253,7 +23258,6 @@
   "2c22bdc0a7ad571c": "Executa o comando de verificação.",
   "ef3ed534739dc33f": "A revisão integrada da alteração.",
   "9c70fa5cf69593ab": "Abre um pull request com a alteração.",
-  "6a3eb16b2c49b761": "Merge",
   "fb469e665b620638": "Faz o merge do pull request assim que ele é aberto, pois as revisões passaram.",
   "71581fbb39618f43": "Aguarda você fazer o merge do pull request.",
   "f44c928dbb458d78": "Fazer merge automaticamente",

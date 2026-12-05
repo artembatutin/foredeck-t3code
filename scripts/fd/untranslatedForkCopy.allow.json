@@ -195,7 +195,8 @@
       "23b8e007bfbc9c79": "\"Plan\" is the German term upstream uses too.",
       "c0f7d347e8675153": "\"Plan\" is the German term upstream uses too.",
       "12a9d02104e5a484": "\"Plan\" is the German term upstream uses too.",
-      "43610c6c45f4584b": "\"Test\" is the German noun upstream uses too."
+      "43610c6c45f4584b": "\"Test\" is the German noun upstream uses too.",
+      "6a3eb16b2c49b761": "\"Merge\" is used as-is in German."
     },
     "es": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -258,7 +259,8 @@
       "1b4f572fe5c14704": "\"Pipeline\" is used as-is in Brazilian Portuguese.",
       "1549d85e18cf0cb3": "\"Pull request\" is the Brazilian Portuguese term upstream uses too.",
       "7242c806018112d4": "\"Status\" is used as-is in Brazilian Portuguese.",
-      "8f6dba89bf72fc44": "\"Thread\" is the Brazilian Portuguese term upstream uses too."
+      "8f6dba89bf72fc44": "\"Thread\" is the Brazilian Portuguese term upstream uses too.",
+      "6a3eb16b2c49b761": "\"Merge\" is used as-is in Brazilian Portuguese."
     },
     "ru": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",

@@ -5879,6 +5879,15 @@
   "1fc0701c013bf711": "Den här källan låter inte Foredeck ändra etiketter.",
   "60433e987b638e4a": "Objekt kan köas när automatisk start är på.",
   "27363553cd8c8b1e": "Köad för Factory, men automatisk start är av, så den startar inte.",
+  "9e587f71b046ef83": "Planerarens modell",
+  "3319e8b3f7dfc9cc": "Författarens modell",
+  "7183c9128b366d76": "Granskarens modell",
+  "c8c2dbd62b3bd0c6": "Leveranser samtidigt",
+  "825520337bcfdb8f": "Main-kontroll",
+  "648fefa4920f9d84": "Uppstart",
+  "a677482890c3c918": "Godkänn planen",
+  "71bd2e95345758b0": "Granskare",
+  "6a3eb16b2c49b761": "Sammanfogning",
   "79e6565235a1f62c": "På",
   "426602b704f7645a": "Av",
   "2e6f385545eadb77": [["value"], " (erbjuds inte)"],
@@ -15194,7 +15203,6 @@
     ]
   ],
   "b834492b2dc4da77": "Granskningen avfärdades",
-  "71bd2e95345758b0": "Granskare",
   "cc01216ec16e1229": [
     "Beskrivning av ",
     [
@@ -22885,7 +22893,6 @@
     ]
   ],
   "c2573f6fb7a89ae1": "Avvisa planen",
-  "a677482890c3c918": "Godkänn planen",
   "958c3610060101c3": ["Flytta uppgift ", ["number"], " uppåt"],
   "5b0ea9901075775c": ["Flytta uppgift ", ["number"], " nedåt"],
   "f19792f736e815fd": ["Ta bort uppgift ", ["number"], " från planen"],
@@ -22975,7 +22982,6 @@
     ": schemalagda leveranser är pausade eftersom den senaste main-kontrollen misslyckades. Åtgärda basgrenen och använd sedan Kontrollera main nu i projektets Factory-inställningar."
   ],
   "29a0c5ba98134495": "Tidsgräns för verifiering (minuter)",
-  "c8c2dbd62b3bd0c6": "Leveranser samtidigt",
   "cc84de5aae856d4e": "Ingen gräns",
   "a3601fb989a2cba9": "Hög",
   "9d1d4dddf374e2a7": "hög blockerar granskningen",
@@ -22986,8 +22992,8 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "Körs i leveransens worktree efter varje ändring. Krävs innan leverans.",
   "33e1e38f218475a4": "Valfritt. Körs i leveransens worktree innan varje författare startar.",
-  "825520337bcfdb8f": "Main-kontroll",
   "6d44bdaf235441cb": "Valfritt. Körs på basgrenens senaste commit efter varje merge, efter förberedelsekommandot. Så länge den misslyckas startar en schemalagd leverans inget nästa objekt.",
+  "428c610aa6c254a6": ["Inte sparat: ", ["settings"]],
   "9b5aaf076dc5f160": ["Modell för ", ["role"]],
   "6e4eb80265881c6d": ["Sparade alternativ för ", ["role"]],
   "1305dd60249b695e": "(den nya modellen erbjuder inte detta)",
@@ -23039,7 +23045,7 @@
   "eb1255001a34d33b": "Fynd med de här allvarlighetsgraderna kräver en åtgärd även när granskningens utlåtande är godkänt.",
   "6ea80a8668ba41d7": "Ansträngning vid hög risk",
   "62bb357b3b2b9205": "Används för högriskuppgifter och senare rundor när modellen erbjuder det; sänker aldrig ansträngningen.",
-  "e2d0914178fa1168": "Sparat",
+  "75ede00ad6cfbb99": "Sparat. Nya leveranser använder de här inställningarna. En leverans som redan körs behåller pipelinen och rundgränserna den startade med.",
   "567d5003ab534eea": "För att ändra Factory-inställningar krävs en aktiv anslutning med inställningsbehörighet.",
   "7f2d0b4bac21ef98": "Den här miljön erbjuder inte längre den modellen; den förblir sparad tills du ändrar den.",
   "00365497a93aa3f6": [
@@ -23080,7 +23086,6 @@
   "ab0c4365c9078422": "Väntar på att du godkänner planen.",
   "df03cf49f18f8149": "Automatiskt",
   "75bf02408ddcbd6e": "Startar uppgifterna så snart planen är klar.",
-  "648fefa4920f9d84": "Uppstart",
   "2507f6257f7127e0": [
     "Startar själv Redo-objekt med etiketten ",
     ["label"],
@@ -23096,7 +23101,6 @@
   "2c22bdc0a7ad571c": "Kör verifieringskommandot.",
   "ef3ed534739dc33f": "Den inbyggda granskningen av ändringen.",
   "9c70fa5cf69593ab": "Öppnar en pull request med ändringen.",
-  "6a3eb16b2c49b761": "Sammanfogning",
   "fb469e665b620638": "Sammanfogar pull requesten så snart den öppnas, eftersom granskningarna godkänts.",
   "71581fbb39618f43": "Väntar på att du sammanfogar pull requesten.",
   "f44c928dbb458d78": "Sammanfoga automatiskt",

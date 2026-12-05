@@ -5799,6 +5799,15 @@
   "1fc0701c013bf711": "This source does not let Foredeck change labels.",
   "60433e987b638e4a": "Items can be queued once automatic start is on.",
   "27363553cd8c8b1e": "Queued for Factory, but automatic start is off, so it does not start.",
+  "9e587f71b046ef83": "Planner model",
+  "3319e8b3f7dfc9cc": "Author model",
+  "7183c9128b366d76": "Reviewer model",
+  "c8c2dbd62b3bd0c6": "Deliveries at once",
+  "825520337bcfdb8f": "Main check",
+  "648fefa4920f9d84": "Start",
+  "a677482890c3c918": "Approve plan",
+  "71bd2e95345758b0": "Reviewers",
+  "6a3eb16b2c49b761": "Merge",
   "79e6565235a1f62c": "On",
   "426602b704f7645a": "Off",
   "2e6f385545eadb77": [["value"], " (not offered)"],
@@ -15053,7 +15062,6 @@
     ]
   ],
   "b834492b2dc4da77": "Review dismissed",
-  "71bd2e95345758b0": "Reviewers",
   "cc01216ec16e1229": [
     [
       "term",
@@ -22712,7 +22720,6 @@
     ]
   ],
   "c2573f6fb7a89ae1": "Reject plan",
-  "a677482890c3c918": "Approve plan",
   "958c3610060101c3": ["Move task ", ["number"], " up"],
   "5b0ea9901075775c": ["Move task ", ["number"], " down"],
   "f19792f736e815fd": ["Remove task ", ["number"], " from the plan"],
@@ -22802,7 +22809,6 @@
     ": scheduled deliveries are on hold because the last main check failed. Fix the base branch, then use Check main now in the project's Factory settings."
   ],
   "29a0c5ba98134495": "Verify timeout (minutes)",
-  "c8c2dbd62b3bd0c6": "Deliveries at once",
   "cc84de5aae856d4e": "No limit",
   "a3601fb989a2cba9": "High",
   "9d1d4dddf374e2a7": "high blocks review",
@@ -22813,8 +22819,8 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "Runs in the delivery's worktree after each change. Required before delivering.",
   "33e1e38f218475a4": "Optional. Runs in the delivery's worktree before each author starts.",
-  "825520337bcfdb8f": "Main check",
   "6d44bdaf235441cb": "Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.",
+  "428c610aa6c254a6": ["Unsaved: ", ["settings"]],
   "9b5aaf076dc5f160": [["role"], " model"],
   "6e4eb80265881c6d": [["role"], " saved options"],
   "1305dd60249b695e": "(the new model does not offer this)",
@@ -22867,7 +22873,7 @@
   "eb1255001a34d33b": "Findings at these severities require a fix even when the review verdict passes.",
   "6ea80a8668ba41d7": "High-risk effort",
   "62bb357b3b2b9205": "Used for high-risk tasks and later rounds when the model offers it; never lowers effort.",
-  "e2d0914178fa1168": "Saved",
+  "75ede00ad6cfbb99": "Saved. New deliveries use these. A delivery already running keeps the pipeline and round limits it started with.",
   "567d5003ab534eea": "Changing Factory settings needs a live connection with the settings permission.",
   "7f2d0b4bac21ef98": "This environment no longer offers that model; it stays saved until you change it.",
   "00365497a93aa3f6": [
@@ -22908,7 +22914,6 @@
   "ab0c4365c9078422": "Waits for you to approve the plan.",
   "df03cf49f18f8149": "Automatic",
   "75bf02408ddcbd6e": "Starts the tasks as soon as the plan is ready.",
-  "648fefa4920f9d84": "Start",
   "2507f6257f7127e0": [
     "Starts Ready items labeled ",
     ["label"],
@@ -22924,7 +22929,6 @@
   "2c22bdc0a7ad571c": "Runs the verify command.",
   "ef3ed534739dc33f": "The built-in review of the change.",
   "9c70fa5cf69593ab": "Opens a pull request with the change.",
-  "6a3eb16b2c49b761": "Merge",
   "fb469e665b620638": "Merges the pull request as soon as it opens, its reviews passed.",
   "71581fbb39618f43": "Waits for you to merge the pull request.",
   "f44c928dbb458d78": "Merge automatically",
