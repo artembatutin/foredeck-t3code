@@ -23,7 +23,7 @@ export const workPageLimit = (kind: WorkSourceKind): number => (kind === "markdo
  * The statuses a view asks the server for. Ready pushes `todo` down so a backlog of finished or
  * in-progress items cannot fill whole pages with nothing Ready; blocked and open-thread
  * filtering stay on the client because they depend on links and live thread state. Active is
- * any item with an open thread, whatever its status, so it reads every status.
+ * any item with an open thread, at any status but done or cancelled, so it reads every status.
  */
 export const workViewStatuses = (view: WorkView): ReadonlyArray<WorkNativeStatus> | undefined => {
   switch (view) {

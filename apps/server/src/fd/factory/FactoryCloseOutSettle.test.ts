@@ -1,8 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { ThreadId } from "@t3tools/contracts";
+import type { RunId, ThreadId } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 
+import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Factory from "./index.ts";
 import {
   authorCommits,
@@ -31,6 +33,7 @@ import {
   unsettleThread,
   watchPullRequest,
 } from "./testkit/followThrough.ts";
+import { coreRecovery } from "./testkit/familyThreads.ts";
 import { usageLimitFailure, withLimitSweep } from "./testkit/handoff.ts";
 
 /**
@@ -50,6 +53,39 @@ const settlesOf = (world: World) => {
 
 const isSettled = (threadId: ThreadId) =>
   Effect.map(threadShell(threadId), (shell) => shell.settledAt !== null);
+
+/**
+ * Quits and relaunches the server while the thread's run works: core's recovery cuts the run and
+ * carries it on with a restart continuation. Returns the continuation's run once it started.
+ */
+const restartDuring = (threadId: ThreadId, runId: RunId) =>
+  Effect.gen(function* () {
+    yield* Effect.flatMap(EventSink.EventSinkV2, (sink) =>
+      sink.stream().pipe(
+        Stream.filter(
+          ({ event }) =>
+            event.type === "provider-turn.updated" &&
+            event.threadId === threadId &&
+            event.runId === runId &&
+            event.payload.status === "running",
+        ),
+        Stream.runHead,
+      ),
+    );
+    const recovery = yield* coreRecovery;
+    yield* recovery.prepareForShutdown;
+    yield* recovery.reconcile("shutdown");
+    yield* recovery.reconcile("startup");
+    yield* drainOrchestration;
+    yield* drainFactory;
+    const continued =
+      (yield* threadProjection(threadId)).runs.find(
+        (run) => run.restartContinuationOfRunId === runId,
+      ) ?? assert.fail("Core did not continue the turn.");
+    assert.strictEqual(yield* runReached(continued.id, ["starting", ...ended]), "starting");
+    yield* drainOrchestration;
+    return continued.id;
+  }).pipe(Effect.orDie);
 
 const merge = (author: ThreadId) =>
   Effect.gen(function* () {
@@ -127,6 +163,48 @@ describe("Factory's close-out settles its delivery's threads", () => {
         const { deliveryId, threadId: author, reviewer } = yield* openSingle(world);
         const own = yield* world.ownerTurn(author, "Why did you name it that?");
         assert.strictEqual(yield* world.endRun(own, "completed"), "completed");
+
+        yield* merge(author);
+        assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+        assert.isFalse(yield* isSettled(author));
+        assert.isTrue(yield* isSettled(reviewer));
+        assert.deepStrictEqual(settled, [reviewer]);
+      }),
+    ),
+  );
+
+  it.live("settles a reviewer thread whose last turn a restart carried on", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const settled = settlesOf(world);
+        const author = yield* world.start;
+        yield* authorCommits(author.worktreePath, "feat: add the export button");
+        yield* world.endRun(author.runId, "completed");
+        const reviewer = yield* awaitedRun(author.deliveryId);
+        const continued = yield* restartDuring(reviewer.threadId, reviewer.runId);
+        yield* Effect.flatMap(Factory.FactoryService.FactoryService, (factory) =>
+          factory.submitReview({ threadId: reviewer.threadId, review: passingReview() }),
+        ).pipe(Effect.orDie);
+        yield* world.endRun(continued, "completed");
+        assert.strictEqual((yield* stateOf(author.deliveryId)).status, "pr_open");
+
+        yield* merge(author.threadId);
+        assert.strictEqual((yield* stateOf(author.deliveryId)).status, "done");
+        assert.isTrue(yield* isSettled(reviewer.threadId));
+        assert.isTrue(yield* isSettled(author.threadId));
+        assert.sameMembers(settled, [author.threadId, reviewer.threadId]);
+      }),
+    ),
+  );
+
+  it.live("leaves open a thread whose owner's turn a restart carried on", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const settled = settlesOf(world);
+        const { deliveryId, threadId: author, reviewer } = yield* openSingle(world);
+        const own = yield* world.ownerTurn(author, "Why did you name it that?");
+        const continued = yield* restartDuring(author, own);
+        assert.strictEqual(yield* world.endRun(continued, "completed"), "completed");
 
         yield* merge(author);
         assert.strictEqual((yield* stateOf(deliveryId)).status, "done");

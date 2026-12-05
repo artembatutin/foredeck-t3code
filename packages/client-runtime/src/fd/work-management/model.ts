@@ -96,7 +96,7 @@ export const WORK_VIEWS: ReadonlyArray<{ readonly value: WorkView; readonly labe
 /**
  * Which views an item belongs to. Ready is an unblocked todo nobody is working on and with no
  * result waiting on its owner; Active is in progress, has an open linked thread or holds such a
- * result; Done is finished or cancelled.
+ * result, unless it is finished or cancelled; Done is finished or cancelled.
  */
 export const itemInView = (
   view: WorkView,
@@ -111,6 +111,7 @@ export const itemInView = (
     case "done":
       return item.status === "done" || item.status === "cancelled";
     case "active":
+      if (item.status === "done" || item.status === "cancelled") return false;
       return open || held || item.status === "in_progress";
     case "ready":
       return item.status === "todo" && !item.blocked && !open && !held;

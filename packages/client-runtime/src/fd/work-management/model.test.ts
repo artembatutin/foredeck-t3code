@@ -105,6 +105,16 @@ describe("itemInView", () => {
     expect(itemInView("active", closed, [])).toBe(false);
     expect(itemInView("done", closed, [])).toBe(true);
   });
+
+  it("keeps a done or cancelled item out of Active whatever threads it still links", () => {
+    for (const status of ["done", "cancelled"] as const) {
+      const closed = { status, blocked: false } as const;
+      expect(itemInView("active", closed, ["idle"])).toBe(false);
+      expect(itemInView("active", closed, ["needs-input"])).toBe(false);
+      expect(itemInView("done", closed, ["idle"])).toBe(true);
+    }
+    expect(itemInView("active", { status: "todo", blocked: false }, ["idle"])).toBe(true);
+  });
 });
 
 describe("workItemSignal", () => {
