@@ -2150,9 +2150,17 @@ const make = Effect.gen(function* () {
     const { runs, messages } = yield* projections.getThreadRecords(threadId, ["runs", "messages"], {
       messageRoles: ["user"],
     });
-    // Wakes, notices and compactions are the system's; any other message not Factory's was written.
+    // Wakes, notices, compactions and restart continuations are the system's; any other message
+    // not Factory's was written.
+    const continuations = new Set(
+      runs.flatMap((run) =>
+        run.restartContinuationOfRunId === undefined ? [] : [run.userMessageId],
+      ),
+    );
     const lastWritten = messages.findLast(
-      (message) => FACTORY_MESSAGE.test(message.id) || message.createdBy !== "system",
+      (message) =>
+        FACTORY_MESSAGE.test(message.id) ||
+        (message.createdBy !== "system" && !continuations.has(message.id)),
     );
     if (lastWritten === undefined || !FACTORY_MESSAGE.test(lastWritten.id)) return;
     const latest = runs.reduce<(typeof runs)[number] | undefined>(
