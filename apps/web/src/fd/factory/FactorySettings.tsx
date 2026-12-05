@@ -66,6 +66,7 @@ import {
   factoryRoleDescriptors,
   factorySettingsMode,
   factorySettingsSave,
+  factorySetupSuggestion,
 } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
@@ -350,6 +351,7 @@ function SettingsEditor({
       onRestoreCustom={() => setDraft(restoreFactoryCustomCommand(draft, name))}
     />
   );
+  const setupSuggestion = factorySetupSuggestion(discovery, draft);
 
   return (
     <div className="space-y-5 p-4">
@@ -366,6 +368,37 @@ function SettingsEditor({
         gt`Verify command`,
         gt`Runs in the delivery's worktree after each change. Required before delivering.`,
       )}
+      {setupSuggestion !== undefined ? (
+        <div className="flex items-center gap-2 text-xs">
+          <p className="min-w-0 flex-1 text-muted-foreground">
+            <T>
+              No setup command is saved, so each delivery's worktree starts without dependencies.
+              This project has <Var>{setupSuggestion.lockfiles}</Var>: use{" "}
+              <code className="font-mono">
+                <Var>{setupSuggestion.command}</Var>
+              </code>
+              ?
+            </T>
+          </p>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={disabled}
+            onClick={() =>
+              setDraft(
+                chooseFactoryCommandProposal(
+                  draft,
+                  "setupCommand",
+                  setupSuggestion.proposal,
+                  factoryFieldProposals(discovery, "setupCommand"),
+                ),
+              )
+            }
+          >
+            <T>Apply</T>
+          </Button>
+        </div>
+      ) : null}
       {commandEditor(
         "setupCommand",
         gt`Setup command`,

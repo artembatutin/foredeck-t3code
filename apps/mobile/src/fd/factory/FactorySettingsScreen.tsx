@@ -30,6 +30,7 @@ import {
   type FactorySettingsErrors,
   factorySettingsMode,
   factorySettingsSave,
+  factorySetupSuggestion,
   type FactorySettingsTarget,
   matchingFactoryProposal,
   moveFactoryReviewer,
@@ -478,6 +479,7 @@ function SettingsEditor({
     />
   );
   const discoveryNote = factoryDiscoveryNote(discovery, messages);
+  const setupSuggestion = factorySetupSuggestion(discovery, draft);
 
   return (
     <>
@@ -494,6 +496,28 @@ function SettingsEditor({
         gt`Verify command`,
         gt`Runs in the delivery's worktree after each change. Required before delivering.`,
       )}
+      {setupSuggestion !== undefined ? (
+        <View className="gap-2">
+          <Notice
+            message={gt`No setup command is saved, so each delivery's worktree starts without dependencies. This project has ${{ lockfiles: setupSuggestion.lockfiles }}: use ${{ command: setupSuggestion.command }}?`}
+          />
+          <Button
+            size="compact"
+            label={gt`Apply`}
+            disabled={disabled}
+            onPress={() =>
+              setDraft(
+                chooseFactoryCommandProposal(
+                  draft,
+                  "setupCommand",
+                  setupSuggestion.proposal,
+                  factoryFieldProposals(discovery, "setupCommand"),
+                ),
+              )
+            }
+          />
+        </View>
+      ) : null}
       {commandEditor(
         "setupCommand",
         gt`Setup command`,

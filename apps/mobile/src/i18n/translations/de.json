@@ -7820,6 +7820,14 @@
   "32ae0908b8b11750": "Factory-Einstellungen werden geladen",
   "d0e7ed40571fb8cc": "Schreibgeschützt. Zum Ändern der Factory-Einstellungen braucht es eine aktive Verbindung mit der Berechtigung für Einstellungen.",
   "cd1309087ed31009": "Läuft nach jeder Änderung im Worktree der Lieferung. Vor dem Liefern erforderlich.",
+  "49075c382a83adaf": [
+    "Es ist kein Setup-Befehl gespeichert, daher startet der Worktree jeder Lieferung ohne Abhängigkeiten. Dieses Projekt hat ",
+    ["lockfiles"],
+    ": ",
+    ["command"],
+    " verwenden?"
+  ],
+  "3b27a6a490c52fa4": "Anwenden",
   "33e1e38f218475a4": "Optional. Läuft im Worktree der Lieferung, bevor jeder Autor beginnt.",
   "825520337bcfdb8f": "Main-Prüfung",
   "6d44bdaf235441cb": "Optional. Läuft nach jedem Merge auf dem neuesten Commit des Basis-Branches, nach dem Setup-Befehl. Solange sie fehlschlägt, startet eine geplante Lieferung kein nächstes Element.",
@@ -8104,7 +8112,6 @@
   "09e85eded010c554": "Labels löschen",
   "edbf20fd9c940163": "Filter zurücksetzen",
   "61bb79aca7b7f119": "Label zum Filtern",
-  "3b27a6a490c52fa4": "Anwenden",
   "120723ea6908a253": "Label anwenden",
   "7d7bb3ebb100ba43": "Arbeitsquellen konnten nicht geladen werden",
   "7e19268c9e08847f": "Keine Arbeitsquellen",

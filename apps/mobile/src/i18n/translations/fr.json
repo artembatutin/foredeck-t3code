@@ -7798,6 +7798,14 @@
   "32ae0908b8b11750": "Chargement des paramètres de Factory",
   "d0e7ed40571fb8cc": "Lecture seule. Modifier les paramètres de Factory nécessite une connexion active avec l’autorisation des paramètres.",
   "cd1309087ed31009": "S’exécute dans le worktree de la livraison après chaque modification. Requise avant de livrer.",
+  "49075c382a83adaf": [
+    "Aucune commande de préparation n’est enregistrée, donc le worktree de chaque livraison démarre sans dépendances. Ce projet contient ",
+    ["lockfiles"],
+    " : utiliser ",
+    ["command"],
+    " ?"
+  ],
+  "3b27a6a490c52fa4": "Appliquer",
   "33e1e38f218475a4": "Facultative. S’exécute dans le worktree de la livraison avant le démarrage de chaque auteur.",
   "825520337bcfdb8f": "Vérification de main",
   "6d44bdaf235441cb": "Facultatif. S'exécute sur le dernier commit de la branche de base après chaque merge, après la commande de préparation. Tant qu'elle échoue, une livraison planifiée ne démarre pas l'élément suivant.",
@@ -8075,7 +8083,6 @@
   "09e85eded010c554": "Effacer les libellés",
   "edbf20fd9c940163": "Effacer les filtres",
   "61bb79aca7b7f119": "Libellé à filtrer",
-  "3b27a6a490c52fa4": "Appliquer",
   "120723ea6908a253": "Appliquer le libellé",
   "7d7bb3ebb100ba43": "Impossible de charger les sources de Travail",
   "7e19268c9e08847f": "Aucune source de Travail",

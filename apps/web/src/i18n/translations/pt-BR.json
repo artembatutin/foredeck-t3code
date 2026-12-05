@@ -23189,6 +23189,24 @@
   "9e9d02452f9864fb": "Verificar a main agora",
   "76c0e414a4a14beb": "Carregando configurações do Factory…",
   "476f2c64188894cf": "Estes são os padrões para entregas futuras. Uma entrega que você revisou mantém o que você revisou. Qualquer outra entrega os lê novamente durante a execução, exceto os limites de rodadas e o pipeline.",
+  "ca5ae0a907235ddd": [
+    "Nenhum comando de preparação está salvo, então o worktree de cada entrega começa sem dependências. Este projeto tem ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": usar ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    "?"
+  ],
+  "e321d312eb7386a8": "Aplicar",
   "81d1d462953f8254": "Modelos por função",
   "1bcb78bd4fe82ae6": "Modelos dos provedores deste ambiente, com as opções que cada um descreve. Padrão usa o modelo do projeto; o padrão do planejador e do revisor é o do autor. Uma opção é uma solicitação: o provedor decide o que executa e como cobra.",
   "25adc12314cdb81f": "Limites",

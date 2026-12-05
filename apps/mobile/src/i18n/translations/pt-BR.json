@@ -7759,6 +7759,14 @@
   "32ae0908b8b11750": "Carregando as configurações do Factory",
   "d0e7ed40571fb8cc": "Somente leitura. Alterar as configurações do Factory exige uma conexão ativa com a permissão de configurações.",
   "cd1309087ed31009": "Executa no worktree da entrega após cada alteração. Obrigatório antes de entregar.",
+  "49075c382a83adaf": [
+    "Nenhum comando de preparação está salvo, então o worktree de cada entrega começa sem dependências. Este projeto tem ",
+    ["lockfiles"],
+    ": usar ",
+    ["command"],
+    "?"
+  ],
+  "3b27a6a490c52fa4": "Aplicar",
   "33e1e38f218475a4": "Opcional. Executa no worktree da entrega antes de cada autor começar.",
   "825520337bcfdb8f": "Verificação da main",
   "6d44bdaf235441cb": "Opcional. Executa no commit mais recente da branch base após cada merge, depois do comando de preparação. Enquanto falhar, uma entrega agendada não inicia o próximo item.",
@@ -8039,7 +8047,6 @@
   "09e85eded010c554": "Limpar rótulos",
   "edbf20fd9c940163": "Limpar filtros",
   "61bb79aca7b7f119": "Rótulo para filtrar",
-  "3b27a6a490c52fa4": "Aplicar",
   "120723ea6908a253": "Aplicar rótulo",
   "7d7bb3ebb100ba43": "Não foi possível carregar as fontes de Trabalho",
   "7e19268c9e08847f": "Nenhuma fonte de Trabalho",

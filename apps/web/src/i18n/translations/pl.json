@@ -24792,6 +24792,24 @@
   "9e9d02452f9864fb": "Sprawdź main teraz",
   "76c0e414a4a14beb": "Wczytywanie ustawień Factory…",
   "476f2c64188894cf": "To są wartości domyślne dla przyszłych dostarczeń. Zrecenzowane przez Ciebie dostarczenie zachowuje to, co zrecenzowano. Każde inne dostarczenie odczytuje je ponownie w trakcie działania, z wyjątkiem limitów rund i potoku.",
+  "ca5ae0a907235ddd": [
+    "Nie zapisano polecenia konfiguracji, więc worktree każdego dostarczenia startuje bez zależności. Ten projekt ma ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": użyć ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    "?"
+  ],
+  "e321d312eb7386a8": "Zastosuj",
   "81d1d462953f8254": "Modele ról",
   "1bcb78bd4fe82ae6": "Modele od dostawców tego środowiska z opcjami, które każdy z nich opisuje. Domyślny używa modelu projektu; domyślnym modelem planisty i recenzenta jest model autora. Opcja jest żądaniem: dostawca decyduje, co uruchamia i jak nalicza opłaty.",
   "25adc12314cdb81f": "Limity",

@@ -11,6 +11,7 @@ export {
   factoryRoleDescriptors,
   factorySettingsMode,
   factorySettingsSave,
+  factorySetupSuggestion,
   type FactorySettingsAccess,
   type FactorySettingsForm,
   type FactorySettingsTarget,

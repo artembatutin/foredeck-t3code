@@ -7702,6 +7702,14 @@
   "32ae0908b8b11750": "Läser in Factory-inställningarna",
   "d0e7ed40571fb8cc": "Skrivskyddad. För att ändra Factory-inställningarna krävs en aktiv anslutning med behörighet för inställningar.",
   "cd1309087ed31009": "Körs i leveransens worktree efter varje ändring. Krävs innan leverans.",
+  "49075c382a83adaf": [
+    "Inget konfigurationskommando är sparat, så varje leverans worktree startar utan beroenden. Projektet har ",
+    ["lockfiles"],
+    ": använda ",
+    ["command"],
+    "?"
+  ],
+  "3b27a6a490c52fa4": "Använd",
   "33e1e38f218475a4": "Valfritt. Körs i leveransens worktree innan varje författare startar.",
   "825520337bcfdb8f": "Main-kontroll",
   "6d44bdaf235441cb": "Valfritt. Körs på basgrenens senaste commit efter varje merge, efter förberedelsekommandot. Så länge den misslyckas startar en schemalagd leverans inget nästa objekt.",
@@ -7982,7 +7990,6 @@
   "09e85eded010c554": "Rensa etiketter",
   "edbf20fd9c940163": "Rensa filter",
   "61bb79aca7b7f119": "Etikett att filtrera efter",
-  "3b27a6a490c52fa4": "Använd",
   "120723ea6908a253": "Använd etikett",
   "7d7bb3ebb100ba43": "Det gick inte att läsa in arbetskällor",
   "7e19268c9e08847f": "Inga arbetskällor",

@@ -27,7 +27,8 @@ link to the settings instead. Everything else is in the project's settings, unde
   such as installing dependencies. It uses the verify timeout. A nonzero exit, signal, timeout or
   failure to start blocks the delivery before that turn; fix the problem and **Resume** to retry.
   It does not run for planning, review, repairs or pull request feedback rounds. Setup logs stay
-  with the delivery's evidence under T3 home; setup does not produce a verify receipt.
+  with the delivery's evidence under T3 home; setup does not produce a verify receipt. While none is
+  saved and the project has a lockfile, the settings offer its install command to apply.
 - **Main check** is optional. When set, after a delivery's pull request merges and its item closes
   out, the server runs it on the base branch's latest commit, in a fresh worktree it removes
   afterwards, after the setup command when there is one. It uses the verify timeout, and its log

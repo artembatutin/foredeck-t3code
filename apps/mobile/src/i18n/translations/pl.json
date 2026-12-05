@@ -8646,6 +8646,14 @@
   "32ae0908b8b11750": "Wczytywanie ustawień Factory",
   "d0e7ed40571fb8cc": "Tylko do odczytu. Zmiana ustawień Factory wymaga aktywnego połączenia z uprawnieniem do ustawień.",
   "cd1309087ed31009": "Uruchamiane w worktree dostarczenia po każdej zmianie. Wymagane przed dostarczaniem.",
+  "49075c382a83adaf": [
+    "Nie zapisano polecenia konfiguracji, więc worktree każdego dostarczenia startuje bez zależności. Ten projekt ma ",
+    ["lockfiles"],
+    ": użyć ",
+    ["command"],
+    "?"
+  ],
+  "3b27a6a490c52fa4": "Zastosuj",
   "33e1e38f218475a4": "Opcjonalne. Uruchamiane w worktree dostarczenia, zanim każdy autor zacznie pracę.",
   "825520337bcfdb8f": "Sprawdzenie main",
   "6d44bdaf235441cb": "Opcjonalne. Uruchamiane na najnowszym commicie gałęzi bazowej po każdym scaleniu, po poleceniu konfiguracji. Dopóki się nie powodzi, zaplanowane dostarczenie nie rozpoczyna kolejnego elementu.",
@@ -8926,7 +8934,6 @@
   "09e85eded010c554": "Wyczyść etykiety",
   "edbf20fd9c940163": "Wyczyść filtry",
   "61bb79aca7b7f119": "Etykieta do filtrowania",
-  "3b27a6a490c52fa4": "Zastosuj",
   "120723ea6908a253": "Zastosuj etykietę",
   "7d7bb3ebb100ba43": "Nie udało się wczytać źródeł Pracy",
   "7e19268c9e08847f": "Brak źródeł Pracy",

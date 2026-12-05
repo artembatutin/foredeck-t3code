@@ -23281,6 +23281,24 @@
   "9e9d02452f9864fb": "Vérifier main maintenant",
   "76c0e414a4a14beb": "Chargement des paramètres de Factory…",
   "476f2c64188894cf": "Ce sont les valeurs par défaut des futures livraisons. Une livraison que vous avez vérifiée conserve ce que vous avez vérifié. Toute autre livraison les relit pendant son exécution, sauf ses limites de tours et son pipeline.",
+  "ca5ae0a907235ddd": [
+    "Aucune commande de préparation n’est enregistrée, donc le worktree de chaque livraison démarre sans dépendances. Ce projet contient ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " : utiliser ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " ?"
+  ],
+  "e321d312eb7386a8": "Appliquer",
   "81d1d462953f8254": "Modèles des rôles",
   "1bcb78bd4fe82ae6": "Modèles des fournisseurs de cet environnement, avec les options que chacun décrit. Par défaut utilise le modèle du projet ; par défaut, le planificateur et le relecteur utilisent celui de l’auteur. Une option est une demande : le fournisseur décide de ce qu’il exécute et de sa facturation.",
   "25adc12314cdb81f": "Limites",

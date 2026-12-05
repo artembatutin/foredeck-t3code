@@ -26,6 +26,7 @@ import {
   factoryRoleDescriptors,
   factorySettingsMode,
   factorySettingsSave,
+  factorySetupSuggestion,
   type FactorySettingsForm,
   type FactorySettingsTarget,
 } from "./settingsSection.ts";
@@ -340,6 +341,34 @@ describe("what a command field proposes", () => {
       factoryDiscoveryNote({ ...discovery, lockfiles: ["yarn.lock", "package-lock.json"] }),
     ).toContain("several lockfiles (yarn.lock, package-lock.json); commands use pnpm");
     expect(factoryDiscoveryNote({ ...discovery, omittedScripts: 1 })).toContain("1 more script is");
+  });
+
+  it("suggests the lockfile's frozen install while no setup command is saved or drafted", () => {
+    const frozen = {
+      id: "preset:install",
+      label: "install",
+      source: "preset" as const,
+      purpose: "setup" as const,
+      command: { executable: "pnpm", args: ["install", "--frozen-lockfile"] },
+    };
+    const proposing = { ...discovery, proposals: [proposal("script", "any"), frozen] };
+    const unset = factorySettingsDraft(SETTINGS);
+    expect(factorySetupSuggestion(proposing, unset)).toStrictEqual({
+      proposal: frozen,
+      lockfiles: "pnpm-lock.yaml",
+      command: "pnpm install --frozen-lockfile",
+    });
+
+    const saved = factorySettingsDraft(
+      decode({ ...SETTINGS, setupCommand: { executable: "make", args: ["deps"] } }),
+    );
+    expect(factorySetupSuggestion(proposing, saved)).toBeUndefined();
+    const drafted = { ...unset, setupCommand: { executable: "make", args: ["deps"] } };
+    expect(factorySetupSuggestion(proposing, drafted)).toBeUndefined();
+    expect(
+      factorySetupSuggestion({ ...proposing, proposals: [proposal("script", "any")] }, unset),
+    ).toBeUndefined();
+    expect(factorySetupSuggestion(null, unset)).toBeUndefined();
   });
 });
 

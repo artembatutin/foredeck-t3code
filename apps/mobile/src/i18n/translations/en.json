@@ -7616,6 +7616,14 @@
   "32ae0908b8b11750": "Loading Factory settings",
   "d0e7ed40571fb8cc": "Read-only. Changing Factory settings needs a live connection with the settings permission.",
   "cd1309087ed31009": "Runs in the delivery's worktree after each change. Required before delivering.",
+  "49075c382a83adaf": [
+    "No setup command is saved, so each delivery's worktree starts without dependencies. This project has ",
+    ["lockfiles"],
+    ": use ",
+    ["command"],
+    "?"
+  ],
+  "3b27a6a490c52fa4": "Apply",
   "33e1e38f218475a4": "Optional. Runs in the delivery's worktree before each author starts.",
   "825520337bcfdb8f": "Main check",
   "6d44bdaf235441cb": "Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.",
@@ -7889,7 +7897,6 @@
   "09e85eded010c554": "Clear labels",
   "edbf20fd9c940163": "Clear filters",
   "61bb79aca7b7f119": "Label to filter by",
-  "3b27a6a490c52fa4": "Apply",
   "120723ea6908a253": "Apply label",
   "7d7bb3ebb100ba43": "Couldn't load Work sources",
   "7e19268c9e08847f": "No Work sources",

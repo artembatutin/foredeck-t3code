@@ -23165,6 +23165,24 @@
   "9e9d02452f9864fb": "Comprobar main ahora",
   "76c0e414a4a14beb": "Cargando los ajustes de Factory…",
   "476f2c64188894cf": "Son los valores predeterminados para entregas futuras. Una entrega que revisaste conserva lo que revisaste. Cualquier otra entrega los vuelve a leer mientras se ejecuta, salvo sus límites de rondas y su pipeline.",
+  "ca5ae0a907235ddd": [
+    "No hay ningún comando de preparación guardado, así que el worktree de cada entrega empieza sin dependencias. Este proyecto tiene ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": ¿usar ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    "?"
+  ],
+  "e321d312eb7386a8": "Aplicar",
   "81d1d462953f8254": "Modelos de rol",
   "1bcb78bd4fe82ae6": "Modelos de los proveedores de este entorno, con las opciones que describe cada uno. Predeterminado usa el modelo del proyecto; el predeterminado del planificador y del revisor es el del autor. Una opción es una solicitud: el proveedor decide qué ejecuta y cómo lo factura.",
   "25adc12314cdb81f": "Límites",
