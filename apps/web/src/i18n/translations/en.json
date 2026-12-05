@@ -22865,6 +22865,25 @@
   "9e9d02452f9864fb": "Check main now",
   "76c0e414a4a14beb": "Loading Factory settings…",
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
+  "ca5ae0a907235ddd": [
+    "No setup command is saved, so each delivery's worktree starts without dependencies. This project has ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": use",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    "?"
+  ],
+  "e321d312eb7386a8": "Apply",
   "81d1d462953f8254": "Role models",
   "1bcb78bd4fe82ae6": "Models from this environment's providers, with the options each one describes. Default uses the project's model; the planner's and reviewer's default is the author's. An option is a request: the provider decides what it runs and how it bills.",
   "25adc12314cdb81f": "Limits",

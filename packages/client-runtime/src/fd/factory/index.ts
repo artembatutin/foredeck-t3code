@@ -177,6 +177,7 @@ export {
   factoryRoleDescriptors,
   factorySettingsMode,
   factorySettingsSave,
+  factorySetupSuggestion,
   type FactoryRoleChoice,
   type FactoryRoleOption,
   type FactorySettingsAccess,

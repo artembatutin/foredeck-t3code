@@ -7755,6 +7755,14 @@
   "32ae0908b8b11750": "Cargando los ajustes de Factory",
   "d0e7ed40571fb8cc": "Solo lectura. Cambiar los ajustes de Factory necesita una conexión activa con el permiso de ajustes.",
   "cd1309087ed31009": "Se ejecuta en el worktree de la entrega después de cada cambio. Obligatorio antes de entregar.",
+  "49075c382a83adaf": [
+    "No hay ningún comando de preparación guardado, así que el worktree de cada entrega empieza sin dependencias. Este proyecto tiene ",
+    ["lockfiles"],
+    ": ¿usar ",
+    ["command"],
+    "?"
+  ],
+  "3b27a6a490c52fa4": "Aplicar",
   "33e1e38f218475a4": "Opcional. Se ejecuta en el worktree de la entrega antes de que empiece cada autor.",
   "825520337bcfdb8f": "Comprobación de main",
   "6d44bdaf235441cb": "Opcional. Se ejecuta en el último commit de la rama base tras cada merge, después del comando de preparación. Mientras falle, una entrega programada no inicia el siguiente elemento.",
@@ -8035,7 +8043,6 @@
   "09e85eded010c554": "Quitar etiquetas",
   "edbf20fd9c940163": "Borrar filtros",
   "61bb79aca7b7f119": "Etiqueta por la que filtrar",
-  "3b27a6a490c52fa4": "Aplicar",
   "120723ea6908a253": "Aplicar etiqueta",
   "7d7bb3ebb100ba43": "No se pudieron cargar los orígenes de Trabajo",
   "7e19268c9e08847f": "No hay orígenes de Trabajo",

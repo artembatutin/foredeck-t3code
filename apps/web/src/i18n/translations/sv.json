@@ -23032,6 +23032,24 @@
   "9e9d02452f9864fb": "Kontrollera main nu",
   "76c0e414a4a14beb": "Läser in Factory-inställningar…",
   "476f2c64188894cf": "Det här är standardvärden för framtida leveranser. En leverans som du har granskat behåller det du granskade. Andra leveranser läser dem igen medan de körs, förutom deras rundgränser och pipeline.",
+  "ca5ae0a907235ddd": [
+    "Inget konfigurationskommando är sparat, så varje leverans worktree startar utan beroenden. Projektet har ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": använda ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    "?"
+  ],
+  "e321d312eb7386a8": "Använd",
   "81d1d462953f8254": "Rollmodeller",
   "1bcb78bd4fe82ae6": "Modeller från den här miljöns leverantörer, med de alternativ som var och en beskriver. Standard använder projektets modell; planerarens och granskarens standard är författarens. Ett alternativ är ett önskemål: leverantören avgör vad den kör och hur den debiterar.",
   "25adc12314cdb81f": "Gränser",

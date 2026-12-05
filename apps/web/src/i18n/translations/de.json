@@ -23257,6 +23257,24 @@
   "9e9d02452f9864fb": "Main jetzt prüfen",
   "76c0e414a4a14beb": "Factory-Einstellungen werden geladen…",
   "476f2c64188894cf": "Das sind Standardwerte für künftige Lieferungen. Eine Lieferung, die du geprüft hast, behält, was du geprüft hast. Jede andere Lieferung liest sie während des Laufs erneut, außer ihren Rundenlimits und ihrer Pipeline.",
+  "ca5ae0a907235ddd": [
+    "Es ist kein Setup-Befehl gespeichert, daher startet der Worktree jeder Lieferung ohne Abhängigkeiten. Dieses Projekt hat ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " verwenden?"
+  ],
+  "e321d312eb7386a8": "Anwenden",
   "81d1d462953f8254": "Rollenmodelle",
   "1bcb78bd4fe82ae6": "Modelle der Anbieter dieser Umgebung, mit den Optionen, die jedes beschreibt. „Standard“ verwendet das Modell des Projekts; Planer und Reviewer verwenden standardmäßig das des Autors. Eine Option ist eine Anfrage: Der Anbieter entscheidet, was er ausführt und wie er abrechnet.",
   "25adc12314cdb81f": "Limits",

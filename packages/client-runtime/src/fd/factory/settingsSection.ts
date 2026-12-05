@@ -298,6 +298,26 @@ export const factoryFieldProposals = (
   ];
 };
 
+/**
+ * The setup command to offer while none is saved or drafted: the install the project's lockfile
+ * proposes, its lockfiles, and the command as one line. Undefined before discovery answers too.
+ */
+export const factorySetupSuggestion = (
+  discovery: FactoryCommandDiscovery | null,
+  draft: FactorySettingsDraft,
+) => {
+  if (discovery === null || draft.base.setupCommand !== null) return undefined;
+  if (draft.setupCommand.executable.trim().length > 0) return undefined;
+  const proposal = discovery.proposals.find(({ purpose }) => purpose === "setup");
+  if (proposal === undefined) return undefined;
+  const { executable, args } = proposal.command;
+  return {
+    proposal,
+    lockfiles: discovery.lockfiles.join(", "),
+    command: [executable, ...args].join(" "),
+  };
+};
+
 /** What the owner should know of how discovery read the checkout; undefined when nothing. */
 export const factoryDiscoveryNote = (
   discovery: FactoryCommandDiscovery | null,
