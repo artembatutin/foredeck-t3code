@@ -1472,11 +1472,24 @@ describe("factoryQueueState", () => {
     expect(state(queued)).toBe("queued");
   });
 
-  it("shows nothing while the owner starts the project's deliveries, or before settings load", () => {
-    expect(state(todo, { settings: byOwner })).toBe("none");
-    expect(state(queued, { settings: byOwner })).toBe("none");
+  it("says automatic start is off while the owner starts the project's deliveries", () => {
+    expect(state(todo, { settings: byOwner })).toBe("off");
+    expect(state(queued, { settings: byOwner })).toBe("off");
+  });
+
+  it("shows nothing before settings load", () => {
     expect(state(todo, { settings: null })).toBe("none");
-    expect(state(todo, { settings: undefined })).toBe("none");
+    expect(state(queued, { settings: undefined })).toBe("none");
+  });
+
+  it("shows nothing with automatic start off for an item that could not be queued anyway", () => {
+    const at = "2026-12-05T09:00:00.000Z";
+    const off = { settings: byOwner };
+    expect(state({ ...todo, status: "in_progress" }, off)).toBe("none");
+    expect(state(queued, { ...off, deliveryInProgress: true })).toBe("none");
+    expect(state({ ...todo, held: { ended: "delivery", outcome: "finished", at } }, off)).toBe(
+      "none",
+    );
   });
 
   it("shows nothing for an item that is not todo", () => {

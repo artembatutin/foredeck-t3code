@@ -5877,6 +5877,8 @@
   "f0d321812ac7d718": "Tar bort…",
   "2362b407329a3358": "Det startar när objekten som blockerar det är klara.",
   "1fc0701c013bf711": "Den här källan låter inte Foredeck ändra etiketter.",
+  "60433e987b638e4a": "Objekt kan köas när automatisk start är på.",
+  "27363553cd8c8b1e": "Köad för Factory, men automatisk start är av, så den startar inte.",
   "79e6565235a1f62c": "På",
   "426602b704f7645a": "Av",
   "2e6f385545eadb77": [["value"], " (erbjuds inte)"],

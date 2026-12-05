@@ -249,6 +249,11 @@ it adds the `autopilot` label, and **Remove from queue** takes it off. Adding or
 label by hand does the same. The button shows on a `todo` item with no delivery in progress and
 no result waiting on you, and only where the item's source lets Foredeck change labels.
 
+On web and desktop, a `todo` item with no delivery always has a Factory section with **Deliver**,
+which starts its first delivery. While **Start automatically** is off, the section says that items
+can be queued once it is on, or that a queued item does not start, and **Open Factory settings**
+takes you to the switch.
+
 Factory then starts the next Ready item labeled `autopilot` as soon as one can start: when you
 turn the setting on, when a delivery is done or cancelled, when a main check finishes, when
 something changes in Work, such as a new or edited item, and when the server starts. It picks

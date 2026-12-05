@@ -32,7 +32,7 @@ export interface FactoryItemSectionView {
 /**
  * What a Work item's Factory section shows, or null when it shows nothing: on a server without
  * Factory, before the project's deliveries load, and for an item never delivered, whose first
- * delivery starts from Work's start dialog or sheet. Deliver again is offered once the item's
+ * delivery the web section offers itself and Work's start dialog or sheet offers. Deliver again is offered once the item's
  * delivery ended, by `factoryDeliverable`, the rule every Deliver entry point shares.
  */
 export function factoryItemSection(

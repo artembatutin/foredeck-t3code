@@ -1,5 +1,6 @@
 import {
   FACTORY_QUEUE_TEXT,
+  FACTORY_START_SETUP_TEXT,
   factoryDeliveryInProgress,
   factoryNextStatusText,
   factoryQueueState,
@@ -8,13 +9,14 @@ import { workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL, type FactoryDelivery } from "@t3tools/contracts/fd/factory";
 import type { WorkItemDetail, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
-import { T, useGT, useMessages } from "gt-react";
+import { useMessages } from "gt-react";
 import { useState } from "react";
 
 import { Button } from "../../components/ui/button";
+import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useWorkWritable, WorkPanelSection, workCommands } from "../work-management";
+import { useOpenProjectSettings, useWorkWritable, workCommands } from "../work-management";
 import { factoryEnvironment } from "./state";
 
 export type FactoryQueueItem = Pick<WorkItemSummary, "ref"> &
@@ -24,29 +26,30 @@ export type FactoryQueueItem = Pick<WorkItemSummary, "ref"> &
 
 /**
  * Queues the item for Factory's automatic start, or takes it out, by its autopilot label, and says
- * what a queued item waits for. Renders nothing unless the project starts deliveries by itself;
- * `standalone` gives it the Factory heading of an item never delivered.
+ * what a queued item waits for. While the project does not start deliveries by itself it says so
+ * and opens the Factory settings instead; it sits inside the item's Factory section.
  */
 export function FactoryQueueBlock({
   environmentId,
   projectId,
   item,
   deliveries,
-  standalone,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: FactoryQueueItem;
   /** The project's deliveries; null until they load. */
   readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
-  readonly standalone: boolean;
 }) {
-  const gt = useGT();
   const messages = useMessages();
   const project = { environmentId, input: { projectId } };
   const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
   const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
   const updateItem = useAtomCommand(workCommands.updateItem);
+  const openProjectSettings = useOpenProjectSettings();
+  const environmentProject = useProjects().find(
+    (candidate) => candidate.environmentId === environmentId && candidate.id === projectId,
+  );
   const writable = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +64,25 @@ export function FactoryQueueBlock({
           deliveryInProgress: inProgress,
         });
   if (state === "none") return null;
+  if (state === "off") {
+    const carriesLabel = item.labels?.includes(FACTORY_AUTOPILOT_LABEL) === true;
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <p className="min-w-0 flex-1 text-muted-foreground text-xs">
+          {messages(carriesLabel ? FACTORY_QUEUE_TEXT.queuedOff : FACTORY_QUEUE_TEXT.off)}
+        </p>
+        {environmentProject === undefined ? null : (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => openProjectSettings(environmentProject, "factory")}
+          >
+            {messages(FACTORY_START_SETUP_TEXT.openSettings)}
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   const labelsAllowed = item.capabilities?.fields.includes("labels") === true;
   const queued = state === "queued";
@@ -87,7 +109,7 @@ export function FactoryQueueBlock({
         ? factoryNextStatusText(nextStatus.data, messages)
         : messages(FACTORY_QUEUE_TEXT.queueNote);
 
-  const block = (
+  return (
     <div className="space-y-1 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 text-muted-foreground text-xs">
@@ -119,14 +141,5 @@ export function FactoryQueueBlock({
         </p>
       ) : null}
     </div>
-  );
-  if (!standalone) return block;
-  return (
-    <WorkPanelSection
-      title={<T context="feature that delivers work items">Factory</T>}
-      label={gt({ context: "feature that delivers work items" })`Factory`}
-    >
-      {block}
-    </WorkPanelSection>
   );
 }

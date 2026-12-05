@@ -5927,6 +5927,8 @@
   "f0d321812ac7d718": "Suppression…",
   "2362b407329a3358": "Il démarre une fois terminés les éléments qui le bloquent.",
   "1fc0701c013bf711": "Cette source ne permet pas à Foredeck de modifier les libellés.",
+  "60433e987b638e4a": "Les éléments peuvent être mis en file une fois le démarrage automatique activé.",
+  "27363553cd8c8b1e": "En file pour Factory, mais le démarrage automatique est désactivé, il ne démarre donc pas.",
   "79e6565235a1f62c": "Activé",
   "426602b704f7645a": "Désactivé",
   "2e6f385545eadb77": [["value"], " (non proposé)"],

@@ -912,11 +912,12 @@ export const cancelConfirmationTarget = (
     : null;
 
 /**
- * Whether an item can wait for Factory's automatic start: `none` unless the project's pipeline
- * starts automatically and the item is `todo`, with no delivery in progress and no result waiting
- * on its owner; otherwise `queued` when it carries `FACTORY_AUTOPILOT_LABEL`, `can_queue` when not.
+ * Whether an item can wait for Factory's automatic start: `none` before the settings load, or
+ * unless the item is `todo` with no delivery in progress and no result waiting on its owner;
+ * `off` when the project's pipeline does not start automatically; otherwise `queued` when it
+ * carries `FACTORY_AUTOPILOT_LABEL`, `can_queue` when not.
  */
-export type FactoryQueueState = "none" | "can_queue" | "queued";
+export type FactoryQueueState = "none" | "off" | "can_queue" | "queued";
 
 export const factoryQueueState = (input: {
   readonly item: Pick<WorkItemSummary, "status" | "labels"> &
@@ -925,9 +926,10 @@ export const factoryQueueState = (input: {
   readonly settings: Pick<FactoryProjectSettings, "pipeline"> | null | undefined;
   readonly deliveryInProgress: boolean;
 }): FactoryQueueState => {
-  if (input.settings?.pipeline.start !== "automatic") return "none";
-  const { item } = input;
+  const { item, settings } = input;
+  if (settings === null || settings === undefined) return "none";
   if (item.status !== "todo" || input.deliveryInProgress || workItemHeld(item)) return "none";
+  if (settings.pipeline.start !== "automatic") return "off";
   return item.labels.includes(FACTORY_AUTOPILOT_LABEL) ? "queued" : "can_queue";
 };
 
@@ -951,4 +953,6 @@ export const FACTORY_QUEUE_TEXT = {
   removing: msg("Removing…"),
   blocked: msg("It starts after the items it is blocked by are done."),
   labelsUnsupported: msg("This source does not let Foredeck change labels."),
+  off: msg("Items can be queued once automatic start is on."),
+  queuedOff: msg("Queued for Factory, but automatic start is off, so it does not start."),
 };
