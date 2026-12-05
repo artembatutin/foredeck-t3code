@@ -37,6 +37,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { FactoryPlanGate } from "./FactoryPlanGate";
+import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { FactoryQueueBlock, type FactoryQueueItem } from "./FactoryQueueBlock";
 import { useFactoryDeliverState, useFactoryStart, useReportOpenWorkItem } from "./hooks";
 import {
@@ -206,7 +207,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         <h3 className="font-medium text-sm">
           <T context="feature that delivers work items">Factory</T>
         </h3>
-        <Badge variant={delivery.nextAction.forYou ? "warning" : "outline"}>{delivery.label}</Badge>
+        <FactoryStatusBadge presentation={delivery.presentation} />
         {delivery.stage !== undefined ? (
           <span className="text-muted-foreground text-xs">{delivery.stage}</span>
         ) : null}

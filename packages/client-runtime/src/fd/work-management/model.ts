@@ -164,6 +164,24 @@ export const WORK_ITEM_SIGNAL_LABELS: Record<WorkItemSignal, string | Msg> = {
   unattended: msg("No open thread"),
 };
 
+/**
+ * Whether a row's stopped signal is a delivery its owner cancelled, which asks nothing new of them.
+ * A thread's stopped run, and a stopped delivery still open, stay a stop.
+ */
+export const workItemSignalCancelled = (
+  signal: WorkItemSignal,
+  item: Pick<WorkItemSummary, "held">,
+): boolean => signal === "stopped" && item.held?.ended === "delivery";
+
+/** A row's signal label: `WORK_ITEM_SIGNAL_LABELS`, except a cancelled delivery's held result. */
+export const workItemSignalLabel = (
+  signal: WorkItemSignal,
+  item: Pick<WorkItemSummary, "held">,
+): string | Msg =>
+  workItemSignalCancelled(signal, item)
+    ? msg({ context: "delivery status" })`Cancelled`
+    : WORK_ITEM_SIGNAL_LABELS[signal];
+
 /** The one line at the top of an item saying what waits on its owner. */
 export const WORK_WAITING_LINES: Record<WorkWaitingKind, string> = {
   "needs-input": msg("A linked thread is waiting for your answer."),

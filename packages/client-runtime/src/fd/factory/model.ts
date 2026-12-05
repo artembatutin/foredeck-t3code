@@ -36,19 +36,22 @@ export const serverFactorySupport = (
 
 export type FactoryStatus = FactoryDelivery["status"];
 
-export const FACTORY_STATUS_LABELS: Record<FactoryStatus, string> = {
-  queued: "Queued",
-  running: "Running",
-  waiting: "Waiting for you",
-  blocked: "Blocked",
-  stopping: "Stopping",
-  stopped: "Stopped",
-  approved: "Approved",
-  pr_open: "PR open",
-  done: "Done",
-  cancelled: "Cancelled",
-  unknown: "Unknown",
+const FACTORY_STATUS_WORDS: Record<FactoryStatus, string | Msg> = {
+  queued: msg({ context: "delivery status" })`Queued`,
+  running: msg({ context: "delivery status" })`Running`,
+  waiting: msg({ context: "delivery status" })`Waiting for you`,
+  blocked: msg({ context: "delivery status" })`Blocked`,
+  stopping: msg({ context: "delivery status" })`Stopping`,
+  stopped: msg({ context: "delivery status" })`Stopped`,
+  approved: msg({ context: "delivery status" })`Approved`,
+  pr_open: msg({ context: "delivery status" })`PR open`,
+  done: msg({ context: "delivery status" })`Done`,
+  cancelled: msg({ context: "delivery status" })`Cancelled`,
+  unknown: msg({ context: "delivery status" })`Unknown`,
 };
+
+const factoryStatusWord = (status: FactoryStatus, resolve: M) =>
+  resolve(FACTORY_STATUS_WORDS[status]);
 
 export type FactoryStage = FactoryStageRunSummary["stage"];
 
@@ -385,6 +388,35 @@ export const factoryNextAction = (
   }
 };
 
+/** How a status badge reads: the owner's move, under way, at rest, or finished. */
+export type FactoryStatusTone = "yours" | "working" | "idle" | "finished";
+
+/** A delivery's status as every surface shows it: one word, one tone, and whether it is yours. */
+export interface FactoryStatusPresentation {
+  readonly word: string;
+  readonly tone: FactoryStatusTone;
+  /** Exactly `factoryNextAction(...).forYou`. */
+  readonly yours: boolean;
+}
+
+export const factoryStatusPresentation = (
+  delivery: Parameters<typeof factoryNextAction>[0],
+  resolve: M = mFallback,
+): FactoryStatusPresentation => {
+  const { status } = delivery;
+  const yours = factoryNextAction(delivery, resolve).forYou;
+  const tone: FactoryStatusTone = yours
+    ? "yours"
+    : status === "done"
+      ? "finished"
+      : status === "cancelled" ||
+          status === "unknown" ||
+          (status === "approved" && delivery.child === true)
+        ? "idle"
+        : "working";
+  return { word: factoryStatusWord(status, resolve), tone, yours };
+};
+
 /** Whether a delivery is over: done or cancelled, the two statuses nothing leaves. */
 export const factoryEnded = (status: FactoryStatus) => status === "done" || status === "cancelled";
 
@@ -501,7 +533,7 @@ export const factoryItemFacts = (
       value:
         delivery === null || delivery === undefined
           ? resolve(msg({ context: "Factory delivery" })`Not started`)
-          : `${FACTORY_STATUS_LABELS[delivery.status]}${stage === undefined ? "" : ` · ${FACTORY_STAGE_LABELS[stage]}`}`,
+          : `${factoryStatusWord(delivery.status, resolve)}${stage === undefined ? "" : ` · ${FACTORY_STAGE_LABELS[stage]}`}`,
     },
   ];
 };

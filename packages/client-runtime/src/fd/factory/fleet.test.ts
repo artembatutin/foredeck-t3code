@@ -70,8 +70,8 @@ describe("factoryFleet", () => {
     expect(rows.map((row) => row.key)).toEqual([
       "env-b:b-waiting",
       "env-a:a-blocked",
-      "env-a:a-new",
       "env-b:b-pr",
+      "env-a:a-new",
     ]);
     expect(rows[0]).toEqual({
       key: "env-b:b-waiting",
@@ -94,6 +94,7 @@ describe("factoryFleet", () => {
         { key: "delivery", label: "Factory delivery", value: "Waiting for you · Plan approval" },
       ],
       status: "Waiting for you",
+      presentation: { word: "Waiting for you", tone: "yours", yours: true },
       stage: "Plan approval",
       // The server sent no reason, so the shared fallback stands.
       needsYou: "Factory is waiting for your decision.",
@@ -105,8 +106,12 @@ describe("factoryFleet", () => {
     expect(rows[1]!.nextAction.step).toBe(
       "Resume forgets the repeat and starts again from verify on the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
     );
-    expect(rows[2]).toMatchObject({ status: "Running", stage: "Author", needsYou: undefined });
-    expect(rows[3]).toMatchObject({ status: "PR open", needsYou: undefined });
+    expect(rows[2]).toMatchObject({
+      status: "PR open",
+      presentation: { tone: "yours", yours: true },
+      needsYou: undefined,
+    });
+    expect(rows[3]).toMatchObject({ status: "Running", stage: "Author", needsYou: undefined });
   });
 
   it("names an item by what its source says, beside what its delivery says", () => {
@@ -223,10 +228,10 @@ describe("factoryWorkRowSignal", () => {
   const signal = (environmentId: EnvironmentId, id: string) =>
     factoryWorkRowSignal(rows, { environmentId, ref: item(id) });
 
-  it("names what a delivery waits on its owner for, and nothing for one that moves on", () => {
+  it("names the status word of a delivery whose move is the owner's, and nothing for one that moves on", () => {
     expect(signal(envA, "blocked")).toBe("Blocked");
-    expect(signal(envA, "review")).toBe("Ready for your review");
-    expect(signal(envA, "again")).toBe("Waiting for your decision");
+    expect(signal(envA, "review")).toBe("PR open");
+    expect(signal(envA, "again")).toBe("Waiting for you");
     expect(signal(envA, "running")).toBeNull();
     expect(signal(envA, "none")).toBeNull();
   });
@@ -238,7 +243,7 @@ describe("factoryWorkRowSignal", () => {
 });
 
 describe("factoryNeedsYouCount", () => {
-  it("counts blocked and waiting deliveries, and none that move on or have ended", () => {
+  it("counts every delivery whose move is the owner's, and none that move on or have ended", () => {
     const at = "2026-10-26T10:00:00.000Z";
     const rows = factoryFleet([
       env(envA, [
@@ -248,14 +253,15 @@ describe("factoryNeedsYouCount", () => {
           stage: { name: "approve_plan", kind: "gate" },
         }),
         delivery("stopped", at, { status: "stopped" }),
-        delivery("pr", at, { status: "pr_open" }),
+        delivery("pr", at, { status: "pr_open", proceeding: false }),
+        delivery("following-up", at, { status: "pr_open", proceeding: true }),
         delivery("running", at, { status: "running" }),
         delivery("done", at, { status: "done" }),
         delivery("cancelled", at, { status: "cancelled" }),
       ]),
       env(envB, [delivery("b-blocked", at, { status: "blocked", needsYou: "Review failed." })]),
     ]);
-    expect(factoryNeedsYouCount(rows)).toBe(3);
+    expect(factoryNeedsYouCount(rows)).toBe(5);
   });
 
   it("is 0 for no rows", () => {

@@ -54,6 +54,8 @@ export {
   workCloseOnMerge,
   workCloseOnMergeSave,
   workItemSignal,
+  workItemSignalCancelled,
+  workItemSignalLabel,
   workRunStatusLabel,
   workWaitingLink,
   parseWorkItemRouteRef,

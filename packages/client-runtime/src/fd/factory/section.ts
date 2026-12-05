@@ -26,7 +26,6 @@ import type { M } from "gt-i18n";
 import {
   currentDelivery,
   FACTORY_STAGE_LABELS,
-  FACTORY_STATUS_LABELS,
   factoryCapacityNote,
   type FactoryControls,
   factoryControls,
@@ -42,6 +41,8 @@ import {
   type FactoryPendingActionsView,
   type FactoryReviewNote,
   factoryReviewNotes,
+  factoryStatusPresentation,
+  type FactoryStatusPresentation,
   factoryTimeline,
   factoryTitleRestatesStatus,
   type FactoryTimelineEntry,
@@ -356,7 +357,10 @@ export interface FactoryDeliveryView {
   readonly deliveryId: FactoryDeliveryId;
   /** What cancelling it ends; see `FACTORY_CANCEL_TEXT`. */
   readonly family: FactoryDeliveryFamily;
+  /** Its status word, the same as `presentation.word`. */
   readonly label: string;
+  /** Its status word, tone and whether its next move is the owner's; see `factoryStatusPresentation`. */
+  readonly presentation: FactoryStatusPresentation;
   /**
    * Whether it is over, done or cancelled. An ended delivery reads as its badge and one outcome
    * sentence, `nextAction.detail`; the rest is its record.
@@ -668,12 +672,24 @@ export function factoryDeliveryView(
   const controls = factoryControls(current);
   const timeline = factoryTimeline(current);
   const nextAction = nextActionOf(current, input.deliveries, input.environmentId, resolve);
+  const presentation = factoryStatusPresentation(
+    {
+      status: current.status,
+      needsYou: current.needsYou,
+      blockReason: current.blockReason,
+      child: current.parentId !== undefined,
+      pullRequest: current.pullRequest,
+      proceeding: current.proceeding,
+    },
+    resolve,
+  );
   const { item } = input;
   const ended = factoryEnded(current.status);
   return {
     deliveryId: current.deliveryId,
     family: factoryDeliveryFamily(current),
-    label: FACTORY_STATUS_LABELS[current.status],
+    label: presentation.word,
+    presentation,
     ended,
     detailsOpenByDefault: factoryDetailsOpenByDefault({
       status: current.status,

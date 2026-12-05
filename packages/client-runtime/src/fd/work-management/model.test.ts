@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { mFallback } from "gt-i18n";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   WorkItemId,
@@ -25,6 +26,8 @@ import {
   workItemOwningProject,
   workItemReferenceText,
   workItemSignal,
+  workItemSignalCancelled,
+  workItemSignalLabel,
   workRunStatusLabel,
   workSentryFactsText,
   workWaitingLink,
@@ -148,6 +151,31 @@ describe("workItemSignal", () => {
     expect(
       workItemSignal(inProgress, [factory], shells([shell({ latestRun: { status: "running" } })])),
     ).toBe("working");
+  });
+
+  it("labels a cancelled delivery's held result Cancelled, and a stopped thread run Stopped", () => {
+    const at = "2026-12-05T10:00:00.000Z";
+    const cancelled = {
+      status: "in_progress",
+      held: { ended: "delivery", outcome: "stopped", at },
+    } as const;
+    const stoppedRun = {
+      status: "in_progress",
+      held: { ended: "thread", outcome: "stopped", at },
+    } as const;
+    const idle = shells([]);
+    const label = (...args: Parameters<typeof workItemSignalLabel>) =>
+      mFallback(workItemSignalLabel(...args));
+    expect(workItemSignal(cancelled, [], idle)).toBe("stopped");
+    expect(label("stopped", cancelled)).toBe("Cancelled");
+    expect(workItemSignalCancelled("stopped", cancelled)).toBe(true);
+    expect(workItemSignal(stoppedRun, [], idle)).toBe("stopped");
+    expect(label("stopped", stoppedRun)).toBe("Stopped");
+    expect(workItemSignalCancelled("stopped", stoppedRun)).toBe(false);
+    const stoppedLink = link({ run: { status: "cancelled", at: "x" } });
+    expect(workItemSignal(inProgress, [stoppedLink], shells([shell()]))).toBe("stopped");
+    expect(label("stopped", {})).toBe("Stopped");
+    expect(label("failed", cancelled)).toBe("Failed");
   });
 
   it("claims nothing while the links or shells are still loading", () => {
