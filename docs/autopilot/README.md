@@ -77,8 +77,8 @@ deliveries started afterwards.
 
 2. **Check the project.** Factory needs a verify command and an author model, and the repository
    needs a remote. For t3code the verify command is `vp run check:changed`.
-3. **Let the schedule pick them up.** The scheduled task starts at most one delivery per run, in
-   source order. The task used here:
+3. **Let the schedule pick them up.** The scheduled task starts at most one delivery per run,
+   highest priority first, then oldest. The task used here:
 
    > First bring the project checkout up to date: run `git fetch origin` and
    > `git merge --ff-only origin/main` while main is checked out. If it does not fast-forward, start

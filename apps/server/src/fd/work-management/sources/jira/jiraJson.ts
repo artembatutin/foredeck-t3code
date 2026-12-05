@@ -44,6 +44,7 @@ export const IssueFieldsJson = Schema.Struct({
   priority: Schema.optional(Schema.NullOr(Schema.Struct({ name: Schema.optional(Schema.String) }))),
   parent: Schema.optional(Schema.NullOr(Schema.Struct({ key: Schema.String }))),
   updated: Schema.optional(Schema.NullOr(Schema.String)),
+  created: Schema.optional(Schema.NullOr(Schema.String)),
   labels: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
   issuelinks: Schema.optional(
     Schema.NullOr(
@@ -235,6 +236,7 @@ export const toSummary = (
   const fields = issue.fields;
   const blockers = blockersOf(fields);
   const updated = fields.updated ?? null;
+  const created = Option.getOrUndefined(parseTimestamp(fields.created ?? ""));
   const summary = (fields.summary ?? "").replace(/[\r\n]+/g, " ").trim();
   return {
     ref: { sourceId, itemId: WorkItemId.make(key) },
@@ -261,6 +263,7 @@ export const toSummary = (
     url: `${siteOrigin}/browse/${key}`,
     nativeId: issue.id,
     updatedAt: updated === null ? null : normalizeTimestamp(updated),
+    ...(created === undefined ? {} : { createdAt: created }),
     revision: updated ?? `${issue.id}`,
     invalid: null,
   };
@@ -268,10 +271,10 @@ export const toSummary = (
 
 /** Jira writes `2026-10-20T10:00:00.000+0000`; Work's contracts want an ISO instant. */
 const normalizeTimestamp = (value: string): string =>
-  Option.match(DateTime.make(value.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")), {
-    onNone: () => value,
-    onSome: DateTime.formatIso,
-  });
+  Option.getOrElse(parseTimestamp(value), () => value);
+
+const parseTimestamp = (value: string): Option.Option<string> =>
+  Option.map(DateTime.make(value.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")), DateTime.formatIso);
 
 /** A transition as Work offers it; one that needs fields beyond a resolution is listed but refused. */
 export const toTransition = (transition: TransitionJson): WorkTransition => {

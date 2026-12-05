@@ -298,14 +298,15 @@ caller is the delivery's registered reviewer or planner
 Work's Ready (todo, unblocked, no open linked thread, where an idle thread and a launch Work holds
 in flight count as open, as Work's own starts judge, and no
 [result held for the owner](./work-management.md#a-result-that-waits-is-one-row)) and no active
-delivery. It walks the sources
-in Work's order and each source's pages in turn, not merged by update time as the web list shows
-them, which would need every page of every source before any pick. The first such item goes
-through `start`, whose item lock and active-item index settle a race; a pick refused as active is
-skipped for the next. A page that fails, a stale page and an item Work lists as invalid each end
-the walk as incomplete rather than read on, for the reason a miss proves nothing to
+delivery. It reads every page of every source before any start and tries the Ready items highest
+priority first, then created first, so neither the web list's update order nor an edit decides the
+pick; equals keep the order Work listed them in. Each pick goes through `start`, whose item lock
+and active-item index settle a race; a pick refused as active is skipped for the next. A page that
+fails, a stale page, an item Work lists as invalid and a source longer than the page bound
+(`NEXT_PAGES_PER_SOURCE`) each make the call incomplete and start nothing, items read before the
+gap included, for the reason a miss proves nothing to
 [child creation](#child-items-are-found-again-before-they-are-created): the item not seen could be
-the first Ready one. A stale page's own items are not taken either, since a stale Markdown listing
+the best Ready one. A stale page's own items are not taken either, since a stale Markdown listing
 lacks files it never indexed, wherever they would sort. Markdown lists a task file it cannot read
 with an unknown status and no labels, and its own status and label filters drop such files
 without marking the page stale, so Factory lists a Markdown source unfiltered and filters it the

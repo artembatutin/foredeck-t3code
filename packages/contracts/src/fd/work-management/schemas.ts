@@ -417,6 +417,8 @@ export const WorkItemSummary = Schema.Struct({
   /** The source's internal id (GitHub node id, Jira numeric id), when it differs from the key. */
   nativeId: Schema.optionalKey(Schema.String),
   updatedAt: Schema.NullOr(IsoDateTime),
+  /** When the item was created, where the source's listing says so. Absent from older servers. */
+  createdAt: Schema.optionalKey(IsoDateTime),
   /** Opaque optimistic-concurrency token; writes carrying a stale one are refused. */
   revision: Schema.String,
   /** Present when the item is read-only because its source record cannot be read. */

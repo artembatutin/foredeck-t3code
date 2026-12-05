@@ -28,6 +28,7 @@ import {
   workItemHeld,
   type WorkItemRef,
   workItemRefString,
+  type WorkItemSummary,
   type WorkListResult,
   WorkSourceId,
   WorkSourceKind,
@@ -793,6 +794,23 @@ const SINGLE_ITEM_TASK = FactoryTaskId.make("item");
 /** Every page `startNext` reads holds up to this many items, the most Work serves. */
 const NEXT_PAGE = 100;
 
+/** `startNext` reads at most this many pages of a source; a longer listing is incomplete. */
+export const NEXT_PAGES_PER_SOURCE = 20;
+
+const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
+
+/** Highest priority first, then created first; equals keep the order they were listed in. */
+const byNextPick = (left: WorkItemSummary, right: WorkItemSummary) => {
+  const rank = (item: WorkItemSummary) =>
+    item.priority === null ? 3 : PRIORITY_RANK[item.priority];
+  const created = (item: WorkItemSummary) => {
+    const time = item.createdAt === undefined ? Number.NaN : Date.parse(item.createdAt);
+    return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+  };
+  const [a, b] = [created(left), created(right)];
+  return rank(left) - rank(right) || (a === b ? 0 : a < b ? -1 : 1);
+};
+
 const make = Effect.gen(function* () {
   const work = yield* WorkService.WorkService;
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -1287,13 +1305,18 @@ const make = Effect.gen(function* () {
       // `start` refuses these too; skipping them first saves reading their items and branches.
       const active = new Set(inProgress.map(({ itemRef }) => workItemRefString(itemRef)));
       const incomplete: FactoryStartNextResult = { type: "nothing_ready", incomplete: true };
+      // The best pick may be anywhere, so every page of every source is read before any start.
+      const candidates: Array<WorkItemSummary> = [];
       for (const source of sources) {
         // Markdown lists unreadable task files as unlabeled items of unknown status, which its own
         // filters would hide, so it is listed whole and filtered here. The remote sources fail the
         // page instead, so they filter at the source and skip reading every closed issue.
         const filtered = source.kind !== "markdown";
         let cursor: string | null = null;
+        let pages = 0;
         do {
+          if (pages === NEXT_PAGES_PER_SOURCE) return incomplete;
+          pages += 1;
           // A page Work cannot serve is a part of the listing nobody saw, never an empty one.
           const page: Option.Option<WorkListResult> = yield* Effect.option(
             work.listItems(itemReader, {
@@ -1308,27 +1331,30 @@ const make = Effect.gen(function* () {
           if (Option.isNone(page) || page.value.stale) return incomplete;
           for (const item of page.value.items) {
             // Work could not read it whole, so what it lists of the item may be wrong, and the
-            // item may be the first Ready one.
+            // item may be the best Ready one.
             if (item.invalid !== null) return incomplete;
             if (item.status !== "todo" || item.blocked) continue;
             // A result of the item waits on the owner: nothing is delivered again until they act.
             if (workItemHeld(item)) continue;
             if (!filtered && label !== undefined && !item.labels.includes(label)) continue;
             if (active.has(workItemRefString(item.ref))) continue;
-            if (yield* hasOpenThread(item.ref)) continue;
-            const started = yield* start({
-              itemRef: item.ref,
-              ...(runtimeModeCeiling === undefined ? {} : { runtimeModeCeiling }),
-            }).pipe(
-              Effect.asSome,
-              // A concurrent start took it first; the next Ready item is this call's.
-              Effect.catchTags({ FactoryDeliveryActive: () => Effect.succeedNone }),
-            );
-            if (Option.isSome(started))
-              return { type: "started", delivery: started.value } as const;
+            candidates.push(item);
           }
           cursor = page.value.nextCursor;
         } while (cursor !== null);
+      }
+      for (const item of candidates.toSorted(byNextPick)) {
+        // Checked in pick order, so only the items tried read their links.
+        if (yield* hasOpenThread(item.ref)) continue;
+        const started = yield* start({
+          itemRef: item.ref,
+          ...(runtimeModeCeiling === undefined ? {} : { runtimeModeCeiling }),
+        }).pipe(
+          Effect.asSome,
+          // A concurrent start took it first; the next Ready item is this call's.
+          Effect.catchTags({ FactoryDeliveryActive: () => Effect.succeedNone }),
+        );
+        if (Option.isSome(started)) return { type: "started", delivery: started.value } as const;
       }
       return { type: "nothing_ready", incomplete: false } as const;
     },
