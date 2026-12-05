@@ -5972,6 +5972,15 @@
   "1fc0701c013bf711": "Diese Quelle lässt Foredeck keine Labels ändern.",
   "60433e987b638e4a": "Elemente können eingereiht werden, sobald der automatische Start an ist.",
   "27363553cd8c8b1e": "Für Factory eingereiht, aber der automatische Start ist aus, daher startet es nicht.",
+  "9e587f71b046ef83": "Planer-Modell",
+  "3319e8b3f7dfc9cc": "Autor-Modell",
+  "7183c9128b366d76": "Reviewer-Modell",
+  "c8c2dbd62b3bd0c6": "Lieferungen gleichzeitig",
+  "825520337bcfdb8f": "Main-Prüfung",
+  "648fefa4920f9d84": "Starten",
+  "a677482890c3c918": "Plan genehmigen",
+  "71bd2e95345758b0": "Reviewer",
+  "6a3eb16b2c49b761": "Merge",
   "79e6565235a1f62c": "An",
   "426602b704f7645a": "Aus",
   "2e6f385545eadb77": [["value"], " (nicht angeboten)"],
@@ -15341,7 +15350,6 @@
     ]
   ],
   "b834492b2dc4da77": "Review verworfen",
-  "71bd2e95345758b0": "Reviewer",
   "cc01216ec16e1229": [
     [
       "term",
@@ -23109,7 +23117,6 @@
     ]
   ],
   "c2573f6fb7a89ae1": "Plan ablehnen",
-  "a677482890c3c918": "Plan genehmigen",
   "958c3610060101c3": ["Aufgabe ", ["number"], " nach oben verschieben"],
   "5b0ea9901075775c": ["Aufgabe ", ["number"], " nach unten verschieben"],
   "f19792f736e815fd": ["Aufgabe ", ["number"], " aus dem Plan entfernen"],
@@ -23200,7 +23207,6 @@
     ": Geplante Lieferungen sind angehalten, weil die letzte Main-Prüfung fehlgeschlagen ist. Repariere den Basis-Branch und nutze dann „Main jetzt prüfen“ in den Factory-Einstellungen des Projekts."
   ],
   "29a0c5ba98134495": "Verifizierungs-Timeout (Minuten)",
-  "c8c2dbd62b3bd0c6": "Lieferungen gleichzeitig",
   "cc84de5aae856d4e": "Kein Limit",
   "a3601fb989a2cba9": "Hoch",
   "9d1d4dddf374e2a7": "hoch blockiert Review",
@@ -23211,8 +23217,8 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "Läuft nach jeder Änderung im Worktree der Lieferung. Vor dem Liefern erforderlich.",
   "33e1e38f218475a4": "Optional. Läuft im Worktree der Lieferung, bevor jeder Autor beginnt.",
-  "825520337bcfdb8f": "Main-Prüfung",
   "6d44bdaf235441cb": "Optional. Läuft nach jedem Merge auf dem neuesten Commit des Basis-Branches, nach dem Setup-Befehl. Solange sie fehlschlägt, startet eine geplante Lieferung kein nächstes Element.",
+  "428c610aa6c254a6": ["Nicht gespeichert: ", ["settings"]],
   "9b5aaf076dc5f160": ["Modell für ", ["role"]],
   "6e4eb80265881c6d": ["Gespeicherte Optionen für ", ["role"]],
   "1305dd60249b695e": "(das neue Modell bietet das nicht an)",
@@ -23264,7 +23270,7 @@
   "eb1255001a34d33b": "Befunde mit diesen Schweregraden erfordern eine Korrektur, auch wenn das Review-Urteil bestanden lautet.",
   "6ea80a8668ba41d7": "Aufwand bei hohem Risiko",
   "62bb357b3b2b9205": "Wird für Aufgaben mit hohem Risiko und spätere Runden verwendet, wenn das Modell es anbietet; senkt den Aufwand nie.",
-  "e2d0914178fa1168": "Gespeichert",
+  "75ede00ad6cfbb99": "Gespeichert. Neue Lieferungen verwenden diese Einstellungen. Eine bereits laufende Lieferung behält die Pipeline und die Rundenlimits, mit denen sie gestartet ist.",
   "567d5003ab534eea": "Zum Ändern der Factory-Einstellungen braucht es eine aktive Verbindung mit der Berechtigung für Einstellungen.",
   "7f2d0b4bac21ef98": "Diese Umgebung bietet dieses Modell nicht mehr an; es bleibt gespeichert, bis du es änderst.",
   "00365497a93aa3f6": [
@@ -23305,7 +23311,6 @@
   "ab0c4365c9078422": "Wartet, bis du den Plan genehmigst.",
   "df03cf49f18f8149": "Automatisch",
   "75bf02408ddcbd6e": "Startet die Aufgaben, sobald der Plan fertig ist.",
-  "648fefa4920f9d84": "Starten",
   "2507f6257f7127e0": [
     "Startet „Bereit“-Elemente mit dem Label ",
     ["label"],
@@ -23321,7 +23326,6 @@
   "2c22bdc0a7ad571c": "Führt den Verifizierungsbefehl aus.",
   "ef3ed534739dc33f": "Das integrierte Review der Änderung.",
   "9c70fa5cf69593ab": "Öffnet einen Pull Request mit der Änderung.",
-  "6a3eb16b2c49b761": "Merge",
   "fb469e665b620638": "Mergt den Pull Request, sobald er geöffnet ist, da seine Reviews bestanden sind.",
   "71581fbb39618f43": "Wartet darauf, dass du den Pull Request mergst.",
   "f44c928dbb458d78": "Automatisch mergen",

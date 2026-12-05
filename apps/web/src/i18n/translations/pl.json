@@ -6630,6 +6630,15 @@
   "1fc0701c013bf711": "To źródło nie pozwala Foredeck zmieniać etykiet.",
   "60433e987b638e4a": "Elementy można dodać do kolejki, gdy automatyczne rozpoczynanie jest włączone.",
   "27363553cd8c8b1e": "W kolejce Factory, ale automatyczne rozpoczynanie jest wyłączone, więc się nie rozpocznie.",
+  "9e587f71b046ef83": "Model planisty",
+  "3319e8b3f7dfc9cc": "Model autora",
+  "7183c9128b366d76": "Model recenzenta",
+  "c8c2dbd62b3bd0c6": "Dostarczenia jednocześnie",
+  "825520337bcfdb8f": "Sprawdzenie main",
+  "648fefa4920f9d84": "Rozpoczęcie",
+  "a677482890c3c918": "Zatwierdź plan",
+  "71bd2e95345758b0": "Recenzenci",
+  "6a3eb16b2c49b761": "Scalanie",
   "79e6565235a1f62c": "Włączone",
   "426602b704f7645a": "Wyłączone",
   "2e6f385545eadb77": [["value"], " (niedostępne)"],
@@ -16564,7 +16573,6 @@
     ]
   ],
   "b834492b2dc4da77": "Odrzucono przegląd",
-  "71bd2e95345758b0": "Recenzenci",
   "cc01216ec16e1229": [
     "Opis ",
     [
@@ -24651,7 +24659,6 @@
     ]
   ],
   "c2573f6fb7a89ae1": "Odrzuć plan",
-  "a677482890c3c918": "Zatwierdź plan",
   "958c3610060101c3": ["Przenieś zadanie ", ["number"], " w górę"],
   "5b0ea9901075775c": ["Przenieś zadanie ", ["number"], " w dół"],
   "f19792f736e815fd": ["Usuń zadanie ", ["number"], " z planu"],
@@ -24741,7 +24748,6 @@
     ": zaplanowane dostarczenia są wstrzymane, ponieważ ostatnie sprawdzenie main nie powiodło się. Napraw gałąź bazową, a potem użyj Sprawdź main teraz w ustawieniach Factory projektu."
   ],
   "29a0c5ba98134495": "Limit czasu weryfikacji (minuty)",
-  "c8c2dbd62b3bd0c6": "Dostarczenia jednocześnie",
   "cc84de5aae856d4e": "Bez limitu",
   "a3601fb989a2cba9": "Wysoka",
   "9d1d4dddf374e2a7": "wysoka waga blokuje recenzję",
@@ -24752,8 +24758,8 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "Uruchamiane w worktree dostarczenia po każdej zmianie. Wymagane przed dostarczaniem.",
   "33e1e38f218475a4": "Opcjonalne. Uruchamiane w worktree dostarczenia, zanim każdy autor zacznie pracę.",
-  "825520337bcfdb8f": "Sprawdzenie main",
   "6d44bdaf235441cb": "Opcjonalne. Uruchamiane na najnowszym commicie gałęzi bazowej po każdym scaleniu, po poleceniu konfiguracji. Dopóki się nie powodzi, zaplanowane dostarczenie nie rozpoczyna kolejnego elementu.",
+  "428c610aa6c254a6": ["Niezapisane: ", ["settings"]],
   "9b5aaf076dc5f160": ["Model: ", ["role"]],
   "6e4eb80265881c6d": ["Zapisane opcje: ", ["role"]],
   "1305dd60249b695e": "(nowy model tego nie oferuje)",
@@ -24805,7 +24811,7 @@
   "eb1255001a34d33b": "Ustalenia o tych poziomach wagi wymagają poprawki, nawet gdy werdykt recenzji jest pozytywny.",
   "6ea80a8668ba41d7": "Nakład przy wysokim ryzyku",
   "62bb357b3b2b9205": "Używany dla zadań wysokiego ryzyka i późniejszych rund, gdy model go oferuje; nigdy nie obniża nakładu.",
-  "e2d0914178fa1168": "Zapisano",
+  "75ede00ad6cfbb99": "Zapisano. Nowe dostawy używają tych ustawień. Dostawa, która już trwa, zachowuje potok i limity rund, z którymi się rozpoczęła.",
   "567d5003ab534eea": "Zmiana ustawień Factory wymaga aktywnego połączenia z uprawnieniem do ustawień.",
   "7f2d0b4bac21ef98": "To środowisko nie oferuje już tego modelu; pozostaje zapisany, dopóki go nie zmienisz.",
   "00365497a93aa3f6": [
@@ -24848,7 +24854,6 @@
   "ab0c4365c9078422": "Czeka, aż zatwierdzisz plan.",
   "df03cf49f18f8149": "Automatycznie",
   "75bf02408ddcbd6e": "Uruchamia zadania, gdy tylko plan jest gotowy.",
-  "648fefa4920f9d84": "Rozpoczęcie",
   "2507f6257f7127e0": [
     "Sam rozpoczyna elementy Do podjęcia z etykietą ",
     ["label"],
@@ -24864,7 +24869,6 @@
   "2c22bdc0a7ad571c": "Uruchamia polecenie weryfikacji.",
   "ef3ed534739dc33f": "Wbudowana recenzja zmiany.",
   "9c70fa5cf69593ab": "Otwiera pull request ze zmianą.",
-  "6a3eb16b2c49b761": "Scalanie",
   "fb469e665b620638": "Scala pull request, gdy tylko zostanie otwarty, a jego recenzje przejdą.",
   "71581fbb39618f43": "Czeka, aż scalisz pull request.",
   "f44c928dbb458d78": "Scalaj automatycznie",

@@ -12,6 +12,7 @@ import {
   type FactorySettingsErrors,
   factorySettingsDraft,
   factorySettingsDraftAfterSave,
+  factorySettingsDraftChanges,
   factorySettingsDraftEdited,
   matchingFactoryProposal,
   rebaseFactorySettingsDraft,
@@ -28,7 +29,7 @@ import type {
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
+import { msg, T, useGT, useLocale, useMessages, Var, type Msg } from "gt-react";
 import { XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -242,6 +243,7 @@ function SettingsEditor({
   providers: ServerConfig["providers"];
 }) {
   const gt = useGT();
+  const locale = useLocale();
   const messages = useMessages();
   const query = useEnvironmentQuery(
     factoryEnvironment.settings({
@@ -319,6 +321,8 @@ function SettingsEditor({
   const disabled = !editable || pending;
   // "Saved" speaks for this session's last save only while the form still shows that value.
   if (saved !== null && (edited || JSON.stringify(draft.base) !== saved)) setSaved(null);
+  const savedShown = saved !== null && !edited && !pending;
+  const showsSaveState = edited || pending || error !== null || savedShown;
 
   const submit = async () => {
     if (outcome._tag !== "Save") return;
@@ -536,32 +540,52 @@ function SettingsEditor({
           <span className="block text-destructive">{errors.highRiskEffort}</span>
         ) : null}
       </label>
-      {error ? <p className="text-destructive text-xs">{error}</p> : null}
       {editable ? (
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            disabled={pending || outcome._tag !== "Save"}
-            onClick={() => void submit()}
-          >
-            {pending ? gt`Saving...` : gt`Save`}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={pending || !edited || server === null}
-            onClick={() => {
-              if (server !== null) setDraft(factorySettingsDraft(server));
-              setError(null);
-            }}
-          >
-            <T>Discard</T>
-          </Button>
-          {saved !== null && !edited && !pending ? (
-            <span role="status" className="text-muted-foreground text-xs">
-              <T context="confirmation after settings were saved">Saved</T>
-            </span>
-          ) : null}
+        <div
+          className={cn(
+            "space-y-2",
+            showsSaveState &&
+              "sticky bottom-0 z-10 -mx-4 border-t border-border bg-background px-4 py-3",
+          )}
+        >
+          {error ? <p className="text-destructive text-xs">{error}</p> : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              disabled={pending || outcome._tag !== "Save"}
+              onClick={() => void submit()}
+            >
+              {pending ? gt`Saving...` : gt`Save`}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={pending || !edited || server === null}
+              onClick={() => {
+                if (server !== null) setDraft(factorySettingsDraft(server));
+                setError(null);
+              }}
+            >
+              <T>Discard</T>
+            </Button>
+            {edited ? (
+              <span role="status" className="min-w-0 text-muted-foreground text-xs">
+                {gt`Unsaved: ${{
+                  settings: new Intl.ListFormat(locale).format(
+                    factorySettingsDraftChanges(draft, messages),
+                  ),
+                }}`}
+              </span>
+            ) : null}
+            {savedShown ? (
+              <span role="status" className="min-w-0 text-muted-foreground text-xs">
+                <T>
+                  Saved. New deliveries use these. A delivery already running keeps the pipeline and
+                  round limits it started with.
+                </T>
+              </span>
+            ) : null}
+          </div>
         </div>
       ) : (
         <p className="text-muted-foreground text-sm">

@@ -5929,6 +5929,15 @@
   "1fc0701c013bf711": "Cette source ne permet pas à Foredeck de modifier les libellés.",
   "60433e987b638e4a": "Les éléments peuvent être mis en file une fois le démarrage automatique activé.",
   "27363553cd8c8b1e": "En file pour Factory, mais le démarrage automatique est désactivé, il ne démarre donc pas.",
+  "9e587f71b046ef83": "Modèle du planificateur",
+  "3319e8b3f7dfc9cc": "Modèle de l’auteur",
+  "7183c9128b366d76": "Modèle du relecteur",
+  "c8c2dbd62b3bd0c6": "Livraisons simultanées",
+  "825520337bcfdb8f": "Vérification de main",
+  "648fefa4920f9d84": "Démarrage",
+  "a677482890c3c918": "Approuver le plan",
+  "71bd2e95345758b0": "Relecteurs",
+  "6a3eb16b2c49b761": "Fusion",
   "79e6565235a1f62c": "Activé",
   "426602b704f7645a": "Désactivé",
   "2e6f385545eadb77": [["value"], " (non proposé)"],
@@ -15337,7 +15346,6 @@
     ]
   ],
   "b834492b2dc4da77": "Revue rejetée",
-  "71bd2e95345758b0": "Relecteurs",
   "cc01216ec16e1229": [
     "Description de la ",
     [
@@ -23134,7 +23142,6 @@
     ]
   ],
   "c2573f6fb7a89ae1": "Rejeter le plan",
-  "a677482890c3c918": "Approuver le plan",
   "958c3610060101c3": ["Monter la tâche ", ["number"]],
   "5b0ea9901075775c": ["Descendre la tâche ", ["number"]],
   "f19792f736e815fd": ["Retirer la tâche ", ["number"], " du plan"],
@@ -23224,7 +23231,6 @@
     " : les livraisons planifiées sont en attente, car la dernière vérification de main a échoué. Corrigez la branche de base, puis utilisez Vérifier main maintenant dans les paramètres Factory du projet."
   ],
   "29a0c5ba98134495": "Délai de vérification (minutes)",
-  "c8c2dbd62b3bd0c6": "Livraisons simultanées",
   "cc84de5aae856d4e": "Aucune limite",
   "a3601fb989a2cba9": "Élevée",
   "9d1d4dddf374e2a7": "une gravité élevée bloque la revue",
@@ -23235,8 +23241,8 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "S’exécute dans le worktree de la livraison après chaque modification. Requise avant de livrer.",
   "33e1e38f218475a4": "Facultative. S’exécute dans le worktree de la livraison avant le démarrage de chaque auteur.",
-  "825520337bcfdb8f": "Vérification de main",
   "6d44bdaf235441cb": "Facultatif. S'exécute sur le dernier commit de la branche de base après chaque merge, après la commande de préparation. Tant qu'elle échoue, une livraison planifiée ne démarre pas l'élément suivant.",
+  "428c610aa6c254a6": ["Non enregistré : ", ["settings"]],
   "9b5aaf076dc5f160": ["Modèle ", ["role"]],
   "6e4eb80265881c6d": ["Options enregistrées ", ["role"]],
   "1305dd60249b695e": "(le nouveau modèle ne propose pas ceci)",
@@ -23288,7 +23294,7 @@
   "eb1255001a34d33b": "Les constats de ces gravités exigent une correction même lorsque le verdict de la revue est validé.",
   "6ea80a8668ba41d7": "Effort à risque élevé",
   "62bb357b3b2b9205": "Utilisé pour les tâches à risque élevé et les tours ultérieurs lorsque le modèle le propose ; ne réduit jamais l’effort.",
-  "e2d0914178fa1168": "Enregistré",
+  "75ede00ad6cfbb99": "Enregistré. Les nouvelles livraisons utilisent ces réglages. Une livraison déjà en cours garde le pipeline et les limites de tours avec lesquels elle a démarré.",
   "567d5003ab534eea": "Modifier les paramètres de Factory nécessite une connexion active avec l’autorisation des paramètres.",
   "7f2d0b4bac21ef98": "Cet environnement ne propose plus ce modèle ; il reste enregistré jusqu’à ce que vous le changiez.",
   "00365497a93aa3f6": [
@@ -23329,7 +23335,6 @@
   "ab0c4365c9078422": "Attend que vous approuviez le plan.",
   "df03cf49f18f8149": "Automatique",
   "75bf02408ddcbd6e": "Démarre les tâches dès que le plan est prêt.",
-  "648fefa4920f9d84": "Démarrage",
   "2507f6257f7127e0": [
     "Démarre de lui-même les éléments Prêts portant le libellé ",
     ["label"],
@@ -23345,7 +23350,6 @@
   "2c22bdc0a7ad571c": "Exécute la commande de vérification.",
   "ef3ed534739dc33f": "La revue intégrée de la modification.",
   "9c70fa5cf69593ab": "Ouvre une pull request avec la modification.",
-  "6a3eb16b2c49b761": "Fusion",
   "fb469e665b620638": "Fusionne la pull request dès son ouverture, ses revues étant validées.",
   "71581fbb39618f43": "Attend que vous fusionniez la pull request.",
   "f44c928dbb458d78": "Fusionner automatiquement",

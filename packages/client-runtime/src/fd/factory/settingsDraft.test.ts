@@ -24,6 +24,7 @@ import {
   type FactorySettingsDraft,
   factorySettingsDraftAfterSave,
   factorySettingsDraftChanged,
+  factorySettingsDraftChanges,
   factorySettingsDraftEdited,
   factorySettingsFromDraft,
   matchingFactoryProposal,
@@ -336,6 +337,57 @@ describe("rebaseFactorySettingsDraft", () => {
     expect(factorySettingsDraftEdited(edited)).toBe(true);
     expect(rebaseFactorySettingsDraft(edited, v2).roles.reviewer?.model).toBe("gpt-5.5");
     expect(factorySettingsDraftEdited({ ...draft, roles: { ...v1.roles } })).toBe(false);
+  });
+});
+
+describe("factorySettingsDraftChanges", () => {
+  const agrees = (draft: FactorySettingsDraft) =>
+    expect(factorySettingsDraftEdited(draft)).toBe(factorySettingsDraftChanges(draft).length > 0);
+
+  it("lists nothing for an unedited draft", () => {
+    for (const settings of [DEFAULTS, POPULATED]) {
+      const draft = factorySettingsDraft(settings);
+      expect(factorySettingsDraftChanges(draft)).toEqual([]);
+      agrees(draft);
+    }
+  });
+
+  it("names the edited settings in form order, and drops one set back", () => {
+    const draft = factorySettingsDraft(POPULATED);
+    const edited: FactorySettingsDraft = withLimit("maxReviewRounds", "3", {
+      ...draft,
+      pipeline: { ...draft.pipeline, start: "owner" },
+      verifyCommand: { executable: "vp", args: ["test"] },
+    });
+    expect(factorySettingsDraftChanges(edited)).toEqual([
+      "Verify command",
+      "Start",
+      "Review rounds",
+    ]);
+    agrees(edited);
+    const startBack = { ...edited, pipeline: { ...edited.pipeline, start: "automatic" as const } };
+    expect(factorySettingsDraftChanges(startBack)).toEqual(["Verify command", "Review rounds"]);
+    agrees(startBack);
+    const allBack = withLimit("maxReviewRounds", "1", {
+      ...startBack,
+      verifyCommand: draft.verifyCommand,
+    });
+    expect(factorySettingsDraftChanges(allBack)).toEqual([]);
+    agrees(allBack);
+  });
+
+  it("lists a role's model while its choice is pending", () => {
+    const draft = factorySettingsDraft(POPULATED);
+    const pending: FactorySettingsDraft = {
+      ...draft,
+      pendingRoles: { author: { selection: null } },
+    };
+    expect(factorySettingsDraftChanged(pending)).toBe(false);
+    expect(factorySettingsDraftChanges(pending)).toEqual(["Author model"]);
+    agrees(pending);
+    const settled = { ...pending, pendingRoles: {} };
+    expect(factorySettingsDraftChanges(settled)).toEqual([]);
+    agrees(settled);
   });
 });
 

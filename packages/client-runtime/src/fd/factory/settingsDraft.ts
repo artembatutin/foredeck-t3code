@@ -327,14 +327,13 @@ const sameSelection = (left: ModelSelection | null, right: ModelSelection | null
     left.model === right.model &&
     JSON.stringify(left.options ?? null) === JSON.stringify(right.options ?? null));
 
-const samePipeline = (left: FactoryPipelineDraft, right: FactoryPipelineDraft) =>
-  left.start === right.start &&
-  left.codeReview === right.codeReview &&
-  left.planApproval === right.planApproval &&
-  left.merge === right.merge &&
-  left.reviewers.length === right.reviewers.length &&
-  left.reviewers.every((reviewer, index) => {
-    const other = right.reviewers[index];
+const sameReviewers = (
+  left: FactoryPipelineDraft["reviewers"],
+  right: FactoryPipelineDraft["reviewers"],
+) =>
+  left.length === right.length &&
+  left.every((reviewer, index) => {
+    const other = right[index];
     return (
       other !== undefined &&
       reviewer.id === other.id &&
@@ -343,6 +342,100 @@ const samePipeline = (left: FactoryPipelineDraft, right: FactoryPipelineDraft) =
       sameSelection(reviewer.model, other.model)
     );
   });
+
+const samePipeline = (left: FactoryPipelineDraft, right: FactoryPipelineDraft) =>
+  left.start === right.start &&
+  left.codeReview === right.codeReview &&
+  left.planApproval === right.planApproval &&
+  left.merge === right.merge &&
+  sameReviewers(left.reviewers, right.reviewers);
+
+const FACTORY_LIMIT_NAMES = [
+  "maxFixRounds",
+  "maxReviewRounds",
+  "verifyTimeoutMinutes",
+  "maxActiveDeliveries",
+] as const;
+
+const factoryRoleModelLabels = {
+  planner: msg("Planner model"),
+  author: msg("Author model"),
+  reviewer: msg("Reviewer model"),
+} as const;
+
+const factoryLimitLabels = {
+  maxFixRounds: msg("Fix rounds"),
+  maxReviewRounds: msg("Review rounds"),
+  verifyTimeoutMinutes: msg("Verify timeout"),
+  maxActiveDeliveries: msg("Deliveries at once"),
+} as const;
+
+type FactorySettingChange = { readonly differs: boolean; readonly label: string };
+
+/** Every setting the form edits, in form order, with whether the draft differs from its base. */
+const factorySettingsComparison = (
+  draft: FactorySettingsDraft,
+  resolve: M,
+): ReadonlyArray<FactorySettingChange> => {
+  const unedited = factorySettingsDraft(draft.base);
+  const { pipeline } = draft;
+  return [
+    {
+      differs: !sameCommand(draft.verifyCommand, unedited.verifyCommand),
+      label: resolve(msg("Verify command")),
+    },
+    {
+      differs: !sameCommand(draft.setupCommand, unedited.setupCommand),
+      label: resolve(msg("Setup command")),
+    },
+    {
+      differs: !sameCommand(draft.mainCheckCommand, unedited.mainCheckCommand),
+      label: resolve(msg("Main check")),
+    },
+    ...FACTORY_ROLE_NAMES.map((role) => ({
+      differs:
+        !sameSelection(draft.roles[role], unedited.roles[role]) ||
+        draft.pendingRoles[role] !== undefined,
+      label: resolve(factoryRoleModelLabels[role]),
+    })),
+    {
+      differs: pipeline.start !== unedited.pipeline.start,
+      label: resolve(msg({ context: "delivery stage that starts an item" })`Start`),
+    },
+    {
+      differs: pipeline.planApproval !== unedited.pipeline.planApproval,
+      label: resolve(msg("Approve plan")),
+    },
+    {
+      differs: pipeline.codeReview !== unedited.pipeline.codeReview,
+      label: resolve(msg("Code review")),
+    },
+    {
+      differs: !sameReviewers(pipeline.reviewers, unedited.pipeline.reviewers),
+      label: resolve(msg("Reviewers")),
+    },
+    {
+      differs: pipeline.merge !== unedited.pipeline.merge,
+      label: resolve(msg({ context: "delivery stage that merges the pull request" })`Merge`),
+    },
+    ...FACTORY_LIMIT_NAMES.map((limit) => ({
+      differs: draft.limits[limit] !== unedited.limits[limit],
+      label: resolve(factoryLimitLabels[limit]),
+    })),
+    {
+      differs: (["high", "medium", "low"] as const).some(
+        (severity) =>
+          draft.blockingSeverities.includes(severity) !==
+          unedited.blockingSeverities.includes(severity),
+      ),
+      label: resolve(msg("Blocking severities")),
+    },
+    {
+      differs: draft.highRiskEffort !== unedited.highRiskEffort,
+      label: resolve(msg("High-risk effort")),
+    },
+  ];
+};
 
 /** Whether saving the draft would change anything: it differs from its base in a field it edits. */
 export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolean => {
@@ -358,16 +451,26 @@ export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolea
         unedited.blockingSeverities.includes(severity),
     ) ||
     FACTORY_ROLE_NAMES.some((role) => !sameSelection(draft.roles[role], unedited.roles[role])) ||
-    (
-      ["maxFixRounds", "maxReviewRounds", "verifyTimeoutMinutes", "maxActiveDeliveries"] as const
-    ).some((limit) => draft.limits[limit] !== unedited.limits[limit]) ||
+    FACTORY_LIMIT_NAMES.some((limit) => draft.limits[limit] !== unedited.limits[limit]) ||
     !samePipeline(draft.pipeline, unedited.pipeline)
   );
 };
 
+/**
+ * The names of the settings the draft holds edits to, in form order. A role whose model choice is
+ * still owed counts as a change to that role's model.
+ */
+export const factorySettingsDraftChanges = (
+  draft: FactorySettingsDraft,
+  resolve: M = mFallback,
+): ReadonlyArray<string> =>
+  factorySettingsComparison(draft, resolve)
+    .filter((setting) => setting.differs)
+    .map((setting) => setting.label);
+
 /** Whether the draft holds anything of the owner's: a change to save or a choice they still owe. */
 export const factorySettingsDraftEdited = (draft: FactorySettingsDraft): boolean =>
-  factorySettingsDraftChanged(draft) || Object.keys(draft.pendingRoles).length > 0;
+  factorySettingsComparison(draft, mFallback).some((setting) => setting.differs);
 
 /**
  * A draft once the server's value moves, as when another client saves. An unedited draft shows
