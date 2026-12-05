@@ -171,6 +171,7 @@ const reviewStates: ReadonlyArray<readonly [string, FactoryDeliveryState]> = [
     "awaiting its second project reviewer's launch",
     fold(
       reviewingWith({
+        start: "owner",
         codeReview: false,
         planApproval: "automatic",
         merge: "owner",

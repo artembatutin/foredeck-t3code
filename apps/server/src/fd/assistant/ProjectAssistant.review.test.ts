@@ -571,6 +571,7 @@ describe("the owner's review snapshot", () => {
       const bound: FactoryReviewedExecution = {
         ...execution(),
         pipeline: {
+          start: "owner",
           codeReview: false,
           planApproval: "automatic",
           merge: "owner",
@@ -794,7 +795,13 @@ describe("the owner's review snapshot", () => {
       name: "what the pipeline runs",
       move: moved((values) => ({
         ...values,
-        pipeline: { codeReview: false, planApproval: "automatic", merge: "owner", reviewers: [] },
+        pipeline: {
+          start: "owner",
+          codeReview: false,
+          planApproval: "automatic",
+          merge: "owner",
+          reviewers: [],
+        },
       })),
     },
     {

@@ -7825,6 +7825,13 @@
   "d047c86c8600b1e3": "Ce modèle ne propose pas cette valeur. Elle reste enregistrée jusqu’à ce que vous la changiez, et une livraison vérifiée ne démarrera pas avec elle.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Les étapes s’exécutent dans cet ordre. Tout constat bloquant d’un relecteur revient à l’auteur, puis chaque relecteur vérifie la correction.",
+  "2f4ff045b8bba5da": "Démarrer automatiquement",
+  "2507f6257f7127e0": [
+    "Démarre de lui-même les éléments Prêts portant le libellé ",
+    ["label"],
+    ", la priorité la plus haute d’abord, dès que l’un peut démarrer."
+  ],
+  "6edade769f9f5e9c": "Attend que vous démarriez chaque élément.",
   "c0f7d347e8675153": "Plan",
   "7fff9ccb404afed8": "Découpe une livraison plus importante en tâches.",
   "8b7000d38811a18d": "Approuver le plan",
@@ -7870,7 +7877,7 @@
   "476f2c64188894cf": "Ce sont les valeurs par défaut des futures livraisons. Une livraison que vous avez vérifiée conserve ce que vous avez vérifié. Toute autre livraison les relit pendant son exécution, sauf ses limites de tours et son pipeline.",
   "25adc12314cdb81f": "Limites",
   "39e9287a863ff4e5": "Une livraison conserve les limites de tours avec lesquelles elle a démarré.",
-  "487356168636cdfe": "Tant que le projet a autant de livraisons en cours que la valeur de Livraisons simultanées, une livraison planifiée ne démarre aucun élément suivant. Une livraison que vous démarrez vous-même n’est jamais limitée.",
+  "630b9b6c8666cdbe": "Tant que le projet a autant de livraisons en cours que la valeur de Livraisons simultanées, aucun démarrage automatique ou planifié ne lance d’élément suivant. Une livraison que vous démarrez vous-même n’est jamais limitée.",
   "e2d0914178fa1168": "Enregistré",
   "00365497a93aa3f6": [
     {

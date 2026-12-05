@@ -7,6 +7,7 @@ import { assert, it } from "@effect/vitest";
 // imports, and every Factory module another entry might import first.
 it.each([
   "index.ts",
+  "FactoryAutoStart.ts",
   "FactoryAutomaticTurns.ts",
   "FactoryActivity.ts",
   "FactoryOwnership.ts",
@@ -19,6 +20,7 @@ it.each([
   "FactoryReview.ts",
   "FactoryService.ts",
   "FactorySettings.ts",
+  "FactoryStartSignals.ts",
   "FactoryThreadEffects.ts",
   "FactoryWorker.ts",
 ])("loads %s first in a fresh Node process", (file) => {

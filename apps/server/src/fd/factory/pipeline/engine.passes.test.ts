@@ -50,6 +50,7 @@ const docs: FactoryReviewerSpec = {
 };
 const pipeline = (codeReview: boolean, ...reviewers: FactoryReviewerSpec[]) =>
   ({
+    start: "owner",
     codeReview,
     planApproval: "owner",
     merge: "owner",

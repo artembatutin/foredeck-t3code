@@ -7847,6 +7847,13 @@
   "d047c86c8600b1e3": "Dieses Modell bietet diesen Wert nicht an. Er bleibt gespeichert, bis du ihn änderst, und eine geprüfte Lieferung startet nicht damit.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Die Phasen laufen in dieser Reihenfolge. Ein blockierender Befund eines Reviewers geht zurück an den Autor, und danach prüft jeder Reviewer die Korrektur.",
+  "2f4ff045b8bba5da": "Automatisch starten",
+  "2507f6257f7127e0": [
+    "Startet „Bereit“-Elemente mit dem Label ",
+    ["label"],
+    " von selbst, höchste Priorität zuerst, sobald eines starten kann."
+  ],
+  "6edade769f9f5e9c": "Wartet, bis du jedes Element startest.",
   "c0f7d347e8675153": "Plan",
   "7fff9ccb404afed8": "Teilt eine größere Lieferung in Aufgaben auf.",
   "8b7000d38811a18d": "Plan genehmigen",
@@ -7892,7 +7899,7 @@
   "476f2c64188894cf": "Das sind Standardwerte für künftige Lieferungen. Eine Lieferung, die du geprüft hast, behält, was du geprüft hast. Jede andere Lieferung liest sie während des Laufs erneut, außer ihren Rundenlimits und ihrer Pipeline.",
   "25adc12314cdb81f": "Limits",
   "39e9287a863ff4e5": "Eine Lieferung behält die Rundenlimits, mit denen sie gestartet wurde.",
-  "487356168636cdfe": "Solange im Projekt so viele Lieferungen wie bei „Lieferungen gleichzeitig“ laufen, startet eine geplante Lieferung kein nächstes Element. Eine Lieferung, die du selbst startest, ist nie begrenzt.",
+  "630b9b6c8666cdbe": "Solange im Projekt so viele Lieferungen wie bei „Lieferungen gleichzeitig“ laufen, beginnt weder ein automatischer noch ein geplanter Start ein nächstes Element. Eine Lieferung, die du selbst startest, ist nie begrenzt.",
   "e2d0914178fa1168": "Gespeichert",
   "00365497a93aa3f6": [
     {

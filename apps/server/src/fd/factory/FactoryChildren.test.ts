@@ -112,6 +112,7 @@ const tasks = plan.tasks as readonly [FactoryPlanTask, FactoryPlanTask, FactoryP
 const limits = { maxFixRounds: 3, maxReviewRounds: 1 };
 /** Not the default pipeline: a child runs its parent's, never the project's or the legacy one. */
 const pipeline = {
+  start: "owner",
   codeReview: false,
   planApproval: "owner",
   merge: "owner",

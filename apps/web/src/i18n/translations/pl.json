@@ -24814,7 +24814,7 @@
   "1bcb78bd4fe82ae6": "Modele od dostawców tego środowiska z opcjami, które każdy z nich opisuje. Domyślny używa modelu projektu; domyślnym modelem planisty i recenzenta jest model autora. Opcja jest żądaniem: dostawca decyduje, co uruchamia i jak nalicza opłaty.",
   "25adc12314cdb81f": "Limity",
   "39e9287a863ff4e5": "Dostarczenie zachowuje limity rund, z którymi się rozpoczęło.",
-  "487356168636cdfe": "Dopóki w projekcie trwa tyle dostarczeń, ile wynosi Dostarczenia jednocześnie, zaplanowane dostarczenie nie rozpoczyna kolejnego elementu. Dostarczenie rozpoczęte przez Ciebie nigdy nie jest ograniczane.",
+  "630b9b6c8666cdbe": "Dopóki w projekcie trwa tyle dostarczeń, ile wynosi Dostarczenia jednocześnie, ani automatyczne, ani zaplanowane uruchomienie nie rozpoczyna kolejnego elementu. Dostarczenie rozpoczęte przez Ciebie nigdy nie jest ograniczane.",
   "b454b653b7226beb": "Blokujące poziomy wagi",
   "eb1255001a34d33b": "Ustalenia o tych poziomach wagi wymagają poprawki, nawet gdy werdykt recenzji jest pozytywny.",
   "6ea80a8668ba41d7": "Nakład przy wysokim ryzyku",
@@ -24863,6 +24863,14 @@
   "ab0c4365c9078422": "Czeka, aż zatwierdzisz plan.",
   "df03cf49f18f8149": "Automatycznie",
   "75bf02408ddcbd6e": "Uruchamia zadania, gdy tylko plan jest gotowy.",
+  "648fefa4920f9d84": "Rozpoczęcie",
+  "2507f6257f7127e0": [
+    "Sam rozpoczyna elementy Do podjęcia z etykietą ",
+    ["label"],
+    ", od najwyższego priorytetu, gdy tylko któryś może się rozpocząć."
+  ],
+  "6edade769f9f5e9c": "Czeka, aż rozpoczniesz każdy element.",
+  "e5478295b3e8cc5f": "Rozpoczynaj automatycznie",
   "c4f46e9da10bce1b": "Plan",
   "7fff9ccb404afed8": "Dzieli większe dostarczenie na zadania.",
   "272335d7e2130ea7": "Autor",

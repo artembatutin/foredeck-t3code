@@ -313,6 +313,18 @@ without marking the page stale, so Factory lists a Markdown source unfiltered an
 way Markdown does. The remote sources never list such items and keep their filters, which spares
 reading every closed issue.
 
+A project whose pipeline's `start` is automatic calls `startNext` itself, with the fixed
+`FACTORY_AUTOPILOT_LABEL`, from [`FactoryAutoStart`](../../apps/server/src/fd/factory/FactoryAutoStart.ts),
+only on the events that can free a start: a root delivery cancelled, or done in a project with no
+main check; a main check recorded (after a merge with a main check, this is the trigger, so a red
+base holds the next start); settings saved with the setting on; Work's refresh epoch moving,
+debounced; and once after the reactor's boot sweep. The services that see those events sit below
+`FactoryService`, so they only signal
+[`FactoryStartSignals`](../../apps/server/src/fd/factory/FactoryStartSignals.ts), one lane where a
+project's attempts never overlap and a burst coalesces into one pending attempt; `FactoryAutoStart`
+installs the attempt from above. There is no timer: every hold `startNext` reports clears only
+through one of those events, so polling would only repeat the same answer.
+
 ## Work never imports Factory
 
 Work decides what to build and Factory decides how, so Work stays complete without Factory: the

@@ -248,6 +248,9 @@ const RoundLimit = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10 }
 
 export const FACTORY_REVIEWERS_MAX = 5;
 
+/** The label of the Ready items a project whose pipeline starts automatically starts by itself. */
+export const FACTORY_AUTOPILOT_LABEL = "autopilot";
+
 /**
  * A reviewer a project adds to its pipeline: a read-only agent that judges the verified commit
  * under the built-in review rules plus its own `instructions`. Null `model` uses the reviewer's.
@@ -265,6 +268,13 @@ export type FactoryReviewerSpec = typeof FactoryReviewerSpec.Type;
  * built-in code review first when `codeReview` is on; a pipeline needs at least one of them.
  */
 export const FactoryPipelineSettings = Schema.Struct({
+  /**
+   * `automatic` starts the project's Ready items labeled `FACTORY_AUTOPILOT_LABEL` by itself, one
+   * at a time, whenever a start may have become possible.
+   */
+  start: Schema.Literals(["owner", "automatic"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("owner" as const)),
+  ),
   codeReview: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** `automatic` approves a parent's plan with tasks as it arrives, without waiting at the gate. */
   planApproval: Schema.Literals(["owner", "automatic"]).pipe(

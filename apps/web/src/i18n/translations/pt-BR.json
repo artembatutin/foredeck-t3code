@@ -23211,7 +23211,7 @@
   "1bcb78bd4fe82ae6": "Modelos dos provedores deste ambiente, com as opções que cada um descreve. Padrão usa o modelo do projeto; o padrão do planejador e do revisor é o do autor. Uma opção é uma solicitação: o provedor decide o que executa e como cobra.",
   "25adc12314cdb81f": "Limites",
   "39e9287a863ff4e5": "Uma entrega mantém os limites de rodadas com que começou.",
-  "487356168636cdfe": "Enquanto o projeto tiver Entregas simultâneas em andamento, uma entrega agendada não inicia o próximo item. Uma entrega que você inicia nunca é limitada.",
+  "630b9b6c8666cdbe": "Enquanto o projeto tiver Entregas simultâneas em andamento, nenhum início automático ou agendado começa o próximo item. Uma entrega que você inicia nunca é limitada.",
   "b454b653b7226beb": "Severidades bloqueantes",
   "eb1255001a34d33b": "Apontamentos com estas severidades exigem correção mesmo quando o veredito da revisão é aprovado.",
   "6ea80a8668ba41d7": "Esforço de alto risco",
@@ -23258,6 +23258,14 @@
   "ab0c4365c9078422": "Aguarda você aprovar o plano.",
   "df03cf49f18f8149": "Automático",
   "75bf02408ddcbd6e": "Inicia as tarefas assim que o plano fica pronto.",
+  "648fefa4920f9d84": "Início",
+  "2507f6257f7127e0": [
+    "Inicia sozinho os itens Prontos com o rótulo ",
+    ["label"],
+    ", maior prioridade primeiro, assim que um puder começar."
+  ],
+  "6edade769f9f5e9c": "Aguarda você iniciar cada item.",
+  "e5478295b3e8cc5f": "Iniciar automaticamente",
   "c4f46e9da10bce1b": "Plano",
   "7fff9ccb404afed8": "Divide uma entrega maior em tarefas.",
   "272335d7e2130ea7": "Autor",

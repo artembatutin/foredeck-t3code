@@ -65,6 +65,7 @@ const onLast = fold(
     branch: "work/fd-parent",
     baseRef: "HEAD",
     pipeline: {
+      start: "owner",
       codeReview: false,
       planApproval: "owner",
       merge: "owner",

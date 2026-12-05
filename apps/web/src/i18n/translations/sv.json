@@ -23054,7 +23054,7 @@
   "1bcb78bd4fe82ae6": "Modeller från den här miljöns leverantörer, med de alternativ som var och en beskriver. Standard använder projektets modell; planerarens och granskarens standard är författarens. Ett alternativ är ett önskemål: leverantören avgör vad den kör och hur den debiterar.",
   "25adc12314cdb81f": "Gränser",
   "39e9287a863ff4e5": "En leverans behåller de rundgränser den startade med.",
-  "487356168636cdfe": "Medan projektet har så många leveranser pågående som Leveranser samtidigt anger startar en schemalagd leverans inget nästa objekt. En leverans du startar själv begränsas aldrig.",
+  "630b9b6c8666cdbe": "Medan projektet har så många leveranser pågående som Leveranser samtidigt anger påbörjar ingen automatisk eller schemalagd start ett nästa objekt. En leverans du startar själv begränsas aldrig.",
   "b454b653b7226beb": "Blockerande allvarlighetsgrader",
   "eb1255001a34d33b": "Fynd med de här allvarlighetsgraderna kräver en åtgärd även när granskningens utlåtande är godkänt.",
   "6ea80a8668ba41d7": "Ansträngning vid hög risk",
@@ -23101,6 +23101,14 @@
   "ab0c4365c9078422": "Väntar på att du godkänner planen.",
   "df03cf49f18f8149": "Automatiskt",
   "75bf02408ddcbd6e": "Startar uppgifterna så snart planen är klar.",
+  "648fefa4920f9d84": "Uppstart",
+  "2507f6257f7127e0": [
+    "Startar själv Redo-objekt med etiketten ",
+    ["label"],
+    ", högst prioritet först, så snart ett kan starta."
+  ],
+  "6edade769f9f5e9c": "Väntar på att du startar varje objekt.",
+  "e5478295b3e8cc5f": "Starta automatiskt",
   "c4f46e9da10bce1b": "Plan",
   "7fff9ccb404afed8": "Delar upp en större leverans i uppgifter.",
   "272335d7e2130ea7": "Författare",

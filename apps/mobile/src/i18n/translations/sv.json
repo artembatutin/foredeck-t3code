@@ -7729,6 +7729,13 @@
   "d047c86c8600b1e3": "Den här modellen erbjuder inte det värdet. Det förblir sparat tills du ändrar det, och en granskad leverans startar inte med det.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Faserna körs i den här ordningen. Ett blockerande fynd från en granskare går tillbaka till författaren, och sedan kontrollerar varje granskare åtgärden.",
+  "2f4ff045b8bba5da": "Starta automatiskt",
+  "2507f6257f7127e0": [
+    "Startar själv Redo-objekt med etiketten ",
+    ["label"],
+    ", högst prioritet först, så snart ett kan starta."
+  ],
+  "6edade769f9f5e9c": "Väntar på att du startar varje objekt.",
   "c0f7d347e8675153": "Plan",
   "7fff9ccb404afed8": "Delar upp en större leverans i uppgifter.",
   "8b7000d38811a18d": "Godkänn planen",
@@ -7774,7 +7781,7 @@
   "476f2c64188894cf": "Det här är standardvärden för framtida leveranser. En leverans som du har granskat behåller det du granskade. Andra leveranser läser dem igen medan de körs, förutom deras rundgränser och pipeline.",
   "25adc12314cdb81f": "Gränser",
   "39e9287a863ff4e5": "En leverans behåller de rundgränser den startade med.",
-  "487356168636cdfe": "Medan projektet har så många leveranser pågående som Leveranser samtidigt anger startar en schemalagd leverans inget nästa objekt. En leverans du startar själv begränsas aldrig.",
+  "630b9b6c8666cdbe": "Medan projektet har så många leveranser pågående som Leveranser samtidigt anger påbörjar ingen automatisk eller schemalagd start ett nästa objekt. En leverans du startar själv begränsas aldrig.",
   "e2d0914178fa1168": "Sparat",
   "00365497a93aa3f6": [
     {

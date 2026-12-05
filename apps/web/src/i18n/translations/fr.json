@@ -23303,7 +23303,7 @@
   "1bcb78bd4fe82ae6": "Modèles des fournisseurs de cet environnement, avec les options que chacun décrit. Par défaut utilise le modèle du projet ; par défaut, le planificateur et le relecteur utilisent celui de l’auteur. Une option est une demande : le fournisseur décide de ce qu’il exécute et de sa facturation.",
   "25adc12314cdb81f": "Limites",
   "39e9287a863ff4e5": "Une livraison conserve les limites de tours avec lesquelles elle a démarré.",
-  "487356168636cdfe": "Tant que le projet a autant de livraisons en cours que la valeur de Livraisons simultanées, une livraison planifiée ne démarre aucun élément suivant. Une livraison que vous démarrez vous-même n’est jamais limitée.",
+  "630b9b6c8666cdbe": "Tant que le projet a autant de livraisons en cours que la valeur de Livraisons simultanées, aucun démarrage automatique ou planifié ne lance d’élément suivant. Une livraison que vous démarrez vous-même n’est jamais limitée.",
   "b454b653b7226beb": "Gravités bloquantes",
   "eb1255001a34d33b": "Les constats de ces gravités exigent une correction même lorsque le verdict de la revue est validé.",
   "6ea80a8668ba41d7": "Effort à risque élevé",
@@ -23350,6 +23350,14 @@
   "ab0c4365c9078422": "Attend que vous approuviez le plan.",
   "df03cf49f18f8149": "Automatique",
   "75bf02408ddcbd6e": "Démarre les tâches dès que le plan est prêt.",
+  "648fefa4920f9d84": "Démarrage",
+  "2507f6257f7127e0": [
+    "Démarre de lui-même les éléments Prêts portant le libellé ",
+    ["label"],
+    ", la priorité la plus haute d’abord, dès que l’un peut démarrer."
+  ],
+  "6edade769f9f5e9c": "Attend que vous démarriez chaque élément.",
+  "e5478295b3e8cc5f": "Démarrer automatiquement",
   "c4f46e9da10bce1b": "Plan",
   "7fff9ccb404afed8": "Découpe une livraison plus importante en tâches.",
   "272335d7e2130ea7": "Auteur",

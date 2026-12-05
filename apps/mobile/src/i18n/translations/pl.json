@@ -8673,6 +8673,13 @@
   "d047c86c8600b1e3": "Ten model nie oferuje tej wartości. Pozostaje zapisana, dopóki jej nie zmienisz, a zrecenzowane dostarczenie się z nią nie uruchomi.",
   "1b4f572fe5c14704": "Potok",
   "689dbcd790aededc": "Etapy działają w tej kolejności. Blokujące ustalenie dowolnego recenzenta wraca do autora, a potem każdy recenzent sprawdza poprawkę.",
+  "2f4ff045b8bba5da": "Rozpoczynaj automatycznie",
+  "2507f6257f7127e0": [
+    "Sam rozpoczyna elementy Do podjęcia z etykietą ",
+    ["label"],
+    ", od najwyższego priorytetu, gdy tylko któryś może się rozpocząć."
+  ],
+  "6edade769f9f5e9c": "Czeka, aż rozpoczniesz każdy element.",
   "c0f7d347e8675153": "Planowanie",
   "7fff9ccb404afed8": "Dzieli większe dostarczenie na zadania.",
   "8b7000d38811a18d": "Zatwierdź plan",
@@ -8718,7 +8725,7 @@
   "476f2c64188894cf": "To są wartości domyślne dla przyszłych dostarczeń. Zrecenzowane przez Ciebie dostarczenie zachowuje to, co zrecenzowano. Każde inne dostarczenie odczytuje je ponownie w trakcie działania, z wyjątkiem limitów rund i potoku.",
   "25adc12314cdb81f": "Limity",
   "39e9287a863ff4e5": "Dostarczenie zachowuje limity rund, z którymi się rozpoczęło.",
-  "487356168636cdfe": "Dopóki w projekcie trwa tyle dostarczeń, ile wynosi Dostarczenia jednocześnie, zaplanowane dostarczenie nie rozpoczyna kolejnego elementu. Dostarczenie rozpoczęte przez Ciebie nigdy nie jest ograniczane.",
+  "630b9b6c8666cdbe": "Dopóki w projekcie trwa tyle dostarczeń, ile wynosi Dostarczenia jednocześnie, ani automatyczne, ani zaplanowane uruchomienie nie rozpoczyna kolejnego elementu. Dostarczenie rozpoczęte przez Ciebie nigdy nie jest ograniczane.",
   "e2d0914178fa1168": "Zapisano",
   "00365497a93aa3f6": [
     {

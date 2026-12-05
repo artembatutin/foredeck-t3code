@@ -28,6 +28,7 @@ import * as FactoryPullRequest from "./FactoryPullRequest.ts";
 import * as FactoryRecord from "./FactoryRecord.ts";
 import * as FactoryReview from "./FactoryReview.ts";
 import * as FactorySettings from "./FactorySettings.ts";
+import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import { readBranchCreation } from "./git/branchStart.ts";
@@ -464,6 +465,7 @@ const make = Effect.gen(function* () {
   const changes = yield* FactoryChanges.FactoryChanges;
   const admission = yield* FactoryAdmission.FactoryAdmission;
   const mainCheck = yield* FactoryMainCheck.FactoryMainCheck;
+  const startSignals = yield* FactoryStartSignals.FactoryStartSignals;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
   const scope = yield* Effect.scope;
   const locks = yield* KeyedLock.make<FactoryDeliveryId>();
@@ -532,8 +534,12 @@ const make = Effect.gen(function* () {
 
   // A project's main check runs on a lane of its own after a merged delivery closes out, so a slow
   // check never holds up a delivery. Suspended: a `run` that throws fails here, not the close-out.
+  // A recorded result signals the next start; a project without a main check signals it here.
   const mainCheckLane = yield* makeDrainableWorker((projectId: ProjectId) =>
     Effect.suspend(() => mainCheck.run(projectId)).pipe(
+      Effect.tap((recorded) =>
+        Option.isNone(recorded) ? startSignals.signal(projectId) : Effect.void,
+      ),
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)
           ? Effect.interrupt
@@ -918,6 +924,7 @@ const make = Effect.gen(function* () {
       // but no longer holds its item: no pull request will carry its work.
       for (const childId of before.children) yield* cancelChild(childId);
       yield* queueEndPush(stored);
+      if (stored.parentId === null) yield* startSignals.signal(stored.projectId);
     }
     // Done once its merged pull request is closed out: the parent's approved children with it.
     if (next.delivery.status === "done" && before.status !== "done") {
@@ -1883,7 +1890,11 @@ const make = Effect.gen(function* () {
   });
 });
 
-/** The worker, with the change epoch its steps move; the service shares that one epoch. */
+/**
+ * The worker, with the change epoch its steps move and the start signals its ends give; the
+ * service shares that one epoch.
+ */
 export const layer = Layer.effect(FactoryWorker, make).pipe(
   Layer.provideMerge(FactoryChanges.layer),
+  Layer.provideMerge(FactoryStartSignals.layer),
 );

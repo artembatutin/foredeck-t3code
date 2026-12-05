@@ -57,6 +57,7 @@ const POPULATED = decode({
   highRiskEffort: "max",
   pipelineId: "custom-pipeline",
   pipeline: {
+    start: "automatic",
     codeReview: false,
     planApproval: "automatic",
     merge: "automatic",
@@ -685,6 +686,7 @@ describe("pipeline", () => {
     expect(errorsOf(off)["pipeline.review"]).toBeDefined();
     const added = named(addFactoryReviewer(off), "reviewer-1", "Docs");
     expect(valid(added).pipeline).toStrictEqual({
+      start: "owner",
       codeReview: false,
       planApproval: "owner",
       reviewers: [{ id: "reviewer-1", name: "Docs", instructions: "Check it.", model: null }],
@@ -755,6 +757,17 @@ describe("pipeline", () => {
     expect(moveFactoryReviewer(moved, "reviewer-1", -1)).toBe(moved);
     expect(moveFactoryReviewer(moved, "security", 1)).toBe(moved);
     const back = removeFactoryReviewer(moveFactoryReviewer(moved, "reviewer-1", 1), "reviewer-1");
+    expect(factorySettingsDraftChanged(back)).toBe(false);
+  });
+
+  it("saves the start choice and counts switching it as a change", () => {
+    const draft = factorySettingsDraft(DEFAULTS);
+    expect(draft.pipeline.start).toBe("owner");
+    const automatic = { ...draft, pipeline: { ...draft.pipeline, start: "automatic" as const } };
+    expect(factorySettingsDraftChanged(automatic)).toBe(true);
+    expect(valid(automatic).pipeline.start).toBe("automatic");
+    expect(factorySettingsDraft(valid(automatic)).pipeline.start).toBe("automatic");
+    const back = { ...automatic, pipeline: { ...automatic.pipeline, start: "owner" as const } };
     expect(factorySettingsDraftChanged(back)).toBe(false);
   });
 

@@ -479,8 +479,8 @@ function SettingsEditor({
         <p className="text-muted-foreground text-xs">
           <T>A delivery keeps the round limits it started with.</T>{" "}
           <T>
-            While the project has Deliveries at once in progress, a scheduled delivery starts no
-            next item. A delivery you start yourself is never limited.
+            While the project has Deliveries at once in progress, no automatic or scheduled start
+            begins a next item. A delivery you start yourself is never limited.
           </T>
         </p>
       </div>

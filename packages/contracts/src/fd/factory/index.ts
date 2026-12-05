@@ -20,6 +20,7 @@ export {
   FactoryIntegrateReview,
   FactoryProjectSettings,
   FactoryMainCheckResult,
+  FACTORY_AUTOPILOT_LABEL,
   FACTORY_REVIEWERS_MAX,
   FactoryReviewerSpec,
   FactoryPipelineSettings,
