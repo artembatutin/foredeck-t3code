@@ -1,4 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
+import type { RepositoryFileScope } from "@t3tools/client-runtime/fd/multirepo";
 import { EnvironmentId, ThreadId, type ProjectSearchEntriesResult } from "@t3tools/contracts";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -8,6 +9,7 @@ const searches = vi.hoisted(() => ({
   atoms: new Map<string, unknown>(),
   requested: [] as string[],
 }));
+const activeScope = vi.hoisted(() => ({ current: undefined as RepositoryFileScope | undefined }));
 
 const primaryEnvironmentId = EnvironmentId.make("primary");
 const activeThreadRef = {
@@ -29,6 +31,7 @@ vi.mock(import("../../hooks/useActiveProjectTarget"), () => ({
       selectRepository: () => {},
     },
     threadRef: activeThreadRef,
+    ...(activeScope.current ? { repositoryScope: activeScope.current } : {}),
   }),
 }));
 vi.mock(import("../../state/filesystem"), async (original) => ({
@@ -171,6 +174,34 @@ describe("useProjectFilePickerQuery", () => {
     await userEvent.keyboard("{Enter}");
     expect(openFile).toHaveBeenCalledWith(activeThreadRef, "src/delta.ts");
     expect(setOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("opens the highlighted file in the repository the picker searched", async () => {
+    const registry = resetSearches();
+    const initial = searchAtom("");
+    const scope: RepositoryFileScope = {
+      repository: { id: "server", name: "server", rootPath: "/repo/server" },
+      target: { type: "thread", threadId: activeThreadRef.threadId, repositoryId: "server" },
+    };
+    activeScope.current = scope;
+    using _scope = { [Symbol.dispose]: () => (activeScope.current = undefined) };
+
+    await using screen = await render(
+      <RegistryContext.Provider value={registry}>
+        <ProjectFilePicker setOpen={vi.fn()} />
+      </RegistryContext.Provider>,
+      { router: false },
+    );
+    using openFile = vi
+      .spyOn(useRightPanelStore.getState(), "openFile")
+      .mockImplementation(() => {});
+
+    await vi.waitFor(() => expect(searches.requested).toContain(""));
+    registry.set(initial, fileResults("src/alpha.ts"));
+    await expect.element(screen.getByRole("option", { name: /alpha\.ts/ })).toBeVisible();
+
+    await userEvent.keyboard("{Enter}");
+    expect(openFile).toHaveBeenCalledWith(activeThreadRef, "src/alpha.ts", undefined, scope);
   });
 
   it("selects the highlighted icon on Enter after navigating while a narrower search loads", async () => {

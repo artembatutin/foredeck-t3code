@@ -251,6 +251,10 @@ export const changedSinceLink = (
   item: Pick<WorkItemDetail, "scopeFingerprint">,
 ): boolean => workItemScopeChanged(link, item);
 
+/** Factory drives a thread it launched; git actions from its rail would move the branch under it. */
+export const factoryOwnsThread = (links: ReadonlyArray<Pick<WorkThreadLink, "origin">>): boolean =>
+  links.some((link) => link.origin === "factory");
+
 /**
  * The reverse prompts a linked item offers. "Back to todo?" undoes an automatic start whose run
  * failed or stopped; "Mark done?" follows a run that completed while the item is still open.

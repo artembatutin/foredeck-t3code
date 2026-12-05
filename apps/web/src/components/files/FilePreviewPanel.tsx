@@ -1,4 +1,7 @@
-import { RepositoryFileAccessProvider, useRepositoryFileAccess } from "../../fd/multirepo";
+import {
+  RepositoryFileAccessProvider,
+  useRepositoryFileAccess,
+} from "../../fd/repository-file-access";
 import type { RepositoryTarget } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { DownloadIcon, CopyIcon, CheckIcon, Code2Icon, EyeIcon, Table2Icon } from "lucide-react";

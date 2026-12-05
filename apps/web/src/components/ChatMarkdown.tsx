@@ -3,7 +3,8 @@ import {
   scopeRepositoryAssetResource,
 } from "@t3tools/client-runtime/fd/multirepo";
 import { FactoryReviewCodeBlock } from "../fd/factory";
-import { openRepositoryFile, useRepositoryFileAccess } from "../fd/multirepo";
+import { openRepositoryFile } from "../fd/multirepo";
+import { useRepositoryFileAccess } from "../fd/repository-file-access";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";

@@ -1,4 +1,4 @@
-import { useRepositoryFileAccess } from "../../fd/multirepo";
+import { useRepositoryFileAccess } from "../../fd/repository-file-access";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentId, ProjectEntry } from "@t3tools/contracts";
 import { useAtomMount, useAtomSubscribe } from "@effect/atom-react";

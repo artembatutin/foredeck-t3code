@@ -1,4 +1,4 @@
-import { useRepositoryFileAccess } from "../../fd/multirepo";
+import { useRepositoryFileAccess } from "../../fd/repository-file-access";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { m } from "~/i18n/messages";
