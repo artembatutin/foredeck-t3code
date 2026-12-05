@@ -61,6 +61,7 @@ const issueJson = (key: string, overrides: Record<string, unknown> = {}) => ({
     priority: { name: "Highest" },
     parent: null,
     updated: "2026-10-20T10:00:00.000+0000",
+    created: "2026-10-01T08:00:00.000+0200",
     labels: ["auth"],
     issuelinks: [],
     description: {
@@ -172,6 +173,7 @@ describe("JiraSource", () => {
       assert.isTrue(item?.blocked);
       assert.strictEqual(item?.url, "https://acme.atlassian.net/browse/PROJ-7");
       assert.strictEqual(item?.updatedAt, "2026-10-20T10:00:00.000Z");
+      assert.strictEqual(item?.createdAt, "2026-10-01T06:00:00.000Z");
       assert.strictEqual(result.nextCursor, "T2");
       const [request] = fake.seen;
       assert.strictEqual(request?.path, "/rest/api/3/search/jql");

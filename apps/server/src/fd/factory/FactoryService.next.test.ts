@@ -109,6 +109,9 @@ interface Task {
   readonly day: number;
   readonly labels?: string;
   readonly blockedBy?: string;
+  readonly priority?: "high" | "medium" | "low";
+  /** The day of January 2000 it was created, so before the harness's item; none by default. */
+  readonly created?: number;
   /** The file's name when it is not the id's. */
   readonly file?: string;
 }
@@ -126,6 +129,10 @@ const writeTasks = (world: World, directory: string, tasks: ReadonlyArray<Task>)
         `status: ${task.status}`,
         ...(task.labels === undefined ? [] : [`labels: ${task.labels}`]),
         ...(task.blockedBy === undefined ? [] : [`blocked_by: ${task.blockedBy}`]),
+        ...(task.priority === undefined ? [] : [`priority: ${task.priority}`]),
+        ...(task.created === undefined
+          ? []
+          : [`created: 2000-01-${String(task.created).padStart(2, "0")}T00:00:00.000Z`]),
         `updated: 2099-01-${String(task.day).padStart(2, "0")}T00:00:00.000Z`,
         "---",
         "",
@@ -513,9 +520,268 @@ describe("FactoryService.startNext picks", () => {
   );
 });
 
+/** Starts the project's next pick and launches it, answering its item's key. */
+const pickNext = (world: World) =>
+  Effect.gen(function* () {
+    const delivery = started(yield* startNext({ projectId: world.projectId }));
+    yield* world.launched(delivery.deliveryId);
+    return key(delivery.itemRef);
+  });
+
+describe("FactoryService.startNext order", () => {
+  it.live("starts the oldest Ready item first, though the source lists the newest first", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-n00001", title: "Newest", status: "todo", day: 3, created: 3 },
+          { id: "fd-n00002", title: "Middle", status: "todo", day: 2, created: 2 },
+          { id: "fd-n00003", title: "Oldest", status: "todo", day: 1, created: 1 },
+        ]);
+        const work = yield* WorkService.WorkService;
+        const listed = yield* work
+          .listItems(owner, { sourceId: tasks, limit: 10 })
+          .pipe(Effect.orDie);
+        assert.deepStrictEqual(
+          listed.items.map(({ ref }) => ref.itemId),
+          ["fd-n00001", "fd-n00002", "fd-n00003", world.itemRef.itemId],
+        );
+
+        // The harness's item was created now, after all three.
+        assert.deepStrictEqual(
+          [
+            yield* pickNext(world),
+            yield* pickNext(world),
+            yield* pickNext(world),
+            yield* pickNext(world),
+          ],
+          [
+            key(refOf(tasks, "fd-n00003")),
+            key(refOf(tasks, "fd-n00002")),
+            key(refOf(tasks, "fd-n00001")),
+            key(world.itemRef),
+          ],
+        );
+      }),
+    ),
+  );
+
+  it.live("starts the highest priority first, whatever its age, and no priority last", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-p00001", title: "None", status: "todo", day: 4, created: 1 },
+          { id: "fd-p00002", title: "Low", status: "todo", day: 3, created: 2, priority: "low" },
+          {
+            id: "fd-p00003",
+            title: "Medium",
+            status: "todo",
+            day: 2,
+            created: 3,
+            priority: "medium",
+          },
+          { id: "fd-p00004", title: "High", status: "todo", day: 1, created: 4, priority: "high" },
+        ]);
+        const picks: Array<string> = [];
+        for (let call = 0; call < 5; call++) picks.push(yield* pickNext(world));
+        assert.deepStrictEqual(picks, [
+          key(refOf(tasks, "fd-p00004")),
+          key(refOf(tasks, "fd-p00003")),
+          key(refOf(tasks, "fd-p00002")),
+          key(refOf(tasks, "fd-p00001")),
+          key(world.itemRef),
+        ]);
+      }),
+    ),
+  );
+
+  it.live(
+    "skips a better item that is blocked, held, delivering or has an open thread for the next",
+    () =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          const work = yield* WorkService.WorkService;
+          const factory = yield* FactoryService.FactoryService;
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const tasks = world.itemRef.sourceId;
+          const high = { status: "todo", priority: "high" } as const;
+          yield* writeTasks(world, "tasks", [
+            { id: "fd-s00001", title: "Blocker", status: "in_progress", day: 9 },
+            {
+              ...high,
+              id: "fd-s00002",
+              title: "Blocked",
+              day: 8,
+              created: 1,
+              blockedBy: "fd-s00001",
+            },
+            { ...high, id: "fd-s00003", title: "Held", day: 7, created: 2 },
+            { ...high, id: "fd-s00004", title: "Delivering", day: 6, created: 3 },
+            { ...high, id: "fd-s00005", title: "Linked", day: 5, created: 4 },
+            {
+              id: "fd-s00006",
+              title: "Medium",
+              status: "todo",
+              day: 3,
+              created: 9,
+              priority: "medium",
+            },
+            // Older and listed first, but with no priority.
+            { id: "fd-s00007", title: "None", status: "todo", day: 4, created: 1 },
+          ]);
+          yield* work
+            .holdThreadResult({
+              ref: refOf(tasks, "fd-s00003"),
+              threadId: ThreadId.make("thread-settled"),
+              runStatus: "completed",
+              at: "2026-11-28T10:00:00.000Z",
+            })
+            .pipe(Effect.orDie);
+          const delivering = yield* factory
+            .start({ itemRef: refOf(tasks, "fd-s00004") })
+            .pipe(Effect.orDie);
+          yield* world.launched(delivering.deliveryId);
+          // Its thread is unlinked, so only the active delivery keeps it from a second one.
+          yield* work
+            .setLink(owner, {
+              ref: refOf(tasks, "fd-s00004"),
+              threadId: (yield* stateOf(delivering.deliveryId)).threads.author!,
+              action: "unlink",
+            })
+            .pipe(Effect.orDie);
+          const elsewhere = path.join(path.dirname(world.root), "elsewhere");
+          yield* fileSystem.makeDirectory(elsewhere).pipe(Effect.orDie);
+          const idle = yield* world.ownerThreadAt(elsewhere, "Look into the linked task.");
+          assert.strictEqual(yield* world.endRun(idle.runId, "completed"), "completed");
+          yield* work
+            .setLink(owner, {
+              ref: refOf(tasks, "fd-s00005"),
+              threadId: idle.threadId,
+              action: "link",
+            })
+            .pipe(Effect.orDie);
+
+          assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-s00006")));
+        }),
+      ),
+  );
+
+  it.live("starts equals in the order the source lists them", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const tasks = world.itemRef.sourceId;
+        const equal = { status: "todo", priority: "medium", created: 1 } as const;
+        yield* writeTasks(world, "tasks", [
+          { id: "fd-q00003", title: "No priority", status: "todo", day: 3, created: 1 },
+          // Listed by update time, so the later id comes first.
+          { ...equal, id: "fd-q00002", title: "Second id", day: 2 },
+          { ...equal, id: "fd-q00001", title: "First id", day: 1 },
+        ]);
+        assert.deepStrictEqual(
+          [yield* pickNext(world), yield* pickNext(world), yield* pickNext(world)],
+          [
+            key(refOf(tasks, "fd-q00002")),
+            key(refOf(tasks, "fd-q00001")),
+            key(refOf(tasks, "fd-q00003")),
+          ],
+        );
+      }),
+    ),
+  );
+
+  it.live("picks the best Ready item across every page of every source", () => {
+    const faults: WorkFaults = { pageLimit: 2 };
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const work = yield* WorkService.WorkService;
+          const tasks = world.itemRef.sourceId;
+          const backlog = (yield* work
+            .saveSource(owner, {
+              projectId: world.projectId,
+              label: "Backlog",
+              config: { kind: "markdown", directory: "backlog", autoStart: false },
+            })
+            .pipe(Effect.orDie)).sourceId;
+          // Two pages each: tasks lists the harness's item and its medium one second.
+          yield* writeTasks(world, "tasks", [
+            { id: "fd-t00001", title: "First", status: "todo", day: 5, created: 1 },
+            { id: "fd-t00002", title: "Second", status: "todo", day: 4, created: 1 },
+            {
+              id: "fd-t00003",
+              title: "Medium",
+              status: "todo",
+              day: 3,
+              created: 5,
+              priority: "medium",
+            },
+          ]);
+          yield* writeTasks(world, "backlog", [
+            { id: "fd-v00001", title: "Low", status: "todo", day: 3, created: 3, priority: "low" },
+            {
+              id: "fd-v00002",
+              title: "Older low",
+              status: "todo",
+              day: 2,
+              created: 2,
+              priority: "low",
+            },
+            {
+              id: "fd-v00003",
+              title: "High",
+              status: "todo",
+              day: 1,
+              created: 9,
+              priority: "high",
+            },
+          ]);
+          assert.deepStrictEqual(
+            [yield* pickNext(world), yield* pickNext(world), yield* pickNext(world)],
+            [
+              key(refOf(backlog, "fd-v00003")),
+              key(refOf(tasks, "fd-t00003")),
+              key(refOf(backlog, "fd-v00002")),
+            ],
+          );
+        }),
+      { work: faulty(faults) },
+    );
+  });
+
+  it.live("starts nothing from a source longer than it reads", () => {
+    const faults: WorkFaults = { pageLimit: 1 };
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          // One item a page: with the harness's item, one page past the bound.
+          const many = Array.from({ length: FactoryService.NEXT_PAGES_PER_SOURCE }, (_, index) => ({
+            id: `fd-w${String(index).padStart(5, "0")}`,
+            title: `Item ${index}`,
+            status: "todo" as const,
+            day: 1 + (index % 28),
+          }));
+          yield* writeTasks(world, "tasks", many);
+          assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+            type: "nothing_ready",
+            incomplete: true,
+          });
+
+          // Two a page, it is read whole.
+          faults.pageLimit = 2;
+          assert.strictEqual(yield* pickNext(world), key(world.itemRef));
+        }),
+      { work: faulty(faults) },
+    );
+  });
+});
+
 describe("FactoryService.startNext over a listing it cannot read whole", () => {
   it.live.each(["stale", "unreadable"] as const)(
-    "starts nothing past a %s page, and the Ready item before it",
+    "starts nothing over a %s later page, a Ready item on the page before it included",
     (fault) => {
       const faults: WorkFaults = { pageLimit: 2 };
       return withProject(
@@ -533,15 +799,22 @@ describe("FactoryService.startNext over a listing it cannot read whole", () => {
             });
             assert.deepStrictEqual(yield* deliveredItems(world), []);
 
-            // An item on the page read before it is Ready once its thread is unlinked, and it is
-            // the first Ready item whatever the unread page holds.
+            // An item on the page read before it is Ready once its thread is unlinked, but the
+            // unread page may hold a better pick.
             yield* work
               .setLink(owner, { ref: refs.linked, threadId: idleThread, action: "unlink" })
               .pipe(Effect.orDie);
-            const linked = started(yield* startNext({ projectId: world.projectId }));
-            assert.strictEqual(key(linked.itemRef), key(refs.linked));
-            yield* world.launched(linked.deliveryId);
-            assert.deepStrictEqual(yield* deliveredItems(world), [key(refs.linked)]);
+            assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+              type: "nothing_ready",
+              incomplete: true,
+            });
+            assert.deepStrictEqual(yield* deliveredItems(world), []);
+
+            // Read whole, the pick is the harness's item, the one Ready item with a creation time.
+            faults.page = undefined;
+            const next = started(yield* startNext({ projectId: world.projectId }));
+            assert.strictEqual(key(next.itemRef), key(world.itemRef));
+            yield* world.launched(next.deliveryId);
           }),
         { work: faulty(faults) },
       );
@@ -723,7 +996,7 @@ describe("FactoryService.startNext with concurrent starts", () => {
           const tasks = world.itemRef.sourceId;
           const first = refOf(tasks, "fd-f00001");
           yield* writeTasks(world, "tasks", [
-            { id: "fd-f00001", title: "First", status: "todo", day: 1 },
+            { id: "fd-f00001", title: "First", status: "todo", day: 1, created: 1 },
           ]);
           // The owner delivers the first Ready item just as this call's start of it begins.
           const owners: Array<FactoryService.FactoryDeliveryWithRuns> = [];
@@ -1067,9 +1340,9 @@ describe("FactoryService.startNext with a main check", () => {
         const factory = yield* FactoryService.FactoryService;
         const tasks = world.itemRef.sourceId;
         yield* writeTasks(world, "tasks", [
-          { id: "fd-m00001", title: "First", status: "todo", day: 3 },
-          { id: "fd-m00002", title: "Second", status: "todo", day: 2 },
-          { id: "fd-m00003", title: "Third", status: "todo", day: 1 },
+          { id: "fd-m00001", title: "First", status: "todo", day: 3, created: 1 },
+          { id: "fd-m00002", title: "Second", status: "todo", day: 2, created: 1 },
+          { id: "fd-m00003", title: "Third", status: "todo", day: 1, created: 1 },
         ]);
         yield* mainCheckCommand(world.projectId, { executable: "vp", args: ["test", "run"] });
         yield* mainChecked(world.projectId, "c0ffee1", false);

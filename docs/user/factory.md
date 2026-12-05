@@ -247,11 +247,12 @@ Each run starts at most one delivery, as a single item: an item Work shows as **
 unblocked `todo` item nobody is working on and with no result waiting on you, that has no delivery
 in progress. An item whose thread or delivery ended is skipped until you
 [act on its result](./work.md#when-work-on-an-item-ends), so a finished or cancelled delivery is
-never delivered again by itself. Factory goes through
-the project's Work sources in the order you added them, and through each source's items in the
-order the source lists them, and starts the first such item. To deliver only some items, label
-them and add the label to the prompt, as in "call `factory_deliver` with `next: true`, this
-project's id and the label `autopilot`".
+never delivered again by itself. Factory looks at the Ready items of all the project's Work
+sources and starts the one with the highest priority first, then the oldest: an item with no
+priority comes after the low ones, and editing an item does not move it ahead. If Factory cannot
+read a source's whole list, it starts nothing that run and says the list was incomplete. To
+deliver only some items, label them and add the label to the prompt, as in "call
+`factory_deliver` with `next: true`, this project's id and the label `autopilot`".
 
 When nothing is Ready, nothing starts and the agent is told so; the next run looks again. To keep
 parallel deliveries from colliding or a stuck backlog from growing, set **Deliveries at once** in

@@ -124,6 +124,7 @@ export const toSummary = (sourceId: WorkSourceId, issue: IssueJson): WorkItemSum
     .trim();
   const assignee = toPerson(issue.assignedTo);
   const culprit = scrubText(issue.culprit ?? "").trim();
+  const firstSeen = timestamp(issue.firstSeen);
   return {
     ref: { sourceId, itemId: WorkItemId.make(key) },
     kind: "sentry",
@@ -140,6 +141,7 @@ export const toSummary = (sourceId: WorkSourceId, issue: IssueJson): WorkItemSum
     url: issue.permalink?.startsWith("https://") === true ? issue.permalink : null,
     nativeId: issue.id,
     updatedAt: timestamp(issue.lastSeen),
+    ...(firstSeen === null ? {} : { createdAt: firstSeen }),
     // Only what a write can change: a new event must not make a status change stale.
     revision: `${status}/${issue.substatus ?? ""}/${assignee?.id ?? ""}`,
     invalid: null,
@@ -148,7 +150,7 @@ export const toSummary = (sourceId: WorkSourceId, issue: IssueJson): WorkItemSum
       level: issue.level ?? "error",
       events: count(issue.count),
       users: count(issue.userCount),
-      firstSeen: timestamp(issue.firstSeen),
+      firstSeen,
     },
   };
 };

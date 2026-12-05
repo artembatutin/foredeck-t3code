@@ -263,6 +263,7 @@ describe("SentrySource", () => {
           url: "https://acme.sentry.io/issues/4001/",
           nativeId: "4001",
           updatedAt: "2026-10-20T10:00:00.000Z",
+          createdAt: "2026-10-01T08:00:00.123Z",
           revision: "unresolved/ongoing/user:7",
           invalid: null,
           sentry: {

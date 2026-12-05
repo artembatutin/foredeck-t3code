@@ -101,6 +101,26 @@ const watching = (adapter: WorkSourceAdapter, runtime: WorkSourceRuntime) => {
 };
 
 describe("MarkdownSource", () => {
+  it.effect("lists an item's created time as createdAt, and none for a file without one", () =>
+    Effect.gen(function* () {
+      const { adapter, runtime, writeTask } = yield* setup;
+      yield* writeTask("fd-aaaaaa.md", [...ROWS, 'created: "2026-11-30T23:40:00+01:00"']);
+      yield* writeTask("fd-bbbbbb.md", ["id: fd-bbbbbb", "title: Beta", "status: todo"]);
+      const { items } = yield* adapter.list(runtime, query());
+      assert.deepStrictEqual(
+        items.map((item) => [item.ref.itemId, item.createdAt]),
+        [
+          ["fd-aaaaaa", "2026-11-30T22:40:00.000Z"],
+          ["fd-bbbbbb", undefined],
+        ],
+      );
+      assert.notProperty(
+        items.find((item) => item.ref.itemId === "fd-bbbbbb"),
+        "createdAt",
+      );
+    }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
   it.effect("validates a directory without creating it and prepares it on save", () =>
     Effect.gen(function* () {
       const { fs, path, root, adapter } = yield* setup;
@@ -173,6 +193,7 @@ describe("MarkdownSource", () => {
         blockedBy: [],
         url: null,
         updatedAt: EPOCH,
+        createdAt: EPOCH,
         revision: created.revision,
         invalid: null,
       });

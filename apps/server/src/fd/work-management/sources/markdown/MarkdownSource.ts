@@ -352,6 +352,7 @@ const summarize = (item: ListedItem, view: SourceView, sourceId: WorkSourceId): 
     blockedBy: fields.blockedBy,
     url: null,
     updatedAt: fields.updated,
+    ...(fields.created === null ? {} : { createdAt: fields.created }),
     revision: file.revision,
     invalid: item.invalid,
   };
