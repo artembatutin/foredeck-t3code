@@ -8129,6 +8129,8 @@
   "c6f9bb1c747cc0f0": "Zawijaj wiersze",
   "d9bb5198dee0cfb9": "Ukryj zmiany białych znaków",
   "91d60479372e2ffe": "Wybierz wątek, aby przejrzeć diffy tur.",
+  "aaa5b7ed6baef199": "Worktree tego wątku został usunięty.",
+  "3a487a5122b02059": "Wyślij wiadomość, aby odtworzyć go z jego gałęzi.",
   "5ddb7a524b64a923": "Diffy tur są niedostępne, ponieważ ten projekt nie jest repozytorium git.",
   "81e52a7981933166": "Brak zarejestrowanych migawek tur.",
   "2c7dd1701c1e4878": "Dostawca nagrał zawartość pliku bez diff.",

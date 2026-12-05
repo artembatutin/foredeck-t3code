@@ -7388,6 +7388,8 @@
   "c6f9bb1c747cc0f0": "Quebrar linhas",
   "d9bb5198dee0cfb9": "Ocultar alterações de espaço em branco",
   "91d60479372e2ffe": "Selecione uma thread para inspecionar os diffs dos turnos.",
+  "aaa5b7ed6baef199": "O worktree desta thread foi removido.",
+  "3a487a5122b02059": "Envie uma mensagem para recriá-lo a partir da branch.",
   "5ddb7a524b64a923": "Os diffs dos turnos não estão disponíveis porque este projeto não é um repositório git.",
   "81e52a7981933166": "Ainda não há snapshots de turnos registrados.",
   "2c7dd1701c1e4878": "O provedor gravou o conteúdo do arquivo sem um diff.",

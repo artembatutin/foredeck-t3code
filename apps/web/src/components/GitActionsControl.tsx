@@ -1,4 +1,5 @@
 import { RepositorySelector, useRepositoryWorkspace } from "../fd/multirepo";
+import { folderGitState } from "../fd/removed-worktree";
 import type { RepositoryTarget } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
@@ -181,6 +182,8 @@ interface GitActionsControlProps extends GitActionsViewProps {
   quietUntilWork?: boolean;
   /** The ref the Changes row compares against, when the viewer picked one. */
   changesBaseRef?: string | null;
+  /** The thread's worktree; when set, a folder that is not a repository lost that worktree. */
+  worktreePath?: string | null;
 }
 
 interface ThreadGitActionsControlProps extends GitActionsViewProps {
@@ -1018,6 +1021,7 @@ function CheckoutGitActionsControl({
   branchFollower,
   quietUntilWork = false,
   changesBaseRef = null,
+  worktreePath = null,
   compact = false,
   showActions = true,
   showChanges = true,
@@ -1590,7 +1594,12 @@ function CheckoutGitActionsControl({
 
   return (
     <>
-      {!showActions ? null : !isRepo ? (
+      {!showActions ? null : folderGitState({ worktreePath, isRepo }) === "worktree-removed" ? (
+        <p className="px-2 py-1.5 text-xs text-muted-foreground">
+          <T>This thread's worktree was removed.</T>{" "}
+          <T>Send a message to bring it back from its branch.</T>
+        </p>
+      ) : !isRepo ? (
         <ThreadDetailsControl
           size="xs"
           variant="ghost"
@@ -2235,6 +2244,7 @@ export default function ThreadGitActionsControl({
         }}
         quietUntilWork={draftId !== undefined || activeServerThreadShell?.latestRun === null}
         changesBaseRef={changesBaseRef}
+        worktreePath={activeServerThread?.worktreePath ?? activeDraftThread?.worktreePath ?? null}
       />
     </>
   );

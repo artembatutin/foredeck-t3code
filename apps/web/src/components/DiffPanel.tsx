@@ -6,6 +6,7 @@ import {
   RepositorySelector,
   useRepositoryWorkspace,
 } from "../fd/multirepo";
+import { folderGitState } from "../fd/removed-worktree";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
@@ -1771,7 +1772,15 @@ export default function DiffPanel({
         </div>
       ) : !isGitRepo && !hasRepositoryChanges && !toolCallSelection && !isCheckpointSelection ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
-          <T>Turn diffs are unavailable because this project is not a git repository.</T>
+          {folderGitState({ worktreePath: activeThread.worktreePath, isRepo: isGitRepo }) ===
+          "worktree-removed" ? (
+            <>
+              <T>This thread's worktree was removed.</T>{" "}
+              <T>Send a message to bring it back from its branch.</T>
+            </>
+          ) : (
+            <T>Turn diffs are unavailable because this project is not a git repository.</T>
+          )}
         </div>
       ) : isCheckpointSelection && (selectedCheckpointTurnCount ?? 0) === 0 ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
