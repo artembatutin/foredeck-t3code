@@ -180,7 +180,8 @@ const theReview = (summary: FactoryReviewSummary | undefined) =>
 /**
  * Why a blocked delivery waits on its owner, as one sentence: fixed text and the block's bounded
  * facts (roles, statuses, counts, settle and validation problems, an empty plan's note), never a
- * log, a log path or a cause. Effect failure details are the worker's fixed text already.
+ * log, a log path or a cause; a failed verify's log end rides apart, as `blockLog`. Effect failure
+ * details are the worker's fixed text already.
  */
 const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string => {
   switch (block.reason) {
@@ -316,9 +317,9 @@ const pullRequestOf = ({ pullRequest, pullRequestThread, threads }: FactoryDeliv
 
 /**
  * A delivery as clients see it: summaries of receipts, reviews and newest stage attempts, never
- * logs or evidence paths. The current plan round's plan rides along for the plan gate. `needsYou`
- * is set only at the plan gate or when blocked, `capacityWait` only while an awaited effect is
- * marked.
+ * evidence paths, and no log but the bounded end of a blocking verify's when `getForClient` read
+ * one. The current plan round's plan rides along for the plan gate. `needsYou` is set only at the
+ * plan gate or when blocked, `capacityWait` only while an awaited effect is marked.
  */
 export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDelivery => {
   const { state } = delivery;
@@ -359,6 +360,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(delivery.queuePriority === undefined ? {} : { queuePriority: delivery.queuePriority }),
     ...(delivery.pendingActions === undefined ? {} : { pendingActions: delivery.pendingActions }),
     ...(delivery.execution === undefined ? {} : { execution: delivery.execution }),
+    ...(delivery.blockLog === undefined ? {} : { blockLog: delivery.blockLog }),
     createdAt: delivery.createdAt,
     updatedAt: delivery.updatedAt,
   };

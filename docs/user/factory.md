@@ -592,6 +592,11 @@ repair, or code that changed during review. After the reason it says what to do 
 delivery** and deliver the item again. A deleted thread, for example, cannot be brought back:
 resuming goes on without it where it can, and blocks again where the delivery still needs it.
 
+When verify blocked the delivery, on web and desktop the section also shows the end of that verify's
+output under the reason, so you can see why it failed without opening a thread, and an **Open
+Factory settings** button that takes you to the project's Factory settings, where you can fix the
+verify command.
+
 The sidebar's **Factory** button on web and desktop counts every delivery whose next move is yours,
 including a stopped one and a pull request waiting for your merge.
 

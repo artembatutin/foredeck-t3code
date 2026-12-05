@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_CANCEL_TEXT,
+  FACTORY_START_SETUP_TEXT,
   type FactoryChangePart,
   factoryDetailsFold,
   type FactoryDetailsFold,
@@ -10,13 +11,14 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { ArrowUpRightIcon, ChevronRightIcon, FactoryIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import {
   AlertDialog,
@@ -36,7 +38,7 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { WorkPanelSection } from "../work-management";
+import { useOpenProjectSettings, WorkPanelSection } from "../work-management";
 import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
@@ -242,6 +244,103 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     void navigate({ to: "/$environmentId/$threadId", params: thread });
   };
 
+  const blocked =
+    destination.deliveries?.find(({ deliveryId }) => deliveryId === delivery.deliveryId)?.status ===
+    "blocked";
+  const project = projects.find(
+    (candidate) => candidate.id === projectId && candidate.environmentId === environmentId,
+  );
+  const detailClass =
+    delivery.nextAction.titleRestatesStatus && delivery.nextAction.forYou
+      ? "text-xs"
+      : "text-muted-foreground text-xs";
+  const actions =
+    merge.offered ||
+    delivery.nextAction.pullRequestUrl !== null ||
+    delivery.nextAction.reviewThread !== null ||
+    delivery.controls.stop ||
+    delivery.controls.resume ||
+    delivery.controls.cancel ? (
+      <>
+        {merge.offered ? (
+          <Button size="xs" disabled={busy} onClick={merge.confirm}>
+            {merge.merging ? gt`Merging…` : gt`Merge pull request`}
+          </Button>
+        ) : null}
+        {delivery.nextAction.pullRequestUrl !== null ? (
+          <Button
+            size="xs"
+            variant={merge.offered ? "outline" : "default"}
+            render={
+              <a href={delivery.nextAction.pullRequestUrl} target="_blank" rel="noreferrer" />
+            }
+          >
+            <T>Open pull request</T>
+            <ArrowUpRightIcon />
+          </Button>
+        ) : null}
+        {delivery.nextAction.reviewThread !== null ? (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              const { reviewThread } = delivery.nextAction;
+              if (reviewThread !== null) reviewChanges(reviewThread);
+            }}
+          >
+            <T>Review changes</T>
+          </Button>
+        ) : null}
+        {delivery.controls.resume ? (
+          <Button
+            size="xs"
+            // The one way on for a delivery at rest; taking a stop back is the lesser choice.
+            variant={delivery.nextAction.forYou ? "default" : "outline"}
+            disabled={busy}
+            onClick={() =>
+              void run(
+                "resume",
+                command(() => resume(control)),
+              )
+            }
+          >
+            {pending === "resume" ? gt`Resuming…` : gt({ context: "verb" })`Resume`}
+          </Button>
+        ) : null}
+        {delivery.controls.stop ? (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              void run(
+                "stop",
+                command(() => stop(control)),
+              )
+            }
+          >
+            {pending === "stop" ? gt`Stopping…` : gt`Stop after step`}
+          </Button>
+        ) : null}
+        {delivery.controls.cancel ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={busy}
+            onClick={() =>
+              setConfirmingCancel({
+                deliveryId: delivery.deliveryId,
+                family: delivery.family,
+              })
+            }
+          >
+            {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
+          </Button>
+        ) : null}
+      </>
+    ) : null;
+
   return (
     <WorkPanelSection
       title={sectionTitle}
@@ -280,101 +379,26 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               {delivery.nextAction.title}
             </p>
           )}
-          <p
-            className={
-              delivery.nextAction.titleRestatesStatus && delivery.nextAction.forYou
-                ? "text-xs"
-                : "text-muted-foreground text-xs"
-            }
-          >
-            {delivery.nextAction.detail}
+          <p className={detailClass}>
+            {blocked
+              ? (delivery.needsYou ?? delivery.nextAction.detail)
+              : delivery.nextAction.detail}
           </p>
           <DeliveryChanges lines={delivery.changeLines} />
-          {merge.offered ||
-          delivery.nextAction.pullRequestUrl !== null ||
-          delivery.nextAction.reviewThread !== null ||
-          delivery.controls.stop ||
-          delivery.controls.resume ||
-          delivery.controls.cancel ? (
+          {blocked && project !== undefined ? (
+            <BlockedDeliveryLog
+              environmentId={environmentId}
+              deliveryId={delivery.deliveryId}
+              project={project}
+              disabled={busy}
+              actions={actions}
+            />
+          ) : actions !== null ? (
             // Everything the line above asks for is within reach of it.
-            <div className="flex flex-wrap gap-2 pt-1">
-              {merge.offered ? (
-                <Button size="xs" disabled={busy} onClick={merge.confirm}>
-                  {merge.merging ? gt`Merging…` : gt`Merge pull request`}
-                </Button>
-              ) : null}
-              {delivery.nextAction.pullRequestUrl !== null ? (
-                <Button
-                  size="xs"
-                  variant={merge.offered ? "outline" : "default"}
-                  render={
-                    <a href={delivery.nextAction.pullRequestUrl} target="_blank" rel="noreferrer" />
-                  }
-                >
-                  <T>Open pull request</T>
-                  <ArrowUpRightIcon />
-                </Button>
-              ) : null}
-              {delivery.nextAction.reviewThread !== null ? (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    const { reviewThread } = delivery.nextAction;
-                    if (reviewThread !== null) reviewChanges(reviewThread);
-                  }}
-                >
-                  <T>Review changes</T>
-                </Button>
-              ) : null}
-              {delivery.controls.resume ? (
-                <Button
-                  size="xs"
-                  // The one way on for a delivery at rest; taking a stop back is the lesser choice.
-                  variant={delivery.nextAction.forYou ? "default" : "outline"}
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      "resume",
-                      command(() => resume(control)),
-                    )
-                  }
-                >
-                  {pending === "resume" ? gt`Resuming…` : gt({ context: "verb" })`Resume`}
-                </Button>
-              ) : null}
-              {delivery.controls.stop ? (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      "stop",
-                      command(() => stop(control)),
-                    )
-                  }
-                >
-                  {pending === "stop" ? gt`Stopping…` : gt`Stop after step`}
-                </Button>
-              ) : null}
-              {delivery.controls.cancel ? (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() =>
-                    setConfirmingCancel({
-                      deliveryId: delivery.deliveryId,
-                      family: delivery.family,
-                    })
-                  }
-                >
-                  {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
-                </Button>
-              ) : null}
-            </div>
+            <div className="flex flex-wrap gap-2 pt-1">{actions}</div>
+          ) : null}
+          {blocked && delivery.nextAction.step !== undefined ? (
+            <p className="text-muted-foreground text-xs">{delivery.nextAction.step}</p>
           ) : null}
           {delivery.controlsNote !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.controlsNote}</p>
@@ -622,6 +646,63 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         </AlertDialogPopup>
       </AlertDialog>
     </WorkPanelSection>
+  );
+}
+
+/**
+ * A blocked delivery's failed verify output end, then its controls with a way to the project's
+ * Factory settings. A listing does not carry the log, so this reads the one delivery itself; until
+ * that answers, or when it has none, only the controls show. The log is rendered as text, never as
+ * HTML or Markdown.
+ */
+function BlockedDeliveryLog({
+  environmentId,
+  deliveryId,
+  project,
+  disabled,
+  actions,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly deliveryId: FactoryDeliveryId;
+  readonly project: EnvironmentProject;
+  readonly disabled: boolean;
+  readonly actions: ReactNode;
+}) {
+  const { data } = useEnvironmentQuery(
+    factoryEnvironment.delivery({ environmentId, input: { deliveryId } }),
+  );
+  const messages = useMessages();
+  const openProjectSettings = useOpenProjectSettings();
+  const log = data?.blockLog;
+  if (log === undefined) {
+    return actions === null ? null : <div className="flex flex-wrap gap-2 pt-1">{actions}</div>;
+  }
+  return (
+    <>
+      <pre
+        // Scrollable, so reachable from the keyboard.
+        tabIndex={0}
+        className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-sm bg-muted p-2 font-mono text-xs"
+      >
+        {log.text}
+      </pre>
+      {log.cut ? (
+        <p className="text-muted-foreground text-xs">
+          <T>Only the end of the output is shown.</T>
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {actions}
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => openProjectSettings(project, "factory")}
+        >
+          {messages(FACTORY_START_SETUP_TEXT.openSettings)}
+        </Button>
+      </div>
+    </>
   );
 }
 

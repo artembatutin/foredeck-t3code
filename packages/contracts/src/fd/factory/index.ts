@@ -40,6 +40,7 @@ export {
   FactoryDeliveryAllowance,
   FactoryDeliverySource,
   FactoryDeliveryExecution,
+  FactoryDeliveryBlockLog,
   FactoryRoleExecution,
   FACTORY_PENDING_ACTIONS_MAX,
   FACTORY_PENDING_REASON_MAX,

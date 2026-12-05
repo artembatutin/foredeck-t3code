@@ -10,6 +10,7 @@ import {
   FACTORY_REPLAN_NOTE_MAX_LENGTH,
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
   boundedPendingActions,
+  type FactoryDeliveryBlockLog,
   type FactoryDeliveryExecution,
   FactoryDeliveryId,
   type FactoryDeliverySource,
@@ -77,6 +78,7 @@ import { FactoryRemoteMissingError, hasNoRemote } from "./git/remote.ts";
 import { deliveryBaseRef } from "./git/startBase.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
+import { boundBlockLog, readLogTail } from "./verify/logTail.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
@@ -430,6 +432,8 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
   readonly pendingActions?: FactoryPendingActions;
   /** What `getForClient` found its roles running on; absent elsewhere, or when it could not. */
   readonly execution?: FactoryDeliveryExecution;
+  /** What `getForClient` read of the failed verify log that blocked it; absent elsewhere. */
+  readonly blockLog?: FactoryDeliveryBlockLog;
 };
 
 /**
@@ -1808,6 +1812,46 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /** Leaves a read's fields out, with a warning, when it fails for any reason but interruption. */
+  const orNothing =
+    (message: string) =>
+    <A extends object, E, R>(read: Effect.Effect<A, E, R>) =>
+      read.pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.as(Effect.logWarning(message, cause), {}),
+        ),
+      );
+
+  /**
+   * The bounded end of the failed verify log that blocked a delivery: when it is blocked for a
+   * failed verify, or for one that failed as before, and its last receipt failed.
+   */
+  const readBlockLog = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) => {
+    const { state } = delivery;
+    const receipt = state.receipts.at(-1);
+    const verifyBlock =
+      state.block?.reason === "verify_failed" ||
+      (state.block?.reason === "repeated_failure" && state.block.stage === "verify");
+    if (
+      state.status !== "blocked" ||
+      !verifyBlock ||
+      receipt === undefined ||
+      (receipt.code === 0 && !receipt.timedOut)
+    ) {
+      return Effect.succeed({});
+    }
+    return readLogTail(receipt.logPath).pipe(
+      Effect.map((tail) => {
+        const blockLog = boundBlockLog(tail);
+        return blockLog === undefined ? {} : { blockLog };
+      }),
+      Effect.provideContext(gitContext),
+      orNothing("factory read no block log"),
+    );
+  };
+
   return FactoryService.of({
     start,
     resolveReviewedExecution: threads.resolveReviewedExecution,
@@ -1827,15 +1871,15 @@ const make = Effect.gen(function* () {
         Effect.flatMap(([delivery]) =>
           delivery === undefined
             ? Effect.succeedNone
-            : threads.deliveryExecution(delivery).pipe(
-                Effect.map((execution) => Option.some({ ...delivery, execution })),
-                Effect.catchCause((cause) =>
-                  Cause.hasInterruptsOnly(cause)
-                    ? Effect.interrupt
-                    : Effect.as(
-                        Effect.logWarning("factory read no role execution", cause),
-                        Option.some(delivery),
-                      ),
+            : Effect.all([
+                threads.deliveryExecution(delivery).pipe(
+                  Effect.map((execution) => ({ execution })),
+                  orNothing("factory read no role execution"),
+                ),
+                readBlockLog(delivery),
+              ]).pipe(
+                Effect.map(([execution, blockLog]) =>
+                  Option.some({ ...delivery, ...execution, ...blockLog }),
                 ),
               ),
         ),

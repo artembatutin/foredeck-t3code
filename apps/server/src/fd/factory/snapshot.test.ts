@@ -313,6 +313,14 @@ describe("toFactoryDelivery", () => {
       expect(plain).not.toHaveProperty("source");
       expect(plain).not.toHaveProperty("queuePriority");
     });
+
+    it("carries a blocking verify's log end when given one, and nothing otherwise", () => {
+      const blockLog = { text: 'npm error Missing script: "nope"', cut: true };
+      const snapshot = toFactoryDelivery({ ...stored(running), blockLog });
+      expect(snapshot.blockLog).toEqual(blockLog);
+      expect(roundTrip(snapshot)).toStrictEqual(snapshot);
+      expect(toFactoryDelivery(stored(running))).not.toHaveProperty("blockLog");
+    });
   });
 
   describe("capacityWait", () => {
