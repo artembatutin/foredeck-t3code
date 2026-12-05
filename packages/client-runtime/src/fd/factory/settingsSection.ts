@@ -20,6 +20,8 @@ import {
 import type {
   FactoryCommandDiscovery,
   FactoryCommandProposal,
+  FactoryMainCheckResult,
+  FactoryProjectSettings,
   FactorySettingsSetInput,
 } from "@t3tools/contracts/fd/factory";
 import { mFallback, msg, plural, part } from "gt-i18n";
@@ -330,3 +332,42 @@ export const factoryDiscoveryNote = (
   }
   return notes.length === 0 ? undefined : notes.join(" ");
 };
+
+/**
+ * The project's last main check as one line: the outcome on its short commit, when it finished
+ * through the caller's `when`, and for a failure its exit code or that it timed out.
+ */
+export const factoryMainCheckText = (
+  last: FactoryMainCheckResult | null,
+  when: (finishedAt: string) => string,
+  resolve: M = mFallback,
+): string => {
+  if (last === null) return resolve(msg("Main has not been checked yet."));
+  const commit = last.commit.slice(0, 12);
+  const time = when(last.finishedAt);
+  if (last.passed) return resolve(msg`The last main check passed on ${{ commit }}, ${{ time }}.`);
+  if (last.timedOut) {
+    return resolve(
+      msg`The last main check timed out on ${{ commit }}, ${{ time }}. Scheduled deliveries start nothing until a main check passes.`,
+    );
+  }
+  return last.code === null
+    ? resolve(
+        msg`The last main check failed on ${{ commit }} without an exit code, ${{ time }}. Scheduled deliveries start nothing until a main check passes.`,
+      )
+    : resolve(
+        msg`The last main check failed on ${{ commit }} with exit code ${{ code: last.code }}, ${{ time }}. Scheduled deliveries start nothing until a main check passes.`,
+      );
+};
+
+/** Whether scheduled deliveries are held: a main check command is saved and its last run failed. */
+export const factoryMainCheckOnHold = (
+  settings: Pick<FactoryProjectSettings, "mainCheckCommand"> | null | undefined,
+  last: FactoryMainCheckResult | null | undefined,
+): boolean =>
+  settings !== null &&
+  settings !== undefined &&
+  settings.mainCheckCommand !== null &&
+  last !== null &&
+  last !== undefined &&
+  !last.passed;

@@ -5931,6 +5931,31 @@
       }
     ]
   ],
+  "e015671bb687bb49": "Main har inte kontrollerats ännu.",
+  "d031be8ac23cdfbb": ["Den senaste main-kontrollen lyckades på ", ["commit"], ", ", ["time"], "."],
+  "790d1725d8cc818d": [
+    "Den senaste main-kontrollen överskred tidsgränsen på ",
+    ["commit"],
+    ", ",
+    ["time"],
+    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
+  ],
+  "866d379066cafeca": [
+    "Den senaste main-kontrollen misslyckades på ",
+    ["commit"],
+    " utan slutkod, ",
+    ["time"],
+    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
+  ],
+  "a76cacc8991f64bb": [
+    "Den senaste main-kontrollen misslyckades på ",
+    ["commit"],
+    " med slutkod ",
+    ["code"],
+    ", ",
+    ["time"],
+    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
+  ],
   "f4646638ae305ba5": "Factory behöver ett verifieringskommando och en modell för författaren innan den kan leverera.",
   "334ab8f109ce3ec0": "Factory behöver ett verifieringskommando för det här projektet innan den kan leverera.",
   "181e4f87f7b044de": "Factory behöver en modell för författaren innan den kan leverera.",
@@ -7670,13 +7695,7 @@
     ["count"],
     " Factory-ändringar efter main. Installera om den för att använda dem."
   ],
-  "e015671bb687bb49": "Main har inte kontrollerats ännu.",
-  "6941677467f917c3": ["Den senaste main-kontrollen lyckades på ", ["commit"], "."],
-  "b00bac6267adffbd": [
-    "Den senaste main-kontrollen misslyckades på ",
-    ["commit"],
-    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
-  ],
+  "cdd4e54963942b5b": ["för ", ["time"], " sedan"],
   "ce4750cc31546bc6": "Kontrollerar main…",
   "22100df2b5752467": "Kontrollera main nu",
   "a891b29913bfda99": "Det gick inte att läsa in Factory-inställningarna",
@@ -7928,7 +7947,6 @@
   "9fee73fef652b246": "Kommentarer",
   "de7a710c703b28ff": "Äldre kommentarer visas inte.",
   "f04888aec7922205": "Okänd",
-  "cdd4e54963942b5b": ["för ", ["time"], " sedan"],
   "599e3a01a4516ff9": "Ingen beskrivning.",
   "98707f319f98bb28": "Inga kommentarer än.",
   "1c398c762d496b9e": "Den här anslutningen kan inte länka arbetsobjekt just nu. Anslut igen, eller parkoppla den här enheten igen med åtkomst till Arbete.",

@@ -2,6 +2,8 @@
 export {
   factoryDiscoveryNote,
   factoryFieldProposals,
+  factoryMainCheckOnHold,
+  factoryMainCheckText,
   factoryPendingModelView,
   factoryProjectProviders,
   factoryReviewerModelChoice,

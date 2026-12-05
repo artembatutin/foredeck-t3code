@@ -6027,6 +6027,37 @@
       }
     ]
   ],
+  "e015671bb687bb49": "Main wurde noch nicht geprüft.",
+  "d031be8ac23cdfbb": [
+    "Die letzte Main-Prüfung war erfolgreich auf ",
+    ["commit"],
+    ", ",
+    ["time"],
+    "."
+  ],
+  "790d1725d8cc818d": [
+    "Die letzte Main-Prüfung hat auf ",
+    ["commit"],
+    " das Zeitlimit überschritten, ",
+    ["time"],
+    ". Geplante Lieferungen starten nichts, bis eine Main-Prüfung erfolgreich ist."
+  ],
+  "866d379066cafeca": [
+    "Die letzte Main-Prüfung ist auf ",
+    ["commit"],
+    " ohne Exit-Code fehlgeschlagen, ",
+    ["time"],
+    ". Geplante Lieferungen starten nichts, bis eine Main-Prüfung erfolgreich ist."
+  ],
+  "a76cacc8991f64bb": [
+    "Die letzte Main-Prüfung ist auf ",
+    ["commit"],
+    " mit Exit-Code ",
+    ["code"],
+    " fehlgeschlagen, ",
+    ["time"],
+    ". Geplante Lieferungen starten nichts, bis eine Main-Prüfung erfolgreich ist."
+  ],
   "f4646638ae305ba5": "Factory braucht einen Verifizierungsbefehl und ein Modell für den Autor, bevor es liefern kann.",
   "334ab8f109ce3ec0": "Factory braucht einen Verifizierungsbefehl für dieses Projekt, bevor es liefern kann.",
   "181e4f87f7b044de": "Factory braucht ein Modell für den Autor, bevor es liefern kann.",
@@ -23181,6 +23212,13 @@
   "a8176b7646549478": "Verbinde dich mit einem Server, der Factory anbietet.",
   "7dccce45019811f5": "Liefere ein Element aus „Arbeit“ oder prüfe und starte eine Idee mit dem Assistenten, und ihr Fortschritt erscheint hier.",
   "9bc440c5b22628ae": "„Arbeit“ öffnen",
+  "0167526ef4dd4ca5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": Geplante Lieferungen sind angehalten, weil die letzte Main-Prüfung fehlgeschlagen ist. Repariere den Basis-Branch und nutze dann „Main jetzt prüfen“ in den Factory-Einstellungen des Projekts."
+  ],
   "29a0c5ba98134495": "Verifizierungs-Timeout (Minuten)",
   "c8c2dbd62b3bd0c6": "Lieferungen gleichzeitig",
   "cc84de5aae856d4e": "Kein Limit",
@@ -23214,23 +23252,6 @@
       "v": "v"
     },
     " Factory-Änderungen hinter main. Installiere sie neu, um sie zu nutzen."
-  ],
-  "1ad4f567bbe84c08": "Main wurde noch nicht geprüft.",
-  "4e58c6914696725d": [
-    "Die letzte Main-Prüfung war erfolgreich auf ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "d328c2b89cf9aba7": [
-    "Die letzte Main-Prüfung ist fehlgeschlagen auf ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Geplante Lieferungen starten nichts, bis eine Main-Prüfung erfolgreich ist."
   ],
   "495b414a02c547fc": "Main wird geprüft…",
   "9e9d02452f9864fb": "Main jetzt prüfen",

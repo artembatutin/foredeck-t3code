@@ -24,6 +24,7 @@ import type {
   FactoryCommandDiscovery,
   FactoryCommandProposal,
   FactoryCommandValidation,
+  FactoryMainCheckResult,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
@@ -42,11 +43,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select";
+import { cn } from "../../lib/utils";
 import { useServerConfigs } from "../../state/entities";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { factoryErrorText } from "./deliver";
 import { useClearFactorySetupRefusal } from "./hooks";
 import { PipelineEditor } from "./PipelineEditor";
@@ -56,6 +59,7 @@ import {
   type FactorySettingsTarget,
   factoryDiscoveryNote,
   factoryFieldProposals,
+  factoryMainCheckText,
   factoryPendingModelView,
   factoryProjectProviders,
   factoryRoleChoice,
@@ -179,32 +183,35 @@ function MainCheckStatus({
   );
   const run = useAtomCommand(factoryEnvironment.runMainCheck);
   const permitted = useAtomValue(factoryEnvironment.runMainCheck.permissionAtom(environmentId));
+  const messages = useMessages();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ran, setRan] = useState<FactoryMainCheckResult | null>(null);
   if (query.error !== null) return null;
-  const last = query.data;
+  const read = query.data ?? null;
+  // The press shows its own result until the query catches up with it.
+  const last = ran !== null && (read === null || ran.finishedAt > read.finishedAt) ? ran : read;
   const check = async () => {
     setPending(true);
     setError(null);
     const result = await run({ environmentId, input: { projectId } });
     setPending(false);
     if (result._tag === "Failure") setError(factoryErrorText(result.cause));
+    else if (result.value !== null) setRan(result.value);
   };
   return (
     <div className="space-y-1 text-xs">
       <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 text-muted-foreground">
-          {last === null ? (
-            <T>Main has not been checked yet.</T>
-          ) : last.passed ? (
-            <T>
-              The last main check passed on <Var>{last.commit.slice(0, 12)}</Var>.
-            </T>
-          ) : (
-            <T>
-              The last main check failed on <Var>{last.commit.slice(0, 12)}</Var>. Scheduled
-              deliveries start nothing until a main check passes.
-            </T>
+        <p
+          className={cn(
+            "min-w-0 flex-1",
+            last !== null && !last.passed ? "text-warning-foreground" : "text-muted-foreground",
+          )}
+        >
+          {factoryMainCheckText(
+            last,
+            (at) => formatRelativeTimeLabel(at, undefined, messages),
+            messages,
           )}
         </p>
         <Button

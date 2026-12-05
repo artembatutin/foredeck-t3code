@@ -33,8 +33,9 @@ link to the settings instead. Everything else is in the project's settings, unde
   afterwards, after the setup command when there is one. It uses the verify timeout, and its log
   stays under T3 home. A check that fails (other than by timing out) runs once more on the same
   commit, and only the second run's result counts. While the last main check failed, a
-  [scheduled delivery](#deliver-on-a-schedule) starts nothing. The settings show the last result
-  and its commit; **Check main now** runs it again.
+  [scheduled delivery](#deliver-on-a-schedule) starts nothing. The settings show the last result,
+  its commit, when it finished and, for a failure, its exit code or that it timed out; **Check main
+  now** runs it again.
 - **Role models** pick the model for the **Planner**, the **Author** and the **Reviewer** from that
   environment's providers. **Default** uses the project's model, and the planner and the reviewer
   default to the author's. With no author model and no project default model, a delivery does not
@@ -558,7 +559,8 @@ It lists the active deliveries of every connected server that offers Factory, ac
 those that need you first and the reason each one waits, with a blocked delivery's next step under
 its reason. A blocked delivery the project assistant follows shows the same step. A server that
 offers Factory but is not connected is named instead, and its deliveries return once it reconnects. Opening one takes you to
-its item in Work, where you resume or cancel it.
+its item in Work, where you resume or cancel it. On web and desktop, a project whose failed main check
+holds its scheduled deliveries is named there too, even with no active deliveries.
 
 Factory also posts one comment on the Work item each time a delivery becomes blocked or starts
 waiting, so the GitHub issue, Jira issue, Sentry issue or task file shows it too; for a SonarQube

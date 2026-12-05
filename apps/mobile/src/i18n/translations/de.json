@@ -6027,6 +6027,37 @@
       }
     ]
   ],
+  "e015671bb687bb49": "Main wurde noch nicht geprüft.",
+  "d031be8ac23cdfbb": [
+    "Die letzte Main-Prüfung war erfolgreich auf ",
+    ["commit"],
+    ", ",
+    ["time"],
+    "."
+  ],
+  "790d1725d8cc818d": [
+    "Die letzte Main-Prüfung hat auf ",
+    ["commit"],
+    " das Zeitlimit überschritten, ",
+    ["time"],
+    ". Geplante Lieferungen starten nichts, bis eine Main-Prüfung erfolgreich ist."
+  ],
+  "866d379066cafeca": [
+    "Die letzte Main-Prüfung ist auf ",
+    ["commit"],
+    " ohne Exit-Code fehlgeschlagen, ",
+    ["time"],
+    ". Geplante Lieferungen starten nichts, bis eine Main-Prüfung erfolgreich ist."
+  ],
+  "a76cacc8991f64bb": [
+    "Die letzte Main-Prüfung ist auf ",
+    ["commit"],
+    " mit Exit-Code ",
+    ["code"],
+    " fehlgeschlagen, ",
+    ["time"],
+    ". Geplante Lieferungen starten nichts, bis eine Main-Prüfung erfolgreich ist."
+  ],
   "f4646638ae305ba5": "Factory braucht einen Verifizierungsbefehl und ein Modell für den Autor, bevor es liefern kann.",
   "334ab8f109ce3ec0": "Factory braucht einen Verifizierungsbefehl für dieses Projekt, bevor es liefern kann.",
   "181e4f87f7b044de": "Factory braucht ein Modell für den Autor, bevor es liefern kann.",
@@ -7782,13 +7813,7 @@
     ["count"],
     " Factory-Änderungen hinter main. Installiere sie neu, um sie zu nutzen."
   ],
-  "e015671bb687bb49": "Main wurde noch nicht geprüft.",
-  "6941677467f917c3": ["Die letzte Main-Prüfung war erfolgreich auf ", ["commit"], "."],
-  "b00bac6267adffbd": [
-    "Die letzte Main-Prüfung ist fehlgeschlagen auf ",
-    ["commit"],
-    ". Geplante Lieferungen starten nichts, bis eine Main-Prüfung erfolgreich ist."
-  ],
+  "cdd4e54963942b5b": ["vor ", ["time"]],
   "ce4750cc31546bc6": "Main wird geprüft…",
   "22100df2b5752467": "Main jetzt prüfen",
   "a891b29913bfda99": "Factory-Einstellungen konnten nicht geladen werden",
@@ -8044,7 +8069,6 @@
   "9fee73fef652b246": "Kommentare",
   "de7a710c703b28ff": "Ältere Kommentare werden nicht angezeigt.",
   "f04888aec7922205": "Unbekannt",
-  "cdd4e54963942b5b": ["vor ", ["time"]],
   "599e3a01a4516ff9": "Keine Beschreibung.",
   "98707f319f98bb28": "Noch keine Kommentare.",
   "1c398c762d496b9e": "Diese Verbindung kann gerade keine Arbeitselemente verknüpfen. Verbinde dich erneut oder kopple dieses Gerät erneut mit Zugriff auf „Arbeit“.",

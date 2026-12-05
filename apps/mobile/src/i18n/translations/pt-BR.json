@@ -5973,6 +5973,31 @@
       }
     ]
   ],
+  "e015671bb687bb49": "A main ainda não foi verificada.",
+  "d031be8ac23cdfbb": ["A última verificação da main passou em ", ["commit"], ", ", ["time"], "."],
+  "790d1725d8cc818d": [
+    "A última verificação da main excedeu o tempo limite em ",
+    ["commit"],
+    ", ",
+    ["time"],
+    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
+  ],
+  "866d379066cafeca": [
+    "A última verificação da main falhou em ",
+    ["commit"],
+    " sem código de saída, ",
+    ["time"],
+    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
+  ],
+  "a76cacc8991f64bb": [
+    "A última verificação da main falhou em ",
+    ["commit"],
+    " com código de saída ",
+    ["code"],
+    ", ",
+    ["time"],
+    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
+  ],
   "f4646638ae305ba5": "O Factory precisa de um comando de verificação e de um modelo para o autor antes de poder entregar.",
   "334ab8f109ce3ec0": "O Factory precisa de um comando de verificação para este projeto antes de poder entregar.",
   "181e4f87f7b044de": "O Factory precisa de um modelo para o autor antes de poder entregar.",
@@ -7727,13 +7752,7 @@
     ["count"],
     " alterações do Factory atrás de main. Reinstale para usá-las."
   ],
-  "e015671bb687bb49": "A main ainda não foi verificada.",
-  "6941677467f917c3": ["A última verificação da main passou em ", ["commit"], "."],
-  "b00bac6267adffbd": [
-    "A última verificação da main falhou em ",
-    ["commit"],
-    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
-  ],
+  "cdd4e54963942b5b": ["há ", ["time"]],
   "ce4750cc31546bc6": "Verificando a main…",
   "22100df2b5752467": "Verificar a main agora",
   "a891b29913bfda99": "Não foi possível carregar as configurações do Factory",
@@ -7985,7 +8004,6 @@
   "9fee73fef652b246": "Comentários",
   "de7a710c703b28ff": "Comentários mais antigos não são exibidos.",
   "f04888aec7922205": "Desconhecido",
-  "cdd4e54963942b5b": ["há ", ["time"]],
   "599e3a01a4516ff9": "Sem descrição.",
   "98707f319f98bb28": "Nenhum comentário ainda.",
   "1c398c762d496b9e": "Esta conexão não pode vincular itens de Trabalho agora. Reconecte-se ou pareie este dispositivo novamente com acesso ao Trabalho.",

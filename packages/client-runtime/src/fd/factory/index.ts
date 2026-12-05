@@ -168,6 +168,8 @@ export {
 export {
   factoryDiscoveryNote,
   factoryFieldProposals,
+  factoryMainCheckOnHold,
+  factoryMainCheckText,
   factoryPendingModelView,
   factoryProjectProviders,
   factoryRoleChoice,

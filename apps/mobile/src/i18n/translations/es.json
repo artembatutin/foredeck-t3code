@@ -5964,6 +5964,31 @@
       }
     ]
   ],
+  "e015671bb687bb49": "Main aún no se ha comprobado.",
+  "d031be8ac23cdfbb": ["La última comprobación de main pasó en ", ["commit"], ", ", ["time"], "."],
+  "790d1725d8cc818d": [
+    "La última comprobación de main agotó el tiempo en ",
+    ["commit"],
+    ", ",
+    ["time"],
+    ". Las entregas programadas no inician nada hasta que una comprobación de main pase."
+  ],
+  "866d379066cafeca": [
+    "La última comprobación de main falló en ",
+    ["commit"],
+    " sin código de salida, ",
+    ["time"],
+    ". Las entregas programadas no inician nada hasta que una comprobación de main pase."
+  ],
+  "a76cacc8991f64bb": [
+    "La última comprobación de main falló en ",
+    ["commit"],
+    " con el código de salida ",
+    ["code"],
+    ", ",
+    ["time"],
+    ". Las entregas programadas no inician nada hasta que una comprobación de main pase."
+  ],
   "f4646638ae305ba5": "Factory necesita un comando de verificación y un modelo para su autor antes de poder entregar.",
   "334ab8f109ce3ec0": "Factory necesita un comando de verificación para este proyecto antes de poder entregar.",
   "181e4f87f7b044de": "Factory necesita un modelo para su autor antes de poder entregar.",
@@ -7723,13 +7748,7 @@
     ["count"],
     " cambios de Factory por detrás de main. Reinstálala para usarlos."
   ],
-  "e015671bb687bb49": "Main aún no se ha comprobado.",
-  "6941677467f917c3": ["La última comprobación de main pasó en ", ["commit"], "."],
-  "b00bac6267adffbd": [
-    "La última comprobación de main falló en ",
-    ["commit"],
-    ". Las entregas programadas no inician nada hasta que una comprobación de main pase."
-  ],
+  "cdd4e54963942b5b": ["hace ", ["time"]],
   "ce4750cc31546bc6": "Comprobando main…",
   "22100df2b5752467": "Comprobar main ahora",
   "a891b29913bfda99": "No se pudieron cargar los ajustes de Factory",
@@ -7981,7 +8000,6 @@
   "9fee73fef652b246": "Comentarios",
   "de7a710c703b28ff": "No se muestran los comentarios más antiguos.",
   "f04888aec7922205": "Desconocido",
-  "cdd4e54963942b5b": ["hace ", ["time"]],
   "599e3a01a4516ff9": "Sin descripción.",
   "98707f319f98bb28": "Aún no hay comentarios.",
   "1c398c762d496b9e": "Esta conexión no puede vincular elementos de Trabajo en este momento. Vuelve a conectarte o empareja de nuevo este dispositivo con acceso a Trabajo.",
