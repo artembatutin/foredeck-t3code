@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -368,6 +369,7 @@ const setup = Effect.gen(function* () {
     Layer.provideMerge(Factory.layerPersistence),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(NodeServices.layer),
+    Layer.provide(NodeCrypto.layerDigest),
     Layer.provide(Logger.layer([logger], { mergeWithExisting: false })),
   );
   /** Appends the event to the log and publishes it, as EventSink does after a commit. */

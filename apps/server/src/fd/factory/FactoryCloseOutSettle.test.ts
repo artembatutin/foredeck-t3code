@@ -20,6 +20,7 @@ import {
   type World,
 } from "./testkit/deliveryHarness.ts";
 import {
+  answersTo,
   approvalAsked,
   awaitedRun,
   itemStatus,
@@ -116,7 +117,7 @@ describe("Factory's close-out settles its delivery's threads", () => {
     ),
   );
 
-  it.live("settles a reviewer thread that asked for an approval before its review", () =>
+  it.live("settles a reviewer thread whose approval was declined before its review", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
         const author = yield* world.start;
@@ -125,7 +126,12 @@ describe("Factory's close-out settles its delivery's threads", () => {
         const reviewer = yield* awaitedRun(author.deliveryId);
         assert.strictEqual(yield* runReached(reviewer.runId, ["starting", ...ended]), "starting");
         yield* drainOrchestration;
-        yield* approvalAsked(world, reviewer.runId);
+        const requestId = yield* approvalAsked(world, reviewer.runId);
+        // Declined as soon as it is asked, before any review.
+        yield* drainFactory;
+        yield* drainOrchestration;
+        assert.deepStrictEqual(answersTo(world, requestId), ["decline"]);
+        assert.isNull(yield* pendingRequestOn(reviewer.threadId));
         yield* Effect.flatMap(Factory.FactoryService.FactoryService, (factory) =>
           factory.submitReview({ threadId: reviewer.threadId, review: passingReview() }),
         ).pipe(Effect.orDie);

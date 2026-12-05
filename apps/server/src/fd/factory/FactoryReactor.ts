@@ -24,9 +24,10 @@ import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import { latestRestartContinuation } from "../../orchestration-v2/RestartBackgroundNote.ts";
 import { forkParked } from "../../serverActivation.ts";
+import * as FactoryActivity from "./FactoryActivity.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactoryOwnership from "./FactoryOwnership.ts";
-import { launchDeliveryId } from "./FactoryThreadEffects.ts";
+import { isPendingApproval, launchDeliveryId } from "./FactoryThreadEffects.ts";
 import * as FactoryWorker from "./FactoryWorker.ts";
 import { type RunCreated, runCreated, wakeOf } from "./followThrough.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
@@ -131,6 +132,7 @@ const make = Effect.gen(function* () {
   const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
   const worker = yield* FactoryWorker.FactoryWorker;
   const changes = yield* FactoryChanges.FactoryChanges;
+  const activity = yield* FactoryActivity.FactoryActivity;
   const outbox = yield* EffectOutbox.EffectOutboxV2;
   const engine = yield* Orchestrator.OrchestratorV2;
   const scope = yield* Effect.scope;
@@ -367,6 +369,43 @@ const make = Effect.gen(function* () {
     );
 
   /**
+   * Declines each approval pending in a run Factory started on an active delivery's reviewer
+   * thread. Reviews run unattended, so nobody would answer it, and their checks pass without what
+   * it asks (the network, so far); waiting only holds the review until the provider gives up.
+   * Turns the owner typed there, and every other role's thread, keep theirs.
+   */
+  const declineReviewerRequests = Effect.fn("FactoryReactor.declineReviewerRequests")(
+    function* ({ threadId }: RequestChanged) {
+      const launchedBy = launchDeliveryId(threadId);
+      if (launchedBy === undefined) return;
+      const delivery = Option.getOrUndefined(yield* deliveries.get(launchedBy));
+      if (
+        delivery === undefined ||
+        isTerminal(delivery.state) ||
+        delivery.state.threads.reviewer !== threadId
+      ) {
+        return;
+      }
+      const { runtimeRequests } = yield* projections.getThreadRecords(threadId, [
+        "runtimeRequests",
+      ]);
+      const factoryRequests = yield* Effect.filter(
+        runtimeRequests.filter(isPendingApproval),
+        (request) =>
+          activity
+            .requestOwnership({ threadId, requestId: request.id })
+            .pipe(Effect.map((ownership) => ownership.run?.class === "factory")),
+      );
+      if (factoryRequests.length === 0) return;
+      yield* worker.declineReviewerApprovals(
+        threadId,
+        factoryRequests.map((request) => request.id),
+      );
+    },
+    Effect.catchCause(logSkipped("factory reviewer request decline skipped")),
+  );
+
+  /**
    * Waits, off the job queue, for the restart continuation core may start for `run`, then checks
    * its end again: either a run carries it on by then, or it is taken as it ended. A declined
    * continuation emits no thread event, so nothing else would.
@@ -445,7 +484,9 @@ const make = Effect.gen(function* () {
   const jobs: DrainableWorker<Job> = yield* makeDrainableWorker((job: Job) => {
     if (job === "boot") return bootSweep;
     if (job === "settled-pull-requests") return refreshSettledPullRequests;
-    if (job.type === "request.changed") return announceRequest(job);
+    if (job.type === "request.changed") {
+      return announceRequest(job).pipe(Effect.andThen(declineReviewerRequests(job)));
+    }
     if (job.type === "run.live") return worker.stopCancelledRun(job);
     if (job.type === "run.ended") {
       return takeRunEnd(job.threadId, job.runId, worker.stepThread).pipe(
@@ -580,5 +621,7 @@ const make = Effect.gen(function* () {
  * tell a watch's wake from any other run.
  */
 export const layer = Layer.effect(FactoryReactor, make).pipe(
-  Layer.provide(Layer.merge(CommandReceiptStore.layer, EffectOutbox.layer)),
+  Layer.provide(
+    Layer.mergeAll(CommandReceiptStore.layer, EffectOutbox.layer, FactoryActivity.layer),
+  ),
 );

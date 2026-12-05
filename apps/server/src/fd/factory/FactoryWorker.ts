@@ -1,4 +1,4 @@
-import type { ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import type { ProjectId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import {
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
   FactoryDeliveryId,
@@ -243,6 +243,11 @@ export class FactoryWorker extends Context.Service<
      * calls this for runs that went live before the reactor was listening.
      */
     readonly stopCancelledRuns: Effect.Effect<void>;
+    /** Declines these approvals on a reviewer's thread (see `FactoryThreadEffects`). Never fails. */
+    readonly declineReviewerApprovals: (
+      threadId: ThreadId,
+      requestIds: ReadonlyArray<RuntimeRequestId>,
+    ) => Effect.Effect<void>;
     /**
      * Queues every recorded Work comment that is not finished: its transition was stored by a
      * process that stopped before posting it, or died while posting it. The boot sweep calls this.
@@ -1868,6 +1873,7 @@ const make = Effect.gen(function* () {
     finishFamily,
     stopCancelledRun,
     stopCancelledRuns,
+    declineReviewerApprovals: threads.declineReviewerApprovals,
     postUnfinishedComments,
     releaseWatches,
     drain: TxRef.get(outstanding).pipe(
