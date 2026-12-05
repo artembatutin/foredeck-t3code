@@ -10,7 +10,6 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 
 import {
   currentDelivery,
-  FACTORY_STATUS_LABELS,
   factoryCapacityNote,
   factoryControls,
   factoryDetailsOpenByDefault,
@@ -18,6 +17,7 @@ import {
   factoryNeedsYou,
   factoryBlockedNextStep,
   factoryNextAction,
+  factoryStatusPresentation,
   factoryTimeline,
   type FactoryStatus,
   serverFactorySupport,
@@ -118,14 +118,42 @@ describe("serverFactorySupport", () => {
 });
 
 describe("status label and needs-you", () => {
+  const word = (status: FactoryStatus) => factoryStatusPresentation({ status }).word;
+
   it.each(STATUSES)("labels %s", (status) => {
-    expect(FACTORY_STATUS_LABELS[status]).toMatch(/\S/);
+    expect(word(status)).toMatch(/\S/);
   });
 
   it("gives every status its own label", () => {
-    expect(new Set(STATUSES.map((status) => FACTORY_STATUS_LABELS[status])).size).toBe(
-      STATUSES.length,
-    );
+    expect(new Set(STATUSES.map(word)).size).toBe(STATUSES.length);
+  });
+
+  it.each([
+    [{ status: "queued" }, "Queued", "working", false],
+    [{ status: "running" }, "Running", "working", false],
+    [{ status: "waiting" }, "Waiting for you", "yours", true],
+    [{ status: "blocked" }, "Blocked", "yours", true],
+    [{ status: "stopping" }, "Stopping", "working", false],
+    [{ status: "stopped" }, "Stopped", "yours", true],
+    [{ status: "approved", proceeding: true }, "Approved", "working", false],
+    [{ status: "approved", proceeding: false }, "Approved", "yours", true],
+    [{ status: "approved", child: true }, "Approved", "idle", false],
+    [{ status: "pr_open", proceeding: false, pullRequest: {} }, "PR open", "yours", true],
+    [{ status: "pr_open", proceeding: true, pullRequest: {} }, "PR open", "working", false],
+    [{ status: "pr_open", pullRequest: { outcome: "merged" } }, "PR open", "working", false],
+    [{ status: "done" }, "Done", "finished", false],
+    [{ status: "cancelled" }, "Cancelled", "idle", false],
+    [{ status: "unknown" }, "Unknown", "idle", false],
+  ] as const)("presents %o as %s, %s", (input, expectedWord, tone, yours) => {
+    const presentation = factoryStatusPresentation(input);
+    expect(presentation).toEqual({ word: expectedWord, tone, yours });
+    expect(presentation.yours).toBe(factoryNextAction(input).forYou);
+  });
+
+  it("resolves the status word through the caller's messages", () => {
+    // The cast narrows a stub resolver to the `M` the helper takes.
+    const resolve = (() => "translated") as Parameters<typeof factoryStatusPresentation>[1];
+    expect(factoryStatusPresentation({ status: "pr_open" }, resolve).word).toBe("translated");
   });
 
   const needing = new Set<FactoryStatus>(["blocked", "waiting"]);

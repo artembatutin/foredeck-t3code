@@ -576,22 +576,23 @@ what it delivered and how it was checked when it got that far, with its record f
 
 ## When a delivery needs you
 
-A delivery needs you when it is **Blocked** or **Waiting for you**. The item's Factory section
-highlights its status and shows the reason, such as verify still failing with no fix round left,
-a review still requiring changes with no review round left, the same failure after a repair, or
-code that changed during review. After the reason it says what to do next, for most reasons what
+A delivery needs you when its next move is yours: it is **Blocked**, **Waiting for you** or
+**Stopped**, or its pull request is open and waits for your review. For a blocked or waiting
+delivery, the item's Factory section shows the reason, such as verify still failing with no fix
+round left, a review still requiring changes with no review round left, the same failure after a
+repair, or code that changed during review. After the reason it says what to do next, for most reasons what
 **Resume** does, so you can tell whether to resume, to change something first, or to **Cancel
 delivery** and deliver the item again. A deleted thread, for example, cannot be brought back:
 resuming goes on without it where it can, and blocks again where the delivery still needs it.
 
-The sidebar's **Factory** button on web and desktop shows how many deliveries are blocked or waiting
-for you.
+The sidebar's **Factory** button on web and desktop counts every delivery whose next move is yours,
+including a stopped one and a pull request waiting for your merge.
 
 To see what needs you everywhere at once, open **Factory** from the sidebar or the command palette
 on web and desktop, or on mobile tap **Factory** in the threads header (iOS) or toolbar (Android).
 It lists the active deliveries of every connected server that offers Factory, across projects, with
-those that need you first and the reason each one waits, with a blocked delivery's next step under
-its reason. A blocked delivery the project assistant follows shows the same step. A server that
+those that need you first and the reason each blocked or waiting one waits, with a blocked
+delivery's next step under its reason. A blocked delivery the project assistant follows shows the same step. A server that
 offers Factory but is not connected is named instead, and its deliveries return once it reconnects. Opening one takes you to
 its item in Work, where you resume or cancel it. On web and desktop, a project whose failed main check
 holds its scheduled deliveries is named there too, even with no active deliveries.

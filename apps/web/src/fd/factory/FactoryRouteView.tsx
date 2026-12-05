@@ -12,7 +12,6 @@ import { FactoryIcon } from "lucide-react";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import {
   Empty,
@@ -30,6 +29,7 @@ import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { factoryFleetNotices, factoryFleetRowTarget } from "./fleetView";
+import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { useFactoryFleet, useRefreshFactoryFleet } from "./hooks";
 import { factoryMainCheckOnHold } from "./settingsSection";
 import { factoryEnvironment } from "./state";
@@ -255,9 +255,7 @@ function FactoryFleetRowItem({
             {environment === undefined ? project : `${project} · ${environment}`}
           </span>
           <span className="min-w-0 flex-1 truncate text-sm">{row.title}</span>
-          <Badge variant={row.nextAction.forYou ? "warning" : "outline"}>
-            {row.nextAction.title}
-          </Badge>
+          <FactoryStatusBadge presentation={row.presentation} />
         </span>
         {row.needsYou !== undefined ? (
           <span className="text-sm text-warning-foreground">{row.needsYou}</span>

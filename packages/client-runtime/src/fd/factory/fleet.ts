@@ -10,13 +10,14 @@ import type { M } from "gt-i18n";
 
 import {
   FACTORY_STAGE_LABELS,
-  FACTORY_STATUS_LABELS,
   factoryCapacityNote,
   type FactoryItemFact,
   factoryItemFacts,
   factoryNeedsYou,
   factoryNextAction,
   type FactoryNextAction,
+  factoryStatusPresentation,
+  type FactoryStatusPresentation,
 } from "./model.ts";
 
 /**
@@ -48,10 +49,13 @@ export interface FactoryFleetRow {
   readonly nextAction: FactoryNextAction;
   /** The item's status, queue priority, assignee and delivery, each labelled as itself. */
   readonly facts: ReadonlyArray<FactoryItemFact>;
+  /** Its status word, the same as `presentation.word`. */
   readonly status: string;
+  /** Its status word, tone and whether its next move is the owner's. */
+  readonly presentation: FactoryStatusPresentation;
   /** The current stage; undefined before the first stage starts. */
   readonly stage: string | undefined;
-  /** Why it waits on its owner; undefined when it does not. */
+  /** Why it is blocked or waiting, the server's reason when it sent one; undefined otherwise. */
   readonly needsYou: string | undefined;
   /** That it waits for a project assistant slot, which asks nothing of its owner. */
   readonly capacityNote: string | undefined;
@@ -84,45 +88,50 @@ const compare = (left: Listed, right: Listed) => {
 
 const row =
   (resolve: M) =>
-  ({ environmentId, delivery }: Listed): FactoryFleetRow => ({
-    key: `${environmentId}:${delivery.deliveryId}`,
-    environmentId,
-    deliveryId: delivery.deliveryId,
-    projectId: delivery.projectId,
-    itemRef: delivery.itemRef,
-    title: delivery.source?.title ?? delivery.itemRef.itemId,
-    nextAction: factoryNextAction(
-      {
-        status: delivery.status,
-        needsYou: delivery.needsYou,
-        blockReason: delivery.blockReason,
-        child: delivery.parentId !== undefined,
-        pullRequest: delivery.pullRequest,
-        proceeding: delivery.proceeding,
-      },
-      resolve,
-    ),
-    facts: factoryItemFacts({
-      source: delivery.source,
-      queuePriority: delivery.queuePriority,
-      delivery: { status: delivery.status, stage: delivery.stage?.name },
-    }),
-    status: FACTORY_STATUS_LABELS[delivery.status],
-    stage: delivery.stage === undefined ? undefined : FACTORY_STAGE_LABELS[delivery.stage.name],
-    needsYou: factoryNeedsYou(delivery),
-    capacityNote: factoryCapacityNote(delivery),
-    branch: delivery.branch,
-    updatedAt: delivery.updatedAt,
-    readOnly:
-      delivery.status === "unknown" ||
-      delivery.stage?.name === "unknown" ||
-      delivery.stage?.kind === "unknown",
-  });
+  ({ environmentId, delivery }: Listed): FactoryFleetRow => {
+    const state = {
+      status: delivery.status,
+      needsYou: delivery.needsYou,
+      blockReason: delivery.blockReason,
+      child: delivery.parentId !== undefined,
+      pullRequest: delivery.pullRequest,
+      proceeding: delivery.proceeding,
+    };
+    const presentation = factoryStatusPresentation(state, resolve);
+    return {
+      key: `${environmentId}:${delivery.deliveryId}`,
+      environmentId,
+      deliveryId: delivery.deliveryId,
+      projectId: delivery.projectId,
+      itemRef: delivery.itemRef,
+      title: delivery.source?.title ?? delivery.itemRef.itemId,
+      nextAction: factoryNextAction(state, resolve),
+      facts: factoryItemFacts(
+        {
+          source: delivery.source,
+          queuePriority: delivery.queuePriority,
+          delivery: { status: delivery.status, stage: delivery.stage?.name },
+        },
+        resolve,
+      ),
+      status: presentation.word,
+      presentation,
+      stage: delivery.stage === undefined ? undefined : FACTORY_STAGE_LABELS[delivery.stage.name],
+      needsYou: factoryNeedsYou(delivery),
+      capacityNote: factoryCapacityNote(delivery),
+      branch: delivery.branch,
+      updatedAt: delivery.updatedAt,
+      readOnly:
+        delivery.status === "unknown" ||
+        delivery.stage?.name === "unknown" ||
+        delivery.stage?.kind === "unknown",
+    };
+  };
 
 /**
- * Every delivery not done or cancelled across the environments that serve Factory, the ones that
- * need their owner first and the rest after, each group newest first. The order never depends on
- * the order environments or deliveries arrive in. A delivery this build cannot fully read stays
+ * Every delivery not done or cancelled across the environments that serve Factory, the ones whose
+ * next move is their owner's first and the rest after, each group newest first. The order never
+ * depends on the order environments or deliveries arrive in. A delivery this build cannot fully read stays
  * listed, read-only, since it may still be running.
  */
 export function factoryFleet(
@@ -140,34 +149,33 @@ export function factoryFleet(
   }
   const rows = listed.sort(compare).map(row(resolve));
   return [
-    ...rows.filter((entry) => entry.needsYou !== undefined),
-    ...rows.filter((entry) => entry.needsYou === undefined),
+    ...rows.filter((entry) => entry.presentation.yours),
+    ...rows.filter((entry) => !entry.presentation.yours),
   ];
 }
 
 /**
- * What a Work row says of an item's delivery: its next action's title when that waits on the owner,
+ * What a Work row says of an item's delivery: its status word when its next move is the owner's,
  * else null, so a delivery that moves on by itself adds nothing to the row. Reads the fleet's
- * active rows, which list the ones that need the owner first. A string, so a row re-renders only
- * when it changes.
+ * active rows, which list the owner's first. A string, so a row re-renders only when it changes.
  */
 export const factoryWorkRowSignal = (
-  rows: ReadonlyArray<Pick<FactoryFleetRow, "environmentId" | "itemRef" | "nextAction">>,
+  rows: ReadonlyArray<Pick<FactoryFleetRow, "environmentId" | "itemRef" | "presentation">>,
   item: { readonly environmentId: EnvironmentId; readonly ref: WorkItemRef },
 ): string | null => {
   for (const row of rows) {
     if (
-      row.nextAction.forYou &&
+      row.presentation.yours &&
       row.environmentId === item.environmentId &&
       row.itemRef.sourceId === item.ref.sourceId &&
       row.itemRef.itemId === item.ref.itemId
     ) {
-      return row.nextAction.title;
+      return row.presentation.word;
     }
   }
   return null;
 };
 
-/** How many of the fleet's deliveries need their owner: the blocked and the waiting ones. */
-export const factoryNeedsYouCount = (rows: ReadonlyArray<Pick<FactoryFleetRow, "needsYou">>) =>
-  rows.filter((row) => row.needsYou !== undefined).length;
+/** How many of the fleet's deliveries have their owner's move next. */
+export const factoryNeedsYouCount = (rows: ReadonlyArray<Pick<FactoryFleetRow, "presentation">>) =>
+  rows.filter((row) => row.presentation.yours).length;

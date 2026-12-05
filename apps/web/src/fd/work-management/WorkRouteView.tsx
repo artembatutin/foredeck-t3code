@@ -10,7 +10,8 @@ import {
   runStateOf,
   selectWorkProject,
   shouldAutoLoadWorkPage,
-  WORK_ITEM_SIGNAL_LABELS,
+  workItemSignalCancelled,
+  workItemSignalLabel,
   WORK_VIEWS,
   workEmptyState,
   workItemSignal,
@@ -809,8 +810,17 @@ const WorkItemRow = memo(function WorkItemRow({
               </Badge>
             ) : null}
             {signal === null ? null : (
-              <Badge size="sm" variant={signal === "working" ? "info" : "warning"}>
-                {messages(WORK_ITEM_SIGNAL_LABELS[signal])}
+              <Badge
+                size="sm"
+                variant={
+                  signal === "working"
+                    ? "info"
+                    : workItemSignalCancelled(signal, item)
+                      ? "outline"
+                      : "warning"
+                }
+              >
+                {messages(workItemSignalLabel(signal, item))}
               </Badge>
             )}
             {RowSignal ? <RowSignal environmentId={environmentId} item={item} /> : null}

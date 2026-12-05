@@ -186,18 +186,19 @@ describe("mobileFleetRows", () => {
         needsYou: "Factory is waiting for your decision.",
       },
       {
-        key: "env-a:a-running",
-        project: "Foredeck · Laptop",
-        status: "Running",
-        stage: undefined,
-        needsYou: undefined,
-      },
-      {
+        // Its pull request waits for the owner's review, so it lists with the owner's moves.
         key: "env-b:b-pr",
         // A project this device has not loaded is named by its id.
         project: "project-b · Server",
         status: "PR open",
         stage: "Pull request",
+        needsYou: undefined,
+      },
+      {
+        key: "env-a:a-running",
+        project: "Foredeck · Laptop",
+        status: "Running",
+        stage: undefined,
         needsYou: undefined,
       },
     ]);

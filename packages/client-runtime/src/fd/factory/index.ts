@@ -31,6 +31,8 @@ export {
   type FactoryReviewNotes,
   type FactoryStage,
   type FactoryStatus,
+  type FactoryStatusPresentation,
+  type FactoryStatusTone,
   type FactoryTimeline,
   type FactoryTimelineEntry,
 } from "./model.ts";
