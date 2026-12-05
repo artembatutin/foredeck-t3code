@@ -5851,6 +5851,31 @@
       }
     ]
   ],
+  "e015671bb687bb49": "Main has not been checked yet.",
+  "d031be8ac23cdfbb": ["The last main check passed on ", ["commit"], ", ", ["time"], "."],
+  "790d1725d8cc818d": [
+    "The last main check timed out on ",
+    ["commit"],
+    ", ",
+    ["time"],
+    ". Scheduled deliveries start nothing until a main check passes."
+  ],
+  "866d379066cafeca": [
+    "The last main check failed on ",
+    ["commit"],
+    " without an exit code, ",
+    ["time"],
+    ". Scheduled deliveries start nothing until a main check passes."
+  ],
+  "a76cacc8991f64bb": [
+    "The last main check failed on ",
+    ["commit"],
+    " with exit code ",
+    ["code"],
+    ", ",
+    ["time"],
+    ". Scheduled deliveries start nothing until a main check passes."
+  ],
   "f4646638ae305ba5": "Factory needs a verify command and a model for its author before it can deliver.",
   "334ab8f109ce3ec0": "Factory needs a verify command for this project before it can deliver.",
   "181e4f87f7b044de": "Factory needs a model for its author before it can deliver.",
@@ -7584,13 +7609,7 @@
     ["count"],
     " Factory changes behind main. Reinstall to use them."
   ],
-  "e015671bb687bb49": "Main has not been checked yet.",
-  "6941677467f917c3": ["The last main check passed on ", ["commit"], "."],
-  "b00bac6267adffbd": [
-    "The last main check failed on ",
-    ["commit"],
-    ". Scheduled deliveries start nothing until a main check passes."
-  ],
+  "cdd4e54963942b5b": [["time"], " ago"],
   "ce4750cc31546bc6": "Checking main…",
   "22100df2b5752467": "Check main now",
   "a891b29913bfda99": "Couldn't load Factory settings",
@@ -7835,7 +7854,6 @@
   "9fee73fef652b246": "Comments",
   "de7a710c703b28ff": "Older comments are not shown.",
   "f04888aec7922205": "Unknown",
-  "cdd4e54963942b5b": [["time"], " ago"],
   "599e3a01a4516ff9": "No description.",
   "98707f319f98bb28": "No comments yet.",
   "1c398c762d496b9e": "This connection cannot link Work items right now. Reconnect, or pair this device again with Work access.",

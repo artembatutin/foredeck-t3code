@@ -19,6 +19,8 @@ import {
   type FactorySettingsAccess,
   factoryDiscoveryNote,
   factoryFieldProposals,
+  factoryMainCheckOnHold,
+  factoryMainCheckText,
   factoryPendingModelView,
   factoryRoleChoice,
   factoryRoleDescriptors,
@@ -338,5 +340,66 @@ describe("what a command field proposes", () => {
       factoryDiscoveryNote({ ...discovery, lockfiles: ["yarn.lock", "package-lock.json"] }),
     ).toContain("several lockfiles (yarn.lock, package-lock.json); commands use pnpm");
     expect(factoryDiscoveryNote({ ...discovery, omittedScripts: 1 })).toContain("1 more script is");
+  });
+});
+
+describe("factoryMainCheckText", () => {
+  const failed = {
+    commit: "4ba55edd66b7c0ffee",
+    passed: false,
+    code: 127,
+    timedOut: false,
+    finishedAt: "2026-12-04T10:00:00.000Z",
+  };
+  const when = (finishedAt: string) => `at ${finishedAt}`;
+
+  it("names the short commit, the exit code and when a failure finished", () => {
+    expect(factoryMainCheckText(failed, when)).toBe(
+      "The last main check failed on 4ba55edd66b7 with exit code 127, at 2026-12-04T10:00:00.000Z. Scheduled deliveries start nothing until a main check passes.",
+    );
+  });
+
+  it("says a timeout timed out and names no exit code", () => {
+    const text = factoryMainCheckText({ ...failed, code: null, timedOut: true }, when);
+    expect(text).toContain("timed out on 4ba55edd66b7");
+    expect(text).not.toContain("exit code");
+  });
+
+  it("says a pass passed, without the hold", () => {
+    const text = factoryMainCheckText({ ...failed, passed: true, code: 0 }, when);
+    expect(text).toBe("The last main check passed on 4ba55edd66b7, at 2026-12-04T10:00:00.000Z.");
+  });
+
+  it("changes when a check fails again with the same outcome", () => {
+    const again = { ...failed, finishedAt: "2026-12-04T10:05:00.000Z" };
+    expect(factoryMainCheckText(again, when)).not.toBe(factoryMainCheckText(failed, when));
+  });
+
+  it("says main has not been checked before its first check", () => {
+    expect(factoryMainCheckText(null, when)).toBe("Main has not been checked yet.");
+  });
+});
+
+describe("factoryMainCheckOnHold", () => {
+  const command = { executable: "vp", args: ["test"] };
+  const result = (passed: boolean) => ({
+    commit: "4ba55edd66b7",
+    passed,
+    code: passed ? 0 : 1,
+    timedOut: false,
+    finishedAt: "2026-12-04T10:00:00.000Z",
+  });
+
+  it("holds only while a saved main check command's last run failed", () => {
+    expect(factoryMainCheckOnHold({ mainCheckCommand: command }, result(false))).toBe(true);
+    expect(factoryMainCheckOnHold({ mainCheckCommand: command }, result(true))).toBe(false);
+    expect(factoryMainCheckOnHold({ mainCheckCommand: null }, result(false))).toBe(false);
+    expect(factoryMainCheckOnHold({ mainCheckCommand: null }, result(true))).toBe(false);
+  });
+
+  it("holds nothing before the settings or a first check are read", () => {
+    expect(factoryMainCheckOnHold(undefined, result(false))).toBe(false);
+    expect(factoryMainCheckOnHold({ mainCheckCommand: command }, null)).toBe(false);
+    expect(factoryMainCheckOnHold({ mainCheckCommand: command }, undefined)).toBe(false);
   });
 });

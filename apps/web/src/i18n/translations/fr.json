@@ -5984,6 +5984,37 @@
       }
     ]
   ],
+  "e015671bb687bb49": "Main n'a pas encore été vérifiée.",
+  "d031be8ac23cdfbb": [
+    "La dernière vérification de main a réussi sur ",
+    ["commit"],
+    ", ",
+    ["time"],
+    "."
+  ],
+  "790d1725d8cc818d": [
+    "La dernière vérification de main a expiré sur ",
+    ["commit"],
+    ", ",
+    ["time"],
+    ". Les livraisons planifiées ne démarrent rien tant qu'une vérification de main n'a pas réussi."
+  ],
+  "866d379066cafeca": [
+    "La dernière vérification de main a échoué sur ",
+    ["commit"],
+    " sans code de sortie, ",
+    ["time"],
+    ". Les livraisons planifiées ne démarrent rien tant qu'une vérification de main n'a pas réussi."
+  ],
+  "a76cacc8991f64bb": [
+    "La dernière vérification de main a échoué sur ",
+    ["commit"],
+    " avec le code de sortie ",
+    ["code"],
+    ", ",
+    ["time"],
+    ". Les livraisons planifiées ne démarrent rien tant qu'une vérification de main n'a pas réussi."
+  ],
   "f4646638ae305ba5": "Factory a besoin d’une commande de vérification et d’un modèle pour son auteur avant de pouvoir livrer.",
   "334ab8f109ce3ec0": "Factory a besoin d’une commande de vérification pour ce projet avant de pouvoir livrer.",
   "181e4f87f7b044de": "Factory a besoin d’un modèle pour son auteur avant de pouvoir livrer.",
@@ -23205,6 +23236,13 @@
   "a8176b7646549478": "Connectez-vous à un serveur qui propose Factory.",
   "7dccce45019811f5": "Livrez un élément depuis Travail, ou vérifiez et démarrez une idée avec l’assistant, et sa progression s’affiche ici.",
   "9bc440c5b22628ae": "Ouvrir Travail",
+  "0167526ef4dd4ca5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " : les livraisons planifiées sont en attente, car la dernière vérification de main a échoué. Corrigez la branche de base, puis utilisez Vérifier main maintenant dans les paramètres Factory du projet."
+  ],
   "29a0c5ba98134495": "Délai de vérification (minutes)",
   "c8c2dbd62b3bd0c6": "Livraisons simultanées",
   "cc84de5aae856d4e": "Aucune limite",
@@ -23238,23 +23276,6 @@
       "v": "v"
     },
     " modifications de Factory de retard sur main. Réinstallez-la pour les utiliser."
-  ],
-  "1ad4f567bbe84c08": "Main n'a pas encore été vérifiée.",
-  "4e58c6914696725d": [
-    "La dernière vérification de main a réussi sur ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "d328c2b89cf9aba7": [
-    "La dernière vérification de main a échoué sur ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Les livraisons planifiées ne démarrent rien tant qu'une vérification de main n'a pas réussi."
   ],
   "495b414a02c547fc": "Vérification de main…",
   "9e9d02452f9864fb": "Vérifier main maintenant",

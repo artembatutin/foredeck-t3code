@@ -6619,6 +6619,37 @@
       }
     ]
   ],
+  "e015671bb687bb49": "Main nie został jeszcze sprawdzony.",
+  "d031be8ac23cdfbb": [
+    "Ostatnie sprawdzenie main powiodło się na ",
+    ["commit"],
+    ", ",
+    ["time"],
+    "."
+  ],
+  "790d1725d8cc818d": [
+    "Ostatnie sprawdzenie main przekroczyło limit czasu na ",
+    ["commit"],
+    ", ",
+    ["time"],
+    ". Zaplanowane dostarczenia niczego nie rozpoczynają, dopóki sprawdzenie main się nie powiedzie."
+  ],
+  "866d379066cafeca": [
+    "Ostatnie sprawdzenie main nie powiodło się na ",
+    ["commit"],
+    " bez kodu wyjścia, ",
+    ["time"],
+    ". Zaplanowane dostarczenia niczego nie rozpoczynają, dopóki sprawdzenie main się nie powiedzie."
+  ],
+  "a76cacc8991f64bb": [
+    "Ostatnie sprawdzenie main nie powiodło się na ",
+    ["commit"],
+    " z kodem wyjścia ",
+    ["code"],
+    ", ",
+    ["time"],
+    ". Zaplanowane dostarczenia niczego nie rozpoczynają, dopóki sprawdzenie main się nie powiedzie."
+  ],
   "f4646638ae305ba5": "Factory potrzebuje polecenia weryfikacji i modelu dla autora, zanim będzie mogło dostarczać.",
   "334ab8f109ce3ec0": "Factory potrzebuje polecenia weryfikacji dla tego projektu, zanim będzie mogło dostarczać.",
   "181e4f87f7b044de": "Factory potrzebuje modelu dla autora, zanim będzie mogło dostarczać.",
@@ -8608,13 +8639,7 @@
     ["count"],
     ". Zainstaluj ją ponownie, aby ich użyć."
   ],
-  "e015671bb687bb49": "Main nie został jeszcze sprawdzony.",
-  "6941677467f917c3": ["Ostatnie sprawdzenie main powiodło się na ", ["commit"], "."],
-  "b00bac6267adffbd": [
-    "Ostatnie sprawdzenie main nie powiodło się na ",
-    ["commit"],
-    ". Zaplanowane dostarczenia niczego nie rozpoczynają, dopóki sprawdzenie main się nie powiedzie."
-  ],
+  "cdd4e54963942b5b": [["time"], " temu"],
   "ce4750cc31546bc6": "Sprawdzanie main…",
   "22100df2b5752467": "Sprawdź main teraz",
   "a891b29913bfda99": "Nie udało się wczytać ustawień Factory",
@@ -8866,7 +8891,6 @@
   "9fee73fef652b246": "Komentarze",
   "de7a710c703b28ff": "Starsze komentarze nie są pokazywane.",
   "f04888aec7922205": "Nieznane",
-  "cdd4e54963942b5b": [["time"], " temu"],
   "599e3a01a4516ff9": "Brak opisu.",
   "98707f319f98bb28": "Brak komentarzy.",
   "1c398c762d496b9e": "To połączenie nie może teraz powiązywać elementów Pracy. Połącz się ponownie albo sparuj to urządzenie ponownie z dostępem do Pracy.",

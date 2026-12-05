@@ -5931,6 +5931,31 @@
       }
     ]
   ],
+  "e015671bb687bb49": "Main har inte kontrollerats ännu.",
+  "d031be8ac23cdfbb": ["Den senaste main-kontrollen lyckades på ", ["commit"], ", ", ["time"], "."],
+  "790d1725d8cc818d": [
+    "Den senaste main-kontrollen överskred tidsgränsen på ",
+    ["commit"],
+    ", ",
+    ["time"],
+    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
+  ],
+  "866d379066cafeca": [
+    "Den senaste main-kontrollen misslyckades på ",
+    ["commit"],
+    " utan slutkod, ",
+    ["time"],
+    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
+  ],
+  "a76cacc8991f64bb": [
+    "Den senaste main-kontrollen misslyckades på ",
+    ["commit"],
+    " med slutkod ",
+    ["code"],
+    ", ",
+    ["time"],
+    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
+  ],
   "f4646638ae305ba5": "Factory behöver ett verifieringskommando och en modell för författaren innan den kan leverera.",
   "334ab8f109ce3ec0": "Factory behöver ett verifieringskommando för det här projektet innan den kan leverera.",
   "181e4f87f7b044de": "Factory behöver en modell för författaren innan den kan leverera.",
@@ -22962,6 +22987,13 @@
   "a8176b7646549478": "Anslut till en server som erbjuder Factory.",
   "7dccce45019811f5": "Leverera ett objekt från Arbete, eller granska och starta en idé med assistenten, så visas dess förlopp här.",
   "9bc440c5b22628ae": "Öppna Arbete",
+  "0167526ef4dd4ca5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": schemalagda leveranser är pausade eftersom den senaste main-kontrollen misslyckades. Åtgärda basgrenen och använd sedan Kontrollera main nu i projektets Factory-inställningar."
+  ],
   "29a0c5ba98134495": "Tidsgräns för verifiering (minuter)",
   "c8c2dbd62b3bd0c6": "Leveranser samtidigt",
   "cc84de5aae856d4e": "Ingen gräns",
@@ -22995,23 +23027,6 @@
       "v": "v"
     },
     " Factory-ändringar efter main. Installera om den för att använda dem."
-  ],
-  "1ad4f567bbe84c08": "Main har inte kontrollerats ännu.",
-  "4e58c6914696725d": [
-    "Den senaste main-kontrollen lyckades på ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "d328c2b89cf9aba7": [
-    "Den senaste main-kontrollen misslyckades på ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
   ],
   "495b414a02c547fc": "Kontrollerar main…",
   "9e9d02452f9864fb": "Kontrollera main nu",

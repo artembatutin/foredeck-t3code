@@ -5973,6 +5973,31 @@
       }
     ]
   ],
+  "e015671bb687bb49": "A main ainda não foi verificada.",
+  "d031be8ac23cdfbb": ["A última verificação da main passou em ", ["commit"], ", ", ["time"], "."],
+  "790d1725d8cc818d": [
+    "A última verificação da main excedeu o tempo limite em ",
+    ["commit"],
+    ", ",
+    ["time"],
+    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
+  ],
+  "866d379066cafeca": [
+    "A última verificação da main falhou em ",
+    ["commit"],
+    " sem código de saída, ",
+    ["time"],
+    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
+  ],
+  "a76cacc8991f64bb": [
+    "A última verificação da main falhou em ",
+    ["commit"],
+    " com código de saída ",
+    ["code"],
+    ", ",
+    ["time"],
+    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
+  ],
   "f4646638ae305ba5": "O Factory precisa de um comando de verificação e de um modelo para o autor antes de poder entregar.",
   "334ab8f109ce3ec0": "O Factory precisa de um comando de verificação para este projeto antes de poder entregar.",
   "181e4f87f7b044de": "O Factory precisa de um modelo para o autor antes de poder entregar.",
@@ -23119,6 +23144,13 @@
   "a8176b7646549478": "Conecte-se a um servidor que ofereça o Factory.",
   "7dccce45019811f5": "Entregue um item de Trabalho, ou revise e inicie uma ideia com o assistente, e o progresso aparece aqui.",
   "9bc440c5b22628ae": "Abrir Trabalho",
+  "0167526ef4dd4ca5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": as entregas agendadas estão em espera porque a última verificação da main falhou. Corrija o branch base e use Verificar a main agora nas configurações do Factory do projeto."
+  ],
   "29a0c5ba98134495": "Tempo limite da verificação (minutos)",
   "c8c2dbd62b3bd0c6": "Entregas simultâneas",
   "cc84de5aae856d4e": "Sem limite",
@@ -23152,23 +23184,6 @@
       "v": "v"
     },
     " alterações do Factory atrás de main. Reinstale para usá-las."
-  ],
-  "1ad4f567bbe84c08": "A main ainda não foi verificada.",
-  "4e58c6914696725d": [
-    "A última verificação da main passou em ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "d328c2b89cf9aba7": [
-    "A última verificação da main falhou em ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
   ],
   "495b414a02c547fc": "Verificando a main…",
   "9e9d02452f9864fb": "Verificar a main agora",

@@ -1,7 +1,8 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { factoryFleet, type FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
@@ -23,8 +24,11 @@ import { isElectron } from "../../env";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
+import { useEnvironmentQuery } from "../../state/query";
 import { factoryFleetNotices, factoryFleetRowTarget } from "./fleetView";
 import { useFactoryFleet, useRefreshFactoryFleet } from "./hooks";
+import { factoryMainCheckOnHold } from "./settingsSection";
+import { factoryEnvironment } from "./state";
 
 /**
  * The Factory page: every active delivery across the connected environments that serve Factory,
@@ -51,6 +55,12 @@ export function FactoryRouteView() {
   );
   const notices = factoryFleetNotices(fleet, environmentLabels, messages);
   const multipleEnvironments = fleet.environments.length > 1;
+  const factoryEnvironmentIds = new Set(
+    fleet.environments.map(({ environmentId }) => environmentId),
+  );
+  const factoryProjects = projects.filter((project) =>
+    factoryEnvironmentIds.has(project.environmentId),
+  );
 
   const body = !notices.available ? (
     <Empty>
@@ -71,6 +81,14 @@ export function FactoryRouteView() {
       {notices.disconnected !== null ? (
         <p className="text-muted-foreground text-sm">{notices.disconnected}</p>
       ) : null}
+      {factoryProjects.map((project) => (
+        <MainCheckHoldNotice
+          key={scopedProjectKey(scopeProjectRef(project.environmentId, project.id))}
+          environmentId={project.environmentId}
+          projectId={project.id}
+          title={project.title}
+        />
+      ))}
       {rows.length > 0 ? (
         <ul className="divide-y rounded-lg border" aria-label={gt`Active deliveries`}>
           {rows.map((row) => (
@@ -140,6 +158,33 @@ export function FactoryRouteView() {
         </div>
       </div>
     </SidebarInset>
+  );
+}
+
+/** One sentence while the project's failed main check holds its scheduled deliveries. */
+function MainCheckHoldNotice({
+  environmentId,
+  projectId,
+  title,
+}: {
+  environmentId: EnvironmentId;
+  projectId: ProjectId;
+  title: string;
+}) {
+  const settings = useEnvironmentQuery(
+    factoryEnvironment.settings({ environmentId, input: { projectId } }),
+  );
+  const mainCheck = useEnvironmentQuery(
+    factoryEnvironment.mainCheck({ environmentId, input: { projectId } }),
+  );
+  if (!factoryMainCheckOnHold(settings.data, mainCheck.data)) return null;
+  return (
+    <p className="text-sm text-warning-foreground">
+      <T>
+        <Var>{title}</Var>: scheduled deliveries are on hold because the last main check failed. Fix
+        the base branch, then use Check main now in the project's Factory settings.
+      </T>
+    </p>
   );
 }
 

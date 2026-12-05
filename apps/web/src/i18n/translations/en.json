@@ -5851,6 +5851,31 @@
       }
     ]
   ],
+  "e015671bb687bb49": "Main has not been checked yet.",
+  "d031be8ac23cdfbb": ["The last main check passed on ", ["commit"], ", ", ["time"], "."],
+  "790d1725d8cc818d": [
+    "The last main check timed out on ",
+    ["commit"],
+    ", ",
+    ["time"],
+    ". Scheduled deliveries start nothing until a main check passes."
+  ],
+  "866d379066cafeca": [
+    "The last main check failed on ",
+    ["commit"],
+    " without an exit code, ",
+    ["time"],
+    ". Scheduled deliveries start nothing until a main check passes."
+  ],
+  "a76cacc8991f64bb": [
+    "The last main check failed on ",
+    ["commit"],
+    " with exit code ",
+    ["code"],
+    ", ",
+    ["time"],
+    ". Scheduled deliveries start nothing until a main check passes."
+  ],
   "f4646638ae305ba5": "Factory needs a verify command and a model for its author before it can deliver.",
   "334ab8f109ce3ec0": "Factory needs a verify command for this project before it can deliver.",
   "181e4f87f7b044de": "Factory needs a model for its author before it can deliver.",
@@ -22795,6 +22820,13 @@
   "a8176b7646549478": "Connect to a server that offers Factory.",
   "7dccce45019811f5": "Deliver an item from Work, or review and start an idea with the assistant, and its progress shows here.",
   "9bc440c5b22628ae": "Open Work",
+  "0167526ef4dd4ca5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": scheduled deliveries are on hold because the last main check failed. Fix the base branch, then use Check main now in the project's Factory settings."
+  ],
   "29a0c5ba98134495": "Verify timeout (minutes)",
   "c8c2dbd62b3bd0c6": "Deliveries at once",
   "cc84de5aae856d4e": "No limit",
@@ -22828,23 +22860,6 @@
       "v": "v"
     },
     " Factory changes behind main. Reinstall to use them."
-  ],
-  "1ad4f567bbe84c08": "Main has not been checked yet.",
-  "4e58c6914696725d": [
-    "The last main check passed on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "d328c2b89cf9aba7": [
-    "The last main check failed on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Scheduled deliveries start nothing until a main check passes."
   ],
   "495b414a02c547fc": "Checking main…",
   "9e9d02452f9864fb": "Check main now",

@@ -6676,6 +6676,37 @@
       }
     ]
   ],
+  "e015671bb687bb49": "Main nie został jeszcze sprawdzony.",
+  "d031be8ac23cdfbb": [
+    "Ostatnie sprawdzenie main powiodło się na ",
+    ["commit"],
+    ", ",
+    ["time"],
+    "."
+  ],
+  "790d1725d8cc818d": [
+    "Ostatnie sprawdzenie main przekroczyło limit czasu na ",
+    ["commit"],
+    ", ",
+    ["time"],
+    ". Zaplanowane dostarczenia niczego nie rozpoczynają, dopóki sprawdzenie main się nie powiedzie."
+  ],
+  "866d379066cafeca": [
+    "Ostatnie sprawdzenie main nie powiodło się na ",
+    ["commit"],
+    " bez kodu wyjścia, ",
+    ["time"],
+    ". Zaplanowane dostarczenia niczego nie rozpoczynają, dopóki sprawdzenie main się nie powiedzie."
+  ],
+  "a76cacc8991f64bb": [
+    "Ostatnie sprawdzenie main nie powiodło się na ",
+    ["commit"],
+    " z kodem wyjścia ",
+    ["code"],
+    ", ",
+    ["time"],
+    ". Zaplanowane dostarczenia niczego nie rozpoczynają, dopóki sprawdzenie main się nie powiedzie."
+  ],
   "f4646638ae305ba5": "Factory potrzebuje polecenia weryfikacji i modelu dla autora, zanim będzie mogło dostarczać.",
   "334ab8f109ce3ec0": "Factory potrzebuje polecenia weryfikacji dla tego projektu, zanim będzie mogło dostarczać.",
   "181e4f87f7b044de": "Factory potrzebuje modelu dla autora, zanim będzie mogło dostarczać.",
@@ -24716,6 +24747,13 @@
   "a8176b7646549478": "Połącz się z serwerem, który oferuje Factory.",
   "7dccce45019811f5": "Dostarcz element z Pracy albo przejrzyj i uruchom pomysł z asystentem, a jego postęp pojawi się tutaj.",
   "9bc440c5b22628ae": "Otwórz Pracę",
+  "0167526ef4dd4ca5": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ": zaplanowane dostarczenia są wstrzymane, ponieważ ostatnie sprawdzenie main nie powiodło się. Napraw gałąź bazową, a potem użyj Sprawdź main teraz w ustawieniach Factory projektu."
+  ],
   "29a0c5ba98134495": "Limit czasu weryfikacji (minuty)",
   "c8c2dbd62b3bd0c6": "Dostarczenia jednocześnie",
   "cc84de5aae856d4e": "Bez limitu",
@@ -24749,23 +24787,6 @@
       "v": "v"
     },
     ". Zainstaluj ją ponownie, aby ich użyć."
-  ],
-  "1ad4f567bbe84c08": "Main nie został jeszcze sprawdzony.",
-  "4e58c6914696725d": [
-    "Ostatnie sprawdzenie main powiodło się na ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "d328c2b89cf9aba7": [
-    "Ostatnie sprawdzenie main nie powiodło się na ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Zaplanowane dostarczenia niczego nie rozpoczynają, dopóki sprawdzenie main się nie powiedzie."
   ],
   "495b414a02c547fc": "Sprawdzanie main…",
   "9e9d02452f9864fb": "Sprawdź main teraz",
