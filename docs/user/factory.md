@@ -33,7 +33,9 @@ link to the settings instead. Everything else is in the project's settings, unde
   out, the server runs it on the base branch's latest commit, in a fresh worktree it removes
   afterwards, after the setup command when there is one. It uses the verify timeout, and its log
   stays under T3 home. A check that fails (other than by timing out) runs once more on the same
-  commit, and only the second run's result counts. While the last main check failed, a
+  commit, and only the second run's result counts. A check after a merge does not run again on a
+  commit the last main check already passed on; **Check main now** always runs. While the last
+  main check failed, a
   [scheduled delivery](#deliver-on-a-schedule) starts nothing. The settings show the last result,
   its commit, when it finished and, for a failure, its exit code or that it timed out; **Check main
   now** runs it again.

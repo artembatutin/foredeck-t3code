@@ -17,7 +17,7 @@ import * as ProcessRunner from "../../processRunner.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
-import { runsAgain } from "./FactoryMainCheck.ts";
+import { alreadyPassed, runsAgain } from "./FactoryMainCheck.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as Factory from "./index.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
@@ -101,8 +101,20 @@ const checkoutBehindOrigin = Effect.gen(function* () {
   yield* gitIn(other, [...commitArgs, "feat: merged"]);
   yield* gitIn(other, ["push", "origin", "main"]);
   const merged = yield* gitIn(other, ["rev-parse", "HEAD"]);
-  return { root, head, merged };
+  return { root, head, merged, other };
 });
+
+/** Pushes another commit to `origin/main` from the other clone, returning it. */
+const pushAnother = (other: string) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fileSystem.writeFileString(path.join(other, "LATER.md"), "later\n");
+    yield* gitIn(other, ["add", "LATER.md"]);
+    yield* gitIn(other, [...commitArgs, "feat: later"]);
+    yield* gitIn(other, ["push", "origin", "main"]);
+    return yield* gitIn(other, ["rev-parse", "HEAD"]);
+  });
 
 const setMainCheck = (settings: Partial<Record<string, unknown>>) =>
   Effect.flatMap(FactorySettings.FactorySettings, (service) =>
@@ -110,6 +122,11 @@ const setMainCheck = (settings: Partial<Record<string, unknown>>) =>
   );
 
 const run = Effect.flatMap(FactoryMainCheck.FactoryMainCheck, (check) => check.run(projectId));
+
+/** The check the worker queues after a merge. */
+const queued = Effect.flatMap(FactoryMainCheck.FactoryMainCheck, (check) =>
+  check.run(projectId, { skipPassed: true }),
+);
 
 const recorded = Effect.flatMap(FactorySettings.FactorySettings, (service) =>
   service.mainCheck(projectId),
@@ -156,6 +173,26 @@ describe("runsAgain", () => {
     assert.isTrue(runsAgain({ code: null, timedOut: false }));
     assert.isFalse(runsAgain({ code: null, timedOut: true }));
     assert.isFalse(runsAgain({ code: 0, timedOut: false }));
+  });
+});
+
+describe("alreadyPassed", () => {
+  const stored = (passed: boolean, timedOut = false) =>
+    Option.some({
+      commit: "tip",
+      passed,
+      code: passed ? 0 : timedOut ? null : 1,
+      timedOut,
+      finishedAt: "2026-12-05T10:00:00.000Z",
+      logPath: "/logs/main-check-1.log",
+    });
+
+  it("skips only a commit whose last recorded check passed", () => {
+    assert.isFalse(alreadyPassed(Option.none(), "tip"));
+    assert.isTrue(alreadyPassed(stored(true), "tip"));
+    assert.isFalse(alreadyPassed(stored(true), "other"));
+    assert.isFalse(alreadyPassed(stored(false), "tip"));
+    assert.isFalse(alreadyPassed(stored(false, true), "tip"));
   });
 });
 
@@ -275,6 +312,78 @@ describe("FactoryMainCheck.run", () => {
         assert.isTrue(result.passed);
         assert.strictEqual(yield* runCount(folder), 1);
         assert.deepStrictEqual(yield* logsIn(result.logPath), ["main-check-1.log"]);
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("runs nothing for a queued check on a commit that already passed", () =>
+    Effect.gen(function* () {
+      const { root } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: countingCheck(folder, "0") });
+        const first = Option.getOrThrow(yield* run);
+        assert.isTrue(first.passed);
+
+        assert.deepStrictEqual(yield* queued, Option.some(first));
+        assert.strictEqual(yield* runCount(folder), 1);
+        assert.deepStrictEqual(yield* recorded, Option.some(first));
+        assert.deepStrictEqual(yield* logsIn(first.logPath), ["main-check-1.log"]);
+        assert.lengthOf(yield* worktrees(root), 1);
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("runs a queued check once a new commit lands on the tracked branch", () =>
+    Effect.gen(function* () {
+      const { root, merged, other } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: countingCheck(folder, "0") });
+        assert.strictEqual(Option.getOrThrow(yield* run).commit, merged);
+        const later = yield* pushAnother(other);
+
+        const next = Option.getOrThrow(yield* queued);
+        assert.strictEqual(yield* runCount(folder), 2);
+        assert.strictEqual(next.commit, later);
+        assert.deepStrictEqual(yield* recorded, Option.some(next));
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("runs a queued check again on a commit whose check failed", () =>
+    Effect.gen(function* () {
+      const { root, merged } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: countingCheck(folder, "n + 1") });
+        const failed = Option.getOrThrow(yield* run);
+        assert.isFalse(failed.passed);
+        assert.strictEqual(yield* runCount(folder), 2);
+
+        const again = Option.getOrThrow(yield* queued);
+        assert.strictEqual(yield* runCount(folder), 4);
+        assert.deepInclude(again, { commit: merged, passed: false, code: 5 });
+        assert.deepStrictEqual(yield* recorded, Option.some(again));
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("Check main now runs again on a commit that already passed", () =>
+    Effect.gen(function* () {
+      const { root } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: countingCheck(folder, "0") });
+        const first = Option.getOrThrow(yield* run);
+        const again = Option.getOrThrow(yield* run);
+        assert.strictEqual(yield* runCount(folder), 2);
+        assert.strictEqual(again.commit, first.commit);
+        assert.deepStrictEqual(yield* recorded, Option.some(again));
       }).pipe(Effect.provide(layerFor(root)));
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );

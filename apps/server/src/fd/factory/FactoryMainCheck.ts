@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as FactorySettings from "./FactorySettings.ts";
+import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import { fetchedUpstream } from "./git/startBase.ts";
 import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
 import type * as FactoryEvidence from "./verify/FactoryEvidence.ts";
@@ -56,6 +57,13 @@ export const runsAgain = (ended: { readonly code: number | null; readonly timedO
   !ended.timedOut && ended.code !== 0;
 
 /**
+ * Whether a queued main check is skipped: only when the last recorded check passed on `tip`, so a
+ * run there could only repeat its answer. A failure or timeout on the same commit runs again.
+ */
+export const alreadyPassed = (stored: Option.Option<StoredMainCheck>, tip: string) =>
+  Option.isSome(stored) && stored.value.passed && stored.value.commit === tip;
+
+/**
  * Runs a project's main check: its Main check command on the base branch's latest commit, in a
  * fresh detached worktree removed afterwards, once more when it fails (see `runsAgain`). While the
  * last one recorded failed, a scheduled next starts nothing (see `FactoryService.startNext`).
@@ -64,13 +72,14 @@ export class FactoryMainCheck extends Context.Service<
   FactoryMainCheck,
   {
     /**
-     * Runs the check now and records its result, one run of a project at a time. The commit is the
-     * tip of the remote branch the checkout tracks, freshly fetched, or the checkout's HEAD without
-     * one. The setup command runs first when set, as for a delivery's worktree. None, running and
-     * recording nothing, when the project sets no main check.
+     * Runs the check now and records it, on the fetched tip of the tracked branch (or HEAD), after
+     * the setup command; None when the project sets none. With `skipPassed`, as the worker's check
+     * after a merge, a tip the last recorded check passed on runs nothing: it returns that result
+     * and signals the next start. **Check main now** omits it and always runs.
      */
     readonly run: (
       projectId: ProjectId,
+      options?: { readonly skipPassed?: boolean },
     ) => Effect.Effect<Option.Option<StoredMainCheck>, FactoryMainCheckRunError>;
   }
 >()("t3/fd/factory/FactoryMainCheck") {}
@@ -80,6 +89,7 @@ const make = Effect.gen(function* () {
   const runner = yield* FactoryVerifyRunner.FactoryVerifyRunner;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const git = yield* GitVcsDriver.GitVcsDriver;
+  const signals = yield* FactoryStartSignals.FactoryStartSignals;
   const fileSystem = yield* FileSystem.FileSystem;
   const locks = yield* KeyedLock.make<ProjectId>();
 
@@ -128,7 +138,10 @@ const make = Effect.gen(function* () {
         ),
     );
 
-  const runLocked = Effect.fn("FactoryMainCheck.runLocked")(function* (projectId: ProjectId) {
+  const runLocked = Effect.fn("FactoryMainCheck.runLocked")(function* (
+    projectId: ProjectId,
+    skipPassed: boolean,
+  ) {
     const { mainCheckCommand, setupCommand, limits } = yield* settings.get(projectId);
     if (mainCheckCommand === null) return Option.none<StoredMainCheck>();
     const project = Option.getOrUndefined(yield* projects.get(projectId));
@@ -153,6 +166,16 @@ const make = Effect.gen(function* () {
     const commit = read.stdout.trim();
     if (read.exitCode !== 0 || commit.length === 0) {
       return yield* new FactoryMainCheckError({ projectId, reason: "no_commit" });
+    }
+    if (skipPassed) {
+      const stored = yield* settings.mainCheck(projectId);
+      if (alreadyPassed(stored, commit)) {
+        yield* Effect.logInfo("factory main check skipped: it already passed on this commit", {
+          commit,
+        });
+        yield* signals.signal(projectId);
+        return stored;
+      }
     }
     const runOnce = Effect.scoped(
       Effect.flatMap(worktreeOf(projectId, root, commit), (worktreePath) =>
@@ -192,8 +215,8 @@ const make = Effect.gen(function* () {
   });
 
   return FactoryMainCheck.of({
-    run: Effect.fn("FactoryMainCheck.run")((projectId) =>
-      locks.withLock(projectId, runLocked(projectId)),
+    run: Effect.fn("FactoryMainCheck.run")((projectId, options) =>
+      locks.withLock(projectId, runLocked(projectId, options?.skipPassed === true)),
     ),
   });
 });

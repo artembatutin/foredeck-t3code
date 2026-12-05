@@ -124,7 +124,8 @@ Deliveries started by hand from Work are not paused.
 
 With a **Main check** set in the project's Factory settings, Factory runs it on the base branch
 after each merge; a check that fails runs once more on the same commit, and only a second failure
-counts. While the last one failed, `factory_deliver` with `next` starts nothing and
+counts. A check after a merge does not run again on a commit that has already passed, while
+**Check main now** always runs. While the last one failed, `factory_deliver` with `next` starts nothing and
 answers `paused` with reason `main_check_failed`, the commit and the log path. Fix main, then use
 **Check main now** in the Factory settings; the loop resumes once a main check passes. Hand-started
 deliveries are not held.
