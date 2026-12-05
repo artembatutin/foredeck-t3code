@@ -1,4 +1,4 @@
-vi.mock("../../fd/multirepo", () => ({ useRepositoryFileAccess: () => undefined }));
+vi.mock("../../fd/repository-file-access", () => ({ useRepositoryFileAccess: () => undefined }));
 import {
   AuthFilesystemReadScope,
   EnvironmentId,

@@ -1,8 +1,5 @@
-import {
-  RepositoryFileAccessProvider,
-  RepositorySelector,
-  openRepositoryFile,
-} from "../../fd/multirepo";
+import { RepositorySelector, openRepositoryFile } from "../../fd/multirepo";
+import { RepositoryFileAccessProvider } from "../../fd/repository-file-access";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
