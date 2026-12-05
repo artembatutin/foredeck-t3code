@@ -103,6 +103,13 @@ export const AssistantOverview = Schema.Struct({
       /** Its captured item's short title, or else the brief's. The goal stays whole in `goal`. */
       title: Schema.optionalKey(Schema.String),
       source: Schema.optionalKey(AssistantWorkFacts),
+      /** Its captured item's latest Factory delivery, whoever started it; absent when unread. */
+      delivery: Schema.optionalKey(
+        Schema.Struct({
+          status: FactoryDelivery.fields.status,
+          stage: Schema.NullOr(FactoryStageRunSummary.fields.stage),
+        }),
+      ),
     }),
   ),
   assignments: Schema.Array(

@@ -321,7 +321,8 @@ export function factoryAssignmentRow(
 
 /**
  * An idea's facts, once it is captured: what its Work source says, the assistant's rank, and how
- * its latest assignment's delivery stands. Null for an idea with no capture, which has no item.
+ * its item's latest delivery stands, whoever started it, or else its latest assignment's (an older
+ * server sends no item delivery). Null for an idea with no capture, which has no item.
  */
 export function ideaFacts(
   idea: Idea,
@@ -335,9 +336,10 @@ export function ideaFacts(
       source: idea.source,
       queuePriority: idea.priority,
       delivery:
-        factory === undefined || factory.status === null
+        idea.delivery ??
+        (factory === undefined || factory.status === null
           ? null
-          : { status: factory.status, stage: factory.stage },
+          : { status: factory.status, stage: factory.stage }),
     },
     resolve,
   );

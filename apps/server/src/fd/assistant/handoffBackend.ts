@@ -254,6 +254,11 @@ export interface HandoffDelivery {
   readonly status: FactoryDeliveryStatus;
 }
 
+/** An item's newest delivery, whoever started it, and the stage it is in once it started one. */
+export interface HandoffLatestDelivery extends HandoffDelivery {
+  readonly stage: FactoryStageName | null;
+}
+
 /**
  * A root delivery as its assignment mirrors it (note 6.8): where it is, what it awaits, its pull
  * request, why it needs its owner and the thread to open, with the same of the child it awaits, and
@@ -395,6 +400,7 @@ export class HandoffFactoryError extends Schema.TaggedError<HandoffFactoryError>
     operation: Schema.Literals([
       "verify",
       "get",
+      "latest",
       "follow",
       "start",
       "stop",
@@ -428,6 +434,10 @@ export class HandoffFactory extends Context.Reference<{
   readonly get: (
     deliveryId: string,
   ) => Effect.Effect<Option.Option<HandoffDelivery>, HandoffFactoryError>;
+  /** The item's newest delivery, whoever started it, or none when it has never had one. */
+  readonly latestOf: (
+    item: HandoffItemRef,
+  ) => Effect.Effect<Option.Option<HandoffLatestDelivery>, HandoffFactoryError>;
   readonly start: (input: {
     readonly deliveryId: string;
     readonly item: HandoffItemRef;
@@ -484,6 +494,7 @@ export class HandoffFactory extends Context.Reference<{
   defaultValue: () => ({
     verifyConfigured: () => factoryUnavailable("verify"),
     get: () => factoryUnavailable("get"),
+    latestOf: () => factoryUnavailable("latest"),
     start: () => factoryUnavailable("start"),
     stop: () => factoryUnavailable("stop"),
     resume: () => factoryUnavailable("resume"),

@@ -260,6 +260,17 @@ export const make = Effect.gen(function* () {
         .get(FactoryDeliveryId.make(deliveryId))
         .pipe(Effect.map(Option.map(deliveryOf)), Effect.mapError(failed("get"))),
     ),
+    latestOf: Effect.fn("HandoffFactory.latestOf")((item) =>
+      factory.listByItem(item).pipe(
+        Effect.map(({ deliveries }) =>
+          Option.map(Option.fromNullishOr(deliveries[0]), (delivery) => ({
+            ...deliveryOf(delivery),
+            stage: delivery.state.stage,
+          })),
+        ),
+        Effect.mapError(failed("latest")),
+      ),
+    ),
     start: Effect.fn("HandoffFactory.start")(function* ({
       deliveryId,
       item,
