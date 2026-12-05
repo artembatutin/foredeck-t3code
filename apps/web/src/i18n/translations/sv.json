@@ -22784,6 +22784,8 @@
   "48f7abb643606047": "Fäst",
   "55cb8763f39ee9f5": "Factory",
   "aa9bd35439d94b81": "Vad leveransen behöver härnäst",
+  "6918728f87efdcf5": "Mergar…",
+  "e7212b9a08691a74": "Merga pull requesten",
   "108445da994290ce": "Återupptar…",
   "fefdf312fff9e9f3": "Återuppta",
   "6680da2b53b00532": "Stoppa efter steget",
@@ -22844,6 +22846,7 @@
       "v": "v"
     }
   ],
+  "75085049da5ef929": ["Merga pull request #", ["number"], "?"],
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [

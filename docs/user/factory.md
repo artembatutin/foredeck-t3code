@@ -407,7 +407,7 @@ work, or answer a question when the answer would start a new turn. They delegate
 ended they cannot delegate either.
 
 Approving a parent's plan and merging the pull request stay yours: approve, edit or replan in the
-item's Factory section, and merge on your pull request's host. The assignment completes only after
+item's Factory section, and merge from that section or on your pull request's host. The assignment completes only after
 the merge and Factory's close-out, not when the agents finish, the review passes or the pull request
 opens. A pull request closed without merging cancels it.
 
@@ -416,7 +416,9 @@ opens. A pull request closed without merging cancels it.
 The item's Factory section starts with what the delivery comes to now and what, if anything, it
 needs from you. Once its pull request is open and nothing else is running, it says **Ready for your
 review**, with **Open pull request**, **Review changes** and two lines on what it delivered and how
-it was checked: the verified commit, the pull request and its size where the host reports one, then
+it was checked. When the host allows the merge (no checks failing or still running, no conflicts, not a draft, and you may
+merge), **Merge pull request** comes first; it asks you to confirm and names the merge method. The two
+lines on what it delivered give the verified commit, the pull request and its size where the host reports one, then
 its verify runs and reviews with what the last review found by severity. That is not done: only a
 merge you make finishes it. A message in a thread from earlier in the delivery stays as it was
 written, so where it says Factory is still running, this section and the assistant's

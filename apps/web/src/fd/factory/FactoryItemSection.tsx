@@ -38,6 +38,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorkPanelSection } from "../work-management";
 import { factoryErrorText, factoryStartRefusalText } from "./deliver";
+import { useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { FactoryQueueBlock, type FactoryQueueItem } from "./FactoryQueueBlock";
@@ -46,6 +47,7 @@ import {
   type FactoryCancelConfirmation,
   cancelConfirmationTarget,
   factoryItemSection,
+  factoryMergeReference,
   type FactoryReviewLine,
 } from "./itemSection";
 import { factoryItemPlanGate } from "./planGate";
@@ -144,6 +146,19 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   // cancelled or would now end other deliveries closes, and does not come back if that delivery
   // becomes cancellable again.
   if (confirmingCancel !== null && cancelling === null) setConfirmingCancel(null);
+  const merge = useFactoryMerge({
+    environmentId,
+    projectId,
+    reference: factoryMergeReference({
+      projectId,
+      readyForReview: view?.delivery.nextAction.readyForReview ?? false,
+      pullRequest: destination.deliveries?.find(
+        ({ deliveryId }) => deliveryId === view?.delivery.deliveryId,
+      )?.pullRequest,
+      thread: pullRequestThread,
+    }),
+  });
+  const busy = pending !== null || merge.merging;
   const queueBlock = (standalone: boolean) => (
     <FactoryQueueBlock
       environmentId={environmentId}
@@ -216,7 +231,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         view.deliverAgain ? (
           <Button
             size="xs"
-            disabled={pending !== null}
+            disabled={busy}
             onClick={() =>
               void run("start", async () => factoryStartRefusalText(await start(target), onStart))
             }
@@ -254,16 +269,23 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             {delivery.nextAction.detail}
           </p>
           <DeliveryChanges lines={delivery.changeLines} />
-          {delivery.nextAction.pullRequestUrl !== null ||
+          {merge.offered ||
+          delivery.nextAction.pullRequestUrl !== null ||
           delivery.nextAction.reviewThread !== null ||
           delivery.controls.stop ||
           delivery.controls.resume ||
           delivery.controls.cancel ? (
             // Everything the line above asks for is within reach of it.
             <div className="flex flex-wrap gap-2 pt-1">
+              {merge.offered ? (
+                <Button size="xs" disabled={busy} onClick={merge.confirm}>
+                  {merge.merging ? gt`Merging…` : gt`Merge pull request`}
+                </Button>
+              ) : null}
               {delivery.nextAction.pullRequestUrl !== null ? (
                 <Button
                   size="xs"
+                  variant={merge.offered ? "outline" : "default"}
                   render={
                     <a href={delivery.nextAction.pullRequestUrl} target="_blank" rel="noreferrer" />
                   }
@@ -276,6 +298,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                 <Button
                   size="xs"
                   variant="outline"
+                  disabled={busy}
                   onClick={() => {
                     const { reviewThread } = delivery.nextAction;
                     if (reviewThread !== null) reviewChanges(reviewThread);
@@ -289,7 +312,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                   size="xs"
                   // The one way on for a delivery at rest; taking a stop back is the lesser choice.
                   variant={delivery.nextAction.forYou ? "default" : "outline"}
-                  disabled={pending !== null}
+                  disabled={busy}
                   onClick={() =>
                     void run(
                       "resume",
@@ -304,7 +327,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                 <Button
                   size="xs"
                   variant="outline"
-                  disabled={pending !== null}
+                  disabled={busy}
                   onClick={() =>
                     void run(
                       "stop",
@@ -319,7 +342,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                 <Button
                   size="xs"
                   variant="ghost"
-                  disabled={pending !== null}
+                  disabled={busy}
                   onClick={() =>
                     setConfirmingCancel({
                       deliveryId: delivery.deliveryId,
@@ -542,6 +565,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           <DeliveryRoles environmentId={environmentId} deliveryId={delivery.deliveryId} />
         </div>
       </details>
+      {merge.dialog}
       <AlertDialog
         open={cancelling !== null}
         onOpenChange={(open) => {
@@ -565,7 +589,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             </AlertDialogClose>
             <Button
               variant="destructive"
-              disabled={cancelling === null || pending !== null}
+              disabled={cancelling === null || busy}
               onClick={() => {
                 if (cancelling === null) return;
                 setConfirmingCancel(null);

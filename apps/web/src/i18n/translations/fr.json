@@ -23033,6 +23033,8 @@
   "48f7abb643606047": "Épingler",
   "55cb8763f39ee9f5": "Factory",
   "aa9bd35439d94b81": "Ce dont cette livraison a besoin ensuite",
+  "6918728f87efdcf5": "Fusion…",
+  "e7212b9a08691a74": "Fusionner la pull request",
   "108445da994290ce": "Reprise…",
   "fefdf312fff9e9f3": "Reprendre",
   "6680da2b53b00532": "Arrêter après l’étape",
@@ -23093,6 +23095,7 @@
       "v": "v"
     }
   ],
+  "75085049da5ef929": ["Fusionner la pull request #", ["number"], " ?"],
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [

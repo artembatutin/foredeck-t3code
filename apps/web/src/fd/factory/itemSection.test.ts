@@ -13,6 +13,7 @@ import {
   cancelConfirmationTarget,
   type FactoryItemPermissions,
   factoryItemSection,
+  factoryMergeReference,
 } from "./itemSection";
 
 const environmentId = EnvironmentId.make("env-1");
@@ -161,6 +162,58 @@ describe("Deliver again", () => {
         }
       }
     }
+  });
+});
+
+describe("merge reference", () => {
+  const projectId = ProjectId.make("p1");
+  const url = "https://github.com/acme/app/pull/42";
+  const link = (number: number, linkUrl: string) => ({
+    host: "github.com",
+    repository: "acme/app",
+    number,
+    url: linkUrl,
+  });
+  const reference = (
+    overrides: Partial<FactoryDelivery>,
+    thread: Parameters<typeof factoryMergeReference>[0]["thread"],
+  ) => {
+    const current = delivery("d1", {
+      status: "pr_open",
+      proceeding: false,
+      pullRequest: { number: 42, url, threadId: ThreadId.make("t1") },
+      ...overrides,
+    });
+    return factoryMergeReference({
+      projectId,
+      readyForReview:
+        section({ deliveries: [current] })?.delivery.nextAction.readyForReview ?? false,
+      pullRequest: current.pullRequest,
+      thread,
+    });
+  };
+
+  it("names the host, repository, number and project of a ready delivery's linked pull request", () => {
+    expect(
+      reference(
+        {},
+        { pullRequests: [link(7, "https://github.com/acme/app/pull/7"), link(42, url)] },
+      ),
+    ).toEqual({ projectId, host: "github.com", repository: "acme/app", number: 42 });
+  });
+
+  it("is null without the thread's shell", () => {
+    expect(reference({}, null)).toBeNull();
+  });
+
+  it("is null when the thread links another pull request", () => {
+    expect(
+      reference({}, { pullRequests: [link(43, "https://github.com/acme/app/pull/43")] }),
+    ).toBeNull();
+  });
+
+  it("is null for a delivery not ready for review", () => {
+    expect(reference({ proceeding: true }, { pullRequests: [link(42, url)] })).toBeNull();
   });
 });
 

@@ -55,6 +55,7 @@ vi.mock("./state", async () => {
 });
 vi.mock("../../state/environments", () => ({
   useConnectedEnvironmentIds: () => ["env-1"],
+  usePrimaryEnvironmentId: () => null,
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => () => Promise.resolve({ _tag: "Success", value: undefined }),

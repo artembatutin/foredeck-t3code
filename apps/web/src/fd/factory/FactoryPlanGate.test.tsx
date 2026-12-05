@@ -84,7 +84,10 @@ vi.mock("./state", async () => {
     },
   };
 });
-vi.mock("../../state/environments", () => ({ useConnectedEnvironmentIds: () => ["env-1"] }));
+vi.mock("../../state/environments", () => ({
+  useConnectedEnvironmentIds: () => ["env-1"],
+  usePrimaryEnvironmentId: () => null,
+}));
 // Commands are recorded and answered as set; their results reach the view only by refetching.
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { readonly label: Command }) => (input: unknown) => {
