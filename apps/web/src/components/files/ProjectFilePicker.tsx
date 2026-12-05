@@ -1,4 +1,4 @@
-import { RepositorySelector, openRepositoryFile } from "../../fd/multirepo";
+import { RepositorySelector } from "../../fd/multirepo";
 import { RepositoryFileAccessProvider } from "../../fd/repository-file-access";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -8,6 +8,7 @@ import type { MessageResolver } from "~/i18n/messages";
 
 import { useActiveProjectTarget, type ActiveProjectTarget } from "~/hooks/useActiveProjectTarget";
 import { useTheme } from "~/hooks/useTheme";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 
 import { PierreEntryIcon } from "../chat/PierreEntryIcon";
@@ -120,7 +121,13 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
     ),
     icon: <PierreEntryIcon pathValue={match.path} kind="file" theme={resolvedTheme} />,
     run: async () => {
-      openRepositoryFile(target.threadRef, match.path, undefined, target.repositoryScope);
+      // A row's path is relative to the repository the picker searched; never re-resolve it.
+      if (target.repositoryScope) {
+        const scope = target.repositoryScope;
+        useRightPanelStore.getState().openFile(target.threadRef, match.path, undefined, scope);
+        return;
+      }
+      useRightPanelStore.getState().openFile(target.threadRef, match.path);
     },
   }));
 
