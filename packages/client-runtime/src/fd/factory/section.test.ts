@@ -157,7 +157,10 @@ describe("factoryDeliveryView", () => {
       detailsOpenByDefault: false,
       // It is at no stage any more, on the badge's line and among its facts.
       stage: undefined,
-      nextAction: { detail: "Its branch, worktree and commits stay." },
+      nextAction: {
+        detail:
+          "Its branch and commits stay. Its worktree is removed once its commits are on the remote and nothing is working in it.",
+      },
     });
     expect(history?.facts.find((fact) => fact.key === "delivery")?.value).toBe("Cancelled");
     // An open delivery wins over a newer terminal one.
@@ -592,6 +595,17 @@ describe("the next action", () => {
       nextOf({ status: "cancelled", pullRequest: { ...opened, outcome: "closed" } })?.detail,
     ).toContain("closed without merging");
     expect(nextOf({ status: "cancelled" })?.detail).not.toContain("closed without merging");
+  });
+
+  it("never says a cancelled delivery's worktree stays, closed pull request or not", () => {
+    const closed = nextOf({ status: "cancelled", pullRequest: { ...opened, outcome: "closed" } });
+    expect(closed?.detail).toBe(
+      "Its pull request closed without merging; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.",
+    );
+    for (const detail of [closed?.detail, nextOf({ status: "cancelled" })?.detail]) {
+      expect(detail).not.toMatch(/worktree and commits stay/);
+      expect(detail).toContain("worktree is removed once its commits are on the remote");
+    }
   });
 });
 

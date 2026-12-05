@@ -48,7 +48,7 @@ const reader: WorkActor = { id: "session:owner", grants: [AuthWorkReadScope], la
 
 /** The fixed text of the comment a close without merging posts, before the URL and reference. */
 export const closedComment =
-  "Pull request #7 for this item was closed without merging, so Factory cancelled the delivery; its worktree, branch and commits stay.";
+  "Pull request #7 for this item was closed without merging, so Factory cancelled the delivery; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.";
 
 // Work's own errors are private to Work; these carry the same tags.
 class FakeWorkUnavailable extends Schema.TaggedError<FakeWorkUnavailable>()("WorkUnavailable", {

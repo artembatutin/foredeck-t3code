@@ -793,8 +793,8 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * Interrupts a run of a cancelled delivery, so no agent goes on working in its worktree; the
-   * worktree, branch and commits stay. Without a run id, the thread's latest active run. A run
+   * Interrupts a run of a cancelled delivery, so no agent goes on working in its worktree, which
+   * the end push lane may then remove. Without a run id, the thread's latest active run. A run
    * that cannot be interrupted is logged and left to its owner: the delivery is cancelled either
    * way, and no event of the run changes it.
    */

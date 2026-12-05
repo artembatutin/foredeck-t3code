@@ -491,7 +491,7 @@ analysed the merge.
 Closing the pull request without merging cancels the delivery and posts a comment on the item.
 It never closes the item, whatever its source's setting: like any cancelled delivery, the item
 waits on you with **Deliver again** and **Dismiss**, and a cancelled parent's child items wait the
-same way. The worktree, branch and commits stay; a parent's approved children keep their approval. A merge
+same way. The branch and commits stay, and the worktree is removed as for a cancel (see [Stop, resume or cancel](#stop-resume-or-cancel)); a parent's approved children keep their approval. A merge
 or close during a feedback round ends the round the same way.
 
 Factory notices a merge or close made outside the app on that thread. If you settle the thread,

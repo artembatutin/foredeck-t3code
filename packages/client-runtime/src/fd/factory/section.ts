@@ -118,13 +118,13 @@ export const factoryDeliveryFamily = (
  */
 export const FACTORY_CANCEL_TEXT: Record<FactoryDeliveryFamily, string> = {
   single: msg(
-    "Its agents stop what they are working on and the delivery ends. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
+    "Its agents stop what they are working on and the delivery ends. Its branch and commits stay, and Factory pushes the branch to its remote. Its worktree is removed once every commit is on the remote, nothing is uncommitted and no thread is working in it. Delivering the item again starts on a new branch.",
   ),
   parent: msg(
-    "Its agents stop what they are working on and the delivery ends, and so does each of its child deliveries not yet approved. Approved children keep their approval. The branch, worktree and commits stay; delivering the item again starts on a new branch.",
+    "Its agents stop what they are working on and the delivery ends, and so does each of its child deliveries not yet approved. Approved children keep their approval. The branch and commits stay, and Factory pushes the branch to its remote. The worktree is removed once every commit is on the remote, nothing is uncommitted and no thread is working in it. Delivering the item again starts on a new branch.",
   ),
   child: msg(
-    "This delivery is one child of a parent's plan. Cancelling it ends it, its parent and each of the parent's other child deliveries not yet approved, and their agents stop what they are working on. Approved children keep their approval. The shared branch, worktree and commits stay.",
+    "This delivery is one child of a parent's plan. Cancelling it ends it, its parent and each of the parent's other child deliveries not yet approved, and their agents stop what they are working on. Approved children keep their approval. The shared branch and commits stay, and Factory pushes the shared branch to its remote. The shared worktree is removed once every commit is on the remote, nothing is uncommitted and no thread is working in it.",
   ),
 };
 
