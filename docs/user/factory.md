@@ -253,10 +253,10 @@ Factory then starts the next Ready item labeled `autopilot` as soon as one can s
 turn the setting on, when a delivery is done or cancelled, when a main check finishes, when
 something changes in Work, such as a new or edited item, and when the server starts. It picks
 items the same way as a scheduled run and starts as many as **Deliveries at once** allows. Every
-hold of [Deliver on a schedule](#deliver-on-a-schedule) applies: a failing main check, deliveries
-blocked alike, the limit, nothing Ready, or a source Factory cannot read completely starts
-nothing until one of those events comes again. When the project has a main check, the next item
-starts after the check that follows a merge passes, not at the merge. Each delivery runs with the
+hold of [Deliver on a schedule](#deliver-on-a-schedule) applies: a failing main check, a main check
+still running, deliveries blocked alike, the limit, nothing Ready, or a source Factory cannot read
+completely starts nothing until one of those events comes again. When the project has a main
+check, the next item starts after the check that follows a merge passes, not at the merge. Each delivery runs with the
 project's roles and modes, as one you start from Work does.
 
 When nothing starts, Factory says why after its last try: a queued item's Factory section shows

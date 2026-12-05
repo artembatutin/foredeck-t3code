@@ -20,6 +20,7 @@ import * as McpToolAccess from "../../../mcp/McpToolAccess.ts";
 import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import { type WorkActor, WorkService } from "../../work-management/index.ts";
+import * as FactoryMainCheck from "../FactoryMainCheck.ts";
 import * as FactoryService from "../FactoryService.ts";
 import * as FactoryDeliveryStore from "../persistence/FactoryDeliveryStore.ts";
 import * as FactorySettings from "../FactorySettings.ts";
@@ -240,6 +241,61 @@ describe("factory_deliver next", () => {
           commit: "8511c96",
           logPath,
           message: `Nothing was started: the autopilot is paused, because the project's main check failed on commit 8511c96 (log: ${logPath}). It stays paused until a main check passes: after the next merge, or when the owner runs Check main now in the project's Factory settings.`,
+        });
+        assert.lengthOf(yield* deliveriesOf(world), 0);
+      }),
+    ),
+  );
+
+  it.live("says nothing starts while the main check after a merge has not ended", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const settings = yield* FactorySettings.FactorySettings;
+        const current = yield* settings.get(world.projectId).pipe(Effect.orDie);
+        const command = { executable: process.execPath, args: ["-e", `console.log("green")`] };
+        yield* settings
+          .set(world.projectId, { ...current, mainCheckCommand: command })
+          .pipe(Effect.orDie);
+        const checks = yield* FactoryMainCheck.FactoryMainCheck;
+        const next = deliver(threadIn(world.projectId), { next: true, projectId: world.projectId });
+
+        // Asked for by a merge's close-out, its commit not read yet.
+        yield* checks.mark(world.projectId);
+        const queued = yield* next;
+        yield* checks.unmark(world.projectId);
+        assert.isFalse(queued.isFailure, JSON.stringify(queued.result));
+        assert.deepStrictEqual(queued.result, {
+          waiting: true,
+          reason: "main_check_running",
+          commit: null,
+          message:
+            "Nothing was started: the project's main check is still running after a merge. Nothing starts until it has finished; if it passes, call next again.",
+        });
+
+        // Running on the commit it read.
+        const context = yield* Effect.context<Effect.Services<typeof next>>();
+        let running: Effect.Success<typeof next> | undefined;
+        world.processes.around = (input, run) =>
+          input.command === command.executable && running === undefined
+            ? Effect.provideContext(next, context).pipe(
+                Effect.orDie,
+                Effect.tap((result) =>
+                  Effect.sync(() => {
+                    running = result;
+                  }),
+                ),
+                Effect.andThen(run(input)),
+              )
+            : run(input);
+        const recorded = yield* checks.run(world.projectId).pipe(Effect.orDie);
+        world.processes.around = undefined;
+        if (recorded._tag === "None") return assert.fail("no main check recorded");
+        const { commit } = recorded.value;
+        assert.deepStrictEqual(running?.result, {
+          waiting: true,
+          reason: "main_check_running",
+          commit,
+          message: `Nothing was started: the project's main check is still running on commit ${commit} after a merge. Nothing starts until it has finished; if it passes, call next again.`,
         });
         assert.lengthOf(yield* deliveriesOf(world), 0);
       }),

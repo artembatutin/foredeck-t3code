@@ -859,10 +859,9 @@ export const FactoryMainCheckResult = Schema.Struct({
 export type FactoryMainCheckResult = typeof FactoryMainCheckResult.Type;
 
 /**
- * What the project's last automatic start attempt found, with only the facts its sentence needs.
- * `nothing_ready` was `incomplete` when a source could not be listed whole; `at_limit` had `active`
- * deliveries in progress, `limit` at once; `paused` found deliveries blocked for one `reason` at
- * one `stage`; `main_failing` met a failed main check. Its log path stays on the server.
+ * The project's last automatic start attempt, with only the facts its sentence needs (see
+ * `FactoryService.FactoryStartNextResult`): `main_failing` met a failed main check,
+ * `main_checking` one queued or running, on `commit` once read. Log paths stay on the server.
  */
 export const FactoryNextAttempt = Schema.Union([
   Schema.Struct({ type: Schema.Literal("started") }),
@@ -878,6 +877,7 @@ export const FactoryNextAttempt = Schema.Union([
     stage: Schema.NullOr(FactoryStageName),
   }),
   Schema.Struct({ type: Schema.Literal("main_failing") }),
+  Schema.Struct({ type: Schema.Literal("main_checking"), commit: Schema.NullOr(Schema.String) }),
 ]);
 export type FactoryNextAttempt = typeof FactoryNextAttempt.Type;
 

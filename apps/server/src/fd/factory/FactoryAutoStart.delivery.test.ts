@@ -3,14 +3,17 @@ import { AuthWorkReadScope, AuthWorkWriteScope, type ThreadId } from "@t3tools/c
 import {
   FACTORY_AUTOPILOT_LABEL,
   type FactoryDeliveryId,
+  type FactoryNextAttempt,
   type FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { type WorkItemRef, WorkItemId } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import { type WorkActor, WorkService } from "../work-management/index.ts";
+import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import * as Factory from "./index.ts";
 import {
   drainFactory,
@@ -135,6 +138,44 @@ const mergeFirst = (first: {
     assert.strictEqual((yield* stateOf(first.deliveryId)).status, "done");
   });
 
+/**
+ * Before the first run of the project's main check command, makes an automatic start attempt for
+ * the project, as Work's debounced signal does, and records what it left: the waiting item's
+ * deliveries and the attempt's answer.
+ */
+const attemptDuringMainCheck = (world: World, waiting: WorkItemRef) =>
+  Effect.gen(function* () {
+    const settings = yield* Factory.FactorySettings.FactorySettings;
+    const { mainCheckCommand } = yield* settings.get(world.projectId).pipe(Effect.orDie);
+    if (mainCheckCommand === null) return assert.fail("no main check command");
+    const signals = yield* FactoryStartSignals.FactoryStartSignals;
+    const autoStart = yield* Factory.FactoryAutoStart.FactoryAutoStart;
+    const factory = yield* Factory.FactoryService.FactoryService;
+    const seen: {
+      ran: boolean;
+      deliveries: ReadonlyArray<{ readonly deliveryId: FactoryDeliveryId }>;
+      attempt: FactoryNextAttempt | undefined;
+    } = { ran: false, deliveries: [], attempt: undefined };
+    world.processes.around = (input, run) =>
+      input.command === mainCheckCommand.executable &&
+      JSON.stringify(input.args) === JSON.stringify(mainCheckCommand.args) &&
+      !seen.ran
+        ? Effect.gen(function* () {
+            seen.ran = true;
+            yield* signals.signal(world.projectId);
+            yield* signals.drain;
+            const all = yield* factory.list({ projectId: world.projectId }).pipe(Effect.orDie);
+            seen.deliveries = all.filter(
+              ({ itemRef }) =>
+                itemRef.sourceId === waiting.sourceId && itemRef.itemId === waiting.itemId,
+            );
+            seen.attempt = Option.getOrUndefined(yield* autoStart.status(world.projectId))?.attempt;
+            return yield* run(input);
+          })
+        : run(input);
+    return seen;
+  });
+
 describe("FactoryAutoStart on a delivery's events", () => {
   it.live("starts nothing when a delivery closes out done with the setting off", () =>
     withProject(verifyCommands.passes, (world) =>
@@ -191,6 +232,48 @@ describe("FactoryAutoStart on a delivery's events", () => {
         yield* startedOne(world, waiting);
       }),
     ),
+  );
+
+  it.live("starts nothing while the main check after a merge runs, and nothing once it fails", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* editSettings(world, (current) => mainCheck(false)(oneAtOnce(current)));
+        const first = yield* openSingle(world);
+        const waiting = yield* writeWaiting(world, autopilot);
+        yield* editSettings(world, startAutomatically);
+        const seen = yield* attemptDuringMainCheck(world, waiting);
+
+        yield* mergeFirst(first);
+        yield* drainFactory;
+        assert.isTrue(seen.ran);
+        assert.deepStrictEqual(seen.deliveries, []);
+        assert.strictEqual(seen.attempt?.type, "main_checking");
+        assert.isString(seen.attempt?.type === "main_checking" ? seen.attempt.commit : undefined);
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+      }),
+    ),
+  );
+
+  it.live(
+    "starts nothing while the main check after a merge runs, then starts once it passed",
+    () =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          yield* editSettings(world, (current) => mainCheck(true)(oneAtOnce(current)));
+          const first = yield* openSingle(world);
+          const waiting = yield* writeWaiting(world, autopilot);
+          yield* editSettings(world, startAutomatically);
+          const seen = yield* attemptDuringMainCheck(world, waiting);
+
+          yield* mergeFirst(first);
+          assert.isTrue(seen.ran);
+          assert.deepStrictEqual(seen.deliveries, []);
+          assert.strictEqual(seen.attempt?.type, "main_checking");
+          // The check's own end signals the start, its mark already gone.
+          yield* drainFactory;
+          yield* startedOne(world, waiting);
+        }),
+      ),
   );
 
   it.live("starts the waiting item after a merge on a commit main already passed", () =>

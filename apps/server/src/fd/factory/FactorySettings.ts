@@ -104,7 +104,10 @@ export class FactorySettings extends Context.Service<
     readonly mainCheck: (
       projectId: ProjectId,
     ) => Effect.Effect<Option.Option<StoredMainCheck>, FactorySettingsStorageError>;
-    /** Stores the project's last main check, moving the change epoch and signalling a start. */
+    /**
+     * Stores the project's last main check, moving the change epoch. `FactoryMainCheck` signals
+     * the start once the check is no longer pending.
+     */
     readonly recordMainCheck: (
       projectId: ProjectId,
       result: StoredMainCheck,
@@ -177,7 +180,6 @@ const make = Effect.gen(function* () {
     ),
     recordMainCheck: Effect.fn("FactorySettings.recordMainCheck")((projectId, result) =>
       changes.transact(store.setMainCheck(projectId, result)).pipe(
-        Effect.andThen(signals.signal(projectId)),
         Effect.catchTags({
           FactoryStoreError: (cause) =>
             Effect.fail(

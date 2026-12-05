@@ -115,6 +115,16 @@ const mainFailing = (
   message: `Nothing was started: the autopilot is paused, because the project's main check failed on commit ${result.commit} (log: ${result.logPath}). It stays paused until a main check passes: after the next merge, or when the owner runs Check main now in the project's Factory settings.`,
 });
 
+/** What a next call answers when it started nothing because a main check has not ended. */
+const mainChecking = (
+  result: Extract<FactoryService.FactoryStartNextResult, { type: "main_checking" }>,
+) => ({
+  waiting: true,
+  reason: "main_check_running",
+  commit: result.commit,
+  message: `Nothing was started: the project's main check is still running${result.commit === null ? "" : ` on commit ${result.commit}`} after a merge. Nothing starts until it has finished; if it passes, call next again.`,
+});
+
 /** What a next call answers when it started nothing. */
 const nothingReady = (incomplete: boolean) => ({
   nothingReady: true,
@@ -332,6 +342,8 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
               return paused(result);
             case "main_failing":
               return mainFailing(result);
+            case "main_checking":
+              return mainChecking(result);
             case "at_limit":
               return atLimit(result.active, result.limit);
             case "nothing_ready":

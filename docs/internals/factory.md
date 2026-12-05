@@ -322,7 +322,11 @@ debounced; and once after the reactor's boot sweep. The services that see those 
 `FactoryService`, so they only signal
 [`FactoryStartSignals`](../../apps/server/src/fd/factory/FactoryStartSignals.ts), one lane where a
 project's attempts never overlap and a burst coalesces into one pending attempt; `FactoryAutoStart`
-installs the attempt from above. There is no timer: every hold `startNext` reports clears only
+installs the attempt from above. In a project with a main check, `startNext` also holds while a
+check is queued or running, as [`FactoryMainCheck`](../../apps/server/src/fd/factory/FactoryMainCheck.ts)
+keeps in memory: the worker marks it before the step that stores a root delivery done, and the
+check ends it before the signal it gives, so the debounced Work signal cannot start an item on the
+result from before the merge. There is no timer: every hold `startNext` reports clears only
 through one of those events, so polling would only repeat the same answer.
 
 ## Work never imports Factory
