@@ -3,8 +3,9 @@
 Factory delivers a [Work](./work.md) item for you. A delivery runs an author agent on a new
 branch and worktree, verifies its commits by running the project's verify command on the server,
 has a reviewer agent on a fresh, separate thread check the verified commit, and sends failed
-checks or blocking findings back to the author as repair rounds. A repeated failure on the same
-tree ends the repairs early. Once a commit passes verify and review, Factory records its
+checks or blocking findings back to the author as repair rounds. A reviewer cannot wait for you,
+so an approval its checks ask for is declined at once and the check goes on without it. A repeated
+failure on the same tree ends the repairs early. Once a commit passes verify and review, Factory records its
 approval and opens one pull request for the branch. Merging it is up to you, unless the
 project's pipeline has **Merge automatically** on.
 
