@@ -91,6 +91,7 @@ import {
   WorkItemFieldControls,
   WorkRelationshipEditor,
 } from "./WorkItemFields";
+import { WorkPanelSection } from "./WorkPanelSection";
 
 /**
  * A section another feature adds to the item detail, beside its linked threads. The route passes
@@ -681,11 +682,17 @@ function LoadedWorkItem({
 
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
+        {ItemSection ? (
+          <ItemSection
+            environmentId={environmentId}
+            projectId={projectId}
+            item={item}
+            onStart={openStart}
+          />
+        ) : null}
+
         {item.links.length > 0 ? (
-          <section className="space-y-2" aria-label={gt`Linked threads`}>
-            <h3 className="font-medium text-sm">
-              <T>Linked threads</T>
-            </h3>
+          <WorkPanelSection title={<T>Linked threads</T>} label={gt`Linked threads`}>
             {item.links.map((link) => {
               const shell = shellById.get(link.threadId);
               // The top line already offers the waiting thread's prompts.
@@ -767,27 +774,14 @@ function LoadedWorkItem({
                 </div>
               );
             })}
-          </section>
+          </WorkPanelSection>
         ) : null}
 
-        {ItemSection ? (
-          <ItemSection
-            environmentId={environmentId}
-            projectId={projectId}
-            item={item}
-            onStart={openStart}
-          />
-        ) : null}
-
-        <section
-          className="space-y-2"
-          aria-label={gt({ context: "work item description field" })`Description`}
-        >
-          <div className="flex items-center gap-2">
-            <h3 className="font-medium text-sm">
-              <T context="work item description field">Description</T>
-            </h3>
-            {can("body") &&
+        <WorkPanelSection
+          title={<T context="work item description field">Description</T>}
+          label={gt({ context: "work item description field" })`Description`}
+          actions={
+            can("body") &&
             item.bodyFidelity === "exact" &&
             !item.bodyTruncated &&
             bodyDraft === null ? (
@@ -798,8 +792,9 @@ function LoadedWorkItem({
               >
                 <T context="verb">Edit</T>
               </Button>
-            ) : null}
-          </div>
+            ) : undefined
+          }
+        >
           {item.bodyFidelity === "lossy" ? (
             <p className="text-muted-foreground text-xs">
               {item.kind === "jira" ? (
@@ -851,15 +846,12 @@ function LoadedWorkItem({
               {item.body.trim().length === 0 ? gt`No description.` : item.body}
             </p>
           )}
-        </section>
+        </WorkPanelSection>
 
-        <section
-          className="space-y-2"
-          aria-label={gt({ context: "work item labels field" })`Labels`}
+        <WorkPanelSection
+          title={<T context="work item labels field">Labels</T>}
+          label={gt({ context: "work item labels field" })`Labels`}
         >
-          <h3 className="font-medium text-sm">
-            <T context="work item labels field">Labels</T>
-          </h3>
           <div className="flex flex-wrap items-center gap-1">
             {item.labels.map((label) => (
               <Badge key={label} variant="secondary">
@@ -891,7 +883,7 @@ function LoadedWorkItem({
               />
             ) : null}
           </div>
-        </section>
+        </WorkPanelSection>
 
         {item.parent ||
         item.blockedBy.length > 0 ||
@@ -899,10 +891,11 @@ function LoadedWorkItem({
         item.blocking.length > 0 ||
         can("parent") ||
         can("blockedBy") ? (
-          <section className="space-y-1 text-sm" aria-label={gt`Relationships`}>
-            <h3 className="font-medium text-sm">
-              <T>Relationships</T>
-            </h3>
+          <WorkPanelSection
+            className="space-y-1 text-sm"
+            title={<T>Relationships</T>}
+            label={gt`Relationships`}
+          >
             {can("parent") ? (
               <WorkRelationshipEditor item={item} field="parent" update={update} />
             ) : item.parent ? (
@@ -933,13 +926,10 @@ function LoadedWorkItem({
                 {child.key} {child.title} <WorkStatusBadge status={child.status} />
               </p>
             ))}
-          </section>
+          </WorkPanelSection>
         ) : null}
 
-        <section className="space-y-2" aria-label={gt`Comments`}>
-          <h3 className="font-medium text-sm">
-            <T>Comments</T>
-          </h3>
+        <WorkPanelSection title={<T>Comments</T>} label={gt`Comments`}>
           {item.comments.length === 0 ? (
             <p className="text-muted-foreground text-sm">
               <T>No comments yet.</T>
@@ -989,7 +979,7 @@ function LoadedWorkItem({
               </div>
             </div>
           ) : null}
-        </section>
+        </WorkPanelSection>
       </div>
       <StartWorkThreadDialog
         target={startTarget}

@@ -36,6 +36,7 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { WorkPanelSection } from "../work-management";
 import { factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
@@ -200,25 +201,19 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   };
 
   return (
-    <section
-      className="space-y-2"
-      aria-label={gt({ context: "feature that delivers work items" })`Factory`}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-medium text-sm">
-          <T context="feature that delivers work items">Factory</T>
-        </h3>
-        <FactoryStatusBadge presentation={delivery.presentation} />
-        {delivery.stage !== undefined ? (
-          <span className="text-muted-foreground text-xs">{delivery.stage}</span>
-        ) : null}
-        {delivery.ended ? (
-          <span className="min-w-0 text-muted-foreground text-xs">
-            {delivery.nextAction.detail}
-          </span>
-        ) : null}
-        <div className="flex-1" />
-        {view.deliverAgain ? (
+    <WorkPanelSection
+      title={<T context="feature that delivers work items">Factory</T>}
+      label={gt({ context: "feature that delivers work items" })`Factory`}
+      status={
+        <>
+          <FactoryStatusBadge presentation={delivery.presentation} />
+          {delivery.stage !== undefined ? (
+            <span className="truncate text-muted-foreground text-xs">{delivery.stage}</span>
+          ) : null}
+        </>
+      }
+      actions={
+        view.deliverAgain ? (
           <Button
             size="xs"
             disabled={pending !== null}
@@ -229,8 +224,12 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             <FactoryIcon />
             <T>Deliver again</T>
           </Button>
-        ) : null}
-      </div>
+        ) : undefined
+      }
+    >
+      {delivery.ended ? (
+        <p className="text-muted-foreground text-xs">{delivery.nextAction.detail}</p>
+      ) : null}
       {delivery.childRollup !== undefined ? (
         <p className="text-muted-foreground text-xs">{delivery.childRollup}</p>
       ) : null}
@@ -581,7 +580,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           </AlertDialogFooter>
         </AlertDialogPopup>
       </AlertDialog>
-    </section>
+    </WorkPanelSection>
   );
 }
 
