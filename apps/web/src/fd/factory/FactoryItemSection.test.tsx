@@ -92,7 +92,9 @@ vi.mock("../../state/environments", async () => {
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { readonly label: Command }) => (input: unknown) => {
     destination.get().sent.push([command.label, input]);
-    return Promise.resolve({ _tag: "Success", value: undefined });
+    // A start returns its delivery, which the section counts until the list holds it.
+    const value = command.label === "start" ? delivery("delivery-started") : undefined;
+    return Promise.resolve({ _tag: "Success", value });
   },
 }));
 vi.mock("../../state/pullRequests", async () => {
@@ -118,6 +120,7 @@ vi.mock("../../state/entities", async (importOriginal) => ({
   useQuietThreadShell: () => host.thread,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
+vi.mock("./FactoryQueueBlock", () => ({ FactoryQueueBlock: () => <p>Queue block</p> }));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
 }));
@@ -198,14 +201,14 @@ afterEach(async () => {
   host.ran = [];
 });
 
-async function mount() {
+async function mount(status?: "todo" | "in_progress") {
   await act(() => {
     renderer = create(
       <RegistryContext.Provider value={registry}>
         <FactoryItemSection
           environmentId={environmentId}
           projectId={projectId}
-          item={{ ref: itemRef, key: "FD-12" }}
+          item={{ ref: itemRef, key: "FD-12", ...(status === undefined ? {} : { status }) }}
         />
       </RegistryContext.Provider>,
     );
@@ -331,6 +334,33 @@ describe("cancel confirmation", () => {
     expect(dialog()).toBeUndefined();
     expect(buttons(root(), "Cancel delivery")).toEqual([]);
     expect(destination.get().sent).toEqual([]);
+  });
+});
+
+describe("first delivery", () => {
+  const undelivered = () =>
+    change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
+
+  it("offers Deliver on a To do item never delivered, which sends one start", async () => {
+    await mount("todo");
+    await undelivered();
+    expect(textOf(root())).toContain("Queue block");
+    await press(buttons(root(), "Deliver")[0]);
+    expect(destination.get().sent).toEqual([["start", { environmentId, input: { itemRef } }]]);
+  });
+
+  it("offers no Deliver on an item that is not To do", async () => {
+    await mount("in_progress");
+    await undelivered();
+    expect(buttons(root(), "Deliver")).toEqual([]);
+    expect(textOf(root())).not.toContain("Factory");
+  });
+
+  it("offers no Deliver without the start grant", async () => {
+    await mount("todo");
+    await undelivered();
+    await change(destination.get().permitted.start, false);
+    expect(buttons(root(), "Deliver")).toEqual([]);
   });
 });
 

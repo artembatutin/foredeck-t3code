@@ -64,7 +64,7 @@ export function FactoryQueueBlock({
           settings: settings.data,
           deliveryInProgress: inProgress,
         });
-  if (state === "none") return null;
+  if (state === "none" || state === "off") return null;
 
   const labelsAllowed = item.capabilities?.fields.includes("labels") === true;
   const queued = state === "queued";

@@ -37,7 +37,7 @@ import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/e
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorkPanelSection } from "../work-management";
-import { factoryErrorText, factoryStartRefusalText } from "./deliver";
+import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
@@ -65,8 +65,9 @@ interface FactoryItemSectionProps {
 
 /**
  * The Work item detail's Factory section: the current delivery, its record in a Details fold, and
- * Deliver again once it ended. An item never delivered gets only `FactoryQueueBlock`, often nothing;
- * the section stays mounted then, reporting its item to the palette's Deliver commands.
+ * Deliver again once it ended. A To do item never delivered gets Deliver and `FactoryQueueBlock`;
+ * otherwise an undelivered item shows nothing, and the section stays mounted, reporting its item to
+ * the palette's Deliver commands.
  */
 export function FactoryItemSection(props: FactoryItemSectionProps) {
   // A pending action, error or start belongs to one destination and item.
@@ -159,26 +160,14 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     }),
   });
   const busy = pending !== null || merge.merging;
-  const queueBlock = (standalone: boolean) => (
+  const queueBlock = (
     <FactoryQueueBlock
       environmentId={environmentId}
       projectId={projectId}
       item={item}
       deliveries={destination.deliveries}
-      standalone={standalone}
     />
   );
-  if (view === null) {
-    return (
-      <>
-        {destination.supported ? queueBlock(true) : null}
-        {deliveriesQuery.error === null ? null : (
-          <p className="text-destructive text-sm">{deliveriesQuery.error}</p>
-        )}
-      </>
-    );
-  }
-
   /**
    * Runs one command. The view changes only when the change stream refetches the deliveries (or,
    * for a start, once the start's delivery is recorded), so a refused command leaves it as it
@@ -191,6 +180,44 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     setPending(null);
     if (failure !== null) setError(failure);
   };
+  const deliver = () =>
+    void run("start", async () => factoryStartRefusalText(await start(target), onStart));
+  const errorLine =
+    error !== null ? (
+      <p className="text-destructive text-sm" role="alert">
+        {error}
+      </p>
+    ) : null;
+  const sectionTitle = <T context="feature that delivers work items">Factory</T>;
+  const sectionLabel = gt({ context: "feature that delivers work items" })`Factory`;
+
+  if (view === null) {
+    const firstDelivery =
+      item.status === "todo" &&
+      factoryDeliverable({ ...destination, environmentId, itemRef: item.ref });
+    return (
+      <>
+        {firstDelivery ? (
+          <WorkPanelSection
+            title={sectionTitle}
+            label={sectionLabel}
+            actions={
+              <Button size="xs" disabled={busy} onClick={deliver}>
+                <FactoryIcon />
+                <T>Deliver</T>
+              </Button>
+            }
+          >
+            {queueBlock}
+            {errorLine}
+          </WorkPanelSection>
+        ) : null}
+        {deliveriesQuery.error === null ? null : (
+          <p className="text-destructive text-sm">{deliveriesQuery.error}</p>
+        )}
+      </>
+    );
+  }
   const command =
     (execute: () => Promise<AtomCommandResult<FactoryDelivery, unknown>>) => async () => {
       const result = await execute();
@@ -217,8 +244,8 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
 
   return (
     <WorkPanelSection
-      title={<T context="feature that delivers work items">Factory</T>}
-      label={gt({ context: "feature that delivers work items" })`Factory`}
+      title={sectionTitle}
+      label={sectionLabel}
       status={
         <>
           <FactoryStatusBadge presentation={delivery.presentation} />
@@ -229,13 +256,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       }
       actions={
         view.deliverAgain ? (
-          <Button
-            size="xs"
-            disabled={busy}
-            onClick={() =>
-              void run("start", async () => factoryStartRefusalText(await start(target), onStart))
-            }
-          >
+          <Button size="xs" disabled={busy} onClick={deliver}>
             <FactoryIcon />
             <T>Deliver again</T>
           </Button>
@@ -363,12 +384,8 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           ) : null}
         </div>
       ) : null}
-      {delivery.ended ? queueBlock(false) : null}
-      {error !== null ? (
-        <p className="text-destructive text-sm" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {delivery.ended ? queueBlock : null}
+      {errorLine}
       {gate !== null ? (
         // A draft belongs to one delivery; another delivery's plan starts a draft of its own.
         <FactoryPlanGate

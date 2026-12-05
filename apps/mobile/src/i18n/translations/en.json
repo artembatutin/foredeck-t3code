@@ -5797,6 +5797,8 @@
   "f0d321812ac7d718": "Removing…",
   "2362b407329a3358": "It starts after the items it is blocked by are done.",
   "1fc0701c013bf711": "This source does not let Foredeck change labels.",
+  "60433e987b638e4a": "Items can be queued once automatic start is on.",
+  "27363553cd8c8b1e": "Queued for Factory, but automatic start is off, so it does not start.",
   "79e6565235a1f62c": "On",
   "426602b704f7645a": "Off",
   "2e6f385545eadb77": [["value"], " (not offered)"],
