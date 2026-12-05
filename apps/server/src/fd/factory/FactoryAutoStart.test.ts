@@ -10,8 +10,10 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -43,11 +45,15 @@ const started = (n: number): Result => ({
 });
 
 /**
- * The auto start over fakes: alpha starts automatically and beta does not; `results` answers
+ * The auto start over fakes: alpha starts automatically and beta does not, unless
+ * `automaticProjects` says otherwise; `results` answers
  * `startNext` in turn (nothing Ready once they run out; a failure; or nothing Ready once the gate
  * opens); every call lands in `calls`.
  */
-const world = (results: Array<Result | "fails" | Deferred.Deferred<void>> = []) =>
+const world = (
+  results: Array<Result | "fails" | Deferred.Deferred<void>> = [],
+  automaticProjects: ReadonlyArray<ProjectId> = [alpha],
+) =>
   Effect.gen(function* () {
     const calls = yield* Queue.unbounded<{ projectId: ProjectId; label?: string | undefined }>();
     const epoch = yield* SubscriptionRef.make(0);
@@ -73,7 +79,8 @@ const world = (results: Array<Result | "fails" | Deferred.Deferred<void>> = []) 
       ),
       Layer.provide(
         Layer.mock(FactorySettings.FactorySettings)({
-          get: (projectId) => Effect.succeed(projectId === alpha ? automatic : byOwner),
+          get: (projectId) =>
+            Effect.succeed(automaticProjects.includes(projectId) ? automatic : byOwner),
         }),
       ),
       Layer.provide(
@@ -185,6 +192,79 @@ describe("FactoryAutoStart", () => {
       yield* settle;
       yield* signals.drain;
       assert.deepStrictEqual(yield* calls, []);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps each project's last answer, replacing only that project's", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals } = yield* world(
+        [
+          { type: "at_limit", active: 1, limit: 1 },
+          { type: "nothing_ready", incomplete: true },
+          started(1),
+          { type: "paused", reason: "verify_failed", stage: "verify", items: ["fd-1", "fd-2"] },
+        ],
+        [alpha, beta],
+      );
+      const status = (projectId: ProjectId) =>
+        autoStart.status(projectId).pipe(Effect.map(Option.getOrNull));
+      const changes = yield* Queue.unbounded<number>();
+      yield* autoStart.statusChanges.pipe(
+        Stream.runForEach((value) => Queue.offer(changes, value)),
+        Effect.forkScoped,
+      );
+      assert.strictEqual(yield* Queue.take(changes), 0);
+      assert.isNull(yield* status(alpha));
+
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.deepStrictEqual((yield* status(alpha))?.attempt, {
+        type: "at_limit",
+        active: 1,
+        limit: 1,
+      });
+      assert.isNull(yield* status(beta));
+
+      yield* signals.signal(beta);
+      yield* signals.drain;
+      assert.deepStrictEqual((yield* status(beta))?.attempt, {
+        type: "nothing_ready",
+        incomplete: true,
+      });
+      assert.deepStrictEqual((yield* status(alpha))?.attempt.type, "at_limit");
+
+      // The start before it is not an answer; the paused attempt's items stay on the server.
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.deepStrictEqual((yield* status(alpha))?.attempt, {
+        type: "paused",
+        reason: "verify_failed",
+        stage: "verify",
+      });
+      assert.deepStrictEqual((yield* status(beta))?.attempt.type, "nothing_ready");
+      yield* settle;
+      assert.deepStrictEqual(yield* Queue.clear(changes), [1, 2, 3]);
+
+      // The same answer again changes nothing a client follows.
+      yield* signals.signal(beta);
+      yield* signals.drain;
+      assert.deepStrictEqual((yield* status(beta))?.attempt, {
+        type: "nothing_ready",
+        incomplete: false,
+      });
+      yield* signals.signal(beta);
+      yield* signals.drain;
+      yield* settle;
+      assert.deepStrictEqual(yield* Queue.clear(changes), [4]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps no answer for a project whose pipeline its owner starts", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals } = yield* world();
+      yield* signals.signal(beta);
+      yield* signals.drain;
+      assert.isTrue(Option.isNone(yield* autoStart.status(beta)));
     }).pipe(Effect.scoped),
   );
 });

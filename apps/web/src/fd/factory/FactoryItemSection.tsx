@@ -37,6 +37,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { FactoryPlanGate } from "./FactoryPlanGate";
+import { FactoryQueueBlock, type FactoryQueueItem } from "./FactoryQueueBlock";
 import { useFactoryDeliverState, useFactoryStart, useReportOpenWorkItem } from "./hooks";
 import {
   type FactoryCancelConfirmation,
@@ -50,17 +51,17 @@ import { factoryEnvironment } from "./state";
 interface FactoryItemSectionProps {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
-  readonly item: Pick<WorkItemSummary, "ref" | "key"> &
-    Partial<Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">>;
+  readonly item: FactoryQueueItem &
+    Pick<WorkItemSummary, "key"> &
+    Partial<Pick<WorkItemSummary, "nativeStatus" | "assignee">>;
   /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
   readonly onStart?: (() => void) | undefined;
 }
 
 /**
- * The Work item detail's Factory section: the item's current delivery, its record in one Details
- * fold, and Deliver again once it ended. Renders nothing on a server without Factory and for an
- * item never delivered (Work's start dialog starts the first); it stays mounted then, reporting
- * its item to the palette's Deliver commands.
+ * The Work item detail's Factory section: the current delivery, its record in a Details fold, and
+ * Deliver again once it ended. An item never delivered gets only `FactoryQueueBlock`, often nothing;
+ * the section stays mounted then, reporting its item to the palette's Deliver commands.
  */
 export function FactoryItemSection(props: FactoryItemSectionProps) {
   // A pending action, error or start belongs to one destination and item.
@@ -140,9 +141,23 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   // cancelled or would now end other deliveries closes, and does not come back if that delivery
   // becomes cancellable again.
   if (confirmingCancel !== null && cancelling === null) setConfirmingCancel(null);
+  const queueBlock = (standalone: boolean) => (
+    <FactoryQueueBlock
+      environmentId={environmentId}
+      projectId={projectId}
+      item={item}
+      deliveries={destination.deliveries}
+      standalone={standalone}
+    />
+  );
   if (view === null) {
-    return deliveriesQuery.error === null ? null : (
-      <p className="text-destructive text-sm">{deliveriesQuery.error}</p>
+    return (
+      <>
+        {destination.supported ? queueBlock(true) : null}
+        {deliveriesQuery.error === null ? null : (
+          <p className="text-destructive text-sm">{deliveriesQuery.error}</p>
+        )}
+      </>
     );
   }
 
@@ -324,6 +339,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           ) : null}
         </div>
       ) : null}
+      {delivery.ended ? queueBlock(false) : null}
       {error !== null ? (
         <p className="text-destructive text-sm" role="alert">
           {error}

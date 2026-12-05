@@ -20,6 +20,7 @@ import {
   FactoryDeliveryStartInput,
   FactoryError,
   FactoryMainCheckResult,
+  FactoryNextStatus,
   FactoryPlanReplanInput,
   FactoryPlanUpdateInput,
   FactoryProjectSettings,
@@ -37,6 +38,7 @@ export const FACTORY_WS_METHODS = {
   factorySettingsSet: "factory.settings.set",
   factoryMainCheckGet: "factory.mainCheck.get",
   factoryMainCheckRun: "factory.mainCheck.run",
+  factoryNextStatus: "factory.next.status",
   factoryBuildBehindGet: "factory.build.behind",
   factoryCommandsDiscover: "factory.commands.discover",
   factoryCommandsValidate: "factory.commands.validate",
@@ -76,6 +78,15 @@ const WsFactoryMainCheckGetRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckGet
 const WsFactoryMainCheckRunRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckRun, {
   payload: FactorySettingsGetInput,
   success: Schema.NullOr(FactoryMainCheckResult),
+  error: FactoryRpcError,
+});
+/**
+ * The answer of the project's last automatic start attempt; null when none has run since the server
+ * started. Servers advertising `nextStatus` serve it.
+ */
+const WsFactoryNextStatusRpc = Rpc.make(FACTORY_WS_METHODS.factoryNextStatus, {
+  payload: FactorySettingsGetInput,
+  success: Schema.NullOr(FactoryNextStatus),
   error: FactoryRpcError,
 });
 /**
@@ -177,6 +188,7 @@ export const FactoryRpcs = [
   WsFactorySettingsSetRpc,
   WsFactoryMainCheckGetRpc,
   WsFactoryMainCheckRunRpc,
+  WsFactoryNextStatusRpc,
   WsFactoryBuildBehindGetRpc,
   WsFactoryCommandsDiscoverRpc,
   WsFactoryCommandsValidateRpc,
@@ -197,6 +209,7 @@ export const FactoryRpcs = [
 export const FACTORY_RPC_READ_SCOPES = {
   [FACTORY_WS_METHODS.factorySettingsGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryMainCheckGet]: AuthOrchestrationReadScope,
+  [FACTORY_WS_METHODS.factoryNextStatus]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryBuildBehindGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesList]: AuthOrchestrationReadScope,

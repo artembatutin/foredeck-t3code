@@ -74,12 +74,14 @@ describe("factorySupport", () => {
       planning: false,
       commandSetup: false,
       pipeline: false,
+      nextStatus: false,
     });
     expect(factorySupport(withFactory({ version: 1, features: ["plans"] }))).toEqual({
       version: 1,
       planning: false,
       commandSetup: false,
       pipeline: false,
+      nextStatus: false,
     });
   });
 
@@ -89,6 +91,7 @@ describe("factorySupport", () => {
       planning: true,
       commandSetup: true,
       pipeline: true,
+      nextStatus: true,
     });
     const capabilities = withFactory(FACTORY_CAPABILITY);
     expect(factorySupport(capabilities)).toEqual({
@@ -96,6 +99,7 @@ describe("factorySupport", () => {
       planning: true,
       commandSetup: true,
       pipeline: true,
+      nextStatus: true,
     });
     expect(encodeCapabilities(capabilities).factory).toEqual(FACTORY_CAPABILITY);
   });
@@ -138,6 +142,7 @@ describe("factorySupport command setup", () => {
       planning: true,
       commandSetup: false,
       pipeline: false,
+      nextStatus: false,
     });
   });
 });
@@ -171,5 +176,14 @@ describe("factory.deliveries.subscribe", () => {
     expect(Object.hasOwn(CLIENT_GUARDED_RPC_SCOPES, method)).toBe(false);
     expect(clientRpcRequiredScopes(method, undefined)).toEqual([]);
     expect(FACTORY_RPC_INSTRUMENTATION[method]).toBe("factory");
+  });
+});
+
+describe("factorySupport next status", () => {
+  it("reports it only for a server that advertises it", () => {
+    expect(factorySupport(withFactory({ version: 1, nextStatus: true }))?.nextStatus).toBe(true);
+    // A server from before it omits the field.
+    expect(factorySupport(withFactory({ version: 1, pipeline: true }))?.nextStatus).toBe(false);
+    expect(factorySupport(withFactory(FACTORY_CAPABILITY))?.nextStatus).toBe(true);
   });
 });

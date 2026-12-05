@@ -68,6 +68,7 @@ describe("Factory RPC methods", () => {
     expect(FACTORY_RPC_READ_SCOPES).toEqual({
       "factory.settings.get": AuthOrchestrationReadScope,
       "factory.mainCheck.get": AuthOrchestrationReadScope,
+      "factory.next.status": AuthOrchestrationReadScope,
       "factory.build.behind": AuthOrchestrationReadScope,
       "factory.deliveries.get": AuthOrchestrationReadScope,
       "factory.deliveries.list": AuthOrchestrationReadScope,

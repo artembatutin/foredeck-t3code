@@ -1247,6 +1247,7 @@ describe("Factory RPC authorization", () => {
                 [FACTORY_WS_METHODS.factorySettingsSet]: reached("settings.set"),
                 [FACTORY_WS_METHODS.factoryMainCheckGet]: reached("mainCheck.get"),
                 [FACTORY_WS_METHODS.factoryMainCheckRun]: reached("mainCheck.run"),
+                [FACTORY_WS_METHODS.factoryNextStatus]: reached("next.status"),
                 [FACTORY_WS_METHODS.factoryBuildBehindGet]: reached("build.behind"),
                 [FACTORY_WS_METHODS.factoryCommandsDiscover]: reached("commands.discover"),
                 [FACTORY_WS_METHODS.factoryCommandsValidate]: reached("commands.validate"),
@@ -1366,6 +1367,15 @@ describe("Factory RPC authorization", () => {
       // Its answer may be null, which the case's call type does not hold.
       call: (client: FactoryClient) =>
         client[FACTORY_WS_METHODS.factoryMainCheckGet]({ projectId }).pipe(
+          Effect.as({ answered: true }),
+        ),
+    },
+    {
+      name: "next.status without orchestration:read",
+      missing: AuthOrchestrationReadScope,
+      // Its answer may be null, which the case's call type does not hold.
+      call: (client: FactoryClient) =>
+        client[FACTORY_WS_METHODS.factoryNextStatus]({ projectId }).pipe(
           Effect.as({ answered: true }),
         ),
     },

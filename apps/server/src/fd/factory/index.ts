@@ -38,6 +38,7 @@ import * as RuntimeLayer from "../../orchestration-v2/runtimeLayer.ts";
 
 export * as FactoryActivity from "./FactoryActivity.ts";
 export * as FactoryAdmission from "./FactoryAdmission.ts";
+export * as FactoryAutoStart from "./FactoryAutoStart.ts";
 export * as FactoryQuestions from "./FactoryQuestions.ts";
 export * as FactoryReactor from "./FactoryReactor.ts";
 export * as FactoryService from "./FactoryService.ts";

@@ -5680,6 +5680,21 @@
     ]
   ],
   "da4801d44c484970": "Les demandes de ses fils n’ont pas toutes pu être lues ; il peut donc y en avoir d’autres.",
+  "b18807aa603d1ed0": "Une source de Travail n’a pas pu être lue entièrement, donc rien ne démarre. Vérifiez la source dans Travail.",
+  "f0fa0a0c046dcd49": "Aucun élément prêt ne porte le libellé autopilot.",
+  "301606af30aa3710": [
+    "En attente de la fin d’une livraison (",
+    ["active"],
+    " sur ",
+    ["limit"],
+    " en cours)."
+  ],
+  "22441a8ce6ae15eb": [
+    "En pause : des livraisons sont bloquées pour la même raison à l’étape ",
+    ["stage"],
+    ". Reprenez ou annulez l’une d’elles."
+  ],
+  "9d05735b9f5216c0": "Les livraisons planifiées sont en pause, car la dernière vérification de main a échoué.",
   "3a2416df1b8d514c": "Écrivez ce que le planificateur doit modifier.",
   "8f3a63af6e304780": ["Utilisez au maximum ", ["max"], " caractères."],
   "215a7c05b0ec4763": "Factory a refusé ceci tel qu’il est rédigé.",
@@ -5953,6 +5968,14 @@
   "08ee43d0baf2c769": "valeurs par défaut du fournisseur",
   "8813870c22d38c3f": "Les valeurs vérifiées restent celles que vous avez vérifiées, quels que soient les paramètres ultérieurs du projet. Une tâche à risque élevé ou un tour ultérieur peut demander l’effort à risque élevé que vous avez vérifié, et un tour de commit de correction demande un effort moyen pour ce seul tour ; une demande peut donc en différer. Ce sont des demandes : le fournisseur décide de ce qu’il exécute et de sa facturation.",
   "6635eb236ccdb98c": "Elle a été démarrée sans revue ; ces valeurs sont donc celles demandées par son dernier tour ou celles que son lancement lirait maintenant, et une modification des paramètres peut changer sa prochaine étape. Ce sont des demandes : le fournisseur décide de ce qu’il exécute et de sa facturation.",
+  "b781b96f55122ee7": "Mettre en file pour Factory",
+  "2858efc6b08d62ef": "Factory le démarre dès qu’un créneau de livraison se libère, la priorité la plus haute d’abord.",
+  "dc0985926a88d4da": "En file pour Factory.",
+  "2068c5a6ecc5eb0a": "Mise en file…",
+  "c868b348e6b2f4b0": "Retirer de la file",
+  "f0d321812ac7d718": "Suppression…",
+  "2362b407329a3358": "Il démarre une fois terminés les éléments qui le bloquent.",
+  "1fc0701c013bf711": "Cette source ne permet pas à Foredeck de modifier les libellés.",
   "79e6565235a1f62c": "Activé",
   "426602b704f7645a": "Désactivé",
   "2e6f385545eadb77": [["value"], " (non proposé)"],

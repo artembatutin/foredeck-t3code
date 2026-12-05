@@ -62,6 +62,7 @@ import * as FactoryDeliveryStore from "../persistence/FactoryDeliveryStore.ts";
 import { advance } from "../pipeline/engine.ts";
 import { type FactoryEvent, queuedDeliveryState } from "../pipeline/state.ts";
 import * as FactoryVerifyRunner from "../verify/FactoryVerifyRunner.ts";
+import { idleAutoStart } from "../testkit/autoStart.ts";
 import { unusedCommandSetup as commands } from "../testkit/commandSetup.ts";
 import { wsHandlers } from "./handlers.ts";
 import { requireRoleModel } from "../testkit/roleModel.ts";
@@ -171,6 +172,7 @@ describe("Factory plan RPC errors", () => {
       commands,
       mainCheck: noMainCheck,
       buildBehind: noBuildBehind,
+      autoStart: idleAutoStart,
       startup: readyStartup,
     });
   type Handlers = ReturnType<typeof handlersOver>;
@@ -416,6 +418,7 @@ describe("Factory plan RPC handlers over the real service", () => {
           commands,
           mainCheck: noMainCheck,
           buildBehind: noBuildBehind,
+          autoStart: idleAutoStart,
           startup: readyStartup,
         });
         const epoch = factory.subscribe.pipe(Stream.runHead, Effect.map(Option.getOrThrow));
@@ -580,6 +583,7 @@ describe("Factory plan RPC authorization", () => {
         commands,
         mainCheck: noMainCheck,
         buildBehind: noBuildBehind,
+        autoStart: idleAutoStart,
         startup: readyStartup,
       });
       const client = yield* RpcTest.makeClient(group).pipe(
@@ -694,6 +698,7 @@ describe("Factory plan RPCs over the wire", () => {
                 commands,
                 mainCheck: noMainCheck,
                 buildBehind: noBuildBehind,
+                autoStart: idleAutoStart,
                 startup: readyStartup,
               }),
             ),

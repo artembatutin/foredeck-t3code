@@ -1,5 +1,6 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { factoryFleetNotices } from "@t3tools/client-runtime/fd/factory";
+import { factoryFleetNotices, factoryNextStatusText } from "@t3tools/client-runtime/fd/factory";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
@@ -16,9 +17,10 @@ import { Notice } from "../../components/ui/Notice";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useProjects } from "../../state/entities";
+import { useEnvironmentQuery } from "../../state/query";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { type MobileFleetRow, mobileFleetRows } from "./fleetList";
-import { factoryFleetAtom } from "./state";
+import { factoryEnvironment, factoryFleetAtom } from "./state";
 
 /**
  * Every active delivery across the connected environments that serve Factory, those that need
@@ -42,6 +44,10 @@ export function FactoryListScreen() {
   const rows = useMemo(
     () => mobileFleetRows(fleet.environments, { projects, environments }, messages),
     [environments, fleet.environments, messages, projects],
+  );
+  const factoryEnvironmentIds = new Set(fleet.environments.map((entry) => entry.environmentId));
+  const factoryProjects = projects.filter((project) =>
+    factoryEnvironmentIds.has(project.environmentId),
   );
   const notices = factoryFleetNotices(
     fleet,
@@ -94,14 +100,26 @@ export function FactoryListScreen() {
           <RefreshControl refreshing={fleet.refreshing && rows.length > 0} onRefresh={refresh} />
         }
         ListHeaderComponent={
-          notices.failed !== null || notices.disconnected !== null ? (
-            <View className="gap-2 px-4 pt-2 pb-3">
-              {notices.failed !== null ? (
-                <ErrorBanner message={gt`${{ failed: notices.failed }} Pull down to try again.`} />
-              ) : null}
-              {notices.disconnected !== null ? <Notice message={notices.disconnected} /> : null}
-            </View>
-          ) : null
+          <>
+            {notices.failed !== null || notices.disconnected !== null ? (
+              <View className="gap-2 px-4 pt-2 pb-3">
+                {notices.failed !== null ? (
+                  <ErrorBanner
+                    message={gt`${{ failed: notices.failed }} Pull down to try again.`}
+                  />
+                ) : null}
+                {notices.disconnected !== null ? <Notice message={notices.disconnected} /> : null}
+              </View>
+            ) : null}
+            {factoryProjects.map((project) => (
+              <NextStartNotice
+                key={JSON.stringify([project.environmentId, project.id])}
+                environmentId={project.environmentId}
+                projectId={project.id}
+                title={project.title}
+              />
+            ))}
+          </>
         }
         ListEmptyComponent={
           fleet.loading ? (
@@ -128,6 +146,35 @@ export function FactoryListScreen() {
           />
         )}
       />
+    </View>
+  );
+}
+
+/** What a project that starts deliveries by itself is waiting for, after its last attempt. */
+function NextStartNotice({
+  environmentId,
+  projectId,
+  title,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly title: string;
+}) {
+  const messages = useMessages();
+  const project = { environmentId, input: { projectId } };
+  const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
+  const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
+  if (settings.data?.pipeline.start !== "automatic") return null;
+  const text = factoryNextStatusText(nextStatus.data, messages);
+  if (text === null) return null;
+  return (
+    <View className="gap-0.5 px-4 pt-2 pb-1">
+      <Text className="text-xs text-foreground-tertiary" numberOfLines={1}>
+        {title}
+      </Text>
+      <Text selectable className="text-sm text-foreground-muted">
+        {text}
+      </Text>
     </View>
   );
 }

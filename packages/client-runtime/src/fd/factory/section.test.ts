@@ -1,8 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Schema from "effect/Schema";
 import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import {
+  FACTORY_AUTOPILOT_LABEL,
   type FactoryDelivery,
   FactoryDeliveryId,
+  FactoryProjectSettings,
   type FactoryReviewSummary,
   type FactoryVerifyReceiptSummary,
 } from "@t3tools/contracts/fd/factory";
@@ -14,8 +17,10 @@ import {
   type FactoryControlPermissions,
   factoryDeliveryView,
   factoryDetailsFold,
+  factoryDeliveryInProgress,
   factoryExecutionView,
   type FactoryPullRequestThread,
+  factoryQueueState,
 } from "./section.ts";
 
 const environmentId = EnvironmentId.make("env-1");
@@ -1428,5 +1433,55 @@ describe("what each role runs on", () => {
       })?.roles ?? [];
     expect(role?.label).toBe("Role");
     expect(role?.binding).toBe("Unknown");
+  });
+});
+
+describe("factoryQueueState", () => {
+  const settings = Schema.decodeUnknownSync(FactoryProjectSettings);
+  const automatic = settings({ pipeline: { start: "automatic" } });
+  const byOwner = settings({});
+  const todo = { status: "todo" as const, labels: ["backend"] };
+  const queued = { ...todo, labels: ["backend", FACTORY_AUTOPILOT_LABEL] };
+  const state = (
+    item: Parameters<typeof factoryQueueState>[0]["item"],
+    overrides: Partial<Parameters<typeof factoryQueueState>[0]> = {},
+  ) => factoryQueueState({ item, settings: automatic, deliveryInProgress: false, ...overrides });
+
+  it("offers to queue a todo item without the label, and shows one with it as queued", () => {
+    expect(state(todo)).toBe("can_queue");
+    expect(state(queued)).toBe("queued");
+  });
+
+  it("shows nothing while the owner starts the project's deliveries, or before settings load", () => {
+    expect(state(todo, { settings: byOwner })).toBe("none");
+    expect(state(queued, { settings: byOwner })).toBe("none");
+    expect(state(todo, { settings: null })).toBe("none");
+    expect(state(todo, { settings: undefined })).toBe("none");
+  });
+
+  it("shows nothing for an item that is not todo", () => {
+    expect(state({ ...queued, status: "done" })).toBe("none");
+    expect(state({ ...todo, status: "in_progress" })).toBe("none");
+  });
+
+  it("shows nothing for an item with a delivery in progress", () => {
+    expect(state(todo, { deliveryInProgress: true })).toBe("none");
+    expect(state(queued, { deliveryInProgress: true })).toBe("none");
+  });
+
+  it("shows nothing for an item whose result waits on its owner", () => {
+    const at = "2026-12-05T09:00:00.000Z";
+    expect(state({ ...todo, held: { ended: "delivery", outcome: "finished", at } })).toBe("none");
+    expect(state({ ...queued, held: { ended: "thread", outcome: "failed", at } })).toBe("none");
+  });
+
+  it("finds the item's current delivery in progress until it is done or cancelled", () => {
+    expect(factoryDeliveryInProgress(null, itemRef)).toBeNull();
+    expect(factoryDeliveryInProgress([], itemRef)).toBe(false);
+    expect(factoryDeliveryInProgress([delivery("d1", { itemRef: otherRef })], itemRef)).toBe(false);
+    expect(factoryDeliveryInProgress([delivery("d1", { status: "blocked" })], itemRef)).toBe(true);
+    expect(factoryDeliveryInProgress([delivery("d1", { status: "cancelled" })], itemRef)).toBe(
+      false,
+    );
   });
 });

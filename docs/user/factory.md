@@ -242,6 +242,11 @@ Factory can deliver your Ready items one after another by itself. In the project
 settings, turn on **Start automatically**, the first stage of the **Pipeline**, and add the label
 `autopilot` to each item it may start. The label is fixed; items without it wait for you.
 
+To queue an item, use **Queue for Factory** in its Factory section, on web, desktop and mobile:
+it adds the `autopilot` label, and **Remove from queue** takes it off. Adding or removing the
+label by hand does the same. The button shows on a `todo` item with no delivery in progress and
+no result waiting on you, and only where the item's source lets Foredeck change labels.
+
 Factory then starts the next Ready item labeled `autopilot` as soon as one can start: when you
 turn the setting on, when a delivery is done or cancelled, when a main check finishes, when
 something changes in Work, such as a new or edited item, and when the server starts. It picks
@@ -251,6 +256,11 @@ blocked alike, the limit, nothing Ready, or a source Factory cannot read complet
 nothing until one of those events comes again. When the project has a main check, the next item
 starts after the check that follows a merge passes, not at the merge. Each delivery runs with the
 project's roles and modes, as one you start from Work does.
+
+When nothing starts, Factory says why after its last try: a queued item's Factory section shows
+it after **Queued for Factory.**, and the Factory view shows one line per project that starts
+automatically, such as "Waiting for a delivery to finish (1 of 1 in progress)." A queued item
+that other items block starts after they are done.
 
 With this setting on, you do not need a scheduled task to deliver a backlog. A scheduled task still
 works, with or without it, for another label or a prompt of your own.

@@ -32,7 +32,9 @@ Markdown task into child tasks first; see
 [Deliver a parent](./factory.md#deliver-a-parent). While a thread on the item is
 open, **Continue** returns to it, and a second attempt or a delivery still starts
 from **Start**. A project's first delivery is set up there too: Start asks for a
-missing verify command or author model and saves it as it delivers.
+missing verify command or author model and saves it as it delivers. Where the project's Factory
+[starts items automatically](./factory.md#deliver-automatically), the item's Factory section
+offers **Queue for Factory** on a `todo` item and says what a queued item is waiting for.
 
 Filter by labels to show items carrying every selected label; each applied label can be removed
 on its own. **Assigned to me**

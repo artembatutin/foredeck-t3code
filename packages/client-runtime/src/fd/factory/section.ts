@@ -4,14 +4,20 @@ import type {
   ThreadId,
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
-import type {
-  FactoryDelivery,
-  FactoryDeliveryId,
-  FactoryRoleExecution,
-  FactoryReviewSummary,
-  FactoryVerifyReceiptSummary,
+import {
+  FACTORY_AUTOPILOT_LABEL,
+  type FactoryDelivery,
+  type FactoryDeliveryId,
+  type FactoryProjectSettings,
+  type FactoryRoleExecution,
+  type FactoryReviewSummary,
+  type FactoryVerifyReceiptSummary,
 } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import {
+  type WorkItemRef,
+  type WorkItemSummary,
+  workItemHeld,
+} from "@t3tools/contracts/fd/work-management";
 import { PLAN_GATE_ACTION } from "@t3tools/shared/fd/approvals";
 import { formatDuration } from "@t3tools/shared/orchestrationTiming";
 import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
@@ -862,3 +868,45 @@ export const cancelConfirmationTarget = (
   openedFor !== null && delivery?.deliveryId === openedFor && delivery.controls.cancel
     ? openedFor
     : null;
+
+/**
+ * Whether an item can wait for Factory's automatic start: `none` unless the project's pipeline
+ * starts automatically and the item is `todo`, with no delivery in progress and no result waiting
+ * on its owner; otherwise `queued` when it carries `FACTORY_AUTOPILOT_LABEL`, `can_queue` when not.
+ */
+export type FactoryQueueState = "none" | "can_queue" | "queued";
+
+export const factoryQueueState = (input: {
+  readonly item: Pick<WorkItemSummary, "status" | "labels"> &
+    Partial<Pick<WorkItemSummary, "held">>;
+  /** The project's settings; null or undefined until they load. */
+  readonly settings: Pick<FactoryProjectSettings, "pipeline"> | null | undefined;
+  readonly deliveryInProgress: boolean;
+}): FactoryQueueState => {
+  if (input.settings?.pipeline.start !== "automatic") return "none";
+  const { item } = input;
+  if (item.status !== "todo" || input.deliveryInProgress || workItemHeld(item)) return "none";
+  return item.labels.includes(FACTORY_AUTOPILOT_LABEL) ? "queued" : "can_queue";
+};
+
+/** Whether the item's current delivery is neither done nor cancelled; unknown until they load. */
+export const factoryDeliveryInProgress = (
+  deliveries: ReadonlyArray<FactoryDelivery> | null,
+  itemRef: WorkItemRef,
+): boolean | null => {
+  if (deliveries === null) return null;
+  const current = currentDelivery(deliveries, itemRef);
+  return current !== undefined && !factoryEnded(current.status);
+};
+
+/** The copy of an item's place in Factory's queue, shared by every client. */
+export const FACTORY_QUEUE_TEXT = {
+  queue: msg("Queue for Factory"),
+  queueNote: msg("Factory starts it when a delivery slot is free, highest priority first."),
+  queued: msg("Queued for Factory."),
+  queuing: msg("Queuing…"),
+  remove: msg("Remove from queue"),
+  removing: msg("Removing…"),
+  blocked: msg("It starts after the items it is blocked by are done."),
+  labelsUnsupported: msg("This source does not let Foredeck change labels."),
+};
