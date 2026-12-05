@@ -42,6 +42,7 @@ import {
   updateFactoryReviewer,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId, ServerProvider } from "@t3tools/contracts";
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import type {
   FactoryCommandDiscovery,
   FactoryCommandProposal,
@@ -580,8 +581,8 @@ function SettingsEditor({
         <Text textRole="footnote" className="px-2 text-foreground-muted">
           <T>A delivery keeps the round limits it started with.</T>{" "}
           <T>
-            While the project has Deliveries at once in progress, a scheduled delivery starts no
-            next item. A delivery you start yourself is never limited.
+            While the project has Deliveries at once in progress, no automatic or scheduled start
+            begins a next item. A delivery you start yourself is never limited.
           </T>
         </Text>
       </View>
@@ -821,10 +822,23 @@ function PipelineSection({
         title={gt({ context: "the ordered stages of a Factory delivery" })`Pipeline`}
         footer={gt`Stages run in this order. Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.`}
       >
-        <ListRowLayout
-          label={gt({ context: "Factory pipeline stage" })`Plan`}
-          description={gt`Splits a larger delivery into tasks.`}
+        <ListToggleRow
+          label={gt({ context: "Factory pipeline stage" })`Start automatically`}
+          description={
+            pipeline.start === "automatic"
+              ? gt`Starts Ready items labeled ${{ label: FACTORY_AUTOPILOT_LABEL }} by itself, highest priority first, as soon as one can start.`
+              : gt`Waits for you to start each item.`
+          }
+          disabled={disabled}
+          value={pipeline.start === "automatic"}
+          onValueChange={(automatic) => setPipeline({ start: automatic ? "automatic" : "owner" })}
         />
+        <View className="border-t border-border-subtle">
+          <ListRowLayout
+            label={gt({ context: "Factory pipeline stage" })`Plan`}
+            description={gt`Splits a larger delivery into tasks.`}
+          />
+        </View>
         <View className="border-t border-border-subtle">
           <ChoiceRow
             label={gt({ context: "Factory pipeline stage" })`Approve plan`}

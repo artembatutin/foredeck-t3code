@@ -1,0 +1,190 @@
+import { assert, describe, it } from "@effect/vitest";
+import { ProjectId } from "@t3tools/contracts";
+import {
+  FACTORY_AUTOPILOT_LABEL,
+  FactoryDeliveryId,
+  FactoryProjectSettings,
+} from "@t3tools/contracts/fd/factory";
+import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as TestClock from "effect/testing/TestClock";
+
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import { WorkService } from "../work-management/index.ts";
+import * as FactoryAutoStart from "./FactoryAutoStart.ts";
+import * as FactoryService from "./FactoryService.ts";
+import * as FactorySettings from "./FactorySettings.ts";
+import * as FactoryStartSignals from "./FactoryStartSignals.ts";
+
+const alpha = ProjectId.make("project-alpha");
+const beta = ProjectId.make("project-beta");
+
+const decode = Schema.decodeUnknownSync(FactoryProjectSettings);
+const automatic = decode({ pipeline: { start: "automatic" } });
+const byOwner = decode({});
+
+type Result = FactoryService.FactoryStartNextResult;
+
+const started = (n: number): Result => ({
+  type: "started",
+  delivery: {
+    deliveryId: FactoryDeliveryId.make(`00000000-0000-4000-8000-00000000000${n}`),
+    itemRef: {
+      sourceId: WorkSourceId.make("11111111-1111-4111-8111-111111111111"),
+      itemId: WorkItemId.make(`fd-${n}`),
+    },
+  } as FactoryService.FactoryDeliveryWithRuns,
+});
+
+/**
+ * The auto start over fakes: alpha starts automatically and beta does not; `results` answers
+ * `startNext` in turn (nothing Ready once they run out; a failure; or nothing Ready once the gate
+ * opens); every call lands in `calls`.
+ */
+const world = (results: Array<Result | "fails" | Deferred.Deferred<void>> = []) =>
+  Effect.gen(function* () {
+    const calls = yield* Queue.unbounded<{ projectId: ProjectId; label?: string | undefined }>();
+    const epoch = yield* SubscriptionRef.make(0);
+    const layer = FactoryAutoStart.layer.pipe(
+      Layer.provideMerge(FactoryStartSignals.layer),
+      Layer.provide(
+        Layer.mock(FactoryService.FactoryService)({
+          startNext: (input) =>
+            Queue.offer(calls, { projectId: input.projectId, label: input.label }).pipe(
+              Effect.andThen(
+                Effect.suspend(() => {
+                  const next = results.shift();
+                  const nothing: Result = { type: "nothing_ready", incomplete: false };
+                  if (next === "fails") return Effect.die(new Error("storage failed"));
+                  if (next === undefined) return Effect.succeed(nothing);
+                  return "type" in next
+                    ? Effect.succeed(next)
+                    : Effect.as(Deferred.await(next), nothing);
+                }),
+              ),
+            ),
+        }),
+      ),
+      Layer.provide(
+        Layer.mock(FactorySettings.FactorySettings)({
+          get: (projectId) => Effect.succeed(projectId === alpha ? automatic : byOwner),
+        }),
+      ),
+      Layer.provide(
+        Layer.mock(ProjectStore.ProjectStoreV2)({
+          list: () =>
+            Effect.succeed([
+              { projectId: alpha },
+              { projectId: beta },
+            ] as unknown as ReadonlyArray<ProjectStore.ProjectRow>),
+        }),
+      ),
+      Layer.provide(
+        Layer.mock(WorkService.WorkService)({
+          subscribeRefreshes: SubscriptionRef.changes(epoch),
+        }),
+      ),
+    );
+    const context = yield* Layer.build(layer);
+    const signals = Layer.succeedContext(context);
+    const services = yield* Effect.provide(
+      Effect.all({
+        autoStart: FactoryAutoStart.FactoryAutoStart,
+        signals: FactoryStartSignals.FactoryStartSignals,
+      }),
+      signals,
+    );
+    const takenCalls = Queue.clear(calls);
+    return { ...services, calls: takenCalls, take: Queue.take(calls), epoch };
+  });
+
+/** Lets the forked Work subscription run up to its next wait. */
+const settle = Effect.gen(function* () {
+  for (let turn = 0; turn < 50; turn += 1) yield* Effect.yieldNow;
+});
+
+describe("FactoryAutoStart", () => {
+  it.effect("tries each project once at start, starting only where the setting is on", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals, calls } = yield* world();
+      yield* autoStart.start;
+      yield* signals.drain;
+      assert.deepStrictEqual(yield* calls, [{ projectId: alpha, label: FACTORY_AUTOPILOT_LABEL }]);
+      // Following Work is not a change of it.
+      yield* settle;
+      yield* TestClock.adjust(FactoryAutoStart.WORK_CHANGE_DEBOUNCE);
+      yield* settle;
+      yield* signals.drain;
+      assert.deepStrictEqual(yield* calls, []);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("starts again after each start until one does not start", () =>
+    Effect.gen(function* () {
+      const { signals, calls } = yield* world([started(1), started(2)]);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 3);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("never overlaps attempts, and a burst during one makes one more", () =>
+    Effect.gen(function* () {
+      const gate = yield* Deferred.make<void>();
+      const { signals, calls, take } = yield* world([gate]);
+      yield* signals.signal(alpha);
+      yield* take;
+      for (let burst = 0; burst < 3; burst += 1) yield* signals.signal(alpha);
+      yield* settle;
+      assert.deepStrictEqual(yield* calls, [], "an attempt overlapped the running one");
+      yield* Deferred.succeed(gate, undefined);
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 1);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("logs a failed attempt, and the next signal still tries", () =>
+    Effect.gen(function* () {
+      const { signals, calls } = yield* world(["fails"]);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 2);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("tries once Work has been quiet for the debounce, however many changes came", () =>
+    Effect.gen(function* () {
+      const { autoStart, signals, calls, take, epoch } = yield* world();
+      yield* autoStart.start;
+      yield* signals.drain;
+      yield* calls;
+      yield* settle;
+
+      for (let change = 1; change <= 3; change += 1) {
+        yield* SubscriptionRef.set(epoch, change);
+        yield* settle;
+        yield* TestClock.adjust(Duration.seconds(1));
+        yield* settle;
+      }
+      yield* signals.drain;
+      assert.deepStrictEqual(yield* calls, [], "tried before Work was quiet");
+
+      yield* TestClock.adjust(FactoryAutoStart.WORK_CHANGE_DEBOUNCE);
+      assert.deepStrictEqual(yield* take, { projectId: alpha, label: FACTORY_AUTOPILOT_LABEL });
+      yield* settle;
+      yield* signals.drain;
+      yield* TestClock.adjust(FactoryAutoStart.WORK_CHANGE_DEBOUNCE);
+      yield* settle;
+      yield* signals.drain;
+      assert.deepStrictEqual(yield* calls, []);
+    }).pipe(Effect.scoped),
+  );
+});

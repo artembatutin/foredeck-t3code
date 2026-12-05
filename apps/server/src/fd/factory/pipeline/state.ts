@@ -1227,6 +1227,7 @@ export const acceptedReview = (delivery: FactoryDeliveryState) => {
 
 /** What a delivery stored before pipelines runs: the built-in review alone, plans the owner approves. */
 const legacyPipeline: FactoryPipelineSettings = {
+  start: "owner",
   codeReview: true,
   planApproval: "owner",
   reviewers: [],

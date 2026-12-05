@@ -1,0 +1,274 @@
+import { assert, describe, it } from "@effect/vitest";
+import { AuthWorkReadScope, AuthWorkWriteScope, type ThreadId } from "@t3tools/contracts";
+import {
+  FACTORY_AUTOPILOT_LABEL,
+  type FactoryDeliveryId,
+  type FactoryProjectSettings,
+} from "@t3tools/contracts/fd/factory";
+import { type WorkItemRef, WorkItemId } from "@t3tools/contracts/fd/work-management";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+
+import { type WorkActor, WorkService } from "../work-management/index.ts";
+import * as Factory from "./index.ts";
+import {
+  drainFactory,
+  fakePullRequest,
+  git,
+  stateOf,
+  verifyCommands,
+  type World,
+  withProject,
+} from "./testkit/deliveryHarness.ts";
+import { linkOf, openSingle, syncPullRequest } from "./testkit/followThrough.ts";
+
+/**
+ * Factory starting a project's next Ready item by itself, on the server's real stack. The
+ * harness's own item is the first delivery and carries no label; the items written here wait.
+ * Each world allows one delivery at once, so turning the setting on while the first runs starts
+ * nothing yet.
+ */
+
+const owner: WorkActor = {
+  id: "session:owner",
+  grants: [AuthWorkReadScope, AuthWorkWriteScope],
+  label: "owner",
+};
+
+const identity = ["-c", "user.name=Ada Lovelace", "-c", "user.email=ada@example.com"];
+
+interface Waiting {
+  readonly id: string;
+  readonly labels?: string;
+  readonly priority?: "high" | "low";
+}
+
+/** Writes a Ready task file into the harness's source, commits it and drops Work's caches. */
+const writeWaiting = (world: World, task: Waiting) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const text = [
+      "---",
+      `id: ${task.id}`,
+      `title: Waiting ${task.id}`,
+      "status: todo",
+      ...(task.labels === undefined ? [] : [`labels: ${task.labels}`]),
+      ...(task.priority === undefined ? [] : [`priority: ${task.priority}`]),
+      "---",
+      "",
+    ].join("\n");
+    yield* fileSystem.writeFileString(path.join(world.root, "tasks", `${task.id}.md`), text);
+    yield* git(world.root, ["add", "-A"]);
+    yield* git(world.root, [...identity, "commit", "--no-verify", "-m", "docs: add tasks"]);
+    yield* Effect.flatMap(WorkService.WorkService, (work) => work.refresh(owner, {}));
+    const ref: WorkItemRef = {
+      sourceId: world.itemRef.sourceId,
+      itemId: WorkItemId.make(task.id),
+    };
+    return ref;
+  }).pipe(Effect.orDie);
+
+const autopilot = { id: "fd-a00001", labels: FACTORY_AUTOPILOT_LABEL } as const;
+
+/** Changes the project's settings through the service, as a save from Settings does. */
+const editSettings = (
+  world: World,
+  edit: (current: FactoryProjectSettings) => FactoryProjectSettings,
+) =>
+  Effect.gen(function* () {
+    const settings = yield* Factory.FactorySettings.FactorySettings;
+    yield* settings.set(world.projectId, edit(yield* settings.get(world.projectId)));
+    yield* drainFactory;
+  }).pipe(Effect.orDie);
+
+const oneAtOnce = (current: FactoryProjectSettings): FactoryProjectSettings => ({
+  ...current,
+  limits: { ...current.limits, maxActiveDeliveries: 1 },
+});
+
+const startAutomatically = (current: FactoryProjectSettings): FactoryProjectSettings => ({
+  ...current,
+  pipeline: { ...current.pipeline, start: "automatic" },
+});
+
+const mainCheck = (passes: boolean) => (current: FactoryProjectSettings) => ({
+  ...current,
+  mainCheckCommand: {
+    executable: process.execPath,
+    args: ["-e", passes ? `console.log("main is green")` : `process.exit(1)`],
+  },
+});
+
+/** The item's deliveries, newest first. */
+const deliveriesOf = (world: World, ref: WorkItemRef) =>
+  Effect.flatMap(Factory.FactoryService.FactoryService, (factory) =>
+    factory.list({ projectId: world.projectId }),
+  ).pipe(
+    Effect.map((all) =>
+      all.filter(
+        ({ itemRef }) => itemRef.sourceId === ref.sourceId && itemRef.itemId === ref.itemId,
+      ),
+    ),
+    Effect.orDie,
+  );
+
+/** The one delivery of the item, started and its author's turn running. */
+const startedOne = (world: World, ref: WorkItemRef) =>
+  Effect.gen(function* () {
+    const found = yield* deliveriesOf(world, ref);
+    assert.lengthOf(found, 1, "the waiting item was not started");
+    const [only] = found;
+    if (only === undefined) return assert.fail("no delivery");
+    return yield* world.launched(only.deliveryId);
+  });
+
+/** The first delivery's merged pull request synced, closing it out done. */
+const mergeFirst = (first: {
+  readonly deliveryId: FactoryDeliveryId;
+  readonly threadId: ThreadId;
+}) =>
+  Effect.gen(function* () {
+    const link = yield* linkOf(first.threadId, fakePullRequest.number);
+    yield* syncPullRequest(first.threadId, link, "merged");
+    assert.strictEqual((yield* stateOf(first.deliveryId)).status, "done");
+  });
+
+describe("FactoryAutoStart on a delivery's events", () => {
+  it.live("starts nothing when a delivery closes out done with the setting off", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* editSettings(world, oneAtOnce);
+        const first = yield* openSingle(world);
+        const waiting = yield* writeWaiting(world, autopilot);
+        yield* mergeFirst(first);
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+      }),
+    ),
+  );
+
+  it.live("starts the autopilot item, not an unlabeled one, once a delivery is done", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* editSettings(world, oneAtOnce);
+        const first = yield* openSingle(world);
+        // The unlabeled one would be picked first by its priority.
+        const labeled = yield* writeWaiting(world, autopilot);
+        const unlabeled = yield* writeWaiting(world, { id: "fd-a00002", priority: "high" });
+        yield* editSettings(world, startAutomatically);
+        // At the limit while the first is open.
+        assert.deepStrictEqual(yield* deliveriesOf(world, labeled), []);
+
+        yield* mergeFirst(first);
+        yield* startedOne(world, labeled);
+        assert.deepStrictEqual(yield* deliveriesOf(world, unlabeled), []);
+      }),
+    ),
+  );
+
+  it.live("waits for a passing main check after a merge, and starts nothing on a failing one", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* editSettings(world, (current) => mainCheck(false)(oneAtOnce(current)));
+        const first = yield* openSingle(world);
+        const waiting = yield* writeWaiting(world, autopilot);
+        yield* editSettings(world, startAutomatically);
+
+        // Done, main is checked and fails: the next start holds.
+        yield* mergeFirst(first);
+        const settings = yield* Factory.FactorySettings.FactorySettings;
+        const failed = yield* settings.mainCheck(world.projectId).pipe(Effect.orDie);
+        assert.isTrue(failed._tag === "Some" && !failed.value.passed);
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+
+        // Check main now, fixed: its passing result starts the item.
+        yield* editSettings(world, mainCheck(true));
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+        const checks = yield* Factory.FactoryMainCheck.FactoryMainCheck;
+        yield* checks.run(world.projectId).pipe(Effect.orDie);
+        yield* drainFactory;
+        yield* startedOne(world, waiting);
+      }),
+    ),
+  );
+
+  it.live("starts the next item once the open delivery is cancelled", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* editSettings(world, oneAtOnce);
+        const first = yield* world.start;
+        const waiting = yield* writeWaiting(world, autopilot);
+        yield* editSettings(world, startAutomatically);
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+
+        const factory = yield* Factory.FactoryService.FactoryService;
+        yield* factory.cancel(first.deliveryId).pipe(Effect.orDie);
+        yield* drainFactory;
+        yield* startedOne(world, waiting);
+        // The cancelled item waits on its owner and is not started again.
+        assert.lengthOf(yield* deliveriesOf(world, world.itemRef), 1);
+      }),
+    ),
+  );
+
+  it.live("starts nothing while a blocked delivery fills the one place", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* editSettings(world, (current) => mainCheck(true)(oneAtOnce(current)));
+        const first = yield* world.start;
+        yield* world.endRun(first.runId, "failed");
+        assert.strictEqual((yield* stateOf(first.deliveryId)).status, "blocked");
+        const waiting = yield* writeWaiting(world, autopilot);
+
+        yield* editSettings(world, startAutomatically);
+        const checks = yield* Factory.FactoryMainCheck.FactoryMainCheck;
+        yield* checks.run(world.projectId).pipe(Effect.orDie);
+        yield* drainFactory;
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+      }),
+    ),
+  );
+
+  it.live("starts a waiting Ready item when the setting is saved on", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const waiting = yield* writeWaiting(world, autopilot);
+        yield* editSettings(world, oneAtOnce);
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+        yield* editSettings(world, startAutomatically);
+        yield* startedOne(world, waiting);
+      }),
+    ),
+  );
+
+  it.live("keeps the close-out and the worker healthy when the start is refused", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* editSettings(world, oneAtOnce);
+        const first = yield* openSingle(world);
+        const waiting = yield* writeWaiting(world, autopilot);
+        // Without a verify command every start is refused; the save itself still stands.
+        yield* editSettings(world, (current) => ({
+          ...startAutomatically(current),
+          verifyCommand: null,
+        }));
+        const settings = yield* Factory.FactorySettings.FactorySettings;
+        assert.strictEqual(
+          (yield* settings.get(world.projectId).pipe(Effect.orDie)).pipeline.start,
+          "automatic",
+        );
+
+        yield* mergeFirst(first);
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+
+        // The worker goes on: with a verify command again, the next save starts the item.
+        yield* editSettings(world, (current) => ({
+          ...current,
+          verifyCommand: verifyCommands.passes,
+        }));
+        yield* startedOne(world, waiting);
+      }),
+    ),
+  );
+});

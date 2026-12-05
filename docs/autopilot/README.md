@@ -4,13 +4,13 @@ The autopilot is Foredeck improving itself: agents pick up small Work items abou
 the change, verify it, review it, open a pull request and, when the project allows it, merge it.
 You write or approve the items and decide how much each step waits for you.
 
-It is not a separate product. It is three existing features wired together:
+It is not a separate product. It is existing features wired together:
 
-| Piece                                                                   | What it does here                                                                 | Where it is                               |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------- |
-| [Work](../user/work.md) Markdown source                                 | Holds the backlog as one Markdown file per item                                   | `.foredeck/work/` in the project checkout |
-| [Factory](../user/factory.md)                                           | Delivers one item: author → verify → reviewers → pull request → merge → close-out | Project settings → **Factory**            |
-| [Scheduled task](../user/project-settings.md#scheduled-tasks-on-mobile) | Asks Factory every 10 minutes to start the next Ready item                        | Settings → **Scheduled tasks**            |
+| Piece                                   | What it does here                                                                 | Where it is                               |
+| --------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------- |
+| [Work](../user/work.md) Markdown source | Holds the backlog as one Markdown file per item                                   | `.foredeck/work/` in the project checkout |
+| [Factory](../user/factory.md)           | Delivers one item: author → verify → reviewers → pull request → merge → close-out | Project settings → **Factory**            |
+| Factory **Start automatically**         | Starts the next Ready `autopilot` item as soon as one can start                   | Factory → Pipeline → **Start**            |
 
 - [history.md](history.md): what each batch taught us, and the traps that still apply.
 - [next.md](next.md): the proposed next loop, with an independent rater and the project assistant.
@@ -19,9 +19,9 @@ It is not a separate product. It is three existing features wired together:
 
 ```
 .foredeck/work/fd-xxxxxx-slug.md   status: todo, labels: autopilot
-        │  scheduled task: factory_deliver { next: true, label: autopilot }
+        │  Start automatically: Factory starts the next one as soon as one can start
         ▼
-Factory delivery (one at a time per run)
+Factory delivery (up to Deliveries at once)
   author thread ── commits on feature/fd-xxxxxx-… in its own worktree
   verify ───────── the project's verify command, run by the server
   review ───────── built-in review + any custom reviewers, each on a fresh thread
@@ -42,11 +42,11 @@ Every gate is a project setting or a step you choose to do yourself. From most t
 | You decide                    | Setting or habit                                                        | Today on t3code                 |
 | ----------------------------- | ----------------------------------------------------------------------- | ------------------------------- |
 | Which items exist             | You write item files, or approve drafts by adding the `autopilot` label | You write or approve each item  |
-| Which items run               | Only items with the label in the schedule prompt run                    | Label `autopilot`               |
+| Which items run               | Only items labeled `autopilot` start by themselves                      | Label `autopilot`               |
 | A parent's plan               | Factory → Pipeline → **Approve plan**: Owner or Automatic               | Owner                           |
 | Whether a pull request merges | Factory → Pipeline → **Merge automatically**                            | On                              |
 | How hard reviews block        | **Blocking severities**, extra **reviewers**, **Limits**                | High; 2 fix and 2 review rounds |
-| Whether the loop runs at all  | Pause or resume the scheduled task                                      | Every 10 minutes                |
+| Whether the loop runs at all  | Factory → Pipeline → **Start automatically**, or a scheduled task       | Scheduled task every 10 minutes |
 
 A delivery keeps the pipeline and limits it started with. Changing a setting affects only
 deliveries started afterwards.
@@ -77,8 +77,15 @@ deliveries started afterwards.
 
 2. **Check the project.** Factory needs a verify command and an author model, and the repository
    needs a remote. For t3code the verify command is `vp run check:changed`.
-3. **Let the schedule pick them up.** The scheduled task starts at most one delivery per run,
-   highest priority first, then oldest. The task used here:
+3. **Let Factory pick them up.** Turn on **Start automatically** in the project's Factory
+   Pipeline. Factory then starts the next Ready `autopilot` item, highest priority first, then
+   oldest, as soon as one can start: after a delivery ends, after the main check that follows a
+   merge passes, after a Work change, and at server start, up to **Deliveries at once**. No agent
+   turn or thread is spent on it, and nothing waits between runs (see
+   [Deliver automatically](../user/factory.md#deliver-automatically)).
+
+   A scheduled task is the alternative, for another label or extra steps before each start. It
+   starts at most one delivery per run. The task used here before the setting existed:
 
    > First bring the project checkout up to date: run `git fetch origin` and
    > `git merge --ff-only origin/main` while main is checked out. If it does not fast-forward, start
@@ -105,13 +112,14 @@ deliveries started afterwards.
 
 ## When the loop goes quiet
 
-A run that finds no Ready item starts nothing and says so; that is the normal idle state, not a
-failure. Add items, or pause the schedule. With **New thread each run** every idle run still leaves
+A start that finds no Ready item starts nothing; that is the normal idle state, not a failure.
+With **Start automatically**, adding or labeling an item starts it. With a scheduled task, each
+run says so; add items, or pause the schedule. With **New thread each run** every idle run still leaves
 a thread behind; a one-thread destination with a fresh session per run avoids that.
 
 When two or more deliveries are blocked for the same reason at the same stage, Factory pauses the
 loop: `factory_deliver` with `next` starts nothing and answers `paused` with the reason, stage and
-blocked items. Fix that cause, then resume or cancel one of them; the next run picks up again.
+blocked items. Fix that cause, then resume or cancel one of them; the next start picks up again.
 Deliveries started by hand from Work are not paused.
 
 With a **Main check** set in the project's Factory settings, Factory runs it on the base branch

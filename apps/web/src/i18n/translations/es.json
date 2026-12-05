@@ -23187,7 +23187,7 @@
   "1bcb78bd4fe82ae6": "Modelos de los proveedores de este entorno, con las opciones que describe cada uno. Predeterminado usa el modelo del proyecto; el predeterminado del planificador y del revisor es el del autor. Una opción es una solicitud: el proveedor decide qué ejecuta y cómo lo factura.",
   "25adc12314cdb81f": "Límites",
   "39e9287a863ff4e5": "Una entrega conserva los límites de rondas con los que empezó.",
-  "487356168636cdfe": "Mientras el proyecto tenga en curso tantas entregas como indica Entregas a la vez, una entrega programada no inicia el siguiente elemento. Una entrega que inicias tú nunca está limitada.",
+  "630b9b6c8666cdbe": "Mientras el proyecto tenga en curso tantas entregas como indica Entregas a la vez, ningún inicio automático ni programado comienza el siguiente elemento. Una entrega que inicias tú nunca está limitada.",
   "b454b653b7226beb": "Gravedades bloqueantes",
   "eb1255001a34d33b": "Los hallazgos con estas gravedades requieren una corrección aunque el veredicto de la revisión sea aprobado.",
   "6ea80a8668ba41d7": "Esfuerzo para alto riesgo",
@@ -23234,6 +23234,14 @@
   "ab0c4365c9078422": "Espera a que apruebes el plan.",
   "df03cf49f18f8149": "Automático",
   "75bf02408ddcbd6e": "Inicia las tareas en cuanto el plan está listo.",
+  "648fefa4920f9d84": "Inicio",
+  "2507f6257f7127e0": [
+    "Inicia por sí solo los elementos Listos con la etiqueta ",
+    ["label"],
+    ", primero los de mayor prioridad, en cuanto uno puede iniciarse."
+  ],
+  "6edade769f9f5e9c": "Espera a que inicies cada elemento.",
+  "e5478295b3e8cc5f": "Iniciar automáticamente",
   "c4f46e9da10bce1b": "Plan",
   "7fff9ccb404afed8": "Divide una entrega grande en tareas.",
   "272335d7e2130ea7": "Autor",

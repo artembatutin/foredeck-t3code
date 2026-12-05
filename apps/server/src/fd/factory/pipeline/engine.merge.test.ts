@@ -316,6 +316,7 @@ describe("Factory engine: a parent's merge and its children", () => {
 describe("Factory engine: a pipeline that merges pull requests by itself", () => {
   const MERGE = 7;
   const merging = openPullRequest({
+    start: "owner",
     codeReview: true,
     planApproval: "owner",
     reviewers: [],

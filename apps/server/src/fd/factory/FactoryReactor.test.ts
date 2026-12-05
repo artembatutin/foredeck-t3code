@@ -818,6 +818,7 @@ describe("FactoryReactor thread deletion", () => {
                     branch: "feature/item",
                     baseRef: "main",
                     pipeline: {
+                      start: "owner",
                       codeReview: true,
                       planApproval: "owner",
                       merge: "owner",

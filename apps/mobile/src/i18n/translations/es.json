@@ -7782,6 +7782,13 @@
   "d047c86c8600b1e3": "Este modelo no ofrece ese valor. Seguirá guardado hasta que lo cambies, y una entrega revisada no se iniciará con él.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Las fases se ejecutan en este orden. Cualquier hallazgo bloqueante de un revisor vuelve al autor, y luego todos los revisores comprueban la corrección.",
+  "2f4ff045b8bba5da": "Iniciar automáticamente",
+  "2507f6257f7127e0": [
+    "Inicia por sí solo los elementos Listos con la etiqueta ",
+    ["label"],
+    ", primero los de mayor prioridad, en cuanto uno puede iniciarse."
+  ],
+  "6edade769f9f5e9c": "Espera a que inicies cada elemento.",
   "c0f7d347e8675153": "Plan",
   "7fff9ccb404afed8": "Divide una entrega grande en tareas.",
   "8b7000d38811a18d": "Aprobar plan",
@@ -7827,7 +7834,7 @@
   "476f2c64188894cf": "Son los valores predeterminados para entregas futuras. Una entrega que revisaste conserva lo que revisaste. Cualquier otra entrega los vuelve a leer mientras se ejecuta, salvo sus límites de rondas y su pipeline.",
   "25adc12314cdb81f": "Límites",
   "39e9287a863ff4e5": "Una entrega conserva los límites de rondas con los que empezó.",
-  "487356168636cdfe": "Mientras el proyecto tenga en curso tantas entregas como indica Entregas a la vez, una entrega programada no inicia el siguiente elemento. Una entrega que inicias tú nunca está limitada.",
+  "630b9b6c8666cdbe": "Mientras el proyecto tenga en curso tantas entregas como indica Entregas a la vez, ningún inicio automático ni programado comienza el siguiente elemento. Una entrega que inicias tú nunca está limitada.",
   "e2d0914178fa1168": "Guardado",
   "00365497a93aa3f6": [
     {

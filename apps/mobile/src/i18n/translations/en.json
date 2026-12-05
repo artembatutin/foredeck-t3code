@@ -7643,6 +7643,13 @@
   "d047c86c8600b1e3": "This model does not offer that value. It stays saved until you change it, and a reviewed delivery will not start with it.",
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Stages run in this order. Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.",
+  "2f4ff045b8bba5da": "Start automatically",
+  "2507f6257f7127e0": [
+    "Starts Ready items labeled ",
+    ["label"],
+    " by itself, highest priority first, as soon as one can start."
+  ],
+  "6edade769f9f5e9c": "Waits for you to start each item.",
   "c0f7d347e8675153": "Plan",
   "7fff9ccb404afed8": "Splits a larger delivery into tasks.",
   "8b7000d38811a18d": "Approve plan",
@@ -7688,7 +7695,7 @@
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "25adc12314cdb81f": "Limits",
   "39e9287a863ff4e5": "A delivery keeps the round limits it started with.",
-  "487356168636cdfe": "While the project has Deliveries at once in progress, a scheduled delivery starts no next item. A delivery you start yourself is never limited.",
+  "630b9b6c8666cdbe": "While the project has Deliveries at once in progress, no automatic or scheduled start begins a next item. A delivery you start yourself is never limited.",
   "e2d0914178fa1168": "Saved",
   "00365497a93aa3f6": [
     {

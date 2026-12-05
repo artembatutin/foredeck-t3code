@@ -770,6 +770,7 @@ describe("FactoryService.submitReview accepted reviews", () => {
     withWorld((world) =>
       Effect.gen(function* () {
         yield* startReview(world, undefined, {
+          start: "owner",
           codeReview: true,
           planApproval: "owner",
           merge: "owner",

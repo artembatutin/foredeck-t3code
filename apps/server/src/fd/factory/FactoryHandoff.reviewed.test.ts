@@ -2147,6 +2147,7 @@ describe("an owner's review and start", () => {
             const piped = (model: string) => ({
               ...settings,
               pipeline: {
+                start: "owner",
                 codeReview: false,
                 planApproval: "automatic",
                 merge: "owner",
@@ -2156,6 +2157,7 @@ describe("an owner's review and start", () => {
             yield* setSettings(world, piped("other-model"));
             const reviewed = yield* reviewNow(world);
             assert.deepStrictEqual(reviewed.pipeline, {
+              start: "owner",
               codeReview: false,
               planApproval: "automatic",
               merge: "owner",

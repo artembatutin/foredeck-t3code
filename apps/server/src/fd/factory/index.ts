@@ -3,7 +3,9 @@ import * as Layer from "effect/Layer";
 
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
+import { forkParked } from "../../serverActivation.ts";
 import { RepositorySet } from "../multirepo/index.ts";
+import * as FactoryAutoStart from "./FactoryAutoStart.ts";
 import * as FactoryAutomaticTurns from "./FactoryAutomaticTurns.ts";
 import * as FactoryBuildBehind from "./FactoryBuildBehind.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
@@ -72,7 +74,8 @@ export const layerPersistence = Layer.mergeAll(
  * persistence so the ledger migrates with theirs. Building it installs Factory's automatic turn
  * gate (see `FactoryAutomaticTurns`) until the build's scope closes.
  */
-export const layerLive = FactoryService.layer.pipe(
+export const layerLive = FactoryAutoStart.layer.pipe(
+  Layer.provideMerge(FactoryService.layer),
   Layer.merge(FactoryAutomaticTurns.layer),
   Layer.merge(FactoryQuestions.layer),
   Layer.provideMerge(FactoryWorker.layer),
@@ -104,17 +107,22 @@ export const layerLive = FactoryService.layer.pipe(
 );
 
 /**
- * Starts the reactor over `layerLive`'s worker; its boot sweep and thread event tail park until
- * the server activates. The event sink is the orchestration runtime's own layer, which the
- * server's build shares, so the tail receives the events the orchestrator commits. A sink from
- * any other layer would be a second instance whose live tail never sees them.
+ * Starts the reactor over `layerLive`'s worker, then the automatic starts once its boot sweep is
+ * through. All of it parks until the server activates.
  */
-export const workerLayer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const reactor = yield* FactoryReactor.FactoryReactor;
-    yield* reactor.start;
-  }),
-).pipe(
+const startWorkers = Effect.gen(function* () {
+  const reactor = yield* FactoryReactor.FactoryReactor;
+  const autoStart = yield* FactoryAutoStart.FactoryAutoStart;
+  yield* reactor.start;
+  yield* forkParked(reactor.drain.pipe(Effect.andThen(autoStart.start)));
+});
+
+/**
+ * `startWorkers` over the orchestration runtime's own event sink, which the server's build
+ * shares, so the tail receives the events the orchestrator commits. A sink from any other layer
+ * would be a second instance whose live tail never sees them.
+ */
+export const workerLayer = Layer.effectDiscard(startWorkers).pipe(
   Layer.provideMerge(FactoryReactor.layer),
   Layer.provide(RuntimeLayer.layerEventSink),
   Layer.provide(ProjectionStore.layer),

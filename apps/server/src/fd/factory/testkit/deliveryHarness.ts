@@ -121,6 +121,7 @@ import {
 import * as WorkManagement from "../../work-management/index.ts";
 import { FactoryCloseOutPatience } from "../FactoryPullRequest.ts";
 import * as FactoryReactor from "../FactoryReactor.ts";
+import * as FactoryStartSignals from "../FactoryStartSignals.ts";
 import * as Factory from "../index.ts";
 import type { StoredFactoryDelivery } from "../persistence/FactoryDeliveryStore.ts";
 import { spawningThrough } from "./gitProcesses.ts";
@@ -1052,7 +1053,8 @@ const recordingWork = (
 /**
  * Factory's reactor over the event sink the orchestrator commits through. `Factory.workerLayer`
  * cannot be used here: it brings the server runtime's own sink, which never sees the replay
- * harness's commits.
+ * harness's commits. The automatic starts' boot pass and Work debounce are not started, so a live
+ * clock never starts an item mid-test; their signals still run (see `drainFactory`).
  */
 const factoryReactor = Layer.effectDiscard(
   Effect.flatMap(FactoryReactor.FactoryReactor, (reactor) => reactor.start),
@@ -1517,9 +1519,14 @@ export const drainOrchestration = Effect.flatMap(
   EffectWorker.OrchestrationEffectWorkerV2,
   (worker) => worker.drain(),
 );
-/** Every thread event the reactor has to hand on, then every Factory effect that followed. */
+/**
+ * Every thread event the reactor has to hand on, then every Factory effect that followed, then
+ * the automatic starts those signalled and the effects of what they started.
+ */
 export const drainFactory = Effect.gen(function* () {
   yield* Effect.flatMap(FactoryReactor.FactoryReactor, (reactor) => reactor.drain);
+  yield* Effect.flatMap(Factory.FactoryWorker.FactoryWorker, (worker) => worker.drain);
+  yield* Effect.flatMap(FactoryStartSignals.FactoryStartSignals, (signals) => signals.drain);
   yield* Effect.flatMap(Factory.FactoryWorker.FactoryWorker, (worker) => worker.drain);
 });
 

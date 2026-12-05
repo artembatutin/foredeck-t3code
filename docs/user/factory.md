@@ -43,8 +43,9 @@ link to the settings instead. Everything else is in the project's settings, unde
   start: Factory never picks a model or a provider for you. The planner plans an item delivered as a parent. Below each model are the
   options that model describes, such as reasoning effort and service tier, and none where it
   describes none. An option is a request: the provider decides what it runs and how it bills.
-- **Pipeline** lists the delivery's stages in run order and lets this project change four of
-  them. **Approve plan** set to **Automatic** starts a parent's tasks as soon as its plan is ready,
+- **Pipeline** lists the delivery's stages in run order and lets this project change five of
+  them. **Start automatically** has Factory start the project's Ready items labeled `autopilot` by
+  itself (see [Deliver automatically](#deliver-automatically)). **Approve plan** set to **Automatic** starts a parent's tasks as soon as its plan is ready,
   with no chance to edit, reject or replan it first. **Code review** turns the built-in review off.
   **Add reviewer** adds up to five reviewers of your own, each with a name, instructions saying what
   it checks, such as security or test quality, and optionally its own model. Reviewers run one
@@ -63,8 +64,8 @@ link to the settings instead. Everything else is in the project's settings, unde
 - **Limits** set how many **Fix rounds** and **Review rounds** a delivery may spend, and the
   **Verify timeout** in minutes. A delivery counts these as verification fixes and review
   follow-ups: repair turns that answer a failed verify or a blocking review. **Deliveries at
-  once** caps how many of the project's deliveries can be in progress before a
-  [scheduled delivery](#deliver-on-a-schedule) starts another; leave it empty, the default, for
+  once** caps how many of the project's deliveries can be in progress before an
+  [automatic](#deliver-automatically) or [scheduled](#deliver-on-a-schedule) start begins another; leave it empty, the default, for
   no limit.
 - **Blocking severities** choose which review findings require a fix, even when the review's
   verdict passes. **High** is selected by default; select any combination of High, Medium and
@@ -234,6 +235,25 @@ Factory replaces Looper's goal delivery with a parent Work item:
    branch and opens one pull request. You decide when to merge it.
 
 This starts a new Factory delivery; it does not import Looper's runtime state or approvals.
+
+## Deliver automatically
+
+Factory can deliver your Ready items one after another by itself. In the project's Factory
+settings, turn on **Start automatically**, the first stage of the **Pipeline**, and add the label
+`autopilot` to each item it may start. The label is fixed; items without it wait for you.
+
+Factory then starts the next Ready item labeled `autopilot` as soon as one can start: when you
+turn the setting on, when a delivery is done or cancelled, when a main check finishes, when
+something changes in Work, such as a new or edited item, and when the server starts. It picks
+items the same way as a scheduled run and starts as many as **Deliveries at once** allows. Every
+hold of [Deliver on a schedule](#deliver-on-a-schedule) applies: a failing main check, deliveries
+blocked alike, the limit, nothing Ready, or a source Factory cannot read completely starts
+nothing until one of those events comes again. When the project has a main check, the next item
+starts after the check that follows a merge passes, not at the merge. Each delivery runs with the
+project's roles and modes, as one you start from Work does.
+
+With this setting on, you do not need a scheduled task to deliver a backlog. A scheduled task still
+works, with or without it, for another label or a prompt of your own.
 
 ## Deliver on a schedule
 

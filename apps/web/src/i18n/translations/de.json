@@ -23279,7 +23279,7 @@
   "1bcb78bd4fe82ae6": "Modelle der Anbieter dieser Umgebung, mit den Optionen, die jedes beschreibt. „Standard“ verwendet das Modell des Projekts; Planer und Reviewer verwenden standardmäßig das des Autors. Eine Option ist eine Anfrage: Der Anbieter entscheidet, was er ausführt und wie er abrechnet.",
   "25adc12314cdb81f": "Limits",
   "39e9287a863ff4e5": "Eine Lieferung behält die Rundenlimits, mit denen sie gestartet wurde.",
-  "487356168636cdfe": "Solange im Projekt so viele Lieferungen wie bei „Lieferungen gleichzeitig“ laufen, startet eine geplante Lieferung kein nächstes Element. Eine Lieferung, die du selbst startest, ist nie begrenzt.",
+  "630b9b6c8666cdbe": "Solange im Projekt so viele Lieferungen wie bei „Lieferungen gleichzeitig“ laufen, beginnt weder ein automatischer noch ein geplanter Start ein nächstes Element. Eine Lieferung, die du selbst startest, ist nie begrenzt.",
   "b454b653b7226beb": "Blockierende Schweregrade",
   "eb1255001a34d33b": "Befunde mit diesen Schweregraden erfordern eine Korrektur, auch wenn das Review-Urteil bestanden lautet.",
   "6ea80a8668ba41d7": "Aufwand bei hohem Risiko",
@@ -23326,6 +23326,14 @@
   "ab0c4365c9078422": "Wartet, bis du den Plan genehmigst.",
   "df03cf49f18f8149": "Automatisch",
   "75bf02408ddcbd6e": "Startet die Aufgaben, sobald der Plan fertig ist.",
+  "648fefa4920f9d84": "Starten",
+  "2507f6257f7127e0": [
+    "Startet „Bereit“-Elemente mit dem Label ",
+    ["label"],
+    " von selbst, höchste Priorität zuerst, sobald eines starten kann."
+  ],
+  "6edade769f9f5e9c": "Wartet, bis du jedes Element startest.",
+  "e5478295b3e8cc5f": "Automatisch starten",
   "c4f46e9da10bce1b": "Plan",
   "7fff9ccb404afed8": "Teilt eine größere Lieferung in Aufgaben auf.",
   "272335d7e2130ea7": "Autor",

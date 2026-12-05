@@ -937,6 +937,7 @@ describe("FactoryThreadEffects runs that ended before their result was stored", 
             branch,
             baseRef: "main",
             pipeline: {
+              start: "owner",
               codeReview: false,
               planApproval: "owner",
               merge: "owner",
@@ -1251,6 +1252,7 @@ describe("what each role of a delivery runs on", () => {
             ...queued,
             threads: { author },
             pipeline: {
+              start: "owner",
               codeReview: false,
               planApproval: "owner",
               merge: "owner",

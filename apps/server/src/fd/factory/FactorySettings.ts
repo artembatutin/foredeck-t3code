@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as FactoryChanges from "./FactoryChanges.ts";
+import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import * as FactorySettingsStore from "./persistence/FactorySettingsStore.ts";
 import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
 import { pipelines } from "./pipeline/definitions.ts";
@@ -82,7 +83,8 @@ export class FactorySettings extends Context.Service<
     ) => Effect.Effect<FactoryProjectSettings, FactorySettingsStorageError>;
     /**
      * Replaces the project's settings. Once stored, the change epoch moves, so every client
-     * showing them refetches; a refused write moves nothing.
+     * showing them refetches; a refused write moves nothing. Settings that start automatically
+     * signal a start (see `FactoryStartSignals`).
      */
     readonly set: (
       projectId: ProjectId,
@@ -102,7 +104,7 @@ export class FactorySettings extends Context.Service<
     readonly mainCheck: (
       projectId: ProjectId,
     ) => Effect.Effect<Option.Option<StoredMainCheck>, FactorySettingsStorageError>;
-    /** Stores the project's last main check, moving the change epoch once stored. */
+    /** Stores the project's last main check, moving the change epoch and signalling a start. */
     readonly recordMainCheck: (
       projectId: ProjectId,
       result: StoredMainCheck,
@@ -113,6 +115,7 @@ export class FactorySettings extends Context.Service<
 const make = Effect.gen(function* () {
   const store = yield* FactorySettingsStore.FactorySettingsStore;
   const changes = yield* FactoryChanges.FactoryChanges;
+  const signals = yield* FactoryStartSignals.FactoryStartSignals;
 
   const get: FactorySettings["Service"]["get"] = (projectId) =>
     store.get(projectId).pipe(
@@ -139,7 +142,7 @@ const make = Effect.gen(function* () {
       if (new Set(reviewers.map(({ id }) => id)).size !== reviewers.length) {
         return yield* new FactoryPipelineInvalidError({ projectId, reason: "duplicate_reviewer" });
       }
-      return yield* changes.transact(store.set(projectId, settings)).pipe(
+      yield* changes.transact(store.set(projectId, settings)).pipe(
         Effect.catchTags({
           FactoryStoreError: (cause) =>
             Effect.fail(new FactorySettingsStorageError({ operation: "set", projectId, cause })),
@@ -147,6 +150,7 @@ const make = Effect.gen(function* () {
             Effect.fail(new FactorySettingsStorageError({ operation: "set", projectId, cause })),
         }),
       );
+      if (settings.pipeline.start === "automatic") yield* signals.signal(projectId);
     }),
     requireDeliverySettings: Effect.fn("FactorySettings.requireDeliverySettings")((projectId) =>
       get(projectId).pipe(
@@ -173,6 +177,7 @@ const make = Effect.gen(function* () {
     ),
     recordMainCheck: Effect.fn("FactorySettings.recordMainCheck")((projectId, result) =>
       changes.transact(store.setMainCheck(projectId, result)).pipe(
+        Effect.andThen(signals.signal(projectId)),
         Effect.catchTags({
           FactoryStoreError: (cause) =>
             Effect.fail(
@@ -196,7 +201,8 @@ const make = Effect.gen(function* () {
   });
 });
 
-/** The settings, with the change epoch their writes move. */
+/** The settings, with the change epoch their writes move and the start signals they give. */
 export const layer = Layer.effect(FactorySettings, make).pipe(
   Layer.provideMerge(FactoryChanges.layer),
+  Layer.provideMerge(FactoryStartSignals.layer),
 );

@@ -57,7 +57,13 @@ describe("FactorySettings", () => {
         blockingSeverities: ["high"],
         highRiskEffort: "xhigh",
         pipelineId: "standard",
-        pipeline: { codeReview: true, planApproval: "owner", merge: "owner", reviewers: [] },
+        pipeline: {
+          start: "owner",
+          codeReview: true,
+          planApproval: "owner",
+          merge: "owner",
+          reviewers: [],
+        },
       });
       assert.strictEqual(yield* settingsRows, 0);
 
@@ -84,12 +90,14 @@ describe("FactorySettings", () => {
       const reviewer = { id: "security", name: "Security", instructions: "Auth.", model: null };
       const refused = [
         {
+          start: "owner" as const,
           codeReview: false,
           planApproval: "owner" as const,
           merge: "owner" as const,
           reviewers: [],
         },
         {
+          start: "owner" as const,
           codeReview: true,
           planApproval: "owner" as const,
           merge: "owner" as const,
@@ -108,6 +116,7 @@ describe("FactorySettings", () => {
       const reviewersOnly = {
         ...verifiable,
         pipeline: {
+          start: "automatic" as const,
           codeReview: false,
           planApproval: "automatic" as const,
           merge: "automatic" as const,
@@ -116,6 +125,33 @@ describe("FactorySettings", () => {
       };
       yield* settings.set(alpha, reviewersOnly);
       assert.deepStrictEqual(yield* settings.get(alpha), reviewersOnly);
+    }).pipe(Effect.provide(live)),
+  );
+
+  it.effect("reads a row saved before the start choice as starting by the owner", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const older = {
+        verifyCommand: { executable: "vp", args: ["test", "run"] },
+        pipeline: {
+          codeReview: true,
+          planApproval: "automatic",
+          merge: "automatic",
+          reviewers: [],
+        },
+      };
+      yield* sql`
+        INSERT INTO fd_factory_settings (project_id, settings_json, updated_at)
+        VALUES (${alpha}, ${JSON.stringify(older)}, '2026-01-01T00:00:00.000Z')
+      `;
+      const settings = yield* FactorySettings.FactorySettings;
+      assert.deepStrictEqual((yield* settings.get(alpha)).pipeline, {
+        start: "owner",
+        codeReview: true,
+        planApproval: "automatic",
+        merge: "automatic",
+        reviewers: [],
+      });
     }).pipe(Effect.provide(live)),
   );
 

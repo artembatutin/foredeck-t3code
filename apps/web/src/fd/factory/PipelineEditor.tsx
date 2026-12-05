@@ -10,6 +10,7 @@ import {
   updateFactoryReviewer,
 } from "@t3tools/client-runtime/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -78,6 +79,25 @@ export function PipelineEditor({
         </T>
       </p>
       <ol className="divide-y rounded-md border text-xs">
+        <Stage
+          label={gt({ context: "delivery stage that starts an item" })`Start`}
+          detail={
+            pipeline.start === "automatic"
+              ? gt`Starts Ready items labeled ${{ label: FACTORY_AUTOPILOT_LABEL }} by itself, highest priority first, as soon as one can start.`
+              : gt`Waits for you to start each item.`
+          }
+          control={
+            <Switch
+              size="sm"
+              aria-label={gt`Start automatically`}
+              disabled={disabled}
+              checked={pipeline.start === "automatic"}
+              onCheckedChange={(checked) =>
+                setPipeline({ start: checked === true ? "automatic" : "owner" })
+              }
+            />
+          }
+        />
         <Stage
           label={gt({ context: "delivery stage that plans the work" })`Plan`}
           detail={gt`Splits a larger delivery into tasks.`}

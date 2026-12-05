@@ -591,6 +591,7 @@ describe("FactoryPlanning", () => {
           state: {
             ...owner.state,
             pipeline: {
+              start: "owner",
               codeReview: true,
               planApproval: "automatic",
               merge: "owner",

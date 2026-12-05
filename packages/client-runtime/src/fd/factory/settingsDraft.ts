@@ -53,6 +53,7 @@ export interface FactoryReviewerDraft {
 }
 
 export interface FactoryPipelineDraft {
+  readonly start: FactoryPipelineSettings["start"];
   readonly codeReview: boolean;
   readonly planApproval: FactoryPipelineSettings["planApproval"];
   readonly reviewers: ReadonlyArray<FactoryReviewerDraft>;
@@ -100,6 +101,7 @@ const commandDraft = (command: FactoryCommand | null): FactoryCommandDraft =>
     : { executable: command.executable, args: [...command.args] };
 
 const pipelineDraft = (pipeline: FactoryPipelineSettings): FactoryPipelineDraft => ({
+  start: pipeline.start,
   codeReview: pipeline.codeReview,
   planApproval: pipeline.planApproval,
   merge: pipeline.merge,
@@ -242,6 +244,7 @@ const pipelineFromDraft = (
     return { id: reviewer.id, name, instructions, model: reviewer.model };
   });
   return {
+    start: draft.start,
     codeReview: draft.codeReview,
     planApproval: draft.planApproval,
     reviewers,
@@ -325,6 +328,7 @@ const sameSelection = (left: ModelSelection | null, right: ModelSelection | null
     JSON.stringify(left.options ?? null) === JSON.stringify(right.options ?? null));
 
 const samePipeline = (left: FactoryPipelineDraft, right: FactoryPipelineDraft) =>
+  left.start === right.start &&
   left.codeReview === right.codeReview &&
   left.planApproval === right.planApproval &&
   left.merge === right.merge &&
