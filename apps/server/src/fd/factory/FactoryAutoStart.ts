@@ -63,6 +63,8 @@ const nextAttempt = (result: FactoryService.FactoryStartNextResult): FactoryNext
       return { type: "paused", reason: result.reason, stage: result.stage };
     case "main_failing":
       return { type: "main_failing" };
+    case "main_checking":
+      return { type: "main_checking", commit: result.commit };
   }
 };
 

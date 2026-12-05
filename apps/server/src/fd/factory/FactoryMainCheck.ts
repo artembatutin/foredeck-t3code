@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
@@ -63,10 +64,17 @@ export const runsAgain = (ended: { readonly code: number | null; readonly timedO
 export const alreadyPassed = (stored: Option.Option<StoredMainCheck>, tip: string) =>
   Option.isSome(stored) && stored.value.passed && stored.value.commit === tip;
 
+/** A project's main checks asked for and not yet ended, and the commit the running one checks. */
+interface Pending {
+  readonly count: number;
+  readonly commit: string | null;
+}
+
 /**
  * Runs a project's main check: its Main check command on the base branch's latest commit, in a
  * fresh detached worktree removed afterwards, once more when it fails (see `runsAgain`). While the
- * last one recorded failed, a scheduled next starts nothing (see `FactoryService.startNext`).
+ * last one recorded failed, or while one is asked for and not yet ended, a scheduled next starts
+ * nothing (see `FactoryService.startNext`). What is pending is held in memory only.
  */
 export class FactoryMainCheck extends Context.Service<
   FactoryMainCheck,
@@ -79,8 +87,19 @@ export class FactoryMainCheck extends Context.Service<
      */
     readonly run: (
       projectId: ProjectId,
-      options?: { readonly skipPassed?: boolean },
+      options?: { readonly skipPassed?: boolean; readonly marked?: boolean },
     ) => Effect.Effect<Option.Option<StoredMainCheck>, FactoryMainCheckRunError>;
+    /**
+     * Marks a check as asked for before it is queued. A run is pending from its call to its end,
+     * before its start signal; one called `marked` ends the caller's mark instead of adding one.
+     */
+    readonly mark: (projectId: ProjectId) => Effect.Effect<void>;
+    /** Takes back a `mark` whose check will not be queued. */
+    readonly unmark: (projectId: ProjectId) => Effect.Effect<void>;
+    /** A check asked for and not yet ended, with the commit it checks once read; none otherwise. */
+    readonly pending: (
+      projectId: ProjectId,
+    ) => Effect.Effect<Option.Option<{ readonly commit: string | null }>>;
   }
 >()("t3/fd/factory/FactoryMainCheck") {}
 
@@ -92,6 +111,30 @@ const make = Effect.gen(function* () {
   const signals = yield* FactoryStartSignals.FactoryStartSignals;
   const fileSystem = yield* FileSystem.FileSystem;
   const locks = yield* KeyedLock.make<ProjectId>();
+  const pending = yield* Ref.make(new Map<ProjectId, Pending>());
+
+  const mark = (projectId: ProjectId) =>
+    Ref.update(pending, (current) => {
+      const count = (current.get(projectId)?.count ?? 0) + 1;
+      return new Map(current).set(projectId, {
+        count,
+        commit: current.get(projectId)?.commit ?? null,
+      });
+    });
+  const unmark = (projectId: ProjectId) =>
+    Ref.update(pending, (current) => {
+      const count = (current.get(projectId)?.count ?? 0) - 1;
+      const next = new Map(current);
+      // The commit was the ended run's; one still queued has not read its own.
+      return count > 0
+        ? next.set(projectId, { count, commit: null })
+        : (next.delete(projectId), next);
+    });
+  const checking = (projectId: ProjectId, commit: string) =>
+    Ref.update(pending, (current) => {
+      const entry = current.get(projectId);
+      return entry === undefined ? current : new Map(current).set(projectId, { ...entry, commit });
+    });
 
   const execute = (cwd: string, operation: string, args: ReadonlyArray<string>) =>
     git.execute({ operation, cwd, args, allowNonZeroExit: true, timeoutMs: 120_000 });
@@ -141,6 +184,7 @@ const make = Effect.gen(function* () {
   const runLocked = Effect.fn("FactoryMainCheck.runLocked")(function* (
     projectId: ProjectId,
     skipPassed: boolean,
+    end: Effect.Effect<void>,
   ) {
     const { mainCheckCommand, setupCommand, limits } = yield* settings.get(projectId);
     if (mainCheckCommand === null) return Option.none<StoredMainCheck>();
@@ -167,12 +211,14 @@ const make = Effect.gen(function* () {
     if (read.exitCode !== 0 || commit.length === 0) {
       return yield* new FactoryMainCheckError({ projectId, reason: "no_commit" });
     }
+    yield* checking(projectId, commit);
     if (skipPassed) {
       const stored = yield* settings.mainCheck(projectId);
       if (alreadyPassed(stored, commit)) {
         yield* Effect.logInfo("factory main check skipped: it already passed on this commit", {
           commit,
         });
+        yield* end;
         yield* signals.signal(projectId);
         return stored;
       }
@@ -211,13 +257,32 @@ const make = Effect.gen(function* () {
       logPath: ended.logPath,
     };
     yield* settings.recordMainCheck(projectId, result);
+    // Ended after the result is stored and before the signal, so the attempt it makes neither
+    // reads the older result nor finds this check pending.
+    yield* end;
+    yield* signals.signal(projectId);
     return Option.some(result);
   });
 
   return FactoryMainCheck.of({
-    run: Effect.fn("FactoryMainCheck.run")((projectId, options) =>
-      locks.withLock(projectId, runLocked(projectId, options?.skipPassed === true)),
-    ),
+    run: Effect.fn("FactoryMainCheck.run")(function* (projectId, options) {
+      if (options?.marked !== true) yield* mark(projectId);
+      let ended = false;
+      const end = Effect.suspend(() => {
+        if (ended) return Effect.void;
+        ended = true;
+        return unmark(projectId);
+      });
+      return yield* locks
+        .withLock(projectId, runLocked(projectId, options?.skipPassed === true, end))
+        .pipe(Effect.ensuring(end));
+    }),
+    mark: Effect.fn("FactoryMainCheck.mark")(mark),
+    unmark: Effect.fn("FactoryMainCheck.unmark")(unmark),
+    pending: Effect.fn("FactoryMainCheck.pending")(function* (projectId) {
+      const entry = (yield* Ref.get(pending)).get(projectId);
+      return entry === undefined ? Option.none() : Option.some({ commit: entry.commit });
+    }),
   });
 });
 

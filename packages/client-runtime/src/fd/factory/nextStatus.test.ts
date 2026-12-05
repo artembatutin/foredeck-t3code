@@ -52,4 +52,15 @@ describe("factoryNextStatusText", () => {
       "Scheduled deliveries are on hold because the last main check failed.",
     );
   });
+
+  it("waits for a running main check, on its short commit once known", () => {
+    expect(factoryNextStatusText(after({ type: "main_checking", commit: null }))).toBe(
+      "Waiting for the main check to finish.",
+    );
+    expect(
+      factoryNextStatusText(
+        after({ type: "main_checking", commit: "8511c96f0d2e4b1a9c3d5e7f8a9b0c1d2e3f4a5b" }),
+      ),
+    ).toBe("Waiting for the main check on 8511c96 to finish.");
+  });
 });

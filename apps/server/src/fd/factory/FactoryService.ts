@@ -449,7 +449,9 @@ export type FactoryStartNextResult =
       readonly items: ReadonlyArray<string>;
     }
   /** The project's last main check failed on `commit`; nothing starts until one passes. */
-  | { readonly type: "main_failing"; readonly commit: string; readonly logPath: string };
+  | { readonly type: "main_failing"; readonly commit: string; readonly logPath: string }
+  /** A main check is queued or running, on `commit` once read; nothing starts until it ends. */
+  | { readonly type: "main_checking"; readonly commit: string | null };
 
 /**
  * Factory's deliveries for transports, MCP tools and scheduled tasks. Each returned delivery
@@ -1281,6 +1283,12 @@ const make = Effect.gen(function* () {
       yield* threads.requireRoleModel(project, "author");
       // A failing main fails every new item's verify too. An unset main check holds nothing.
       if (mainCheckCommand !== null) {
+        // Held from a merge's close-out until its check ends, so Work's debounced signal cannot
+        // start an item on the result before it.
+        const checking = Option.getOrUndefined(yield* worker.mainCheckPending(projectId));
+        if (checking !== undefined) {
+          return { type: "main_checking", commit: checking.commit } as const;
+        }
         const last = Option.getOrUndefined(yield* settings.mainCheck(projectId));
         if (last !== undefined && !last.passed) {
           return { type: "main_failing", commit: last.commit, logPath: last.logPath } as const;

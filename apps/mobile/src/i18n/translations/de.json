@@ -5739,6 +5739,8 @@
     " blockiert. Setze eine davon fort oder brich sie ab."
   ],
   "9d05735b9f5216c0": "Geplante Lieferungen sind angehalten, weil der letzte Main-Check fehlgeschlagen ist.",
+  "69042e98bc2e1e8e": "Warte, bis der Main-Check abgeschlossen ist.",
+  "450203f1b6d100bf": ["Warte, bis der Main-Check auf ", ["commit"], " abgeschlossen ist."],
   "3a2416df1b8d514c": "Schreib, was der Planer ändern soll.",
   "8f3a63af6e304780": ["Verwende höchstens ", ["max"], " Zeichen."],
   "215a7c05b0ec4763": "Factory hat das in dieser Form abgelehnt.",

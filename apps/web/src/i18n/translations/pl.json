@@ -6397,6 +6397,8 @@
     ". Wznów lub anuluj jedno z nich."
   ],
   "9d05735b9f5216c0": "Zaplanowane dostarczania są wstrzymane, bo ostatnie sprawdzenie main się nie powiodło.",
+  "69042e98bc2e1e8e": "Czekam na zakończenie sprawdzenia main.",
+  "450203f1b6d100bf": ["Czekam na zakończenie sprawdzenia main na ", ["commit"], "."],
   "3a2416df1b8d514c": "Napisz, co planista powinien zmienić.",
   "8f3a63af6e304780": ["Użyj maksymalnie ", ["max"], " znaków."],
   "215a7c05b0ec4763": "Factory odrzuciło to w tej postaci.",

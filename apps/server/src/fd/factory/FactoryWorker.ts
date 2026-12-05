@@ -214,6 +214,13 @@ export class FactoryWorker extends Context.Service<
      */
     readonly jobsInFlight: (deliveryId: FactoryDeliveryId) => Effect.Effect<number>;
     /**
+     * The project's main check asked for and not yet ended (see `FactoryMainCheck.pending`): from
+     * the step that stores a top-level delivery done until its check ends. None when unreadable.
+     */
+    readonly mainCheckPending: (
+      projectId: ProjectId,
+    ) => Effect.Effect<Option.Option<{ readonly commit: string | null }>>;
+    /**
      * Steps a parent with the approval of the child it waits for, once; a parent without a recorded
      * branch start takes that child's start again first. The boot sweep calls this for a child
      * approved while no server handed the approval on.
@@ -532,19 +539,21 @@ const make = Effect.gen(function* () {
       Effect.andThen(endPushLane.enqueue(delivery)),
     );
 
-  // A project's main check runs on a lane of its own after a merged delivery closes out, so a slow
-  // check never holds up a delivery. Suspended: a `run` that throws fails here, not the close-out.
-  // A recorded or skipped result signals the next start; a project without a main check signals
-  // it here. A queued check skips a commit the last recorded check passed on.
+  // A merged delivery's main check runs on its own lane, so a slow check never holds up a delivery.
+  // Suspended: a `run` that throws fails here, not the close-out. A recorded or skipped result
+  // signals the next start; with no command, or a check that could not run, this lane signals it
+  // once the run has ended the step's mark.
   const mainCheckLane = yield* makeDrainableWorker((projectId: ProjectId) =>
-    Effect.suspend(() => mainCheck.run(projectId, { skipPassed: true })).pipe(
+    Effect.suspend(() => mainCheck.run(projectId, { skipPassed: true, marked: true })).pipe(
       Effect.tap((recorded) =>
         Option.isNone(recorded) ? startSignals.signal(projectId) : Effect.void,
       ),
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)
           ? Effect.interrupt
-          : Effect.logWarning("factory could not run the main check", cause),
+          : Effect.logWarning("factory could not run the main check", cause).pipe(
+              Effect.andThen(startSignals.signal(projectId)),
+            ),
       ),
       Effect.ensuring(TxRef.update(outstanding, (count) => count - 1)),
     ),
@@ -552,6 +561,16 @@ const make = Effect.gen(function* () {
   const queueMainCheck = (projectId: ProjectId) =>
     TxRef.update(outstanding, (count) => count + 1).pipe(
       Effect.andThen(mainCheckLane.enqueue(projectId)),
+    );
+
+  // Suspended and caught: a port without these, as many tests give, never fails a step or a start.
+  const markMainCheck = (projectId: ProjectId, marking: boolean) =>
+    Effect.suspend(() => (marking ? mainCheck.mark(projectId) : mainCheck.unmark(projectId))).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.interrupt
+          : Effect.logWarning("factory could not mark the main check", cause),
+      ),
     );
 
   const checkSettle = (state: FactoryDeliveryState): Effect.Effect<FactorySettleResult> =>
@@ -863,6 +882,13 @@ const make = Effect.gen(function* () {
     // them and none is stored twice.
     const approvedTasks =
       !before.planApproved && next.delivery.planApproved ? (next.delivery.plan?.tasks ?? []) : [];
+    // Marked before the done write, so no start finds the delivery done and its check not asked
+    // for (see `queueMainCheck` below); a write that stores nothing takes the mark back.
+    const marksMainCheck =
+      next.delivery.status === "done" &&
+      before.status !== "done" &&
+      current.value.parentId === null;
+    if (marksMainCheck) yield* markMainCheck(current.value.projectId, true);
     const recorded = yield* deliveries.update(deliveryId, next.delivery).pipe(
       Effect.flatMap((updated) =>
         Option.isNone(updated)
@@ -886,6 +912,11 @@ const make = Effect.gen(function* () {
         SqlError: (cause) =>
           Effect.fail(new FactoryStoreError({ operation: "worker.step", cause })),
       }),
+      Effect.onExit((exit) =>
+        marksMainCheck && (exit._tag === "Failure" || Option.isNone(exit.value))
+          ? markMainCheck(current.value.projectId, false)
+          : Effect.void,
+      ),
     );
     if (Option.isNone(recorded)) return Option.none();
     const { delivery: stored, announced } = recorded.value;
@@ -1874,6 +1905,17 @@ const make = Effect.gen(function* () {
     ensureDeferred,
     jobsInFlight: Effect.fn("FactoryWorker.jobsInFlight")((deliveryId) =>
       Effect.sync(() => inFlight(deliveryId)),
+    ),
+    mainCheckPending: Effect.fn("FactoryWorker.mainCheckPending")((projectId) =>
+      Effect.suspend(() => mainCheck.pending(projectId)).pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("factory could not read the pending main check", cause).pipe(
+                Effect.as(Option.none()),
+              ),
+        ),
+      ),
     ),
     recoverPullRequest,
     refreshPullRequest,

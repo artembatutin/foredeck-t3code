@@ -5684,6 +5684,8 @@
     ". Retome ou cancele uma delas."
   ],
   "9d05735b9f5216c0": "As entregas agendadas estão em espera porque a última verificação da main falhou.",
+  "69042e98bc2e1e8e": "Aguardando a verificação da main terminar.",
+  "450203f1b6d100bf": ["Aguardando a verificação da main em ", ["commit"], " terminar."],
   "3a2416df1b8d514c": "Escreva o que o planejador deve mudar.",
   "8f3a63af6e304780": ["Use no máximo ", ["max"], " caracteres."],
   "215a7c05b0ec4763": "O Factory recusou isto como está escrito.",

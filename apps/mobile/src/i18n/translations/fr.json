@@ -5701,6 +5701,8 @@
     ". Reprenez ou annulez l’une d’elles."
   ],
   "9d05735b9f5216c0": "Les livraisons planifiées sont en pause, car la dernière vérification de main a échoué.",
+  "69042e98bc2e1e8e": "En attente de la fin de la vérification de main.",
+  "450203f1b6d100bf": ["En attente de la fin de la vérification de main sur ", ["commit"], "."],
   "3a2416df1b8d514c": "Écrivez ce que le planificateur doit modifier.",
   "8f3a63af6e304780": ["Utilisez au maximum ", ["max"], " caractères."],
   "215a7c05b0ec4763": "Factory a refusé ceci tel qu’il est rédigé.",

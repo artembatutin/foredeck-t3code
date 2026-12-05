@@ -2,7 +2,7 @@ import type { FactoryNextStatus } from "@t3tools/contracts/fd/factory";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-import { FACTORY_STAGE_LABELS } from "./model.ts";
+import { FACTORY_STAGE_LABELS, shortCommit } from "./model.ts";
 
 /**
  * What Factory's last automatic start in a project is waiting for, as one sentence; null when it
@@ -37,5 +37,10 @@ export const factoryNextStatusText = (
     }
     case "main_failing":
       return resolve(msg("Scheduled deliveries are on hold because the last main check failed."));
+    case "main_checking": {
+      if (attempt.commit === null) return resolve(msg("Waiting for the main check to finish."));
+      const commit = shortCommit(attempt.commit);
+      return resolve(msg`Waiting for the main check on ${{ commit }} to finish.`);
+    }
   }
 };
