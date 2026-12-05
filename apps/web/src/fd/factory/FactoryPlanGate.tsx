@@ -213,20 +213,6 @@ export function FactoryPlanGate({
           </AlertAction>
         </Alert>
       ) : null}
-      <ol className="space-y-2" aria-label={gt`Planned tasks`}>
-        {tasks.map((task, position) => (
-          <PlanTask
-            key={task.base.id}
-            task={task}
-            position={position}
-            count={tasks.length}
-            errors={factoryPlanTaskErrors(ownErrors, refusal, task.base.id)}
-            refused={refusal?.tasks[task.base.id]}
-            disabled={!editable}
-            edit={edit}
-          />
-        ))}
-      </ol>
       {refusal !== null ? (
         <Alert variant="error">
           <CircleAlertIcon />
@@ -329,6 +315,20 @@ export function FactoryPlanGate({
           </div>
         </div>
       ) : null}
+      <ol className="space-y-2" aria-label={gt`Planned tasks`}>
+        {tasks.map((task, position) => (
+          <PlanTask
+            key={task.base.id}
+            task={task}
+            position={position}
+            count={tasks.length}
+            errors={factoryPlanTaskErrors(ownErrors, refusal, task.base.id)}
+            refused={refusal?.tasks[task.base.id]}
+            disabled={!editable}
+            edit={edit}
+          />
+        ))}
+      </ol>
       <AlertDialog
         open={confirming !== null}
         onOpenChange={(open) => {

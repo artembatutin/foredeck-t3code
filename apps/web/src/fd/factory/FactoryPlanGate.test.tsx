@@ -1,5 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   type FactoryDelivery,
   FactoryDeliveryId,
@@ -244,7 +244,86 @@ const later = decodePlan({
   ],
 });
 
+/** Every rendered node, in document order. */
+const inOrder = (node: ReactTestInstance): ReadonlyArray<ReactTestInstance> => [
+  node,
+  ...node.children.flatMap((child) => (typeof child === "string" ? [] : inOrder(child))),
+];
+
 describe("the plan gate", () => {
+  it("offers its decision before the tasks it decides on", async () => {
+    await mount();
+    const nodes = inOrder(root());
+    const approve = nodes.indexOf(button(root(), "Approve plan")!);
+    const firstTitle = nodes.indexOf(tasks()[0]!.findAll((node) => node.type === "input")[0]!);
+    expect(approve).toBeGreaterThan(-1);
+    expect(firstTitle).toBeGreaterThan(-1);
+    expect(approve).toBeLessThan(firstTitle);
+  });
+
+  it("comes before the item's other pending actions, and does not list itself there", async () => {
+    const onDelivery = {
+      runClass: null,
+      runtimeMode: null,
+      threadId: null,
+      projectId,
+      requestId: null,
+      capability: "live",
+    } as const;
+    const pendingGroup = () =>
+      root().findAll(
+        (node) => node.props.role === "group" && node.props["aria-label"] === "Pending actions",
+      )[0];
+    registry.set(
+      destination.get().deliveries,
+      AsyncResult.success({
+        deliveries: [
+          waiting("d1", {
+            pendingActions: {
+              items: [{ ...onDelivery, kind: "plan_gate", item: itemRef }],
+              omitted: 0,
+              complete: true,
+            },
+          }),
+        ],
+      }),
+    );
+    await mount();
+    expect(pendingGroup()).toBeUndefined();
+
+    await act(() =>
+      registry.set(
+        destination.get().deliveries,
+        AsyncResult.success({
+          deliveries: [
+            waiting("d1", {
+              pendingActions: {
+                items: [
+                  { ...onDelivery, kind: "plan_gate", item: itemRef },
+                  {
+                    ...onDelivery,
+                    kind: "file-change",
+                    runClass: "factory",
+                    runtimeMode: "auto-accept-edits",
+                    threadId: ThreadId.make("author"),
+                    requestId: "request-1",
+                  },
+                ],
+                omitted: 0,
+                complete: true,
+              },
+            }),
+          ],
+        }),
+      ),
+    );
+    const group = pendingGroup();
+    expect(group).toBeDefined();
+    expect(group!.findAll((node) => node.type === "li")).toHaveLength(1);
+    const nodes = inOrder(root());
+    expect(nodes.indexOf(button(root(), "Approve plan")!)).toBeLessThan(nodes.indexOf(group!));
+  });
+
   it("approves the plan of the delivery it confirmed, and nothing before", async () => {
     await mount();
     await press(button(root(), "Approve plan"));

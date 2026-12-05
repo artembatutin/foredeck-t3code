@@ -329,6 +329,14 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           {error}
         </p>
       ) : null}
+      {gate !== null ? (
+        // A draft belongs to one delivery; another delivery's plan starts a draft of its own.
+        <FactoryPlanGate
+          key={JSON.stringify([gate.destination.environmentId, gate.destination.deliveryId])}
+          gate={gate}
+          itemKey={item.key}
+        />
+      ) : null}
       <PendingActionsList
         pending={delivery.pendingActions}
         shownItem={item.ref}
@@ -350,14 +358,6 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           void navigate(workItemLinkTarget({ environmentId, projectId: itemProjectId, ref }))
         }
       />
-      {gate !== null ? (
-        // A draft belongs to one delivery; another delivery's plan starts a draft of its own.
-        <FactoryPlanGate
-          key={JSON.stringify([gate.destination.environmentId, gate.destination.deliveryId])}
-          gate={gate}
-          itemKey={item.key}
-        />
-      ) : null}
       {deliveriesQuery.error !== null ? (
         <p className="text-destructive text-sm" role="alert">
           {deliveriesQuery.error}
