@@ -43,6 +43,7 @@ import {
   parseNotes,
   parseOptionalFields,
   parseTaskId,
+  splitNotes,
   type TaskOptionalFields,
   withNotesOf,
 } from "../../documents/taskFiles.ts";
@@ -225,7 +226,8 @@ const indexFile = (filename: string, document: TaskDocument, stamp: FileStamp): 
   const frontmatterId = document.item?.id ?? parseTaskId(document.fields.get("id") ?? "");
   const title = document.item?.title ?? titleOf(filename);
   const fullBody = document.item?.body ?? "";
-  const body = truncateText(fullBody, BODY_MAX_CHARS);
+  // Notes are served only as comments; search still matches their text.
+  const body = truncateText(splitNotes(fullBody).rest, BODY_MAX_CHARS);
   const comments = boundList(parseNotes(fullBody), COMMENTS_MAX);
   const fields = parseOptionalFields(document.fields);
   const [diagnostic] = document.diagnostics;
@@ -249,7 +251,7 @@ const indexFile = (filename: string, document: TaskDocument, stamp: FileStamp): 
     comments: comments.items,
     commentsTruncated: comments.truncated,
     fields,
-    searchText: searchTextOf(title, fields.labels, body.text),
+    searchText: searchTextOf(title, fields.labels, fullBody),
     diagnostic:
       diagnostic === undefined ? undefined : { code: diagnostic.code, message: diagnostic.message },
   };
@@ -854,7 +856,7 @@ export const make: Effect.Effect<
     writeItem(runtime, patch.ref.itemId, patch.expectedRevision, (item, current, writtenAt) =>
       Effect.gen(function* () {
         // The served body was cut at the wire cap; saving it back would drop the rest.
-        if (patch.body !== undefined && current.body.length > BODY_MAX_CHARS) {
+        if (patch.body !== undefined && splitNotes(current.body).rest.length > BODY_MAX_CHARS) {
           return yield* new WorkUnsupported({
             detail: "The body is longer than this view can edit; change it in an external editor.",
           });
