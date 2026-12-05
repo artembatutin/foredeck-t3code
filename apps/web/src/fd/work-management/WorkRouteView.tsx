@@ -94,6 +94,7 @@ import { useWorkSearchInput } from "./useWorkSearchInput";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
 import { useOpenProjectSettings } from "./projectSettingsLink";
 import { WorkItemDetail, type WorkItemSection } from "./WorkItemDetail";
+import { WorkItemPanel } from "./WorkItemPanel";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
 
@@ -737,7 +738,7 @@ export function WorkRouteView({
           </div>
         </div>
         {selectedRef !== undefined && selectedProject !== undefined ? (
-          <div className="w-[min(32rem,45%)] shrink-0 border-l max-md:w-full max-md:border-l-0">
+          <WorkItemPanel>
             <WorkItemDetail
               key={search.item}
               environmentId={selectedProject.environmentId}
@@ -747,7 +748,7 @@ export function WorkRouteView({
               startAction={startAction}
               onClose={() => setSearch({ item: undefined })}
             />
-          </div>
+          </WorkItemPanel>
         ) : null}
       </div>
       {environmentId !== null ? (
