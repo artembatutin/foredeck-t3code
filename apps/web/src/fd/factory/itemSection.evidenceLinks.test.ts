@@ -38,7 +38,7 @@ const blocking: FactoryReviewSummary = {
 };
 
 const FAILED_TEXT = "Failed with exit code 1 on 0123456 in 2s";
-const REVIEW_TEXT = "Changes required, blocking on 0123456: 1 high, 0 medium, 2 low";
+const REVIEW_TEXT = "Changes required, blocking on 0123456: 1 high, 2 low";
 
 /**
  * A verify attempt whose failed receipt finished as it ended and the next verify started, then a

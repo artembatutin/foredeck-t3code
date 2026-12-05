@@ -5733,6 +5733,9 @@
   "f705503314a49c93": "Está terminando por sí sola, así que no hay nada que detener ni reanudar. Cancelar la termina.",
   "51acc3f2be86eeec": "Esperando a una hija bloqueada",
   "7694595cc09a26f1": "Una de sus entregas hijas está bloqueada. Reanúdala o cancélala desde el elemento de esa hija; esta entrega continúa en cuanto se aprueba la hija.",
+  "d9583a75bfb8b5de": [["high"], " altos"],
+  "5e5597b50a92e5fc": [["medium"], " medios"],
+  "bd98628b881da04d": [["low"], " bajos"],
   "4562f687ab3ad88e": ["Tiempo agotado en ", ["sha"], " tras ", ["duration"]],
   "7c31e6a3d32c9f68": ["Superado en ", ["sha"], " en ", ["duration"]],
   "9d34c6a34944a3d7": ["Terminó sin código de salida en ", ["sha"], " tras ", ["duration"]],
@@ -5744,62 +5747,19 @@
     " tras ",
     ["duration"]
   ],
-  "2434bf029681d196": [
-    "Aprobado, bloqueante en ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " altos, ",
-    ["medium"],
-    " medios, ",
-    ["low"],
-    " bajos"
-  ],
-  "8844923ac749b299": [
-    "Aprobado en ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " altos, ",
-    ["medium"],
-    " medios, ",
-    ["low"],
-    " bajos"
-  ],
-  "a4bf6601c9485897": [
-    "Cambios necesarios, bloqueante en ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " altos, ",
-    ["medium"],
-    " medios, ",
-    ["low"],
-    " bajos"
-  ],
-  "13335489f365f753": [
-    "Cambios necesarios en ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " altos, ",
-    ["medium"],
-    " medios, ",
-    ["low"],
-    " bajos"
-  ],
-  "d9583a75bfb8b5de": [["high"], " altos"],
-  "5e5597b50a92e5fc": [["medium"], " medios"],
-  "bd98628b881da04d": [["low"], " bajos"],
+  "6565868be8a56f3c": "sin hallazgos",
+  "9e38f8a7ec487782": ["Aprobado, bloqueante en ", ["sha"], ": ", ["findings"]],
+  "a453905981f33730": ["Aprobado en ", ["sha"], ": ", ["findings"]],
+  "bc8310630dcea109": ["Cambios necesarios, bloqueante en ", ["sha"], ": ", ["findings"]],
+  "63b90cebb26d01ed": ["Cambios necesarios en ", ["sha"], ": ", ["findings"]],
   "f28b9b74d96206a2": "bloqueante",
   "21c1c122fddc7e1b": ["bloqueante, con ", ["counts"]],
-  "6565868be8a56f3c": "sin hallazgos",
   "19ca1fcbdd9ebbf4": ["sin hallazgos bloqueantes, ", ["counts"]],
+  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "c6431b36cbc44822": ["Commit verificado ", ["sha"]],
-  "6c8597d7d9595458": ["Pull request #", ["number"], " abierto"],
-  "b9fd1e5bf456281b": ["Pull request #", ["number"], " fusionado"],
-  "648ff7c4b927d512": ["Pull request #", ["number"], " cerrado"],
-  "97f1b372c651e479": ["Pull request #", ["number"]],
+  "1ff182eca0e55dc3": [["pullRequest"], " abierto"],
+  "65044c54c94edd3a": [["pullRequest"], " fusionado"],
+  "0f61c7f6ede32cc5": [["pullRequest"], " cerrado"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5814,7 +5774,10 @@
     " −",
     ["deletions"]
   ],
-  "a52166e22ef92a2d": [
+  "fa9ba0f2112d53e5": [["passed"], " superadas"],
+  "e9b143ff56fcc911": [["failed"], " fallidas"],
+  "4f90a1642efcc7fd": [["unrecorded"], " sin resultado"],
+  "90a83e30bf2d8386": [
     [
       "runs",
       "plural",
@@ -5824,27 +5787,7 @@
       }
     ],
     ": ",
-    ["passed"],
-    " superadas, ",
-    ["failed"],
-    " fallidas, ",
-    ["unrecorded"],
-    " sin resultado"
-  ],
-  "eea6558e8d75053e": [
-    [
-      "runs",
-      "plural",
-      {
-        "one": [["runs"], " ejecución de verificación"],
-        "other": [["runs"], " ejecuciones de verificación"]
-      }
-    ],
-    ": ",
-    ["passed"],
-    " superadas, ",
-    ["failed"],
-    " fallidas"
+    ["results"]
   ],
   "1ee6ae53173996e0": [
     [
@@ -9297,7 +9240,6 @@
   "096cc0de15e75327": "Instalar",
   "45befddbe5a8053c": "No se pudo abrir el enlace",
   "82527dc19c9b951d": "No se pudieron cargar los borradores, así que no se añadió el prompt.",
-  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "d485924edc843cf7": "No se pudo empezar sin proyecto",
   "3a2e817f94fbcc10": "Ningún entorno conectado ofrece hilos sin proyecto.",
   "e899c19bd86a5f78": "No se pudo crear la carpeta para los hilos sin proyecto.",

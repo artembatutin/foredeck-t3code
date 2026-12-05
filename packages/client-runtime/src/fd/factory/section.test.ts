@@ -304,7 +304,7 @@ describe("factoryDeliveryView", () => {
         outcomeTone: "error",
         startedAt: "2026-10-21T09:24:00.000Z",
         receipts: [],
-        reviews: ["Changes required, blocking on 0123456: 1 high, 2 medium, 0 low"],
+        reviews: ["Changes required, blocking on 0123456: 1 high, 2 medium"],
         thread: { environmentId, threadId: reviewer },
       },
       {
@@ -319,9 +319,7 @@ describe("factoryDeliveryView", () => {
       },
     ]);
     expect(current?.receipts).toEqual([]);
-    expect(current?.reviews.map((line) => line.text)).toEqual([
-      "Security: Pass on 0123456: 0 high, 0 medium, 1 low",
-    ]);
+    expect(current?.reviews.map((line) => line.text)).toEqual(["Security: Pass on 0123456: 1 low"]);
     const keys = current?.timeline.map((row) => row.key) ?? [];
     expect(new Set(keys).size).toBe(keys.length);
   });
@@ -392,7 +390,7 @@ describe("factoryDeliveryView", () => {
     expect(lines).toEqual([
       {
         key: `2026-10-21T09:30:00.000Z:${HEAD}`,
-        text: "Changes required, blocking on 0123456: 1 high, 2 medium, 0 low",
+        text: "Changes required, blocking on 0123456: 1 high, 2 medium",
         notes: [
           {
             key: "finding:no-header",
@@ -679,7 +677,7 @@ describe("what a delivery changed", () => {
       },
       FULL,
       [
-        "Verified commit 0123456 · Pull request #7 merged · 12 files, +340 −25",
+        "Verified commit 0123456 · PR #7 merged · 12 files, +340 −25",
         "2 verify runs: 1 passed, 1 failed · 2 reviews; last one: no blocking findings, 1 medium, 2 low",
       ],
     ],
@@ -693,8 +691,8 @@ describe("what a delivery changed", () => {
       },
       null,
       [
-        "Verified commit 0123456 · Pull request #7 closed",
-        "1 verify run: 1 passed, 0 failed · 1 review; last one: blocking, with 1 high",
+        "Verified commit 0123456 · PR #7 closed",
+        "1 verify run: 1 passed · 1 review; last one: blocking, with 1 high",
       ],
     ],
     [
@@ -709,8 +707,8 @@ describe("what a delivery changed", () => {
       },
       FULL,
       [
-        "Verified commit 0123456 · Pull request #7 open · 12 files, +340 −25",
-        "3 verify runs: 1 passed, 0 failed, 2 with no result · 1 review; last one: no findings",
+        "Verified commit 0123456 · PR #7 open · 12 files, +340 −25",
+        "3 verify runs: 1 passed, 2 with no result · 1 review; last one: no findings",
       ],
     ],
     [
@@ -733,7 +731,7 @@ describe("what a delivery changed", () => {
       },
       null,
       [
-        "Pull request #7 merged",
+        "PR #7 merged",
         "3 reviews; the last 2, on one commit: no blocking findings, 1 medium, 2 low",
       ],
     ],
@@ -748,7 +746,7 @@ describe("what a delivery changed", () => {
         ],
       },
       null,
-      ["Pull request #7 merged", "2 reviews; last one: no blocking findings, 1 low"],
+      ["PR #7 merged", "2 reviews; last one: no blocking findings, 1 low"],
     ],
     [
       "with one of several reviewers reviewing an unchanged commit again",
@@ -763,7 +761,7 @@ describe("what a delivery changed", () => {
       },
       null,
       [
-        "Pull request #7 merged",
+        "PR #7 merged",
         "3 reviews; the last 2, on one commit: no blocking findings, 1 medium, 2 low",
       ],
     ],
@@ -775,36 +773,58 @@ describe("what a delivery changed", () => {
         7,
         "https://github.com/acme/beta/pull/7",
       ),
-      ["Pull request #7 merged"],
+      ["PR #7 merged"],
     ],
     [
       "without the shell's snapshot",
       { status: "done", pullRequest: { ...opened, outcome: "merged" } },
       { pullRequests: [{ number: 7, url: opened.url, snapshot: null }] },
-      ["Pull request #7 merged"],
+      ["PR #7 merged"],
     ],
     [
       "with a snapshot of another pull request",
       { status: "done", pullRequest: { ...opened, outcome: "merged" } },
       sized({ changedFiles: 12, additions: 340, deletions: 25 }, 8),
-      ["Pull request #7 merged"],
+      ["PR #7 merged"],
     ],
     [
       "with a stale snapshot missing its sizes",
       { status: "done", pullRequest: { ...opened, outcome: "merged" } },
       sized({ changedFiles: 1 }),
-      ["Pull request #7 merged"],
+      ["PR #7 merged"],
     ],
     [
       "ended cancelled, no longer following an open pull request",
       { status: "cancelled", pullRequest: opened },
       null,
-      ["Pull request #7"],
+      ["PR #7"],
     ],
   ])("reads a delivery %s", (_name, overrides, pullRequestThread, lines) => {
     expect(view({ deliveries: [delivery("d1", overrides)], pullRequestThread })?.changes).toEqual(
       lines,
     );
+  });
+
+  it("names the commit and the pull request with its URL in the first line's parts", () => {
+    const done = delivery("d1", {
+      status: "done",
+      pullRequest: { ...opened, outcome: "merged" },
+      receipts: [receipt("2026-10-21T09:22:00.000Z", 0, 1)],
+    });
+    expect(view({ deliveries: [done], pullRequestThread: null })?.changeLines[0]).toEqual([
+      { text: "Verified commit 0123456", commit: "0123456" },
+      { text: "PR #7 merged", pullRequest: { text: "PR #7", url: opened.url } },
+    ]);
+  });
+
+  it("gives a pull request whose URL should not be linked a part with no URL", () => {
+    const done = delivery("d1", {
+      status: "done",
+      pullRequest: { ...opened, url: "javascript:alert(1)", outcome: "merged" },
+    });
+    expect(view({ deliveries: [done], pullRequestThread: null })?.changeLines).toEqual([
+      [{ text: "PR #7 merged", pullRequest: { text: "PR #7", url: null } }],
+    ]);
   });
 });
 

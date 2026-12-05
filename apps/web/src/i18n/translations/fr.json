@@ -5755,6 +5755,9 @@
   "f705503314a49c93": "Elle se termine d’elle-même, il n’y a donc rien à arrêter ni à reprendre. Annuler y met fin.",
   "51acc3f2be86eeec": "En attente d’un enfant bloqué",
   "7694595cc09a26f1": "L’une de ses livraisons enfants est bloquée. Reprenez-la ou annulez-la depuis l’élément de cet enfant ; cette livraison continue une fois l’enfant approuvé.",
+  "d9583a75bfb8b5de": [["high"], " élevée"],
+  "5e5597b50a92e5fc": [["medium"], " moyenne"],
+  "bd98628b881da04d": [["low"], " faible"],
   "4562f687ab3ad88e": ["Délai dépassé sur ", ["sha"], " en ", ["duration"]],
   "7c31e6a3d32c9f68": ["Réussi sur ", ["sha"], " en ", ["duration"]],
   "9d34c6a34944a3d7": ["Terminé sans code de sortie sur ", ["sha"], " en ", ["duration"]],
@@ -5766,62 +5769,19 @@
     " en ",
     ["duration"]
   ],
-  "2434bf029681d196": [
-    "Validé, bloquant sur ",
-    ["sha"],
-    " : ",
-    ["high"],
-    " élevée, ",
-    ["medium"],
-    " moyenne, ",
-    ["low"],
-    " faible"
-  ],
-  "8844923ac749b299": [
-    "Validé sur ",
-    ["sha"],
-    " : ",
-    ["high"],
-    " élevée, ",
-    ["medium"],
-    " moyenne, ",
-    ["low"],
-    " faible"
-  ],
-  "a4bf6601c9485897": [
-    "Modifications requises, bloquant sur ",
-    ["sha"],
-    " : ",
-    ["high"],
-    " élevée, ",
-    ["medium"],
-    " moyenne, ",
-    ["low"],
-    " faible"
-  ],
-  "13335489f365f753": [
-    "Modifications requises sur ",
-    ["sha"],
-    " : ",
-    ["high"],
-    " élevée, ",
-    ["medium"],
-    " moyenne, ",
-    ["low"],
-    " faible"
-  ],
-  "d9583a75bfb8b5de": [["high"], " élevée"],
-  "5e5597b50a92e5fc": [["medium"], " moyenne"],
-  "bd98628b881da04d": [["low"], " faible"],
+  "6565868be8a56f3c": "aucun constat",
+  "9e38f8a7ec487782": ["Validé, bloquant sur ", ["sha"], " : ", ["findings"]],
+  "a453905981f33730": ["Validé sur ", ["sha"], " : ", ["findings"]],
+  "bc8310630dcea109": ["Modifications requises, bloquant sur ", ["sha"], " : ", ["findings"]],
+  "63b90cebb26d01ed": ["Modifications requises sur ", ["sha"], " : ", ["findings"]],
   "f28b9b74d96206a2": "bloquant",
   "21c1c122fddc7e1b": ["bloquant, avec ", ["counts"]],
-  "6565868be8a56f3c": "aucun constat",
   "19ca1fcbdd9ebbf4": ["aucun constat bloquant, ", ["counts"]],
+  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "c6431b36cbc44822": ["Commit vérifié ", ["sha"]],
-  "6c8597d7d9595458": ["Pull request #", ["number"], " ouverte"],
-  "b9fd1e5bf456281b": ["Pull request #", ["number"], " fusionnée"],
-  "648ff7c4b927d512": ["Pull request #", ["number"], " fermée"],
-  "97f1b372c651e479": ["Pull request #", ["number"]],
+  "1ff182eca0e55dc3": [["pullRequest"], " ouverte"],
+  "65044c54c94edd3a": [["pullRequest"], " fusionnée"],
+  "0f61c7f6ede32cc5": [["pullRequest"], " fermée"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5836,7 +5796,10 @@
     " −",
     ["deletions"]
   ],
-  "a52166e22ef92a2d": [
+  "fa9ba0f2112d53e5": [["passed"], " réussies"],
+  "e9b143ff56fcc911": [["failed"], " en échec"],
+  "4f90a1642efcc7fd": [["unrecorded"], " sans résultat"],
+  "90a83e30bf2d8386": [
     [
       "runs",
       "plural",
@@ -5846,27 +5809,7 @@
       }
     ],
     " : ",
-    ["passed"],
-    " réussies, ",
-    ["failed"],
-    " échouées, ",
-    ["unrecorded"],
-    " sans résultat"
-  ],
-  "eea6558e8d75053e": [
-    [
-      "runs",
-      "plural",
-      {
-        "one": [["runs"], " exécution de vérification"],
-        "other": [["runs"], " exécutions de vérification"]
-      }
-    ],
-    " : ",
-    ["passed"],
-    " réussies, ",
-    ["failed"],
-    " échouées"
+    ["results"]
   ],
   "1ee6ae53173996e0": [
     [
@@ -15749,7 +15692,6 @@
   "de362c885cc0eb94": "Corriger les remarques dans un fil",
   "1e4cf3ff5b623253": [["pending"], " sur ", ["total"], " en cours"],
   "d9d94f6262580527": [["actionRequired"], " sur ", ["total"], " en attente d’action"],
-  "e9b143ff56fcc911": [["failed"], " en échec"],
   "65188586054eb059": [["failed"], " sur ", ["total"], " en échec"],
   "6ec90227c1607200": "Tous les checks sont passés",
   "60da053abc3c4c8d": [["passed"], " sur ", ["total"], " réussis"],
@@ -23584,13 +23526,12 @@
   "08f9e15d328ad1e3": "Plusieurs transitions mènent à cet état :",
   "0df4a1f090a5350b": "Ajouter au prompt",
   "f7068768fdf3e96b": "Fils liés",
-  "08ebc45892d42e4c": [
+  "d3aa56d5c1665e79": [
     "Dernière exécution ",
     {
       "i": 1,
       "v": "v"
     },
-    " à",
     " ",
     {
       "i": 2,

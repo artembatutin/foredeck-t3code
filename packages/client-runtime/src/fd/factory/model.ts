@@ -101,6 +101,9 @@ export const factoryCapacityNote = (
 export const factoryLinkableUrl = (url: string | null | undefined): string | null =>
   url !== null && url !== undefined && /^https?:\/\/\S+$/i.test(url.trim()) ? url.trim() : null;
 
+/** A commit as every Factory surface writes it. */
+export const shortCommit = (sha: string): string => sha.slice(0, 7);
+
 /** What a delivery comes to now, and what if anything it asks of its owner. */
 export interface FactoryNextAction {
   readonly title: string;

@@ -28,6 +28,7 @@ import { mFallback, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { resolveProviderInstanceDisplayName } from "../../state/providerInstanceDisplay.ts";
+import { shortCommit } from "./model.ts";
 
 /**
  * The destination's providers as the project sees them: a provider the project turns off is not
@@ -363,7 +364,7 @@ export const factoryMainCheckText = (
   resolve: M = mFallback,
 ): string => {
   if (last === null) return resolve(msg("Main has not been checked yet."));
-  const commit = last.commit.slice(0, 12);
+  const commit = shortCommit(last.commit);
   const time = when(last.finishedAt);
   if (last.passed) return resolve(msg`The last main check passed on ${{ commit }}, ${{ time }}.`);
   if (last.timedOut) {

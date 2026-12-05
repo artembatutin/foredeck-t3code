@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_CANCEL_TEXT,
+  type FactoryChangePart,
   factoryDetailsFold,
   type FactoryDetailsFold,
   factoryExecutionView,
@@ -233,7 +234,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       {delivery.childRollup !== undefined ? (
         <p className="text-muted-foreground text-xs">{delivery.childRollup}</p>
       ) : null}
-      {delivery.ended ? <DeliveryChanges lines={delivery.changes} /> : null}
+      {delivery.ended ? <DeliveryChanges lines={delivery.changeLines} /> : null}
       {!delivery.ended ? (
         <div
           className="space-y-1 rounded-md border p-2 text-sm"
@@ -253,7 +254,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           >
             {delivery.nextAction.detail}
           </p>
-          <DeliveryChanges lines={delivery.changes} />
+          <DeliveryChanges lines={delivery.changeLines} />
           {delivery.nextAction.pullRequestUrl !== null ||
           delivery.nextAction.reviewThread !== null ||
           delivery.controls.stop ||
@@ -675,12 +676,51 @@ function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
 }
 
 /** What the delivery delivered and how it was checked, in at most two lines. */
-function DeliveryChanges({ lines }: { readonly lines: ReadonlyArray<string> }) {
+function DeliveryChanges({
+  lines,
+}: {
+  readonly lines: ReadonlyArray<ReadonlyArray<FactoryChangePart>>;
+}) {
   return lines.length === 0 ? null : (
     <div className="space-y-0.5 text-muted-foreground text-xs">
-      {lines.map((line) => (
-        <p key={line}>{line}</p>
+      {lines.map((parts) => (
+        <p key={parts.map((entry) => entry.text).join(" · ")}>
+          {parts.map((entry, index) => (
+            <span key={entry.text}>
+              {index > 0 ? " · " : null}
+              <DeliveryChangePart part={entry} />
+            </span>
+          ))}
+        </p>
       ))}
     </div>
+  );
+}
+
+/** A summary part with the commit it names in mono and the pull request it names as a link. */
+function DeliveryChangePart({ part }: { readonly part: FactoryChangePart }) {
+  const named = part.commit ?? part.pullRequest?.text;
+  const at = named === undefined ? -1 : part.text.indexOf(named);
+  if (named === undefined || at < 0) return part.text;
+  const url = part.pullRequest?.url ?? null;
+  return (
+    <>
+      {part.text.slice(0, at)}
+      {part.commit !== undefined ? (
+        <span className="font-mono">{named}</span>
+      ) : url !== null ? (
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {named}
+        </a>
+      ) : (
+        named
+      )}
+      {part.text.slice(at + named.length)}
+    </>
   );
 }

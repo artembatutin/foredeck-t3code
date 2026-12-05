@@ -71,6 +71,8 @@ import { Spinner } from "../../components/ui/spinner";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
 import { isElectron } from "../../env";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
+import { useClientSettings } from "~/hooks/useSettings";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useEscapeToGoBack } from "./useEscapeToGoBack";
 import { cn } from "../../lib/utils";
 import {
@@ -162,6 +164,7 @@ export function WorkRouteView({
   rowSignal?: WorkRowSignal;
 }) {
   const gt = useGT();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const messages = useMessages();
   const navigate = useNavigate();
   const openProjectSettings = useOpenProjectSettings();
@@ -608,7 +611,7 @@ export function WorkRouteView({
               aria-label={gt`Refresh work`}
               title={
                 lastRefreshed > 0
-                  ? gt`Refreshed ${{ time: new Date(lastRefreshed).toLocaleTimeString() }}`
+                  ? gt`Refreshed ${{ time: formatDateTimeTimestamp(new Date(lastRefreshed).toISOString(), timestampFormat) }}`
                   : undefined
               }
               disabled={environmentId === null}

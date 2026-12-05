@@ -1,4 +1,10 @@
-import { createElement, isValidElement, type ReactNode } from "react";
+import {
+  cloneElement,
+  createElement,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -97,6 +103,12 @@ vi.mock("../../components/ui/select", () => ({
 }));
 vi.mock("../../components/ui/sidebar", () => ({ SidebarInset: world.passthrough }));
 vi.mock("../../components/ui/skeleton", () => ({ Skeleton: () => null }));
+vi.mock("../../components/ui/tooltip", () => ({
+  Tooltip: world.passthrough,
+  TooltipPopup: () => null,
+  TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
+}));
 vi.mock("../../components/ui/toggle-group", () => ({
   Toggle: world.passthrough,
   ToggleGroup: (props: object) => createElement("div", { ...props, "data-views": true }),

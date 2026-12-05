@@ -28,10 +28,10 @@
       "b589f35e5c9fa802": "\"Branch {branch}\" reads the same in German.",
       "507d0c4ef78b8a4b": "\"Labels\" is the German term upstream uses too.",
       "6b3481583a815ff6": "\"Repository\" is the German term upstream uses too.",
-      "da54d92d55d5ca65": "\"Optional.\" is used as-is in German."
+      "da54d92d55d5ca65": "\"Optional.\" is used as-is in German.",
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
     },
     "es": {
-      "97f1b372c651e479": "Upstream Spanish keeps \"Pull request\"; the rest is a variable.",
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
       "016a481c2175139c": "\"Ideas\" is used as-is in Spanish.",
       "ecb840de2fc249ba": "\"Pull request\" is the Spanish term upstream uses too.",
@@ -46,12 +46,12 @@
       "111affd64dacb04f": "Factory is a feature name kept in English in every locale.",
       "c4f46e9da10bce1b": "\"Plan\" is the Spanish term upstream uses too.",
       "eb4bf13cf679da03": "\"Pipeline\" is used as-is in Spanish.",
-      "48d4260b53c3516c": "\"Plan\" is the Spanish term upstream uses too."
+      "48d4260b53c3516c": "\"Plan\" is the Spanish term upstream uses too.",
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
     },
     "fr": {
       "003fc8c538dd13f7": "\"Restrictions\" is used as-is in French.",
       "010292c9005e92ee": "\"Discussion\" is the French term upstream uses too.",
-      "97f1b372c651e479": "Upstream French keeps \"Pull request\"; the rest is a variable.",
       "2a30fc2634766ea1": "\"Conversation\" is the French term upstream uses too.",
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
       "ecb840de2fc249ba": "\"Pull request\" is the French term upstream uses too.",
@@ -74,7 +74,8 @@
       "8bfee49b1cf6e379": "\"Description (Markdown)\" is used as-is in French.",
       "ef990d5741bab1eb": "\"Description\" is the French term upstream uses too.",
       "7f1c1de6a74fa8d5": "\"Parent\" is used as-is in French.",
-      "be8a5c175bcc4950": "\"Source\" is the French term upstream uses too."
+      "be8a5c175bcc4950": "\"Source\" is the French term upstream uses too.",
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
     },
     "ja": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -82,7 +83,8 @@
       "b5bae6f8a3d35226": "Factory is a feature name kept in English in every locale.",
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable.",
       "ecb393d6f22a16a5": "Factory is a feature name kept in English in every locale.",
-      "111affd64dacb04f": "Factory is a feature name kept in English in every locale."
+      "111affd64dacb04f": "Factory is a feature name kept in English in every locale.",
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
     },
     "ko": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -91,10 +93,10 @@
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable.",
       "ada561ef9f57da03": "Only variables; nothing to translate.",
       "ecb393d6f22a16a5": "Factory is a feature name kept in English in every locale.",
-      "111affd64dacb04f": "Factory is a feature name kept in English in every locale."
+      "111affd64dacb04f": "Factory is a feature name kept in English in every locale.",
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
     },
     "pl": {
-      "97f1b372c651e479": "Upstream Polish keeps \"Pull request\"; the rest is a variable.",
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
       "ecb840de2fc249ba": "\"Pull request\" is the Polish term upstream uses too.",
       "5233bdbc074aa6e4": "\"Token\" is the Polish term upstream uses too.",
@@ -108,10 +110,10 @@
       "c4f46e9da10bce1b": "\"Plan\" is the Polish term upstream uses too.",
       "2d80fc749bfd5cf7": "\"Model\" is the Polish term upstream uses too.",
       "48d4260b53c3516c": "\"Plan\" is the Polish term upstream uses too.",
-      "576edba4188f95cf": "\"Workspace\" is the Polish term upstream uses too."
+      "576edba4188f95cf": "\"Workspace\" is the Polish term upstream uses too.",
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
     },
     "pt-BR": {
-      "97f1b372c651e479": "Upstream Brazilian Portuguese keeps \"Pull request\"; the rest is a variable.",
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
       "ecb840de2fc249ba": "\"Pull request\" is the Brazilian Portuguese term upstream uses too.",
       "5233bdbc074aa6e4": "\"Token\" is the Brazilian Portuguese term upstream uses too.",
@@ -124,7 +126,8 @@
       "6a3eb16b2c49b761": "\"Merge\" is used as-is in Brazilian Portuguese.",
       "eb4bf13cf679da03": "\"Pipeline\" is used as-is in Brazilian Portuguese.",
       "576edba4188f95cf": "\"Workspace\" is the Brazilian Portuguese term upstream uses too.",
-      "b589f35e5c9fa802": "\"Branch {branch}\" reads the same in Brazilian Portuguese."
+      "b589f35e5c9fa802": "\"Branch {branch}\" reads the same in Brazilian Portuguese.",
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
     },
     "ru": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -132,10 +135,10 @@
       "b5bae6f8a3d35226": "Factory is a feature name kept in English in every locale.",
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable.",
       "ecb393d6f22a16a5": "Factory is a feature name kept in English in every locale.",
-      "111affd64dacb04f": "Factory is a feature name kept in English in every locale."
+      "111affd64dacb04f": "Factory is a feature name kept in English in every locale.",
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
     },
     "sv": {
-      "97f1b372c651e479": "Upstream Swedish keeps \"Pull request\"; the rest is a variable.",
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
       "ecb840de2fc249ba": "\"Pull request\" is the Swedish term upstream uses too.",
       "5233bdbc074aa6e4": "\"Token\" is the Swedish term upstream uses too.",
@@ -149,7 +152,8 @@
       "111affd64dacb04f": "Factory is a feature name kept in English in every locale.",
       "c4f46e9da10bce1b": "\"Plan\" is the Swedish term upstream uses too.",
       "eb4bf13cf679da03": "\"Pipeline\" is used as-is in Swedish.",
-      "48d4260b53c3516c": "\"Plan\" is the Swedish term upstream uses too."
+      "48d4260b53c3516c": "\"Plan\" is the Swedish term upstream uses too.",
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
     },
     "zh": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -158,7 +162,8 @@
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable.",
       "ada561ef9f57da03": "Only variables; nothing to translate.",
       "ecb393d6f22a16a5": "Factory is a feature name kept in English in every locale.",
-      "111affd64dacb04f": "Factory is a feature name kept in English in every locale."
+      "111affd64dacb04f": "Factory is a feature name kept in English in every locale.",
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
     }
   },
   "mobile": {
@@ -193,7 +198,6 @@
       "43610c6c45f4584b": "\"Test\" is the German noun upstream uses too."
     },
     "es": {
-      "97f1b372c651e479": "Upstream Spanish keeps \"Pull request\"; the rest is a variable.",
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
       "29b30bc91fe8ae36": "\"Idea\" is used as-is in Spanish.",
       "54108d48456ba2d1": "\"Idea\" is used as-is in Spanish.",
@@ -208,7 +212,6 @@
     "fr": {
       "003fc8c538dd13f7": "\"Restrictions\" is used as-is in French.",
       "010292c9005e92ee": "\"Discussion\" is the French term upstream uses too.",
-      "97f1b372c651e479": "Upstream French keeps \"Pull request\"; the rest is a variable.",
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
       "9e7efc7aa9e65225": "\"Assistant\" is used as-is in French.",
       "a63e0e08b0042d7a": "\"Restriction {number}\" reads the same in French.",
@@ -236,7 +239,6 @@
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable."
     },
     "pl": {
-      "97f1b372c651e479": "Upstream Polish keeps \"Pull request\"; the rest is a variable.",
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
       "624cc2617ce79beb": "\"Status\" is used as-is in Polish.",
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable.",
@@ -248,7 +250,6 @@
       "43610c6c45f4584b": "\"Test\" is the Polish noun upstream uses too."
     },
     "pt-BR": {
-      "97f1b372c651e479": "Upstream Brazilian Portuguese keeps \"Pull request\"; the rest is a variable.",
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
       "aa4f6eaad0458d4d": "\"{product}, Threads\" reads the same in Brazilian Portuguese.",
       "624cc2617ce79beb": "\"Status\" is used as-is in Brazilian Portuguese.",
@@ -264,7 +265,6 @@
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable."
     },
     "sv": {
-      "97f1b372c651e479": "Upstream Swedish keeps \"Pull request\"; the rest is a variable.",
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
       "624cc2617ce79beb": "\"Status\" is used as-is in Swedish.",
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable.",

@@ -384,19 +384,19 @@ describe("factoryMainCheckText", () => {
 
   it("names the short commit, the exit code and when a failure finished", () => {
     expect(factoryMainCheckText(failed, when)).toBe(
-      "The last main check failed on 4ba55edd66b7 with exit code 127, at 2026-12-04T10:00:00.000Z. Scheduled deliveries start nothing until a main check passes.",
+      "The last main check failed on 4ba55ed with exit code 127, at 2026-12-04T10:00:00.000Z. Scheduled deliveries start nothing until a main check passes.",
     );
   });
 
   it("says a timeout timed out and names no exit code", () => {
     const text = factoryMainCheckText({ ...failed, code: null, timedOut: true }, when);
-    expect(text).toContain("timed out on 4ba55edd66b7");
+    expect(text).toContain("timed out on 4ba55ed");
     expect(text).not.toContain("exit code");
   });
 
   it("says a pass passed, without the hold", () => {
     const text = factoryMainCheckText({ ...failed, passed: true, code: 0 }, when);
-    expect(text).toBe("The last main check passed on 4ba55edd66b7, at 2026-12-04T10:00:00.000Z.");
+    expect(text).toBe("The last main check passed on 4ba55ed, at 2026-12-04T10:00:00.000Z.");
   });
 
   it("changes when a check fails again with the same outcome", () => {
@@ -412,7 +412,7 @@ describe("factoryMainCheckText", () => {
 describe("factoryMainCheckOnHold", () => {
   const command = { executable: "vp", args: ["test"] };
   const result = (passed: boolean) => ({
-    commit: "4ba55edd66b7",
+    commit: "4ba55ed",
     passed,
     code: passed ? 0 : 1,
     timedOut: false,
