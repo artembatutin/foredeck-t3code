@@ -12,6 +12,7 @@ import type {
   FactoryVerifyReceiptSummary,
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import { PLAN_GATE_ACTION } from "@t3tools/shared/fd/approvals";
 import { formatDuration } from "@t3tools/shared/orchestrationTiming";
 import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -612,6 +613,23 @@ export const factoryPullRequestThreadId = (
     ? null
     : (currentDelivery(deliveries, itemRef)?.pullRequest?.threadId ?? null);
 
+/** The item's own plan gate is decided by the gate on screen, so it is not listed again. */
+const withoutOwnPlanGate = (
+  delivery: FactoryDelivery,
+  itemRef: WorkItemRef,
+): FactoryDelivery["pendingActions"] => {
+  const pending = delivery.pendingActions;
+  if (pending === undefined) return undefined;
+  const items = pending.items.filter(
+    (action) =>
+      action.kind !== PLAN_GATE_ACTION ||
+      action.threadId !== null ||
+      action.item?.sourceId !== itemRef.sourceId ||
+      action.item?.itemId !== itemRef.itemId,
+  );
+  return items.length === pending.items.length ? pending : { ...pending, items };
+};
+
 /**
  * A Work item's current delivery for its Factory section on every client; null without Factory,
  * before deliveries load, or with no delivery. Controls need the controls model, the session's
@@ -661,7 +679,7 @@ export function factoryDeliveryView(
         ? factoryDeliveryChanges(current, input.pullRequestThread, resolve)
         : [],
     childRollup: factoryChildRollup(current, input.deliveries, resolve),
-    pendingActions: factoryPendingActions(current.pendingActions, resolve),
+    pendingActions: factoryPendingActions(withoutOwnPlanGate(current, input.itemRef), resolve),
     facts: factoryItemFacts(
       {
         source:

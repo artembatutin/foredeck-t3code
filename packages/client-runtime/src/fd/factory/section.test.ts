@@ -1184,6 +1184,30 @@ describe("factoryDeliveryView pending actions", () => {
     expect(row?.threadId).toBeNull();
   });
 
+  it("leaves out the item's own plan gate, which is decided on screen, and keeps the rest", () => {
+    const ownGate = {
+      kind: "plan_gate",
+      runClass: null,
+      runtimeMode: null,
+      threadId: null,
+      projectId,
+      requestId: null,
+      capability: "live",
+      item: itemRef,
+    } as const;
+    expect(pendingView({ items: [ownGate], omitted: 0, complete: true })?.rows).toEqual([]);
+    const childGate = { ...ownGate, item: otherRef };
+    expect(
+      pendingView({ items: [ownGate, action, childGate], omitted: 0, complete: true })?.rows.map(
+        (row) => row.key,
+      ),
+    ).toEqual(["file-change:author:request-1", expect.stringMatching(/^plan_gate:/)]);
+    expect(
+      pendingView({ items: [ownGate, action, childGate], omitted: 0, complete: true })?.rows[1]
+        ?.item,
+    ).toEqual(otherRef);
+  });
+
   it("reads a kind this build does not know as unknown, never as a permission", () => {
     const row = pendingView({
       items: [{ ...action, kind: "new-kind" }],
