@@ -6394,6 +6394,9 @@
   "f705503314a49c93": "Kończy się samo, więc nie ma czego zatrzymać ani wznowić. Anulowanie je kończy.",
   "51acc3f2be86eeec": "Czeka na zablokowany element podrzędny",
   "7694595cc09a26f1": "Jedno z jego dostarczeń podrzędnych jest zablokowane. Wznów je lub anuluj z poziomu elementu podrzędnego; to dostarczenie będzie kontynuowane, gdy element podrzędny zostanie zatwierdzony.",
+  "d9583a75bfb8b5de": ["wysokie: ", ["high"]],
+  "5e5597b50a92e5fc": ["średnie: ", ["medium"]],
+  "bd98628b881da04d": ["niskie: ", ["low"]],
   "4562f687ab3ad88e": ["Przekroczono limit czasu na ", ["sha"], " po ", ["duration"]],
   "7c31e6a3d32c9f68": ["Zaliczone na ", ["sha"], " w ", ["duration"]],
   "9d34c6a34944a3d7": ["Zakończono bez kodu wyjścia na ", ["sha"], " po ", ["duration"]],
@@ -6405,58 +6408,19 @@
     " po ",
     ["duration"]
   ],
-  "2434bf029681d196": [
-    "Zaliczone, blokujące na ",
-    ["sha"],
-    ": wysokie ",
-    ["high"],
-    ", średnie ",
-    ["medium"],
-    ", niskie ",
-    ["low"]
-  ],
-  "8844923ac749b299": [
-    "Zaliczone na ",
-    ["sha"],
-    ": wysokie ",
-    ["high"],
-    ", średnie ",
-    ["medium"],
-    ", niskie ",
-    ["low"]
-  ],
-  "a4bf6601c9485897": [
-    "Wymagane zmiany, blokujące na ",
-    ["sha"],
-    ": wysokie ",
-    ["high"],
-    ", średnie ",
-    ["medium"],
-    ", niskie ",
-    ["low"]
-  ],
-  "13335489f365f753": [
-    "Wymagane zmiany na ",
-    ["sha"],
-    ": wysokie ",
-    ["high"],
-    ", średnie ",
-    ["medium"],
-    ", niskie ",
-    ["low"]
-  ],
-  "d9583a75bfb8b5de": ["wysokie: ", ["high"]],
-  "5e5597b50a92e5fc": ["średnie: ", ["medium"]],
-  "bd98628b881da04d": ["niskie: ", ["low"]],
+  "6565868be8a56f3c": "brak ustaleń",
+  "9e38f8a7ec487782": ["Zaliczone, blokujące na ", ["sha"], ": ", ["findings"]],
+  "a453905981f33730": ["Zaliczone na ", ["sha"], ": ", ["findings"]],
+  "bc8310630dcea109": ["Wymagane zmiany, blokujące na ", ["sha"], ": ", ["findings"]],
+  "63b90cebb26d01ed": ["Wymagane zmiany na ", ["sha"], ": ", ["findings"]],
   "f28b9b74d96206a2": "blokujące",
   "21c1c122fddc7e1b": ["blokujące, ", ["counts"]],
-  "6565868be8a56f3c": "brak ustaleń",
   "19ca1fcbdd9ebbf4": ["brak blokujących ustaleń, ", ["counts"]],
+  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "c6431b36cbc44822": ["Zweryfikowany commit ", ["sha"]],
-  "6c8597d7d9595458": ["Pull request #", ["number"], " otwarty"],
-  "b9fd1e5bf456281b": ["Pull request #", ["number"], " scalony"],
-  "648ff7c4b927d512": ["Pull request #", ["number"], " zamknięty"],
-  "97f1b372c651e479": ["Pull request #", ["number"]],
+  "1ff182eca0e55dc3": [["pullRequest"], " otwarty"],
+  "65044c54c94edd3a": [["pullRequest"], " scalony"],
+  "0f61c7f6ede32cc5": [["pullRequest"], " zamknięty"],
   "628b5fabe424e195": [
     [
       "files",
@@ -6471,7 +6435,10 @@
     " −",
     ["deletions"]
   ],
-  "a52166e22ef92a2d": [
+  "fa9ba0f2112d53e5": ["zaliczone: ", ["passed"]],
+  "e9b143ff56fcc911": [["failed"], " nieudanych"],
+  "4f90a1642efcc7fd": ["bez wyniku: ", ["unrecorded"]],
+  "90a83e30bf2d8386": [
     [
       "runs",
       "plural",
@@ -6480,26 +6447,8 @@
         "other": ["Uruchomienia weryfikacji: ", ["runs"]]
       }
     ],
-    ": zaliczone ",
-    ["passed"],
-    ", nieudane ",
-    ["failed"],
-    ", bez wyniku ",
-    ["unrecorded"]
-  ],
-  "eea6558e8d75053e": [
-    [
-      "runs",
-      "plural",
-      {
-        "one": [["runs"], " uruchomienie weryfikacji"],
-        "other": ["Uruchomienia weryfikacji: ", ["runs"]]
-      }
-    ],
-    ": zaliczone ",
-    ["passed"],
-    ", nieudane ",
-    ["failed"]
+    ": ",
+    ["results"]
   ],
   "1ee6ae53173996e0": [
     [
@@ -10244,7 +10193,6 @@
   "096cc0de15e75327": "Zainstaluj",
   "45befddbe5a8053c": "Nie udało się otworzyć linku",
   "82527dc19c9b951d": "Nie udało się wczytać szkiców, więc prompt nie został dodany.",
-  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "d485924edc843cf7": "Nie udało się uruchomić bez projektu",
   "3a2e817f94fbcc10": "Żadne połączone środowisko nie oferuje wątków bez projektu.",
   "e899c19bd86a5f78": "Nie udało się utworzyć folderu dla wątków bez projektu.",

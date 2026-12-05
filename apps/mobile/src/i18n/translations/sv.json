@@ -5700,6 +5700,9 @@
   "f705503314a49c93": "Den avslutas av sig själv, så det finns inget att stoppa eller återuppta. Avbryt avslutar den.",
   "51acc3f2be86eeec": "Väntar på en blockerad underleverans",
   "7694595cc09a26f1": "En av dess underleveranser är blockerad. Återuppta eller avbryt den från underleveransens objekt; den här leveransen fortsätter när underleveransen har godkänts.",
+  "d9583a75bfb8b5de": [["high"], " hög"],
+  "5e5597b50a92e5fc": [["medium"], " medel"],
+  "bd98628b881da04d": [["low"], " låg"],
   "4562f687ab3ad88e": ["Tidsgränsen nåddes på ", ["sha"], " efter ", ["duration"]],
   "7c31e6a3d32c9f68": ["Godkänd på ", ["sha"], " på ", ["duration"]],
   "9d34c6a34944a3d7": ["Avslutades utan slutkod på ", ["sha"], " efter ", ["duration"]],
@@ -5711,62 +5714,19 @@
     " efter ",
     ["duration"]
   ],
-  "2434bf029681d196": [
-    "Godkänd, blockerande på ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " hög, ",
-    ["medium"],
-    " medel, ",
-    ["low"],
-    " låg"
-  ],
-  "8844923ac749b299": [
-    "Godkänd på ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " hög, ",
-    ["medium"],
-    " medel, ",
-    ["low"],
-    " låg"
-  ],
-  "a4bf6601c9485897": [
-    "Ändringar krävs, blockerande på ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " hög, ",
-    ["medium"],
-    " medel, ",
-    ["low"],
-    " låg"
-  ],
-  "13335489f365f753": [
-    "Ändringar krävs på ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " hög, ",
-    ["medium"],
-    " medel, ",
-    ["low"],
-    " låg"
-  ],
-  "d9583a75bfb8b5de": [["high"], " hög"],
-  "5e5597b50a92e5fc": [["medium"], " medel"],
-  "bd98628b881da04d": [["low"], " låg"],
+  "6565868be8a56f3c": "inga fynd",
+  "9e38f8a7ec487782": ["Godkänd, blockerande på ", ["sha"], ": ", ["findings"]],
+  "a453905981f33730": ["Godkänd på ", ["sha"], ": ", ["findings"]],
+  "bc8310630dcea109": ["Ändringar krävs, blockerande på ", ["sha"], ": ", ["findings"]],
+  "63b90cebb26d01ed": ["Ändringar krävs på ", ["sha"], ": ", ["findings"]],
   "f28b9b74d96206a2": "blockerande",
   "21c1c122fddc7e1b": ["blockerande, med ", ["counts"]],
-  "6565868be8a56f3c": "inga fynd",
   "19ca1fcbdd9ebbf4": ["inga blockerande fynd, ", ["counts"]],
+  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "c6431b36cbc44822": ["Verifierad commit ", ["sha"]],
-  "6c8597d7d9595458": ["Pull request #", ["number"], " öppen"],
-  "b9fd1e5bf456281b": ["Pull request #", ["number"], " mergad"],
-  "648ff7c4b927d512": ["Pull request #", ["number"], " stängd"],
-  "97f1b372c651e479": ["Pull request #", ["number"]],
+  "1ff182eca0e55dc3": [["pullRequest"], " öppen"],
+  "65044c54c94edd3a": [["pullRequest"], " mergad"],
+  "0f61c7f6ede32cc5": [["pullRequest"], " stängd"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5781,7 +5741,10 @@
     " −",
     ["deletions"]
   ],
-  "a52166e22ef92a2d": [
+  "fa9ba0f2112d53e5": [["passed"], " godkända"],
+  "e9b143ff56fcc911": [["failed"], " misslyckades"],
+  "4f90a1642efcc7fd": [["unrecorded"], " utan resultat"],
+  "90a83e30bf2d8386": [
     [
       "runs",
       "plural",
@@ -5791,27 +5754,7 @@
       }
     ],
     ": ",
-    ["passed"],
-    " godkända, ",
-    ["failed"],
-    " misslyckade, ",
-    ["unrecorded"],
-    " utan resultat"
-  ],
-  "eea6558e8d75053e": [
-    [
-      "runs",
-      "plural",
-      {
-        "one": [["runs"], " verifieringskörning"],
-        "other": [["runs"], " verifieringskörningar"]
-      }
-    ],
-    ": ",
-    ["passed"],
-    " godkända, ",
-    ["failed"],
-    " misslyckade"
+    ["results"]
   ],
   "1ee6ae53173996e0": [
     [
@@ -9228,7 +9171,6 @@
   "096cc0de15e75327": "Installera",
   "45befddbe5a8053c": "Kunde inte öppna länken",
   "82527dc19c9b951d": "Utkasten kunde inte läsas in, så prompten lades inte till.",
-  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "d485924edc843cf7": "Kunde inte starta utan ett projekt",
   "3a2e817f94fbcc10": "Ingen ansluten miljö erbjuder trådar utan projekt.",
   "e899c19bd86a5f78": "Mappen för trådar utan projekt kunde inte skapas.",

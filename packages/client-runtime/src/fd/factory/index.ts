@@ -97,6 +97,7 @@ export {
   factoryExecutionView,
   factoryPullRequestThreadId,
   factoryQueueState,
+  type FactoryChangePart,
   type FactoryControlPermissions,
   type FactoryCounterLine,
   type FactoryCountersView,

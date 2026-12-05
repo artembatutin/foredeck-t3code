@@ -77,6 +77,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { FdRelativeTime } from "../list-rows";
 import { LinkThreadDialog } from "./LinkThreadDialog";
 import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusBadge } from "./shared";
 import {
@@ -724,8 +725,10 @@ function LoadedWorkItem({
                   {link.run ? (
                     <p className="text-muted-foreground text-xs">
                       <T>
-                        Last run <Var>{workRunStatusLabel(link.run.status, messages)}</Var> at{" "}
-                        <Var>{new Date(link.run.at).toLocaleString()}</Var>
+                        Last run <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
+                        <Var>
+                          <FdRelativeTime at={link.run.at} />
+                        </Var>
                       </T>
                     </p>
                   ) : null}
@@ -946,7 +949,7 @@ function LoadedWorkItem({
               <div key={entry.id} className="space-y-0.5">
                 <p className="text-muted-foreground text-xs">
                   {entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`} ·{" "}
-                  {new Date(entry.createdAt).toLocaleString()}
+                  <FdRelativeTime at={entry.createdAt} />
                 </p>
                 <p className="whitespace-pre-wrap text-sm">{entry.body}</p>
               </div>

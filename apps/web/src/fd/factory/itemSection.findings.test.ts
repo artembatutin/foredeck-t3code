@@ -9,7 +9,7 @@ import {
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-import { createElement, Fragment, type ReactNode } from "react";
+import { cloneElement, createElement, Fragment, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -62,6 +62,12 @@ vi.mock("../../state/use-atom-command", () => ({
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => createElement("button", props),
+}));
+vi.mock("../../components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children?: ReactNode }) => children,
+  TooltipPopup: () => null,
+  TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
 }));
 vi.mock("../../components/ui/badge", () => ({
   Badge: ({ children }: { children: ReactNode }) => createElement("span", null, children),

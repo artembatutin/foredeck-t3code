@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 
 import { Skeleton } from "../../components/ui/skeleton";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { useClientSettings } from "~/hooks/useSettings";
+import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
 
 /**
  * The row the fd list pages (Work, Factory) share, in the pull request list's geometry: a glyph
@@ -63,11 +65,7 @@ export function FdListRow({
         {meta || updatedAt ? (
           <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
             <span className="min-w-0 truncate">{meta}</span>
-            {updatedAt ? (
-              <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
-                {formatRelativeTimeLabel(updatedAt)}
-              </span>
-            ) : null}
+            {updatedAt ? <FdRelativeTime at={updatedAt} className="ml-auto" /> : null}
           </span>
         ) : null}
       </span>
@@ -75,12 +73,23 @@ export function FdListRow({
   );
 }
 
-/** A relative time ("5m ago"), machine-readable through its `dateTime`. */
+/** A relative time ("5m ago"), machine-readable through its `dateTime`, absolute on hover. */
 export function FdRelativeTime({ at, className }: { at: string; className?: string }) {
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   return (
-    <time dateTime={at} className={cn("shrink-0 whitespace-nowrap tabular-nums", className)}>
-      {formatRelativeTimeLabel(at)}
-    </time>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <time
+            dateTime={at}
+            className={cn("shrink-0 whitespace-nowrap tabular-nums", className)}
+          />
+        }
+      >
+        {formatRelativeTimeLabel(at)}
+      </TooltipTrigger>
+      <TooltipPopup>{formatDateTimeTimestamp(at, timestampFormat)}</TooltipPopup>
+    </Tooltip>
   );
 }
 

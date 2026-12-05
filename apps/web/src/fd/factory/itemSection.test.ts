@@ -333,7 +333,7 @@ describe("the current delivery", () => {
     ]);
     expect(view?.delivery?.receipts).toEqual([]);
     expect(view?.delivery?.reviews.map((line) => line.text)).toEqual([
-      "Changes required, blocking on 0123456: 1 high, 2 medium, 0 low",
+      "Changes required, blocking on 0123456: 1 high, 2 medium",
     ]);
     const keys = view?.delivery?.timeline.map((row) => row.key) ?? [];
     expect(new Set(keys).size).toBe(keys.length);

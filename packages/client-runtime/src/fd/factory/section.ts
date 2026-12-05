@@ -46,6 +46,7 @@ import {
   factoryTimeline,
   factoryTitleRestatesStatus,
   type FactoryTimelineEntry,
+  shortCommit,
 } from "./model.ts";
 
 /** Whether this session holds each control's grant where the destination serves Factory. */
@@ -372,6 +373,8 @@ export interface FactoryDeliveryView {
   readonly nextAction: FactoryNextActionView;
   /** What it delivered and how it was checked, once it ended or is ready for review; see `factoryDeliveryChanges`. */
   readonly changes: ReadonlyArray<string>;
+  /** `changes` as each line's parts, naming the commit or pull request a part mentions. */
+  readonly changeLines: ReadonlyArray<ReadonlyArray<FactoryChangePart>>;
   /** A parent's children in one line; see `factoryChildRollup`. */
   readonly childRollup: string | undefined;
   /** What it waits on someone for, each with where that is decided. */
@@ -395,10 +398,25 @@ export interface FactoryDeliveryView {
   readonly reviews: ReadonlyArray<FactoryReviewLine>;
 }
 
-const short = (sha: string) => sha.slice(0, 7);
+/** One part of a delivery's summary line; a commit or pull request it names is a substring of `text`. */
+export interface FactoryChangePart {
+  readonly text: string;
+  readonly commit?: string;
+  /** Its URL is null when it should not be linked; see `factoryLinkableUrl`. */
+  readonly pullRequest?: { readonly text: string; readonly url: string | null };
+}
+
+const findingCounts = (findings: FactoryReviewSummary["findings"], resolve: M) => {
+  const { high, medium, low } = findings;
+  return [
+    ...(high > 0 ? [resolve(msg`${{ high }} high`)] : []),
+    ...(medium > 0 ? [resolve(msg`${{ medium }} medium`)] : []),
+    ...(low > 0 ? [resolve(msg`${{ low }} low`)] : []),
+  ];
+};
 
 const receiptText = (receipt: FactoryVerifyReceiptSummary, resolve: M): string => {
-  const sha = short(receipt.headSha);
+  const sha = shortCommit(receipt.headSha);
   const duration = formatDuration(receipt.durationMs);
   if (receipt.timedOut) return resolve(msg`Timed out on ${{ sha }} in ${{ duration }}`);
   if (receipt.code === 0) return resolve(msg`Passed on ${{ sha }} in ${{ duration }}`);
@@ -410,23 +428,17 @@ const receiptText = (receipt: FactoryVerifyReceiptSummary, resolve: M): string =
 };
 
 const reviewText = (review: FactoryReviewSummary, resolve: M): string => {
-  const values = { sha: short(review.headSha), ...review.findings };
+  const sha = shortCommit(review.headSha);
+  const counts = findingCounts(review.findings, resolve);
+  const findings = counts.length === 0 ? resolve(msg("no findings")) : counts.join(", ");
   const text =
     review.verdict === "pass"
       ? review.blocking
-        ? resolve(
-            msg`Pass, blocking on ${{ sha: values.sha }}: ${{ high: values.high }} high, ${{ medium: values.medium }} medium, ${{ low: values.low }} low`,
-          )
-        : resolve(
-            msg`Pass on ${{ sha: values.sha }}: ${{ high: values.high }} high, ${{ medium: values.medium }} medium, ${{ low: values.low }} low`,
-          )
+        ? resolve(msg`Pass, blocking on ${{ sha }}: ${{ findings }}`)
+        : resolve(msg`Pass on ${{ sha }}: ${{ findings }}`)
       : review.blocking
-        ? resolve(
-            msg`Changes required, blocking on ${{ sha: values.sha }}: ${{ high: values.high }} high, ${{ medium: values.medium }} medium, ${{ low: values.low }} low`,
-          )
-        : resolve(
-            msg`Changes required on ${{ sha: values.sha }}: ${{ high: values.high }} high, ${{ medium: values.medium }} medium, ${{ low: values.low }} low`,
-          );
+        ? resolve(msg`Changes required, blocking on ${{ sha }}: ${{ findings }}`)
+        : resolve(msg`Changes required on ${{ sha }}: ${{ findings }}`);
   return review.reviewer === undefined ? text : `${review.reviewer.name}: ${text}`;
 };
 
@@ -454,12 +466,7 @@ const passedReceipt = (receipt: FactoryVerifyReceiptSummary) =>
   receipt.code === 0 && !receipt.timedOut;
 
 const findingsText = (review: Pick<FactoryReviewSummary, "blocking" | "findings">, resolve: M) => {
-  const { high, medium, low } = review.findings;
-  const counts = [
-    ...(high > 0 ? [resolve(msg`${{ high }} high`)] : []),
-    ...(medium > 0 ? [resolve(msg`${{ medium }} medium`)] : []),
-    ...(low > 0 ? [resolve(msg`${{ low }} low`)] : []),
-  ];
+  const counts = findingCounts(review.findings, resolve);
   if (review.blocking) {
     return counts.length === 0
       ? resolve(msg({ context: "a review that blocks the delivery" })`blocking`)
@@ -479,7 +486,7 @@ const factoryDeliveryChanges = (
   delivery: Pick<FactoryDelivery, "status" | "receipts" | "reviews" | "allowance" | "pullRequest">,
   thread: FactoryPullRequestThread | null | undefined,
   resolve: M = mFallback,
-): ReadonlyArray<string> => {
+): ReadonlyArray<ReadonlyArray<FactoryChangePart>> => {
   const { receipts, reviews, pullRequest } = delivery;
   const verified = receipts.findLast(passedReceipt);
   const outcome =
@@ -491,29 +498,42 @@ const factoryDeliveryChanges = (
       : (thread?.pullRequests?.find(
           (link) => link.number === pullRequest.number && link.url === pullRequest.url,
         )?.snapshot ?? null);
-  const delivered = [
+  const pullRequestText =
+    pullRequest === undefined ? undefined : resolve(msg`PR #${{ number: pullRequest.number }}`);
+  const delivered: ReadonlyArray<FactoryChangePart> = [
     ...(verified === undefined
       ? []
-      : [resolve(msg`Verified commit ${{ sha: short(verified.headSha) }}`)]),
-    ...(pullRequest === undefined
+      : [
+          {
+            text: resolve(msg`Verified commit ${{ sha: shortCommit(verified.headSha) }}`),
+            commit: shortCommit(verified.headSha),
+          },
+        ]),
+    ...(pullRequest === undefined || pullRequestText === undefined
       ? []
       : [
-          outcome === "open"
-            ? resolve(msg`Pull request #${{ number: pullRequest.number }} open`)
-            : outcome === "merged"
-              ? resolve(msg`Pull request #${{ number: pullRequest.number }} merged`)
-              : outcome === "closed"
-                ? resolve(msg`Pull request #${{ number: pullRequest.number }} closed`)
-                : resolve(msg`Pull request #${{ number: pullRequest.number }}`),
+          {
+            text:
+              outcome === "open"
+                ? resolve(msg`${{ pullRequest: pullRequestText }} open`)
+                : outcome === "merged"
+                  ? resolve(msg`${{ pullRequest: pullRequestText }} merged`)
+                  : outcome === "closed"
+                    ? resolve(msg`${{ pullRequest: pullRequestText }} closed`)
+                    : pullRequestText,
+            pullRequest: { text: pullRequestText, url: factoryLinkableUrl(pullRequest.url) },
+          },
         ]),
     ...(snapshot?.changedFiles === undefined ||
     snapshot.additions === undefined ||
     snapshot.deletions === undefined
       ? []
       : [
-          resolve(
-            msg`${plural({ files: snapshot.changedFiles }, { one: part`${{ files: snapshot.changedFiles }} file`, other: part`${{ files: snapshot.changedFiles }} files` })}, +${{ additions: snapshot.additions }} −${{ deletions: snapshot.deletions }}`,
-          ),
+          {
+            text: resolve(
+              msg`${plural({ files: snapshot.changedFiles }, { one: part`${{ files: snapshot.changedFiles }} file`, other: part`${{ files: snapshot.changedFiles }} files` })}, +${{ additions: snapshot.additions }} −${{ deletions: snapshot.deletions }}`,
+            ),
+          },
         ]),
   ];
   const runs = Math.max(delivery.allowance?.attempts.verify ?? 0, receipts.length);
@@ -528,17 +548,19 @@ const factoryDeliveryChanges = (
         .map((entry) => [entry.reviewer?.id, entry] as const),
     ).values(),
   ];
+  const unrecorded = runs - receipts.length;
+  const results = [
+    ...(passed > 0 ? [resolve(msg`${{ passed }} passed`)] : []),
+    ...(failed > 0 ? [resolve(msg`${{ failed }} failed`)] : []),
+    ...(unrecorded > 0 ? [resolve(msg`${{ unrecorded }} with no result`)] : []),
+  ];
   const checked = [
     ...(runs === 0
       ? []
       : [
-          runs > receipts.length
-            ? resolve(
-                msg`${plural({ runs }, { one: part`${{ runs }} verify run`, other: part`${{ runs }} verify runs` })}: ${{ passed }} passed, ${{ failed }} failed, ${{ unrecorded: runs - receipts.length }} with no result`,
-              )
-            : resolve(
-                msg`${plural({ runs }, { one: part`${{ runs }} verify run`, other: part`${{ runs }} verify runs` })}: ${{ passed }} passed, ${{ failed }} failed`,
-              ),
+          resolve(
+            msg`${plural({ runs }, { one: part`${{ runs }} verify run`, other: part`${{ runs }} verify runs` })}: ${{ results: results.join(", ") }}`,
+          ),
         ]),
     ...(last === undefined
       ? []
@@ -564,7 +586,9 @@ const factoryDeliveryChanges = (
               ),
         ]),
   ];
-  return [delivered, checked].filter((parts) => parts.length > 0).map((parts) => parts.join(" · "));
+  return [delivered, checked.map((text): FactoryChangePart => ({ text }))].filter(
+    (parts) => parts.length > 0,
+  );
 };
 
 /**
@@ -685,6 +709,10 @@ export function factoryDeliveryView(
   );
   const { item } = input;
   const ended = factoryEnded(current.status);
+  const changeLines =
+    ended || nextAction.readyForReview
+      ? factoryDeliveryChanges(current, input.pullRequestThread, resolve)
+      : [];
   return {
     deliveryId: current.deliveryId,
     family: factoryDeliveryFamily(current),
@@ -696,10 +724,8 @@ export function factoryDeliveryView(
       readyForReview: nextAction.readyForReview,
     }),
     nextAction,
-    changes:
-      ended || nextAction.readyForReview
-        ? factoryDeliveryChanges(current, input.pullRequestThread, resolve)
-        : [],
+    changes: changeLines.map((parts) => parts.map((entry) => entry.text).join(" · ")),
+    changeLines,
     childRollup: factoryChildRollup(current, input.deliveries, resolve),
     pendingActions: factoryPendingActions(withoutOwnPlanGate(current, input.itemRef), resolve),
     facts: factoryItemFacts(

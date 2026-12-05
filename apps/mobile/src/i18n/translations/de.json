@@ -5793,6 +5793,9 @@
   "f705503314a49c93": "Sie wird von selbst abgeschlossen, daher gibt es nichts zu stoppen oder fortzusetzen. Abbrechen beendet sie.",
   "51acc3f2be86eeec": "Wartet auf eine blockierte untergeordnete Lieferung",
   "7694595cc09a26f1": "Eine ihrer untergeordneten Lieferungen ist blockiert. Setze sie über das Element dieser untergeordneten Lieferung fort oder brich sie dort ab; diese Lieferung geht weiter, sobald die untergeordnete genehmigt ist.",
+  "d9583a75bfb8b5de": [["high"], " hoch"],
+  "5e5597b50a92e5fc": [["medium"], " mittel"],
+  "bd98628b881da04d": [["low"], " niedrig"],
   "4562f687ab3ad88e": ["Zeitüberschreitung auf ", ["sha"], " nach ", ["duration"]],
   "7c31e6a3d32c9f68": ["Bestanden auf ", ["sha"], " in ", ["duration"]],
   "9d34c6a34944a3d7": ["Ohne Exit-Code beendet auf ", ["sha"], " nach ", ["duration"]],
@@ -5804,62 +5807,19 @@
     " nach ",
     ["duration"]
   ],
-  "2434bf029681d196": [
-    "Bestanden, blockierend auf ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " hoch, ",
-    ["medium"],
-    " mittel, ",
-    ["low"],
-    " niedrig"
-  ],
-  "8844923ac749b299": [
-    "Bestanden auf ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " hoch, ",
-    ["medium"],
-    " mittel, ",
-    ["low"],
-    " niedrig"
-  ],
-  "a4bf6601c9485897": [
-    "Änderungen erforderlich, blockierend auf ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " hoch, ",
-    ["medium"],
-    " mittel, ",
-    ["low"],
-    " niedrig"
-  ],
-  "13335489f365f753": [
-    "Änderungen erforderlich auf ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " hoch, ",
-    ["medium"],
-    " mittel, ",
-    ["low"],
-    " niedrig"
-  ],
-  "d9583a75bfb8b5de": [["high"], " hoch"],
-  "5e5597b50a92e5fc": [["medium"], " mittel"],
-  "bd98628b881da04d": [["low"], " niedrig"],
+  "6565868be8a56f3c": "keine Befunde",
+  "9e38f8a7ec487782": ["Bestanden, blockierend auf ", ["sha"], ": ", ["findings"]],
+  "a453905981f33730": ["Bestanden auf ", ["sha"], ": ", ["findings"]],
+  "bc8310630dcea109": ["Änderungen erforderlich, blockierend auf ", ["sha"], ": ", ["findings"]],
+  "63b90cebb26d01ed": ["Änderungen erforderlich auf ", ["sha"], ": ", ["findings"]],
   "f28b9b74d96206a2": "blockierend",
   "21c1c122fddc7e1b": ["blockierend, mit ", ["counts"]],
-  "6565868be8a56f3c": "keine Befunde",
   "19ca1fcbdd9ebbf4": ["keine blockierenden Befunde, ", ["counts"]],
+  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "c6431b36cbc44822": ["Verifizierter Commit ", ["sha"]],
-  "6c8597d7d9595458": ["Pull Request #", ["number"], " offen"],
-  "b9fd1e5bf456281b": ["Pull Request #", ["number"], " gemergt"],
-  "648ff7c4b927d512": ["Pull Request #", ["number"], " geschlossen"],
-  "97f1b372c651e479": ["Pull Request #", ["number"]],
+  "1ff182eca0e55dc3": [["pullRequest"], " offen"],
+  "65044c54c94edd3a": [["pullRequest"], " gemergt"],
+  "0f61c7f6ede32cc5": [["pullRequest"], " geschlossen"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5874,7 +5834,10 @@
     " −",
     ["deletions"]
   ],
-  "a52166e22ef92a2d": [
+  "fa9ba0f2112d53e5": [["passed"], " bestanden"],
+  "e9b143ff56fcc911": [["failed"], " fehlgeschlagen"],
+  "4f90a1642efcc7fd": [["unrecorded"], " ohne Ergebnis"],
+  "90a83e30bf2d8386": [
     [
       "runs",
       "plural",
@@ -5884,27 +5847,7 @@
       }
     ],
     ": ",
-    ["passed"],
-    " bestanden, ",
-    ["failed"],
-    " fehlgeschlagen, ",
-    ["unrecorded"],
-    " ohne Ergebnis"
-  ],
-  "eea6558e8d75053e": [
-    [
-      "runs",
-      "plural",
-      {
-        "one": [["runs"], " Verifizierungslauf"],
-        "other": [["runs"], " Verifizierungsläufe"]
-      }
-    ],
-    ": ",
-    ["passed"],
-    " bestanden, ",
-    ["failed"],
-    " fehlgeschlagen"
+    ["results"]
   ],
   "1ee6ae53173996e0": [
     [
@@ -9377,7 +9320,6 @@
   "096cc0de15e75327": "Installieren",
   "45befddbe5a8053c": "Link konnte nicht geöffnet werden",
   "82527dc19c9b951d": "Entwürfe konnten nicht geladen werden, daher wurde der Prompt nicht hinzugefügt.",
-  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "d485924edc843cf7": "Konnte nicht ohne Projekt starten",
   "3a2e817f94fbcc10": "Keine verbundene Umgebung bietet Threads ohne Projekt an.",
   "e899c19bd86a5f78": "Der Ordner für Threads ohne Projekt konnte nicht erstellt werden.",

@@ -38,6 +38,7 @@ vi.mock("../../state/query", () => ({}));
 vi.mock("../../lib/utils", () => ({}));
 vi.mock("../../state/use-atom-command", () => ({}));
 vi.mock("../../threadRoutes", () => ({}));
+vi.mock("../list-rows", () => ({}));
 vi.mock("@tanstack/react-router", () => ({}));
 vi.mock("./LinkThreadDialog", () => ({}));
 vi.mock("./shared", () => ({}));

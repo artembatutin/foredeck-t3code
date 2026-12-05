@@ -5742,6 +5742,9 @@
   "f705503314a49c93": "Ela está sendo finalizada sozinha, então não há nada para parar ou retomar. Cancelar a encerra.",
   "51acc3f2be86eeec": "Aguardando uma filha bloqueada",
   "7694595cc09a26f1": "Uma das entregas filhas está bloqueada. Retome ou cancele-a pelo item dessa filha; esta entrega continua assim que a filha for aprovada.",
+  "d9583a75bfb8b5de": [["high"], " alta"],
+  "5e5597b50a92e5fc": [["medium"], " média"],
+  "bd98628b881da04d": [["low"], " baixa"],
   "4562f687ab3ad88e": ["Tempo esgotado em ", ["sha"], " após ", ["duration"]],
   "7c31e6a3d32c9f68": ["Passou em ", ["sha"], " em ", ["duration"]],
   "9d34c6a34944a3d7": ["Terminou sem código de saída em ", ["sha"], " após ", ["duration"]],
@@ -5753,62 +5756,19 @@
     " após ",
     ["duration"]
   ],
-  "2434bf029681d196": [
-    "Aprovado, bloqueante em ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " alta, ",
-    ["medium"],
-    " média, ",
-    ["low"],
-    " baixa"
-  ],
-  "8844923ac749b299": [
-    "Aprovado em ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " alta, ",
-    ["medium"],
-    " média, ",
-    ["low"],
-    " baixa"
-  ],
-  "a4bf6601c9485897": [
-    "Alterações necessárias, bloqueante em ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " alta, ",
-    ["medium"],
-    " média, ",
-    ["low"],
-    " baixa"
-  ],
-  "13335489f365f753": [
-    "Alterações necessárias em ",
-    ["sha"],
-    ": ",
-    ["high"],
-    " alta, ",
-    ["medium"],
-    " média, ",
-    ["low"],
-    " baixa"
-  ],
-  "d9583a75bfb8b5de": [["high"], " alta"],
-  "5e5597b50a92e5fc": [["medium"], " média"],
-  "bd98628b881da04d": [["low"], " baixa"],
+  "6565868be8a56f3c": "nenhum apontamento",
+  "9e38f8a7ec487782": ["Aprovado, bloqueante em ", ["sha"], ": ", ["findings"]],
+  "a453905981f33730": ["Aprovado em ", ["sha"], ": ", ["findings"]],
+  "bc8310630dcea109": ["Alterações necessárias, bloqueante em ", ["sha"], ": ", ["findings"]],
+  "63b90cebb26d01ed": ["Alterações necessárias em ", ["sha"], ": ", ["findings"]],
   "f28b9b74d96206a2": "bloqueante",
   "21c1c122fddc7e1b": ["bloqueante, com ", ["counts"]],
-  "6565868be8a56f3c": "nenhum apontamento",
   "19ca1fcbdd9ebbf4": ["nenhum apontamento bloqueante, ", ["counts"]],
+  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "c6431b36cbc44822": ["Commit verificado ", ["sha"]],
-  "6c8597d7d9595458": ["Pull request #", ["number"], " aberto"],
-  "b9fd1e5bf456281b": ["Pull request #", ["number"], " com merge feito"],
-  "648ff7c4b927d512": ["Pull request #", ["number"], " fechado"],
-  "97f1b372c651e479": ["Pull request #", ["number"]],
+  "1ff182eca0e55dc3": [["pullRequest"], " aberto"],
+  "65044c54c94edd3a": [["pullRequest"], " com merge feito"],
+  "0f61c7f6ede32cc5": [["pullRequest"], " fechado"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5823,7 +5783,10 @@
     " −",
     ["deletions"]
   ],
-  "a52166e22ef92a2d": [
+  "fa9ba0f2112d53e5": [["passed"], " passaram"],
+  "e9b143ff56fcc911": [["failed"], " com falha"],
+  "4f90a1642efcc7fd": [["unrecorded"], " sem resultado"],
+  "90a83e30bf2d8386": [
     [
       "runs",
       "plural",
@@ -5833,27 +5796,7 @@
       }
     ],
     ": ",
-    ["passed"],
-    " passaram, ",
-    ["failed"],
-    " falharam, ",
-    ["unrecorded"],
-    " sem resultado"
-  ],
-  "eea6558e8d75053e": [
-    [
-      "runs",
-      "plural",
-      {
-        "one": [["runs"], " execução de verificação"],
-        "other": [["runs"], " execuções de verificação"]
-      }
-    ],
-    ": ",
-    ["passed"],
-    " passaram, ",
-    ["failed"],
-    " falharam"
+    ["results"]
   ],
   "1ee6ae53173996e0": [
     [
@@ -9302,7 +9245,6 @@
   "096cc0de15e75327": "Instalar",
   "45befddbe5a8053c": "Não foi possível abrir o link",
   "82527dc19c9b951d": "Não foi possível carregar os rascunhos, então o prompt não foi adicionado.",
-  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
   "d485924edc843cf7": "Não foi possível começar sem projeto",
   "3a2e817f94fbcc10": "Nenhum ambiente conectado oferece threads sem projeto.",
   "e899c19bd86a5f78": "Não foi possível criar a pasta das threads sem projeto.",
