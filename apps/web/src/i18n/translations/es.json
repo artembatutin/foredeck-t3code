@@ -7383,6 +7383,8 @@
   "c6f9bb1c747cc0f0": "Ajustar líneas",
   "d9bb5198dee0cfb9": "Ocultar cambios de espacios en blanco",
   "91d60479372e2ffe": "Selecciona un hilo para inspeccionar los diffs de los turnos.",
+  "aaa5b7ed6baef199": "El worktree de este hilo se eliminó.",
+  "3a487a5122b02059": "Envía un mensaje para recuperarlo desde su rama.",
   "5ddb7a524b64a923": "Los diffs de los turnos no están disponibles porque este proyecto no es un repositorio git.",
   "81e52a7981933166": "Aún no hay instantáneas de turnos registradas.",
   "2c7dd1701c1e4878": "El proveedor registró el contenido del archivo sin un diff.",

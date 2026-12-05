@@ -7318,6 +7318,8 @@
   "c6f9bb1c747cc0f0": "Bryt rader",
   "d9bb5198dee0cfb9": "Dölj ändringar av blanksteg",
   "91d60479372e2ffe": "Välj en tråd för att granska omgångarnas diffar.",
+  "aaa5b7ed6baef199": "Trådens worktree har tagits bort.",
+  "3a487a5122b02059": "Skicka ett meddelande för att återskapa den från sin branch.",
   "5ddb7a524b64a923": "Omgångsdiffar är inte tillgängliga eftersom projektet inte är ett git-repo.",
   "81e52a7981933166": "Inga registrerade ögonblicksbilder av omgångar än.",
   "2c7dd1701c1e4878": "Leverantören sparade filinnehåll utan diff.",

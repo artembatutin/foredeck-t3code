@@ -7235,6 +7235,8 @@
   "c6f9bb1c747cc0f0": "Wrap lines",
   "d9bb5198dee0cfb9": "Hide whitespace changes",
   "91d60479372e2ffe": "Select a thread to inspect turn diffs.",
+  "aaa5b7ed6baef199": "This thread's worktree was removed.",
+  "3a487a5122b02059": "Send a message to bring it back from its branch.",
   "5ddb7a524b64a923": "Turn diffs are unavailable because this project is not a git repository.",
   "81e52a7981933166": "No recorded turn snapshots yet.",
   "2c7dd1701c1e4878": "The provider recorded file content without a diff.",

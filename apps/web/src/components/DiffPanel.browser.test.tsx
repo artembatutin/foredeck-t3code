@@ -80,6 +80,9 @@ vi.mock("~/state/entities", () => ({
   useThreadCheckpointSummaries: () => state.checkpoints,
   useQuietThreadVisibleTurnItems: () => [],
   useQuietThreadProjection: () => null,
+  useThreadProjection: () => null,
+  readThreadShell: () => state.thread,
+  readProject: () => state.project,
 }));
 vi.mock("~/state/filesystem", () => ({
   useFilesystemReadAccess: () => ({ canReadFiles: true, isPending: false, error: null }),
@@ -469,7 +472,12 @@ it("explains a branch diff whose only changes are hidden test files", async () =
     </RegistryContext.Provider>,
   );
   await expect.element(screen.getByText(path, { exact: true })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Hide test files", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Diff view options", exact: true }));
+  await userEvent.click(
+    page.getByRole("menuitemcheckbox", { name: "Hide test files", exact: true }),
+  );
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
   await expect.element(screen.getByText(path, { exact: true })).not.toBeInTheDocument();
   await expect.element(screen.getByText("1 test file hidden", { exact: true })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Show test files", exact: true }));

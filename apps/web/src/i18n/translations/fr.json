@@ -7425,6 +7425,8 @@
   "c6f9bb1c747cc0f0": "Retour à la ligne",
   "d9bb5198dee0cfb9": "Masquer les modifications d’espaces",
   "91d60479372e2ffe": "Sélectionnez un fil pour examiner les diffs des tours.",
+  "aaa5b7ed6baef199": "Le worktree de ce fil a été supprimé.",
+  "3a487a5122b02059": "Envoyez un message pour le recréer depuis sa branche.",
   "5ddb7a524b64a923": "Les diffs des tours sont indisponibles, car ce projet n’est pas un dépôt git.",
   "81e52a7981933166": "Aucun instantané de tour enregistré pour l’instant.",
   "2c7dd1701c1e4878": "Le fournisseur a enregistré le contenu du fichier sans diff.",

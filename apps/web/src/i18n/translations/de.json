@@ -7459,6 +7459,8 @@
   "c6f9bb1c747cc0f0": "Zeilen umbrechen",
   "d9bb5198dee0cfb9": "Leerzeichenänderungen ausblenden",
   "91d60479372e2ffe": "Wähle einen Thread, um die Diffs der Runden zu prüfen.",
+  "aaa5b7ed6baef199": "Der Worktree dieses Threads wurde entfernt.",
+  "3a487a5122b02059": "Sende eine Nachricht, um ihn aus seinem Branch wiederherzustellen.",
   "5ddb7a524b64a923": "Diffs der Runden sind nicht verfügbar, weil dieses Projekt kein Git-Repository ist.",
   "81e52a7981933166": "Noch keine aufgezeichneten Runden-Snapshots.",
   "2c7dd1701c1e4878": "Der Anbieter hat Dateiinhalt ohne Diff aufgezeichnet.",
