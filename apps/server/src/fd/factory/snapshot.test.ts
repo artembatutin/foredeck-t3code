@@ -550,6 +550,48 @@ describe("toFactoryDelivery", () => {
     expect(roundTrip(snapshot)).toStrictEqual(snapshot);
   });
 
+  const docsGate = { ...reviewSummary, reviewer: { id: "docs-gate", name: "Docs gate" } };
+
+  it("names the project reviewer whose review repeated its findings", () => {
+    const blocked = (reviews: ReadonlyArray<FactoryReviewSummary>) =>
+      toFactoryDelivery(
+        stored({
+          ...running,
+          threads: { author, reviewer },
+          status: "blocked",
+          block: { reason: "repeated_failure", stage: "review" },
+          reviews: reviews.map((summary, index) => ({
+            round: index + 1,
+            source: "mcp",
+            summary,
+            evidencePath: `${evidence}/review-${index + 1}.json`,
+          })),
+        }),
+      ).needsYou;
+    expect(blocked([reviewSummary, docsGate])).toBe(
+      "The review by Docs gate blocked on the same findings after a repair, so Factory stopped repairing.",
+    );
+    expect(blocked([docsGate, reviewSummary])).toBe(
+      "The review blocked on the same findings after a repair, so Factory stopped repairing.",
+    );
+  });
+
+  it("names the project reviewer whose review requires changes", () => {
+    const snapshot = toFactoryDelivery(
+      stored({
+        ...running,
+        status: "blocked",
+        block: {
+          reason: "review_changes_required",
+          summary: { ...docsGate, blocking: true, findings: { high: 1, medium: 0, low: 0 } },
+        },
+      }),
+    );
+    expect(snapshot.needsYou).toBe(
+      "The review by Docs gate requires changes with no review round left (1 high, 0 medium, 0 low).",
+    );
+  });
+
   it("bounds a block reason however long its detail", () => {
     const snapshot = toFactoryDelivery(
       stored({

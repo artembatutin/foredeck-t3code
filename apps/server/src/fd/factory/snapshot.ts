@@ -171,6 +171,12 @@ const threadLabel = (state: FactoryDeliveryState, threadId: ThreadId) => {
   return role === undefined ? "A delivery thread" : `The ${role} thread`;
 };
 
+/** A project reviewer's review by its display name, its whitespace run together; else "The review". */
+const theReview = (summary: FactoryReviewSummary | undefined) =>
+  summary?.reviewer === undefined
+    ? "The review"
+    : `The review by ${summary.reviewer.name.replace(/\s+/g, " ")}`;
+
 /**
  * Why a blocked delivery waits on its owner, as one sentence: fixed text and the block's bounded
  * facts (roles, statuses, counts, settle and validation problems, an empty plan's note), never a
@@ -194,7 +200,7 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
     case "repeated_failure":
       return block.stage === "verify"
         ? "Verify failed the same way after a repair, so Factory stopped repairing."
-        : "The review blocked on the same findings after a repair, so Factory stopped repairing.";
+        : `${theReview(state.reviews.at(-1)?.summary)} blocked on the same findings after a repair, so Factory stopped repairing.`;
     case "receipt_refused":
       return block.refusals.length === 0
         ? "Factory refused the verify result."
@@ -204,9 +210,10 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
     case "review_changes_required": {
       const { high, medium, low } = block.summary.findings;
       const counts = `(${high} high, ${medium} medium, ${low} low)`;
+      const review = theReview(block.summary);
       return state.kind === "parent"
-        ? `The review of the whole branch requires changes ${counts}.`
-        : `The review requires changes with no review round left ${counts}.`;
+        ? `${review} of the whole branch requires changes ${counts}.`
+        : `${review} requires changes with no review round left ${counts}.`;
     }
     case "code_changed":
       return block.changes.length === 0
