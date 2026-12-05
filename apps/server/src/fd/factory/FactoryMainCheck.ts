@@ -49,9 +49,16 @@ export type FactoryMainCheckRunError =
   | FactoryEvidence.FactoryEvidenceError;
 
 /**
+ * Whether a main check's first run is run once more on the same commit before its result is
+ * recorded: only when it failed without timing out, since a timeout already used the whole limit.
+ */
+export const runsAgain = (ended: { readonly code: number | null; readonly timedOut: boolean }) =>
+  !ended.timedOut && ended.code !== 0;
+
+/**
  * Runs a project's main check: its Main check command on the base branch's latest commit, in a
- * fresh detached worktree removed afterwards. While the last one recorded failed, a scheduled
- * next starts nothing (see `FactoryService.startNext`).
+ * fresh detached worktree removed afterwards, once more when it fails (see `runsAgain`). While the
+ * last one recorded failed, a scheduled next starts nothing (see `FactoryService.startNext`).
  */
 export class FactoryMainCheck extends Context.Service<
   FactoryMainCheck,
@@ -147,7 +154,7 @@ const make = Effect.gen(function* () {
     if (read.exitCode !== 0 || commit.length === 0) {
       return yield* new FactoryMainCheckError({ projectId, reason: "no_commit" });
     }
-    const ended = yield* Effect.scoped(
+    const runOnce = Effect.scoped(
       Effect.flatMap(worktreeOf(projectId, root, commit), (worktreePath) =>
         runner.mainCheck({
           projectId,
@@ -157,6 +164,21 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
+    const first = yield* runOnce;
+    let ended = first;
+    if (runsAgain(first)) {
+      yield* Effect.logWarning("factory main check failed, running it once more", {
+        commit,
+        logPath: first.logPath,
+      });
+      ended = yield* runOnce;
+      if (ended.code === 0 && !ended.timedOut) {
+        yield* Effect.logWarning("factory main check passed on its second run", {
+          commit,
+          logPath: ended.logPath,
+        });
+      }
+    }
     const result: StoredMainCheck = {
       commit,
       passed: !ended.timedOut && ended.code === 0,

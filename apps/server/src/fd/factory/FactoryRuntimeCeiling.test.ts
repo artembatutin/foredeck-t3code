@@ -745,7 +745,7 @@ describe("A mode the provider's host refuses", () => {
             const resumed = yield* stateOf(deliveryId);
             const { awaiting } = resumed;
             if (awaiting?.type !== "run") return assert.fail("The launch did not run.");
-            yield* runReached(awaiting.runId, ["running"]);
+            assert.strictEqual(yield* runReached(awaiting.runId, ["running", ...ended]), "running");
             assert.strictEqual(turnModes(world, awaiting.runId).runtimeMode, "auto-accept-edits");
             assert.isUndefined(
               (yield* factory.listForClients({ projectId: world.projectId }))[0]?.pendingActions,
@@ -787,7 +787,7 @@ describe("A mode the provider's host refuses", () => {
           yield* drainOrchestration;
           const { awaiting } = yield* stateOf(deliveryId);
           if (awaiting?.type !== "run") return assert.fail("The launch did not run.");
-          yield* runReached(awaiting.runId, ["running"]);
+          assert.strictEqual(yield* runReached(awaiting.runId, ["running", ...ended]), "running");
           assert.strictEqual(turnModes(world, awaiting.runId).runtimeMode, "approval-required");
         }).pipe(Effect.orDie),
       {
