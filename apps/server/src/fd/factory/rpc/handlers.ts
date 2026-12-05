@@ -7,9 +7,11 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Stream from "effect/Stream";
 
 import { RpcInstrumentation } from "../../../observability/RpcInstrumentation.ts";
 import * as ServerRuntimeStartup from "../../../serverRuntimeStartup.ts";
+import * as FactoryAutoStart from "../FactoryAutoStart.ts";
 import * as FactoryBuildBehind from "../FactoryBuildBehind.ts";
 import * as FactoryCommandSetup from "../FactoryCommandSetup.ts";
 import * as FactoryMainCheck from "../FactoryMainCheck.ts";
@@ -57,8 +59,9 @@ export const wsHandlers = (input: {
   readonly mainCheck: FactoryMainCheck.FactoryMainCheck["Service"];
   readonly buildBehind: FactoryBuildBehind.FactoryBuildBehind["Service"];
   readonly startup: ServerRuntimeStartup.ServerRuntimeStartup["Service"];
+  readonly autoStart: FactoryAutoStart.FactoryAutoStart["Service"];
 }) => {
-  const { factory, settings, commands, mainCheck, buildBehind, startup } = input;
+  const { factory, settings, commands, mainCheck, buildBehind, startup, autoStart } = input;
   // Direct WebSocket calls are not gated on command readiness, so delivery controls and the plan
   // gate's actions, which run and interrupt threads, queue like core's commands.
   const command = (
@@ -78,6 +81,8 @@ export const wsHandlers = (input: {
         .pipe(Effect.map(mainCheckResult), Effect.mapError(toFactoryError)),
     [FACTORY_WS_METHODS.factoryMainCheckRun]: ({ projectId }) =>
       mainCheck.run(projectId).pipe(Effect.map(mainCheckResult), Effect.mapError(toFactoryError)),
+    [FACTORY_WS_METHODS.factoryNextStatus]: ({ projectId }) =>
+      autoStart.status(projectId).pipe(Effect.map(Option.getOrNull)),
     [FACTORY_WS_METHODS.factoryBuildBehindGet]: ({ projectId }) => buildBehind.get(projectId),
     [FACTORY_WS_METHODS.factoryCommandsDiscover]: ({ projectId }) =>
       commands.discover(projectId).pipe(Effect.mapError(toFactoryError)),
@@ -118,7 +123,11 @@ export const wsHandlers = (input: {
         Effect.map((deliveries) => ({ deliveries: deliveries.map(toFactoryDelivery) })),
         Effect.mapError(toFactoryError),
       ),
-    [FACTORY_WS_METHODS.factoryDeliveriesSubscribe]: () => factory.listingChanges,
+    // The last automatic start's answer is read beside the deliveries, so a new answer moves it too.
+    [FACTORY_WS_METHODS.factoryDeliveriesSubscribe]: () =>
+      Stream.zipLatestAll(factory.listingChanges, autoStart.statusChanges).pipe(
+        Stream.map(([listing, status]) => listing + status),
+      ),
     [FACTORY_WS_METHODS.factoryPlanUpdate]: ({ deliveryId, plan }) =>
       forDelivery(deliveryId, command(factory.updatePlan({ deliveryId, plan }))),
     [FACTORY_WS_METHODS.factoryPlanApprove]: ({ deliveryId }) =>
@@ -139,6 +148,7 @@ export const layerWsRpc = FactoryServerRpcGroup.toLayer(
     const mainCheck = yield* FactoryMainCheck.FactoryMainCheck;
     const buildBehind = yield* FactoryBuildBehind.FactoryBuildBehind;
     const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
-    return wsHandlers({ factory, settings, commands, mainCheck, buildBehind, startup });
+    const autoStart = yield* FactoryAutoStart.FactoryAutoStart;
+    return wsHandlers({ factory, settings, commands, mainCheck, buildBehind, startup, autoStart });
   }),
 );

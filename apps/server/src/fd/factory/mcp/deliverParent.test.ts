@@ -39,6 +39,7 @@ import * as FactoryWorkComments from "../FactoryWorkComments.ts";
 import * as FactoryWorker from "../FactoryWorker.ts";
 import * as Factory from "../index.ts";
 import { wsHandlers } from "../rpc/handlers.ts";
+import { idleAutoStart } from "../testkit/autoStart.ts";
 import { unusedCommandSetup as commands } from "../testkit/commandSetup.ts";
 import * as FactoryVerifyRunner from "../verify/FactoryVerifyRunner.ts";
 import { toolLayer } from "./handlers.ts";
@@ -173,6 +174,7 @@ describe("a parent start of an item outside Markdown", () => {
         commands,
         mainCheck: noMainCheck,
         buildBehind: noBuildBehind,
+        autoStart: idleAutoStart,
         startup: ServerRuntimeStartup.ServerRuntimeStartup.of({
           awaitCommandReady: Effect.void,
           markHttpListening: Effect.void,

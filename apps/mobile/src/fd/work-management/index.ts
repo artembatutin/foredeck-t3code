@@ -11,3 +11,5 @@ export { useWorkHeaderAction } from "./useWorkHeaderAction";
 
 /** Reads and change streams other features follow to show what they do of Work. */
 export { useWorkReadable, workEnvironment } from "./state";
+/** Work's guarded writes and whether this session may send one, for features acting on an item. */
+export { useWorkWritable, workCommands } from "./state";

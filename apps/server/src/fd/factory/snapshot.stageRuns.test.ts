@@ -50,6 +50,7 @@ import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import { queuedDeliveryState } from "./pipeline/state.ts";
 import { wsHandlers } from "./rpc/handlers.ts";
+import { idleAutoStart } from "./testkit/autoStart.ts";
 import { unusedCommandSetup as commands } from "./testkit/commandSetup.ts";
 import { toFactoryDelivery } from "./snapshot.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
@@ -568,6 +569,7 @@ describe("stage attempts of listed deliveries", () => {
         commands,
         mainCheck: noMainCheck,
         buildBehind: noBuildBehind,
+        autoStart: idleAutoStart,
         startup: readyStartup,
       });
       const expected = Option.getOrThrow(yield* factory.get(ids.old));
@@ -613,6 +615,7 @@ describe("stage attempts of listed deliveries", () => {
         commands,
         mainCheck: noMainCheck,
         buildBehind: noBuildBehind,
+        autoStart: idleAutoStart,
         startup: readyStartup,
       });
 

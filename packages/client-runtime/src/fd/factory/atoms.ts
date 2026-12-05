@@ -31,10 +31,10 @@ export interface EnvironmentTarget<Input> {
 
 /**
  * What a request needs its destination to serve: Factory, Factory's planning (the plan gate's
- * actions and parent starts), which a server from before planning does not serve, or its command
- * setup (discovering and validating commands), likewise.
+ * actions and parent starts), which a server from before planning does not serve, its command
+ * setup (discovering and validating commands), or the answer of its last automatic start, likewise.
  */
-type FactoryNeed = "factory" | "planning" | "commandSetup";
+type FactoryNeed = "factory" | "planning" | "commandSetup" | "nextStatus";
 
 const serves = (support: FactorySupport | undefined, need: FactoryNeed | "pipeline") =>
   support !== undefined && (need === "factory" || support[need]);
@@ -66,7 +66,8 @@ export function createFactoryEnvironmentAtoms<R, E>(
   const supported = viewServes("factory");
   const planning = viewServes("planning");
   const commandSetup = viewServes("commandSetup");
-  const viewed = { factory: supported, planning, commandSetup } as const;
+  const nextStatus = viewServes("nextStatus");
+  const viewed = { factory: supported, planning, commandSetup, nextStatus } as const;
 
   /** Whether a request needing `need` may leave now for the environment the effect targets. */
   const servedNow = Effect.fn("FactoryAtoms.servedNow")(function* (need: FactoryNeed) {
@@ -82,10 +83,11 @@ export function createFactoryEnvironmentAtoms<R, E>(
     const session = yield* SubscriptionRef.get(supervisor.session);
     return Option.isSome(session) && (yield* sessionServes(session.value, need));
   });
-  /** A read held while the destination does not serve Factory, so it stays idle. */
+  /** A read held while the destination does not serve what it needs, so it stays idle. */
   const readWhenServed = <A, Err>(
     send: Effect.Effect<A, Err, EnvironmentSupervisor.EnvironmentSupervisor>,
-  ) => Effect.flatMap(servedNow("factory"), (served) => (served ? send : Effect.never));
+    need: FactoryNeed = "factory",
+  ) => Effect.flatMap(servedNow(need), (served) => (served ? send : Effect.never));
   /**
    * A write that fails, unsent, while the destination does not serve what it needs. Commands
    * hand their registry to `execute` rather than running with it in context.
@@ -104,6 +106,7 @@ export function createFactoryEnvironmentAtoms<R, E>(
       factory: "Factory. Update its server to use Factory.",
       planning: "Factory planning. Update its server to plan deliveries.",
       commandSetup: "Factory command setup. Update its server to find and check commands.",
+      nextStatus: "Factory's automatic start status. Update its server to see why nothing starts.",
     } as const;
     return yield* new EnvironmentRpcUnavailableError({
       environmentId,
@@ -114,6 +117,7 @@ export function createFactoryEnvironmentAtoms<R, E>(
   const supportedOnly = <Input, A, Err>(
     label: string,
     read: (target: EnvironmentTarget<Input>) => Atom.Atom<AsyncResult.AsyncResult<A, Err>>,
+    need: FactoryNeed = "factory",
   ) => {
     const family = Atom.family((key: string) => {
       const [environmentId, input] = JSON.parse(key) as [EnvironmentId, Input];
@@ -122,7 +126,7 @@ export function createFactoryEnvironmentAtoms<R, E>(
       let open = false;
       return Atom.readable(
         (get): AsyncResult.AsyncResult<A, Err> => {
-          open = get(supported(environmentId));
+          open = get(viewed[need](environmentId));
           return open ? get(read(target)) : AsyncResult.initial();
         },
         (refresh) => {
@@ -249,6 +253,22 @@ export function createFactoryEnvironmentAtoms<R, E>(
         staleTimeMs: 30_000,
         refreshTrigger,
       }),
+    ),
+    /**
+     * What the project's last automatic start found, null before its first since the server
+     * started; refetched as Factory changes. Idle on a server from before it.
+     */
+    nextStatus: supportedOnly(
+      "factory:next-status",
+      createEnvironmentRpcQueryAtomFamily(runtime, {
+        label: "environment-data:factory:next-status",
+        tag: WS_METHODS.factoryNextStatus,
+        execute: (input) =>
+          readWhenServed(request(WS_METHODS.factoryNextStatus, input), "nextStatus"),
+        staleTimeMs: 30_000,
+        refreshTrigger,
+      }),
+      "nextStatus",
     ),
     /** Factory changes on the project's base branch the server's build lacks; the server caches it. */
     buildBehind: supportedOnly(

@@ -21,6 +21,11 @@ export const FactoryCapability = Schema.Struct({
    * Absent from servers from before it, which drop the key, so a client offers no pipeline editor.
    */
   pipeline: Schema.optionalKey(Schema.Boolean),
+  /**
+   * The answer of a project's last automatic start (`factory.next.status`). Absent from servers from
+   * before it, where a client shows no reason for waiting.
+   */
+  nextStatus: Schema.optionalKey(Schema.Boolean),
 });
 export type FactoryCapability = typeof FactoryCapability.Type;
 
@@ -32,6 +37,8 @@ export interface FactorySupport {
   readonly commandSetup: boolean;
   /** Whether the server stores and runs a project's pipeline; a client hides its editor when not. */
   readonly pipeline: boolean;
+  /** Whether the server answers what its last automatic start found; a client shows none when not. */
+  readonly nextStatus: boolean;
 }
 
 /**
@@ -48,6 +55,7 @@ export function factorySupport(capabilities: {
         planning: factory.planning === true,
         commandSetup: factory.commandSetup === true,
         pipeline: factory.pipeline === true,
+        nextStatus: factory.nextStatus === true,
       }
     : undefined;
 }
@@ -61,4 +69,5 @@ export const FACTORY_CAPABILITY: FactoryCapability = {
   planning: true,
   commandSetup: true,
   pipeline: true,
+  nextStatus: true,
 };

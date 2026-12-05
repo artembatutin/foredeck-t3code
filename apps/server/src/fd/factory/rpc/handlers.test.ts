@@ -8,13 +8,17 @@ import {
   type FactoryCommandValidation,
   FactoryDeliveryId,
   FactoryError,
+  type FactoryNextStatus,
   FactorySettingsSetInput,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, type WorkItemRef, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
@@ -23,6 +27,7 @@ import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import * as ServerRuntimeStartup from "../../../serverRuntimeStartup.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import { type WorkDomainError, WorkService } from "../../work-management/index.ts";
+import * as FactoryAutoStart from "../FactoryAutoStart.ts";
 import * as FactoryChanges from "../FactoryChanges.ts";
 import * as FactoryChildren from "../FactoryChildren.ts";
 import * as FactoryCommandSetup from "../FactoryCommandSetup.ts";
@@ -38,6 +43,7 @@ import * as Factory from "../index.ts";
 import { FactoryStoreError } from "../persistence/errors.ts";
 import * as FactoryDeliveryStore from "../persistence/FactoryDeliveryStore.ts";
 import { queuedDeliveryState } from "../pipeline/state.ts";
+import { idleAutoStart } from "../testkit/autoStart.ts";
 import { unusedCommandSetup as commands } from "../testkit/commandSetup.ts";
 import { wsHandlers } from "./handlers.ts";
 import { requireRoleModel } from "../testkit/roleModel.ts";
@@ -72,34 +78,84 @@ const onTheWire = (error: unknown) => {
 };
 
 describe("what a client's reads follow", () => {
-  it.effect("is the epoch that also moves for what a listing shows beside a delivery", () => {
-    const unset = Effect.die("not called in this test");
-    const factory = new Proxy(
-      {
-        subscribe: Stream.die("Factory's own epoch misses a Work edit or a queue rank."),
-        listingChanges: Stream.make(7, 8),
-      },
-      { get: (target, key) => (key in target ? target[key as keyof typeof target] : () => unset) },
-    ) as unknown as FactoryService.FactoryService["Service"];
-    const rpc = wsHandlers({
-      factory,
-      settings: FactorySettings.FactorySettings.of({
-        get: () => unset,
-        set: () => unset,
-        requireDeliverySettings: () => unset,
-        mainCheck: () => unset,
-        recordMainCheck: () => unset,
-      }),
-      commands,
-      mainCheck: noMainCheck,
-      buildBehind: noBuildBehind,
-      startup: readyStartup,
-    });
-    return rpc[FACTORY_WS_METHODS.factoryDeliveriesSubscribe]().pipe(
-      Stream.runCollect,
-      Effect.map((values) => expect(Array.from(values)).toEqual([7, 8])),
-    );
+  const unset = Effect.die("not called in this test");
+  const settings = FactorySettings.FactorySettings.of({
+    get: () => unset,
+    set: () => unset,
+    requireDeliverySettings: () => unset,
+    mainCheck: () => unset,
+    recordMainCheck: () => unset,
   });
+
+  it.effect("is the epoch that also moves for a listing and for the last automatic start", () =>
+    Effect.gen(function* () {
+      const listing = yield* SubscriptionRef.make(7);
+      const status = yield* SubscriptionRef.make(0);
+      const factory = new Proxy(
+        {
+          subscribe: Stream.die("Factory's own epoch misses a Work edit or a queue rank."),
+          listingChanges: SubscriptionRef.changes(listing),
+        },
+        {
+          get: (target, key) => (key in target ? target[key as keyof typeof target] : () => unset),
+        },
+      ) as unknown as FactoryService.FactoryService["Service"];
+      const rpc = wsHandlers({
+        factory,
+        settings,
+        commands,
+        mainCheck: noMainCheck,
+        buildBehind: noBuildBehind,
+        startup: readyStartup,
+        autoStart: FactoryAutoStart.FactoryAutoStart.of({
+          ...idleAutoStart,
+          statusChanges: SubscriptionRef.changes(status),
+        }),
+      });
+      const values = yield* Queue.unbounded<number>();
+      yield* rpc[FACTORY_WS_METHODS.factoryDeliveriesSubscribe]().pipe(
+        Stream.runForEach((value) => Queue.offer(values, value)),
+        Effect.forkScoped,
+      );
+      expect(yield* Queue.take(values)).toBe(7);
+      yield* SubscriptionRef.set(listing, 8);
+      expect(yield* Queue.take(values)).toBe(8);
+      yield* SubscriptionRef.set(status, 1);
+      expect(yield* Queue.take(values)).toBe(9);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("answers null for the next start before any attempt, then the last one's answer", () =>
+    Effect.gen(function* () {
+      const answers = new Map<ProjectId, FactoryNextStatus>();
+      const rpc = wsHandlers({
+        factory: new Proxy(
+          {},
+          { get: () => () => unset },
+        ) as unknown as FactoryService.FactoryService["Service"],
+        settings,
+        commands,
+        mainCheck: noMainCheck,
+        buildBehind: noBuildBehind,
+        startup: readyStartup,
+        autoStart: FactoryAutoStart.FactoryAutoStart.of({
+          ...idleAutoStart,
+          status: (projectId) => Effect.succeed(Option.fromUndefinedOr(answers.get(projectId))),
+        }),
+      });
+      const status = (projectId: ProjectId) =>
+        rpc[FACTORY_WS_METHODS.factoryNextStatus]({ projectId });
+      expect(yield* status(alpha)).toBeNull();
+
+      const atLimit: FactoryNextStatus = {
+        attempt: { type: "at_limit", active: 2, limit: 2 },
+        finishedAt: "2026-12-05T10:00:00.000Z",
+      };
+      answers.set(alpha, atLimit);
+      expect(yield* status(alpha)).toStrictEqual(atLimit);
+      expect(yield* status(beta)).toBeNull();
+    }),
+  );
 });
 
 describe("what the settings form asks of a checkout", () => {
@@ -147,6 +203,7 @@ describe("what the settings form asks of a checkout", () => {
         }),
         mainCheck: noMainCheck,
         buildBehind: noBuildBehind,
+        autoStart: idleAutoStart,
         startup: readyStartup,
       });
       expect(yield* rpc[FACTORY_WS_METHODS.factoryCommandsDiscover]({ projectId: alpha })).toBe(
@@ -171,6 +228,7 @@ describe("what the settings form asks of a checkout", () => {
         }),
         mainCheck: noMainCheck,
         buildBehind: noBuildBehind,
+        autoStart: idleAutoStart,
         startup: readyStartup,
       });
       const notFound = { _tag: "FactoryError", reason: "not_found" };
@@ -256,6 +314,7 @@ describe("Factory RPC errors", () => {
       commands,
       mainCheck: noMainCheck,
       buildBehind: noBuildBehind,
+      autoStart: idleAutoStart,
       startup,
     });
   type Handlers = ReturnType<typeof handlersOver>;
@@ -535,6 +594,7 @@ describe("Factory RPC handlers over real stores", () => {
       commands,
       mainCheck: noMainCheck,
       buildBehind: noBuildBehind,
+      autoStart: idleAutoStart,
       startup: readyStartup,
     });
   });

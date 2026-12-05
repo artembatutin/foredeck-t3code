@@ -39,6 +39,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SectionTitle } from "./Control";
 import { FactoryPlanGate } from "./FactoryPlanGate";
+import { FactoryQueueBlock, type FactoryQueueItem } from "./FactoryQueueBlock";
 import {
   factoryCommandError,
   type MobileCancelConfirmation,
@@ -53,17 +54,17 @@ import { useFactoryDeliverState, useFactoryStart } from "./useFactoryDeliver";
 interface FactoryItemSectionProps {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
-  readonly item: Pick<WorkItemSummary, "ref" | "key"> &
-    Partial<Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">>;
+  readonly item: FactoryQueueItem &
+    Pick<WorkItemSummary, "key"> &
+    Partial<Pick<WorkItemSummary, "nativeStatus" | "assignee">>;
   /** Opens Work's start sheet for the item, whose Factory block sets up a refused start. */
   readonly onStart?: (() => void) | undefined;
 }
 
 /**
- * The Work item screen's Factory section: the item's current delivery. Its record sits in one
- * Details fold, and an ended delivery is one line above it with Deliver again, the section's one
- * start. Renders nothing on a server without Factory and for an item never delivered, whose first
- * delivery starts from Work's start sheet. Registered with the Work item screen by the app's Stack.
+ * The Work item screen's Factory section: the current delivery, its record in a Details fold, and
+ * Deliver again once it ended. An item never delivered gets only `FactoryQueueBlock`, often
+ * nothing; its first delivery starts from Work's start sheet. Registered by the app's Stack.
  */
 export function FactoryItemSection(props: FactoryItemSectionProps) {
   // A pending action or error belongs to one destination and item.
@@ -168,6 +169,15 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   });
 
   if (!destination.supported) return null;
+  const queueBlock = (standalone: boolean) => (
+    <FactoryQueueBlock
+      environmentId={environmentId}
+      projectId={projectId}
+      item={item}
+      deliveries={deliveries}
+      standalone={standalone}
+    />
+  );
   if (section === null) {
     if (deliveriesQuery.error !== null) {
       return (
@@ -184,7 +194,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         </View>
       );
     }
-    return null;
+    return queueBlock(true);
   }
 
   /** Runs one command; the view changes only when the change stream refetches the deliveries. */
@@ -303,6 +313,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           />
         </ListSection>
       ) : null}
+      {view?.ended === true ? queueBlock(false) : null}
       {startFailure !== null ? (
         <>
           <ErrorBanner message={startFailure.message} />

@@ -858,6 +858,36 @@ export const FactoryMainCheckResult = Schema.Struct({
 });
 export type FactoryMainCheckResult = typeof FactoryMainCheckResult.Type;
 
+/**
+ * What the project's last automatic start attempt found, with only the facts its sentence needs.
+ * `nothing_ready` was `incomplete` when a source could not be listed whole; `at_limit` had `active`
+ * deliveries in progress, `limit` at once; `paused` found deliveries blocked for one `reason` at
+ * one `stage`; `main_failing` met a failed main check. Its log path stays on the server.
+ */
+export const FactoryNextAttempt = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("started") }),
+  Schema.Struct({ type: Schema.Literal("nothing_ready"), incomplete: Schema.Boolean }),
+  Schema.Struct({
+    type: Schema.Literal("at_limit"),
+    active: NonNegativeInt,
+    limit: NonNegativeInt,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("paused"),
+    reason: Schema.String,
+    stage: Schema.NullOr(FactoryStageName),
+  }),
+  Schema.Struct({ type: Schema.Literal("main_failing") }),
+]);
+export type FactoryNextAttempt = typeof FactoryNextAttempt.Type;
+
+/** The project's last automatic start attempt and when it ended, as the server holds it in memory. */
+export const FactoryNextStatus = Schema.Struct({
+  attempt: FactoryNextAttempt,
+  finishedAt: IsoDateTime,
+});
+export type FactoryNextStatus = typeof FactoryNextStatus.Type;
+
 /** Replaces the project's settings; absent keys take the defaults. */
 export const FactorySettingsSetInput = Schema.Struct({
   projectId: ProjectId,

@@ -1,5 +1,9 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { factoryFleet, type FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
+import {
+  factoryFleet,
+  type FactoryFleetRow,
+  factoryNextStatusText,
+} from "@t3tools/client-runtime/fd/factory";
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -83,6 +87,14 @@ export function FactoryRouteView() {
       ) : null}
       {factoryProjects.map((project) => (
         <MainCheckHoldNotice
+          key={scopedProjectKey(scopeProjectRef(project.environmentId, project.id))}
+          environmentId={project.environmentId}
+          projectId={project.id}
+          title={project.title}
+        />
+      ))}
+      {factoryProjects.map((project) => (
+        <NextStartNotice
           key={scopedProjectKey(scopeProjectRef(project.environmentId, project.id))}
           environmentId={project.environmentId}
           projectId={project.id}
@@ -183,6 +195,37 @@ function MainCheckHoldNotice({
       <T>
         <Var>{title}</Var>: scheduled deliveries are on hold because the last main check failed. Fix
         the base branch, then use Check main now in the project's Factory settings.
+      </T>
+    </p>
+  );
+}
+
+/**
+ * What a project that starts deliveries by itself is waiting for, after its last attempt. A failed
+ * main check already has its own notice above.
+ */
+function NextStartNotice({
+  environmentId,
+  projectId,
+  title,
+}: {
+  environmentId: EnvironmentId;
+  projectId: ProjectId;
+  title: string;
+}) {
+  const messages = useMessages();
+  const project = { environmentId, input: { projectId } };
+  const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
+  const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
+  const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
+  if (settings.data?.pipeline.start !== "automatic") return null;
+  if (factoryMainCheckOnHold(settings.data, mainCheck.data)) return null;
+  const text = factoryNextStatusText(nextStatus.data, messages);
+  if (text === null) return null;
+  return (
+    <p className="text-muted-foreground text-sm">
+      <T>
+        <Var>{title}</Var>: <Var>{text}</Var>
       </T>
     </p>
   );

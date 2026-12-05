@@ -1,13 +1,21 @@
 import type { ProjectId } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import {
+  FACTORY_AUTOPILOT_LABEL,
+  type FactoryNextAttempt,
+  type FactoryNextStatus,
+} from "@t3tools/contracts/fd/factory";
 import { workItemRefString } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import { WorkService } from "../work-management/index.ts";
@@ -32,8 +40,31 @@ export class FactoryAutoStart extends Context.Service<
      * calls it once Factory's own boot recovery has finished.
      */
     readonly start: Effect.Effect<void, never, Scope.Scope>;
+    /**
+     * What the project's last attempt found and when it ended, held in memory only: none before
+     * its first attempt since the server started.
+     */
+    readonly status: (projectId: ProjectId) => Effect.Effect<Option.Option<FactoryNextStatus>>;
+    /** A counter that moves whenever an attempt's answer differs from its project's last one. */
+    readonly statusChanges: Stream.Stream<number>;
   }
 >()("t3/fd/factory/FactoryAutoStart") {}
+
+/** An attempt's answer as clients see it: the facts its sentence needs, never a log path. */
+const nextAttempt = (result: FactoryService.FactoryStartNextResult): FactoryNextAttempt => {
+  switch (result.type) {
+    case "started":
+      return { type: "started" };
+    case "nothing_ready":
+      return { type: "nothing_ready", incomplete: result.incomplete };
+    case "at_limit":
+      return { type: "at_limit", active: result.active, limit: result.limit };
+    case "paused":
+      return { type: "paused", reason: result.reason, stage: result.stage };
+    case "main_failing":
+      return { type: "main_failing" };
+  }
+};
 
 const make = Effect.gen(function* () {
   const factory = yield* FactoryService.FactoryService;
@@ -41,6 +72,21 @@ const make = Effect.gen(function* () {
   const signals = yield* FactoryStartSignals.FactoryStartSignals;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const work = yield* WorkService.WorkService;
+  const statuses = yield* Ref.make(new Map<ProjectId, FactoryNextStatus>());
+  const statusEpoch = yield* SubscriptionRef.make(0);
+
+  const record = Effect.fn("FactoryAutoStart.record")(function* (
+    projectId: ProjectId,
+    attempt: FactoryNextAttempt,
+  ) {
+    const finishedAt = DateTime.formatIso(yield* DateTime.now);
+    const changed = yield* Ref.modify(statuses, (current) => {
+      const previous = current.get(projectId);
+      const next = new Map(current).set(projectId, { attempt, finishedAt });
+      return [JSON.stringify(previous?.attempt) !== JSON.stringify(attempt), next] as const;
+    });
+    if (changed) yield* SubscriptionRef.update(statusEpoch, (epoch) => epoch + 1);
+  });
 
   /** Starts the project's next items until one does not start. Never fails. */
   const attempt = Effect.fn("FactoryAutoStart.attempt")(
@@ -52,6 +98,7 @@ const make = Effect.gen(function* () {
         // start, and the project's roles and modes apply.
         const result = yield* factory.startNext({ projectId, label: FACTORY_AUTOPILOT_LABEL });
         if (result.type !== "started") {
+          yield* record(projectId, nextAttempt(result));
           yield* Effect.logInfo("factory started no next item by itself", {
             projectId,
             result: result.type,
@@ -92,6 +139,10 @@ const make = Effect.gen(function* () {
   yield* signals.install(attempt);
 
   return FactoryAutoStart.of({
+    status: Effect.fn("FactoryAutoStart.status")(function* (projectId) {
+      return Option.fromNullishOr((yield* Ref.get(statuses)).get(projectId));
+    }),
+    statusChanges: SubscriptionRef.changes(statusEpoch),
     start: Effect.forkScoped(
       // The first value is the epoch on subscribe, not a change.
       work.subscribeRefreshes.pipe(

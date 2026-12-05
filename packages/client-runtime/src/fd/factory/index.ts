@@ -83,14 +83,18 @@ export {
   type FactoryPlanSave,
   type FactoryReplanRequest,
 } from "./planGate.ts";
+export { factoryNextStatusText } from "./nextStatus.ts";
 export {
   cancelConfirmationTarget,
   FACTORY_CANCEL_TEXT,
+  FACTORY_QUEUE_TEXT,
   factoryDeliveryFamily,
+  factoryDeliveryInProgress,
   factoryDeliveryView,
   factoryDetailsFold,
   factoryExecutionView,
   factoryPullRequestThreadId,
+  factoryQueueState,
   type FactoryControlPermissions,
   type FactoryCounterLine,
   type FactoryCountersView,
@@ -101,6 +105,7 @@ export {
   type FactoryExecutionView,
   type FactoryNextActionView,
   type FactoryPullRequestThread,
+  type FactoryQueueState,
   type FactoryReviewLine,
   type FactoryRoleExecutionLine,
   type FactoryThreadTarget,
