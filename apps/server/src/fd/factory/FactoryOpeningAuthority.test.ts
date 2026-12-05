@@ -579,8 +579,12 @@ describe("a managed root's existing-worktree launches", () => {
             // Restored as approved, the item keeps the comment Factory posted on its block.
             yield* editItem(childRef, { title });
             const restored = yield* readItem(childRef);
-            assert.include(restored.body, "## Notes");
-            assert.include(restored.body, "Factory is blocked on this item and needs you.");
+            assert.notInclude(restored.body, "## Notes");
+            assert.isTrue(
+              restored.comments.some((comment) =>
+                comment.body.includes("Factory is blocked on this item and needs you."),
+              ),
+            );
             assert.strictEqual(workItemScopeFingerprint(restored), approvedScope(firstTask));
             yield* factory.resume(first);
             const author = yield* world.launched(first);

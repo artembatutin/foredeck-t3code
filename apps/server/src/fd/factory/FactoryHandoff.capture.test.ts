@@ -242,7 +242,7 @@ describe("capturing an idea in a real Markdown source", () => {
           const ref = refOf(created);
           yield* work.addComment(owner, { ref, body: "Looks right to me." });
           const noted = yield* read(ref);
-          assert.include(noted.body, "## Notes");
+          assert.notInclude(noted.body, "## Notes");
           assert.lengthOf(noted.comments, 1);
 
           // The comment changed the file, not what the item says.
@@ -318,7 +318,8 @@ describe("the owner capturing for themselves", () => {
         }
 
         const after = yield* backend.read(ref);
-        assert.isAtLeast(after.body.length, 65_000);
+        // The comments are served apart from the body.
+        assert.notInclude(after.body, "x".repeat(15_000));
         assert.notStrictEqual(after.revision, before.revision);
         assert.strictEqual(after.fingerprint, before.fingerprint);
       }).pipe(Effect.orDie),

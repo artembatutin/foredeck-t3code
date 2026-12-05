@@ -582,15 +582,18 @@ describe("MarkdownSource", () => {
         },
       ]);
       assert.strictEqual(detail.updatedAt, "1970-01-01T00:01:00.000Z");
-      assert.strictEqual(
-        detail.body,
-        `Intro\n\n## Notes\n- ${EPOCH} (Artem) First note\n- 1970-01-01T00:01:00.000Z (Worker) Second line\n`,
+      // The notes are served as comments only, never again inside the body.
+      assert.strictEqual(detail.body, "Intro\n\n");
+      assert.isFalse(detail.bodyTruncated);
+      assert.isTrue(
+        (yield* readTask(`${created.ref.itemId}-alpha.md`)).endsWith(
+          `Intro\n\n## Notes\n- ${EPOCH} (Artem) First note\n- 1970-01-01T00:01:00.000Z (Worker) Second line\n`,
+        ),
       );
-      assert.isTrue((yield* readTask(`${created.ref.itemId}-alpha.md`)).endsWith(detail.body));
     }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
   );
 
-  it.effect("keeps the file's notes when a body is replaced", () =>
+  it.effect("finds an item by a word that appears only in its notes", () =>
     Effect.gen(function* () {
       const { adapter, runtime } = yield* setup;
       const created = yield* adapter.create(
@@ -598,15 +601,42 @@ describe("MarkdownSource", () => {
         { sourceId, title: "Alpha", body: "Intro\n" },
         actor,
       );
+      yield* adapter.comment(runtime, created.ref.itemId, "Mentions Zebrafish", actor);
+      assert.notInclude((yield* adapter.get(runtime, created.ref.itemId)).body, "Zebrafish");
+      const found = yield* adapter.list(runtime, query({ search: "zebrafish" }));
+      assert.deepStrictEqual(
+        found.items.map((item) => item.ref.itemId),
+        [created.ref.itemId],
+      );
+    }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
+  it.effect("keeps the file's notes when a body is replaced", () =>
+    Effect.gen(function* () {
+      const { adapter, runtime, readTask } = yield* setup;
+      const created = yield* adapter.create(
+        runtime,
+        { sourceId, title: "Alpha", body: "Intro\n" },
+        actor,
+      );
       yield* adapter.comment(runtime, created.ref.itemId, "First note", actor);
       const notes = `## Notes\n- ${EPOCH} (Artem) First note\n`;
+      const file = `${created.ref.itemId}-alpha.md`;
+
+      // Saving the served body back unchanged keeps the notes in the file.
+      const served = yield* adapter.get(runtime, created.ref.itemId);
+      assert.strictEqual(served.body, "Intro\n\n");
+      yield* adapter.update(
+        runtime,
+        { ref: created.ref, body: served.body, expectedRevision: served.revision },
+        actor,
+      );
+      assert.isTrue((yield* readTask(file)).endsWith(`Intro\n\n${notes}`));
 
       // A body without notes keeps them after the new text.
       yield* adapter.update(runtime, { ref: created.ref, body: "Rewritten\n" }, actor);
-      assert.strictEqual(
-        (yield* adapter.get(runtime, created.ref.itemId)).body,
-        `Rewritten\n\n${notes}`,
-      );
+      assert.strictEqual((yield* adapter.get(runtime, created.ref.itemId)).body, "Rewritten\n\n");
+      assert.isTrue((yield* readTask(file)).endsWith(`Rewritten\n\n${notes}`));
 
       // A body whose notes were edited or dropped gets the file's back in their place.
       yield* adapter.update(
@@ -615,7 +645,8 @@ describe("MarkdownSource", () => {
         actor,
       );
       const detail = yield* adapter.get(runtime, created.ref.itemId);
-      assert.strictEqual(detail.body, `Again\n\n${notes}## After\nTail\n`);
+      assert.strictEqual(detail.body, "Again\n\n## After\nTail\n");
+      assert.isTrue((yield* readTask(file)).endsWith(`Again\n\n${notes}## After\nTail\n`));
       assert.deepStrictEqual(
         detail.comments.map((comment) => comment.body),
         ["First note"],
@@ -859,9 +890,26 @@ describe("MarkdownSource", () => {
         yield* adapter.comment(runtime, alphaRef.itemId, "x".repeat(1_000), actor);
 
         const after = yield* adapter.get(runtime, alphaRef.itemId);
-        assert.isTrue(after.bodyTruncated);
+        // The note is served as a comment, so the body itself stays whole.
+        assert.isFalse(after.bodyTruncated);
+        assert.notInclude(after.body, "## Notes");
         assert.notStrictEqual(after.revision, before.revision);
         assert.strictEqual(after.scopeFingerprint, before.scopeFingerprint);
+      }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+    );
+
+    it.effect("lets a body under the cap be saved when only its notes pass it", () =>
+      Effect.gen(function* () {
+        const { adapter, runtime, writeTask, readTask } = yield* setup;
+        yield* writeTask("fd-aaaaaa.md", ROWS, `Intro\n\n## Notes\n${longNotes}\n`);
+        const served = yield* adapter.get(runtime, alphaRef.itemId);
+        assert.isFalse(served.bodyTruncated);
+        assert.strictEqual(served.body, "Intro\n\n");
+
+        yield* adapter.update(runtime, { ref: alphaRef, body: "Rewritten\n" }, actor);
+        assert.isTrue(
+          (yield* readTask("fd-aaaaaa.md")).endsWith(`Rewritten\n\n## Notes\n${longNotes}\n`),
+        );
       }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
     );
 
@@ -881,7 +929,7 @@ describe("MarkdownSource", () => {
       Effect.gen(function* () {
         const { adapter, runtime, writeTask } = yield* setup;
         const task = (criterion: string) =>
-          `Export.\n\n## Notes\n${longNotes}\n\n## Acceptance criteria\n\n1. ${criterion}\n`;
+          `${"a".repeat(70_000)}\n\n## Notes\n${longNotes}\n\n## Acceptance criteria\n\n1. ${criterion}\n`;
         yield* writeTask("fd-aaaaaa.md", ROWS, task("Writes CSV."));
         const before = yield* adapter.get(runtime, alphaRef.itemId);
         assert.isTrue(before.bodyTruncated);
@@ -1039,10 +1087,14 @@ describe("MarkdownSource", () => {
         yield* adapter.comment(runtime, alphaRef.itemId, "First", actor);
         const commented = yield* adapter.get(runtime, alphaRef.itemId);
 
-        yield* writeTask(
-          "fd-aaaaaa.md",
-          ROWS,
-          commented.body.replace("Must write CSV.", "Must write CSV and PDF."),
+        // The served body carries no notes; saving it keeps the file's.
+        yield* adapter.update(
+          runtime,
+          {
+            ref: alphaRef,
+            body: commented.body.replace("Must write CSV.", "Must write CSV and PDF."),
+          },
+          actor,
         );
 
         const edited = yield* adapter.get(runtime, alphaRef.itemId);

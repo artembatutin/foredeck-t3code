@@ -375,7 +375,11 @@ describe("FactoryThreadEffects Work links", () => {
           yield* work.addComment(owner, { ref: item.ref, body: "Progress." });
 
           const after = yield* read;
-          assert.include(after.body, "## Notes");
+          assert.notInclude(after.body, "## Notes");
+          assert.deepStrictEqual(
+            after.comments.map((comment) => comment.body),
+            ["Progress."],
+          );
           assert.notStrictEqual(after.revision, before.revision);
           assert.isFalse(workItemScopeChanged(after.links[0]!, after));
         }),
@@ -443,7 +447,8 @@ describe("FactoryThreadEffects Work links", () => {
           yield* work.addComment(owner, { ref: item.ref, body: "x".repeat(1_000) });
 
           const after = yield* read;
-          assert.isTrue(after.bodyTruncated);
+          // The comment is served apart from the body, which stays whole.
+          assert.isFalse(after.bodyTruncated);
           assert.notStrictEqual(after.revision, before.revision);
           assert.isFalse(workItemScopeChanged(after.links[0]!, after));
           // What judges a capture or a delivery's opening reads the same value.
@@ -470,7 +475,7 @@ describe("FactoryThreadEffects Work links", () => {
             world,
             locator!,
             (text) =>
-              `${text.trimEnd()}\n\n## Notes\n${longNotes}\n\n## Acceptance criteria\n\n1. Writes CSV.\n`,
+              `${text.trimEnd()}\n\n${"a".repeat(70_000)}\n\n## Notes\n${longNotes}\n\n## Acceptance criteria\n\n1. Writes CSV.\n`,
           );
           yield* launchAuthor(deliveryOf(item.ref));
           const before = yield* read;

@@ -219,8 +219,12 @@ describe("a child's scope on real Markdown task files", () => {
                 .addComment(owner, { ref: child.ref, body: "Checked the export by hand." })
                 .pipe(Effect.orDie);
               const commented = yield* freshRead(child.ref);
-              assert.include(commented.body, "## Notes");
-              assert.include(commented.body, "Checked the export by hand.");
+              // Served as a comment, apart from the body.
+              assert.notInclude(commented.body, "## Notes");
+              assert.deepStrictEqual(
+                commented.comments.map((comment) => comment.body),
+                ["Checked the export by hand."],
+              );
               assert.strictEqual(workItemScopeFingerprint(commented), child.written);
             }
           }),
@@ -275,8 +279,12 @@ describe("a child's scope on real Markdown task files", () => {
             // Put back as it was, the file keeps the comment Factory posted on the block.
             yield* editTaskFile(world, first.ref, (text) => text.replace(changed, criterion));
             const restored = yield* freshRead(first.ref);
-            assert.include(restored.body, "## Notes");
-            assert.include(restored.body, "Factory is blocked on this item and needs you.");
+            assert.notInclude(restored.body, "## Notes");
+            assert.isTrue(
+              restored.comments.some((comment) =>
+                comment.body.includes("Factory is blocked on this item and needs you."),
+              ),
+            );
             assert.strictEqual(workItemScopeFingerprint(restored), first.written);
 
             yield* factory.resume(first.deliveryId).pipe(Effect.orDie);
