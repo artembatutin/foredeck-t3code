@@ -5949,29 +5949,30 @@
   ],
   "e015671bb687bb49": "A main ainda não foi verificada.",
   "d031be8ac23cdfbb": ["A última verificação da main passou em ", ["commit"], ", ", ["time"], "."],
-  "790d1725d8cc818d": [
+  "3affceca397c1a86": [
     "A última verificação da main excedeu o tempo limite em ",
     ["commit"],
     ", ",
     ["time"],
-    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
+    "."
   ],
-  "866d379066cafeca": [
+  "4ffe2f6969012faf": [
     "A última verificação da main falhou em ",
     ["commit"],
     " sem código de saída, ",
     ["time"],
-    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
+    "."
   ],
-  "a76cacc8991f64bb": [
+  "51bf54fc8ec5991c": [
     "A última verificação da main falhou em ",
     ["commit"],
     " com código de saída ",
     ["code"],
     ", ",
     ["time"],
-    ". Entregas agendadas não iniciam nada até uma verificação da main passar."
+    "."
   ],
+  "b3ebd352178701da": "Entregas agendadas não iniciam nada até uma verificação da main passar.",
   "f4646638ae305ba5": "O Factory precisa de um comando de verificação e de um modelo para o autor antes de poder entregar.",
   "334ab8f109ce3ec0": "O Factory precisa de um comando de verificação para este projeto antes de poder entregar.",
   "181e4f87f7b044de": "O Factory precisa de um modelo para o autor antes de poder entregar.",

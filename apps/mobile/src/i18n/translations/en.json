@@ -5827,29 +5827,24 @@
   ],
   "e015671bb687bb49": "Main has not been checked yet.",
   "d031be8ac23cdfbb": ["The last main check passed on ", ["commit"], ", ", ["time"], "."],
-  "790d1725d8cc818d": [
-    "The last main check timed out on ",
-    ["commit"],
-    ", ",
-    ["time"],
-    ". Scheduled deliveries start nothing until a main check passes."
-  ],
-  "866d379066cafeca": [
+  "3affceca397c1a86": ["The last main check timed out on ", ["commit"], ", ", ["time"], "."],
+  "4ffe2f6969012faf": [
     "The last main check failed on ",
     ["commit"],
     " without an exit code, ",
     ["time"],
-    ". Scheduled deliveries start nothing until a main check passes."
+    "."
   ],
-  "a76cacc8991f64bb": [
+  "51bf54fc8ec5991c": [
     "The last main check failed on ",
     ["commit"],
     " with exit code ",
     ["code"],
     ", ",
     ["time"],
-    ". Scheduled deliveries start nothing until a main check passes."
+    "."
   ],
+  "b3ebd352178701da": "Scheduled deliveries start nothing until a main check passes.",
   "f4646638ae305ba5": "Factory needs a verify command and a model for its author before it can deliver.",
   "334ab8f109ce3ec0": "Factory needs a verify command for this project before it can deliver.",
   "181e4f87f7b044de": "Factory needs a model for its author before it can deliver.",

@@ -11,6 +11,7 @@ import {
   factoryDiscoveryNote,
   factoryErrorText,
   factoryFieldProposals,
+  factoryMainCheckOnHold,
   factoryMainCheckText,
   type FactoryLimitName,
   factoryPendingModelView,
@@ -300,10 +301,10 @@ function BuildBehindNotice({ target }: { readonly target: FactorySettingsTarget 
 /** The last main check's result, with Check main now. Hidden when the server serves no main check. */
 function MainCheckStatus({
   target,
-  configured,
+  saved,
 }: {
   readonly target: FactorySettingsTarget;
-  readonly configured: boolean;
+  readonly saved: Pick<FactoryProjectSettings, "mainCheckCommand">;
 }) {
   const gt = useGT();
   const { environmentId, projectId } = target;
@@ -334,6 +335,7 @@ function MainCheckStatus({
         footer={factoryMainCheckText(
           last,
           (at) => gt`${{ time: relativeTime(at, undefined, messages) }} ago`,
+          factoryMainCheckOnHold(saved, last),
           messages,
         )}
       >
@@ -341,7 +343,7 @@ function MainCheckStatus({
           icon="checkmark.circle"
           label={pending ? gt`Checking main…` : gt`Check main now`}
           loading={pending}
-          disabled={!configured || !permitted}
+          disabled={saved.mainCheckCommand === null || !permitted}
           onPress={() => void check()}
         />
       </ListSection>
@@ -529,7 +531,7 @@ function SettingsEditor({
         gt`Main check`,
         gt`Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.`,
       )}
-      <MainCheckStatus target={target} configured={draft.base.mainCheckCommand !== null} />
+      <MainCheckStatus target={target} saved={draft.base} />
       {discoveryError !== null ? (
         <ErrorBanner message={discoveryError} />
       ) : discoveryNote !== undefined ? (
