@@ -14,3 +14,6 @@ export { useOpenProjectSettings } from "./projectSettingsLink";
 
 /** Change streams and read access other features follow to refresh what they show of Work. */
 export { useWorkReadable, workEnvironment } from "./state";
+
+/** Whether Factory runs a thread, so core surfaces withhold actions that would move its branch. */
+export { useFactoryOwnsThread } from "./state";

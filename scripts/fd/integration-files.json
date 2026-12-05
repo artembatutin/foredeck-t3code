@@ -205,7 +205,7 @@
     "apps/web/src/components/chat/ComposerSurface.tsx": "Connects composer corners, attached-surface clipping and outlines to fd tokens while retaining existing attachment geometry and behavior.",
     "apps/web/src/components/chat/MessagesTimeline.tsx": "Passes repository identity through turn-diff navigation, so a diff opens in the repository it belongs to. Draws the superseded-attempt fold as a plain disclosure row like the other timeline folds.",
     "apps/web/src/components/chat/ThreadAutomationsPanel.tsx": "Uses neutral activity and semantic success colors for existing automation status dots.",
-    "apps/web/src/components/chat/ThreadDetailsPanel.tsx": "Passes the conversation worktree restriction into the existing workspace controls. Passes the selected repository scope to checked-in script discovery in conversation details. Mounts the fd linked Work section at full density.",
+    "apps/web/src/components/chat/ThreadDetailsPanel.tsx": "Passes the conversation worktree restriction into the existing workspace controls. Passes the selected repository scope to checked-in script discovery in conversation details. Mounts the fd linked Work section at full density. Withholds commit, push and pull request actions on threads fd Factory runs.",
     "apps/web/src/components/chat/ThreadDetailsPrRow.tsx": "Disables PR worktree handoffs using the fd shared-checkout availability reason.",
     "apps/web/src/components/diffs/useReviewFilePatches.ts": "Includes repository authority and identity in bounded lazy diff-file requests and render caches.",
     "apps/web/src/components/files/FileBrowserPanel.tsx": "Passes its file panel repository authority into existing path search.",

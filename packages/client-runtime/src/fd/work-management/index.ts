@@ -40,6 +40,7 @@ export {
 export {
   changedSinceLink,
   defaultWorkWorkspace,
+  factoryOwnsThread,
   itemInView,
   linkPrompts,
   linksByItem,

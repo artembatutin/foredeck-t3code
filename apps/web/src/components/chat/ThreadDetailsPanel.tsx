@@ -1,5 +1,5 @@
 import type { RepositoryFileScope } from "@t3tools/client-runtime/fd/multirepo";
-import { LinkedWorkSection } from "~/fd/work-management";
+import { LinkedWorkSection, useFactoryOwnsThread } from "~/fd/work-management";
 import type {
   EditorId,
   EnvironmentId,
@@ -106,6 +106,8 @@ export interface ThreadDetailsPanelProps extends Pick<
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
+  const factoryOwned = useFactoryOwnsThread(props.environmentId, props.threadId);
+  const showGitActions = visible.gitActions && !factoryOwned;
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const t3File = useT3ProjectFileState(
@@ -205,7 +207,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             offersGit &&
             props.activeProjectName !== undefined &&
             (folderIsRepo || (!tracksFolders && taskFolder === null)) &&
-            (visible.gitActions || (visible.changes && folderIsRepo)),
+            (showGitActions || (visible.changes && folderIsRepo)),
           // Also for a project that tracks nothing: a thread can change a submodule.
           repositories: offersGit && density !== "essential" && visible.gitActions,
         };
@@ -269,7 +271,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             show.git && props.gitCwd ? (
               <GitActionsControl
                 compact={density !== "full"}
-                showActions={visible.gitActions}
+                showActions={showGitActions}
                 showChanges={visible.changes}
                 gitCwd={props.gitCwd}
                 name={props.activeProjectName ?? ""}
@@ -290,7 +292,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               reachesTracked={props.worktreePath === null ? tracksFolders : taskFolder !== null}
               onTaskFolderChange={taskFolderQuery.refresh}
               explainsEmpty={!folderIsRepo}
-              showActions={visible.gitActions}
+              showActions={showGitActions}
             />
           ) : null,
           servers:

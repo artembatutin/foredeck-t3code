@@ -11,6 +11,7 @@ import {
   defaultWorkWorkspace,
   itemInView,
   linkPrompts,
+  factoryOwnsThread,
   linksByThread,
   readWorkListPreferences,
   runStateOf,
@@ -311,6 +312,21 @@ describe("linkPrompts", () => {
     expect(
       linkPrompts(link({ run: { status: "completed", at: "x" } }), { status: "todo" }).markDone,
     ).toBe(true);
+  });
+});
+
+describe("factoryOwnsThread", () => {
+  it("is true while any of the thread's links came from Factory", () => {
+    expect(factoryOwnsThread([link({ source: "manual" }), link({ origin: "factory" })])).toBe(true);
+  });
+
+  it("is false for a thread the owner linked or Work started", () => {
+    expect(factoryOwnsThread([link({ source: "manual" })])).toBe(false);
+    expect(factoryOwnsThread([link({ source: "started" })])).toBe(false);
+  });
+
+  it("is false for a thread with no links", () => {
+    expect(factoryOwnsThread([])).toBe(false);
   });
 });
 

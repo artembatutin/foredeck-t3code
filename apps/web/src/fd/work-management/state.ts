@@ -3,6 +3,7 @@ import {
   createWorkCommands,
   createWorkEnvironmentAtoms,
   createWorkSupportAtom,
+  factoryOwnsThread,
   linksByThread,
   WORK_READ_SCOPE,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -77,6 +78,12 @@ export function useThreadWorkLinks(
 ): ReadonlyArray<WorkThreadLink> {
   const grouped = useAtomValue(enabled ? threadLinksAtom(environmentId) : EMPTY_THREAD_LINKS_ATOM);
   return grouped.get(threadId) ?? EMPTY_LINKS;
+}
+
+/** Whether Factory runs this thread; false until its links load, so ordinary threads never flash. */
+export function useFactoryOwnsThread(environmentId: EnvironmentId, threadId: ThreadId): boolean {
+  const readable = useWorkReadable(environmentId);
+  return factoryOwnsThread(useThreadWorkLinks(environmentId, threadId, readable));
 }
 
 const DENIED_ATOM = Atom.make(false);
