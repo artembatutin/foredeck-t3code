@@ -193,6 +193,35 @@ describe("FactoryAutoStart on a delivery's events", () => {
     ),
   );
 
+  it.live("starts the waiting item after a merge on a commit main already passed", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* editSettings(world, (current) => mainCheck(true)(oneAtOnce(current)));
+        const first = yield* openSingle(world);
+        const waiting = yield* writeWaiting(world, autopilot);
+        yield* editSettings(world, startAutomatically);
+
+        // Check main now passes on the tip while the first delivery fills the one place.
+        const checks = yield* Factory.FactoryMainCheck.FactoryMainCheck;
+        yield* checks.run(world.projectId).pipe(Effect.orDie);
+        yield* drainFactory;
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+        const settings = yield* Factory.FactorySettings.FactorySettings;
+        const passed = yield* settings.mainCheck(world.projectId).pipe(Effect.orDie);
+        assert.isTrue(passed._tag === "Some" && passed.value.passed);
+
+        // The merge leaves the tip where it was: the queued check is skipped and still starts it.
+        yield* mergeFirst(first);
+        yield* drainFactory;
+        yield* startedOne(world, waiting);
+        assert.deepStrictEqual(
+          yield* settings.mainCheck(world.projectId).pipe(Effect.orDie),
+          passed,
+        );
+      }),
+    ),
+  );
+
   it.live("starts the next item once the open delivery is cancelled", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {

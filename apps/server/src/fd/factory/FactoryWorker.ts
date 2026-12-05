@@ -534,9 +534,10 @@ const make = Effect.gen(function* () {
 
   // A project's main check runs on a lane of its own after a merged delivery closes out, so a slow
   // check never holds up a delivery. Suspended: a `run` that throws fails here, not the close-out.
-  // A recorded result signals the next start; a project without a main check signals it here.
+  // A recorded or skipped result signals the next start; a project without a main check signals
+  // it here. A queued check skips a commit the last recorded check passed on.
   const mainCheckLane = yield* makeDrainableWorker((projectId: ProjectId) =>
-    Effect.suspend(() => mainCheck.run(projectId)).pipe(
+    Effect.suspend(() => mainCheck.run(projectId, { skipPassed: true })).pipe(
       Effect.tap((recorded) =>
         Option.isNone(recorded) ? startSignals.signal(projectId) : Effect.void,
       ),
