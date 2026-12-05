@@ -22941,6 +22941,8 @@
   "48f7abb643606047": "Fixar",
   "55cb8763f39ee9f5": "Factory",
   "aa9bd35439d94b81": "Do que esta entrega precisa a seguir",
+  "6918728f87efdcf5": "Mesclando…",
+  "e7212b9a08691a74": "Mesclar pull request",
   "108445da994290ce": "Retomando…",
   "fefdf312fff9e9f3": "Retomar",
   "6680da2b53b00532": "Parar após a etapa",
@@ -23001,6 +23003,7 @@
       "v": "v"
     }
   ],
+  "75085049da5ef929": ["Mesclar o pull request #", ["number"], "?"],
   "07029c0f784b466b": "Plano",
   "6b7bb4a9cfce9ea4": [
     [

@@ -22611,6 +22611,8 @@
   "48f7abb643606047": "Pin",
   "55cb8763f39ee9f5": "Factory",
   "aa9bd35439d94b81": "What this delivery needs next",
+  "6918728f87efdcf5": "Merging…",
+  "e7212b9a08691a74": "Merge pull request",
   "108445da994290ce": "Resuming…",
   "fefdf312fff9e9f3": "Resume",
   "6680da2b53b00532": "Stop after step",
@@ -22671,6 +22673,7 @@
       "v": "v"
     }
   ],
+  "75085049da5ef929": ["Merge pull request #", ["number"], "?"],
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [

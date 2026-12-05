@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
 import { FACTORY_CANCEL_TEXT } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
@@ -42,6 +42,13 @@ interface Destination {
   readonly permitted: Record<Command, Atom.Writable<boolean>>;
   readonly sent: Array<readonly [Command, unknown]>;
 }
+
+/** The pull request the card reads, the thread shell linking it, and the actions it ran. */
+const host = vi.hoisted(() => ({
+  detail: undefined as unknown,
+  thread: null as unknown,
+  ran: [] as Array<{ action: string; method: unknown; headSha: unknown }>,
+}));
 
 const destination = vi.hoisted(() => {
   const box: { current: Destination | undefined } = { current: undefined };
@@ -87,6 +94,28 @@ vi.mock("../../state/use-atom-command", () => ({
     destination.get().sent.push([command.label, input]);
     return Promise.resolve({ _tag: "Success", value: undefined });
   },
+}));
+vi.mock("../../state/pullRequests", async () => {
+  const { AsyncResult, Atom } = await import("effect/reactivity");
+  return {
+    pullRequestEnvironment: {
+      detail: () => Atom.make(AsyncResult.success(host.detail)).pipe(Atom.keepAlive),
+    },
+  };
+});
+vi.mock("../../components/pullRequest/usePullRequestActions", () => ({
+  usePullRequestActionRunner: ({ headSha }: { headSha?: string }) => ({
+    pendingAction: null,
+    perform: (action: string, method: unknown) => {
+      host.ran.push({ action, method, headSha });
+      return Promise.resolve();
+    },
+  }),
+  usePullRequestDefaultMergeMethodResolver: () => () => undefined,
+}));
+vi.mock("../../state/entities", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../state/entities")>()),
+  useQuietThreadShell: () => host.thread,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
 vi.mock("../../components/ui/button", () => ({
@@ -164,6 +193,9 @@ afterEach(async () => {
   await act(() => renderer?.unmount());
   renderer = undefined;
   destination.box.current = undefined;
+  host.detail = undefined;
+  host.thread = null;
+  host.ran = [];
 });
 
 async function mount() {
@@ -299,5 +331,78 @@ describe("cancel confirmation", () => {
     expect(dialog()).toBeUndefined();
     expect(buttons(root(), "Cancel delivery")).toEqual([]);
     expect(destination.get().sent).toEqual([]);
+  });
+});
+
+describe("merge", () => {
+  const url = "https://github.com/acme/app/pull/42";
+  const HEAD = "0123456789abcdef0123456789abcdef01234567";
+  const mergeable = (overrides: object = {}) => ({
+    provider: "github",
+    number: 42,
+    url,
+    state: "open",
+    isDraft: false,
+    mergeability: "mergeable",
+    headSha: HEAD,
+    checks: [{ name: "ci", status: "success" }],
+    capabilities: { actions: ["merge"], mergeMethods: ["squash"] },
+    viewerPermissions: { actions: ["merge"] },
+    mergeCapabilities: { merge: false, squash: true, rebase: false, "fast-forward": false },
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    destination.box.current = {
+      ...destination.get(),
+      deliveries: keep<Destination["deliveries"] extends Atom.Writable<infer R> ? R : never>(
+        AsyncResult.success({
+          deliveries: [
+            delivery("delivery-a", {
+              status: "pr_open",
+              proceeding: false,
+              pullRequest: { number: 42, url, threadId: ThreadId.make("thread-1") },
+            }),
+          ],
+        }),
+      ),
+    };
+    host.thread = {
+      pullRequests: [{ host: "github.com", repository: "acme/app", number: 42, url }],
+    };
+  });
+
+  const openPullRequest = () =>
+    root().findAll(
+      (node) => node.type === "button" && textOf(node).includes("Open pull request"),
+    )[0];
+
+  it("offers Merge pull request first, with Open pull request outlined", async () => {
+    host.detail = mergeable();
+    await mount();
+    const merge = buttons(root(), "Merge pull request");
+    expect(merge).toHaveLength(1);
+    const all = root().findAll((node) => node.type === "button");
+    expect(all.indexOf(merge[0]!)).toBeLessThan(all.indexOf(openPullRequest()!));
+    expect(openPullRequest()?.props.variant).toBe("outline");
+  });
+
+  it("confirms, then sends one merge pinned to the head it opened on", async () => {
+    host.detail = mergeable();
+    await mount();
+    await press(buttons(root(), "Merge pull request")[0]);
+    expect(textOf(dialog()!)).toContain("#42");
+    expect(textOf(dialog()!)).toContain("squash");
+    expect(host.ran).toEqual([]);
+    await press(buttons(dialog()!, "Merge")[0]);
+    expect(host.ran).toEqual([{ action: "merge", method: "squash", headSha: HEAD }]);
+    expect(dialog()).toBeUndefined();
+  });
+
+  it("offers no merge while checks are pending, and the card stays as it was", async () => {
+    host.detail = mergeable({ checks: [{ name: "ci", status: "pending" }] });
+    await mount();
+    expect(buttons(root(), "Merge pull request")).toEqual([]);
+    expect(openPullRequest()?.props.variant).not.toBe("outline");
   });
 });

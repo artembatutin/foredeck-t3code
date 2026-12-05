@@ -23008,6 +23008,8 @@
   "48f7abb643606047": "Anheften",
   "55cb8763f39ee9f5": "Factory",
   "aa9bd35439d94b81": "Was diese Lieferung als Nächstes braucht",
+  "6918728f87efdcf5": "Wird gemergt…",
+  "e7212b9a08691a74": "Pull Request mergen",
   "108445da994290ce": "Wird fortgesetzt…",
   "fefdf312fff9e9f3": "Fortsetzen",
   "6680da2b53b00532": "Nach Schritt stoppen",
@@ -23068,6 +23070,7 @@
       "v": "v"
     }
   ],
+  "75085049da5ef929": ["Pull Request #", ["number"], " mergen?"],
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [
