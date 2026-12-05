@@ -366,10 +366,14 @@ export const factoryNextAction = (
         outcome === "closed"
           ? resolve(
               msg(
-                "Its pull request closed without merging; its branch, worktree and commits stay.",
+                "Its pull request closed without merging; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.",
               ),
             )
-          : resolve(msg("Its branch, worktree and commits stay.")),
+          : resolve(
+              msg(
+                "Its branch and commits stay. Its worktree is removed once its commits are on the remote and nothing is working in it.",
+              ),
+            ),
       );
     case "unknown":
       return nothingFromYou(

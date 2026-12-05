@@ -656,8 +656,11 @@ the owner may have taken the thread over, as they do an author thread while its 
 waits for feedback. A launch or turn being started when the cancel lands reports a run the
 cancelled delivery never takes, so the worker interrupts that run as well
 ([`FactoryWorker.ts`](../../apps/server/src/fd/factory/FactoryWorker.ts)). The verify command and
-the PR action belong to the server and are not stopped; their results change nothing. The worktree,
-branch and commits stay, and a new delivery of the item works on a branch of its own (see
+the PR action belong to the server and are not stopped; their results change nothing. The local
+branch and commits stay; an end lane pushes the branch and then removes the worktree when it is
+clean, idle and on the remote (`pushEnded`, `removeEndedWorktree` in
+[`FactoryPullRequest.ts`](../../apps/server/src/fd/factory/FactoryPullRequest.ts)), the same for a
+pull request closed without merging. A new delivery of the item works on a branch of its own (see
 [one active delivery per item](#at-most-one-active-delivery-per-item)).
 
 Both actions check the status and step under the delivery's lock, like a review submission. The

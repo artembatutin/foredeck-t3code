@@ -165,11 +165,11 @@ describe("a parent's child rollup", () => {
 describe("FACTORY_CANCEL_TEXT", () => {
   it("keeps the wording of a delivery on its own", () => {
     expect(FACTORY_CANCEL_TEXT.single).toBe(
-      "Its agents stop what they are working on and the delivery ends. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
+      "Its agents stop what they are working on and the delivery ends. Its branch and commits stay, and Factory pushes the branch to its remote. Its worktree is removed once every commit is on the remote, nothing is uncommitted and no thread is working in it. Delivering the item again starts on a new branch.",
     );
   });
 
-  it("says what else a parent's or a child's cancel ends, and what stays", () => {
+  it("says what else a parent's or a child's cancel ends", () => {
     expect(FACTORY_CANCEL_TEXT.parent).toContain(
       "and so does each of its child deliveries not yet approved",
     );
@@ -178,7 +178,18 @@ describe("FACTORY_CANCEL_TEXT", () => {
     );
     for (const text of [FACTORY_CANCEL_TEXT.parent, FACTORY_CANCEL_TEXT.child]) {
       expect(text).toContain("Approved children keep their approval.");
-      expect(text).toMatch(/branch, worktree and commits stay/);
+    }
+    expect(FACTORY_CANCEL_TEXT.child).toContain("shared branch and commits stay");
+  });
+
+  it("says the branch is pushed and when the worktree is removed, never that it stays", () => {
+    for (const text of Object.values(FACTORY_CANCEL_TEXT)) {
+      expect(text).toMatch(/branch and commits stay/);
+      expect(text).toMatch(/Factory pushes the (shared )?branch to its remote\./);
+      expect(text).toContain(
+        "worktree is removed once every commit is on the remote, nothing is uncommitted and no thread is working in it.",
+      );
+      expect(text).not.toMatch(/worktree and commits stay/);
     }
   });
 });

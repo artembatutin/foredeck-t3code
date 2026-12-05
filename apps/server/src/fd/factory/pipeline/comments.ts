@@ -133,7 +133,7 @@ export const transitionComment = (
     case "cancelled": {
       const { pullRequest } = after;
       if (pullRequest?.outcome !== "closed") return undefined;
-      const closed = `Pull request #${pullRequest.number} for this item was closed without merging, so Factory cancelled the delivery; its worktree, branch and commits stay.`;
+      const closed = `Pull request #${pullRequest.number} for this item was closed without merging, so Factory cancelled the delivery; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.`;
       return {
         status: "cancelled",
         body: firstPublishable([`${closed} ${pullRequest.url}`], closed),
