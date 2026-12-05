@@ -22857,13 +22857,13 @@
       }
     ]
   ],
-  "def55264171dc179": "Planerade uppgifter",
   "17373e54d067d083": "Spara plan",
   "840c0d5fd9e091e1": "Godkänn när den sparade planen har lästs in.",
   "cbf68f4f44d6f5de": "Spara eller förkasta dina ändringar för att godkänna.",
   "4ed4adfdabf6bc63": "Vad planeraren ska ändra",
   "8a689b6ad0c14deb": "Vad ska planeraren ändra?",
   "ce72e4e72c85c21b": "Skicka till planeraren",
+  "def55264171dc179": "Planerade uppgifter",
   "dccdabf9f000daf3": "Leveransen avslutas som avbruten och inga underobjekt skapas. Dess gren, worktree och commits finns kvar; om du levererar objektet igen startar det på en ny gren.",
   "4f22e1e0373c8254": [
     [
@@ -23050,6 +23050,17 @@
   "20651c75821dc51a": "Utan körbar fil tar sparandet bort det här kommandot och dess argument.",
   "ed68dab46f4adf43": "Ta bort kommandot",
   "ecb393d6f22a16a5": "Factory",
+  "9834b6e114cac8d3": [
+    "Factory, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " leverans behöver dig"],
+        "other": [["count"], " leveranser behöver dig"]
+      }
+    ]
+  ],
   "111affd64dacb04f": "Factory",
   "54009b362769d59f": "Leverera",
   "f7f2eccc052c2761": "Leverera som överordnad",

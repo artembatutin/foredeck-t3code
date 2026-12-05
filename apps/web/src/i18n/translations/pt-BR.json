@@ -23014,13 +23014,13 @@
       }
     ]
   ],
-  "def55264171dc179": "Tarefas planejadas",
   "17373e54d067d083": "Salvar plano",
   "840c0d5fd9e091e1": "Aprove depois que o plano salvo for carregado.",
   "cbf68f4f44d6f5de": "Salve ou descarte suas edições para aprovar.",
   "4ed4adfdabf6bc63": "O que o planejador deve mudar",
   "8a689b6ad0c14deb": "O que o planejador deve mudar?",
   "ce72e4e72c85c21b": "Enviar ao planejador",
+  "def55264171dc179": "Tarefas planejadas",
   "dccdabf9f000daf3": "A entrega termina como cancelada e nenhum item filho é criado. A branch, o worktree e os commits permanecem; entregar o item novamente começa em uma nova branch.",
   "4f22e1e0373c8254": [
     [
@@ -23207,6 +23207,17 @@
   "20651c75821dc51a": "Sem um executável, salvar remove este comando e seus argumentos.",
   "ed68dab46f4adf43": "Remover comando",
   "ecb393d6f22a16a5": "Factory",
+  "9834b6e114cac8d3": [
+    "Factory, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " entrega precisa de você"],
+        "other": [["count"], " entregas precisam de você"]
+      }
+    ]
+  ],
   "111affd64dacb04f": "Factory",
   "54009b362769d59f": "Entregar",
   "f7f2eccc052c2761": "Entregar como pai",
