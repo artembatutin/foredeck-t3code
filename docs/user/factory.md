@@ -549,6 +549,9 @@ code that changed during review. After the reason it says what to do next, for m
 delivery** and deliver the item again. A deleted thread, for example, cannot be brought back:
 resuming goes on without it where it can, and blocks again where the delivery still needs it.
 
+The sidebar's **Factory** button on web and desktop shows how many deliveries are blocked or waiting
+for you.
+
 To see what needs you everywhere at once, open **Factory** from the sidebar or the command palette
 on web and desktop, or on mobile tap **Factory** in the threads header (iOS) or toolbar (Android).
 It lists the active deliveries of every connected server that offers Factory, across projects, with

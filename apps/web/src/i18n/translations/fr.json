@@ -23100,13 +23100,13 @@
       }
     ]
   ],
-  "def55264171dc179": "Tâches planifiées",
   "17373e54d067d083": "Enregistrer le plan",
   "840c0d5fd9e091e1": "Approuvez une fois le plan enregistré chargé.",
   "cbf68f4f44d6f5de": "Enregistrez ou abandonnez vos modifications pour approuver.",
   "4ed4adfdabf6bc63": "Ce que le planificateur doit modifier",
   "8a689b6ad0c14deb": "Que doit modifier le planificateur ?",
   "ce72e4e72c85c21b": "Envoyer au planificateur",
+  "def55264171dc179": "Tâches planifiées",
   "dccdabf9f000daf3": "La livraison se termine comme annulée et aucun élément enfant n’est créé. Sa branche, son worktree et ses commits sont conservés ; livrer à nouveau l’élément démarre sur une nouvelle branche.",
   "4f22e1e0373c8254": [
     [
@@ -23293,6 +23293,17 @@
   "20651c75821dc51a": "Sans exécutable, l’enregistrement retire cette commande et ses arguments.",
   "ed68dab46f4adf43": "Retirer la commande",
   "ecb393d6f22a16a5": "Factory",
+  "9834b6e114cac8d3": [
+    "Factory, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " livraison a besoin de vous"],
+        "other": [["count"], " livraisons ont besoin de vous"]
+      }
+    ]
+  ],
   "111affd64dacb04f": "Factory",
   "54009b362769d59f": "Livrer",
   "f7f2eccc052c2761": "Livrer comme parent",

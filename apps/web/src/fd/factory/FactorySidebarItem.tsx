@@ -1,25 +1,40 @@
+import { factoryNeedsYouCount } from "@t3tools/client-runtime/fd/factory";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 
+import { Badge } from "../../components/ui/badge";
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from "../../components/ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
-import { useFactorySupported } from "./hooks";
+import { useFactoryFleet, useFactorySupported } from "./hooks";
 
 /** The sidebar's Factory entry, shown once any environment advertises Factory. */
 export function FactorySidebarItem() {
-  const gt = useGT();
   const supported = useFactorySupported();
+  if (!supported) return null;
+  return <FactorySidebarButton />;
+}
+
+/** Reads the fleet only where Factory is served, to count the deliveries that need the owner. */
+function FactorySidebarButton() {
+  const gt = useGT();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebar();
-  if (!supported) return null;
+  const count = factoryNeedsYouCount(useFactoryFleet().rows);
+  const label = gt({ context: "navigation item for the Factory page" })`Factory`;
   return (
     <SidebarMenuItem className="shrink-0">
       <Tooltip>
         <TooltipTrigger
           render={
             <SidebarMenuButton
-              aria-label={gt({ context: "navigation item for the Factory page" })`Factory`}
+              aria-label={
+                count > 0
+                  ? gt({
+                      context: "navigation item for the Factory page, with how many need the user",
+                    })`Factory, ${plural({ count }, { one: part`${{ count }} delivery needs you`, other: part`${{ count }} deliveries need you` })}`
+                  : label
+              }
               size="icon"
               onClick={() => {
                 if (isMobile) setOpenMobile(false);
@@ -34,6 +49,13 @@ export function FactorySidebarItem() {
           <T context="navigation item for the Factory page">Factory</T>
         </TooltipPopup>
       </Tooltip>
+      {count > 0 ? (
+        <span aria-hidden className="pointer-events-none absolute -top-1 -right-1">
+          <Badge size="sm" variant="warning">
+            {count}
+          </Badge>
+        </span>
+      ) : null}
     </SidebarMenuItem>
   );
 }

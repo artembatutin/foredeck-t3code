@@ -24611,13 +24611,13 @@
       }
     ]
   ],
-  "def55264171dc179": "Zaplanowane zadania",
   "17373e54d067d083": "Zapisz plan",
   "840c0d5fd9e091e1": "Zatwierdź, gdy zapisany plan się wczyta.",
   "cbf68f4f44d6f5de": "Zapisz lub odrzuć zmiany, aby zatwierdzić.",
   "4ed4adfdabf6bc63": "Co planista powinien zmienić",
   "8a689b6ad0c14deb": "Co planista powinien zmienić?",
   "ce72e4e72c85c21b": "Wyślij do planisty",
+  "def55264171dc179": "Zaplanowane zadania",
   "dccdabf9f000daf3": "Dostarczenie kończy się jako anulowane i nie powstają żadne elementy podrzędne. Gałąź, worktree i commity pozostają; ponowne dostarczenie elementu zaczyna się na nowej gałęzi.",
   "4f22e1e0373c8254": [
     [
@@ -24804,6 +24804,19 @@
   "20651c75821dc51a": "Bez pliku wykonywalnego zapisanie usuwa to polecenie i jego argumenty.",
   "ed68dab46f4adf43": "Usuń polecenie",
   "ecb393d6f22a16a5": "Factory",
+  "9834b6e114cac8d3": [
+    "Factory, ",
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " dostawy czekają na Ciebie"],
+        "many": [["count"], " dostaw czeka na Ciebie"],
+        "one": [["count"], " dostawa czeka na Ciebie"],
+        "other": [["count"], " dostawy czeka na Ciebie"]
+      }
+    ]
+  ],
   "111affd64dacb04f": "Factory",
   "54009b362769d59f": "Dostarcz",
   "f7f2eccc052c2761": "Dostarcz jako element nadrzędny",

@@ -167,3 +167,7 @@ export const factoryWorkRowSignal = (
   }
   return null;
 };
+
+/** How many of the fleet's deliveries need their owner: the blocked and the waiting ones. */
+export const factoryNeedsYouCount = (rows: ReadonlyArray<Pick<FactoryFleetRow, "needsYou">>) =>
+  rows.filter((row) => row.needsYou !== undefined).length;

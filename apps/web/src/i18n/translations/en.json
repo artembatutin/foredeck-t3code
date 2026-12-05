@@ -22690,13 +22690,13 @@
       }
     ]
   ],
-  "def55264171dc179": "Planned tasks",
   "17373e54d067d083": "Save plan",
   "840c0d5fd9e091e1": "Approve once the saved plan has loaded.",
   "cbf68f4f44d6f5de": "Save or discard your edits to approve.",
   "4ed4adfdabf6bc63": "What the planner should change",
   "8a689b6ad0c14deb": "What should the planner change?",
   "ce72e4e72c85c21b": "Send to planner",
+  "def55264171dc179": "Planned tasks",
   "dccdabf9f000daf3": "The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
   "4f22e1e0373c8254": [
     [
@@ -22883,6 +22883,17 @@
   "20651c75821dc51a": "Without an executable, saving removes this command and its arguments.",
   "ed68dab46f4adf43": "Remove command",
   "ecb393d6f22a16a5": "Factory",
+  "9834b6e114cac8d3": [
+    "Factory, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " delivery needs you"],
+        "other": [["count"], " deliveries need you"]
+      }
+    ]
+  ],
   "111affd64dacb04f": "Factory",
   "54009b362769d59f": "Deliver",
   "f7f2eccc052c2761": "Deliver as parent",

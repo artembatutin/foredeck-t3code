@@ -23075,13 +23075,13 @@
       }
     ]
   ],
-  "def55264171dc179": "Geplante Aufgaben",
   "17373e54d067d083": "Plan speichern",
   "840c0d5fd9e091e1": "Genehmige, sobald der gespeicherte Plan geladen ist.",
   "cbf68f4f44d6f5de": "Speichere oder verwirf deine Änderungen, um zu genehmigen.",
   "4ed4adfdabf6bc63": "Was der Planer ändern soll",
   "8a689b6ad0c14deb": "Was soll der Planer ändern?",
   "ce72e4e72c85c21b": "An den Planer senden",
+  "def55264171dc179": "Geplante Aufgaben",
   "dccdabf9f000daf3": "Die Lieferung endet als abgebrochen und es werden keine untergeordneten Elemente erstellt. Branch, Worktree und Commits bleiben erhalten; eine erneute Lieferung des Elements beginnt auf einem neuen Branch.",
   "4f22e1e0373c8254": [
     [
@@ -23269,6 +23269,17 @@
   "20651c75821dc51a": "Ohne ausführbare Datei entfernt das Speichern diesen Befehl und seine Argumente.",
   "ed68dab46f4adf43": "Befehl entfernen",
   "ecb393d6f22a16a5": "Factory",
+  "9834b6e114cac8d3": [
+    "Factory, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Lieferung braucht dich"],
+        "other": [["count"], " Lieferungen brauchen dich"]
+      }
+    ]
+  ],
   "111affd64dacb04f": "Factory",
   "54009b362769d59f": "Liefern",
   "f7f2eccc052c2761": "Als übergeordnetes Element liefern",

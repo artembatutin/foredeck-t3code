@@ -3,7 +3,12 @@ import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/f
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
-import { factoryFleet, type FactoryFleetEnvironment, factoryWorkRowSignal } from "./fleet.ts";
+import {
+  factoryFleet,
+  type FactoryFleetEnvironment,
+  factoryNeedsYouCount,
+  factoryWorkRowSignal,
+} from "./fleet.ts";
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
@@ -229,5 +234,31 @@ describe("factoryWorkRowSignal", () => {
   it("reads only the item's own environment", () => {
     expect(signal(envB, "running")).toBe("Stopped");
     expect(signal(envB, "blocked")).toBeNull();
+  });
+});
+
+describe("factoryNeedsYouCount", () => {
+  it("counts blocked and waiting deliveries, and none that move on or have ended", () => {
+    const at = "2026-10-26T10:00:00.000Z";
+    const rows = factoryFleet([
+      env(envA, [
+        delivery("blocked", at, { status: "blocked", blockReason: "repeated_failure" }),
+        delivery("waiting", at, {
+          status: "waiting",
+          stage: { name: "approve_plan", kind: "gate" },
+        }),
+        delivery("stopped", at, { status: "stopped" }),
+        delivery("pr", at, { status: "pr_open" }),
+        delivery("running", at, { status: "running" }),
+        delivery("done", at, { status: "done" }),
+        delivery("cancelled", at, { status: "cancelled" }),
+      ]),
+      env(envB, [delivery("b-blocked", at, { status: "blocked", needsYou: "Review failed." })]),
+    ]);
+    expect(factoryNeedsYouCount(rows)).toBe(3);
+  });
+
+  it("is 0 for no rows", () => {
+    expect(factoryNeedsYouCount([])).toBe(0);
   });
 });

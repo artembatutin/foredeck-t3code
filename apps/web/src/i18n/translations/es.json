@@ -22990,13 +22990,13 @@
       }
     ]
   ],
-  "def55264171dc179": "Tareas planificadas",
   "17373e54d067d083": "Guardar plan",
   "840c0d5fd9e091e1": "Aprueba cuando se haya cargado el plan guardado.",
   "cbf68f4f44d6f5de": "Guarda o descarta tus cambios para aprobar.",
   "4ed4adfdabf6bc63": "Qué debe cambiar el planificador",
   "8a689b6ad0c14deb": "¿Qué debe cambiar el planificador?",
   "ce72e4e72c85c21b": "Enviar al planificador",
+  "def55264171dc179": "Tareas planificadas",
   "dccdabf9f000daf3": "La entrega termina cancelada y no se crea ningún elemento hijo. Su rama, worktree y commits se conservan; volver a entregar el elemento empieza en una rama nueva.",
   "4f22e1e0373c8254": [
     [
@@ -23183,6 +23183,17 @@
   "20651c75821dc51a": "Sin un ejecutable, al guardar se quitan este comando y sus argumentos.",
   "ed68dab46f4adf43": "Quitar comando",
   "ecb393d6f22a16a5": "Factory",
+  "9834b6e114cac8d3": [
+    "Factory, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " entrega te necesita"],
+        "other": [["count"], " entregas te necesitan"]
+      }
+    ]
+  ],
   "111affd64dacb04f": "Factory",
   "54009b362769d59f": "Entregar",
   "f7f2eccc052c2761": "Entregar como padre",
