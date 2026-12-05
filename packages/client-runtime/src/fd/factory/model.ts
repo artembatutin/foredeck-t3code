@@ -189,7 +189,7 @@ export const factoryBlockedNextStep = (
     case "repeated_failure":
       return resolve(
         msg(
-          "Resume forgets the repeat and starts again from verify on the branch as it is now, or cancel it.",
+          "Resume forgets the repeat and starts again from verify on the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
         ),
       );
     case "receipt_refused":
@@ -201,7 +201,7 @@ export const factoryBlockedNextStep = (
     case "review_changes_required":
       return resolve(
         msg(
-          "Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first, or cancel it.",
+          "Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
         ),
       );
     case "code_changed":

@@ -166,13 +166,13 @@ describe("a blocked delivery's next step", () => {
     verify_failed:
       "Resume runs verify again on the branch as it is now. Check its last verify receipt for what failed, or cancel it.",
     repeated_failure:
-      "Resume forgets the repeat and starts again from verify on the branch as it is now, or cancel it.",
+      "Resume forgets the repeat and starts again from verify on the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
     receipt_refused:
       "Commit or discard anything uncommitted in the worktree and leave it alone while verify runs. Resume then verifies again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
     unsupported_stage:
       "Resume reaches that stage and blocks again. Cancel it; delivering the item again needs a server that runs this stage.",
     review_changes_required:
-      "Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first, or cancel it.",
+      "Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
     code_changed:
       "Commit or discard anything uncommitted in the worktree and leave it alone while it is reviewed. Resume then verifies and reviews again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
     invalid_submission:
