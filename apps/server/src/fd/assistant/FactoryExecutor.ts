@@ -98,7 +98,7 @@ const demandNotice = (demand: HandoffAdmission.Demand) => {
     : `${turn} is waiting for a project assistant slot.${answer}`;
 };
 
-type OverviewCapture = Pick<AssistantOverview["ideas"][number], "capture">;
+type OverviewCapture = Pick<AssistantOverview["ideas"][number], "capture" | "delivery">;
 
 /** How many Work items an overview asks their sources about, whatever it lists. */
 const OVERVIEW_SOURCES_MAX = 100;
@@ -1439,18 +1439,29 @@ export const make = Effect.gen(function* () {
       }),
     ),
 
-    /** An idea's Work capture for the overview, when it has one and it can be read. */
+    /**
+     * An idea's Work capture for the overview, when it has one and it can be read, with its item's
+     * newest delivery whoever started it: one read per captured item, left out when it fails.
+     */
     overviewCapture: (projectId: ProjectId, ideaId: string) =>
       captures.get(projectId, ideaId).pipe(
-        Effect.map(
+        Effect.flatMap(
           Option.match({
-            onNone: (): OverviewCapture => ({}),
-            onSome: ({ state, sourceId, itemId, itemKey, itemUrl }): OverviewCapture => ({
-              capture: {
-                state,
-                item: itemId === null ? null : { sourceId, itemId, key: itemKey, url: itemUrl },
-              },
-            }),
+            onNone: () => Effect.succeed<OverviewCapture>({}),
+            onSome: ({ state, sourceId, itemId, itemKey, itemUrl }) =>
+              itemId === null
+                ? Effect.succeed<OverviewCapture>({ capture: { state, item: null } })
+                : factory.latestOf({ sourceId, itemId }).pipe(
+                    deferred("overview delivery"),
+                    Effect.map((latest): OverviewCapture => ({
+                      capture: { state, item: { sourceId, itemId, key: itemKey, url: itemUrl } },
+                      ...(latest === undefined || Option.isNone(latest)
+                        ? {}
+                        : {
+                            delivery: { status: latest.value.status, stage: latest.value.stage },
+                          }),
+                    })),
+                  ),
           }),
         ),
         deferred("overview"),

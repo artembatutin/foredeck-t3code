@@ -95,6 +95,12 @@ export class ProjectAssistant extends Context.Service<
         briefs: ReadonlyArray<Portfolio.ProjectBrief>;
         assignments: ReadonlyArray<Portfolio.Assignment>;
         dispatches: ReadonlyArray<Dispatch>;
+        /** Each idea's captured item, null until one is named, and its newest delivery. */
+        ideas: ReadonlyArray<{
+          ideaId: string;
+          item: NonNullable<AssistantOverview["ideas"][number]["capture"]>["item"];
+          delivery?: AssistantOverview["ideas"][number]["delivery"];
+        }>;
       },
       AssistantError
     >;
@@ -845,6 +851,17 @@ const make = Effect.gen(function* () {
                   (row) =>
                     row.brief.projectId === projectId &&
                     (!ideaId || (row.brief.ideaId ?? "legacy") === ideaId),
+                )
+              : [],
+            ideas: projectId
+              ? yield* Effect.forEach(briefs, (brief) =>
+                  factoryExecutor.overviewCapture(brief.projectId, brief.ideaId ?? "legacy").pipe(
+                    Effect.map(({ capture, delivery }) => ({
+                      ideaId: brief.ideaId ?? "legacy",
+                      item: capture?.item ?? null,
+                      ...(delivery === undefined ? {} : { delivery }),
+                    })),
+                  ),
                 )
               : [],
           };

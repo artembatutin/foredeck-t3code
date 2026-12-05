@@ -162,3 +162,40 @@ it.effect(
     );
   },
 );
+
+it.effect(
+  "reads an item's newest delivery, whoever started it, and none for an item without",
+  () => {
+    const listed = (deliveryId: string, status: string, stage: string | null) => ({
+      deliveryId,
+      state: { status, stage },
+    });
+    const deliveries = new Map([
+      // Newest first, as Factory lists an item's deliveries.
+      [item.itemId, [listed("newer", "cancelled", "pr"), listed("older", "done", "integrate")]],
+    ]);
+    return Effect.gen(function* () {
+      const factory = yield* FactoryBackend.make;
+      assert.deepStrictEqual(
+        yield* factory.latestOf(item),
+        Option.some({ deliveryId: "newer", status: "cancelled", stage: "pr" }),
+      );
+      const other = { ...item, itemId: WorkItemId.make("fd-bbbbbb") };
+      assert.isTrue(Option.isNone(yield* factory.latestOf(other)));
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.mock(FactoryService.FactoryService)({
+            listByItem: (itemRef) =>
+              Effect.succeed({
+                itemRef,
+                deliveries: (deliveries.get(itemRef.itemId) ?? []) as never,
+              }),
+          }),
+          Layer.mock(FactorySettings.FactorySettings)({}),
+          Layer.mock(WorkService.WorkService)({}),
+        ),
+      ),
+    );
+  },
+);

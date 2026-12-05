@@ -464,6 +464,20 @@ describe("an idea's capture", () => {
     ).toBe("PR open · Pull request");
   });
 
+  it("shows the item's latest delivery, whoever started it, over no assignment", () => {
+    const captured: AssistantOverview["ideas"][number] = idea({
+      state: "captured",
+      item: workItem,
+    });
+    const delivered = (shown: typeof captured, assignment?: Assignment) =>
+      (ideaFacts(shown, assignment) ?? []).find(({ label }) => label === "Factory delivery")?.value;
+    // Delivered from Work, then cancelled: the assistant started nothing, and the item still has it.
+    expect(
+      delivered({ ...captured, delivery: { status: "cancelled", stage: "pr" } }, undefined),
+    ).toBe("Cancelled");
+    expect(delivered(captured, undefined)).toBe("Not started");
+  });
+
   it("opens a captured item in the All view, where a saved filter cannot hide it", () => {
     expect(ideaCaptureRow(idea({ state: "captured", item: workItem }), environmentId)).toEqual({
       text: "Captured as fd-aaaaaa.",

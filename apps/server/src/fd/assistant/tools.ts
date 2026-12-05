@@ -48,7 +48,7 @@ export const AssistantToolkit = Toolkit.make(
   Tool.make("assistant_portfolio", {
     ...common,
     description:
-      "Read the authoritative, bounded project portfolio. Pass projectId for its full brief, assignments and exact worker IDs. A project's own assistant always gets its project in full, with its projectId. Only the project assistant can read the portfolio.",
+      "Read the authoritative, bounded project portfolio. Pass projectId for its full brief, assignments and exact worker IDs; each idea names its captured Work item and that item's latest Factory delivery, whoever started it. A project's own assistant always gets its project in full, with its projectId. Only the project assistant can read the portfolio.",
     parameters: Schema.Struct({
       projectId: Schema.optionalKey(ProjectId),
       ideaId: Schema.optionalKey(TrimmedNonEmptyString),

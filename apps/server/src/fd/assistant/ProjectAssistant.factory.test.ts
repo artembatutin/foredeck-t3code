@@ -121,6 +121,11 @@ const makeFakes = () => {
     pendingReads: 0,
     /** Every Looper configuration prepared, in order. */
     looperPrepares: [] as Array<string>,
+    /** Each item's deliveries, whoever started them, newest first as Factory lists them. */
+    itemDeliveries: new Map<string, Array<HandoffBackend.HandoffLatestDelivery>>(),
+    /** Every item whose latest delivery was read, and whether that read fails. */
+    latestReads: [] as Array<string>,
+    latestFails: false,
   };
   return fakes;
 };
@@ -166,6 +171,13 @@ const factoryPort = (fakes: Fakes): typeof HandoffBackend.HandoffFactory.Service
         return Effect.succeed(
           status === undefined ? Option.none() : Option.some({ deliveryId: id, status }),
         );
+      }),
+    latestOf: ({ itemId }) =>
+      Effect.suspend(() => {
+        fakes.latestReads.push(itemId);
+        return fakes.latestFails
+          ? Effect.fail(new HandoffBackend.HandoffFactoryError({ operation: "latest" }))
+          : Effect.succeed(Option.fromNullishOr(fakes.itemDeliveries.get(itemId)?.[0]));
       }),
     start: ({ deliveryId }) =>
       Effect.gen(function* () {
@@ -1914,6 +1926,74 @@ describe("a start's outcomes", () => {
         fakes.items.get("item-other")!.fingerprint = "edited";
         assert.include((yield* Effect.flip(control("other", "retry"))).message, "Not retried");
         assert.strictEqual(yield* stateOf("other"), "failed");
+      }),
+    );
+  });
+});
+
+describe("an idea's latest delivery, whoever started it", () => {
+  const read = Effect.gen(function* () {
+    const assistant = yield* service;
+    const { ideas } = yield* assistant.overview;
+    const inspected = yield* assistant.inspect(alpha);
+    const byIdea = (ideaId: string) => ({
+      overview: ideas.find((idea) => idea.ideaId === ideaId),
+      inspect: inspected.ideas.find((idea) => idea.ideaId === ideaId),
+    });
+    return { export: byIdea("export"), talk: byIdea("talk") };
+  });
+
+  it.effect("names the newest delivery of an item delivered from Work, with no assignment", () => {
+    const fakes = makeFakes();
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        const itemId = yield* agree(fakes, "export");
+        // Delivered from Work, twice: verified with a pull request, then cancelled.
+        fakes.itemDeliveries.set(itemId, [
+          { deliveryId: "from-work-2", status: "cancelled", stage: "pr" },
+          { deliveryId: "from-work-1", status: "blocked", stage: "verify" },
+        ]);
+
+        const shown = (yield* read).export;
+        assert.deepStrictEqual(shown.overview?.delivery, { status: "cancelled", stage: "pr" });
+        assert.deepStrictEqual(shown.inspect, {
+          ideaId: "export",
+          item: { sourceId, itemId, key: "fd-export", url: null },
+          delivery: { status: "cancelled", stage: "pr" },
+        });
+        // The assistant itself assigned nothing and started no delivery.
+        assert.strictEqual(count(fakes, "start"), 0);
+      }),
+    );
+  });
+
+  it.effect("reads nothing for an idea with no item, and leaves out an unread delivery", () => {
+    const fakes = makeFakes();
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        const itemId = yield* agree(fakes, "export");
+        const assistant = yield* service;
+        yield* assistant.revise({ projectId: alpha, ideaId: "talk", patch: { goal: "Talk" } });
+
+        const never = (yield* read).export;
+        assert.isFalse("delivery" in never.overview!);
+        assert.isFalse("delivery" in never.inspect!);
+
+        const shown = yield* read;
+        assert.isUndefined(shown.talk.overview?.capture);
+        assert.isFalse("delivery" in shown.talk.overview!);
+        assert.deepStrictEqual(shown.talk.inspect, { ideaId: "talk", item: null });
+        // One read per captured idea and per view; the idea with no item asks Factory nothing.
+        assert.deepStrictEqual([...new Set(fakes.latestReads)], [itemId]);
+
+        fakes.itemDeliveries.set(itemId, [{ deliveryId: "d", status: "running", stage: "plan" }]);
+        fakes.latestFails = true;
+        const failed = (yield* read).export;
+        assert.strictEqual(failed.overview?.capture?.item?.itemId, itemId);
+        assert.isFalse("delivery" in failed.overview!);
+        assert.isFalse("delivery" in failed.inspect!);
       }),
     );
   });
