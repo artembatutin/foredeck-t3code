@@ -17,6 +17,7 @@ import * as ProcessRunner from "../../processRunner.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import * as FactoryMainCheck from "./FactoryMainCheck.ts";
+import { runsAgain } from "./FactoryMainCheck.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as Factory from "./index.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
@@ -122,6 +123,42 @@ const worktrees = (root: string) =>
 const readLog = (logPath: string) =>
   Effect.flatMap(FileSystem.FileSystem, (fileSystem) => fileSystem.readFileString(logPath));
 
+/**
+ * A main check command that appends a line to `runs` in a folder outside the worktree each time it
+ * runs, then exits with `exitOn(runCount)`, written as a JavaScript expression of `n`.
+ */
+const countingCheck = (folder: string, exitOn: string) =>
+  node(
+    `const fs = require("fs");
+     const file = ${JSON.stringify(folder)} + "/runs";
+     fs.appendFileSync(file, "run\\n");
+     const n = fs.readFileSync(file, "utf8").split("\\n").filter(Boolean).length;
+     console.log("main check run " + n);
+     process.exit(${exitOn});`,
+  );
+
+const runCount = (folder: string) =>
+  Effect.flatMap(FileSystem.FileSystem, (fileSystem) =>
+    fileSystem.readFileString(`${folder}/runs`),
+  ).pipe(Effect.map((text) => text.split("\n").filter(Boolean).length));
+
+const logsIn = (logPath: string) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const names = yield* fileSystem.readDirectory(path.dirname(logPath));
+    return names.filter((name) => name.endsWith(".log")).toSorted();
+  });
+
+describe("runsAgain", () => {
+  it("runs again after a nonzero exit or a signal, not after a pass or a timeout", () => {
+    assert.isTrue(runsAgain({ code: 1, timedOut: false }));
+    assert.isTrue(runsAgain({ code: null, timedOut: false }));
+    assert.isFalse(runsAgain({ code: null, timedOut: true }));
+    assert.isFalse(runsAgain({ code: 0, timedOut: false }));
+  });
+});
+
 describe("FactoryMainCheck.run", () => {
   it.live("checks the fetched tip of the tracked branch in a worktree it removes", () =>
     Effect.gen(function* () {
@@ -159,6 +196,8 @@ describe("FactoryMainCheck.run", () => {
         assert.include(yield* readLog(result.logPath), "2 tests failed");
         assert.deepStrictEqual(yield* recorded, Option.some(result));
         assert.lengthOf(yield* worktrees(root), 1);
+        // It failed twice: the second run's log is the one recorded, after the first's.
+        assert.match(result.logPath, /main-check-2\.log$/);
 
         // A later run that passes replaces it, in a log of its own.
         yield* setMainCheck({ mainCheckCommand: node(`console.log("fixed")`) });
@@ -182,6 +221,60 @@ describe("FactoryMainCheck.run", () => {
         const fileSystem = yield* FileSystem.FileSystem;
         assert.isFalse(yield* fileSystem.exists(path.join(stateDir, "fd-factory", "main-check")));
         assert.lengthOf(yield* worktrees(root), 1);
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("runs a failing check once more and records the second run when it passes", () =>
+    Effect.gen(function* () {
+      const { root, merged } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: countingCheck(folder, "n === 1 ? 1 : 0") });
+        const result = Option.getOrThrow(yield* run);
+        assert.deepInclude(result, { commit: merged, passed: true, code: 0, timedOut: false });
+        assert.deepStrictEqual(yield* recorded, Option.some(result));
+        assert.strictEqual(yield* runCount(folder), 2);
+        assert.include(yield* readLog(result.logPath), "main check run 2");
+        assert.deepStrictEqual(yield* logsIn(result.logPath), [
+          "main-check-1.log",
+          "main-check-2.log",
+        ]);
+        assert.lengthOf(yield* worktrees(root), 1);
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("records the second run of a check that fails twice, and runs it no more", () =>
+    Effect.gen(function* () {
+      const { root, merged } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: countingCheck(folder, "n + 1") });
+        const result = Option.getOrThrow(yield* run);
+        assert.deepInclude(result, { commit: merged, passed: false, code: 3, timedOut: false });
+        assert.deepStrictEqual(yield* recorded, Option.some(result));
+        assert.strictEqual(yield* runCount(folder), 2);
+        assert.match(result.logPath, /main-check-2\.log$/);
+        assert.include(yield* readLog(result.logPath), "main check run 2");
+        assert.lengthOf(yield* worktrees(root), 1);
+      }).pipe(Effect.provide(layerFor(root)));
+    }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live("runs a passing check once", () =>
+    Effect.gen(function* () {
+      const { root } = yield* checkoutBehindOrigin;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-main-runs-" });
+      yield* Effect.gen(function* () {
+        yield* setMainCheck({ mainCheckCommand: countingCheck(folder, "0") });
+        const result = Option.getOrThrow(yield* run);
+        assert.isTrue(result.passed);
+        assert.strictEqual(yield* runCount(folder), 1);
+        assert.deepStrictEqual(yield* logsIn(result.logPath), ["main-check-1.log"]);
       }).pipe(Effect.provide(layerFor(root)));
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
