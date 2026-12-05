@@ -351,6 +351,10 @@ const stored = Effect.flatMap(FactoryDeliveryStore.FactoryDeliveryStore, (delive
   deliveries.get(deliveryId),
 ).pipe(Effect.map((delivery) => Option.getOrThrow(delivery)));
 const state = Effect.map(stored, (delivery) => delivery.state);
+/** The delivery as one client read gets it. */
+const forClient = Effect.flatMap(FactoryService.FactoryService, (service) =>
+  service.getForClient(deliveryId),
+).pipe(Effect.map((delivery) => Option.getOrThrow(delivery)));
 const step = (event: FactoryEvent) =>
   Effect.flatMap(FactoryWorker.FactoryWorker, (worker) => worker.step(deliveryId, event));
 const drain = Effect.flatMap(FactoryWorker.FactoryWorker, (worker) => worker.drain);
@@ -480,6 +484,8 @@ describe("fix-verify rounds", () => {
           assert.strictEqual(repairing.status, "running");
           assert.strictEqual(repairing.stage, "repair");
           assert.deepStrictEqual(repairing.rounds, { fix: 1, review: 0 });
+          // Its last receipt failed, but a running delivery shows no log.
+          assert.notProperty(yield* forClient, "blockLog");
           const fingerprint = failureFingerprint({
             stage: "verify",
             tree: yield* treeOf(cwd),
@@ -619,6 +625,9 @@ describe("fix-verify rounds", () => {
         assert.deepStrictEqual(blocked.block, { reason: "repeated_failure", stage: "verify" });
         assert.deepStrictEqual(blocked.rounds, { fix: 1, review: 0 });
         assert.strictEqual(world.sends.length, 1);
+        const { blockLog } = yield* forClient;
+        assert.match(blockLog?.text ?? "", /^failed after \d+ns$/);
+        assert.isFalse(blockLog?.cut);
       }),
     ),
   );
@@ -638,6 +647,7 @@ describe("fix-verify rounds", () => {
         assert.deepStrictEqual(blocked.block, { reason: "verify_failed" });
         assert.deepStrictEqual(blocked.rounds, { fix: 1, review: 0 });
         assert.strictEqual(world.sends.length, 1);
+        assert.deepStrictEqual((yield* forClient).blockLog, { text: failureOutput, cut: false });
       }),
     ),
   );
@@ -841,6 +851,7 @@ describe("fix-review rounds", () => {
         assert.strictEqual(blocked.block?.reason, "review_changes_required");
         assert.deepStrictEqual(blocked.rounds, { fix: 0, review: 1 });
         assert.strictEqual(world.sends.length, 2);
+        assert.notProperty(yield* forClient, "blockLog");
       }),
     ),
   );

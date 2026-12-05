@@ -451,7 +451,10 @@ const verifyReceiptSummaryFields = {
  */
 const FactoryEvidenceNumber = PositiveInt;
 
-/** What clients see of a verify run: never the log, its path or the command line. */
+/**
+ * What clients see of a verify run: never the log, its path or the command line. A blocked
+ * delivery read alone carries its blocking log's bounded end as `FactoryDelivery.blockLog`.
+ */
 export const FactoryVerifyReceiptSummary = Schema.Struct({
   ...verifyReceiptSummaryFields,
   /** The run's number, named by the stage attempt that produced it; older servers send none. */
@@ -691,6 +694,16 @@ export const FactoryDeliveryExecution = Schema.Struct({
 export type FactoryDeliveryExecution = typeof FactoryDeliveryExecution.Type;
 
 /**
+ * The end of the verify output that blocked a delivery, bounded and without terminal control
+ * sequences: text only, never the log's path or the command line. `cut` says the log holds more.
+ */
+export const FactoryDeliveryBlockLog = Schema.Struct({
+  text: Schema.String,
+  cut: Schema.Boolean,
+});
+export type FactoryDeliveryBlockLog = typeof FactoryDeliveryBlockLog.Type;
+
+/**
  * A delivery as clients see it. From a newer server, an unknown status, stage name, stage kind or
  * attempt outcome decodes as `unknown` (show it read-only, offer no controls), unknown fields are
  * dropped, and an unreadable receipt, review summary or attempt is left out, not fatal.
@@ -837,6 +850,12 @@ export const FactoryDelivery = Schema.Struct({
    * that a listing refetched on every step must not cost. Absent from older servers.
    */
   execution: ForwardCompatibleOptional(FactoryDeliveryExecution),
+  /**
+   * The end of the failed verify that blocked it: only when one delivery is read, since a listing
+   * refetched on every step must not grow. Absent otherwise, when the log could not be read, and
+   * from older servers.
+   */
+  blockLog: ForwardCompatibleOptional(FactoryDeliveryBlockLog),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

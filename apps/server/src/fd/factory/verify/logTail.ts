@@ -1,3 +1,5 @@
+import * as NodeUtil from "node:util";
+
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -32,3 +34,26 @@ export const readLogTail = Effect.fn("FactoryEvidence.readLogTail")(function* (l
     }),
   );
 });
+
+/** How much of a blocking verify's log end a blocked delivery's card shows. */
+const BLOCK_LOG_LINES = 20;
+const BLOCK_LOG_CHARS = 4_000;
+
+/**
+ * A log end bounded for a client: terminal control sequences removed, then its last 20 lines and
+ * at most 4,000 characters. `cut` says the log holds more than `text`. Undefined when nothing is
+ * left to show.
+ */
+export const boundBlockLog = (tail: {
+  readonly text: string;
+  readonly cut: boolean;
+}): { readonly text: string; readonly cut: boolean } | undefined => {
+  const lines = NodeUtil.stripVTControlCharacters(tail.text)
+    .replace(/\r\n?/g, "\n")
+    .trimEnd()
+    .split("\n");
+  const kept = lines.slice(-BLOCK_LOG_LINES).join("\n");
+  const text = kept.length > BLOCK_LOG_CHARS ? kept.slice(-BLOCK_LOG_CHARS) : kept;
+  if (text.trim() === "") return undefined;
+  return { text, cut: tail.cut || lines.length > BLOCK_LOG_LINES || text.length < kept.length };
+};
