@@ -23,3 +23,6 @@ export { useWorkWritable, workCommands } from "./state";
 
 /** Whether Factory runs a thread, so core surfaces withhold actions that would move its branch. */
 export { useFactoryOwnsThread } from "./state";
+
+/** The item panel's section frame, for features that add a section to it. */
+export { WorkPanelSection } from "./WorkPanelSection";

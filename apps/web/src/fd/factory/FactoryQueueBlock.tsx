@@ -14,7 +14,7 @@ import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useWorkWritable, workCommands } from "../work-management";
+import { useWorkWritable, WorkPanelSection, workCommands } from "../work-management";
 import { factoryEnvironment } from "./state";
 
 export type FactoryQueueItem = Pick<WorkItemSummary, "ref"> &
@@ -122,14 +122,11 @@ export function FactoryQueueBlock({
   );
   if (!standalone) return block;
   return (
-    <section
-      className="space-y-2"
-      aria-label={gt({ context: "feature that delivers work items" })`Factory`}
+    <WorkPanelSection
+      title={<T context="feature that delivers work items">Factory</T>}
+      label={gt({ context: "feature that delivers work items" })`Factory`}
     >
-      <h3 className="font-medium text-sm">
-        <T context="feature that delivers work items">Factory</T>
-      </h3>
       {block}
-    </section>
+    </WorkPanelSection>
   );
 }
