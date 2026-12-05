@@ -5907,29 +5907,30 @@
   ],
   "e015671bb687bb49": "Main har inte kontrollerats ännu.",
   "d031be8ac23cdfbb": ["Den senaste main-kontrollen lyckades på ", ["commit"], ", ", ["time"], "."],
-  "790d1725d8cc818d": [
+  "3affceca397c1a86": [
     "Den senaste main-kontrollen överskred tidsgränsen på ",
     ["commit"],
     ", ",
     ["time"],
-    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
+    "."
   ],
-  "866d379066cafeca": [
+  "4ffe2f6969012faf": [
     "Den senaste main-kontrollen misslyckades på ",
     ["commit"],
     " utan slutkod, ",
     ["time"],
-    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
+    "."
   ],
-  "a76cacc8991f64bb": [
+  "51bf54fc8ec5991c": [
     "Den senaste main-kontrollen misslyckades på ",
     ["commit"],
     " med slutkod ",
     ["code"],
     ", ",
     ["time"],
-    ". Schemalagda leveranser startar inget förrän en main-kontroll lyckas."
+    "."
   ],
+  "b3ebd352178701da": "Schemalagda leveranser startar inget förrän en main-kontroll lyckas.",
   "f4646638ae305ba5": "Factory behöver ett verifieringskommando och en modell för författaren innan den kan leverera.",
   "334ab8f109ce3ec0": "Factory behöver ett verifieringskommando för det här projektet innan den kan leverera.",
   "181e4f87f7b044de": "Factory behöver en modell för författaren innan den kan leverera.",

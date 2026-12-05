@@ -382,30 +382,56 @@ describe("factoryMainCheckText", () => {
   };
   const when = (finishedAt: string) => `at ${finishedAt}`;
 
+  const hold = "Scheduled deliveries start nothing until a main check passes.";
+
   it("names the short commit, the exit code and when a failure finished", () => {
-    expect(factoryMainCheckText(failed, when)).toBe(
-      "The last main check failed on 4ba55ed with exit code 127, at 2026-12-04T10:00:00.000Z. Scheduled deliveries start nothing until a main check passes.",
+    expect(factoryMainCheckText(failed, when, true)).toBe(
+      `The last main check failed on 4ba55ed with exit code 127, at 2026-12-04T10:00:00.000Z. ${hold}`,
     );
   });
 
-  it("says a timeout timed out and names no exit code", () => {
-    const text = factoryMainCheckText({ ...failed, code: null, timedOut: true }, when);
-    expect(text).toContain("timed out on 4ba55ed");
-    expect(text).not.toContain("exit code");
+  it("states a failure without the hold when nothing is held", () => {
+    expect(factoryMainCheckText(failed, when, false)).toBe(
+      "The last main check failed on 4ba55ed with exit code 127, at 2026-12-04T10:00:00.000Z.",
+    );
   });
 
-  it("says a pass passed, without the hold", () => {
-    const text = factoryMainCheckText({ ...failed, passed: true, code: 0 }, when);
-    expect(text).toBe("The last main check passed on 4ba55ed, at 2026-12-04T10:00:00.000Z.");
+  it("says a failure without an exit code has none, and adds the hold only when held", () => {
+    const noCode = { ...failed, code: null };
+    expect(factoryMainCheckText(noCode, when, false)).toBe(
+      "The last main check failed on 4ba55ed without an exit code, at 2026-12-04T10:00:00.000Z.",
+    );
+    expect(factoryMainCheckText(noCode, when, true)).toBe(
+      `The last main check failed on 4ba55ed without an exit code, at 2026-12-04T10:00:00.000Z. ${hold}`,
+    );
+  });
+
+  it("says a timeout timed out, names no exit code, and adds the hold only when held", () => {
+    const timedOut = { ...failed, code: null, timedOut: true };
+    expect(factoryMainCheckText(timedOut, when, false)).toBe(
+      "The last main check timed out on 4ba55ed, at 2026-12-04T10:00:00.000Z.",
+    );
+    expect(factoryMainCheckText(timedOut, when, true)).toBe(
+      `The last main check timed out on 4ba55ed, at 2026-12-04T10:00:00.000Z. ${hold}`,
+    );
+  });
+
+  it("says a pass passed, without the hold either way", () => {
+    const passed = { ...failed, passed: true, code: 0 };
+    const text = "The last main check passed on 4ba55ed, at 2026-12-04T10:00:00.000Z.";
+    expect(factoryMainCheckText(passed, when, false)).toBe(text);
+    expect(factoryMainCheckText(passed, when, true)).toBe(text);
   });
 
   it("changes when a check fails again with the same outcome", () => {
     const again = { ...failed, finishedAt: "2026-12-04T10:05:00.000Z" };
-    expect(factoryMainCheckText(again, when)).not.toBe(factoryMainCheckText(failed, when));
+    expect(factoryMainCheckText(again, when, true)).not.toBe(
+      factoryMainCheckText(failed, when, true),
+    );
   });
 
   it("says main has not been checked before its first check", () => {
-    expect(factoryMainCheckText(null, when)).toBe("Main has not been checked yet.");
+    expect(factoryMainCheckText(null, when, false)).toBe("Main has not been checked yet.");
   });
 });
 

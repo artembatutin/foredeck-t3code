@@ -5940,29 +5940,30 @@
   ],
   "e015671bb687bb49": "Main aún no se ha comprobado.",
   "d031be8ac23cdfbb": ["La última comprobación de main pasó en ", ["commit"], ", ", ["time"], "."],
-  "790d1725d8cc818d": [
+  "3affceca397c1a86": [
     "La última comprobación de main agotó el tiempo en ",
     ["commit"],
     ", ",
     ["time"],
-    ". Las entregas programadas no inician nada hasta que una comprobación de main pase."
+    "."
   ],
-  "866d379066cafeca": [
+  "4ffe2f6969012faf": [
     "La última comprobación de main falló en ",
     ["commit"],
     " sin código de salida, ",
     ["time"],
-    ". Las entregas programadas no inician nada hasta que una comprobación de main pase."
+    "."
   ],
-  "a76cacc8991f64bb": [
+  "51bf54fc8ec5991c": [
     "La última comprobación de main falló en ",
     ["commit"],
     " con el código de salida ",
     ["code"],
     ", ",
     ["time"],
-    ". Las entregas programadas no inician nada hasta que una comprobación de main pase."
+    "."
   ],
+  "b3ebd352178701da": "Las entregas programadas no inician nada hasta que una comprobación de main pase.",
   "f4646638ae305ba5": "Factory necesita un comando de verificación y un modelo para su autor antes de poder entregar.",
   "334ab8f109ce3ec0": "Factory necesita un comando de verificación para este proyecto antes de poder entregar.",
   "181e4f87f7b044de": "Factory necesita un modelo para su autor antes de poder entregar.",

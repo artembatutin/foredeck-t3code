@@ -356,29 +356,28 @@ export const factoryDiscoveryNote = (
 
 /**
  * The project's last main check as one line: the outcome on its short commit, when it finished
- * through the caller's `when`, and for a failure its exit code or that it timed out.
+ * through the caller's `when`, and for a failure its exit code or that it timed out. `held`, from
+ * `factoryMainCheckOnHold`, adds that scheduled deliveries wait for a passing check.
  */
 export const factoryMainCheckText = (
   last: FactoryMainCheckResult | null,
   when: (finishedAt: string) => string,
+  held: boolean,
   resolve: M = mFallback,
 ): string => {
   if (last === null) return resolve(msg("Main has not been checked yet."));
   const commit = shortCommit(last.commit);
   const time = when(last.finishedAt);
   if (last.passed) return resolve(msg`The last main check passed on ${{ commit }}, ${{ time }}.`);
-  if (last.timedOut) {
-    return resolve(
-      msg`The last main check timed out on ${{ commit }}, ${{ time }}. Scheduled deliveries start nothing until a main check passes.`,
-    );
-  }
-  return last.code === null
-    ? resolve(
-        msg`The last main check failed on ${{ commit }} without an exit code, ${{ time }}. Scheduled deliveries start nothing until a main check passes.`,
-      )
-    : resolve(
-        msg`The last main check failed on ${{ commit }} with exit code ${{ code: last.code }}, ${{ time }}. Scheduled deliveries start nothing until a main check passes.`,
-      );
+  const result = last.timedOut
+    ? resolve(msg`The last main check timed out on ${{ commit }}, ${{ time }}.`)
+    : last.code === null
+      ? resolve(msg`The last main check failed on ${{ commit }} without an exit code, ${{ time }}.`)
+      : resolve(
+          msg`The last main check failed on ${{ commit }} with exit code ${{ code: last.code }}, ${{ time }}.`,
+        );
+  if (!held) return result;
+  return `${result} ${resolve(msg("Scheduled deliveries start nothing until a main check passes."))}`;
 };
 
 /** Whether scheduled deliveries are held: a main check command is saved and its last run failed. */

@@ -59,6 +59,7 @@ import {
   type FactorySettingsTarget,
   factoryDiscoveryNote,
   factoryFieldProposals,
+  factoryMainCheckOnHold,
   factoryMainCheckText,
   factoryPendingModelView,
   factoryProjectProviders,
@@ -173,10 +174,10 @@ function BuildBehindNotice({ target }: { target: FactorySettingsTarget }) {
  */
 function MainCheckStatus({
   target,
-  configured,
+  saved,
 }: {
   target: FactorySettingsTarget;
-  configured: boolean;
+  saved: Pick<FactoryProjectSettings, "mainCheckCommand">;
 }) {
   const { environmentId, projectId } = target;
   const query = useEnvironmentQuery(
@@ -192,6 +193,7 @@ function MainCheckStatus({
   const read = query.data ?? null;
   // The press shows its own result until the query catches up with it.
   const last = ran !== null && (read === null || ran.finishedAt > read.finishedAt) ? ran : read;
+  const held = factoryMainCheckOnHold(saved, last);
   const check = async () => {
     setPending(true);
     setError(null);
@@ -206,19 +208,20 @@ function MainCheckStatus({
         <p
           className={cn(
             "min-w-0 flex-1",
-            last !== null && !last.passed ? "text-warning-foreground" : "text-muted-foreground",
+            held ? "text-warning-foreground" : "text-muted-foreground",
           )}
         >
           {factoryMainCheckText(
             last,
             (at) => formatRelativeTimeLabel(at, undefined, messages),
+            held,
             messages,
           )}
         </p>
         <Button
           size="xs"
           variant="outline"
-          disabled={!configured || !permitted || pending}
+          disabled={saved.mainCheckCommand === null || !permitted || pending}
           onClick={() => void check()}
         >
           {pending ? <T>Checking main…</T> : <T>Check main now</T>}
@@ -409,7 +412,7 @@ function SettingsEditor({
         gt`Main check`,
         gt`Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.`,
       )}
-      <MainCheckStatus target={target} configured={draft.base.mainCheckCommand !== null} />
+      <MainCheckStatus target={target} saved={draft.base} />
       {discoveryError !== null ? (
         <p className="text-destructive text-xs">{discoveryError}</p>
       ) : factoryDiscoveryNote(discovery, messages) !== undefined ? (
