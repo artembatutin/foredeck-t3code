@@ -23486,10 +23486,9 @@
   "2e7188cc61a95e9d": "Demande",
   "26f94c3c2542785f": "Limité",
   "7367c5808a497904": "Titre",
-  "b441aa403089099b": "Description",
   "8bfee49b1cf6e379": "Description (Markdown)",
   "08913452bb275c1b": "Libellés",
-  "bef228600147abe3": "Libellés, séparés par des virgules",
+  "d9d84136c957def9": "Séparés par des virgules",
   "72b46c3364cff50b": "Créer",
   "700b83e0de90853f": "Nouvel élément de Travail",
   "a2bdbaac4b12ba4e": [
@@ -23500,6 +23499,7 @@
     },
     "."
   ],
+  "b52701816e85273c": "Priorité",
   "43763e6efb86b3fb": "Lier à un fil",
   "b24df399bb35a2b3": "Choisissez un fil de ce projet.",
   "d6bab59aa40ea0f1": "Aucun fil correspondant.",
@@ -23556,6 +23556,7 @@
   "08ba96589368cf87": "Démarrer",
   "4667eb75abe6288e": "Raison de l’acceptation de ces problèmes",
   "ca8fdc74c01fbe82": "Raison, enregistrée dans SonarQube",
+  "b441aa403089099b": "Description",
   "20d49aa2edfbeecd": "Aucune description.",
   "23acdb49fab652e5": "Ajouter un libellé",
   "94d8bea7a63ef1db": "Relations",

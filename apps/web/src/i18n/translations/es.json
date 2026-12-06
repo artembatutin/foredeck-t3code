@@ -23370,10 +23370,9 @@
   "2e7188cc61a95e9d": "Solicitud",
   "26f94c3c2542785f": "Limitado",
   "7367c5808a497904": "Título",
-  "b441aa403089099b": "Descripción",
   "8bfee49b1cf6e379": "Descripción (Markdown)",
   "08913452bb275c1b": "Etiquetas",
-  "bef228600147abe3": "Etiquetas, separadas por comas",
+  "d9d84136c957def9": "Separadas por comas",
   "72b46c3364cff50b": "Crear",
   "700b83e0de90853f": "Nuevo elemento de trabajo",
   "a2bdbaac4b12ba4e": [
@@ -23384,6 +23383,7 @@
     },
     "."
   ],
+  "b52701816e85273c": "Prioridad",
   "43763e6efb86b3fb": "Vincular a un hilo",
   "b24df399bb35a2b3": "Elige un hilo de este proyecto.",
   "d6bab59aa40ea0f1": "No hay hilos que coincidan.",
@@ -23443,6 +23443,7 @@
   "08ba96589368cf87": "Iniciar",
   "4667eb75abe6288e": "Motivo para aceptar estas issues",
   "ca8fdc74c01fbe82": "Motivo, registrado en SonarQube",
+  "b441aa403089099b": "Descripción",
   "20d49aa2edfbeecd": "Sin descripción.",
   "23acdb49fab652e5": "Añadir etiqueta",
   "94d8bea7a63ef1db": "Relaciones",

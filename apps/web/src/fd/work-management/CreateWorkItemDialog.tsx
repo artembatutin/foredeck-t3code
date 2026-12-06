@@ -1,7 +1,11 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
-import { T, useGT, Var } from "gt-react";
-import { useState } from "react";
+import type {
+  WorkItemSummary,
+  WorkPriority,
+  WorkSource,
+} from "@t3tools/contracts/fd/work-management";
+import { T, useGT, useMessages, Var } from "gt-react";
+import { useId, useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import {
@@ -14,11 +18,25 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { createWorkItemInput } from "./createWorkItemInput";
 import { workCommandError } from "./shared";
 import { workCommands } from "./state";
+import { PRIORITY_LABELS } from "./WorkItemFields";
+
+const PRIORITY_CHOICES = ["none", "high", "medium", "low"] as const;
+// About six lines; a fixed height keeps the dialog and the fields below still while typing.
+const DESCRIPTION_HEIGHT = "calc(6lh + 2 * (var(--spacing) * 1.5 - 1px))";
 
 /** Creates an item in one source; cancel the item later instead of deleting it. */
 export function CreateWorkItemDialog({
@@ -33,10 +51,13 @@ export function CreateWorkItemDialog({
   onCreated: (item: WorkItemSummary) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
+  const fieldId = useId();
   const create = useAtomCommand(workCommands.createItem);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [labels, setLabels] = useState("");
+  const [priority, setPriority] = useState<WorkPriority | "none">("none");
   const [requestId, setRequestId] = useState(() => randomUUID());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,28 +69,28 @@ export function CreateWorkItemDialog({
       setTitle("");
       setBody("");
       setLabels("");
+      setPriority("none");
       setError(null);
       setRequestId(randomUUID());
     }
   }
 
+  const canLabel = source?.capabilities.fields.includes("labels") ?? false;
+  const canPrioritize = source?.capabilities.fields.includes("priority") ?? false;
+
   const submit = async () => {
     if (source === null || title.trim().length === 0) return;
     setPending(true);
-    const parsedLabels = labels
-      .split(",")
-      .map((label) => label.trim())
-      .filter((label) => label.length > 0);
     const result = await create({
       environmentId,
-      input: {
+      input: createWorkItemInput({
         sourceId: source.sourceId,
-        title: title.trim(),
-        ...(body.trim().length === 0 ? {} : { body }),
-        ...(parsedLabels.length === 0 ? {} : { labels: parsedLabels }),
-        // Reused on retry so a lost response cannot create the item twice.
+        title,
+        body,
+        labels,
+        priority,
         clientRequestId: requestId,
-      },
+      }),
     });
     setPending(false);
     if (result._tag === "Success") {
@@ -95,27 +116,73 @@ export function CreateWorkItemDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <div className="space-y-2">
-            <Input
-              aria-label={gt({ context: "work item title field" })`Title`}
-              placeholder={gt({ context: "work item title field" })`Title`}
-              value={title}
-              autoFocus
-              onChange={(event) => setTitle(event.target.value)}
-            />
-            <Textarea
-              aria-label={gt({ context: "work item description field" })`Description`}
-              placeholder={gt`Description (Markdown)`}
-              value={body}
-              onChange={(event) => setBody(event.target.value)}
-            />
-            {source?.capabilities.fields.includes("labels") ? (
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor={`${fieldId}-title`}>
+                {gt({ context: "work item title field" })`Title`}
+              </Label>
               <Input
-                aria-label={gt({ context: "work item labels field" })`Labels`}
-                placeholder={gt`Labels, comma-separated`}
-                value={labels}
-                onChange={(event) => setLabels(event.target.value)}
+                id={`${fieldId}-title`}
+                value={title}
+                autoFocus
+                onChange={(event) => setTitle(event.target.value)}
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${fieldId}-description`}>{gt`Description (Markdown)`}</Label>
+              <Textarea
+                id={`${fieldId}-description`}
+                rows={6}
+                style={{ height: DESCRIPTION_HEIGHT }}
+                value={body}
+                onChange={(event) => setBody(event.target.value)}
+              />
+            </div>
+            {canLabel || canPrioritize ? (
+              <div className="flex flex-wrap gap-3">
+                {canLabel ? (
+                  <div className="min-w-48 flex-1 space-y-1.5">
+                    <Label htmlFor={`${fieldId}-labels`}>
+                      {gt({ context: "work item labels field" })`Labels`}
+                    </Label>
+                    <Input
+                      id={`${fieldId}-labels`}
+                      placeholder={gt`Comma-separated`}
+                      value={labels}
+                      onChange={(event) => setLabels(event.target.value)}
+                    />
+                  </div>
+                ) : null}
+                {canPrioritize ? (
+                  <div className="w-40 space-y-1.5">
+                    <Label id={`${fieldId}-priority`}>
+                      <T context="work item priority field">Priority</T>
+                    </Label>
+                    <Select
+                      items={PRIORITY_CHOICES.map((value) => ({
+                        value,
+                        label: messages(PRIORITY_LABELS[value]),
+                      }))}
+                      value={priority}
+                      onValueChange={(value) => {
+                        const next = PRIORITY_CHOICES.find((choice) => choice === value);
+                        if (next !== undefined) setPriority(next);
+                      }}
+                    >
+                      <SelectTrigger aria-labelledby={`${fieldId}-priority`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectPopup>
+                        {PRIORITY_CHOICES.map((value) => (
+                          <SelectItem key={value} value={value}>
+                            {messages(PRIORITY_LABELS[value])}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                  </div>
+                ) : null}
+              </div>
             ) : null}
             {error ? <p className="text-destructive text-xs">{error}</p> : null}
           </div>
