@@ -382,6 +382,10 @@ export const withNotesOf = (
   return `${prefix}${ended(rest)}${rest}`;
 };
 
+/** `body` ending in a line break, so a later appended line leaves its last line alone. */
+export const withFinalNewline = (body: string, newline: "\n" | "\r\n" = "\n"): string =>
+  body === "" || body.endsWith("\n") ? body : `${body}${newline}`;
+
 const singleLine = (value: string) => value.replace(/\s*(?:\r\n|\r|\n)\s*/g, " ").trim();
 
 /** Who wrote a note when the actor has no usable label. */

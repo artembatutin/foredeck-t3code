@@ -16,6 +16,7 @@ import {
   splitNotes,
   TASK_ID_PATTERN,
   taskFilename,
+  withFinalNewline,
   withNotesOf,
 } from "./taskFiles.ts";
 
@@ -169,6 +170,18 @@ describe("comma lists and optional fields", () => {
     );
     assert.strictEqual(fields.labels.length, 32);
     assert.strictEqual(fields.blockedBy.length, 50);
+  });
+});
+
+describe("final line break", () => {
+  it("adds one to a nonempty body only when it is missing", () => {
+    assert.strictEqual(withFinalNewline(""), "");
+    assert.strictEqual(withFinalNewline("", "\r\n"), "");
+    assert.strictEqual(withFinalNewline("Body"), "Body\n");
+    assert.strictEqual(withFinalNewline("Body", "\r\n"), "Body\r\n");
+    assert.strictEqual(withFinalNewline("Body\n"), "Body\n");
+    assert.strictEqual(withFinalNewline("Body\r\n", "\r\n"), "Body\r\n");
+    assert.strictEqual(withFinalNewline("Body\n\n"), "Body\n\n");
   });
 });
 
