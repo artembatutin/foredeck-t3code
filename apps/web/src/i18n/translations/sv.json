@@ -23231,10 +23231,9 @@
   "2e7188cc61a95e9d": "Begäran",
   "26f94c3c2542785f": "Begränsad",
   "7367c5808a497904": "Titel",
-  "b441aa403089099b": "Beskrivning",
   "8bfee49b1cf6e379": "Beskrivning (Markdown)",
   "08913452bb275c1b": "Etiketter",
-  "bef228600147abe3": "Etiketter, kommaseparerade",
+  "d9d84136c957def9": "Kommaseparerade",
   "72b46c3364cff50b": "Skapa",
   "700b83e0de90853f": "Nytt arbetsobjekt",
   "a2bdbaac4b12ba4e": [
@@ -23245,6 +23244,7 @@
     },
     "."
   ],
+  "b52701816e85273c": "Prioritet",
   "43763e6efb86b3fb": "Länka till en tråd",
   "b24df399bb35a2b3": "Välj en tråd i det här projektet.",
   "d6bab59aa40ea0f1": "Inga matchande trådar.",
@@ -23304,6 +23304,7 @@
   "08ba96589368cf87": "Starta",
   "4667eb75abe6288e": "Anledning till att acceptera de här problemen",
   "ca8fdc74c01fbe82": "Anledning, registreras i SonarQube",
+  "b441aa403089099b": "Beskrivning",
   "20d49aa2edfbeecd": "Ingen beskrivning.",
   "23acdb49fab652e5": "Lägg till etikett",
   "94d8bea7a63ef1db": "Relationer",
