@@ -23463,6 +23463,7 @@
   "c326e521506cc126": [["key"], " voltou para A fazer"],
   "050c432ae2938f6a": [["key"], " marcado como concluído"],
   "881c988160be0cba": [["key"], ": resultado dispensado"],
+  "50d3203aa7b9d6fb": ["Entregas anteriores (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detalhes de ", ["key"]],
   "08ba96589368cf87": "Iniciar",
   "4667eb75abe6288e": "Motivo para aceitar estas issues",
@@ -23474,22 +23475,6 @@
   "9fee73fef652b246": "Comentários",
   "f04888aec7922205": "Desconhecido",
   "c6647b252e11c842": "Novo comentário",
-  "d196bbded33998b4": "Marcar como concluído",
-  "50b89d48f3f4e8a9": "Voltar para A fazer",
-  "836ababc3e59b888": [
-    "Somente leitura: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "7d6cff339ed0bc35": "Status do Trabalho",
-  "f1cddc4b1acedee7": "Aceitar",
-  "002a0c74b90ee6ef": "Bloqueado",
-  "53f3c7c68daddf0d": "Atualizar",
-  "08f9e15d328ad1e3": "Várias transições levam a esse status:",
-  "0df4a1f090a5350b": "Adicionar ao prompt",
-  "f7068768fdf3e96b": "Threads vinculadas",
   "d3aa56d5c1665e79": [
     "Última execução ",
     {
@@ -23505,7 +23490,23 @@
   "d33c29c97c98738e": "Os requisitos mudaram desde que a thread começou.",
   "8027a0b493e9fc6b": "Enviar atualização para a thread",
   "8ed82f9a20e1dd21": "A execução parou.",
+  "50b89d48f3f4e8a9": "Voltar para A fazer",
   "8be4debb097c0297": "A execução foi concluída.",
+  "d196bbded33998b4": "Marcar como concluído",
+  "f7068768fdf3e96b": "Threads vinculadas",
+  "836ababc3e59b888": [
+    "Somente leitura: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7d6cff339ed0bc35": "Status do Trabalho",
+  "f1cddc4b1acedee7": "Aceitar",
+  "002a0c74b90ee6ef": "Bloqueado",
+  "53f3c7c68daddf0d": "Atualizar",
+  "08f9e15d328ad1e3": "Várias transições levam a esse status:",
+  "0df4a1f090a5350b": "Adicionar ao prompt",
   "ef990d5741bab1eb": "Descrição",
   "6db5c6f25d76f933": "Parte do conteúdo não pôde ser exibida aqui; edite a descrição no Jira.",
   "0aac5f3ef8d468d3": "Parte do conteúdo não pôde ser exibida aqui; edite a descrição na fonte.",

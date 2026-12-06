@@ -1,0 +1,96 @@
+import { describe, expect, it } from "@effect/vitest";
+import { ProjectId, ThreadId } from "@t3tools/contracts";
+import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+
+import { factoryThreadDeliveries } from "./threadDeliveries.ts";
+
+const itemRef = {
+  sourceId: WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"),
+  itemId: WorkItemId.make("fd-c7j28d"),
+};
+const FIRST = FactoryDeliveryId.make("d1");
+const SECOND = FactoryDeliveryId.make("d2");
+
+const delivery = (overrides: Partial<FactoryDelivery>): FactoryDelivery => ({
+  deliveryId: FIRST,
+  projectId: ProjectId.make("p1"),
+  itemRef,
+  childIds: [],
+  status: "running",
+  rounds: { fix: 0, review: 0 },
+  threads: {},
+  receipts: [],
+  reviews: [],
+  stageRuns: [],
+  createdAt: "2026-12-05T09:00:00.000Z",
+  updatedAt: "2026-12-05T09:00:00.000Z",
+  ...overrides,
+});
+
+const run = (stage: FactoryDelivery["stageRuns"][number]["stage"], threadId: string) => ({
+  stage,
+  attempt: 1,
+  outcome: null,
+  threadId: ThreadId.make(threadId),
+  startedAt: "2026-12-05T10:00:00.000Z",
+});
+
+const cancelled = delivery({
+  deliveryId: FIRST,
+  status: "cancelled",
+  threads: { author: ThreadId.make("author-1") },
+  stageRuns: [{ ...run("author", "author-1"), outcome: "cancelled" }],
+});
+const inProgress = delivery({
+  deliveryId: SECOND,
+  status: "running",
+  createdAt: "2026-12-05T11:00:00.000Z",
+  updatedAt: "2026-12-05T11:00:00.000Z",
+  threads: { author: ThreadId.make("author-2"), reviewer: ThreadId.make("reviewer-2") },
+  stageRuns: [
+    run("plan", "planner-2"),
+    run("author", "author-2"),
+    run("verify", "verify-2"),
+    run("review", "reviewer-2"),
+  ],
+});
+
+describe("factoryThreadDeliveries", () => {
+  const deliveryOf = factoryThreadDeliveries([cancelled, inProgress], itemRef);
+
+  it("names the in-progress delivery's author thread as the latest delivery's author", () => {
+    expect(deliveryOf(ThreadId.make("author-2"))).toEqual({
+      deliveryId: SECOND,
+      role: "Author",
+      latest: true,
+    });
+  });
+
+  it("puts the earlier delivery's thread in that delivery, not the latest", () => {
+    expect(deliveryOf(ThreadId.make("author-1"))).toEqual({
+      deliveryId: FIRST,
+      role: "Author",
+      latest: false,
+    });
+  });
+
+  it("answers nothing for a thread of no delivery", () => {
+    expect(deliveryOf(ThreadId.make("chat-thread"))).toBeNull();
+  });
+
+  it("names planner and reviewer threads by role, and others by their stage", () => {
+    expect(deliveryOf(ThreadId.make("planner-2"))?.role).toBe("Planner");
+    expect(deliveryOf(ThreadId.make("reviewer-2"))?.role).toBe("Reviewer");
+    expect(deliveryOf(ThreadId.make("verify-2"))?.role).toBe("Verify");
+  });
+
+  it("ignores deliveries of other items", () => {
+    const other = delivery({
+      deliveryId: FactoryDeliveryId.make("d3"),
+      itemRef: { ...itemRef, itemId: WorkItemId.make("fd-other") },
+      threads: { author: ThreadId.make("author-3") },
+    });
+    expect(factoryThreadDeliveries([other], itemRef)(ThreadId.make("author-3"))).toBeNull();
+  });
+});

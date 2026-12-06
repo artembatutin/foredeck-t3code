@@ -107,7 +107,12 @@ import { WorkLabelChips, WorkLabelFilter } from "./WorkLabelFilter";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
 import { useOpenProjectSettings } from "./projectSettingsLink";
-import { WorkItemDetail, type WorkItemSection, type WorkThreadSignal } from "./WorkItemDetail";
+import {
+  WorkItemDetail,
+  type WorkItemSection,
+  type WorkThreadDeliveries,
+  type WorkThreadSignal,
+} from "./WorkItemDetail";
 import { WorkItemPanel } from "./WorkItemPanel";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
@@ -175,8 +180,8 @@ export type WorkRowSignal = ComponentType<{
 /**
  * The Work page: one project's items from all of its sources, with an inline detail. The route
  * may pass `itemSection` for the detail to render beside the item's linked threads,
- * `startAction` for the item's start dialog to offer, `rowSignal` for each row to show, and
- * `threadSignal` for each linked thread of the detail.
+ * `startAction` for the item's start dialog to offer, `rowSignal` for each row to show,
+ * `threadSignal` for each linked thread of the detail, and `threadDeliveries` to group them.
  */
 export function WorkRouteView({
   search,
@@ -184,12 +189,14 @@ export function WorkRouteView({
   startAction,
   rowSignal,
   threadSignal,
+  threadDeliveries,
 }: {
   search: WorkSearch;
   itemSection?: WorkItemSection;
   startAction?: StartWorkThreadAction;
   rowSignal?: WorkRowSignal;
   threadSignal?: WorkThreadSignal;
+  threadDeliveries?: WorkThreadDeliveries;
 }) {
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -846,6 +853,7 @@ export function WorkRouteView({
               itemSection={itemSection}
               startAction={startAction}
               threadSignal={threadSignal}
+              threadDeliveries={threadDeliveries}
               assigneeSuggestions={workAssigneeSuggestions(
                 lists.flatMap(({ pages }) => pages.items),
                 selectedRef.sourceId,

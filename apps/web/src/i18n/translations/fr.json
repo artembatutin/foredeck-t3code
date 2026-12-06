@@ -23552,6 +23552,7 @@
   "c326e521506cc126": [["key"], " est revenu à À faire"],
   "050c432ae2938f6a": [["key"], " marqué comme terminé"],
   "881c988160be0cba": [["key"], " : résultat ignoré"],
+  "50d3203aa7b9d6fb": ["Livraisons précédentes (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Détails de ", ["key"]],
   "08ba96589368cf87": "Démarrer",
   "4667eb75abe6288e": "Raison de l’acceptation de ces problèmes",
@@ -23563,22 +23564,6 @@
   "9fee73fef652b246": "Commentaires",
   "f04888aec7922205": "Inconnu",
   "c6647b252e11c842": "Nouveau commentaire",
-  "d196bbded33998b4": "Marquer comme terminé",
-  "50b89d48f3f4e8a9": "Revenir à À faire",
-  "836ababc3e59b888": [
-    "Lecture seule : ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "7d6cff339ed0bc35": "État du Travail",
-  "f1cddc4b1acedee7": "Accepter",
-  "002a0c74b90ee6ef": "Bloqué",
-  "53f3c7c68daddf0d": "Actualiser",
-  "08f9e15d328ad1e3": "Plusieurs transitions mènent à cet état :",
-  "0df4a1f090a5350b": "Ajouter au prompt",
-  "f7068768fdf3e96b": "Fils liés",
   "d3aa56d5c1665e79": [
     "Dernière exécution ",
     {
@@ -23594,7 +23579,23 @@
   "d33c29c97c98738e": "Les exigences ont changé depuis le démarrage du fil.",
   "8027a0b493e9fc6b": "Envoyer la mise à jour au fil",
   "8ed82f9a20e1dd21": "L’exécution s’est arrêtée.",
+  "50b89d48f3f4e8a9": "Revenir à À faire",
   "8be4debb097c0297": "L’exécution est terminée.",
+  "d196bbded33998b4": "Marquer comme terminé",
+  "f7068768fdf3e96b": "Fils liés",
+  "836ababc3e59b888": [
+    "Lecture seule : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7d6cff339ed0bc35": "État du Travail",
+  "f1cddc4b1acedee7": "Accepter",
+  "002a0c74b90ee6ef": "Bloqué",
+  "53f3c7c68daddf0d": "Actualiser",
+  "08f9e15d328ad1e3": "Plusieurs transitions mènent à cet état :",
+  "0df4a1f090a5350b": "Ajouter au prompt",
   "ef990d5741bab1eb": "Description",
   "6db5c6f25d76f933": "Une partie du contenu ne peut pas être affichée ici ; modifiez la description dans Jira.",
   "0aac5f3ef8d468d3": "Une partie du contenu ne peut pas être affichée ici ; modifiez la description dans la source.",
