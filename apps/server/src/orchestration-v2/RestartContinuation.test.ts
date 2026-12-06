@@ -1475,9 +1475,7 @@ const gatedSources = () => {
         {
           ...base.runs[0]!,
           status: "completed",
-          restartCancelledBackgroundWork: [
-            { kind: "monitor", label: "Watch CI run 42", awaited: true },
-          ],
+          restartCancelledBackgroundWork: [{ kind: "monitor", label: "Watch CI run 42" }],
         },
       ],
       providerTurns: [{ ...base.providerTurns[0]!, status: "completed" }],
