@@ -6,6 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   factoryFleet,
   type FactoryFleetEnvironment,
+  factoryFleetRowAction,
   factoryNeedsYouCount,
   factoryThreadStatus,
   factoryWorkRowSignal,
@@ -104,6 +105,7 @@ describe("factoryFleet", () => {
       startedAt: "2026-10-26T09:00:00.000Z",
       updatedAt: "2026-10-26T09:00:00.000Z",
       readOnly: false,
+      action: "review_plan",
     });
     expect(rows[1]!.needsYou).toBe("Verify failed twice with the same failure.");
     expect(rows[1]!.nextAction.step).toBe(
@@ -303,6 +305,53 @@ describe("factoryThreadStatus", () => {
   it("reads only the thread's own environment", () => {
     expect(status(envB, "blocked-author")).toBeNull();
     expect(status(envB, "review-pr")).toBeNull();
+  });
+});
+
+describe("factoryFleetRowAction", () => {
+  const at = "2026-10-26T10:00:00.000Z";
+  const pullRequest = { number: 7, url: "https://github.com/acme/alpha/pull/7" };
+  const action = (overrides: Partial<FactoryDelivery>) =>
+    factoryFleetRowAction(delivery("d", at, overrides));
+
+  it("offers resume for a blocked and for a stopped delivery", () => {
+    expect(action({ status: "blocked", blockReason: "repeated_failure" })).toBe("resume");
+    expect(action({ status: "stopped", stage: { name: "verify", kind: "command" } })).toBe(
+      "resume",
+    );
+  });
+
+  it("offers review_plan for a delivery waiting at its plan gate", () => {
+    expect(action({ status: "waiting", stage: { name: "approve_plan", kind: "gate" } })).toBe(
+      "review_plan",
+    );
+  });
+
+  it("offers merge for an open pull request with nothing under way", () => {
+    expect(action({ status: "pr_open", proceeding: false, pullRequest })).toBe("merge");
+  });
+
+  it("offers nothing for a delivery that moves on by itself", () => {
+    expect(action({ status: "running", stage: { name: "author", kind: "agent" } })).toBeNull();
+    expect(action({ status: "stopping" })).toBeNull();
+    expect(action({ status: "queued" })).toBeNull();
+    expect(action({ status: "pr_open", proceeding: true, pullRequest })).toBeNull();
+  });
+
+  it("offers nothing on a delivery this build cannot fully read", () => {
+    expect(action({ status: "unknown" })).toBeNull();
+    expect(action({ status: "waiting", stage: { name: "unknown", kind: "gate" } })).toBeNull();
+    expect(action({ status: "blocked", stage: { name: "verify", kind: "unknown" } })).toBeNull();
+  });
+
+  it("is what each fleet row carries", () => {
+    const rows = factoryFleet([
+      env(envA, [
+        delivery("blocked", at, { status: "blocked" }),
+        delivery("running", "2026-10-26T09:00:00.000Z"),
+      ]),
+    ]);
+    expect(rows.map((row) => row.action)).toEqual(["resume", null]);
   });
 });
 

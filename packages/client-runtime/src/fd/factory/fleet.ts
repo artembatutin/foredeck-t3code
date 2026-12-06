@@ -11,6 +11,7 @@ import type { M } from "gt-i18n";
 import {
   FACTORY_STAGE_LABELS,
   factoryCapacityNote,
+  factoryControls,
   type FactoryItemFact,
   factoryItemFacts,
   factoryNeedsYou,
@@ -63,6 +64,8 @@ export interface FactoryFleetRow {
   readonly capacityNote: string | undefined;
   /** The delivery's branch, once it has one. */
   readonly branch: string | undefined;
+  /** Its pull request, once one opened. */
+  readonly pullRequest: FactoryDelivery["pullRequest"];
   /** The threads it runs or links: its planner, author and reviewer, and its pull request's. */
   readonly threadIds: ReadonlyArray<ThreadId>;
   /** When the delivery started, as the server reports it. */
@@ -71,7 +74,49 @@ export interface FactoryFleetRow {
   readonly updatedAt: string;
   /** A status or stage this build does not know: shown, but nothing is offered on it. */
   readonly readOnly: boolean;
+  /** The one move the row offers its owner, or null. */
+  readonly action: FactoryFleetRowAction | null;
 }
+
+/** The owner's move a fleet row carries: resume it, review its plan, or merge its pull request. */
+export type FactoryFleetRowAction = "resume" | "review_plan" | "merge";
+
+const deliveryState = (delivery: FactoryDelivery) => ({
+  status: delivery.status,
+  needsYou: delivery.needsYou,
+  blockReason: delivery.blockReason,
+  child: delivery.parentId !== undefined,
+  pullRequest: delivery.pullRequest,
+  proceeding: delivery.proceeding,
+});
+
+const readOnly = (delivery: Pick<FactoryDelivery, "status" | "stage">) =>
+  delivery.status === "unknown" ||
+  delivery.stage?.name === "unknown" ||
+  delivery.stage?.kind === "unknown";
+
+/**
+ * The action a fleet row offers for its delivery, only when the next move is its owner's and this
+ * build can read it: resume a blocked or stopped one, review the plan of one waiting at its gate,
+ * merge a pull request ready for review. Null otherwise, a stopping delivery included.
+ */
+export const factoryFleetRowAction = (
+  delivery: FactoryDelivery,
+  resolve: M = mFallback,
+): FactoryFleetRowAction | null => {
+  if (readOnly(delivery)) return null;
+  const nextAction = factoryNextAction(deliveryState(delivery), resolve);
+  if (!nextAction.forYou) return null;
+  if (
+    (delivery.status === "blocked" || delivery.status === "stopped") &&
+    factoryControls(delivery).resume
+  ) {
+    return "resume";
+  }
+  if (delivery.status === "waiting") return "review_plan";
+  if (nextAction.readyForReview) return "merge";
+  return null;
+};
 
 interface Listed {
   readonly environmentId: EnvironmentId;
@@ -95,14 +140,7 @@ const compare = (left: Listed, right: Listed) => {
 const row =
   (resolve: M) =>
   ({ environmentId, delivery }: Listed): FactoryFleetRow => {
-    const state = {
-      status: delivery.status,
-      needsYou: delivery.needsYou,
-      blockReason: delivery.blockReason,
-      child: delivery.parentId !== undefined,
-      pullRequest: delivery.pullRequest,
-      proceeding: delivery.proceeding,
-    };
+    const state = deliveryState(delivery);
     const presentation = factoryStatusPresentation(state, resolve);
     return {
       key: `${environmentId}:${delivery.deliveryId}`,
@@ -127,6 +165,7 @@ const row =
       needsYou: factoryNeedsYou(delivery),
       capacityNote: factoryCapacityNote(delivery),
       branch: delivery.branch,
+      pullRequest: delivery.pullRequest,
       threadIds: [
         delivery.threads.planner,
         delivery.threads.author,
@@ -135,10 +174,8 @@ const row =
       ].filter((threadId) => threadId !== undefined),
       startedAt: delivery.createdAt,
       updatedAt: delivery.updatedAt,
-      readOnly:
-        delivery.status === "unknown" ||
-        delivery.stage?.name === "unknown" ||
-        delivery.stage?.kind === "unknown",
+      readOnly: readOnly(delivery),
+      action: factoryFleetRowAction(delivery, resolve),
     };
   };
 

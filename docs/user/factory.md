@@ -624,7 +624,10 @@ stage, how long the delivery has run and the reason a blocked or waiting one wai
 delivery's next step shows on its item; on mobile it also shows under its reason in the list. A
 blocked delivery the project assistant follows shows the same step. A server that
 offers Factory but is not connected is named instead, and its deliveries return once it reconnects. Opening one takes you to
-its item in Work, where you resume or cancel it. On web and desktop, a project whose failed main check
+its item in Work, where you resume or cancel it. On web and desktop, a blocked or stopped delivery
+can also be resumed from its row, a delivery waiting for its plan's approval offers **Review plan**,
+which opens its item, and a pull request ready for your review can be merged from its row after the
+same confirmation. On web and desktop, a project whose failed main check
 holds its scheduled deliveries is named there too, even with no active deliveries.
 
 Factory also posts one comment on the Work item each time a delivery becomes blocked or starts
