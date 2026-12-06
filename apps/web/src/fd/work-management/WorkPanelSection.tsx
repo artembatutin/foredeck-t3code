@@ -4,7 +4,7 @@ import { cn } from "../../lib/utils";
 
 /**
  * One section of the Work item panel: the heading on the left, an optional status after it and
- * the section's actions on the right, which stay on the heading's line.
+ * the section's actions on the right, which wrap below the heading when the panel is too narrow.
  */
 export function WorkPanelSection({
   title,
@@ -23,7 +23,7 @@ export function WorkPanelSection({
 }) {
   return (
     <section className={cn("space-y-2", className)} aria-label={label} {...props}>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h3 className="shrink-0 font-medium text-sm">{title}</h3>
         {status === undefined ? null : (
           <div className="flex min-w-0 items-center gap-2">{status}</div>

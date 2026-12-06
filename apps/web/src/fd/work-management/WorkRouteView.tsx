@@ -643,12 +643,14 @@ export function WorkRouteView({
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
-      <div className="flex min-h-0 flex-1">
-        {/* On a narrow screen an open item replaces the list; closing it brings the list back. */}
+      <div className="@container/work flex min-h-0 flex-1">
+        {/* In a narrow Work area an open item replaces the list; closing it brings the list back. */}
         <div
           className={cn(
             "flex min-h-0 min-w-0 flex-1 flex-col bg-background",
-            selectedRef !== undefined && selectedProject !== undefined && "max-md:hidden",
+            selectedRef !== undefined &&
+              selectedProject !== undefined &&
+              "@max-[52rem]/work:hidden",
           )}
         >
           <WorkspacePageHeader electron={isElectron} className="bg-background">

@@ -45,28 +45,31 @@ export function FdListRow({
       aria-current={selected ? "true" : undefined}
       onClick={onSelect}
       className={cn(
-        "flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+        "@container/fd-row flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
         selected ? "bg-accent" : "hover:bg-accent/60",
       )}
     >
       <span className="mt-0.75 flex w-4 shrink-0 justify-center self-start text-muted-foreground">
         {glyph}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5">
-          {reference ? (
-            <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
-              {reference}
-            </span>
-          ) : null}
-          <span className="min-w-0 truncate text-sm">{title}</span>
-          {signals ? <span className="flex shrink-0 items-center gap-1">{signals}</span> : null}
-          {status ? (
-            <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">{status}</span>
-          ) : null}
-        </span>
+      {/* A narrow row gives the title its first line and moves signals and status to the second,
+          before the meta text. The title's zero basis keeps it from wrapping a line itself. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
+        {reference ? (
+          <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+            {reference}
+          </span>
+        ) : null}
+        <span className="min-w-0 max-w-fit grow basis-0 truncate text-sm">{title}</span>
+        <span aria-hidden className="hidden basis-full @max-[28rem]/fd-row:block" />
+        {signals ? <span className="flex shrink-0 items-center gap-1">{signals}</span> : null}
+        {status ? (
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2 @max-[28rem]/fd-row:ml-0 @max-[28rem]/fd-row:pl-0">
+            {status}
+          </span>
+        ) : null}
         {meta || updatedAt ? (
-          <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
+          <span className="flex min-w-0 basis-full items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground @max-[28rem]/fd-row:grow @max-[28rem]/fd-row:basis-0">
             <span className="min-w-0 truncate">{meta}</span>
             {updatedAt ? <FdRelativeTime at={updatedAt} className="ml-auto" /> : null}
           </span>

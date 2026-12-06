@@ -476,7 +476,7 @@ function LoadedWorkItem({
       className="flex min-h-0 flex-col overflow-y-auto"
       aria-label={gt`${{ key: item.key }} details`}
     >
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex min-w-0 flex-col gap-4 p-4 wrap-anywhere">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-muted-foreground text-xs">{item.key}</p>
@@ -520,7 +520,7 @@ function LoadedWorkItem({
             ) : (
               <div className="flex items-start gap-1">
                 <h2
-                  className="font-medium text-base"
+                  className="min-w-0 font-medium text-base"
                   onDoubleClick={() =>
                     can("title") ? setTitleDraft(beginWorkDraft("title", item)) : undefined
                   }

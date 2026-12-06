@@ -300,8 +300,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     delivery.controls.resume ||
     cancelOffered ||
     blocked ? (
-      // One row that never wraps, so a change of state changes what it says, not where it is.
-      <div className="flex items-center gap-2">
+      <div className={FACTORY_DELIVERY_ACTIONS_CLASS}>
         {merge.offered ? (
           <Button size="xs" disabled={busy} onClick={merge.confirm}>
             <span className="grid">
@@ -536,7 +535,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             <h4 className="font-medium text-muted-foreground text-xs">
               <T>Allowances</T>
             </h4>
-            <dl className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs">
+            <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere text-xs">
               {delivery.counters.lines.map((line) => (
                 <div key={line.key} className="contents">
                   <dt className="text-muted-foreground">{line.label}</dt>
@@ -564,7 +563,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               <ol className="space-y-1" aria-label={gt`Delivery timeline`}>
                 {delivery.timeline.map(({ thread, ...row }) => (
                   <li key={row.key} className="space-y-0.5 rounded-md border p-2 text-xs">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-medium">{row.stage}</span>
                       {row.round !== null && row.round > 1 ? (
                         <span className="text-muted-foreground">
@@ -654,7 +653,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                 <T>Item and delivery</T>
               </h4>
               <dl
-                className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs"
+                className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere text-xs"
                 aria-label={gt`Item facts`}
               >
                 {unshownFacts.map((fact) => (
@@ -780,7 +779,7 @@ function DeliveryRoles({
         <T>What each role runs on</T>
       </summary>
       <div className="space-y-1 pt-1">
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-3">
+        <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere">
           {view.roles.map((role) => (
             <div key={role.key} className="contents">
               <dt className="text-muted-foreground">
@@ -844,6 +843,12 @@ function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
     </>
   );
 }
+
+/**
+ * The delivery card's buttons, on one row while they fit, so a change of state changes what it
+ * says, not where it is; a panel too narrow for them wraps them rather than scrolling sideways.
+ */
+export const FACTORY_DELIVERY_ACTIONS_CLASS = "flex flex-wrap items-center gap-2";
 
 /** What the delivery delivered and how it was checked, in at most two lines. */
 function DeliveryChanges({
