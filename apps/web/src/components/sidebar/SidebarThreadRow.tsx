@@ -1,6 +1,7 @@
 import { THREAD_ROW_ACTION_CLASS_NAME } from "~/fd/sidebar-thread-layout";
 import { WorkingSpinner } from "~/fd/working-indicator";
 import { ThreadWorkBadge } from "~/fd/work-management";
+import { useFactoryThreadStatus } from "~/fd/factory";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -887,6 +888,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
   const status = resolveSidebarRowStatus({ ...thread, lastVisitedAt });
+  const factoryStatus = useFactoryThreadStatus(thread.environmentId, thread.id);
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
   const wokeAtDate = props.wokeAt === null ? null : parseTimestampDate(props.wokeAt);
   const isWoke =
@@ -912,7 +914,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           icon: "working" as const,
           className: "text-info-foreground",
         }
-      : status === "waiting"
+      : status === "waiting" && factoryStatus === null
         ? {
             label: gt({ context: "thread status" })`Waiting`,
             icon: "waiting" as const,
@@ -954,13 +956,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         icon: "woke" as const,
                         className: "text-warning-foreground",
                       }
-                    : isUnread
+                    : factoryStatus !== null
                       ? {
-                          label: gt({ context: "thread status" })`Done`,
-                          icon: "done" as const,
-                          className: "text-success-foreground",
+                          label: factoryStatus,
+                          icon: "failed" as const,
+                          className: "text-warning-foreground",
                         }
-                      : null;
+                      : isUnread
+                        ? {
+                            label: gt({ context: "thread status" })`Done`,
+                            icon: "done" as const,
+                            className: "text-success-foreground",
+                          }
+                        : null;
   const topStatus =
     status === "connecting" || status === "reconnecting" || status === "offline"
       ? {
@@ -1536,7 +1544,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               startedAt={resolveWorkingStartedAt(thread)}
             />
           </span>
-        ) : status === "waiting" ? (
+        ) : status === "waiting" && factoryStatus === null ? (
           <span aria-hidden>
             <WorkingDuration
               environmentId={thread.environmentId}

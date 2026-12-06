@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type {
   FactoryDelivery,
   FactoryDeliveryId,
@@ -61,6 +61,8 @@ export interface FactoryFleetRow {
   readonly capacityNote: string | undefined;
   /** The delivery's branch, once it has one. */
   readonly branch: string | undefined;
+  /** The threads it runs or links: its planner, author and reviewer, and its pull request's. */
+  readonly threadIds: ReadonlyArray<ThreadId>;
   /** When the delivery last changed, as the server reports it. */
   readonly updatedAt: string;
   /** A status or stage this build does not know: shown, but nothing is offered on it. */
@@ -120,6 +122,12 @@ const row =
       needsYou: factoryNeedsYou(delivery),
       capacityNote: factoryCapacityNote(delivery),
       branch: delivery.branch,
+      threadIds: [
+        delivery.threads.planner,
+        delivery.threads.author,
+        delivery.threads.reviewer,
+        delivery.pullRequest?.threadId,
+      ].filter((threadId) => threadId !== undefined),
       updatedAt: delivery.updatedAt,
       readOnly:
         delivery.status === "unknown" ||
@@ -169,6 +177,27 @@ export const factoryWorkRowSignal = (
       row.environmentId === item.environmentId &&
       row.itemRef.sourceId === item.ref.sourceId &&
       row.itemRef.itemId === item.ref.itemId
+    ) {
+      return row.presentation.word;
+    }
+  }
+  return null;
+};
+
+/**
+ * What a thread says of its delivery: the delivery's status word when a row of the thread's
+ * environment lists it and its next move is the owner's, else null. The fleet holds active
+ * deliveries only, so the threads of an ended delivery read as their own state.
+ */
+export const factoryThreadStatus = (
+  rows: ReadonlyArray<Pick<FactoryFleetRow, "environmentId" | "threadIds" | "presentation">>,
+  thread: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId },
+): string | null => {
+  for (const row of rows) {
+    if (
+      row.presentation.yours &&
+      row.environmentId === thread.environmentId &&
+      row.threadIds.includes(thread.threadId)
     ) {
       return row.presentation.word;
     }

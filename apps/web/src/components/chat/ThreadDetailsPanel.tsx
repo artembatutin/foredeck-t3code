@@ -1,4 +1,5 @@
 import type { RepositoryFileScope } from "@t3tools/client-runtime/fd/multirepo";
+import { FactoryWorkRowSignal } from "~/fd/factory";
 import { LinkedWorkSection, useFactoryOwnsThread } from "~/fd/work-management";
 import type {
   EditorId,
@@ -336,7 +337,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <ThreadDetailsBlocks order={order} blocks={blocks} density={density} />
 
               {density === "full" && !props.draftId ? (
-                <LinkedWorkSection environmentId={props.environmentId} threadId={props.threadId} />
+                <LinkedWorkSection
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                  itemSignal={FactoryWorkRowSignal}
+                />
               ) : null}
 
               {/* Shown only when no section above has content, so an emptied card can be refilled. */}

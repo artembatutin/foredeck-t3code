@@ -3,6 +3,7 @@ export {
   FACTORY_FLEET_INPUT,
   factoryFleet,
   factoryNeedsYouCount,
+  factoryThreadStatus,
   factoryWorkRowSignal,
   type FactoryFleetEnvironment,
   type FactoryFleetRow,

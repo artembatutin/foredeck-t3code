@@ -15,6 +15,7 @@ import {
   type SidebarThreadStatus,
 } from "~/components/Sidebar.logic";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip";
+import { useFactoryThreadStatus } from "~/fd/factory";
 import { settingsNavigationFor } from "~/fd/work-management";
 import { cn } from "~/lib/utils";
 import { useUiStateStore } from "~/uiStateStore";
@@ -85,8 +86,15 @@ const RailThread = memo(function RailThread(props: {
   );
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
   const status = resolveSidebarRowStatus({ ...thread, lastVisitedAt });
+  const factoryStatus = useFactoryThreadStatus(thread.environmentId, thread.id);
+  const ownDot = status === "waiting" && factoryStatus !== null ? undefined : STATUS_DOTS[status];
   const dot =
-    STATUS_DOTS[status] ?? (hasUnseenCompletion({ ...thread, lastVisitedAt }) ? DONE_DOT : null);
+    ownDot ??
+    (factoryStatus !== null
+      ? { label: factoryStatus, className: "bg-warning-foreground" }
+      : hasUnseenCompletion({ ...thread, lastVisitedAt })
+        ? DONE_DOT
+        : null);
   const title = thread.title.trim() || gt`New thread`;
   const label = [title, props.projectName, dot ? messages(dot.label) : null]
     .filter(Boolean)

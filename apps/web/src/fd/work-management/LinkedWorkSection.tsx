@@ -4,10 +4,11 @@ import {
   workItemOwningProject,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { workItemRefString } from "@t3tools/contracts/fd/work-management";
+import { type WorkItemRef, workItemRefString } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { ListChecksIcon, PlusIcon } from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
 
 import { ThreadDetailsControl } from "../../components/chat/ThreadDetailsControl";
 import { ThreadDetailsSection } from "../../components/chat/ThreadDetailsSection";
@@ -18,26 +19,42 @@ import { openLinkWorkItemDialog } from "./LinkWorkItemDialog";
 import { STATUS_LABELS } from "./shared";
 import { useWorkReadable, useWorkWritable, workCommands, workEnvironment } from "./state";
 
+/**
+ * What another feature says of a linked item in place of its Work status, which it receives as
+ * `fallback` and renders when it has nothing to say. The caller passes it in.
+ */
+export type WorkItemSignal = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly item: { readonly ref: WorkItemRef };
+  readonly fallback?: ReactNode;
+}>;
+
 /** The Work items linked to a thread, with the way to open, unlink and link another. */
 export function LinkedWorkSection({
   environmentId,
   threadId,
+  itemSignal,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
+  itemSignal?: WorkItemSignal | undefined;
 }) {
   const readable = useWorkReadable(environmentId);
   const shell = useThreadShell(scopeThreadRef(environmentId, threadId));
   if (!readable || shell === null) return null;
-  return <LinkedWorkRows environmentId={environmentId} threadId={threadId} />;
+  return (
+    <LinkedWorkRows environmentId={environmentId} threadId={threadId} itemSignal={itemSignal} />
+  );
 }
 
 function LinkedWorkRows({
   environmentId,
   threadId,
+  itemSignal: ItemSignal,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
+  itemSignal: WorkItemSignal | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -80,6 +97,10 @@ function LinkedWorkRows({
         <ul className="m-0 list-none p-0">
           {links.map((link) => {
             const projectId = workItemOwningProject(sources, link.ref);
+            const statusText =
+              projectId === undefined && sourcesRead
+                ? gt`Project unavailable`
+                : messages(STATUS_LABELS[link.snapshot.status]);
             return (
               <li key={workItemRefString(link.ref)} className="flex items-center gap-1">
                 <ThreadDetailsControl
@@ -96,9 +117,11 @@ function LinkedWorkRows({
                   </span>
                   <span className="min-w-0 truncate">{link.snapshot.title}</span>
                   <span className="ml-auto shrink-0 text-muted-foreground text-xs">
-                    {projectId === undefined && sourcesRead
-                      ? gt`Project unavailable`
-                      : messages(STATUS_LABELS[link.snapshot.status])}
+                    {ItemSignal ? (
+                      <ItemSignal environmentId={environmentId} item={link} fallback={statusText} />
+                    ) : (
+                      statusText
+                    )}
                   </span>
                 </ThreadDetailsControl>
                 {canWrite ? (

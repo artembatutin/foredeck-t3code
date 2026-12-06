@@ -4,9 +4,10 @@ import {
   FACTORY_FLEET_INPUT,
   factoryFleet,
   type FactoryStartSetupFix,
+  factoryThreadStatus,
   factoryStartSetupSettings,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { msg, useMessages } from "gt-react";
@@ -113,6 +114,23 @@ export function useFactorySupported(): boolean {
 /** The Factory view's fleet: active deliveries across environments, needing you first. */
 export function useFactoryFleet() {
   return useAtomValue(fleetAtom);
+}
+
+/** One value per thread, so a sidebar row re-renders only when its own word changes. */
+const threadStatusAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.family((threadId: ThreadId) =>
+    Atom.make((get) => factoryThreadStatus(get(fleetAtom).rows, { environmentId, threadId })).pipe(
+      Atom.withLabel(`factory:thread-status:${environmentId}:${threadId}`),
+    ),
+  ),
+);
+
+/** The status word of the thread's delivery while its next move is the owner's; null otherwise. */
+export function useFactoryThreadStatus(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): string | null {
+  return useAtomValue(threadStatusAtom(environmentId)(threadId));
 }
 
 /**
