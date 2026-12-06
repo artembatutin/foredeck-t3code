@@ -31,6 +31,25 @@ describe("workStartEntry", () => {
   });
 });
 
+describe("workStartEntry with finished or closed work", () => {
+  it.each([null, open])("leads with Mark done where the top line offers it (thread %s)", (id) => {
+    expect(workStartEntry({ canStart: true, openThreadId: id, markDone: true }).primary).toBe(
+      "mark-done",
+    );
+    expect(
+      workStartEntry({ canStart: false, openThreadId: id, markDone: true, closed: true }).primary,
+    ).toBe("mark-done");
+  });
+
+  it.each([null, open])("leads with nothing on a closed item (thread %s)", (id) => {
+    expect(workStartEntry({ canStart: true, openThreadId: id, closed: true })).toEqual({
+      start: true,
+      continueThreadId: id,
+      primary: null,
+    });
+  });
+});
+
 describe("workStartModelMissing", () => {
   it("reads only Work's model refusal as one", () => {
     const refusal = (reason: string) =>

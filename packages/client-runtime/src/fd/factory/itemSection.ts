@@ -26,6 +26,8 @@ export interface FactoryItemPermissions extends FactoryControlPermissions {
 export interface FactoryItemSectionView {
   /** Whether the section offers its one start, Deliver again, beside the delivery that ended. */
   readonly deliverAgain: boolean;
+  /** Whether Deliver again leads the panel: only while the item is To do, or no item was given. */
+  readonly deliverAgainLeads: boolean;
   readonly delivery: FactoryDeliveryView;
 }
 
@@ -59,6 +61,7 @@ export function factoryItemSection(
   if (delivery === null) return null;
   return {
     deliverAgain: factoryDeliverable({ ...input, startPermitted: input.permitted.start }),
+    deliverAgainLeads: input.item === undefined || input.item.status === "todo",
     delivery,
   };
 }

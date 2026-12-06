@@ -229,8 +229,8 @@ it, since they do not change what the thread was asked to do.
 
 When a thread's run or a Factory delivery of an item ends, the result waits on
 you. The item says so at the top: finished, failed or stopped, with **Mark
-done?** after a run that finished and **Back to todo?** after one that failed or
-stopped on an item in progress. While the run's thread is still open the line
+done** after a run that finished and **Move back to To do** after one that
+failed or stopped on an item in progress. While the run's thread is still open the line
 opens that thread; once the thread is settled, archived or deleted, or after a
 delivery ended, it offers **Dismiss** instead. Both status changes and
 **Dismiss** can be undone for 15 minutes, and Undo puts back the result that
@@ -276,8 +276,8 @@ changes nothing. A pull request that merged before the run began closes
 nothing either. Turning the setting on applies to merges from then on: items
 already waiting stay as they are. And it sees the merge only while the
 thread is still open: a pull request merged after you settled its thread closes
-nothing, and the item keeps **Mark done?**. When the source refuses, as Jira
-does with several transitions to Done, the item stays open with **Mark done?**.
+nothing, and the item keeps **Mark done**. When the source refuses, as Jira
+does with several transitions to Done, the item stays open with **Mark done**.
 
 ## Agents
 

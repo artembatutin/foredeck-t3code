@@ -25057,15 +25057,8 @@
   "9fee73fef652b246": "Komentarze",
   "f04888aec7922205": "Nieznane",
   "c6647b252e11c842": "Nowy komentarz",
-  "8e74146a845ed3cc": [
-    "Oznaczyć ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " jako gotowy?"
-  ],
-  "5a19406dadbbc73a": "Przywrócić do Do zrobienia?",
+  "d196bbded33998b4": "Oznacz jako gotowe",
+  "50b89d48f3f4e8a9": "Przywróć do Do zrobienia",
   "836ababc3e59b888": [
     "Tylko do odczytu: ",
     {

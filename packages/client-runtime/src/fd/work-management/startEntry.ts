@@ -24,18 +24,33 @@ export interface WorkStartEntry {
   readonly start: boolean;
   /** The open thread Continue goes to; null when the item has none. */
   readonly continueThreadId: ThreadId | null;
-  /** Which of the two the item leads with; null when it offers neither. */
-  readonly primary: "continue" | "start" | null;
+  /**
+   * What the item leads with: Mark done where the item's work is finished, nothing more on a
+   * closed item, otherwise Continue or Start; null when it leads with none.
+   */
+  readonly primary: "mark-done" | "continue" | "start" | null;
 }
 
 export const workStartEntry = (input: {
   /** Whether this session may start threads on the item's environment. */
   readonly canStart: boolean;
   readonly openThreadId: ThreadId | null;
+  /** Whether the item's top line offers Mark done. */
+  readonly markDone?: boolean;
+  /** Whether the item's status is done or cancelled. */
+  readonly closed?: boolean;
 }): WorkStartEntry => ({
   start: input.canStart,
   continueThreadId: input.openThreadId,
-  primary: input.openThreadId !== null ? "continue" : input.canStart ? "start" : null,
+  primary: input.markDone
+    ? "mark-done"
+    : input.closed
+      ? null
+      : input.openThreadId !== null
+        ? "continue"
+        : input.canStart
+          ? "start"
+          : null,
 });
 
 /** Shown with the model choice where a thread start has no model to run on. */

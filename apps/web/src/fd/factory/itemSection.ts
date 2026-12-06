@@ -30,6 +30,7 @@ export function factoryItemSection(
   const { delivery } = section;
   return {
     deliverAgain: section.deliverAgain,
+    deliverAgainLeads: section.deliverAgainLeads,
     delivery: {
       ...delivery,
       nextAction: {
