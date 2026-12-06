@@ -23062,6 +23062,27 @@
     }
   ],
   "75085049da5ef929": ["Mesclar o pull request #", ["number"], "?"],
+  "a8514444629511db": [
+    "Isso mescla o #",
+    ["number"],
+    " usando ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    " e marca ",
+    ["key"],
+    " como concluído quando a mesclagem for concluída."
+  ],
+  "b6d8748e67ba7638": "Só mesclar",
+  "214803a81373f944": "Mesclar e marcar como concluído",
   "07029c0f784b466b": "Plano",
   "6b7bb4a9cfce9ea4": [
     [

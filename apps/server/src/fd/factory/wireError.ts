@@ -32,6 +32,7 @@ export type FactoryServiceError =
   | FactoryService.FactoryResumeRefusedError
   | FactoryService.FactoryPullRequestUnknownError
   | FactoryService.FactoryCancelRefusedError
+  | FactoryService.FactoryCloseItemOnMergeRefusedError
   | FactoryService.FactoryPlanGateRefusedError
   | FactoryService.FactoryChildItemUncreatableError
   | FactoryService.FactoryPlanEditInvalidError
@@ -138,6 +139,12 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
       return new FactoryError({
         reason: "refused",
         message: `This delivery is already ${error.status}, so it cannot be cancelled.`,
+        deliveryId: error.deliveryId,
+      });
+    case "FactoryCloseItemOnMergeRefusedError":
+      return new FactoryError({
+        reason: "refused",
+        message: `This delivery is ${error.status} or part of a larger one, so merging cannot mark its item done.`,
         deliveryId: error.deliveryId,
       });
     case "FactoryPlanGateRefusedError":

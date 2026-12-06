@@ -9,7 +9,7 @@ import {
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { type WorkItemRef, workItemRefString } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -1612,6 +1612,18 @@ const make = Effect.gen(function* () {
     return yield* new FactoryCloseOutAwaitingSourceError({ deliveryId, itemId: ref.itemId });
   });
 
+  const markedDone = (writer: WorkActor, ref: WorkItemRef) =>
+    work.setStatus(writer, { ref, status: "done" }).pipe(
+      Effect.as(true),
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.interrupt
+          : Effect.logWarning("factory could not mark a merged delivery's item done", cause).pipe(
+              Effect.as(false),
+            ),
+      ),
+    );
+
   const closeOutItems: FactoryPullRequest["Service"]["closeOutItems"] = Effect.fn(
     "FactoryPullRequest.closeOutItems",
   )(function* (delivery) {
@@ -1633,6 +1645,15 @@ const make = Effect.gen(function* () {
       // that a fix worked.
       if (!item.capabilities.statuses.includes("done")) {
         yield* awaitClosedBySource(delivery.deliveryId, writer, ref);
+        continue;
+      }
+      // The owner merged from the item and asked for it done, so nothing is held for them to
+      // mark; a set that fails holds the item as below.
+      if (
+        delivery.state.closeItemOnMerge === true &&
+        workItemRefString(ref) === workItemRefString(delivery.itemRef) &&
+        (yield* markedDone(writer, ref))
+      ) {
         continue;
       }
       // Work decides per item, a child's included: the item is held for the owner to mark done

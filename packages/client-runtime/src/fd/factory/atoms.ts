@@ -380,6 +380,20 @@ export function createFactoryEnvironmentAtoms<R, E>(
         concurrency: byDelivery,
       }),
     ),
+    closeItemOnMerge: whereSupported(
+      createEnvironmentRpcCommand(runtime, {
+        label: "environment-data:factory:close-item-on-merge",
+        tag: WS_METHODS.factoryDeliveriesCloseItemOnMerge,
+        execute: (input, registry) =>
+          writeWhenServed(
+            registry,
+            "factory",
+            requestGuarded(WS_METHODS.factoryDeliveriesCloseItemOnMerge, input),
+          ),
+        scheduler,
+        concurrency: byDelivery,
+      }),
+    ),
     setSettings: whereSupported(
       createEnvironmentRpcCommand(runtime, {
         label: "environment-data:factory:set-settings",

@@ -334,6 +334,16 @@ export class FactoryCancelRefusedError extends Schema.TaggedError<FactoryCancelR
   }
 }
 
+/** A done, cancelled or child delivery has no merge of its own to close its item on. */
+export class FactoryCloseItemOnMergeRefusedError extends Schema.TaggedError<FactoryCloseItemOnMergeRefusedError>()(
+  "FactoryCloseItemOnMergeRefusedError",
+  { deliveryId: FactoryDeliveryId, status: FactoryDeliveryStatus },
+) {
+  override get message(): string {
+    return `Factory delivery ${this.deliveryId} is ${this.status} or a child, so its own merge cannot close its item.`;
+  }
+}
+
 /**
  * Only a delivery waiting at the plan gate takes its owner's plan approval, edit, rejection or
  * replan; nothing changed.
@@ -627,6 +637,17 @@ export class FactoryService extends Context.Service<
     ) => Effect.Effect<
       FactoryDeliveryWithRuns,
       FactoryCancelRefusedError | FactoryDeliveryNotFoundError | FactoryStoreError
+    >;
+    /**
+     * Has the close-out of the delivery's merged pull request set its own item done, as Mark done
+     * would, instead of holding it for the owner. A pull request closed unmerged ignores it.
+     * Refused once done or cancelled, and for a child, whose parent's pull request merges.
+     */
+    readonly closeItemOnMerge: (
+      deliveryId: FactoryDeliveryId,
+    ) => Effect.Effect<
+      FactoryDeliveryWithRuns,
+      FactoryCloseItemOnMergeRefusedError | FactoryDeliveryNotFoundError | FactoryStoreError
     >;
     /**
      * Queues the admission-deferred effect `effectId` once (see `FactoryWorker.redispatch`); the
@@ -1716,6 +1737,18 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const closeItemOnMerge: FactoryService["Service"]["closeItemOnMerge"] = Effect.fn(
+    "FactoryService.closeItemOnMerge",
+  )(function* (deliveryId) {
+    const stepped = yield* worker.stepWith(deliveryId, ({ state, parentId }) =>
+      isTerminal(state) || parentId !== null
+        ? Effect.fail(new FactoryCloseItemOnMergeRefusedError({ deliveryId, status: state.status }))
+        : Effect.succeed({ event: { type: "item.close_on_merge" } as const, value: undefined }),
+    );
+    if (Option.isNone(stepped)) return yield* new FactoryDeliveryNotFoundError({ deliveryId });
+    return steppedWithRuns(stepped.value);
+  });
+
   // The plan gate's actions decide under the delivery's lock, like stop and cancel: the plan they
   // judge is the one stored when they step.
   const atGate = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) => {
@@ -1892,6 +1925,7 @@ const make = Effect.gen(function* () {
     stop,
     resume,
     cancel,
+    closeItemOnMerge,
     redispatch: worker.redispatch,
     ensureDeferred: worker.ensureDeferred,
     familyRoot: Effect.fn("FactoryService.familyRoot")((threadId) =>

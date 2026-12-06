@@ -12,7 +12,12 @@ import {
 import type { WorkPagedSource } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
-import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
+import {
+  type WorkItemSummary,
+  type WorkSource,
+  type WorkSourceId,
+  workSourceClosesOnMerge,
+} from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -186,6 +191,29 @@ export function useFactoryQueuedItems(
         }),
   );
   return factoryQueuedItems(lists);
+}
+
+/**
+ * Whether the Work source is set to close its items on merge; null while unknown, where this
+ * session may not read Work, and while `enabled` is false, which reads nothing.
+ */
+export function useWorkSourceClosesOnMerge(
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+  sourceId: WorkSourceId,
+  enabled: boolean,
+): boolean | null {
+  const readable = useWorkReadable(environmentId);
+  const { data, error } = useEnvironmentQuery(
+    enabled && readable
+      ? workEnvironment.sources({
+          environmentId,
+          input: { projectId, includeDisconnected: false },
+        })
+      : null,
+  );
+  const source = error === null ? data?.sources.find((found) => found.sourceId === sourceId) : null;
+  return source == null ? null : workSourceClosesOnMerge(source.config);
 }
 
 /** A project's queued items in the order Factory starts them, each with its Work source. */

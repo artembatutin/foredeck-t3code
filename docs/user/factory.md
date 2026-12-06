@@ -445,7 +445,11 @@ The item's Factory section starts with what the delivery comes to now and what, 
 needs from you. Once its pull request is open and nothing else is running, it says **Ready for your
 review**, with **Open pull request**, **Review changes** and two lines on what it delivered and how
 it was checked. When the host allows the merge (no checks failing or still running, no conflicts, not a draft, and you may
-merge), **Merge pull request** comes first; it asks you to confirm and names the merge method. The two
+merge), **Merge pull request** comes first; it asks you to confirm and names the merge method.
+Where the item's source does not close items on merge and can mark them done, the confirmation
+offers **Merge and mark done** beside **Merge only**: the item is marked done when the merge lands,
+with no **Mark done** left to press afterwards. If it cannot be marked done then, it waits on you as
+after any merge. The two
 lines on what it delivered give the verified commit, the pull request and its size where the host reports one, then
 its verify runs and reviews with what the last review found by severity. That is not done: only a
 merge you make finishes it. A message in a thread from earlier in the delivery stays as it was

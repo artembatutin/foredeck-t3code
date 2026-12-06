@@ -338,6 +338,7 @@ const StoredDeliveryState = Schema.Struct({
   ),
   // Set by a cancel while a watch Factory started may be on, until the worker ends it.
   releaseWatch: Schema.optionalKey(Schema.Literal(true)),
+  closeItemOnMerge: Schema.optionalKey(Schema.Literal(true)),
   // Added with admission: absent while no awaited effect waits for it, and from rows stored
   // before it.
   admissionWait: Schema.optionalKey(Schema.Struct({ effectId: PositiveInt })),
