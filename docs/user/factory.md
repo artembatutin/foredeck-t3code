@@ -159,6 +159,11 @@ On web and desktop, start one from an item in Work:
 - **Deliver work item** in the command palette, for the item open in Work.
 - **Deliver again** in the item's Factory section, once its last delivery is done or cancelled.
 
+While an item is open in Work, the command palette also offers **Resume delivery**, **Stop delivery
+after this stage** and **Cancel delivery** whenever its Factory section offers the same control.
+Cancel still asks you to confirm. **Open Factory** has no default shortcut; bind `factory.open` to
+give it one.
+
 Deliver is offered only on a live connection allowed to run agents, and only while the item has
 no delivery that is not done or cancelled. A project with no verify command, or no model for its
 author, is asked for it there (see [Before you start](#before-you-start)); the command palette

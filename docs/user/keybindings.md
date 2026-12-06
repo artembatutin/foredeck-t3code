@@ -85,6 +85,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
 - `work.open` (`mod+shift+u`): Opens [Work](./work.md). On Linux desktops using IBus, `Ctrl+Shift+U` starts Unicode entry instead; bind Work to another shortcut there.
+- `factory.open`: Opens [Factory](./factory.md) (unbound by default).
 - `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./thread-sidebar.md#start-a-thread) or [without a project](./thread-sidebar.md#start-without-a-project).
 
 ## Reserved and platform shortcuts

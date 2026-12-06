@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ListChecksIcon } from "lucide-react";
 
@@ -12,6 +12,7 @@ export function WorkSidebarItem() {
   const supported = useWorkSupported();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebar();
+  const active = useLocation({ select: (location) => location.pathname === "/work" });
   if (!supported) return null;
   return (
     <SidebarMenuItem className="shrink-0">
@@ -21,7 +22,10 @@ export function WorkSidebarItem() {
             <SidebarMenuButton
               aria-label={gt({ context: "navigation item for the work items page" })`Work`}
               size="icon"
+              isActive={active}
               onClick={() => {
+                // Navigating again would drop the open item and filters from the URL.
+                if (active) return;
                 if (isMobile) setOpenMobile(false);
                 void navigate({ to: "/work" });
               }}

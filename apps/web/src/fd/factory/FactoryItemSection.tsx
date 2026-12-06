@@ -36,6 +36,7 @@ import { useDiffPanelStore } from "../../diffPanelStore";
 import { PendingActionsList } from "../approvals";
 import { FdRelativeTime } from "../list-rows";
 import { useClientSettings } from "~/hooks/useSettings";
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
@@ -108,7 +109,6 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const threads = useThreadShells();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const target = { environmentId, projectId, itemRef: item.ref };
-  useReportOpenWorkItem({ ...target, key: item.key, openStart: onStart });
   const { destination, deliveriesQuery } = useFactoryDeliverState(target);
   const pullRequestThreadId = factoryPullRequestThreadId(destination.deliveries, item.ref);
   const pullRequestThread = useQuietThreadShell(
@@ -194,6 +194,42 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   };
   const deliver = () =>
     void run("start", async () => factoryStartRefusalText(await start(target), onStart));
+  const command =
+    (execute: () => Promise<AtomCommandResult<FactoryDelivery, unknown>>) => async () => {
+      const result = await execute();
+      return result._tag === "Failure" ? factoryErrorText(result.cause) : null;
+    };
+  const gate = factoryItemPlanGate({
+    environmentId,
+    itemRef: item.ref,
+    ...destination,
+    permitted: planPermitted,
+  });
+  const current = view?.delivery;
+  const cancelOffered = current !== undefined && factoryCancelOffered(current.controls, gate);
+  const control = (action: "resume" | "stop") => {
+    if (busy || current === undefined) return;
+    const input = { environmentId, input: { deliveryId: current.deliveryId } };
+    void run(
+      action,
+      command(() => (action === "resume" ? resume : stop)(input)),
+    );
+  };
+  const confirmCancel = () => {
+    if (busy || current === undefined) return;
+    setConfirmingCancel({ deliveryId: current.deliveryId, family: current.family });
+  };
+  const paletteResume = useStableCallback(() => control("resume"));
+  const paletteStop = useStableCallback(() => control("stop"));
+  const paletteCancel = useStableCallback(confirmCancel);
+  useReportOpenWorkItem({
+    ...target,
+    key: item.key,
+    openStart: onStart,
+    resume: current?.controls.resume === true ? paletteResume : undefined,
+    stop: current?.controls.stop === true ? paletteStop : undefined,
+    cancel: cancelOffered ? paletteCancel : undefined,
+  });
   const errorLine =
     error !== null ? (
       <p className="text-destructive text-sm" role="alert">
@@ -230,11 +266,6 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       </>
     );
   }
-  const command =
-    (execute: () => Promise<AtomCommandResult<FactoryDelivery, unknown>>) => async () => {
-      const result = await execute();
-      return result._tag === "Failure" ? factoryErrorText(result.cause) : null;
-    };
   const delivery = view.delivery;
   const fold = factoryDetailsFold(delivery, detailsFold);
   // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
@@ -242,14 +273,6 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const detailsOpen = fold.open;
   // The panel's header shows the Work status and assignee, and this section's the delivery's.
   const unshownFacts = delivery.facts.filter((fact) => fact.key === "queue");
-  const control = { environmentId, input: { deliveryId: delivery.deliveryId } };
-  const gate = factoryItemPlanGate({
-    environmentId,
-    itemRef: item.ref,
-    ...destination,
-    permitted: planPermitted,
-  });
-  const cancelOffered = factoryCancelOffered(delivery.controls, gate);
   /** Opens the thread whose checkout holds the pull request's changes, on all of them. */
   const reviewChanges = (thread: ScopedThreadRef) => {
     useDiffPanelStore.getState().selectGitScope(thread, "branch");
@@ -308,43 +331,18 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             // The one way on for a delivery at rest; taking a stop back is the lesser choice.
             variant={delivery.nextAction.forYou ? "default" : "outline"}
             disabled={busy}
-            onClick={() =>
-              void run(
-                "resume",
-                command(() => resume(control)),
-              )
-            }
+            onClick={() => control("resume")}
           >
             {pending === "resume" ? gt`Resuming…` : gt({ context: "verb" })`Resume`}
           </Button>
         ) : null}
         {delivery.controls.stop ? (
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              void run(
-                "stop",
-                command(() => stop(control)),
-              )
-            }
-          >
+          <Button size="xs" variant="outline" disabled={busy} onClick={() => control("stop")}>
             {pending === "stop" ? gt`Stopping…` : gt`Stop after step`}
           </Button>
         ) : null}
         {cancelOffered ? (
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={busy}
-            onClick={() =>
-              setConfirmingCancel({
-                deliveryId: delivery.deliveryId,
-                family: delivery.family,
-              })
-            }
-          >
+          <Button size="xs" variant="ghost" disabled={busy} onClick={confirmCancel}>
             {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
           </Button>
         ) : null}

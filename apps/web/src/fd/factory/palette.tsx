@@ -1,5 +1,5 @@
 import { msg } from "gt-react";
-import { FactoryIcon } from "lucide-react";
+import { FactoryIcon, PauseIcon, PlayIcon, XIcon } from "lucide-react";
 
 import type { CommandPaletteActionItem } from "../../components/CommandPalette.logic";
 import { ITEM_ICON_CLASS } from "../../components/CommandPalette.logic";
@@ -19,6 +19,11 @@ export interface FactoryOpenItem extends FactoryDeliverTarget {
   readonly key: string;
   /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
   readonly openStart?: (() => void) | undefined;
+  /** Present only while the item's delivery offers the control; run like the section's buttons. */
+  readonly resume?: (() => void) | undefined;
+  readonly stop?: (() => void) | undefined;
+  /** Opens the section's cancel confirmation; the palette never cancels without it. */
+  readonly cancel?: (() => void) | undefined;
 }
 
 /** Open Factory, offered only while some environment advertises Factory. */
@@ -37,9 +42,54 @@ export function factoryOpenPaletteAction(
       searchTerms: ["factory", "deliveries", "pipeline", "needs you", "blocked", "waiting"],
       title: resolve(msg("Open Factory")),
       icon: <FactoryIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "factory.open",
       run: input.open,
     },
   ];
+}
+
+/** Resume, Stop and Cancel for the open item's delivery, each offered while the item reports it. */
+export function factoryDeliveryPaletteActions(
+  openItem: FactoryOpenItem | null,
+  resolve: MessageResolver = m,
+): ReadonlyArray<CommandPaletteActionItem> {
+  if (openItem === null) return [];
+  const { key, resume, stop, cancel } = openItem;
+  const actions: Array<CommandPaletteActionItem> = [];
+  if (resume !== undefined) {
+    actions.push({
+      kind: "action",
+      value: "action:factory-resume",
+      searchTerms: ["resume", "continue", "delivery", "factory", key],
+      title: resolve(msg("Resume delivery")),
+      description: key,
+      icon: <PlayIcon className={ITEM_ICON_CLASS} />,
+      run: async () => resume(),
+    });
+  }
+  if (stop !== undefined) {
+    actions.push({
+      kind: "action",
+      value: "action:factory-stop",
+      searchTerms: ["stop", "pause", "delivery", "factory", key],
+      title: resolve(msg("Stop delivery after this stage")),
+      description: key,
+      icon: <PauseIcon className={ITEM_ICON_CLASS} />,
+      run: async () => stop(),
+    });
+  }
+  if (cancel !== undefined) {
+    actions.push({
+      kind: "action",
+      value: "action:factory-cancel",
+      searchTerms: ["cancel", "abort", "end", "delivery", "factory", key],
+      title: resolve(msg("Cancel delivery")),
+      description: key,
+      icon: <XIcon className={ITEM_ICON_CLASS} />,
+      run: async () => cancel(),
+    });
+  }
+  return actions;
 }
 
 /**

@@ -9,7 +9,9 @@ issues, Sentry issues, or a SonarQube backlog. Agents read and update the same i
 ## Open Work
 
 Choose **Work** in the sidebar, **Open work** in the command palette, or press
-`mod+shift+u`. Pick a project; the list shows its items from every source.
+`mod+shift+u`. Inside Work and Factory the sidebar keeps Work, Factory and
+Settings beside **Back**. **New work item** in the command palette opens Work
+with its **New item** dialog. Pick a project; the list shows its items from every source.
 **Ready** shows unblocked `todo` items nobody is working on and that have no
 result waiting on you, **Active** items that are in progress, have an open
 linked thread or have a result waiting on you, unless they are done or

@@ -126,6 +126,8 @@ export interface WorkSearch {
   readonly sortBy?: Exclude<WorkSort, "updated">;
   /** `<sourceId>:<itemId>` of the item open in the detail column. */
   readonly item?: string;
+  /** Opens New item once the page can create, as the palette's New work item asks. */
+  readonly new?: true;
 }
 
 const readStoredPreferences = () => {
@@ -153,6 +155,7 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
     ...(typeof raw.assignedToMe === "boolean" ? { assignedToMe: raw.assignedToMe } : {}),
     ...(sort === undefined ? {} : { sortBy: sort }),
     ...(text(raw.item, 300) === undefined ? {} : { item: text(raw.item, 300)! }),
+    ...(raw.new === true ? { new: true as const } : {}),
   };
 }
 
@@ -435,6 +438,13 @@ export function WorkRouteView({
     setQuery("");
     setSearch({ q: undefined, labels: undefined, assignedToMe: false });
   };
+  const createSource =
+    readable && selectedProject !== undefined && canCreate
+      ? (shownSources.find((source) => source.capabilities.create) ??
+        sources.find((source) => source.capabilities.create) ??
+        null)
+      : null;
+  const dialogSource = creating ?? (search.new === true ? createSource : null);
   const selectItem = (item: WorkItemSummary) =>
     setSearch({ item: workItemRefString(item.ref), assignedToMe });
   const body = !supported ? (
@@ -643,21 +653,8 @@ export function WorkRouteView({
             </WorkspaceBreadcrumb>
             <div className="min-w-0 flex-1" />
             {/* In the header so it holds its place whatever the filters below it show. */}
-            {readable &&
-            selectedProject !== undefined &&
-            canCreate &&
-            sources.some((source) => source.capabilities.create) ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setCreating(
-                    shownSources.find((source) => source.capabilities.create) ??
-                      sources.find((source) => source.capabilities.create) ??
-                      null,
-                  )
-                }
-              >
+            {createSource !== null ? (
+              <Button size="sm" variant="outline" onClick={() => setCreating(createSource)}>
                 <PlusIcon />
                 <T>New item</T>
               </Button>
@@ -840,9 +837,14 @@ export function WorkRouteView({
       {environmentId !== null ? (
         <CreateWorkItemDialog
           environmentId={environmentId as EnvironmentId}
-          source={creating}
-          onOpenChange={(open) => (open ? undefined : setCreating(null))}
-          onCreated={(item) => setSearch({ item: workItemRefString(item.ref) })}
+          source={dialogSource}
+          onOpenChange={(open) => {
+            if (open) return;
+            setCreating(null);
+            if (search.new === true) setSearch({ new: undefined });
+          }}
+          // Runs after the close in the same tick, so it clears the flag the close's stale search kept.
+          onCreated={(item) => setSearch({ item: workItemRefString(item.ref), new: undefined })}
         />
       ) : null}
     </SidebarInset>

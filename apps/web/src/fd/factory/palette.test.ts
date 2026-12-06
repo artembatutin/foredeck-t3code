@@ -4,7 +4,11 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 import { describe, expect, it } from "vite-plus/test";
 
 import type { FactoryDeliverTarget, FactoryStartFailure } from "./deliver";
-import { factoryPaletteActions, type FactoryOpenItem } from "./palette";
+import {
+  factoryDeliveryPaletteActions,
+  factoryPaletteActions,
+  type FactoryOpenItem,
+} from "./palette";
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
@@ -66,6 +70,42 @@ const palette = (
 describe("factoryPaletteActions", () => {
   it("offers nothing while no Work item detail is open", () => {
     expect(palette(null).actions).toEqual([]);
+  });
+
+  it("offers no delivery control while no Work item detail is open", () => {
+    expect(factoryDeliveryPaletteActions(null)).toEqual([]);
+  });
+
+  it("offers each delivery control only while the open item reports it", () => {
+    const titles = (item: FactoryOpenItem) =>
+      factoryDeliveryPaletteActions(item).map((action) => action.title);
+    const noop = () => {};
+    expect(titles(openOnA)).toEqual([]);
+    expect(titles({ ...openOnA, resume: noop })).toEqual(["Resume delivery"]);
+    expect(titles({ ...openOnA, stop: noop })).toEqual(["Stop delivery after this stage"]);
+    expect(titles({ ...openOnA, cancel: noop })).toEqual(["Cancel delivery"]);
+    expect(titles({ ...openOnA, resume: noop, stop: noop, cancel: noop })).toEqual([
+      "Resume delivery",
+      "Stop delivery after this stage",
+      "Cancel delivery",
+    ]);
+  });
+
+  it("runs Resume and Stop and opens the cancel confirmation, described by the item key", async () => {
+    const called: Array<string> = [];
+    const actions = factoryDeliveryPaletteActions({
+      ...openOnA,
+      resume: () => called.push("resume"),
+      stop: () => called.push("stop"),
+      cancel: () => called.push("confirm cancel"),
+    });
+    expect(actions.map((action) => action.description)).toEqual([
+      "fd-7k3qa2",
+      "fd-7k3qa2",
+      "fd-7k3qa2",
+    ]);
+    for (const action of actions) await action.run();
+    expect(called).toEqual(["resume", "stop", "confirm cancel"]);
   });
 
   it("offers nothing while the open item has an open delivery on its environment", () => {
