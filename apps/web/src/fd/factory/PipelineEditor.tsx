@@ -26,24 +26,20 @@ import {
 } from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
+import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
 import { factoryReviewerModelChoice } from "./settingsSection";
 
-const PLAN_APPROVAL: ReadonlyArray<{
-  readonly value: FactoryPipelineDraft["planApproval"];
-  readonly label: string | Msg;
-  readonly detail: string;
-}> = [
-  {
-    value: "owner",
-    label: msg({ context: "who approves a delivery plan" })`Owner`,
-    detail: msg("Waits for you to approve the plan."),
-  },
-  {
-    value: "automatic",
-    label: msg({ context: "plan approval mode" })`Automatic`,
-    detail: msg("Starts the tasks as soon as the plan is ready."),
-  },
+type StepRunner = FactoryPipelineDraft["start"];
+
+const STEP_RUNNERS: ReadonlyArray<{ readonly value: StepRunner; readonly label: string | Msg }> = [
+  { value: "owner", label: msg({ context: "who does a delivery pipeline step" })`You` },
+  { value: "automatic", label: msg({ context: "who does a delivery pipeline step" })`Automatic` },
 ];
+
+const PLAN_APPROVAL_DETAIL: Record<FactoryPipelineDraft["planApproval"], string> = {
+  owner: msg("Waits for you to approve the plan."),
+  automatic: msg("Starts the tasks as soon as the plan is ready."),
+};
 
 /** The delivery's stages in run order, with the ones a project can change editable in place. */
 export function PipelineEditor({
@@ -64,7 +60,6 @@ export function PipelineEditor({
   const { pipeline } = draft;
   const setPipeline = (change: Partial<FactoryPipelineDraft>) =>
     onDraft({ ...draft, pipeline: { ...pipeline, ...change } });
-  const approval = PLAN_APPROVAL.find(({ value }) => value === pipeline.planApproval);
   const addBlocked = factoryAddReviewerBlocked(draft);
   const last = pipeline.reviewers.length - 1;
   return (
@@ -87,14 +82,11 @@ export function PipelineEditor({
               : gt`Waits for you to start each item.`
           }
           control={
-            <Switch
-              size="sm"
-              aria-label={gt`Start automatically`}
+            <StepRunnerChoice
+              label={gt({ context: "delivery stage that starts an item" })`Start`}
+              value={pipeline.start}
               disabled={disabled}
-              checked={pipeline.start === "automatic"}
-              onCheckedChange={(checked) =>
-                setPipeline({ start: checked === true ? "automatic" : "owner" })
-              }
+              onChange={(start) => setPipeline({ start })}
             />
           }
         />
@@ -104,29 +96,14 @@ export function PipelineEditor({
         />
         <Stage
           label={gt`Approve plan`}
-          detail={approval === undefined ? undefined : messages(approval.detail)}
+          detail={messages(PLAN_APPROVAL_DETAIL[pipeline.planApproval])}
           control={
-            <Select
+            <StepRunnerChoice
+              label={gt`Approve plan`}
               value={pipeline.planApproval}
               disabled={disabled}
-              onValueChange={(value) => {
-                const next = PLAN_APPROVAL.find((entry) => entry.value === value);
-                if (next !== undefined) setPipeline({ planApproval: next.value });
-              }}
-            >
-              <SelectTrigger aria-label={gt`Plan approval`} size="sm">
-                <SelectValue>
-                  {approval === undefined ? undefined : messages(approval.label)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup>
-                {PLAN_APPROVAL.map((entry) => (
-                  <SelectItem key={entry.value} value={entry.value}>
-                    {messages(entry.label)}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
+              onChange={(planApproval) => setPipeline({ planApproval })}
+            />
           }
         />
         <Stage
@@ -141,13 +118,20 @@ export function PipelineEditor({
           label={gt`Code review`}
           detail={gt`The built-in review of the change.`}
           control={
-            <Switch
-              size="sm"
-              aria-label={gt`Code review`}
-              disabled={disabled}
-              checked={pipeline.codeReview}
-              onCheckedChange={(checked) => setPipeline({ codeReview: Boolean(checked) })}
-            />
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">
+                {pipeline.codeReview
+                  ? gt({ context: "state of an on/off switch" })`On`
+                  : gt({ context: "state of an on/off switch" })`Off`}
+              </span>
+              <Switch
+                size="sm"
+                aria-label={gt`Code review`}
+                disabled={disabled}
+                checked={pipeline.codeReview}
+                onCheckedChange={(checked) => setPipeline({ codeReview: Boolean(checked) })}
+              />
+            </div>
           }
         />
         {pipeline.reviewers.map((reviewer, index) => (
@@ -188,14 +172,11 @@ export function PipelineEditor({
               : gt`Waits for you to merge the pull request.`
           }
           control={
-            <Switch
-              size="sm"
-              aria-label={gt`Merge automatically`}
+            <StepRunnerChoice
+              label={gt({ context: "delivery stage that merges the pull request" })`Merge`}
+              value={pipeline.merge}
               disabled={disabled}
-              checked={pipeline.merge === "automatic"}
-              onCheckedChange={(checked) =>
-                setPipeline({ merge: checked === true ? "automatic" : "owner" })
-              }
+              onChange={(merge) => setPipeline({ merge })}
             />
           }
         />
@@ -208,6 +189,38 @@ export function PipelineEditor({
         <p className="text-destructive text-xs">{errors["pipeline.review"]}</p>
       ) : null}
     </div>
+  );
+}
+
+/** Whether the owner or Factory does a stage. Pressing the chosen option again changes nothing. */
+function StepRunnerChoice({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: StepRunner;
+  disabled: boolean;
+  onChange: (value: StepRunner) => void;
+}) {
+  const messages = useMessages();
+  return (
+    <ToggleGroup
+      aria-label={label}
+      value={[value]}
+      disabled={disabled}
+      onValueChange={(next) => {
+        const runner = STEP_RUNNERS.find((entry) => entry.value === next[0]);
+        if (runner !== undefined) onChange(runner.value);
+      }}
+    >
+      {STEP_RUNNERS.map((entry) => (
+        <Toggle key={entry.value} value={entry.value}>
+          {messages(entry.label)}
+        </Toggle>
+      ))}
+    </ToggleGroup>
   );
 }
 

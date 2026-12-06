@@ -7,7 +7,7 @@ checks or blocking findings back to the author as repair rounds. A reviewer cann
 so an approval its checks ask for is declined at once and the check goes on without it. A repeated
 failure on the same tree ends the repairs early. Once a commit passes verify and review, Factory records its
 approval and opens one pull request for the branch. Merging it is up to you, unless the
-project's pipeline has **Merge automatically** on.
+project's pipeline has **Merge** set to **Automatic**.
 
 ## Before you start
 
@@ -49,7 +49,9 @@ link to the settings instead. Everything else is in the project's settings, unde
   options that model describes, such as reasoning effort and service tier, and none where it
   describes none. An option is a request: the provider decides what it runs and how it bills.
 - **Pipeline** lists the delivery's stages in run order and lets this project change five of
-  them. **Start automatically** has Factory start the project's Ready items labeled `autopilot` by
+  them. Start, Approve plan and Merge each choose between **You** and **Automatic**; on mobile, Start
+  and Merge show the same choice as a switch named **Start automatically** and **Merge automatically**.
+  **Start** set to **Automatic** has Factory start the project's Ready items labeled `autopilot` by
   itself (see [Deliver automatically](#deliver-automatically)). **Approve plan** set to **Automatic** starts a parent's tasks as soon as its plan is ready,
   with no chance to edit, reject or replan it first. **Code review** turns the built-in review off.
   **Add reviewer** adds up to five reviewers of your own, each with a name, instructions saying what
@@ -59,7 +61,7 @@ link to the settings instead. Everything else is in the project's settings, unde
   every reviewer then reviews the fixed commit again, so more reviewers mean more review turns. A
   reviewer's name is shown in front of its review. A
   pipeline needs at least one review: the code review or a reviewer of yours. A parent's
-  whole-branch review stays the built-in one. **Merge automatically** has Factory merge each pull
+  whole-branch review stays the built-in one. **Merge** set to **Automatic** has Factory merge each pull
   request as soon as it opens, which it does only after every review passed, at the commit those
   reviews judged. If the host refuses, for example over a conflict or a required check, the
   delivery blocks: merge it yourself, or **Resume** to try again. A delivery keeps the setting it
@@ -246,7 +248,7 @@ This starts a new Factory delivery; it does not import Looper's runtime state or
 ## Deliver automatically
 
 Factory can deliver your Ready items one after another by itself. In the project's Factory
-settings, turn on **Start automatically**, the first stage of the **Pipeline**, and add the label
+settings, set **Start**, the first stage of the **Pipeline**, to **Automatic** and add the label
 `autopilot` to each item it may start. The label is fixed; items without it wait for you.
 
 To queue an item, use **Queue for Factory** in its Factory section, on web, desktop and mobile:
@@ -255,12 +257,12 @@ label by hand does the same. The button shows on a `todo` item with no delivery 
 no result waiting on you, and only where the item's source lets Foredeck change labels.
 
 On web and desktop, a `todo` item with no delivery always has a Factory section with **Deliver**,
-which starts its first delivery. While **Start automatically** is off, the section says that items
-can be queued once it is on, or that a queued item does not start, and **Open Factory settings**
-takes you to the switch.
+which starts its first delivery. While **Start** is set to **You**, the section says that items
+can be queued once it is set to **Automatic**, or that a queued item does not start, and **Open Factory settings**
+takes you to that setting.
 
 Factory then starts the next Ready item labeled `autopilot` as soon as one can start: when you
-turn the setting on, when a delivery is done or cancelled, when a main check finishes, when
+set **Start** to **Automatic**, when a delivery is done or cancelled, when a main check finishes, when
 something changes in Work, such as a new or edited item, and when the server starts. It picks
 items the same way as a scheduled run and starts as many as **Deliveries at once** allows. Every
 hold of [Deliver on a schedule](#deliver-on-a-schedule) applies: a failing main check, a main check
