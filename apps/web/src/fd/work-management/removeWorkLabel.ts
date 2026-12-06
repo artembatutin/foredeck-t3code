@@ -1,0 +1,30 @@
+import type { WorkWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
+
+import type { useWorkToasts } from "./useWorkToasts";
+
+type LabelPatch = { add: ReadonlyArray<string>; remove: ReadonlyArray<string> };
+
+/**
+ * Removes one label and, once the write succeeds, offers an Undo that adds back only that
+ * label: a label patch names what changes, so the Undo cannot overwrite another label edit.
+ */
+export async function removeWorkLabel<A>(options: {
+  readonly label: string;
+  readonly title: string;
+  readonly undoLabel: string;
+  readonly changeLabels: (patch: LabelPatch) => Promise<WorkWriteOutcome<A>>;
+  readonly toasts: ReturnType<typeof useWorkToasts>;
+}) {
+  const { label, changeLabels } = options;
+  const outcome = await changeLabels({ add: [], remove: [label] });
+  if (outcome._tag !== "success") return outcome;
+  options.toasts.add({
+    type: "success",
+    title: options.title,
+    actionProps: {
+      children: options.undoLabel,
+      onClick: () => void changeLabels({ add: [label], remove: [] }),
+    },
+  });
+  return outcome;
+}

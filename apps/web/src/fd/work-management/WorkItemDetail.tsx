@@ -88,6 +88,7 @@ import {
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
 import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
 import { WorkMarkdown } from "./WorkMarkdown";
+import { removeWorkLabel } from "./removeWorkLabel";
 import { WorkPanelSection } from "./WorkPanelSection";
 import { useWorkToasts } from "./useWorkToasts";
 
@@ -399,19 +400,14 @@ function LoadedWorkItem({
   const changeLabels = (patch: { add: ReadonlyArray<string>; remove: ReadonlyArray<string> }) =>
     update({ labels: patch });
 
-  // A label patch names only what changes, so the Undo cannot overwrite another label edit.
-  const removeLabel = async (label: string) => {
-    const outcome = await changeLabels({ add: [], remove: [label] });
-    if (outcome._tag !== "success") return;
-    toasts.add({
-      type: "success",
+  const removeLabel = (label: string) =>
+    removeWorkLabel({
+      label,
       title: gt`${{ key: item.key }}: label ${{ label }} removed`,
-      actionProps: {
-        children: gt`Undo`,
-        onClick: () => void changeLabels({ add: [label], remove: [] }),
-      },
+      undoLabel: gt`Undo`,
+      changeLabels,
+      toasts,
     });
-  };
 
   const openThread = (threadId: ThreadId) =>
     void navigate({
