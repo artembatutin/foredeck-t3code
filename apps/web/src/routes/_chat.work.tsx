@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import {
+  FactoryCreateAction,
   FactoryItemSection,
   FactoryStartDialogAction,
   FactoryThreadDeliveries,
@@ -20,6 +21,7 @@ function WorkRoute() {
       search={Route.useSearch()}
       itemSection={FactoryItemSection}
       startAction={FactoryStartDialogAction}
+      createAction={FactoryCreateAction}
       rowSignal={FactoryWorkRowSignal}
       threadSignal={FactoryThreadSignal}
       threadDeliveries={FactoryThreadDeliveries}

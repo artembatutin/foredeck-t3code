@@ -42,6 +42,15 @@ describe("createWorkItemInput", () => {
     expect(Object.hasOwn(createWorkItemInput(fields({ labels: " , " })), "labels")).toBe(false);
   });
 
+  it("adds another feature's labels to the typed ones, each once", () => {
+    expect(
+      createWorkItemInput(fields({ labels: "bug, autopilot", addedLabels: ["autopilot"] })).labels,
+    ).toStrictEqual(["bug", "autopilot"]);
+    expect(createWorkItemInput(fields({ addedLabels: ["autopilot"] })).labels).toStrictEqual([
+      "autopilot",
+    ]);
+  });
+
   it("keeps a non-blank description as typed and drops a blank one", () => {
     expect(createWorkItemInput(fields({ body: "  Steps\n" })).body).toBe("  Steps\n");
     expect(Object.hasOwn(createWorkItemInput(fields({ body: "  \n" })), "body")).toBe(false);

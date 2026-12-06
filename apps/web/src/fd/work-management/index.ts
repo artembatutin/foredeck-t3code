@@ -4,6 +4,7 @@ export {
   type WorkRowSignal,
   type WorkSearch,
 } from "./WorkRouteView";
+export type { CreateWorkItemAction } from "./CreateWorkItemDialog";
 export { WorkSourcesSettings } from "./WorkSourcesSettings";
 export { LinkedWorkSection } from "./LinkedWorkSection";
 export { ThreadWorkBadge } from "./ThreadWorkBadge";

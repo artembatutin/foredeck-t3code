@@ -1,3 +1,4 @@
+export { FactoryCreateAction } from "./FactoryCreateAction";
 export { FACTORY_DELIVERY_ACTIONS_CLASS, FactoryItemSection } from "./FactoryItemSection";
 export { FactoryReviewCodeBlock } from "./FactoryReviewCodeBlock";
 export { FactoryRouteView } from "./FactoryRouteView";

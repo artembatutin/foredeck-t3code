@@ -1,4 +1,5 @@
 export { createFactoryEnvironmentAtoms, type EnvironmentTarget } from "./atoms.ts";
+export { factoryCreateFinish, type FactoryCreateFinish } from "./createFinish.ts";
 export {
   FACTORY_FLEET_INPUT,
   factoryFleet,

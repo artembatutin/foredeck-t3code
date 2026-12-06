@@ -265,6 +265,12 @@ it adds the `autopilot` label, and **Remove from queue** takes it off. Adding or
 label by hand does the same. The button shows on a `todo` item with no delivery in progress and
 no result waiting on you, and only where the item's source lets Foredeck change labels.
 
+On web and desktop, a new item can be queued or delivered from the **New work item** dialog itself.
+Where **Start** is **Automatic** and the source takes labels, **Create and queue** creates it with
+the `autopilot` label. Elsewhere, **Create and deliver** creates it and starts its first delivery,
+as **Deliver** does; if Factory refuses, for example because the project has no verify command,
+the new item opens with the reason shown.
+
 On web and desktop, a `todo` item with no delivery always has a Factory section with **Deliver**,
 which starts its first delivery. While **Start** is set to **You**, the section says that items
 can be queued once it is set to **Automatic**, or that a queued item does not start, and **Open Factory settings**
