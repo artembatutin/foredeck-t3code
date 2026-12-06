@@ -45,6 +45,7 @@ export {
   holdWorkOrder,
   itemInView,
   linkPrompts,
+  workAssigneeSuggestions,
   linksByItem,
   linksByThread,
   normalizeWorkLabels,

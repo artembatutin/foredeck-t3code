@@ -41,6 +41,7 @@ import {
   type WorkItemRef,
   type WorkItemSummary,
   type WorkNativeStatus,
+  type WorkPerson,
   type WorkThreadLink,
   type WorkTransition,
 } from "@t3tools/contracts/fd/work-management";
@@ -66,6 +67,7 @@ import {
   MenuPopup,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuRadioItemIndicator,
   MenuTrigger,
 } from "../../components/ui/menu";
 import { Spinner } from "../../components/ui/spinner";
@@ -126,6 +128,7 @@ export function WorkItemDetail({
   itemSection,
   startAction,
   threadSignal,
+  assigneeSuggestions,
   onClose,
 }: {
   environmentId: EnvironmentId;
@@ -134,6 +137,8 @@ export function WorkItemDetail({
   itemSection?: WorkItemSection | undefined;
   startAction?: StartWorkThreadAction | undefined;
   threadSignal?: WorkThreadSignal | undefined;
+  /** People already assigned on the loaded list, for a source that cannot search people. */
+  assigneeSuggestions?: ReadonlyArray<WorkPerson> | undefined;
   onClose: () => void;
 }) {
   const gt = useGT();
@@ -171,6 +176,7 @@ export function WorkItemDetail({
       itemSection={itemSection}
       startAction={startAction}
       threadSignal={threadSignal}
+      assigneeSuggestions={assigneeSuggestions}
       refreshing={query.isPending}
       onRefresh={query.refresh}
       onFullRefresh={fullRefresh}
@@ -186,6 +192,7 @@ function LoadedWorkItem({
   itemSection: ItemSection,
   startAction,
   threadSignal: ThreadSignal,
+  assigneeSuggestions,
   refreshing,
   onRefresh,
   onFullRefresh,
@@ -197,6 +204,7 @@ function LoadedWorkItem({
   itemSection: WorkItemSection | undefined;
   startAction: StartWorkThreadAction | undefined;
   threadSignal: WorkThreadSignal | undefined;
+  assigneeSuggestions: ReadonlyArray<WorkPerson> | undefined;
   refreshing: boolean;
   onRefresh: () => void;
   onFullRefresh: () => void;
@@ -609,7 +617,12 @@ function LoadedWorkItem({
                 >
                   {statusOptions.map((status) => (
                     <MenuRadioItem key={status} value={status}>
-                      {messages(STATUS_LABELS[status])}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate">
+                          {messages(STATUS_LABELS[status])}
+                        </span>
+                        <MenuRadioItemIndicator />
+                      </span>
                     </MenuRadioItem>
                   ))}
                 </MenuRadioGroup>
@@ -657,6 +670,7 @@ function LoadedWorkItem({
             item={item}
             can={can}
             update={update}
+            assigneeSuggestions={assigneeSuggestions}
           />
           <div className="flex-1" />
           <Button size="sm" variant="ghost" disabled={refreshing} onClick={onFullRefresh}>

@@ -11,6 +11,7 @@ import type {
   WorkItemDetail,
   WorkItemField,
   WorkItemPatch,
+  WorkPerson,
   WorkPriority,
 } from "@t3tools/contracts/fd/work-management";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
@@ -23,6 +24,7 @@ import {
   MenuPopup,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuRadioItemIndicator,
   MenuTrigger,
 } from "../../components/ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
@@ -50,11 +52,13 @@ export function WorkItemFieldControls({
   item,
   can,
   update,
+  assigneeSuggestions = [],
 }: {
   environmentId: EnvironmentId;
   item: WorkItemDetail;
   can: (field: WorkItemField) => boolean;
   update: (patch: FieldPatch) => Promise<WorkWriteOutcome<unknown>>;
+  assigneeSuggestions?: ReadonlyArray<WorkPerson> | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -84,7 +88,10 @@ export function WorkItemFieldControls({
             >
               {PRIORITIES.map((entry) => (
                 <MenuRadioItem key={entry.value} value={entry.value}>
-                  {messages(entry.label)}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate">{messages(entry.label)}</span>
+                    <MenuRadioItemIndicator />
+                  </span>
                 </MenuRadioItem>
               ))}
             </MenuRadioGroup>
@@ -92,7 +99,12 @@ export function WorkItemFieldControls({
         </Menu>
       ) : null}
       {can("assignee") ? (
-        <AssigneePicker environmentId={environmentId} item={item} update={update} />
+        <AssigneePicker
+          environmentId={environmentId}
+          item={item}
+          update={update}
+          suggestions={assigneeSuggestions}
+        />
       ) : null}
     </>
   );
@@ -102,10 +114,12 @@ function AssigneePicker({
   environmentId,
   item,
   update,
+  suggestions,
 }: {
   environmentId: EnvironmentId;
   item: WorkItemDetail;
   update: (patch: FieldPatch) => Promise<WorkWriteOutcome<unknown>>;
+  suggestions: ReadonlyArray<WorkPerson>;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
@@ -131,6 +145,9 @@ function AssigneePicker({
     void update({ assignee });
   };
   const freeText = search.trim();
+  const needle = freeText.toLowerCase();
+  const matches = suggestions.filter((person) => person.label.toLowerCase().includes(needle));
+  const offerFreeText = freeText.length > 0 && !matches.some((person) => person.label === freeText);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button size="sm" variant="outline" />}>
@@ -160,12 +177,23 @@ function AssigneePicker({
                   onSelect={() => choose(person.id)}
                 />
               ))
-            ) : freeText.length > 0 ? (
-              <PersonRow
-                label={gt`Assign to ${{ person: freeText }}`}
-                onSelect={() => choose(freeText)}
-              />
-            ) : null}
+            ) : (
+              <>
+                {matches.map((person) => (
+                  <PersonRow
+                    key={person.id}
+                    label={person.label}
+                    onSelect={() => choose(person.id)}
+                  />
+                ))}
+                {offerFreeText ? (
+                  <PersonRow
+                    label={gt`Assign to ${{ person: freeText }}`}
+                    onSelect={() => choose(freeText)}
+                  />
+                ) : null}
+              </>
+            )}
             {item.capabilities.people && people.error ? (
               <p className="px-2 text-destructive text-xs">{people.error}</p>
             ) : null}

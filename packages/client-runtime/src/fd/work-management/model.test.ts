@@ -35,6 +35,7 @@ import {
   workItemSignalLabel,
   workRunStatusLabel,
   workSentryFactsText,
+  workAssigneeSuggestions,
   workWaitingLink,
   writeWorkListPreferences,
 } from "./model.ts";
@@ -380,6 +381,43 @@ describe("changedSinceLink", () => {
 
   it("claims none from an older server that sends no fingerprint", () => {
     expect(changedSinceLink(baselined("scope"), {})).toBe(false);
+  });
+});
+
+describe("workAssigneeSuggestions", () => {
+  const otherSource = WorkSourceId.make("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+  const assigned = (id: string, label: string, source = sourceId) => ({
+    ref: { sourceId: source, itemId: WorkItemId.make(`fd-${id}`) },
+    assignee: { id, label },
+  });
+  const unassigned = { ref, assignee: null };
+
+  it("lists each assignee of the source once, sorted by label, skipping unassigned items", () => {
+    expect(
+      workAssigneeSuggestions(
+        [
+          assigned("zoe", "Zoe"),
+          unassigned,
+          assigned("amy", "Amy"),
+          assigned("zoe", "Zoe"),
+          assigned("bob", "Bob", otherSource),
+        ],
+        sourceId,
+      ),
+    ).toEqual([
+      { id: "amy", label: "Amy" },
+      { id: "zoe", label: "Zoe" },
+    ]);
+  });
+
+  it("stops at 20 people", () => {
+    const many = Array.from({ length: 25 }, (_, index) =>
+      assigned(`p${index}`, `Person ${String(index).padStart(2, "0")}`),
+    );
+    const suggestions = workAssigneeSuggestions(many, sourceId);
+    expect(suggestions).toHaveLength(20);
+    expect(suggestions[0]).toEqual({ id: "p0", label: "Person 00" });
+    expect(suggestions[19]).toEqual({ id: "p19", label: "Person 19" });
   });
 });
 
