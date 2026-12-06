@@ -623,8 +623,10 @@ resuming goes on without it where it can, and blocks again where the delivery st
 
 When verify blocked the delivery, on web and desktop the section also shows the end of that verify's
 output under the reason, so you can see why it failed without opening a thread, and an **Open
-Factory settings** button that takes you to the project's Factory settings, where you can fix the
-verify command.
+Factory settings** button that opens the project's Factory settings at the verify command, so you
+can fix it. **Resume** runs the verify command saved at that moment, not the one the delivery
+started with, and after you save a changed verify command the Save row says how many deliveries are
+blocked on verify.
 
 The sidebar's **Factory** button on web and desktop counts every delivery whose next move is yours,
 including a stopped one and a pull request waiting for your merge.

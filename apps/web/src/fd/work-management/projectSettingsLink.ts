@@ -11,6 +11,17 @@ import { buildPhysicalToLogicalProjectKeyMap } from "~/sidebarProjectGrouping";
 import { readProjects } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 
+/** The project settings sections a link can open at; a Factory block's heading is its own one. */
+export type ProjectSettingsSection =
+  | "work-sources"
+  | "factory"
+  | "factory-verify"
+  | "factory-setup"
+  | "factory-main-check"
+  | "factory-models"
+  | "factory-pipeline"
+  | "factory-limits";
+
 /**
  * Opens a project's settings at one section. Settings key a project by its sidebar group, which
  * for a checkout with a known remote is the repository, not the checkout's path.
@@ -19,7 +30,7 @@ export function useOpenProjectSettings() {
   const navigate = useNavigate();
   const grouping = useClientSettings(selectProjectGroupingSettings);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  return (project: EnvironmentProject, section: "work-sources" | "factory") => {
+  return (project: EnvironmentProject, section: ProjectSettingsSection) => {
     const projectKey =
       buildPhysicalToLogicalProjectKeyMap({
         projects: readProjects(),

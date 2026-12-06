@@ -5597,8 +5597,8 @@
   "56cb861e56452352": "Al reanudar continúa sin ello donde pueda, por ejemplo con un revisor nuevo; si vuelve a bloquearse en este hilo, cancélala y vuelve a entregar el elemento.",
   "c475d88e2761f129": "Al reanudar llega a esa fase y vuelve a bloquearse. Cancélala; volver a entregar el elemento requiere un servidor que ejecute esta fase.",
   "e49f52c5147c2de0": "Al reanudar se vuelve a comprobar la rama y, si un nuevo commit puede arreglarlo y queda un turno para ello, se pide uno más; se vuelve a bloquear si la rama sigue sin estabilizarse. Abre el hilo de la entrega para ver por qué o cancélala.",
-  "9dcd1e7bb197899f": "Al reanudar se vuelve a ejecutar la verificación sobre la rama tal como está ahora. Consulta su último recibo de verificación para ver qué falló o cancélala.",
-  "4931b1b114a6f211": "Al reanudar se olvida la repetición y se empieza de nuevo desde la verificación sobre la rama tal como está ahora. Conserva los revisores y los límites de rondas con los que empezó; para usar otros, cancélala y vuelve a entregar el elemento.",
+  "bb8fb10ee2c146de": "Al reanudar se vuelve a ejecutar la verificación sobre la rama tal como está ahora con el comando de verificación guardado ahora. Consulta su último recibo de verificación para ver qué falló o cancélala.",
+  "d214d16d112f4268": "Al reanudar se olvida la repetición y se empieza de nuevo desde la verificación sobre la rama tal como está ahora con el comando de verificación guardado ahora. Conserva los revisores y los límites de rondas con los que empezó; para usar otros, cancélala y vuelve a entregar el elemento.",
   "20ffa7b1694cc0c4": "Haz commit o descarta todo lo que no tenga commit en el worktree y no lo toques mientras se ejecuta la verificación. Al reanudar se vuelve a verificar; si aún hay cambios sin commit, primero pide a su hilo que haga commit de ellos, si queda un turno para ello. O cancélala.",
   "2c403c385b22bea2": "Al reanudar se empieza de nuevo desde la verificación y luego se revisa la rama tal como está ahora. Lee primero los hallazgos de su revisión. Conserva los revisores y los límites de rondas con los que empezó; para usar otros, cancélala y vuelve a entregar el elemento.",
   "fbbd8cc95514edb9": "Haz commit o descarta todo lo que no tenga commit en el worktree y no lo toques mientras se revisa. Al reanudar se vuelve a verificar y revisar; si aún hay cambios sin commit, primero pide a su hilo que haga commit de ellos, si queda un turno para ello. O cancélala.",
@@ -5607,6 +5607,22 @@
   "6b1ab8f23fbd5e89": "Haz commit o descarta todo lo que no tenga commit en el worktree. Al reanudar se empieza de nuevo desde la verificación, salvo que la rama vuelva a contener el commit verificado y revisado; si aún hay cambios sin commit, primero pide a su hilo que haga commit de ellos, si queda un turno para ello. O cancélala.",
   "60c1191444486f4b": "Al reanudar, Factory vuelve a dar seguimiento al pull request, verificando y revisando antes la rama si es necesario; o cancélala.",
   "a2bd0aca6c38aab7": "Arregla lo que indica si hace falta y luego reanúdala o cancélala.",
+  "293f1af684b5212f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " entrega está bloqueada en la verificación; al reanudar se ejecutará el nuevo comando."
+        ],
+        "other": [
+          ["count"],
+          " entregas están bloqueadas en la verificación; al reanudar se ejecutará el nuevo comando."
+        ]
+      }
+    ]
+  ],
   "956702a379fc2cc2": "Factory bloqueó esta entrega.",
   "5fc8ecf85e8eaf52": "No tienes que hacer nada.",
   "26690e6582440adc": "Esperando para iniciar",

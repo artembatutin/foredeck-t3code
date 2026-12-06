@@ -5661,8 +5661,8 @@
   "56cb861e56452352": "Fortsetzen macht wo möglich ohne ihn weiter, etwa mit einem neuen Reviewer; blockiert sie in diesem Thread erneut, brich sie ab und liefere das Element erneut.",
   "c475d88e2761f129": "Fortsetzen erreicht diese Phase und blockiert erneut. Brich sie ab; um das Element erneut zu liefern, braucht es einen Server, der diese Phase ausführt.",
   "e49f52c5147c2de0": "Fortsetzen prüft den Branch erneut und fordert, falls ein neuer Commit das beheben kann und dafür noch eine Runde übrig ist, einen weiteren an; sie blockiert erneut, wenn sich der Branch immer noch nicht stabilisiert. Öffne den Thread der Lieferung, um den Grund zu sehen, oder brich sie ab.",
-  "9dcd1e7bb197899f": "Fortsetzen führt die Verifizierung erneut auf dem aktuellen Stand des Branches aus. Sieh im letzten Verifizierungsbeleg nach, was fehlgeschlagen ist, oder brich sie ab.",
-  "4931b1b114a6f211": "Fortsetzen vergisst die Wiederholung und beginnt erneut mit der Verifizierung auf dem aktuellen Stand des Branches. Sie behält die Reviewer und Rundenlimits, mit denen sie begonnen hat; um geänderte zu verwenden, brich sie ab und liefere das Element erneut.",
+  "bb8fb10ee2c146de": "Fortsetzen führt die Verifizierung erneut auf dem aktuellen Stand des Branches mit dem jetzt gespeicherten Verifizierungsbefehl aus. Sieh im letzten Verifizierungsbeleg nach, was fehlgeschlagen ist, oder brich sie ab.",
+  "d214d16d112f4268": "Fortsetzen vergisst die Wiederholung und beginnt erneut mit der Verifizierung auf dem aktuellen Stand des Branches mit dem jetzt gespeicherten Verifizierungsbefehl. Sie behält die Reviewer und Rundenlimits, mit denen sie begonnen hat; um geänderte zu verwenden, brich sie ab und liefere das Element erneut.",
   "20ffa7b1694cc0c4": "Committe oder verwirf alles Nicht-Committete im Worktree und lass ihn in Ruhe, während die Verifizierung läuft. Fortsetzen verifiziert dann erneut; sind noch Änderungen nicht committet, bittet es zuerst seinen Thread, sie zu committen, sofern dafür noch eine Runde übrig ist. Oder brich sie ab.",
   "2c403c385b22bea2": "Fortsetzen beginnt erneut mit der Verifizierung und reviewt dann den aktuellen Stand des Branches. Lies zuerst die Befunde in seinem Review. Sie behält die Reviewer und Rundenlimits, mit denen sie begonnen hat; um geänderte zu verwenden, brich sie ab und liefere das Element erneut.",
   "fbbd8cc95514edb9": "Committe oder verwirf alles Nicht-Committete im Worktree und lass ihn in Ruhe, während er reviewt wird. Fortsetzen verifiziert und reviewt dann erneut; sind noch Änderungen nicht committet, bittet es zuerst seinen Thread, sie zu committen, sofern dafür noch eine Runde übrig ist. Oder brich sie ab.",
@@ -5671,6 +5671,22 @@
   "6b1ab8f23fbd5e89": "Committe oder verwirf alles Nicht-Committete im Worktree. Fortsetzen beginnt dann erneut mit der Verifizierung, es sei denn, der Branch enthält wieder den verifizierten, reviewten Commit; sind noch Änderungen nicht committet, bittet es zuerst seinen Thread, sie zu committen, sofern dafür noch eine Runde übrig ist. Oder brich sie ab.",
   "60c1191444486f4b": "Fortsetzen lässt Factory den Pull Request erneut nachverfolgen und den Branch wo nötig zuerst verifizieren und reviewen, oder brich sie ab.",
   "a2bd0aca6c38aab7": "Behebe bei Bedarf, was genannt wird, und setze dann fort oder brich sie ab.",
+  "293f1af684b5212f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Lieferung ist bei der Verifizierung blockiert; Fortsetzen führt den neuen Befehl aus."
+        ],
+        "other": [
+          ["count"],
+          " Lieferungen sind bei der Verifizierung blockiert; Fortsetzen führt den neuen Befehl aus."
+        ]
+      }
+    ]
+  ],
   "956702a379fc2cc2": "Factory hat diese Lieferung blockiert.",
   "5fc8ecf85e8eaf52": "Von dir wird nichts gebraucht.",
   "26690e6582440adc": "Wartet auf Start",

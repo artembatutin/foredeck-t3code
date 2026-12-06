@@ -16,6 +16,7 @@ import {
   factoryEnded,
   factoryNeedsYou,
   factoryBlockedNextStep,
+  factoryBlockedOnVerifyText,
   factoryNextAction,
   factoryStatusPresentation,
   factoryTimeline,
@@ -193,9 +194,9 @@ describe("a blocked delivery's next step", () => {
     unsettled:
       "Resume checks the branch again and, if a new commit can fix it and a turn is left for that, asks for one more; it blocks again if the branch still does not settle. Open the delivery's thread to see why, or cancel it.",
     verify_failed:
-      "Resume runs verify again on the branch as it is now. Check its last verify receipt for what failed, or cancel it.",
+      "Resume runs verify again on the branch as it is now with the verify command saved now. Check its last verify receipt for what failed, or cancel it.",
     repeated_failure:
-      "Resume forgets the repeat and starts again from verify on the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
+      "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
     receipt_refused:
       "Commit or discard anything uncommitted in the worktree and leave it alone while verify runs. Resume then verifies again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
     unsupported_stage:
@@ -240,6 +241,31 @@ describe("a blocked delivery's next step", () => {
       detail: `Factory blocked this delivery. ${GENERAL}`,
       step: GENERAL,
     });
+  });
+});
+
+describe("factoryBlockedOnVerifyText", () => {
+  const onVerify = { status: "blocked", blockReason: "verify_failed" } as const;
+
+  it("says nothing while no delivery is blocked on verify", () => {
+    expect(factoryBlockedOnVerifyText(null)).toBeNull();
+    expect(factoryBlockedOnVerifyText([])).toBeNull();
+    expect(
+      factoryBlockedOnVerifyText([
+        { status: "blocked", blockReason: "review_changes_required" },
+        { status: "running", blockReason: "verify_failed" },
+        { status: "blocked" },
+      ]),
+    ).toBeNull();
+  });
+
+  it("counts only deliveries blocked on verify, in the singular and the plural", () => {
+    expect(
+      factoryBlockedOnVerifyText([onVerify, { status: "blocked", blockReason: "run_ended" }]),
+    ).toBe("1 delivery is blocked on verify; Resume will run the new command.");
+    expect(factoryBlockedOnVerifyText([onVerify, onVerify])).toBe(
+      "2 deliveries are blocked on verify; Resume will run the new command.",
+    );
   });
 });
 

@@ -110,7 +110,11 @@ export function FactoryQueueBlock(props: FactoryQueueProps) {
         <p className="min-w-0 flex-1 text-muted-foreground text-xs">
           {messages(carriesLabel ? FACTORY_QUEUE_TEXT.queuedOff : FACTORY_QUEUE_TEXT.off)}
         </p>
-        <FactorySettingsLink environmentId={environmentId} projectId={projectId} />
+        <FactorySettingsLink
+          environmentId={environmentId}
+          projectId={projectId}
+          section="factory-pipeline"
+        />
       </div>
     );
   }

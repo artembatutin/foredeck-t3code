@@ -325,7 +325,7 @@ describe("a Factory assignment's row", () => {
     expect(row(factoryAssignment("needs-input", blocked)).nextAction?.step).toBeUndefined();
     const coded = delivery({ status: "blocked", needsYou, blockReason: "verify_failed" });
     expect(row(factoryAssignment("needs-input", coded)).nextAction?.step).toBe(
-      "Resume runs verify again on the branch as it is now. Check its last verify receipt for what failed, or cancel it.",
+      "Resume runs verify again on the branch as it is now with the verify command saved now. Check its last verify receipt for what failed, or cancel it.",
     );
     // The note keeps its general step for older clients; beside the specific one it is dropped.
     const general =

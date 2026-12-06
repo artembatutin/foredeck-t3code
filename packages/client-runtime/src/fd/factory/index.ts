@@ -18,6 +18,7 @@ export {
 export {
   FACTORY_CAPACITY_WAIT_NOTE,
   FACTORY_FACT_NOT_READ,
+  factoryBlockedOnVerifyText,
   factoryItemFacts,
   factoryLinkableUrl,
   factoryNextAction,
