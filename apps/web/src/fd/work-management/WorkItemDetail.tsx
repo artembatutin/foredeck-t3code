@@ -87,6 +87,7 @@ import {
 } from "./StartWorkThreadDialog";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
 import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
+import { WorkMarkdown } from "./WorkMarkdown";
 import { WorkPanelSection } from "./WorkPanelSection";
 
 /**
@@ -866,10 +867,10 @@ function LoadedWorkItem({
                 </Button>
               </div>
             </div>
+          ) : item.body.trim().length === 0 ? (
+            <p className="text-sm">{gt`No description.`}</p>
           ) : (
-            <p className="whitespace-pre-wrap text-sm">
-              {item.body.trim().length === 0 ? gt`No description.` : item.body}
-            </p>
+            <WorkMarkdown text={item.body} environmentId={environmentId} />
           )}
         </WorkPanelSection>
 
@@ -966,7 +967,7 @@ function LoadedWorkItem({
                   {entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`} ·{" "}
                   <FdRelativeTime at={entry.createdAt} />
                 </p>
-                <p className="whitespace-pre-wrap text-sm">{entry.body}</p>
+                <WorkMarkdown text={entry.body} environmentId={environmentId} fold />
               </div>
             ))
           )}
