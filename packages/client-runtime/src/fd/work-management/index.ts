@@ -41,6 +41,8 @@ export {
   changedSinceLink,
   defaultWorkWorkspace,
   factoryOwnsThread,
+  compareWorkItems,
+  holdWorkOrder,
   itemInView,
   linkPrompts,
   linksByItem,
@@ -64,6 +66,7 @@ export {
   runStateOf,
   selectWorkProject,
   WORK_READ_SCOPE,
+  WORK_SORTS,
   WORK_VIEWS,
   workEmptyState,
   workListPhase,
@@ -81,6 +84,7 @@ export {
   type WorkItemSignal,
   type WorkRunState,
   type WorkThreadShell,
+  type WorkSort,
   type WorkView,
 } from "./model.ts";
 export { workWaitingLine, workWaitingPanel, type WorkWaitingPanel } from "./waitingPanel.ts";

@@ -42,6 +42,9 @@ on its own. **Assigned to me**
 uses the signed-in GitHub or Jira account, or the Sentry token's; Markdown sources have free-text
 assignees and do not support that filter. These filters are also available on mobile.
 
+Sort the list by last update, creation or priority. It keeps its order while you edit items,
+until you refresh or change a filter.
+
 To add a source, open the project's settings and use **Work sources**. Each
 source there also has **Close the item when its pull request merges**, off by
 default; see [When work on an item ends](#when-work-on-an-item-ends). In a

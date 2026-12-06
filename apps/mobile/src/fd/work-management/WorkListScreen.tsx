@@ -2,6 +2,7 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react-native";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
+  compareWorkItems,
   itemInView,
   linksByItem,
   normalizeWorkLabels,
@@ -243,7 +244,7 @@ export function WorkListScreen({
         return source === undefined ? [] : pages.items.map((item) => ({ source, item }));
       })
       .filter(({ item }) => itemInView(view, item, states.get(workItemRefString(item.ref)) ?? []))
-      .sort((left, right) => (right.item.updatedAt ?? "").localeCompare(left.item.updatedAt ?? ""))
+      .sort((left, right) => compareWorkItems("updated")(left.item, right.item))
       .map(({ source, item }) => {
         const key = workItemRefString(item.ref);
         return {

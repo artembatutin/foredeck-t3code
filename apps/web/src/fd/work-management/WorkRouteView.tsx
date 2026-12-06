@@ -1,6 +1,8 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
+  compareWorkItems,
+  holdWorkOrder,
   itemInView,
   linksByItem,
   normalizeWorkLabels,
@@ -12,6 +14,7 @@ import {
   shouldAutoLoadWorkPage,
   workItemSignalCancelled,
   workItemSignalLabel,
+  WORK_SORTS,
   WORK_VIEWS,
   workEmptyState,
   workListPhase,
@@ -19,6 +22,7 @@ import {
   type WorkItemSignal,
   type WorkPagedSource,
   type WorkRunState,
+  type WorkSort,
   type WorkView,
   workSentryFactsText,
   workViewStatuses,
@@ -115,6 +119,11 @@ export interface WorkSearch {
   readonly q?: string;
   readonly labels?: ReadonlyArray<string>;
   readonly assignedToMe?: boolean;
+  /**
+   * How the list is ordered; absent for the default, Updated. Not `sort`: the pull request
+   * list's link spreads every route's search into its own, whose `sort` takes other values.
+   */
+  readonly sortBy?: Exclude<WorkSort, "updated">;
   /** `<sourceId>:<itemId>` of the item open in the detail column. */
   readonly item?: string;
 }
@@ -131,6 +140,8 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
   const text = (value: unknown, max = 200) =>
     typeof value === "string" && value.length > 0 ? value.slice(0, max) : undefined;
   const view = WORK_VIEWS.find((entry) => entry.value === raw.view)?.value;
+  const sort = WORK_SORTS.find((entry) => entry.value === raw.sortBy && entry.value !== "updated")
+    ?.value as Exclude<WorkSort, "updated"> | undefined;
   return {
     ...(text(raw.project, 400) === undefined ? {} : { project: text(raw.project, 400)! }),
     ...(text(raw.source) === undefined ? {} : { source: text(raw.source)! }),
@@ -140,6 +151,7 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
       ? { labels: normalizeWorkLabels(raw.labels) }
       : {}),
     ...(typeof raw.assignedToMe === "boolean" ? { assignedToMe: raw.assignedToMe } : {}),
+    ...(sort === undefined ? {} : { sortBy: sort }),
     ...(text(raw.item, 300) === undefined ? {} : { item: text(raw.item, 300)! }),
   };
 }
@@ -200,6 +212,7 @@ export function WorkRouteView({
   );
   const environmentId = selectedProject?.environmentId ?? null;
   const view = search.view ?? readStoredPreferences().view;
+  const sort: WorkSort = search.sortBy ?? "updated";
   const commitQuery = (q: string | undefined) => setSearch({ q });
   const [query, setQuery] = useWorkSearchInput(search, commitQuery);
   const [creating, setCreating] = useState<WorkSource | null>(null);
@@ -299,15 +312,42 @@ export function WorkRouteView({
   const sourceById = new Map(shownSources.map((source) => [source.sourceId, source] as const));
   const pending = lists.some(({ pages }) => pages.waiting);
   const hasMore = lists.some(({ pages }) => pages.nextCursor !== null);
-  const listedItems = lists
+  const lastRefreshed = Math.max(0, ...lists.map(({ pages }) => pages.updatedAt));
+  const compare = compareWorkItems(sort);
+  const sortedItems = lists
     .flatMap(({ sourceId, pages }) => {
       const source = sourceById.get(sourceId);
       return source === undefined ? [] : pages.items.map((item) => ({ source, item }));
     })
     .filter(({ item }) => itemInView(view, item, runStates.get(workItemRefString(item.ref)) ?? []))
-    .toSorted((left, right) =>
-      (right.item.updatedAt ?? "").localeCompare(left.item.updatedAt ?? ""),
-    );
+    .toSorted((left, right) => compare(left.item, right.item));
+  // The order shown is held while the list is open, so an edit's refetch moves no row under the
+  // pointer. It starts again with what the list shows, and once a pressed Refresh has returned.
+  // Adjusted during render and set only when the keys change, so it settles.
+  const heldKey = `${listKey}|${sort}`;
+  const [held, setHeld] = useState<{
+    readonly key: string;
+    readonly keys: ReadonlyArray<string>;
+    readonly releasedAt: number | null;
+  }>({ key: heldKey, keys: [], releasedAt: null });
+  const sameList = held.key === heldKey;
+  const awaitingRefresh = sameList && held.releasedAt !== null && lastRefreshed <= held.releasedAt;
+  const listedItems = awaitingRefresh
+    ? sortedItems
+    : holdWorkOrder(sameList && held.releasedAt === null ? held.keys : [], sortedItems, (entry) =>
+        workItemRefString(entry.item.ref),
+      );
+  if (!awaitingRefresh) {
+    const keys = listedItems.map((entry) => workItemRefString(entry.item.ref));
+    if (
+      !sameList ||
+      held.releasedAt !== null ||
+      keys.length !== held.keys.length ||
+      keys.some((key, index) => key !== held.keys[index])
+    ) {
+      setHeld({ key: heldKey, keys, releasedAt: null });
+    }
+  }
   const selectedRef = search.item === undefined ? undefined : parseWorkItemRefString(search.item);
   // All leaves nothing out, so an item open beside it that it does not list is further down than
   // this view reads by itself, however far that is. Its own read, the one the detail makes, lists
@@ -351,7 +391,6 @@ export function WorkRouteView({
   const failures = lists.flatMap(({ sourceId, pages }) =>
     pages.failed ? [sourceById.get(sourceId)?.label ?? sourceId] : [],
   );
-  const lastRefreshed = Math.max(0, ...lists.map(({ pages }) => pages.updatedAt));
 
   const requestRefresh = useAtomCommand(workCommands.refresh);
   const refreshSources = sourcesQuery.refresh;
@@ -366,6 +405,7 @@ export function WorkRouteView({
   // subscription. Focus and the live interval refresh this view's queries alone.
   const refresh = () => {
     if (environmentId === null) return;
+    setHeld({ key: heldKey, keys: [], releasedAt: lastRefreshed });
     void refreshWork({
       requestServerRefresh: () =>
         requestRefresh({
@@ -573,6 +613,11 @@ export function WorkRouteView({
               <T>Load more items</T>
             </Button>
           )}
+          {sort === "updated" ? null : (
+            <span className="ms-3 self-center">
+              <T>Sorted among the items loaded so far.</T>
+            </span>
+          )}
         </div>
       ) : null}
     </>
@@ -727,6 +772,30 @@ export function WorkRouteView({
                       </Toggle>
                     ))}
                   </ToggleGroup>
+                  <Select
+                    value={sort}
+                    onValueChange={(value) => {
+                      const next = WORK_SORTS.find((entry) => entry.value === value)?.value;
+                      if (next) setSearch({ sortBy: next === "updated" ? undefined : next });
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label={gt({ context: "how the work list is ordered" })`Sort`}
+                      className="w-32"
+                      size="sm"
+                    >
+                      <SelectValue>
+                        {messages(WORK_SORTS.find((entry) => entry.value === sort)!.label)}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup>
+                      {WORK_SORTS.map((entry) => (
+                        <SelectItem key={entry.value} value={entry.value}>
+                          {messages(entry.label)}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
                   <WorkLabelFilter
                     key={JSON.stringify([search.project, search.source, labels])}
                     labels={labels}
