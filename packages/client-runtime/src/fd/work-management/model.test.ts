@@ -22,6 +22,7 @@ import {
   workCloseOnMerge,
   workCloseOnMergeSave,
   workEmptyState,
+  workListPhase,
   workItemLinkTarget,
   workItemOwningProject,
   workItemReferenceText,
@@ -547,6 +548,34 @@ describe("closing on merge", () => {
         true,
       ),
     ).toBeNull();
+  });
+});
+
+describe("workListPhase", () => {
+  const settled = { sourcesFailed: false, listsWaiting: false, itemCount: 0 };
+
+  it("is loading while the sources are unread, never empty or without sources", () => {
+    expect(workListPhase({ ...settled, sourcesRead: false, sourceCount: 0 })).toBe("loading");
+  });
+
+  it("says no sources once the read answers with none", () => {
+    expect(workListPhase({ ...settled, sourcesRead: true, sourceCount: 0 })).toBe("no-sources");
+  });
+
+  it("is empty once the sources are read and their lists settle with no items", () => {
+    expect(workListPhase({ ...settled, sourcesRead: true, sourceCount: 2 })).toBe("empty");
+  });
+
+  it("is loading while the lists are read, and lists items as soon as there are some", () => {
+    const read = { ...settled, sourcesRead: true, sourceCount: 1 };
+    expect(workListPhase({ ...read, listsWaiting: true })).toBe("loading");
+    expect(workListPhase({ ...read, listsWaiting: true, itemCount: 3 })).toBe("items");
+  });
+
+  it("leaves a failed sources read to the list area rather than loading forever", () => {
+    expect(
+      workListPhase({ ...settled, sourcesRead: false, sourcesFailed: true, sourceCount: 0 }),
+    ).toBe("empty");
   });
 });
 
