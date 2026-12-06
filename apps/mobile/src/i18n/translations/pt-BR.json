@@ -5923,6 +5923,20 @@
   ],
   "be0c161c8a8fa711": "Etapa atual",
   "cd87684b53d5a27b": "Em andamento",
+  "0c039e50e9088fcc": "Mesclagem",
+  "86a52e8462fecb8a": "você",
+  "d7db054b9152e5aa": "automático",
+  "b282dd6940e2503b": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": ["após ", ["fixes"], " correção"],
+        "other": ["após ", ["fixes"], " correções"]
+      }
+    ]
+  ],
+  "637545e91220e31e": ["levou ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planejador",
   "b2fbb1396b639e33": "Autor",
   "bb7d9800ac5477f5": "Revisor",

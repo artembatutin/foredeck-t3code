@@ -7,6 +7,7 @@ import {
   FactoryDeliveryId,
   FactoryProjectSettings,
   type FactoryReviewSummary,
+  type FactoryStageRunSummary,
   type FactoryVerifyReceiptSummary,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
@@ -15,12 +16,16 @@ import { factoryPendingActionDestination, factoryPendingActionTarget } from "./m
 import {
   cancelConfirmationTarget,
   type FactoryControlPermissions,
+  factoryDeliveryTook,
   factoryDeliveryView,
   factoryDetailsFold,
   factoryDeliveryInProgress,
   factoryExecutionView,
   type FactoryPullRequestThread,
   factoryQueueState,
+  factoryStageStrip,
+  type FactoryStageStep,
+  type FactoryStageStripDelivery,
 } from "./section.ts";
 
 const environmentId = EnvironmentId.make("env-1");
@@ -1549,5 +1554,246 @@ describe("factoryQueueState", () => {
     expect(factoryDeliveryInProgress([delivery("d1", { status: "cancelled" })], itemRef)).toBe(
       false,
     );
+  });
+});
+
+const stripDelivery = (overrides: Partial<FactoryDelivery> = {}): FactoryDelivery => ({
+  deliveryId: FactoryDeliveryId.make("d1"),
+  projectId: ProjectId.make("p1"),
+  itemRef,
+  childIds: [],
+  status: "running",
+  rounds: { fix: 0, review: 0 },
+  threads: {},
+  receipts: [],
+  reviews: [],
+  stageRuns: [],
+  createdAt: "2026-12-05T10:00:00.000Z",
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  ...overrides,
+});
+
+const stripAt = (minute: number, second = 0) =>
+  `2026-12-05T10:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}.000Z`;
+
+const stripRun = (
+  stage: FactoryStageRunSummary["stage"],
+  attempt: number,
+  started: string,
+  finished?: string,
+  outcome: FactoryStageRunSummary["outcome"] = finished === undefined ? null : "passed",
+): FactoryStageRunSummary => ({
+  stage,
+  attempt,
+  outcome,
+  startedAt: started,
+  ...(finished === undefined ? {} : { finishedAt: finished }),
+});
+
+const stripPipeline = (
+  merge: "owner" | "automatic",
+  planApproval: "owner" | "automatic" = "owner",
+) => ({
+  codeReview: true,
+  reviewers: [],
+  planApproval,
+  merge,
+});
+
+/** In review after a verify that failed once and was repaired by the author. */
+const inReviewAfterOneFix = stripDelivery({
+  stage: { name: "review", kind: "agent" },
+  stageRuns: [
+    stripRun("author", 1, stripAt(0), stripAt(2)),
+    stripRun("verify", 1, stripAt(2), stripAt(3), "failed"),
+    stripRun("repair", 1, stripAt(3), stripAt(4)),
+    stripRun("verify", 2, stripAt(4), stripAt(5)),
+    stripRun("review", 1, stripAt(5)),
+  ],
+});
+
+const stripStep = (
+  label: string,
+  state: FactoryStageStep["state"],
+  note?: string,
+): Pick<FactoryStageStep, "label" | "state" | "note"> => ({ label, state, note });
+
+const strip = (input: FactoryStageStripDelivery) =>
+  factoryStageStrip(input).map(({ label, state, note }) => ({ label, state, note }));
+
+describe("factoryStageStrip", () => {
+  it.each<{
+    readonly name: string;
+    readonly delivery: FactoryStageStripDelivery;
+    readonly steps: ReadonlyArray<ReturnType<typeof stripStep>>;
+  }>([
+    {
+      name: "a delivery in review after one repaired verify, waiting for its owner's merge",
+      delivery: { ...inReviewAfterOneFix, pipeline: stripPipeline("owner") },
+      steps: [
+        stripStep("Author", "done", "2m 0s"),
+        stripStep("Verify", "done", "3m 0s · after 1 fix"),
+        stripStep("Review", "current"),
+        stripStep("Pull request", "pending"),
+        stripStep("Merge", "pending", "you"),
+      ],
+    },
+    {
+      name: "the same delivery merging automatically",
+      delivery: { ...inReviewAfterOneFix, pipeline: stripPipeline("automatic") },
+      steps: [
+        stripStep("Author", "done", "2m 0s"),
+        stripStep("Verify", "done", "3m 0s · after 1 fix"),
+        stripStep("Review", "current"),
+        stripStep("Pull request", "pending"),
+        stripStep("Merge", "pending", "automatic"),
+      ],
+    },
+    {
+      name: "the same delivery from a server that does not send its pipeline",
+      delivery: inReviewAfterOneFix,
+      steps: [
+        stripStep("Author", "done", "2m 0s"),
+        stripStep("Verify", "done", "3m 0s · after 1 fix"),
+        stripStep("Review", "current"),
+        stripStep("Pull request", "pending"),
+        stripStep("Merge", "pending"),
+      ],
+    },
+    {
+      name: "a parent waiting at its plan gate",
+      delivery: {
+        ...stripDelivery({
+          status: "waiting",
+          stage: { name: "approve_plan", kind: "gate" },
+          stageRuns: [
+            stripRun("plan", 1, stripAt(0), stripAt(1, 30)),
+            stripRun("approve_plan", 1, stripAt(1, 30)),
+          ],
+        }),
+        pipeline: stripPipeline("owner"),
+      },
+      steps: [
+        stripStep("Plan", "done", "1m 30s"),
+        stripStep("Plan approval", "current", "you"),
+        stripStep("Author", "pending"),
+        stripStep("Verify", "pending"),
+        stripStep("Review", "pending"),
+        stripStep("Pull request", "pending"),
+        stripStep("Merge", "pending", "you"),
+      ],
+    },
+    {
+      name: "a delivery without code review, blocked on a failed verify",
+      delivery: {
+        ...stripDelivery({
+          status: "blocked",
+          stage: { name: "verify", kind: "command" },
+          stageRuns: [
+            stripRun("author", 1, stripAt(0), stripAt(1)),
+            stripRun("verify", 1, stripAt(1), stripAt(2), "failed"),
+          ],
+        }),
+        pipeline: { ...stripPipeline("owner"), codeReview: false },
+      },
+      steps: [
+        stripStep("Author", "done", "1m 0s"),
+        stripStep("Verify", "failed"),
+        stripStep("Pull request", "pending"),
+        stripStep("Merge", "pending", "you"),
+      ],
+    },
+    {
+      name: "a pull request waiting for its owner's merge",
+      delivery: {
+        ...stripDelivery({
+          status: "pr_open",
+          stage: { name: "follow_through", kind: "pr" },
+          pullRequest: { number: 135, url: "https://example.test/pull/135" },
+          stageRuns: [
+            stripRun("author", 1, stripAt(0), stripAt(1)),
+            stripRun("verify", 1, stripAt(1), stripAt(2)),
+            stripRun("review", 1, stripAt(2), stripAt(3)),
+            stripRun("record", 1, stripAt(3), stripAt(3)),
+            stripRun("pr", 1, stripAt(3), stripAt(4)),
+            stripRun("follow_through", 1, stripAt(4)),
+          ],
+        }),
+        pipeline: stripPipeline("owner"),
+      },
+      steps: [
+        stripStep("Author", "done", "1m 0s"),
+        stripStep("Verify", "done", "1m 0s"),
+        stripStep("Review", "done", "1m 0s"),
+        stripStep("Pull request", "done", "#135"),
+        stripStep("Merge", "current", "you"),
+      ],
+    },
+    {
+      name: "a child, whose parent opens the pull request",
+      delivery: stripDelivery({
+        parentId: FactoryDeliveryId.make("parent"),
+        stage: { name: "author", kind: "agent" },
+        stageRuns: [stripRun("author", 1, stripAt(0))],
+      }),
+      steps: [
+        stripStep("Author", "current"),
+        stripStep("Verify", "pending"),
+        stripStep("Review", "pending"),
+      ],
+    },
+    {
+      name: "a queued delivery, with nothing started",
+      delivery: stripDelivery({ status: "queued" }),
+      steps: [
+        stripStep("Author", "pending"),
+        stripStep("Verify", "pending"),
+        stripStep("Review", "pending"),
+        stripStep("Pull request", "pending"),
+        stripStep("Merge", "pending"),
+      ],
+    },
+  ])("$name", ({ delivery: input, steps }) => {
+    expect(strip(input)).toEqual(steps);
+  });
+
+  it("counts every repair of verify, and a repair after review belongs to review", () => {
+    const steps = strip(
+      stripDelivery({
+        stage: { name: "repair", kind: "agent" },
+        stageRuns: [
+          stripRun("author", 1, stripAt(0), stripAt(1)),
+          stripRun("verify", 1, stripAt(1), stripAt(2), "failed"),
+          stripRun("repair", 1, stripAt(2), stripAt(3)),
+          stripRun("verify", 2, stripAt(3), stripAt(4), "failed"),
+          stripRun("repair", 2, stripAt(4), stripAt(5)),
+          stripRun("verify", 3, stripAt(5), stripAt(6)),
+          stripRun("review", 1, stripAt(6), stripAt(7), "failed"),
+          stripRun("repair", 3, stripAt(7)),
+        ],
+      }),
+    );
+    expect(steps[1]).toEqual(stripStep("Verify", "done", "5m 0s · after 2 fixes"));
+    expect(steps[2]).toEqual(stripStep("Review", "current"));
+  });
+});
+
+describe("factoryDeliveryTook", () => {
+  const opened = stripDelivery({
+    status: "pr_open",
+    pullRequest: { number: 135, url: "https://example.test/pull/135" },
+    stageRuns: [
+      stripRun("author", 1, stripAt(0), stripAt(1)),
+      stripRun("pr", 1, stripAt(3), stripAt(4, 10)),
+    ],
+  });
+
+  it("says how long the delivery took from its start to its pull request", () => {
+    expect(factoryDeliveryTook(opened)).toBe("took 4m 10s");
+  });
+
+  it("says nothing before the pull request opens or without the attempt that opened it", () => {
+    expect(factoryDeliveryTook({ ...opened, pullRequest: undefined })).toBeUndefined();
+    expect(factoryDeliveryTook({ ...opened, stageRuns: [] })).toBeUndefined();
   });
 });

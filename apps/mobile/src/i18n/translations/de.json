@@ -5974,6 +5974,20 @@
   ],
   "be0c161c8a8fa711": "Aktuelle Phase",
   "cd87684b53d5a27b": "In Arbeit",
+  "0c039e50e9088fcc": "Zusammenführen",
+  "86a52e8462fecb8a": "du",
+  "d7db054b9152e5aa": "automatisch",
+  "b282dd6940e2503b": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": ["nach ", ["fixes"], " Korrektur"],
+        "other": ["nach ", ["fixes"], " Korrekturen"]
+      }
+    ]
+  ],
+  "637545e91220e31e": ["dauerte ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planer",
   "b2fbb1396b639e33": "Autor",
   "bb7d9800ac5477f5": "Reviewer",

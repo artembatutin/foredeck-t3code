@@ -5914,6 +5914,20 @@
   ],
   "be0c161c8a8fa711": "Fase actual",
   "cd87684b53d5a27b": "En curso",
+  "0c039e50e9088fcc": "Fusión",
+  "86a52e8462fecb8a": "tú",
+  "d7db054b9152e5aa": "automático",
+  "b282dd6940e2503b": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": ["tras ", ["fixes"], " corrección"],
+        "other": ["tras ", ["fixes"], " correcciones"]
+      }
+    ]
+  ],
+  "637545e91220e31e": ["tardó ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planificador",
   "b2fbb1396b639e33": "Autor",
   "bb7d9800ac5477f5": "Revisor",

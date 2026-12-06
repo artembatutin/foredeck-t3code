@@ -8,6 +8,7 @@ import {
   FACTORY_AUTOPILOT_LABEL,
   type FactoryDelivery,
   type FactoryDeliveryId,
+  type FactoryPipelineSettings,
   type FactoryProjectSettings,
   type FactoryRoleExecution,
   type FactoryReviewSummary,
@@ -27,6 +28,7 @@ import {
   currentDelivery,
   FACTORY_STAGE_LABELS,
   factoryCapacityNote,
+  type FactoryStage,
   type FactoryControls,
   factoryControls,
   factoryDetailsOpenByDefault,
@@ -812,14 +814,214 @@ const shownTimeline = (
   };
 };
 
-const attemptDuration = (
+const attemptMs = (
   entry: Pick<FactoryTimelineEntry, "outcome" | "startedAt" | "finishedAt">,
-): string | undefined => {
+): number | undefined => {
   if (entry.outcome === null || entry.startedAt === undefined || entry.finishedAt === undefined) {
     return undefined;
   }
   const elapsed = Date.parse(entry.finishedAt) - Date.parse(entry.startedAt);
-  return Number.isFinite(elapsed) && elapsed >= 0 ? formatDuration(elapsed) : undefined;
+  return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : undefined;
+};
+
+const attemptDuration = (
+  entry: Pick<FactoryTimelineEntry, "outcome" | "startedAt" | "finishedAt">,
+): string | undefined => {
+  const elapsed = attemptMs(entry);
+  return elapsed === undefined ? undefined : formatDuration(elapsed);
+};
+
+/** A step of a delivery's stage strip; see `factoryStageStrip`. */
+export type FactoryStageStepKey =
+  | "plan"
+  | "approve_plan"
+  | "author"
+  | "verify"
+  | "review"
+  | "pr"
+  | "merge";
+
+export type FactoryStageStepState = "done" | "current" | "pending" | "failed";
+
+export interface FactoryStageStep {
+  readonly key: FactoryStageStepKey;
+  readonly label: string;
+  readonly state: FactoryStageStepState;
+  /** A done step's duration, Verify's repairs, the pull request's number, or who merges. */
+  readonly note: string | undefined;
+}
+
+/** The delivery's own pipeline, which the wire does not carry yet; without it no step says who decides. */
+export type FactoryStageStripDelivery = Pick<
+  FactoryDelivery,
+  "status" | "stage" | "stageRuns" | "parentId" | "childIds" | "plan" | "pullRequest"
+> & {
+  readonly pipeline?: Pick<
+    FactoryPipelineSettings,
+    "codeReview" | "reviewers" | "planApproval" | "merge"
+  >;
+};
+
+const MERGE_LABEL = msg({ context: "a delivery's last stage" })`Merge`;
+
+const DECIDER_LABELS: Record<FactoryPipelineSettings["merge"], string | Msg> = {
+  owner: msg({ context: "who decides a delivery's stage: its owner" })`you`,
+  automatic: msg({
+    context: "who decides a delivery's stage: nobody, it passes by itself",
+  })`automatic`,
+};
+
+/**
+ * The strip step a stage belongs to. A repair is an author turn answering the verify or review
+ * before it, record and integrate settle what review admitted, and follow-through waits on the merge.
+ */
+const stripStepOf = (
+  stage: FactoryStage,
+  previous: FactoryStageStepKey | undefined,
+): FactoryStageStepKey | undefined => {
+  switch (stage) {
+    case "plan":
+    case "approve_plan":
+    case "author":
+    case "verify":
+    case "review":
+    case "pr":
+      return stage;
+    case "repair":
+      return previous === "review" ? "review" : "verify";
+    case "record":
+      return previous === "verify" ? "verify" : "review";
+    case "integrate":
+      return "review";
+    case "follow_through":
+      return "merge";
+    case "unknown":
+      return previous;
+  }
+};
+
+/**
+ * A delivery's stages in the order its own pipeline runs them, each done, current, failed (where it
+ * is blocked) or still to come: Plan and Plan approval for a parent, then Author, Verify, Review
+ * when it reviews, and for all but a child, which its parent publishes, Pull request and Merge.
+ */
+export const factoryStageStrip = (
+  delivery: FactoryStageStripDelivery,
+  resolve: M = mFallback,
+): ReadonlyArray<FactoryStageStep> => {
+  const { entries } = factoryTimeline({ ...delivery, receipts: [], reviews: [] });
+  const ran = new Map<FactoryStageStepKey, { ms: number; timed: boolean; fixes: number }>();
+  let previous: FactoryStageStepKey | undefined;
+  for (const entry of entries) {
+    const key = stripStepOf(entry.stage, previous);
+    if (key === undefined) continue;
+    const step = ran.get(key) ?? { ms: 0, timed: false, fixes: 0 };
+    const ms = attemptMs(entry);
+    ran.set(key, {
+      ms: step.ms + (ms ?? 0),
+      timed: step.timed || ms !== undefined,
+      fixes: step.fixes + (entry.stage === "repair" && key === "verify" ? 1 : 0),
+    });
+    previous = key;
+  }
+  const { pipeline, pullRequest } = delivery;
+  const parent =
+    delivery.childIds.length > 0 ||
+    delivery.plan !== undefined ||
+    ran.has("plan") ||
+    ran.has("approve_plan") ||
+    delivery.stage?.name === "plan" ||
+    delivery.stage?.name === "approve_plan";
+  const reviews =
+    pipeline === undefined ||
+    pipeline.codeReview ||
+    pipeline.reviewers.length > 0 ||
+    ran.has("review");
+  const keys: ReadonlyArray<FactoryStageStepKey> = [
+    ...(parent ? (["plan", "approve_plan"] as const) : []),
+    "author",
+    "verify",
+    ...(reviews ? (["review"] as const) : []),
+    ...(delivery.parentId === undefined ? (["pr", "merge"] as const) : []),
+  ];
+  const stage = delivery.stage?.name;
+  const current =
+    stage === undefined
+      ? pullRequest === undefined
+        ? undefined
+        : "merge"
+      : stripStepOf(stage, previous);
+  const finished =
+    delivery.status === "done" ||
+    delivery.status === "approved" ||
+    pullRequest?.outcome === "merged";
+  const currentIndex = finished ? keys.length : current === undefined ? -1 : keys.indexOf(current);
+  return keys.map((key, index): FactoryStageStep => {
+    const state: FactoryStageStepState =
+      index < currentIndex
+        ? "done"
+        : index > currentIndex || currentIndex === -1
+          ? "pending"
+          : delivery.status === "blocked"
+            ? "failed"
+            : "current";
+    const step = ran.get(key);
+    const duration = state === "done" && step?.timed === true ? formatDuration(step.ms) : undefined;
+    const fixes = step?.fixes ?? 0;
+    const repaired =
+      key === "verify" && state === "done" && fixes > 0
+        ? resolve(
+            msg`${plural({ fixes }, { one: part`after ${{ fixes }} fix`, other: part`after ${{ fixes }} fixes` })}`,
+          )
+        : undefined;
+    const decider =
+      key === "merge"
+        ? pipeline?.merge
+        : key === "approve_plan"
+          ? pipeline?.planApproval
+          : undefined;
+    const note =
+      key === "merge" || key === "approve_plan"
+        ? decider === undefined
+          ? undefined
+          : resolve(DECIDER_LABELS[decider])
+        : key === "pr" && pullRequest !== undefined
+          ? `#${pullRequest.number}`
+          : repaired === undefined
+            ? duration
+            : duration === undefined
+              ? repaired
+              : `${duration} · ${repaired}`;
+    return {
+      key,
+      label: key === "merge" ? resolve(MERGE_LABEL) : FACTORY_STAGE_LABELS[key],
+      state,
+      note,
+    };
+  });
+};
+
+/**
+ * How long a delivery took from its start to opening its pull request, as `took 4m 10s`; undefined
+ * before it opened one or when the attempt that opened it is not in the snapshot.
+ */
+export const factoryDeliveryTook = (
+  delivery: Pick<FactoryDelivery, "createdAt" | "stageRuns" | "pullRequest">,
+  resolve: M = mFallback,
+): string | undefined => {
+  if (delivery.pullRequest === undefined) return undefined;
+  const opened = delivery.stageRuns.findLast(
+    (run) => run.stage === "pr" && run.outcome === "passed",
+  )?.finishedAt;
+  if (opened === undefined) return undefined;
+  const elapsed = Date.parse(opened) - Date.parse(delivery.createdAt);
+  return Number.isFinite(elapsed) && elapsed >= 0
+    ? resolve(
+        msg({
+          context: "how long a delivery took to open its pull request",
+        })`took ${{ duration: formatDuration(elapsed) }}`,
+      )
+    : undefined;
 };
 
 /** What one role of a delivery runs on, each part said for what it is. */

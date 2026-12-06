@@ -5931,6 +5931,20 @@
   ],
   "be0c161c8a8fa711": "Étape actuelle",
   "cd87684b53d5a27b": "En cours",
+  "0c039e50e9088fcc": "Fusion",
+  "86a52e8462fecb8a": "vous",
+  "d7db054b9152e5aa": "automatique",
+  "b282dd6940e2503b": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": ["après ", ["fixes"], " correction"],
+        "other": ["après ", ["fixes"], " corrections"]
+      }
+    ]
+  ],
+  "637545e91220e31e": ["a pris ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planificateur",
   "b2fbb1396b639e33": "Auteur",
   "bb7d9800ac5477f5": "Relecteur",
@@ -23102,6 +23116,7 @@
   "4dae7e054f5e2965": "Constats de revue",
   "eb16915627bfa756": "Requis",
   "1d86a07235bad377": "Bloquant",
+  "f4d9737c582d5afc": "Étapes de la livraison",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Livrer",
   "30e5685f395a35b8": "Ouvrir la pull request",
