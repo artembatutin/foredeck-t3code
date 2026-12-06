@@ -50,6 +50,7 @@ const host = vi.hoisted(() => ({
   ran: [] as Array<{ action: string; method: unknown; headSha: unknown }>,
   projects: [] as Array<{ readonly id: string; readonly environmentId: string }>,
   openProjectSettings: vi.fn(),
+  startHangs: false,
 }));
 
 const destination = vi.hoisted(() => {
@@ -94,6 +95,7 @@ vi.mock("../../state/environments", async () => {
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { readonly label: Command }) => (input: unknown) => {
     destination.get().sent.push([command.label, input]);
+    if (command.label === "start" && host.startHangs) return new Promise(() => {});
     // A start returns its delivery, which the section counts until the list holds it.
     const value = command.label === "start" ? delivery("delivery-started") : undefined;
     return Promise.resolve({ _tag: "Success", value });
@@ -134,6 +136,7 @@ vi.mock("./FactoryQueueBlock", () => ({
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
 }));
+vi.mock("../../components/ui/spinner", () => ({ Spinner: () => <svg /> }));
 vi.mock("../../components/ui/badge", () => ({
   Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
@@ -211,6 +214,7 @@ afterEach(async () => {
   host.ran = [];
   host.projects = [];
   host.openProjectSettings.mockReset();
+  host.startHangs = false;
 });
 
 async function mount(status?: "todo" | "in_progress") {
@@ -368,6 +372,23 @@ describe("cancel confirmation", () => {
     expect(dialog()).toBeUndefined();
     expect(buttons(root(), "Cancel delivery")).toEqual([]);
     expect(destination.get().sent).toEqual([]);
+  });
+});
+
+describe("deliver again", () => {
+  it("reads Starting… and stays disabled while its start runs", async () => {
+    await change(
+      destination.get().deliveries,
+      AsyncResult.success({ deliveries: [delivery("delivery-a", { status: "cancelled" })] }),
+    );
+    await mount();
+    host.startHangs = true;
+    await press(buttons(root(), "Deliver again")[0]);
+    expect(buttons(root(), "Deliver again")).toEqual([]);
+    const starting = buttons(root(), "Starting…");
+    expect(starting).toHaveLength(1);
+    expect(starting[0]!.props.disabled).toBe(true);
+    expect(destination.get().sent).toEqual([["start", { environmentId, input: { itemRef } }]]);
   });
 });
 

@@ -25,6 +25,7 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
+import { Spinner } from "../../components/ui/spinner";
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
@@ -107,6 +108,20 @@ export function FactoryStartDialogAction({
   // The dialog shows the text of a refusal of its own run; only one from elsewhere is shown here.
   const [ranHere, setRanHere] = useState(false);
   const [asParent, setAsParent] = useState(false);
+  // The dialog holds every control while a start runs; only the pressed button says so.
+  const [starting, setStarting] = useState(false);
+  const runStart = async (action: () => Promise<string | null>) => {
+    setRanHere(true);
+    setStarting(true);
+    await run(action);
+    setStarting(false);
+  };
+  const startingLabel = (
+    <>
+      <Spinner />
+      {gt({ context: "a start is in progress" })`Starting…`}
+    </>
+  );
 
   const settings = settingsQuery.data;
   // Until both are read nothing is called missing: the server refuses a start that lacks one.
@@ -197,8 +212,7 @@ export function FactoryStartDialogAction({
     const proposals = factoryFieldProposals(discovery, "verifyCommand");
     const saveAndDeliver = () => {
       if (save._tag !== "Save") return undefined;
-      setRanHere(true);
-      return run(async () => (await setupStart(target, save.fix, kind))?.message ?? null);
+      return runStart(async () => (await setupStart(target, save.fix, kind))?.message ?? null);
     };
     return children({
       fields: (
@@ -246,8 +260,14 @@ export function FactoryStartDialogAction({
           disabled={disabled || save._tag !== "Save"}
           onClick={() => void saveAndDeliver()}
         >
-          <FactoryIcon />
-          {messages(FACTORY_START_SETUP_TEXT.save)}
+          {starting ? (
+            startingLabel
+          ) : (
+            <>
+              <FactoryIcon />
+              {messages(FACTORY_START_SETUP_TEXT.save)}
+            </>
+          )}
         </Button>
       ),
     });
@@ -271,13 +291,16 @@ export function FactoryStartDialogAction({
       <Button
         size="sm"
         disabled={disabled}
-        onClick={() => {
-          setRanHere(true);
-          void run(async () => (await start(target, kind))?.message ?? null);
-        }}
+        onClick={() => void runStart(async () => (await start(target, kind))?.message ?? null)}
       >
-        <FactoryIcon />
-        <T>Deliver</T>
+        {starting ? (
+          startingLabel
+        ) : (
+          <>
+            <FactoryIcon />
+            <T>Deliver</T>
+          </>
+        )}
       </Button>
     ),
   });

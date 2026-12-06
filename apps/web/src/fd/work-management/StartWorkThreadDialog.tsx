@@ -328,7 +328,9 @@ export function StartWorkThreadDialog({
       disabled={pending || !permitted || (needsModel && model === null)}
       onClick={() => void submit(false)}
     >
-      {running === "thread" ? gt`Starting...` : gt`Start thread`}
+      {running === "thread"
+        ? gt({ context: "a start is in progress" })`Starting…`
+        : gt`Start thread`}
     </Button>
   );
   const layout = (offered: StartWorkThreadPath | null) => {

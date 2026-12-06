@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { mFallback } from "gt-i18n";
+import { slugWithoutAiNames } from "@t3tools/shared/fd/publishedNames";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   WorkItemId,
@@ -401,7 +402,17 @@ describe("helpers", () => {
         ref: { sourceId, itemId: WorkItemId.make("12") },
         title: "Fix it!",
       }),
-    ).toBe("work/gh-12-fix-it");
+    ).toBe("feature/gh-12-fix-it");
+    const title = "Teach Claude Code to retry the failing deploy step every Monday morning";
+    const slug = slugWithoutAiNames(title, 40);
+    expect(slug).not.toContain("claude");
+    expect(
+      workBranchPreview({
+        kind: "markdown",
+        ref: { sourceId, itemId: WorkItemId.make("fd-7k3qa2") },
+        title,
+      }),
+    ).toBe(`feature/fd-7k3qa2-${slug}`);
   });
 
   it("writes a Sentry issue's counts on one line and nothing for other items", () => {

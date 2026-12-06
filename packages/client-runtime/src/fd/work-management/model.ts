@@ -25,6 +25,7 @@ import {
   type WorkWaitingKind,
 } from "@t3tools/contracts/fd/work-management";
 import * as Schema from "effect/Schema";
+import { slugWithoutAiNames } from "@t3tools/shared/fd/publishedNames";
 import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -526,19 +527,13 @@ export const workSentryFactsText = (
         .filter((part) => part !== null && part.length > 0)
         .join(" · ");
 
-/** The branch name a worktree start uses, mirrored from the server for the dialog's preview. */
+/** The branch a worktree start creates, by the server's own slug rule, for the dialog's preview. */
 export const workBranchPreview = (
   item: Pick<WorkItemSummary, "kind" | "ref" | "title">,
 ): string => {
-  const slug = item.title
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40)
-    .replace(/-+$/, "");
+  const slug = slugWithoutAiNames(item.title, 40);
   const key = item.kind === "github" ? `gh-${item.ref.itemId}` : item.ref.itemId;
-  return slug.length === 0 ? `work/${key}` : `work/${key}-${slug}`;
+  return slug.length === 0 ? `feature/${key}` : `feature/${key}-${slug}`;
 };
 
 const CLOSE_ON_MERGE_TEXT: Record<WorkSourceKind, string> = {
