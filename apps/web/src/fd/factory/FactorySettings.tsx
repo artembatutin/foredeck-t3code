@@ -744,8 +744,8 @@ const CUSTOM_COMMAND_VALUE = "custom";
 /**
  * A command field: what the project's checkout offers, then one line typed as in a terminal that
  * splits into the executable and arguments it saves; nothing runs through a shell. Any value can be
- * entered by hand, and one replaced by a proposal is one choice away. Checking asks the server what it would resolve; nothing
- * runs or saves until a delivery runs the saved command.
+ * entered by hand, and one replaced by a proposal is one choice away. Checking asks the server what
+ * it would resolve; nothing runs or saves until a delivery runs the saved command.
  */
 export function CommandEditor({
   name,
