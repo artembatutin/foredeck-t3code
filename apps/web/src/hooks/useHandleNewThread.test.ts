@@ -28,6 +28,17 @@ const testState = vi.hoisted(() => {
     readonly threadId: string;
   } | null = null;
   let openDraftRoute: { readonly kind: "draft"; readonly draftId: string } | null = null;
+  let openServerRoute: {
+    readonly kind: "server";
+    readonly threadRef: { readonly environmentId: string; readonly threadId: string };
+  } | null = null;
+  let factoryOwnsOpenThread = false;
+  const openThreadShell = {
+    id: "thread-factory",
+    environmentId: "environment-ssh",
+    modelSelection: { instanceId: "stage-provider", model: "stage-model" },
+    interactionMode: "plan",
+  };
   const router = {
     state: {
       location: { href: "/" },
@@ -93,9 +104,25 @@ const testState = vi.hoisted(() => {
     enableRepositories() {
       multiRepository = true;
     },
-    get openDraftRoute() {
-      return openDraftRoute;
+    get openRoute() {
+      return openServerRoute ?? openDraftRoute;
     },
+    openServerThread(options: { readonly factoryOwned: boolean }) {
+      openServerRoute = {
+        kind: "server",
+        threadRef: { environmentId: "environment-ssh", threadId: openThreadShell.id },
+      };
+      factoryOwnsOpenThread = options.factoryOwned;
+    },
+    readThreadShell(ref: { readonly threadId: string }) {
+      return openServerRoute !== null && ref.threadId === openThreadShell.id
+        ? openThreadShell
+        : null;
+    },
+    get factoryOwnsOpenThread() {
+      return factoryOwnsOpenThread;
+    },
+    openThreadShell,
     openEmptyDraft(draftId: string) {
       openDraftRoute = { kind: "draft", draftId };
     },
@@ -111,6 +138,8 @@ const testState = vi.hoisted(() => {
     ) {
       storedDraft = nextStoredDraft;
       openDraftRoute = null;
+      openServerRoute = null;
+      factoryOwnsOpenThread = false;
       draftSession = {
         environmentId: "environment-ssh",
         projectId: "project-remote",
@@ -132,6 +161,7 @@ const testState = vi.hoisted(() => {
       draftStore.setDraftThreadContext.mockClear();
       draftStore.setLogicalProjectDraftThreadId.mockClear();
       draftStore.setPrompt.mockClear();
+      draftStore.setModelSelection.mockClear();
       projectFileRead = new Promise<ProjectFile>((resolve) => {
         completeProjectFileRead = resolve;
       });
@@ -227,7 +257,8 @@ vi.mock("../composerDraftStore", () => {
 vi.mock("../lib/chatThreadActions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/chatThreadActions")>()),
   hasExplicitComposerModelSelection: () => false,
-  resolveNewThreadModelSelectionOverride: () => null,
+  resolveNewThreadModelSelectionOverride: (input: { readonly carrySelection: unknown }) =>
+    testState.openRoute?.kind === "server" ? input.carrySelection : null,
 }));
 vi.mock("../providerInstances", () => ({ resolveDefaultProviderModelSelection: () => null }));
 vi.mock("../lib/t3ProjectFileDefaults", () => ({
@@ -261,7 +292,7 @@ vi.mock("../state/entities", () => {
   };
   return {
     readProjects: () => [project],
-    readThreadShell: () => null,
+    readThreadShell: (ref: { readonly threadId: string }) => testState.readThreadShell(ref),
     readThreadShells: () => [],
     useProjects: () => [],
     useThread: () => null,
@@ -277,13 +308,16 @@ vi.mock("../state/server", () => ({
   primaryServerSettingsAtom: "primary-settings",
 }));
 vi.mock("../threadRoutes", () => ({
-  resolveThreadRouteTarget: () => testState.openDraftRoute,
+  resolveThreadRouteTarget: () => testState.openRoute,
 }));
 vi.mock("../uiStateStore", () => ({
   legacyProjectCwdPreferenceKey: () => "remote-project",
   useUiStateStore: () => [],
 }));
 vi.mock("./useSettings", () => ({ getClientSettings: () => ({}) }));
+vi.mock("../fd/work-management", () => ({
+  readFactoryOwnsThread: () => testState.factoryOwnsOpenThread,
+}));
 
 import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { resolveDefaultProjectRef, useNewThreadHandler } from "./useHandleNewThread";
@@ -398,6 +432,37 @@ describe.each([
     expect(testState.draftStore.setPrompt.mock.invocationCallOrder[0]).toBeLessThan(
       testState.router.navigate.mock.invocationCallOrder[0] ?? 0,
     );
+  });
+
+  it.each([
+    ["carries the open thread's model and mode", false],
+    ["carries nothing from an open Factory thread", true],
+  ])("%s", async (_name, factoryOwned) => {
+    testState.reset(draft);
+    testState.openServerThread({ factoryOwned });
+    const opened = await useNewThreadHandler()({
+      environmentId: "environment-ssh",
+      projectId: "project-remote",
+    } as never);
+    const { modelSelection, interactionMode } = testState.openThreadShell;
+    const draftContexts = [
+      ...testState.draftStore.setLogicalProjectDraftThreadId.mock.calls.map((call) => call[3]),
+      ...testState.draftStore.setDraftThreadContext.mock.calls.map((call) => call[1]),
+    ];
+
+    if (factoryOwned) {
+      expect(testState.draftStore.setModelSelection).not.toHaveBeenCalled();
+      for (const context of draftContexts) {
+        expect(context).not.toHaveProperty("interactionMode");
+      }
+    } else {
+      expect(testState.draftStore.setModelSelection).toHaveBeenCalledWith(
+        opened?.draftId,
+        modelSelection,
+        { replaceOptions: true },
+      );
+      expect(draftContexts).toContainEqual(expect.objectContaining({ interactionMode }));
+    }
   });
 
   it("defaults a multi-repository project to its existing checkouts despite the environment worktree default", async () => {

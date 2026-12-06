@@ -50,6 +50,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { trackPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { peekT3ProjectFile, readT3ProjectFile } from "../lib/t3ProjectFileDefaults";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { readFactoryOwnsThread } from "../fd/work-management";
 import { environmentSummaries } from "../state/presentation";
 import { environmentServerConfigsAtom } from "../state/server";
 import { resolveThreadRouteTarget } from "../threadRoutes";
@@ -143,15 +144,18 @@ export function createNewThreadHandler(router: AnyRouter) {
       setPrompt(draftId, options.prompt);
     };
     const currentRouteTarget = getCurrentRouteTarget();
+    // A Factory thread runs on its stage's model and mode, not the owner's choice for the next one.
+    const carrySource =
+      currentRouteTarget?.kind === "server" && readFactoryOwnsThread(currentRouteTarget.threadRef)
+        ? null
+        : currentRouteTarget;
     const carrySourceShell =
-      currentRouteTarget?.kind === "server" ? readThreadShell(currentRouteTarget.threadRef) : null;
+      carrySource?.kind === "server" ? readThreadShell(carrySource.threadRef) : null;
     const carrySourceDraft =
-      currentRouteTarget?.kind === "draft" ? getDraftSession(currentRouteTarget.draftId) : null;
-    const carrySourceComposer = currentRouteTarget
+      carrySource?.kind === "draft" ? getDraftSession(carrySource.draftId) : null;
+    const carrySourceComposer = carrySource
       ? getComposerDraft(
-          currentRouteTarget.kind === "server"
-            ? currentRouteTarget.threadRef
-            : currentRouteTarget.draftId,
+          carrySource.kind === "server" ? carrySource.threadRef : carrySource.draftId,
         )
       : null;
     const composerActiveProvider = draftModelSelectionApplies(
