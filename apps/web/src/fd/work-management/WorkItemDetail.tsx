@@ -242,13 +242,29 @@ function LoadedWorkItem({
     const state = runStateOf(shellById.get(link.threadId));
     return state === "working" || state === "needs-input" || state === "idle";
   });
-  const entry = workStartEntry({ canStart, openThreadId: openLink?.threadId ?? null });
+  const writable = canWrite && item.invalid === null;
+  const statusOptions: ReadonlyArray<WorkNativeStatus> = item.capabilities.statuses;
+  const shellOf = (threadId: ThreadId) => shellById.get(threadId);
+  const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
+  const waiting = workWaitingPanel({
+    signal,
+    link: workWaitingLink(signal, item.links, shellOf),
+    item,
+    writable,
+    statuses: statusOptions,
+  });
+  const waitingThreadId = waiting?.threadId ?? null;
+  const entry = workStartEntry({
+    canStart,
+    openThreadId: openLink?.threadId ?? null,
+    markDone: waiting?.markDone === true,
+    closed: item.status === "done" || item.status === "cancelled",
+  });
   const continueThreadId = entry.continueThreadId;
   // One identity: the item section reports it to the command palette.
   const openStart = useStableCallback(() =>
     setStartTarget({ environmentId, projectId, item, openThreadId: continueThreadId }),
   );
-  const writable = canWrite && item.invalid === null;
   const can = (field: WorkItemDetailValue["capabilities"]["fields"][number]) =>
     writable && item.capabilities.fields.includes(field);
 
@@ -433,17 +449,6 @@ function LoadedWorkItem({
     });
   };
 
-  const statusOptions: ReadonlyArray<WorkNativeStatus> = item.capabilities.statuses;
-  const shellOf = (threadId: ThreadId) => shellById.get(threadId);
-  const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
-  const waiting = workWaitingPanel({
-    signal,
-    link: workWaitingLink(signal, item.links, shellOf),
-    item,
-    writable,
-    statuses: statusOptions,
-  });
-  const waitingThreadId = waiting?.threadId ?? null;
   return (
     <aside
       className="flex min-h-0 flex-col overflow-y-auto"
@@ -515,15 +520,13 @@ function LoadedWorkItem({
               </Button>
             ) : null}
             {waiting.markDone ? (
-              <Button size="xs" variant="outline" onClick={() => void markDone()}>
-                <T>
-                  Mark <Var>{item.key}</Var> done?
-                </T>
+              <Button size="xs" onClick={() => void markDone()}>
+                <T>Mark done</T>
               </Button>
             ) : null}
             {waiting.backToTodo ? (
               <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
-                <T>Back to todo?</T>
+                <T>Move back to To do</T>
               </Button>
             ) : null}
             {waiting.dismiss && canDismiss ? (
@@ -655,14 +658,18 @@ function LoadedWorkItem({
 
         <div className="flex flex-wrap gap-2">
           {continueThreadId !== null ? (
-            <Button size="sm" onClick={() => openThread(continueThreadId)}>
+            <Button
+              size="sm"
+              variant={entry.primary === "continue" ? "default" : "outline"}
+              onClick={() => openThread(continueThreadId)}
+            >
               <MessageSquareIcon />
               <T context="continue the open thread">Continue</T>
             </Button>
           ) : null}
           <Button
             size="sm"
-            variant={entry.primary === "continue" ? "outline" : "default"}
+            variant={entry.primary === "start" ? "default" : "outline"}
             disabled={!entry.start}
             onClick={openStart}
           >
@@ -775,7 +782,7 @@ function LoadedWorkItem({
                         <T>The run stopped.</T>
                       </span>
                       <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
-                        <T>Back to todo?</T>
+                        <T>Move back to To do</T>
                       </Button>
                     </div>
                   ) : null}
@@ -785,9 +792,7 @@ function LoadedWorkItem({
                         <T>The run completed.</T>
                       </span>
                       <Button size="xs" variant="outline" onClick={() => void markDone()}>
-                        <T>
-                          Mark <Var>{item.key}</Var> done?
-                        </T>
+                        <T>Mark done</T>
                       </Button>
                     </div>
                   ) : null}

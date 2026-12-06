@@ -94,6 +94,19 @@ describe("Deliver again", () => {
     expect(done?.delivery?.label).toBe("Done");
   });
 
+  it("leads the panel only while the item is To do, or when no item was given", () => {
+    const deliveries = [delivery("d1", { status: "done" })];
+    const leads = (status?: "todo" | "in_progress" | "done") =>
+      section({
+        deliveries,
+        ...(status === undefined ? {} : { item: { status, nativeStatus: null, assignee: null } }),
+      })?.deliverAgainLeads;
+    expect(leads("todo")).toBe(true);
+    expect(leads()).toBe(true);
+    expect(leads("in_progress")).toBe(false);
+    expect(leads("done")).toBe(false);
+  });
+
   it.each(OPEN_STATUSES)("is not offered while the item has a %s delivery", (status) => {
     const view = section({
       deliveries: [

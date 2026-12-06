@@ -363,7 +363,12 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       }
       actions={
         view.deliverAgain ? (
-          <Button size="xs" disabled={busy} onClick={deliver}>
+          <Button
+            size="xs"
+            variant={view.deliverAgainLeads ? "default" : "outline"}
+            disabled={busy}
+            onClick={deliver}
+          >
             <FactoryIcon />
             <T>Deliver again</T>
           </Button>

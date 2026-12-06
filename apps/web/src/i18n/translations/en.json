@@ -23101,15 +23101,8 @@
   "9fee73fef652b246": "Comments",
   "f04888aec7922205": "Unknown",
   "c6647b252e11c842": "New comment",
-  "8e74146a845ed3cc": [
-    "Mark ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " done?"
-  ],
-  "5a19406dadbbc73a": "Back to todo?",
+  "d196bbded33998b4": "Mark done",
+  "50b89d48f3f4e8a9": "Move back to To do",
   "836ababc3e59b888": [
     "Read-only: ",
     {

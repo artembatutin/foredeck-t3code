@@ -481,12 +481,12 @@ delivery without a review, whose next step reads its values then. Beside each is
 reported for that role's thread, or **Not reported** where it reported nothing, which says nothing
 about whether your request was honored.
 
-Factory's threads are linked to the item but do not offer **Mark done?** or **Back to todo?**
+Factory's threads are linked to the item but do not offer **Mark done** or **Move back to To do**
 while the delivery runs. The item's status changes on its own only three times: to in progress
 when the delivery starts, for a To do item of a Markdown source with **Mark as in progress on
 start** on; back to To do when that delivery is cancelled while the item is still in progress; and
 to done once its pull request merges, where the item's source is set to close on merge. Once a
-delivery ends, done or cancelled, the item itself says so and offers **Mark done?**, where its
+delivery ends, done or cancelled, the item itself says so and offers **Mark done**, where its
 source takes it, and **Dismiss**; **Deliver again** stays in the Factory section.
 
 ## When the pull request gets feedback
@@ -532,7 +532,7 @@ turns it woke the thread for, but not a watch or a turn you started yourself.
 Factory follows the pull request on the thread it is linked to: the author's thread, or for a
 parent the last child's author's. When you merge it, what happens to the item depends on its Work
 source's **Close the item when its pull request merges** setting, which is off by default. Off,
-Factory leaves the item's status alone: the item waits on you with **Mark done?** and **Dismiss**,
+Factory leaves the item's status alone: the item waits on you with **Mark done** and **Dismiss**,
 and is held from scheduled delivery until you act. On, Factory marks the item done. A parent's
 child items are treated the same way, each by its own source's setting, and items already done or
 cancelled are left as they are; with the setting off you mark each child item done yourself, and

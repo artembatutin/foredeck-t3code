@@ -23443,15 +23443,8 @@
   "9fee73fef652b246": "Comentários",
   "f04888aec7922205": "Desconhecido",
   "c6647b252e11c842": "Novo comentário",
-  "8e74146a845ed3cc": [
-    "Marcar ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " como concluído?"
-  ],
-  "5a19406dadbbc73a": "Voltar para A fazer?",
+  "d196bbded33998b4": "Marcar como concluído",
+  "50b89d48f3f4e8a9": "Voltar para A fazer",
   "836ababc3e59b888": [
     "Somente leitura: ",
     {
