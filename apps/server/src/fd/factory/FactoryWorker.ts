@@ -785,9 +785,12 @@ const make = Effect.gen(function* () {
       // owner's that the plan is.
       const wanting =
         after.stage === "repair" || (before.stage === "approve_plan" && after.stage === "plan");
-      // A pull request that merged or closed during a follow-through round cuts its stage short.
+      // A pull request that merged or closed cuts a follow-through round short, and a close cuts
+      // short the PR stage awaiting a merge; a merge is that stage's own success.
       const superseded =
-        before.pullRequest?.outcome === undefined && after.pullRequest?.outcome !== undefined;
+        before.pullRequest?.outcome === undefined &&
+        after.pullRequest?.outcome !== undefined &&
+        !(before.stage === "pr" && after.pullRequest.outcome === "merged");
       yield* stageRuns.finish({
         ...attemptOf(active),
         outcome: advanced
