@@ -233,6 +233,22 @@ describe("factoryDeliveryView", () => {
               finishedAt: "2026-10-21T09:31:00.000Z",
               reviewNumber: 1,
             },
+            // Record asks nothing of the owner, so a passed attempt is not a row of its own.
+            {
+              stage: "record",
+              attempt: 1,
+              outcome: "passed",
+              startedAt: "2026-10-21T09:31:00.000Z",
+              finishedAt: "2026-10-21T09:32:00.000Z",
+              receiptNumber: 3,
+            },
+            {
+              stage: "record",
+              attempt: 2,
+              outcome: "blocked",
+              startedAt: "2026-10-21T09:33:00.000Z",
+              finishedAt: "2026-10-21T09:32:00.000Z",
+            },
             {
               stage: "review",
               attempt: 2,
@@ -244,6 +260,7 @@ describe("factoryDeliveryView", () => {
           receipts: [
             receipt("2026-10-21T09:12:00.000Z", 1, 1),
             receipt("2026-10-21T09:22:00.000Z", 0, 2),
+            receipt("2026-10-21T09:32:00.000Z", 0, 3),
           ],
           reviews: [
             review(),
@@ -273,6 +290,7 @@ describe("factoryDeliveryView", () => {
         outcome: "Passed",
         outcomeTone: "success",
         startedAt: "2026-10-21T09:00:00.000Z",
+        duration: "10m 0s",
         receipts: [],
         reviews: [],
         thread: { environmentId, threadId: author },
@@ -283,6 +301,7 @@ describe("factoryDeliveryView", () => {
         outcome: "Failed",
         outcomeTone: "error",
         startedAt: "2026-10-21T09:11:00.000Z",
+        duration: "2m 0s",
         receipts: ["Failed with exit code 1 on 0123456 in 1m 5s"],
         reviews: [],
         thread: null,
@@ -293,6 +312,7 @@ describe("factoryDeliveryView", () => {
         outcome: "Passed",
         outcomeTone: "success",
         startedAt: "2026-10-21T09:21:00.000Z",
+        duration: "2m 0s",
         receipts: ["Passed on 0123456 in 1m 5s"],
         reviews: [],
         thread: null,
@@ -303,9 +323,22 @@ describe("factoryDeliveryView", () => {
         outcome: "Failed",
         outcomeTone: "error",
         startedAt: "2026-10-21T09:24:00.000Z",
+        duration: "7m 0s",
         receipts: [],
         reviews: ["Changes required, blocking on 0123456: 1 high, 2 medium"],
         thread: { environmentId, threadId: reviewer },
+      },
+      {
+        stage: "Record",
+        round: 2,
+        outcome: "Blocked",
+        outcomeTone: "warning",
+        startedAt: "2026-10-21T09:33:00.000Z",
+        // It ends before it starts, so it has no duration.
+        duration: undefined,
+        receipts: [],
+        reviews: [],
+        thread: null,
       },
       {
         stage: "Review",
@@ -313,12 +346,13 @@ describe("factoryDeliveryView", () => {
         outcome: "In progress",
         outcomeTone: "active",
         startedAt: "2026-10-21T09:40:00.000Z",
+        duration: undefined,
         receipts: [],
         reviews: [],
         thread: { environmentId, threadId: reviewer },
       },
     ]);
-    expect(current?.receipts).toEqual([]);
+    expect(current?.receipts.map((line) => line.text)).toEqual(["Passed on 0123456 in 1m 5s"]);
     expect(current?.reviews.map((line) => line.text)).toEqual(["Security: Pass on 0123456: 1 low"]);
     const keys = current?.timeline.map((row) => row.key) ?? [];
     expect(new Set(keys).size).toBe(keys.length);

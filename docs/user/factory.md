@@ -440,9 +440,13 @@ this for the child it waits on, with a link to that child's item, where you resu
 
 **Details** holds the delivery's record. It opens when the delivery needs you (blocked,
 waiting for your decision, or ready for your review) and stays open as the delivery moves on, until
-it ends. Once you open or close it yourself it stays as you set it until the item is delivered again. In it, the item's **Work status** and **Human assignee** from its source and the **Factory delivery**
-status are shown separately because they are separate, with the project assistant's **Queue priority** when the
-assistant has set one; it is not the item's own priority. Factory never rewrites the item's fields to match its delivery. The Factory page and the assistant's lists show them the same way, and say
+it ends. Once you open or close it yourself it stays as you set it until the item is delivered again. The item's
+**Work status** and **Human assignee** from its source and the **Factory delivery** status are
+separate, and shown separately: on web the item panel shows the Work status and assignee in its
+header and the delivery's status in the Factory section's header, and Details adds the project
+assistant's **Queue priority** when the assistant has set one, which is not the item's own
+priority, and the delivery's branch. Factory never rewrites the item's fields to match its delivery.
+The Factory page and the assistant's lists show all of them the same way, and say
 **Not available** when a source could not be read in time. A change made in Work or to a queue
 priority shows at once; one made directly in a tracker shows when you return to the Factory page, or
 within a few minutes.
@@ -452,8 +456,10 @@ or a blocking review took, and **fix-commit turns**, with what each has left, be
 and review attempts ran. One repair after a blocking review shows one review follow-up and two
 review attempts. A delivery you [reviewed and started](#review-and-start) counts what you approved
 for the whole delivery; any other delivery counts since its last resume. The timeline lists each
-step in order (author, verify, review, repair, record, pull request) with its attempt and outcome,
-the verify receipt or review it produced, and the findings a review raised. **Open thread** opens the
+step in order (author, verify, review, repair, record, pull request) with its outcome, how long it
+took (or when it started, while it runs) and its attempt from the second on, the verify receipt or
+review it produced, and the findings a review raised. A record step that passed is
+left out, since it asks nothing of you; one that did not pass stays listed. **Open thread** opens the
 thread a step ran on. On mobile, the item's screen in Work shows the same next action, Details and
 controls, **Deliver** is in the item's **Start** sheet, and **Deliver again** is in its Factory
 section once a delivery ended.

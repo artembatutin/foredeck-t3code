@@ -31,10 +31,13 @@ import {
 } from "../../components/ui/alert-dialog";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useDiffPanelStore } from "../../diffPanelStore";
 import { PendingActionsList } from "../approvals";
 import { FdRelativeTime } from "../list-rows";
+import { useClientSettings } from "~/hooks/useSettings";
 import { useRightPanelStore } from "../../rightPanelStore";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -98,6 +101,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const messages = useMessages();
   const projects = useProjects();
   const threads = useThreadShells();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const target = { environmentId, projectId, itemRef: item.ref };
   useReportOpenWorkItem({ ...target, key: item.key, openStart: onStart });
   const { destination, deliveriesQuery } = useFactoryDeliverState(target);
@@ -230,6 +234,8 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
   if (fold !== detailsFold) setDetailsFold(fold);
   const detailsOpen = fold.open;
+  // The panel's header shows the Work status and assignee, and this section's the delivery's.
+  const unshownFacts = delivery.facts.filter((fact) => fact.key === "queue");
   const control = { environmentId, input: { deliveryId: delivery.deliveryId } };
   const gate = factoryItemPlanGate({
     environmentId,
@@ -511,7 +517,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                   <li key={row.key} className="space-y-0.5 rounded-md border p-2 text-xs">
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{row.stage}</span>
-                      {row.round !== null ? (
+                      {row.round !== null && row.round > 1 ? (
                         <span className="text-muted-foreground">
                           <T>
                             Attempt <Var>{row.round}</Var>
@@ -522,7 +528,23 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                         {row.outcome}
                       </Badge>
                       <div className="flex-1" />
-                      {row.startedAt !== undefined ? (
+                      {row.startedAt === undefined ? null : row.duration !== undefined ? (
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums" />
+                            }
+                          >
+                            {row.duration}
+                          </TooltipTrigger>
+                          <TooltipPopup>
+                            <T>
+                              Started{" "}
+                              <Var>{formatDateTimeTimestamp(row.startedAt, timestampFormat)}</Var>
+                            </T>
+                          </TooltipPopup>
+                        </Tooltip>
+                      ) : (
                         <span className="text-muted-foreground">
                           <T>
                             Started{" "}
@@ -531,7 +553,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                             </Var>
                           </T>
                         </span>
-                      ) : null}
+                      )}
                       {thread !== null ? (
                         <Button
                           size="xs"
@@ -579,30 +601,32 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               ))}
             </div>
           ) : null}
-          <div className="space-y-1">
-            <h4 className="font-medium text-muted-foreground text-xs">
-              <T>Item and delivery</T>
-            </h4>
-            <dl
-              className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs"
-              aria-label={gt`Item facts`}
-            >
-              {delivery.facts.map((fact) => (
-                <div key={fact.key} className="contents">
-                  <dt className="text-muted-foreground">{fact.label}</dt>
-                  <dd>{fact.value}</dd>
-                </div>
-              ))}
-              {delivery.branch === undefined ? null : (
-                <div className="contents">
-                  <dt className="text-muted-foreground">
-                    <T context="git branch">Branch</T>
-                  </dt>
-                  <dd className="break-all font-mono">{delivery.branch}</dd>
-                </div>
-              )}
-            </dl>
-          </div>
+          {unshownFacts.length > 0 || delivery.branch !== undefined ? (
+            <div className="space-y-1">
+              <h4 className="font-medium text-muted-foreground text-xs">
+                <T>Item and delivery</T>
+              </h4>
+              <dl
+                className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs"
+                aria-label={gt`Item facts`}
+              >
+                {unshownFacts.map((fact) => (
+                  <div key={fact.key} className="contents">
+                    <dt className="text-muted-foreground">{fact.label}</dt>
+                    <dd>{fact.value}</dd>
+                  </div>
+                ))}
+                {delivery.branch === undefined ? null : (
+                  <div className="contents">
+                    <dt className="text-muted-foreground">
+                      <T context="git branch">Branch</T>
+                    </dt>
+                    <dd className="break-all font-mono">{delivery.branch}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          ) : null}
           <DeliveryRoles environmentId={environmentId} deliveryId={delivery.deliveryId} />
         </div>
       </details>
