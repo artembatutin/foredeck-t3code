@@ -16,7 +16,7 @@ import type { WorkItemSummary, WorkThreadMode } from "@t3tools/contracts/fd/work
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
-import { type ComponentType, useState } from "react";
+import { type ComponentType, type ReactNode, useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import {
@@ -71,11 +71,17 @@ export interface StartWorkThreadTarget {
   readonly openThreadId: ThreadId | null;
 }
 
+/** What a start action offers: its body fields and its one footer button, if any. */
+export interface StartWorkThreadPath {
+  readonly fields: ReactNode;
+  readonly primary: ReactNode;
+}
+
 /**
- * Another way to start the item, which a feature adds to the dialog's body below the thread path,
- * with its own heading and explanation. The route passes it in, so Work never imports the feature.
- * `run` runs it under the dialog's pending state: null closes the dialog, a text keeps it open
- * showing that text.
+ * Another way to start the item, which a feature offers as the dialog's second path. The route
+ * passes it in, so Work never imports the feature. It keeps its own state and lays the dialog out
+ * through `children`, with null when it offers nothing. `run` runs it under the dialog's pending
+ * state: null closes the dialog, a text keeps it open showing that text.
  */
 export type StartWorkThreadAction = ComponentType<{
   readonly environmentId: EnvironmentId;
@@ -83,6 +89,7 @@ export type StartWorkThreadAction = ComponentType<{
   readonly item: StartWorkThreadTarget["item"];
   readonly disabled: boolean;
   readonly run: (action: () => Promise<string | null>) => Promise<void>;
+  readonly children: (path: StartWorkThreadPath | null) => ReactNode;
 }>;
 
 export function StartWorkThreadDialog({
@@ -136,6 +143,8 @@ export function StartWorkThreadDialog({
   const [model, setModel] = useState<ModelSelection | null>(null);
   // The server refused for want of a model this client's settings did not show as missing.
   const [modelRefused, setModelRefused] = useState(false);
+  // The action's path opens first whenever it offers one.
+  const [path, setPath] = useState<"action" | "thread">("action");
 
   const [formFor, setFormFor] = useState({ target, defaultWorkspace });
   if (formFor.target !== target || formFor.defaultWorkspace !== defaultWorkspace) {
@@ -147,6 +156,7 @@ export function StartWorkThreadDialog({
       setError(null);
       setModel(null);
       setModelRefused(false);
+      setPath("action");
     }
   }
   // No model is chosen for the thread anywhere, so the dialog asks instead of the server guessing.
@@ -207,6 +217,164 @@ export function StartWorkThreadDialog({
   };
 
   const help = MODES.find((entry) => entry.value === mode)?.help;
+  const threadFields = (
+    <>
+      <p className="text-muted-foreground text-xs">{messages(WORK_START_THREAD_TEXT.body)}</p>
+      <div className="space-y-1.5">
+        <ToggleGroup
+          aria-label={gt`Thread mode`}
+          className="w-full *:flex-1"
+          value={[mode]}
+          onValueChange={(next) => {
+            const value = MODES.find((entry) => entry.value === next[0]);
+            if (value) setMode(value.value);
+          }}
+        >
+          {MODES.map((entry) => (
+            <Toggle key={entry.value} value={entry.value}>
+              {messages(entry.label)}
+            </Toggle>
+          ))}
+        </ToggleGroup>
+        <p className="text-muted-foreground text-xs">
+          {help === undefined ? null : messages(help)}
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <ToggleGroup
+          aria-label={gt({ context: "where the new thread works" })`Workspace`}
+          className="w-full *:flex-1"
+          value={[workspace]}
+          onValueChange={(next) => {
+            if (next[0] === "root" || next[0] === "worktree") setWorkspace(next[0]);
+          }}
+        >
+          <Toggle value="root">
+            <T>Project checkout</T>
+          </Toggle>
+          <Toggle value="worktree" disabled={sharedCheckouts}>
+            <T>New worktree</T>
+          </Toggle>
+        </ToggleGroup>
+        <p className="truncate text-muted-foreground text-xs">
+          {workspace === "worktree" && target !== null
+            ? gt`Branch ${{ branch: workBranchPreview(target.item) }}`
+            : sharedCheckouts
+              ? gt`This project's repositories use their shared checkouts.`
+              : gt`Works in the project's main checkout.`}
+        </p>
+      </div>
+      <Textarea
+        aria-label={gt`Extra instructions`}
+        placeholder={gt`Extra instructions (optional)`}
+        value={prompt}
+        onChange={(event) => setPrompt(event.target.value)}
+      />
+      {needsModel ? (
+        <label className="block space-y-1 text-xs">
+          <span className="text-muted-foreground">{messages(WORK_START_MODEL_TEXT.help)}</span>
+          <Select
+            value={modelChoice?.value ?? null}
+            disabled={pending}
+            onValueChange={(value) => {
+              const choice = modelChoices.find((entry) => entry.value === value);
+              if (choice !== undefined) setModel(choice.selection);
+            }}
+          >
+            <SelectTrigger aria-label={messages(WORK_START_MODEL_TEXT.label)} size="sm">
+              <SelectValue>
+                {modelChoice?.label ?? messages(WORK_START_MODEL_TEXT.placeholder)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup>
+              {modelChoices.map((choice) => (
+                <SelectItem key={choice.value} value={choice.value}>
+                  {choice.label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </label>
+      ) : null}
+      {target?.openThreadId ? (
+        <p className="text-muted-foreground text-xs">
+          <T>A thread for this item is still open. Continue it, or start another attempt.</T>
+        </p>
+      ) : null}
+      {!permitted ? (
+        <p className="text-muted-foreground text-xs">
+          <T>This connection cannot start threads on this environment right now.</T>
+        </p>
+      ) : null}
+    </>
+  );
+  const threadPrimary = target?.openThreadId ? (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={pending || !permitted || (needsModel && model === null)}
+        onClick={() => void submit(true)}
+      >
+        <T>Start another</T>
+      </Button>
+      <Button size="sm" disabled={pending} onClick={() => openThread(target.openThreadId!)}>
+        <T context="continue the open thread">Continue</T>
+      </Button>
+    </>
+  ) : (
+    <Button
+      size="sm"
+      disabled={pending || !permitted || (needsModel && model === null)}
+      onClick={() => void submit(false)}
+    >
+      {running === "thread" ? gt`Starting...` : gt`Start thread`}
+    </Button>
+  );
+  const layout = (offered: StartWorkThreadPath | null) => {
+    const shown = offered === null || path === "thread" ? null : offered;
+    return (
+      <>
+        <DialogPanel>
+          <div className="space-y-4">
+            {offered === null ? null : (
+              <ToggleGroup
+                aria-label={gt({
+                  context: "how the Start dialog starts work on an item",
+                })`Start path`}
+                className="w-full *:flex-1"
+                disabled={pending}
+                value={[shown === null ? "thread" : "action"]}
+                onValueChange={(next) => {
+                  if (next[0] === "action" || next[0] === "thread") setPath(next[0]);
+                }}
+              >
+                <Toggle value="action">
+                  <T>Deliver with Factory</T>
+                </Toggle>
+                <Toggle value="thread">
+                  <T>Work in a thread</T>
+                </Toggle>
+              </ToggleGroup>
+            )}
+            {shown === null ? threadFields : shown.fields}
+            {error ? <p className="text-destructive text-xs">{error}</p> : null}
+          </div>
+        </DialogPanel>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pending}
+            onClick={() => onOpenChange(false)}
+          >
+            <T>Cancel</T>
+          </Button>
+          {shown === null ? threadPrimary : shown.primary}
+        </DialogFooter>
+      </>
+    );
+  };
   return (
     <Dialog
       open={target !== null}
@@ -221,153 +389,19 @@ export function StartWorkThreadDialog({
           </DialogTitle>
           <DialogDescription>{target?.item.title}</DialogDescription>
         </DialogHeader>
-        <DialogPanel>
-          <div className="space-y-4">
-            <div className="space-y-1">
-              <h3 className="font-medium text-sm">{messages(WORK_START_THREAD_TEXT.title)}</h3>
-              <p className="text-muted-foreground text-xs">
-                {messages(WORK_START_THREAD_TEXT.body)}
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <ToggleGroup
-                aria-label={gt`Thread mode`}
-                className="w-full *:flex-1"
-                value={[mode]}
-                onValueChange={(next) => {
-                  const value = MODES.find((entry) => entry.value === next[0]);
-                  if (value) setMode(value.value);
-                }}
-              >
-                {MODES.map((entry) => (
-                  <Toggle key={entry.value} value={entry.value}>
-                    {messages(entry.label)}
-                  </Toggle>
-                ))}
-              </ToggleGroup>
-              <p className="text-muted-foreground text-xs">
-                {help === undefined ? null : messages(help)}
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <ToggleGroup
-                aria-label={gt({ context: "where the new thread works" })`Workspace`}
-                className="w-full *:flex-1"
-                value={[workspace]}
-                onValueChange={(next) => {
-                  if (next[0] === "root" || next[0] === "worktree") setWorkspace(next[0]);
-                }}
-              >
-                <Toggle value="root">
-                  <T>Project checkout</T>
-                </Toggle>
-                <Toggle value="worktree" disabled={sharedCheckouts}>
-                  <T>New worktree</T>
-                </Toggle>
-              </ToggleGroup>
-              <p className="truncate text-muted-foreground text-xs">
-                {workspace === "worktree" && target !== null
-                  ? gt`Branch ${{ branch: workBranchPreview(target.item) }}`
-                  : sharedCheckouts
-                    ? gt`This project's repositories use their shared checkouts.`
-                    : gt`Works in the project's main checkout.`}
-              </p>
-            </div>
-            <Textarea
-              aria-label={gt`Extra instructions`}
-              placeholder={gt`Extra instructions (optional)`}
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-            />
-            {needsModel ? (
-              <label className="block space-y-1 text-xs">
-                <span className="text-muted-foreground">
-                  {messages(WORK_START_MODEL_TEXT.help)}
-                </span>
-                <Select
-                  value={modelChoice?.value ?? null}
-                  disabled={pending}
-                  onValueChange={(value) => {
-                    const choice = modelChoices.find((entry) => entry.value === value);
-                    if (choice !== undefined) setModel(choice.selection);
-                  }}
-                >
-                  <SelectTrigger aria-label={messages(WORK_START_MODEL_TEXT.label)} size="sm">
-                    <SelectValue>
-                      {modelChoice?.label ?? messages(WORK_START_MODEL_TEXT.placeholder)}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup>
-                    {modelChoices.map((choice) => (
-                      <SelectItem key={choice.value} value={choice.value}>
-                        {choice.label}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
-              </label>
-            ) : null}
-            {target?.openThreadId ? (
-              <p className="text-muted-foreground text-xs">
-                <T>A thread for this item is still open. Continue it, or start another attempt.</T>
-              </p>
-            ) : null}
-            {!permitted ? (
-              <p className="text-muted-foreground text-xs">
-                <T>This connection cannot start threads on this environment right now.</T>
-              </p>
-            ) : null}
-            <div className="flex justify-end gap-2">
-              {target?.openThreadId ? (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={pending || !permitted || (needsModel && model === null)}
-                    onClick={() => void submit(true)}
-                  >
-                    <T>Start another</T>
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={pending}
-                    onClick={() => openThread(target.openThreadId!)}
-                  >
-                    <T context="continue the open thread">Continue</T>
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  size="sm"
-                  disabled={pending || !permitted || (needsModel && model === null)}
-                  onClick={() => void submit(false)}
-                >
-                  {running === "thread" ? gt`Starting...` : gt`Start thread`}
-                </Button>
-              )}
-            </div>
-            {Action && target !== null ? (
-              <Action
-                environmentId={target.environmentId}
-                projectId={target.projectId}
-                item={target.item}
-                disabled={pending}
-                run={runAction}
-              />
-            ) : null}
-            {error ? <p className="text-destructive text-xs">{error}</p> : null}
-          </div>
-        </DialogPanel>
-        <DialogFooter>
-          <Button
-            variant="outline"
-            size="sm"
+        {Action && target !== null ? (
+          <Action
+            environmentId={target.environmentId}
+            projectId={target.projectId}
+            item={target.item}
             disabled={pending}
-            onClick={() => onOpenChange(false)}
+            run={runAction}
           >
-            <T>Cancel</T>
-          </Button>
-        </DialogFooter>
+            {layout}
+          </Action>
+        ) : (
+          layout(null)
+        )}
       </DialogPopup>
     </Dialog>
   );

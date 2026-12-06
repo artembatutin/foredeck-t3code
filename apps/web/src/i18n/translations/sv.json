@@ -23091,7 +23091,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
-  "f7f2eccc052c2761": "Leverera som överordnad",
+  "71118d3f13482f09": "Planera underordnade objekt först (leverera som överordnad)",
   "b77abfc5df4e6a2c": "Du",
   "5b9452d8167d0e4b": "Automatiskt",
   "ab0c4365c9078422": "Väntar på att du godkänner planen.",
@@ -23247,6 +23247,15 @@
   "8698f8f9a498e3ac": "Extra instruktioner (valfritt)",
   "ef504ed071f69a44": "Startar...",
   "9271f6464e102e5a": "Starta tråd",
+  "2980c3087576b91c": "Sätt att starta",
+  "69e3c06e8954a323": "Projektets utcheckning",
+  "12b27bbe45e15858": "Ny worktree",
+  "ae5ed4d4900bed44": "En tråd för det här objektet är fortfarande öppen. Fortsätt den, eller starta ett nytt försök.",
+  "d05af656f309307a": "Den här anslutningen kan inte starta trådar i den här miljön just nu.",
+  "c70738d6436fad63": "Starta en till",
+  "3cc4c9e36d68c47a": "Fortsätt",
+  "bae7266bf165fde3": "Leverera med Factory",
+  "90262706d8c815ba": "Arbeta i en tråd",
   "fae7c796515f8beb": [
     "Starta ",
     {
@@ -23254,12 +23263,6 @@
       "v": "v"
     }
   ],
-  "69e3c06e8954a323": "Projektets utcheckning",
-  "12b27bbe45e15858": "Ny worktree",
-  "ae5ed4d4900bed44": "En tråd för det här objektet är fortfarande öppen. Fortsätt den, eller starta ett nytt försök.",
-  "d05af656f309307a": "Den här anslutningen kan inte starta trådar i den här miljön just nu.",
-  "c70738d6436fad63": "Starta en till",
-  "3cc4c9e36d68c47a": "Fortsätt",
   "998dee76b7d39f15": ["Länkat arbete: ", ["keys"]],
   "886cfb00dc1d677a": "Stäng objekt",
   "953d1eee5a67f79b": [

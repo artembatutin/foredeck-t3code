@@ -21,9 +21,10 @@ import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { T, useGT, useMessages } from "gt-react";
 import { FactoryIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
@@ -46,9 +47,9 @@ import { factoryFieldProposals } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
 /**
- * Factory's path in the Work start dialog: Deliver, and Deliver as parent where it plans. A missing
- * verify command or author model gets its fields here with "Save and deliver", or a settings link
- * without the grant; after a server refusal for that it reads the settings again and, where they
+ * Factory's path in the Work start dialog: Deliver, as parent where the checkbox asks and it plans. A
+ * missing verify command or author model gets its fields here with "Save and deliver", or a settings
+ * link without the grant; after a server refusal for that it reads the settings again and, where they
  * still look complete, shows the server's words. Work's route passes it in.
  */
 export function FactoryStartDialogAction({
@@ -57,12 +58,16 @@ export function FactoryStartDialogAction({
   item,
   disabled,
   run,
+  children,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: { readonly ref: WorkItemRef };
   readonly disabled: boolean;
   readonly run: (action: () => Promise<string | null>) => Promise<void>;
+  readonly children: (
+    path: { readonly fields: ReactNode; readonly primary: ReactNode } | null,
+  ) => ReactNode;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -101,6 +106,7 @@ export function FactoryStartDialogAction({
   const [verifyTouched, setVerifyTouched] = useState(false);
   // The dialog shows the text of a refusal of its own run; only one from elsewhere is shown here.
   const [ranHere, setRanHere] = useState(false);
+  const [asParent, setAsParent] = useState(false);
 
   const settings = settingsQuery.data;
   // Until both are read nothing is called missing: the server refuses a start that lacks one.
@@ -127,9 +133,28 @@ export function FactoryStartDialogAction({
     };
   }, [discovering, discover, environmentId, projectId]);
 
-  if (!deliverable) return null;
+  if (!deliverable) return children(null);
   const parent = factoryParentDeliverable(input);
-  const heading = <h3 className="font-medium text-sm">{messages(FACTORY_START_TEXT.title)}</h3>;
+  const kind: FactoryDeliveryKind = parent && asParent ? "parent" : "single";
+  const body = messages(FACTORY_START_TEXT.body);
+  const parentChoice = parent ? (
+    <label className="flex items-start gap-2 text-sm">
+      <Checkbox
+        className="mt-0.5"
+        disabled={disabled}
+        checked={asParent}
+        onCheckedChange={(checked) => setAsParent(checked)}
+      />
+      <span className="space-y-0.5">
+        <span className="block">
+          <T>Plan child items first (deliver as parent)</T>
+        </span>
+        <span className="block text-muted-foreground text-xs">
+          {messages(FACTORY_START_TEXT.parent)}
+        </span>
+      </span>
+    </label>
+  ) : null;
   const openSettings =
     project === undefined ? null : (
       <Button
@@ -141,24 +166,23 @@ export function FactoryStartDialogAction({
         {messages(FACTORY_START_SETUP_TEXT.openSettings)}
       </Button>
     );
-  const runStart = (kind?: FactoryDeliveryKind) => {
-    setRanHere(true);
-    return run(async () => (await start(target, kind))?.message ?? null);
-  };
 
   if (settings !== null && factoryStartSetupNeeded(missing)) {
     const sentence = factoryStartSetupText(missing);
     if (!writePermitted) {
-      return (
-        <section className="space-y-2 border-t pt-4">
-          {heading}
-          <p className="text-muted-foreground text-xs">
-            {sentence === null ? null : messages(sentence)}{" "}
-            {messages(FACTORY_START_SETUP_TEXT.readOnly)}
-          </p>
-          {openSettings}
-        </section>
-      );
+      return children({
+        fields: (
+          <div className="space-y-2">
+            <p className="text-muted-foreground text-xs">{body}</p>
+            <p className="text-muted-foreground text-xs">
+              {sentence === null ? null : messages(sentence)}{" "}
+              {messages(FACTORY_START_SETUP_TEXT.readOnly)}
+            </p>
+            {openSettings}
+          </div>
+        ),
+        primary: null,
+      });
     }
     const draft = factoryStartSetupDraft(
       settings,
@@ -171,105 +195,90 @@ export function FactoryStartDialogAction({
     };
     const save = factoryStartSetupSave(missing, draft);
     const proposals = factoryFieldProposals(discovery, "verifyCommand");
-    const saveAndDeliver = (kind: FactoryDeliveryKind) => {
+    const saveAndDeliver = () => {
       if (save._tag !== "Save") return undefined;
       setRanHere(true);
       return run(async () => (await setupStart(target, save.fix, kind))?.message ?? null);
     };
-    return (
-      <section className="space-y-3 border-t pt-4">
-        {heading}
-        <p className="text-muted-foreground text-xs">
-          {messages(FACTORY_START_TEXT.body)} {sentence === null ? null : messages(sentence)}
-        </p>
-        {missing.verifyCommand ? (
-          <CommandEditor
-            name="verifyCommand"
-            title={messages(FACTORY_START_SETUP_TEXT.verifyTitle)}
-            description={messages(FACTORY_START_SETUP_TEXT.verifyDescription)}
-            command={draft.verifyCommand}
-            errors={save._tag === "Invalid" ? save.errors : {}}
-            disabled={disabled}
-            proposals={proposals}
-            customKept={draft.customCommands.verifyCommand !== undefined}
-            commandSetup={discoverPermitted}
-            target={target}
-            onChange={(verifyCommand) => editVerify({ ...draft, verifyCommand })}
-            onPropose={(proposal, offered) =>
-              editVerify(chooseFactoryCommandProposal(draft, "verifyCommand", proposal, offered))
-            }
-            onRestoreCustom={() => editVerify(restoreFactoryCustomCommand(draft, "verifyCommand"))}
-          />
-        ) : null}
-        {missing.model ? (
-          <RoleEditor
-            role="author"
-            label={gt({ context: "Factory agent role" })`Author`}
-            draft={draft}
-            providers={providers}
-            disabled={disabled}
-            onDraft={setEdited}
-          />
-        ) : null}
-        <div className="flex flex-wrap justify-end gap-2">
-          {parent ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={disabled || save._tag !== "Save"}
-              onClick={() => void saveAndDeliver("parent")}
-            >
-              {messages(FACTORY_START_SETUP_TEXT.saveParent)}
-            </Button>
+    return children({
+      fields: (
+        <div className="space-y-3">
+          <p className="text-muted-foreground text-xs">
+            {body} {sentence === null ? null : messages(sentence)}
+          </p>
+          {missing.verifyCommand ? (
+            <CommandEditor
+              name="verifyCommand"
+              title={messages(FACTORY_START_SETUP_TEXT.verifyTitle)}
+              description={messages(FACTORY_START_SETUP_TEXT.verifyDescription)}
+              command={draft.verifyCommand}
+              errors={save._tag === "Invalid" ? save.errors : {}}
+              disabled={disabled}
+              proposals={proposals}
+              customKept={draft.customCommands.verifyCommand !== undefined}
+              commandSetup={discoverPermitted}
+              target={target}
+              onChange={(verifyCommand) => editVerify({ ...draft, verifyCommand })}
+              onPropose={(proposal, offered) =>
+                editVerify(chooseFactoryCommandProposal(draft, "verifyCommand", proposal, offered))
+              }
+              onRestoreCustom={() =>
+                editVerify(restoreFactoryCustomCommand(draft, "verifyCommand"))
+              }
+            />
           ) : null}
-          <Button
-            size="sm"
-            disabled={disabled || save._tag !== "Save"}
-            onClick={() => void saveAndDeliver("single")}
-          >
-            <FactoryIcon />
-            {messages(FACTORY_START_SETUP_TEXT.save)}
-          </Button>
+          {missing.model ? (
+            <RoleEditor
+              role="author"
+              label={gt({ context: "Factory agent role" })`Author`}
+              draft={draft}
+              providers={providers}
+              disabled={disabled}
+              onDraft={setEdited}
+            />
+          ) : null}
+          {parentChoice}
         </div>
-      </section>
-    );
+      ),
+      primary: (
+        <Button
+          size="sm"
+          disabled={disabled || save._tag !== "Save"}
+          onClick={() => void saveAndDeliver()}
+        >
+          <FactoryIcon />
+          {messages(FACTORY_START_SETUP_TEXT.save)}
+        </Button>
+      ),
+    });
   }
 
-  return (
-    <section className="space-y-2 border-t pt-4">
-      {heading}
-      {refused !== null ? (
-        // The server refused although these settings look complete: its words, and where to fix it.
-        <div className="space-y-2">
-          {ranHere ? null : <p className="text-warning-foreground text-xs">{refused}</p>}
-          {openSettings}
-        </div>
-      ) : null}
-      <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 text-muted-foreground text-xs">
-          {messages(FACTORY_START_TEXT.body)}
-        </p>
-        <Button size="sm" disabled={disabled} onClick={() => void runStart()}>
-          <FactoryIcon />
-          <T>Deliver</T>
-        </Button>
+  return children({
+    fields: (
+      <div className="space-y-3">
+        <p className="text-muted-foreground text-xs">{body}</p>
+        {refused !== null ? (
+          // The server refused although these settings look complete: its words, and where to fix it.
+          <div className="space-y-2">
+            {ranHere ? null : <p className="text-warning-foreground text-xs">{refused}</p>}
+            {openSettings}
+          </div>
+        ) : null}
+        {parentChoice}
       </div>
-      {parent ? (
-        <div className="flex items-center gap-3">
-          <p className="min-w-0 flex-1 text-muted-foreground text-xs">
-            {messages(FACTORY_START_TEXT.parent)}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={() => void runStart("parent")}
-          >
-            <FactoryIcon />
-            <T>Deliver as parent</T>
-          </Button>
-        </div>
-      ) : null}
-    </section>
-  );
+    ),
+    primary: (
+      <Button
+        size="sm"
+        disabled={disabled}
+        onClick={() => {
+          setRanHere(true);
+          void run(async () => (await start(target, kind))?.message ?? null);
+        }}
+      >
+        <FactoryIcon />
+        <T>Deliver</T>
+      </Button>
+    ),
+  });
 }

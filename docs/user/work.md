@@ -21,13 +21,14 @@ with a reference to the item in the composer. If an item changes while you edit
 its title or description, Work keeps your edit and shows the current version so
 you can reapply your edit or discard it.
 
-**Start** is the one place work on an item begins, and it offers two paths. Start a
-thread and an agent works on the item where you can follow and steer it; choose what
+**Start** is the one place work on an item begins, and it offers two paths, one at a time:
+**Deliver with Factory**, which it opens on where the item can be delivered, and **Work in a
+thread**. In a thread an agent works on the item where you can follow and steer it; choose what
 the thread does, where it works and any extra instructions. The thread runs on the
 project's default model; a project without one asks you to choose the model there,
-for that thread, and never picks one itself. Or **Deliver** hands the
+for that thread, and never picks one itself. **Deliver** hands the
 item to [Factory](./factory.md), which writes, verifies and reviews the change on
-its own branch, then opens a pull request. **Deliver as parent** has Factory plan a
+its own branch, then opens a pull request. Tick **Plan child items first** to have Factory plan a
 Markdown task into child tasks first; see
 [Deliver a parent](./factory.md#deliver-a-parent). While a thread on the item is
 open, **Continue** returns to it, and a second attempt or a delivery still starts

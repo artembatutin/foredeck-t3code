@@ -23316,7 +23316,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
-  "f7f2eccc052c2761": "Als übergeordnetes Element liefern",
+  "71118d3f13482f09": "Zuerst untergeordnete Elemente planen (als übergeordnetes Element liefern)",
   "b77abfc5df4e6a2c": "Du",
   "5b9452d8167d0e4b": "Automatisch",
   "ab0c4365c9078422": "Wartet, bis du den Plan genehmigst.",
@@ -23472,6 +23472,15 @@
   "8698f8f9a498e3ac": "Zusätzliche Anweisungen (optional)",
   "ef504ed071f69a44": "Wird gestartet...",
   "9271f6464e102e5a": "Thread starten",
+  "2980c3087576b91c": "Startweg",
+  "69e3c06e8954a323": "Projekt-Checkout",
+  "12b27bbe45e15858": "Neuer Worktree",
+  "ae5ed4d4900bed44": "Ein Thread für dieses Element ist noch offen. Setze ihn fort oder starte einen weiteren Versuch.",
+  "d05af656f309307a": "Diese Verbindung kann in dieser Umgebung gerade keine Threads starten.",
+  "c70738d6436fad63": "Weiteren starten",
+  "3cc4c9e36d68c47a": "Fortsetzen",
+  "bae7266bf165fde3": "Mit Factory liefern",
+  "90262706d8c815ba": "In einem Thread arbeiten",
   "fae7c796515f8beb": [
     {
       "i": 1,
@@ -23479,12 +23488,6 @@
     },
     " starten"
   ],
-  "69e3c06e8954a323": "Projekt-Checkout",
-  "12b27bbe45e15858": "Neuer Worktree",
-  "ae5ed4d4900bed44": "Ein Thread für dieses Element ist noch offen. Setze ihn fort oder starte einen weiteren Versuch.",
-  "d05af656f309307a": "Diese Verbindung kann in dieser Umgebung gerade keine Threads starten.",
-  "c70738d6436fad63": "Weiteren starten",
-  "3cc4c9e36d68c47a": "Fortsetzen",
   "998dee76b7d39f15": ["Verknüpfte Arbeit: ", ["keys"]],
   "886cfb00dc1d677a": "Element schließen",
   "953d1eee5a67f79b": [
