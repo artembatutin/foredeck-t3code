@@ -102,7 +102,7 @@ import {
   workEnvironment,
 } from "./state";
 import { PRIORITY_LABELS } from "./WorkItemFields";
-import { WorkLabelFilter } from "./WorkLabelFilter";
+import { WorkLabelChips, WorkLabelFilter } from "./WorkLabelFilter";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
 import { useOpenProjectSettings } from "./projectSettingsLink";
@@ -434,6 +434,9 @@ export function WorkRouteView({
     listsWaiting: pending,
     itemCount: items.length,
   });
+  const filtering = labels.length > 0 || assignedToMe || term !== undefined;
+  const applyLabels = (next: ReadonlyArray<string>) =>
+    setSearch({ labels: next.length === 0 ? undefined : next });
   const clearFilters = () => {
     setQuery("");
     setSearch({ q: undefined, labels: undefined, assignedToMe: false });
@@ -677,7 +680,7 @@ export function WorkRouteView({
           <div className="min-h-0 flex-1 overflow-y-auto">
             <WorkspacePageContainer width="expanded" className="gap-4">
               {readable && selectedProject !== undefined ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2" data-work-controls>
                   <InputGroup className="min-w-40 basis-full sm:basis-0 sm:flex-1">
                     <InputGroupAddon>
                       <SearchIcon aria-hidden />
@@ -796,7 +799,7 @@ export function WorkRouteView({
                   <WorkLabelFilter
                     key={JSON.stringify([search.project, search.source, labels])}
                     labels={labels}
-                    onApply={(next) => setSearch({ labels: next.length === 0 ? undefined : next })}
+                    onApply={applyLabels}
                   />
                   {canFilterAssignee ? (
                     <Button
@@ -808,12 +811,19 @@ export function WorkRouteView({
                       <T>Assigned to me</T>
                     </Button>
                   ) : null}
-                  {labels.length > 0 || assignedToMe || term !== undefined ? (
-                    <Button size="sm" variant="ghost" onClick={clearFilters}>
+                  {/* Always laid out, so applying or clearing a filter moves no control. */}
+                  <div
+                    className={cn(!filtering && "invisible")}
+                    aria-hidden={filtering ? undefined : true}
+                  >
+                    <Button size="sm" variant="ghost" disabled={!filtering} onClick={clearFilters}>
                       <T>Clear filters</T>
                     </Button>
-                  ) : null}
+                  </div>
                 </div>
+              ) : null}
+              {readable && selectedProject !== undefined && labels.length > 0 ? (
+                <WorkLabelChips labels={labels} onApply={applyLabels} />
               ) : null}
               {body}
             </WorkspacePageContainer>

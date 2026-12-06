@@ -5,7 +5,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   workItemLinkTarget,
@@ -724,6 +724,80 @@ describe("Work search navigation", () => {
     expect(searchInput(view).props.value).toBe("second");
     await tick();
     expect(world.navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Work filter toolbar", () => {
+  const textOf = (node: ReactTestInstance | string): string =>
+    typeof node === "string" ? node : node.children.map(textOf).join("");
+  const controlsRow = (view: ReactTestRenderer) =>
+    view.root.find((node) => node.props["data-work-controls"] === true);
+  const controlsOf = (view: ReactTestRenderer) =>
+    controlsRow(view)
+      .findAll(
+        (node) =>
+          node.type === "input" ||
+          node.type === "button" ||
+          node.type === "ul" ||
+          node.props["data-views"] === true,
+      )
+      .map((node) => `${node.type}:${node.props["aria-label"] ?? textOf(node)}`);
+  const clearButton = (view: ReactTestRenderer) =>
+    controlsRow(view)
+      .findAllByType("button")
+      .find((node) => textOf(node) === "Clear filters");
+
+  beforeEach(() => {
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "ready", assignedToMe: false })]]);
+    world.sources.mockImplementation(() => ({
+      sources: [
+        {
+          sourceId,
+          kind: "github",
+          label: "Issues",
+          health: { status: "ok" },
+          capabilities: { create: false, people: true },
+        },
+      ],
+    }));
+  });
+
+  it("keeps the same controls in the same order whether or not a filter is applied", async () => {
+    const plain = await open({ project: "env-a:project-a" });
+    const filtered = await open({ project: "env-a:project-a", labels: ["bug"], q: "x" });
+
+    expect(controlsOf(plain)).toEqual(controlsOf(filtered));
+    expect(controlsOf(plain)).toEqual([
+      "input:Search work",
+      "div:View",
+      "input:Filter by labels",
+      "button:Add label",
+      "button:Assigned to me",
+      "button:Clear filters",
+    ]);
+  });
+
+  it("reserves a disabled Clear filters without a filter and enables it with one", async () => {
+    const plain = await open({ project: "env-a:project-a" });
+    expect(clearButton(plain)?.props.disabled).toBe(true);
+    const filtered = await open({ project: "env-a:project-a", labels: ["bug"], q: "x" });
+    expect(clearButton(filtered)?.props.disabled).toBe(false);
+  });
+
+  it("lists an applied label's chip outside the controls row", async () => {
+    const plain = await open({ project: "env-a:project-a" });
+    expect(plain.root.findAll((node) => node.props["aria-label"] === "Label filters")).toEqual([]);
+
+    const filtered = await open({ project: "env-a:project-a", labels: ["bug"] });
+    const chips = filtered.root.find(
+      (node) => node.type === "ul" && node.props["aria-label"] === "Label filters",
+    );
+    expect(textOf(chips)).toBe("bug");
+    expect(
+      controlsRow(filtered).findAll(
+        (node) => node.type === "ul" && node.props["aria-label"] === "Label filters",
+      ),
+    ).toEqual([]);
   });
 });
 
