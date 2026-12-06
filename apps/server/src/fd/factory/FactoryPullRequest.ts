@@ -1553,6 +1553,13 @@ const make = Effect.gen(function* () {
       if (!current.value.clean) return yield* kept("it has changes");
       // A thread that has not written anything yet still works there: its run is left alone.
       if (yield* inUse(root)) return yield* kept("a thread is working in it");
+      // Nothing was made in it, so nothing in it is missing from anywhere else.
+      if (delivery.state.baseline !== null && delivery.state.baseline === current.value.headSha) {
+        yield* gitWorkflow.removeWorktree({ cwd: project.workspaceRoot, path: worktreePath });
+        return yield* Effect.logInfo(
+          "factory removed an ended delivery's worktree: nothing was committed in it",
+        );
+      }
       const target = yield* readPushTarget({ worktreePath, branch }).pipe(
         Effect.provideContext(context),
       );

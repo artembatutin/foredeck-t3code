@@ -1349,6 +1349,55 @@ describe("stop and cancel on the server's real stack", () => {
     ).pipe(Effect.orDie),
   );
 
+  it.live("removes a cancelled delivery's worktree in which nothing was committed", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* Factory.FactoryService.FactoryService;
+        const empty = yield* world.start;
+        const start = yield* git(empty.worktreePath, ["rev-parse", "HEAD"]);
+        const cancelled = yield* factory.cancel(empty.deliveryId);
+        yield* drainFactory;
+        yield* world.endRun(empty.runId, "cancelled");
+        yield* drainFactory;
+
+        assert.deepStrictEqual(world.worktreeRemovals, [
+          { cwd: world.root, path: empty.worktreePath },
+        ]);
+        assert.isFalse(yield* world.exists(empty.worktreePath));
+        // The local branch stays at the commit it started from; the remote never had it.
+        assert.strictEqual(
+          yield* git(world.root, ["rev-parse", `refs/heads/${cancelled.state.branch}`]),
+          start,
+        );
+        assert.strictEqual(yield* remoteHead(world, cancelled.state.branch), "");
+        assert.deepStrictEqual(yield* harnessStateOf(empty.deliveryId), cancelled.state);
+      }),
+    ).pipe(Effect.orDie),
+  );
+
+  it.live("keeps a worktree in which nothing was committed but a file is untracked", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const factory = yield* Factory.FactoryService.FactoryService;
+        const empty = yield* world.start;
+        yield* fileSystem.writeFileString(
+          path.join(empty.worktreePath, "notes.txt"),
+          "not committed\n",
+        );
+        const cancelled = yield* factory.cancel(empty.deliveryId);
+        yield* drainFactory;
+        yield* world.endRun(empty.runId, "cancelled");
+        yield* drainFactory;
+
+        assert.deepStrictEqual(world.worktreeRemovals, []);
+        assert.isTrue(yield* world.exists(path.join(empty.worktreePath, "notes.txt")));
+        assert.deepStrictEqual(yield* harnessStateOf(empty.deliveryId), cancelled.state);
+      }),
+    ).pipe(Effect.orDie),
+  );
+
   it.live("keeps a cancelled delivery's worktree whose head is not on origin", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
