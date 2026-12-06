@@ -22883,6 +22883,7 @@
   "25adc12314cdb81f": "Limits",
   "39e9287a863ff4e5": "A delivery keeps the round limits it started with.",
   "630b9b6c8666cdbe": "While the project has Deliveries at once in progress, no automatic or scheduled start begins a next item. A delivery you start yourself is never limited.",
+  "a3e88b6093d7196f": "A blocked delivery does not count.",
   "b454b653b7226beb": "Blocking severities",
   "eb1255001a34d33b": "Findings at these severities require a fix even when the review verdict passes.",
   "6ea80a8668ba41d7": "High-risk effort",

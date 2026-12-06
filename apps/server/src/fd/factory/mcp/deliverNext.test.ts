@@ -201,7 +201,7 @@ describe("factory_deliver next", () => {
           active: 1,
           limit: 1,
           message:
-            "Nothing was started: the project has 1 delivery in progress and allows 1 at once. Factory starts the next item once one is done or cancelled.",
+            "Nothing was started: the project has 1 delivery in progress and allows 1 at once. Factory starts the next item once one is done, cancelled or blocked.",
         });
       }),
     ),

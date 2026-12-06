@@ -271,7 +271,7 @@ can be queued once it is set to **Automatic**, or that a queued item does not st
 takes you to that setting.
 
 Factory then starts the next Ready item labeled `autopilot` as soon as one can start: when you
-set **Start** to **Automatic**, when a delivery is done or cancelled, when a main check finishes, when
+set **Start** to **Automatic**, when a delivery is done, cancelled or blocked, when a main check finishes, when
 something changes in Work, such as a new or edited item, and when the server starts. It picks
 items the same way as a scheduled run and starts as many as **Deliveries at once** allows. Every
 hold of [Deliver on a schedule](#deliver-on-a-schedule) applies: a failing main check, a main check
@@ -283,7 +283,7 @@ project's roles and modes, as one you start from Work does.
 When nothing starts, Factory says why after its last try: a queued item's Factory section shows
 it after **Queued for Factory.**, and the Factory view shows one line per project that starts
 automatically, such as "Waiting for a delivery to finish (1 of 1 in progress)." When the delivery
-it waits for needs you, blocked, stopped, waiting for your decision or ready for your review, the
+it waits for needs you, stopped, waiting for your decision or ready for your review, the
 line says "Waiting for a delivery that needs you." instead. On web and desktop, the Factory view
 shows the line only for a project with a queued item. A queued item that other items block starts
 after they are done. The Factory view on web and desktop lists a project's queued items under
@@ -313,9 +313,11 @@ deliver only some items, label them and add the label to the prompt, as in "call
 
 When nothing is Ready, nothing starts and the agent is told so; the next run looks again. To keep
 parallel deliveries from colliding or a stuck backlog from growing, set **Deliveries at once** in
-the project's Factory **Limits**. While that many of the project's deliveries are not done or
-cancelled, blocked ones and ones with an open pull request included, a run starts nothing and the
-agent is told how many are in progress. A delivery you start yourself is never limited. If
+the project's Factory **Limits**. While that many of the project's deliveries are not done,
+cancelled or blocked, ones with an open pull request included, a run starts nothing and the
+agent is told how many are in progress. A blocked delivery waits for you without holding up the
+rest; once you resume it, it counts again, even if that puts the project one over its limit. A
+delivery you start yourself is never limited. If
 Factory cannot read a Work source completely, or the source lists a task file Work cannot read,
 it starts nothing listed after it and says the list was incomplete; check the source in Work.
 Like any delivery, it needs the project's verify command, and its threads never run with broader

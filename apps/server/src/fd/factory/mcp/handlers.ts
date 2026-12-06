@@ -139,7 +139,7 @@ const atLimit = (active: number, limit: number) => ({
   atLimit: true,
   active,
   limit,
-  message: `Nothing was started: the project has ${active} ${active === 1 ? "delivery" : "deliveries"} in progress and allows ${limit} at once. Factory starts the next item once one is done or cancelled.`,
+  message: `Nothing was started: the project has ${active} ${active === 1 ? "delivery" : "deliveries"} in progress and allows ${limit} at once. Factory starts the next item once one is done, cancelled or blocked.`,
 });
 
 /** The item a tool names, resolved among its project's sources as `work_read` does. */

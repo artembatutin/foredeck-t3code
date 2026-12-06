@@ -1,13 +1,17 @@
-import type { FactoryDelivery, FactoryNextStatus } from "@t3tools/contracts/fd/factory";
+import {
+  type FactoryDelivery,
+  type FactoryNextStatus,
+  factoryCountsAgainstLimit,
+} from "@t3tools/contracts/fd/factory";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-import { FACTORY_STAGE_LABELS, factoryEnded, factoryNextAction, shortCommit } from "./model.ts";
+import { FACTORY_STAGE_LABELS, factoryNextAction, shortCommit } from "./model.ts";
 
 /**
  * What Factory's last automatic start in a project is waiting for, as one sentence; null when it
  * started an item, or when no attempt has run since the server started. `ownersMove` says one of
- * the project's deliveries in progress waits on the owner, so a wait for the limit names them.
+ * the deliveries counted against the project's limit waits on the owner, so a wait names them.
  */
 export const factoryNextStatusText = (
   status: FactoryNextStatus | null | undefined,
@@ -59,18 +63,13 @@ export const factoryNextStatusFromMainCheck = (
   status: FactoryNextStatus | null | undefined,
 ): boolean => status?.attempt.type === "main_failing" || status?.attempt.type === "main_checking";
 
-/**
- * The project's deliveries counted against its limit: a child runs inside its parent, so only
- * parents and single deliveries not ended count. Null while they load.
- */
+const countedAgainstLimit = (delivery: Pick<FactoryDelivery, "status" | "parentId">) =>
+  factoryCountsAgainstLimit({ status: delivery.status, child: delivery.parentId !== undefined });
+
+/** The project's deliveries counted against its limit, as the server counts them; null loading. */
 export const factoryDeliveriesInProgress = (
   deliveries: ReadonlyArray<Pick<FactoryDelivery, "status" | "parentId">> | null,
-): number | null =>
-  deliveries === null
-    ? null
-    : deliveries.filter(
-        (delivery) => delivery.parentId === undefined && !factoryEnded(delivery.status),
-      ).length;
+): number | null => (deliveries === null ? null : deliveries.filter(countedAgainstLimit).length);
 
 /**
  * The last start attempt's sentence on a queued item, null once it can no longer be true of it: a
@@ -98,7 +97,10 @@ export const factoryQueuedItemStatusText = (
   return factoryNextStatusText(status, resolve, ownersMove);
 };
 
-/** Whether any of a project's deliveries that has not ended waits on its owner. */
+/**
+ * Whether a delivery counted against the project's limit waits on its owner. A blocked one needs
+ * them too, but holds no place, so it is never what the limit waits for.
+ */
 export const factoryOwnersMoveInProgress = (
   deliveries: ReadonlyArray<
     Pick<
@@ -109,7 +111,7 @@ export const factoryOwnersMoveInProgress = (
 ): boolean =>
   (deliveries ?? []).some(
     (delivery) =>
-      !factoryEnded(delivery.status) &&
+      countedAgainstLimit(delivery) &&
       factoryNextAction({
         status: delivery.status,
         needsYou: delivery.needsYou,

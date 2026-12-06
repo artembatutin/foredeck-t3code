@@ -23280,6 +23280,7 @@
   "25adc12314cdb81f": "Limits",
   "39e9287a863ff4e5": "Eine Lieferung behält die Rundenlimits, mit denen sie gestartet wurde.",
   "630b9b6c8666cdbe": "Solange im Projekt so viele Lieferungen wie bei „Lieferungen gleichzeitig“ laufen, beginnt weder ein automatischer noch ein geplanter Start ein nächstes Element. Eine Lieferung, die du selbst startest, ist nie begrenzt.",
+  "a3e88b6093d7196f": "Eine blockierte Lieferung zählt nicht.",
   "b454b653b7226beb": "Blockierende Schweregrade",
   "eb1255001a34d33b": "Befunde mit diesen Schweregraden erfordern eine Korrektur, auch wenn das Review-Urteil bestanden lautet.",
   "6ea80a8668ba41d7": "Aufwand bei hohem Risiko",

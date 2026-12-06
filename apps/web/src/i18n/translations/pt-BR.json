@@ -23218,6 +23218,7 @@
   "25adc12314cdb81f": "Limites",
   "39e9287a863ff4e5": "Uma entrega mantém os limites de rodadas com que começou.",
   "630b9b6c8666cdbe": "Enquanto o projeto tiver Entregas simultâneas em andamento, nenhum início automático ou agendado começa o próximo item. Uma entrega que você inicia nunca é limitada.",
+  "a3e88b6093d7196f": "Uma entrega bloqueada não conta.",
   "b454b653b7226beb": "Severidades bloqueantes",
   "eb1255001a34d33b": "Apontamentos com estas severidades exigem correção mesmo quando o veredito da revisão é aprovado.",
   "6ea80a8668ba41d7": "Esforço de alto risco",

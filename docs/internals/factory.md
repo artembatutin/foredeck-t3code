@@ -315,8 +315,8 @@ reading every closed issue.
 
 A project whose pipeline's `start` is automatic calls `startNext` itself, with the fixed
 `FACTORY_AUTOPILOT_LABEL`, from [`FactoryAutoStart`](../../apps/server/src/fd/factory/FactoryAutoStart.ts),
-only on the events that can free a start: a root delivery cancelled, or done in a project with no
-main check; a main check recorded (after a merge with a main check, this is the trigger, so a red
+only on the events that can free a start: a root delivery cancelled or blocked (a blocked one holds
+no place against the limit, though its item stays active), or done in a project with no main check; a main check recorded (after a merge with a main check, this is the trigger, so a red
 base holds the next start); settings saved with the setting on; Work's refresh epoch moving,
 debounced; and once after the reactor's boot sweep. The services that see those events sit below
 `FactoryService`, so they only signal
