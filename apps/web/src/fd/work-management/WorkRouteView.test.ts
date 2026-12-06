@@ -122,7 +122,7 @@ vi.mock("../../state/entities", () => ({
   useThreadShells: () => world.shells,
 }));
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: (data: unknown) => ({ data, refresh: () => undefined }),
+  useEnvironmentQuery: (data: unknown) => ({ data, error: null, refresh: () => undefined }),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => () => undefined }));
 vi.mock("./CreateWorkItemDialog", () => ({ CreateWorkItemDialog: () => null }));
@@ -452,6 +452,19 @@ describe("following a Work item link under a saved Ready filter", () => {
     ]);
     const view = await open(linkTo("fd-near"));
     expect(rows(view)).toEqual([]);
+  });
+
+  it("shows loading rows, not an empty state, until the project's sources are read", async () => {
+    world.sources.mockImplementation(() => null);
+    const unread = JSON.stringify(
+      (await open({ project: "env-a:project-a", view: "all" })).toJSON(),
+    );
+    expect(unread).not.toContain("No items");
+    expect(unread).not.toContain("No Work sources");
+
+    world.sources.mockImplementation(() => ({ sources: [] }));
+    const none = JSON.stringify((await open({ project: "env-a:project-a", view: "all" })).toJSON());
+    expect(none).toContain("No Work sources");
   });
 
   it("reads no further pages once the list shows enough and no item is linked", async () => {

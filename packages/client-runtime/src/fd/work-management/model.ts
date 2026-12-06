@@ -333,6 +333,25 @@ export const normalizeWorkLabels = (labels: ReadonlyArray<string>): ReadonlyArra
 export const parseWorkLabelFilter = (text: string): ReadonlyArray<string> =>
   normalizeWorkLabels(text.split(","));
 
+export type WorkListPhase = "loading" | "no-sources" | "empty" | "items";
+
+/**
+ * What the Work list area shows. Until the sources are read once (and the read has not failed) it
+ * is loading, never empty: an unread source list is not a project without sources.
+ */
+export const workListPhase = (input: {
+  readonly sourcesRead: boolean;
+  readonly sourcesFailed: boolean;
+  readonly sourceCount: number;
+  readonly listsWaiting: boolean;
+  readonly itemCount: number;
+}): WorkListPhase => {
+  if (!input.sourcesRead && !input.sourcesFailed) return "loading";
+  if (input.sourcesRead && input.sourceCount === 0) return "no-sources";
+  if (input.itemCount > 0) return "items";
+  return input.listsWaiting ? "loading" : "empty";
+};
+
 /** What an empty Work list says, and the one way out of it that it offers. */
 export interface WorkEmptyState {
   readonly title: string;

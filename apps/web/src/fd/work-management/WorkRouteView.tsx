@@ -14,6 +14,7 @@ import {
   workItemSignalLabel,
   WORK_VIEWS,
   workEmptyState,
+  workListPhase,
   workItemSignal,
   type WorkItemSignal,
   type WorkPagedSource,
@@ -375,6 +376,13 @@ export function WorkRouteView({
   const readable = readableEnvironments.length > 0;
 
   const empty = workEmptyState({ view, term, labels, assignedToMe }, messages);
+  const phase = workListPhase({
+    sourcesRead: sourcesQuery.data !== null,
+    sourcesFailed: sourcesQuery.error !== null,
+    sourceCount: sources.length,
+    listsWaiting: pending,
+    itemCount: items.length,
+  });
   const clearFilters = () => {
     setQuery("");
     setSearch({ q: undefined, labels: undefined, assignedToMe: false });
@@ -445,7 +453,9 @@ export function WorkRouteView({
         </EmptyDescription>
       </EmptyHeader>
     </Empty>
-  ) : sourcesQuery.data !== null && sources.length === 0 ? (
+  ) : phase === "loading" ? (
+    <ListSkeleton />
+  ) : phase === "no-sources" ? (
     <Empty>
       <EmptyMedia variant="icon">
         <ListTodoIcon />
@@ -468,8 +478,6 @@ export function WorkRouteView({
         </Button>
       </EmptyContent>
     </Empty>
-  ) : pending && items.length === 0 ? (
-    <ListSkeleton />
   ) : (
     <>
       {sources
@@ -497,34 +505,30 @@ export function WorkRouteView({
           </AlertAction>
         </Alert>
       ) : null}
-      {items.length === 0 ? (
-        pending ? (
-          <ListSkeleton />
-        ) : (
-          <Empty>
-            <EmptyMedia variant="icon">
-              {empty.action === "clear-search" ? <SearchIcon /> : <ListTodoIcon />}
-            </EmptyMedia>
-            <EmptyHeader>
-              <EmptyTitle>{empty.title}</EmptyTitle>
-              <EmptyDescription>{empty.detail}</EmptyDescription>
-            </EmptyHeader>
-            {empty.action === null ? null : (
-              <EmptyContent>
-                {empty.action === "show-all" ? (
-                  <Button size="sm" variant="outline" onClick={() => setView("all")}>
-                    <T>Show all items</T>
-                  </Button>
-                ) : (
-                  <Button size="sm" variant="outline" onClick={clearFilters}>
-                    <XIcon />
-                    {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
-                  </Button>
-                )}
-              </EmptyContent>
-            )}
-          </Empty>
-        )
+      {phase === "empty" ? (
+        <Empty>
+          <EmptyMedia variant="icon">
+            {empty.action === "clear-search" ? <SearchIcon /> : <ListTodoIcon />}
+          </EmptyMedia>
+          <EmptyHeader>
+            <EmptyTitle>{empty.title}</EmptyTitle>
+            <EmptyDescription>{empty.detail}</EmptyDescription>
+          </EmptyHeader>
+          {empty.action === null ? null : (
+            <EmptyContent>
+              {empty.action === "show-all" ? (
+                <Button size="sm" variant="outline" onClick={() => setView("all")}>
+                  <T>Show all items</T>
+                </Button>
+              ) : (
+                <Button size="sm" variant="outline" onClick={clearFilters}>
+                  <XIcon />
+                  {empty.action === "clear-search" ? gt`Clear search` : gt`Clear filters`}
+                </Button>
+              )}
+            </EmptyContent>
+          )}
+        </Empty>
       ) : (
         <div className="space-y-0.5" role="list" aria-label={gt`Work items`}>
           {items.map(({ source, item }) => (
