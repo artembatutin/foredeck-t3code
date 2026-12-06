@@ -5914,6 +5914,7 @@
   "49aa87cf78a96754": "The last run stopped before it finished.",
   "25c0a13e07240ea9": "The run finished. Review the result, then mark the item done.",
   "9a4c20efee939bec": "This item is in progress, but no open thread is working on it.",
+  "b3c84ca4bbe9f97f": "The plan is ready. Review it, then start the work.",
   "5a21adc224e0653f": "The delivery finished. Review the result, then mark the item done or dismiss it.",
   "18050b68fff6d7df": "The delivery failed. Deliver again, or dismiss the result.",
   "a70f0ecbe4b34298": "The delivery was cancelled. Deliver again, or dismiss the result.",

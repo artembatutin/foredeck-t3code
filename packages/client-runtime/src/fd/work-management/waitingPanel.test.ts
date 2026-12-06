@@ -36,6 +36,7 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     threadId,
     markDone: true,
     backToTodo: false,
+    start: false,
     dismiss: false,
     held: null,
   });
@@ -47,6 +48,7 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     threadId,
     markDone: false,
     backToTodo: true,
+    start: false,
     dismiss: false,
     held: null,
   });
@@ -58,10 +60,43 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     threadId: null,
     markDone: false,
     backToTodo: true,
+    start: false,
     dismiss: false,
     held: null,
   });
   expect(panel("unattended", undefined, { statuses: [] })?.backToTodo).toBe(false);
+});
+
+it("offers Start, not done, once a Scope or Plan run finished on a writable To do item", () => {
+  const moded = (mode: "scope" | "plan" | "implement"): Link => ({
+    ...link("completed"),
+    snapshot: { ...link("completed").snapshot, mode },
+  });
+  const panel = (
+    waitingLink: Link,
+    options: { status?: "todo" | "in_progress"; writable?: boolean } = {},
+  ) =>
+    workWaitingPanel({
+      signal: "finished",
+      link: waitingLink,
+      item: { status: options.status ?? "todo" },
+      writable: options.writable ?? true,
+      statuses: ALL,
+    })!;
+
+  for (const mode of ["scope", "plan"] as const) {
+    const ready = panel(moded(mode));
+    expect(ready).toMatchObject({ start: true, markDone: false, backToTodo: false });
+    expect(workWaitingLine(ready)).toBe("The plan is ready. Review it, then start the work.");
+  }
+  expect(panel(moded("scope"), { writable: false }).start).toBe(false);
+  expect(panel(moded("scope"), { status: "in_progress" }).start).toBe(false);
+
+  const implement = panel(moded("implement"));
+  expect(implement).toMatchObject({ start: false, markDone: true });
+  expect(workWaitingLine(implement)).toBe(
+    "The run finished. Review the result, then mark the item done.",
+  );
 });
 
 it("offers Dismiss for a held result no open thread carries, and done only where it can be taken", () => {
@@ -92,6 +127,7 @@ it("offers Dismiss for a held result no open thread carries, and done only where
     threadId: null,
     markDone: true,
     backToTodo: false,
+    start: false,
     dismiss: true,
     held: "thread",
   });
@@ -121,17 +157,17 @@ it("offers Dismiss for a held result no open thread carries, and done only where
   expect(panel("finished", finished, { status: "done" })).toBeNull();
   expect(panel("working", finished)).toBeNull();
 
-  expect(workWaitingLine({ kind: "stopped", held: "delivery", markDone: false })).toBe(
-    "The delivery was cancelled. Deliver again, or dismiss the result.",
-  );
+  expect(
+    workWaitingLine({ kind: "stopped", held: "delivery", markDone: false, start: false }),
+  ).toBe("The delivery was cancelled. Deliver again, or dismiss the result.");
   // A held run has no thread left to open, and its line never names an action it lacks.
-  expect(workWaitingLine({ kind: "failed", held: "thread", markDone: false })).toBe(
+  expect(workWaitingLine({ kind: "failed", held: "thread", markDone: false, start: false })).toBe(
     "The last run failed. Start again, or dismiss the result.",
   );
-  expect(workWaitingLine({ kind: "finished", held: "thread", markDone: false })).toBe(
+  expect(workWaitingLine({ kind: "finished", held: "thread", markDone: false, start: false })).toBe(
     "The run finished. Review the result, then dismiss it.",
   );
-  expect(workWaitingLine({ kind: "failed", held: null, markDone: false })).toBe(
+  expect(workWaitingLine({ kind: "failed", held: null, markDone: false, start: false })).toBe(
     "The last run failed. Open the thread to see why.",
   );
 });

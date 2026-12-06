@@ -6039,6 +6039,7 @@
   "49aa87cf78a96754": "La última ejecución se detuvo antes de terminar.",
   "25c0a13e07240ea9": "La ejecución terminó. Revisa el resultado y marca el elemento como terminado.",
   "9a4c20efee939bec": "Este elemento está en curso, pero ningún hilo abierto está trabajando en él.",
+  "b3c84ca4bbe9f97f": "El plan está listo. Revísalo y luego empieza el trabajo.",
   "5a21adc224e0653f": "La entrega terminó. Revisa el resultado y marca el elemento como terminado o descártalo.",
   "18050b68fff6d7df": "La entrega falló. Vuelve a entregar o descarta el resultado.",
   "a70f0ecbe4b34298": "La entrega se canceló. Vuelve a entregar o descarta el resultado.",

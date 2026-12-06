@@ -412,9 +412,9 @@ export class WorkService extends Context.Service<
     readonly isLaunching: (threadId: ThreadId) => Effect.Effect<boolean>;
     /**
      * Moves a `todo` item of a Markdown source set to start on launch to in progress, conditional
-     * on the item the thread was started from, and marks the thread's link auto-started. A refused
-     * or failed write is logged and skipped. Returns whether the item moved; the caller tells the
-     * source it changed.
+     * on the item the thread was started from, and marks the thread's link auto-started. A Scope or
+     * Plan thread changes no file, so it leaves the item as it is. A refused or failed write is
+     * logged and skipped. Returns whether the item moved; the caller tells the source it changed.
      */
     readonly autoStartItem: (input: {
       readonly actor: WorkActor;
@@ -1833,7 +1833,13 @@ const make = Effect.gen(function* () {
     // Only Markdown moves on its own; remote trackers keep their workflow. The move is
     // conditional on the item the thread was started from, so an item someone finished,
     // cancelled or changed during the launch is left alone.
-    if (stored.config.kind !== "markdown" || !stored.config.autoStart || item.status !== "todo") {
+    if (
+      stored.config.kind !== "markdown" ||
+      !stored.config.autoStart ||
+      item.status !== "todo" ||
+      mode === "scope" ||
+      mode === "plan"
+    ) {
       return false;
     }
     return yield* adapter

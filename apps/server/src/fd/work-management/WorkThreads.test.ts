@@ -211,7 +211,7 @@ describe("WorkThreads.start", () => {
           ref: item.ref,
           threadId,
           creationSource: "mobile",
-          mode: "scope",
+          mode: "implement",
           prompt: "Focus on ADF.",
           force: false,
         });
@@ -232,7 +232,7 @@ describe("WorkThreads.start", () => {
           branch: `feature/${item.ref.itemId}-add-jira-sync`,
           startFromOrigin: false,
         });
-        assert.include(launch.initialMessage?.text ?? "", "Change no files");
+        assert.include(launch.initialMessage?.text ?? "", "Mode: implement.");
         assert.include(launch.initialMessage?.text ?? "", "Focus on ADF.");
 
         const detail = yield* work.getItem(owner, { ref: item.ref });
@@ -240,7 +240,7 @@ describe("WorkThreads.start", () => {
         const [link] = yield* links.listByThread(threadId);
         assert.strictEqual(link?.source, "started");
         assert.strictEqual(link?.snapshot.autoStarted, true);
-        assert.strictEqual(link?.snapshot.mode, "scope");
+        assert.strictEqual(link?.snapshot.mode, "implement");
         // Moving the item to in progress moved its revision, and is not a change of what it asks.
         assert.strictEqual(link?.snapshot.scopeFingerprint, detail.scopeFingerprint);
         assert.isFalse(workItemScopeChanged(detail.links[0]!, detail));
@@ -249,6 +249,36 @@ describe("WorkThreads.start", () => {
         assert.notProperty(detail.links[0], "origin");
       }).pipe(Effect.provide(layer));
     }),
+  );
+
+  it.effect.each(["scope", "plan"] as const)(
+    "leaves a todo Markdown item todo for a %s start",
+    (mode) =>
+      Effect.gen(function* () {
+        const { control, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          const threads = yield* WorkThreads.WorkThreads;
+          const work = yield* WorkService.WorkService;
+          const links = yield* WorkLinkStore.WorkLinkStore;
+          const item = yield* createItem;
+          const threadId = ThreadId.make(`${mode}-thread`);
+          yield* threads.start(starter, {
+            ref: item.ref,
+            threadId,
+            creationSource: "web",
+            mode,
+            force: false,
+          });
+
+          assert.strictEqual(control.launched.length, 1);
+          const detail = yield* work.getItem(owner, { ref: item.ref });
+          assert.strictEqual(detail.status, "todo");
+          const [link] = yield* links.listByThread(threadId);
+          assert.strictEqual(link?.snapshot.mode, mode);
+          assert.strictEqual(link?.snapshot.autoStarted, false);
+          assert.strictEqual(link?.snapshot.status, "todo");
+        }).pipe(Effect.provide(layer));
+      }),
   );
 
   it.effect("returns an open linked thread unless forced", () =>
