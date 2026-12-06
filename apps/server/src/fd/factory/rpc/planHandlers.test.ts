@@ -69,9 +69,11 @@ import { requireRoleModel } from "../testkit/roleModel.ts";
 
 const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
   run: () => Effect.die("The main check is not run in this test."),
+  start: () => Effect.die("The main check is not run in this test."),
   mark: () => Effect.void,
   unmark: () => Effect.void,
   pending: () => Effect.succeedNone,
+  changes: Stream.make(0),
 });
 
 const noBuildBehind = FactoryBuildBehind.FactoryBuildBehind.of({ get: () => Effect.succeed(0) });

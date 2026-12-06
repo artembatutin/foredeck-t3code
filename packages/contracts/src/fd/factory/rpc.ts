@@ -20,6 +20,7 @@ import {
   FactoryDeliveryStartInput,
   FactoryError,
   FactoryMainCheckResult,
+  FactoryMainCheckRunning,
   FactoryNextStatus,
   FactoryPlanReplanInput,
   FactoryPlanUpdateInput,
@@ -38,6 +39,7 @@ export const FACTORY_WS_METHODS = {
   factorySettingsSet: "factory.settings.set",
   factoryMainCheckGet: "factory.mainCheck.get",
   factoryMainCheckRun: "factory.mainCheck.run",
+  factoryMainCheckRunning: "factory.mainCheck.running",
   factoryNextStatus: "factory.next.status",
   factoryBuildBehindGet: "factory.build.behind",
   factoryCommandsDiscover: "factory.commands.discover",
@@ -74,10 +76,23 @@ const WsFactoryMainCheckGetRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckGet
   success: Schema.NullOr(FactoryMainCheckResult),
   error: FactoryRpcError,
 });
-/** Runs the project's main check now and answers its result; null when no main check is set. */
+/**
+ * Starts the project's main check and answers null at once; its result arrives through
+ * `factory.mainCheck.get` once recorded. Starts nothing while one is queued or running for the
+ * project, or when no main check is set. The success schema stays as older servers answered it.
+ */
 const WsFactoryMainCheckRunRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckRun, {
   payload: FactorySettingsGetInput,
   success: Schema.NullOr(FactoryMainCheckResult),
+  error: FactoryRpcError,
+});
+/**
+ * The project's main check queued or running, null when none is. Older servers fail the read;
+ * clients take that as none running.
+ */
+const WsFactoryMainCheckRunningRpc = Rpc.make(FACTORY_WS_METHODS.factoryMainCheckRunning, {
+  payload: FactorySettingsGetInput,
+  success: Schema.NullOr(FactoryMainCheckRunning),
   error: FactoryRpcError,
 });
 /**
@@ -188,6 +203,7 @@ export const FactoryRpcs = [
   WsFactorySettingsSetRpc,
   WsFactoryMainCheckGetRpc,
   WsFactoryMainCheckRunRpc,
+  WsFactoryMainCheckRunningRpc,
   WsFactoryNextStatusRpc,
   WsFactoryBuildBehindGetRpc,
   WsFactoryCommandsDiscoverRpc,
@@ -209,6 +225,7 @@ export const FactoryRpcs = [
 export const FACTORY_RPC_READ_SCOPES = {
   [FACTORY_WS_METHODS.factorySettingsGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryMainCheckGet]: AuthOrchestrationReadScope,
+  [FACTORY_WS_METHODS.factoryMainCheckRunning]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryNextStatus]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryBuildBehindGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesGet]: AuthOrchestrationReadScope,

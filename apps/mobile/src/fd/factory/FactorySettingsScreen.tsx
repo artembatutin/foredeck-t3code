@@ -48,7 +48,6 @@ import type {
   FactoryCommandDiscovery,
   FactoryCommandProposal,
   FactoryCommandValidation,
-  FactoryMainCheckResult,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import type { StaticScreenProps } from "@react-navigation/native";
@@ -298,7 +297,10 @@ function BuildBehindNotice({ target }: { readonly target: FactorySettingsTarget 
   );
 }
 
-/** The last main check's result, with Check main now. Hidden when the server serves no main check. */
+/**
+ * The last main check's result, or the one running, with Check main now. Hidden when the server
+ * serves no main check.
+ */
 function MainCheckStatus({
   target,
   saved,
@@ -311,23 +313,21 @@ function MainCheckStatus({
   const query = useEnvironmentQuery(
     factoryEnvironment.mainCheck({ environmentId, input: { projectId } }),
   );
+  const runningQuery = useEnvironmentQuery(
+    factoryEnvironment.mainCheckRunning({ environmentId, input: { projectId } }),
+  );
   const run = useAtomCommand(factoryEnvironment.runMainCheck, { reportFailure: false });
   const permitted = useAtomValue(factoryEnvironment.runMainCheck.permissionAtom(environmentId));
   const messages = useMessages();
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ran, setRan] = useState<FactoryMainCheckResult | null>(null);
   if (query.error !== null) return null;
-  const read = query.data ?? null;
-  // The press shows its own result until the query catches up with it.
-  const last = ran !== null && (read === null || ran.finishedAt > read.finishedAt) ? ran : read;
+  const last = query.data ?? null;
+  // A server from before the running read fails it: none running.
+  const running = runningQuery.error === null ? (runningQuery.data ?? null) : null;
   const check = async () => {
-    setPending(true);
     setError(null);
     const result = await run({ environmentId, input: { projectId } });
-    setPending(false);
     if (result._tag === "Failure") setError(factoryErrorText(result.cause));
-    else if (result.value !== null) setRan(result.value);
   };
   return (
     <>
@@ -335,14 +335,15 @@ function MainCheckStatus({
         footer={factoryMainCheckText(
           last,
           (at) => gt`${{ time: relativeTime(at, undefined, messages) }} ago`,
-          factoryMainCheckOnHold(saved, last),
+          running === null && factoryMainCheckOnHold(saved, last),
           messages,
+          running,
         )}
       >
         <ListActionRow
           icon="checkmark.circle"
-          label={pending ? gt`Checking main…` : gt`Check main now`}
-          loading={pending}
+          label={running !== null ? gt`Checking main…` : gt`Check main now`}
+          loading={running !== null}
           disabled={saved.mainCheckCommand === null || !permitted}
           onPress={() => void check()}
         />

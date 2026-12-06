@@ -255,6 +255,20 @@ export function createFactoryEnvironmentAtoms<R, E>(
       }),
     ),
     /**
+     * The project's main check queued or running, null when none is; refetched as Factory changes.
+     * A server from before it fails the read, which clients take as none running.
+     */
+    mainCheckRunning: supportedOnly(
+      "factory:main-check-running",
+      createEnvironmentRpcQueryAtomFamily(runtime, {
+        label: "environment-data:factory:main-check-running",
+        tag: WS_METHODS.factoryMainCheckRunning,
+        execute: (input) => readWhenServed(request(WS_METHODS.factoryMainCheckRunning, input)),
+        staleTimeMs: 30_000,
+        refreshTrigger,
+      }),
+    ),
+    /**
      * What the project's last automatic start found, null before its first since the server
      * started; refetched as Factory changes. Idle on a server from before it.
      */
@@ -280,7 +294,10 @@ export function createFactoryEnvironmentAtoms<R, E>(
         staleTimeMs: 5 * 60_000,
       }),
     ),
-    /** Runs the project's main check now, answering its result; null when none is set. */
+    /**
+     * Starts the project's main check and answers at once; `mainCheckRunning` shows it and
+     * `mainCheck` its result once recorded. A server from before answered only once it ended.
+     */
     runMainCheck: whereSupported(
       createEnvironmentRpcCommand(runtime, {
         label: "environment-data:factory:run-main-check",

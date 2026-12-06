@@ -79,8 +79,11 @@ export const wsHandlers = (input: {
       settings
         .mainCheck(projectId)
         .pipe(Effect.map(mainCheckResult), Effect.mapError(toFactoryError)),
+    // Answers at once; the result reaches clients through `factoryMainCheckGet` once recorded.
     [FACTORY_WS_METHODS.factoryMainCheckRun]: ({ projectId }) =>
-      mainCheck.run(projectId).pipe(Effect.map(mainCheckResult), Effect.mapError(toFactoryError)),
+      mainCheck.start(projectId).pipe(Effect.as(null), Effect.mapError(toFactoryError)),
+    [FACTORY_WS_METHODS.factoryMainCheckRunning]: ({ projectId }) =>
+      mainCheck.pending(projectId).pipe(Effect.map(Option.getOrNull)),
     [FACTORY_WS_METHODS.factoryNextStatus]: ({ projectId }) =>
       autoStart.status(projectId).pipe(Effect.map(Option.getOrNull)),
     [FACTORY_WS_METHODS.factoryBuildBehindGet]: ({ projectId }) => buildBehind.get(projectId),
@@ -123,10 +126,11 @@ export const wsHandlers = (input: {
         Effect.map((deliveries) => ({ deliveries: deliveries.map(toFactoryDelivery) })),
         Effect.mapError(toFactoryError),
       ),
-    // The last automatic start's answer is read beside the deliveries, so a new answer moves it too.
+    // The last automatic start's answer and the running main check are read beside the
+    // deliveries, so a change to either moves it too.
     [FACTORY_WS_METHODS.factoryDeliveriesSubscribe]: () =>
-      Stream.zipLatestAll(factory.listingChanges, autoStart.statusChanges).pipe(
-        Stream.map(([listing, status]) => listing + status),
+      Stream.zipLatestAll(factory.listingChanges, autoStart.statusChanges, mainCheck.changes).pipe(
+        Stream.map(([listing, status, checking]) => listing + status + checking),
       ),
     [FACTORY_WS_METHODS.factoryPlanUpdate]: ({ deliveryId, plan }) =>
       forDelivery(deliveryId, command(factory.updatePlan({ deliveryId, plan }))),

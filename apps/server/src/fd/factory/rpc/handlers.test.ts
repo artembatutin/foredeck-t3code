@@ -50,9 +50,11 @@ import { requireRoleModel } from "../testkit/roleModel.ts";
 
 const noMainCheck = FactoryMainCheck.FactoryMainCheck.of({
   run: () => Effect.die("The main check is not run in this test."),
+  start: () => Effect.die("The main check is not run in this test."),
   mark: () => Effect.void,
   unmark: () => Effect.void,
   pending: () => Effect.succeedNone,
+  changes: Stream.make(0),
 });
 
 const noBuildBehind = FactoryBuildBehind.FactoryBuildBehind.of({ get: () => Effect.succeed(0) });
@@ -90,42 +92,51 @@ describe("what a client's reads follow", () => {
     recordMainCheck: () => unset,
   });
 
-  it.effect("is the epoch that also moves for a listing and for the last automatic start", () =>
-    Effect.gen(function* () {
-      const listing = yield* SubscriptionRef.make(7);
-      const status = yield* SubscriptionRef.make(0);
-      const factory = new Proxy(
-        {
-          subscribe: Stream.die("Factory's own epoch misses a Work edit or a queue rank."),
-          listingChanges: SubscriptionRef.changes(listing),
-        },
-        {
-          get: (target, key) => (key in target ? target[key as keyof typeof target] : () => unset),
-        },
-      ) as unknown as FactoryService.FactoryService["Service"];
-      const rpc = wsHandlers({
-        factory,
-        settings,
-        commands,
-        mainCheck: noMainCheck,
-        buildBehind: noBuildBehind,
-        startup: readyStartup,
-        autoStart: FactoryAutoStart.FactoryAutoStart.of({
-          ...idleAutoStart,
-          statusChanges: SubscriptionRef.changes(status),
-        }),
-      });
-      const values = yield* Queue.unbounded<number>();
-      yield* rpc[FACTORY_WS_METHODS.factoryDeliveriesSubscribe]().pipe(
-        Stream.runForEach((value) => Queue.offer(values, value)),
-        Effect.forkScoped,
-      );
-      expect(yield* Queue.take(values)).toBe(7);
-      yield* SubscriptionRef.set(listing, 8);
-      expect(yield* Queue.take(values)).toBe(8);
-      yield* SubscriptionRef.set(status, 1);
-      expect(yield* Queue.take(values)).toBe(9);
-    }).pipe(Effect.scoped),
+  it.effect(
+    "is the epoch that also moves for a listing, the last automatic start and a running main check",
+    () =>
+      Effect.gen(function* () {
+        const listing = yield* SubscriptionRef.make(7);
+        const status = yield* SubscriptionRef.make(0);
+        const checking = yield* SubscriptionRef.make(0);
+        const factory = new Proxy(
+          {
+            subscribe: Stream.die("Factory's own epoch misses a Work edit or a queue rank."),
+            listingChanges: SubscriptionRef.changes(listing),
+          },
+          {
+            get: (target, key) =>
+              key in target ? target[key as keyof typeof target] : () => unset,
+          },
+        ) as unknown as FactoryService.FactoryService["Service"];
+        const rpc = wsHandlers({
+          factory,
+          settings,
+          commands,
+          mainCheck: FactoryMainCheck.FactoryMainCheck.of({
+            ...noMainCheck,
+            changes: SubscriptionRef.changes(checking),
+          }),
+          buildBehind: noBuildBehind,
+          startup: readyStartup,
+          autoStart: FactoryAutoStart.FactoryAutoStart.of({
+            ...idleAutoStart,
+            statusChanges: SubscriptionRef.changes(status),
+          }),
+        });
+        const values = yield* Queue.unbounded<number>();
+        yield* rpc[FACTORY_WS_METHODS.factoryDeliveriesSubscribe]().pipe(
+          Stream.runForEach((value) => Queue.offer(values, value)),
+          Effect.forkScoped,
+        );
+        expect(yield* Queue.take(values)).toBe(7);
+        yield* SubscriptionRef.set(listing, 8);
+        expect(yield* Queue.take(values)).toBe(8);
+        yield* SubscriptionRef.set(status, 1);
+        expect(yield* Queue.take(values)).toBe(9);
+        yield* SubscriptionRef.set(checking, 1);
+        expect(yield* Queue.take(values)).toBe(10);
+      }).pipe(Effect.scoped),
   );
 
   it.effect("answers null for the next start before any attempt, then the last one's answer", () =>

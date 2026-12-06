@@ -5968,6 +5968,14 @@
       }
     ]
   ],
+  "da64d2290d949577": ["Vérification de main en cours, lancée ", ["time"], "."],
+  "cc9b38b6ad068b5c": [
+    "Vérification de main en cours sur ",
+    ["commit"],
+    ", lancée ",
+    ["time"],
+    "."
+  ],
   "e015671bb687bb49": "Main n'a pas encore été vérifiée.",
   "d031be8ac23cdfbb": [
     "La dernière vérification de main a réussi sur ",

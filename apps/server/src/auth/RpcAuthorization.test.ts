@@ -1247,6 +1247,7 @@ describe("Factory RPC authorization", () => {
                 [FACTORY_WS_METHODS.factorySettingsSet]: reached("settings.set"),
                 [FACTORY_WS_METHODS.factoryMainCheckGet]: reached("mainCheck.get"),
                 [FACTORY_WS_METHODS.factoryMainCheckRun]: reached("mainCheck.run"),
+                [FACTORY_WS_METHODS.factoryMainCheckRunning]: reached("mainCheck.running"),
                 [FACTORY_WS_METHODS.factoryNextStatus]: reached("next.status"),
                 [FACTORY_WS_METHODS.factoryBuildBehindGet]: reached("build.behind"),
                 [FACTORY_WS_METHODS.factoryCommandsDiscover]: reached("commands.discover"),

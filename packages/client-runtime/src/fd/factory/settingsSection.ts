@@ -21,6 +21,7 @@ import type {
   FactoryCommandDiscovery,
   FactoryCommandProposal,
   FactoryMainCheckResult,
+  FactoryMainCheckRunning,
   FactoryProjectSettings,
   FactorySettingsSetInput,
 } from "@t3tools/contracts/fd/factory";
@@ -357,14 +358,22 @@ export const factoryDiscoveryNote = (
 /**
  * The project's last main check as one line: the outcome on its short commit, when it finished
  * through the caller's `when`, and for a failure its exit code or that it timed out. `held`, from
- * `factoryMainCheckOnHold`, adds that scheduled deliveries wait for a passing check.
+ * `factoryMainCheckOnHold`, adds that scheduled deliveries wait for a passing check. While a check
+ * is `running`, the line says so in place of the last result.
  */
 export const factoryMainCheckText = (
   last: FactoryMainCheckResult | null,
-  when: (finishedAt: string) => string,
+  when: (at: string) => string,
   held: boolean,
   resolve: M = mFallback,
+  running: FactoryMainCheckRunning | null = null,
 ): string => {
+  if (running !== null) {
+    const time = when(running.startedAt);
+    if (running.commit === null) return resolve(msg`Main check running, started ${{ time }}.`);
+    const commit = shortCommit(running.commit);
+    return resolve(msg`Main check running on ${{ commit }}, started ${{ time }}.`);
+  }
   if (last === null) return resolve(msg("Main has not been checked yet."));
   const commit = shortCommit(last.commit);
   const time = when(last.finishedAt);

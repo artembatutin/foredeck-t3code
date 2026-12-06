@@ -20,6 +20,7 @@ export {
   FactoryIntegrateReview,
   FactoryProjectSettings,
   FactoryMainCheckResult,
+  FactoryMainCheckRunning,
   FactoryNextAttempt,
   FactoryNextStatus,
   FACTORY_AUTOPILOT_LABEL,
