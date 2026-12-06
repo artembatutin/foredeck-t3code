@@ -7,12 +7,15 @@ import {
   type FactoryStartSetupFix,
   factoryThreadStatus,
   factoryStartSetupSettings,
+  factoryUpNext,
 } from "@t3tools/client-runtime/fd/factory";
 import type { WorkPagedSource } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useMessages } from "gt-react";
 import { useEffect } from "react";
 
@@ -23,7 +26,7 @@ import { environmentSummaries } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useWorkReadable, workEnvironment } from "../work-management";
+import { useReadableWorkEnvironments, useWorkReadable, workEnvironment } from "../work-management";
 import {
   type FactoryDeliverTarget,
   type FactoryDeliveryKind,
@@ -178,6 +181,91 @@ export function useFactoryQueuedItems(
         }),
   );
   return factoryQueuedItems(lists);
+}
+
+/** A project's queued items in the order Factory starts them, each with its Work source. */
+export interface FactoryUpNextList {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly rows: ReadonlyArray<{ readonly item: WorkItemSummary; readonly source: WorkSource }>;
+  /** A source has a further page, so more items are queued than listed. */
+  readonly more: boolean;
+}
+
+interface UpNextProject {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+}
+
+// Keyed by a canonical string so every render of the same projects shares one atom. It reads the
+// queries the Work page and the fleet read, which refetch on their epochs, so it never polls.
+const upNextFamily = Atom.family((key: string) => {
+  const projects = JSON.parse(key) as ReadonlyArray<UpNextProject>;
+  return Atom.make((get): ReadonlyArray<FactoryUpNextList> =>
+    projects.flatMap(({ environmentId, projectId }) => {
+      const settings = AsyncResult.value(
+        get(factoryEnvironment.settings({ environmentId, input: { projectId } })),
+      );
+      if (Option.isNone(settings) || settings.value.pipeline.start !== "automatic") return [];
+      const sourceList = AsyncResult.value(
+        get(
+          workEnvironment.sources({
+            environmentId,
+            input: { projectId, includeDisconnected: false },
+          }),
+        ),
+      );
+      const deliveries = AsyncResult.value(
+        get(factoryEnvironment.deliveries({ environmentId, input: FACTORY_FLEET_INPUT })),
+      );
+      if (Option.isNone(sourceList) || Option.isNone(deliveries)) return [];
+      const { sources } = sourceList.value;
+      const lists = get(
+        workEnvironment.pagedList({
+          environmentId,
+          sources: sources.map(({ sourceId, kind }) => ({ sourceId, kind })),
+          statuses: ["todo"],
+          labels: [FACTORY_AUTOPILOT_LABEL],
+          pageCount: 1,
+        }),
+      );
+      // Pages keep their items while they refetch, so the list stays put on every Work change.
+      if (lists.some(({ pages }) => pages.failed)) return [];
+      const bySource = new Map(sources.map((source) => [source.sourceId, source]));
+      const rows = factoryUpNext(
+        lists.flatMap(({ pages }) => pages.items),
+        deliveries.value.deliveries.filter((delivery) => delivery.projectId === projectId),
+      ).flatMap((item) => {
+        const source = bySource.get(item.ref.sourceId);
+        return source === undefined ? [] : [{ item, source }];
+      });
+      if (rows.length === 0) return [];
+      return [
+        {
+          environmentId,
+          projectId,
+          rows,
+          more: lists.some(({ pages }) => pages.nextCursor !== null),
+        },
+      ];
+    }),
+  ).pipe(Atom.withLabel("factory:up-next"));
+});
+
+/**
+ * The queued items of each project that starts deliveries by itself, in Factory's start order,
+ * for the projects whose Work this session may read; a project with none is left out.
+ */
+export function useFactoryUpNext(
+  projects: ReadonlyArray<UpNextProject>,
+): ReadonlyArray<FactoryUpNextList> {
+  const readable = new Set(useReadableWorkEnvironments());
+  const key = JSON.stringify(
+    projects
+      .filter(({ environmentId }) => readable.has(environmentId))
+      .map(({ environmentId, projectId }) => ({ environmentId, projectId })),
+  );
+  return useAtomValue(upNextFamily(key));
 }
 
 /** What the shared Deliver rule reads of a target's destination; idle without a target. */

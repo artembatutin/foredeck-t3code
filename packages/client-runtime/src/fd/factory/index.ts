@@ -218,3 +218,4 @@ export {
   type FactoryStartSetupSave,
 } from "./startSetup.ts";
 export { decodeFactoryReviewBlock } from "./reviewBlock.ts";
+export { factoryUpNext } from "./upNext.ts";

@@ -22,6 +22,7 @@ import {
   type FactoryReviewedExecution,
   type FactoryStageName,
   FactoryTaskId,
+  factoryNextPickOrder,
 } from "@t3tools/contracts/fd/factory";
 import { isOwnerDecidedRequest } from "@t3tools/shared/fd/approvals";
 import {
@@ -616,8 +617,8 @@ export class FactoryService extends Context.Service<
       | ProjectionStore.ProjectionStoreV2Error
     >;
     /**
-     * Cancels a delivery at once and interrupts its threads' runs; worktree, branch and commits
-     * stay. A parent cancels its unapproved children and a child its parent. Nothing later changes
+     * Cancels a delivery at once and interrupts its threads' runs; its branch and commits stay, and
+     * its worktree is removed once the branch is pushed. A parent cancels its unapproved children and a child its parent. Nothing later changes
      * it, and its item can be delivered again. Refused once done or cancelled.
      */
     readonly cancel: (
@@ -802,20 +803,6 @@ const NEXT_PAGE = 100;
 
 /** `startNext` reads at most this many pages of a source; a longer listing is incomplete. */
 export const NEXT_PAGES_PER_SOURCE = 20;
-
-const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
-
-/** Highest priority first, then created first; equals keep the order they were listed in. */
-const byNextPick = (left: WorkItemSummary, right: WorkItemSummary) => {
-  const rank = (item: WorkItemSummary) =>
-    item.priority === null ? 3 : PRIORITY_RANK[item.priority];
-  const created = (item: WorkItemSummary) => {
-    const time = item.createdAt === undefined ? Number.NaN : Date.parse(item.createdAt);
-    return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
-  };
-  const [a, b] = [created(left), created(right)];
-  return rank(left) - rank(right) || (a === b ? 0 : a < b ? -1 : 1);
-};
 
 const make = Effect.gen(function* () {
   const work = yield* WorkService.WorkService;
@@ -1355,7 +1342,7 @@ const make = Effect.gen(function* () {
           cursor = page.value.nextCursor;
         } while (cursor !== null);
       }
-      for (const item of candidates.toSorted(byNextPick)) {
+      for (const item of candidates.toSorted(factoryNextPickOrder)) {
         // Checked in pick order, so only the items tried read their links.
         if (yield* hasOpenThread(item.ref)) continue;
         const started = yield* start({

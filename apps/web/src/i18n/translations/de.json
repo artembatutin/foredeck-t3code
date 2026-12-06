@@ -23218,6 +23218,8 @@
     },
     ": Geplante Lieferungen sind angehalten, weil die letzte Main-Prüfung fehlgeschlagen ist. Repariere den Basis-Branch und prüfe Main dann erneut."
   ],
+  "a6e1d478878588a5": "Als Nächstes",
+  "91335fa292c762a8": "Weitere Elemente stehen in der Warteschlange.",
   "29a0c5ba98134495": "Verifizierungs-Timeout (Minuten)",
   "cc84de5aae856d4e": "Kein Limit",
   "a3601fb989a2cba9": "Hoch",

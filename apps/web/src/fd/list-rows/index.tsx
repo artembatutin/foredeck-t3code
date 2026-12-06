@@ -21,6 +21,7 @@ export function FdListRow({
   updatedAt,
   selected = false,
   onSelect,
+  actions,
 }: {
   glyph: ReactNode;
   /** The item's key or id, set in the monospace the pull request numbers use. */
@@ -35,8 +36,10 @@ export function FdListRow({
   updatedAt?: string | null | undefined;
   selected?: boolean;
   onSelect: () => void;
+  /** Controls beside the row, outside its button, since a button cannot hold another. */
+  actions?: ReactNode;
 }) {
-  return (
+  const row = (
     <button
       type="button"
       aria-current={selected ? "true" : undefined}
@@ -70,6 +73,13 @@ export function FdListRow({
         ) : null}
       </span>
     </button>
+  );
+  if (!actions) return row;
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <div className="min-w-0 flex-1">{row}</div>
+      <div className="flex shrink-0 items-center gap-1.5 pr-3">{actions}</div>
+    </div>
   );
 }
 

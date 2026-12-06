@@ -1,9 +1,17 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { factoryFleet, factoryNextStatusText } from "@t3tools/client-runtime/fd/factory";
+import {
+  FACTORY_QUEUE_TEXT,
+  factoryFleet,
+  factoryNextStatusText,
+} from "@t3tools/client-runtime/fd/factory";
+import { workItemLinkTarget, workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { FactoryIcon } from "lucide-react";
+import { useId, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
@@ -27,12 +35,25 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
 import { FdListRow } from "../list-rows";
+import {
+  PRIORITY_LABELS,
+  useWorkWritable,
+  workCommands,
+  WorkSourceGlyph,
+} from "../work-management";
 import { CheckMainNow } from "./CheckMainNow";
 import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowTarget } from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
-import { useFactoryFleet, useFactoryQueuedItems, useRefreshFactoryFleet } from "./hooks";
+import {
+  type FactoryUpNextList,
+  useFactoryFleet,
+  useFactoryQueuedItems,
+  useFactoryUpNext,
+  useRefreshFactoryFleet,
+} from "./hooks";
 import { factoryMainCheckOnHold, factoryMainCheckText } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
@@ -68,6 +89,12 @@ export function FactoryRouteView() {
   );
   const factoryProjects = projects.filter((project) =>
     factoryEnvironmentIds.has(project.environmentId),
+  );
+  const upNext = useFactoryUpNext(
+    factoryProjects.map((project) => ({
+      environmentId: project.environmentId,
+      projectId: project.id,
+    })),
   );
 
   const body = !notices.available ? (
@@ -147,7 +174,7 @@ export function FactoryRouteView() {
             <Skeleton key={index} className="h-12 w-full" />
           ))}
         </div>
-      ) : notices.empty !== null ? (
+      ) : notices.empty !== null && upNext.length === 0 ? (
         <Empty>
           <EmptyMedia variant="icon">
             <FactoryIcon />
@@ -168,6 +195,19 @@ export function FactoryRouteView() {
           </EmptyContent>
         </Empty>
       ) : null}
+      {upNext.map((list) => (
+        <UpNextList
+          key={scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))}
+          list={list}
+          title={
+            upNext.length > 1
+              ? (projectTitles.get(
+                  scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId)),
+                ) ?? list.projectId)
+              : undefined
+          }
+        />
+      ))}
     </>
   );
 
@@ -289,6 +329,107 @@ function NextStartNotice({
         <Var>{title}</Var>: <Var>{text}</Var>
       </T>
     </p>
+  );
+}
+
+/** A project's queued items in the order Factory starts them; each row opens its item in Work. */
+function UpNextList({ list, title }: { list: FactoryUpNextList; title: string | undefined }) {
+  const navigate = useNavigate();
+  const writable = useWorkWritable(list.environmentId, workCommands.updateItem, "items.write");
+  const headingId = useId();
+  return (
+    <section className="space-y-1" aria-labelledby={headingId}>
+      <h2
+        id={headingId}
+        className="flex min-w-0 items-center gap-1.5 px-3 font-medium text-muted-foreground text-xs"
+      >
+        <T>Up next</T>
+        {title === undefined ? null : <span className="min-w-0 truncate">· {title}</span>}
+      </h2>
+      <div className="space-y-0.5" role="list">
+        {list.rows.map(({ item, source }) => (
+          <UpNextRow
+            key={`${item.ref.sourceId}:${item.ref.itemId}`}
+            environmentId={list.environmentId}
+            item={item}
+            source={source}
+            removable={writable && source.capabilities.fields.includes("labels")}
+            onSelect={() =>
+              void navigate(
+                workItemLinkTarget({
+                  environmentId: list.environmentId,
+                  projectId: list.projectId,
+                  ref: item.ref,
+                }),
+              )
+            }
+          />
+        ))}
+      </div>
+      {list.more ? (
+        <p className="px-3 text-muted-foreground text-xs">
+          <T>More items are queued.</T>
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function UpNextRow({
+  environmentId,
+  item,
+  source,
+  removable,
+  onSelect,
+}: {
+  environmentId: EnvironmentId;
+  item: WorkItemSummary;
+  source: WorkSource;
+  removable: boolean;
+  onSelect: () => void;
+}) {
+  const messages = useMessages();
+  const updateItem = useAtomCommand(workCommands.updateItem);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const remove = async () => {
+    setPending(true);
+    setError(null);
+    const outcome = workWriteOutcome(
+      await updateItem({
+        environmentId,
+        input: { ref: item.ref, labels: { add: [], remove: [FACTORY_AUTOPILOT_LABEL] } },
+      }),
+    );
+    setPending(false);
+    if (outcome._tag === "failed" || outcome._tag === "stale") setError(outcome.message);
+  };
+  const meta = [
+    item.priority === null ? null : messages(PRIORITY_LABELS[item.priority]),
+    item.blocked ? messages(FACTORY_QUEUE_TEXT.blocked) : null,
+  ].filter((part) => part !== null);
+  return (
+    <div role="listitem">
+      <FdListRow
+        glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
+        reference={item.key}
+        title={item.title}
+        meta={meta.length === 0 ? undefined : meta.join(" · ")}
+        onSelect={onSelect}
+        actions={
+          removable ? (
+            <Button size="xs" variant="outline" disabled={pending} onClick={() => void remove()}>
+              {messages(pending ? FACTORY_QUEUE_TEXT.removing : FACTORY_QUEUE_TEXT.remove)}
+            </Button>
+          ) : undefined
+        }
+      />
+      {error !== null ? (
+        <p className="px-3 text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
