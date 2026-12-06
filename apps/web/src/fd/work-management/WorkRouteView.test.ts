@@ -281,6 +281,7 @@ describe("validateWorkSearch", () => {
         source: "s1",
         view: "done",
         q: "sync",
+        sortBy: "priority",
         item: "s1:fd-7k3qa2",
         extra: "ignored",
       }),
@@ -289,9 +290,11 @@ describe("validateWorkSearch", () => {
       source: "s1",
       view: "done",
       q: "sync",
+      sortBy: "priority",
       item: "s1:fd-7k3qa2",
     });
-    expect(validateWorkSearch({ view: "everything", q: 3, item: "" })).toEqual({});
+    expect(validateWorkSearch({ view: "everything", q: 3, item: "", sortBy: "title" })).toEqual({});
+    expect(validateWorkSearch({ sortBy: "updated" })).toEqual({});
   });
 
   it("bounds free text from the URL", () => {
@@ -742,5 +745,31 @@ describe("Work label and assignee filters", () => {
       view: "ready",
       assignedToMe: false,
     });
+  });
+});
+
+describe("Work list order", () => {
+  it("holds its rows in place when a refetch returns an edited item as the newer", async () => {
+    world.items = [
+      item("fd-a", { updatedAt: "2026-12-02T00:00:00.000Z" }),
+      item("fd-b", { updatedAt: "2026-12-01T00:00:00.000Z" }),
+    ];
+    const search = validateWorkSearch({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    expect(rows(view).map((row) => row.text)).toEqual([
+      expect.stringContaining("fd-a"),
+      expect.stringContaining("fd-b"),
+    ]);
+
+    world.items = [
+      world.items[0]!,
+      item("fd-b", { updatedAt: "2026-12-03T00:00:00.000Z", labels: ["edited"] }),
+    ];
+    await act(async () => view.update(createElement(WorkRouteView, { search })));
+
+    expect(rows(view).map((row) => row.text)).toEqual([
+      expect.stringContaining("fd-a"),
+      expect.stringContaining("fd-b"),
+    ]);
   });
 });

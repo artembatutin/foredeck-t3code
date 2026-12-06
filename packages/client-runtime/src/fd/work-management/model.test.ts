@@ -10,6 +10,8 @@ import {
 
 import {
   changedSinceLink,
+  compareWorkItems,
+  holdWorkOrder,
   defaultWorkWorkspace,
   itemInView,
   linkPrompts,
@@ -78,6 +80,88 @@ describe("runStateOf", () => {
     );
     expect(runStateOf(shell({ settledAt: "x" }))).toBe("settled");
     expect(runStateOf(shell({ archivedAt: "x" }))).toBe("archived");
+  });
+});
+
+describe("compareWorkItems and holdWorkOrder", () => {
+  type Sortable = {
+    readonly key: string;
+    readonly updatedAt: string | null;
+    readonly createdAt?: string;
+    readonly priority: "high" | "medium" | "low" | null;
+  };
+  const at = (day: number) => `2026-12-0${day}T00:00:00.000Z`;
+  const sortable = (key: string, patch: Partial<Omit<Sortable, "key">> = {}): Sortable => ({
+    key,
+    updatedAt: at(1),
+    priority: null,
+    ...patch,
+  });
+  const keysOf = (entries: ReadonlyArray<Sortable>) => entries.map((entry) => entry.key);
+  const items = [
+    sortable("old-high", { updatedAt: at(1), createdAt: at(5), priority: "high" }),
+    sortable("new-none", { updatedAt: at(4), createdAt: at(2) }),
+    sortable("mid-low", { updatedAt: at(3), priority: "low" }),
+    sortable("mid-medium", { updatedAt: at(2), createdAt: at(5), priority: "medium" }),
+    sortable("stale-none", { updatedAt: null }),
+  ];
+
+  it("orders Updated newest first", () => {
+    expect(keysOf(items.toSorted(compareWorkItems("updated")))).toEqual([
+      "new-none",
+      "mid-low",
+      "mid-medium",
+      "old-high",
+      "stale-none",
+    ]);
+  });
+
+  it("orders Created newest first, then items with no creation time, ties by Updated", () => {
+    expect(keysOf(items.toSorted(compareWorkItems("created")))).toEqual([
+      "mid-medium",
+      "old-high",
+      "new-none",
+      "mid-low",
+      "stale-none",
+    ]);
+  });
+
+  it("orders Priority high, medium, low, then none, ties by Updated", () => {
+    expect(keysOf(items.toSorted(compareWorkItems("priority")))).toEqual([
+      "old-high",
+      "mid-medium",
+      "mid-low",
+      "new-none",
+      "stale-none",
+    ]);
+  });
+
+  const hold = (held: ReadonlyArray<string>, sorted: ReadonlyArray<Sortable>) =>
+    keysOf(holdWorkOrder(held, sorted, (entry) => entry.key));
+
+  it("keeps an edited item in place when a refetch sorts it first", () => {
+    const sorted = [sortable("b", { updatedAt: at(5) }), sortable("a", { updatedAt: at(3) })];
+    expect(hold(["a", "b"], sorted)).toEqual(["a", "b"]);
+  });
+
+  it("puts a new item where the sort says, around the held ones", () => {
+    const sorted = [sortable("c"), sortable("b"), sortable("new"), sortable("a")];
+    expect(hold(["a", "b", "c"], sorted)).toEqual(["a", "b", "new", "c"]);
+  });
+
+  it("appends a later page after what was shown, and drops what is gone", () => {
+    const sorted = [sortable("b"), sortable("a"), sortable("p2-x"), sortable("p2-y")];
+    expect(hold(["a", "gone", "b"], sorted)).toEqual(["a", "b", "p2-x", "p2-y"]);
+  });
+
+  it("is the sort order when nothing is held", () => {
+    expect(hold([], items.toSorted(compareWorkItems("priority")))).toEqual([
+      "old-high",
+      "mid-medium",
+      "mid-low",
+      "new-none",
+      "stale-none",
+    ]);
   });
 });
 

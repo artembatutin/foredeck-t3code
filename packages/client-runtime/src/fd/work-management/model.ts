@@ -94,6 +94,63 @@ export const WORK_VIEWS: ReadonlyArray<{ readonly value: WorkView; readonly labe
   { value: "done", label: msg("Done") },
 ];
 
+export type WorkSort = "updated" | "created" | "priority";
+
+export const WORK_SORTS: ReadonlyArray<{ readonly value: WorkSort; readonly label: string }> = [
+  { value: "updated", label: msg("Updated") },
+  { value: "created", label: msg("Created") },
+  { value: "priority", label: msg("Priority") },
+];
+
+type WorkSortFields = Pick<WorkItemSummary, "updatedAt" | "priority"> & {
+  readonly createdAt?: string | undefined;
+};
+
+const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
+const priorityRank = (priority: string | null) =>
+  priority === null ? 3 : (PRIORITY_RANK[priority] ?? 3);
+const byUpdated = (left: WorkSortFields, right: WorkSortFields) =>
+  (right.updatedAt ?? "").localeCompare(left.updatedAt ?? "");
+
+/**
+ * How a sort orders two items. Updated and Created put the newest first, and an item with no
+ * creation time comes after those with one; Priority goes high to none. Ties fall back to Updated.
+ */
+export const compareWorkItems =
+  (sort: WorkSort) =>
+  (left: WorkSortFields, right: WorkSortFields): number => {
+    switch (sort) {
+      case "updated":
+        return byUpdated(left, right);
+      case "created":
+        if (left.createdAt !== right.createdAt) {
+          if (left.createdAt === undefined) return 1;
+          if (right.createdAt === undefined) return -1;
+          return right.createdAt.localeCompare(left.createdAt);
+        }
+        return byUpdated(left, right);
+      case "priority":
+        return priorityRank(left.priority) - priorityRank(right.priority) || byUpdated(left, right);
+    }
+  };
+
+/**
+ * A list's order held while it is open. The entries whose key is in `heldKeys` keep their held
+ * order in the places they take in `sorted`; an entry not held before stays where the sort puts it.
+ */
+export const holdWorkOrder = <Entry>(
+  heldKeys: ReadonlyArray<string>,
+  sorted: ReadonlyArray<Entry>,
+  keyOf: (entry: Entry) => string,
+): Array<Entry> => {
+  const rank = new Map(heldKeys.map((key, index) => [key, index] as const));
+  const held = sorted
+    .filter((entry) => rank.has(keyOf(entry)))
+    .sort((left, right) => rank.get(keyOf(left))! - rank.get(keyOf(right))!);
+  let next = 0;
+  return sorted.map((entry) => (rank.has(keyOf(entry)) ? held[next++]! : entry));
+};
+
 /**
  * Which views an item belongs to. Ready is an unblocked todo nobody is working on and with no
  * result waiting on its owner; Active is in progress, has an open linked thread or holds such a
