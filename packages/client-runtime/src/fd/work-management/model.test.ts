@@ -35,6 +35,7 @@ import {
   workItemSignalLabel,
   workListGroup,
   workListGroups,
+  workRowAction,
   workViewGrouped,
   workRunStatusLabel,
   workSentryFactsText,
@@ -209,6 +210,49 @@ describe("itemInView", () => {
       expect(itemInView("done", closed, ["idle"])).toBe(true);
     }
     expect(itemInView("active", { status: "todo", blocked: false }, ["idle"])).toBe(true);
+  });
+});
+
+describe("workRowAction", () => {
+  const todo = { status: "todo", blocked: false } as const;
+  const inProgress = { status: "in_progress", blocked: false } as const;
+  const blocked = { status: "in_progress", blocked: true } as const;
+  const done = { status: "done", blocked: false } as const;
+  const cancelled = { status: "cancelled", blocked: false } as const;
+
+  it.each([
+    [
+      "a finished run the panel offers to mark done",
+      inProgress,
+      "finished",
+      true,
+      null,
+      "mark-done",
+    ],
+    [
+      "a finished todo the panel offers to mark done",
+      todo,
+      "finished",
+      true,
+      undefined,
+      "mark-done",
+    ],
+    ["a delivery ready to merge", inProgress, null, false, "merge", "merge"],
+    ["Merge over Mark done", inProgress, "finished", true, "merge", "merge"],
+    ["a finished run the panel offers no Mark done for", inProgress, "finished", false, null, null],
+    ["a plan waiting on approval", todo, "finished", false, "delivery", null],
+    ["a delivery holding a finished run", inProgress, "finished", true, "delivery", null],
+    ["a blocked finished run", blocked, "finished", true, null, null],
+    ["a blocked delivery ready to merge", blocked, null, false, "merge", null],
+    ["a failed run", inProgress, "failed", true, null, null],
+    ["a run that needs input", inProgress, "needs-input", true, null, null],
+    ["a working thread", inProgress, "working", true, null, null],
+    ["an item nobody works on", inProgress, "unattended", true, null, null],
+    ["nothing to say", todo, null, true, null, null],
+    ["a done item", done, "finished", true, "merge", null],
+    ["a cancelled item", cancelled, "finished", true, "merge", null],
+  ] as const)("%s", (_name, item, signal, markDone, hint, expected) => {
+    expect(workRowAction({ item, signal, markDone, hint })).toBe(expected);
   });
 });
 
