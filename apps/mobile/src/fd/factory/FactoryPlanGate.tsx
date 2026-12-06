@@ -10,6 +10,7 @@ import {
   factoryPlanDraft,
   type FactoryPlanDraft,
   factoryPlanDraftState,
+  factoryPlanRejectText,
   type FactoryPlanGate as FactoryPlanGateModel,
   type FactoryPlanTaskDraft,
   type FactoryPlanTaskErrors,
@@ -139,14 +140,10 @@ export function FactoryPlanGate({
         ],
       );
     } else {
-      Alert.alert(
-        gt`Reject the plan of ${{ item: itemKey }}?`,
-        gt`The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.`,
-        [
-          { text: gt`Keep waiting`, style: "cancel" },
-          { text: gt`Reject plan`, style: "destructive", onPress: press },
-        ],
-      );
+      Alert.alert(gt`Reject the plan of ${{ item: itemKey }}?`, factoryPlanRejectText(messages), [
+        { text: gt`Keep waiting`, style: "cancel" },
+        { text: gt`Reject plan`, style: "destructive", onPress: press },
+      ]);
     }
   };
 

@@ -62,6 +62,7 @@ export {
 export {
   FACTORY_PLAN_FIELD_REFUSED,
   FACTORY_PLAN_TASK_REFUSED,
+  factoryCancelOffered,
   factoryPlanConfirmed,
   factoryPlanDecision,
   factoryPlanDraftShowsServerPlan,
@@ -69,6 +70,7 @@ export {
   factoryPlanGate,
   factoryPlanGateActions,
   factoryPlanRefusal,
+  factoryPlanRejectText,
   factoryPlanSave,
   factoryPlanTaskErrors,
   factoryReplanRequest,

@@ -15,8 +15,10 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   editFactoryPlanCriterion,
   editFactoryPlanTask,
+  FACTORY_CANCEL_TEXT,
   FACTORY_PLAN_FIELD_REFUSED,
   FACTORY_PLAN_TASK_REFUSED,
+  factoryCancelOffered,
   factoryPlanConfirmed,
   factoryPlanDecision,
   factoryPlanDraft,
@@ -29,6 +31,7 @@ import {
   type FactoryPlanGateInput,
   type FactoryPlanGatePermissions,
   factoryPlanRefusal,
+  factoryPlanRejectText,
   factoryPlanSave,
   factoryPlanTaskErrors,
   factoryReplanRequest,
@@ -176,6 +179,35 @@ describe("the plan gate of an item's current delivery", () => {
         deliveries: [delivery("d1", { stage: { name: "approve_plan", kind: "unknown" } })],
       }).offered,
     ).toEqual(NONE);
+  });
+
+  it("says a reject ends the delivery as a single delivery's cancel does", () => {
+    const text = factoryPlanRejectText();
+    expect(text.startsWith("No child items are created. ")).toBe(true);
+    expect(text.endsWith(FACTORY_CANCEL_TEXT.single)).toBe(true);
+    expect(text).not.toMatch(/worktree and commits stay/);
+  });
+
+  it("does not offer Cancel delivery while the gate offers reject", () => {
+    const cancellable = { cancel: true };
+    expect(factoryCancelOffered(cancellable, waitingGate())).toBe(false);
+    expect(factoryCancelOffered(cancellable, null)).toBe(true);
+    // Where reject is not offered, Cancel delivery is the way to end it.
+    expect(factoryCancelOffered(cancellable, waitingGate({ connected: false }))).toBe(true);
+    expect(
+      factoryCancelOffered(cancellable, waitingGate({ permitted: { ...ALL, reject: false } })),
+    ).toBe(true);
+    expect(
+      factoryCancelOffered(
+        cancellable,
+        waitingGate({
+          deliveries: [delivery("d1", { stage: { name: "approve_plan", kind: "unknown" } })],
+        }),
+      ),
+    ).toBe(true);
+    for (const gate of [null, waitingGate(), waitingGate({ permitted: NONE })]) {
+      expect(factoryCancelOffered({ cancel: false }, gate)).toBe(false);
+    }
   });
 });
 

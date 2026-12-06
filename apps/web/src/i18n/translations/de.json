@@ -5748,6 +5748,7 @@
   "9d05735b9f5216c0": "Geplante Lieferungen sind angehalten, weil der letzte Main-Check fehlgeschlagen ist.",
   "69042e98bc2e1e8e": "Warte, bis der Main-Check abgeschlossen ist.",
   "450203f1b6d100bf": ["Warte, bis der Main-Check auf ", ["commit"], " abgeschlossen ist."],
+  "01a08e0bf9a44090": "Es werden keine untergeordneten Elemente erstellt.",
   "3a2416df1b8d514c": "Schreib, was der Planer ändern soll.",
   "8f3a63af6e304780": ["Verwende höchstens ", ["max"], " Zeichen."],
   "215a7c05b0ec4763": "Factory hat das in dieser Form abgelehnt.",
@@ -23112,7 +23113,6 @@
   "8a689b6ad0c14deb": "Was soll der Planer ändern?",
   "ce72e4e72c85c21b": "An den Planer senden",
   "def55264171dc179": "Geplante Aufgaben",
-  "dccdabf9f000daf3": "Die Lieferung endet als abgebrochen und es werden keine untergeordneten Elemente erstellt. Branch, Worktree und Commits bleiben erhalten; eine erneute Lieferung des Elements beginnt auf einem neuen Branch.",
   "4f22e1e0373c8254": [
     [
       "count",

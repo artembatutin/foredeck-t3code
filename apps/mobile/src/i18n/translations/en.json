@@ -5582,6 +5582,7 @@
   "9d05735b9f5216c0": "Scheduled deliveries are on hold because the last main check failed.",
   "69042e98bc2e1e8e": "Waiting for the main check to finish.",
   "450203f1b6d100bf": ["Waiting for the main check on ", ["commit"], " to finish."],
+  "01a08e0bf9a44090": "No child items are created.",
   "3a2416df1b8d514c": "Write what the planner should change.",
   "8f3a63af6e304780": ["Use at most ", ["max"], " characters."],
   "215a7c05b0ec4763": "Factory refused this as written.",
@@ -7482,7 +7483,6 @@
   ],
   "2a0f3a6da283f667": "Keep waiting",
   "91e82906d5d90f4b": ["Reject the plan of ", ["item"], "?"],
-  "dccdabf9f000daf3": "The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.",
   "c2573f6fb7a89ae1": "Reject plan",
   "23b8e007bfbc9c79": "Plan",
   "6b7bb4a9cfce9ea4": [

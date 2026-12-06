@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_CANCEL_TEXT,
+  factoryCancelOffered,
   type FactoryDeliveryView,
   factoryDetailsFold,
   type FactoryDetailsFold,
@@ -291,6 +292,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       {view !== null && !view.ended ? (
         <NextAction
           view={view}
+          cancelOffered={factoryCancelOffered(view.controls, gate)}
           pending={pending}
           onResume={() => void run("resume", () => resume(control(view.deliveryId)))}
           onStop={() => void run("stop", () => stop(control(view.deliveryId)))}
@@ -402,6 +404,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
 /** What the delivery needs next, with everything that line asks for within reach of it. */
 function NextAction({
   view,
+  cancelOffered,
   pending,
   onResume,
   onStop,
@@ -409,6 +412,8 @@ function NextAction({
   onReview,
 }: {
   readonly view: FactoryDeliveryView;
+  /** See `factoryCancelOffered`. */
+  readonly cancelOffered: boolean;
   readonly pending: Action | null;
   readonly onResume: () => void;
   readonly onStop: () => void;
@@ -507,7 +512,7 @@ function NextAction({
           onPress={onResume}
         />
       ) : null}
-      {secondary.length > 0 || controls.cancel ? (
+      {secondary.length > 0 || cancelOffered ? (
         <ListSection>
           {secondary.map((action, index) => (
             <View
@@ -523,7 +528,7 @@ function NextAction({
               />
             </View>
           ))}
-          {controls.cancel ? (
+          {cancelOffered ? (
             <View className={secondary.length === 0 ? undefined : "border-t border-border-subtle"}>
               <ListActionRow
                 icon="xmark.circle.fill"

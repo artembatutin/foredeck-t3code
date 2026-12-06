@@ -5684,6 +5684,7 @@
   "9d05735b9f5216c0": "Las entregas programadas están en espera porque falló la última comprobación de main.",
   "69042e98bc2e1e8e": "Esperando a que termine la comprobación de main.",
   "450203f1b6d100bf": ["Esperando a que termine la comprobación de main en ", ["commit"], "."],
+  "01a08e0bf9a44090": "No se crea ningún elemento hijo.",
   "3a2416df1b8d514c": "Escribe qué debe cambiar el planificador.",
   "8f3a63af6e304780": ["Usa como máximo ", ["max"], " caracteres."],
   "215a7c05b0ec4763": "Factory rechazó esto tal como está escrito.",
@@ -7633,7 +7634,6 @@
   ],
   "2a0f3a6da283f667": "Seguir esperando",
   "91e82906d5d90f4b": ["¿Rechazar el plan de ", ["item"], "?"],
-  "dccdabf9f000daf3": "La entrega termina cancelada y no se crea ningún elemento hijo. Su rama, worktree y commits se conservan; volver a entregar el elemento empieza en una rama nueva.",
   "c2573f6fb7a89ae1": "Rechazar plan",
   "23b8e007bfbc9c79": "Plan",
   "6b7bb4a9cfce9ea4": [
