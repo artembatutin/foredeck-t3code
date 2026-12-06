@@ -255,6 +255,39 @@ describe("FactoryAutoStart on a delivery's events", () => {
     ),
   );
 
+  it.live("starts the held item with no check run when a different main check is saved", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* editSettings(world, (current) => mainCheck(false)(oneAtOnce(current)));
+        const first = yield* openSingle(world);
+        const waiting = yield* writeWaiting(world, autopilot);
+        yield* editSettings(world, startAutomatically);
+        yield* mergeFirst(first);
+        yield* drainFactory;
+        const settings = yield* Factory.FactorySettings.FactorySettings;
+        const failed = yield* settings.mainCheck(world.projectId).pipe(Effect.orDie);
+        assert.isTrue(failed._tag === "Some" && !failed.value.passed);
+        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+
+        const changed = mainCheck(true)(yield* settings.get(world.projectId).pipe(Effect.orDie));
+        let runs = 0;
+        world.processes.around = (input, run) => {
+          if (
+            input.command === changed.mainCheckCommand.executable &&
+            JSON.stringify(input.args) === JSON.stringify(changed.mainCheckCommand.args)
+          ) {
+            runs += 1;
+          }
+          return run(input);
+        };
+        yield* editSettings(world, () => changed);
+        yield* startedOne(world, waiting);
+        assert.strictEqual(runs, 0);
+        assert.isTrue(Option.isNone(yield* settings.mainCheck(world.projectId).pipe(Effect.orDie)));
+      }),
+    ),
+  );
+
   it.live(
     "starts Check main now at once, shows it running, and runs it once when asked twice",
     () =>
