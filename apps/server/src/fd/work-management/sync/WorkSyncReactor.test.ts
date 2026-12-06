@@ -70,7 +70,7 @@ const projectDeleted = (projectId: ProjectId, sequence: number): ApplicationStor
 
 /** A thread lifecycle event with only the fields the reactor reads. */
 const threadEvent = (
-  type: "thread.deleted" | "thread.settled",
+  type: "thread.deleted" | "thread.settled" | "thread.unsettled",
   threadId: ThreadId,
   when = at,
 ): OrchestrationV2DomainEvent =>
@@ -438,6 +438,96 @@ describe("WorkSyncReactor", () => {
           (yield* links.listByThread(thread)).map((link) => link.threadId),
           [thread],
         );
+      }).pipe(Effect.scoped, Effect.provide(layer));
+    }),
+  );
+
+  it.effect("brings a settled thread's link back as it was once the thread is un-settled", () =>
+    Effect.gen(function* () {
+      const { domainEvents, tailSubscribed, markdown, harness, layer } = yield* setup;
+      yield* Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const links = yield* WorkLinkStore.WorkLinkStore;
+        const reactor = yield* WorkSyncReactor.WorkSyncReactor;
+        const source = yield* work.saveSource(owner, {
+          projectId: alpha,
+          label: "Tasks",
+          config: markdownConfig("tasks"),
+        });
+        const item = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Ship" });
+        const thread = ThreadId.make("t-reopened");
+        const deleted = ThreadId.make("t-deleted-while-settled");
+        const runId = RunId.make("run-1");
+        const ended = threadShell(thread, alpha, { latestRunId: runId });
+        harness.threads.set(thread, ended);
+        harness.threads.set(deleted, threadShell(deleted, alpha));
+        harness.runs.set(thread, [
+          {
+            id: runId,
+            status: "completed",
+            completedAt: null,
+            requestedAt: DateTime.makeUnsafe(at),
+          },
+        ]);
+        yield* work.setLink(owner, { ref: item.ref, threadId: thread, action: "link" });
+        yield* work.setLink(owner, { ref: item.ref, threadId: deleted, action: "link" });
+        yield* reactor.start;
+        yield* Deferred.await(tailSubscribed);
+        const pull = yield* Stream.toPull(work.subscribeRefreshes);
+
+        yield* PubSub.publish(domainEvents, runEnded(thread, "completed"));
+        while ((yield* links.listByThread(thread))[0]?.run?.at !== at) yield* pull;
+        yield* reactor.drain;
+        assert.deepStrictEqual(
+          markdown.comments.map((comment) => comment.body),
+          [resultBody(thread)],
+        );
+        const before = yield* links.listByThread(thread);
+        assert.isDefined(before[0]?.run?.result?.postedAt);
+
+        // Both threads settle; the sweep finds them settled too.
+        const settledAt = "2026-10-21T11:00:00.000Z";
+        harness.threads.set(
+          thread,
+          threadShell(thread, alpha, {
+            latestRunId: runId,
+            settledAt: DateTime.makeUnsafe(settledAt),
+          }),
+        );
+        harness.threads.set(
+          deleted,
+          threadShell(deleted, alpha, { settledAt: DateTime.makeUnsafe(settledAt) }),
+        );
+        yield* PubSub.publish(domainEvents, threadEvent("thread.settled", deleted, settledAt));
+        yield* PubSub.publish(domainEvents, threadEvent("thread.settled", thread, settledAt));
+        while ((yield* links.listByThread(thread)).length > 0) yield* pull;
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        assert.deepStrictEqual(yield* links.listByItem(item.ref.sourceId, item.ref.itemId), []);
+
+        // One is deleted while settled; then both are un-settled.
+        yield* PubSub.publish(domainEvents, threadEvent("thread.deleted", deleted));
+        harness.threads.set(thread, ended);
+        harness.threads.set(
+          deleted,
+          threadShell(deleted, alpha, { deletedAt: DateTime.makeUnsafe(settledAt) }),
+        );
+        yield* PubSub.publish(domainEvents, threadEvent("thread.unsettled", deleted));
+        yield* PubSub.publish(domainEvents, threadEvent("thread.unsettled", thread));
+        while ((yield* links.listByThread(thread)).length === 0) yield* pull;
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+
+        // The same row: origin, run outcome, result record and snapshot.
+        assert.deepStrictEqual(yield* links.listByThread(thread), before);
+        assert.deepStrictEqual(yield* links.listByThread(deleted), []);
+        assert.deepStrictEqual(
+          (yield* links.listByItem(item.ref.sourceId, item.ref.itemId)).map(
+            (link) => link.threadId,
+          ),
+          [thread],
+        );
+        assert.lengthOf(markdown.comments, 1);
       }).pipe(Effect.scoped, Effect.provide(layer));
     }),
   );

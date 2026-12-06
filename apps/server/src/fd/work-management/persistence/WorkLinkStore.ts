@@ -55,7 +55,10 @@ type LinkKey = typeof LinkKey.Type;
 export class WorkLinkStore extends Context.Service<
   WorkLinkStore,
   {
-    /** Insert the link, or return the stored one unchanged when the key already exists. */
+    /**
+     * Insert the link, or return the stored one unchanged when the key already exists. A settled
+     * row for the key is shown again as linked now.
+     */
     readonly link: (input: {
       readonly sourceId: WorkSourceId;
       readonly itemId: WorkItemId;
@@ -68,22 +71,31 @@ export class WorkLinkStore extends Context.Service<
       { readonly link: StoredWorkLink; readonly inserted: boolean },
       WorkStoreError
     >;
-    /** Whether a row was removed. */
+    /** Whether a row was removed, settled or not. */
     readonly unlink: (
       sourceId: WorkSourceId,
       itemId: WorkItemId,
       threadId: ThreadId,
     ) => Effect.Effect<boolean, WorkStoreError>;
     /**
-     * Remove a thread's links; returns how many there were. With `linkedUpTo` (an ISO time),
-     * only links made at or before it go: a settlement removes the links it ended, not one made
-     * on purpose afterwards.
+     * Remove a thread's links for good, settled ones too; returns how many there were. With
+     * `linkedUpTo` (an ISO time) the links made at or before it are settled instead: hidden from
+     * every list until `restoreThread`, so a settlement ends the links it found, not one made on
+     * purpose afterwards.
      */
     readonly unlinkThread: (
       threadId: ThreadId,
       options?: { readonly linkedUpTo?: string },
     ) => Effect.Effect<number, WorkStoreError>;
-    /** Remove every link of a source; returns how many there were. */
+    /** Settle one link as `unlinkThread` with `linkedUpTo` does; whether it was live. */
+    readonly settle: (
+      sourceId: WorkSourceId,
+      itemId: WorkItemId,
+      threadId: ThreadId,
+    ) => Effect.Effect<boolean, WorkStoreError>;
+    /** Show a thread's settled links again, unchanged; returns how many came back. */
+    readonly restoreThread: (threadId: ThreadId) => Effect.Effect<number, WorkStoreError>;
+    /** Remove every link of a source, settled ones too; returns how many there were. */
     readonly deleteBySource: (sourceId: WorkSourceId) => Effect.Effect<number, WorkStoreError>;
     readonly listByThread: (
       threadId: ThreadId,
@@ -169,6 +181,7 @@ const make = Effect.gen(function* () {
         linked_at AS "linkedAt"
       FROM fd_work_thread_links
       WHERE ${sql.and([
+        sql`settled_at IS NULL`,
         ...(request.sourceId === undefined ? [] : [sql`source_id = ${request.sourceId}`]),
         ...(request.itemId === undefined ? [] : [sql`item_id = ${request.itemId}`]),
         ...(request.threadId === undefined ? [] : [sql`thread_id = ${request.threadId}`]),
@@ -211,12 +224,56 @@ const make = Effect.gen(function* () {
   });
 
   const deleteByThread = SqlSchema.findAll({
-    Request: Schema.Struct({ threadId: ThreadId, linkedUpTo: Schema.NullOr(Schema.String) }),
+    Request: ThreadId,
     Result: DeletedRows,
-    execute: ({ threadId, linkedUpTo }) => sql`
-      DELETE FROM fd_work_thread_links
-      WHERE thread_id = ${threadId}
-        ${linkedUpTo === null ? sql`` : sql`AND linked_at <= ${linkedUpTo}`}
+    execute: (threadId) => sql`
+      DELETE FROM fd_work_thread_links WHERE thread_id = ${threadId}
+      RETURNING thread_id AS "threadId"
+    `,
+  });
+
+  const settleByThread = SqlSchema.findAll({
+    Request: Schema.Struct({
+      threadId: ThreadId,
+      linkedUpTo: Schema.String,
+      settledAt: Schema.String,
+    }),
+    Result: DeletedRows,
+    execute: ({ threadId, linkedUpTo, settledAt }) => sql`
+      UPDATE fd_work_thread_links SET settled_at = ${settledAt}
+      WHERE thread_id = ${threadId} AND settled_at IS NULL AND linked_at <= ${linkedUpTo}
+      RETURNING thread_id AS "threadId"
+    `,
+  });
+
+  const settleLink = SqlSchema.findAll({
+    Request: Schema.Struct({ ...LinkKey.fields, settledAt: Schema.String }),
+    Result: DeletedRows,
+    execute: ({ sourceId, itemId, threadId, settledAt }) => sql`
+      UPDATE fd_work_thread_links SET settled_at = ${settledAt}
+      WHERE source_id = ${sourceId} AND item_id = ${itemId} AND thread_id = ${threadId}
+        AND settled_at IS NULL
+      RETURNING thread_id AS "threadId"
+    `,
+  });
+
+  const restoreByThread = SqlSchema.findAll({
+    Request: ThreadId,
+    Result: DeletedRows,
+    execute: (threadId) => sql`
+      UPDATE fd_work_thread_links SET settled_at = NULL
+      WHERE thread_id = ${threadId} AND settled_at IS NOT NULL
+      RETURNING thread_id AS "threadId"
+    `,
+  });
+
+  const relinkSettled = SqlSchema.findAll({
+    Request: Schema.Struct({ ...LinkKey.fields, linkedAt: Schema.String }),
+    Result: DeletedRows,
+    execute: ({ sourceId, itemId, threadId, linkedAt }) => sql`
+      UPDATE fd_work_thread_links SET settled_at = NULL, linked_at = ${linkedAt}
+      WHERE source_id = ${sourceId} AND item_id = ${itemId} AND thread_id = ${threadId}
+        AND settled_at IS NOT NULL
       RETURNING thread_id AS "threadId"
     `,
   });
@@ -290,6 +347,9 @@ const make = Effect.gen(function* () {
         itemId: input.itemId,
         threadId: input.threadId,
       };
+      const linkedAt = yield* now;
+      // A link made on purpose after its thread settled outlives that settlement.
+      yield* relinkSettled({ ...key, linkedAt });
       const [existing] = yield* selectLinks(key);
       if (existing !== undefined) return { link: existing, inserted: false };
       const created: StoredWorkLink = {
@@ -298,7 +358,7 @@ const make = Effect.gen(function* () {
         origin: input.origin ?? null,
         snapshot: input.snapshot,
         run: null,
-        linkedAt: yield* now,
+        linkedAt,
       };
       yield* insertLink(created);
       return { link: created, inserted: true };
@@ -318,10 +378,28 @@ const make = Effect.gen(function* () {
         Effect.catchTags(storageFailure("unlink")),
       ),
     ),
-    unlinkThread: Effect.fn("WorkLinkStore.unlinkThread")((threadId, options) =>
-      deleteByThread({ threadId, linkedUpTo: options?.linkedUpTo ?? null }).pipe(
+    unlinkThread: Effect.fn("WorkLinkStore.unlinkThread")(
+      function* (threadId, options) {
+        const linkedUpTo = options?.linkedUpTo;
+        const rows =
+          linkedUpTo === undefined
+            ? yield* deleteByThread(threadId)
+            : yield* settleByThread({ threadId, linkedUpTo, settledAt: yield* now });
+        return rows.length;
+      },
+      Effect.catchTags(storageFailure("unlinkThread")),
+    ),
+    settle: Effect.fn("WorkLinkStore.settle")(
+      function* (sourceId, itemId, threadId) {
+        const rows = yield* settleLink({ sourceId, itemId, threadId, settledAt: yield* now });
+        return rows.length > 0;
+      },
+      Effect.catchTags(storageFailure("settle")),
+    ),
+    restoreThread: Effect.fn("WorkLinkStore.restoreThread")((threadId) =>
+      restoreByThread(threadId).pipe(
         Effect.map((rows) => rows.length),
-        Effect.catchTags(storageFailure("unlinkThread")),
+        Effect.catchTags(storageFailure("restoreThread")),
       ),
     ),
     deleteBySource: Effect.fn("WorkLinkStore.deleteBySource")((sourceId) =>
