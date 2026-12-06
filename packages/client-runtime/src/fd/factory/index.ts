@@ -5,6 +5,7 @@ export {
   factoryNeedsYouCount,
   factoryThreadStatus,
   factoryWorkRowSignal,
+  factoryWorkRowStatus,
   type FactoryFleetEnvironment,
   type FactoryFleetRow,
 } from "./fleet.ts";
@@ -34,6 +35,7 @@ export {
   type FactoryStatus,
   type FactoryStatusPresentation,
   type FactoryStatusTone,
+  factoryStatusWord,
   type FactoryTimeline,
   type FactoryTimelineEntry,
 } from "./model.ts";

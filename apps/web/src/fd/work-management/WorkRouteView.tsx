@@ -29,7 +29,7 @@ import {
   workViewStatuses,
   writeWorkListPreferences,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   parseWorkItemRefString,
   type WorkItemSummary,
@@ -51,7 +51,7 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import { type ComponentType, memo, useState } from "react";
+import { type ComponentType, memo, type ReactNode, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
@@ -161,12 +161,15 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
 }
 
 /**
- * A marker another feature adds to a row of the Work list, after the row's own. The route passes
- * it in, so Work never imports the feature. It renders nothing when it has nothing to say.
+ * A marker another feature adds to a row of the Work list. The route passes it in, so Work never
+ * imports the feature. It is handed the row's thread badge as `fallback` and renders that when it
+ * has nothing to say, so the two never stand side by side.
  */
 export type WorkRowSignal = ComponentType<{
   readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
   readonly item: WorkItemSummary;
+  readonly fallback: ReactNode;
 }>;
 
 /**
@@ -597,6 +600,7 @@ export function WorkRouteView({
             <WorkItemRow
               key={workItemRefString(item.ref)}
               environmentId={selectedProject.environmentId}
+              projectId={selectedProject.id}
               source={source}
               item={item}
               signal={workItemSignal(
@@ -895,6 +899,7 @@ function WorkRowPriority({ priority }: { priority: WorkPriority }) {
 // Memoised on primitives: thread shells tick several times a second while a run streams.
 const WorkItemRow = memo(function WorkItemRow({
   environmentId,
+  projectId,
   source,
   item,
   signal,
@@ -903,6 +908,7 @@ const WorkItemRow = memo(function WorkItemRow({
   onSelect,
 }: {
   environmentId: EnvironmentId;
+  projectId: ProjectId;
   source: WorkSource;
   item: WorkItemSummary;
   signal: WorkItemSignal | null;
@@ -912,6 +918,20 @@ const WorkItemRow = memo(function WorkItemRow({
 }) {
   const messages = useMessages();
   const sentryFacts = workSentryFactsText(item, {}, messages);
+  const threadBadge =
+    signal === null ? null : (
+      <Badge
+        variant={
+          signal === "working"
+            ? "info"
+            : workItemSignalCancelled(signal, item)
+              ? "outline"
+              : "warning"
+        }
+      >
+        {messages(workItemSignalLabel(signal, item))}
+      </Badge>
+    );
   return (
     <div role="listitem">
       <FdListRow
@@ -925,20 +945,16 @@ const WorkItemRow = memo(function WorkItemRow({
                 <T context="work item is blocked by another item">Blocked</T>
               </Badge>
             ) : null}
-            {signal === null ? null : (
-              <Badge
-                variant={
-                  signal === "working"
-                    ? "info"
-                    : workItemSignalCancelled(signal, item)
-                      ? "outline"
-                      : "warning"
-                }
-              >
-                {messages(workItemSignalLabel(signal, item))}
-              </Badge>
+            {RowSignal ? (
+              <RowSignal
+                environmentId={environmentId}
+                projectId={projectId}
+                item={item}
+                fallback={threadBadge}
+              />
+            ) : (
+              threadBadge
             )}
-            {RowSignal ? <RowSignal environmentId={environmentId} item={item} /> : null}
           </>
         }
         status={

@@ -50,7 +50,7 @@ const FACTORY_STATUS_WORDS: Record<FactoryStatus, string | Msg> = {
   unknown: msg({ context: "delivery status" })`Unknown`,
 };
 
-const factoryStatusWord = (status: FactoryStatus, resolve: M) =>
+export const factoryStatusWord = (status: FactoryStatus, resolve: M) =>
   resolve(FACTORY_STATUS_WORDS[status]);
 
 export type FactoryStage = FactoryStageRunSummary["stage"];

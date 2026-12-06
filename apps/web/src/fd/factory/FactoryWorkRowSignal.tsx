@@ -1,25 +1,59 @@
-import { factoryWorkRowSignal } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { factoryWorkRowStatus } from "@t3tools/client-runtime/fd/factory";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
+import { useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
+import { useEnvironmentQuery } from "../../state/query";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { useFactoryFleet } from "./hooks";
+import { factoryEnvironment } from "./state";
 
 /**
- * A Work row's Factory marker: the status word of the item's delivery when its next move is the
- * owner's. Reads the fleet's active deliveries, one shared read for every row, and renders
- * `fallback` otherwise, nothing without one.
+ * A Work row's Factory marker: its delivery in progress, a running one with its stage, or Queued.
+ * Reads the project's settings only for an item carrying the autopilot label. Renders `fallback`
+ * when it has nothing to say, so the row's thread badge never stands beside it.
  */
 export function FactoryWorkRowSignal({
   environmentId,
+  projectId,
   item,
   fallback = null,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly item: Pick<WorkItemSummary, "ref">;
+  /** The item's project; without it the row reads no queue. */
+  readonly projectId?: ProjectId | undefined;
+  readonly item: Pick<WorkItemSummary, "ref"> &
+    Partial<Pick<WorkItemSummary, "status" | "labels" | "held">>;
   readonly fallback?: ReactNode;
 }) {
-  const word = factoryWorkRowSignal(useFactoryFleet().rows, { environmentId, ref: item.ref });
-  return word === null ? fallback : <FactoryStatusBadge presentation={{ word, tone: "yours" }} />;
+  const messages = useMessages();
+  const fleet = useFactoryFleet();
+  const fleetRead =
+    (fleet.environments.find((entry) => entry.environmentId === environmentId)?.deliveries ??
+      null) !== null;
+  const { status, labels } = item;
+  const queued =
+    projectId !== undefined &&
+    fleetRead &&
+    status === "todo" &&
+    labels?.includes(FACTORY_AUTOPILOT_LABEL) === true
+      ? { projectId, item: { ...item, status, labels } }
+      : null;
+  const settings = useEnvironmentQuery(
+    queued === null
+      ? null
+      : factoryEnvironment.settings({ environmentId, input: { projectId: queued.projectId } }),
+  );
+  const presentation = factoryWorkRowStatus(
+    fleet.rows,
+    {
+      environmentId,
+      ref: item.ref,
+      ...(queued === null ? {} : { queue: { item: queued.item, settings: settings.data } }),
+    },
+    messages,
+  );
+  return presentation === null ? fallback : <FactoryStatusBadge presentation={presentation} />;
 }

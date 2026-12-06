@@ -55,6 +55,8 @@ const host = vi.hoisted(() => ({
   pendingAction: null as string | null,
   /** What reading the one delivery answers; unread while undefined. */
   record: undefined as unknown,
+  /** What the queue block tells the card's header. */
+  queueHeader: { queued: false, settingsLink: false },
 }));
 
 const destination = vi.hoisted(() => {
@@ -142,7 +144,7 @@ vi.mock("../work-management/projectSettingsLink", () => ({
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
 vi.mock("./FactoryQueueBlock", () => ({
   FactoryQueueBlock: () => <p>Queue block</p>,
-  useFactoryQueueShowsSettingsLink: () => false,
+  useFactoryQueueHeader: () => host.queueHeader,
 }));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
@@ -224,6 +226,7 @@ afterEach(async () => {
   host.thread = null;
   host.ran = [];
   host.projects = [];
+  host.queueHeader = { queued: false, settingsLink: false };
   host.openProjectSettings.mockReset();
   host.startHangs = false;
   host.pendingAction = null;
@@ -402,6 +405,39 @@ describe("deliver again", () => {
     expect(starting).toHaveLength(1);
     expect(starting[0]!.props.disabled).toBe(true);
     expect(destination.get().sent).toEqual([["start", { environmentId, input: { itemRef } }]]);
+  });
+});
+
+describe("queued after an ended delivery", () => {
+  const cancelled = () =>
+    change(
+      destination.get().deliveries,
+      AsyncResult.success({ deliveries: [delivery("delivery-a", { status: "cancelled" })] }),
+    );
+  const sentence = "Its branch and commits stay.";
+  const status = () =>
+    textOf(
+      root().find((node) => node.type === "section" && node.props["aria-label"] === "Factory")
+        .children[0] as ReactTestInstance,
+    );
+
+  it("heads the card with the ended delivery's status and sentence while not queued", async () => {
+    await mount("todo");
+    await cancelled();
+    expect(status()).toContain("Cancelled");
+    expect(status()).not.toContain("Queued");
+    expect(textOf(root())).toContain(sentence);
+  });
+
+  it("heads the card with Queued and drops the ended delivery's sentence once queued", async () => {
+    host.queueHeader = { queued: true, settingsLink: false };
+    await mount("todo");
+    await cancelled();
+    expect(status()).toContain("Queued");
+    expect(status()).not.toContain("Cancelled");
+    expect(textOf(root())).not.toContain(sentence);
+    expect(textOf(root())).toContain("Queue block");
+    expect(textOf(root())).toContain("Details");
   });
 });
 

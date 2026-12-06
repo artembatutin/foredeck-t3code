@@ -8,6 +8,7 @@ import {
   type FactoryDetailsFold,
   factoryExecutionView,
   factoryPullRequestThreadId,
+  factoryStatusWord,
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
@@ -50,7 +51,7 @@ import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
   FactoryQueueBlock,
   type FactoryQueueItem,
-  useFactoryQueueShowsSettingsLink,
+  useFactoryQueueHeader,
 } from "./FactoryQueueBlock";
 import { FactorySettingsLink } from "./FactorySettingsLink";
 import { useFactoryDeliverState, useFactoryStart, useReportOpenWorkItem } from "./hooks";
@@ -178,7 +179,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const queueProps = { environmentId, projectId, item, deliveries: destination.deliveries };
   const queueBlock = <FactoryQueueBlock {...queueProps} />;
   const queueShown = firstDelivery || view?.delivery.ended === true;
-  const queueLinks = useFactoryQueueShowsSettingsLink(queueProps, queueShown);
+  const { queued, settingsLink: queueLinks } = useFactoryQueueHeader(queueProps, queueShown);
   const settingsLink = <FactorySettingsLink environmentId={environmentId} projectId={projectId} />;
   /**
    * Runs one command. The view changes only when the change stream refetches the deliveries (or,
@@ -271,6 +272,8 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
   if (fold !== detailsFold) setDetailsFold(fold);
   const detailsOpen = fold.open;
+  // Queued again after an ended delivery: the card leads with the queue, not the old outcome.
+  const queuedAgain = delivery.ended && queued;
   // The panel's header shows the Work status and assignee, and this section's the delivery's.
   const unshownFacts = delivery.facts.filter((fact) => fact.key === "queue");
   /** Opens the thread whose checkout holds the pull request's changes, on all of them. */
@@ -375,12 +378,18 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       title={sectionTitle}
       label={sectionLabel}
       status={
-        <>
-          <FactoryStatusBadge presentation={delivery.presentation} />
-          {delivery.stage !== undefined ? (
-            <span className="truncate text-muted-foreground text-xs">{delivery.stage}</span>
-          ) : null}
-        </>
+        queuedAgain ? (
+          <FactoryStatusBadge
+            presentation={{ word: factoryStatusWord("queued", messages), tone: "idle" }}
+          />
+        ) : (
+          <>
+            <FactoryStatusBadge presentation={delivery.presentation} />
+            {delivery.stage !== undefined ? (
+              <span className="truncate text-muted-foreground text-xs">{delivery.stage}</span>
+            ) : null}
+          </>
+        )
       }
       actions={
         <>
@@ -409,7 +418,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         </>
       }
     >
-      {delivery.ended ? (
+      {delivery.ended && !queuedAgain ? (
         <p className="text-muted-foreground text-xs">{delivery.nextAction.detail}</p>
       ) : null}
       {delivery.childRollup !== undefined ? (
