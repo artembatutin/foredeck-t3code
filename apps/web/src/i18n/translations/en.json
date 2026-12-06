@@ -22620,6 +22620,8 @@
   "9719da65e1ea8ed0": "Navigate",
   "51f3573887faf7de": "Select",
   "48f7abb643606047": "Pin",
+  "495b414a02c547fc": "Checking main…",
+  "9e9d02452f9864fb": "Check main now",
   "55cb8763f39ee9f5": "Factory",
   "6918728f87efdcf5": "Merging…",
   "e7212b9a08691a74": "Merge pull request",
@@ -22784,6 +22786,7 @@
     }
   ],
   "af2c6bd3f18c418b": "Add an evidence path",
+  "7349aa7d98abb82e": "Factory settings",
   "399998f7ef2e4730": "Show review",
   "4bf7edf61602629b": "Show JSON",
   "4337f1828110da57": ["High severity (", ["count"], ")"],
@@ -22802,12 +22805,12 @@
   "a8176b7646549478": "Connect to a server that offers Factory.",
   "7dccce45019811f5": "Deliver an item from Work, or review and start an idea with the assistant, and its progress shows here.",
   "9bc440c5b22628ae": "Open Work",
-  "0167526ef4dd4ca5": [
+  "765536f05124f7e1": [
     {
       "i": 1,
       "v": "v"
     },
-    ": scheduled deliveries are on hold because the last main check failed. Fix the base branch, then use Check main now in the project's Factory settings."
+    ": scheduled deliveries are on hold because the last main check failed. Fix the base branch, then check main again."
   ],
   "29a0c5ba98134495": "Verify timeout (minutes)",
   "cc84de5aae856d4e": "No limit",
@@ -22842,8 +22845,6 @@
     },
     " Factory changes behind main. Reinstall to use them."
   ],
-  "495b414a02c547fc": "Checking main…",
-  "9e9d02452f9864fb": "Check main now",
   "76c0e414a4a14beb": "Loading Factory settings…",
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "ca5ae0a907235ddd": [

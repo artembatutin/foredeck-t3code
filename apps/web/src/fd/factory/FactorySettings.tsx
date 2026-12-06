@@ -50,6 +50,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { CheckMainNow } from "./CheckMainNow";
 import { factoryErrorText } from "./deliver";
 import { useClearFactorySetupRefusal } from "./hooks";
 import { PipelineEditor } from "./PipelineEditor";
@@ -187,47 +188,31 @@ function MainCheckStatus({
   const runningQuery = useEnvironmentQuery(
     factoryEnvironment.mainCheckRunning({ environmentId, input: { projectId } }),
   );
-  const run = useAtomCommand(factoryEnvironment.runMainCheck);
-  const permitted = useAtomValue(factoryEnvironment.runMainCheck.permissionAtom(environmentId));
   const messages = useMessages();
-  const [error, setError] = useState<string | null>(null);
   if (query.error !== null) return null;
   const last = query.data ?? null;
   const running = runningQuery.error === null ? (runningQuery.data ?? null) : null;
   const held = running === null && factoryMainCheckOnHold(saved, last);
-  const check = async () => {
-    setError(null);
-    const result = await run({ environmentId, input: { projectId } });
-    if (result._tag === "Failure") setError(factoryErrorText(result.cause));
-  };
   return (
-    <div className="space-y-1 text-xs">
-      <div className="flex items-center gap-2">
-        <p
-          className={cn(
-            "min-w-0 flex-1",
-            held ? "text-warning-foreground" : "text-muted-foreground",
-          )}
-        >
-          {factoryMainCheckText(
-            last,
-            (at) => formatRelativeTimeLabel(at, undefined, messages),
-            held,
-            messages,
-            running,
-          )}
-        </p>
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={saved.mainCheckCommand === null || !permitted || running !== null}
-          onClick={() => void check()}
-        >
-          {running !== null ? <T>Checking main…</T> : <T>Check main now</T>}
-        </Button>
-      </div>
-      {error !== null ? <p className="text-destructive">{error}</p> : null}
-    </div>
+    <CheckMainNow
+      environmentId={environmentId}
+      projectId={projectId}
+      running={running !== null}
+      noCommand={saved.mainCheckCommand === null}
+      className="text-xs"
+    >
+      <p
+        className={cn("min-w-0 flex-1", held ? "text-warning-foreground" : "text-muted-foreground")}
+      >
+        {factoryMainCheckText(
+          last,
+          (at) => formatRelativeTimeLabel(at, undefined, messages),
+          held,
+          messages,
+          running,
+        )}
+      </p>
+    </CheckMainNow>
   );
 }
 

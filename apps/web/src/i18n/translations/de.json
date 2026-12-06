@@ -23017,6 +23017,8 @@
   "9719da65e1ea8ed0": "Navigieren",
   "51f3573887faf7de": "Auswählen",
   "48f7abb643606047": "Anheften",
+  "495b414a02c547fc": "Main wird geprüft…",
+  "9e9d02452f9864fb": "Main jetzt prüfen",
   "55cb8763f39ee9f5": "Factory",
   "6918728f87efdcf5": "Wird gemergt…",
   "e7212b9a08691a74": "Pull Request mergen",
@@ -23182,6 +23184,7 @@
     }
   ],
   "af2c6bd3f18c418b": "Nachweispfad hinzufügen",
+  "7349aa7d98abb82e": "Factory-Einstellungen",
   "399998f7ef2e4730": "Review anzeigen",
   "4bf7edf61602629b": "JSON anzeigen",
   "4337f1828110da57": ["Hohe Schwere (", ["count"], ")"],
@@ -23200,12 +23203,12 @@
   "a8176b7646549478": "Verbinde dich mit einem Server, der Factory anbietet.",
   "7dccce45019811f5": "Liefere ein Element aus „Arbeit“ oder prüfe und starte eine Idee mit dem Assistenten, und ihr Fortschritt erscheint hier.",
   "9bc440c5b22628ae": "„Arbeit“ öffnen",
-  "0167526ef4dd4ca5": [
+  "765536f05124f7e1": [
     {
       "i": 1,
       "v": "v"
     },
-    ": Geplante Lieferungen sind angehalten, weil die letzte Main-Prüfung fehlgeschlagen ist. Repariere den Basis-Branch und nutze dann „Main jetzt prüfen“ in den Factory-Einstellungen des Projekts."
+    ": Geplante Lieferungen sind angehalten, weil die letzte Main-Prüfung fehlgeschlagen ist. Repariere den Basis-Branch und prüfe Main dann erneut."
   ],
   "29a0c5ba98134495": "Verifizierungs-Timeout (Minuten)",
   "cc84de5aae856d4e": "Kein Limit",
@@ -23240,8 +23243,6 @@
     },
     " Factory-Änderungen hinter main. Installiere sie neu, um sie zu nutzen."
   ],
-  "495b414a02c547fc": "Main wird geprüft…",
-  "9e9d02452f9864fb": "Main jetzt prüfen",
   "76c0e414a4a14beb": "Factory-Einstellungen werden geladen…",
   "476f2c64188894cf": "Das sind Standardwerte für künftige Lieferungen. Eine Lieferung, die du geprüft hast, behält, was du geprüft hast. Jede andere Lieferung liest sie während des Laufs erneut, außer ihren Rundenlimits und ihrer Pipeline.",
   "ca5ae0a907235ddd": [

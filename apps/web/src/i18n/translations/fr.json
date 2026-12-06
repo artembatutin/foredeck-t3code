@@ -23048,6 +23048,8 @@
   "9719da65e1ea8ed0": "Naviguer",
   "51f3573887faf7de": "Sélectionner",
   "48f7abb643606047": "Épingler",
+  "495b414a02c547fc": "Vérification de main…",
+  "9e9d02452f9864fb": "Vérifier main maintenant",
   "55cb8763f39ee9f5": "Factory",
   "6918728f87efdcf5": "Fusion…",
   "e7212b9a08691a74": "Fusionner la pull request",
@@ -23212,6 +23214,7 @@
     }
   ],
   "af2c6bd3f18c418b": "Ajouter un chemin de preuve",
+  "7349aa7d98abb82e": "Paramètres Factory",
   "399998f7ef2e4730": "Afficher la revue",
   "4bf7edf61602629b": "Afficher le JSON",
   "4337f1828110da57": ["Gravité élevée (", ["count"], ")"],
@@ -23230,12 +23233,12 @@
   "a8176b7646549478": "Connectez-vous à un serveur qui propose Factory.",
   "7dccce45019811f5": "Livrez un élément depuis Travail, ou vérifiez et démarrez une idée avec l’assistant, et sa progression s’affiche ici.",
   "9bc440c5b22628ae": "Ouvrir Travail",
-  "0167526ef4dd4ca5": [
+  "765536f05124f7e1": [
     {
       "i": 1,
       "v": "v"
     },
-    " : les livraisons planifiées sont en attente, car la dernière vérification de main a échoué. Corrigez la branche de base, puis utilisez Vérifier main maintenant dans les paramètres Factory du projet."
+    " : les livraisons planifiées sont en attente, car la dernière vérification de main a échoué. Corrigez la branche de base, puis vérifiez main à nouveau."
   ],
   "29a0c5ba98134495": "Délai de vérification (minutes)",
   "cc84de5aae856d4e": "Aucune limite",
@@ -23270,8 +23273,6 @@
     },
     " modifications de Factory de retard sur main. Réinstallez-la pour les utiliser."
   ],
-  "495b414a02c547fc": "Vérification de main…",
-  "9e9d02452f9864fb": "Vérifier main maintenant",
   "76c0e414a4a14beb": "Chargement des paramètres de Factory…",
   "476f2c64188894cf": "Ce sont les valeurs par défaut des futures livraisons. Une livraison que vous avez vérifiée conserve ce que vous avez vérifié. Toute autre livraison les relit pendant son exécution, sauf ses limites de tours et son pipeline.",
   "ca5ae0a907235ddd": [

@@ -3,6 +3,7 @@ import {
   FACTORY_START_SETUP_TEXT,
   factoryDeliveryInProgress,
   factoryDeliveriesInProgress,
+  factoryNextStatusFromMainCheck,
   factoryQueuedItemStatusText,
   factoryQueueState,
 } from "@t3tools/client-runtime/fd/factory";
@@ -10,7 +11,7 @@ import { workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL, type FactoryDelivery } from "@t3tools/contracts/fd/factory";
 import type { WorkItemDetail, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
-import { useMessages } from "gt-react";
+import { T, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -117,6 +118,12 @@ export function FactoryQueueBlock({
             messages,
           )
         : messages(FACTORY_QUEUE_TEXT.queueNote);
+  // A blocked item's line is not the attempt's, so it gets no link.
+  const fromMainCheck =
+    queued &&
+    item.blocked !== true &&
+    waiting !== null &&
+    factoryNextStatusFromMainCheck(nextStatus.data);
 
   return (
     <div className="space-y-1 text-sm">
@@ -125,6 +132,18 @@ export function FactoryQueueBlock({
           {[queued ? messages(FACTORY_QUEUE_TEXT.queued) : null, waiting]
             .filter((line) => line !== null)
             .join(" ")}
+          {fromMainCheck && environmentProject !== undefined ? (
+            <>
+              {" "}
+              <Button
+                variant="link"
+                size="xs"
+                onClick={() => openProjectSettings(environmentProject, "factory")}
+              >
+                <T>Factory settings</T>
+              </Button>
+            </>
+          ) : null}
         </p>
         {labelsAllowed ? (
           <Button

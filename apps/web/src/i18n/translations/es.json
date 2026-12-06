@@ -22932,6 +22932,8 @@
   "9719da65e1ea8ed0": "Navegar",
   "51f3573887faf7de": "Seleccionar",
   "48f7abb643606047": "Fijar",
+  "495b414a02c547fc": "Comprobando main…",
+  "9e9d02452f9864fb": "Comprobar main ahora",
   "55cb8763f39ee9f5": "Factory",
   "6918728f87efdcf5": "Fusionando…",
   "e7212b9a08691a74": "Fusionar pull request",
@@ -23096,6 +23098,7 @@
     }
   ],
   "af2c6bd3f18c418b": "Añadir una ruta de evidencia",
+  "7349aa7d98abb82e": "Configuración de Factory",
   "399998f7ef2e4730": "Mostrar revisión",
   "4bf7edf61602629b": "Mostrar JSON",
   "4337f1828110da57": ["Gravedad alta (", ["count"], ")"],
@@ -23114,12 +23117,12 @@
   "a8176b7646549478": "Conéctate a un servidor que ofrezca Factory.",
   "7dccce45019811f5": "Entrega un elemento desde Trabajo, o revisa e inicia una idea con el asistente, y su progreso aparecerá aquí.",
   "9bc440c5b22628ae": "Abrir Trabajo",
-  "0167526ef4dd4ca5": [
+  "765536f05124f7e1": [
     {
       "i": 1,
       "v": "v"
     },
-    ": las entregas programadas están en espera porque la última comprobación de main falló. Arregla la rama base y luego usa Comprobar main ahora en la configuración de Factory del proyecto."
+    ": las entregas programadas están en espera porque la última comprobación de main falló. Arregla la rama base y luego vuelve a comprobar main."
   ],
   "29a0c5ba98134495": "Tiempo límite de verificación (minutos)",
   "cc84de5aae856d4e": "Sin límite",
@@ -23154,8 +23157,6 @@
     },
     " cambios de Factory por detrás de main. Reinstálala para usarlos."
   ],
-  "495b414a02c547fc": "Comprobando main…",
-  "9e9d02452f9864fb": "Comprobar main ahora",
   "76c0e414a4a14beb": "Cargando los ajustes de Factory…",
   "476f2c64188894cf": "Son los valores predeterminados para entregas futuras. Una entrega que revisaste conserva lo que revisaste. Cualquier otra entrega los vuelve a leer mientras se ejecuta, salvo sus límites de rondas y su pipeline.",
   "ca5ae0a907235ddd": [

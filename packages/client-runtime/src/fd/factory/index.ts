@@ -88,6 +88,7 @@ export {
 } from "./planGate.ts";
 export {
   factoryDeliveriesInProgress,
+  factoryNextStatusFromMainCheck,
   factoryNextStatusText,
   factoryQueuedItemStatusText,
 } from "./nextStatus.ts";

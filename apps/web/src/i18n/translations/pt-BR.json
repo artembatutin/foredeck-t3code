@@ -22956,6 +22956,8 @@
   "9719da65e1ea8ed0": "Navegar",
   "51f3573887faf7de": "Selecionar",
   "48f7abb643606047": "Fixar",
+  "495b414a02c547fc": "Verificando a main…",
+  "9e9d02452f9864fb": "Verificar a main agora",
   "55cb8763f39ee9f5": "Factory",
   "6918728f87efdcf5": "Mesclando…",
   "e7212b9a08691a74": "Mesclar pull request",
@@ -23120,6 +23122,7 @@
     }
   ],
   "af2c6bd3f18c418b": "Adicionar um caminho de evidência",
+  "7349aa7d98abb82e": "Configurações do Factory",
   "399998f7ef2e4730": "Mostrar revisão",
   "4bf7edf61602629b": "Mostrar JSON",
   "4337f1828110da57": ["Severidade alta (", ["count"], ")"],
@@ -23138,12 +23141,12 @@
   "a8176b7646549478": "Conecte-se a um servidor que ofereça o Factory.",
   "7dccce45019811f5": "Entregue um item de Trabalho, ou revise e inicie uma ideia com o assistente, e o progresso aparece aqui.",
   "9bc440c5b22628ae": "Abrir Trabalho",
-  "0167526ef4dd4ca5": [
+  "765536f05124f7e1": [
     {
       "i": 1,
       "v": "v"
     },
-    ": as entregas agendadas estão em espera porque a última verificação da main falhou. Corrija o branch base e use Verificar a main agora nas configurações do Factory do projeto."
+    ": as entregas agendadas estão em espera porque a última verificação da main falhou. Corrija o branch base e verifique a main novamente."
   ],
   "29a0c5ba98134495": "Tempo limite da verificação (minutos)",
   "cc84de5aae856d4e": "Sem limite",
@@ -23178,8 +23181,6 @@
     },
     " alterações do Factory atrás de main. Reinstale para usá-las."
   ],
-  "495b414a02c547fc": "Verificando a main…",
-  "9e9d02452f9864fb": "Verificar a main agora",
   "76c0e414a4a14beb": "Carregando configurações do Factory…",
   "476f2c64188894cf": "Estes são os padrões para entregas futuras. Uma entrega que você revisou mantém o que você revisou. Qualquer outra entrega os lê novamente durante a execução, exceto os limites de rodadas e o pipeline.",
   "ca5ae0a907235ddd": [

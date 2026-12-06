@@ -45,6 +45,11 @@ export const factoryNextStatusText = (
   }
 };
 
+/** Whether the last attempt's sentence comes from the project's main check, failed or running. */
+export const factoryNextStatusFromMainCheck = (
+  status: FactoryNextStatus | null | undefined,
+): boolean => status?.attempt.type === "main_failing" || status?.attempt.type === "main_checking";
+
 /**
  * The project's deliveries counted against its limit: a child runs inside its parent, so only
  * parents and single deliveries not ended count. Null while they load.
