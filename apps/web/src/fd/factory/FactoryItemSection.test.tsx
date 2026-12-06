@@ -5,6 +5,7 @@ import {
   type FactoryDelivery,
   FactoryDeliveryId,
   FactoryError,
+  type FactoryReviewSummary,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
@@ -839,5 +840,99 @@ describe("blocked delivery", () => {
     await mount();
     await press(buttons(root(), "Open Factory settings")[0]);
     expect(host.openProjectSettings).toHaveBeenCalledWith(host.projects[0], "factory");
+  });
+});
+
+describe("reviewer notes on a card ready for review", () => {
+  const finding = (index: number) => ({
+    id: `finding-${index}`,
+    severity: "low" as const,
+    required: false,
+    blocking: false,
+    file: `src/file${index}.ts`,
+    line: index,
+    detail: `Reviewer note ${index}.`,
+  });
+  const passed = (count: number, overrides: Partial<FactoryReviewSummary> = {}) => ({
+    headSha: "0123456789abcdef0123456789abcdef01234567",
+    verdict: "pass" as const,
+    blocking: false,
+    findings: { high: 0, medium: 0, low: count },
+    reviewedAt: "2026-10-21T09:05:00.000Z",
+    details: {
+      findings: Array.from({ length: count }, (_, index) => finding(index + 1)),
+      criteria: [],
+      missingEvidence: [],
+      omitted: { findings: 0, criteria: 0, missingEvidence: 0 },
+    },
+    ...overrides,
+  });
+  const mountReady = async (
+    reviews: ReadonlyArray<FactoryReviewSummary>,
+    overrides: Partial<FactoryDelivery> = {},
+  ) => {
+    destination.box.current = {
+      ...destination.get(),
+      deliveries: keep<Destination["deliveries"] extends Atom.Writable<infer R> ? R : never>(
+        AsyncResult.success({
+          deliveries: [
+            delivery("delivery-a", {
+              status: "pr_open",
+              proceeding: false,
+              pullRequest: { number: 42, url: "https://github.com/acme/app/pull/42" },
+              reviews: [...reviews],
+              ...overrides,
+            }),
+          ],
+        }),
+      ),
+    };
+    await mount();
+    const card = root().find(
+      (node) => node.props["aria-label"] === "What this delivery needs next",
+    );
+    const notes = card
+      .findAll((node) => node.props["aria-label"] === "Reviewer notes")
+      .map((node) => textOf(node));
+    return { card: textOf(card), notes };
+  };
+
+  it("shows the last review's one note, with severity and location, above the summary lines", async () => {
+    const { card, notes } = await mountReady([passed(1)]);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain("The reviewer left 1 note for you.");
+    expect(notes[0]).toContain("Low src/file1.ts:1");
+    expect(notes[0]).toContain("Reviewer note 1.");
+    expect(card.indexOf("Reviewer note 1.")).toBeLessThan(card.indexOf("1 review; last one"));
+  });
+
+  it("shows only the last review's notes", async () => {
+    const earlier = passed(2, {
+      reviewedAt: "2026-10-21T09:01:00.000Z",
+      headSha: "f".repeat(40),
+    });
+    const { notes } = await mountReady([earlier, passed(1)]);
+    expect(notes[0]).toContain("The reviewer left 1 note for you.");
+    expect(notes[0]).not.toContain("Reviewer note 2.");
+  });
+
+  it("shows nothing for a last review with no notes", async () => {
+    const { card, notes } = await mountReady([passed(0)]);
+    expect(notes).toEqual([]);
+    expect(card).not.toContain("The reviewer left");
+  });
+
+  it("shows three of five notes and says how many more are under Details", async () => {
+    const { notes } = await mountReady([passed(5)]);
+    expect(notes[0]).toContain("The reviewer left 5 notes for you.");
+    for (const index of [1, 2, 3]) expect(notes[0]).toContain(`Reviewer note ${index}.`);
+    expect(notes[0]).not.toContain("Reviewer note 4.");
+    expect(notes[0]).not.toContain("Reviewer note 5.");
+    expect(notes[0]).toContain("2 more under Details");
+  });
+
+  it("shows no notes while the delivery is not ready for the owner's review", async () => {
+    const { notes } = await mountReady([passed(1)], { proceeding: true });
+    expect(notes).toEqual([]);
   });
 });

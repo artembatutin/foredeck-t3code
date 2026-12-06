@@ -23000,6 +23000,19 @@
   "4dae7e054f5e2965": "Hallazgos de la revisión",
   "eb16915627bfa756": "Obligatorio",
   "1d86a07235bad377": "Bloqueante",
+  "833b222fdf25ca0c": "Notas del revisor",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "many": ["El revisor te dejó ", ["count"], " notas."],
+        "one": ["El revisor te dejó ", ["count"], " nota."],
+        "other": ["El revisor te dejó ", ["count"], " notas."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " más en Detalles"],
   "f4d9737c582d5afc": "Fases de la entrega",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Entregar",

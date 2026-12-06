@@ -22682,6 +22682,18 @@
   "4dae7e054f5e2965": "Review findings",
   "eb16915627bfa756": "Required",
   "1d86a07235bad377": "Blocking",
+  "833b222fdf25ca0c": "Reviewer notes",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["The reviewer left ", ["count"], " note for you."],
+        "other": ["The reviewer left ", ["count"], " notes for you."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " more under Details"],
   "f4d9737c582d5afc": "Delivery stages",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Deliver",

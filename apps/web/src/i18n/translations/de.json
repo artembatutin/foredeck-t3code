@@ -23085,6 +23085,18 @@
   "4dae7e054f5e2965": "Review-Befunde",
   "eb16915627bfa756": "Erforderlich",
   "1d86a07235bad377": "Blockierend",
+  "833b222fdf25ca0c": "Notizen des Reviewers",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Der Reviewer hat dir ", ["count"], " Notiz hinterlassen."],
+        "other": ["Der Reviewer hat dir ", ["count"], " Notizen hinterlassen."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " weitere unter Details"],
   "f4d9737c582d5afc": "Lieferphasen",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Liefern",

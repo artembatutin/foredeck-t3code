@@ -9,6 +9,8 @@ import {
   type FactoryDetailsFold,
   factoryExecutionView,
   factoryPullRequestThreadId,
+  factoryReviewNotes,
+  type FactoryReviewNote,
   factoryStageStrip,
   type FactoryStageStep,
   factoryStatusWord,
@@ -19,7 +21,7 @@ import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contrac
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { ArrowUpRightIcon, ChevronRightIcon, FactoryIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -326,6 +328,9 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const stageStrip =
     listed === undefined || delivery.ended ? [] : factoryStageStrip(listed, messages);
   const took = listed === undefined ? undefined : factoryDeliveryTook(listed, messages);
+  const lastReview = delivery.nextAction.readyForReview ? listed?.reviews.at(-1) : undefined;
+  const reviewerNotes =
+    lastReview === undefined ? [] : factoryReviewNotes(lastReview, messages).notes;
   const detailClass =
     delivery.nextAction.titleRestatesStatus && delivery.nextAction.forYou
       ? "text-xs"
@@ -489,6 +494,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               ? (delivery.needsYou ?? delivery.nextAction.detail)
               : delivery.nextAction.detail}
           </p>
+          <ReviewerNotesForYou notes={reviewerNotes} />
           <DeliveryChanges lines={delivery.changeLines} />
           {blocked ? (
             <BlockedDeliveryLog environmentId={environmentId} deliveryId={delivery.deliveryId} />
@@ -854,7 +860,6 @@ function DeliveryRoles({
  * Markdown, so nothing in it can run or link anywhere.
  */
 function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
-  const gt = useGT();
   return (
     <>
       <p>
@@ -862,27 +867,58 @@ function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
           Review: <Var>{review.text}</Var>
         </T>
       </p>
-      {review.notes.length > 0 ? (
-        <ul className="space-y-1 ps-3" aria-label={gt`Review findings`}>
-          {review.notes.map((note) => (
-            <li key={note.key}>
-              <p>
-                <span className="font-medium">{note.label}</span>
-                {note.required ? ` · ${gt({ context: "review finding" })`Required`}` : null}
-                {note.blocking ? ` · ${gt({ context: "review finding" })`Blocking`}` : null}
-                {note.location !== undefined ? (
-                  <span className="font-mono text-muted-foreground"> {note.location}</span>
-                ) : null}
-              </p>
-              <p className="whitespace-pre-wrap break-words">{note.detail}</p>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <ReviewNotesList notes={review.notes} />
       {review.omitted !== undefined ? (
         <p className="ps-3 text-muted-foreground">{review.omitted}</p>
       ) : null}
     </>
+  );
+}
+
+/**
+ * What a review raised, as plain text: severity, location and the reviewer's words. Never
+ * rendered as HTML or Markdown.
+ */
+function ReviewNotesList({ notes }: { readonly notes: ReadonlyArray<FactoryReviewNote> }) {
+  const gt = useGT();
+  if (notes.length === 0) return null;
+  return (
+    <ul className="space-y-1 ps-3" aria-label={gt`Review findings`}>
+      {notes.map((note) => (
+        <li key={note.key}>
+          <p>
+            <span className="font-medium">{note.label}</span>
+            {note.required ? ` · ${gt({ context: "review finding" })`Required`}` : null}
+            {note.blocking ? ` · ${gt({ context: "review finding" })`Blocking`}` : null}
+            {note.location !== undefined ? (
+              <span className="font-mono text-muted-foreground"> {note.location}</span>
+            ) : null}
+          </p>
+          <p className="whitespace-pre-wrap break-words">{note.detail}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const CARD_REVIEW_NOTES = 3;
+
+/** The last review's notes on a card that waits on the owner, so a merge does not skip them. */
+function ReviewerNotesForYou({ notes }: { readonly notes: ReadonlyArray<FactoryReviewNote> }) {
+  const gt = useGT();
+  if (notes.length === 0) return null;
+  const count = notes.length;
+  const more = count - CARD_REVIEW_NOTES;
+  return (
+    <div className="space-y-1 text-xs" aria-label={gt`Reviewer notes`}>
+      <p className="font-medium">
+        {gt`${plural({ count }, { one: part`The reviewer left ${{ count }} note for you.`, other: part`The reviewer left ${{ count }} notes for you.` })}`}
+      </p>
+      <ReviewNotesList notes={notes.slice(0, CARD_REVIEW_NOTES)} />
+      {more > 0 ? (
+        <p className="ps-3 text-muted-foreground">{gt`${{ more }} more under Details`}</p>
+      ) : null}
+    </div>
   );
 }
 
