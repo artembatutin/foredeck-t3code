@@ -25050,6 +25050,7 @@
     " zmienił się od wczytania. Został wczytany ponownie; spróbuj jeszcze raz."
   ],
   "ee00e34b5e48cc06": "Nie zastosowano cofnięcia",
+  "780d89c2a0537a7b": [["key"], ": usunięto etykietę ", ["label"]],
   "c326e521506cc126": [["key"], " wrócił do Do zrobienia"],
   "050c432ae2938f6a": [["key"], " oznaczono jako gotowy"],
   "881c988160be0cba": [["key"], ": wynik odrzucony"],
