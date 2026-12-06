@@ -1,7 +1,8 @@
 import {
   FACTORY_QUEUE_TEXT,
   factoryDeliveryInProgress,
-  factoryNextStatusText,
+  factoryDeliveriesInProgress,
+  factoryQueuedItemStatusText,
   factoryQueueState,
 } from "@t3tools/client-runtime/fd/factory";
 import { workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
@@ -24,7 +25,10 @@ import { factoryEnvironment } from "./state";
 
 export type FactoryQueueItem = Pick<WorkItemSummary, "ref"> &
   Partial<
-    Pick<WorkItemDetail, "status" | "labels" | "held" | "blocked" | "capabilities" | "invalid">
+    Pick<
+      WorkItemDetail,
+      "status" | "labels" | "held" | "blocked" | "capabilities" | "invalid" | "updatedAt"
+    >
   >;
 
 /**
@@ -88,7 +92,12 @@ export function FactoryQueueBlock({
     queued && item.blocked === true
       ? messages(FACTORY_QUEUE_TEXT.blocked)
       : queued
-        ? factoryNextStatusText(nextStatus.data, messages)
+        ? factoryQueuedItemStatusText(
+            nextStatus.data,
+            item,
+            factoryDeliveriesInProgress(deliveries),
+            messages,
+          )
         : messages(FACTORY_QUEUE_TEXT.queueNote);
   const line = [queued ? messages(FACTORY_QUEUE_TEXT.queued) : null, waiting]
     .filter((part) => part !== null)

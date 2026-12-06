@@ -1,7 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { FactoryNextAttempt } from "@t3tools/contracts/fd/factory";
+import type { FactoryDeliveryId, FactoryNextAttempt } from "@t3tools/contracts/fd/factory";
 
-import { factoryNextStatusText } from "./nextStatus.ts";
+import {
+  factoryDeliveriesInProgress,
+  factoryNextStatusText,
+  factoryQueuedItemStatusText,
+} from "./nextStatus.ts";
 
 const after = (attempt: FactoryNextAttempt) => ({
   attempt,
@@ -62,5 +66,72 @@ describe("factoryNextStatusText", () => {
         after({ type: "main_checking", commit: "8511c96f0d2e4b1a9c3d5e7f8a9b0c1d2e3f4a5b" }),
       ),
     ).toBe("Waiting for the main check on 8511c96 to finish.");
+  });
+});
+
+describe("factoryQueuedItemStatusText", () => {
+  const item = { updatedAt: "2026-12-05T09:59:55.000Z" };
+
+  it("says nothing of a whole listing that found nothing Ready, since the queued item is Ready", () => {
+    expect(
+      factoryQueuedItemStatusText(after({ type: "nothing_ready", incomplete: false }), item, 0),
+    ).toBeNull();
+  });
+
+  it("keeps the sentence of a listing that could not be read whole", () => {
+    expect(
+      factoryQueuedItemStatusText(after({ type: "nothing_ready", incomplete: true }), item, 0),
+    ).toBe(
+      "A Work source could not be read completely, so nothing starts. Check the source in Work.",
+    );
+  });
+
+  it("says nothing of an attempt made before the item last changed", () => {
+    expect(
+      factoryQueuedItemStatusText(
+        after({ type: "main_failing" }),
+        { updatedAt: "2026-12-05T10:00:05.000Z" },
+        0,
+      ),
+    ).toBeNull();
+  });
+
+  it("keeps the sentence of an attempt newer than the item's last change", () => {
+    expect(factoryQueuedItemStatusText(after({ type: "main_failing" }), item, 0)).toBe(
+      "Scheduled deliveries are on hold because the last main check failed.",
+    );
+    expect(
+      factoryQueuedItemStatusText(after({ type: "main_failing" }), { updatedAt: null }, 0),
+    ).toBe("Scheduled deliveries are on hold because the last main check failed.");
+  });
+
+  it("drops a wait for the limit once fewer deliveries are in progress than it allows", () => {
+    const atLimit = after({ type: "at_limit", active: 1, limit: 1 });
+    expect(factoryQueuedItemStatusText(atLimit, item, 0)).toBeNull();
+    expect(factoryQueuedItemStatusText(atLimit, item, 1)).toBe(
+      "Waiting for a delivery to finish (1 of 1 in progress).",
+    );
+    expect(factoryQueuedItemStatusText(atLimit, item, null)).toBe(
+      "Waiting for a delivery to finish (1 of 1 in progress).",
+    );
+  });
+
+  it("says nothing without an attempt", () => {
+    expect(factoryQueuedItemStatusText(null, item, 0)).toBeNull();
+  });
+});
+
+describe("factoryDeliveriesInProgress", () => {
+  it("counts the parent deliveries that have not ended, as the limit does", () => {
+    expect(factoryDeliveriesInProgress(null)).toBeNull();
+    expect(
+      factoryDeliveriesInProgress([
+        { status: "running" },
+        { status: "done" },
+        { status: "cancelled" },
+        { status: "blocked", parentId: "parent" as FactoryDeliveryId },
+        { status: "blocked" },
+      ]),
+    ).toBe(2);
   });
 });

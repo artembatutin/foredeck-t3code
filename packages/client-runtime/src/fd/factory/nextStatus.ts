@@ -1,8 +1,8 @@
-import type { FactoryNextStatus } from "@t3tools/contracts/fd/factory";
+import type { FactoryDelivery, FactoryNextStatus } from "@t3tools/contracts/fd/factory";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-import { FACTORY_STAGE_LABELS, shortCommit } from "./model.ts";
+import { FACTORY_STAGE_LABELS, factoryEnded, shortCommit } from "./model.ts";
 
 /**
  * What Factory's last automatic start in a project is waiting for, as one sentence; null when it
@@ -43,4 +43,42 @@ export const factoryNextStatusText = (
       return resolve(msg`Waiting for the main check on ${{ commit }} to finish.`);
     }
   }
+};
+
+/**
+ * The project's deliveries counted against its limit: a child runs inside its parent, so only
+ * parents and single deliveries not ended count. Null while they load.
+ */
+export const factoryDeliveriesInProgress = (
+  deliveries: ReadonlyArray<Pick<FactoryDelivery, "status" | "parentId">> | null,
+): number | null =>
+  deliveries === null
+    ? null
+    : deliveries.filter(
+        (delivery) => delivery.parentId === undefined && !factoryEnded(delivery.status),
+      ).length;
+
+/**
+ * The last start attempt's sentence on a queued item, null once it can no longer be true of it: a
+ * whole listing that found nothing Ready, an attempt made before the item last changed (the change
+ * starts the next one), or a wait for the limit after a delivery finished.
+ */
+export const factoryQueuedItemStatusText = (
+  status: FactoryNextStatus | null | undefined,
+  item: { readonly updatedAt?: string | null | undefined },
+  inProgress: number | null,
+  resolve: M = mFallback,
+): string | null => {
+  if (status === null || status === undefined) return null;
+  const { attempt } = status;
+  if (attempt.type === "nothing_ready" && !attempt.incomplete) return null;
+  if (
+    item.updatedAt !== null &&
+    item.updatedAt !== undefined &&
+    Date.parse(status.finishedAt) < Date.parse(item.updatedAt)
+  ) {
+    return null;
+  }
+  if (attempt.type === "at_limit" && inProgress !== null && inProgress < attempt.limit) return null;
+  return factoryNextStatusText(status, resolve);
 };
