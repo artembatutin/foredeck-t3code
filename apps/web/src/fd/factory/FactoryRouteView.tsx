@@ -45,6 +45,7 @@ import {
   WorkSourceGlyph,
 } from "../work-management";
 import { CheckMainNow } from "./CheckMainNow";
+import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowTarget } from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
@@ -142,7 +143,8 @@ export function FactoryRouteView() {
         <div className="space-y-0.5" role="list" aria-label={gt`Active deliveries`}>
           {rows.map((row) => (
             <div key={row.key} role="listitem">
-              <FdListRow
+              <FactoryFleetListRow
+                row={row}
                 glyph={<FactoryIcon aria-hidden className="size-4" />}
                 reference={row.itemKey}
                 title={row.title}
@@ -163,7 +165,7 @@ export function FactoryRouteView() {
                     startedTitle={formatDateTimeTimestamp(row.startedAt, timestampFormat)}
                   />
                 }
-                onSelect={() => void navigate(factoryFleetRowTarget(row))}
+                onOpen={() => void navigate(factoryFleetRowTarget(row))}
               />
             </div>
           ))}
