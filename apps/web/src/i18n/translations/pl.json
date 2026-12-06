@@ -6653,6 +6653,22 @@
   ],
   "be0c161c8a8fa711": "Bieżący etap",
   "cd87684b53d5a27b": "W toku",
+  "0c039e50e9088fcc": "Scalenie",
+  "86a52e8462fecb8a": "ty",
+  "d7db054b9152e5aa": "automatycznie",
+  "b282dd6940e2503b": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": ["po ", ["fixes"], " poprawce"],
+        "few": ["po ", ["fixes"], " poprawkach"],
+        "many": ["po ", ["fixes"], " poprawkach"],
+        "other": ["po ", ["fixes"], " poprawki"]
+      }
+    ]
+  ],
+  "637545e91220e31e": ["trwało ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planista",
   "b2fbb1396b639e33": "Autor",
   "bb7d9800ac5477f5": "Recenzent",
@@ -24634,6 +24650,7 @@
   "4dae7e054f5e2965": "Ustalenia recenzji",
   "eb16915627bfa756": "Wymagane",
   "1d86a07235bad377": "Blokujące",
+  "f4d9737c582d5afc": "Etapy dostarczenia",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Dostarcz",
   "30e5685f395a35b8": "Otwórz pull request",

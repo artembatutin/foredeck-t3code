@@ -5881,6 +5881,20 @@
   ],
   "be0c161c8a8fa711": "Aktuell fas",
   "cd87684b53d5a27b": "Pågår",
+  "0c039e50e9088fcc": "Sammanslagning",
+  "86a52e8462fecb8a": "du",
+  "d7db054b9152e5aa": "automatiskt",
+  "b282dd6940e2503b": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": ["efter ", ["fixes"], " åtgärd"],
+        "other": ["efter ", ["fixes"], " åtgärder"]
+      }
+    ]
+  ],
+  "637545e91220e31e": ["tog ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planerare",
   "b2fbb1396b639e33": "Författare",
   "bb7d9800ac5477f5": "Granskare",

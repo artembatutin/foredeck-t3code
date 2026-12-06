@@ -9,7 +9,7 @@ import {
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-import type { ReactNode } from "react";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -173,6 +173,12 @@ vi.mock("../../components/ui/button", () => ({
 vi.mock("../../components/ui/spinner", () => ({ Spinner: () => <svg /> }));
 vi.mock("../../components/ui/badge", () => ({
   Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+}));
+vi.mock("../../components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children?: ReactNode }) => children,
+  TooltipPopup: () => null,
+  TooltipTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
 }));
 vi.mock("../../components/ui/alert-dialog", () => {
   const Part = ({ children }: { children: ReactNode }) => <>{children}</>;
@@ -434,6 +440,91 @@ describe("deliver again", () => {
     expect(starting).toHaveLength(1);
     expect(starting[0]!.props.disabled).toBe(true);
     expect(destination.get().sent).toEqual([["start", { environmentId, input: { itemRef } }]]);
+  });
+});
+
+describe("running delivery's stages", () => {
+  const head = () =>
+    root().find((node) => node.type === "section" && node.props["aria-label"] === "Factory")
+      .children[0] as ReactTestInstance;
+  const status = () => textOf(head());
+  const stages = () =>
+    root().findAll((node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages");
+
+  it("lists its stages under the button row, marking the current one, with its start after the badge", async () => {
+    await change(
+      destination.get().deliveries,
+      AsyncResult.success({
+        deliveries: [
+          delivery("delivery-a", {
+            stage: { name: "verify", kind: "command" },
+            stageRuns: [
+              {
+                stage: "author",
+                attempt: 1,
+                outcome: "passed",
+                startedAt: "2026-10-21T09:00:00.000Z",
+                finishedAt: "2026-10-21T09:02:00.000Z",
+              },
+              { stage: "verify", attempt: 1, outcome: null, startedAt: "2026-10-21T09:02:00.000Z" },
+            ],
+          }),
+        ],
+      }),
+    );
+    await mount("in_progress");
+    const [list] = stages();
+    if (list === undefined) throw new Error("No stage list.");
+    const steps = list.findAll((node) => node.type === "li");
+    expect(steps.map(textOf)).toEqual(["Author2m 0s", "Verify", "Review", "Pull request", "Merge"]);
+    expect(steps.map((step) => step.props["aria-current"])).toEqual([
+      undefined,
+      "step",
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(head().find((node) => node.type === "time").props.dateTime).toBe(
+      "2026-10-21T09:00:00.000Z",
+    );
+  });
+
+  it("says how long it took once its pull request is open, and lists no stages once it ended", async () => {
+    const opened = {
+      pullRequest: { number: 135, url: "https://example.test/pull/135" },
+      stageRuns: [
+        {
+          stage: "pr" as const,
+          attempt: 1,
+          outcome: "passed" as const,
+          startedAt: "2026-10-21T09:03:00.000Z",
+          finishedAt: "2026-10-21T09:04:10.000Z",
+        },
+      ],
+    };
+    await change(
+      destination.get().deliveries,
+      AsyncResult.success({
+        deliveries: [
+          delivery("delivery-a", {
+            status: "pr_open",
+            stage: { name: "follow_through", kind: "pr" },
+            ...opened,
+          }),
+        ],
+      }),
+    );
+    await mount("in_progress");
+    expect(status()).toContain("took 4m 10s");
+    expect(stages()).toHaveLength(1);
+    await change(
+      destination.get().deliveries,
+      AsyncResult.success({
+        deliveries: [delivery("delivery-a", { status: "done", ...opened })],
+      }),
+    );
+    expect(stages()).toEqual([]);
+    expect(status()).not.toContain("took");
   });
 });
 

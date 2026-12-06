@@ -4,10 +4,13 @@ import {
   FACTORY_CANCEL_TEXT,
   factoryCancelOffered,
   type FactoryChangePart,
+  factoryDeliveryTook,
   factoryDetailsFold,
   type FactoryDetailsFold,
   factoryExecutionView,
   factoryPullRequestThreadId,
+  factoryStageStrip,
+  type FactoryStageStep,
   factoryStatusWord,
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
@@ -34,6 +37,7 @@ import { Button } from "../../components/ui/button";
 import { Spinner } from "../../components/ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useDiffPanelStore } from "../../diffPanelStore";
+import { cn } from "../../lib/utils";
 import { PendingActionsList } from "../approvals";
 import { FdRelativeTime } from "../list-rows";
 import { useClientSettings } from "~/hooks/useSettings";
@@ -319,6 +323,9 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     ({ deliveryId }) => deliveryId === delivery.deliveryId,
   );
   const blocked = listed?.status === "blocked";
+  const stageStrip =
+    listed === undefined || delivery.ended ? [] : factoryStageStrip(listed, messages);
+  const took = listed === undefined ? undefined : factoryDeliveryTook(listed, messages);
   const detailClass =
     delivery.nextAction.titleRestatesStatus && delivery.nextAction.forYou
       ? "text-xs"
@@ -423,9 +430,11 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         ) : (
           <>
             <FactoryStatusBadge presentation={delivery.presentation} />
-            {delivery.stage !== undefined ? (
-              <span className="truncate text-muted-foreground text-xs">{delivery.stage}</span>
-            ) : null}
+            {delivery.ended || listed === undefined ? null : took !== undefined ? (
+              <span className="truncate text-muted-foreground text-xs">{took}</span>
+            ) : (
+              <FdRelativeTime at={listed.createdAt} className="text-muted-foreground text-xs" />
+            )}
           </>
         )
       }
@@ -469,6 +478,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           aria-label={gt`What this delivery needs next`}
         >
           {actions}
+          <DeliveryStages steps={stageStrip} />
           {delivery.nextAction.titleRestatesStatus ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
               {delivery.nextAction.title}
@@ -881,6 +891,46 @@ function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
  * says, not where it is; a panel too narrow for them wraps them rather than scrolling sideways.
  */
 export const FACTORY_DELIVERY_ACTIONS_CLASS = "flex flex-wrap items-center gap-2";
+
+const STAGE_TEXT_CLASS: Record<FactoryStageStep["state"], string> = {
+  done: "text-foreground",
+  current: "font-semibold text-foreground",
+  pending: "text-muted-foreground",
+  failed: "font-semibold text-destructive",
+};
+
+const STAGE_DOT_CLASS: Record<FactoryStageStep["state"], string> = {
+  done: "bg-muted-foreground",
+  current: "bg-foreground",
+  pending: "border border-muted-foreground",
+  failed: "bg-destructive",
+};
+
+/** A delivery's stages in one line; state reads from the text's weight, the dot only echoes it. */
+function DeliveryStages({ steps }: { steps: ReadonlyArray<FactoryStageStep> }) {
+  const gt = useGT();
+  if (steps.length === 0) return null;
+  return (
+    <ol aria-label={gt`Delivery stages`} className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+      {steps.map((step) => (
+        <li
+          key={step.key}
+          aria-current={step.state === "current" ? "step" : undefined}
+          className={cn("flex items-center gap-1", STAGE_TEXT_CLASS[step.state])}
+        >
+          <span
+            aria-hidden
+            className={cn("size-1.5 shrink-0 rounded-full", STAGE_DOT_CLASS[step.state])}
+          />
+          {step.label}
+          {step.note === undefined ? null : (
+            <span className="font-normal text-muted-foreground tabular-nums">{step.note}</span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 /** What the delivery delivered and how it was checked, in at most two lines. */
 function DeliveryChanges({

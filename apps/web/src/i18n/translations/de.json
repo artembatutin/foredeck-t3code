@@ -5974,6 +5974,20 @@
   ],
   "be0c161c8a8fa711": "Aktuelle Phase",
   "cd87684b53d5a27b": "In Arbeit",
+  "0c039e50e9088fcc": "Zusammenführen",
+  "86a52e8462fecb8a": "du",
+  "d7db054b9152e5aa": "automatisch",
+  "b282dd6940e2503b": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": ["nach ", ["fixes"], " Korrektur"],
+        "other": ["nach ", ["fixes"], " Korrekturen"]
+      }
+    ]
+  ],
+  "637545e91220e31e": ["dauerte ", ["duration"]],
   "9c0cf3a1f479a4c4": "Planer",
   "b2fbb1396b639e33": "Autor",
   "bb7d9800ac5477f5": "Reviewer",
@@ -23071,6 +23085,7 @@
   "4dae7e054f5e2965": "Review-Befunde",
   "eb16915627bfa756": "Erforderlich",
   "1d86a07235bad377": "Blockierend",
+  "f4d9737c582d5afc": "Lieferphasen",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Liefern",
   "30e5685f395a35b8": "Pull Request öffnen",
