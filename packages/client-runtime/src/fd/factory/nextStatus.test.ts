@@ -3,6 +3,7 @@ import type { FactoryDeliveryId, FactoryNextAttempt } from "@t3tools/contracts/f
 
 import {
   factoryDeliveriesInProgress,
+  factoryNextStatusFromMainCheck,
   factoryNextStatusText,
   factoryQueuedItemStatusText,
 } from "./nextStatus.ts";
@@ -55,6 +56,27 @@ describe("factoryNextStatusText", () => {
     expect(factoryNextStatusText(after({ type: "main_failing" }))).toBe(
       "Scheduled deliveries are on hold because the last main check failed.",
     );
+  });
+
+  it("tells a sentence from the main check apart from the other waits", () => {
+    expect(factoryNextStatusFromMainCheck(after({ type: "main_failing" }))).toBe(true);
+    expect(factoryNextStatusFromMainCheck(after({ type: "main_checking", commit: null }))).toBe(
+      true,
+    );
+    expect(factoryNextStatusFromMainCheck(after({ type: "at_limit", active: 1, limit: 1 }))).toBe(
+      false,
+    );
+    expect(
+      factoryNextStatusFromMainCheck(
+        after({ type: "paused", reason: "verify_failed", stage: "verify" }),
+      ),
+    ).toBe(false);
+    expect(
+      factoryNextStatusFromMainCheck(after({ type: "nothing_ready", incomplete: false })),
+    ).toBe(false);
+    expect(factoryNextStatusFromMainCheck(after({ type: "started" }))).toBe(false);
+    expect(factoryNextStatusFromMainCheck(null)).toBe(false);
+    expect(factoryNextStatusFromMainCheck(undefined)).toBe(false);
   });
 
   it("waits for a running main check, on its short commit once known", () => {

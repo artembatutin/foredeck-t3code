@@ -29,6 +29,7 @@ import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { CheckMainNow } from "./CheckMainNow";
 import { factoryFleetNotices, factoryFleetRowTarget } from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { useFactoryFleet, useRefreshFactoryFleet } from "./hooks";
@@ -176,7 +177,7 @@ export function FactoryRouteView() {
 
 /**
  * One sentence while the project's main check runs, or while its failed main check holds its
- * scheduled deliveries.
+ * scheduled deliveries, with Check main now after it.
  */
 function MainCheckHoldNotice({
   environmentId,
@@ -197,30 +198,42 @@ function MainCheckHoldNotice({
     factoryEnvironment.mainCheckRunning({ environmentId, input: { projectId } }),
   );
   const messages = useMessages();
-  if (running.error === null && running.data) {
-    const text = factoryMainCheckText(
-      null,
-      (at) => formatRelativeTimeLabel(at, undefined, messages),
-      false,
-      messages,
-      running.data,
-    );
-    return (
-      <p className="text-muted-foreground text-sm">
-        <T>
-          <Var>{title}</Var>: <Var>{text}</Var>
-        </T>
-      </p>
-    );
-  }
-  if (!factoryMainCheckOnHold(settings.data, mainCheck.data)) return null;
+  const runningCheck = running.error === null ? (running.data ?? null) : null;
+  const isRunning = runningCheck !== null;
+  if (!isRunning && !factoryMainCheckOnHold(settings.data, mainCheck.data)) return null;
+  const text =
+    runningCheck === null
+      ? null
+      : factoryMainCheckText(
+          null,
+          (at) => formatRelativeTimeLabel(at, undefined, messages),
+          false,
+          messages,
+          runningCheck,
+        );
   return (
-    <p className="text-sm text-warning-foreground">
-      <T>
-        <Var>{title}</Var>: scheduled deliveries are on hold because the last main check failed. Fix
-        the base branch, then use Check main now in the project's Factory settings.
-      </T>
-    </p>
+    <CheckMainNow
+      environmentId={environmentId}
+      projectId={projectId}
+      running={isRunning}
+      noCommand={(settings.data?.mainCheckCommand ?? null) === null}
+      className="text-sm"
+    >
+      {isRunning ? (
+        <p className="min-w-0 flex-1 text-muted-foreground">
+          <T>
+            <Var>{title}</Var>: <Var>{text}</Var>
+          </T>
+        </p>
+      ) : (
+        <p className="min-w-0 flex-1 text-warning-foreground">
+          <T>
+            <Var>{title}</Var>: scheduled deliveries are on hold because the last main check failed.
+            Fix the base branch, then check main again.
+          </T>
+        </p>
+      )}
+    </CheckMainNow>
   );
 }
 

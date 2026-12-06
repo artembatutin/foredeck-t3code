@@ -315,8 +315,9 @@ the schedule; only a second failure does. When the project has a **Main check** 
 failed, each run starts nothing and tells
 the agent the commit it failed on and the log's path, so new work does not pile onto a broken
 base branch. Fix the base branch, then use **Check main now** in the project's Factory settings;
-once a main check passes, the next run picks up again, as it also does when the check after the
-next merge passes. A delivery you start yourself is not held.
+on web and desktop the same button sits beside the hold notice in the Factory view, and a queued
+item's Factory section links to those settings. Once a main check passes, the next run picks up
+again, as it also does when the check after the next merge passes. A delivery you start yourself is not held.
 
 ## Review and start
 

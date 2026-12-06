@@ -24559,6 +24559,8 @@
   "9719da65e1ea8ed0": "Nawiguj",
   "51f3573887faf7de": "Wybierz",
   "48f7abb643606047": "Przypnij",
+  "495b414a02c547fc": "Sprawdzanie main…",
+  "9e9d02452f9864fb": "Sprawdź main teraz",
   "55cb8763f39ee9f5": "Factory",
   "6918728f87efdcf5": "Scalanie…",
   "e7212b9a08691a74": "Scal pull request",
@@ -24723,6 +24725,7 @@
     }
   ],
   "af2c6bd3f18c418b": "Dodaj ścieżkę dowodu",
+  "7349aa7d98abb82e": "Ustawienia Factory",
   "399998f7ef2e4730": "Pokaż recenzję",
   "4bf7edf61602629b": "Pokaż JSON",
   "4337f1828110da57": ["Wysoka waga (", ["count"], ")"],
@@ -24741,12 +24744,12 @@
   "a8176b7646549478": "Połącz się z serwerem, który oferuje Factory.",
   "7dccce45019811f5": "Dostarcz element z Pracy albo przejrzyj i uruchom pomysł z asystentem, a jego postęp pojawi się tutaj.",
   "9bc440c5b22628ae": "Otwórz Pracę",
-  "0167526ef4dd4ca5": [
+  "765536f05124f7e1": [
     {
       "i": 1,
       "v": "v"
     },
-    ": zaplanowane dostarczenia są wstrzymane, ponieważ ostatnie sprawdzenie main nie powiodło się. Napraw gałąź bazową, a potem użyj Sprawdź main teraz w ustawieniach Factory projektu."
+    ": zaplanowane dostarczenia są wstrzymane, ponieważ ostatnie sprawdzenie main nie powiodło się. Napraw gałąź bazową, a potem sprawdź main ponownie."
   ],
   "29a0c5ba98134495": "Limit czasu weryfikacji (minuty)",
   "cc84de5aae856d4e": "Bez limitu",
@@ -24781,8 +24784,6 @@
     },
     ". Zainstaluj ją ponownie, aby ich użyć."
   ],
-  "495b414a02c547fc": "Sprawdzanie main…",
-  "9e9d02452f9864fb": "Sprawdź main teraz",
   "76c0e414a4a14beb": "Wczytywanie ustawień Factory…",
   "476f2c64188894cf": "To są wartości domyślne dla przyszłych dostarczeń. Zrecenzowane przez Ciebie dostarczenie zachowuje to, co zrecenzowano. Każde inne dostarczenie odczytuje je ponownie w trakcie działania, z wyjątkiem limitów rund i potoku.",
   "ca5ae0a907235ddd": [

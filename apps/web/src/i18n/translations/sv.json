@@ -22793,6 +22793,8 @@
   "9719da65e1ea8ed0": "Navigera",
   "51f3573887faf7de": "Välj",
   "48f7abb643606047": "Fäst",
+  "495b414a02c547fc": "Kontrollerar main…",
+  "9e9d02452f9864fb": "Kontrollera main nu",
   "55cb8763f39ee9f5": "Factory",
   "6918728f87efdcf5": "Mergar…",
   "e7212b9a08691a74": "Merga pull requesten",
@@ -22957,6 +22959,7 @@
     }
   ],
   "af2c6bd3f18c418b": "Lägg till en beläggsökväg",
+  "7349aa7d98abb82e": "Factory-inställningar",
   "399998f7ef2e4730": "Visa granskning",
   "4bf7edf61602629b": "Visa JSON",
   "4337f1828110da57": ["Hög allvarlighetsgrad (", ["count"], ")"],
@@ -22975,12 +22978,12 @@
   "a8176b7646549478": "Anslut till en server som erbjuder Factory.",
   "7dccce45019811f5": "Leverera ett objekt från Arbete, eller granska och starta en idé med assistenten, så visas dess förlopp här.",
   "9bc440c5b22628ae": "Öppna Arbete",
-  "0167526ef4dd4ca5": [
+  "765536f05124f7e1": [
     {
       "i": 1,
       "v": "v"
     },
-    ": schemalagda leveranser är pausade eftersom den senaste main-kontrollen misslyckades. Åtgärda basgrenen och använd sedan Kontrollera main nu i projektets Factory-inställningar."
+    ": schemalagda leveranser är pausade eftersom den senaste main-kontrollen misslyckades. Åtgärda basgrenen och kontrollera sedan main igen."
   ],
   "29a0c5ba98134495": "Tidsgräns för verifiering (minuter)",
   "cc84de5aae856d4e": "Ingen gräns",
@@ -23015,8 +23018,6 @@
     },
     " Factory-ändringar efter main. Installera om den för att använda dem."
   ],
-  "495b414a02c547fc": "Kontrollerar main…",
-  "9e9d02452f9864fb": "Kontrollera main nu",
   "76c0e414a4a14beb": "Läser in Factory-inställningar…",
   "476f2c64188894cf": "Det här är standardvärden för framtida leveranser. En leverans som du har granskat behåller det du granskade. Andra leveranser läser dem igen medan de körs, förutom deras rundgränser och pipeline.",
   "ca5ae0a907235ddd": [
