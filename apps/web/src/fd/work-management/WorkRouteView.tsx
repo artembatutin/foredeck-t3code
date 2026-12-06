@@ -104,7 +104,7 @@ import {
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdListGhost, FdListRow } from "../list-rows";
-import { CreateWorkItemDialog } from "./CreateWorkItemDialog";
+import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
 import { WorkRepairNotice, WorkSourceGlyph, WorkStatusBadge } from "./shared";
 import {
   useReadableWorkEnvironments,
@@ -216,15 +216,16 @@ export type WorkRowGroupHints = ComponentType<{
 const NO_GROUP_HINT = () => null;
 
 /**
- * The Work page: one project's items from all of its sources, with an inline detail. The route
- * may pass `itemSection` for the detail to render beside the item's linked threads,
- * `startAction` for the item's start dialog to offer, `rowSignal` for each row to show,
- * `threadSignal` for each linked thread of the detail, and `threadDeliveries` to group them.
+ * The Work page: one project's items from all of its sources, with an inline detail. The route may
+ * pass `itemSection` for the detail, `startAction` for the start dialog, `createAction` for the New
+ * item dialog, `rowSignal` for each row, `threadSignal` for each linked thread of the detail, and
+ * `threadDeliveries` to group them.
  */
 export function WorkRouteView({
   search,
   itemSection,
   startAction,
+  createAction,
   rowSignal,
   threadSignal,
   threadDeliveries,
@@ -232,6 +233,7 @@ export function WorkRouteView({
   search: WorkSearch;
   itemSection?: WorkItemSection;
   startAction?: StartWorkThreadAction;
+  createAction?: CreateWorkItemAction;
   rowSignal?: WorkRowSignal;
   threadSignal?: WorkThreadSignal;
   threadDeliveries?: WorkThreadDeliveries;
@@ -954,10 +956,12 @@ export function WorkRouteView({
           </WorkItemPanel>
         ) : null}
       </div>
-      {environmentId !== null ? (
+      {selectedProject !== undefined ? (
         <CreateWorkItemDialog
-          environmentId={environmentId as EnvironmentId}
+          environmentId={selectedProject.environmentId}
+          projectId={selectedProject.id}
           source={dialogSource}
+          action={createAction}
           onOpenChange={(open) => {
             if (open) return;
             setCreating(null);

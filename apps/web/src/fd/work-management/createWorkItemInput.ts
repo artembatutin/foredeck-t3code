@@ -10,15 +10,18 @@ export interface CreateWorkItemFields {
   readonly title: string;
   readonly body: string;
   readonly labels: string;
+  /** Labels another feature's finish adds, such as Factory's queue label. */
+  readonly addedLabels?: ReadonlyArray<string>;
   readonly priority: WorkPriority | "none";
   readonly clientRequestId: string;
 }
 
 export function createWorkItemInput(fields: CreateWorkItemFields): WorkItemCreateInput {
-  const labels = fields.labels
+  const typed = fields.labels
     .split(",")
     .map((label) => label.trim())
     .filter((label) => label.length > 0);
+  const labels = [...new Set([...typed, ...(fields.addedLabels ?? [])])];
   return {
     sourceId: fields.sourceId,
     title: fields.title.trim(),

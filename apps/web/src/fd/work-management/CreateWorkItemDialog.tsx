@@ -1,11 +1,11 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type {
   WorkItemSummary,
   WorkPriority,
   WorkSource,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { useId, useState } from "react";
+import { type ComponentType, type ReactNode, useId, useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import {
@@ -38,15 +38,36 @@ const PRIORITY_CHOICES = ["none", "high", "medium", "low"] as const;
 // About six lines; a fixed height keeps the dialog and the fields below still while typing.
 const DESCRIPTION_HEIGHT = "calc(6lh + 2 * (var(--spacing) * 1.5 - 1px))";
 
+/** A second way to finish the dialog that another feature offers beside Create. */
+export interface CreateWorkItemFinish {
+  readonly label: string;
+  /** Added to the typed labels in the one create call. */
+  readonly labels: ReadonlyArray<string>;
+  /** Runs once the item exists, before the dialog closes, and reports its own failure. */
+  readonly afterCreate?: (item: WorkItemSummary) => Promise<void>;
+}
+
+/** Hands `children` the finish another feature offers for the source, or null. The route passes it in. */
+export type CreateWorkItemAction = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly source: WorkSource;
+  readonly children: (finish: CreateWorkItemFinish | null) => ReactNode;
+}>;
+
 /** Creates an item in one source; cancel the item later instead of deleting it. */
 export function CreateWorkItemDialog({
   environmentId,
+  projectId,
   source,
+  action: Action,
   onOpenChange,
   onCreated,
 }: {
   environmentId: EnvironmentId;
+  projectId: ProjectId;
   source: WorkSource | null;
+  action?: CreateWorkItemAction | undefined;
   onOpenChange: (open: boolean) => void;
   onCreated: (item: WorkItemSummary) => void;
 }) {
@@ -59,7 +80,8 @@ export function CreateWorkItemDialog({
   const [labels, setLabels] = useState("");
   const [priority, setPriority] = useState<WorkPriority | "none">("none");
   const [requestId, setRequestId] = useState(() => randomUUID());
-  const [pending, setPending] = useState(false);
+  // Which button's create is running, so only that one says so.
+  const [pending, setPending] = useState<"create" | "finish" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [formSource, setFormSource] = useState(source);
@@ -78,9 +100,9 @@ export function CreateWorkItemDialog({
   const canLabel = source?.capabilities.fields.includes("labels") ?? false;
   const canPrioritize = source?.capabilities.fields.includes("priority") ?? false;
 
-  const submit = async () => {
+  const submit = async (finish: CreateWorkItemFinish | null) => {
     if (source === null || title.trim().length === 0) return;
-    setPending(true);
+    setPending(finish === null ? "create" : "finish");
     const result = await create({
       environmentId,
       input: createWorkItemInput({
@@ -88,21 +110,55 @@ export function CreateWorkItemDialog({
         title,
         body,
         labels,
+        addedLabels: finish?.labels ?? [],
         priority,
         clientRequestId: requestId,
       }),
     });
-    setPending(false);
     if (result._tag === "Success") {
+      await finish?.afterCreate?.(result.value);
+      setPending(null);
       onOpenChange(false);
       onCreated(result.value);
-    } else setError(workCommandError(result));
+    } else {
+      setPending(null);
+      setError(workCommandError(result));
+    }
   };
+  const blocked = pending !== null || title.trim().length === 0;
+  const creatingLabel = gt`Creating...`;
+  const footer = (finish: CreateWorkItemFinish | null) => (
+    <DialogFooter>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={pending !== null}
+        onClick={() => onOpenChange(false)}
+      >
+        <T>Cancel</T>
+      </Button>
+      <Button
+        size="sm"
+        variant={finish === null ? "default" : "outline"}
+        disabled={blocked}
+        onClick={() => void submit(null)}
+      >
+        {pending === "create"
+          ? creatingLabel
+          : gt({ context: "button that creates a work item" })`Create`}
+      </Button>
+      {finish === null ? null : (
+        <Button size="sm" disabled={blocked} onClick={() => void submit(finish)}>
+          {pending === "finish" ? creatingLabel : finish.label}
+        </Button>
+      )}
+    </DialogFooter>
+  );
 
   return (
     <Dialog
       open={source !== null}
-      onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}
+      onOpenChange={(next) => (pending !== null ? undefined : onOpenChange(next))}
     >
       <DialogPopup className="max-w-lg">
         <DialogHeader>
@@ -187,23 +243,13 @@ export function CreateWorkItemDialog({
             {error ? <p className="text-destructive text-xs">{error}</p> : null}
           </div>
         </DialogPanel>
-        <DialogFooter>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onClick={() => onOpenChange(false)}
-          >
-            <T>Cancel</T>
-          </Button>
-          <Button
-            size="sm"
-            disabled={pending || title.trim().length === 0}
-            onClick={() => void submit()}
-          >
-            {pending ? gt`Creating...` : gt({ context: "button that creates a work item" })`Create`}
-          </Button>
-        </DialogFooter>
+        {Action === undefined || source === null ? (
+          footer(null)
+        ) : (
+          <Action environmentId={environmentId} projectId={projectId} source={source}>
+            {footer}
+          </Action>
+        )}
       </DialogPopup>
     </Dialog>
   );
