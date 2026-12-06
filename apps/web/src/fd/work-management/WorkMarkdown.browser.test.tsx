@@ -38,8 +38,8 @@ describe("WorkMarkdown", () => {
       <WorkMarkdown environmentId={environmentId} text={"First line\nSecond line"} fold />,
     );
 
-    // The typed line break splits the paragraph's text at a <br>, so match the paragraph itself.
-    await expect.element(screen.getByRole("paragraph")).toHaveTextContent("Second line");
+    // The typed line break splits the text at a <br>; toHaveTextContent compares the whole text.
+    await expect.element(screen.getByRole("paragraph")).toHaveTextContent("First line Second line");
     expect(screen.container.querySelector("button")).toBeNull();
   });
 });
