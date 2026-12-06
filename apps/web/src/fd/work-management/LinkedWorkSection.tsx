@@ -3,8 +3,12 @@ import {
   workItemLinkTarget,
   workItemOwningProject,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { type WorkItemRef, workItemRefString } from "@t3tools/contracts/fd/work-management";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  type WorkItemRef,
+  type WorkThreadLink,
+  workItemRefString,
+} from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { ListChecksIcon, PlusIcon } from "lucide-react";
@@ -57,10 +61,7 @@ function LinkedWorkRows({
   itemSignal: WorkItemSignal | undefined;
 }) {
   const gt = useGT();
-  const messages = useMessages();
-  const navigate = useNavigate();
   const query = useEnvironmentQuery(workEnvironment.links({ environmentId, input: { threadId } }));
-  const setLink = useAtomCommand(workCommands.setLink);
   const canWrite = useWorkWritable(environmentId, workCommands.setLink, "links");
   const links = query.data?.links ?? [];
   // Disconnected sources too: a link outlives its source's connection, and still names its project.
@@ -95,56 +96,97 @@ function LinkedWorkRows({
         </p>
       ) : (
         <ul className="m-0 list-none p-0">
-          {links.map((link) => {
-            const projectId = workItemOwningProject(sources, link.ref);
-            const statusText =
-              projectId === undefined && sourcesRead
-                ? gt`Project unavailable`
-                : messages(STATUS_LABELS[link.snapshot.status]);
-            return (
-              <li key={workItemRefString(link.ref)} className="flex items-center gap-1">
-                <ThreadDetailsControl
-                  disabled={projectId === undefined}
-                  onClick={() => {
-                    if (projectId === undefined) return;
-                    void navigate(workItemLinkTarget({ environmentId, projectId, ref: link.ref }));
-                  }}
-                  className="min-w-0 flex-1"
-                >
-                  <ListChecksIcon aria-hidden className="size-4 shrink-0" />
-                  <span className="shrink-0 text-muted-foreground text-xs">
-                    {link.snapshot.key}
-                  </span>
-                  <span className="min-w-0 truncate">{link.snapshot.title}</span>
-                  <span className="ml-auto shrink-0 text-muted-foreground text-xs">
-                    {ItemSignal ? (
-                      <ItemSignal environmentId={environmentId} item={link} fallback={statusText} />
-                    ) : (
-                      statusText
-                    )}
-                  </span>
-                </ThreadDetailsControl>
-                {canWrite ? (
-                  <ThreadDetailsControl
-                    panel={false}
-                    size="xs"
-                    variant="ghost"
-                    tone="muted"
-                    onClick={() =>
-                      void setLink({
-                        environmentId,
-                        input: { ref: link.ref, threadId, action: "unlink" },
-                      })
-                    }
-                  >
-                    <T>Unlink</T>
-                  </ThreadDetailsControl>
-                ) : null}
-              </li>
-            );
-          })}
+          {links.map((link) => (
+            <LinkedWorkRow
+              key={workItemRefString(link.ref)}
+              environmentId={environmentId}
+              threadId={threadId}
+              link={link}
+              projectId={workItemOwningProject(sources, link.ref)}
+              sourcesRead={sourcesRead}
+              canWrite={canWrite}
+              itemSignal={ItemSignal}
+            />
+          ))}
         </ul>
       )}
     </ThreadDetailsSection>
+  );
+}
+
+function LinkedWorkRow({
+  environmentId,
+  threadId,
+  link,
+  projectId,
+  sourcesRead,
+  canWrite,
+  itemSignal: ItemSignal,
+}: {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+  link: WorkThreadLink;
+  projectId: ProjectId | undefined;
+  sourcesRead: boolean;
+  canWrite: boolean;
+  itemSignal: WorkItemSignal | undefined;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const navigate = useNavigate();
+  const setLink = useAtomCommand(workCommands.setLink);
+  // The link's snapshot is the item as it was when linked; show it only until the item is read.
+  const current =
+    useEnvironmentQuery(workEnvironment.detail({ environmentId, input: { ref: link.ref } })).data ??
+    link.snapshot;
+  const statusText =
+    projectId === undefined && sourcesRead
+      ? gt`Project unavailable`
+      : messages(STATUS_LABELS[current.status]);
+  return (
+    <li className="flex items-center gap-1">
+      <ThreadDetailsControl
+        multiline
+        disabled={projectId === undefined}
+        onClick={() => {
+          if (projectId === undefined) return;
+          void navigate(workItemLinkTarget({ environmentId, projectId, ref: link.ref }));
+        }}
+        className="min-w-0 flex-1"
+      >
+        <ListChecksIcon aria-hidden className="size-4 shrink-0 self-start" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex items-center gap-1">
+            <span className="min-w-0 truncate text-muted-foreground text-xs">
+              {link.snapshot.key}
+            </span>
+            <span className="ml-auto shrink-0 text-muted-foreground text-xs">
+              {ItemSignal ? (
+                <ItemSignal environmentId={environmentId} item={link} fallback={statusText} />
+              ) : (
+                statusText
+              )}
+            </span>
+          </span>
+          <span className="min-w-0 truncate text-left">{current.title}</span>
+        </span>
+      </ThreadDetailsControl>
+      {canWrite ? (
+        <ThreadDetailsControl
+          panel={false}
+          size="xs"
+          variant="ghost"
+          tone="muted"
+          onClick={() =>
+            void setLink({
+              environmentId,
+              input: { ref: link.ref, threadId, action: "unlink" },
+            })
+          }
+        >
+          <T>Unlink</T>
+        </ThreadDetailsControl>
+      ) : null}
+    </li>
   );
 }

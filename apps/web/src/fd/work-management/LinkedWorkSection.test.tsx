@@ -15,9 +15,13 @@ const mocks = vi.hoisted(() => ({
   // Each environment's sources as the server lists them for a request.
   sources: vi.fn(),
   requested: [] as Array<{ environmentId: string; input: { includeDisconnected: boolean } }>,
+  // Each linked item as it reads now, by request.
+  detail: vi.fn(),
   // Moves when a query publishes, as a mounted query's atom re-renders its reader.
   published: 0,
   readers: new Set<() => void>(),
+  // What the delivery says of an item while it applies; null when it says nothing.
+  signalWord: null as string | null,
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -69,6 +73,9 @@ vi.mock("./state", () => ({
         mocks.linksRead
           ? { data: { links: mocks.links }, error: null }
           : { data: null, error: null },
+    }),
+    detail: (request: { environmentId: string; input: { ref: { itemId: string } } }) => ({
+      read: () => mocks.detail(request),
     }),
     sources: (request: { environmentId: string; input: { includeDisconnected: boolean } }) => {
       mocks.requested.push(request);
@@ -129,6 +136,12 @@ const publish = (view: SourcesView) =>
     mocks.published += 1;
     for (const reader of mocks.readers) reader();
   });
+const publishDetail = (detail: (request: { input: { ref: { itemId: string } } }) => object) =>
+  act(async () => {
+    mocks.detail.mockImplementation(detail);
+    mocks.published += 1;
+    for (const reader of mocks.readers) reader();
+  });
 const publishLinks = (links: Array<object>) =>
   act(async () => {
     mocks.links = links;
@@ -148,6 +161,7 @@ beforeEach(() => {
   mocks.links = [];
   mocks.linksRead = true;
   mocks.requested = [];
+  mocks.signalWord = null;
 });
 
 afterEach(async () => {
@@ -297,6 +311,91 @@ describe("a linked item whose project is not known", () => {
       environmentId: envA,
       input: { ref: { sourceId: ownSource, itemId: "fd-aaaaaa" }, threadId, action: "unlink" },
     });
+  });
+});
+
+describe("a linked item that has changed since it was linked", () => {
+  const nowDone = (request: { input: { ref: { itemId: string } } }) =>
+    request.input.ref.itemId === "fd-aaaaaa"
+      ? {
+          data: { key: "fd-aaaaaa", title: "Renamed fd-aaaaaa", status: "done" },
+          error: null,
+        }
+      : { data: null, error: null };
+
+  beforeEach(() => {
+    mocks.links = [link(ownSource, "fd-aaaaaa", "todo")];
+    mocks.sources.mockReturnValue(listed({ sourceId: ownSource, projectId: itemOwner }));
+  });
+
+  it("shows the item's current status and title, not the link's snapshot", async () => {
+    mocks.detail.mockImplementation(nowDone);
+    const view = await render();
+    expect(rowText(view, "fd-aaaaaa")).toContain("Done");
+    expect(rowText(view, "fd-aaaaaa")).not.toContain("To do");
+    expect(rowText(view, "fd-aaaaaa")).toContain("Renamed fd-aaaaaa");
+    expect(rowText(view, "fd-aaaaaa")).not.toContain("Title of fd-aaaaaa");
+  });
+
+  it.each<[string, object]>([
+    ["is still being read", { data: null, error: null }],
+    ["could not be read", { data: null, error: "Work item could not be read." }],
+  ])("shows the snapshot while the item %s, then the item once read", async (_, unread) => {
+    mocks.detail.mockReturnValue(unread);
+    const view = await render();
+    expect(rowText(view, "fd-aaaaaa")).toContain("To do");
+    expect(rowText(view, "fd-aaaaaa")).toContain("Title of fd-aaaaaa");
+
+    await publishDetail(nowDone);
+    expect(rowText(view, "fd-aaaaaa")).toContain("Done");
+    expect(rowText(view, "fd-aaaaaa")).toContain("Renamed fd-aaaaaa");
+  });
+
+  it("reads each linked item on its own", async () => {
+    mocks.links = [link(ownSource, "fd-aaaaaa"), link(otherSource, "fd-bbbbbb")];
+    mocks.detail.mockReturnValue({ data: null, error: null });
+    await render(envB);
+    expect(mocks.detail.mock.calls.map(([request]) => request)).toEqual(
+      expect.arrayContaining([
+        { environmentId: envB, input: { ref: { sourceId: ownSource, itemId: "fd-aaaaaa" } } },
+        { environmentId: envB, input: { ref: { sourceId: otherSource, itemId: "fd-bbbbbb" } } },
+      ]),
+    );
+  });
+
+  it("puts the title on its own line, under the key and status", async () => {
+    mocks.detail.mockImplementation(nowDone);
+    const view = await render();
+    const [lines] = row(view, "fd-aaaaaa").findAll(
+      (node) => node.type === "span" && String(node.props.className).includes("flex-col"),
+    );
+    const [first, second] = lines!.children as Array<ReactTestInstance>;
+    expect(textOf(first!)).toBe("fd-aaaaaaDone");
+    expect(textOf(second!)).toBe("Renamed fd-aaaaaa");
+  });
+
+  it("lets the delivery's word win over the item's current status while it applies", async () => {
+    mocks.detail.mockImplementation(nowDone);
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <LinkedWorkSection
+          environmentId={envA}
+          threadId={threadId}
+          itemSignal={({ fallback }) => <>{mocks.signalWord ?? fallback}</>}
+        />,
+      );
+    });
+    views.push(view);
+    expect(textOf(row(view, "fd-aaaaaa"))).toContain("Done");
+
+    await act(async () => {
+      mocks.signalWord = "Waiting on you";
+      mocks.published += 1;
+      for (const reader of mocks.readers) reader();
+    });
+    expect(textOf(row(view, "fd-aaaaaa"))).toContain("Waiting on you");
+    expect(textOf(row(view, "fd-aaaaaa"))).not.toContain("Done");
   });
 });
 
