@@ -113,7 +113,9 @@ export const transitionComment = (
           commit === undefined
             ? fixed
             : firstPublishable(
-                [`Factory approved commit ${commit} for this item after verify and review${next}.`],
+                [
+                  `Factory approved commit ${commit.slice(0, 7)} for this item after verify and review${next}.`,
+                ],
                 fixed,
               ),
       };
@@ -124,19 +126,22 @@ export const transitionComment = (
         return { status: "pr_open", body: "Factory opened a pull request for this item." };
       }
       // A follow-through round publishes to the pull request the delivery recorded before.
-      const opened = `Factory ${before.pullRequest === null ? "opened" : "updated"} pull request #${pullRequest.number} for this item.`;
+      const verb = before.pullRequest === null ? "opened" : "updated";
+      const opened = (url: string) =>
+        `Factory ${verb} pull request #${pullRequest.number}${url} for this item.`;
       return {
         status: "pr_open",
-        body: firstPublishable([`${opened} ${pullRequest.url}`], opened),
+        body: firstPublishable([opened(` ${pullRequest.url}`)], opened("")),
       };
     }
     case "cancelled": {
       const { pullRequest } = after;
       if (pullRequest?.outcome !== "closed") return undefined;
-      const closed = `Pull request #${pullRequest.number} for this item was closed without merging, so Factory cancelled the delivery; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.`;
+      const closed = (url: string) =>
+        `Pull request #${pullRequest.number}${url} for this item was closed without merging, so Factory cancelled the delivery; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.`;
       return {
         status: "cancelled",
-        body: firstPublishable([`${closed} ${pullRequest.url}`], closed),
+        body: firstPublishable([closed(` ${pullRequest.url}`)], closed("")),
       };
     }
     case "done": {
@@ -145,11 +150,15 @@ export const transitionComment = (
       if (pullRequest === null) {
         return {
           status: "done",
-          body: "The work for this item was merged. Factory is done with it.",
+          body: "The work for this item was merged, and Factory is done with it.",
         };
       }
-      const merged = `Pull request #${pullRequest.number} for this item was merged. Factory is done with it.`;
-      return { status: "done", body: firstPublishable([`${merged} ${pullRequest.url}`], merged) };
+      const merged = (url: string) =>
+        `Pull request #${pullRequest.number}${url} for this item was merged, and Factory is done with it.`;
+      return {
+        status: "done",
+        body: firstPublishable([merged(` ${pullRequest.url}`)], merged("")),
+      };
     }
     default:
       return undefined;

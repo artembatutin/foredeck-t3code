@@ -292,8 +292,8 @@ describe("Factory follow-through: a round after its run", () => {
             ["pr", "passed"],
           ]);
           assert.deepStrictEqual(commentsSince(world, comments), [
-            `Factory approved commit ${approved} for this item after verify and review, and is updating its pull request. Factory delivery ${deliveryId}, update 3.`,
-            `Factory updated pull request #7 for this item. ${fakePullRequest.url} Factory delivery ${deliveryId}, update 4.`,
+            `Factory approved commit ${approved.slice(0, 7)} for this item after verify and review, and is updating its pull request. Factory delivery ${deliveryId}, update 3.`,
+            `Factory updated pull request #7 ${fakePullRequest.url} for this item. Factory delivery ${deliveryId}, update 4.`,
           ]);
         }),
       {
@@ -994,7 +994,7 @@ describe("Factory follow-through: a pull request whose watch could not start", (
           assert.strictEqual(world.pullRequestCalls.length, 1);
           if (change === "closed") {
             assert.deepStrictEqual(commentsSince(world, comments), [
-              `${closedComment} ${fakePullRequest.url} Factory delivery ${deliveryId}, update 3.`,
+              `${closedComment(fakePullRequest.url)} Factory delivery ${deliveryId}, update 3.`,
             ]);
             // Ended: no resume can publish it again.
             const refused = yield* Effect.flatMap(service, (factory) =>

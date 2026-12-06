@@ -164,19 +164,19 @@ describe("transitionComment", () => {
     });
     expect(transitionComment(inStatus("running"), inStatus("approved"))).toEqual({
       status: "approved",
-      body: `Factory approved commit ${headSha} for this item after verify and review, and is opening its pull request.`,
+      body: `Factory approved commit aaaaaaa for this item after verify and review, and is opening its pull request.`,
     });
     expect(transitionComment(inStatus("approved"), inStatus("pr_open"))).toEqual({
       status: "pr_open",
-      body: "Factory opened pull request #7 for this item. https://github.com/acme/alpha/pull/7",
+      body: "Factory opened pull request #7 https://github.com/acme/alpha/pull/7 for this item.",
     });
     expect(transitionComment(inStatus("pr_open"), { ...inStatus("done"), pullRequest })).toEqual({
       status: "done",
-      body: "Pull request #7 for this item was merged. Factory is done with it. https://github.com/acme/alpha/pull/7",
+      body: "Pull request #7 https://github.com/acme/alpha/pull/7 for this item was merged, and Factory is done with it.",
     });
     // A child has no pull request of its own.
     expect(transitionComment(inStatus("approved"), inStatus("done"))?.body).toBe(
-      "The work for this item was merged. Factory is done with it.",
+      "The work for this item was merged, and Factory is done with it.",
     );
   });
 
@@ -245,5 +245,11 @@ describe("transitionComment", () => {
     expect(
       transitionComment(inStatus("approved"), { ...inStatus("pr_open"), pullRequest: repository }),
     ).toEqual({ status: "pr_open", body: "Factory opened pull request #7 for this item." });
+    expect(
+      transitionComment(inStatus("pr_open"), { ...inStatus("done"), pullRequest: repository }),
+    ).toEqual({
+      status: "done",
+      body: "Pull request #7 for this item was merged, and Factory is done with it.",
+    });
   });
 });

@@ -22,6 +22,7 @@ import {
   workWaitingPanel,
   type WorkWriteOutcome,
   workWriteOutcome,
+  workCommentDisplayText,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type {
@@ -909,7 +910,7 @@ function LoadedItem({
                     </Text>
                   </Text>
                   <SelectableMarkdownText
-                    markdown={comment.body}
+                    markdown={workCommentDisplayText(comment.body)}
                     textStyle={markdownStyles.nativeTextStyle}
                     onLinkPress={(href) => void tryOpenExternalUrl(href, "markdown-link")}
                   />

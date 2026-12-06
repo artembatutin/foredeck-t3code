@@ -22,6 +22,7 @@ import {
   workBranchPreview,
   workCloseOnMerge,
   workCloseOnMergeSave,
+  workCommentDisplayText,
   workEmptyState,
   workListPhase,
   workItemLinkTarget,
@@ -361,6 +362,19 @@ describe("factoryOwnsThread", () => {
 });
 
 describe("helpers", () => {
+  it("leaves out the reference that closes a Factory comment", () => {
+    const sentence =
+      "Factory opened pull request #7 https://github.com/acme/alpha/pull/7 for this item.";
+    const reference = "Factory delivery 0b6f4a52-9c1e-4d7a-8f3b-2e5d6c7a8b9c, update 2.";
+    expect(workCommentDisplayText(`${sentence} ${reference}`)).toBe(sentence);
+    // Only at the very end: a mention mid-text, or a reference with text after it, stays.
+    const midText = `${reference} The owner quoted it here.`;
+    expect(workCommentDisplayText(midText)).toBe(midText);
+    expect(workCommentDisplayText(`See ${reference} again.`)).toBe(`See ${reference} again.`);
+    expect(workCommentDisplayText("Factory delivery is great.")).toBe("Factory delivery is great.");
+    expect(workCommentDisplayText("Looks good to me.")).toBe("Looks good to me.");
+  });
+
   it("groups links by thread", () => {
     const grouped = linksByThread([
       link(),

@@ -31,6 +31,7 @@ import {
   workWriteOutcome,
   workSentryFactsText,
   workStartEntry,
+  workCommentDisplayText,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -967,7 +968,11 @@ function LoadedWorkItem({
                   {entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`} ·{" "}
                   <FdRelativeTime at={entry.createdAt} />
                 </p>
-                <WorkMarkdown text={entry.body} environmentId={environmentId} fold />
+                <WorkMarkdown
+                  text={workCommentDisplayText(entry.body)}
+                  environmentId={environmentId}
+                  fold
+                />
               </div>
             ))
           )}

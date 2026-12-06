@@ -640,7 +640,8 @@ Factory also posts one comment on the Work item each time a delivery becomes blo
 waiting, so the GitHub issue, Jira issue, Sentry issue or task file shows it too; for a SonarQube
 item the comment goes on one of its open issues. It posts again when a commit is approved, when the
 pull request opens or a feedback round updates it, when it is merged, and when it is closed without
-merging. Factory sends no notifications.
+merging. Each comment ends with a reference Factory uses to avoid posting it twice, which Foredeck
+leaves out when it shows the comment. Factory sends no notifications.
 
 ## What Factory will publish
 
