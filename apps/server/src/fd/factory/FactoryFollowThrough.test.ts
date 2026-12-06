@@ -1102,6 +1102,10 @@ describe("Factory merging a pull request by itself", () => {
             { number: fakePullRequest.number, expectedHeadSha: reviewedHead },
           ]);
           assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+          assert.deepStrictEqual((yield* attemptsOf(author.deliveryId)).slice(-2), [
+            ["pr", "passed"],
+            ["follow_through", "passed"],
+          ]);
         }),
       { merge: "automatic" },
     ),
