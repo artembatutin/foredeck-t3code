@@ -2,11 +2,13 @@ import { assert, describe, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
+import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import * as Factory from "./index.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactorySettingsStore from "./persistence/FactorySettingsStore.ts";
@@ -214,6 +216,66 @@ describe("FactorySettings", () => {
     }).pipe(Effect.provide(live)),
   );
 
+  it.effect("forgets the last main check when the main check command changes", () =>
+    Effect.gen(function* () {
+      const settings = yield* FactorySettings.FactorySettings;
+      const failed = {
+        commit: "671cd83",
+        passed: false,
+        code: 1,
+        timedOut: false,
+        finishedAt: "2026-12-01T00:00:00.000Z",
+        logPath: "/logs/main-check-1.log",
+      };
+      const withCommand = (executable: string, args: ReadonlyArray<string>) => ({
+        ...verifiable,
+        mainCheckCommand: { executable, args },
+      });
+      const failAfter = Effect.fn(function* (before: FactoryProjectSettings) {
+        yield* settings.set(alpha, before);
+        yield* settings.recordMainCheck(alpha, failed);
+      });
+
+      yield* failAfter(withCommand("vp", ["test"]));
+      yield* settings.set(alpha, withCommand("vp", ["test"]));
+      assert.deepStrictEqual(yield* settings.mainCheck(alpha), Option.some(failed));
+
+      yield* settings.set(alpha, withCommand("vp", ["test", "run"]));
+      assert.isTrue(Option.isNone(yield* settings.mainCheck(alpha)));
+
+      yield* failAfter(withCommand("vp", ["test"]));
+      yield* settings.set(alpha, withCommand("pnpm", ["test"]));
+      assert.isTrue(Option.isNone(yield* settings.mainCheck(alpha)));
+
+      yield* failAfter(withCommand("vp", ["test"]));
+      yield* settings.set(alpha, verifiable);
+      assert.isTrue(Option.isNone(yield* settings.mainCheck(alpha)));
+
+      yield* failAfter(verifiable);
+      yield* settings.set(alpha, withCommand("vp", ["test"]));
+      assert.isTrue(Option.isNone(yield* settings.mainCheck(alpha)));
+    }).pipe(Effect.provide(live)),
+  );
+
+  it.effect("signals the project when a changed main check command clears the hold", () =>
+    Effect.gen(function* () {
+      const settings = yield* FactorySettings.FactorySettings;
+      const signals = yield* FactoryStartSignals.FactoryStartSignals;
+      const attempts: Array<ProjectId> = [];
+      yield* signals.install((projectId) => Effect.sync(() => attempts.push(projectId)));
+      const withCommand = { ...verifiable, mainCheckCommand: { executable: "vp", args: ["test"] } };
+
+      yield* settings.set(alpha, verifiable);
+      yield* settings.set(alpha, verifiable);
+      yield* signals.drain;
+      assert.deepStrictEqual(attempts, []);
+
+      yield* settings.set(alpha, withCommand);
+      yield* signals.drain;
+      assert.deepStrictEqual(attempts, [alpha]);
+    }).pipe(Effect.scoped, Effect.provide(live)),
+  );
+
   it.effect("reports store failures without the cause's text", () => {
     const secret = "disk I/O error at /private/secret-path";
     const failing = Layer.succeed(
@@ -234,6 +296,10 @@ describe("FactorySettings", () => {
         setMainCheck: () =>
           Effect.fail(
             new FactoryStoreError({ operation: "mainCheck.set", cause: new Error(secret) }),
+          ),
+        clearMainCheck: () =>
+          Effect.fail(
+            new FactoryStoreError({ operation: "mainCheck.clear", cause: new Error(secret) }),
           ),
       }),
     );
