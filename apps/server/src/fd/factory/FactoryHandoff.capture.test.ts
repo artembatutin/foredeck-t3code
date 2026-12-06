@@ -74,6 +74,9 @@ const capturedBody = (captureId: string) =>
     "## Open questions\n\n(none recorded)",
   ].join("\n\n");
 
+/** The Markdown source ends a non-empty body with exactly one line break. */
+const storedBody = (captureId: string) => `${capturedBody(captureId)}\n`;
+
 const revise = (
   world: World,
   patch: Parameters<ProjectAssistant.ProjectAssistant["Service"]["revise"]>[0]["patch"],
@@ -197,7 +200,7 @@ describe("capturing an idea in a real Markdown source", () => {
         const item = yield* read(ref);
         assert.strictEqual(item.title, "Add a CSV export");
         assert.strictEqual(item.status, "todo");
-        assert.strictEqual(item.body.trimEnd(), capturedBody(result.captureId));
+        assert.strictEqual(item.body, storedBody(result.captureId));
         assert.isTrue(yield* fileSystem.exists(path.join(world.root, item.locator!)));
         assert.lengthOf(yield* markedItems(world, result.captureId), 1);
 
@@ -341,7 +344,7 @@ describe("the owner capturing for themselves", () => {
         assert.isTrue(result.verified);
         assert.isFalse(result.executionAuthorized);
         const item = yield* read(refOf(result));
-        assert.strictEqual(item.body, capturedBody(result.captureId));
+        assert.strictEqual(item.body, storedBody(result.captureId));
         assert.isUndefined(world.provider.started.at(0));
       }).pipe(Effect.orDie),
     ),
