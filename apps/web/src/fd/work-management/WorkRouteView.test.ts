@@ -206,6 +206,34 @@ const rows = (view: ReactTestRenderer) =>
         .filter((child) => typeof child === "string")
         .join(" "),
     }));
+const groups = (view: ReactTestRenderer) =>
+  view.root
+    .findAll((node) => node.type === "div" && node.props.role === "group")
+    .map((group) => {
+      const header = group.findAll(
+        (node) => node.type === "button" && "aria-expanded" in node.props,
+      )[0]!;
+      return {
+        name: group.props["aria-label"] as string,
+        header: header
+          .findAllByType("span")
+          .flatMap((span) => span.children)
+          .map(String)
+          .join(""),
+        open: header.props["aria-expanded"] as boolean,
+        toggle: () => header.props.onClick(),
+        rows: group
+          .findAllByType("button")
+          .filter((node) => "aria-current" in node.props)
+          .map(
+            (node) =>
+              node
+                .findAllByType("span")
+                .flatMap((span) => span.children)
+                .find((child) => typeof child === "string") as string,
+          ),
+      };
+    });
 const details = (view: ReactTestRenderer) =>
   view.root.findAllByType("section").filter((node) => node.props["data-detail"]);
 const lastListRead = () => world.pagedList.mock.lastCall?.[0] as PagedListInput | undefined;
@@ -404,7 +432,9 @@ describe("following a Work item link under a saved Ready filter", () => {
       expect(rows(view).filter((row) => row.current)).toEqual([
         { current: true, text: expect.stringContaining(itemId) },
       ]);
-      expect(rows(view)).toHaveLength(world.items.length);
+      // Done starts folded, unless it holds the item the link opens.
+      const folded = itemId === "fd-done" || itemId === "fd-gone" ? 0 : 2;
+      expect(rows(view)).toHaveLength(world.items.length - folded);
       expect(details(view)).toHaveLength(1);
       expect(details(view)[0]!.props).toMatchObject({
         environmentId: envA,
@@ -455,8 +485,10 @@ describe("following a Work item link under a saved Ready filter", () => {
     });
     const shown = rows(view);
     expect(shown).toHaveLength(size + 1);
-    expect(shown[0]).toEqual({ current: true, text: expect.stringContaining("fd-far") });
-    expect(shown.filter((row) => row.current)).toHaveLength(1);
+    expect(groups(view).find((group) => group.name === "Done")?.rows[0]).toBe("fd-far");
+    expect(shown.filter((row) => row.current)).toEqual([
+      { current: true, text: expect.stringContaining("fd-far") },
+    ]);
     expect(details(view)[0]!.props.itemRef).toEqual(refOf("fd-far"));
   });
 
@@ -905,6 +937,140 @@ describe("Work list order", () => {
     expect(rows(view).map((row) => row.text)).toEqual([
       expect.stringContaining("fd-a"),
       expect.stringContaining("fd-b"),
+    ]);
+  });
+});
+
+describe("grouping the list by whose move it is", () => {
+  const shellOf = (id: string, patch: object) => ({
+    id: ThreadId.make(id),
+    title: id,
+    environmentId: envA,
+    latestRun: null,
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    settledAt: null,
+    archivedAt: null,
+    ...patch,
+  });
+  const summary = (view: ReactTestRenderer) =>
+    groups(view).map(({ header, open, rows: listed }) => ({ header, open, rows: listed }));
+
+  beforeEach(() => {
+    world.items = [
+      item("fd-done-1", { status: "done", updatedAt: "2026-10-31T09:00:00.000Z" }),
+      item("fd-asks", { status: "in_progress", updatedAt: "2026-10-31T08:00:00.000Z" }),
+      item("fd-new", { updatedAt: "2026-10-31T07:00:00.000Z" }),
+      item("fd-runs", { status: "in_progress", updatedAt: "2026-10-31T06:00:00.000Z" }),
+      item("fd-gone", { status: "cancelled", updatedAt: "2026-10-31T05:00:00.000Z" }),
+      item("fd-later", { updatedAt: "2026-10-31T04:00:00.000Z" }),
+    ];
+    world.links = [
+      { ref: refOf("fd-asks"), threadId: "asks" },
+      { ref: refOf("fd-runs"), threadId: "runs" },
+    ];
+    world.shells = [
+      shellOf("asks", { hasPendingUserInput: true }),
+      shellOf("runs", { latestRun: { status: "running" } }),
+    ];
+  });
+
+  it.each(["all", "active"] as const)(
+    "puts %s under counted headers in order, Done folded and the others open",
+    async (view) => {
+      const shown = await open({ project: "env-a:project-a", view });
+      const expected = [
+        { header: "Needs you1", open: true, rows: ["fd-asks"] },
+        { header: "In progress1", open: true, rows: ["fd-runs"] },
+      ];
+      expect(summary(shown)).toEqual(
+        view === "active"
+          ? expected
+          : [
+              ...expected,
+              { header: "Not started2", open: true, rows: ["fd-new", "fd-later"] },
+              { header: "Done2", open: false, rows: [] },
+            ],
+      );
+      expect(shown.root.findAll((node) => node.props.role === "list")).toHaveLength(1);
+    },
+  );
+
+  it("opens Done on click and folds it again", async () => {
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    await act(async () =>
+      groups(view)
+        .find((group) => group.name === "Done")!
+        .toggle(),
+    );
+    expect(groups(view).at(-1)).toMatchObject({ open: true, rows: ["fd-done-1", "fd-gone"] });
+    await act(async () =>
+      groups(view)
+        .find((group) => group.name === "Needs you")!
+        .toggle(),
+    );
+    expect(groups(view)[0]).toMatchObject({ open: false, rows: [] });
+    await act(async () =>
+      groups(view)
+        .find((group) => group.name === "Done")!
+        .toggle(),
+    );
+    expect(groups(view).at(-1)).toMatchObject({ open: false, rows: [] });
+  });
+
+  it("counts the loaded items and marks Done n+ while more pages exist", async () => {
+    // One item a page: the list reads its automatic budget of five and leaves fd-later unread.
+    world.pageSize = 1;
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    expect(groups(view).map((group) => group.header)).toEqual([
+      "Needs you1",
+      "In progress1",
+      "Not started1",
+      "Done2+",
+    ]);
+    const buttons = view.root.findAllByType("button");
+    expect(labelOf(buttons.at(-1)!.props.children)).toBe("Load more items");
+  });
+
+  it("filters before grouping", async () => {
+    const view = await open({ project: "env-a:project-a", view: "all", q: "fd-later" });
+    expect(summary(view)).toEqual([{ header: "Not started1", open: true, rows: ["fd-later"] }]);
+  });
+
+  it.each(["ready", "done"] as const)("keeps %s one flat list", async (view) => {
+    const shown = await open({ project: "env-a:project-a", view });
+    expect(groups(shown)).toEqual([]);
+    expect(rows(shown).length).toBeGreaterThan(0);
+  });
+
+  it("places rows by the hint the injected row signal's module gives", async () => {
+    const hints: Record<string, "yours" | "working" | "queued"> = {
+      "fd-new": "queued",
+      "fd-later": "yours",
+      "fd-done-1": "working",
+    };
+    const rowSignal = Object.assign(() => null, {
+      GroupHints: ({
+        children,
+      }: {
+        children: (hintOf: (entry: { key: string }) => string | null) => ReactNode;
+      }) => children((entry) => hints[entry.key] ?? null),
+    });
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ project: "env-a:project-a", view: "all" }),
+          rowSignal: rowSignal as never,
+        }),
+      );
+    });
+    views.push(view);
+    expect(summary(view)).toEqual([
+      { header: "Needs you2", open: true, rows: ["fd-asks", "fd-later"] },
+      { header: "In progress1", open: true, rows: ["fd-runs"] },
+      { header: "Queued1", open: true, rows: ["fd-new"] },
+      { header: "Done2", open: false, rows: [] },
     ]);
   });
 });

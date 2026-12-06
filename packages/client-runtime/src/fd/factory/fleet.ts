@@ -21,6 +21,7 @@ import {
   type FactoryStatusPresentation,
   factoryStatusWord,
 } from "./model.ts";
+import type { WorkListGroupHint } from "../work-management/index.ts";
 import { factoryQueueState } from "./section.ts";
 
 /**
@@ -250,12 +251,7 @@ export const factoryWorkRowStatus = (
   },
   resolve: M = mFallback,
 ): Pick<FactoryStatusPresentation, "word" | "tone"> | null => {
-  const row = rows.find(
-    (entry) =>
-      entry.environmentId === item.environmentId &&
-      entry.itemRef.sourceId === item.ref.sourceId &&
-      entry.itemRef.itemId === item.ref.itemId,
-  );
+  const row = itemRow(rows, item);
   if (row !== undefined) {
     const { word, tone } = row.presentation;
     return row.deliveryStatus === "running" && row.stage !== undefined
@@ -269,6 +265,37 @@ export const factoryWorkRowStatus = (
     return { word: factoryStatusWord("queued", resolve), tone: "idle" };
   }
   return null;
+};
+
+const itemRow = <Row extends Pick<FactoryFleetRow, "environmentId" | "itemRef">>(
+  rows: ReadonlyArray<Row>,
+  item: { readonly environmentId: EnvironmentId; readonly ref: WorkItemRef },
+): Row | undefined =>
+  rows.find(
+    (entry) =>
+      entry.environmentId === item.environmentId &&
+      entry.itemRef.sourceId === item.ref.sourceId &&
+      entry.itemRef.itemId === item.ref.itemId,
+  );
+
+/**
+ * Whose move a Work item is by Factory, for the Work list's headers, by the rule its row badge
+ * shows: a delivery in progress is the owner's or under way, else the item may be queued. Null
+ * when Factory says nothing, so the item's own threads decide.
+ */
+export const factoryWorkListGroupHint = (
+  rows: ReadonlyArray<Pick<FactoryFleetRow, "environmentId" | "itemRef" | "presentation">>,
+  item: Parameters<typeof factoryWorkRowStatus>[1],
+): WorkListGroupHint | null => {
+  const row = itemRow(rows, item);
+  if (row !== undefined) {
+    if (row.presentation.yours) return "yours";
+    return row.presentation.tone === "finished" ? null : "working";
+  }
+  return item.queue !== undefined &&
+    factoryQueueState({ ...item.queue, deliveryInProgress: false }) === "queued"
+    ? "queued"
+    : null;
 };
 
 /**

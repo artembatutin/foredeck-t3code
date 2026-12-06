@@ -4,6 +4,7 @@ export {
   factoryFleet,
   factoryNeedsYouCount,
   factoryThreadStatus,
+  factoryWorkListGroupHint,
   factoryWorkRowSignal,
   factoryWorkRowStatus,
   type FactoryFleetEnvironment,

@@ -241,6 +241,69 @@ export const workItemSignalLabel = (
     ? msg({ context: "delivery status" })`Cancelled`
     : WORK_ITEM_SIGNAL_LABELS[signal];
 
+/** What another feature driving an item (Factory) says of whose move it is; Work never reads it. */
+export type WorkListGroupHint = "yours" | "working" | "queued";
+
+/** The headers of the All and Active lists, in the order they are shown. */
+export type WorkListGroup = "needs-you" | "in-progress" | "queued" | "not-started" | "done";
+
+export const WORK_LIST_GROUPS: ReadonlyArray<{
+  readonly value: WorkListGroup;
+  readonly label: string | Msg;
+}> = [
+  { value: "needs-you", label: msg({ context: "work list group header" })`Needs you` },
+  { value: "in-progress", label: msg({ context: "work list group header" })`In progress` },
+  { value: "queued", label: msg({ context: "work list group header" })`Queued` },
+  { value: "not-started", label: msg({ context: "work list group header" })`Not started` },
+  { value: "done", label: msg({ context: "work list group header" })`Done` },
+];
+
+/** The views listed under group headers; Ready and Done stay one flat list. */
+export const workViewGrouped = (view: WorkView): boolean => view === "all" || view === "active";
+
+/**
+ * Whose move an item is, for its header: a finished or cancelled item is Done whatever drives it;
+ * else a result waiting on its owner, then a running thread or delivery, then Factory's queue. A
+ * cancelled delivery's held result asks nothing new of its owner, so it is not theirs.
+ */
+export const workListGroup = (
+  item: Pick<WorkItemSummary, "status" | "held">,
+  signal: WorkItemSignal | null,
+  hint: WorkListGroupHint | null | undefined,
+): WorkListGroup => {
+  if (item.status === "done" || item.status === "cancelled") return "done";
+  if (
+    hint === "yours" ||
+    signal === "needs-input" ||
+    signal === "failed" ||
+    signal === "finished" ||
+    (signal === "stopped" && !workItemSignalCancelled(signal, item))
+  ) {
+    return "needs-you";
+  }
+  if (hint === "working" || signal === "working") return "in-progress";
+  if (hint === "queued") return "queued";
+  return "not-started";
+};
+
+/** Entries under their headers, each group keeping the order it was given; empty groups left out. */
+export const workListGroups = <Entry>(
+  entries: ReadonlyArray<Entry>,
+  groupOf: (entry: Entry) => WorkListGroup,
+): Array<{ readonly group: WorkListGroup; readonly entries: ReadonlyArray<Entry> }> => {
+  const byGroup = new Map<WorkListGroup, Array<Entry>>();
+  for (const entry of entries) {
+    const group = groupOf(entry);
+    const list = byGroup.get(group);
+    if (list === undefined) byGroup.set(group, [entry]);
+    else list.push(entry);
+  }
+  return WORK_LIST_GROUPS.flatMap(({ value }) => {
+    const list = byGroup.get(value);
+    return list === undefined ? [] : [{ group: value, entries: list }];
+  });
+};
+
 /** The one line at the top of an item saying what waits on its owner. */
 export const WORK_WAITING_LINES: Record<WorkWaitingKind, string> = {
   "needs-input": msg("A linked thread is waiting for your answer."),
