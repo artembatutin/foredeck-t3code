@@ -17,7 +17,7 @@ import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { ArrowUpRightIcon, ChevronRightIcon, FactoryIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import {
   AlertDialog,
@@ -287,42 +287,30 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     delivery.nextAction.titleRestatesStatus && delivery.nextAction.forYou
       ? "text-xs"
       : "text-muted-foreground text-xs";
+  const pullRequestUrl = delivery.nextAction.pullRequestUrl;
   const actions =
     merge.offered ||
-    delivery.nextAction.pullRequestUrl !== null ||
+    pullRequestUrl !== null ||
     delivery.nextAction.reviewThread !== null ||
     delivery.controls.stop ||
     delivery.controls.resume ||
-    cancelOffered ? (
-      <>
+    cancelOffered ||
+    blocked ? (
+      // One row that never wraps, so a change of state changes what it says, not where it is.
+      <div className="flex items-center gap-2">
         {merge.offered ? (
           <Button size="xs" disabled={busy} onClick={merge.confirm}>
-            {merge.merging ? gt`Merging…` : gt`Merge pull request`}
-          </Button>
-        ) : null}
-        {delivery.nextAction.pullRequestUrl !== null ? (
-          <Button
-            size="xs"
-            variant={merge.offered ? "outline" : "default"}
-            render={
-              <a href={delivery.nextAction.pullRequestUrl} target="_blank" rel="noreferrer" />
-            }
-          >
-            <T>Open pull request</T>
-            <ArrowUpRightIcon />
-          </Button>
-        ) : null}
-        {delivery.nextAction.reviewThread !== null ? (
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              const { reviewThread } = delivery.nextAction;
-              if (reviewThread !== null) reviewChanges(reviewThread);
-            }}
-          >
-            <T>Review changes</T>
+            <span className="grid">
+              <span className="col-start-1 row-start-1">
+                {merge.merging ? gt`Merging…` : gt`Merge pull request`}
+              </span>
+              {merge.merging ? (
+                // Holds the button at its resting width while it reads the shorter word.
+                <span aria-hidden className="invisible col-start-1 row-start-1">
+                  {gt`Merge pull request`}
+                </span>
+              ) : null}
+            </span>
           </Button>
         ) : null}
         {delivery.controls.resume ? (
@@ -341,12 +329,45 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             {pending === "stop" ? gt`Stopping…` : gt`Stop after step`}
           </Button>
         ) : null}
-        {cancelOffered ? (
-          <Button size="xs" variant="ghost" disabled={busy} onClick={confirmCancel}>
-            {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
+        {delivery.nextAction.reviewThread !== null ? (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              const { reviewThread } = delivery.nextAction;
+              if (reviewThread !== null) reviewChanges(reviewThread);
+            }}
+          >
+            <T>Review changes</T>
           </Button>
         ) : null}
-      </>
+        {pullRequestUrl === null ? null : merge.offered ? (
+          <Button
+            size="icon-xs"
+            variant="outline"
+            aria-label={gt`Open pull request`}
+            title={gt`Open pull request`}
+            render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}
+          >
+            <ArrowUpRightIcon />
+          </Button>
+        ) : (
+          <Button size="xs" render={<a href={pullRequestUrl} target="_blank" rel="noreferrer" />}>
+            <T>Open pull request</T>
+            <ArrowUpRightIcon />
+          </Button>
+        )}
+        {blocked ? settingsLink : null}
+        {cancelOffered ? (
+          <>
+            <div className="flex-1" />
+            <Button size="xs" variant="ghost" disabled={busy} onClick={confirmCancel}>
+              {pending === "cancel" ? gt`Cancelling…` : gt`Cancel delivery`}
+            </Button>
+          </>
+        ) : null}
+      </div>
     ) : null;
 
   return (
@@ -400,6 +421,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           className="space-y-1 rounded-md border p-2 text-sm"
           aria-label={gt`What this delivery needs next`}
         >
+          {actions}
           {delivery.nextAction.titleRestatesStatus ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
               {delivery.nextAction.title}
@@ -412,15 +434,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           </p>
           <DeliveryChanges lines={delivery.changeLines} />
           {blocked ? (
-            <BlockedDeliveryLog
-              environmentId={environmentId}
-              deliveryId={delivery.deliveryId}
-              settingsLink={settingsLink}
-              actions={actions}
-            />
-          ) : actions !== null ? (
-            // Everything the line above asks for is within reach of it.
-            <div className="flex flex-wrap gap-2 pt-1">{actions}</div>
+            <BlockedDeliveryLog environmentId={environmentId} deliveryId={delivery.deliveryId} />
           ) : null}
           {blocked && delivery.nextAction.step !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.nextAction.step}</p>
@@ -691,33 +705,22 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
 }
 
 /**
- * A blocked delivery's failed verify output end, then its controls with a way to the project's
- * Factory settings. A listing does not carry the log, so this reads the one delivery itself; until
- * that answers, or when it has none, only the controls show. The log is rendered as text, never as
- * HTML or Markdown.
+ * A blocked delivery's failed verify output end. A listing does not carry the log, so this reads the
+ * one delivery itself and shows nothing until that answers or when it has none. The log is rendered
+ * as text, never as HTML or Markdown.
  */
 function BlockedDeliveryLog({
   environmentId,
   deliveryId,
-  settingsLink,
-  actions,
 }: {
   readonly environmentId: EnvironmentId;
   readonly deliveryId: FactoryDeliveryId;
-  readonly settingsLink: ReactNode;
-  readonly actions: ReactNode;
 }) {
   const { data } = useEnvironmentQuery(
     factoryEnvironment.delivery({ environmentId, input: { deliveryId } }),
   );
   const log = data?.blockLog;
-  const controls = (
-    <div className="flex flex-wrap gap-2 pt-1">
-      {actions}
-      {settingsLink}
-    </div>
-  );
-  if (log === undefined) return controls;
+  if (log === undefined) return null;
   return (
     <>
       <pre
@@ -732,7 +735,6 @@ function BlockedDeliveryLog({
           <T>Only the end of the output is shown.</T>
         </p>
       ) : null}
-      {controls}
     </>
   );
 }

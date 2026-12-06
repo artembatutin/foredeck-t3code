@@ -463,7 +463,10 @@ describe("merge", () => {
 
   const openPullRequest = () =>
     root().findAll(
-      (node) => node.type === "button" && textOf(node).includes("Open pull request"),
+      (node) =>
+        node.type === "button" &&
+        (textOf(node).includes("Open pull request") ||
+          node.props["aria-label"] === "Open pull request"),
     )[0];
 
   it("offers Merge pull request first, with Open pull request outlined", async () => {
@@ -474,6 +477,30 @@ describe("merge", () => {
     const all = root().findAll((node) => node.type === "button");
     expect(all.indexOf(merge[0]!)).toBeLessThan(all.indexOf(openPullRequest()!));
     expect(openPullRequest()?.props.variant).toBe("outline");
+  });
+
+  it("puts its buttons above the sentence, with Cancel delivery last in the row", async () => {
+    host.detail = mergeable();
+    await mount();
+    const card = root().findAll(
+      (node) => node.props["aria-label"] === "What this delivery needs next",
+    )[0]!;
+    const sentence = card.findAll(
+      (node) =>
+        node.type === "p" &&
+        textOf(node) ===
+          "Its pull request is open and nothing else is running. Merge it when you are satisfied.",
+    )[0]!;
+    const merge = buttons(card, "Merge pull request")[0]!;
+    const order = card.findAll((node) => node === merge || node === sentence);
+    expect(order).toEqual([merge, sentence]);
+    let row = merge.parent!;
+    while (row.type !== "div") row = row.parent!;
+    const rowButtons = row.findAll((node) => node.type === "button");
+    expect(rowButtons.length).toBeGreaterThan(2);
+    expect(textOf(rowButtons.at(-1)!)).toBe("Cancel delivery");
+    expect(openPullRequest()?.props.title).toBe("Open pull request");
+    expect(textOf(openPullRequest()!)).toBe("");
   });
 
   it("confirms, then sends one merge pinned to the head it opened on", async () => {

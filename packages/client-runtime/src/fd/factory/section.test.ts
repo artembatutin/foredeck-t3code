@@ -559,8 +559,8 @@ describe("the next action", () => {
     });
     expect(shown?.nextAction.detail).not.toContain("never merges");
     expect(shown?.nextAction.detail).toMatch(/merge/i);
-    expect(shown?.nextAction.detail).toContain("from its thread");
-    expect(shown?.nextAction.detail).toContain("on its host");
+    // Mobile shows the same sentence without a Merge button, so it names no place.
+    expect(shown?.nextAction.detail).not.toMatch(/here|from its thread|on its host/);
     expect(`${shown?.nextAction.title} ${shown?.nextAction.detail}`).not.toMatch(/complete|done/i);
   });
 

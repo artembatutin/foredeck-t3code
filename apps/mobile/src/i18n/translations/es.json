@@ -5625,7 +5625,7 @@
   "34b02a47cd6e456a": "Fusionada, terminando",
   "1f8901215dc10613": "Factory está terminando la entrega y eliminando su worktree.",
   "0a22932cdef42854": "Lista para tu revisión",
-  "006d3bfa5ab0824c": "Su pull request está abierto y no hay nada más en ejecución. Haz merge cuando estés conforme, desde su hilo o en su host.",
+  "4d37b2ffedd8cc9a": "Su pull request está abierto y no hay nada más en ejecución. Haz merge cuando estés conforme.",
   "79f82dc520e76672": "Su pull request se fusionó.",
   "3fd8d25b2de3c960": "Esta entrega ha terminado.",
   "e7e90d5b61923f67": "Su pull request se cerró sin fusionarse; su rama y sus commits se conservan, y su worktree se elimina en cuanto sus commits están en el remoto y nada trabaja en él.",

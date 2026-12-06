@@ -353,7 +353,7 @@ export const factoryNextAction = (
         title: resolve(msg("Ready for your review")),
         detail: resolve(
           msg(
-            "Its pull request is open and nothing else is running. Merge it when you are satisfied, from its thread or on its host.",
+            "Its pull request is open and nothing else is running. Merge it when you are satisfied.",
           ),
         ),
         forYou: true,
