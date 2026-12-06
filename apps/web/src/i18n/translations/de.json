@@ -23239,6 +23239,7 @@
   "33e1e38f218475a4": "Optional. Läuft im Worktree der Lieferung, bevor jeder Autor beginnt.",
   "6d44bdaf235441cb": "Optional. Läuft nach jedem Merge auf dem neuesten Commit des Basis-Branches, nach dem Setup-Befehl. Solange sie fehlschlägt, startet eine geplante Lieferung kein nächstes Element.",
   "428c610aa6c254a6": ["Nicht gespeichert: ", ["settings"]],
+  "5b5582adcd183dad": ["Gespeichert: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modell für ", ["role"]],
   "6e4eb80265881c6d": ["Gespeicherte Optionen für ", ["role"]],
   "1305dd60249b695e": "(das neue Modell bietet das nicht an)",
@@ -23286,7 +23287,9 @@
   "eb1255001a34d33b": "Befunde mit diesen Schweregraden erfordern eine Korrektur, auch wenn das Review-Urteil bestanden lautet.",
   "6ea80a8668ba41d7": "Aufwand bei hohem Risiko",
   "62bb357b3b2b9205": "Wird für Aufgaben mit hohem Risiko und spätere Runden verwendet, wenn das Modell es anbietet; senkt den Aufwand nie.",
-  "75ede00ad6cfbb99": "Gespeichert. Neue Lieferungen verwenden diese Einstellungen. Eine bereits laufende Lieferung behält die Pipeline und die Rundenlimits, mit denen sie gestartet ist.",
+  "8c15fa4aa39df586": "Neue Lieferungen verwenden diese Einstellungen. Eine bereits laufende Lieferung behält die Pipeline und die Rundenlimits, mit denen sie gestartet ist.",
+  "c2948da13b7d083c": "Lieferungen verwenden diese Einstellungen ab ihrem nächsten Schritt, auch laufende.",
+  "b94f623bd6f87373": "Laufende Lieferungen verwenden die übrigen Einstellungen ab ihrem nächsten Schritt und behalten die Pipeline und die Rundenlimits, mit denen sie gestartet sind.",
   "567d5003ab534eea": "Zum Ändern der Factory-Einstellungen braucht es eine aktive Verbindung mit der Berechtigung für Einstellungen.",
   "7f2d0b4bac21ef98": "Diese Umgebung bietet dieses Modell nicht mehr an; es bleibt gespeichert, bis du es änderst.",
   "00365497a93aa3f6": [

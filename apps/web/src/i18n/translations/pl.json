@@ -24789,6 +24789,7 @@
   "33e1e38f218475a4": "Opcjonalne. Uruchamiane w worktree dostarczenia, zanim każdy autor zacznie pracę.",
   "6d44bdaf235441cb": "Opcjonalne. Uruchamiane na najnowszym commicie gałęzi bazowej po każdym scaleniu, po poleceniu konfiguracji. Dopóki się nie powodzi, zaplanowane dostarczenie nie rozpoczyna kolejnego elementu.",
   "428c610aa6c254a6": ["Niezapisane: ", ["settings"]],
+  "5b5582adcd183dad": ["Zapisano: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Model: ", ["role"]],
   "6e4eb80265881c6d": ["Zapisane opcje: ", ["role"]],
   "1305dd60249b695e": "(nowy model tego nie oferuje)",
@@ -24836,7 +24837,9 @@
   "eb1255001a34d33b": "Ustalenia o tych poziomach wagi wymagają poprawki, nawet gdy werdykt recenzji jest pozytywny.",
   "6ea80a8668ba41d7": "Nakład przy wysokim ryzyku",
   "62bb357b3b2b9205": "Używany dla zadań wysokiego ryzyka i późniejszych rund, gdy model go oferuje; nigdy nie obniża nakładu.",
-  "75ede00ad6cfbb99": "Zapisano. Nowe dostawy używają tych ustawień. Dostawa, która już trwa, zachowuje potok i limity rund, z którymi się rozpoczęła.",
+  "8c15fa4aa39df586": "Nowe dostawy używają tych ustawień. Dostawa, która już trwa, zachowuje potok i limity rund, z którymi się rozpoczęła.",
+  "c2948da13b7d083c": "Dostawy używają tych ustawień od swojego następnego kroku, także te, które już trwają.",
+  "b94f623bd6f87373": "Trwające dostawy używają pozostałych ustawień od swojego następnego kroku i zachowują potok oraz limity rund, z którymi się rozpoczęły.",
   "567d5003ab534eea": "Zmiana ustawień Factory wymaga aktywnego połączenia z uprawnieniem do ustawień.",
   "7f2d0b4bac21ef98": "To środowisko nie oferuje już tego modelu; pozostaje zapisany, dopóki go nie zmienisz.",
   "00365497a93aa3f6": [

@@ -23014,6 +23014,7 @@
   "33e1e38f218475a4": "Valfritt. Körs i leveransens worktree innan varje författare startar.",
   "6d44bdaf235441cb": "Valfritt. Körs på basgrenens senaste commit efter varje merge, efter förberedelsekommandot. Så länge den misslyckas startar en schemalagd leverans inget nästa objekt.",
   "428c610aa6c254a6": ["Inte sparat: ", ["settings"]],
+  "5b5582adcd183dad": ["Sparat: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modell för ", ["role"]],
   "6e4eb80265881c6d": ["Sparade alternativ för ", ["role"]],
   "1305dd60249b695e": "(den nya modellen erbjuder inte detta)",
@@ -23061,7 +23062,9 @@
   "eb1255001a34d33b": "Fynd med de här allvarlighetsgraderna kräver en åtgärd även när granskningens utlåtande är godkänt.",
   "6ea80a8668ba41d7": "Ansträngning vid hög risk",
   "62bb357b3b2b9205": "Används för högriskuppgifter och senare rundor när modellen erbjuder det; sänker aldrig ansträngningen.",
-  "75ede00ad6cfbb99": "Sparat. Nya leveranser använder de här inställningarna. En leverans som redan körs behåller pipelinen och rundgränserna den startade med.",
+  "8c15fa4aa39df586": "Nya leveranser använder de här inställningarna. En leverans som redan körs behåller pipelinen och rundgränserna den startade med.",
+  "c2948da13b7d083c": "Leveranser använder de här inställningarna från sitt nästa steg, även de som redan körs.",
+  "b94f623bd6f87373": "Leveranser som körs använder resten från sitt nästa steg och behåller pipelinen och rundgränserna de startade med.",
   "567d5003ab534eea": "För att ändra Factory-inställningar krävs en aktiv anslutning med inställningsbehörighet.",
   "7f2d0b4bac21ef98": "Den här miljön erbjuder inte längre den modellen; den förblir sparad tills du ändrar den.",
   "00365497a93aa3f6": [

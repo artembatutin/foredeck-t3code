@@ -23153,6 +23153,7 @@
   "33e1e38f218475a4": "Opcional. Se ejecuta en el worktree de la entrega antes de que empiece cada autor.",
   "6d44bdaf235441cb": "Opcional. Se ejecuta en el último commit de la rama base tras cada merge, después del comando de preparación. Mientras falle, una entrega programada no inicia el siguiente elemento.",
   "428c610aa6c254a6": ["Sin guardar: ", ["settings"]],
+  "5b5582adcd183dad": ["Guardado: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modelo de ", ["role"]],
   "6e4eb80265881c6d": ["Opciones guardadas de ", ["role"]],
   "1305dd60249b695e": "(el modelo nuevo no ofrece esto)",
@@ -23200,7 +23201,9 @@
   "eb1255001a34d33b": "Los hallazgos con estas gravedades requieren una corrección aunque el veredicto de la revisión sea aprobado.",
   "6ea80a8668ba41d7": "Esfuerzo para alto riesgo",
   "62bb357b3b2b9205": "Se usa en tareas de alto riesgo y rondas posteriores cuando el modelo lo ofrece; nunca reduce el esfuerzo.",
-  "75ede00ad6cfbb99": "Guardado. Las nuevas entregas usan estos ajustes. Una entrega que ya está en curso conserva el pipeline y los límites de rondas con los que empezó.",
+  "8c15fa4aa39df586": "Las nuevas entregas usan estos ajustes. Una entrega que ya está en curso conserva el pipeline y los límites de rondas con los que empezó.",
+  "c2948da13b7d083c": "Las entregas usan estos ajustes desde su siguiente paso, incluidas las que están en curso.",
+  "b94f623bd6f87373": "Las entregas en curso usan el resto desde su siguiente paso y conservan el pipeline y los límites de rondas con los que empezaron.",
   "567d5003ab534eea": "Cambiar los ajustes de Factory necesita una conexión activa con el permiso de ajustes.",
   "7f2d0b4bac21ef98": "Este entorno ya no ofrece ese modelo; seguirá guardado hasta que lo cambies.",
   "00365497a93aa3f6": [

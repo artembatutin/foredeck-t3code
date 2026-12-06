@@ -24,9 +24,11 @@ import {
   type FactorySettingsDraft,
   factorySettingsDraftAfterSave,
   factorySettingsDraftChanged,
+  factorySettingsDraftChangeKeys,
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
   factorySettingsFromDraft,
+  factorySettingsSaveReach,
   matchingFactoryProposal,
   moveFactoryReviewer,
   rebaseFactorySettingsDraft,
@@ -388,6 +390,55 @@ describe("factorySettingsDraftChanges", () => {
     const settled = { ...pending, pendingRoles: {} };
     expect(factorySettingsDraftChanges(settled)).toEqual([]);
     agrees(settled);
+  });
+});
+
+describe("factorySettingsDraftChangeKeys and factorySettingsSaveReach", () => {
+  const draft = factorySettingsDraft(POPULATED);
+  const threeChanges: FactorySettingsDraft = withLimit("maxActiveDeliveries", "5", {
+    ...draft,
+    pipeline: { ...draft.pipeline, start: "owner" },
+    mainCheckCommand: { executable: "vp", args: ["check"] },
+  });
+
+  it("keys the changed settings in the same form order as their names", () => {
+    expect(factorySettingsDraftChangeKeys(threeChanges)).toEqual([
+      "mainCheckCommand",
+      "start",
+      "maxActiveDeliveries",
+    ]);
+    expect(factorySettingsDraftChanges(threeChanges)).toEqual([
+      "Main check",
+      "Start",
+      "Deliveries at once",
+    ]);
+    expect(factorySettingsDraftChangeKeys(draft)).toEqual([]);
+  });
+
+  it("reaches only new deliveries when every change is fixed at a delivery's start", () => {
+    const pipelineOnly: FactorySettingsDraft = withLimit("maxFixRounds", "2", {
+      ...draft,
+      pipeline: { ...draft.pipeline, codeReview: true, merge: "owner" },
+    });
+    expect(factorySettingsSaveReach(factorySettingsDraftChangeKeys(pipelineOnly))).toBe("new");
+  });
+
+  it("reaches running deliveries when no change is fixed at a delivery's start", () => {
+    const verifyOnly: FactorySettingsDraft = {
+      ...draft,
+      verifyCommand: { executable: "vp", args: ["run", "fd:check"] },
+    };
+    expect(factorySettingsSaveReach(factorySettingsDraftChangeKeys(verifyOnly))).toBe("running");
+  });
+
+  it("is mixed when the changes include both kinds", () => {
+    const both: FactorySettingsDraft = {
+      ...draft,
+      pipeline: { ...draft.pipeline, planApproval: "owner" },
+      verifyCommand: { executable: "vp", args: ["run", "fd:check"] },
+    };
+    expect(factorySettingsSaveReach(factorySettingsDraftChangeKeys(both))).toBe("mixed");
+    expect(factorySettingsSaveReach(factorySettingsDraftChangeKeys(threeChanges))).toBe("mixed");
   });
 });
 
