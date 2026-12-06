@@ -15,7 +15,12 @@ import {
 } from "../../baseSchemas.ts";
 import { ModelSelection } from "../../modelSelection.ts";
 import { RuntimeMode } from "../../providerPolicy.ts";
-import { WorkItemRef, WorkItemTitle, WorkStatus } from "../work-management/index.ts";
+import {
+  WorkItemRef,
+  WorkItemTitle,
+  type WorkItemSummary,
+  WorkStatus,
+} from "../work-management/index.ts";
 
 /**
  * Nothing here imports `environment.ts`, `project.ts` or `orchestrationV2.ts`: core contract
@@ -250,6 +255,26 @@ export const FACTORY_REVIEWERS_MAX = 5;
 
 /** The label of the Ready items a project whose pipeline starts automatically starts by itself. */
 export const FACTORY_AUTOPILOT_LABEL = "autopilot";
+
+const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
+
+/**
+ * The order Factory starts queued items in: highest priority first, then created first, an item
+ * without a creation time last; equals keep the order they were listed in.
+ */
+export const factoryNextPickOrder = (
+  left: Pick<WorkItemSummary, "priority" | "createdAt">,
+  right: Pick<WorkItemSummary, "priority" | "createdAt">,
+): number => {
+  const rank = (item: Pick<WorkItemSummary, "priority">) =>
+    item.priority === null ? 3 : PRIORITY_RANK[item.priority];
+  const created = (item: Pick<WorkItemSummary, "createdAt">) => {
+    const time = item.createdAt === undefined ? Number.NaN : Date.parse(item.createdAt);
+    return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+  };
+  const [a, b] = [created(left), created(right)];
+  return rank(left) - rank(right) || (a === b ? 0 : a < b ? -1 : 1);
+};
 
 /**
  * A reviewer a project adds to its pipeline: a read-only agent that judges the verified commit

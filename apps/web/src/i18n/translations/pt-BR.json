@@ -23156,6 +23156,8 @@
     },
     ": as entregas agendadas estão em espera porque a última verificação da main falhou. Corrija o branch base e verifique a main novamente."
   ],
+  "a6e1d478878588a5": "A seguir",
+  "91335fa292c762a8": "Há mais itens na fila.",
   "29a0c5ba98134495": "Tempo limite da verificação (minutos)",
   "cc84de5aae856d4e": "Sem limite",
   "a3601fb989a2cba9": "Alta",

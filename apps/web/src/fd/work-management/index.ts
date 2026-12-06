@@ -16,7 +16,11 @@ export { useOpenProjectSettings } from "./projectSettingsLink";
 export { settingsNavigationFor } from "./settingsProjectScope";
 
 /** Change streams and read access other features follow to refresh what they show of Work. */
-export { useWorkReadable, workEnvironment } from "./state";
+export { useReadableWorkEnvironments, useWorkReadable, workEnvironment } from "./state";
+
+/** How Work draws an item's source and names its priority, for features listing Work items. */
+export { WorkSourceGlyph } from "./shared";
+export { PRIORITY_LABELS } from "./WorkItemFields";
 
 /** Work's guarded writes and whether this session may send one, for features acting on an item. */
 export { useWorkWritable, workCommands } from "./state";

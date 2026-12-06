@@ -23132,6 +23132,8 @@
     },
     ": las entregas programadas están en espera porque la última comprobación de main falló. Arregla la rama base y luego vuelve a comprobar main."
   ],
+  "a6e1d478878588a5": "A continuación",
+  "91335fa292c762a8": "Hay más elementos en cola.",
   "29a0c5ba98134495": "Tiempo límite de verificación (minutos)",
   "cc84de5aae856d4e": "Sin límite",
   "a3601fb989a2cba9": "Alta",

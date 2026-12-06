@@ -24,6 +24,7 @@ export {
   FactoryNextAttempt,
   FactoryNextStatus,
   FACTORY_AUTOPILOT_LABEL,
+  factoryNextPickOrder,
   FACTORY_REVIEWERS_MAX,
   FactoryReviewerSpec,
   FactoryPipelineSettings,

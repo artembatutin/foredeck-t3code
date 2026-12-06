@@ -275,7 +275,8 @@ automatically, such as "Waiting for a delivery to finish (1 of 1 in progress)." 
 it waits for needs you, blocked, stopped, waiting for your decision or ready for your review, the
 line says "Waiting for a delivery that needs you." instead. On web and desktop, the Factory view
 shows the line only for a project with a queued item. A queued item that other items block starts
-after they are done.
+after they are done. The Factory view on web and desktop lists a project's queued items under
+**Up next**, in the order they will start.
 
 With this setting on, you do not need a scheduled task to deliver a backlog. A scheduled task still
 works, with or without it, for another label or a prompt of your own.

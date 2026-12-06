@@ -24768,6 +24768,8 @@
     },
     ": zaplanowane dostarczenia są wstrzymane, ponieważ ostatnie sprawdzenie main nie powiodło się. Napraw gałąź bazową, a potem sprawdź main ponownie."
   ],
+  "a6e1d478878588a5": "Następne w kolejce",
+  "91335fa292c762a8": "W kolejce czeka więcej elementów.",
   "29a0c5ba98134495": "Limit czasu weryfikacji (minuty)",
   "cc84de5aae856d4e": "Bez limitu",
   "a3601fb989a2cba9": "Wysoka",
