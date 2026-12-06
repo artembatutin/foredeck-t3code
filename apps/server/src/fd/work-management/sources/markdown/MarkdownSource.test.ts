@@ -162,6 +162,29 @@ describe("MarkdownSource", () => {
     }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
   );
 
+  it.effect("ends a created body with exactly one line break", () =>
+    Effect.gen(function* () {
+      const { adapter, runtime, readTask } = yield* setup;
+      const withBody = yield* adapter.create(
+        runtime,
+        { sourceId, title: "Alpha", body: "Keep the selected source." },
+        actor,
+      );
+      const file = yield* readTask(`${withBody.ref.itemId}-alpha.md`);
+      assert.isTrue(file.endsWith("---\nKeep the selected source.\n"));
+      assert.isFalse(file.endsWith("\n\n"));
+      assert.strictEqual(
+        (yield* adapter.get(runtime, withBody.ref.itemId)).body,
+        "Keep the selected source.\n",
+      );
+
+      const empty = yield* adapter.create(runtime, { sourceId, title: "Beta" }, actor);
+      const emptyFile = yield* readTask(`${empty.ref.itemId}-beta.md`);
+      assert.isTrue(emptyFile.endsWith(`updated: "${EPOCH}"\n---\n`));
+      assert.strictEqual((yield* adapter.get(runtime, empty.ref.itemId)).body, "");
+    }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
   it.effect("creates an item atomically and reads it back", () =>
     Effect.gen(function* () {
       const { adapter, runtime, readTask, listDirectory } = yield* setup;
@@ -628,6 +651,32 @@ describe("MarkdownSource", () => {
       assert.deepStrictEqual(
         found.items.map((item) => item.ref.itemId),
         [created.ref.itemId],
+      );
+    }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
+  it.effect("ends a replaced body with the file's own line break", () =>
+    Effect.gen(function* () {
+      const { fs, path, directory, adapter, runtime, readTask } = yield* setup;
+      const created = yield* adapter.create(
+        runtime,
+        { sourceId, title: "Beta", body: "Intro\n" },
+        actor,
+      );
+      yield* adapter.update(runtime, { ref: created.ref, body: "Rewritten" }, actor);
+      const file = yield* readTask(`${created.ref.itemId}-beta.md`);
+      assert.isTrue(file.endsWith(`---\nRewritten\n`));
+      assert.strictEqual((yield* adapter.get(runtime, created.ref.itemId)).body, "Rewritten\n");
+
+      yield* fs.writeFileString(
+        path.join(directory, "fd-aaaaaa.md"),
+        `---\r\n${ROWS.join("\r\n")}\r\n---\r\nBody\r\n`,
+      );
+      yield* adapter.update(runtime, { ref: alphaRef, body: "Line one\r\nLine two" }, actor);
+      assert.isTrue((yield* readTask("fd-aaaaaa.md")).endsWith("---\r\nLine one\r\nLine two\r\n"));
+      assert.strictEqual(
+        (yield* adapter.get(runtime, alphaRef.itemId)).body,
+        "Line one\r\nLine two\r\n",
       );
     }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
   );

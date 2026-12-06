@@ -45,6 +45,7 @@ import {
   parseTaskId,
   splitNotes,
   type TaskOptionalFields,
+  withFinalNewline,
   withNotesOf,
 } from "../../documents/taskFiles.ts";
 import {
@@ -827,7 +828,7 @@ export const make: Effect.Effect<
         id,
         title: input.title,
         status: "todo",
-        ...(input.body === undefined ? {} : { body: input.body }),
+        ...(input.body === undefined ? {} : { body: withFinalNewline(input.body) }),
         fields,
       });
       if (Result.isFailure(rendered)) {
@@ -896,7 +897,10 @@ export const make: Effect.Effect<
         const body =
           patch.body === undefined
             ? undefined
-            : withNotesOf(current.body, patch.body, current.newline);
+            : withFinalNewline(
+                withNotesOf(current.body, patch.body, current.newline),
+                current.newline,
+              );
         if (body !== undefined && parseNotes(body).length < parseNotes(current.body).length) {
           return yield* new WorkInvalid({
             detail: "The body would hide this item's Notes; keep them outside code blocks.",
