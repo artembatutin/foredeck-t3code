@@ -886,6 +886,10 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
             block: null,
             checkpoint: null,
           });
+    case "item.close_on_merge":
+      return isTerminal(delivery) || delivery.closeItemOnMerge === true
+        ? unchanged(delivery)
+        : step({ ...delivery, closeItemOnMerge: true });
     case "watch.ended": {
       // Bookkeeping of the watch Factory started, in any status: where it ended and on which
       // pull request, and for a delivery whose PR stage result was lost, where its first watch

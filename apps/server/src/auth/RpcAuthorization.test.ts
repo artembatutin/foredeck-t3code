@@ -189,6 +189,7 @@ describe("RPC authorization scopes", () => {
         FACTORY_WS_METHODS.factoryDeliveriesStop,
         FACTORY_WS_METHODS.factoryDeliveriesResume,
         FACTORY_WS_METHODS.factoryDeliveriesCancel,
+        FACTORY_WS_METHODS.factoryDeliveriesCloseItemOnMerge,
         FACTORY_WS_METHODS.factoryPlanUpdate,
         FACTORY_WS_METHODS.factoryPlanApprove,
         FACTORY_WS_METHODS.factoryPlanReject,
@@ -208,6 +209,7 @@ describe("RPC authorization scopes", () => {
       FACTORY_WS_METHODS.factoryDeliveriesStop,
       FACTORY_WS_METHODS.factoryDeliveriesResume,
       FACTORY_WS_METHODS.factoryDeliveriesCancel,
+      FACTORY_WS_METHODS.factoryDeliveriesCloseItemOnMerge,
       FACTORY_WS_METHODS.factoryPlanUpdate,
       FACTORY_WS_METHODS.factoryPlanApprove,
       FACTORY_WS_METHODS.factoryPlanReject,
@@ -1256,6 +1258,7 @@ describe("Factory RPC authorization", () => {
                 [FACTORY_WS_METHODS.factoryDeliveriesStop]: reached("stop"),
                 [FACTORY_WS_METHODS.factoryDeliveriesResume]: reached("resume"),
                 [FACTORY_WS_METHODS.factoryDeliveriesCancel]: reached("cancel"),
+                [FACTORY_WS_METHODS.factoryDeliveriesCloseItemOnMerge]: reached("closeItemOnMerge"),
                 [FACTORY_WS_METHODS.factoryDeliveriesGet]: reached("get"),
                 [FACTORY_WS_METHODS.factoryDeliveriesList]: reached("list"),
                 [FACTORY_WS_METHODS.factoryDeliveriesSubscribe]: () =>

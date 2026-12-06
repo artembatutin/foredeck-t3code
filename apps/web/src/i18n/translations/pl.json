@@ -24686,6 +24686,27 @@
     }
   ],
   "75085049da5ef929": ["Scalić pull request #", ["number"], "?"],
+  "a8514444629511db": [
+    "To scala #",
+    ["number"],
+    " metodą ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    " i oznacza ",
+    ["key"],
+    " jako gotowe, gdy scalenie dotrze."
+  ],
+  "b6d8748e67ba7638": "Tylko scal",
+  "214803a81373f944": "Scal i oznacz jako gotowe",
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [

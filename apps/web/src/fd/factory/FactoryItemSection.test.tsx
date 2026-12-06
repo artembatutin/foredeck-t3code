@@ -1,8 +1,13 @@
 import { RegistryContext } from "@effect/atom-react";
 import { FACTORY_CANCEL_TEXT } from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import {
+  type FactoryDelivery,
+  FactoryDeliveryId,
+  FactoryError,
+} from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
@@ -28,6 +33,7 @@ type Command =
   | "stop"
   | "resume"
   | "cancel"
+  | "closeItemOnMerge"
   | "updatePlan"
   | "approvePlan"
   | "rejectPlan"
@@ -57,6 +63,10 @@ const host = vi.hoisted(() => ({
   record: undefined as unknown,
   /** What the queue block tells the card's header. */
   queueHeader: { queued: false, settingsLink: false },
+  /** Whether the item's Work source closes its items on merge; null while unknown. */
+  sourceClosesOnMerge: null as boolean | null,
+  /** Whether asking for the item done on merge fails. */
+  closeItemFails: false,
 }));
 
 const destination = vi.hoisted(() => {
@@ -89,6 +99,7 @@ vi.mock("./state", async () => {
       stop: command("stop"),
       resume: command("resume"),
       cancel: command("cancel"),
+      closeItemOnMerge: command("closeItemOnMerge"),
       updatePlan: command("updatePlan"),
       approvePlan: command("approvePlan"),
       rejectPlan: command("rejectPlan"),
@@ -105,6 +116,12 @@ vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { readonly label: Command }) => (input: unknown) => {
     destination.get().sent.push([command.label, input]);
     if (command.label === "start" && host.startHangs) return new Promise(() => {});
+    if (command.label === "closeItemOnMerge" && host.closeItemFails) {
+      return Promise.resolve({
+        _tag: "Failure",
+        cause: Cause.fail(new FactoryError({ reason: "refused", message: "Refused here." })),
+      });
+    }
     // A start returns its delivery, which the section counts until the list holds it.
     const value = command.label === "start" ? delivery("delivery-started") : undefined;
     return Promise.resolve({ _tag: "Success", value });
@@ -140,6 +157,10 @@ vi.mock("../work-management", async (importOriginal) => ({
 // The barrel mock alone does not reach FactorySettingsLink, which then calls the real hook.
 vi.mock("../work-management/projectSettingsLink", () => ({
   useOpenProjectSettings: () => host.openProjectSettings,
+}));
+vi.mock("./hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./hooks")>()),
+  useWorkSourceClosesOnMerge: () => host.sourceClosesOnMerge,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
 vi.mock("./FactoryQueueBlock", () => ({
@@ -209,6 +230,7 @@ beforeEach(() => {
       stop: keep(true),
       resume: keep(true),
       cancel: keep(true),
+      closeItemOnMerge: keep(true),
       updatePlan: keep(true),
       approvePlan: keep(true),
       rejectPlan: keep(true),
@@ -231,16 +253,23 @@ afterEach(async () => {
   host.startHangs = false;
   host.pendingAction = null;
   host.record = undefined;
+  host.sourceClosesOnMerge = null;
+  host.closeItemFails = false;
 });
 
-async function mount(status?: "todo" | "in_progress") {
+async function mount(status?: "todo" | "in_progress", extra: object = {}) {
   await act(() => {
     renderer = create(
       <RegistryContext.Provider value={registry}>
         <FactoryItemSection
           environmentId={environmentId}
           projectId={projectId}
-          item={{ ref: itemRef, key: "FD-12", ...(status === undefined ? {} : { status }) }}
+          item={{
+            ref: itemRef,
+            key: "FD-12",
+            ...(status === undefined ? {} : { status }),
+            ...extra,
+          }}
         />
       </RegistryContext.Provider>,
     );
@@ -578,6 +607,71 @@ describe("merge", () => {
     await press(buttons(dialog()!, "Merge")[0]);
     expect(host.ran).toEqual([{ action: "merge", method: "squash", headSha: HEAD }]);
     expect(dialog()).toBeUndefined();
+  });
+
+  describe("and mark done", () => {
+    const settable = {
+      invalid: null,
+      capabilities: { statuses: ["todo", "in_progress", "done"], fields: [], comment: false },
+    };
+
+    it("asks for the item done on merge, then sends the same merge", async () => {
+      host.detail = mergeable();
+      host.sourceClosesOnMerge = false;
+      await mount("in_progress", settable);
+      await press(buttons(root(), "Merge pull request")[0]);
+      expect(textOf(dialog()!)).toContain(
+        "This merges #42 using squash, and marks FD-12 done when the merge lands.",
+      );
+      expect(buttons(dialog()!, "Merge")).toEqual([]);
+      expect(buttons(dialog()!, "Merge only")[0]?.props.variant).toBe("outline");
+      await press(buttons(dialog()!, "Merge and mark done")[0]);
+      expect(destination.get().sent).toEqual([
+        ["closeItemOnMerge", { environmentId, input: { deliveryId: "delivery-a" } }],
+      ]);
+      expect(host.ran).toEqual([{ action: "merge", method: "squash", headSha: HEAD }]);
+      expect(dialog()).toBeUndefined();
+    });
+
+    it("merges only, asking for nothing, from Merge only", async () => {
+      host.detail = mergeable();
+      host.sourceClosesOnMerge = false;
+      await mount("in_progress", settable);
+      await press(buttons(root(), "Merge pull request")[0]);
+      await press(buttons(dialog()!, "Merge only")[0]);
+      expect(destination.get().sent).toEqual([]);
+      expect(host.ran).toEqual([{ action: "merge", method: "squash", headSha: HEAD }]);
+    });
+
+    it("shows the failure and does not merge when the item cannot be asked done", async () => {
+      host.detail = mergeable();
+      host.sourceClosesOnMerge = false;
+      host.closeItemFails = true;
+      await mount("in_progress", settable);
+      await press(buttons(root(), "Merge pull request")[0]);
+      await press(buttons(dialog()!, "Merge and mark done")[0]);
+      expect(host.ran).toEqual([]);
+      const alerts = dialog()!.findAll((node) => node.props.role === "alert");
+      expect(alerts.map(textOf)).toEqual(["Refused here."]);
+    });
+
+    it.each([
+      ["its source closes items on merge", true, settable],
+      ["its source is not known", null, settable],
+      [
+        "its source takes no done",
+        false,
+        { ...settable, capabilities: { ...settable.capabilities, statuses: ["todo"] } },
+      ],
+    ] as const)("offers the one Merge when %s", async (_name, closes, item) => {
+      host.detail = mergeable();
+      host.sourceClosesOnMerge = closes;
+      await mount("in_progress", item);
+      await press(buttons(root(), "Merge pull request")[0]);
+      expect(textOf(dialog()!)).toContain("This merges #42 using squash.");
+      expect(buttons(dialog()!, "Merge")).toHaveLength(1);
+      expect(buttons(dialog()!, "Merge and mark done")).toEqual([]);
+    });
   });
 
   it("offers no merge while checks are pending, and the card stays as it was", async () => {

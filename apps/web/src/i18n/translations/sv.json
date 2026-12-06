@@ -22899,6 +22899,27 @@
     }
   ],
   "75085049da5ef929": ["Merga pull request #", ["number"], "?"],
+  "a8514444629511db": [
+    "Det här mergar #",
+    ["number"],
+    " med ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    " och markerar ",
+    ["key"],
+    " som klar när mergen har gått igenom."
+  ],
+  "b6d8748e67ba7638": "Bara merga",
+  "214803a81373f944": "Merga och markera som klar",
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [

@@ -1,0 +1,158 @@
+import { assert, describe, it } from "@effect/vitest";
+import { AuthWorkReadScope } from "@t3tools/contracts";
+import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import * as Effect from "effect/Effect";
+
+import { type WorkActor, WorkService } from "../work-management/index.ts";
+import * as Factory from "./index.ts";
+import {
+  drainFactory,
+  fakePullRequest,
+  stateOf,
+  verifyCommands,
+  withProject,
+} from "./testkit/deliveryHarness.ts";
+import {
+  itemStatus,
+  linkOf,
+  openSingle,
+  statusWrites,
+  syncPullRequest,
+} from "./testkit/followThrough.ts";
+
+/**
+ * The owner's Merge and mark done on the server's real stack: a delivery told to close its item on
+ * merge sets it done through Work when its pull request merges, with nothing held for the owner.
+ * Every source here is left not closing on merge, which is when the item's card offers it.
+ */
+
+const service = Factory.FactoryService.FactoryService;
+
+const reader: WorkActor = { id: "session:owner", grants: [AuthWorkReadScope], label: "owner" };
+
+/** The result of the item that waits on its owner, as Work serves it; undefined when none does. */
+const heldOf = (ref: WorkItemRef) =>
+  Effect.flatMap(WorkService.WorkService, (work) => work.getItem(reader, { ref })).pipe(
+    Effect.map(({ held }) =>
+      held === undefined ? undefined : [held.ended, held.outcome, held.pullRequestNumber ?? null],
+    ),
+    Effect.orDie,
+  );
+
+const closeItemOnMerge = (
+  deliveryId: Parameters<Factory.FactoryService.FactoryService["Service"]["closeItemOnMerge"]>[0],
+) =>
+  Effect.flatMap(service, (factory) => factory.closeItemOnMerge(deliveryId)).pipe(
+    Effect.tap(() => drainFactory),
+  );
+
+describe("Factory's merge and mark done", () => {
+  it.live("marks the item done when its pull request merges, holding nothing", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author } = yield* openSingle(world);
+          const marked = yield* closeItemOnMerge(deliveryId).pipe(Effect.orDie);
+          assert.strictEqual(marked.state.closeItemOnMerge, true);
+          assert.strictEqual(marked.state.status, "pr_open");
+          // Nothing is written before the merge lands.
+          assert.deepStrictEqual(writes.calls, []);
+          assert.strictEqual(yield* itemStatus(world.itemRef), "todo");
+
+          yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+          assert.deepStrictEqual(
+            writes.calls.map(({ actor, input }) => [actor.id, input]),
+            [[`factory:${deliveryId}`, { ref: world.itemRef, status: "done" }]],
+          );
+          assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+          assert.isUndefined(yield* heldOf(world.itemRef));
+        }),
+      { work: writes.work, closeOnMerge: false },
+    );
+  });
+
+  it.live("without it, holds the item for its owner on the merge, as before", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author } = yield* openSingle(world);
+          yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+          assert.deepStrictEqual(writes.calls, []);
+          assert.strictEqual(yield* itemStatus(world.itemRef), "todo");
+          assert.deepStrictEqual(yield* heldOf(world.itemRef), [
+            "delivery",
+            "finished",
+            fakePullRequest.number,
+          ]);
+        }),
+      { work: writes.work, closeOnMerge: false },
+    );
+  });
+
+  it.live("ignores it when the pull request closes unmerged", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author } = yield* openSingle(world);
+          yield* closeItemOnMerge(deliveryId).pipe(Effect.orDie);
+
+          yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "closed");
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "cancelled");
+          assert.deepStrictEqual(writes.calls, []);
+          assert.strictEqual(yield* itemStatus(world.itemRef), "todo");
+          assert.deepStrictEqual(yield* heldOf(world.itemRef), ["delivery", "stopped", null]);
+        }),
+      { work: writes.work, closeOnMerge: false },
+    );
+  });
+
+  it.live("holds the item as before when it cannot be set done", () => {
+    const writes = statusWrites();
+    writes.fault.fails = () => true;
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author } = yield* openSingle(world);
+          yield* closeItemOnMerge(deliveryId).pipe(Effect.orDie);
+
+          yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+          assert.lengthOf(writes.calls, 1);
+          assert.deepStrictEqual(writes.written, []);
+          assert.strictEqual(yield* itemStatus(world.itemRef), "todo");
+          assert.deepStrictEqual(yield* heldOf(world.itemRef), [
+            "delivery",
+            "finished",
+            fakePullRequest.number,
+          ]);
+        }),
+      { work: writes.work, closeOnMerge: false },
+    );
+  });
+
+  it.live("is refused once the delivery is done, changing nothing", () =>
+    withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author } = yield* openSingle(world);
+          yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+          const done = yield* stateOf(deliveryId);
+
+          const refused = yield* closeItemOnMerge(deliveryId).pipe(Effect.flip);
+          assert.strictEqual(refused._tag, "FactoryCloseItemOnMergeRefusedError");
+          assert.deepStrictEqual(yield* stateOf(deliveryId), done);
+        }),
+      { closeOnMerge: false },
+    ),
+  );
+});

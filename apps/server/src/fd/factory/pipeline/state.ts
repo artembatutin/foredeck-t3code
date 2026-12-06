@@ -553,6 +553,8 @@ export type FactoryEvent =
   | { readonly type: "resume"; readonly check: FactoryResumeCheck | null }
   /** The owner's cancel: the delivery ends, whatever it awaits. */
   | { readonly type: "cancel" }
+  /** The owner's merge and mark done: the close-out sets the item done (`closeItemOnMerge`). */
+  | { readonly type: "item.close_on_merge" }
   /**
    * The owner's edit of the plan the delivery waits on at the plan gate, judged before it is
    * stepped: these tasks replace the plan's, and the delivery waits on.
@@ -1046,6 +1048,11 @@ export interface FactoryDeliveryState {
    * the boot sweep finishes it when a stop came first.
    */
   readonly releaseWatch?: true;
+  /**
+   * Set by the owner's merge from the item's card: the close-out of this delivery's merged pull
+   * request sets its own item done instead of holding it for the owner to mark.
+   */
+  readonly closeItemOnMerge?: true;
   /**
    * Set while the effect the delivery awaits waits for admission (see `FactoryAdmission`): no job
    * runs it until a redispatch, which clears this first. It names only the awaited effect, so it

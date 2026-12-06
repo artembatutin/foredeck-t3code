@@ -75,6 +75,7 @@ vi.mock("./state", async () => {
           "stop",
           "resume",
           "cancel",
+          "closeItemOnMerge",
           "updatePlan",
           "approvePlan",
           "rejectPlan",

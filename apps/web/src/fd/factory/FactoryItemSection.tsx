@@ -54,7 +54,12 @@ import {
   useFactoryQueueHeader,
 } from "./FactoryQueueBlock";
 import { FactorySettingsLink } from "./FactorySettingsLink";
-import { useFactoryDeliverState, useFactoryStart, useReportOpenWorkItem } from "./hooks";
+import {
+  useFactoryDeliverState,
+  useFactoryStart,
+  useReportOpenWorkItem,
+  useWorkSourceClosesOnMerge,
+} from "./hooks";
 import {
   type FactoryCancelConfirmation,
   cancelConfirmationTarget,
@@ -131,6 +136,10 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const stop = useAtomCommand(factoryEnvironment.stop);
   const resume = useAtomCommand(factoryEnvironment.resume);
   const cancel = useAtomCommand(factoryEnvironment.cancel);
+  const closeItemOnMerge = useAtomCommand(factoryEnvironment.closeItemOnMerge);
+  const closeItemPermitted = useAtomValue(
+    factoryEnvironment.closeItemOnMerge.permissionAtom(environmentId),
+  );
   const [pending, setPending] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The delivery the open cancel confirmation was opened for, and what it said cancelling ends.
@@ -159,17 +168,45 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   // cancelled or would now end other deliveries closes, and does not come back if that delivery
   // becomes cancellable again.
   if (confirmingCancel !== null && cancelling === null) setConfirmingCancel(null);
+  const command =
+    (execute: () => Promise<AtomCommandResult<FactoryDelivery, unknown>>) => async () => {
+      const result = await execute();
+      return result._tag === "Failure" ? factoryErrorText(result.cause) : null;
+    };
+  const mergeReference = factoryMergeReference({
+    projectId,
+    readyForReview: view?.delivery.nextAction.readyForReview ?? false,
+    pullRequest: destination.deliveries?.find(
+      ({ deliveryId }) => deliveryId === view?.delivery.deliveryId,
+    )?.pullRequest,
+    thread: pullRequestThread,
+  });
+  // A source that closes its items on merge, or takes no done, needs no second step.
+  const canMarkDone =
+    item.invalid === null && item.capabilities?.statuses.includes("done") === true;
+  const sourceClosesOnMerge = useWorkSourceClosesOnMerge(
+    environmentId,
+    projectId,
+    item.ref.sourceId,
+    mergeReference !== null && canMarkDone,
+  );
+  const mergingDelivery = view?.delivery.deliveryId;
   const merge = useFactoryMerge({
     environmentId,
     projectId,
-    reference: factoryMergeReference({
-      projectId,
-      readyForReview: view?.delivery.nextAction.readyForReview ?? false,
-      pullRequest: destination.deliveries?.find(
-        ({ deliveryId }) => deliveryId === view?.delivery.deliveryId,
-      )?.pullRequest,
-      thread: pullRequestThread,
-    }),
+    reference: mergeReference,
+    markDone:
+      closeItemPermitted &&
+      canMarkDone &&
+      sourceClosesOnMerge === false &&
+      mergingDelivery !== undefined
+        ? {
+            itemKey: item.key,
+            request: command(() =>
+              closeItemOnMerge({ environmentId, input: { deliveryId: mergingDelivery } }),
+            ),
+          }
+        : undefined,
   });
   const busy = pending !== null || merge.merging;
   const firstDelivery =
@@ -195,11 +232,6 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   };
   const deliver = () =>
     void run("start", async () => factoryStartRefusalText(await start(target), onStart));
-  const command =
-    (execute: () => Promise<AtomCommandResult<FactoryDelivery, unknown>>) => async () => {
-      const result = await execute();
-      return result._tag === "Failure" ? factoryErrorText(result.cause) : null;
-    };
   const gate = factoryItemPlanGate({
     environmentId,
     itemRef: item.ref,

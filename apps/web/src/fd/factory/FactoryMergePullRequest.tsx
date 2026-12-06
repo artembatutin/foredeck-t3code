@@ -27,17 +27,20 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useUiStateStore } from "../../uiStateStore";
 
 /**
- * Merging a delivery's pull request from its Factory card, as the thread's details rail does:
- * offered only while the host says it can be merged, confirmed first, pinned to the head the
- * confirmation opened on. A null reference reads nothing and offers nothing.
+ * Merging a delivery's pull request from its Factory card: offered only while the host allows it,
+ * confirmed first, pinned to the head the confirmation opened on. With `markDone` it can also mark
+ * the item done on merge, merging only once `markDone.request` answers null (no failure text).
  */
 export function useFactoryMerge(input: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly reference: PullRequestRef | null;
+  readonly markDone?:
+    | { readonly itemKey: string; readonly request: () => Promise<string | null> }
+    | undefined;
 }) {
   const gt = useGT();
-  const { environmentId, projectId, reference } = input;
+  const { environmentId, projectId, reference, markDone } = input;
   const { data: detail } = useEnvironmentQuery(
     reference === null
       ? null
@@ -48,6 +51,8 @@ export function useFactoryMerge(input: {
   );
   // The head the open confirmation was opened on; null while it is closed.
   const [armed, setArmed] = useState<{ readonly head: string | undefined } | null>(null);
+  const [marking, setMarking] = useState(false);
+  const [markFailure, setMarkFailure] = useState<string | null>(null);
   const { pendingAction, perform } = usePullRequestActionRunner({
     environmentId,
     reference,
@@ -71,43 +76,96 @@ export function useFactoryMerge(input: {
   );
   const methodKey = method === "fast-forward" ? "fastForward" : method;
   const number = reference?.number ?? 0;
+  const close = () => {
+    setArmed(null);
+    setMarkFailure(null);
+  };
+  const mergeAndMarkDone = async (request: () => Promise<string | null>) => {
+    setMarking(true);
+    setMarkFailure(null);
+    const failure = await request();
+    setMarking(false);
+    if (failure !== null) {
+      setMarkFailure(failure);
+      return;
+    }
+    close();
+    void perform("merge", method);
+  };
 
   const dialog = (
     <AlertDialog
       open={armed !== null && mergeable}
       onOpenChange={(open) => {
-        if (!open) setArmed(null);
+        if (!open) close();
       }}
     >
       <AlertDialogPopup>
         <AlertDialogHeader>
           <AlertDialogTitle>{gt`Merge pull request #${{ number }}?`}</AlertDialogTitle>
           <AlertDialogDescription>
-            {gt`This merges #${{ number }} using ${select(
-              { method: methodKey },
-              {
-                merge: "merge",
-                squash: "squash",
-                rebase: "rebase",
-                fastForward: "fast-forward",
-                other: "merge",
-              },
-            )}.`}
+            {markDone === undefined
+              ? gt`This merges #${{ number }} using ${select(
+                  { method: methodKey },
+                  {
+                    merge: "merge",
+                    squash: "squash",
+                    rebase: "rebase",
+                    fastForward: "fast-forward",
+                    other: "merge",
+                  },
+                )}.`
+              : gt`This merges #${{ number }} using ${select(
+                  { method: methodKey },
+                  {
+                    merge: "merge",
+                    squash: "squash",
+                    rebase: "rebase",
+                    fastForward: "fast-forward",
+                    other: "merge",
+                  },
+                )}, and marks ${{ key: markDone.itemKey }} done when the merge lands.`}
           </AlertDialogDescription>
+          {markFailure === null ? null : (
+            <p className="text-destructive text-sm" role="alert">
+              {markFailure}
+            </p>
+          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" />}>
             <T>Cancel</T>
           </AlertDialogClose>
-          <Button
-            disabled={merging}
-            onClick={() => {
-              setArmed(null);
-              void perform("merge", method);
-            }}
-          >
-            <T context="verb, merges a pull request">Merge</T>
-          </Button>
+          {markDone === undefined ? (
+            <Button
+              disabled={merging}
+              onClick={() => {
+                close();
+                void perform("merge", method);
+              }}
+            >
+              <T context="verb, merges a pull request">Merge</T>
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                disabled={merging || marking}
+                onClick={() => {
+                  close();
+                  void perform("merge", method);
+                }}
+              >
+                <T>Merge only</T>
+              </Button>
+              <Button
+                disabled={merging || marking}
+                onClick={() => void mergeAndMarkDone(markDone.request)}
+              >
+                <T>Merge and mark done</T>
+              </Button>
+            </>
+          )}
         </AlertDialogFooter>
       </AlertDialogPopup>
     </AlertDialog>

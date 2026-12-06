@@ -23123,6 +23123,27 @@
     }
   ],
   "75085049da5ef929": ["Pull Request #", ["number"], " mergen?"],
+  "a8514444629511db": [
+    "Dadurch wird #",
+    ["number"],
+    " per ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "Fast-Forward",
+        "merge": "Merge",
+        "other": "Merge",
+        "rebase": "Rebase",
+        "squash": "Squash"
+      }
+    ],
+    " zusammengeführt und ",
+    ["key"],
+    " als erledigt markiert, sobald der Merge ankommt."
+  ],
+  "b6d8748e67ba7638": "Nur mergen",
+  "214803a81373f944": "Mergen und als erledigt markieren",
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [

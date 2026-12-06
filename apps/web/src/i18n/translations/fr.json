@@ -23154,6 +23154,27 @@
     }
   ],
   "75085049da5ef929": ["Fusionner la pull request #", ["number"], " ?"],
+  "a8514444629511db": [
+    "Cette action fusionne #",
+    ["number"],
+    " avec ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    " et marque ",
+    ["key"],
+    " comme terminé une fois la fusion effectuée."
+  ],
+  "b6d8748e67ba7638": "Fusionner seulement",
+  "214803a81373f944": "Fusionner et marquer comme terminé",
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [

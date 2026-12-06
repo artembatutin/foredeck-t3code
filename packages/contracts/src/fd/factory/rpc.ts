@@ -48,6 +48,7 @@ export const FACTORY_WS_METHODS = {
   factoryDeliveriesStop: "factory.deliveries.stop",
   factoryDeliveriesResume: "factory.deliveries.resume",
   factoryDeliveriesCancel: "factory.deliveries.cancel",
+  factoryDeliveriesCloseItemOnMerge: "factory.deliveries.closeItemOnMerge",
   factoryDeliveriesGet: "factory.deliveries.get",
   factoryDeliveriesList: "factory.deliveries.list",
   factoryDeliveriesSubscribe: "factory.deliveries.subscribe",
@@ -148,6 +149,15 @@ const WsFactoryDeliveriesCancelRpc = Rpc.make(FACTORY_WS_METHODS.factoryDeliveri
   success: FactoryDelivery,
   error: FactoryRpcError,
 });
+/** The owner's merge and mark done: the delivery's merge close-out sets its item done. */
+const WsFactoryDeliveriesCloseItemOnMergeRpc = Rpc.make(
+  FACTORY_WS_METHODS.factoryDeliveriesCloseItemOnMerge,
+  {
+    payload: FactoryDeliveryRefInput,
+    success: FactoryDelivery,
+    error: FactoryRpcError,
+  },
+);
 const WsFactoryDeliveriesGetRpc = Rpc.make(FACTORY_WS_METHODS.factoryDeliveriesGet, {
   payload: FactoryDeliveryRefInput,
   success: FactoryDelivery,
@@ -212,6 +222,7 @@ export const FactoryRpcs = [
   WsFactoryDeliveriesStopRpc,
   WsFactoryDeliveriesResumeRpc,
   WsFactoryDeliveriesCancelRpc,
+  WsFactoryDeliveriesCloseItemOnMergeRpc,
   WsFactoryDeliveriesGetRpc,
   WsFactoryDeliveriesListRpc,
   WsFactoryDeliveriesSubscribeRpc,
@@ -247,6 +258,7 @@ export const FACTORY_CLIENT_GUARDED_RPC_SCOPES = {
   [FACTORY_WS_METHODS.factoryDeliveriesStop]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryDeliveriesResume]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryDeliveriesCancel]: AuthOrchestrationOperateScope,
+  [FACTORY_WS_METHODS.factoryDeliveriesCloseItemOnMerge]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryPlanUpdate]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryPlanApprove]: AuthOrchestrationOperateScope,
   [FACTORY_WS_METHODS.factoryPlanReject]: AuthOrchestrationOperateScope,

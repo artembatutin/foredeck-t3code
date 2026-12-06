@@ -279,6 +279,7 @@ describe("Factory RPC errors", () => {
       stop: () => unexpected,
       resume: () => unexpected,
       cancel: () => unexpected,
+      closeItemOnMerge: () => unexpected,
       redispatch: () => unexpected,
       ensureDeferred: () => unexpected,
       turnRunState: () => unexpected,
@@ -436,6 +437,27 @@ describe("Factory RPC errors", () => {
         _tag: "FactoryError",
         reason: "refused",
         message: "This delivery is already done, so it cannot be cancelled.",
+        deliveryId,
+      },
+    },
+    {
+      name: "a merge and mark done of a done delivery",
+      handlers: handlersOver({
+        closeItemOnMerge: (id) =>
+          Effect.fail(
+            new FactoryService.FactoryCloseItemOnMergeRefusedError({
+              deliveryId: id,
+              status: "done",
+            }),
+          ),
+      }),
+      call: (handlers) =>
+        handlers[FACTORY_WS_METHODS.factoryDeliveriesCloseItemOnMerge]({ deliveryId }),
+      wire: {
+        _tag: "FactoryError",
+        reason: "refused",
+        message:
+          "This delivery is done or part of a larger one, so merging cannot mark its item done.",
         deliveryId,
       },
     },
