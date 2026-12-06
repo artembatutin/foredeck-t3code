@@ -41,7 +41,12 @@ import {
   type FactorySetupRefusal,
   setupRefusalOf,
 } from "./deliver";
-import { factoryOpenPaletteAction, type FactoryOpenItem, factoryPaletteActions } from "./palette";
+import {
+  factoryDeliveryPaletteActions,
+  factoryOpenPaletteAction,
+  type FactoryOpenItem,
+  factoryPaletteActions,
+} from "./palette";
 import { factoryEnvironment } from "./state";
 
 /** The deliveries starts in this session returned, shared by every Deliver entry point. */
@@ -354,7 +359,7 @@ export function useFactorySetupStart(): (
 /** Reports the item the Work page's detail shows, for the palette, while the caller is mounted. */
 export function useReportOpenWorkItem(item: FactoryOpenItem) {
   const setOpenItem = useAtomSet(openItemAtom);
-  const { environmentId, projectId, itemRef, key, openStart } = item;
+  const { environmentId, projectId, itemRef, key, openStart, resume, stop, cancel } = item;
   const { sourceId, itemId } = itemRef;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Holds this item's entry in the palette's open-item atom while mounted and withdraws it on unmount.
   useEffect(() => {
@@ -364,11 +369,25 @@ export function useReportOpenWorkItem(item: FactoryOpenItem) {
       itemRef: { sourceId, itemId },
       key,
       openStart,
+      resume,
+      stop,
+      cancel,
     };
     setOpenItem(reported);
     // Another item's detail may have reported itself first; only this report is withdrawn.
     return () => setOpenItem((current) => (current === reported ? null : current));
-  }, [environmentId, itemId, key, openStart, projectId, setOpenItem, sourceId]);
+  }, [
+    cancel,
+    environmentId,
+    itemId,
+    key,
+    openStart,
+    projectId,
+    resume,
+    setOpenItem,
+    sourceId,
+    stop,
+  ]);
 }
 
 /** The command palette's Factory actions; mounted by the palette. */
@@ -406,5 +425,5 @@ export function useFactoryPaletteActions() {
     },
     messages,
   );
-  return [...open, ...deliver];
+  return [...open, ...deliver, ...factoryDeliveryPaletteActions(openItem, messages)];
 }

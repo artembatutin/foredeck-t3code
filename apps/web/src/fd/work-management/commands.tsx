@@ -1,7 +1,7 @@
 import { workSupport } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ScopedThreadRef, ServerConfig } from "@t3tools/contracts";
 import { msg } from "gt-react";
-import { LinkIcon, ListChecksIcon } from "lucide-react";
+import { LinkIcon, ListChecksIcon, PlusIcon } from "lucide-react";
 
 import type { CommandPaletteActionItem } from "../../components/CommandPalette.logic";
 import { ITEM_ICON_CLASS } from "../../components/CommandPalette.logic";
@@ -9,8 +9,8 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import { openLinkWorkItemDialog } from "./LinkWorkItemDialog";
 
 /**
- * The palette's Work actions: open the page from anywhere, and link an item to the active
- * thread when its environment offers Work.
+ * The palette's Work actions: open the page or its New item dialog from anywhere, and link an
+ * item to the active thread when its environment offers Work.
  */
 export function workPaletteActions(input: {
   /** The palette's own environments; their server configs say who offers Work. */
@@ -20,6 +20,7 @@ export function workPaletteActions(input: {
   }>;
   readonly activeThread: ScopedThreadRef | null;
   readonly openWork: () => Promise<void>;
+  readonly newWorkItem: () => Promise<void>;
   readonly resolve?: MessageResolver;
 }): ReadonlyArray<CommandPaletteActionItem> {
   const support = new Map(
@@ -39,6 +40,14 @@ export function workPaletteActions(input: {
       icon: <ListChecksIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "work.open",
       run: input.openWork,
+    },
+    {
+      kind: "action",
+      value: "action:new-work-item",
+      searchTerms: ["new", "create", "add", "work", "item", "task", "issue", "ticket"],
+      title: resolve(msg("New work item")),
+      icon: <PlusIcon className={ITEM_ICON_CLASS} />,
+      run: input.newWorkItem,
     },
   ];
   const thread = input.activeThread;

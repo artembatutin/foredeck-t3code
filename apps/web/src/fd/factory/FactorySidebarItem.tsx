@@ -1,5 +1,5 @@
 import { factoryNeedsYouCount } from "@t3tools/client-runtime/fd/factory";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT, plural, part } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 
@@ -20,6 +20,7 @@ function FactorySidebarButton() {
   const gt = useGT();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebar();
+  const active = useLocation({ select: (location) => location.pathname === "/factory" });
   const count = factoryNeedsYouCount(useFactoryFleet().rows);
   const label = gt({ context: "navigation item for the Factory page" })`Factory`;
   return (
@@ -36,7 +37,10 @@ function FactorySidebarButton() {
                   : label
               }
               size="icon"
+              isActive={active}
               onClick={() => {
+                // Navigating again would drop the open item and filters from the URL.
+                if (active) return;
                 if (isMobile) setOpenMobile(false);
                 void navigate({ to: "/factory" });
               }}

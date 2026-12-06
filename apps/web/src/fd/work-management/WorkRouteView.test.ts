@@ -45,6 +45,7 @@ const world = vi.hoisted(() => ({
   pageSize: 100,
   links: [] as Array<{ ref: { sourceId: string; itemId: string }; threadId: string }>,
   shells: [] as Array<object>,
+  writable: false,
   passthrough: ({ children }: { children?: ReactNode }) => children ?? null,
 }));
 
@@ -125,7 +126,10 @@ vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (data: unknown) => ({ data, error: null, refresh: () => undefined }),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => () => undefined }));
-vi.mock("./CreateWorkItemDialog", () => ({ CreateWorkItemDialog: () => null }));
+vi.mock("./CreateWorkItemDialog", () => ({
+  CreateWorkItemDialog: (props: object) =>
+    createElement("aside", { ...props, "data-create": true }),
+}));
 vi.mock("./WorkItemDetail", () => ({
   WorkItemDetail: (props: object) => createElement("section", { ...props, "data-detail": true }),
 }));
@@ -138,7 +142,7 @@ vi.mock("./shared", () => ({
 vi.mock("./state", () => ({
   useReadableWorkEnvironments: () => world.readable,
   useWorkSupport: () => new Set(["env-a"]),
-  useWorkWritable: () => false,
+  useWorkWritable: () => world.writable,
   workCommands: { refresh: "refresh", createItem: "createItem" },
   workEnvironment: {
     sources: world.sources,
@@ -221,6 +225,7 @@ beforeEach(() => {
   world.pageSize = 100;
   world.links = [];
   world.shells = [];
+  world.writable = false;
   world.sources.mockImplementation(() => ({
     sources: [
       {
@@ -297,6 +302,13 @@ describe("validateWorkSearch", () => {
     expect(validateWorkSearch({ sortBy: "updated" })).toEqual({});
   });
 
+  it("keeps the New work item flag only as true", () => {
+    expect(validateWorkSearch({ new: true })).toEqual({ new: true });
+    expect(validateWorkSearch({ new: "true" })).toEqual({});
+    expect(validateWorkSearch({ new: false })).toEqual({});
+    expect(validateWorkSearch({ new: 1 })).toEqual({});
+  });
+
   it("bounds free text from the URL", () => {
     expect(validateWorkSearch({ q: "x".repeat(500) }).q?.length).toBe(200);
   });
@@ -304,6 +316,55 @@ describe("validateWorkSearch", () => {
   it("keeps everything a Work item link carries", () => {
     const search = linkTo("fd-aaaaaa", envB);
     expect(validateWorkSearch(search)).toEqual(search);
+  });
+});
+
+describe("the palette's New work item", () => {
+  const creatable = () =>
+    world.sources.mockImplementation(() => ({
+      sources: [
+        {
+          sourceId,
+          kind: "markdown",
+          label: "Tasks",
+          health: { status: "ok" },
+          capabilities: { create: true, people: false },
+        },
+      ],
+    }));
+  const dialog = (view: ReactTestRenderer) =>
+    view.root.findAllByType("aside").find((node) => node.props["data-create"]);
+
+  it("opens the create dialog on the first source that can create", async () => {
+    world.writable = true;
+    creatable();
+    const view = await open({ project: "env-a:project-a", new: true });
+    expect(dialog(view)?.props.source).toMatchObject({ sourceId });
+  });
+
+  it("clears the flag when the dialog closes", async () => {
+    world.writable = true;
+    creatable();
+    const view = await open({ project: "env-a:project-a", new: true });
+    await act(async () => dialog(view)?.props.onOpenChange(false));
+    expect(world.navigate).toHaveBeenLastCalledWith({
+      to: "/work",
+      search: { project: "env-a:project-a" },
+      replace: true,
+    });
+  });
+
+  it("stays closed where the New item button would not show", async () => {
+    creatable();
+    const view = await open({ project: "env-a:project-a", new: true });
+    expect(dialog(view)?.props.source).toBeNull();
+  });
+
+  it("stays closed without the flag", async () => {
+    world.writable = true;
+    creatable();
+    const view = await open({ project: "env-a:project-a" });
+    expect(dialog(view)?.props.source).toBeNull();
   });
 });
 

@@ -200,6 +200,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
+  // fd: Work and Factory keep their own entries and Settings one click away.
+  const isOnWorkOrFactory = useLocation({
+    select: (location) => location.pathname === "/work" || location.pathname === "/factory",
+  });
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const closeMobileSidebar = () => {
@@ -246,7 +250,13 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             </span>
           </SidebarMenuButton>
         </SidebarMenuItem>
-      ) : (
+      ) : null}
+      {isOnWorkOrFactory ? (
+        <>
+          <WorkSidebarItem />
+          <FactorySidebarItem />
+        </>
+      ) : isOnUtilityPage ? null : (
         <>
           {pullRequestsSupported ? (
             <SidebarUtilityItem
@@ -273,7 +283,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       )}
       <SidebarThreadUndoNotice />
       <SidebarUpdatePill />
-      {isOnUtilityPage ? null : (
+      {isOnUtilityPage && !isOnWorkOrFactory ? null : (
         <SidebarUtilityItem
           icon={<SettingsIcon />}
           label={gt`Settings`}

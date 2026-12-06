@@ -1843,6 +1843,9 @@ function OpenCommandPaletteDialog(props: {
       openWork: async () => {
         await navigate({ to: "/work" });
       },
+      newWorkItem: async () => {
+        await navigate({ to: "/work", search: { new: true } });
+      },
     }),
   );
   actionItems.push(...factoryPaletteActions);

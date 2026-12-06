@@ -16,6 +16,7 @@ describe("factoryOpenPaletteAction", () => {
       },
     });
     expect(actions.map((action) => action.title)).toEqual(["Open Factory"]);
+    expect(actions[0]!.shortcutCommand).toBe("factory.open");
     await actions[0]!.run();
     expect(opened).toBe(1);
   });
