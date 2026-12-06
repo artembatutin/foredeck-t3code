@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off - A synchronous report over committed catalogs; it does not start an application runtime.
-// Lists fork-only catalog keys whose value in another locale still equals the English seed.
+// Lists fork-only catalog keys whose value in another locale still equals the English seed, or
+// is not shaped like it: the runtime reads a string where English has a string.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -47,6 +48,32 @@ export function findUntranslatedForkCopy(input: {
   return { skipped: false, untranslated };
 }
 
+const shapeOf = (value: unknown) =>
+  Array.isArray(value) ? "array" : value === null ? "null" : typeof value;
+
+/**
+ * locale → fork-only keys whose value is not the same kind as English's (a string, an array of
+ * parts or a plural tree), such as a map of every language pasted into one locale's catalog.
+ * Undefined when upstream's catalog can't be read.
+ */
+export function findMisshapenForkCopy(input: {
+  readonly english: Catalog;
+  readonly upstreamEnglish: Catalog | undefined;
+  readonly locales: Readonly<Record<string, Catalog>>;
+}): Readonly<Record<string, ReadonlyArray<string>>> | undefined {
+  if (!input.upstreamEnglish) return undefined;
+  const upstream = input.upstreamEnglish;
+  const forkKeys = Object.keys(input.english).filter((key) => !Object.hasOwn(upstream, key));
+  const misshapen: Record<string, string[]> = {};
+  for (const [locale, catalog] of Object.entries(input.locales)) {
+    const keys = forkKeys.filter(
+      (key) => Object.hasOwn(catalog, key) && shapeOf(catalog[key]) !== shapeOf(input.english[key]),
+    );
+    if (keys.length > 0) misshapen[locale] = keys;
+  }
+  return misshapen;
+}
+
 export function readUpstreamCatalog(root: string, path: string): Catalog | undefined {
   const shown = NodeChildProcess.spawnSync("git", ["show", `upstream/main:${path}`], {
     cwd: root,
@@ -61,6 +88,7 @@ const readJson = (path: string) => JSON.parse(NodeFS.readFileSync(path, "utf8"))
 export function runUntranslatedForkCopy(root: string, log: (line: string) => void): number {
   const allowlist: Record<string, AppAllowlist> = readJson(NodePath.join(root, allowlistPath));
   let total = 0;
+  let misshapenTotal = 0;
   for (const [app, appPath] of Object.entries(APPS)) {
     const directory = NodePath.join(root, appPath, catalogDirectory);
     const locales: Record<string, Catalog> = {};
@@ -70,9 +98,10 @@ export function runUntranslatedForkCopy(root: string, log: (line: string) => voi
       }
     }
     const english: Catalog = readJson(NodePath.join(directory, "en.json"));
+    const upstreamEnglish = readUpstreamCatalog(root, `${appPath}/${catalogDirectory}/en.json`);
     const report = findUntranslatedForkCopy({
       english,
-      upstreamEnglish: readUpstreamCatalog(root, `${appPath}/${catalogDirectory}/en.json`),
+      upstreamEnglish,
       locales,
       allow: allowlist[app],
     });
@@ -85,9 +114,17 @@ export function runUntranslatedForkCopy(root: string, log: (line: string) => voi
       for (const key of keys) log(`  ${key}  ${JSON.stringify(english[key])}`);
       total += keys.length;
     }
+    for (const [locale, keys] of Object.entries(
+      findMisshapenForkCopy({ english, upstreamEnglish, locales }) ?? {},
+    )) {
+      log(`${app} ${locale}: ${keys.length} not shaped like English`);
+      for (const key of keys) log(`  ${key}  ${JSON.stringify(locales[locale]![key])}`);
+      misshapenTotal += keys.length;
+    }
   }
   log(`${total} fork key(s) still hold their English seed`);
-  return total > 0 ? 1 : 0;
+  if (misshapenTotal > 0) log(`${misshapenTotal} fork key(s) are not shaped like English`);
+  return total + misshapenTotal > 0 ? 1 : 0;
 }
 
 if (
