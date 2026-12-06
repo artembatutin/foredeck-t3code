@@ -6290,7 +6290,7 @@
   "34b02a47cd6e456a": "Scalono, kończenie",
   "1f8901215dc10613": "Factory kończy dostarczenie i usuwa jego worktree.",
   "0a22932cdef42854": "Gotowe do Twojej recenzji",
-  "006d3bfa5ab0824c": "Jego pull request jest otwarty i nic innego nie działa. Scal go, gdy uznasz, że jest gotowy, z jego wątku lub na hoście.",
+  "4d37b2ffedd8cc9a": "Jego pull request jest otwarty i nic innego nie działa. Scal go, gdy uznasz, że jest gotowy.",
   "79f82dc520e76672": "Jego pull request został scalony.",
   "3fd8d25b2de3c960": "To dostarczenie się zakończyło.",
   "e7e90d5b61923f67": "Jego pull request został zamknięty bez scalenia; gałąź i commity pozostają, a worktree zostaje usunięty, gdy jego commity są na zdalnym repozytorium i nic w nim nie pracuje.",

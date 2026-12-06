@@ -5651,7 +5651,7 @@
   "34b02a47cd6e456a": "Fusionnée, finalisation",
   "1f8901215dc10613": "Factory finalise la livraison et supprime son worktree.",
   "0a22932cdef42854": "Prête pour votre revue",
-  "006d3bfa5ab0824c": "Sa pull request est ouverte et rien d'autre n'est en cours. Mergez-la quand vous êtes satisfait, depuis son fil ou sur son hôte.",
+  "4d37b2ffedd8cc9a": "Sa pull request est ouverte et rien d'autre n'est en cours. Mergez-la quand vous êtes satisfait.",
   "79f82dc520e76672": "Sa pull request a été fusionnée.",
   "3fd8d25b2de3c960": "Cette livraison est terminée.",
   "e7e90d5b61923f67": "Sa pull request a été fermée sans fusion ; sa branche et ses commits sont conservés, et son worktree est supprimé dès que ses commits sont sur le dépôt distant et que plus rien n’y travaille.",

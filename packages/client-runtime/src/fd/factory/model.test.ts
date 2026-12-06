@@ -308,6 +308,15 @@ describe("a delivery's record", () => {
       ),
     ).toEqual([false, true]);
   });
+
+  it("asks for a merge of a pull request ready for review without naming where", () => {
+    expect(factoryNextAction({ status: "pr_open", proceeding: false })).toMatchObject({
+      title: "Ready for your review",
+      detail:
+        "Its pull request is open and nothing else is running. Merge it when you are satisfied.",
+      readyForReview: true,
+    });
+  });
 });
 
 describe("currentDelivery", () => {

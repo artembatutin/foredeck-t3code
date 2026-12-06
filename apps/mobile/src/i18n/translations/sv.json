@@ -5596,7 +5596,7 @@
   "34b02a47cd6e456a": "Mergad, avslutar",
   "1f8901215dc10613": "Factory avslutar leveransen och tar bort dess worktree.",
   "0a22932cdef42854": "Redo för din granskning",
-  "006d3bfa5ab0824c": "Dess pull request är öppen och inget annat körs. Merga den när du är nöjd, från dess tråd eller på dess värd.",
+  "4d37b2ffedd8cc9a": "Dess pull request är öppen och inget annat körs. Merga den när du är nöjd.",
   "79f82dc520e76672": "Dess pull request har mergats.",
   "3fd8d25b2de3c960": "Den här leveransen är avslutad.",
   "e7e90d5b61923f67": "Dess pull request stängdes utan merge; dess gren och commits finns kvar, och dess worktree tas bort när dess commits finns på fjärrförrådet och inget arbetar i den.",
