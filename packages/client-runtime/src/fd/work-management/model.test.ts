@@ -33,6 +33,9 @@ import {
   workItemSignal,
   workItemSignalCancelled,
   workItemSignalLabel,
+  workListGroup,
+  workListGroups,
+  workViewGrouped,
   workRunStatusLabel,
   workSentryFactsText,
   workAssigneeSuggestions,
@@ -206,6 +209,77 @@ describe("itemInView", () => {
       expect(itemInView("done", closed, ["idle"])).toBe(true);
     }
     expect(itemInView("active", { status: "todo", blocked: false }, ["idle"])).toBe(true);
+  });
+});
+
+describe("workListGroup", () => {
+  const at = "2026-12-05T10:00:00.000Z";
+  const todo = { status: "todo" } as const;
+  const inProgress = { status: "in_progress" } as const;
+  const heldCancelled = {
+    status: "in_progress",
+    held: { ended: "delivery", outcome: "stopped", at },
+  } as const;
+  const heldStoppedRun = {
+    status: "in_progress",
+    held: { ended: "thread", outcome: "stopped", at },
+  } as const;
+  const done = { status: "done" } as const;
+  const cancelled = { status: "cancelled" } as const;
+
+  it.each([
+    ["Factory says it is yours", todo, null, "yours", "needs-you"],
+    ["Factory's hint over a working thread", inProgress, "working", "yours", "needs-you"],
+    ["a thread needs input", inProgress, "needs-input", null, "needs-you"],
+    ["the last run failed", inProgress, "failed", null, "needs-you"],
+    ["the run finished", inProgress, "finished", null, "needs-you"],
+    ["a thread's run stopped", heldStoppedRun, "stopped", null, "needs-you"],
+    [
+      "a thread's result waits over a running delivery",
+      inProgress,
+      "failed",
+      "working",
+      "needs-you",
+    ],
+    ["Factory is working", todo, null, "working", "in-progress"],
+    ["a thread is working", inProgress, "working", null, "in-progress"],
+    ["a working thread over Factory's queue", todo, "working", "queued", "in-progress"],
+    ["Factory queued it", todo, null, "queued", "queued"],
+    ["a cancelled delivery's held result", heldCancelled, "stopped", null, "not-started"],
+    ["a todo with nothing running", todo, null, null, "not-started"],
+    ["an in-progress item no thread is on", inProgress, "unattended", undefined, "not-started"],
+    ["a done item Factory still lists", done, null, "yours", "done"],
+    ["a done item with a working hint", done, "working", "working", "done"],
+    ["a cancelled item", cancelled, null, "queued", "done"],
+  ] as const)("%s", (_name, item, signal, hint, group) => {
+    expect(workListGroup(item, signal, hint)).toBe(group);
+  });
+
+  it("groups entries in header order, keeping each group's order and leaving out empty ones", () => {
+    const entries = [
+      { key: "a", group: "done" },
+      { key: "b", group: "needs-you" },
+      { key: "c", group: "done" },
+      { key: "d", group: "queued" },
+      { key: "e", group: "needs-you" },
+    ] as const;
+    expect(
+      workListGroups(entries, (entry) => entry.group).map(({ group, entries: listed }) => [
+        group,
+        listed.map((entry) => entry.key),
+      ]),
+    ).toEqual([
+      ["needs-you", ["b", "e"]],
+      ["queued", ["d"]],
+      ["done", ["a", "c"]],
+    ]);
+  });
+
+  it("groups only the All and Active views", () => {
+    expect(workViewGrouped("all")).toBe(true);
+    expect(workViewGrouped("active")).toBe(true);
+    expect(workViewGrouped("ready")).toBe(false);
+    expect(workViewGrouped("done")).toBe(false);
   });
 });
 

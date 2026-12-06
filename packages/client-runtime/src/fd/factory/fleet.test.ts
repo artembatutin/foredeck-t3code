@@ -15,6 +15,7 @@ import {
   factoryFleetRowAction,
   factoryNeedsYouCount,
   factoryThreadStatus,
+  factoryWorkListGroupHint,
   factoryWorkRowSignal,
   factoryWorkRowStatus,
 } from "./fleet.ts";
@@ -319,6 +320,43 @@ describe("factoryWorkRowStatus", () => {
         environmentId: envB,
         ref: item("running"),
         queue: { ...queue([FACTORY_AUTOPILOT_LABEL]), settings: undefined },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("factoryWorkListGroupHint", () => {
+  const item = (id: string) => ({ sourceId, itemId: WorkItemId.make(`item-${id}`) });
+  const rows = factoryFleet([
+    env(envA, [
+      delivery("running", "2026-10-26T10:00:00.000Z"),
+      delivery("review", "2026-10-26T08:00:00.000Z", { status: "pr_open", proceeding: false }),
+    ]),
+  ]);
+  const automatic = decodeSettings({ pipeline: { start: "automatic" } });
+  const hint = (id: string, labels?: ReadonlyArray<string>) =>
+    factoryWorkListGroupHint(rows, {
+      environmentId: envA,
+      ref: item(id),
+      ...(labels === undefined
+        ? {}
+        : { queue: { item: { status: "todo" as const, labels }, settings: automatic } }),
+    });
+
+  it("reads a delivery waiting on its owner as theirs and a running one as working", () => {
+    expect(hint("review")).toBe("yours");
+    expect(hint("running")).toBe("working");
+    expect(hint("running", [FACTORY_AUTOPILOT_LABEL])).toBe("working");
+  });
+
+  it("reads a queued item as queued, and says nothing of one neither delivered nor queued", () => {
+    expect(hint("waiting", [FACTORY_AUTOPILOT_LABEL])).toBe("queued");
+    expect(hint("none")).toBeNull();
+    expect(hint("none", ["backend"])).toBeNull();
+    expect(
+      factoryWorkListGroupHint(rows, {
+        environmentId: envB,
+        ref: item("review"),
       }),
     ).toBeNull();
   });

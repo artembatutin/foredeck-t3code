@@ -5,7 +5,11 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { findUntranslatedForkCopy, runUntranslatedForkCopy } from "./untranslatedForkCopy.ts";
+import {
+  findMisshapenForkCopy,
+  findUntranslatedForkCopy,
+  runUntranslatedForkCopy,
+} from "./untranslatedForkCopy.ts";
 
 const upstreamEnglish = { upstream: "Settings" };
 const english = { ...upstreamEnglish, seeded: "Review queue", translated: "Delivery" };
@@ -78,6 +82,52 @@ describe("findUntranslatedForkCopy", () => {
   });
 });
 
+describe("findMisshapenForkCopy", () => {
+  const plural = { t: "Plural", i: 1, d: { b: { one: "One tab", other: "Tabs" }, t: "p" } };
+
+  it("lists a fork key holding a map of every language instead of its own string", () => {
+    expect(
+      findMisshapenForkCopy({
+        english: { ...english, header: "Needs you" },
+        upstreamEnglish,
+        locales: {
+          de: { ...english, header: { de: "Braucht dich", fr: "Vous attendent" } },
+          fr: { ...english, header: "Vous attendent" },
+        },
+      }),
+    ).toEqual({ de: ["header"] });
+  });
+
+  it("accepts a plural tree where English has one, and lists a string in its place", () => {
+    expect(
+      findMisshapenForkCopy({
+        english: { ...english, tabs: plural },
+        upstreamEnglish,
+        locales: {
+          de: {
+            ...english,
+            tabs: { ...plural, d: { b: { one: "Ein Tab", other: "Tabs" }, t: "p" } },
+          },
+          fr: { ...english, tabs: "Onglets" },
+        },
+      }),
+    ).toEqual({ fr: ["tabs"] });
+  });
+
+  it("never lists an upstream key, and skips without upstream's catalog", () => {
+    expect(
+      findMisshapenForkCopy({
+        english,
+        upstreamEnglish,
+        locales: { de: { ...english, upstream: { de: "Einstellungen" } } },
+      }),
+    ).toEqual({});
+    expect(
+      findMisshapenForkCopy({ english, upstreamEnglish: undefined, locales: { de: english } }),
+    ).toBeUndefined();
+  });
+});
+
 describe("runUntranslatedForkCopy on a checkout", () => {
   let root: string;
   const git = (...args: string[]) =>
@@ -120,6 +170,28 @@ describe("runUntranslatedForkCopy on a checkout", () => {
       "mobile de: 1 untranslated",
       '  seeded  "Review queue"',
       "2 fork key(s) still hold their English seed",
+    ]);
+  });
+
+  it("fails on a fork key not shaped like English, translated or not", () => {
+    write("apps/web/src/i18n/translations/de.json", {
+      ...english,
+      seeded: "Prüfwarteschlange",
+      translated: { de: "Lieferung", fr: "Livraison" },
+    });
+    write("apps/mobile/src/i18n/translations/de.json", {
+      ...english,
+      seeded: "Prüfwarteschlange",
+      translated: "Lieferung",
+    });
+    git("update-ref", "refs/remotes/upstream/main", "HEAD");
+    const lines: string[] = [];
+    expect(runUntranslatedForkCopy(root, (line) => lines.push(line))).toBe(1);
+    expect(lines).toEqual([
+      "web de: 1 not shaped like English",
+      '  translated  {"de":"Lieferung","fr":"Livraison"}',
+      "0 fork key(s) still hold their English seed",
+      "1 fork key(s) are not shaped like English",
     ]);
   });
 

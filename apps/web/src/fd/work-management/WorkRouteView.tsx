@@ -15,12 +15,18 @@ import {
   workAssigneeSuggestions,
   workItemSignalCancelled,
   workItemSignalLabel,
+  WORK_LIST_GROUPS,
   WORK_SORTS,
   WORK_VIEWS,
   workEmptyState,
+  workListGroup,
+  workListGroups,
   workListPhase,
+  workViewGrouped,
   workItemSignal,
   type WorkItemSignal,
+  type WorkListGroup,
+  type WorkListGroupHint,
   type WorkPagedSource,
   type WorkRunState,
   type WorkSort,
@@ -41,6 +47,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
+  ChevronRightIcon,
   CircleAlertIcon,
   ListTodoIcon,
   PlusIcon,
@@ -175,7 +182,20 @@ export type WorkRowSignal = ComponentType<{
   readonly projectId: ProjectId;
   readonly item: WorkItemSummary;
   readonly fallback: ReactNode;
+}> & {
+  /** What the same feature says of whose move each item is, for the list's group headers. */
+  readonly GroupHints?: WorkRowGroupHints;
+};
+
+/** Hands `children` one lookup of each listed item's hint, so the list reads no feature itself. */
+export type WorkRowGroupHints = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly items: ReadonlyArray<WorkItemSummary>;
+  readonly children: (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => ReactNode;
 }>;
+
+const NO_GROUP_HINT = () => null;
 
 /**
  * The Work page: one project's items from all of its sources, with an inline detail. The route
@@ -230,6 +250,8 @@ export function WorkRouteView({
   const commitQuery = (q: string | undefined) => setSearch({ q });
   const [query, setQuery] = useWorkSearchInput(search, commitQuery);
   const [creating, setCreating] = useState<WorkSource | null>(null);
+  // A header's fold once clicked; until then Done is folded unless it holds the open item.
+  const [groupOpen, setGroupOpen] = useState<Partial<Record<WorkListGroup, boolean>>>({});
 
   const setView = (next: WorkView) => {
     try {
@@ -461,6 +483,60 @@ export function WorkRouteView({
   const dialogSource = creating ?? (search.new === true ? createSource : null);
   const selectItem = (item: WorkItemSummary) =>
     setSearch({ item: workItemRefString(item.ref), assignedToMe });
+  const grouped = workViewGrouped(view);
+  const rowEntries = items.map((entry) => ({
+    ...entry,
+    signal: workItemSignal(
+      entry.item,
+      linksKnown ? itemLinks.get(workItemRefString(entry.item.ref)) : null,
+      shellOf,
+    ),
+  }));
+  const isSelected = (item: WorkItemSummary) =>
+    selectedRef !== undefined &&
+    selectedRef.sourceId === item.ref.sourceId &&
+    selectedRef.itemId === item.ref.itemId;
+  const renderRow = ({ source, item, signal }: (typeof rowEntries)[number]) =>
+    selectedProject === undefined ? null : (
+      <WorkItemRow
+        key={workItemRefString(item.ref)}
+        environmentId={selectedProject.environmentId}
+        projectId={selectedProject.id}
+        source={source}
+        item={item}
+        signal={signal}
+        rowSignal={rowSignal}
+        selected={isSelected(item)}
+        onSelect={selectItem}
+      />
+    );
+  // Each group keeps the list's own order, so a row moves only when its group changes.
+  const renderList = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => (
+    <div className={grouped ? "space-y-3" : "space-y-0.5"} role="list" aria-label={gt`Work items`}>
+      {grouped
+        ? workListGroups(rowEntries, (entry) =>
+            workListGroup(entry.item, entry.signal, hintOf(entry.item)),
+          ).map(({ group, entries }) => {
+            const open =
+              groupOpen[group] ??
+              (group !== "done" || entries.some(({ item }) => isSelected(item)));
+            return (
+              <WorkListGroupSection
+                key={group}
+                group={group}
+                count={entries.length}
+                more={group === "done" && hasMore}
+                open={open}
+                onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
+              >
+                {entries.map(renderRow)}
+              </WorkListGroupSection>
+            );
+          })
+        : rowEntries.map(renderRow)}
+    </div>
+  );
+  const GroupHints = grouped ? rowSignal?.GroupHints : undefined;
   const body = !supported ? (
     <Empty>
       <EmptyMedia variant="icon">
@@ -601,30 +677,16 @@ export function WorkRouteView({
             </EmptyContent>
           )}
         </Empty>
+      ) : GroupHints === undefined ? (
+        renderList(NO_GROUP_HINT)
       ) : (
-        <div className="space-y-0.5" role="list" aria-label={gt`Work items`}>
-          {items.map(({ source, item }) => (
-            <WorkItemRow
-              key={workItemRefString(item.ref)}
-              environmentId={selectedProject.environmentId}
-              projectId={selectedProject.id}
-              source={source}
-              item={item}
-              signal={workItemSignal(
-                item,
-                linksKnown ? itemLinks.get(workItemRefString(item.ref)) : null,
-                shellOf,
-              )}
-              rowSignal={rowSignal}
-              selected={
-                selectedRef !== undefined &&
-                selectedRef.sourceId === item.ref.sourceId &&
-                selectedRef.itemId === item.ref.itemId
-              }
-              onSelect={selectItem}
-            />
-          ))}
-        </div>
+        <GroupHints
+          environmentId={selectedProject.environmentId}
+          projectId={selectedProject.id}
+          items={rowEntries.map(({ item }) => item)}
+        >
+          {renderList}
+        </GroupHints>
       )}
       {hasMore ? (
         <div className="flex justify-center py-3 text-xs text-muted-foreground">
@@ -885,6 +947,48 @@ const EMPTY_LISTS_ATOM = Atom.make([] as ReadonlyArray<WorkPagedSource>);
 function ListSkeleton() {
   const gt = useGT();
   return <FdListGhost label={gt`Loading work items`} />;
+}
+
+/** A group of the All and Active lists: a header naming whose move it is, then its rows. */
+function WorkListGroupSection({
+  group,
+  count,
+  more,
+  open,
+  onToggle,
+  children,
+}: {
+  group: WorkListGroup;
+  count: number;
+  /** More pages exist, so the count is of the items loaded so far. */
+  more: boolean;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const messages = useMessages();
+  const label = messages(WORK_LIST_GROUPS.find((entry) => entry.value === group)!.label);
+  return (
+    <div role="group" aria-label={label}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <ChevronRightIcon
+          aria-hidden
+          className={cn("size-3.5 transition-transform", open && "rotate-90")}
+        />
+        <span>{label}</span>
+        <span className="tabular-nums">
+          {count}
+          {more ? "+" : null}
+        </span>
+      </button>
+      {open ? <div className="space-y-0.5">{children}</div> : null}
+    </div>
+  );
 }
 
 const PRIORITY_GLYPHS = {
