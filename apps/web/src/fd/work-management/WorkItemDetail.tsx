@@ -82,6 +82,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { FdRelativeTime } from "../list-rows";
 import { LinkThreadDialog } from "./LinkThreadDialog";
+import {
+  type WorkLinkedThreadRow,
+  type WorkThreadDeliveryOf,
+  workLinkedThreadGroups,
+} from "./linkedThreadGroups";
 import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusBadge } from "./shared";
 import {
   type StartWorkThreadAction,
@@ -118,8 +123,20 @@ export type WorkThreadSignal = ComponentType<{
 }>;
 
 /**
+ * Answers which delivery of the item each linked thread belongs to, by calling `children` with
+ * that answer, or with null while it has none. The route passes it in.
+ */
+export type WorkThreadDeliveries = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: WorkItemDetailValue;
+  readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+}>;
+
+/**
  * The inline detail of one Work item: everything an owner can do with it. `startAction` joins
- * the start dialog's actions; `threadSignal` wraps each linked thread's run state.
+ * the start dialog's actions; `threadSignal` wraps each linked thread's run state;
+ * `threadDeliveries` groups linked threads by delivery.
  */
 export function WorkItemDetail({
   environmentId,
@@ -128,6 +145,7 @@ export function WorkItemDetail({
   itemSection,
   startAction,
   threadSignal,
+  threadDeliveries,
   assigneeSuggestions,
   onClose,
 }: {
@@ -137,6 +155,7 @@ export function WorkItemDetail({
   itemSection?: WorkItemSection | undefined;
   startAction?: StartWorkThreadAction | undefined;
   threadSignal?: WorkThreadSignal | undefined;
+  threadDeliveries?: WorkThreadDeliveries | undefined;
   /** People already assigned on the loaded list, for a source that cannot search people. */
   assigneeSuggestions?: ReadonlyArray<WorkPerson> | undefined;
   onClose: () => void;
@@ -176,6 +195,7 @@ export function WorkItemDetail({
       itemSection={itemSection}
       startAction={startAction}
       threadSignal={threadSignal}
+      threadDeliveries={threadDeliveries}
       assigneeSuggestions={assigneeSuggestions}
       refreshing={query.isPending}
       onRefresh={query.refresh}
@@ -192,6 +212,7 @@ function LoadedWorkItem({
   itemSection: ItemSection,
   startAction,
   threadSignal: ThreadSignal,
+  threadDeliveries: ThreadDeliveries,
   assigneeSuggestions,
   refreshing,
   onRefresh,
@@ -204,6 +225,7 @@ function LoadedWorkItem({
   itemSection: WorkItemSection | undefined;
   startAction: StartWorkThreadAction | undefined;
   threadSignal: WorkThreadSignal | undefined;
+  threadDeliveries: WorkThreadDeliveries | undefined;
   assigneeSuggestions: ReadonlyArray<WorkPerson> | undefined;
   refreshing: boolean;
   onRefresh: () => void;
@@ -469,6 +491,115 @@ function LoadedWorkItem({
       title: gt`${{ key: item.key }}: result dismissed`,
       actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) },
     });
+  };
+
+  const renderLinkRow = ({ link, role }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
+    const shell = shellById.get(link.threadId);
+    // The top line already offers the waiting thread's prompts.
+    const prompts =
+      link.threadId === waitingThreadId
+        ? { backToTodo: false, markDone: false }
+        : linkPrompts(link, item);
+    const runStateBadge = (
+      <Badge variant="outline">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</Badge>
+    );
+    return (
+      <div key={link.threadId} className="space-y-1 rounded-md border p-2">
+        <div className="flex items-center gap-2">
+          {role === null ? null : (
+            <span className="shrink-0 text-muted-foreground text-xs">{role}</span>
+          )}
+          <button
+            type="button"
+            className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+            onClick={() => openThread(link.threadId)}
+          >
+            {shell?.title ?? link.threadId}
+          </button>
+          {ThreadSignal ? (
+            <ThreadSignal environmentId={environmentId} threadId={link.threadId}>
+              {runStateBadge}
+            </ThreadSignal>
+          ) : (
+            runStateBadge
+          )}
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={!canLink}
+            onClick={async () => {
+              report(
+                workWriteOutcome(
+                  await setLink({
+                    environmentId,
+                    input: { ref: item.ref, threadId: link.threadId, action: "unlink" },
+                  }),
+                ),
+              );
+            }}
+          >
+            <T>Unlink</T>
+          </Button>
+        </div>
+        {link.run ? (
+          <p className="text-muted-foreground text-xs">
+            <T>
+              Last run <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
+              <Var>
+                <FdRelativeTime at={link.run.at} />
+              </Var>
+            </T>
+          </p>
+        ) : null}
+        {changedSinceLink(link, item) ? (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">
+              <T>Requirements changed since the thread started.</T>
+            </span>
+            <Button size="xs" variant="outline" onClick={() => sendUpdate(link)}>
+              <T>Send update to thread</T>
+            </Button>
+          </div>
+        ) : null}
+        {prompts.backToTodo && writable ? (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">
+              <T>The run stopped.</T>
+            </span>
+            <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
+              <T>Move back to To do</T>
+            </Button>
+          </div>
+        ) : null}
+        {prompts.markDone && writable && statusOptions.includes("done") ? (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">
+              <T>The run completed.</T>
+            </span>
+            <Button size="xs" variant="outline" onClick={() => void markDone()}>
+              <T>Mark done</T>
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  const linkedThreads = (deliveryOf: WorkThreadDeliveryOf | null) => {
+    const groups = workLinkedThreadGroups(item.links, deliveryOf);
+    return (
+      <WorkPanelSection title={<T>Linked threads</T>} label={gt`Linked threads`}>
+        {groups.shown.map(renderLinkRow)}
+        {groups.earlier.length > 0 ? (
+          <details>
+            <summary className="cursor-pointer text-muted-foreground text-xs">
+              {gt`Earlier deliveries (${{ count: groups.earlier.length }})`}
+            </summary>
+            <div className="mt-2 space-y-2">{groups.earlier.map(renderLinkRow)}</div>
+          </details>
+        ) : null}
+      </WorkPanelSection>
+    );
   };
 
   return (
@@ -755,96 +886,13 @@ function LoadedWorkItem({
         ) : null}
 
         {item.links.length > 0 ? (
-          <WorkPanelSection title={<T>Linked threads</T>} label={gt`Linked threads`}>
-            {item.links.map((link) => {
-              const shell = shellById.get(link.threadId);
-              // The top line already offers the waiting thread's prompts.
-              const prompts =
-                link.threadId === waitingThreadId
-                  ? { backToTodo: false, markDone: false }
-                  : linkPrompts(link, item);
-              const runStateBadge = (
-                <Badge variant="outline">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</Badge>
-              );
-              return (
-                <div key={link.threadId} className="space-y-1 rounded-md border p-2">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-                      onClick={() => openThread(link.threadId)}
-                    >
-                      {shell?.title ?? link.threadId}
-                    </button>
-                    {ThreadSignal ? (
-                      <ThreadSignal environmentId={environmentId} threadId={link.threadId}>
-                        {runStateBadge}
-                      </ThreadSignal>
-                    ) : (
-                      runStateBadge
-                    )}
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      disabled={!canLink}
-                      onClick={async () => {
-                        report(
-                          workWriteOutcome(
-                            await setLink({
-                              environmentId,
-                              input: { ref: item.ref, threadId: link.threadId, action: "unlink" },
-                            }),
-                          ),
-                        );
-                      }}
-                    >
-                      <T>Unlink</T>
-                    </Button>
-                  </div>
-                  {link.run ? (
-                    <p className="text-muted-foreground text-xs">
-                      <T>
-                        Last run <Var>{workRunStatusLabel(link.run.status, messages)}</Var>{" "}
-                        <Var>
-                          <FdRelativeTime at={link.run.at} />
-                        </Var>
-                      </T>
-                    </p>
-                  ) : null}
-                  {changedSinceLink(link, item) ? (
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">
-                        <T>Requirements changed since the thread started.</T>
-                      </span>
-                      <Button size="xs" variant="outline" onClick={() => sendUpdate(link)}>
-                        <T>Send update to thread</T>
-                      </Button>
-                    </div>
-                  ) : null}
-                  {prompts.backToTodo && writable ? (
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">
-                        <T>The run stopped.</T>
-                      </span>
-                      <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
-                        <T>Move back to To do</T>
-                      </Button>
-                    </div>
-                  ) : null}
-                  {prompts.markDone && writable && statusOptions.includes("done") ? (
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">
-                        <T>The run completed.</T>
-                      </span>
-                      <Button size="xs" variant="outline" onClick={() => void markDone()}>
-                        <T>Mark done</T>
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-          </WorkPanelSection>
+          ThreadDeliveries ? (
+            <ThreadDeliveries environmentId={environmentId} projectId={projectId} item={item}>
+              {linkedThreads}
+            </ThreadDeliveries>
+          ) : (
+            linkedThreads(null)
+          )
         ) : null}
 
         <WorkPanelSection

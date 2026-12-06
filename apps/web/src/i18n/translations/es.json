@@ -23439,6 +23439,7 @@
   "c326e521506cc126": [["key"], " ha vuelto a Por hacer"],
   "050c432ae2938f6a": [["key"], " marcado como terminado"],
   "881c988160be0cba": [["key"], ": resultado descartado"],
+  "50d3203aa7b9d6fb": ["Entregas anteriores (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Detalles de ", ["key"]],
   "08ba96589368cf87": "Iniciar",
   "4667eb75abe6288e": "Motivo para aceptar estas issues",
@@ -23450,22 +23451,6 @@
   "9fee73fef652b246": "Comentarios",
   "f04888aec7922205": "Desconocido",
   "c6647b252e11c842": "Nuevo comentario",
-  "d196bbded33998b4": "Marcar como terminado",
-  "50b89d48f3f4e8a9": "Volver a Por hacer",
-  "836ababc3e59b888": [
-    "Solo lectura: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "7d6cff339ed0bc35": "Estado del trabajo",
-  "f1cddc4b1acedee7": "Aceptar",
-  "002a0c74b90ee6ef": "Bloqueado",
-  "53f3c7c68daddf0d": "Actualizar",
-  "08f9e15d328ad1e3": "Varias transiciones llevan a ese estado:",
-  "0df4a1f090a5350b": "Añadir al prompt",
-  "f7068768fdf3e96b": "Hilos vinculados",
   "d3aa56d5c1665e79": [
     "Última ejecución ",
     {
@@ -23481,7 +23466,23 @@
   "d33c29c97c98738e": "Los requisitos cambiaron desde que se inició el hilo.",
   "8027a0b493e9fc6b": "Enviar actualización al hilo",
   "8ed82f9a20e1dd21": "La ejecución se detuvo.",
+  "50b89d48f3f4e8a9": "Volver a Por hacer",
   "8be4debb097c0297": "La ejecución se completó.",
+  "d196bbded33998b4": "Marcar como terminado",
+  "f7068768fdf3e96b": "Hilos vinculados",
+  "836ababc3e59b888": [
+    "Solo lectura: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7d6cff339ed0bc35": "Estado del trabajo",
+  "f1cddc4b1acedee7": "Aceptar",
+  "002a0c74b90ee6ef": "Bloqueado",
+  "53f3c7c68daddf0d": "Actualizar",
+  "08f9e15d328ad1e3": "Varias transiciones llevan a ese estado:",
+  "0df4a1f090a5350b": "Añadir al prompt",
   "ef990d5741bab1eb": "Descripción",
   "6db5c6f25d76f933": "Parte del contenido no se puede mostrar aquí; edita la descripción en Jira.",
   "0aac5f3ef8d468d3": "Parte del contenido no se puede mostrar aquí; edita la descripción en el origen.",

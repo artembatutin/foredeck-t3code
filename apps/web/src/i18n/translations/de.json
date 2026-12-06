@@ -23525,6 +23525,7 @@
   "c326e521506cc126": [["key"], " ist wieder bei „Zu erledigen“"],
   "050c432ae2938f6a": [["key"], " als erledigt markiert"],
   "881c988160be0cba": [["key"], ": Ergebnis verworfen"],
+  "50d3203aa7b9d6fb": ["Frühere Lieferungen (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Details zu ", ["key"]],
   "08ba96589368cf87": "Starten",
   "4667eb75abe6288e": "Grund für das Akzeptieren dieser Issues",
@@ -23536,22 +23537,6 @@
   "9fee73fef652b246": "Kommentare",
   "f04888aec7922205": "Unbekannt",
   "c6647b252e11c842": "Neuer Kommentar",
-  "d196bbded33998b4": "Als erledigt markieren",
-  "50b89d48f3f4e8a9": "Zurück zu „Zu erledigen“",
-  "836ababc3e59b888": [
-    "Schreibgeschützt: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "7d6cff339ed0bc35": "Arbeitsstatus",
-  "f1cddc4b1acedee7": "Akzeptieren",
-  "002a0c74b90ee6ef": "Blockiert",
-  "53f3c7c68daddf0d": "Aktualisieren",
-  "08f9e15d328ad1e3": "Mehrere Übergänge führen zu diesem Status:",
-  "0df4a1f090a5350b": "Zum Prompt hinzufügen",
-  "f7068768fdf3e96b": "Verknüpfte Threads",
   "d3aa56d5c1665e79": [
     "Letzter Lauf ",
     {
@@ -23567,7 +23552,23 @@
   "d33c29c97c98738e": "Die Anforderungen haben sich seit dem Start des Threads geändert.",
   "8027a0b493e9fc6b": "Aktualisierung an den Thread senden",
   "8ed82f9a20e1dd21": "Der Lauf wurde gestoppt.",
+  "50b89d48f3f4e8a9": "Zurück zu „Zu erledigen“",
   "8be4debb097c0297": "Der Lauf ist abgeschlossen.",
+  "d196bbded33998b4": "Als erledigt markieren",
+  "f7068768fdf3e96b": "Verknüpfte Threads",
+  "836ababc3e59b888": [
+    "Schreibgeschützt: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7d6cff339ed0bc35": "Arbeitsstatus",
+  "f1cddc4b1acedee7": "Akzeptieren",
+  "002a0c74b90ee6ef": "Blockiert",
+  "53f3c7c68daddf0d": "Aktualisieren",
+  "08f9e15d328ad1e3": "Mehrere Übergänge führen zu diesem Status:",
+  "0df4a1f090a5350b": "Zum Prompt hinzufügen",
   "ef990d5741bab1eb": "Beschreibung",
   "6db5c6f25d76f933": "Einige Inhalte können hier nicht angezeigt werden; bearbeite die Beschreibung in Jira.",
   "0aac5f3ef8d468d3": "Einige Inhalte können hier nicht angezeigt werden; bearbeite die Beschreibung in der Quelle.",

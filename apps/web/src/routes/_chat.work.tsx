@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   FactoryItemSection,
   FactoryStartDialogAction,
+  FactoryThreadDeliveries,
   FactoryThreadSignal,
   FactoryWorkRowSignal,
 } from "~/fd/factory";
@@ -21,6 +22,7 @@ function WorkRoute() {
       startAction={FactoryStartDialogAction}
       rowSignal={FactoryWorkRowSignal}
       threadSignal={FactoryThreadSignal}
+      threadDeliveries={FactoryThreadDeliveries}
     />
   );
 }

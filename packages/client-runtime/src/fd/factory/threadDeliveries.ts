@@ -1,0 +1,70 @@
+import type { ThreadId } from "@t3tools/contracts";
+import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { mFallback, msg, type M, type Msg } from "gt-i18n";
+
+import { currentDelivery, FACTORY_STAGE_LABELS, type FactoryStage } from "./model.ts";
+
+/** Which of an item's deliveries a thread works for, and as what. */
+export interface FactoryThreadDelivery {
+  readonly deliveryId: FactoryDeliveryId;
+  /** Author, Reviewer or Planner; the stage's label for a thread of any other stage. */
+  readonly role: string;
+  /** Whether the delivery is the item's current one. */
+  readonly latest: boolean;
+}
+
+type Role = keyof FactoryDelivery["threads"];
+
+const ROLE_LABELS: Record<Role, string | Msg> = {
+  planner: msg({ context: "Factory agent role" })`Planner`,
+  author: msg({ context: "Factory agent role" })`Author`,
+  reviewer: msg({ context: "Factory agent role" })`Reviewer`,
+};
+
+const STAGE_ROLES: Partial<Record<FactoryStage, Role>> = {
+  plan: "planner",
+  author: "author",
+  review: "reviewer",
+};
+
+/**
+ * Answers, for a thread id, which of the item's deliveries it belongs to. A thread's first role
+ * wins: the delivery's named role threads, then its stage attempts in the order they started.
+ */
+export const factoryThreadDeliveries = (
+  deliveries: ReadonlyArray<FactoryDelivery>,
+  itemRef: WorkItemRef,
+  resolve: M = mFallback,
+): ((threadId: ThreadId) => FactoryThreadDelivery | null) => {
+  const latest = currentDelivery(deliveries, itemRef);
+  const byThread = new Map<ThreadId, FactoryThreadDelivery>();
+  const add = (delivery: FactoryDelivery, threadId: ThreadId | undefined, role: string) => {
+    if (threadId === undefined || byThread.has(threadId)) return;
+    byThread.set(threadId, {
+      deliveryId: delivery.deliveryId,
+      role,
+      latest: delivery === latest,
+    });
+  };
+  for (const delivery of deliveries) {
+    if (
+      delivery.itemRef.sourceId !== itemRef.sourceId ||
+      delivery.itemRef.itemId !== itemRef.itemId
+    ) {
+      continue;
+    }
+    for (const role of Object.keys(ROLE_LABELS) as ReadonlyArray<Role>) {
+      add(delivery, delivery.threads[role], resolve(ROLE_LABELS[role]));
+    }
+    for (const run of delivery.stageRuns) {
+      const role = STAGE_ROLES[run.stage];
+      add(
+        delivery,
+        run.threadId,
+        role === undefined ? FACTORY_STAGE_LABELS[run.stage] : resolve(ROLE_LABELS[role]),
+      );
+    }
+  }
+  return (threadId) => byThread.get(threadId) ?? null;
+};

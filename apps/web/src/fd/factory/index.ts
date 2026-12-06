@@ -4,6 +4,7 @@ export { FactoryRouteView } from "./FactoryRouteView";
 export { FactorySettings } from "./FactorySettings";
 export { FactorySidebarItem } from "./FactorySidebarItem";
 export { FactoryStartDialogAction } from "./FactoryStartDialogAction";
+export { FactoryThreadDeliveries } from "./FactoryThreadDeliveries";
 export { FactoryThreadSignal } from "./FactoryThreadSignal";
 export { FactoryWorkRowSignal } from "./FactoryWorkRowSignal";
 export { useFactoryPaletteActions, useFactoryThreadStatus } from "./hooks";
