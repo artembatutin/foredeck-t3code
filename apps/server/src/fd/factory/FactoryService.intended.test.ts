@@ -61,7 +61,9 @@ const restoreStep = Effect.flatMap(
   (sql) => sql`DROP TRIGGER intended_step_fails`,
 );
 
-const branches = (world: World) => git(world.root, ["branch", "--list"]);
+// Names only: a cancel removes the delivery's worktree, which drops `git branch`'s `+` marker.
+const branches = (world: World) =>
+  git(world.root, ["branch", "--list", "--format=%(refname:short)"]);
 
 describe("FactoryService.start with a caller's delivery id and a review", () => {
   const startReviewed = (world: World, reviewedExecution: unknown) =>

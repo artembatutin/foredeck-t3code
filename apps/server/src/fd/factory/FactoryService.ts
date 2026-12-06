@@ -617,8 +617,8 @@ export class FactoryService extends Context.Service<
       | ProjectionStore.ProjectionStoreV2Error
     >;
     /**
-     * Cancels a delivery at once and interrupts its threads' runs; worktree, branch and commits
-     * stay. A parent cancels its unapproved children and a child its parent. Nothing later changes
+     * Cancels a delivery at once and interrupts its threads' runs; its branch and commits stay, and
+     * its worktree is removed once the branch is pushed. A parent cancels its unapproved children and a child its parent. Nothing later changes
      * it, and its item can be delivered again. Refused once done or cancelled.
      */
     readonly cancel: (
