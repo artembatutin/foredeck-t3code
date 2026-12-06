@@ -1,6 +1,12 @@
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import {
+  FACTORY_AUTOPILOT_LABEL,
+  type FactoryDelivery,
+  FactoryDeliveryId,
+  FactoryProjectSettings,
+} from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -10,8 +16,10 @@ import {
   factoryNeedsYouCount,
   factoryThreadStatus,
   factoryWorkRowSignal,
+  factoryWorkRowStatus,
 } from "./fleet.ts";
 
+const decodeSettings = Schema.decodeSync(FactoryProjectSettings);
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
 const projectA = ProjectId.make("project-a");
@@ -97,6 +105,7 @@ describe("factoryFleet", () => {
       ],
       status: "Waiting for you",
       presentation: { word: "Waiting for you", tone: "yours", yours: true },
+      deliveryStatus: "waiting",
       stage: "Plan approval",
       // The server sent no reason, so the shared fallback stands.
       needsYou: "Factory is waiting for your decision.",
@@ -255,6 +264,63 @@ describe("factoryWorkRowSignal", () => {
   it("reads only the item's own environment", () => {
     expect(signal(envB, "running")).toBe("Stopped");
     expect(signal(envB, "blocked")).toBeNull();
+  });
+});
+
+describe("factoryWorkRowStatus", () => {
+  const item = (id: string) => ({ sourceId, itemId: WorkItemId.make(`item-${id}`) });
+  const rows = factoryFleet([
+    env(envA, [
+      delivery("running", "2026-10-26T10:00:00.000Z", {
+        stage: { name: "author", kind: "agent" },
+      }),
+      delivery("starting", "2026-10-26T09:30:00.000Z"),
+      delivery("review", "2026-10-26T08:00:00.000Z", {
+        status: "pr_open",
+        proceeding: false,
+        stage: { name: "pr", kind: "pr" },
+      }),
+    ]),
+  ]);
+  const automatic = decodeSettings({ pipeline: { start: "automatic" } });
+  const queue = (labels: ReadonlyArray<string>) => ({
+    item: { status: "todo" as const, labels },
+    settings: automatic,
+  });
+  const status = (id: string, labels?: ReadonlyArray<string>) =>
+    factoryWorkRowStatus(rows, {
+      environmentId: envA,
+      ref: item(id),
+      ...(labels === undefined ? {} : { queue: queue(labels) }),
+    });
+
+  it("names a running delivery's stage after its word, in the working tone", () => {
+    expect(status("running")).toEqual({ word: "Running · Author", tone: "working" });
+    expect(status("starting")).toEqual({ word: "Running", tone: "working" });
+  });
+
+  it("names a delivery ready for review as the owner's move, as before", () => {
+    expect(status("review")).toEqual({ word: "PR open", tone: "yours" });
+  });
+
+  it("reads a queued item with no delivery in progress as Queued, and a delivery over its label", () => {
+    expect(status("waiting", [FACTORY_AUTOPILOT_LABEL])).toEqual({ word: "Queued", tone: "idle" });
+    expect(status("running", [FACTORY_AUTOPILOT_LABEL])).toEqual({
+      word: "Running · Author",
+      tone: "working",
+    });
+  });
+
+  it("says nothing of an item neither delivered nor queued", () => {
+    expect(status("none")).toBeNull();
+    expect(status("none", ["backend"])).toBeNull();
+    expect(
+      factoryWorkRowStatus(rows, {
+        environmentId: envB,
+        ref: item("running"),
+        queue: { ...queue([FACTORY_AUTOPILOT_LABEL]), settings: undefined },
+      }),
+    ).toBeNull();
   });
 });
 

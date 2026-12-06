@@ -19,7 +19,9 @@ import {
   type FactoryNextAction,
   factoryStatusPresentation,
   type FactoryStatusPresentation,
+  factoryStatusWord,
 } from "./model.ts";
+import { factoryQueueState } from "./section.ts";
 
 /**
  * What the fleet reads of each environment: only deliveries not done or cancelled, so ended ones
@@ -56,6 +58,8 @@ export interface FactoryFleetRow {
   readonly status: string;
   /** Its status word, tone and whether its next move is the owner's. */
   readonly presentation: FactoryStatusPresentation;
+  /** The delivery's status as the server reports it. */
+  readonly deliveryStatus: FactoryDelivery["status"];
   /** The current stage; undefined before the first stage starts. */
   readonly stage: string | undefined;
   /** Why it is blocked or waiting, the server's reason when it sent one; undefined otherwise. */
@@ -161,6 +165,7 @@ const row =
       ),
       status: presentation.word,
       presentation,
+      deliveryStatus: delivery.status,
       stage: delivery.stage === undefined ? undefined : FACTORY_STAGE_LABELS[delivery.stage.name],
       needsYou: factoryNeedsYou(delivery),
       capacityNote: factoryCapacityNote(delivery),
@@ -223,6 +228,45 @@ export const factoryWorkRowSignal = (
     ) {
       return row.presentation.word;
     }
+  }
+  return null;
+};
+
+/**
+ * What a Work row says of its item's Factory state: the status of its delivery in progress, the
+ * owner's move first and a running one followed by its stage; else, given the item's queue input,
+ * `Queued` while it waits for Factory's automatic start; else null. The fleet holds deliveries in
+ * progress only, so an item it does not list has none.
+ */
+export const factoryWorkRowStatus = (
+  rows: ReadonlyArray<
+    Pick<FactoryFleetRow, "environmentId" | "itemRef" | "presentation" | "deliveryStatus" | "stage">
+  >,
+  item: {
+    readonly environmentId: EnvironmentId;
+    readonly ref: WorkItemRef;
+    /** The item and its project's settings; omitted where the row cannot read them. */
+    readonly queue?: Omit<Parameters<typeof factoryQueueState>[0], "deliveryInProgress">;
+  },
+  resolve: M = mFallback,
+): Pick<FactoryStatusPresentation, "word" | "tone"> | null => {
+  const row = rows.find(
+    (entry) =>
+      entry.environmentId === item.environmentId &&
+      entry.itemRef.sourceId === item.ref.sourceId &&
+      entry.itemRef.itemId === item.ref.itemId,
+  );
+  if (row !== undefined) {
+    const { word, tone } = row.presentation;
+    return row.deliveryStatus === "running" && row.stage !== undefined
+      ? { word: `${word} · ${row.stage}`, tone }
+      : { word, tone };
+  }
+  if (
+    item.queue !== undefined &&
+    factoryQueueState({ ...item.queue, deliveryInProgress: false }) === "queued"
+  ) {
+    return { word: factoryStatusWord("queued", resolve), tone: "idle" };
   }
   return null;
 };

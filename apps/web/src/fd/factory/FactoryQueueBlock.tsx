@@ -79,9 +79,13 @@ function useFactoryQueueLine(
   return { state, queued, waiting, settingsLink: state === "off" || fromMainCheck };
 }
 
-/** Whether the item's queue block, when shown, already links to the Factory settings. */
-export function useFactoryQueueShowsSettingsLink(props: FactoryQueueProps, enabled: boolean) {
-  return useFactoryQueueLine(props, enabled).settingsLink;
+/**
+ * What the item's card header takes from its queue block, when shown: whether the item is queued,
+ * and whether the block already links to the Factory settings.
+ */
+export function useFactoryQueueHeader(props: FactoryQueueProps, enabled: boolean) {
+  const { queued, settingsLink } = useFactoryQueueLine(props, enabled);
+  return { queued, settingsLink };
 }
 
 /**
