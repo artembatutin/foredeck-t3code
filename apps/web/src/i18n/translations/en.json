@@ -5510,7 +5510,7 @@
   "26690e6582440adc": "Waiting to start",
   "3cea42d30ae48ce3": "Factory starts it when it can. Nothing is needed from you.",
   "415b2303851bad33": "Factory is working",
-  "e4d99b02751b5749": "Stopping after this step",
+  "6c0dab891e06ef63": "Stopping after this stage",
   "aca98844b3467bec": "The step under way finishes first. Resume takes the stop back.",
   "87660acb02ecf499": "Resume when you want it to go on, or cancel it.",
   "1d63b68dd9298986": "Waiting for your decision",
@@ -5579,7 +5579,7 @@
     ["stage"],
     ". Resume or cancel one of them."
   ],
-  "9d05735b9f5216c0": "Scheduled deliveries are on hold because the last main check failed.",
+  "5996d6f4684f8381": "Automatic and scheduled starts are on hold because the last main check failed.",
   "69042e98bc2e1e8e": "Waiting for the main check to finish.",
   "450203f1b6d100bf": ["Waiting for the main check on ", ["commit"], " to finish."],
   "01a08e0bf9a44090": "No child items are created.",
@@ -5600,8 +5600,6 @@
   "93c833c3bc771eb1": "Counted since the last resume, which starts them over.",
   "af0f05acc236e8d2": "This build does not know what these counts cover.",
   "17e688da03a5d25f": [["used"], " used, ", ["remaining"], " left of ", ["limit"]],
-  "e11110be480d8195": "Verification fixes",
-  "5e78109d02f557b7": "Review follow-ups",
   "b675d3e1e2abd7aa": [
     [
       "verify",
@@ -5865,7 +5863,7 @@
     ["time"],
     "."
   ],
-  "b3ebd352178701da": "Scheduled deliveries start nothing until a main check passes.",
+  "530719ebd3687fab": "Automatic and scheduled starts are on hold until a main check passes.",
   "f4646638ae305ba5": "Factory needs a verify command and a model for its author before it can deliver.",
   "334ab8f109ce3ec0": "Factory needs a verify command for this project before it can deliver.",
   "181e4f87f7b044de": "Factory needs a model for its author before it can deliver.",
@@ -17777,7 +17775,11 @@
       "c": "More info"
     }
   ],
-  "b98758fde5f1896b": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.",
+  "e51f3ee3d1c6cd44": [
+    "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while ",
+    ["appName"],
+    " is open."
+  ],
   "8f3543ce0f2efc8f": "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
   "ef17f1556922239b": "Notifications are unavailable in this browser. Sound only is still available.",
   "9ee6f063bf6f5ed6": "Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.",
@@ -22640,7 +22642,7 @@
   "6918728f87efdcf5": "Merging…",
   "e7212b9a08691a74": "Merge pull request",
   "55cb8763f39ee9f5": "Factory",
-  "6680da2b53b00532": "Stop after step",
+  "62fb42b638eaedc1": "Stop after this stage",
   "5d4b16777d8d0444": "Cancelling…",
   "9d45feac917175fa": "Cancel delivery",
   "8d2a8bd11f25c050": "Starting…",
@@ -22656,7 +22658,7 @@
   "30e5685f395a35b8": "Open pull request",
   "dea2d1f52298fbc7": "Deliver again",
   "d2676480cdc88d77": "Details",
-  "017805ca8de7a53b": "Allowances",
+  "dfa95006a455f527": "Rounds used",
   "6ad719120eba2be9": "Attempts run",
   "6ebeb52ef415e320": "Stage history",
   "219d024b68f9ae77": [
@@ -22817,12 +22819,12 @@
   "a8176b7646549478": "Connect to a server that offers Factory.",
   "7dccce45019811f5": "Deliver an item from Work, or review and start an idea with the assistant, and its progress shows here.",
   "9bc440c5b22628ae": "Open Work",
-  "765536f05124f7e1": [
+  "5e688ee237421cf6": [
     {
       "i": 1,
       "v": "v"
     },
-    ": scheduled deliveries are on hold because the last main check failed. Fix the base branch, then check main again."
+    ": automatic and scheduled starts are on hold because the last main check failed. Fix the base branch, then check main again."
   ],
   "a6e1d478878588a5": "Up next",
   "91335fa292c762a8": "More items are queued.",
@@ -22837,7 +22839,7 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "Runs in the delivery's worktree after each change. Required before delivering.",
   "33e1e38f218475a4": "Optional. Runs in the delivery's worktree before each author starts.",
-  "6d44bdaf235441cb": "Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.",
+  "6340f99d6493db5b": "Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, automatic and scheduled starts are on hold.",
   "428c610aa6c254a6": ["Unsaved: ", ["settings"]],
   "9b5aaf076dc5f160": [["role"], " model"],
   "6e4eb80265881c6d": [["role"], " saved options"],
@@ -23049,7 +23051,7 @@
   "43763e6efb86b3fb": "Link to a thread",
   "b24df399bb35a2b3": "Choose a thread in this project.",
   "d6bab59aa40ea0f1": "No matching threads.",
-  "b2d83552f424f51b": "Loading sources...",
+  "bc3c91075ef2434b": "Loading sources…",
   "9ef28edb04035341": "This project has no Work sources.",
   "af3679eaa9caad80": "Search items",
   "cba624c6eeed682f": "Link work item",
@@ -23188,7 +23190,7 @@
     " changed while you were editing."
   ],
   "be4c3b5bf13d3cc0": "Current version:",
-  "9f798129f1b05899": "Loading the current version...",
+  "67ae53a151b4a22b": "Loading the current version…",
   "f1de2f38d13a4d38": "Your edit is kept above; keep editing or choose:",
   "d71bf4488dc6d71e": "Reapply my edit",
   "822546a0eb13e439": "Discard my edit",
@@ -23206,7 +23208,7 @@
   "c211df8c802463fb": "Item ids, comma-separated",
   "2360613aa6a353cf": [["key"], " changed while you were editing. Now: ", ["current"]],
   "324ae7e861a529e7": "none",
-  "0028e68195892291": [["key"], " changed while you were editing. Loading it..."],
+  "6ecc3c2b987f2773": [["key"], " changed while you were editing. Loading it…"],
   "007f49ad71b4c885": "Unassign",
   "b71e01b97c676b71": "None",
   "7549c08c7c7a1ec2": "Label filters",
@@ -23214,7 +23216,7 @@
   "e540b0f0eb39a298": "Filter by labels",
   "c58e1d905061509b": "Add another label",
   "2ed828f101ee52bf": "Filter by label",
-  "fa6b0c1841bdc815": "Add label",
+  "09e409a914e00842": "Filter",
   "7396d44bd1e6a2d7": "Clear search",
   "edbf20fd9c940163": "Clear filters",
   "8bf6e089fb51b05d": "Work items",
@@ -23311,7 +23313,7 @@
   "025d5fcc1a524acf": "Add source",
   "0327177a9e3711e0": "Token replaced for every source on this site and account.",
   "e9f38255d398bed0": "New API token",
-  "d6c57201cc3bb0b6": "Testing...",
+  "ecea0195303bda42": "Testing…",
   "d3c30d5c145b89d4": "Save token",
   "41e043d8dd38ef24": "No Work sources yet.",
   "28e802cd83d7d54b": "Disconnected",
@@ -23349,7 +23351,7 @@
   "84f2b5312966e3a2": "Changing Work sources needs a live connection with the settings permission.",
   "5d673c0929cc4e7a": "Mark as in progress on start",
   "dd7528f727693b5a": "Lists the main branch's issues, one item per rule and file, through the SonarQube connection in this project's settings. An item is done once an analysis no longer finds its issues.",
-  "d4db6c141aceae00": "Open work",
+  "d5ab66d923736091": "Open Work",
   "743335f793bb919c": "Link work item to thread",
   "e922a5e3b591753f": "To do",
   "ffa93b248b103822": "In progress",

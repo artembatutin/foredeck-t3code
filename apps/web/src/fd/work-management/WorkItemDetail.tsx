@@ -1100,7 +1100,7 @@ export function DraftConflict({
         </>
       ) : (
         <p className="text-muted-foreground">
-          <T>Loading the current version...</T>
+          <T>Loading the current version…</T>
         </p>
       )}
       <p className="text-muted-foreground">

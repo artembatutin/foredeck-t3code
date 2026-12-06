@@ -290,8 +290,8 @@ function MainCheckHoldNotice({
       ) : (
         <p className="min-w-0 flex-1 text-warning-foreground">
           <T>
-            <Var>{title}</Var>: scheduled deliveries are on hold because the last main check failed.
-            Fix the base branch, then check main again.
+            <Var>{title}</Var>: automatic and scheduled starts are on hold because the last main
+            check failed. Fix the base branch, then check main again.
           </T>
         </p>
       )}

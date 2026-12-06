@@ -330,7 +330,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               )
             }
           >
-            {pending === "stop" ? gt`Stopping…` : gt`Stop after step`}
+            {pending === "stop" ? gt`Stopping…` : gt`Stop after this stage`}
           </Button>
         ) : null}
         {cancelOffered ? (
@@ -506,7 +506,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           ) : null}
           <div className="space-y-1" aria-label={gt`Delivery counts`}>
             <h4 className="font-medium text-muted-foreground text-xs">
-              <T>Allowances</T>
+              <T>Rounds used</T>
             </h4>
             <dl className="grid grid-cols-[max-content_1fr] gap-x-3 text-xs">
               {delivery.counters.lines.map((line) => (

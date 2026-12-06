@@ -5638,7 +5638,7 @@
   "26690e6582440adc": "En attente de démarrage",
   "3cea42d30ae48ce3": "Factory la démarre dès que possible. Vous n’avez rien à faire.",
   "415b2303851bad33": "Factory travaille",
-  "e4d99b02751b5749": "Arrêt après cette étape",
+  "6c0dab891e06ef63": "Arrêt après cette étape",
   "aca98844b3467bec": "L’étape en cours se termine d’abord. Reprendre annule l’arrêt.",
   "87660acb02ecf499": "Reprenez-la lorsque vous voulez qu’elle continue, ou annulez-la.",
   "1d63b68dd9298986": "En attente de votre décision",
@@ -5707,7 +5707,7 @@
     ["stage"],
     ". Reprenez ou annulez l’une d’elles."
   ],
-  "9d05735b9f5216c0": "Les livraisons planifiées sont en pause, car la dernière vérification de main a échoué.",
+  "5996d6f4684f8381": "Les démarrages automatiques et planifiés sont en attente, car la dernière vérification de main a échoué.",
   "69042e98bc2e1e8e": "En attente de la fin de la vérification de main.",
   "450203f1b6d100bf": ["En attente de la fin de la vérification de main sur ", ["commit"], "."],
   "01a08e0bf9a44090": "Aucun élément enfant n’est créé.",
@@ -5728,8 +5728,6 @@
   "93c833c3bc771eb1": "Comptés depuis la dernière reprise, qui les remet à zéro.",
   "af0f05acc236e8d2": "Cette version ne sait pas ce que couvrent ces compteurs.",
   "17e688da03a5d25f": [["used"], " utilisés, ", ["remaining"], " restants sur ", ["limit"]],
-  "e11110be480d8195": "Corrections de vérification",
-  "5e78109d02f557b7": "Suites de revue",
   "b675d3e1e2abd7aa": [
     [
       "verify",
@@ -6016,7 +6014,7 @@
     ["time"],
     "."
   ],
-  "b3ebd352178701da": "Les livraisons planifiées ne démarrent rien tant qu'une vérification de main n'a pas réussi.",
+  "530719ebd3687fab": "Les démarrages automatiques et planifiés sont en attente jusqu'à ce qu'une vérification de main réussisse.",
   "f4646638ae305ba5": "Factory a besoin d’une commande de vérification et d’un modèle pour son auteur avant de pouvoir livrer.",
   "334ab8f109ce3ec0": "Factory a besoin d’une commande de vérification pour ce projet avant de pouvoir livrer.",
   "181e4f87f7b044de": "Factory a besoin d’un modèle pour son auteur avant de pouvoir livrer.",
@@ -18099,7 +18097,11 @@
       "c": "En savoir plus"
     }
   ],
-  "b98758fde5f1896b": "Alertes système quand un fil se termine, échoue ou attend une réponse ou une approbation. S’applique à cet appareil tant que T3 Code est ouvert.",
+  "e51f3ee3d1c6cd44": [
+    "Alertes système quand un fil se termine, échoue ou attend une réponse ou une approbation. S’applique à cet appareil tant que ",
+    ["appName"],
+    " est ouvert."
+  ],
   "8f3543ce0f2efc8f": "Les notifications nécessitent un navigateur compatible via HTTPS, ou l’app de bureau. Le son seul reste disponible.",
   "ef17f1556922239b": "Les notifications ne sont pas disponibles dans ce navigateur. Le son seul reste disponible.",
   "9ee6f063bf6f5ed6": "Autorisez les notifications dans les paramètres de votre navigateur ou de votre système, puis choisissez à nouveau cette option. Le son seul reste disponible.",
@@ -23068,7 +23070,7 @@
   "6918728f87efdcf5": "Fusion…",
   "e7212b9a08691a74": "Fusionner la pull request",
   "55cb8763f39ee9f5": "Factory",
-  "6680da2b53b00532": "Arrêter après l’étape",
+  "62fb42b638eaedc1": "Arrêter après cette étape",
   "5d4b16777d8d0444": "Annulation…",
   "9d45feac917175fa": "Annuler la livraison",
   "8d2a8bd11f25c050": "Démarrage…",
@@ -23084,7 +23086,7 @@
   "30e5685f395a35b8": "Ouvrir la pull request",
   "dea2d1f52298fbc7": "Livrer à nouveau",
   "d2676480cdc88d77": "Détails",
-  "017805ca8de7a53b": "Allocations",
+  "dfa95006a455f527": "Tours utilisés",
   "6ad719120eba2be9": "Tentatives exécutées",
   "6ebeb52ef415e320": "Historique des étapes",
   "219d024b68f9ae77": [
@@ -23245,12 +23247,12 @@
   "a8176b7646549478": "Connectez-vous à un serveur qui propose Factory.",
   "7dccce45019811f5": "Livrez un élément depuis Travail, ou vérifiez et démarrez une idée avec l’assistant, et sa progression s’affiche ici.",
   "9bc440c5b22628ae": "Ouvrir Travail",
-  "765536f05124f7e1": [
+  "5e688ee237421cf6": [
     {
       "i": 1,
       "v": "v"
     },
-    " : les livraisons planifiées sont en attente, car la dernière vérification de main a échoué. Corrigez la branche de base, puis vérifiez main à nouveau."
+    " : les démarrages automatiques et planifiés sont en attente, car la dernière vérification de main a échoué. Corrigez la branche de base, puis vérifiez main à nouveau."
   ],
   "a6e1d478878588a5": "À suivre",
   "91335fa292c762a8": "D’autres éléments sont en file d’attente.",
@@ -23265,7 +23267,7 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "S’exécute dans le worktree de la livraison après chaque modification. Requise avant de livrer.",
   "33e1e38f218475a4": "Facultative. S’exécute dans le worktree de la livraison avant le démarrage de chaque auteur.",
-  "6d44bdaf235441cb": "Facultatif. S'exécute sur le dernier commit de la branche de base après chaque merge, après la commande de préparation. Tant qu'elle échoue, une livraison planifiée ne démarre pas l'élément suivant.",
+  "6340f99d6493db5b": "Facultatif. S'exécute sur le dernier commit de la branche de base après chaque merge, après la commande de préparation. Tant qu'elle échoue, les démarrages automatiques et planifiés sont en attente.",
   "428c610aa6c254a6": ["Non enregistré : ", ["settings"]],
   "9b5aaf076dc5f160": ["Modèle ", ["role"]],
   "6e4eb80265881c6d": ["Options enregistrées ", ["role"]],
@@ -23480,7 +23482,7 @@
   "43763e6efb86b3fb": "Lier à un fil",
   "b24df399bb35a2b3": "Choisissez un fil de ce projet.",
   "d6bab59aa40ea0f1": "Aucun fil correspondant.",
-  "b2d83552f424f51b": "Chargement des sources...",
+  "bc3c91075ef2434b": "Chargement des sources…",
   "9ef28edb04035341": "Ce projet n’a aucune source de Travail.",
   "af3679eaa9caad80": "Rechercher des éléments",
   "cba624c6eeed682f": "Lier un élément de Travail",
@@ -23619,7 +23621,7 @@
     " a changé pendant votre modification."
   ],
   "be4c3b5bf13d3cc0": "Version actuelle :",
-  "9f798129f1b05899": "Chargement de la version actuelle...",
+  "67ae53a151b4a22b": "Chargement de la version actuelle…",
   "f1de2f38d13a4d38": "Votre modification est conservée ci-dessus ; continuez à modifier ou choisissez :",
   "d71bf4488dc6d71e": "Réappliquer ma modification",
   "822546a0eb13e439": "Abandonner ma modification",
@@ -23637,7 +23639,7 @@
   "c211df8c802463fb": "ID des éléments, séparés par des virgules",
   "2360613aa6a353cf": [["key"], " a changé pendant votre modification. Maintenant : ", ["current"]],
   "324ae7e861a529e7": "aucun",
-  "0028e68195892291": [["key"], " a changé pendant votre modification. Chargement..."],
+  "6ecc3c2b987f2773": [["key"], " a changé pendant votre modification. Chargement…"],
   "007f49ad71b4c885": "Désassigner",
   "b71e01b97c676b71": "Aucun",
   "7549c08c7c7a1ec2": "Filtres de libellés",
@@ -23645,7 +23647,7 @@
   "e540b0f0eb39a298": "Filtrer par libellés",
   "c58e1d905061509b": "Ajouter un autre libellé",
   "2ed828f101ee52bf": "Filtrer par libellé",
-  "fa6b0c1841bdc815": "Ajouter un libellé",
+  "09e409a914e00842": "Filtrer",
   "7396d44bd1e6a2d7": "Effacer la recherche",
   "edbf20fd9c940163": "Effacer les filtres",
   "8bf6e089fb51b05d": "Éléments de Travail",
@@ -23742,7 +23744,7 @@
   "025d5fcc1a524acf": "Ajouter la source",
   "0327177a9e3711e0": "Jeton remplacé pour toutes les sources de ce site et de ce compte.",
   "e9f38255d398bed0": "Nouveau jeton d’API",
-  "d6c57201cc3bb0b6": "Test en cours...",
+  "ecea0195303bda42": "Test en cours…",
   "d3c30d5c145b89d4": "Enregistrer le jeton",
   "41e043d8dd38ef24": "Aucune source de Travail pour l’instant.",
   "28e802cd83d7d54b": "Déconnecté",
@@ -23780,7 +23782,7 @@
   "84f2b5312966e3a2": "Modifier les sources de Travail nécessite une connexion active avec l’autorisation des paramètres.",
   "5d673c0929cc4e7a": "Marquer comme en cours au démarrage",
   "dd7528f727693b5a": "Liste les problèmes de la branche principale, un élément par règle et par fichier, via la connexion SonarQube des paramètres de ce projet. Un élément est terminé dès qu’une analyse ne trouve plus ses problèmes.",
-  "d4db6c141aceae00": "Ouvrir le Travail",
+  "d5ab66d923736091": "Ouvrir Travail",
   "743335f793bb919c": "Lier l’élément de Travail au fil",
   "e922a5e3b591753f": "À faire",
   "ffa93b248b103822": "En cours",

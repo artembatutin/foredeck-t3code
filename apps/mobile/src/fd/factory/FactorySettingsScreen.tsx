@@ -530,7 +530,7 @@ function SettingsEditor({
       {commandEditor(
         "mainCheckCommand",
         gt`Main check`,
-        gt`Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, a scheduled delivery starts no next item.`,
+        gt`Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, automatic and scheduled starts are on hold.`,
       )}
       <MainCheckStatus target={target} saved={draft.base} />
       {discoveryError !== null ? (

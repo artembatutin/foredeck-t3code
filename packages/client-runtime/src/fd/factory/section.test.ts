@@ -474,7 +474,7 @@ describe("the next action", () => {
   it.each<[string, Partial<FactoryDelivery>, string, boolean, boolean]>([
     ["queued", { status: "queued" }, "Waiting to start", false, false],
     ["running", { status: "running" }, "Factory is working", false, false],
-    ["stopping", { status: "stopping" }, "Stopping after this step", false, false],
+    ["stopping", { status: "stopping" }, "Stopping after this stage", false, false],
     ["stopped", { status: "stopped" }, "Stopped", true, true],
     ["blocked", { status: "blocked" }, "Blocked", true, true],
     ["waiting", { status: "waiting" }, "Waiting for your decision", true, true],
@@ -952,8 +952,8 @@ describe("the counts", () => {
     })?.counters;
     expect(shown).toEqual({
       lines: [
-        { key: "fix", label: "Verification fixes", text: "0 used, 2 left of 2" },
-        { key: "review", label: "Review follow-ups", text: "1 used, 1 left of 2" },
+        { key: "fix", label: "Fix rounds", text: "0 used, 2 left of 2" },
+        { key: "review", label: "Review rounds", text: "1 used, 1 left of 2" },
         { key: "fix-commit", label: "Fix-commit turns", text: "0 used, 1 left of 1" },
       ],
       attempts: "2 verify attempts · 2 review attempts",

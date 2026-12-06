@@ -134,7 +134,7 @@ export function CreateWorkItemDialog({
             disabled={pending || title.trim().length === 0}
             onClick={() => void submit()}
           >
-            {pending ? gt`Creating...` : gt({ context: "button that creates a work item" })`Create`}
+            {pending ? gt`Creating…` : gt({ context: "button that creates a work item" })`Create`}
           </Button>
         </DialogFooter>
       </DialogPopup>

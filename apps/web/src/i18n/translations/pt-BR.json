@@ -5621,7 +5621,7 @@
   "26690e6582440adc": "Aguardando para iniciar",
   "3cea42d30ae48ce3": "O Factory a inicia quando puder. Nada é necessário da sua parte.",
   "415b2303851bad33": "O Factory está trabalhando",
-  "e4d99b02751b5749": "Parando após esta etapa",
+  "6c0dab891e06ef63": "Parando após esta etapa",
   "aca98844b3467bec": "A etapa em andamento termina primeiro. Retomar desfaz a parada.",
   "87660acb02ecf499": "Retome quando quiser que ela continue ou cancele-a.",
   "1d63b68dd9298986": "Aguardando sua decisão",
@@ -5690,7 +5690,7 @@
     ["stage"],
     ". Retome ou cancele uma delas."
   ],
-  "9d05735b9f5216c0": "As entregas agendadas estão em espera porque a última verificação da main falhou.",
+  "5996d6f4684f8381": "Os inícios automáticos e agendados estão em espera porque a última verificação da main falhou.",
   "69042e98bc2e1e8e": "Aguardando a verificação da main terminar.",
   "450203f1b6d100bf": ["Aguardando a verificação da main em ", ["commit"], " terminar."],
   "01a08e0bf9a44090": "Nenhum item filho é criado.",
@@ -5715,8 +5715,6 @@
   "93c833c3bc771eb1": "Contados desde a última retomada, que os zera.",
   "af0f05acc236e8d2": "Esta versão não sabe o que essas contagens abrangem.",
   "17e688da03a5d25f": [["used"], " usados, restam ", ["remaining"], " de ", ["limit"]],
-  "e11110be480d8195": "Correções da verificação",
-  "5e78109d02f557b7": "Ajustes da revisão",
   "b675d3e1e2abd7aa": [
     [
       "verify",
@@ -5999,7 +5997,7 @@
     ["time"],
     "."
   ],
-  "b3ebd352178701da": "Entregas agendadas não iniciam nada até uma verificação da main passar.",
+  "530719ebd3687fab": "Os inícios automáticos e agendados estão em espera até uma verificação da main passar.",
   "f4646638ae305ba5": "O Factory precisa de um comando de verificação e de um modelo para o autor antes de poder entregar.",
   "334ab8f109ce3ec0": "O Factory precisa de um comando de verificação para este projeto antes de poder entregar.",
   "181e4f87f7b044de": "O Factory precisa de um modelo para o autor antes de poder entregar.",
@@ -18049,7 +18047,11 @@
       "c": "Mais informações"
     }
   ],
-  "b98758fde5f1896b": "Alertas do sistema quando uma thread termina, falha ou precisa de uma resposta ou aprovação. Vale para este dispositivo enquanto o T3 Code está aberto.",
+  "e51f3ee3d1c6cd44": [
+    "Alertas do sistema quando uma thread termina, falha ou precisa de uma resposta ou aprovação. Vale para este dispositivo enquanto o ",
+    ["appName"],
+    " está aberto."
+  ],
   "8f3543ce0f2efc8f": "As notificações exigem um navegador compatível via HTTPS ou o app desktop. A opção só som continua disponível.",
   "ef17f1556922239b": "As notificações não estão disponíveis neste navegador. A opção só som continua disponível.",
   "9ee6f063bf6f5ed6": "Permita notificações nas configurações do navegador ou do sistema e escolha esta opção novamente. A opção só som continua disponível.",
@@ -22976,7 +22978,7 @@
   "6918728f87efdcf5": "Mesclando…",
   "e7212b9a08691a74": "Mesclar pull request",
   "55cb8763f39ee9f5": "Factory",
-  "6680da2b53b00532": "Parar após a etapa",
+  "62fb42b638eaedc1": "Parar após esta etapa",
   "5d4b16777d8d0444": "Cancelando…",
   "9d45feac917175fa": "Cancelar entrega",
   "8d2a8bd11f25c050": "Iniciando…",
@@ -22992,7 +22994,7 @@
   "30e5685f395a35b8": "Abrir pull request",
   "dea2d1f52298fbc7": "Entregar novamente",
   "d2676480cdc88d77": "Detalhes",
-  "017805ca8de7a53b": "Limites",
+  "dfa95006a455f527": "Rodadas usadas",
   "6ad719120eba2be9": "Tentativas executadas",
   "6ebeb52ef415e320": "Histórico de etapas",
   "219d024b68f9ae77": [
@@ -23153,12 +23155,12 @@
   "a8176b7646549478": "Conecte-se a um servidor que ofereça o Factory.",
   "7dccce45019811f5": "Entregue um item de Trabalho, ou revise e inicie uma ideia com o assistente, e o progresso aparece aqui.",
   "9bc440c5b22628ae": "Abrir Trabalho",
-  "765536f05124f7e1": [
+  "5e688ee237421cf6": [
     {
       "i": 1,
       "v": "v"
     },
-    ": as entregas agendadas estão em espera porque a última verificação da main falhou. Corrija o branch base e verifique a main novamente."
+    ": os inícios automáticos e agendados estão em espera porque a última verificação da main falhou. Corrija o branch base e verifique a main novamente."
   ],
   "a6e1d478878588a5": "A seguir",
   "91335fa292c762a8": "Há mais itens na fila.",
@@ -23173,7 +23175,7 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "Executa no worktree da entrega após cada alteração. Obrigatório antes de entregar.",
   "33e1e38f218475a4": "Opcional. Executa no worktree da entrega antes de cada autor começar.",
-  "6d44bdaf235441cb": "Opcional. Executa no commit mais recente da branch base após cada merge, depois do comando de preparação. Enquanto falhar, uma entrega agendada não inicia o próximo item.",
+  "6340f99d6493db5b": "Opcional. Executa no commit mais recente da branch base após cada merge, depois do comando de preparação. Enquanto falhar, os inícios automáticos e agendados ficam em espera.",
   "428c610aa6c254a6": ["Não salvo: ", ["settings"]],
   "9b5aaf076dc5f160": ["Modelo de ", ["role"]],
   "6e4eb80265881c6d": ["Opções salvas de ", ["role"]],
@@ -23388,7 +23390,7 @@
   "43763e6efb86b3fb": "Vincular a uma thread",
   "b24df399bb35a2b3": "Escolha uma thread neste projeto.",
   "d6bab59aa40ea0f1": "Nenhuma thread correspondente.",
-  "b2d83552f424f51b": "Carregando fontes...",
+  "bc3c91075ef2434b": "Carregando fontes…",
   "9ef28edb04035341": "Este projeto não tem fontes de Trabalho.",
   "af3679eaa9caad80": "Pesquisar itens",
   "cba624c6eeed682f": "Vincular item de Trabalho",
@@ -23530,7 +23532,7 @@
     " mudou enquanto você editava."
   ],
   "be4c3b5bf13d3cc0": "Versão atual:",
-  "9f798129f1b05899": "Carregando a versão atual...",
+  "67ae53a151b4a22b": "Carregando a versão atual…",
   "f1de2f38d13a4d38": "Sua edição foi mantida acima; continue editando ou escolha:",
   "d71bf4488dc6d71e": "Reaplicar minha edição",
   "822546a0eb13e439": "Descartar minha edição",
@@ -23548,7 +23550,7 @@
   "c211df8c802463fb": "IDs de itens, separados por vírgula",
   "2360613aa6a353cf": [["key"], " mudou enquanto você editava. Agora: ", ["current"]],
   "324ae7e861a529e7": "nenhum",
-  "0028e68195892291": [["key"], " mudou enquanto você editava. Carregando..."],
+  "6ecc3c2b987f2773": [["key"], " mudou enquanto você editava. Carregando…"],
   "007f49ad71b4c885": "Remover atribuição",
   "b71e01b97c676b71": "Nenhum",
   "7549c08c7c7a1ec2": "Filtros de rótulo",
@@ -23556,7 +23558,7 @@
   "e540b0f0eb39a298": "Filtrar por rótulos",
   "c58e1d905061509b": "Adicionar outro rótulo",
   "2ed828f101ee52bf": "Filtrar por rótulo",
-  "fa6b0c1841bdc815": "Adicionar rótulo",
+  "09e409a914e00842": "Filtrar",
   "7396d44bd1e6a2d7": "Limpar pesquisa",
   "edbf20fd9c940163": "Limpar filtros",
   "8bf6e089fb51b05d": "Itens de Trabalho",
@@ -23653,7 +23655,7 @@
   "025d5fcc1a524acf": "Adicionar fonte",
   "0327177a9e3711e0": "Token substituído em todas as fontes deste site e desta conta.",
   "e9f38255d398bed0": "Novo token de API",
-  "d6c57201cc3bb0b6": "Testando...",
+  "ecea0195303bda42": "Testando…",
   "d3c30d5c145b89d4": "Salvar token",
   "41e043d8dd38ef24": "Ainda não há fontes de Trabalho.",
   "28e802cd83d7d54b": "Desconectado",
@@ -23691,7 +23693,7 @@
   "84f2b5312966e3a2": "Alterar as fontes de Trabalho exige uma conexão ativa com a permissão de configurações.",
   "5d673c0929cc4e7a": "Marcar como em andamento ao iniciar",
   "dd7528f727693b5a": "Lista as issues da branch principal, um item por regra e arquivo, pela conexão do SonarQube nas configurações deste projeto. Um item é concluído quando uma análise não encontra mais as issues dele.",
-  "d4db6c141aceae00": "Abrir trabalho",
+  "d5ab66d923736091": "Abrir Trabalho",
   "743335f793bb919c": "Vincular item de Trabalho à thread",
   "e922a5e3b591753f": "A fazer",
   "ffa93b248b103822": "Em andamento",

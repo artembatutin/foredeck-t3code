@@ -78,7 +78,7 @@ describe("factoryNextStatusText", () => {
 
   it("holds on a failed main check in the words the main check notice uses", () => {
     expect(factoryNextStatusText(after({ type: "main_failing" }))).toBe(
-      "Scheduled deliveries are on hold because the last main check failed.",
+      "Automatic and scheduled starts are on hold because the last main check failed.",
     );
   });
 
@@ -144,11 +144,11 @@ describe("factoryQueuedItemStatusText", () => {
 
   it("keeps the sentence of an attempt newer than the item's last change", () => {
     expect(factoryQueuedItemStatusText(after({ type: "main_failing" }), item, 0)).toBe(
-      "Scheduled deliveries are on hold because the last main check failed.",
+      "Automatic and scheduled starts are on hold because the last main check failed.",
     );
     expect(
       factoryQueuedItemStatusText(after({ type: "main_failing" }), { updatedAt: null }, 0),
-    ).toBe("Scheduled deliveries are on hold because the last main check failed.");
+    ).toBe("Automatic and scheduled starts are on hold because the last main check failed.");
   });
 
   it("drops a wait for the limit once fewer deliveries are in progress than it allows", () => {

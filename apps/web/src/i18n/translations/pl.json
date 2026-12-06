@@ -6334,7 +6334,7 @@
   "26690e6582440adc": "Czeka na rozpoczęcie",
   "3cea42d30ae48ce3": "Factory rozpocznie je, gdy będzie mogło. Nic nie jest od Ciebie potrzebne.",
   "415b2303851bad33": "Factory pracuje",
-  "e4d99b02751b5749": "Zatrzymanie po tym kroku",
+  "6c0dab891e06ef63": "Zatrzymanie po tym etapie",
   "aca98844b3467bec": "Bieżący krok najpierw się kończy. Wznowienie cofa zatrzymanie.",
   "87660acb02ecf499": "Wznów, gdy chcesz kontynuować, albo je anuluj.",
   "1d63b68dd9298986": "Czeka na Twoją decyzję",
@@ -6412,7 +6412,7 @@
     ["stage"],
     ". Wznów lub anuluj jedno z nich."
   ],
-  "9d05735b9f5216c0": "Zaplanowane dostarczania są wstrzymane, bo ostatnie sprawdzenie main się nie powiodło.",
+  "5996d6f4684f8381": "Automatyczne i zaplanowane rozpoczęcia są wstrzymane, bo ostatnie sprawdzenie main się nie powiodło.",
   "69042e98bc2e1e8e": "Czekam na zakończenie sprawdzenia main.",
   "450203f1b6d100bf": ["Czekam na zakończenie sprawdzenia main na ", ["commit"], "."],
   "01a08e0bf9a44090": "Nie powstają żadne elementy podrzędne.",
@@ -6433,8 +6433,6 @@
   "93c833c3bc771eb1": "Liczone od ostatniego wznowienia, które zeruje liczniki.",
   "af0f05acc236e8d2": "Ta wersja nie wie, czego dotyczą te liczniki.",
   "17e688da03a5d25f": ["Zużyto ", ["used"], ", pozostało ", ["remaining"], " z ", ["limit"]],
-  "e11110be480d8195": "Poprawki po weryfikacji",
-  "5e78109d02f557b7": "Poprawki po recenzji",
   "b675d3e1e2abd7aa": [
     [
       "verify",
@@ -6717,7 +6715,7 @@
     ["time"],
     "."
   ],
-  "b3ebd352178701da": "Zaplanowane dostarczenia niczego nie rozpoczynają, dopóki sprawdzenie main się nie powiedzie.",
+  "530719ebd3687fab": "Automatyczne i zaplanowane rozpoczęcia są wstrzymane, dopóki sprawdzenie main się nie powiedzie.",
   "f4646638ae305ba5": "Factory potrzebuje polecenia weryfikacji i modelu dla autora, zanim będzie mogło dostarczać.",
   "334ab8f109ce3ec0": "Factory potrzebuje polecenia weryfikacji dla tego projektu, zanim będzie mogło dostarczać.",
   "181e4f87f7b044de": "Factory potrzebuje modelu dla autora, zanim będzie mogło dostarczać.",
@@ -19445,7 +19443,11 @@
       "c": "Więcej informacji"
     }
   ],
-  "b98758fde5f1896b": "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy T3 Code jest otwarty.",
+  "e51f3ee3d1c6cd44": [
+    "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy ",
+    ["appName"],
+    " jest otwarty."
+  ],
   "8f3543ce0f2efc8f": "Powiadomienia wymagają obsługiwanej przeglądarki przez HTTPS lub aplikacji pulpitowej. Sam dźwięk nadal jest dostępny.",
   "ef17f1556922239b": "Powiadomienia są niedostępne w tej przeglądarce. Sam dźwięk nadal jest dostępny.",
   "9ee6f063bf6f5ed6": "Zezwól na powiadomienia w ustawieniach przeglądarki lub systemu, a potem wybierz tę opcję ponownie. Sam dźwięk nadal jest dostępny.",
@@ -24588,7 +24590,7 @@
   "6918728f87efdcf5": "Scalanie…",
   "e7212b9a08691a74": "Scal pull request",
   "55cb8763f39ee9f5": "Factory",
-  "6680da2b53b00532": "Zatrzymaj po kroku",
+  "62fb42b638eaedc1": "Zatrzymaj po tym etapie",
   "5d4b16777d8d0444": "Anulowanie…",
   "9d45feac917175fa": "Anuluj dostarczenie",
   "8d2a8bd11f25c050": "Uruchamianie…",
@@ -24604,7 +24606,7 @@
   "30e5685f395a35b8": "Otwórz pull request",
   "dea2d1f52298fbc7": "Dostarcz ponownie",
   "d2676480cdc88d77": "Szczegóły",
-  "017805ca8de7a53b": "Limity",
+  "dfa95006a455f527": "Wykorzystane rundy",
   "6ad719120eba2be9": "Wykonane próby",
   "6ebeb52ef415e320": "Historia etapów",
   "219d024b68f9ae77": [
@@ -24765,12 +24767,12 @@
   "a8176b7646549478": "Połącz się z serwerem, który oferuje Factory.",
   "7dccce45019811f5": "Dostarcz element z Pracy albo przejrzyj i uruchom pomysł z asystentem, a jego postęp pojawi się tutaj.",
   "9bc440c5b22628ae": "Otwórz Pracę",
-  "765536f05124f7e1": [
+  "5e688ee237421cf6": [
     {
       "i": 1,
       "v": "v"
     },
-    ": zaplanowane dostarczenia są wstrzymane, ponieważ ostatnie sprawdzenie main nie powiodło się. Napraw gałąź bazową, a potem sprawdź main ponownie."
+    ": automatyczne i zaplanowane rozpoczęcia są wstrzymane, ponieważ ostatnie sprawdzenie main nie powiodło się. Napraw gałąź bazową, a potem sprawdź main ponownie."
   ],
   "a6e1d478878588a5": "Następne w kolejce",
   "91335fa292c762a8": "W kolejce czeka więcej elementów.",
@@ -24785,7 +24787,7 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "cd1309087ed31009": "Uruchamiane w worktree dostarczenia po każdej zmianie. Wymagane przed dostarczaniem.",
   "33e1e38f218475a4": "Opcjonalne. Uruchamiane w worktree dostarczenia, zanim każdy autor zacznie pracę.",
-  "6d44bdaf235441cb": "Opcjonalne. Uruchamiane na najnowszym commicie gałęzi bazowej po każdym scaleniu, po poleceniu konfiguracji. Dopóki się nie powodzi, zaplanowane dostarczenie nie rozpoczyna kolejnego elementu.",
+  "6340f99d6493db5b": "Opcjonalne. Uruchamiane na najnowszym commicie gałęzi bazowej po każdym scaleniu, po poleceniu konfiguracji. Dopóki się nie powodzi, automatyczne i zaplanowane rozpoczęcia są wstrzymane.",
   "428c610aa6c254a6": ["Niezapisane: ", ["settings"]],
   "9b5aaf076dc5f160": ["Model: ", ["role"]],
   "6e4eb80265881c6d": ["Zapisane opcje: ", ["role"]],
@@ -25002,7 +25004,7 @@
   "43763e6efb86b3fb": "Powiąż z wątkiem",
   "b24df399bb35a2b3": "Wybierz wątek w tym projekcie.",
   "d6bab59aa40ea0f1": "Brak pasujących wątków.",
-  "b2d83552f424f51b": "Wczytywanie źródeł...",
+  "bc3c91075ef2434b": "Wczytywanie źródeł…",
   "9ef28edb04035341": "Ten projekt nie ma źródeł Pracy.",
   "af3679eaa9caad80": "Szukaj elementów",
   "cba624c6eeed682f": "Powiąż element Pracy",
@@ -25144,7 +25146,7 @@
     " zmieniło się podczas edycji."
   ],
   "be4c3b5bf13d3cc0": "Bieżąca wersja:",
-  "9f798129f1b05899": "Wczytywanie bieżącej wersji...",
+  "67ae53a151b4a22b": "Wczytywanie bieżącej wersji…",
   "f1de2f38d13a4d38": "Twoja zmiana jest zachowana powyżej; edytuj dalej lub wybierz:",
   "d71bf4488dc6d71e": "Zastosuj ponownie moją zmianę",
   "822546a0eb13e439": "Odrzuć moją zmianę",
@@ -25162,7 +25164,7 @@
   "c211df8c802463fb": "Id elementów, rozdzielone przecinkami",
   "2360613aa6a353cf": [["key"], " zmienił się podczas edycji. Teraz: ", ["current"]],
   "324ae7e861a529e7": "brak",
-  "0028e68195892291": [["key"], " zmienił się podczas edycji. Wczytywanie..."],
+  "6ecc3c2b987f2773": [["key"], " zmienił się podczas edycji. Wczytywanie…"],
   "007f49ad71b4c885": "Usuń przypisanie",
   "b71e01b97c676b71": "Brak",
   "7549c08c7c7a1ec2": "Filtry etykiet",
@@ -25170,7 +25172,7 @@
   "e540b0f0eb39a298": "Filtruj według etykiet",
   "c58e1d905061509b": "Dodaj kolejną etykietę",
   "2ed828f101ee52bf": "Filtruj według etykiety",
-  "fa6b0c1841bdc815": "Dodaj etykietę",
+  "09e409a914e00842": "Filtruj",
   "7396d44bd1e6a2d7": "Wyczyść wyszukiwanie",
   "edbf20fd9c940163": "Wyczyść filtry",
   "8bf6e089fb51b05d": "Elementy Pracy",
@@ -25267,7 +25269,7 @@
   "025d5fcc1a524acf": "Dodaj źródło",
   "0327177a9e3711e0": "Zastąpiono token dla każdego źródła w tej witrynie i na tym koncie.",
   "e9f38255d398bed0": "Nowy token API",
-  "d6c57201cc3bb0b6": "Testowanie...",
+  "ecea0195303bda42": "Testowanie…",
   "d3c30d5c145b89d4": "Zapisz token",
   "41e043d8dd38ef24": "Brak źródeł Pracy.",
   "28e802cd83d7d54b": "Rozłączono",
@@ -25305,7 +25307,7 @@
   "84f2b5312966e3a2": "Zmiana źródeł Pracy wymaga aktywnego połączenia z uprawnieniem do ustawień.",
   "5d673c0929cc4e7a": "Oznacz jako w toku przy rozpoczęciu",
   "dd7528f727693b5a": "Wyświetla problemy gałęzi głównej, jeden element na regułę i plik, przez połączenie z SonarQube w ustawieniach tego projektu. Element jest gotowy, gdy analiza przestaje znajdować jego problemy.",
-  "d4db6c141aceae00": "Otwórz Pracę",
+  "d5ab66d923736091": "Otwórz Pracę",
   "743335f793bb919c": "Powiąż element Pracy z wątkiem",
   "e922a5e3b591753f": "Do zrobienia",
   "ffa93b248b103822": "W toku",

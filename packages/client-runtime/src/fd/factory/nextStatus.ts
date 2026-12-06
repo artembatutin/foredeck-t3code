@@ -45,7 +45,9 @@ export const factoryNextStatusText = (
       );
     }
     case "main_failing":
-      return resolve(msg("Scheduled deliveries are on hold because the last main check failed."));
+      return resolve(
+        msg("Automatic and scheduled starts are on hold because the last main check failed."),
+      );
     case "main_checking": {
       if (attempt.commit === null) return resolve(msg("Waiting for the main check to finish."));
       const commit = shortCommit(attempt.commit);

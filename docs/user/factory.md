@@ -36,8 +36,8 @@ link to the settings instead. Everything else is in the project's settings, unde
   stays under T3 home. A check that fails (other than by timing out) runs once more on the same
   commit, and only the second run's result counts. A check after a merge does not run again on a
   commit the last main check already passed on; **Check main now** always runs. While the last
-  main check failed, a
-  [scheduled delivery](#deliver-on-a-schedule) starts nothing. The settings show the last result,
+  main check failed, [automatic](#deliver-automatically) and
+  [scheduled](#deliver-on-a-schedule) starts are on hold. The settings show the last result,
   its commit, when it finished and, for a failure, its exit code or that it timed out. While a
   check runs, after a merge or from **Check main now**, the settings and the Factory view show that
   it is running, on which commit and since when. **Check main now** starts a check and does not wait
@@ -567,7 +567,7 @@ Factory checks the pull request on its host instead, within about five minutes.
 
 ## Stop, resume or cancel
 
-- **Stop after step** lets the current step finish. The delivery shows **Stopping** and becomes
+- **Stop after this stage** lets the current stage finish. The delivery shows **Stopping** and becomes
   **Stopped** at the next stage boundary, before it would verify, start a review or repair round,
   record or open the pull request. A parent also stops before the plan waits for you, before its
   next child and before it integrates. A problem found before then still blocks it.
@@ -634,7 +634,7 @@ its item in Work, where you resume or cancel it. On web and desktop, a blocked o
 can also be resumed from its row, a delivery waiting for its plan's approval offers **Review plan**,
 which opens its item, and a pull request ready for your review can be merged from its row after the
 same confirmation. On web and desktop, a project whose failed main check
-holds its scheduled deliveries is named there too, even with no active deliveries.
+holds its automatic and scheduled starts is named there too, even with no active deliveries.
 
 Factory also posts one comment on the Work item each time a delivery becomes blocked or starts
 waiting, so the GitHub issue, Jira issue, Sentry issue or task file shows it too; for a SonarQube
