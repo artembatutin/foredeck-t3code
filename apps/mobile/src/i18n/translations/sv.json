@@ -5915,6 +5915,8 @@
       }
     ]
   ],
+  "da64d2290d949577": ["Main-kontrollen körs, startad ", ["time"], "."],
+  "cc9b38b6ad068b5c": ["Main-kontrollen körs på ", ["commit"], ", startad ", ["time"], "."],
   "e015671bb687bb49": "Main har inte kontrollerats ännu.",
   "d031be8ac23cdfbb": ["Den senaste main-kontrollen lyckades på ", ["commit"], ", ", ["time"], "."],
   "3affceca397c1a86": [

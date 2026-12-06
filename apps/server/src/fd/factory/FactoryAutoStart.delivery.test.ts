@@ -7,8 +7,10 @@ import {
   type FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { type WorkItemRef, WorkItemId } from "@t3tools/contracts/fd/work-management";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
@@ -101,6 +103,18 @@ const mainCheck = (passes: boolean) => (current: FactoryProjectSettings) => ({
   mainCheckCommand: {
     executable: process.execPath,
     args: ["-e", passes ? `console.log("main is green")` : `process.exit(1)`],
+  },
+});
+
+/**
+ * A main check command that passes once `flag` exists, so main can be fixed without saving a
+ * different command, which would forget the last result.
+ */
+const mainCheckPassingOnFlag = (flag: string) => (current: FactoryProjectSettings) => ({
+  ...current,
+  mainCheckCommand: {
+    executable: process.execPath,
+    args: ["-e", `process.exit(require("fs").existsSync(${JSON.stringify(flag)}) ? 0 : 1)`],
   },
 });
 
@@ -211,7 +225,13 @@ describe("FactoryAutoStart on a delivery's events", () => {
   it.live("waits for a passing main check after a merge, and starts nothing on a failing one", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
-        yield* editSettings(world, (current) => mainCheck(false)(oneAtOnce(current)));
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const flag = path.join(
+          yield* fileSystem.makeTempDirectoryScoped().pipe(Effect.orDie),
+          "main-fixed",
+        );
+        yield* editSettings(world, (current) => mainCheckPassingOnFlag(flag)(oneAtOnce(current)));
         const first = yield* openSingle(world);
         const waiting = yield* writeWaiting(world, autopilot);
         yield* editSettings(world, startAutomatically);
@@ -224,12 +244,87 @@ describe("FactoryAutoStart on a delivery's events", () => {
         assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
 
         // Check main now, fixed: its passing result starts the item.
-        yield* editSettings(world, mainCheck(true));
+        yield* fileSystem.writeFileString(flag, "").pipe(Effect.orDie);
+        yield* drainFactory;
         assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
         const checks = yield* Factory.FactoryMainCheck.FactoryMainCheck;
         yield* checks.run(world.projectId).pipe(Effect.orDie);
         yield* drainFactory;
         yield* startedOne(world, waiting);
+      }).pipe(Effect.scoped),
+    ),
+  );
+
+  it.live(
+    "starts Check main now at once, shows it running, and runs it once when asked twice",
+    () =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          yield* editSettings(world, mainCheck(true));
+          const settings = yield* Factory.FactorySettings.FactorySettings;
+          const { mainCheckCommand } = yield* settings.get(world.projectId).pipe(Effect.orDie);
+          if (mainCheckCommand === null) return assert.fail("no main check command");
+          const held = yield* Deferred.make<void>();
+          const release = yield* Deferred.make<void>();
+          let runs = 0;
+          world.processes.around = (input, run) =>
+            input.command === mainCheckCommand.executable &&
+            JSON.stringify(input.args) === JSON.stringify(mainCheckCommand.args)
+              ? Effect.sync(() => {
+                  runs += 1;
+                }).pipe(
+                  Effect.andThen(Deferred.succeed(held, undefined)),
+                  Effect.andThen(Deferred.await(release)),
+                  Effect.andThen(run(input)),
+                )
+              : run(input);
+          const checks = yield* Factory.FactoryMainCheck.FactoryMainCheck;
+          assert.isTrue(Option.isNone(yield* checks.pending(world.projectId)));
+
+          // It returns before the held command could end.
+          yield* checks.start(world.projectId).pipe(Effect.orDie);
+          yield* Deferred.await(held);
+          const running = Option.getOrUndefined(yield* checks.pending(world.projectId));
+          assert.isString(running?.commit);
+          assert.isString(running?.startedAt);
+          assert.isTrue(
+            Option.isNone(yield* settings.mainCheck(world.projectId).pipe(Effect.orDie)),
+          );
+
+          // A second start while the first runs starts nothing.
+          yield* checks.start(world.projectId).pipe(Effect.orDie);
+          assert.deepStrictEqual(
+            Option.getOrUndefined(yield* checks.pending(world.projectId)),
+            running,
+          );
+
+          yield* Deferred.succeed(release, undefined);
+          yield* checks.changes.pipe(
+            Stream.mapEffect(() => checks.pending(world.projectId)),
+            Stream.filter(Option.isNone),
+            Stream.runHead,
+          );
+          yield* drainFactory;
+          assert.strictEqual(runs, 1);
+          assert.isTrue(Option.isNone(yield* checks.pending(world.projectId)));
+          const recorded = Option.getOrUndefined(
+            yield* settings.mainCheck(world.projectId).pipe(Effect.orDie),
+          );
+          assert.isTrue(recorded?.passed);
+          assert.strictEqual(recorded?.commit, running?.commit);
+        }),
+      ),
+  );
+
+  it.live("starts nothing on Check main now when no main check is set", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const checks = yield* Factory.FactoryMainCheck.FactoryMainCheck;
+        yield* checks.start(world.projectId).pipe(Effect.orDie);
+        assert.isTrue(Option.isNone(yield* checks.pending(world.projectId)));
+        yield* drainFactory;
+        const settings = yield* Factory.FactorySettings.FactorySettings;
+        assert.isTrue(Option.isNone(yield* settings.mainCheck(world.projectId).pipe(Effect.orDie)));
       }),
     ),
   );

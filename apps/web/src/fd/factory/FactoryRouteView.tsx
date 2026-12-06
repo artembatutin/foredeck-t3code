@@ -28,10 +28,11 @@ import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { factoryFleetNotices, factoryFleetRowTarget } from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { useFactoryFleet, useRefreshFactoryFleet } from "./hooks";
-import { factoryMainCheckOnHold } from "./settingsSection";
+import { factoryMainCheckOnHold, factoryMainCheckText } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
 /**
@@ -173,7 +174,10 @@ export function FactoryRouteView() {
   );
 }
 
-/** One sentence while the project's failed main check holds its scheduled deliveries. */
+/**
+ * One sentence while the project's main check runs, or while its failed main check holds its
+ * scheduled deliveries.
+ */
 function MainCheckHoldNotice({
   environmentId,
   projectId,
@@ -189,6 +193,26 @@ function MainCheckHoldNotice({
   const mainCheck = useEnvironmentQuery(
     factoryEnvironment.mainCheck({ environmentId, input: { projectId } }),
   );
+  const running = useEnvironmentQuery(
+    factoryEnvironment.mainCheckRunning({ environmentId, input: { projectId } }),
+  );
+  const messages = useMessages();
+  if (running.error === null && running.data) {
+    const text = factoryMainCheckText(
+      null,
+      (at) => formatRelativeTimeLabel(at, undefined, messages),
+      false,
+      messages,
+      running.data,
+    );
+    return (
+      <p className="text-muted-foreground text-sm">
+        <T>
+          <Var>{title}</Var>: <Var>{text}</Var>
+        </T>
+      </p>
+    );
+  }
   if (!factoryMainCheckOnHold(settings.data, mainCheck.data)) return null;
   return (
     <p className="text-sm text-warning-foreground">

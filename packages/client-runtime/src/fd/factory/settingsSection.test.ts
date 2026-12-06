@@ -433,6 +433,29 @@ describe("factoryMainCheckText", () => {
   it("says main has not been checked before its first check", () => {
     expect(factoryMainCheckText(null, when, false)).toBe("Main has not been checked yet.");
   });
+
+  const startedAt = "2026-12-04T11:00:00.000Z";
+
+  it("says a check is running on its short commit in place of the last result and the hold", () => {
+    expect(
+      factoryMainCheckText(failed, when, true, undefined, { commit: failed.commit, startedAt }),
+    ).toBe("Main check running on 4ba55ed, started at 2026-12-04T11:00:00.000Z.");
+    expect(
+      factoryMainCheckText(null, when, false, undefined, { commit: failed.commit, startedAt }),
+    ).toBe("Main check running on 4ba55ed, started at 2026-12-04T11:00:00.000Z.");
+  });
+
+  it("says a check is running before its commit is read", () => {
+    expect(factoryMainCheckText(failed, when, true, undefined, { commit: null, startedAt })).toBe(
+      "Main check running, started at 2026-12-04T11:00:00.000Z.",
+    );
+  });
+
+  it("shows the last result again once nothing runs", () => {
+    expect(factoryMainCheckText(failed, when, false, undefined, null)).toBe(
+      "The last main check failed on 4ba55ed with exit code 127, at 2026-12-04T10:00:00.000Z.",
+    );
+  });
 });
 
 describe("factoryMainCheckOnHold", () => {

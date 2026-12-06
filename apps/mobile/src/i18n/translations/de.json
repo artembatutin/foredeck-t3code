@@ -6011,6 +6011,8 @@
       }
     ]
   ],
+  "da64d2290d949577": ["Main-Prüfung läuft, gestartet ", ["time"], "."],
+  "cc9b38b6ad068b5c": ["Main-Prüfung läuft auf ", ["commit"], ", gestartet ", ["time"], "."],
   "e015671bb687bb49": "Main wurde noch nicht geprüft.",
   "d031be8ac23cdfbb": [
     "Die letzte Main-Prüfung war erfolgreich auf ",

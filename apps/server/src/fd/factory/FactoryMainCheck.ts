@@ -1,5 +1,6 @@
 import { ProjectId } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -8,6 +9,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
@@ -64,11 +67,19 @@ export const runsAgain = (ended: { readonly code: number | null; readonly timedO
 export const alreadyPassed = (stored: Option.Option<StoredMainCheck>, tip: string) =>
   Option.isSome(stored) && stored.value.passed && stored.value.commit === tip;
 
-/** A project's main checks asked for and not yet ended, and the commit the running one checks. */
+/**
+ * A project's main checks asked for and not yet ended, the commit the running one checks, and when
+ * the first of them was asked for.
+ */
 interface Pending {
   readonly count: number;
   readonly commit: string | null;
+  readonly startedAt: string;
 }
+
+/** What clients see of a pending check. */
+const visible = (entry: Pending | undefined) =>
+  entry === undefined ? undefined : `${entry.commit ?? ""}@${entry.startedAt}`;
 
 /**
  * Runs a project's main check: its Main check command on the base branch's latest commit, in a
@@ -83,7 +94,7 @@ export class FactoryMainCheck extends Context.Service<
      * Runs the check now and records it, on the fetched tip of the tracked branch (or HEAD), after
      * the setup command; None when the project sets none. With `skipPassed`, as the worker's check
      * after a merge, a tip the last recorded check passed on runs nothing: it returns that result
-     * and signals the next start. **Check main now** omits it and always runs.
+     * and signals the next start. `start` omits it and always runs.
      */
     readonly run: (
       projectId: ProjectId,
@@ -96,10 +107,25 @@ export class FactoryMainCheck extends Context.Service<
     readonly mark: (projectId: ProjectId) => Effect.Effect<void>;
     /** Takes back a `mark` whose check will not be queued. */
     readonly unmark: (projectId: ProjectId) => Effect.Effect<void>;
-    /** A check asked for and not yet ended, with the commit it checks once read; none otherwise. */
+    /**
+     * **Check main now**: starts a check in the service's own scope, as `run` without
+     * `skipPassed`, and returns at once. Starts nothing while one is pending for the project or
+     * when it sets no command. A check that could not run is logged.
+     */
+    readonly start: (
+      projectId: ProjectId,
+    ) => Effect.Effect<void, FactorySettings.FactorySettingsStorageError>;
+    /**
+     * A check asked for and not yet ended, with the commit it checks once read and when it was
+     * asked for; none otherwise.
+     */
     readonly pending: (
       projectId: ProjectId,
-    ) => Effect.Effect<Option.Option<{ readonly commit: string | null }>>;
+    ) => Effect.Effect<
+      Option.Option<{ readonly commit: string | null; readonly startedAt: string }>
+    >;
+    /** Moves when a project's pending check appears, reads its commit, or ends. */
+    readonly changes: Stream.Stream<number>;
   }
 >()("t3/fd/factory/FactoryMainCheck") {}
 
@@ -112,29 +138,42 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const locks = yield* KeyedLock.make<ProjectId>();
   const pending = yield* Ref.make(new Map<ProjectId, Pending>());
+  const epoch = yield* SubscriptionRef.make(0);
+  const scope = yield* Effect.scope;
+
+  /** Applies `edit` to the project's entry; true, and the epoch moved, when clients see a change. */
+  const updateEntry = Effect.fn("FactoryMainCheck.updateEntry")(function* (
+    projectId: ProjectId,
+    edit: (entry: Pending | undefined, now: string) => Pending | undefined,
+  ) {
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const changed = yield* Ref.modify(pending, (current) => {
+      const before = current.get(projectId);
+      const after = edit(before, now);
+      if (after === before) return [false, current] as const;
+      const next = new Map(current);
+      if (after === undefined) next.delete(projectId);
+      else next.set(projectId, after);
+      return [visible(before) !== visible(after), next] as const;
+    });
+    if (changed) yield* SubscriptionRef.update(epoch, (value) => value + 1);
+    return changed;
+  });
 
   const mark = (projectId: ProjectId) =>
-    Ref.update(pending, (current) => {
-      const count = (current.get(projectId)?.count ?? 0) + 1;
-      return new Map(current).set(projectId, {
-        count,
-        commit: current.get(projectId)?.commit ?? null,
-      });
-    });
+    updateEntry(projectId, (entry, now) => ({
+      count: (entry?.count ?? 0) + 1,
+      commit: entry?.commit ?? null,
+      startedAt: entry?.startedAt ?? now,
+    })).pipe(Effect.asVoid);
   const unmark = (projectId: ProjectId) =>
-    Ref.update(pending, (current) => {
-      const count = (current.get(projectId)?.count ?? 0) - 1;
-      const next = new Map(current);
+    updateEntry(projectId, (entry) => {
+      const count = (entry?.count ?? 0) - 1;
       // The commit was the ended run's; one still queued has not read its own.
-      return count > 0
-        ? next.set(projectId, { count, commit: null })
-        : (next.delete(projectId), next);
-    });
+      return entry !== undefined && count > 0 ? { ...entry, count, commit: null } : undefined;
+    }).pipe(Effect.asVoid);
   const checking = (projectId: ProjectId, commit: string) =>
-    Ref.update(pending, (current) => {
-      const entry = current.get(projectId);
-      return entry === undefined ? current : new Map(current).set(projectId, { ...entry, commit });
-    });
+    updateEntry(projectId, (entry) => (entry === undefined ? entry : { ...entry, commit }));
 
   const execute = (cwd: string, operation: string, args: ReadonlyArray<string>) =>
     git.execute({ operation, cwd, args, allowNonZeroExit: true, timeoutMs: 120_000 });
@@ -264,25 +303,49 @@ const make = Effect.gen(function* () {
     return Option.some(result);
   });
 
+  const run = Effect.fn("FactoryMainCheck.run")(function* (
+    projectId: ProjectId,
+    options?: { readonly skipPassed?: boolean; readonly marked?: boolean },
+  ) {
+    if (options?.marked !== true) yield* mark(projectId);
+    let ended = false;
+    const end = Effect.suspend(() => {
+      if (ended) return Effect.void;
+      ended = true;
+      return unmark(projectId);
+    });
+    return yield* locks
+      .withLock(projectId, runLocked(projectId, options?.skipPassed === true, end))
+      .pipe(Effect.ensuring(end));
+  });
+
   return FactoryMainCheck.of({
-    run: Effect.fn("FactoryMainCheck.run")(function* (projectId, options) {
-      if (options?.marked !== true) yield* mark(projectId);
-      let ended = false;
-      const end = Effect.suspend(() => {
-        if (ended) return Effect.void;
-        ended = true;
-        return unmark(projectId);
-      });
-      return yield* locks
-        .withLock(projectId, runLocked(projectId, options?.skipPassed === true, end))
-        .pipe(Effect.ensuring(end));
+    run,
+    start: Effect.fn("FactoryMainCheck.start")(function* (projectId) {
+      const { mainCheckCommand } = yield* settings.get(projectId);
+      if (mainCheckCommand === null) return;
+      const marked = yield* updateEntry(projectId, (entry, now) =>
+        entry === undefined ? { count: 1, commit: null, startedAt: now } : entry,
+      );
+      if (!marked) return;
+      yield* run(projectId, { marked: true }).pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("factory could not run the main check", cause),
+        ),
+        Effect.forkIn(scope),
+      );
     }),
     mark: Effect.fn("FactoryMainCheck.mark")(mark),
     unmark: Effect.fn("FactoryMainCheck.unmark")(unmark),
     pending: Effect.fn("FactoryMainCheck.pending")(function* (projectId) {
       const entry = (yield* Ref.get(pending)).get(projectId);
-      return entry === undefined ? Option.none() : Option.some({ commit: entry.commit });
+      return entry === undefined
+        ? Option.none()
+        : Option.some({ commit: entry.commit, startedAt: entry.startedAt });
     }),
+    changes: SubscriptionRef.changes(epoch),
   });
 });
 

@@ -877,6 +877,13 @@ export const FactoryMainCheckResult = Schema.Struct({
 });
 export type FactoryMainCheckResult = typeof FactoryMainCheckResult.Type;
 
+/** A main check asked for and not yet ended: the commit it checks once read, and when it was asked for. */
+export const FactoryMainCheckRunning = Schema.Struct({
+  commit: Schema.NullOr(Schema.String),
+  startedAt: IsoDateTime,
+});
+export type FactoryMainCheckRunning = typeof FactoryMainCheckRunning.Type;
+
 /**
  * The project's last automatic start attempt, with only the facts its sentence needs (see
  * `FactoryService.FactoryStartNextResult`): `main_failing` met a failed main check,

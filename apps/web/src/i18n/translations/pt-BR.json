@@ -5957,6 +5957,14 @@
       }
     ]
   ],
+  "da64d2290d949577": ["Verificação da main em andamento, iniciada ", ["time"], "."],
+  "cc9b38b6ad068b5c": [
+    "Verificação da main em andamento em ",
+    ["commit"],
+    ", iniciada ",
+    ["time"],
+    "."
+  ],
   "e015671bb687bb49": "A main ainda não foi verificada.",
   "d031be8ac23cdfbb": ["A última verificação da main passou em ", ["commit"], ", ", ["time"], "."],
   "3affceca397c1a86": [

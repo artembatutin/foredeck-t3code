@@ -25,7 +25,6 @@ import type {
   FactoryCommandDiscovery,
   FactoryCommandProposal,
   FactoryCommandValidation,
-  FactoryMainCheckResult,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
@@ -170,8 +169,9 @@ function BuildBehindNotice({ target }: { target: FactorySettingsTarget }) {
 }
 
 /**
- * The project's last main check and Check main now, which runs the saved main check. A server
- * from before main checks fails the read, and shows nothing here.
+ * The project's last main check, or the one running, and Check main now, which starts the saved
+ * main check. A server from before main checks fails the read, and shows nothing here; one from
+ * before the running read shows none running.
  */
 function MainCheckStatus({
   target,
@@ -184,24 +184,21 @@ function MainCheckStatus({
   const query = useEnvironmentQuery(
     factoryEnvironment.mainCheck({ environmentId, input: { projectId } }),
   );
+  const runningQuery = useEnvironmentQuery(
+    factoryEnvironment.mainCheckRunning({ environmentId, input: { projectId } }),
+  );
   const run = useAtomCommand(factoryEnvironment.runMainCheck);
   const permitted = useAtomValue(factoryEnvironment.runMainCheck.permissionAtom(environmentId));
   const messages = useMessages();
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ran, setRan] = useState<FactoryMainCheckResult | null>(null);
   if (query.error !== null) return null;
-  const read = query.data ?? null;
-  // The press shows its own result until the query catches up with it.
-  const last = ran !== null && (read === null || ran.finishedAt > read.finishedAt) ? ran : read;
-  const held = factoryMainCheckOnHold(saved, last);
+  const last = query.data ?? null;
+  const running = runningQuery.error === null ? (runningQuery.data ?? null) : null;
+  const held = running === null && factoryMainCheckOnHold(saved, last);
   const check = async () => {
-    setPending(true);
     setError(null);
     const result = await run({ environmentId, input: { projectId } });
-    setPending(false);
     if (result._tag === "Failure") setError(factoryErrorText(result.cause));
-    else if (result.value !== null) setRan(result.value);
   };
   return (
     <div className="space-y-1 text-xs">
@@ -217,15 +214,16 @@ function MainCheckStatus({
             (at) => formatRelativeTimeLabel(at, undefined, messages),
             held,
             messages,
+            running,
           )}
         </p>
         <Button
           size="xs"
           variant="outline"
-          disabled={saved.mainCheckCommand === null || !permitted || pending}
+          disabled={saved.mainCheckCommand === null || !permitted || running !== null}
           onClick={() => void check()}
         >
-          {pending ? <T>Checking main…</T> : <T>Check main now</T>}
+          {running !== null ? <T>Checking main…</T> : <T>Check main now</T>}
         </Button>
       </div>
       {error !== null ? <p className="text-destructive">{error}</p> : null}

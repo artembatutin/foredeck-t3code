@@ -6666,6 +6666,8 @@
       }
     ]
   ],
+  "da64d2290d949577": ["Sprawdzanie main trwa, rozpoczęte ", ["time"], "."],
+  "cc9b38b6ad068b5c": ["Sprawdzanie main trwa na ", ["commit"], ", rozpoczęte ", ["time"], "."],
   "e015671bb687bb49": "Main nie został jeszcze sprawdzony.",
   "d031be8ac23cdfbb": [
     "Ostatnie sprawdzenie main powiodło się na ",
