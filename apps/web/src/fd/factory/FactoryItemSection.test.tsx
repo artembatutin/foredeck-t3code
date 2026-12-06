@@ -51,6 +51,10 @@ const host = vi.hoisted(() => ({
   projects: [] as Array<{ readonly id: string; readonly environmentId: string }>,
   openProjectSettings: vi.fn(),
   startHangs: false,
+  /** The pull request action the runner reports in flight. */
+  pendingAction: null as string | null,
+  /** What reading the one delivery answers; unread while undefined. */
+  record: undefined as unknown,
 }));
 
 const destination = vi.hoisted(() => {
@@ -75,7 +79,10 @@ vi.mock("./state", async () => {
       supported: () => supported,
       planning: () => supported,
       deliveries: () => destination.get().deliveries,
-      delivery: () => unread,
+      delivery: () =>
+        host.record === undefined
+          ? unread
+          : Atom.make(AsyncResult.success(host.record)).pipe(Atom.keepAlive),
       start: command("start"),
       stop: command("stop"),
       resume: command("resume"),
@@ -111,7 +118,7 @@ vi.mock("../../state/pullRequests", async () => {
 });
 vi.mock("../../components/pullRequest/usePullRequestActions", () => ({
   usePullRequestActionRunner: ({ headSha }: { headSha?: string }) => ({
-    pendingAction: null,
+    pendingAction: host.pendingAction,
     perform: (action: string, method: unknown) => {
       host.ran.push({ action, method, headSha });
       return Promise.resolve();
@@ -219,6 +226,8 @@ afterEach(async () => {
   host.projects = [];
   host.openProjectSettings.mockReset();
   host.startHangs = false;
+  host.pendingAction = null;
+  host.record = undefined;
 });
 
 async function mount(status?: "todo" | "in_progress") {
@@ -503,6 +512,26 @@ describe("merge", () => {
     expect(textOf(openPullRequest()!)).toBe("");
   });
 
+  it("keeps Merge at its resting width while it reads Merging…", async () => {
+    host.detail = mergeable();
+    host.pendingAction = "merge";
+    await mount();
+    const merge = root().findAll(
+      (node) => node.type === "button" && textOf(node).startsWith("Merging…"),
+    )[0]!;
+    const [shown, sizer] = merge.findAll(
+      (node) => node.type === "span" && node.props.className?.includes("col-start-1"),
+    );
+    expect(sizer).toBeDefined();
+    expect(textOf(shown!)).toBe("Merging…");
+    // Both labels share one grid cell, so the wider resting label sets the button's width.
+    expect(shown!.props.className).toContain("row-start-1");
+    expect(sizer!.props.className).toContain("row-start-1");
+    expect(sizer!.props.className).toContain("invisible");
+    expect(sizer!.props["aria-hidden"]).toBe(true);
+    expect(textOf(sizer!)).toBe("Merge pull request");
+  });
+
   it("confirms, then sends one merge pinned to the head it opened on", async () => {
     host.detail = mergeable();
     await mount();
@@ -520,5 +549,48 @@ describe("merge", () => {
     await mount();
     expect(buttons(root(), "Merge pull request")).toEqual([]);
     expect(openPullRequest()?.props.variant).not.toBe("outline");
+  });
+});
+
+describe("blocked delivery", () => {
+  beforeEach(() => {
+    host.projects = [{ id: projectId, environmentId }];
+    host.record = delivery("delivery-a", {
+      status: "blocked",
+      blockLog: { text: "verify failed", cut: true },
+    });
+    destination.box.current = {
+      ...destination.get(),
+      deliveries: keep<Destination["deliveries"] extends Atom.Writable<infer R> ? R : never>(
+        AsyncResult.success({
+          deliveries: [delivery("delivery-a", { status: "blocked", needsYou: "Fix the check." })],
+        }),
+      ),
+    };
+  });
+
+  it("puts Open Factory settings in the card's button row, above the log, with Cancel last", async () => {
+    await mount();
+    const card = root().findAll(
+      (node) => node.props["aria-label"] === "What this delivery needs next",
+    )[0]!;
+    const settings = buttons(card, "Open Factory settings");
+    expect(settings).toHaveLength(1);
+    let row = settings[0]!.parent!;
+    while (row.type !== "div") row = row.parent!;
+    expect(row.parent).toBe(card);
+    const labels = row.findAll((node) => node.type === "button").map(textOf);
+    expect(labels.indexOf("Resume")).toBeGreaterThanOrEqual(0);
+    expect(labels.indexOf("Resume")).toBeLessThan(labels.indexOf("Open Factory settings"));
+    expect(labels.at(-1)).toBe("Cancel delivery");
+    const log = card.findAll((node) => node.type === "pre")[0]!;
+    expect(textOf(log)).toBe("verify failed");
+    expect(card.findAll((node) => node === row || node === log)).toEqual([row, log]);
+    expect(textOf(card)).toContain("Only the end of the output is shown.");
+    // Every button in the card sits in the one row; the log carries none of its own.
+    expect(card.findAll((node) => node.type === "button")).toEqual(
+      row.findAll((node) => node.type === "button"),
+    );
+    expect(buttons(root(), "Open Factory settings")).toHaveLength(1);
   });
 });
