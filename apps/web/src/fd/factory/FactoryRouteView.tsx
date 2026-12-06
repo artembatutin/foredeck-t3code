@@ -1,9 +1,5 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import {
-  factoryFleet,
-  type FactoryFleetRow,
-  factoryNextStatusText,
-} from "@t3tools/client-runtime/fd/factory";
+import { factoryFleet, factoryNextStatusText } from "@t3tools/client-runtime/fd/factory";
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -23,14 +19,18 @@ import {
 } from "../../components/ui/empty";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Skeleton } from "../../components/ui/skeleton";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { isElectron } from "../../env";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { useClientSettings } from "../../hooks/useSettings";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
+import { FdListRow } from "../list-rows";
 import { CheckMainNow } from "./CheckMainNow";
-import { factoryFleetNotices, factoryFleetRowTarget } from "./fleetView";
+import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowTarget } from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { useFactoryFleet, useFactoryQueuedItems, useRefreshFactoryFleet } from "./hooks";
 import { factoryMainCheckOnHold, factoryMainCheckText } from "./settingsSection";
@@ -48,6 +48,8 @@ export function FactoryRouteView() {
   const fleet = useFactoryFleet();
   const rows = factoryFleet(fleet.environments, messages);
   useLiveRefresh(useRefreshFactoryFleet(), { key: "factory-fleet" });
+  const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const projects = useProjects();
   const { environments } = useEnvironments();
   const projectTitles = new Map(
@@ -110,25 +112,35 @@ export function FactoryRouteView() {
         />
       ))}
       {rows.length > 0 ? (
-        <ul className="divide-y rounded-lg border" aria-label={gt`Active deliveries`}>
+        <div className="space-y-0.5" role="list" aria-label={gt`Active deliveries`}>
           {rows.map((row) => (
-            <FactoryFleetRowItem
-              key={row.key}
-              row={row}
-              project={
-                projectTitles.get(
-                  scopedProjectKey(scopeProjectRef(row.environmentId, row.projectId)),
-                ) ?? row.projectId
-              }
-              environment={
-                multipleEnvironments
-                  ? (environmentLabels.get(row.environmentId) ?? row.environmentId)
-                  : undefined
-              }
-              onOpen={() => void navigate(factoryFleetRowTarget(row))}
-            />
+            <div key={row.key} role="listitem">
+              <FdListRow
+                glyph={<FactoryIcon aria-hidden className="size-4" />}
+                reference={row.itemKey}
+                title={row.title}
+                status={<FactoryStatusBadge presentation={row.presentation} />}
+                meta={
+                  <FactoryFleetRowMeta
+                    parts={factoryFleetRowMeta(row, {
+                      project:
+                        projectTitles.get(
+                          scopedProjectKey(scopeProjectRef(row.environmentId, row.projectId)),
+                        ) ?? row.projectId,
+                      environment: multipleEnvironments
+                        ? (environmentLabels.get(row.environmentId) ?? row.environmentId)
+                        : undefined,
+                      nowMs,
+                      resolve: messages,
+                    })}
+                    startedTitle={formatDateTimeTimestamp(row.startedAt, timestampFormat)}
+                  />
+                }
+                onSelect={() => void navigate(factoryFleetRowTarget(row))}
+              />
+            </div>
           ))}
-        </ul>
+        </div>
       ) : fleet.loading ? (
         <div className="space-y-2" aria-busy>
           {[0, 1, 2].map((index) => (
@@ -280,50 +292,49 @@ function NextStartNotice({
   );
 }
 
-function FactoryFleetRowItem({
-  row,
-  project,
-  environment,
-  onOpen,
+function FactoryFleetRowMeta({
+  parts,
+  startedTitle,
 }: {
-  row: FactoryFleetRow;
-  project: string;
-  environment: string | undefined;
-  onOpen: () => void;
+  parts: ReturnType<typeof factoryFleetRowMeta>;
+  /** The absolute start time, shown on hovering the elapsed time. */
+  startedTitle: string;
 }) {
-  const gt = useGT();
   return (
-    <li>
-      <button
-        type="button"
-        className="flex w-full flex-col gap-1 px-3 py-2.5 text-left hover:bg-accent/50"
-        onClick={onOpen}
-      >
-        <span className="flex w-full items-center gap-3">
-          <span className="w-40 shrink-0 truncate text-muted-foreground text-xs">
-            {environment === undefined ? project : `${project} · ${environment}`}
+    <span className="flex min-w-0 items-center gap-1.5">
+      {parts.map((part, index) => {
+        const separator = index === 0 ? "" : "· ";
+        if (part.kind === "elapsed") {
+          return (
+            <span key={part.kind} className="shrink-0 whitespace-nowrap tabular-nums">
+              {separator}
+              <Tooltip>
+                <TooltipTrigger render={<time dateTime={part.startedAt} />}>
+                  {part.text}
+                </TooltipTrigger>
+                <TooltipPopup>{startedTitle}</TooltipPopup>
+              </Tooltip>
+            </span>
+          );
+        }
+        if (part.kind === "reason") {
+          return (
+            <Tooltip key={part.kind}>
+              <TooltipTrigger render={<span className="min-w-0 truncate" />}>
+                {separator}
+                {part.text}
+              </TooltipTrigger>
+              <TooltipPopup>{part.text}</TooltipPopup>
+            </Tooltip>
+          );
+        }
+        return (
+          <span key={part.kind} className="shrink-0">
+            {separator}
+            {part.text}
           </span>
-          <span className="min-w-0 flex-1 truncate text-sm">{row.title}</span>
-          <FactoryStatusBadge presentation={row.presentation} />
-        </span>
-        {row.needsYou !== undefined ? (
-          <span className="text-sm text-warning-foreground">{row.needsYou}</span>
-        ) : null}
-        {row.nextAction.step !== undefined ? (
-          <span className="line-clamp-2 text-muted-foreground text-sm">{row.nextAction.step}</span>
-        ) : null}
-        <dl className="flex flex-wrap gap-x-3 text-xs" aria-label={gt`Item facts`}>
-          {row.facts.map((fact) => (
-            <div key={fact.key} className="flex gap-1">
-              <dt className="text-muted-foreground">{fact.label}</dt>
-              <dd>{fact.value}</dd>
-            </div>
-          ))}
-        </dl>
-        {row.capacityNote !== undefined ? (
-          <span className="text-muted-foreground text-sm">{row.capacityNote}</span>
-        ) : null}
-      </button>
-    </li>
+        );
+      })}
+    </span>
   );
 }

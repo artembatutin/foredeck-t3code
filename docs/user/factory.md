@@ -618,8 +618,10 @@ including a stopped one and a pull request waiting for your merge.
 To see what needs you everywhere at once, open **Factory** from the sidebar or the command palette
 on web and desktop, or on mobile tap **Factory** in the threads header (iOS) or toolbar (Android).
 It lists the active deliveries of every connected server that offers Factory, across projects, with
-those that need you first and the reason each blocked or waiting one waits, with a blocked
-delivery's next step under its reason. A blocked delivery the project assistant follows shows the same step. A server that
+those that need you first. Each row shows the item's key, title and status, then its project, its
+stage, how long the delivery has run and the reason a blocked or waiting one waits. A blocked
+delivery's next step shows on its item; on mobile it also shows under its reason in the list. A
+blocked delivery the project assistant follows shows the same step. A server that
 offers Factory but is not connected is named instead, and its deliveries return once it reconnects. Opening one takes you to
 its item in Work, where you resume or cancel it. On web and desktop, a project whose failed main check
 holds its scheduled deliveries is named there too, even with no active deliveries.
