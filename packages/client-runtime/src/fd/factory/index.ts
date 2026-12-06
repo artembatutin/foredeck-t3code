@@ -85,7 +85,11 @@ export {
   type FactoryPlanSave,
   type FactoryReplanRequest,
 } from "./planGate.ts";
-export { factoryNextStatusText } from "./nextStatus.ts";
+export {
+  factoryDeliveriesInProgress,
+  factoryNextStatusText,
+  factoryQueuedItemStatusText,
+} from "./nextStatus.ts";
 export {
   cancelConfirmationTarget,
   FACTORY_CANCEL_TEXT,
