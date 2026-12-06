@@ -530,6 +530,40 @@ describe("an approved parent's children", () => {
     ),
   );
 
+  it.live(
+    "keep a cancelled parent's worktree that holds a child's commit missing from origin",
+    () =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const factory = yield* service;
+          const parent = yield* approvedParent(world);
+          const [first] = parent.children;
+          const author = yield* world.launched(first);
+          // The publication checks refuse this commit, so the branch never reaches origin.
+          yield* authorCommits(
+            parent.worktreePath,
+            "feat: export the table as CSV with Claude",
+            "csv\n",
+          );
+          const committed = yield* head(parent.worktreePath);
+          assert.notStrictEqual(committed, parent.branchStart);
+
+          const cancelled = yield* factory.cancel(parent.parentId).pipe(Effect.orDie);
+          assert.strictEqual(cancelled.state.status, "cancelled");
+          yield* drainFactory;
+          yield* world.endRun(author.runId, "completed");
+          yield* drainFactory;
+          yield* drainOrchestration;
+
+          // Its head is past the baseline and not on origin, so the worktree stays at the commit.
+          assert.strictEqual(yield* remoteHead(world, parent.branch), "");
+          assert.isTrue(yield* fileSystem.exists(parent.worktreePath));
+          assert.strictEqual(yield* head(parent.worktreePath), committed);
+        }),
+      ),
+  );
+
   it.live("are cancelled with a parent cancelled while the first's launch is pending", () =>
     Effect.gen(function* () {
       // The first child's author launch waits here, before anything is dispatched for it.
@@ -574,9 +608,16 @@ describe("an approved parent's children", () => {
             // The provider never started a turn for it.
             assert.deepStrictEqual(turnsOf(world, ThreadId.make(`factory-thread:${first}:1`)), []);
 
-            // The worktree and its branch stay.
-            assert.isTrue(yield* fileSystem.exists(planner.worktreePath));
-            assert.strictEqual(yield* head(planner.worktreePath), committed);
+            // Nothing was committed past its baseline, so the ended parent's worktree is removed.
+            assert.isFalse(yield* fileSystem.exists(planner.worktreePath));
+            // Removing a worktree leaves its branch: the local branch stays at the baseline, and
+            // with no commit of its own to push it never reaches origin.
+            const branch = cancelled.state.branch ?? assert.fail("No branch.");
+            assert.strictEqual(
+              yield* git(world.root, ["rev-parse", `refs/heads/${branch}`]),
+              committed,
+            );
+            assert.strictEqual(yield* remoteHead(world, branch), "");
           }).pipe(Effect.orDie),
         {
           work: (work) => ({
