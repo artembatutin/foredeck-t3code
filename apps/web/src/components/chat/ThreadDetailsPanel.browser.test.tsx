@@ -75,7 +75,8 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
           id: "thread",
           environmentId: "environment",
           projectId: "project",
-          worktreePath: state.folder,
+          // A thread working in the project folder itself has no worktree.
+          worktreePath: state.folder === state.workspaceRoot ? null : state.folder,
           branch: null,
           runtime: null,
           pullRequests: state.pullRequests,
