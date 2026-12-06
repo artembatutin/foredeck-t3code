@@ -904,13 +904,12 @@ const WorkItemRow = memo(function WorkItemRow({
         signals={
           <>
             {item.blocked ? (
-              <Badge size="sm" variant="warning">
+              <Badge variant="warning">
                 <T context="work item is blocked by another item">Blocked</T>
               </Badge>
             ) : null}
             {signal === null ? null : (
               <Badge
-                size="sm"
                 variant={
                   signal === "working"
                     ? "info"

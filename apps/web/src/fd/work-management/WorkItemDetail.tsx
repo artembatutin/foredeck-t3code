@@ -50,6 +50,7 @@ import {
   LinkIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
+  PencilIcon,
   PlayIcon,
   XIcon,
 } from "lucide-react";
@@ -509,14 +510,26 @@ function LoadedWorkItem({
                 ) : null}
               </>
             ) : (
-              <h2
-                className="font-medium text-base"
-                onDoubleClick={() =>
-                  can("title") ? setTitleDraft(beginWorkDraft("title", item)) : undefined
-                }
-              >
-                {item.title}
-              </h2>
+              <div className="flex items-start gap-1">
+                <h2
+                  className="font-medium text-base"
+                  onDoubleClick={() =>
+                    can("title") ? setTitleDraft(beginWorkDraft("title", item)) : undefined
+                  }
+                >
+                  {item.title}
+                </h2>
+                {can("title") ? (
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={gt`Edit title`}
+                    onClick={() => setTitleDraft(beginWorkDraft("title", item))}
+                  >
+                    <PencilIcon />
+                  </Button>
+                ) : null}
+              </div>
             )}
           </div>
           <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
@@ -739,7 +752,7 @@ function LoadedWorkItem({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      className="min-w-0 flex-1 truncate text-left text-sm hover:underline"
+                      className="min-h-6 min-w-0 flex-1 truncate rounded-sm text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                       onClick={() => openThread(link.threadId)}
                     >
                       {shell?.title ?? link.threadId}
@@ -891,20 +904,29 @@ function LoadedWorkItem({
           label={gt({ context: "work item labels field" })`Labels`}
         >
           <div className="flex flex-wrap items-center gap-1">
-            {item.labels.map((label) => (
-              <Badge key={label} variant="secondary">
-                {label}
-                {can("labels") ? (
-                  <button
-                    type="button"
-                    aria-label={gt`Remove ${{ label }}`}
-                    onClick={() => void removeLabel(label)}
-                  >
-                    <XIcon className="size-3" />
-                  </button>
-                ) : null}
-              </Badge>
-            ))}
+            {item.labels.map((label) =>
+              can("labels") ? (
+                <Badge
+                  key={label}
+                  variant="secondary"
+                  size="control"
+                  render={
+                    <button
+                      type="button"
+                      aria-label={gt`Remove ${{ label }}`}
+                      onClick={() => void removeLabel(label)}
+                    />
+                  }
+                >
+                  {label}
+                  <XIcon aria-hidden />
+                </Badge>
+              ) : (
+                <Badge key={label} variant="secondary">
+                  {label}
+                </Badge>
+              ),
+            )}
             {can("labels") ? (
               <Input
                 aria-label={gt`Add label`}

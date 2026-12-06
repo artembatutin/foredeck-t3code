@@ -21,9 +21,5 @@ export function FactoryWorkRowSignal({
   readonly fallback?: ReactNode;
 }) {
   const word = factoryWorkRowSignal(useFactoryFleet().rows, { environmentId, ref: item.ref });
-  return word === null ? (
-    fallback
-  ) : (
-    <FactoryStatusBadge size="sm" presentation={{ word, tone: "yours" }} />
-  );
+  return word === null ? fallback : <FactoryStatusBadge presentation={{ word, tone: "yours" }} />;
 }

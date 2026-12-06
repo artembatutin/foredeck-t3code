@@ -119,7 +119,7 @@ function ReviewCard({
               {findings.map((finding) => (
                 <li key={finding.id} className="flex flex-col gap-1">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <Badge size="sm" variant={finding.required ? "warning" : "outline"}>
+                    <Badge variant={finding.required ? "warning" : "outline"}>
                       {finding.required ? gt`Required` : gt`Optional`}
                     </Badge>
                     {renderFilePath(finding.file, finding.line)}
@@ -142,7 +142,7 @@ function ReviewCard({
                     {entry.criterion}.
                   </span>
                   <span className="min-w-0 flex-1">{entry.requirement ?? null}</span>
-                  <Badge size="sm" variant={STATUS_VARIANTS[entry.status]}>
+                  <Badge variant={STATUS_VARIANTS[entry.status]}>
                     {statusLabels[entry.status]}
                   </Badge>
                 </div>

@@ -429,11 +429,9 @@ function PlanTask({
           </T>
         </span>
         <span className="font-mono text-muted-foreground">{id}</span>
-        <Badge size="sm" variant="outline">
-          {task.base.kind}
-        </Badge>
+        <Badge variant="outline">{task.base.kind}</Badge>
         {task.base.risk === "high" ? (
-          <Badge size="sm" variant="warning">
+          <Badge variant="warning">
             <T>High risk</T>
           </Badge>
         ) : null}
