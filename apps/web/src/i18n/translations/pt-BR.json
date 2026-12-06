@@ -23436,6 +23436,7 @@
     " mudou desde que foi carregado. Ele foi recarregado; tente novamente."
   ],
   "ee00e34b5e48cc06": "Desfazer não foi aplicado",
+  "780d89c2a0537a7b": [["key"], ": rótulo ", ["label"], " removido"],
   "c326e521506cc126": [["key"], " voltou para A fazer"],
   "050c432ae2938f6a": [["key"], " marcado como concluído"],
   "881c988160be0cba": [["key"], ": resultado dispensado"],

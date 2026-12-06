@@ -23525,6 +23525,7 @@
   "886cfb00dc1d677a": "Fermer l’élément",
   "953d1eee5a67f79b": [["key"], " a changé depuis son chargement. Il a été rechargé ; réessayez."],
   "ee00e34b5e48cc06": "Annulation non appliquée",
+  "780d89c2a0537a7b": [["key"], " : étiquette ", ["label"], " retirée"],
   "c326e521506cc126": [["key"], " est revenu à À faire"],
   "050c432ae2938f6a": [["key"], " marqué comme terminé"],
   "881c988160be0cba": [["key"], " : résultat ignoré"],

@@ -69,7 +69,6 @@ import {
 } from "../../components/ui/menu";
 import { Spinner } from "../../components/ui/spinner";
 import { Textarea } from "../../components/ui/textarea";
-import { toastManager } from "../../components/ui/toast";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -90,6 +89,7 @@ import { useWorkWritable, workCommands, workEnvironment } from "./state";
 import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
 import { WorkMarkdown } from "./WorkMarkdown";
 import { WorkPanelSection } from "./WorkPanelSection";
+import { useWorkToasts } from "./useWorkToasts";
 
 /**
  * A section another feature adds to the item detail, beside its linked threads. The route passes
@@ -202,6 +202,7 @@ function LoadedWorkItem({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const toasts = useWorkToasts();
   const navigate = useNavigate();
   const newThread = useNewThreadHandler();
   const shells = useThreadShells();
@@ -315,7 +316,7 @@ function LoadedWorkItem({
     }
     const message = workUndoMessage(item.key, outcome, messages);
     if (message !== null) {
-      toastManager.add({ type: "error", title: gt`Undo not applied`, description: message });
+      toasts.add({ type: "error", title: gt`Undo not applied`, description: message });
     }
   };
 
@@ -350,7 +351,7 @@ function LoadedWorkItem({
     }
     if (outcome._tag !== "success") return;
     const undo = workStatusUndo(before, outcome.value, releaseId);
-    toastManager.add({
+    toasts.add({
       type: "success",
       title:
         title?.(outcome.value) ??
@@ -398,6 +399,20 @@ function LoadedWorkItem({
   const changeLabels = (patch: { add: ReadonlyArray<string>; remove: ReadonlyArray<string> }) =>
     update({ labels: patch });
 
+  // A label patch names only what changes, so the Undo cannot overwrite another label edit.
+  const removeLabel = async (label: string) => {
+    const outcome = await changeLabels({ add: [], remove: [label] });
+    if (outcome._tag !== "success") return;
+    toasts.add({
+      type: "success",
+      title: gt`${{ key: item.key }}: label ${{ label }} removed`,
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () => void changeLabels({ add: [label], remove: [] }),
+      },
+    });
+  };
+
   const openThread = (threadId: ThreadId) =>
     void navigate({
       to: "/$environmentId/$threadId",
@@ -444,7 +459,7 @@ function LoadedWorkItem({
     );
     if (outcome._tag !== "success") return;
     const undo = workDismissUndo(item.ref, releaseId);
-    toastManager.add({
+    toasts.add({
       type: "success",
       title: gt`${{ key: item.key }}: result dismissed`,
       actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) },
@@ -887,7 +902,7 @@ function LoadedWorkItem({
                   <button
                     type="button"
                     aria-label={gt`Remove ${{ label }}`}
-                    onClick={() => void changeLabels({ add: [], remove: [label] })}
+                    onClick={() => void removeLabel(label)}
                   >
                     <XIcon className="size-3" />
                   </button>

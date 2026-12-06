@@ -46,6 +46,7 @@ vi.mock("./StartWorkThreadDialog", () => ({}));
 vi.mock("./state", () => ({}));
 vi.mock("./WorkItemFields", () => ({}));
 vi.mock("./WorkMarkdown", () => ({}));
+vi.mock("./useWorkToasts", () => ({}));
 import { DraftConflict } from "./WorkItemDetail";
 
 const ref = {

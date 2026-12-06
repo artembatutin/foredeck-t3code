@@ -23412,6 +23412,7 @@
     " cambió desde que se cargó. Se ha vuelto a cargar; inténtalo de nuevo."
   ],
   "ee00e34b5e48cc06": "No se aplicó Deshacer",
+  "780d89c2a0537a7b": [["key"], ": etiqueta ", ["label"], " eliminada"],
   "c326e521506cc126": [["key"], " ha vuelto a Por hacer"],
   "050c432ae2938f6a": [["key"], " marcado como terminado"],
   "881c988160be0cba": [["key"], ": resultado descartado"],
