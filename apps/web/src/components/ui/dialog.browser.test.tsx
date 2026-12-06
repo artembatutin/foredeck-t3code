@@ -60,6 +60,27 @@ describe("dialog initial focus", () => {
     expect(popup.current).toBe(page.getByRole("dialog").element());
   });
 
+  it("lets the page take a click straight after Escape closes the dialog", async () => {
+    await using _screen = await render(
+      <>
+        <button type="button">Behind the dialog</button>
+        <Dialog defaultOpen>
+          <DialogPopup>
+            <DialogTitle>New item</DialogTitle>
+            <DialogClose>Cancel</DialogClose>
+          </DialogPopup>
+        </Dialog>
+      </>,
+    );
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    const behind = page.getByRole("button", { name: "Behind the dialog" }).element();
+
+    await userEvent.keyboard("{Escape}");
+
+    const { left, top, width, height } = behind.getBoundingClientRect();
+    expect(document.elementFromPoint(left + width / 2, top + height / 2)).toBe(behind);
+  });
+
   it.each(["disabled action", "caller initialFocus"] as const)(
     "falls back to Cancel for a %s",
     async (reason) => {
