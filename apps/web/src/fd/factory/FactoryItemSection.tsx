@@ -30,6 +30,7 @@ import {
 } from "../../components/ui/alert-dialog";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Spinner } from "../../components/ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useDiffPanelStore } from "../../diffPanelStore";
 import { PendingActionsList } from "../approvals";
@@ -373,8 +374,17 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               disabled={busy}
               onClick={deliver}
             >
-              <FactoryIcon />
-              <T>Deliver again</T>
+              {pending === "start" ? (
+                <>
+                  <Spinner />
+                  {gt({ context: "a start is in progress" })`Starting…`}
+                </>
+              ) : (
+                <>
+                  <FactoryIcon />
+                  <T>Deliver again</T>
+                </>
+              )}
             </Button>
           ) : null}
         </>

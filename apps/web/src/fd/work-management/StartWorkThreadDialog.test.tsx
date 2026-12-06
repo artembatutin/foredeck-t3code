@@ -143,17 +143,17 @@ describe("starting an item another way", () => {
     view.root.findByType("dialog").props.onOpenChange(false);
     expect(mocks.onOpenChange).not.toHaveBeenCalled();
     await choosePath(view, "thread");
-    expect(button(view, "Starting...")).toBeUndefined();
+    expect(button(view, "Starting…")).toBeUndefined();
     expect(button(view, "Start thread")?.props.disabled).toBe(true);
   });
 
-  it("says Starting... on the thread button while the thread starts", async () => {
+  it("says Starting… on the thread button while the thread starts", async () => {
     mocks.start.mockReturnValue(new Promise(() => {}));
     const view = await render();
     await choosePath(view, "thread");
     await click(button(view, "Start thread")!);
 
-    expect(button(view, "Starting...")?.props.disabled).toBe(true);
+    expect(button(view, "Starting…")?.props.disabled).toBe(true);
     expect(pathControl(view)?.props.disabled).toBe(true);
     await choosePath(view, "action");
     expect(view.root.findByProps({ "data-testid": "deliver" }).props.disabled).toBe(true);
