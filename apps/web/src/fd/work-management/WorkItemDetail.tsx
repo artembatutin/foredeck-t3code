@@ -53,6 +53,8 @@ import {
   MessageSquarePlusIcon,
   PencilIcon,
   PlayIcon,
+  PlusIcon,
+  RefreshCwIcon,
   XIcon,
 } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -255,6 +257,9 @@ function LoadedWorkItem({
   const [bodyDraft, setBodyDraft] = useState<WorkDraft | null>(null);
   const [commentDraft, setCommentDraft] = useState("");
   const [labelDraft, setLabelDraft] = useState("");
+  const [labelOpen, setLabelOpen] = useState(false);
+  const [relationshipsOpen, setRelationshipsOpen] = useState(false);
+  const [commentFocused, setCommentFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // An Undo answered with transitions finishes on the one picked, result and all.
   const [candidates, setCandidates] = useState<{
@@ -472,6 +477,13 @@ function LoadedWorkItem({
     openThread(link.threadId);
   };
 
+  const commentBox = canComment && item.invalid === null && item.capabilities.comments === "add";
+  const relationshipsCollapsed =
+    !relationshipsOpen &&
+    !item.parent &&
+    item.blockedBy.length === 0 &&
+    (can("parent") || can("blockedBy"));
+
   const sentryFacts = workSentryFactsText(item, { firstSeen: true }, messages);
   const backToTodo = () =>
     changeStatus({ status: "todo" }, () => gt`${{ key: item.key }} is back to To do`);
@@ -588,7 +600,51 @@ function LoadedWorkItem({
   const linkedThreads = (deliveryOf: WorkThreadDeliveryOf | null) => {
     const groups = workLinkedThreadGroups(item.links, deliveryOf);
     return (
-      <WorkPanelSection title={<T>Linked threads</T>} label={gt`Linked threads`}>
+      <WorkPanelSection
+        title={<T>Linked threads</T>}
+        label={gt`Linked threads`}
+        actions={
+          <>
+            {continueThreadId !== null ? (
+              <Button
+                size="xs"
+                variant={entry.primary === "continue" ? "default" : "outline"}
+                onClick={() => openThread(continueThreadId)}
+              >
+                <MessageSquareIcon />
+                <T context="continue the open thread">Continue</T>
+              </Button>
+            ) : null}
+            <Button
+              size="xs"
+              variant={entry.primary === "start" ? "default" : "outline"}
+              disabled={!entry.start}
+              onClick={openStart}
+            >
+              <PlayIcon />
+              {gt({ context: "button that opens the dialog to start work on an item" })`Start`}
+            </Button>
+            <Button size="xs" variant="outline" onClick={() => void addToPrompt()}>
+              <MessageSquarePlusIcon />
+              <T>Add to prompt</T>
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={!canLink}
+              onClick={() => setLinkOpen(true)}
+            >
+              <LinkIcon />
+              <T>Link to a thread</T>
+            </Button>
+          </>
+        }
+      >
+        {item.links.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            <T>None yet.</T>
+          </p>
+        ) : null}
         {groups.shown.map(renderLinkRow)}
         {groups.earlier.length > 0 ? (
           <details>
@@ -671,6 +727,25 @@ function LoadedWorkItem({
               </div>
             )}
           </div>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={gt`Refresh item`}
+            disabled={refreshing}
+            onClick={onFullRefresh}
+          >
+            <RefreshCwIcon />
+          </Button>
+          {item.url ? (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={gt`Open in ${{ source: SOURCE_KIND_LABELS[item.kind] }}`}
+              render={<a href={item.url} target="_blank" rel="noreferrer" />}
+            >
+              <ExternalLinkIcon />
+            </Button>
+          ) : null}
           <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
             <XIcon />
           </Button>
@@ -715,10 +790,11 @@ function LoadedWorkItem({
           </p>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-xs">
-            <T>Work status</T>
-          </span>
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label={gt`Work status`}
+        >
           <Menu>
             <MenuTrigger
               disabled={!writable || (statusOptions.length === 0 && item.transitions.length === 0)}
@@ -803,10 +879,60 @@ function LoadedWorkItem({
             update={update}
             assigneeSuggestions={assigneeSuggestions}
           />
-          <div className="flex-1" />
-          <Button size="sm" variant="ghost" disabled={refreshing} onClick={onFullRefresh}>
-            <T context="verb">Refresh</T>
-          </Button>
+          {item.labels.map((label) =>
+            can("labels") ? (
+              <Badge
+                key={label}
+                variant="secondary"
+                size="control"
+                render={
+                  <button
+                    type="button"
+                    aria-label={gt`Remove ${{ label }}`}
+                    onClick={() => void removeLabel(label)}
+                  />
+                }
+              >
+                {label}
+                <XIcon aria-hidden />
+              </Badge>
+            ) : (
+              <Badge key={label} variant="secondary">
+                {label}
+              </Badge>
+            ),
+          )}
+          {can("labels") ? (
+            labelOpen ? (
+              <Input
+                className="w-40"
+                aria-label={gt`Add label`}
+                placeholder={gt`Add label`}
+                value={labelDraft}
+                size="sm"
+                autoFocus
+                onChange={(event) => setLabelDraft(event.target.value)}
+                onBlur={() => {
+                  if (labelDraft.trim().length === 0) setLabelOpen(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setLabelDraft("");
+                    setLabelOpen(false);
+                  }
+                  if (event.key !== "Enter" || labelDraft.trim().length === 0) return;
+                  void changeLabels({ add: [labelDraft.trim()], remove: [] }).then((result) => {
+                    if (result._tag === "success") setLabelDraft("");
+                  });
+                }}
+              />
+            ) : (
+              <Button size="sm" variant="ghost" onClick={() => setLabelOpen(true)}>
+                <PlusIcon />
+                {gt`Add label`}
+              </Button>
+            )
+          ) : null}
         </div>
 
         {candidates !== null ? (
@@ -832,48 +958,6 @@ function LoadedWorkItem({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap gap-2">
-          {continueThreadId !== null ? (
-            <Button
-              size="sm"
-              variant={entry.primary === "continue" ? "default" : "outline"}
-              onClick={() => openThread(continueThreadId)}
-            >
-              <MessageSquareIcon />
-              <T context="continue the open thread">Continue</T>
-            </Button>
-          ) : null}
-          <Button
-            size="sm"
-            variant={entry.primary === "start" ? "default" : "outline"}
-            disabled={!entry.start}
-            onClick={openStart}
-          >
-            <PlayIcon />
-            {gt({ context: "button that opens the dialog to start work on an item" })`Start`}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => void addToPrompt()}>
-            <MessageSquarePlusIcon />
-            <T>Add to prompt</T>
-          </Button>
-          <Button size="sm" variant="outline" disabled={!canLink} onClick={() => setLinkOpen(true)}>
-            <LinkIcon />
-            <T>Link to a thread</T>
-          </Button>
-          {item.url ? (
-            <Button
-              size="sm"
-              variant="outline"
-              render={<a href={item.url} target="_blank" rel="noreferrer" />}
-            >
-              <ExternalLinkIcon />
-              <T>
-                Open in <Var>{SOURCE_KIND_LABELS[item.kind]}</Var>
-              </T>
-            </Button>
-          ) : null}
-        </div>
-
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
         {ItemSection ? (
@@ -885,15 +969,13 @@ function LoadedWorkItem({
           />
         ) : null}
 
-        {item.links.length > 0 ? (
-          ThreadDeliveries ? (
-            <ThreadDeliveries environmentId={environmentId} projectId={projectId} item={item}>
-              {linkedThreads}
-            </ThreadDeliveries>
-          ) : (
-            linkedThreads(null)
-          )
-        ) : null}
+        {item.links.length > 0 && ThreadDeliveries ? (
+          <ThreadDeliveries environmentId={environmentId} projectId={projectId} item={item}>
+            {linkedThreads}
+          </ThreadDeliveries>
+        ) : (
+          linkedThreads(null)
+        )}
 
         <WorkPanelSection
           title={<T context="work item description field">Description</T>}
@@ -966,52 +1048,6 @@ function LoadedWorkItem({
           )}
         </WorkPanelSection>
 
-        <WorkPanelSection
-          title={<T context="work item labels field">Labels</T>}
-          label={gt({ context: "work item labels field" })`Labels`}
-        >
-          <div className="flex flex-wrap items-center gap-1">
-            {item.labels.map((label) =>
-              can("labels") ? (
-                <Badge
-                  key={label}
-                  variant="secondary"
-                  size="control"
-                  render={
-                    <button
-                      type="button"
-                      aria-label={gt`Remove ${{ label }}`}
-                      onClick={() => void removeLabel(label)}
-                    />
-                  }
-                >
-                  {label}
-                  <XIcon aria-hidden />
-                </Badge>
-              ) : (
-                <Badge key={label} variant="secondary">
-                  {label}
-                </Badge>
-              ),
-            )}
-            {can("labels") ? (
-              <Input
-                aria-label={gt`Add label`}
-                placeholder={gt`Add label`}
-                value={labelDraft}
-                size="sm"
-                onChange={(event) => setLabelDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" || labelDraft.trim().length === 0) return;
-                  void changeLabels({ add: [labelDraft.trim()], remove: [] }).then((result) => {
-                    if (result._tag === "success") setLabelDraft("");
-                  });
-                }}
-              />
-            ) : null}
-          </div>
-        </WorkPanelSection>
-
         {item.parent ||
         item.blockedBy.length > 0 ||
         item.children.length > 0 ||
@@ -1022,8 +1058,16 @@ function LoadedWorkItem({
             className="space-y-1 text-sm"
             title={<T>Relationships</T>}
             label={gt`Relationships`}
+            actions={
+              relationshipsCollapsed ? (
+                <Button size="xs" variant="ghost" onClick={() => setRelationshipsOpen(true)}>
+                  <PlusIcon />
+                  {gt`Add parent or blocker`}
+                </Button>
+              ) : undefined
+            }
           >
-            {can("parent") ? (
+            {relationshipsCollapsed ? null : can("parent") ? (
               <WorkRelationshipEditor item={item} field="parent" update={update} />
             ) : item.parent ? (
               <p>
@@ -1032,7 +1076,7 @@ function LoadedWorkItem({
                 </T>
               </p>
             ) : null}
-            {can("blockedBy") ? (
+            {relationshipsCollapsed ? null : can("blockedBy") ? (
               <WorkRelationshipEditor item={item} field="blockedBy" update={update} />
             ) : item.blockedBy.length > 0 ? (
               <p>
@@ -1058,9 +1102,11 @@ function LoadedWorkItem({
 
         <WorkPanelSection title={<T>Comments</T>} label={gt`Comments`}>
           {item.comments.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              <T>No comments yet.</T>
-            </p>
+            commentBox ? null : (
+              <p className="text-muted-foreground text-sm">
+                <T>No comments yet.</T>
+              </p>
+            )
           ) : (
             item.comments.map((entry) => (
               <div key={entry.id} className="space-y-0.5">
@@ -1081,33 +1127,38 @@ function LoadedWorkItem({
               <T>Older comments are not shown.</T>
             </p>
           ) : null}
-          {canComment && item.invalid === null && item.capabilities.comments === "add" ? (
+          {commentBox ? (
             <div className="space-y-2">
               <Textarea
                 aria-label={gt`New comment`}
                 placeholder={gt`Add a comment`}
                 value={commentDraft}
+                {...(commentFocused || commentDraft.length > 0 ? {} : { rows: 1 })}
+                onFocus={() => setCommentFocused(true)}
+                onBlur={() => setCommentFocused(false)}
                 onChange={(event) => setCommentDraft(event.target.value)}
               />
-              <div className="flex items-center gap-2">
-                <Button
-                  size="xs"
-                  disabled={commentDraft.trim().length === 0}
-                  onClick={() => void addComment()}
-                >
-                  <T context="verb, posts the comment">Comment</T>
-                </Button>
-                <span className="text-muted-foreground text-xs">
-                  {item.url ? (
-                    <T>
-                      Comments are added only; edit them in{" "}
-                      <Var>{SOURCE_KIND_LABELS[item.kind]}</Var>.
-                    </T>
-                  ) : (
-                    <T>Comments are added only.</T>
-                  )}
-                </span>
-              </div>
+              {commentDraft.length === 0 ? null : (
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="xs"
+                    disabled={commentDraft.trim().length === 0}
+                    onClick={() => void addComment()}
+                  >
+                    <T context="verb, posts the comment">Comment</T>
+                  </Button>
+                  <span className="text-muted-foreground text-xs">
+                    {item.url ? (
+                      <T>
+                        Comments are added only; edit them in{" "}
+                        <Var>{SOURCE_KIND_LABELS[item.kind]}</Var>.
+                      </T>
+                    ) : (
+                      <T>Comments are added only.</T>
+                    )}
+                  </span>
+                </div>
+              )}
             </div>
           ) : null}
         </WorkPanelSection>
