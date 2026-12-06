@@ -21,6 +21,7 @@ export function CheckMainNow({
   noCommand,
   className,
   children,
+  after,
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId;
@@ -28,6 +29,8 @@ export function CheckMainNow({
   noCommand: boolean;
   className?: string;
   children: ReactNode;
+  /** A control after Check main now, on the same line. */
+  after?: ReactNode;
 }) {
   const run = useAtomCommand(factoryEnvironment.runMainCheck);
   const permitted = useAtomValue(factoryEnvironment.runMainCheck.permissionAtom(environmentId));
@@ -49,6 +52,7 @@ export function CheckMainNow({
         >
           {running ? <T>Checking main…</T> : <T>Check main now</T>}
         </Button>
+        {after}
       </div>
       {error !== null ? <p className="text-destructive">{error}</p> : null}
     </div>

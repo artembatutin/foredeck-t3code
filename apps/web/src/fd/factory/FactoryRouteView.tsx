@@ -46,6 +46,7 @@ import {
 } from "../work-management";
 import { CheckMainNow } from "./CheckMainNow";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
+import { FactorySettingsLink } from "./FactorySettingsLink";
 import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowTarget } from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
@@ -278,6 +279,7 @@ function MainCheckHoldNotice({
       running={isRunning}
       noCommand={(settings.data?.mainCheckCommand ?? null) === null}
       className="text-sm"
+      after={<FactorySettingsLink environmentId={environmentId} projectId={projectId} />}
     >
       {isRunning ? (
         <p className="min-w-0 flex-1 text-muted-foreground">
@@ -326,11 +328,14 @@ function NextStartNotice({
   const queued = useFactoryQueuedItems(environmentId, projectId, text !== null);
   if (text === null || queued?.length === 0) return null;
   return (
-    <p className="text-muted-foreground text-sm">
-      <T>
-        <Var>{title}</Var>: <Var>{text}</Var>
-      </T>
-    </p>
+    <div className="flex items-center gap-2 text-sm">
+      <p className="min-w-0 flex-1 text-muted-foreground">
+        <T>
+          <Var>{title}</Var>: <Var>{text}</Var>
+        </T>
+      </p>
+      <FactorySettingsLink environmentId={environmentId} projectId={projectId} />
+    </div>
   );
 }
 
