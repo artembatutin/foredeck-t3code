@@ -23254,7 +23254,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
-  "f7f2eccc052c2761": "Entregar como pai",
+  "71118d3f13482f09": "Planejar primeiro os itens filhos (entregar como pai)",
   "b77abfc5df4e6a2c": "Você",
   "5b9452d8167d0e4b": "Automático",
   "ab0c4365c9078422": "Aguarda você aprovar o plano.",
@@ -23410,6 +23410,15 @@
   "8698f8f9a498e3ac": "Instruções extras (opcional)",
   "ef504ed071f69a44": "Iniciando...",
   "9271f6464e102e5a": "Iniciar thread",
+  "2980c3087576b91c": "Forma de começar",
+  "69e3c06e8954a323": "Checkout do projeto",
+  "12b27bbe45e15858": "Novo worktree",
+  "ae5ed4d4900bed44": "Uma thread para este item ainda está aberta. Continue-a ou inicie outra tentativa.",
+  "d05af656f309307a": "Esta conexão não pode iniciar threads neste ambiente agora.",
+  "c70738d6436fad63": "Iniciar outra",
+  "3cc4c9e36d68c47a": "Continuar",
+  "bae7266bf165fde3": "Entregar com o Factory",
+  "90262706d8c815ba": "Trabalhar em uma thread",
   "fae7c796515f8beb": [
     "Iniciar ",
     {
@@ -23417,12 +23426,6 @@
       "v": "v"
     }
   ],
-  "69e3c06e8954a323": "Checkout do projeto",
-  "12b27bbe45e15858": "Novo worktree",
-  "ae5ed4d4900bed44": "Uma thread para este item ainda está aberta. Continue-a ou inicie outra tentativa.",
-  "d05af656f309307a": "Esta conexão não pode iniciar threads neste ambiente agora.",
-  "c70738d6436fad63": "Iniciar outra",
-  "3cc4c9e36d68c47a": "Continuar",
   "998dee76b7d39f15": ["Trabalho vinculado: ", ["keys"]],
   "886cfb00dc1d677a": "Fechar item",
   "953d1eee5a67f79b": [

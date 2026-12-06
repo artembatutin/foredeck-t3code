@@ -13,7 +13,7 @@ project's pipeline has **Merge** set to **Automatic**.
 
 A delivery cannot start until the project has a verify command and a model for its author. A
 project that lacks either is asked for it where you start: **Start** on an item shows the missing
-fields under **Or hand it to Factory**, with the project's own `verify`, `check` or `test` script
+fields on its **Deliver with Factory** path, with the project's own `verify`, `check` or `test` script
 filled in when it has one, and **Save and deliver** saves them and starts the delivery. Nothing is
 saved until you choose it. A connection that may not change settings sees what is missing and a
 link to the settings instead. Everything else is in the project's settings, under **Factory**;
@@ -154,7 +154,8 @@ blocks the delivery with the prompt's name; fix or remove that file and **Resume
 
 On web and desktop, start one from an item in Work:
 
-- **Start** on the item, then **Deliver** under **Or hand it to Factory**, below the thread path.
+- **Start** on the item, then **Deliver**. The dialog opens on **Deliver with Factory** where the
+  item can be delivered; **Work in a thread** switches to the thread path.
 - **Deliver work item** in the command palette, for the item open in Work.
 - **Deliver again** in the item's Factory section, once its last delivery is done or cancelled.
 
@@ -186,7 +187,7 @@ tasks, you approve the plan (unless the project's pipeline approves plans automa
 Factory delivers each task in turn, all on one branch and one
 pull request.
 
-On web and desktop, use **Deliver as parent** below **Deliver** in the item's **Start** dialog, or
+On web and desktop, tick **Plan child items first** before **Deliver** in the item's **Start** dialog, or
 **Deliver work item as parent** in the command palette. On mobile it is in the item's **Start**
 sheet. It is
 offered where Deliver is, when the environment can plan. Only an item from a Markdown source can
@@ -240,7 +241,7 @@ Factory replaces Looper's goal delivery with a parent Work item:
 2. Create a parent item in that source and put the Looper goal text in its description, including
    its requirements, constraints and acceptance criteria. Set the project's Factory verify
    command, and its setup command if the authors need one.
-3. Open the item, choose **Start**, then **Deliver as parent**. Factory starts a planner
+3. Open the item, choose **Start**, tick **Plan child items first**, then **Deliver**. Factory starts a planner
    on the parent's new branch and worktree.
 4. Review the proposed tasks, edit or replan as needed, then **Approve plan**. Factory creates
    the child items and delivers them in order on one branch, then verifies and reviews the whole

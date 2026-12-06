@@ -24868,7 +24868,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
-  "f7f2eccc052c2761": "Dostarcz jako element nadrzędny",
+  "71118d3f13482f09": "Najpierw zaplanuj elementy podrzędne (dostarcz jako element nadrzędny)",
   "b77abfc5df4e6a2c": "Ty",
   "5b9452d8167d0e4b": "Automatycznie",
   "ab0c4365c9078422": "Czeka, aż zatwierdzisz plan.",
@@ -25024,6 +25024,15 @@
   "8698f8f9a498e3ac": "Dodatkowe instrukcje (opcjonalne)",
   "ef504ed071f69a44": "Uruchamianie...",
   "9271f6464e102e5a": "Rozpocznij wątek",
+  "2980c3087576b91c": "Sposób rozpoczęcia",
+  "69e3c06e8954a323": "Checkout projektu",
+  "12b27bbe45e15858": "Nowy worktree",
+  "ae5ed4d4900bed44": "Wątek dla tego elementu jest nadal otwarty. Kontynuuj go albo rozpocznij kolejną próbę.",
+  "d05af656f309307a": "To połączenie nie może teraz rozpoczynać wątków w tym środowisku.",
+  "c70738d6436fad63": "Rozpocznij kolejny",
+  "3cc4c9e36d68c47a": "Kontynuuj",
+  "bae7266bf165fde3": "Dostarcz przez Factory",
+  "90262706d8c815ba": "Pracuj w wątku",
   "fae7c796515f8beb": [
     "Rozpocznij ",
     {
@@ -25031,12 +25040,6 @@
       "v": "v"
     }
   ],
-  "69e3c06e8954a323": "Checkout projektu",
-  "12b27bbe45e15858": "Nowy worktree",
-  "ae5ed4d4900bed44": "Wątek dla tego elementu jest nadal otwarty. Kontynuuj go albo rozpocznij kolejną próbę.",
-  "d05af656f309307a": "To połączenie nie może teraz rozpoczynać wątków w tym środowisku.",
-  "c70738d6436fad63": "Rozpocznij kolejny",
-  "3cc4c9e36d68c47a": "Kontynuuj",
   "998dee76b7d39f15": ["Powiązana praca: ", ["keys"]],
   "886cfb00dc1d677a": "Zamknij element",
   "953d1eee5a67f79b": [

@@ -23230,7 +23230,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
-  "f7f2eccc052c2761": "Entregar como padre",
+  "71118d3f13482f09": "Planificar primero los elementos hijos (entregar como padre)",
   "b77abfc5df4e6a2c": "Tú",
   "5b9452d8167d0e4b": "Automático",
   "ab0c4365c9078422": "Espera a que apruebes el plan.",
@@ -23386,6 +23386,15 @@
   "8698f8f9a498e3ac": "Instrucciones adicionales (opcional)",
   "ef504ed071f69a44": "Iniciando...",
   "9271f6464e102e5a": "Iniciar hilo",
+  "2980c3087576b91c": "Forma de empezar",
+  "69e3c06e8954a323": "Checkout del proyecto",
+  "12b27bbe45e15858": "Nuevo worktree",
+  "ae5ed4d4900bed44": "Aún hay un hilo abierto para este elemento. Continúalo o inicia otro intento.",
+  "d05af656f309307a": "Esta conexión no puede iniciar hilos en este entorno en este momento.",
+  "c70738d6436fad63": "Iniciar otro",
+  "3cc4c9e36d68c47a": "Continuar",
+  "bae7266bf165fde3": "Entregar con Factory",
+  "90262706d8c815ba": "Trabajar en un hilo",
   "fae7c796515f8beb": [
     "Iniciar ",
     {
@@ -23393,12 +23402,6 @@
       "v": "v"
     }
   ],
-  "69e3c06e8954a323": "Checkout del proyecto",
-  "12b27bbe45e15858": "Nuevo worktree",
-  "ae5ed4d4900bed44": "Aún hay un hilo abierto para este elemento. Continúalo o inicia otro intento.",
-  "d05af656f309307a": "Esta conexión no puede iniciar hilos en este entorno en este momento.",
-  "c70738d6436fad63": "Iniciar otro",
-  "3cc4c9e36d68c47a": "Continuar",
   "998dee76b7d39f15": ["Trabajo vinculado: ", ["keys"]],
   "886cfb00dc1d677a": "Cerrar elemento",
   "953d1eee5a67f79b": [

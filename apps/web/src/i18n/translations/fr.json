@@ -23346,7 +23346,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
-  "f7f2eccc052c2761": "Livrer comme parent",
+  "71118d3f13482f09": "Planifier d'abord les éléments enfants (livrer comme parent)",
   "b77abfc5df4e6a2c": "Vous",
   "5b9452d8167d0e4b": "Automatique",
   "ab0c4365c9078422": "Attend que vous approuviez le plan.",
@@ -23502,6 +23502,15 @@
   "8698f8f9a498e3ac": "Instructions supplémentaires (facultatif)",
   "ef504ed071f69a44": "Démarrage...",
   "9271f6464e102e5a": "Démarrer le fil",
+  "2980c3087576b91c": "Manière de démarrer",
+  "69e3c06e8954a323": "Checkout du projet",
+  "12b27bbe45e15858": "Nouveau worktree",
+  "ae5ed4d4900bed44": "Un fil pour cet élément est encore ouvert. Poursuivez-le, ou démarrez une autre tentative.",
+  "d05af656f309307a": "Cette connexion ne peut pas démarrer de fils sur cet environnement pour le moment.",
+  "c70738d6436fad63": "En démarrer un autre",
+  "3cc4c9e36d68c47a": "Continuer",
+  "bae7266bf165fde3": "Livrer avec Factory",
+  "90262706d8c815ba": "Travailler dans un fil",
   "fae7c796515f8beb": [
     "Démarrer ",
     {
@@ -23509,12 +23518,6 @@
       "v": "v"
     }
   ],
-  "69e3c06e8954a323": "Checkout du projet",
-  "12b27bbe45e15858": "Nouveau worktree",
-  "ae5ed4d4900bed44": "Un fil pour cet élément est encore ouvert. Poursuivez-le, ou démarrez une autre tentative.",
-  "d05af656f309307a": "Cette connexion ne peut pas démarrer de fils sur cet environnement pour le moment.",
-  "c70738d6436fad63": "En démarrer un autre",
-  "3cc4c9e36d68c47a": "Continuer",
   "998dee76b7d39f15": ["Travail lié : ", ["keys"]],
   "886cfb00dc1d677a": "Fermer l’élément",
   "953d1eee5a67f79b": [["key"], " a changé depuis son chargement. Il a été rechargé ; réessayez."],

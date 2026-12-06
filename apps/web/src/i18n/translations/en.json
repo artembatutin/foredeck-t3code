@@ -22919,7 +22919,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
-  "f7f2eccc052c2761": "Deliver as parent",
+  "71118d3f13482f09": "Plan child items first (deliver as parent)",
   "b77abfc5df4e6a2c": "You",
   "5b9452d8167d0e4b": "Automatic",
   "ab0c4365c9078422": "Waits for you to approve the plan.",
@@ -23071,6 +23071,15 @@
   "8698f8f9a498e3ac": "Extra instructions (optional)",
   "ef504ed071f69a44": "Starting...",
   "9271f6464e102e5a": "Start thread",
+  "2980c3087576b91c": "Start path",
+  "69e3c06e8954a323": "Project checkout",
+  "12b27bbe45e15858": "New worktree",
+  "ae5ed4d4900bed44": "A thread for this item is still open. Continue it, or start another attempt.",
+  "d05af656f309307a": "This connection cannot start threads on this environment right now.",
+  "c70738d6436fad63": "Start another",
+  "3cc4c9e36d68c47a": "Continue",
+  "bae7266bf165fde3": "Deliver with Factory",
+  "90262706d8c815ba": "Work in a thread",
   "fae7c796515f8beb": [
     "Start ",
     {
@@ -23078,12 +23087,6 @@
       "v": "v"
     }
   ],
-  "69e3c06e8954a323": "Project checkout",
-  "12b27bbe45e15858": "New worktree",
-  "ae5ed4d4900bed44": "A thread for this item is still open. Continue it, or start another attempt.",
-  "d05af656f309307a": "This connection cannot start threads on this environment right now.",
-  "c70738d6436fad63": "Start another",
-  "3cc4c9e36d68c47a": "Continue",
   "998dee76b7d39f15": ["Linked work: ", ["keys"]],
   "886cfb00dc1d677a": "Close item",
   "953d1eee5a67f79b": [["key"], " changed since it was loaded. It has been reloaded; try again."],
