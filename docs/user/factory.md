@@ -269,8 +269,11 @@ project's roles and modes, as one you start from Work does.
 
 When nothing starts, Factory says why after its last try: a queued item's Factory section shows
 it after **Queued for Factory.**, and the Factory view shows one line per project that starts
-automatically, such as "Waiting for a delivery to finish (1 of 1 in progress)." A queued item
-that other items block starts after they are done.
+automatically, such as "Waiting for a delivery to finish (1 of 1 in progress)." When the delivery
+it waits for needs you, blocked, stopped, waiting for your decision or ready for your review, the
+line says "Waiting for a delivery that needs you." instead. On web and desktop, the Factory view
+shows the line only for a project with a queued item. A queued item that other items block starts
+after they are done.
 
 With this setting on, you do not need a scheduled task to deliver a backlog. A scheduled task still
 works, with or without it, for another label or a prompt of your own.

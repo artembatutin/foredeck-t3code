@@ -5,7 +5,9 @@ import {
   factoryDeliveriesInProgress,
   factoryNextStatusFromMainCheck,
   factoryNextStatusText,
+  factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
+  factoryQueuedItems,
 } from "./nextStatus.ts";
 
 const after = (attempt: FactoryNextAttempt) => ({
@@ -37,8 +39,30 @@ describe("factoryNextStatusText", () => {
       "Waiting for a delivery to finish (1 of 1 in progress).",
     );
     expect(factoryNextStatusText(after({ type: "at_limit", active: 3, limit: 2 }))).toBe(
-      "Waiting for a delivery to finish (3 of 2 in progress).",
+      "Waiting for deliveries to finish (3 in progress, 2 at once).",
     );
+    expect(
+      factoryNextStatusText(after({ type: "at_limit", active: 1, limit: 1 }), undefined, true),
+    ).toBe("Waiting for a delivery that needs you.");
+    expect(
+      factoryNextStatusText(after({ type: "at_limit", active: 3, limit: 2 }), undefined, true),
+    ).toBe("Waiting for a delivery that needs you.");
+  });
+
+  it("changes no other sentence for a delivery that needs the owner", () => {
+    const others: ReadonlyArray<FactoryNextAttempt> = [
+      { type: "started" },
+      { type: "nothing_ready", incomplete: false },
+      { type: "nothing_ready", incomplete: true },
+      { type: "paused", reason: "verify_failed", stage: "verify" },
+      { type: "main_failing" },
+      { type: "main_checking", commit: null },
+    ];
+    for (const attempt of others) {
+      expect(factoryNextStatusText(after(attempt), undefined, true)).toBe(
+        factoryNextStatusText(after(attempt)),
+      );
+    }
   });
 
   it("names the stage deliveries are blocked at alike", () => {
@@ -141,6 +165,13 @@ describe("factoryQueuedItemStatusText", () => {
   it("says nothing without an attempt", () => {
     expect(factoryQueuedItemStatusText(null, item, 0)).toBeNull();
   });
+
+  it("names a wait on a delivery that needs the owner", () => {
+    const atLimit = after({ type: "at_limit", active: 1, limit: 1 });
+    expect(factoryQueuedItemStatusText(atLimit, item, 1, undefined, true)).toBe(
+      "Waiting for a delivery that needs you.",
+    );
+  });
 });
 
 describe("factoryDeliveriesInProgress", () => {
@@ -155,5 +186,55 @@ describe("factoryDeliveriesInProgress", () => {
         { status: "blocked" },
       ]),
     ).toBe(2);
+  });
+});
+
+describe("factoryOwnersMoveInProgress", () => {
+  it("is true for a delivery that waits on its owner", () => {
+    expect(factoryOwnersMoveInProgress([{ status: "blocked" }])).toBe(true);
+    expect(factoryOwnersMoveInProgress([{ status: "stopped" }])).toBe(true);
+    expect(factoryOwnersMoveInProgress([{ status: "waiting" }])).toBe(true);
+    expect(factoryOwnersMoveInProgress([{ status: "running" }, { status: "pr_open" }])).toBe(true);
+  });
+
+  it("is false while every delivery moves on by itself", () => {
+    expect(factoryOwnersMoveInProgress(null)).toBe(false);
+    expect(factoryOwnersMoveInProgress([])).toBe(false);
+    expect(factoryOwnersMoveInProgress([{ status: "running" }, { status: "running" }])).toBe(false);
+    expect(factoryOwnersMoveInProgress([{ status: "pr_open", proceeding: true }])).toBe(false);
+  });
+
+  it("leaves out done and cancelled deliveries", () => {
+    expect(
+      factoryOwnersMoveInProgress([
+        { status: "done" },
+        { status: "cancelled" },
+        { status: "running" },
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe("factoryQueuedItems", () => {
+  const page = (
+    items: ReadonlyArray<string>,
+    state: { waiting?: boolean; failed?: boolean } = {},
+  ) => ({
+    pages: { items, waiting: state.waiting ?? false, failed: state.failed ?? false },
+  });
+
+  it("is known empty only when every first page loaded whole with no item", () => {
+    expect(factoryQueuedItems([page([]), page([])])).toEqual([]);
+    expect(factoryQueuedItems([])).toEqual([]);
+  });
+
+  it("lists the queued items of every source", () => {
+    expect(factoryQueuedItems([page(["a"]), page([]), page(["b"])])).toEqual(["a", "b"]);
+  });
+
+  it("is unknown while a page loads or after one failed", () => {
+    expect(factoryQueuedItems(null)).toBeNull();
+    expect(factoryQueuedItems([page([]), page([], { waiting: true })])).toBeNull();
+    expect(factoryQueuedItems([page([]), page([], { failed: true })])).toBeNull();
   });
 });

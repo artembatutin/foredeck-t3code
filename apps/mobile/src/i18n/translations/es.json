@@ -5661,6 +5661,14 @@
   "da4801d44c484970": "No se pudieron leer todas las solicitudes de sus hilos, así que puede haber otras.",
   "b18807aa603d1ed0": "No se pudo leer por completo una fuente de Trabajo, así que no se inicia nada. Revisa la fuente en Trabajo.",
   "f0fa0a0c046dcd49": "Ningún elemento listo tiene la etiqueta autopilot.",
+  "3cd964f7b6a58bc2": "Esperando una entrega que te necesita.",
+  "2047d240c2eede35": [
+    "Esperando a que terminen las entregas (",
+    ["active"],
+    " en curso, ",
+    ["limit"],
+    " a la vez)."
+  ],
   "301606af30aa3710": [
     "Esperando a que termine una entrega (",
     ["active"],

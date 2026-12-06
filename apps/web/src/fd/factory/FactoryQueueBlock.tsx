@@ -4,6 +4,7 @@ import {
   factoryDeliveryInProgress,
   factoryDeliveriesInProgress,
   factoryNextStatusFromMainCheck,
+  factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
   factoryQueueState,
 } from "@t3tools/client-runtime/fd/factory";
@@ -116,6 +117,7 @@ export function FactoryQueueBlock({
             item,
             factoryDeliveriesInProgress(deliveries),
             messages,
+            factoryOwnersMoveInProgress(deliveries),
           )
         : messages(FACTORY_QUEUE_TEXT.queueNote);
   // A blocked item's line is not the attempt's, so it gets no link.

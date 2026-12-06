@@ -2,6 +2,7 @@ import {
   FACTORY_QUEUE_TEXT,
   factoryDeliveryInProgress,
   factoryDeliveriesInProgress,
+  factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
   factoryQueueState,
 } from "@t3tools/client-runtime/fd/factory";
@@ -97,6 +98,7 @@ export function FactoryQueueBlock({
             item,
             factoryDeliveriesInProgress(deliveries),
             messages,
+            factoryOwnersMoveInProgress(deliveries),
           )
         : messages(FACTORY_QUEUE_TEXT.queueNote);
   const line = [queued ? messages(FACTORY_QUEUE_TEXT.queued) : null, waiting]
