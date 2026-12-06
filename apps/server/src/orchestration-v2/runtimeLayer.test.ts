@@ -564,10 +564,18 @@ const layerProductionTest = (gate: (typeof AutomaticTurnGate.AutomaticTurnGate)[
         Layer.mock(WorkspacePaths.WorkspacePaths)({
           normalizeWorkspaceRoot: (workspaceRoot) => Effect.succeed(workspaceRoot),
         }),
-        // Secret requests read their salt when built.
-        Layer.mock(ServerSecretStore.ServerSecretStore)({
-          getOrCreateRandom: (_name, bytes) => Effect.succeed(new Uint8Array(bytes)),
-        }),
+        // Secret requests read their salt and directory when built. A mock would fill the
+        // missing directory with a placeholder, so this store has none and saves no files.
+        Layer.succeed(
+          ServerSecretStore.ServerSecretStore,
+          ServerSecretStore.ServerSecretStore.of({
+            get: () => Effect.die("unused"),
+            set: () => Effect.die("unused"),
+            create: () => Effect.die("unused"),
+            getOrCreateRandom: (_name, bytes) => Effect.succeed(new Uint8Array(bytes)),
+            remove: () => Effect.die("unused"),
+          }),
+        ),
         // Built by the production runtime, but never reached by these tests.
         ManagedPolicy.layerTest(),
         Layer.mock(AnalyticsService.AnalyticsService)({}),
@@ -697,21 +705,34 @@ it.effect("offers on the production continuation queue reach the continuation wo
       const current = yield* seedCohort("current", "open");
       const closed = yield* seedCohort("closed", "stopped");
 
+      // Each thread's offers are taken in order, but threads run apart, so each gets a marker
+      // wake: once both are consulted, every offer before them is done.
+      const marker = (threadId: ThreadId) =>
+        requests.offer({
+          threadId,
+          providerThreadId,
+          driver,
+          detail: null,
+          messageId: MessageId.make(`production-queue-marker-${threadId}`),
+        });
       yield* current.offer;
       yield* current.offer;
+      yield* marker(current.threadId);
       yield* closed.offer;
-      // Offers are taken in order, so once this wake is consulted the others are done.
-      yield* requests.offer({
-        threadId: closed.threadId,
-        providerThreadId,
-        driver,
-        detail: null,
-        messageId: MessageId.make("production-queue-marker"),
-      });
-      const delivered = yield* Queue.take(consults);
-      assert.equal(delivered.kind, "delegated_completion");
-      assert.equal(delivered.messageId, current.messageId);
-      assert.equal((yield* Queue.take(consults)).kind, "background_wake");
+      yield* marker(closed.threadId);
+      const taken = [
+        yield* Queue.take(consults),
+        yield* Queue.take(consults),
+        yield* Queue.take(consults),
+      ];
+      const ofThread = (threadId: ThreadId) =>
+        taken.filter((turn) => turn.threadId === threadId).map((turn) => turn.kind);
+      assert.deepEqual(ofThread(current.threadId), ["delegated_completion", "background_wake"]);
+      assert.deepEqual(ofThread(closed.threadId), ["background_wake"]);
+      assert.equal(
+        taken.find((turn) => turn.kind === "delegated_completion")?.messageId,
+        current.messageId,
+      );
       assert.lengthOf(yield* current.deliveries, 1);
       assert.lengthOf(yield* closed.deliveries, 0);
     }).pipe(Effect.provide(layerProductionTest(gate)));
@@ -6673,7 +6694,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           branch: null,
           worktreePath: null,
         });
-        // Two watches, as with a stack, so news on both wakes the thread once for both.
+        // Two watches, as with a stack. fd: the automatic turn gate wakes the thread once per
+        // pull request, keyed by its URL, so news on both wakes it once for each.
         for (const number of [17, 18]) {
           yield* orchestrator.dispatch({
             type: "thread.pull-request.watch",
@@ -6753,7 +6775,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         e2e = "success";
         yield* TestClock.adjust("10 minutes");
         yield* reactor.sweep;
-        assert.deepEqual(yield* summaries, ["#17: checks finished; #18: checks finished"]);
+        assert.deepEqual((yield* summaries).toSorted(), [
+          "#17: checks finished",
+          "#18: checks finished",
+        ]);
         assert.isFalse(yield* checksPending);
 
         // A push clears the answer while a read with news is in flight. That read's answer is the
@@ -6782,7 +6807,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         gate = null;
         yield* Deferred.succeed(release, undefined);
         yield* Fiber.join(inFlight);
-        assert.lengthOf(yield* summaries, 2);
+        // fd: the comment on each pull request wakes the thread once more for each.
+        assert.lengthOf(yield* summaries, 4);
         assert.isUndefined(yield* checksPending);
 
         // The next sweep reads it again though nothing on the host changed.
@@ -16401,7 +16427,8 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
       const gate = AutomaticTurnGate.AutomaticTurnGate.of({
         admit: (turn) =>
           Effect.sync(() => {
-            consults.push(turn);
+            // Earlier tests in this layer leave due recoveries on their own threads.
+            if (turn.threadId === threadId) consults.push(turn);
             return AutomaticTurnGate.notNow(answer);
           }),
         hand: () => Effect.die("a usage-limit resume hands no native wake"),
