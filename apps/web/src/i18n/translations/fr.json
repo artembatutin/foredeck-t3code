@@ -5687,6 +5687,14 @@
   "da4801d44c484970": "Les demandes de ses fils n’ont pas toutes pu être lues ; il peut donc y en avoir d’autres.",
   "b18807aa603d1ed0": "Une source de Travail n’a pas pu être lue entièrement, donc rien ne démarre. Vérifiez la source dans Travail.",
   "f0fa0a0c046dcd49": "Aucun élément prêt ne porte le libellé autopilot.",
+  "3cd964f7b6a58bc2": "En attente d’une livraison qui a besoin de vous.",
+  "2047d240c2eede35": [
+    "En attente de la fin des livraisons (",
+    ["active"],
+    " en cours, ",
+    ["limit"],
+    " à la fois)."
+  ],
   "301606af30aa3710": [
     "En attente de la fin d’une livraison (",
     ["active"],

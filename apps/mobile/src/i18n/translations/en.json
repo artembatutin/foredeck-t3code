@@ -5559,6 +5559,14 @@
   "da4801d44c484970": "The requests on its threads could not all be read, so there may be others.",
   "b18807aa603d1ed0": "A Work source could not be read completely, so nothing starts. Check the source in Work.",
   "f0fa0a0c046dcd49": "No Ready item is labeled autopilot.",
+  "3cd964f7b6a58bc2": "Waiting for a delivery that needs you.",
+  "2047d240c2eede35": [
+    "Waiting for deliveries to finish (",
+    ["active"],
+    " in progress, ",
+    ["limit"],
+    " at once)."
+  ],
   "301606af30aa3710": [
     "Waiting for a delivery to finish (",
     ["active"],

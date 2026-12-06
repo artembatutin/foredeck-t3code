@@ -5632,6 +5632,14 @@
   "da4801d44c484970": "Alla förfrågningar i dess trådar kunde inte läsas, så det kan finnas fler.",
   "b18807aa603d1ed0": "En källa i Arbete kunde inte läsas helt, så inget startar. Kontrollera källan i Arbete.",
   "f0fa0a0c046dcd49": "Inget redo objekt har etiketten autopilot.",
+  "3cd964f7b6a58bc2": "Väntar på en leverans som behöver dig.",
+  "2047d240c2eede35": [
+    "Väntar på att leveranser blir klara (",
+    ["active"],
+    " pågår, ",
+    ["limit"],
+    " åt gången)."
+  ],
   "301606af30aa3710": [
     "Väntar på att en leverans blir klar (",
     ["active"],

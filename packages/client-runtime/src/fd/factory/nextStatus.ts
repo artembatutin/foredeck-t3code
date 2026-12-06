@@ -2,15 +2,17 @@ import type { FactoryDelivery, FactoryNextStatus } from "@t3tools/contracts/fd/f
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-import { FACTORY_STAGE_LABELS, factoryEnded, shortCommit } from "./model.ts";
+import { FACTORY_STAGE_LABELS, factoryEnded, factoryNextAction, shortCommit } from "./model.ts";
 
 /**
  * What Factory's last automatic start in a project is waiting for, as one sentence; null when it
- * started an item, or when no attempt has run since the server started.
+ * started an item, or when no attempt has run since the server started. `ownersMove` says one of
+ * the project's deliveries in progress waits on the owner, so a wait for the limit names them.
  */
 export const factoryNextStatusText = (
   status: FactoryNextStatus | null | undefined,
   resolve: M = mFallback,
+  ownersMove = false,
 ): string | null => {
   if (status === null || status === undefined) return null;
   const { attempt } = status;
@@ -26,6 +28,13 @@ export const factoryNextStatusText = (
           )
         : resolve(msg("No Ready item is labeled autopilot."));
     case "at_limit":
+      if (ownersMove) return resolve(msg("Waiting for a delivery that needs you."));
+      // Deliveries started by hand are not held to the limit, so more can be in progress.
+      if (attempt.active > attempt.limit) {
+        return resolve(
+          msg`Waiting for deliveries to finish (${{ active: attempt.active }} in progress, ${{ limit: attempt.limit }} at once).`,
+        );
+      }
       return resolve(
         msg`Waiting for a delivery to finish (${{ active: attempt.active }} of ${{ limit: attempt.limit }} in progress).`,
       );
@@ -73,6 +82,7 @@ export const factoryQueuedItemStatusText = (
   item: { readonly updatedAt?: string | null | undefined },
   inProgress: number | null,
   resolve: M = mFallback,
+  ownersMove = false,
 ): string | null => {
   if (status === null || status === undefined) return null;
   const { attempt } = status;
@@ -85,5 +95,44 @@ export const factoryQueuedItemStatusText = (
     return null;
   }
   if (attempt.type === "at_limit" && inProgress !== null && inProgress < attempt.limit) return null;
-  return factoryNextStatusText(status, resolve);
+  return factoryNextStatusText(status, resolve, ownersMove);
 };
+
+/** Whether any of a project's deliveries that has not ended waits on its owner. */
+export const factoryOwnersMoveInProgress = (
+  deliveries: ReadonlyArray<
+    Pick<
+      FactoryDelivery,
+      "status" | "needsYou" | "blockReason" | "parentId" | "pullRequest" | "proceeding"
+    >
+  > | null,
+): boolean =>
+  (deliveries ?? []).some(
+    (delivery) =>
+      !factoryEnded(delivery.status) &&
+      factoryNextAction({
+        status: delivery.status,
+        needsYou: delivery.needsYou,
+        blockReason: delivery.blockReason,
+        child: delivery.parentId !== undefined,
+        pullRequest: delivery.pullRequest,
+        proceeding: delivery.proceeding,
+      }).forYou,
+  );
+
+/**
+ * A project's queued items, from the first page of each of its Work sources listed for Ready
+ * autopilot items; null until every page loaded, and when any failed.
+ */
+export const factoryQueuedItems = <Item>(
+  sources: ReadonlyArray<{
+    readonly pages: {
+      readonly items: ReadonlyArray<Item>;
+      readonly waiting: boolean;
+      readonly failed: boolean;
+    };
+  }> | null,
+): ReadonlyArray<Item> | null =>
+  sources === null || sources.some(({ pages }) => pages.waiting || pages.failed)
+    ? null
+    : sources.flatMap(({ pages }) => pages.items);

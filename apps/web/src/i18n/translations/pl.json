@@ -6383,6 +6383,23 @@
   "da4801d44c484970": "Nie udało się odczytać wszystkich żądań w jego wątkach, więc mogą być inne.",
   "b18807aa603d1ed0": "Nie udało się w całości odczytać źródła w Pracy, więc nic się nie uruchamia. Sprawdź źródło w Pracy.",
   "f0fa0a0c046dcd49": "Żaden element gotowy do podjęcia nie ma etykiety autopilot.",
+  "3cd964f7b6a58bc2": "Czeka na dostarczanie, które wymaga Twojej uwagi.",
+  "2047d240c2eede35": [
+    "Czeka na zakończenie dostarczeń (",
+    [
+      "active",
+      "plural",
+      {
+        "few": [["active"], " dostarczania w toku"],
+        "many": [["active"], " dostarczań w toku"],
+        "one": [["active"], " dostarczanie w toku"],
+        "other": [["active"], " dostarczania w toku"]
+      }
+    ],
+    ", maksymalnie ",
+    ["limit"],
+    " naraz)."
+  ],
   "301606af30aa3710": [
     "Czeka na zakończenie dostarczania (",
     ["active"],

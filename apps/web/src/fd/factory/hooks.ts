@@ -3,11 +3,14 @@ import {
   createFactoryFleetAtom,
   FACTORY_FLEET_INPUT,
   factoryFleet,
+  factoryQueuedItems,
   type FactoryStartSetupFix,
   factoryThreadStatus,
   factoryStartSetupSettings,
 } from "@t3tools/client-runtime/fd/factory";
+import type { WorkPagedSource } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { msg, useMessages } from "gt-react";
@@ -20,6 +23,7 @@ import { environmentSummaries } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useWorkReadable, workEnvironment } from "../work-management";
 import {
   type FactoryDeliverTarget,
   type FactoryDeliveryKind,
@@ -139,6 +143,41 @@ export function useFactoryThreadStatus(
  */
 export function useRefreshFactoryFleet() {
   return useAtomRefresh(fleetAtom);
+}
+
+const NO_QUEUE_LISTS = Atom.make<ReadonlyArray<WorkPagedSource> | null>(null);
+
+/**
+ * The project's queued items, from the first page of each Work source; null while unknown, where
+ * this session may not read Work, and while `enabled` is false, which reads nothing.
+ */
+export function useFactoryQueuedItems(
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+  enabled: boolean,
+) {
+  const readable = useWorkReadable(environmentId);
+  const sourcesQuery = useEnvironmentQuery(
+    enabled && readable
+      ? workEnvironment.sources({
+          environmentId,
+          input: { projectId, includeDisconnected: false },
+        })
+      : null,
+  );
+  const sources = sourcesQuery.error === null ? sourcesQuery.data?.sources : undefined;
+  const lists = useAtomValue(
+    !enabled || !readable || sources === undefined
+      ? NO_QUEUE_LISTS
+      : workEnvironment.pagedList({
+          environmentId,
+          sources: sources.map(({ sourceId, kind }) => ({ sourceId, kind })),
+          statuses: ["todo"],
+          labels: [FACTORY_AUTOPILOT_LABEL],
+          pageCount: 1,
+        }),
+  );
+  return factoryQueuedItems(lists);
 }
 
 /** What the shared Deliver rule reads of a target's destination; idle without a target. */

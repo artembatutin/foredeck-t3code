@@ -1,5 +1,9 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { factoryFleetNotices, factoryNextStatusText } from "@t3tools/client-runtime/fd/factory";
+import {
+  factoryFleetNotices,
+  factoryNextStatusText,
+  factoryOwnersMoveInProgress,
+} from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -117,6 +121,11 @@ export function FactoryListScreen() {
                 environmentId={project.environmentId}
                 projectId={project.id}
                 title={project.title}
+                ownersMove={factoryOwnersMoveInProgress(
+                  fleet.environments
+                    .find((entry) => entry.environmentId === project.environmentId)
+                    ?.deliveries?.filter((delivery) => delivery.projectId === project.id) ?? null,
+                )}
               />
             ))}
           </>
@@ -155,17 +164,20 @@ function NextStartNotice({
   environmentId,
   projectId,
   title,
+  ownersMove,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly title: string;
+  /** Whether one of the project's deliveries in progress waits on its owner. */
+  readonly ownersMove: boolean;
 }) {
   const messages = useMessages();
   const project = { environmentId, input: { projectId } };
   const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
   const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
   if (settings.data?.pipeline.start !== "automatic") return null;
-  const text = factoryNextStatusText(nextStatus.data, messages);
+  const text = factoryNextStatusText(nextStatus.data, messages, ownersMove);
   if (text === null) return null;
   return (
     <View className="gap-0.5 px-4 pt-2 pb-1">

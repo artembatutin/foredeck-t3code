@@ -32,7 +32,7 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { CheckMainNow } from "./CheckMainNow";
 import { factoryFleetNotices, factoryFleetRowTarget } from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
-import { useFactoryFleet, useRefreshFactoryFleet } from "./hooks";
+import { useFactoryFleet, useFactoryQueuedItems, useRefreshFactoryFleet } from "./hooks";
 import { factoryMainCheckOnHold, factoryMainCheckText } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
@@ -101,6 +101,12 @@ export function FactoryRouteView() {
           environmentId={project.environmentId}
           projectId={project.id}
           title={project.title}
+          ownersMove={rows.some(
+            (row) =>
+              row.environmentId === project.environmentId &&
+              row.projectId === project.id &&
+              row.nextAction.forYou,
+          )}
         />
       ))}
       {rows.length > 0 ? (
@@ -238,27 +244,33 @@ function MainCheckHoldNotice({
 }
 
 /**
- * What a project that starts deliveries by itself is waiting for, after its last attempt. A failed
- * main check already has its own notice above.
+ * What a project that starts deliveries by itself is waiting for, after its last attempt, while it
+ * may have an item queued. A failed main check already has its own notice above.
  */
 function NextStartNotice({
   environmentId,
   projectId,
   title,
+  ownersMove,
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId;
   title: string;
+  /** Whether one of the project's deliveries in progress waits on its owner. */
+  ownersMove: boolean;
 }) {
   const messages = useMessages();
   const project = { environmentId, input: { projectId } };
   const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
   const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
   const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
-  if (settings.data?.pipeline.start !== "automatic") return null;
-  if (factoryMainCheckOnHold(settings.data, mainCheck.data)) return null;
-  const text = factoryNextStatusText(nextStatus.data, messages);
-  if (text === null) return null;
+  const text =
+    settings.data?.pipeline.start !== "automatic" ||
+    factoryMainCheckOnHold(settings.data, mainCheck.data)
+      ? null
+      : factoryNextStatusText(nextStatus.data, messages, ownersMove);
+  const queued = useFactoryQueuedItems(environmentId, projectId, text !== null);
+  if (text === null || queued?.length === 0) return null;
   return (
     <p className="text-muted-foreground text-sm">
       <T>
