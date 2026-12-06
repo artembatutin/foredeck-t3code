@@ -5568,8 +5568,8 @@
   "56cb861e56452352": "Återuppta fortsätter utan den där det går, till exempel med en ny granskare; om den blockeras igen på den här tråden, avbryt den och leverera objektet igen.",
   "c475d88e2761f129": "Återuppta når den fasen och blockeras igen. Avbryt den; för att leverera objektet igen krävs en server som kör den här fasen.",
   "e49f52c5147c2de0": "Återuppta kontrollerar grenen igen och, om en ny commit kan åtgärda det och det finns en omgång kvar för det, ber om en till; den blockeras igen om grenen fortfarande inte stabiliseras. Öppna leveransens tråd för att se varför, eller avbryt den.",
-  "9dcd1e7bb197899f": "Återuppta kör verifieringen igen på grenen som den ser ut nu. Se det senaste verifieringskvittot för vad som misslyckades, eller avbryt den.",
-  "4931b1b114a6f211": "Återuppta glömmer upprepningen och börjar om från verifiering på grenen som den ser ut nu. Den behåller de granskare och rundgränser den startade med; för att använda ändrade, avbryt den och leverera objektet igen.",
+  "bb8fb10ee2c146de": "Återuppta kör verifieringen igen på grenen som den ser ut nu med verifieringskommandot som är sparat nu. Se det senaste verifieringskvittot för vad som misslyckades, eller avbryt den.",
+  "d214d16d112f4268": "Återuppta glömmer upprepningen och börjar om från verifiering på grenen som den ser ut nu med verifieringskommandot som är sparat nu. Den behåller de granskare och rundgränser den startade med; för att använda ändrade, avbryt den och leverera objektet igen.",
   "20ffa7b1694cc0c4": "Committa eller förkasta allt som inte är committat i worktree:n och låt den vara medan verifieringen körs. Återuppta verifierar sedan igen; om ändringar fortfarande inte är committade ber den först sin tråd att committa dem, om det finns en omgång kvar för det. Eller avbryt den.",
   "2c403c385b22bea2": "Återuppta börjar om från verifiering och granskar sedan grenen som den ser ut nu. Läs fynden i granskningen först. Den behåller de granskare och rundgränser den startade med; för att använda ändrade, avbryt den och leverera objektet igen.",
   "fbbd8cc95514edb9": "Committa eller förkasta allt som inte är committat i worktree:n och låt den vara medan den granskas. Återuppta verifierar och granskar sedan igen; om ändringar fortfarande inte är committade ber den först sin tråd att committa dem, om det finns en omgång kvar för det. Eller avbryt den.",
@@ -5578,6 +5578,22 @@
   "6b1ab8f23fbd5e89": "Committa eller förkasta allt som inte är committat i worktree:n. Återuppta börjar sedan om från verifiering om inte grenen åter innehåller den verifierade, granskade commiten; om ändringar fortfarande inte är committade ber den först sin tråd att committa dem, om det finns en omgång kvar för det. Eller avbryt den.",
   "60c1191444486f4b": "Återuppta låter Factory följa pull requesten igen och verifierar och granskar först grenen där det behövs, eller avbryt den.",
   "a2bd0aca6c38aab7": "Åtgärda det som anges vid behov, och återuppta eller avbryt den sedan.",
+  "293f1af684b5212f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " leverans är blockerad vid verifiering; Återuppta kör det nya kommandot."
+        ],
+        "other": [
+          ["count"],
+          " leveranser är blockerade vid verifiering; Återuppta kör det nya kommandot."
+        ]
+      }
+    ]
+  ],
   "956702a379fc2cc2": "Factory blockerade den här leveransen.",
   "5fc8ecf85e8eaf52": "Du behöver inte göra något.",
   "26690e6582440adc": "Väntar på att starta",

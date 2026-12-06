@@ -189,13 +189,13 @@ export const factoryBlockedNextStep = (
     case "verify_failed":
       return resolve(
         msg(
-          "Resume runs verify again on the branch as it is now. Check its last verify receipt for what failed, or cancel it.",
+          "Resume runs verify again on the branch as it is now with the verify command saved now. Check its last verify receipt for what failed, or cancel it.",
         ),
       );
     case "repeated_failure":
       return resolve(
         msg(
-          "Resume forgets the repeat and starts again from verify on the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
+          "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
         ),
       );
     case "receipt_refused":
@@ -247,6 +247,23 @@ export const factoryBlockedNextStep = (
 
 const generalStep = (resolve: M) =>
   resolve(msg("Fix what it names if needed, then resume or cancel it."));
+
+/**
+ * After a save that changed the verify command, how many of the project's deliveries are blocked
+ * on verify, whose Resume runs the command saved now; null when none is.
+ */
+export const factoryBlockedOnVerifyText = (
+  deliveries: ReadonlyArray<Pick<FactoryDelivery, "status" | "blockReason">> | null | undefined,
+  resolve: M = mFallback,
+): string | null => {
+  const count = (deliveries ?? []).filter(
+    (delivery) => delivery.status === "blocked" && delivery.blockReason === "verify_failed",
+  ).length;
+  if (count === 0) return null;
+  return resolve(
+    msg`${plural({ count }, { one: part`${{ count }} delivery is blocked on verify; Resume will run the new command.`, other: part`${{ count }} deliveries are blocked on verify; Resume will run the new command.` })}`,
+  );
+};
 
 /** A blocked delivery's reason, then the step for it alone; without a reason, the general step. */
 const blocked = (

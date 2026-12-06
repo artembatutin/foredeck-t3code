@@ -10,7 +10,7 @@ export { ThreadWorkBadge } from "./ThreadWorkBadge";
 export { LinkWorkItemDialogHost } from "./LinkWorkItemDialog";
 export { WorkSidebarItem } from "./WorkSidebarItem";
 export { workPaletteActions } from "./commands";
-export { useOpenProjectSettings } from "./projectSettingsLink";
+export { type ProjectSettingsSection, useOpenProjectSettings } from "./projectSettingsLink";
 
 /** Settings openers land on the open thread's project when it has one. */
 export { settingsNavigationFor } from "./settingsProjectScope";

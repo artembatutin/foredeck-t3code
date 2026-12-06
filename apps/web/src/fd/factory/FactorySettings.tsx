@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   chooseFactoryCommandProposal,
   chooseFactoryRoleModel,
+  factoryBlockedOnVerifyText,
   type FactoryCommandDraft,
   factoryCommandFromLine,
   factoryCommandLine,
@@ -55,6 +56,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { CheckMainNow } from "./CheckMainNow";
 import { factoryErrorText } from "./deliver";
+import { FactorySettingsHeading } from "./FactorySettingsHeading";
 import { useClearFactorySetupRefusal } from "./hooks";
 import { keepFactorySettingsDraft, takeFactorySettingsDraft } from "./keptSettingsDraft";
 import { PipelineEditor } from "./PipelineEditor";
@@ -81,6 +83,12 @@ const ROLES: ReadonlyArray<{ readonly role: FactoryRoleName; readonly label: str
   { role: "author", label: msg({ context: "Factory agent role" })`Author` },
   { role: "reviewer", label: msg({ context: "Factory agent role" })`Reviewer` },
 ];
+
+const COMMAND_HEADINGS = {
+  verifyCommand: "factory-verify",
+  setupCommand: "factory-setup",
+  mainCheckCommand: "factory-main-check",
+} as const;
 
 const LIMITS: ReadonlyArray<{
   readonly limit: FactoryLimitName;
@@ -238,6 +246,13 @@ function SettingsEditor({
       input: { projectId: target.projectId },
     }),
   );
+  // The item section's query, read for the deliveries a verify command change reaches on Resume.
+  const deliveries = useEnvironmentQuery(
+    factoryEnvironment.deliveries({
+      environmentId: target.environmentId,
+      input: { projectId: target.projectId },
+    }),
+  ).data?.deliveries;
   const save = useAtomCommand(factoryEnvironment.setSettings);
   const clearSetupRefusal = useClearFactorySetupRefusal();
   // A read as the form opens, which the form reports itself rather than as a failed action.
@@ -287,6 +302,7 @@ function SettingsEditor({
     readonly value: string;
     readonly names: ReadonlyArray<string>;
     readonly reach: ReturnType<typeof factorySettingsSaveReach>;
+    readonly verifyCommand: boolean;
   } | null>(null);
   if (server !== followed) {
     setFollowed(server);
@@ -322,6 +338,8 @@ function SettingsEditor({
   // "Saved" speaks for this session's last save only while the form still shows that value.
   if (saved !== null && (edited || JSON.stringify(draft.base) !== saved.value)) setSaved(null);
   const savedShown = saved !== null && !edited && !pending;
+  const blockedOnVerify =
+    savedShown && saved.verifyCommand ? factoryBlockedOnVerifyText(deliveries, messages) : null;
   const showsSaveState = edited || pending || error !== null || savedShown;
 
   const submit = async () => {
@@ -335,10 +353,12 @@ function SettingsEditor({
     else {
       clearSetupRefusal(target.environmentId, target.projectId);
       setDraft(factorySettingsDraftAfterSave(draft, result.value));
+      const keys = factorySettingsDraftChangeKeys(draft);
       setSaved({
         value: JSON.stringify(result.value),
         names: factorySettingsDraftChanges(draft, messages),
-        reach: factorySettingsSaveReach(factorySettingsDraftChangeKeys(draft)),
+        reach: factorySettingsSaveReach(keys),
+        verifyCommand: keys.includes("verifyCommand"),
       });
     }
   };
@@ -346,6 +366,7 @@ function SettingsEditor({
   const commandEditor = (name: FactoryCommandName, title: string, description: string) => (
     <CommandEditor
       name={name}
+      headingId={COMMAND_HEADINGS[name]}
       title={title}
       description={description}
       command={draft[name]}
@@ -427,9 +448,9 @@ function SettingsEditor({
         <p className="text-muted-foreground text-xs">{factoryDiscoveryNote(discovery, messages)}</p>
       ) : null}
       <div className="space-y-2">
-        <h4 className="font-medium text-sm">
+        <FactorySettingsHeading id="factory-models">
           <T>Role models</T>
-        </h4>
+        </FactorySettingsHeading>
         <p className="text-muted-foreground text-xs">
           <T>
             Models from this environment's providers, with the options each one describes. Default
@@ -461,9 +482,9 @@ function SettingsEditor({
         />
       ) : null}
       <div className="space-y-2">
-        <h4 className="font-medium text-sm">
+        <FactorySettingsHeading id="factory-limits">
           <T>Limits</T>
-        </h4>
+        </FactorySettingsHeading>
         <div className="grid gap-2 sm:grid-cols-4">
           {LIMITS.map(({ limit, label, placeholder }) => (
             <label key={limit} className="space-y-1 text-xs">
@@ -598,6 +619,7 @@ function SettingsEditor({
                     round limits they started with.
                   </T>
                 )}
+                {blockedOnVerify === null ? null : <> {blockedOnVerify}</>}
               </span>
             ) : null}
           </div>
@@ -780,6 +802,7 @@ const CUSTOM_COMMAND_VALUE = "custom";
  */
 export function CommandEditor({
   name,
+  headingId,
   title,
   description,
   command,
@@ -794,6 +817,8 @@ export function CommandEditor({
   onRestoreCustom,
 }: {
   name: FactoryCommandName;
+  /** Where Settings links to this command; absent outside Settings. */
+  headingId?: (typeof COMMAND_HEADINGS)[FactoryCommandName];
   title: string;
   description: string;
   command: FactoryCommandDraft;
@@ -853,7 +878,11 @@ export function CommandEditor({
   return (
     <div className="space-y-2">
       <div>
-        <h4 className="font-medium text-sm">{title}</h4>
+        {headingId === undefined ? (
+          <h4 className="font-medium text-sm">{title}</h4>
+        ) : (
+          <FactorySettingsHeading id={headingId}>{title}</FactorySettingsHeading>
+        )}
         <p className="text-muted-foreground text-xs">{description}</p>
       </div>
       {proposals.length > 0 ? (

@@ -27,6 +27,7 @@ import {
 import { Switch } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
+import { FactorySettingsHeading } from "./FactorySettingsHeading";
 import { factoryReviewerModelChoice } from "./settingsSection";
 
 type StepRunner = FactoryPipelineDraft["start"];
@@ -64,9 +65,9 @@ export function PipelineEditor({
   const last = pipeline.reviewers.length - 1;
   return (
     <div className="space-y-2">
-      <h4 className="font-medium text-sm">
+      <FactorySettingsHeading id="factory-pipeline">
         <T context="the stages a delivery runs through">Pipeline</T>
-      </h4>
+      </FactorySettingsHeading>
       <p className="text-muted-foreground text-xs">
         <T>
           Stages run in this order. Any reviewer's blocking finding goes back to the author, and

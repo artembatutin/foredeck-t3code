@@ -5495,8 +5495,8 @@
   "56cb861e56452352": "Resume goes on without it where it can, such as with a fresh reviewer; if it blocks again on this thread, cancel it and deliver the item again.",
   "c475d88e2761f129": "Resume reaches that stage and blocks again. Cancel it; delivering the item again needs a server that runs this stage.",
   "e49f52c5147c2de0": "Resume checks the branch again and, if a new commit can fix it and a turn is left for that, asks for one more; it blocks again if the branch still does not settle. Open the delivery's thread to see why, or cancel it.",
-  "9dcd1e7bb197899f": "Resume runs verify again on the branch as it is now. Check its last verify receipt for what failed, or cancel it.",
-  "4931b1b114a6f211": "Resume forgets the repeat and starts again from verify on the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
+  "bb8fb10ee2c146de": "Resume runs verify again on the branch as it is now with the verify command saved now. Check its last verify receipt for what failed, or cancel it.",
+  "d214d16d112f4268": "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
   "20ffa7b1694cc0c4": "Commit or discard anything uncommitted in the worktree and leave it alone while verify runs. Resume then verifies again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
   "2c403c385b22bea2": "Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
   "fbbd8cc95514edb9": "Commit or discard anything uncommitted in the worktree and leave it alone while it is reviewed. Resume then verifies and reviews again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
@@ -5505,6 +5505,16 @@
   "6b1ab8f23fbd5e89": "Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
   "60c1191444486f4b": "Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
   "a2bd0aca6c38aab7": "Fix what it names if needed, then resume or cancel it.",
+  "293f1af684b5212f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " delivery is blocked on verify; Resume will run the new command."],
+        "other": [["count"], " deliveries are blocked on verify; Resume will run the new command."]
+      }
+    ]
+  ],
   "956702a379fc2cc2": "Factory blocked this delivery.",
   "5fc8ecf85e8eaf52": "Nothing is needed from you.",
   "26690e6582440adc": "Waiting to start",

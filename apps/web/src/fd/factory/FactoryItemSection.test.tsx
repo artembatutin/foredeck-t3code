@@ -629,4 +629,30 @@ describe("blocked delivery", () => {
     );
     expect(buttons(root(), "Open Factory settings")).toHaveLength(1);
   });
+
+  it("opens Factory settings at the verify command when verify blocked it", async () => {
+    destination.box.current = {
+      ...destination.get(),
+      deliveries: keep<Destination["deliveries"] extends Atom.Writable<infer R> ? R : never>(
+        AsyncResult.success({
+          deliveries: [
+            delivery("delivery-a", {
+              status: "blocked",
+              needsYou: "Verify failed.",
+              blockReason: "verify_failed",
+            }),
+          ],
+        }),
+      ),
+    };
+    await mount();
+    await press(buttons(root(), "Open Factory settings")[0]);
+    expect(host.openProjectSettings).toHaveBeenCalledWith(host.projects[0], "factory-verify");
+  });
+
+  it("opens the Factory section when another reason blocked it", async () => {
+    await mount();
+    await press(buttons(root(), "Open Factory settings")[0]);
+    expect(host.openProjectSettings).toHaveBeenCalledWith(host.projects[0], "factory");
+  });
 });

@@ -6319,8 +6319,8 @@
   "56cb861e56452352": "Wznowienie kontynuuje bez tego, gdzie się da, np. z nowym recenzentem; jeśli znów zablokuje się na tym wątku, anuluj je i dostarcz element ponownie.",
   "c475d88e2761f129": "Wznowienie dochodzi do tego etapu i znów się blokuje. Anuluj je; ponowne dostarczenie elementu wymaga serwera, który obsługuje ten etap.",
   "e49f52c5147c2de0": "Wznowienie ponownie sprawdza gałąź i, jeśli nowy commit może to naprawić i została na to tura, prosi o jeszcze jeden; blokuje się znowu, jeśli gałąź nadal się nie ustabilizuje. Otwórz wątek dostarczenia, aby zobaczyć przyczynę, albo je anuluj.",
-  "9dcd1e7bb197899f": "Wznowienie ponownie uruchamia weryfikację na gałęzi w obecnym stanie. Sprawdź ostatnie potwierdzenie weryfikacji, aby zobaczyć, co się nie powiodło, albo je anuluj.",
-  "4931b1b114a6f211": "Wznowienie pomija powtórzenie i zaczyna od nowa od weryfikacji na gałęzi w obecnym stanie. Zachowuje recenzentów i limity rund, z którymi się zaczęło; aby użyć zmienionych, anuluj je i dostarcz element ponownie.",
+  "bb8fb10ee2c146de": "Wznowienie ponownie uruchamia weryfikację na gałęzi w obecnym stanie z zapisanym teraz poleceniem weryfikacji. Sprawdź ostatnie potwierdzenie weryfikacji, aby zobaczyć, co się nie powiodło, albo je anuluj.",
+  "d214d16d112f4268": "Wznowienie pomija powtórzenie i zaczyna od nowa od weryfikacji na gałęzi w obecnym stanie z zapisanym teraz poleceniem weryfikacji. Zachowuje recenzentów i limity rund, z którymi się zaczęło; aby użyć zmienionych, anuluj je i dostarcz element ponownie.",
   "20ffa7b1694cc0c4": "Zatwierdź commitem lub odrzuć wszystko, co niezacommitowane w worktree, i nie ruszaj go podczas weryfikacji. Wznowienie zweryfikuje wtedy ponownie; jeśli zmiany nadal nie są zacommitowane, najpierw poprosi swój wątek o ich zacommitowanie, o ile została na to tura. Możesz też je anulować.",
   "2c403c385b22bea2": "Wznowienie zaczyna od nowa od weryfikacji, a potem recenzuje gałąź w obecnym stanie. Najpierw przeczytaj ustalenia z recenzji. Zachowuje recenzentów i limity rund, z którymi się zaczęło; aby użyć zmienionych, anuluj je i dostarcz element ponownie.",
   "fbbd8cc95514edb9": "Zatwierdź commitem lub odrzuć wszystko, co niezacommitowane w worktree, i nie ruszaj go podczas recenzji. Wznowienie zweryfikuje i zrecenzuje wtedy ponownie; jeśli zmiany nadal nie są zacommitowane, najpierw poprosi swój wątek o ich zacommitowanie, o ile została na to tura. Możesz też je anulować.",
@@ -6329,6 +6329,34 @@
   "6b1ab8f23fbd5e89": "Zatwierdź commitem lub odrzuć wszystko, co niezacommitowane w worktree. Wznowienie zacznie wtedy od nowa od weryfikacji, chyba że gałąź znów zawiera zweryfikowany i zrecenzowany commit; jeśli zmiany nadal nie są zacommitowane, najpierw poprosi swój wątek o ich zacommitowanie, o ile została na to tura. Możesz też je anulować.",
   "60c1191444486f4b": "Wznowienie sprawia, że Factory znów śledzi pull request, w razie potrzeby najpierw weryfikując i recenzując gałąź; możesz też je anulować.",
   "a2bd0aca6c38aab7": "W razie potrzeby napraw to, co wskazuje, a potem wznów lub anuluj.",
+  "293f1af684b5212f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Zablokowane na weryfikacji dostawy: ",
+          ["count"],
+          ". Wznowienie uruchomi nowe polecenie."
+        ],
+        "few": [
+          "Zablokowane na weryfikacji dostawy: ",
+          ["count"],
+          ". Wznowienie uruchomi nowe polecenie."
+        ],
+        "many": [
+          "Zablokowane na weryfikacji dostawy: ",
+          ["count"],
+          ". Wznowienie uruchomi nowe polecenie."
+        ],
+        "other": [
+          "Zablokowane na weryfikacji dostawy: ",
+          ["count"],
+          ". Wznowienie uruchomi nowe polecenie."
+        ]
+      }
+    ]
+  ],
   "956702a379fc2cc2": "Factory zablokowało to dostarczenie.",
   "5fc8ecf85e8eaf52": "Nic nie jest od Ciebie potrzebne.",
   "26690e6582440adc": "Czeka na rozpoczęcie",

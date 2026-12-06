@@ -283,9 +283,10 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     void navigate({ to: "/$environmentId/$threadId", params: thread });
   };
 
-  const blocked =
-    destination.deliveries?.find(({ deliveryId }) => deliveryId === delivery.deliveryId)?.status ===
-    "blocked";
+  const listed = destination.deliveries?.find(
+    ({ deliveryId }) => deliveryId === delivery.deliveryId,
+  );
+  const blocked = listed?.status === "blocked";
   const detailClass =
     delivery.nextAction.titleRestatesStatus && delivery.nextAction.forYou
       ? "text-xs"
@@ -361,7 +362,13 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             <ArrowUpRightIcon />
           </Button>
         )}
-        {blocked ? settingsLink : null}
+        {blocked ? (
+          <FactorySettingsLink
+            environmentId={environmentId}
+            projectId={projectId}
+            section={listed?.blockReason === "verify_failed" ? "factory-verify" : "factory"}
+          />
+        ) : null}
         {cancelOffered ? (
           <>
             <div className="flex-1" />

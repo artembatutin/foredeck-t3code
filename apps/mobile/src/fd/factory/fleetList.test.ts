@@ -131,7 +131,7 @@ describe("mobileFleetRows", () => {
       stage: "Verify",
       needsYou: "Verify failed twice with the same failure.",
       nextStep:
-        "Resume forgets the repeat and starts again from verify on the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
+        "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
       target: {
         name: "WorkItem",
         params: {

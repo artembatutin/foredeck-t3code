@@ -5606,8 +5606,8 @@
   "56cb861e56452352": "Retomar prossegue sem isso onde for possível, por exemplo com um novo revisor; se bloquear de novo nesta thread, cancele-a e entregue o item novamente.",
   "c475d88e2761f129": "Retomar chega a essa etapa e bloqueia de novo. Cancele-a; entregar o item novamente exige um servidor que execute esta etapa.",
   "e49f52c5147c2de0": "Retomar verifica a branch de novo e, se um novo commit puder corrigi-la e ainda restar um turno para isso, pede mais um; bloqueia de novo se a branch ainda não se estabilizar. Abra a thread da entrega para ver o motivo ou cancele-a.",
-  "9dcd1e7bb197899f": "Retomar executa a verificação de novo na branch como ela está agora. Confira o último recibo de verificação para ver o que falhou ou cancele-a.",
-  "4931b1b114a6f211": "Retomar esquece a repetição e recomeça a partir da verificação na branch como ela está agora. Ela mantém os revisores e os limites de rodadas com que começou; para usar os alterados, cancele-a e entregue o item de novo.",
+  "bb8fb10ee2c146de": "Retomar executa a verificação de novo na branch como ela está agora com o comando de verificação salvo agora. Confira o último recibo de verificação para ver o que falhou ou cancele-a.",
+  "d214d16d112f4268": "Retomar esquece a repetição e recomeça a partir da verificação na branch como ela está agora com o comando de verificação salvo agora. Ela mantém os revisores e os limites de rodadas com que começou; para usar os alterados, cancele-a e entregue o item de novo.",
   "20ffa7b1694cc0c4": "Faça commit ou descarte o que não foi commitado no worktree e não mexa nele enquanto a verificação é executada. Retomar então verifica de novo; com alterações ainda não commitadas, primeiro pede à thread para fazer commit delas, se restar um turno para isso. Ou cancele-a.",
   "2c403c385b22bea2": "Retomar recomeça a partir da verificação e depois revisa a branch como ela está agora. Leia primeiro os apontamentos da revisão. Ela mantém os revisores e os limites de rodadas com que começou; para usar os alterados, cancele-a e entregue o item de novo.",
   "fbbd8cc95514edb9": "Faça commit ou descarte o que não foi commitado no worktree e não mexa nele enquanto é revisado. Retomar então verifica e revisa de novo; com alterações ainda não commitadas, primeiro pede à thread para fazer commit delas, se restar um turno para isso. Ou cancele-a.",
@@ -5616,6 +5616,22 @@
   "6b1ab8f23fbd5e89": "Faça commit ou descarte o que não foi commitado no worktree. Retomar então recomeça a partir da verificação, a menos que a branch volte a conter o commit verificado e revisado; com alterações ainda não commitadas, primeiro pede à thread para fazer commit delas, se restar um turno para isso. Ou cancele-a.",
   "60c1191444486f4b": "Retomar faz o Factory acompanhar o pull request novamente, verificando e revisando a branch antes quando necessário; ou cancele-a.",
   "a2bd0aca6c38aab7": "Corrija o que for indicado, se necessário, e depois retome ou cancele-a.",
+  "293f1af684b5212f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " entrega está bloqueada na verificação; Retomar vai executar o novo comando."
+        ],
+        "other": [
+          ["count"],
+          " entregas estão bloqueadas na verificação; Retomar vai executar o novo comando."
+        ]
+      }
+    ]
+  ],
   "956702a379fc2cc2": "O Factory bloqueou esta entrega.",
   "5fc8ecf85e8eaf52": "Nada é necessário da sua parte.",
   "26690e6582440adc": "Aguardando para iniciar",
