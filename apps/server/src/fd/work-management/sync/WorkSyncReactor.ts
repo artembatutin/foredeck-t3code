@@ -78,6 +78,7 @@ type Job =
   | "links"
   | { readonly retire: ProjectId }
   | { readonly unlinkThread: ThreadId; readonly linkedUpTo?: string }
+  | { readonly restoreThread: ThreadId }
   | { readonly results: ThreadId }
   | {
       readonly runEnded: ThreadId;
@@ -318,6 +319,12 @@ const make = Effect.gen(function* () {
       Effect.catchCause(logSkipped("work thread unlink failed")),
     );
 
+  const restoreThreadOnce = (threadId: ThreadId) =>
+    links.restoreThread(threadId).pipe(
+      Effect.flatMap((restored) => (restored > 0 ? work.notifyChanged : Effect.void)),
+      Effect.catchCause(logSkipped("work thread restore failed")),
+    );
+
   /**
    * Has the thread's results posted when a link owes one. A run ends on every turn, so one whose
    * continuation is still to start is left for the run that follows. `runEnded` is whether the
@@ -414,14 +421,20 @@ const make = Effect.gen(function* () {
       if (outcome !== null && (yield* holdEnded([link], shell, outcome, new Map())).length === 0) {
         continue;
       }
-      if (
-        shell === null ||
-        shell.deletedAt !== null ||
-        (shell.settledAt !== null && endedBySettlement(link, DateTime.formatIso(shell.settledAt)))
-      ) {
+      if (shell === null || shell.deletedAt !== null) {
         changed += yield* links
           .unlink(link.sourceId, link.itemId, link.threadId)
           .pipe(Effect.map((deleted) => (deleted ? 1 : 0)));
+        continue;
+      }
+      if (
+        shell.settledAt !== null &&
+        endedBySettlement(link, DateTime.formatIso(shell.settledAt))
+      ) {
+        // Hidden, not deleted: un-settling the thread brings the link back.
+        changed += yield* links
+          .settle(link.sourceId, link.itemId, link.threadId)
+          .pipe(Effect.map((settled) => (settled ? 1 : 0)));
         continue;
       }
       if (outcome !== null) {
@@ -462,6 +475,7 @@ const make = Effect.gen(function* () {
         .pipe(Effect.catchCause(logSkipped("work project retirement failed")));
     }
     if ("unlinkThread" in job) return unlinkThreadOnce(job.unlinkThread, job.linkedUpTo);
+    if ("restoreThread" in job) return restoreThreadOnce(job.restoreThread);
     if ("results" in job) {
       return work
         .closeMergedThread(job.results)
@@ -480,6 +494,8 @@ const make = Effect.gen(function* () {
           unlinkThread: event.payload.id,
           linkedUpTo: DateTime.formatIso(event.payload.settledAt ?? event.occurredAt),
         });
+      case "thread.unsettled":
+        return worker.enqueue({ restoreThread: event.payload.id });
       case "run.updated":
         return isTerminalRunStatus(event.payload.status)
           ? worker.enqueue({

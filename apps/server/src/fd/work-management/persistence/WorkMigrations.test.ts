@@ -170,6 +170,7 @@ describe("WorkThreadLinkOrigin migration", () => {
         [4, "WorkSourceKindUnchecked"],
         [5, "WorkItemResults"],
         [6, "WorkItemResultRelease"],
+        [7, "WorkThreadLinkSettled"],
       ]);
       // An open item whose run had already ended is held; no merge seen before now closes it.
       assert.deepStrictEqual(
@@ -232,6 +233,56 @@ describe("WorkThreadLinkOrigin migration", () => {
 
       assert.deepStrictEqual(yield* WorkMigrations.runWorkMigrations(), []);
       assert.deepStrictEqual(yield* workLedger, workManifest);
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+  );
+});
+
+describe("WorkThreadLinkSettled migration", () => {
+  it.effect("adds a settled mark to links stored at the previous version, left unset", () =>
+    Effect.gen(function* () {
+      const older = WorkMigrations.workMigrationEntries.filter(([id]) => id <= 6);
+      yield* Migrator.make({})({
+        loader: Migrator.fromRecord(
+          Object.fromEntries(older.map(([id, name, migration]) => [`${id}_${name}`, migration])),
+        ),
+        table: WorkMigrations.WORK_MIGRATIONS_TABLE,
+      });
+      const sql = yield* SqlClient.SqlClient;
+      const sourceId = "7e2aa85e-9347-44ce-b019-cb8dfd365b20";
+      const at = "2026-10-20T09:15:00.000Z";
+      yield* sql`
+        INSERT INTO fd_work_sources (
+          source_id, project_id, kind, identity, label, config_json, secret_name, state, version,
+          created_at, updated_at, disconnected_at
+        )
+        VALUES (
+          ${sourceId}, 'project-alpha', 'markdown', 'work/tasks', 'Tasks',
+          '{"kind":"markdown","directory":"work/tasks","autoStart":true}', NULL, 'active', 1,
+          ${at}, ${at}, NULL
+        )
+      `;
+      yield* sql`
+        INSERT INTO fd_work_thread_links (
+          source_id, item_id, thread_id, link_source, snapshot_json, run_json, linked_at
+        )
+        VALUES (
+          ${sourceId}, 'fd-aaaaaa', 'thread-1', 'manual',
+          '{"key":"fd-aaaaaa","title":"Ship","status":"todo","url":null,"revision":"r1","autoStarted":false}',
+          NULL, ${at}
+        )
+      `;
+
+      assert.deepStrictEqual(yield* WorkMigrations.runWorkMigrations(), [
+        [7, "WorkThreadLinkSettled"],
+      ]);
+      const columns = yield* sql<{ readonly name: string }>`
+        SELECT name FROM pragma_table_info('fd_work_thread_links') WHERE name = 'settled_at'
+      `;
+      assert.deepStrictEqual(columns, [{ name: "settled_at" }]);
+      const marks = yield* sql<{ readonly settledAt: string | null }>`
+        SELECT settled_at AS "settledAt" FROM fd_work_thread_links
+      `;
+      assert.deepStrictEqual(marks, [{ settledAt: null }]);
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
   );
 });

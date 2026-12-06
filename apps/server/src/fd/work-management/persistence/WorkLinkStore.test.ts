@@ -261,6 +261,94 @@ describe("WorkLinkStore", () => {
     }).pipe(Effect.provide(persistence)),
   );
 
+  it.effect("hides a settled thread's links until restored, and deletes them for good", () =>
+    Effect.gen(function* () {
+      yield* seedSources;
+      const links = yield* WorkLinkStore.WorkLinkStore;
+      const { link } = yield* links.link({
+        sourceId: issuesId,
+        itemId: issue7,
+        threadId: thread1,
+        source: "started",
+        origin: "factory",
+        snapshot: snapshot("#7"),
+      });
+      const run = { status: "completed", at: "2026-10-21T10:00:00.000Z" };
+      yield* links.updateRun(issuesId, issue7, thread1, run);
+      const result = { claimedAt: run.at, postedAt: run.at };
+      yield* links.updateRunResult(issuesId, issue7, thread1, result);
+      const stored = { ...link, run: { ...run, result } };
+      const everyList = Effect.all([
+        links.listByThread(thread1),
+        links.listByItem(issuesId, issue7),
+        links.listByProject(beta),
+        Effect.map(links.listAll(10), ({ links }) => links),
+      ]);
+      assert.deepStrictEqual(yield* everyList, [[stored], [stored], [stored], [stored]]);
+
+      // A link made after the settle time is not the settlement's to hide.
+      assert.strictEqual(
+        yield* links.unlinkThread(thread1, { linkedUpTo: "1969-12-31T00:00:00.000Z" }),
+        0,
+      );
+      assert.strictEqual(yield* links.unlinkThread(thread1, { linkedUpTo: link.linkedAt }), 1);
+      assert.strictEqual(yield* links.unlinkThread(thread1, { linkedUpTo: link.linkedAt }), 0);
+      assert.deepStrictEqual(yield* everyList, [[], [], [], []]);
+
+      yield* TestClock.adjust("1 minute");
+      assert.strictEqual(yield* links.restoreThread(thread1), 1);
+      assert.strictEqual(yield* links.restoreThread(thread1), 0);
+      assert.deepStrictEqual(yield* everyList, [[stored], [stored], [stored], [stored]]);
+
+      // One link settled by the sweep, the same way.
+      assert.isTrue(yield* links.settle(issuesId, issue7, thread1));
+      assert.isFalse(yield* links.settle(issuesId, issue7, thread1));
+      assert.deepStrictEqual(yield* everyList, [[], [], [], []]);
+      yield* links.restoreThread(thread1);
+      assert.deepStrictEqual(yield* everyList, [[stored], [stored], [stored], [stored]]);
+
+      // A deleted thread takes its settled links with it.
+      yield* links.unlinkThread(thread1, { linkedUpTo: link.linkedAt });
+      assert.strictEqual(yield* links.unlinkThread(thread1), 1);
+      assert.strictEqual(yield* links.restoreThread(thread1), 0);
+      assert.deepStrictEqual(yield* everyList, [[], [], [], []]);
+    }).pipe(Effect.provide(persistence)),
+  );
+
+  it.effect("relinks a settled key as a live link made now, and deletes settled keys", () =>
+    Effect.gen(function* () {
+      yield* seedSources;
+      const links = yield* WorkLinkStore.WorkLinkStore;
+      const input = {
+        sourceId: tasksId,
+        itemId: itemA,
+        threadId: thread1,
+        source: "manual" as const,
+        snapshot: snapshot("a"),
+      };
+      const { link } = yield* links.link(input);
+      yield* links.unlinkThread(thread1, { linkedUpTo: link.linkedAt });
+
+      yield* TestClock.adjust("1 minute");
+      const relinked = yield* links.link(input);
+      assert.isFalse(relinked.inserted);
+      assert.isAbove(Date.parse(relinked.link.linkedAt), Date.parse(link.linkedAt));
+      assert.deepStrictEqual(relinked.link, { ...link, linkedAt: relinked.link.linkedAt });
+      assert.deepStrictEqual(yield* links.listByThread(thread1), [relinked.link]);
+      // Linked after the settlement, so a later restore or settle at that time leaves it.
+      assert.strictEqual(yield* links.unlinkThread(thread1, { linkedUpTo: link.linkedAt }), 0);
+
+      yield* links.unlinkThread(thread1, { linkedUpTo: relinked.link.linkedAt });
+      assert.isTrue(yield* links.unlink(tasksId, itemA, thread1));
+      assert.strictEqual(yield* links.restoreThread(thread1), 0);
+
+      yield* links.link(input);
+      yield* links.unlinkThread(thread1, { linkedUpTo: "9999-01-01T00:00:00.000Z" });
+      assert.strictEqual(yield* links.deleteBySource(tasksId), 1);
+      assert.strictEqual(yield* links.restoreThread(thread1), 0);
+    }).pipe(Effect.provide(persistence)),
+  );
+
   it.effect("round-trips snapshot and run updates", () =>
     Effect.gen(function* () {
       yield* seedSources;

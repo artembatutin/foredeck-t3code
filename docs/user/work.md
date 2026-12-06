@@ -211,7 +211,8 @@ item, its recent comments and instructions in the first message. Choose a mode:
 
 The thread is linked to the item. Starting again while that thread is still open
 returns the same thread; choose to start another one only when you want a second
-attempt. Deleting or settling the thread removes the link; unlinking keeps the
+attempt. Settling the thread hides the link, and un-settling it brings the link
+back as it was. Deleting the thread removes the link for good; unlinking keeps the
 thread.
 
 When the thread's run ends and nothing more is running, Work posts one comment

@@ -155,6 +155,13 @@ const WorkItemResultRelease = Effect.gen(function* () {
   yield* sql`ALTER TABLE fd_work_item_results ADD COLUMN release_id TEXT`;
 });
 
+// Settling a thread hides its links instead of deleting them, so un-settling it brings back the
+// same rows with their origin, run outcome and snapshot.
+const WorkThreadLinkSettled = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE fd_work_thread_links ADD COLUMN settled_at TEXT`;
+});
+
 export const workMigrationEntries = [
   [1, "WorkSources", WorkSources],
   [2, "WorkThreadLinks", WorkThreadLinks],
@@ -162,6 +169,7 @@ export const workMigrationEntries = [
   [4, "WorkSourceKindUnchecked", WorkSourceKindUnchecked],
   [5, "WorkItemResults", WorkItemResults],
   [6, "WorkItemResultRelease", WorkItemResultRelease],
+  [7, "WorkThreadLinkSettled", WorkThreadLinkSettled],
 ] as const;
 
 const run = Migrator.make({});
