@@ -84,9 +84,11 @@ link to the settings instead. Everything else is in the project's settings, unde
   you chose. Mechanical fix-commit turns use `medium` when offered; that temporary choice does
   not become the effort for later turns.
 
-Each command is an executable plus its arguments, not a shell line. Enter `npm` as the executable
-and `test` as an argument, each argument in its own field. Pipes, `&&`, variables and wildcards
-are not interpreted, so put several steps in a script and run that.
+Each command is an executable plus its arguments, not a shell line. On web and desktop you type
+it on one line, such as `npm run test`: it is split on spaces, the first word is the executable,
+and an argument that holds a space goes in quotes (`"my file.txt"` or `'my file.txt'`). The mobile
+app still has one field for the executable and one per argument. Pipes, `&&`, variables and
+wildcards are not interpreted, so put several steps in a script and run that.
 
 Above each command, **From this project** lists the scripts in the `package.json` of the project's
 checkout, run through the package manager its lockfile names, and tested presets such as a frozen

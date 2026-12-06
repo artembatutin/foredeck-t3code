@@ -217,5 +217,6 @@ export {
   type FactoryStartSetupMissing,
   type FactoryStartSetupSave,
 } from "./startSetup.ts";
+export { factoryCommandFromLine, factoryCommandLine } from "./commandLine.ts";
 export { decodeFactoryReviewBlock } from "./reviewBlock.ts";
 export { factoryUpNext } from "./upNext.ts";

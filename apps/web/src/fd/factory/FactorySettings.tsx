@@ -3,6 +3,8 @@ import {
   chooseFactoryCommandProposal,
   chooseFactoryRoleModel,
   type FactoryCommandDraft,
+  factoryCommandFromLine,
+  factoryCommandLine,
   type FactoryCommandName,
   factoryCommandToCheck,
   type FactoryLimitName,
@@ -29,7 +31,6 @@ import type {
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
 import { msg, T, useGT, useLocale, useMessages, Var, type Msg } from "gt-react";
-import { XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { SettingsSection } from "../../components/settings/settingsLayout";
@@ -741,10 +742,10 @@ export function RoleEditor({
 const CUSTOM_COMMAND_VALUE = "custom";
 
 /**
- * A command field: what the project's checkout offers, then the executable and arguments it fills,
- * each argument its own field so none is split or joined. Any value can be entered by hand, and one
- * replaced by a proposal is one choice away. Checking asks the server what it would resolve; nothing
- * runs or saves until a delivery runs the saved command.
+ * A command field: what the project's checkout offers, then one line typed as in a terminal that
+ * splits into the executable and arguments it saves; nothing runs through a shell. Any value can be
+ * entered by hand, and one replaced by a proposal is one choice away. Checking asks the server what
+ * it would resolve; nothing runs or saves until a delivery runs the saved command.
  */
 export function CommandEditor({
   name,
@@ -789,8 +790,17 @@ export function CommandEditor({
   const [checking, setChecking] = useState(false);
   const executableError = errors[`${name}.executable`];
   const argsError = errors[`${name}.args`];
-  const setArg = (index: number, value: string) =>
-    onChange({ ...command, args: command.args.map((arg, at) => (at === index ? value : arg)) });
+  // The typed text is kept so a trailing space or half-typed quote survives; a command that no
+  // longer splits from it (a suggestion, Discard, another client's save) rewrites it.
+  const [line, setLine] = useState(() => factoryCommandLine(command));
+  const typed = factoryCommandFromLine(line);
+  if (
+    typed.executable !== command.executable ||
+    typed.args.length !== command.args.length ||
+    typed.args.some((arg, at) => arg !== command.args[at])
+  ) {
+    setLine(factoryCommandLine(command));
+  }
   const toCheck = factoryCommandToCheck(command, name);
   const checkKey = JSON.stringify(command);
   const shownCheck = check?.key === checkKey ? check : null;
@@ -851,13 +861,22 @@ export function CommandEditor({
       <Input
         size="sm"
         font="mono"
-        aria-label={gt`${{ command: title }} executable`}
-        aria-invalid={executableError !== undefined}
-        placeholder={gt`Executable, for example ${{ example: "node" }}`}
+        aria-label={title}
+        aria-invalid={executableError !== undefined || argsError !== undefined}
+        placeholder={gt`For example ${{ example: "npm run test" }}`}
         disabled={disabled}
-        value={command.executable}
-        onChange={(event) => onChange({ ...command, executable: event.target.value })}
+        value={line}
+        onChange={(event) => {
+          setLine(event.target.value);
+          onChange(factoryCommandFromLine(event.target.value));
+        }}
       />
+      <p className="text-muted-foreground text-xs">
+        <T>
+          One program and its arguments. Pipes, &&, variables and wildcards are not run; put several
+          steps in a script.
+        </T>
+      </p>
       {executableError ? (
         <p className="text-destructive text-xs">{executableError}</p>
       ) : command.executable.length === 0 && command.args.length > 0 ? (
@@ -865,41 +884,8 @@ export function CommandEditor({
           <T>Without an executable, saving removes this command and its arguments.</T>
         </p>
       ) : null}
-      {command.args.map((arg, index) => (
-        // Arguments have no identity of their own: their position is what the command runs.
-        // oxlint-disable-next-line react/no-array-index-key -- an argument is its position
-        <div key={index} className="flex items-center gap-2">
-          <Input
-            size="sm"
-            font="mono"
-            aria-label={gt`${{ command: title }} argument ${{ position: index + 1 }}`}
-            disabled={disabled}
-            value={arg}
-            onChange={(event) => setArg(index, event.target.value)}
-          />
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label={gt`Remove argument ${{ position: index + 1 }}`}
-            disabled={disabled}
-            onClick={() =>
-              onChange({ ...command, args: command.args.filter((_, at) => at !== index) })
-            }
-          >
-            <XIcon />
-          </Button>
-        </div>
-      ))}
       {argsError ? <p className="text-destructive text-xs">{argsError}</p> : null}
       <div className="flex gap-2">
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => onChange({ ...command, args: [...command.args, ""] })}
-        >
-          <T>Add argument</T>
-        </Button>
         {commandSetup ? (
           <Button
             size="xs"
