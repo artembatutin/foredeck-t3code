@@ -48,6 +48,8 @@ const host = vi.hoisted(() => ({
   detail: undefined as unknown,
   thread: null as unknown,
   ran: [] as Array<{ action: string; method: unknown; headSha: unknown }>,
+  projects: [] as Array<{ readonly id: string; readonly environmentId: string }>,
+  openProjectSettings: vi.fn(),
 }));
 
 const destination = vi.hoisted(() => {
@@ -118,9 +120,17 @@ vi.mock("../../components/pullRequest/usePullRequestActions", () => ({
 vi.mock("../../state/entities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/entities")>()),
   useQuietThreadShell: () => host.thread,
+  useProjects: () => host.projects,
+}));
+vi.mock("../work-management", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../work-management")>()),
+  useOpenProjectSettings: () => host.openProjectSettings,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
-vi.mock("./FactoryQueueBlock", () => ({ FactoryQueueBlock: () => <p>Queue block</p> }));
+vi.mock("./FactoryQueueBlock", () => ({
+  FactoryQueueBlock: () => <p>Queue block</p>,
+  useFactoryQueueShowsSettingsLink: () => false,
+}));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
 }));
@@ -199,6 +209,8 @@ afterEach(async () => {
   host.detail = undefined;
   host.thread = null;
   host.ran = [];
+  host.projects = [];
+  host.openProjectSettings.mockReset();
 });
 
 async function mount(status?: "todo" | "in_progress") {
@@ -236,6 +248,28 @@ const confirmCancel = () => {
   return press(buttons(open, "Cancel delivery")[0]);
 };
 const change = <A,>(atom: Atom.Writable<A>, value: A) => act(() => registry.set(atom, value));
+
+describe("Factory settings link", () => {
+  const header = () =>
+    root().find((node) => node.type === "section" && node.props["aria-label"] === "Factory")
+      .children[0]!;
+
+  it("opens the project's Factory settings from the section header", async () => {
+    const project = { id: projectId, environmentId };
+    host.projects = [{ id: ProjectId.make("p2"), environmentId }, project];
+    await mount();
+    const link = buttons(header() as ReactTestInstance, "Open Factory settings");
+    expect(link).toHaveLength(1);
+    await press(link[0]);
+    expect(host.openProjectSettings).toHaveBeenCalledWith(project, "factory");
+  });
+
+  it("is absent when the project is not known", async () => {
+    host.projects = [{ id: ProjectId.make("p2"), environmentId }];
+    await mount();
+    expect(buttons(root(), "Open Factory settings")).toEqual([]);
+  });
+});
 
 describe("cancel confirmation", () => {
   it("cancels the delivery it was opened for", async () => {

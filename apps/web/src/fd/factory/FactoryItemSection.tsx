@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_CANCEL_TEXT,
-  FACTORY_START_SETUP_TEXT,
   factoryCancelOffered,
   type FactoryChangePart,
   factoryDetailsFold,
@@ -12,7 +11,6 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
@@ -42,12 +40,17 @@ import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useOpenProjectSettings, WorkPanelSection } from "../work-management";
+import { WorkPanelSection } from "../work-management";
 import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
-import { FactoryQueueBlock, type FactoryQueueItem } from "./FactoryQueueBlock";
+import {
+  FactoryQueueBlock,
+  type FactoryQueueItem,
+  useFactoryQueueShowsSettingsLink,
+} from "./FactoryQueueBlock";
+import { FactorySettingsLink } from "./FactorySettingsLink";
 import { useFactoryDeliverState, useFactoryStart, useReportOpenWorkItem } from "./hooks";
 import {
   type FactoryCancelConfirmation,
@@ -167,14 +170,15 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     }),
   });
   const busy = pending !== null || merge.merging;
-  const queueBlock = (
-    <FactoryQueueBlock
-      environmentId={environmentId}
-      projectId={projectId}
-      item={item}
-      deliveries={destination.deliveries}
-    />
-  );
+  const firstDelivery =
+    view === null &&
+    item.status === "todo" &&
+    factoryDeliverable({ ...destination, environmentId, itemRef: item.ref });
+  const queueProps = { environmentId, projectId, item, deliveries: destination.deliveries };
+  const queueBlock = <FactoryQueueBlock {...queueProps} />;
+  const queueShown = firstDelivery || view?.delivery.ended === true;
+  const queueLinks = useFactoryQueueShowsSettingsLink(queueProps, queueShown);
+  const settingsLink = <FactorySettingsLink environmentId={environmentId} projectId={projectId} />;
   /**
    * Runs one command. The view changes only when the change stream refetches the deliveries (or,
    * for a start, once the start's delivery is recorded), so a refused command leaves it as it
@@ -199,9 +203,6 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const sectionLabel = gt({ context: "feature that delivers work items" })`Factory`;
 
   if (view === null) {
-    const firstDelivery =
-      item.status === "todo" &&
-      factoryDeliverable({ ...destination, environmentId, itemRef: item.ref });
     return (
       <>
         {firstDelivery ? (
@@ -209,10 +210,13 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             title={sectionTitle}
             label={sectionLabel}
             actions={
-              <Button size="xs" disabled={busy} onClick={deliver}>
-                <FactoryIcon />
-                <T>Deliver</T>
-              </Button>
+              <>
+                {queueLinks ? null : settingsLink}
+                <Button size="xs" disabled={busy} onClick={deliver}>
+                  <FactoryIcon />
+                  <T>Deliver</T>
+                </Button>
+              </>
             }
           >
             {queueBlock}
@@ -255,9 +259,6 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const blocked =
     destination.deliveries?.find(({ deliveryId }) => deliveryId === delivery.deliveryId)?.status ===
     "blocked";
-  const project = projects.find(
-    (candidate) => candidate.id === projectId && candidate.environmentId === environmentId,
-  );
   const detailClass =
     delivery.nextAction.titleRestatesStatus && delivery.nextAction.forYou
       ? "text-xs"
@@ -362,17 +363,21 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         </>
       }
       actions={
-        view.deliverAgain ? (
-          <Button
-            size="xs"
-            variant={view.deliverAgainLeads ? "default" : "outline"}
-            disabled={busy}
-            onClick={deliver}
-          >
-            <FactoryIcon />
-            <T>Deliver again</T>
-          </Button>
-        ) : undefined
+        <>
+          {/* The blocked card and the queue block's line carry their own link. */}
+          {blocked || (delivery.ended && queueLinks) ? null : settingsLink}
+          {view.deliverAgain ? (
+            <Button
+              size="xs"
+              variant={view.deliverAgainLeads ? "default" : "outline"}
+              disabled={busy}
+              onClick={deliver}
+            >
+              <FactoryIcon />
+              <T>Deliver again</T>
+            </Button>
+          ) : null}
+        </>
       }
     >
       {delivery.ended ? (
@@ -398,12 +403,11 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               : delivery.nextAction.detail}
           </p>
           <DeliveryChanges lines={delivery.changeLines} />
-          {blocked && project !== undefined ? (
+          {blocked ? (
             <BlockedDeliveryLog
               environmentId={environmentId}
               deliveryId={delivery.deliveryId}
-              project={project}
-              disabled={busy}
+              settingsLink={settingsLink}
               actions={actions}
             />
           ) : actions !== null ? (
@@ -689,25 +693,25 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
 function BlockedDeliveryLog({
   environmentId,
   deliveryId,
-  project,
-  disabled,
+  settingsLink,
   actions,
 }: {
   readonly environmentId: EnvironmentId;
   readonly deliveryId: FactoryDeliveryId;
-  readonly project: EnvironmentProject;
-  readonly disabled: boolean;
+  readonly settingsLink: ReactNode;
   readonly actions: ReactNode;
 }) {
   const { data } = useEnvironmentQuery(
     factoryEnvironment.delivery({ environmentId, input: { deliveryId } }),
   );
-  const messages = useMessages();
-  const openProjectSettings = useOpenProjectSettings();
   const log = data?.blockLog;
-  if (log === undefined) {
-    return actions === null ? null : <div className="flex flex-wrap gap-2 pt-1">{actions}</div>;
-  }
+  const controls = (
+    <div className="flex flex-wrap gap-2 pt-1">
+      {actions}
+      {settingsLink}
+    </div>
+  );
+  if (log === undefined) return controls;
   return (
     <>
       <pre
@@ -722,17 +726,7 @@ function BlockedDeliveryLog({
           <T>Only the end of the output is shown.</T>
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2 pt-1">
-        {actions}
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => openProjectSettings(project, "factory")}
-        >
-          {messages(FACTORY_START_SETUP_TEXT.openSettings)}
-        </Button>
-      </div>
+      {controls}
     </>
   );
 }

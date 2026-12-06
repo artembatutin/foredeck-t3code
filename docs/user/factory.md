@@ -16,7 +16,8 @@ project that lacks either is asked for it where you start: **Start** on an item 
 fields under **Or hand it to Factory**, with the project's own `verify`, `check` or `test` script
 filled in when it has one, and **Save and deliver** saves them and starts the delivery. Nothing is
 saved until you choose it. A connection that may not change settings sees what is missing and a
-link to the settings instead. Everything else is in the project's settings, under **Factory**:
+link to the settings instead. Everything else is in the project's settings, under **Factory**;
+**Open Factory settings** in an item's Factory section and on the Factory view goes straight there:
 
 - **Verify command** runs in the delivery's worktree after each change, on the environment that
   owns the project. It decides whether the work passes, so use the command that runs your checks,
