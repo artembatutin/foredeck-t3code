@@ -545,6 +545,11 @@ function LoadedWorkItem({
                 <T>Open thread</T>
               </Button>
             ) : null}
+            {waiting.start && entry.start ? (
+              <Button size="xs" onClick={openStart}>
+                {gt({ context: "button that opens the dialog to start work on an item" })`Start`}
+              </Button>
+            ) : null}
             {waiting.markDone ? (
               <Button size="xs" onClick={() => void markDone()}>
                 <T>Mark done</T>

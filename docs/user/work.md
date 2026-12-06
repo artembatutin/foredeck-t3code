@@ -223,10 +223,11 @@ more comment. SonarQube items get no such comment, and deliveries are
 [commented on by Factory](./factory.md#when-a-delivery-needs-you) instead.
 
 When **Mark as in progress on start** is on for a Markdown source (the
-default), a `todo` task moves to `in_progress` when its thread or its Factory
-delivery starts, unless someone changed the task while it was starting. A
-cancelled delivery moves the task it started back to `todo` if it is still
-`in_progress`. **Send
+default), a `todo` task moves to `in_progress` when an **Implement** thread or
+its Factory delivery starts, unless someone changed the task while it was
+starting. A **Scope** or **Plan** thread changes no file, so it leaves the task
+`todo`. A cancelled delivery moves the task it started back to `todo` if it is
+still `in_progress`. **Send
 update to thread** appears when the item's title or description changed after its
 thread started, and opens the thread with a note added to its draft; anything you
 had already typed there stays. Comments, status and assignee changes do not show
@@ -237,7 +238,9 @@ it, since they do not change what the thread was asked to do.
 When a thread's run or a Factory delivery of an item ends, the result waits on
 you. The item says so at the top: finished, failed or stopped, with **Mark
 done** after a run that finished and **Move back to To do** after one that
-failed or stopped on an item in progress. While the run's thread is still open the line
+failed or stopped on an item in progress. After a **Scope** or **Plan** run
+finished, the plan is ready but the work is not done, so the line offers
+**Start** instead of **Mark done**. While the run's thread is still open the line
 opens that thread; once the thread is settled, archived or deleted, or after a
 delivery ended, it offers **Dismiss** instead. Both status changes and
 **Dismiss** can be undone for 15 minutes, and Undo puts back the result that

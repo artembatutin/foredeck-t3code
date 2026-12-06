@@ -16,7 +16,9 @@ import {
   WORK_HELD_THREAD_FINISHED_NO_DONE,
   WORK_HELD_THREAD_LINES,
   WORK_WAITING_LINES,
+  WORK_WAITING_PLAN_READY,
   type WorkItemSignal,
+  workLinkPlansOnly,
 } from "./model.ts";
 
 /** The line at the top of an item's panel and the actions it offers; null when nothing waits. */
@@ -26,6 +28,8 @@ export interface WorkWaitingPanel {
   readonly threadId: ThreadId | null;
   readonly markDone: boolean;
   readonly backToTodo: boolean;
+  /** Start the work: a Scope or Plan run finished and the item is still to do. */
+  readonly start: boolean;
   /** Drop the held result. Only where no open thread carries the wait, or it would change nothing. */
   readonly dismiss: boolean;
   /** What ended, when the wait is a held result rather than an open thread's. */
@@ -54,6 +58,7 @@ export const workWaitingPanel = (input: {
         threadId: null,
         markDone: false,
         backToTodo: writable && statuses.includes("todo"),
+        start: false,
         dismiss: false,
         held: null,
       };
@@ -68,6 +73,7 @@ export const workWaitingPanel = (input: {
         item.status === "in_progress" &&
         writable &&
         statuses.includes("todo"),
+      start: false,
       dismiss: writable,
       held: item.held.ended,
     };
@@ -78,6 +84,7 @@ export const workWaitingPanel = (input: {
     threadId: link.threadId,
     markDone: prompts.markDone && writable && statuses.includes("done"),
     backToTodo: prompts.backToTodo && writable,
+    start: signal === "finished" && workLinkPlansOnly(link) && item.status === "todo" && writable,
     dismiss: false,
     held: null,
   };
@@ -88,10 +95,11 @@ export const workWaitingPanel = (input: {
  * the line offers: a delivery's own where a delivery ended, else the run's.
  */
 export const workWaitingLine = (
-  panel: Pick<WorkWaitingPanel, "kind" | "held" | "markDone">,
+  panel: Pick<WorkWaitingPanel, "kind" | "held" | "markDone" | "start">,
   resolve: M = mFallback,
 ): string => {
   const { kind, held } = panel;
+  if (panel.start) return resolve(WORK_WAITING_PLAN_READY);
   if (held === null || (kind !== "finished" && kind !== "failed" && kind !== "stopped")) {
     return resolve(WORK_WAITING_LINES[kind]);
   }

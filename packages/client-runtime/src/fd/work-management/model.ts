@@ -249,6 +249,9 @@ export const WORK_WAITING_LINES: Record<WorkWaitingKind, string> = {
   unattended: msg("This item is in progress, but no open thread is working on it."),
 };
 
+/** The top line for a finished Scope or Plan run, whose next step is starting the work. */
+export const WORK_WAITING_PLAN_READY = msg("The plan is ready. Review it, then start the work.");
+
 /** The top line for an ended delivery, whose result is held with no thread left to open. */
 export const WORK_HELD_DELIVERY_LINES: Record<WorkHeldOutcome, string> = {
   finished: msg("The delivery finished. Review the result, then mark the item done or dismiss it."),
@@ -331,16 +334,27 @@ export const changedSinceLink = (
 export const factoryOwnsThread = (links: ReadonlyArray<Pick<WorkThreadLink, "origin">>): boolean =>
   links.some((link) => link.origin === "factory");
 
+/** A Scope or Plan thread changes no file, so its finished run leaves the work still to start. */
+export const workLinkPlansOnly = (link: Pick<WorkThreadLink, "snapshot">): boolean =>
+  link.snapshot.mode === "scope" || link.snapshot.mode === "plan";
+
 /**
  * The reverse prompts a linked item offers. "Back to todo?" undoes an automatic start whose run
  * failed or stopped; "Mark done?" follows a run that completed while the item is still open.
- * A Factory link offers neither: Factory moves the item's status itself.
+ * A Scope or Plan run never offers done; one an older server auto-started can go back to todo
+ * once its run ended. A Factory link offers neither: Factory moves the item's status itself.
  */
 export const linkPrompts = (
   link: Pick<WorkThreadLink, "snapshot" | "run" | "origin">,
   item: Pick<WorkItemSummary, "status">,
 ): { readonly backToTodo: boolean; readonly markDone: boolean } => {
   if (link.origin === "factory") return { backToTodo: false, markDone: false };
+  if (workLinkPlansOnly(link)) {
+    return {
+      backToTodo: link.snapshot.autoStarted && item.status === "in_progress" && link.run !== null,
+      markDone: false,
+    };
+  }
   const runStatus = link.run?.status;
   return {
     backToTodo:

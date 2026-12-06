@@ -411,6 +411,42 @@ describe("linkPrompts", () => {
     ).toBe(false);
   });
 
+  it("never offers done after a Scope or Plan run, and lets an older auto-start go back", () => {
+    for (const mode of ["scope", "plan"] as const) {
+      const planned = (status: string, autoStarted: boolean) =>
+        link({
+          run: { status, at: "x" },
+          snapshot: { ...link().snapshot, mode, autoStarted },
+        });
+      expect(linkPrompts(planned("completed", false), { status: "todo" })).toEqual({
+        backToTodo: false,
+        markDone: false,
+      });
+      // Made before Scope and Plan stopped moving the item: the owner still has a way back.
+      expect(linkPrompts(planned("completed", true), { status: "in_progress" })).toEqual({
+        backToTodo: true,
+        markDone: false,
+      });
+      expect(linkPrompts(planned("failed", true), { status: "in_progress" }).backToTodo).toBe(true);
+      expect(
+        linkPrompts(
+          link({ run: null, snapshot: { ...link().snapshot, mode, autoStarted: true } }),
+          { status: "in_progress" },
+        ).backToTodo,
+      ).toBe(false);
+    }
+    // An Implement run still offers done.
+    expect(
+      linkPrompts(
+        link({
+          run: { status: "completed", at: "x" },
+          snapshot: { ...link().snapshot, mode: "implement" },
+        }),
+        { status: "in_progress" },
+      ).markDone,
+    ).toBe(true);
+  });
+
   it("offers nothing on a Factory link, whatever its run did", () => {
     const none = { backToTodo: false, markDone: false };
     expect(
