@@ -45,6 +45,7 @@ import {
   type FactoryStatusPresentation,
   factoryTimeline,
   factoryTitleRestatesStatus,
+  type FactoryTimeline,
   type FactoryTimelineEntry,
   shortCommit,
 } from "./model.ts";
@@ -102,6 +103,8 @@ export interface FactoryTimelineRow {
   readonly outcome: string;
   readonly outcomeTone: FactoryOutcomeTone;
   readonly startedAt: string | undefined;
+  /** How long the attempt took; undefined while it is active or its times do not give one. */
+  readonly duration: string | undefined;
   readonly receipts: ReadonlyArray<FactoryEvidenceLine>;
   readonly reviews: ReadonlyArray<FactoryReviewLine>;
   /** The attempt's thread; null when it has none. */
@@ -694,7 +697,7 @@ export function factoryDeliveryView(
   if (current === undefined) return null;
   const { connected, permitted } = input;
   const controls = factoryControls(current);
-  const timeline = factoryTimeline(current);
+  const timeline = shownTimeline(current);
   const nextAction = nextActionOf(current, input.deliveries, input.environmentId, resolve);
   const presentation = factoryStatusPresentation(
     {
@@ -774,6 +777,7 @@ export function factoryDeliveryView(
           : resolve(OUTCOME_LABELS[entry.outcome]),
       outcomeTone: entry.outcome === null ? "active" : OUTCOME_TONES[entry.outcome],
       startedAt: entry.startedAt,
+      duration: attemptDuration(entry),
       receipts: entry.receipts.map(receiptLine(resolve)),
       reviews: entry.reviews.map(reviewLine(resolve)),
       thread:
@@ -785,6 +789,38 @@ export function factoryDeliveryView(
     reviews: timeline.reviews.map(reviewLine(resolve)),
   };
 }
+
+/**
+ * The timeline as an item shows it: a Record attempt that passed asks nothing of the owner, so it
+ * is left out, and its receipts and reviews join those no attempt holds. One that did not pass
+ * stays, so a block at that step is still visible.
+ */
+const shownTimeline = (
+  delivery: Pick<FactoryDelivery, "stage" | "stageRuns" | "receipts" | "reviews">,
+): FactoryTimeline => {
+  const timeline = factoryTimeline(delivery);
+  const entries = timeline.entries.filter(
+    (entry) => entry.stage !== "record" || entry.outcome !== "passed",
+  );
+  if (entries.length === timeline.entries.length) return timeline;
+  const heldReceipts = new Set(entries.flatMap((entry) => entry.receipts));
+  const heldReviews = new Set(entries.flatMap((entry) => entry.reviews));
+  return {
+    entries,
+    receipts: delivery.receipts.filter((receipt) => !heldReceipts.has(receipt)),
+    reviews: delivery.reviews.filter((review) => !heldReviews.has(review)),
+  };
+};
+
+const attemptDuration = (
+  entry: Pick<FactoryTimelineEntry, "outcome" | "startedAt" | "finishedAt">,
+): string | undefined => {
+  if (entry.outcome === null || entry.startedAt === undefined || entry.finishedAt === undefined) {
+    return undefined;
+  }
+  const elapsed = Date.parse(entry.finishedAt) - Date.parse(entry.startedAt);
+  return Number.isFinite(elapsed) && elapsed >= 0 ? formatDuration(elapsed) : undefined;
+};
 
 /** What one role of a delivery runs on, each part said for what it is. */
 export interface FactoryRoleExecutionLine {
