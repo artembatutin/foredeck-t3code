@@ -23116,6 +23116,19 @@
   "4dae7e054f5e2965": "Constats de revue",
   "eb16915627bfa756": "Requis",
   "1d86a07235bad377": "Bloquant",
+  "833b222fdf25ca0c": "Notes du relecteur",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "many": ["Le relecteur vous a laissé ", ["count"], " notes."],
+        "one": ["Le relecteur vous a laissé ", ["count"], " note."],
+        "other": ["Le relecteur vous a laissé ", ["count"], " notes."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " de plus dans Détails"],
   "f4d9737c582d5afc": "Étapes de la livraison",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Livrer",

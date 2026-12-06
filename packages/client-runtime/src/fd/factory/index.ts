@@ -31,6 +31,7 @@ export {
   type FactoryNextAction,
   type FactoryPendingActionRow,
   type FactoryPendingActionsView,
+  factoryReviewNotes,
   type FactoryReviewNote,
   type FactoryReviewNotes,
   type FactoryStage,

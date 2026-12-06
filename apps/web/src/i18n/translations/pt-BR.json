@@ -23024,6 +23024,19 @@
   "4dae7e054f5e2965": "Apontamentos da revisão",
   "eb16915627bfa756": "Obrigatório",
   "1d86a07235bad377": "Bloqueante",
+  "833b222fdf25ca0c": "Notas do revisor",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "many": ["O revisor deixou ", ["count"], " notas para você."],
+        "one": ["O revisor deixou ", ["count"], " nota para você."],
+        "other": ["O revisor deixou ", ["count"], " notas para você."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " a mais em Detalhes"],
   "f4d9737c582d5afc": "Etapas da entrega",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Entregar",

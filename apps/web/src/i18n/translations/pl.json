@@ -24650,6 +24650,20 @@
   "4dae7e054f5e2965": "Ustalenia recenzji",
   "eb16915627bfa756": "Wymagane",
   "1d86a07235bad377": "Blokujące",
+  "833b222fdf25ca0c": "Uwagi recenzenta",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Recenzent zostawił dla Ciebie ", ["count"], " uwagi."],
+        "many": ["Recenzent zostawił dla Ciebie ", ["count"], " uwag."],
+        "one": ["Recenzent zostawił dla Ciebie ", ["count"], " uwagę."],
+        "other": ["Recenzent zostawił dla Ciebie ", ["count"], " uwagi."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " więcej w Szczegółach"],
   "f4d9737c582d5afc": "Etapy dostarczenia",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Dostarcz",

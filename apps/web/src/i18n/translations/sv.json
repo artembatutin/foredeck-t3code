@@ -22861,6 +22861,18 @@
   "4dae7e054f5e2965": "Granskningsfynd",
   "eb16915627bfa756": "Krävs",
   "1d86a07235bad377": "Blockerande",
+  "833b222fdf25ca0c": "Granskarens anteckningar",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Granskaren lämnade ", ["count"], " anteckning till dig."],
+        "other": ["Granskaren lämnade ", ["count"], " anteckningar till dig."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " till under Detaljer"],
   "f4d9737c582d5afc": "Leveransens faser",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Leverera",
