@@ -452,20 +452,45 @@ describe("FactoryAutoStart on a delivery's events", () => {
     ),
   );
 
-  it.live("starts nothing while a blocked delivery fills the one place", () =>
+  it.live("starts the next item when a delivery blocks, and goes on with both once resumed", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
-        yield* editSettings(world, (current) => mainCheck(true)(oneAtOnce(current)));
-        const first = yield* world.start;
-        yield* world.endRun(first.runId, "failed");
-        assert.strictEqual((yield* stateOf(first.deliveryId)).status, "blocked");
-        const waiting = yield* writeWaiting(world, autopilot);
+        const first = yield* writeWaiting(world, { ...autopilot, priority: "high" });
+        const second = yield* writeWaiting(world, {
+          id: "fd-a00002",
+          labels: FACTORY_AUTOPILOT_LABEL,
+        });
+        yield* editSettings(world, (current) => startAutomatically(oneAtOnce(current)));
+        const blocking = yield* startedOne(world, first);
+        assert.deepStrictEqual(yield* deliveriesOf(world, second), []);
 
-        yield* editSettings(world, startAutomatically);
-        const checks = yield* Factory.FactoryMainCheck.FactoryMainCheck;
-        yield* checks.run(world.projectId).pipe(Effect.orDie);
+        // The block alone starts the second: no save, merge or Work change follows it.
+        yield* world.endRun(blocking.runId, "failed");
+        assert.strictEqual((yield* stateOf(blocking.deliveryId)).status, "blocked");
         yield* drainFactory;
-        assert.deepStrictEqual(yield* deliveriesOf(world, waiting), []);
+        yield* startedOne(world, second);
+
+        // Resumed past the limit while the second runs: nothing waits for a place.
+        const factory = yield* Factory.FactoryService.FactoryService;
+        yield* factory.resume(blocking.deliveryId).pipe(Effect.orDie);
+        const resumed = yield* world.launched(blocking.deliveryId);
+        assert.notStrictEqual(resumed.runId, blocking.runId);
+        assert.lengthOf(yield* deliveriesOf(world, first), 1);
+
+        // Two count against the one place, so a third Ready item waits.
+        const third = yield* writeWaiting(world, {
+          id: "fd-a00003",
+          labels: FACTORY_AUTOPILOT_LABEL,
+        });
+        const signals = yield* FactoryStartSignals.FactoryStartSignals;
+        yield* signals.signal(world.projectId);
+        yield* drainFactory;
+        assert.deepStrictEqual(yield* deliveriesOf(world, third), []);
+        const autoStart = yield* Factory.FactoryAutoStart.FactoryAutoStart;
+        assert.deepStrictEqual(
+          Option.getOrUndefined(yield* autoStart.status(world.projectId))?.attempt,
+          { type: "at_limit", active: 2, limit: 1 },
+        );
       }),
     ),
   );

@@ -24830,6 +24830,7 @@
   "25adc12314cdb81f": "Limity",
   "39e9287a863ff4e5": "Dostarczenie zachowuje limity rund, z którymi się rozpoczęło.",
   "630b9b6c8666cdbe": "Dopóki w projekcie trwa tyle dostarczeń, ile wynosi Dostarczenia jednocześnie, ani automatyczne, ani zaplanowane uruchomienie nie rozpoczyna kolejnego elementu. Dostarczenie rozpoczęte przez Ciebie nigdy nie jest ograniczane.",
+  "a3e88b6093d7196f": "Zablokowane dostarczenie się nie liczy.",
   "b454b653b7226beb": "Blokujące poziomy wagi",
   "eb1255001a34d33b": "Ustalenia o tych poziomach wagi wymagają poprawki, nawet gdy werdykt recenzji jest pozytywny.",
   "6ea80a8668ba41d7": "Nakład przy wysokim ryzyku",

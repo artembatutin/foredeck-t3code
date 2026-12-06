@@ -92,6 +92,20 @@ const FACTORY_STAGE_OUTCOMES = ["passed", "failed", "blocked", "cancelled"] as c
 export const FactoryDeliveryStatus = Schema.Literals(FACTORY_DELIVERY_STATUSES);
 export type FactoryDeliveryStatus = typeof FactoryDeliveryStatus.Type;
 
+/**
+ * Whether a delivery counts against its project's Deliveries at once: a single or parent delivery
+ * not done, cancelled or blocked. A child runs inside its parent, which counts for it. A client
+ * may hold a status newer than it knows, which counts.
+ */
+export const factoryCountsAgainstLimit = (delivery: {
+  readonly status: FactoryDeliveryStatus | "unknown";
+  readonly child: boolean;
+}): boolean =>
+  !delivery.child &&
+  delivery.status !== "done" &&
+  delivery.status !== "cancelled" &&
+  delivery.status !== "blocked";
+
 export const FactoryStageName = Schema.Literals(FACTORY_STAGE_NAMES);
 export type FactoryStageName = typeof FactoryStageName.Type;
 

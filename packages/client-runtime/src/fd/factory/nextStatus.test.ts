@@ -172,26 +172,46 @@ describe("factoryQueuedItemStatusText", () => {
       "Waiting for a delivery that needs you.",
     );
   });
+
+  it("names the owner only when a counted delivery waits on them", () => {
+    const atLimit = after({ type: "at_limit", active: 1, limit: 1 });
+    const sentence = (deliveries: Parameters<typeof factoryOwnersMoveInProgress>[0]) =>
+      factoryQueuedItemStatusText(
+        atLimit,
+        item,
+        factoryDeliveriesInProgress(deliveries),
+        undefined,
+        factoryOwnersMoveInProgress(deliveries),
+      );
+    expect(sentence([{ status: "blocked" }, { status: "running" }])).toBe(
+      "Waiting for a delivery to finish (1 of 1 in progress).",
+    );
+    expect(sentence([{ status: "blocked" }, { status: "stopped" }])).toBe(
+      "Waiting for a delivery that needs you.",
+    );
+  });
 });
 
 describe("factoryDeliveriesInProgress", () => {
-  it("counts the parent deliveries that have not ended, as the limit does", () => {
+  it("counts the parent deliveries not ended or blocked, as the limit does", () => {
     expect(factoryDeliveriesInProgress(null)).toBeNull();
     expect(
       factoryDeliveriesInProgress([
         { status: "running" },
         { status: "done" },
         { status: "cancelled" },
-        { status: "blocked", parentId: "parent" as FactoryDeliveryId },
+        { status: "running", parentId: "parent" as FactoryDeliveryId },
         { status: "blocked" },
+        { status: "stopped" },
+        { status: "waiting" },
+        { status: "pr_open" },
       ]),
-    ).toBe(2);
+    ).toBe(4);
   });
 });
 
 describe("factoryOwnersMoveInProgress", () => {
-  it("is true for a delivery that waits on its owner", () => {
-    expect(factoryOwnersMoveInProgress([{ status: "blocked" }])).toBe(true);
+  it("is true for a counted delivery that waits on its owner", () => {
     expect(factoryOwnersMoveInProgress([{ status: "stopped" }])).toBe(true);
     expect(factoryOwnersMoveInProgress([{ status: "waiting" }])).toBe(true);
     expect(factoryOwnersMoveInProgress([{ status: "running" }, { status: "pr_open" }])).toBe(true);
@@ -202,6 +222,11 @@ describe("factoryOwnersMoveInProgress", () => {
     expect(factoryOwnersMoveInProgress([])).toBe(false);
     expect(factoryOwnersMoveInProgress([{ status: "running" }, { status: "running" }])).toBe(false);
     expect(factoryOwnersMoveInProgress([{ status: "pr_open", proceeding: true }])).toBe(false);
+  });
+
+  it("leaves out a blocked delivery, which holds no place against the limit", () => {
+    expect(factoryOwnersMoveInProgress([{ status: "blocked" }])).toBe(false);
+    expect(factoryOwnersMoveInProgress([{ status: "blocked" }, { status: "running" }])).toBe(false);
   });
 
   it("leaves out done and cancelled deliveries", () => {

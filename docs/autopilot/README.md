@@ -79,7 +79,7 @@ deliveries started afterwards.
    needs a remote. For t3code the verify command is `vp run check:changed`.
 3. **Let Factory pick them up.** Turn on **Start automatically** in the project's Factory
    Pipeline. Factory then starts the next Ready `autopilot` item, highest priority first, then
-   oldest, as soon as one can start: after a delivery ends, after the main check that follows a
+   oldest, as soon as one can start: after a delivery ends or blocks, after the main check that follows a
    merge passes, after a Work change, and at server start, up to **Deliveries at once**. No agent
    turn or thread is spent on it, and nothing waits between runs (see
    [Deliver automatically](../user/factory.md#deliver-automatically)).
@@ -94,8 +94,10 @@ deliveries started afterwards.
    > resume, retry, cancel, merge or change settings.
 
    The agent only starts and reports. Unblocking is yours, on purpose: a blocked delivery usually
-   means the item or Factory needs fixing, not another attempt. Factory pauses the loop by itself
-   when deliveries share a block (see [When the loop goes quiet](#when-the-loop-goes-quiet)).
+   means the item or Factory needs fixing, not another attempt. The queue goes on meanwhile: a
+   blocked delivery holds no place in **Deliveries at once**, so the next item starts. Factory
+   pauses the loop by itself when deliveries share a block (see
+   [When the loop goes quiet](#when-the-loop-goes-quiet)).
 
 4. **Watch.** Work → the item's Factory section shows the stage, the threads, the rounds and why it
    blocked.
@@ -117,10 +119,12 @@ With **Start automatically**, adding or labeling an item starts it. With a sched
 run says so; add items, or pause the schedule. With **New thread each run** every idle run still leaves
 a thread behind; a one-thread destination with a fresh session per run avoids that.
 
-When two or more deliveries are blocked for the same reason at the same stage, Factory pauses the
-loop: `factory_deliver` with `next` starts nothing and answers `paused` with the reason, stage and
-blocked items. Fix that cause, then resume or cancel one of them; the next start picks up again.
-Deliveries started by hand from Work are not paused.
+One blocked delivery does not quiet the loop, since it does not count against **Deliveries at
+once**. When two or more deliveries are blocked for the same reason at the same stage, Factory
+pauses the loop, so one repeating fault costs two deliveries at most: `factory_deliver` with `next`
+starts nothing and answers `paused` with the reason, stage and blocked items. Fix that cause, then
+resume or cancel one of them; the next start picks up again. Deliveries started by hand from Work
+are not paused.
 
 With a **Main check** set in the project's Factory settings, Factory runs it on the base branch
 after each merge; a check that fails runs once more on the same commit, and only a second failure

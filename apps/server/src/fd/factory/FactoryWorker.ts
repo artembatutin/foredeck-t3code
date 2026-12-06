@@ -961,6 +961,14 @@ const make = Effect.gen(function* () {
       yield* queueEndPush(stored);
       if (stored.parentId === null) yield* startSignals.signal(stored.projectId);
     }
+    // A blocked delivery holds no place against the limit, so the next item may start meanwhile.
+    if (
+      next.delivery.status === "blocked" &&
+      before.status !== "blocked" &&
+      stored.parentId === null
+    ) {
+      yield* startSignals.signal(stored.projectId);
+    }
     // Done once its merged pull request is closed out: the parent's approved children with it.
     if (next.delivery.status === "done" && before.status !== "done") {
       for (const childId of before.children) yield* finishChild(childId);

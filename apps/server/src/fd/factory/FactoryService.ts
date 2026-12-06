@@ -10,6 +10,7 @@ import {
   FACTORY_REPLAN_NOTE_MAX_LENGTH,
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
   boundedPendingActions,
+  factoryCountsAgainstLimit,
   type FactoryDeliveryBlockLog,
   type FactoryDeliveryExecution,
   FactoryDeliveryId,
@@ -439,9 +440,9 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
 
 /**
  * What `startNext` did. `incomplete` says a source could not be listed whole, so an item it did
- * not show may be Ready. `at_limit` has `active` deliveries in progress, its `limit` at once.
- * `paused` names, oldest first, two or more of the project's deliveries blocked for one reason at
- * one stage; nothing starts until the owner resumes or cancels one.
+ * not show may be Ready. `at_limit` has `active` deliveries counted against its `limit` at once,
+ * blocked ones left out. `paused` names, oldest first, two or more of the project's deliveries
+ * blocked for one reason at one stage; nothing starts until the owner resumes or cancels one.
  */
 export type FactoryStartNextResult =
   | { readonly type: "started"; readonly delivery: FactoryDeliveryWithRuns }
@@ -1289,9 +1290,14 @@ const make = Effect.gen(function* () {
       const paused = yield* sharedBlock(projectId);
       if (paused !== undefined) return paused;
       const inProgress = yield* deliveries.listActive();
-      // A child runs inside its parent's delivery, so the parent alone counts against the limit.
+      // A blocked delivery waits on its owner and holds no place; its item stays in `active` below.
       const ownActive = inProgress.filter(
-        (delivery) => delivery.projectId === projectId && delivery.parentId === null,
+        (delivery) =>
+          delivery.projectId === projectId &&
+          factoryCountsAgainstLimit({
+            status: delivery.state.status,
+            child: delivery.parentId !== null,
+          }),
       ).length;
       const limit = limits.maxActiveDeliveries;
       if (limit !== null && ownActive >= limit) {

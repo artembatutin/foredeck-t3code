@@ -2,6 +2,7 @@ export {
   FactoryDeliveryId,
   FactoryTaskId,
   FactoryDeliveryStatus,
+  factoryCountsAgainstLimit,
   FactoryStageName,
   FactoryStageKind,
   FactoryStageOutcome,

@@ -23055,6 +23055,7 @@
   "25adc12314cdb81f": "Gränser",
   "39e9287a863ff4e5": "En leverans behåller de rundgränser den startade med.",
   "630b9b6c8666cdbe": "Medan projektet har så många leveranser pågående som Leveranser samtidigt anger påbörjar ingen automatisk eller schemalagd start ett nästa objekt. En leverans du startar själv begränsas aldrig.",
+  "a3e88b6093d7196f": "En blockerad leverans räknas inte.",
   "b454b653b7226beb": "Blockerande allvarlighetsgrader",
   "eb1255001a34d33b": "Fynd med de här allvarlighetsgraderna kräver en åtgärd även när granskningens utlåtande är godkänt.",
   "6ea80a8668ba41d7": "Ansträngning vid hög risk",

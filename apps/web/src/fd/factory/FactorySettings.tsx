@@ -472,7 +472,8 @@ function SettingsEditor({
           <T>
             While the project has Deliveries at once in progress, no automatic or scheduled start
             begins a next item. A delivery you start yourself is never limited.
-          </T>
+          </T>{" "}
+          <T>A blocked delivery does not count.</T>
         </p>
       </div>
       <fieldset className="space-y-2" disabled={disabled}>

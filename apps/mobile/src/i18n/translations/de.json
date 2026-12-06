@@ -7896,6 +7896,7 @@
   "25adc12314cdb81f": "Limits",
   "39e9287a863ff4e5": "Eine Lieferung behält die Rundenlimits, mit denen sie gestartet wurde.",
   "630b9b6c8666cdbe": "Solange im Projekt so viele Lieferungen wie bei „Lieferungen gleichzeitig“ laufen, beginnt weder ein automatischer noch ein geplanter Start ein nächstes Element. Eine Lieferung, die du selbst startest, ist nie begrenzt.",
+  "a3e88b6093d7196f": "Eine blockierte Lieferung zählt nicht.",
   "e2d0914178fa1168": "Gespeichert",
   "00365497a93aa3f6": [
     {

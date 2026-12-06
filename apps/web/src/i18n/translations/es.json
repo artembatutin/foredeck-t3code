@@ -23194,6 +23194,7 @@
   "25adc12314cdb81f": "Límites",
   "39e9287a863ff4e5": "Una entrega conserva los límites de rondas con los que empezó.",
   "630b9b6c8666cdbe": "Mientras el proyecto tenga en curso tantas entregas como indica Entregas a la vez, ningún inicio automático ni programado comienza el siguiente elemento. Una entrega que inicias tú nunca está limitada.",
+  "a3e88b6093d7196f": "Una entrega bloqueada no cuenta.",
   "b454b653b7226beb": "Gravedades bloqueantes",
   "eb1255001a34d33b": "Los hallazgos con estas gravedades requieren una corrección aunque el veredicto de la revisión sea aprobado.",
   "6ea80a8668ba41d7": "Esfuerzo para alto riesgo",

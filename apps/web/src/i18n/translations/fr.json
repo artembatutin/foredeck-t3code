@@ -23310,6 +23310,7 @@
   "25adc12314cdb81f": "Limites",
   "39e9287a863ff4e5": "Une livraison conserve les limites de tours avec lesquelles elle a démarré.",
   "630b9b6c8666cdbe": "Tant que le projet a autant de livraisons en cours que la valeur de Livraisons simultanées, aucun démarrage automatique ou planifié ne lance d’élément suivant. Une livraison que vous démarrez vous-même n’est jamais limitée.",
+  "a3e88b6093d7196f": "Une livraison bloquée ne compte pas.",
   "b454b653b7226beb": "Gravités bloquantes",
   "eb1255001a34d33b": "Les constats de ces gravités exigent une correction même lorsque le verdict de la revue est validé.",
   "6ea80a8668ba41d7": "Effort à risque élevé",

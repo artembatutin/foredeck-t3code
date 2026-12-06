@@ -55,7 +55,7 @@ plan and merge gates stay as they are:
 
 Caps that apply under any preset:
 
-- At most N open deliveries at once.
+- At most N deliveries at once, blocked ones not counted.
 - At most M new items a day.
 - A pause when two deliveries block for the same reason at the same stage. `factory_deliver` with
   `next` enforces it today.

@@ -1123,17 +1123,13 @@ describe("FactoryService.startNext with Deliveries at once", () => {
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
         const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
-        // A blocked delivery of another project: in progress, and not this project's.
+        // A queued delivery of another project: in progress, and not this project's.
         yield* store
           .insert({
             deliveryId: FactoryDeliveryId.make("delivery-elsewhere"),
             projectId: ProjectId.make("project-elsewhere"),
             itemRef: refOf(world.itemRef.sourceId, "fd-x00001"),
-            state: {
-              ...queuedDeliveryState({ branch: "work/elsewhere", baseRef: "HEAD" }),
-              status: "blocked",
-              block: { reason: "watch_ended" },
-            },
+            state: queuedDeliveryState({ branch: "work/elsewhere", baseRef: "HEAD" }),
           })
           .pipe(Effect.orDie);
         yield* deliveriesAtOnce(world.projectId, 1);
@@ -1184,6 +1180,61 @@ const restate = (
     const state = yield* stateOf(delivery.deliveryId);
     yield* store.update(delivery.deliveryId, change(state));
   }).pipe(Effect.orDie);
+
+describe("FactoryService.startNext leaves blocked deliveries out of the limit", () => {
+  it.live("starts the next item past a blocked one, and counts only the running", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* FactoryService.FactoryService;
+        yield* moreReady(world);
+        const blocked = yield* blockNext(world);
+        yield* deliveriesAtOnce(world.projectId, 1);
+
+        // One blocked delivery holds no place: the next Ready item starts.
+        const running = started(yield* startNext({ projectId: world.projectId }));
+        assert.notStrictEqual(key(running.itemRef), key(blocked.itemRef));
+        yield* world.launched(running.deliveryId);
+
+        // One blocked and one running: the running one alone is counted.
+        assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+          type: "at_limit",
+          active: 1,
+          limit: 1,
+        });
+
+        // The blocked delivery's own item is never picked again while it stands.
+        yield* deliveriesAtOnce(world.projectId, null);
+        const picked = [key(blocked.itemRef), key(running.itemRef)];
+        for (const _ of [1, 2]) {
+          const next = started(yield* startNext({ projectId: world.projectId }));
+          assert.notInclude(picked, key(next.itemRef));
+          picked.push(key(next.itemRef));
+          yield* world.launched(next.deliveryId);
+        }
+        assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+          type: "nothing_ready",
+          incomplete: false,
+        });
+
+        // With the blocked one cancelled, one running delivery fills a limit of one.
+        yield* factory.cancel(blocked.deliveryId).pipe(Effect.orDie);
+        for (const extra of picked.slice(2)) {
+          const found = (yield* factory
+            .list({ projectId: world.projectId })
+            .pipe(Effect.orDie)).find(({ itemRef }) => key(itemRef) === extra);
+          yield* factory.cancel(found!.deliveryId).pipe(Effect.orDie);
+        }
+        yield* drainFactory;
+        yield* deliveriesAtOnce(world.projectId, 1);
+        assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
+          type: "at_limit",
+          active: 1,
+          limit: 1,
+        });
+      }),
+    ),
+  );
+});
 
 describe("FactoryService.startNext pauses on a shared block", () => {
   it.live.each(["resumed", "cancelled"] as const)(
@@ -1236,7 +1287,8 @@ describe("FactoryService.startNext pauses on a shared block", () => {
         yield* moreReady(world);
         const first = yield* blockNext(world);
         const second = yield* blockNext(world);
-        yield* deliveriesAtOnce(world.projectId, 2);
+        // Neither counts against a limit of one, and still nothing starts.
+        yield* deliveriesAtOnce(world.projectId, 1);
         assert.deepStrictEqual(yield* startNext({ projectId: world.projectId }), {
           type: "paused",
           reason: "run_ended",
