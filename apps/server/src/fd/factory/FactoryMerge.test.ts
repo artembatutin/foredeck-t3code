@@ -64,7 +64,7 @@ const lastMainCheck = (projectId: ProjectId) =>
     settings.mainCheck(projectId),
   ).pipe(Effect.orDie);
 
-const closedText = (url: string) => `${closedComment} ${url}`;
+const closedText = closedComment;
 
 /** The result of the item that waits on its owner, as Work serves it; undefined when none does. */
 const heldOf = (ref: WorkItemRef) =>
@@ -168,7 +168,7 @@ describe("Factory follow-through of a single item's pull request", () => {
           // The merge is announced once its close-out is stored, and the follow-through attempt
           // passed.
           assert.deepStrictEqual(mergeComments(world.commentCalls.slice(comments)), [
-            `Pull request #${link.number} for this item was merged. Factory is done with it. ${link.url}`,
+            `Pull request #${link.number} ${link.url} for this item was merged, and Factory is done with it.`,
           ]);
           assert.deepStrictEqual((yield* attemptsOf(deliveryId)).slice(-2), [
             ["pr", "passed"],
@@ -524,9 +524,9 @@ describe("Factory follow-through of a parent's pull request", () => {
           );
           // The parent's item names the pull request; each child's says its work merged.
           assert.deepStrictEqual(mergeComments(world.commentCalls.slice(comments)).toSorted(), [
-            `Pull request #${link.number} for this item was merged. Factory is done with it. ${link.url}`,
-            "The work for this item was merged. Factory is done with it.",
-            "The work for this item was merged. Factory is done with it.",
+            `Pull request #${link.number} ${link.url} for this item was merged, and Factory is done with it.`,
+            "The work for this item was merged, and Factory is done with it.",
+            "The work for this item was merged, and Factory is done with it.",
           ]);
         }),
       { work: writes.work },

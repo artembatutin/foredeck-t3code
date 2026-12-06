@@ -527,11 +527,11 @@ describe("a child delivery", () => {
     const recording = fold(queuedChild("child"), ...throughRecord);
     expect(transitionComment(recording, fold(recording, approvedAtRecord))).toEqual({
       status: "approved",
-      body: `Factory approved commit ${head} for this item after verify and review.`,
+      body: `Factory approved commit ${head.slice(0, 7)} for this item after verify and review.`,
     });
     const single = fold(queuedChild("single"), ...throughRecord);
     expect(transitionComment(single, fold(single, approvedAtRecord))?.body).toBe(
-      `Factory approved commit ${head} for this item after verify and review, and is opening its pull request.`,
+      `Factory approved commit ${head.slice(0, 7)} for this item after verify and review, and is opening its pull request.`,
     );
   });
 });

@@ -142,8 +142,8 @@ describe("Factory's delivery of a Sentry issue", () => {
             ]);
             // Factory's comments reach the issue as notes, as written, and nothing resolves it yet.
             assert.deepStrictEqual(sentry.notes, [
-              `Factory approved commit ${state.receipts.at(-1)?.headSha} for this item after verify and review, and is opening its pull request. Factory delivery ${deliveryId}, update 1.`,
-              `Factory opened pull request #${fakePullRequest.number} for this item. ${fakePullRequest.url} Factory delivery ${deliveryId}, update 2.`,
+              `Factory approved commit ${state.receipts.at(-1)?.headSha.slice(0, 7)} for this item after verify and review, and is opening its pull request. Factory delivery ${deliveryId}, update 1.`,
+              `Factory opened pull request #${fakePullRequest.number} ${fakePullRequest.url} for this item. Factory delivery ${deliveryId}, update 2.`,
             ]);
             assert.deepStrictEqual(sentry.updates, []);
 

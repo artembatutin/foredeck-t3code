@@ -713,7 +713,7 @@ describe("Factory follow-through of a parent whose PR stage result was lost", ()
               assert.strictEqual(after.status, "cancelled");
               assert.deepStrictEqual(
                 world.commentCalls
-                  .filter(({ input }) => input.body.startsWith(closedComment))
+                  .filter(({ input }) => input.body.startsWith(closedComment(fakePullRequest.url)))
                   .map(({ input }) => input.ref),
                 [world.itemRef],
               );

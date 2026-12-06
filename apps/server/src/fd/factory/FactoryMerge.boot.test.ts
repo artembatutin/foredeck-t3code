@@ -90,7 +90,7 @@ describe("Factory's boot sweep of open pull requests", () => {
           assert.strictEqual(world.commentCalls.length, comments + 1);
           assert.include(
             world.commentCalls.at(-1)?.input.body ?? "",
-            `Pull request #${link.number} for this item was merged.`,
+            `Pull request #${link.number} ${link.url} for this item was merged,`,
           );
 
           // Server 3 finds nothing to do: no second close-out, comment or item write.
@@ -140,7 +140,7 @@ describe("Factory's boot sweep of open pull requests", () => {
           assert.strictEqual(cancelled.status, "cancelled");
           assert.deepStrictEqual(
             world.commentCalls.slice(comments).map(({ input }) => input.body),
-            [`${closedComment} ${fakePullRequest.url} Factory delivery ${deliveryId}, update 3.`],
+            [`${closedComment(fakePullRequest.url)} Factory delivery ${deliveryId}, update 3.`],
           );
           const item = yield* itemOf(world.itemRef);
           assert.strictEqual(item.status, "todo");

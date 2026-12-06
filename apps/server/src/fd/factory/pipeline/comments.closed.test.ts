@@ -32,14 +32,14 @@ const merged: FactoryEvent = { type: "pr.merged", number: 7, url: pullRequest.ur
 const commentOf = (before: FactoryDeliveryState, event: FactoryEvent) =>
   transitionComment(before, advance(before, event).delivery);
 
-const closedText =
-  "Pull request #7 for this item was closed without merging, so Factory cancelled the delivery; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.";
+const closedText = (url: string) =>
+  `Pull request #7${url} for this item was closed without merging, so Factory cancelled the delivery; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.`;
 
 describe("transitionComment for a pull request closed without merging", () => {
   it("announces the cancel the close made, with the pull request's number and URL", () => {
     expect(commentOf(prOpen, closed)).toEqual({
       status: "cancelled",
-      body: `${closedText} ${pullRequest.url}`,
+      body: closedText(` ${pullRequest.url}`),
     });
   });
 
@@ -64,7 +64,7 @@ describe("transitionComment for a pull request closed without merging", () => {
     const before = { ...prOpen, pullRequest: named };
     expect(commentOf(before, { ...closed, url: named.url })).toEqual({
       status: "cancelled",
-      body: closedText,
+      body: closedText(""),
     });
   });
 

@@ -334,6 +334,16 @@ export const normalizeWorkLabels = (labels: ReadonlyArray<string>): ReadonlyArra
 export const parseWorkLabelFilter = (text: string): ReadonlyArray<string> =>
   normalizeWorkLabels(text.split(","));
 
+const CLOSING_FACTORY_REFERENCE =
+  / Factory delivery [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}, update \d+\.$/i;
+
+/**
+ * A comment's body as the clients show it: without the closing sentence Factory adds so a
+ * restarted server finds a comment it already posted. The stored text keeps it.
+ */
+export const workCommentDisplayText = (body: string): string =>
+  body.replace(CLOSING_FACTORY_REFERENCE, "");
+
 export type WorkListPhase = "loading" | "no-sources" | "empty" | "items";
 
 /**
