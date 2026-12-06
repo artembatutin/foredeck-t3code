@@ -73,12 +73,7 @@ export const mobileFleetFacts = (facts: FactoryFleetRow["facts"]): string =>
   [
     ...new Set(
       facts
-        .filter(
-          (fact) =>
-            fact.key !== "delivery" &&
-            fact.value !== FACTORY_FACT_NOT_READ &&
-            !(fact.key === "queue" && fact.value === "Not set"),
-        )
+        .filter((fact) => fact.key !== "delivery" && fact.value !== FACTORY_FACT_NOT_READ)
         .map((fact) => fact.value),
     ),
   ].join(" · ");

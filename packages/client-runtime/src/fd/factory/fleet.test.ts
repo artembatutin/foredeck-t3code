@@ -89,7 +89,6 @@ describe("factoryFleet", () => {
       },
       facts: [
         { key: "source", label: "Work status", value: "Not available" },
-        { key: "queue", label: "Queue priority", value: "Not set" },
         { key: "assignee", label: "Human assignee", value: "Not available" },
         { key: "delivery", label: "Factory delivery", value: "Waiting for you · Plan approval" },
       ],
