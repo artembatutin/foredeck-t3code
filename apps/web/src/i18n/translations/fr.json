@@ -23269,6 +23269,7 @@
   "33e1e38f218475a4": "Facultative. S’exécute dans le worktree de la livraison avant le démarrage de chaque auteur.",
   "6d44bdaf235441cb": "Facultatif. S'exécute sur le dernier commit de la branche de base après chaque merge, après la commande de préparation. Tant qu'elle échoue, une livraison planifiée ne démarre pas l'élément suivant.",
   "428c610aa6c254a6": ["Non enregistré : ", ["settings"]],
+  "5b5582adcd183dad": ["Enregistré : ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modèle ", ["role"]],
   "6e4eb80265881c6d": ["Options enregistrées ", ["role"]],
   "1305dd60249b695e": "(le nouveau modèle ne propose pas ceci)",
@@ -23316,7 +23317,9 @@
   "eb1255001a34d33b": "Les constats de ces gravités exigent une correction même lorsque le verdict de la revue est validé.",
   "6ea80a8668ba41d7": "Effort à risque élevé",
   "62bb357b3b2b9205": "Utilisé pour les tâches à risque élevé et les tours ultérieurs lorsque le modèle le propose ; ne réduit jamais l’effort.",
-  "75ede00ad6cfbb99": "Enregistré. Les nouvelles livraisons utilisent ces réglages. Une livraison déjà en cours garde le pipeline et les limites de tours avec lesquels elle a démarré.",
+  "8c15fa4aa39df586": "Les nouvelles livraisons utilisent ces réglages. Une livraison déjà en cours garde le pipeline et les limites de tours avec lesquels elle a démarré.",
+  "c2948da13b7d083c": "Les livraisons utilisent ces réglages dès leur prochaine étape, y compris celles en cours.",
+  "b94f623bd6f87373": "Les livraisons en cours utilisent le reste dès leur prochaine étape et gardent le pipeline et les limites de tours avec lesquels elles ont démarré.",
   "567d5003ab534eea": "Modifier les paramètres de Factory nécessite une connexion active avec l’autorisation des paramètres.",
   "7f2d0b4bac21ef98": "Cet environnement ne propose plus ce modèle ; il reste enregistré jusqu’à ce que vous le changiez.",
   "00365497a93aa3f6": [

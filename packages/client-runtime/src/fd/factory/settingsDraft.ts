@@ -370,57 +370,72 @@ const factoryLimitLabels = {
   maxActiveDeliveries: msg("Deliveries at once"),
 } as const;
 
-type FactorySettingChange = { readonly differs: boolean; readonly label: string };
+/** A setting the form edits, as a stable key; `factorySettingsDraftChangeKeys` lists them in form order. */
+export type FactorySettingKey =
+  | "verifyCommand"
+  | "setupCommand"
+  | "mainCheckCommand"
+  | "plannerModel"
+  | "authorModel"
+  | "reviewerModel"
+  | "start"
+  | "planApproval"
+  | "codeReview"
+  | "reviewers"
+  | "merge"
+  | FactoryLimitName
+  | "blockingSeverities"
+  | "highRiskEffort";
+
+const factorySettingLabels = {
+  verifyCommand: msg("Verify command"),
+  setupCommand: msg("Setup command"),
+  mainCheckCommand: msg("Main check"),
+  plannerModel: factoryRoleModelLabels.planner,
+  authorModel: factoryRoleModelLabels.author,
+  reviewerModel: factoryRoleModelLabels.reviewer,
+  start: msg({ context: "delivery stage that starts an item" })`Start`,
+  planApproval: msg("Approve plan"),
+  codeReview: msg("Code review"),
+  reviewers: msg("Reviewers"),
+  merge: msg({ context: "delivery stage that merges the pull request" })`Merge`,
+  ...factoryLimitLabels,
+  blockingSeverities: msg("Blocking severities"),
+  highRiskEffort: msg("High-risk effort"),
+} satisfies Record<FactorySettingKey, Parameters<M>[0]>;
+
+type FactorySettingChange = { readonly differs: boolean; readonly key: FactorySettingKey };
 
 /** Every setting the form edits, in form order, with whether the draft differs from its base. */
 const factorySettingsComparison = (
   draft: FactorySettingsDraft,
-  resolve: M,
 ): ReadonlyArray<FactorySettingChange> => {
   const unedited = factorySettingsDraft(draft.base);
   const { pipeline } = draft;
   return [
-    {
-      differs: !sameCommand(draft.verifyCommand, unedited.verifyCommand),
-      label: resolve(msg("Verify command")),
-    },
-    {
-      differs: !sameCommand(draft.setupCommand, unedited.setupCommand),
-      label: resolve(msg("Setup command")),
-    },
+    { differs: !sameCommand(draft.verifyCommand, unedited.verifyCommand), key: "verifyCommand" },
+    { differs: !sameCommand(draft.setupCommand, unedited.setupCommand), key: "setupCommand" },
     {
       differs: !sameCommand(draft.mainCheckCommand, unedited.mainCheckCommand),
-      label: resolve(msg("Main check")),
+      key: "mainCheckCommand",
     },
     ...FACTORY_ROLE_NAMES.map((role) => ({
       differs:
         !sameSelection(draft.roles[role], unedited.roles[role]) ||
         draft.pendingRoles[role] !== undefined,
-      label: resolve(factoryRoleModelLabels[role]),
+      key: `${role}Model` as const,
     })),
-    {
-      differs: pipeline.start !== unedited.pipeline.start,
-      label: resolve(msg({ context: "delivery stage that starts an item" })`Start`),
-    },
-    {
-      differs: pipeline.planApproval !== unedited.pipeline.planApproval,
-      label: resolve(msg("Approve plan")),
-    },
-    {
-      differs: pipeline.codeReview !== unedited.pipeline.codeReview,
-      label: resolve(msg("Code review")),
-    },
+    { differs: pipeline.start !== unedited.pipeline.start, key: "start" },
+    { differs: pipeline.planApproval !== unedited.pipeline.planApproval, key: "planApproval" },
+    { differs: pipeline.codeReview !== unedited.pipeline.codeReview, key: "codeReview" },
     {
       differs: !sameReviewers(pipeline.reviewers, unedited.pipeline.reviewers),
-      label: resolve(msg("Reviewers")),
+      key: "reviewers",
     },
-    {
-      differs: pipeline.merge !== unedited.pipeline.merge,
-      label: resolve(msg({ context: "delivery stage that merges the pull request" })`Merge`),
-    },
+    { differs: pipeline.merge !== unedited.pipeline.merge, key: "merge" },
     ...FACTORY_LIMIT_NAMES.map((limit) => ({
       differs: draft.limits[limit] !== unedited.limits[limit],
-      label: resolve(factoryLimitLabels[limit]),
+      key: limit,
     })),
     {
       differs: (["high", "medium", "low"] as const).some(
@@ -428,12 +443,9 @@ const factorySettingsComparison = (
           draft.blockingSeverities.includes(severity) !==
           unedited.blockingSeverities.includes(severity),
       ),
-      label: resolve(msg("Blocking severities")),
+      key: "blockingSeverities",
     },
-    {
-      differs: draft.highRiskEffort !== unedited.highRiskEffort,
-      label: resolve(msg("High-risk effort")),
-    },
+    { differs: draft.highRiskEffort !== unedited.highRiskEffort, key: "highRiskEffort" },
   ];
 };
 
@@ -457,20 +469,49 @@ export const factorySettingsDraftChanged = (draft: FactorySettingsDraft): boolea
 };
 
 /**
- * The names of the settings the draft holds edits to, in form order. A role whose model choice is
- * still owed counts as a change to that role's model.
+ * The settings the draft holds edits to, in form order. A role whose model choice is still owed
+ * counts as a change to that role's model.
  */
+export const factorySettingsDraftChangeKeys = (
+  draft: FactorySettingsDraft,
+): ReadonlyArray<FactorySettingKey> =>
+  factorySettingsComparison(draft)
+    .filter((setting) => setting.differs)
+    .map((setting) => setting.key);
+
+/** The names of the settings the draft holds edits to, in form order. */
 export const factorySettingsDraftChanges = (
   draft: FactorySettingsDraft,
   resolve: M = mFallback,
 ): ReadonlyArray<string> =>
-  factorySettingsComparison(draft, resolve)
-    .filter((setting) => setting.differs)
-    .map((setting) => setting.label);
+  factorySettingsDraftChangeKeys(draft).map((key) => resolve(factorySettingLabels[key]));
 
 /** Whether the draft holds anything of the owner's: a change to save or a choice they still owe. */
 export const factorySettingsDraftEdited = (draft: FactorySettingsDraft): boolean =>
-  factorySettingsComparison(draft, mFallback).some((setting) => setting.differs);
+  factorySettingsComparison(draft).some((setting) => setting.differs);
+
+/** Settings a delivery fixes when it starts; it reads every other one again as it runs. */
+const FACTORY_SETTINGS_FIXED_AT_START: ReadonlySet<FactorySettingKey> = new Set([
+  "start",
+  "planApproval",
+  "codeReview",
+  "reviewers",
+  "merge",
+  "maxFixRounds",
+  "maxReviewRounds",
+]);
+
+/**
+ * Which deliveries saved settings reach: only `new` ones when each is fixed at a delivery's start,
+ * `running` ones too when none is, `mixed` when some are.
+ */
+export const factorySettingsSaveReach = (
+  keys: ReadonlyArray<FactorySettingKey>,
+): "new" | "running" | "mixed" => {
+  const fixed = keys.filter((key) => FACTORY_SETTINGS_FIXED_AT_START.has(key)).length;
+  if (fixed === keys.length) return "new";
+  return fixed === 0 ? "running" : "mixed";
+};
 
 /**
  * A draft once the server's value moves, as when another client saves. An unedited draft shows

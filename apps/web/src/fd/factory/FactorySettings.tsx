@@ -14,8 +14,10 @@ import {
   type FactorySettingsErrors,
   factorySettingsDraft,
   factorySettingsDraftAfterSave,
+  factorySettingsDraftChangeKeys,
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
+  factorySettingsSaveReach,
   matchingFactoryProposal,
   rebaseFactorySettingsDraft,
   restoreFactoryCustomCommand,
@@ -273,7 +275,12 @@ function SettingsEditor({
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
+  // The value this session last saved, with the names and reach of the draft that saved it.
+  const [saved, setSaved] = useState<{
+    readonly value: string;
+    readonly names: ReadonlyArray<string>;
+    readonly reach: ReturnType<typeof factorySettingsSaveReach>;
+  } | null>(null);
   if (server !== followed) {
     setFollowed(server);
     if (server !== null) {
@@ -304,7 +311,7 @@ function SettingsEditor({
   const edited = factorySettingsDraftEdited(draft);
   const disabled = !editable || pending;
   // "Saved" speaks for this session's last save only while the form still shows that value.
-  if (saved !== null && (edited || JSON.stringify(draft.base) !== saved)) setSaved(null);
+  if (saved !== null && (edited || JSON.stringify(draft.base) !== saved.value)) setSaved(null);
   const savedShown = saved !== null && !edited && !pending;
   const showsSaveState = edited || pending || error !== null || savedShown;
 
@@ -319,7 +326,11 @@ function SettingsEditor({
     else {
       clearSetupRefusal(target.environmentId, target.projectId);
       setDraft(factorySettingsDraftAfterSave(draft, result.value));
-      setSaved(JSON.stringify(result.value));
+      setSaved({
+        value: JSON.stringify(result.value),
+        names: factorySettingsDraftChanges(draft, messages),
+        reach: factorySettingsSaveReach(factorySettingsDraftChangeKeys(draft)),
+      });
     }
   };
 
@@ -564,10 +575,20 @@ function SettingsEditor({
             ) : null}
             {savedShown ? (
               <span role="status" className="min-w-0 text-muted-foreground text-xs">
-                <T>
-                  Saved. New deliveries use these. A delivery already running keeps the pipeline and
-                  round limits it started with.
-                </T>
+                {gt`Saved: ${{ settings: new Intl.ListFormat(locale).format(saved.names) }}.`}{" "}
+                {saved.reach === "new" ? (
+                  <T>
+                    New deliveries use these. A delivery already running keeps the pipeline and
+                    round limits it started with.
+                  </T>
+                ) : saved.reach === "running" ? (
+                  <T>Deliveries use these from their next step, running ones included.</T>
+                ) : (
+                  <T>
+                    Running deliveries use the rest from their next step and keep the pipeline and
+                    round limits they started with.
+                  </T>
+                )}
               </span>
             ) : null}
           </div>

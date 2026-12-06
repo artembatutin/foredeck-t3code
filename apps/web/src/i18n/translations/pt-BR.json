@@ -23177,6 +23177,7 @@
   "33e1e38f218475a4": "Opcional. Executa no worktree da entrega antes de cada autor começar.",
   "6d44bdaf235441cb": "Opcional. Executa no commit mais recente da branch base após cada merge, depois do comando de preparação. Enquanto falhar, uma entrega agendada não inicia o próximo item.",
   "428c610aa6c254a6": ["Não salvo: ", ["settings"]],
+  "5b5582adcd183dad": ["Salvo: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modelo de ", ["role"]],
   "6e4eb80265881c6d": ["Opções salvas de ", ["role"]],
   "1305dd60249b695e": "(o novo modelo não oferece isto)",
@@ -23224,7 +23225,9 @@
   "eb1255001a34d33b": "Apontamentos com estas severidades exigem correção mesmo quando o veredito da revisão é aprovado.",
   "6ea80a8668ba41d7": "Esforço de alto risco",
   "62bb357b3b2b9205": "Usado em tarefas de alto risco e em rodadas posteriores quando o modelo oferece; nunca reduz o esforço.",
-  "75ede00ad6cfbb99": "Salvo. Novas entregas usam estas configurações. Uma entrega já em andamento mantém o pipeline e os limites de rodadas com que começou.",
+  "8c15fa4aa39df586": "Novas entregas usam estas configurações. Uma entrega já em andamento mantém o pipeline e os limites de rodadas com que começou.",
+  "c2948da13b7d083c": "As entregas usam estas configurações a partir da próxima etapa, incluindo as que estão em andamento.",
+  "b94f623bd6f87373": "Entregas em andamento usam o restante a partir da próxima etapa e mantêm o pipeline e os limites de rodadas com que começaram.",
   "567d5003ab534eea": "Alterar as configurações do Factory exige uma conexão ativa com a permissão de configurações.",
   "7f2d0b4bac21ef98": "Este ambiente não oferece mais esse modelo; ele continua salvo até você alterá-lo.",
   "00365497a93aa3f6": [
