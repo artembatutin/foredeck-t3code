@@ -19,14 +19,8 @@ const VARIANT: Record<FactoryStatusTone, BadgeProps["variant"]> = {
 /** A delivery's status word in its tone, the same on every surface. */
 export function FactoryStatusBadge({
   presentation,
-  size,
 }: {
   readonly presentation: Pick<FactoryStatusPresentation, "word" | "tone">;
-  readonly size?: BadgeProps["size"];
 }) {
-  return (
-    <Badge variant={VARIANT[presentation.tone]} {...(size === undefined ? {} : { size })}>
-      {presentation.word}
-    </Badge>
-  );
+  return <Badge variant={VARIANT[presentation.tone]}>{presentation.word}</Badge>;
 }

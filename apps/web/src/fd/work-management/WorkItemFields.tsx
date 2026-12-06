@@ -185,7 +185,7 @@ function PersonRow({ label, onSelect }: { label: string; onSelect: () => void })
   return (
     <button
       type="button"
-      className="w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+      className="min-h-6 w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       onClick={onSelect}
     >
       {label}

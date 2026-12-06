@@ -128,6 +128,10 @@ vi.mock("../work-management", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../work-management")>()),
   useOpenProjectSettings: () => host.openProjectSettings,
 }));
+// The barrel mock alone does not reach FactorySettingsLink, which then calls the real hook.
+vi.mock("../work-management/projectSettingsLink", () => ({
+  useOpenProjectSettings: () => host.openProjectSettings,
+}));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
 vi.mock("./FactoryQueueBlock", () => ({
   FactoryQueueBlock: () => <p>Queue block</p>,

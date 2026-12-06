@@ -545,9 +545,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
                           </T>
                         </span>
                       ) : null}
-                      <Badge size="sm" variant={OUTCOME_VARIANTS[row.outcomeTone]}>
-                        {row.outcome}
-                      </Badge>
+                      <Badge variant={OUTCOME_VARIANTS[row.outcomeTone]}>{row.outcome}</Badge>
                       <div className="flex-1" />
                       {row.startedAt === undefined ? null : row.duration !== undefined ? (
                         <Tooltip>

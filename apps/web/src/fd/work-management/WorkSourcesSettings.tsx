@@ -222,18 +222,14 @@ function SourcesEditor({
             title={
               <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span className="truncate">{source.label}</span>
-                <Badge size="sm" variant="outline">
-                  {SOURCE_KIND_LABELS[source.kind]}
-                </Badge>
+                <Badge variant="outline">{SOURCE_KIND_LABELS[source.kind]}</Badge>
                 {source.state === "disconnected" ? (
-                  <Badge size="sm" variant="secondary">
+                  <Badge variant="secondary">
                     <T context="work source state">Disconnected</T>
                   </Badge>
                 ) : null}
                 {active && source.health.status !== "ok" ? (
-                  <Badge size="sm" variant="warning">
-                    {source.health.status.replaceAll("_", " ")}
-                  </Badge>
+                  <Badge variant="warning">{source.health.status.replaceAll("_", " ")}</Badge>
                 ) : null}
               </span>
             }

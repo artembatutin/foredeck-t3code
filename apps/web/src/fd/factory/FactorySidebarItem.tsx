@@ -51,9 +51,7 @@ function FactorySidebarButton() {
       </Tooltip>
       {count > 0 ? (
         <span aria-hidden className="pointer-events-none absolute -top-1 -right-1">
-          <Badge size="sm" variant="warning">
-            {count}
-          </Badge>
+          <Badge variant="warning">{count}</Badge>
         </span>
       ) : null}
     </SidebarMenuItem>
