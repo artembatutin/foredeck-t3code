@@ -53,7 +53,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { type ComponentType, useState } from "react";
+import { type ComponentType, type ReactNode, useState } from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -102,8 +102,18 @@ export type WorkItemSection = ComponentType<{
 }>;
 
 /**
+ * What another feature says of a linked thread in place of its run state, which it receives as
+ * `children` and renders when it has nothing to say. The route passes it in.
+ */
+export type WorkThreadSignal = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly children?: ReactNode;
+}>;
+
+/**
  * The inline detail of one Work item: everything an owner can do with it. `startAction` joins
- * the start dialog's actions.
+ * the start dialog's actions; `threadSignal` wraps each linked thread's run state.
  */
 export function WorkItemDetail({
   environmentId,
@@ -111,6 +121,7 @@ export function WorkItemDetail({
   itemRef,
   itemSection,
   startAction,
+  threadSignal,
   onClose,
 }: {
   environmentId: EnvironmentId;
@@ -118,6 +129,7 @@ export function WorkItemDetail({
   itemRef: WorkItemRef;
   itemSection?: WorkItemSection | undefined;
   startAction?: StartWorkThreadAction | undefined;
+  threadSignal?: WorkThreadSignal | undefined;
   onClose: () => void;
 }) {
   const gt = useGT();
@@ -154,6 +166,7 @@ export function WorkItemDetail({
       item={item}
       itemSection={itemSection}
       startAction={startAction}
+      threadSignal={threadSignal}
       refreshing={query.isPending}
       onRefresh={query.refresh}
       onFullRefresh={fullRefresh}
@@ -168,6 +181,7 @@ function LoadedWorkItem({
   item,
   itemSection: ItemSection,
   startAction,
+  threadSignal: ThreadSignal,
   refreshing,
   onRefresh,
   onFullRefresh,
@@ -178,6 +192,7 @@ function LoadedWorkItem({
   item: WorkItemDetailValue;
   itemSection: WorkItemSection | undefined;
   startAction: StartWorkThreadAction | undefined;
+  threadSignal: WorkThreadSignal | undefined;
   refreshing: boolean;
   onRefresh: () => void;
   onFullRefresh: () => void;
@@ -696,6 +711,9 @@ function LoadedWorkItem({
                 link.threadId === waitingThreadId
                   ? { backToTodo: false, markDone: false }
                   : linkPrompts(link, item);
+              const runStateBadge = (
+                <Badge variant="outline">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</Badge>
+              );
               return (
                 <div key={link.threadId} className="space-y-1 rounded-md border p-2">
                   <div className="flex items-center gap-2">
@@ -706,7 +724,13 @@ function LoadedWorkItem({
                     >
                       {shell?.title ?? link.threadId}
                     </button>
-                    <Badge variant="outline">{messages(RUN_STATE_LABELS[runStateOf(shell)])}</Badge>
+                    {ThreadSignal ? (
+                      <ThreadSignal environmentId={environmentId} threadId={link.threadId}>
+                        {runStateBadge}
+                      </ThreadSignal>
+                    ) : (
+                      runStateBadge
+                    )}
                     <Button
                       size="xs"
                       variant="ghost"

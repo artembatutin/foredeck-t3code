@@ -102,7 +102,7 @@ import { WorkLabelFilter } from "./WorkLabelFilter";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
 import { useOpenProjectSettings } from "./projectSettingsLink";
-import { WorkItemDetail, type WorkItemSection } from "./WorkItemDetail";
+import { WorkItemDetail, type WorkItemSection, type WorkThreadSignal } from "./WorkItemDetail";
 import { WorkItemPanel } from "./WorkItemPanel";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
@@ -156,18 +156,21 @@ export type WorkRowSignal = ComponentType<{
 /**
  * The Work page: one project's items from all of its sources, with an inline detail. The route
  * may pass `itemSection` for the detail to render beside the item's linked threads,
- * `startAction` for the item's start dialog to offer, and `rowSignal` for each row to show.
+ * `startAction` for the item's start dialog to offer, `rowSignal` for each row to show, and
+ * `threadSignal` for each linked thread of the detail.
  */
 export function WorkRouteView({
   search,
   itemSection,
   startAction,
   rowSignal,
+  threadSignal,
 }: {
   search: WorkSearch;
   itemSection?: WorkItemSection;
   startAction?: StartWorkThreadAction;
   rowSignal?: WorkRowSignal;
+  threadSignal?: WorkThreadSignal;
 }) {
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -759,6 +762,7 @@ export function WorkRouteView({
               itemRef={selectedRef}
               itemSection={itemSection}
               startAction={startAction}
+              threadSignal={threadSignal}
               onClose={() => setSearch({ item: undefined })}
             />
           </WorkItemPanel>

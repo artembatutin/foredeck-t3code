@@ -4,8 +4,9 @@ export { FactoryRouteView } from "./FactoryRouteView";
 export { FactorySettings } from "./FactorySettings";
 export { FactorySidebarItem } from "./FactorySidebarItem";
 export { FactoryStartDialogAction } from "./FactoryStartDialogAction";
+export { FactoryThreadSignal } from "./FactoryThreadSignal";
 export { FactoryWorkRowSignal } from "./FactoryWorkRowSignal";
-export { useFactoryPaletteActions } from "./hooks";
+export { useFactoryPaletteActions, useFactoryThreadStatus } from "./hooks";
 
 /** Change streams other features follow to refresh what they show of Factory. */
 export { factoryEnvironment } from "./state";

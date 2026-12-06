@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
@@ -7,6 +7,7 @@ import {
   factoryFleet,
   type FactoryFleetEnvironment,
   factoryNeedsYouCount,
+  factoryThreadStatus,
   factoryWorkRowSignal,
 } from "./fleet.ts";
 
@@ -98,6 +99,7 @@ describe("factoryFleet", () => {
       // The server sent no reason, so the shared fallback stands.
       needsYou: "Factory is waiting for your decision.",
       branch: undefined,
+      threadIds: [],
       updatedAt: "2026-10-26T09:00:00.000Z",
       readOnly: false,
     });
@@ -238,6 +240,56 @@ describe("factoryWorkRowSignal", () => {
   it("reads only the item's own environment", () => {
     expect(signal(envB, "running")).toBe("Stopped");
     expect(signal(envB, "blocked")).toBeNull();
+  });
+});
+
+describe("factoryThreadStatus", () => {
+  const thread = (id: string) => ThreadId.make(id);
+  const rows = factoryFleet([
+    env(envA, [
+      delivery("blocked", "2026-10-26T09:00:00.000Z", {
+        status: "blocked",
+        threads: {
+          planner: thread("blocked-planner"),
+          author: thread("blocked-author"),
+          reviewer: thread("blocked-reviewer"),
+        },
+      }),
+      delivery("review", "2026-10-26T08:00:00.000Z", {
+        status: "pr_open",
+        proceeding: false,
+        threads: { author: thread("review-author") },
+        pullRequest: {
+          number: 7,
+          url: "https://github.com/acme/alpha/pull/7",
+          threadId: thread("review-pr"),
+        },
+      }),
+      delivery("running", "2026-10-26T10:00:00.000Z", {
+        threads: { author: thread("running-author") },
+      }),
+    ]),
+    env(envB, [delivery("other", "2026-10-26T10:00:00.000Z", { status: "running" })]),
+  ]);
+  const status = (environmentId: EnvironmentId, id: string) =>
+    factoryThreadStatus(rows, { environmentId, threadId: thread(id) });
+
+  it("names the delivery's status word on each of its threads while it is the owner's move", () => {
+    expect(status(envA, "blocked-planner")).toBe("Blocked");
+    expect(status(envA, "blocked-author")).toBe("Blocked");
+    expect(status(envA, "blocked-reviewer")).toBe("Blocked");
+    expect(status(envA, "review-author")).toBe("PR open");
+    expect(status(envA, "review-pr")).toBe("PR open");
+  });
+
+  it("is null for a running delivery's thread and for a thread no delivery lists", () => {
+    expect(status(envA, "running-author")).toBeNull();
+    expect(status(envA, "nobody")).toBeNull();
+  });
+
+  it("reads only the thread's own environment", () => {
+    expect(status(envB, "blocked-author")).toBeNull();
+    expect(status(envB, "review-pr")).toBeNull();
   });
 });
 

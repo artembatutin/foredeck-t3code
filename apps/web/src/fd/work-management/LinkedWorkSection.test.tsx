@@ -299,3 +299,33 @@ describe("a linked item whose project is not known", () => {
     });
   });
 });
+
+describe("an item signal", () => {
+  // Names the delivery's word for one item and falls back to the Work status for the rest.
+  const signal = ({
+    environmentId,
+    item,
+    fallback,
+  }: {
+    environmentId: EnvironmentId;
+    item: { ref: { itemId: string } };
+    fallback?: ReactNode;
+  }) => <>{environmentId === envA && item.ref.itemId === "fd-aaaaaa" ? "Blocked" : fallback}</>;
+
+  it("shows what the signal says in place of the Work status, and the status where it says nothing", async () => {
+    mocks.links = [link(ownSource, "fd-aaaaaa"), link(ownSource, "fd-bbbbbb", "done")];
+    mocks.sources.mockReturnValue(listed({ sourceId: ownSource, projectId: itemOwner }));
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <LinkedWorkSection environmentId={envA} threadId={threadId} itemSignal={signal} />,
+      );
+    });
+    views.push(view);
+
+    expect(textOf(row(view, "fd-aaaaaa"))).toContain("Blocked");
+    expect(textOf(row(view, "fd-aaaaaa"))).not.toContain("To do");
+    expect(textOf(row(view, "fd-bbbbbb"))).toContain("Done");
+    expect(textOf(row(view, "fd-bbbbbb"))).not.toContain("Blocked");
+  });
+});
