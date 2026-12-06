@@ -5693,6 +5693,7 @@
   "9d05735b9f5216c0": "As entregas agendadas estão em espera porque a última verificação da main falhou.",
   "69042e98bc2e1e8e": "Aguardando a verificação da main terminar.",
   "450203f1b6d100bf": ["Aguardando a verificação da main em ", ["commit"], " terminar."],
+  "01a08e0bf9a44090": "Nenhum item filho é criado.",
   "3a2416df1b8d514c": "Escreva o que o planejador deve mudar.",
   "8f3a63af6e304780": ["Use no máximo ", ["max"], " caracteres."],
   "215a7c05b0ec4763": "O Factory recusou isto como está escrito.",
@@ -7637,7 +7638,6 @@
   ],
   "2a0f3a6da283f667": "Continuar aguardando",
   "91e82906d5d90f4b": ["Rejeitar o plano de ", ["item"], "?"],
-  "dccdabf9f000daf3": "A entrega termina como cancelada e nenhum item filho é criado. A branch, o worktree e os commits permanecem; entregar o item novamente começa em uma nova branch.",
   "c2573f6fb7a89ae1": "Rejeitar plano",
   "23b8e007bfbc9c79": "Plano",
   "6b7bb4a9cfce9ea4": [

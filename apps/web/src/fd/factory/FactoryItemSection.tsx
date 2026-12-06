@@ -3,6 +3,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_CANCEL_TEXT,
   FACTORY_START_SETUP_TEXT,
+  factoryCancelOffered,
   type FactoryChangePart,
   factoryDetailsFold,
   type FactoryDetailsFold,
@@ -243,6 +244,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     ...destination,
     permitted: planPermitted,
   });
+  const cancelOffered = factoryCancelOffered(delivery.controls, gate);
   /** Opens the thread whose checkout holds the pull request's changes, on all of them. */
   const reviewChanges = (thread: ScopedThreadRef) => {
     useDiffPanelStore.getState().selectGitScope(thread, "branch");
@@ -266,7 +268,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     delivery.nextAction.reviewThread !== null ||
     delivery.controls.stop ||
     delivery.controls.resume ||
-    delivery.controls.cancel ? (
+    cancelOffered ? (
       <>
         {merge.offered ? (
           <Button size="xs" disabled={busy} onClick={merge.confirm}>
@@ -329,7 +331,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
             {pending === "stop" ? gt`Stopping…` : gt`Stop after step`}
           </Button>
         ) : null}
-        {delivery.controls.cancel ? (
+        {cancelOffered ? (
           <Button
             size="xs"
             variant="ghost"

@@ -16,6 +16,7 @@ import {
   factoryPlanGateActions,
   type FactoryPlanRefusal,
   factoryPlanRefusal,
+  factoryPlanRejectText,
   factoryPlanSave,
   type FactoryPlanTaskDraft,
   factoryPlanTaskErrors,
@@ -350,7 +351,7 @@ export function FactoryPlanGate({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming?.decision === "reject"
-                ? gt`The delivery ends cancelled and no child items are created. Its branch, worktree and commits stay; delivering the item again starts on a new branch.`
+                ? factoryPlanRejectText(messages)
                 : gt`${plural({ count: tasks.length }, { "=1": "Factory creates a child item in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.", other: part`Factory creates ${{ count: tasks.length }} child items in the item's Work source, each blocked by the one before, and delivers them one at a time in this order on the item's branch. The plan cannot be changed after this.` })}`}
             </AlertDialogDescription>
           </AlertDialogHeader>

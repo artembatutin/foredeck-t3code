@@ -204,7 +204,9 @@ If the plan changes while you edit, choose **Keep my edits** or **Use the new pl
 - **Approve plan** asks first. Save or discard your edits before approving. Factory refuses a
   plan with a task too long or with characters the source's files cannot hold; edit it and approve
   again. The plan cannot change after approval.
-- **Reject plan** asks first, then ends the delivery. No child items are created.
+- **Reject plan** asks first, then ends the delivery. No child items are created. Its branch and
+  worktree are handled as for a cancel; see [Stop, resume or cancel](#stop-resume-or-cancel).
+  While Reject plan is offered, the Factory section does not also offer **Cancel delivery**.
 - **Replan** sends the planner a note about what to change. Its new plan waits for you here in
   place of the old one.
 

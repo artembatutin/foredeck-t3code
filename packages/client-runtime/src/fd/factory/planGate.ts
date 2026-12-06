@@ -15,7 +15,7 @@ import * as Option from "effect/Option";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-import { currentDelivery } from "./model.ts";
+import { currentDelivery, type FactoryControls } from "./model.ts";
 import {
   type FactoryPlanDestination,
   type FactoryPlanDraft,
@@ -27,6 +27,7 @@ import {
   factoryPlanFromDraft,
   rebaseFactoryPlanDraft,
 } from "./planDraft.ts";
+import { FACTORY_CANCEL_TEXT } from "./section.ts";
 
 /** Whether this session holds each plan action's grant where the destination plans. */
 export interface FactoryPlanGatePermissions {
@@ -219,6 +220,22 @@ export const factoryPlanGateActions = (
   reject: gate.offered.reject,
   replan: gate.offered.replan,
 });
+
+/**
+ * The reject confirmation's body. A rejected plan ends its delivery as any cancel does, and a
+ * delivery at the plan gate has no children yet, so it says what a single delivery's cancel says.
+ */
+export const factoryPlanRejectText = (resolve: M = mFallback): string =>
+  `${resolve(msg("No child items are created."))} ${resolve(FACTORY_CANCEL_TEXT.single)}`;
+
+/**
+ * Whether the item's Factory section offers Cancel delivery: not while its plan gate offers
+ * reject, which ends the delivery the same way, so the section shows one way to end it.
+ */
+export const factoryCancelOffered = (
+  controls: Pick<FactoryControls, "cancel">,
+  gate: Pick<FactoryPlanGate, "offered"> | null,
+): boolean => controls.cancel && gate?.offered.reject !== true;
 
 /** What an open approve or reject confirmation was opened for: a delivery and its plan then. */
 export interface FactoryPlanConfirmed {
