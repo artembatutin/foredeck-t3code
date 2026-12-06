@@ -28,6 +28,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   parseWorkItemRefString,
   type WorkItemSummary,
+  type WorkPriority,
   type WorkSource,
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
@@ -39,6 +40,9 @@ import {
   ListTodoIcon,
   PlusIcon,
   SearchIcon,
+  SignalHighIcon,
+  SignalLowIcon,
+  SignalMediumIcon,
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
@@ -93,6 +97,7 @@ import {
   workCommands,
   workEnvironment,
 } from "./state";
+import { PRIORITY_LABELS } from "./WorkItemFields";
 import { WorkLabelFilter } from "./WorkLabelFilter";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
@@ -778,6 +783,25 @@ function ListSkeleton() {
   return <FdListGhost label={gt`Loading work items`} />;
 }
 
+const PRIORITY_GLYPHS = {
+  high: SignalHighIcon,
+  medium: SignalMediumIcon,
+  low: SignalLowIcon,
+} as const;
+
+/** The item's own priority, as quiet meta text: a property of the item, not something waiting on you. */
+function WorkRowPriority({ priority }: { priority: WorkPriority }) {
+  const messages = useMessages();
+  const Glyph = PRIORITY_GLYPHS[priority];
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      ·
+      <Glyph aria-hidden className="size-3" />
+      {messages(PRIORITY_LABELS[priority])}
+    </span>
+  );
+}
+
 // Memoised on primitives: thread shells tick several times a second while a run streams.
 const WorkItemRow = memo(function WorkItemRow({
   environmentId,
@@ -806,11 +830,6 @@ const WorkItemRow = memo(function WorkItemRow({
         title={item.title}
         signals={
           <>
-            {item.priority === "high" ? (
-              <Badge size="sm" variant="warning">
-                <T context="work item priority">High</T>
-              </Badge>
-            ) : null}
             {item.blocked ? (
               <Badge size="sm" variant="warning">
                 <T context="work item is blocked by another item">Blocked</T>
@@ -842,6 +861,7 @@ const WorkItemRow = memo(function WorkItemRow({
         meta={
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="shrink-0">{source.label}</span>
+            {item.priority === null ? null : <WorkRowPriority priority={item.priority} />}
             {item.labels.length > 0 ? (
               <span className="truncate">· {item.labels.join(", ")}</span>
             ) : null}

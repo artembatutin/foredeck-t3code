@@ -440,9 +440,9 @@ this for the child it waits on, with a link to that child's item, where you resu
 
 **Details** holds the delivery's record. It opens when the delivery needs you (blocked,
 waiting for your decision, or ready for your review) and stays open as the delivery moves on, until
-it ends. Once you open or close it yourself it stays as you set it until the item is delivered again. In it, four things are shown separately because they are
-separate: the item's **Work status** and **Human assignee** from its source, the project assistant's **Queue priority**, and the **Factory delivery**
-status. Factory never rewrites the item's fields to match its delivery. The Factory page and the assistant's lists show them the same way, and say
+it ends. Once you open or close it yourself it stays as you set it until the item is delivered again. In it, the item's **Work status** and **Human assignee** from its source and the **Factory delivery**
+status are shown separately because they are separate, with the project assistant's **Queue priority** when the
+assistant has set one; it is not the item's own priority. Factory never rewrites the item's fields to match its delivery. The Factory page and the assistant's lists show them the same way, and say
 **Not available** when a source could not be read in time. A change made in Work or to a queue
 priority shows at once; one made directly in a tracker shows when you return to the Factory page, or
 within a few minutes.

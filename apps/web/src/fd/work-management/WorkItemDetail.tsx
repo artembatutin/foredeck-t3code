@@ -86,11 +86,7 @@ import {
   type StartWorkThreadTarget,
 } from "./StartWorkThreadDialog";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
-import {
-  PRIORITY_SUMMARIES,
-  WorkItemFieldControls,
-  WorkRelationshipEditor,
-} from "./WorkItemFields";
+import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
 import { WorkPanelSection } from "./WorkPanelSection";
 
 /**
@@ -602,7 +598,7 @@ function LoadedWorkItem({
             </Badge>
           ) : null}
           {item.priority && !can("priority") ? (
-            <Badge variant="outline">{messages(PRIORITY_SUMMARIES[item.priority])}</Badge>
+            <Badge variant="outline">{messages(PRIORITY_LABELS[item.priority])}</Badge>
           ) : null}
           {item.assignee && !can("assignee") ? (
             <Badge variant="secondary">{item.assignee.label}</Badge>

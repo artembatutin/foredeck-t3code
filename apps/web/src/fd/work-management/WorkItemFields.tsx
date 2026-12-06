@@ -29,21 +29,18 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popov
 import { useEnvironmentQuery } from "../../state/query";
 import { workEnvironment } from "./state";
 
-const PRIORITIES: ReadonlyArray<{
-  readonly value: WorkPriority | "none";
-  readonly label: string | Msg;
-}> = [
-  { value: "high", label: msg({ context: "work item priority" })`High` },
-  { value: "medium", label: msg({ context: "work item priority" })`Medium` },
-  { value: "low", label: msg({ context: "work item priority" })`Low` },
-  { value: "none", label: msg("No priority") },
-];
-
-export const PRIORITY_SUMMARIES: Record<WorkPriority, string> = {
-  high: msg("high priority"),
-  medium: msg("medium priority"),
-  low: msg("low priority"),
+/** The one wording of each priority, shared by the menu, its button, the read-only badge and rows. */
+export const PRIORITY_LABELS: Record<WorkPriority | "none", string | Msg> = {
+  high: msg({ context: "work item priority" })`High`,
+  medium: msg({ context: "work item priority" })`Medium`,
+  low: msg({ context: "work item priority" })`Low`,
+  none: msg("No priority"),
 };
+
+const PRIORITIES = (["high", "medium", "low", "none"] as const).map((value) => ({
+  value,
+  label: PRIORITY_LABELS[value],
+}));
 
 type FieldPatch = Omit<WorkItemPatch, "ref">;
 
@@ -65,8 +62,16 @@ export function WorkItemFieldControls({
     <>
       {can("priority") ? (
         <Menu>
-          <MenuTrigger render={<Button size="sm" variant="outline" />}>
-            {item.priority === null ? gt`No priority` : messages(PRIORITY_SUMMARIES[item.priority])}
+          <MenuTrigger
+            render={
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={gt`Priority: ${{ priority: messages(PRIORITY_LABELS[item.priority ?? "none"]) }}`}
+              />
+            }
+          >
+            {messages(PRIORITY_LABELS[item.priority ?? "none"])}
           </MenuTrigger>
           <MenuPopup align="start">
             <MenuRadioGroup

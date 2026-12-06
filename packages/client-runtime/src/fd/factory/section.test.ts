@@ -868,7 +868,7 @@ describe("the item's facts", () => {
           })?.facts ?? [],
         );
       expect(facts(1)["Queue priority"]).toBe("P1");
-      expect(facts(null)["Queue priority"]).toBe("Not set");
+      expect(facts(null)).not.toHaveProperty("Queue priority");
     },
   );
 
@@ -890,7 +890,6 @@ describe("the item's facts", () => {
   it("says a source that was not read is unavailable, never unassigned", () => {
     expect(value(view({ deliveries: [delivery("d1")] })?.facts ?? [])).toEqual({
       "Work status": "Not available",
-      "Queue priority": "Not set",
       "Human assignee": "Not available",
       "Factory delivery": "Running",
     });

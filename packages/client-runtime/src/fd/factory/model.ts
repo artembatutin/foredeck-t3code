@@ -475,9 +475,9 @@ const NOT_READ = FACTORY_FACT_NOT_READ;
 
 /**
  * What every surface says of a delivered item, as separate facts, since they are: its Work source's
- * status and human assignee, the assistant's queue priority, which is not the item's own priority,
- * and Factory's delivery status, which never moves the item's status until its pull request merges.
- * A fact that could not be read says so, rather than reading as unassigned or unranked.
+ * status and human assignee, the assistant's queue priority when it set one, which is not the item's
+ * own priority, and Factory's delivery status, which never moves the item's status until its pull
+ * request merges. A fact that could not be read says so, rather than reading as unassigned.
  */
 export const factoryItemFacts = (
   input: {
@@ -514,14 +514,15 @@ export const factoryItemFacts = (
           ? resolve(NOT_READ)
           : (source.statusName ?? resolve(WORK_STATUS_LABELS[source.status])),
     },
-    {
-      key: "queue",
-      label: resolve(msg("Queue priority")),
-      value:
-        queuePriority === null || queuePriority === undefined
-          ? resolve(msg({ context: "queue priority" })`Not set`)
-          : `P${queuePriority}`,
-    },
+    ...(queuePriority === null || queuePriority === undefined
+      ? []
+      : [
+          {
+            key: "queue" as const,
+            label: resolve(msg("Queue priority")),
+            value: `P${queuePriority}`,
+          },
+        ]),
     {
       key: "assignee",
       label: resolve(msg("Human assignee")),

@@ -12,7 +12,7 @@ import {
   workItemOwningProject,
 } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import { WorkItemId, type WorkPriority, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
 type TestItem = {
   ref: { sourceId: string; itemId: string };
@@ -22,7 +22,7 @@ type TestItem = {
   blocked: boolean;
   labels: ReadonlyArray<string>;
   assignee?: "me" | "someone";
-  priority: string;
+  priority: WorkPriority | null;
   updatedAt: string;
 };
 type PagedListInput = {
@@ -163,7 +163,7 @@ const item = (itemId: string, patch: Partial<TestItem> = {}): TestItem => ({
   status: "todo",
   blocked: false,
   labels: [],
-  priority: "none",
+  priority: null,
   updatedAt: "2026-10-31T00:00:00.000Z",
   ...patch,
 });
