@@ -56,6 +56,7 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { CheckMainNow } from "./CheckMainNow";
 import { factoryErrorText } from "./deliver";
 import { useClearFactorySetupRefusal } from "./hooks";
+import { keepFactorySettingsDraft, takeFactorySettingsDraft } from "./keptSettingsDraft";
 import { PipelineEditor } from "./PipelineEditor";
 import {
   type FactorySettingsAccess,
@@ -267,11 +268,17 @@ function SettingsEditor({
     };
   }, [commandSetup, discover, environmentId, projectId]);
   const server = query.data;
+  const startDraft = (settings: FactoryProjectSettings) => {
+    const kept = takeFactorySettingsDraft(target);
+    return kept === undefined
+      ? factorySettingsDraft(settings)
+      : rebaseFactorySettingsDraft(kept, settings);
+  };
   // The server value the draft last followed: the change epoch refetches it after any client's
   // save, and an unedited draft then shows the new value.
   const [followed, setFollowed] = useState<FactoryProjectSettings | null>(server);
   const [draft, setDraft] = useState<FactorySettingsDraft | null>(
-    server === null ? null : factorySettingsDraft(server),
+    server === null ? null : startDraft(server),
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -284,11 +291,13 @@ function SettingsEditor({
   if (server !== followed) {
     setFollowed(server);
     if (server !== null) {
-      setDraft(
-        draft === null ? factorySettingsDraft(server) : rebaseFactorySettingsDraft(draft, server),
-      );
+      setDraft(draft === null ? startDraft(server) : rebaseFactorySettingsDraft(draft, server));
     }
   }
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the draft into the session's kept drafts so an unsaved edit survives closing Settings
+  useEffect(() => {
+    if (draft !== null) keepFactorySettingsDraft({ environmentId, projectId }, draft);
+  }, [draft, environmentId, projectId]);
 
   if (draft === null) {
     return (
