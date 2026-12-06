@@ -1,14 +1,26 @@
-import { factoryWorkListGroupHint, factoryWorkRowStatus } from "@t3tools/client-runtime/fd/factory";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  type FactoryFleetRow,
+  factoryWorkListGroupHint,
+  factoryWorkRowStatus,
+} from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
-import type { WorkListGroupHint } from "@t3tools/client-runtime/fd/work-management";
+import type {
+  WorkListGroupHint,
+  WorkRowActionHint,
+} from "@t3tools/client-runtime/fd/work-management";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
-import { useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
+import { Button } from "../../components/ui/button";
+import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
+import { useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { useFactoryFleet } from "./hooks";
+import { factoryMergeReference } from "./itemSection";
 import { factoryEnvironment } from "./state";
 
 /**
@@ -98,4 +110,81 @@ function FactoryWorkGroupHints({
   );
 }
 
+/**
+ * What Factory says of a Work row's one action: Merge, with the card's confirmation, while the
+ * item's delivery is ready for review and the host allows the merge; else that its delivery holds
+ * the item, or nothing once no active delivery of it is listed.
+ */
+function FactoryWorkRowAction({
+  environmentId,
+  item,
+  children,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: Pick<WorkItemSummary, "ref" | "key">;
+  readonly children: (hint: WorkRowActionHint | null, merge: ReactNode) => ReactNode;
+}) {
+  const fleet = useFactoryFleet();
+  const row = fleet.rows.find(
+    (entry) =>
+      entry.environmentId === environmentId &&
+      entry.itemRef.sourceId === item.ref.sourceId &&
+      entry.itemRef.itemId === item.ref.itemId,
+  );
+  if (row === undefined) return children(null, null);
+  if (row.action === "merge") {
+    return (
+      <FactoryWorkRowMerge row={row} itemKey={item.key}>
+        {children}
+      </FactoryWorkRowMerge>
+    );
+  }
+  return children(row.presentation.tone === "finished" ? null : "delivery", null);
+}
+
+/** Mounted only for a delivery ready for review, so other rows read no pull request. */
+function FactoryWorkRowMerge({
+  row,
+  itemKey,
+  children,
+}: {
+  readonly row: FactoryFleetRow;
+  readonly itemKey: string;
+  readonly children: (hint: WorkRowActionHint | null, merge: ReactNode) => ReactNode;
+}) {
+  const gt = useGT();
+  const { environmentId } = row;
+  const pullRequestThreadId = row.pullRequest?.threadId;
+  const pullRequestThread = useQuietThreadShell(
+    pullRequestThreadId === undefined ? null : scopeThreadRef(environmentId, pullRequestThreadId),
+  );
+  const merge = useFactoryMerge({
+    environmentId,
+    projectId: row.projectId,
+    reference: factoryMergeReference({
+      projectId: row.projectId,
+      readyForReview: true,
+      pullRequest: row.pullRequest,
+      thread: pullRequestThread,
+    }),
+  });
+  if (!merge.offered) return children("delivery", null);
+  return children(
+    "merge",
+    <>
+      <Button
+        size="xs"
+        disabled={merge.merging}
+        aria-label={gt`Merge the pull request of ${{ key: itemKey }}`}
+        onClick={merge.confirm}
+      >
+        {merge.merging ? gt`Merging…` : <T context="verb, merges a pull request">Merge</T>}
+      </Button>
+      {merge.dialog}
+    </>,
+  );
+}
+
 FactoryWorkRowSignal.GroupHints = FactoryWorkGroupHints;
+FactoryWorkRowSignal.Action = FactoryWorkRowAction;

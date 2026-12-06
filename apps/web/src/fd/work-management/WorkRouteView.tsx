@@ -24,10 +24,14 @@ import {
   workListPhase,
   workViewGrouped,
   workItemSignal,
+  workRowAction,
+  workWaitingLink,
+  workWaitingPanel,
   type WorkItemSignal,
   type WorkListGroup,
   type WorkListGroupHint,
   type WorkPagedSource,
+  type WorkRowActionHint,
   type WorkRunState,
   type WorkSort,
   type WorkView,
@@ -121,6 +125,7 @@ import {
   type WorkThreadSignal,
 } from "./WorkItemDetail";
 import { WorkItemPanel } from "./WorkItemPanel";
+import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
 
@@ -185,7 +190,20 @@ export type WorkRowSignal = ComponentType<{
 }> & {
   /** What the same feature says of whose move each item is, for the list's group headers. */
   readonly GroupHints?: WorkRowGroupHints;
+  /** What the same feature says of a row's one action, with its own control for it. */
+  readonly Action?: WorkRowActionSlot;
 };
+
+/**
+ * Hands `children` the feature's hint for one row's action and the control it offers for Merge,
+ * so the row places at most one button and imports no feature.
+ */
+export type WorkRowActionSlot = ComponentType<{
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: WorkItemSummary;
+  readonly children: (hint: WorkRowActionHint | null, merge: ReactNode) => ReactNode;
+}>;
 
 /** Hands `children` one lookup of each listed item's hint, so the list reads no feature itself. */
 export type WorkRowGroupHints = ComponentType<{
@@ -455,6 +473,7 @@ export function WorkRouteView({
     key: selectedProject?.id ?? "none",
   });
   const canCreate = useWorkWritable(environmentId, workCommands.createItem, "items.write");
+  const canSetStatus = useWorkWritable(environmentId, workCommands.setStatus, "items.write");
 
   const supported = support.size > 0;
   const readable = readableEnvironments.length > 0;
@@ -484,19 +503,27 @@ export function WorkRouteView({
   const selectItem = (item: WorkItemSummary) =>
     setSearch({ item: workItemRefString(item.ref), assignedToMe });
   const grouped = workViewGrouped(view);
-  const rowEntries = items.map((entry) => ({
-    ...entry,
-    signal: workItemSignal(
-      entry.item,
-      linksKnown ? itemLinks.get(workItemRefString(entry.item.ref)) : null,
-      shellOf,
-    ),
-  }));
+  const rowEntries = items.map((entry) => {
+    const links = itemLinks.get(workItemRefString(entry.item.ref));
+    const signal = workItemSignal(entry.item, linksKnown ? links : null, shellOf);
+    // The panel's own rule, so the row offers Mark done exactly where the panel would.
+    const markDone =
+      signal === "finished" &&
+      workWaitingPanel({
+        signal,
+        link: workWaitingLink(signal, links ?? [], shellOf),
+        item: entry.item,
+        writable: canSetStatus && entry.item.invalid === null,
+        statuses: entry.source.capabilities.statuses,
+      })?.markDone === true;
+    return { ...entry, signal, markDone };
+  });
+  const markItemDone = useWorkRowMarkDone({ onStale: refreshQueries, openItem: selectItem });
   const isSelected = (item: WorkItemSummary) =>
     selectedRef !== undefined &&
     selectedRef.sourceId === item.ref.sourceId &&
     selectedRef.itemId === item.ref.itemId;
-  const renderRow = ({ source, item, signal }: (typeof rowEntries)[number]) =>
+  const renderRow = ({ source, item, signal, markDone }: (typeof rowEntries)[number]) =>
     selectedProject === undefined ? null : (
       <WorkItemRow
         key={workItemRefString(item.ref)}
@@ -506,6 +533,8 @@ export function WorkRouteView({
         item={item}
         signal={signal}
         rowSignal={rowSignal}
+        markDone={markDone}
+        onMarkDone={markItemDone}
         selected={isSelected(item)}
         onSelect={selectItem}
       />
@@ -1018,6 +1047,8 @@ const WorkItemRow = memo(function WorkItemRow({
   item,
   signal,
   rowSignal: RowSignal,
+  markDone,
+  onMarkDone,
   selected,
   onSelect,
 }: {
@@ -1027,10 +1058,15 @@ const WorkItemRow = memo(function WorkItemRow({
   item: WorkItemSummary;
   signal: WorkItemSignal | null;
   rowSignal: WorkRowSignal | undefined;
+  /** Whether the item's panel offers Mark done. */
+  markDone: boolean;
+  onMarkDone: (environmentId: EnvironmentId, item: WorkItemSummary) => Promise<void>;
   selected: boolean;
   onSelect: (item: WorkItemSummary) => void;
 }) {
+  const gt = useGT();
   const messages = useMessages();
+  const [marking, setMarking] = useState(false);
   const sentryFacts = workSentryFactsText(item, {}, messages);
   const threadBadge =
     signal === null ? null : (
@@ -1046,52 +1082,86 @@ const WorkItemRow = memo(function WorkItemRow({
         {messages(workItemSignalLabel(signal, item))}
       </Badge>
     );
+  const actionFor = (hint: WorkRowActionHint | null, merge: ReactNode) => {
+    switch (workRowAction({ item, signal, markDone, hint })) {
+      case "merge":
+        return merge;
+      case "mark-done":
+        return (
+          <Button
+            size="xs"
+            disabled={marking}
+            aria-label={gt`Mark ${{ key: item.key }} done`}
+            onClick={async () => {
+              setMarking(true);
+              await onMarkDone(environmentId, item);
+              setMarking(false);
+            }}
+          >
+            <T>Mark done</T>
+          </Button>
+        );
+      case null:
+        return undefined;
+    }
+  };
+  const row = (hint: WorkRowActionHint | null, merge: ReactNode) => (
+    <FdListRow
+      actions={actionFor(hint, merge)}
+      glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
+      reference={item.key}
+      title={item.title}
+      signals={
+        <>
+          {item.blocked ? (
+            <Badge variant="warning">
+              <T context="work item is blocked by another item">Blocked</T>
+            </Badge>
+          ) : null}
+          {RowSignal ? (
+            <RowSignal
+              environmentId={environmentId}
+              projectId={projectId}
+              item={item}
+              fallback={threadBadge}
+            />
+          ) : (
+            threadBadge
+          )}
+        </>
+      }
+      status={
+        <WorkStatusBadge
+          status={item.status}
+          {...(item.nativeStatus ? { label: item.nativeStatus.name } : {})}
+        />
+      }
+      meta={
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="shrink-0">{source.label}</span>
+          {item.priority === null ? null : <WorkRowPriority priority={item.priority} />}
+          {item.labels.length > 0 ? (
+            <span className="truncate">· {item.labels.join(", ")}</span>
+          ) : null}
+          {item.assignee ? <span className="shrink-0">· {item.assignee.label}</span> : null}
+          {sentryFacts ? <span className="truncate">· {sentryFacts}</span> : null}
+        </span>
+      }
+      updatedAt={item.updatedAt}
+      selected={selected}
+      onSelect={() => onSelect(item)}
+    />
+  );
+  const Action = RowSignal?.Action;
   return (
     <div role="listitem">
-      <FdListRow
-        glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
-        reference={item.key}
-        title={item.title}
-        signals={
-          <>
-            {item.blocked ? (
-              <Badge variant="warning">
-                <T context="work item is blocked by another item">Blocked</T>
-              </Badge>
-            ) : null}
-            {RowSignal ? (
-              <RowSignal
-                environmentId={environmentId}
-                projectId={projectId}
-                item={item}
-                fallback={threadBadge}
-              />
-            ) : (
-              threadBadge
-            )}
-          </>
-        }
-        status={
-          <WorkStatusBadge
-            status={item.status}
-            {...(item.nativeStatus ? { label: item.nativeStatus.name } : {})}
-          />
-        }
-        meta={
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0">{source.label}</span>
-            {item.priority === null ? null : <WorkRowPriority priority={item.priority} />}
-            {item.labels.length > 0 ? (
-              <span className="truncate">· {item.labels.join(", ")}</span>
-            ) : null}
-            {item.assignee ? <span className="shrink-0">· {item.assignee.label}</span> : null}
-            {sentryFacts ? <span className="truncate">· {sentryFacts}</span> : null}
-          </span>
-        }
-        updatedAt={item.updatedAt}
-        selected={selected}
-        onSelect={() => onSelect(item)}
-      />
+      {Action ? (
+        <Action environmentId={environmentId} projectId={projectId} item={item}>
+          {row}
+        </Action>
+      ) : (
+        row(null, null)
+      )}
     </div>
   );
 });

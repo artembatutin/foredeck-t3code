@@ -286,6 +286,34 @@ export const workListGroup = (
   return "not-started";
 };
 
+/**
+ * What another feature driving an item (Factory) says of its row's one action: its pull request
+ * is ready and the host allows the merge, or one of its deliveries holds the item otherwise (a plan
+ * to approve, a stop to resume) and the owner reads it first. Work never reads it.
+ */
+export type WorkRowActionHint = "merge" | "delivery";
+
+/** The one button beside a Work row whose next move is its owner's. */
+export type WorkRowAction = "mark-done" | "merge";
+
+/**
+ * A row's one action: Merge where the driving feature says its pull request can merge, else Mark
+ * done where the run finished and the panel would offer it (`markDone`). A blocked row, an item a
+ * delivery holds otherwise and a closed item get none.
+ */
+export const workRowAction = (input: {
+  readonly item: Pick<WorkItemSummary, "status" | "blocked">;
+  readonly signal: WorkItemSignal | null;
+  readonly markDone: boolean;
+  readonly hint: WorkRowActionHint | null | undefined;
+}): WorkRowAction | null => {
+  const { item, signal, markDone, hint } = input;
+  if (item.status === "done" || item.status === "cancelled" || item.blocked) return null;
+  if (hint === "merge") return "merge";
+  if (hint === "delivery") return null;
+  return signal === "finished" && markDone ? "mark-done" : null;
+};
+
 /** Entries under their headers, each group keeping the order it was given; empty groups left out. */
 export const workListGroups = <Entry>(
   entries: ReadonlyArray<Entry>,
