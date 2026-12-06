@@ -45,6 +45,8 @@ export interface FactoryFleetRow {
   readonly itemRef: WorkItemRef;
   /** Its Work item's title, or its id when its source could not be read. */
   readonly title: string;
+  /** Its Work item's key; undefined when its source could not be read. */
+  readonly itemKey: string | undefined;
   /** What it comes to now, read from its current state. */
   readonly nextAction: FactoryNextAction;
   /** The item's status, queue priority, assignee and delivery, each labelled as itself. */
@@ -63,6 +65,8 @@ export interface FactoryFleetRow {
   readonly branch: string | undefined;
   /** The threads it runs or links: its planner, author and reviewer, and its pull request's. */
   readonly threadIds: ReadonlyArray<ThreadId>;
+  /** When the delivery started, as the server reports it. */
+  readonly startedAt: string;
   /** When the delivery last changed, as the server reports it. */
   readonly updatedAt: string;
   /** A status or stage this build does not know: shown, but nothing is offered on it. */
@@ -107,6 +111,7 @@ const row =
       projectId: delivery.projectId,
       itemRef: delivery.itemRef,
       title: delivery.source?.title ?? delivery.itemRef.itemId,
+      itemKey: delivery.source?.key,
       nextAction: factoryNextAction(state, resolve),
       facts: factoryItemFacts(
         {
@@ -128,6 +133,7 @@ const row =
         delivery.threads.reviewer,
         delivery.pullRequest?.threadId,
       ].filter((threadId) => threadId !== undefined),
+      startedAt: delivery.createdAt,
       updatedAt: delivery.updatedAt,
       readOnly:
         delivery.status === "unknown" ||

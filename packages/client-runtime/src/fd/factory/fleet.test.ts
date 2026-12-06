@@ -82,6 +82,7 @@ describe("factoryFleet", () => {
       itemRef: { sourceId, itemId: "item-b-waiting" },
       // No source was read, so its id stands in for its title.
       title: "item-b-waiting",
+      itemKey: undefined,
       nextAction: {
         title: "Waiting for your decision",
         detail: "Factory is waiting for your decision.",
@@ -100,6 +101,7 @@ describe("factoryFleet", () => {
       needsYou: "Factory is waiting for your decision.",
       branch: undefined,
       threadIds: [],
+      startedAt: "2026-10-26T09:00:00.000Z",
       updatedAt: "2026-10-26T09:00:00.000Z",
       readOnly: false,
     });
@@ -134,6 +136,8 @@ describe("factoryFleet", () => {
       ]),
     ]);
     expect(row?.title).toBe("Format durations");
+    expect(row?.itemKey).toBe("#7");
+    expect(row?.startedAt).toBe("2026-10-26T10:00:00.000Z");
     expect(row?.nextAction.title).toBe("Ready for your review");
     expect(Object.fromEntries(row!.facts.map((fact) => [fact.label, fact.value]))).toEqual({
       "Work status": "To do",
@@ -141,6 +145,15 @@ describe("factoryFleet", () => {
       "Human assignee": "Sam",
       "Factory delivery": "PR open",
     });
+
+    const [unread] = factoryFleet([
+      env(envA, [
+        delivery("b", "2026-10-26T11:00:00.000Z", { updatedAt: "2026-10-26T12:30:00.000Z" }),
+      ]),
+    ]);
+    expect(unread?.title).toBe("item-b");
+    expect(unread).toHaveProperty("itemKey", undefined);
+    expect(unread?.startedAt).toBe("2026-10-26T11:00:00.000Z");
   });
 
   it("orders ties the same whatever the input order", () => {
