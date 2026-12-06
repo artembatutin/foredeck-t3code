@@ -45,6 +45,8 @@ export class FactorySettingsStore extends Context.Service<
       projectId: ProjectId,
       result: StoredMainCheck,
     ) => Effect.Effect<void, FactoryStoreError>;
+    /** Forgets the project's last main check. */
+    readonly clearMainCheck: (projectId: ProjectId) => Effect.Effect<void, FactoryStoreError>;
   }
 >()("t3/fd/factory/persistence/FactorySettingsStore") {}
 
@@ -97,6 +99,13 @@ const make = Effect.gen(function* () {
     `,
   });
 
+  const deleteMainCheck = SqlSchema.void({
+    Request: ProjectId,
+    execute: (projectId) => sql`
+      DELETE FROM fd_factory_main_checks WHERE project_id = ${projectId}
+    `,
+  });
+
   return FactorySettingsStore.of({
     get: Effect.fn("FactorySettingsStore.get")((projectId) =>
       selectSettings(projectId).pipe(
@@ -123,6 +132,11 @@ const make = Effect.gen(function* () {
         yield* upsertMainCheck({ projectId, result, updatedAt });
       },
       Effect.catchTags(FactoryStoreError.catchStorage("mainCheck.set")),
+    ),
+    clearMainCheck: Effect.fn("FactorySettingsStore.clearMainCheck")((projectId) =>
+      deleteMainCheck(projectId).pipe(
+        Effect.catchTags(FactoryStoreError.catchStorage("mainCheck.clear")),
+      ),
     ),
   });
 });

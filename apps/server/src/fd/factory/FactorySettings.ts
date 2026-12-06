@@ -1,5 +1,5 @@
 import { ProjectId } from "@t3tools/contracts";
-import { type FactoryCommand, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import { FactoryCommand, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -83,8 +83,9 @@ export class FactorySettings extends Context.Service<
     ) => Effect.Effect<FactoryProjectSettings, FactorySettingsStorageError>;
     /**
      * Replaces the project's settings. Once stored, the change epoch moves, so every client
-     * showing them refetches; a refused write moves nothing. Settings that start automatically
-     * signal a start (see `FactoryStartSignals`).
+     * showing them refetches; a refused write moves nothing. A different main check command
+     * forgets the last main check's result in the same write. Settings that start automatically,
+     * and a forgotten result, signal a start (see `FactoryStartSignals`).
      */
     readonly set: (
       projectId: ProjectId,
@@ -114,6 +115,8 @@ export class FactorySettings extends Context.Service<
     ) => Effect.Effect<void, FactorySettingsStorageError>;
   }
 >()("t3/fd/factory/FactorySettings") {}
+
+const sameCommand = Schema.toEquivalence(Schema.NullOr(FactoryCommand));
 
 const make = Effect.gen(function* () {
   const store = yield* FactorySettingsStore.FactorySettingsStore;
@@ -145,7 +148,17 @@ const make = Effect.gen(function* () {
       if (new Set(reviewers.map(({ id }) => id)).size !== reviewers.length) {
         return yield* new FactoryPipelineInvalidError({ projectId, reason: "duplicate_reviewer" });
       }
-      yield* changes.transact(store.set(projectId, settings)).pipe(
+      const write = Effect.gen(function* () {
+        const before = yield* store.get(projectId);
+        const commandChanged = !sameCommand(
+          Option.match(before, { onNone: () => null, onSome: (stored) => stored.mainCheckCommand }),
+          settings.mainCheckCommand,
+        );
+        yield* store.set(projectId, settings);
+        if (commandChanged) yield* store.clearMainCheck(projectId);
+        return commandChanged;
+      });
+      const mainCheckCleared = yield* changes.transact(write).pipe(
         Effect.catchTags({
           FactoryStoreError: (cause) =>
             Effect.fail(new FactorySettingsStorageError({ operation: "set", projectId, cause })),
@@ -153,7 +166,9 @@ const make = Effect.gen(function* () {
             Effect.fail(new FactorySettingsStorageError({ operation: "set", projectId, cause })),
         }),
       );
-      if (settings.pipeline.start === "automatic") yield* signals.signal(projectId);
+      if (settings.pipeline.start === "automatic" || mainCheckCleared) {
+        yield* signals.signal(projectId);
+      }
     }),
     requireDeliverySettings: Effect.fn("FactorySettings.requireDeliverySettings")((projectId) =>
       get(projectId).pipe(

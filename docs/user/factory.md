@@ -38,7 +38,7 @@ link to the settings instead. Everything else is in the project's settings, unde
   main check failed, a
   [scheduled delivery](#deliver-on-a-schedule) starts nothing. The settings show the last result,
   its commit, when it finished and, for a failure, its exit code or that it timed out; **Check main
-  now** runs it again.
+  now** runs it again. Changing the main check command clears the last result.
 - **Role models** pick the model for the **Planner**, the **Author** and the **Reviewer** from that
   environment's providers. **Default** uses the project's model, and the planner and the reviewer
   default to the author's. With no author model and no project default model, a delivery does not
