@@ -1,6 +1,7 @@
 import { isValidElement } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
+import type { EnvironmentId } from "@t3tools/contracts";
 import {
   WorkItemId,
   WorkSourceId,
@@ -25,10 +26,13 @@ vi.mock("../../components/ui/button", () => ({
 }));
 vi.mock("../../components/ui/input", () => ({ Input: (props: object) => <input {...props} /> }));
 vi.mock("../../components/ui/menu", () => ({}));
-vi.mock("../../components/ui/popover", () => ({}));
+vi.mock("../../components/ui/popover", () => {
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return { Popover: passthrough, PopoverPopup: passthrough, PopoverTrigger: passthrough };
+});
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
 vi.mock("./state", () => ({ workEnvironment: {} }));
-import { WorkRelationshipEditor } from "./WorkItemFields";
+import { WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
 
 const ref = {
   sourceId: WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"),
@@ -85,4 +89,43 @@ it("saves blocked-by against the revision the edit began at and recovers from a 
   });
   expect(view.root.findAllByType("input")).toHaveLength(0);
   await act(async () => view.unmount());
+});
+
+it("offers people already assigned on the list when the source cannot search people", async () => {
+  // The picker debounces its people search on window timers, which the node renderer lacks.
+  vi.stubGlobal("window", { setTimeout, clearTimeout });
+  const update = vi.fn().mockResolvedValue({ _tag: "success", value: null });
+  const detail = {
+    ref,
+    assignee: null,
+    capabilities: { people: false },
+  } as unknown as WorkItemDetail;
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemFieldControls
+        environmentId={"env-a" as EnvironmentId}
+        item={detail}
+        can={(field) => field === "assignee"}
+        update={update}
+        assigneeSuggestions={[
+          { id: "amy", label: "Amy" },
+          { id: "zoe", label: "Zoe" },
+        ]}
+      />,
+    );
+  });
+  expect(buttonNamed(view, "Amy")).toBeDefined();
+  expect(buttonNamed(view, "Zoe")).toBeDefined();
+
+  await act(async () => input(view).props.onChange({ target: { value: "zo" } }));
+  expect(buttonNamed(view, "Amy")).toBeUndefined();
+  expect(buttonNamed(view, "Assign to zo")).toBeDefined();
+  await act(async () => input(view).props.onChange({ target: { value: "Zoe" } }));
+  expect(buttonNamed(view, "Assign to Zoe")).toBeUndefined();
+
+  await act(async () => buttonNamed(view, "Zoe").props.onClick());
+  expect(update).toHaveBeenCalledWith({ assignee: "zoe" });
+  await act(async () => view.unmount());
+  vi.unstubAllGlobals();
 });

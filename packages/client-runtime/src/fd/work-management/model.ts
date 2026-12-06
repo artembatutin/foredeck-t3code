@@ -11,6 +11,7 @@ import {
   type WorkItemRef,
   type WorkItemSummary,
   type WorkManagementSupport,
+  type WorkPerson,
   type WorkSource,
   type WorkSourceKind,
   type WorkSourceSaveInput,
@@ -364,6 +365,25 @@ export const linkPrompts = (
     markDone:
       runStatus === "completed" && (item.status === "todo" || item.status === "in_progress"),
   };
+};
+
+/**
+ * People already assigned on the loaded items of one source, offered by an assignee picker whose
+ * source cannot search people. Distinct by id, sorted by label, at most 20.
+ */
+export const workAssigneeSuggestions = (
+  items: ReadonlyArray<Pick<WorkItemSummary, "ref" | "assignee">>,
+  sourceId: WorkItemRef["sourceId"],
+): ReadonlyArray<WorkPerson> => {
+  const people = new Map<string, WorkPerson>();
+  for (const item of items) {
+    const person = item.assignee;
+    if (item.ref.sourceId !== sourceId || !person) continue;
+    if (!people.has(person.id)) people.set(person.id, person);
+  }
+  return [...people.values()]
+    .sort((left, right) => left.label.localeCompare(right.label))
+    .slice(0, 20);
 };
 
 /**

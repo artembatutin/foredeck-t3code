@@ -12,6 +12,7 @@ import {
   runStateOf,
   selectWorkProject,
   shouldAutoLoadWorkPage,
+  workAssigneeSuggestions,
   workItemSignalCancelled,
   workItemSignalLabel,
   WORK_SORTS,
@@ -839,6 +840,10 @@ export function WorkRouteView({
               itemSection={itemSection}
               startAction={startAction}
               threadSignal={threadSignal}
+              assigneeSuggestions={workAssigneeSuggestions(
+                lists.flatMap(({ pages }) => pages.items),
+                selectedRef.sourceId,
+              )}
               onClose={() => setSearch({ item: undefined })}
             />
           </WorkItemPanel>
