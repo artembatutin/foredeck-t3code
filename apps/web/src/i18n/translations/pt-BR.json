@@ -23726,6 +23726,7 @@
   "2f7e809fecf21eed": "Ordenar",
   "664b04158c62d1d9": "Carregando itens de Trabalho",
   "d601aeaab79c7d2e": ["Marcar ", ["key"], " como concluído"],
+  "5b60366a9699f49c": ["menciona ", ["query"]],
   "63af6e5452a58db3": "Carregando mais",
   "4cdfa41a626d2add": "Ordenado entre os itens carregados até agora.",
   "a89550fe8fc02d2f": "Carregar mais itens abertos",

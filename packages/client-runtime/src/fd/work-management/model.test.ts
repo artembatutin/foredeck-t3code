@@ -41,6 +41,8 @@ import {
   workRowAction,
   workViewGrouped,
   workRunStatusLabel,
+  workSearchFirst,
+  workSearchMention,
   workSentryFactsText,
   workAssigneeSuggestions,
   workWaitingLink,
@@ -359,10 +361,16 @@ describe("workListGroup", () => {
   });
 
   it("groups only the All and Active views", () => {
-    expect(workViewGrouped("all")).toBe(true);
-    expect(workViewGrouped("active")).toBe(true);
-    expect(workViewGrouped("ready")).toBe(false);
-    expect(workViewGrouped("done")).toBe(false);
+    expect(workViewGrouped("all", false)).toBe(true);
+    expect(workViewGrouped("active", false)).toBe(true);
+    expect(workViewGrouped("ready", false)).toBe(false);
+    expect(workViewGrouped("done", false)).toBe(false);
+  });
+
+  it("gives one flat list in every view while a search or filter is on", () => {
+    for (const view of ["all", "active", "ready", "done"] as const) {
+      expect(workViewGrouped(view, true)).toBe(false);
+    }
   });
 });
 
@@ -1012,5 +1020,41 @@ describe("workEmptyState", () => {
       title: "No items",
       action: null,
     });
+  });
+});
+
+describe("workSearchFirst", () => {
+  const entries = [{ key: "fd-w6r3hd" }, { key: "fd-aaaaaa" }, { key: "fd-g4t9wr" }];
+  const keyOf = (entry: { readonly key: string }) => entry.key;
+
+  it("puts the item whose key the search names first, in any case, and keeps the rest in order", () => {
+    expect(workSearchFirst(entries, " FD-G4T9WR ", keyOf).map(keyOf)).toEqual([
+      "fd-g4t9wr",
+      "fd-w6r3hd",
+      "fd-aaaaaa",
+    ]);
+  });
+
+  it("keeps the order when no key equals the search", () => {
+    expect(workSearchFirst(entries, "fd-g4t", keyOf).map(keyOf)).toEqual(entries.map(keyOf));
+    expect(workSearchFirst(entries, undefined, keyOf).map(keyOf)).toEqual(entries.map(keyOf));
+  });
+});
+
+describe("workSearchMention", () => {
+  const item = { key: "fd-w6r3hd", title: "Newer", labels: ["work"] };
+
+  it("names a key-shaped search the row was found by only through its body", () => {
+    expect(workSearchMention(item, "fd-g4t9wr")).toBe("fd-g4t9wr");
+    expect(workSearchMention(item, " FD-G4T9WR ")).toBe("FD-G4T9WR");
+  });
+
+  it("names nothing when the key, title or a label matches, or the search is not a key", () => {
+    expect(workSearchMention(item, "FD-W6R3HD")).toBeNull();
+    expect(workSearchMention({ ...item, title: "After fd-g4t9wr" }, "fd-g4t9wr")).toBeNull();
+    expect(workSearchMention({ ...item, labels: ["fd-g4t9wr"] }, "fd-g4t9wr")).toBeNull();
+    expect(workSearchMention(item, "fd-g4t")).toBeNull();
+    expect(workSearchMention(item, "review threads")).toBeNull();
+    expect(workSearchMention(item, undefined)).toBeNull();
   });
 });

@@ -23562,6 +23562,7 @@
   "2f7e809fecf21eed": "Sortering",
   "664b04158c62d1d9": "Läser in arbetsobjekt",
   "d601aeaab79c7d2e": ["Markera ", ["key"], " som klar"],
+  "5b60366a9699f49c": ["nämner ", ["query"]],
   "63af6e5452a58db3": "Läser in fler",
   "4cdfa41a626d2add": "Sorterat bland de objekt som har lästs in hittills.",
   "a89550fe8fc02d2f": "Läs in fler öppna objekt",

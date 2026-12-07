@@ -23702,6 +23702,7 @@
   "2f7e809fecf21eed": "Ordenar",
   "664b04158c62d1d9": "Cargando elementos de trabajo",
   "d601aeaab79c7d2e": ["Marcar ", ["key"], " como hecho"],
+  "5b60366a9699f49c": ["menciona ", ["query"]],
   "63af6e5452a58db3": "Cargando más",
   "4cdfa41a626d2add": "Ordenado entre los elementos cargados hasta ahora.",
   "a89550fe8fc02d2f": "Cargar más elementos abiertos",

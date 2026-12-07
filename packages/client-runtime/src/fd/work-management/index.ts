@@ -79,6 +79,8 @@ export {
   workRowAction,
   workListPhase,
   workViewGrouped,
+  workSearchFirst,
+  workSearchMention,
   WORK_LIST_GROUPS,
   workBranchPreview,
   workItemLinkTarget,

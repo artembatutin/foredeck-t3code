@@ -1136,21 +1136,51 @@ describe("grouping the list by whose move it is", () => {
     expect(groups(view).find((group) => group.name === "Not started")?.header).toBe("Not started4");
   });
 
-  it("filters before grouping, in both reads", async () => {
-    const view = await open({ project: "env-a:project-a", view: "all", q: "fd-later" });
-    expect(summary(view)).toEqual([
-      { header: "Not started1", open: true, rows: ["fd-later"] },
-      { header: "Done", open: false, rows: [] },
+  it.each([
+    ["a search", { q: "fd-" }],
+    ["a label filter", { labels: ["work"] }],
+  ])("shows All as one flat list in one read while %s is on", async (_, filter) => {
+    world.items = world.items.map((entry) => ({ ...entry, labels: ["work"] }));
+    const view = await open({ project: "env-a:project-a", view: "all", ...filter });
+    expect(groups(view)).toEqual([]);
+    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual([
+      "fd-done-1",
+      "fd-asks",
+      "fd-new",
+      "fd-runs",
+      "fd-gone",
+      "fd-later",
     ]);
+    expect(listReads().every((input) => input.statuses === undefined)).toBe(true);
+  });
+
+  it("lists the item a search names by its key first, then the rest in the list's order", async () => {
+    world.items = [
+      item("fd-newer", { title: "After fd-later", updatedAt: "2026-11-01T00:00:00.000Z" }),
+      ...world.items,
+    ];
+    const view = await open({ project: "env-a:project-a", view: "all", q: "fd-later" });
+    expect(groups(view)).toEqual([]);
+    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-later", "fd-newer"]);
+  });
+
+  it("brings the groups and Done's fold back once the search is cleared", async () => {
+    const view = await open({ project: "env-a:project-a", view: "all", q: "fd-done" });
+    expect(groups(view)).toEqual([]);
+    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-done-1"]);
     await act(async () =>
-      groups(view)
-        .find((group) => group.name === "Done")!
-        .toggle(),
+      view.update(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ project: "env-a:project-a", view: "all" }),
+        }),
+      ),
     );
-    expect(lastClosedRead()).toMatchObject({ search: "fd-later", statuses: ["done", "cancelled"] });
-    expect(lastListRead()).toMatchObject({ search: "fd-later" });
-    // Nothing done matches, so once read Done has nothing to show.
-    expect(summary(view)).toEqual([{ header: "Not started1", open: true, rows: ["fd-later"] }]);
+    expect(summary(view).map(({ header, open }) => ({ header, open }))).toEqual([
+      { header: "Needs you1", open: true },
+      { header: "In progress1", open: true },
+      { header: "Not started2", open: true },
+      { header: "Done", open: false },
+    ]);
   });
 
   it.each(["ready", "done"] as const)("keeps %s one flat list", async (view) => {

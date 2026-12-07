@@ -23372,6 +23372,7 @@
   "2f7e809fecf21eed": "Sort",
   "664b04158c62d1d9": "Loading work items",
   "d601aeaab79c7d2e": ["Mark ", ["key"], " done"],
+  "5b60366a9699f49c": ["mentions ", ["query"]],
   "63af6e5452a58db3": "Loading more",
   "4cdfa41a626d2add": "Sorted among the items loaded so far.",
   "a89550fe8fc02d2f": "Load more open items",
