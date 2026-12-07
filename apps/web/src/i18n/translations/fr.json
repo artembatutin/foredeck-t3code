@@ -23815,6 +23815,7 @@
   "2f7e809fecf21eed": "Tri",
   "664b04158c62d1d9": "Chargement des éléments de Travail",
   "d601aeaab79c7d2e": ["Marquer ", ["key"], " comme terminé"],
+  "5b60366a9699f49c": ["mentionne ", ["query"]],
   "63af6e5452a58db3": "Chargement de la suite",
   "4cdfa41a626d2add": "Trié parmi les éléments chargés jusqu’ici.",
   "a89550fe8fc02d2f": "Charger plus d’éléments ouverts",

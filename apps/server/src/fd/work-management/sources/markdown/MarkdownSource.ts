@@ -763,12 +763,22 @@ export const make: Effect.Effect<
       const statuses = query.statuses === undefined ? undefined : new Set<string>(query.statuses);
       const labels = query.labels ?? [];
       const matches = view.items
-        .filter(({ file }) => {
+        .filter((item) => {
+          const { file } = item;
           if (statuses !== undefined && !statuses.has(file.status)) return false;
           if (!labels.every((label) => file.fields.labels.includes(label))) return false;
-          return search === "" || file.searchText.includes(search);
+          return (
+            search === "" ||
+            item.key.toLowerCase().startsWith(search) ||
+            file.searchText.includes(search)
+          );
         })
-        .sort(byUpdatedDesc);
+        .sort(byUpdatedDesc)
+        // The item a search names by its key leads the rest, which keep their order.
+        .sort(
+          (left, right) =>
+            Number(right.key.toLowerCase() === search) - Number(left.key.toLowerCase() === search),
+        );
       const end = offset + query.limit;
       return {
         items: matches.slice(offset, end).map((item) => summarize(item, view, runtime.sourceId)),

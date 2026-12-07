@@ -25,6 +25,8 @@ import {
   workListGroups,
   workListPhase,
   workViewGrouped,
+  workSearchFirst,
+  workSearchMention,
   workItemSignal,
   workRowAction,
   workWaitingLink,
@@ -348,7 +350,9 @@ export function WorkRouteView({
   };
 
   const term = search.q?.trim() || undefined;
-  const grouped = workViewGrouped(view);
+  const filtering = labels.length > 0 || assignedToMe || term !== undefined;
+  // Filtered, every view is one flat list, so nothing found sits in a folded group.
+  const grouped = workViewGrouped(view, filtering);
   // Pages loaded so far; any change to what the list shows starts again from the first page.
   const listKey = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${view}|${term ?? ""}|${JSON.stringify(labels)}|${assignedToMe}`;
   const [paging, setPaging] = useState({ key: listKey, pageCount: 1, closedPageCount: 1 });
@@ -453,24 +457,30 @@ export function WorkRouteView({
     closedAtom !== null &&
     closedLists.length > 0 &&
     closedLists.every(({ pages }) => pages.updatedAt > 0 || pages.failed);
-  const doneUnread = view === "all" && !closedLoaded;
+  const doneUnread = grouped && view === "all" && !closedLoaded;
   const lastRefreshed = Math.max(0, ...lists.map(({ pages }) => pages.updatedAt));
   const compare = compareWorkItems(sort);
   const listedKeys = new Set<string>();
-  const sortedItems = lists
-    .flatMap(({ sourceId, pages }) => {
-      const source = sourceById.get(sourceId);
-      return source === undefined ? [] : pages.items.map((item) => ({ source, item }));
-    })
-    // An item whose status changed between the two reads can come back from both.
-    .filter(({ item }) => {
-      const key = workItemRefString(item.ref);
-      if (listedKeys.has(key)) return false;
-      listedKeys.add(key);
-      return true;
-    })
-    .filter(({ item }) => itemInView(view, item, runStates.get(workItemRefString(item.ref)) ?? []))
-    .toSorted((left, right) => compare(left.item, right.item));
+  const sortedItems = workSearchFirst(
+    lists
+      .flatMap(({ sourceId, pages }) => {
+        const source = sourceById.get(sourceId);
+        return source === undefined ? [] : pages.items.map((item) => ({ source, item }));
+      })
+      // An item whose status changed between the two reads can come back from both.
+      .filter(({ item }) => {
+        const key = workItemRefString(item.ref);
+        if (listedKeys.has(key)) return false;
+        listedKeys.add(key);
+        return true;
+      })
+      .filter(({ item }) =>
+        itemInView(view, item, runStates.get(workItemRefString(item.ref)) ?? []),
+      )
+      .toSorted((left, right) => compare(left.item, right.item)),
+    term,
+    (entry) => entry.item.key,
+  );
   // The order shown is held while the list is open, so an edit's refetch moves no row under the
   // pointer. It starts again with what the list shows, and once a pressed Refresh has returned.
   // Adjusted during render and set only when the keys change, so it settles.
@@ -572,7 +582,6 @@ export function WorkRouteView({
     // Done unread still has a header to unfold once the open items are in.
     itemCount: items.length + (doneUnread && !openPending ? 1 : 0),
   });
-  const filtering = labels.length > 0 || assignedToMe || term !== undefined;
   const applyLabels = (next: ReadonlyArray<string>) =>
     setSearch({ labels: next.length === 0 ? undefined : next });
   const clearFilters = () => {
@@ -616,6 +625,7 @@ export function WorkRouteView({
         signal={signal}
         rowSignal={rowSignal}
         markDone={markDone}
+        mention={workSearchMention(item, term)}
         onMarkDone={markItemDone}
         selected={isSelected(item)}
         onSelect={selectItem}
@@ -1218,6 +1228,7 @@ const WorkItemRow = memo(function WorkItemRow({
   signal,
   rowSignal: RowSignal,
   markDone,
+  mention,
   onMarkDone,
   selected,
   onSelect,
@@ -1230,6 +1241,8 @@ const WorkItemRow = memo(function WorkItemRow({
   rowSignal: WorkRowSignal | undefined;
   /** Whether the item's panel offers Mark done. */
   markDone: boolean;
+  /** The key-shaped search the row was found by only through its body, shown for its labels. */
+  mention: string | null;
   onMarkDone: (environmentId: EnvironmentId, item: WorkItemSummary) => Promise<void>;
   selected: boolean;
   onSelect: (item: WorkItemSummary) => void;
@@ -1310,7 +1323,9 @@ const WorkItemRow = memo(function WorkItemRow({
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="shrink-0">{source.label}</span>
           {item.priority === null ? null : <WorkRowPriority priority={item.priority} />}
-          {item.labels.length > 0 ? (
+          {mention !== null ? (
+            <span className="truncate">· {gt`mentions ${{ query: mention }}`}</span>
+          ) : item.labels.length > 0 ? (
             <span className="truncate">· {item.labels.join(", ")}</span>
           ) : null}
           {item.assignee ? <span className="shrink-0">· {item.assignee.label}</span> : null}

@@ -258,8 +258,44 @@ export const WORK_LIST_GROUPS: ReadonlyArray<{
   { value: "done", label: msg({ context: "work list group header" })`Done` },
 ];
 
-/** The views listed under group headers; Ready and Done stay one flat list. */
-export const workViewGrouped = (view: WorkView): boolean => view === "all" || view === "active";
+/**
+ * The views listed under group headers; Ready and Done stay one flat list. A search or filter
+ * (`filtered`) shows every view flat, so nothing it finds sits in a folded group.
+ */
+export const workViewGrouped = (view: WorkView, filtered: boolean): boolean =>
+  !filtered && (view === "all" || view === "active");
+
+/** The shape of a Markdown item key, the one key a search can name across sources. */
+const WORK_KEY_SEARCH = /^fd-[0-9a-hjkmnp-tv-z]{6}$/i;
+
+/** Entries in their order, except that the one whose key equals the search comes first. */
+export const workSearchFirst = <Entry>(
+  entries: ReadonlyArray<Entry>,
+  term: string | undefined,
+  keyOf: (entry: Entry) => string,
+): Array<Entry> => {
+  const wanted = term?.trim().toLowerCase() ?? "";
+  if (wanted === "") return [...entries];
+  const named = (entry: Entry) => keyOf(entry).toLowerCase() === wanted;
+  return [...entries.filter(named), ...entries.filter((entry) => !named(entry))];
+};
+
+/**
+ * The key-shaped search a row was found by only through its body, for "mentions {query}" in place
+ * of its labels; null when the search is not a key or the row's key, title or labels hold it.
+ */
+export const workSearchMention = (
+  item: Pick<WorkItemSummary, "key" | "title" | "labels">,
+  term: string | undefined,
+): string | null => {
+  const query = term?.trim() ?? "";
+  if (!WORK_KEY_SEARCH.test(query)) return null;
+  const lowered = query.toLowerCase();
+  const holds = (text: string) => text.toLowerCase().includes(lowered);
+  return item.key.toLowerCase().startsWith(lowered) || holds(item.title) || item.labels.some(holds)
+    ? null
+    : query;
+};
 
 /**
  * Whose move an item is, for its header: a finished or cancelled item is Done whatever drives it;

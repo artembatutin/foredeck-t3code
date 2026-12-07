@@ -270,6 +270,43 @@ describe("MarkdownSource", () => {
     }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
   );
 
+  it.effect(
+    "finds an item by its id, whole or by prefix in any case, ahead of items mentioning it",
+    () =>
+      Effect.gen(function* () {
+        const { adapter, runtime, writeTask } = yield* setup;
+        yield* writeTask(
+          "fd-w6r3hd.md",
+          ["id: fd-w6r3hd", "title: Newer", "status: done", "updated: 2026-01-05"],
+          "Follows up on fd-g4t9wr.\n",
+        );
+        yield* writeTask("fd-g4t9wr-review-threads-sit.md", [
+          "id: fd-g4t9wr",
+          "title: Review threads sit",
+          "status: done",
+          "updated: 2026-01-01",
+        ]);
+        yield* writeTask("fd-cccccc.md", ["id: fd-cccccc", "title: Other", "status: todo"]);
+
+        const ids = (items: ReadonlyArray<{ readonly ref: { readonly itemId: string } }>) =>
+          items.map((item) => item.ref.itemId);
+        for (const search of ["fd-g4t9wr", "FD-G4T9WR", " Fd-G4t9Wr "]) {
+          const found = yield* adapter.list(runtime, query({ search }));
+          assert.deepStrictEqual(ids(found.items), ["fd-g4t9wr", "fd-w6r3hd"]);
+        }
+        const prefixed = yield* adapter.list(runtime, query({ search: "FD-G4T" }));
+        assert.deepStrictEqual(ids(prefixed.items), ["fd-w6r3hd", "fd-g4t9wr"]);
+        const paged = yield* adapter.list(runtime, query({ search: "fd-g4t9wr", limit: 1 }));
+        assert.deepStrictEqual(ids(paged.items), ["fd-g4t9wr"]);
+        assert.strictEqual(paged.nextCursor, "1");
+        const rest = yield* adapter.list(
+          runtime,
+          query({ search: "fd-g4t9wr", limit: 1, cursor: "1" }),
+        );
+        assert.deepStrictEqual(ids(rest.items), ["fd-w6r3hd"]);
+      }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
   it.effect("lists, filters, searches, sorts and paginates the directory", () =>
     Effect.gen(function* () {
       const { fs, path, directory, adapter, runtime, writeTask } = yield* setup;
