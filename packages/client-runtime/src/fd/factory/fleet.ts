@@ -273,6 +273,21 @@ export const factoryWorkRowStatus = (
   return null;
 };
 
+/**
+ * What a Work row's meta line leads with while its item's delivery waits on the owner, as the
+ * Factory view's row shows it: its pull request's line, else the first line of why it is blocked.
+ */
+export const factoryWorkRowLine = (
+  row: Pick<FactoryFleetRow, "presentation" | "pullRequestLine" | "needsYou">,
+): string | undefined => {
+  if (!row.presentation.yours) return undefined;
+  if (row.pullRequestLine !== undefined) return row.pullRequestLine;
+  return row.needsYou
+    ?.split("\n")
+    .map((line) => line.trim())
+    .find((line) => line !== "");
+};
+
 const itemRow = <Row extends Pick<FactoryFleetRow, "environmentId" | "itemRef">>(
   rows: ReadonlyArray<Row>,
   item: { readonly environmentId: EnvironmentId; readonly ref: WorkItemRef },

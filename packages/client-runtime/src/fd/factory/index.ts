@@ -8,6 +8,7 @@ export {
   factoryNeedsYouCount,
   factoryThreadStatus,
   factoryWorkListGroupHint,
+  factoryWorkRowLine,
   factoryWorkRowSignal,
   factoryWorkRowStatus,
   type FactoryFinished,
@@ -249,7 +250,7 @@ export {
 } from "./startSetup.ts";
 export { factoryCommandFromLine, factoryCommandLine } from "./commandLine.ts";
 export { decodeFactoryReviewBlock } from "./reviewBlock.ts";
-export { factoryUpNext } from "./upNext.ts";
+export { factoryQueuedPlaces, factoryUpNext } from "./upNext.ts";
 export { factoryThreadDeliveries, type FactoryThreadDelivery } from "./threadDeliveries.ts";
 export {
   createFactoryThreadGroupsAtom,

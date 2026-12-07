@@ -15,6 +15,7 @@ import {
   type WorkSource,
   type WorkSourceKind,
   type WorkSourceSaveInput,
+  type WorkStatus,
   workItemHeld,
   workItemRefString,
   workItemScopeChanged,
@@ -232,14 +233,124 @@ export const workItemSignalCancelled = (
   item: Pick<WorkItemSummary, "held">,
 ): boolean => signal === "stopped" && item.held?.ended === "delivery";
 
-/** A row's signal label: `WORK_ITEM_SIGNAL_LABELS`, except a cancelled delivery's held result. */
+/**
+ * A row's signal label: `WORK_ITEM_SIGNAL_LABELS`, except a delivery's held result: Cancelled once
+ * cancelled, Merged once finished, since a delivery ends finished only after its pull request merged.
+ */
 export const workItemSignalLabel = (
   signal: WorkItemSignal,
   item: Pick<WorkItemSummary, "held">,
 ): string | Msg =>
   workItemSignalCancelled(signal, item)
     ? msg({ context: "delivery status" })`Cancelled`
-    : WORK_ITEM_SIGNAL_LABELS[signal];
+    : signal === "finished" && item.held?.ended === "delivery" && item.held.outcome === "finished"
+      ? msg({ context: "delivery status, its pull request merged" })`Merged`
+      : WORK_ITEM_SIGNAL_LABELS[signal];
+
+/** Each Work status's own name, for a source that reports no name of its own. */
+export const WORK_STATUS_LABELS: Record<WorkStatus, string | Msg> = {
+  todo: msg({ context: "work item status" })`To do`,
+  in_progress: msg({ context: "work item status" })`In progress`,
+  done: msg({ context: "work item status" })`Done`,
+  cancelled: msg({ context: "work item status" })`Cancelled`,
+  unknown: msg({ context: "work item status" })`Unknown`,
+};
+
+/**
+ * Whether a Work row shows its status badge. Group headers (`grouped`) and the Ready and Done tabs
+ * already say it, so only a flat All or Active list does, unless the source names the status
+ * itself in words the default name does not.
+ */
+export const workRowShowsStatus = (
+  input: {
+    readonly view: WorkView;
+    readonly grouped: boolean;
+    readonly item: Pick<WorkItemSummary, "status" | "nativeStatus">;
+  },
+  resolve: M = mFallback,
+): boolean => {
+  const { item } = input;
+  const native = item.nativeStatus?.name.trim().toLowerCase() ?? "";
+  const defaults = [resolve, mFallback].map((read) =>
+    read(WORK_STATUS_LABELS[item.status]).toLowerCase(),
+  );
+  if (native !== "" && !defaults.includes(native)) return true;
+  return !input.grouped && (input.view === "all" || input.view === "active");
+};
+
+/** An item's labels without those another feature shows as its own (Factory's queue label). */
+export const workShownLabels = (
+  labels: ReadonlyArray<string>,
+  owned: ReadonlyArray<string>,
+): ReadonlyArray<string> =>
+  owned.length === 0 ? labels : labels.filter((label) => !owned.includes(label));
+
+/**
+ * A queued item's place in the order the feature driving it starts items: next, a number from 2,
+ * or after the item blocking it, which leaves it unnumbered.
+ */
+export type WorkQueuePlace =
+  | { readonly kind: "next" }
+  | { readonly kind: "number"; readonly place: number }
+  | { readonly kind: "after"; readonly key: string };
+
+export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallback): string =>
+  place.kind === "next"
+    ? resolve(msg({ context: "a queued work item's place: it starts next" })`Next`)
+    : place.kind === "number"
+      ? String(place.place)
+      : resolve(
+          msg({
+            context: "a queued work item waits for the item it names",
+          })`after ${{ key: place.key }}`,
+        );
+
+/** One part of a Work row's meta line, in the order shown. */
+export type WorkRowMetaPart =
+  | {
+      readonly kind: "place" | "line" | "source" | "mention" | "labels" | "assignee" | "sentry";
+      readonly text: string;
+    }
+  | { readonly kind: "priority"; readonly priority: NonNullable<WorkItemSummary["priority"]> };
+
+/**
+ * A Work row's meta line: its queue place, the line its delivery shows while it waits on the
+ * owner, its source when the project lists more than one, its priority, the search it was found
+ * by or else its labels without the owned ones, its assignee and Sentry's counts.
+ */
+export const workRowMeta = (
+  input: {
+    readonly item: Pick<WorkItemSummary, "priority" | "labels" | "assignee" | "sentry">;
+    readonly sourceLabel: string;
+    readonly sourceCount: number;
+    readonly ownedLabels: ReadonlyArray<string>;
+    /** Its place in a queue, as `workQueuePlaceLabel` says it. */
+    readonly place?: string | undefined;
+    readonly line?: string | undefined;
+    readonly mention?: string | null | undefined;
+  },
+  resolve: M = mFallback,
+): ReadonlyArray<WorkRowMetaPart> => {
+  const { item } = input;
+  const parts: Array<WorkRowMetaPart> = [];
+  if (input.place !== undefined) parts.push({ kind: "place", text: input.place });
+  if (input.line !== undefined && input.line !== "") parts.push({ kind: "line", text: input.line });
+  if (input.sourceCount > 1) parts.push({ kind: "source", text: input.sourceLabel });
+  if (item.priority !== null) parts.push({ kind: "priority", priority: item.priority });
+  const labels = workShownLabels(item.labels, input.ownedLabels);
+  if (input.mention !== null && input.mention !== undefined) {
+    parts.push({
+      kind: "mention",
+      text: resolve(msg`mentions ${{ query: input.mention }}`),
+    });
+  } else if (labels.length > 0) {
+    parts.push({ kind: "labels", text: labels.join(", ") });
+  }
+  if (item.assignee) parts.push({ kind: "assignee", text: item.assignee.label });
+  const sentry = workSentryFactsText(item, {}, resolve);
+  if (sentry) parts.push({ kind: "sentry", text: sentry });
+  return parts;
+};
 
 /** What another feature driving an item (Factory) says of whose move it is; Work never reads it. */
 export type WorkListGroupHint = "yours" | "working" | "queued";

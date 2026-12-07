@@ -20,6 +20,7 @@ import {
   type WorkPagedSource,
   type WorkRunState,
   workSentryFactsText,
+  workShownLabels,
   workListsUnknownStatus,
   workViewStatuses,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -83,7 +84,10 @@ export type WorkListParams = {
 export type WorkRowSignal = ComponentType<{
   readonly environmentId: EnvironmentId;
   readonly item: WorkItemSummary;
-}>;
+}> & {
+  /** Labels the same feature shows as its own state, which the row leaves out. */
+  readonly ownedLabels?: ReadonlyArray<string>;
+};
 
 interface Row {
   readonly key: string;
@@ -700,6 +704,7 @@ function WorkListRow({
   const gt = useGT();
   const m = useMessages();
   const { item } = row;
+  const labels = workShownLabels(item.labels, RowSignal?.ownedLabels ?? []);
   const status = item.nativeStatus?.name ?? m(STATUS_LABELS[item.status]);
   const symbol = STATUS_SYMBOLS[item.status];
   return (
@@ -713,7 +718,7 @@ function WorkListRow({
         row.signal ? m(WORK_ITEM_SIGNAL_LABELS[row.signal]) : null,
         item.priority === "high" ? gt({ context: "work item priority" })`high priority` : null,
         item.assignee ? gt`assigned to ${{ name: item.assignee.label }}` : null,
-        row.source.label,
+        row.showSource ? row.source.label : null,
       ]
         .filter(Boolean)
         .join(", ")}
@@ -774,9 +779,9 @@ function WorkListRow({
               .join(" · ")}
           </Text>
         ) : null}
-        {item.labels.length > 0 ? (
+        {labels.length > 0 ? (
           <View className="flex-row items-center gap-1">
-            {item.labels.slice(0, 3).map((label) => (
+            {labels.slice(0, 3).map((label) => (
               <View
                 key={label}
                 className="min-w-0 shrink rounded-md bg-subtle px-1.5 py-0.5"
@@ -787,9 +792,9 @@ function WorkListRow({
                 </Text>
               </View>
             ))}
-            {item.labels.length > 3 ? (
+            {labels.length > 3 ? (
               <Text className="shrink-0 text-2xs text-foreground-tertiary">
-                +{item.labels.length - 3}
+                +{labels.length - 3}
               </Text>
             ) : null}
           </View>

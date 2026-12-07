@@ -18,6 +18,7 @@ import {
   factoryNeedsYouCount,
   factoryThreadStatus,
   factoryWorkListGroupHint,
+  factoryWorkRowLine,
   factoryWorkRowSignal,
   factoryWorkRowStatus,
 } from "./fleet.ts";
@@ -683,5 +684,37 @@ describe("factoryFinished", () => {
     expect(onlyCancelled.counts).toBe("1 cancelled");
     expect(onlyCancelled.mergedSummary).toBeNull();
     expect(factoryFinished([], nowMs).counts).toBe("");
+  });
+});
+
+describe("factoryWorkRowLine", () => {
+  const [row] = factoryFleet([
+    env(envA, [
+      delivery("blocked", "2026-10-26T09:00:00.000Z", {
+        status: "blocked",
+        needsYou: "\n  Verify failed: 2 tests\nsecond line",
+      }),
+    ]),
+  ]);
+  const presentation = row!.presentation;
+
+  it("leads with the first line of why a blocked delivery waits on its owner", () => {
+    expect(factoryWorkRowLine(row!)).toBe("Verify failed: 2 tests");
+  });
+
+  it("leads with the pull request's line when one waits on its owner", () => {
+    expect(factoryWorkRowLine({ presentation, pullRequestLine: "PR #4", needsYou: "x" })).toBe(
+      "PR #4",
+    );
+  });
+
+  it("says nothing for a delivery that moves on by itself", () => {
+    expect(
+      factoryWorkRowLine({
+        presentation: { ...presentation, yours: false },
+        pullRequestLine: undefined,
+        needsYou: "x",
+      }),
+    ).toBeUndefined();
   });
 });

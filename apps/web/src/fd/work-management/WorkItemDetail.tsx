@@ -30,6 +30,7 @@ import {
   type WorkWriteOutcome,
   workWriteOutcome,
   workSentryFactsText,
+  workShownLabels,
   workStartEntry,
   type WorkItemHold,
   workCommentDisplayText,
@@ -168,6 +169,7 @@ export function WorkItemDetail({
   threadSignal,
   threadDeliveries,
   assigneeSuggestions,
+  ownedLabels = [],
   onClose,
 }: {
   environmentId: EnvironmentId;
@@ -179,6 +181,8 @@ export function WorkItemDetail({
   threadDeliveries?: WorkThreadDeliveries | undefined;
   /** People already assigned on the loaded list, for a source that cannot search people. */
   assigneeSuggestions?: ReadonlyArray<WorkPerson> | undefined;
+  /** Labels another feature shows as its own state; not shown as chips, still added by hand. */
+  ownedLabels?: ReadonlyArray<string> | undefined;
   onClose: () => void;
 }) {
   const gt = useGT();
@@ -219,6 +223,7 @@ export function WorkItemDetail({
       threadSignal={threadSignal}
       threadDeliveries={threadDeliveries}
       assigneeSuggestions={assigneeSuggestions}
+      ownedLabels={ownedLabels}
       refreshing={query.isPending}
       onRefresh={query.refresh}
       onFullRefresh={fullRefresh}
@@ -245,6 +250,7 @@ function LoadedWorkItem({
   threadSignal: ThreadSignal,
   threadDeliveries: ThreadDeliveries,
   assigneeSuggestions,
+  ownedLabels,
   refreshing,
   onRefresh,
   onFullRefresh,
@@ -260,6 +266,7 @@ function LoadedWorkItem({
   threadSignal: WorkThreadSignal | undefined;
   threadDeliveries: WorkThreadDeliveries | undefined;
   assigneeSuggestions: ReadonlyArray<WorkPerson> | undefined;
+  ownedLabels: ReadonlyArray<string>;
   refreshing: boolean;
   onRefresh: () => void;
   onFullRefresh: () => void;
@@ -918,7 +925,7 @@ function LoadedWorkItem({
             update={update}
             assigneeSuggestions={assigneeSuggestions}
           />
-          {item.labels.map((label) =>
+          {workShownLabels(item.labels, ownedLabels).map((label) =>
             can("labels") ? (
               <Badge
                 key={label}
