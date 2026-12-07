@@ -58,6 +58,8 @@ const host = vi.hoisted(() => ({
   projects: [] as Array<{ readonly id: string; readonly environmentId: string }>,
   openProjectSettings: vi.fn(),
   startHangs: false,
+  /** Whether the server refuses a start for a missing verify command. */
+  startNeedsSetup: false,
   /** The pull request action the runner reports in flight. */
   pendingAction: null as string | null,
   /** What reading the one delivery answers; unread while undefined. */
@@ -123,6 +125,12 @@ vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { readonly label: Command }) => (input: unknown) => {
     destination.get().sent.push([command.label, input]);
     if (command.label === "start" && host.startHangs) return new Promise(() => {});
+    if (command.label === "start" && host.startNeedsSetup) {
+      return Promise.resolve({
+        _tag: "Failure",
+        cause: Cause.fail(new FactoryError({ reason: "not_configured", message: "No verify." })),
+      });
+    }
     if (command.label === "closeItemOnMerge" && host.closeItemFails) {
       return Promise.resolve({
         _tag: "Failure",
@@ -264,6 +272,7 @@ afterEach(async () => {
   host.queueHeader = { queued: false, settingsLink: false };
   host.openProjectSettings.mockReset();
   host.startHangs = false;
+  host.startNeedsSetup = false;
   host.pendingAction = null;
   host.record = undefined;
   host.sourceClosesOnMerge = null;
@@ -314,14 +323,38 @@ const confirmCancel = () => {
 const change = <A,>(atom: Atom.Writable<A>, value: A) => act(() => registry.set(atom, value));
 
 describe("Factory settings link", () => {
+  const project = { id: projectId, environmentId };
   const header = () =>
     root().find((node) => node.type === "section" && node.props["aria-label"] === "Factory")
       .children[0]!;
+  const withDelivery = (status: FactoryDelivery["status"]) =>
+    change(
+      destination.get().deliveries,
+      AsyncResult.success({ deliveries: [delivery("delivery-a", { status })] }),
+    );
 
-  it("opens the project's Factory settings from the section header", async () => {
-    const project = { id: projectId, environmentId };
+  beforeEach(() => {
     host.projects = [{ id: ProjectId.make("p2"), environmentId }, project];
-    await mount();
+  });
+
+  it.each(["running", "done"] as const)("is absent from a %s card", async (status) => {
+    await mount("in_progress");
+    await withDelivery(status);
+    expect(buttons(root(), "Open Factory settings")).toEqual([]);
+  });
+
+  it("is on a blocked card", async () => {
+    await mount("in_progress");
+    await withDelivery("blocked");
+    expect(buttons(root(), "Open Factory settings")).toHaveLength(1);
+  });
+
+  it("opens the project's Factory settings from the header once Deliver was refused for setup", async () => {
+    await change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
+    await mount("todo");
+    expect(buttons(root(), "Open Factory settings")).toEqual([]);
+    host.startNeedsSetup = true;
+    await press(buttons(root(), "Deliver")[0]);
     const link = buttons(header() as ReactTestInstance, "Open Factory settings");
     expect(link).toHaveLength(1);
     await press(link[0]);
@@ -330,7 +363,10 @@ describe("Factory settings link", () => {
 
   it("is absent when the project is not known", async () => {
     host.projects = [{ id: ProjectId.make("p2"), environmentId }];
-    await mount();
+    await change(destination.get().deliveries, AsyncResult.success({ deliveries: [] }));
+    await mount("todo");
+    host.startNeedsSetup = true;
+    await press(buttons(root(), "Deliver")[0]);
     expect(buttons(root(), "Open Factory settings")).toEqual([]);
   });
 });
@@ -436,6 +472,20 @@ describe("cancel confirmation", () => {
 });
 
 describe("deliver again", () => {
+  it("is not offered on a done card, and stays on a cancelled one", async () => {
+    await mount("todo");
+    await change(
+      destination.get().deliveries,
+      AsyncResult.success({ deliveries: [delivery("delivery-a", { status: "done" })] }),
+    );
+    expect(buttons(root(), "Deliver again")).toEqual([]);
+    await change(
+      destination.get().deliveries,
+      AsyncResult.success({ deliveries: [delivery("delivery-a", { status: "cancelled" })] }),
+    );
+    expect(buttons(root(), "Deliver again")).toHaveLength(1);
+  });
+
   it("reads Starting… and stays disabled while its start runs", async () => {
     await change(
       destination.get().deliveries,

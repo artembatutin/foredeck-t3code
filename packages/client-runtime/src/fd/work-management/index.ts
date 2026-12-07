@@ -114,6 +114,7 @@ export {
   workStartModelMissing,
   workStartNeedsModel,
   workStartProjectDefault,
+  type WorkItemHold,
   type WorkStartEntry,
   type WorkStartModelChoice,
 } from "./startEntry.ts";

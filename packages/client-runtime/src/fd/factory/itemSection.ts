@@ -1,5 +1,9 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL, type FactoryDelivery } from "@t3tools/contracts/fd/factory";
+import {
+  FACTORY_AUTOPILOT_LABEL,
+  type FactoryDelivery,
+  type FactoryProjectSettings,
+} from "@t3tools/contracts/fd/factory";
 import {
   type WorkItemRef,
   workItemHeld,
@@ -14,15 +18,18 @@ import {
   type FactoryDeliverInput,
   type FactoryStartedDelivery,
 } from "./deliver.ts";
+import type { WorkItemHold } from "../work-management/index.ts";
 import { factoryPlanGate, type FactoryPlanGateInput } from "./planGate.ts";
-import { currentDelivery, factoryAgoLabel, FACTORY_STAGE_LABELS } from "./model.ts";
+import { currentDelivery, factoryAgoLabel, factoryEnded, FACTORY_STAGE_LABELS } from "./model.ts";
 import {
   type FactoryControlPermissions,
   factoryDeliveryView,
   type FactoryMergeDecider,
   type FactoryDeliveryView,
   type FactoryPullRequestThread,
+  factoryQueueState,
 } from "./section.ts";
+import { factoryThreadDeliveries } from "./threadDeliveries.ts";
 
 /** Whether this session holds each command's grant where the destination serves Factory. */
 export interface FactoryItemPermissions extends FactoryControlPermissions {
@@ -57,7 +64,10 @@ export interface FactoryOutOfQueueView {
 }
 
 export interface FactoryItemSectionView {
-  /** Whether the section offers its one start, Deliver again, beside the delivery that ended. */
+  /**
+   * Whether the section offers its one start, Deliver again, beside the delivery that ended; never
+   * beside a done one, whose work landed.
+   */
   readonly deliverAgain: boolean;
   /** Whether Deliver again leads the panel: only while the item is To do, or no item was given. */
   readonly deliverAgainLeads: boolean;
@@ -104,7 +114,9 @@ export function factoryItemSection(
   const delivery = factoryDeliveryView({ ...input, deliveries }, resolve);
   if (delivery === null) return null;
   return {
-    deliverAgain: factoryDeliverable({ ...input, startPermitted: input.permitted.start }),
+    deliverAgain:
+      currentDelivery(deliveries, input.itemRef)?.status !== "done" &&
+      factoryDeliverable({ ...input, startPermitted: input.permitted.start }),
     deliverAgainLeads: input.item === undefined || input.item.status === "todo",
     delivery,
     outOfQueue: outOfQueue(input, deliveries, resolve),
@@ -159,3 +171,42 @@ export const factoryItemPlanGate = (
   input: Omit<FactoryPlanGateInput, "deliveries"> &
     Pick<FactoryDeliverInput, "deliveries" | "started">,
 ) => factoryPlanGate({ ...input, deliveries: deliveriesWithStarted(input) });
+
+/**
+ * What the item's Factory card tells Work of the item, or null until Factory can say: it holds
+ * the item while a delivery is neither done nor cancelled, or while the item is queued. It offers
+ * its own start where the card shows Deliver, Deliver again or Queue. `firstDeliver` says whether
+ * the client's card offers Deliver for an item never delivered; without it the card offers Queue.
+ */
+export const factoryItemHold = (
+  input: FactoryDeliverInput & {
+    readonly item: Pick<WorkItemSummary, "status" | "labels"> &
+      Partial<Pick<WorkItemSummary, "held">>;
+    /** The project's settings; null or undefined until they load. */
+    readonly settings: Pick<FactoryProjectSettings, "pipeline"> | null | undefined;
+    readonly firstDeliver: boolean;
+  },
+): WorkItemHold | null => {
+  const deliveries = deliveriesWithStarted(input);
+  if (!input.supported || deliveries === null) return null;
+  const current = currentDelivery(deliveries, input.itemRef);
+  const inProgress = current !== undefined && !factoryEnded(current.status);
+  const queue = factoryQueueState({
+    item: input.item,
+    settings: input.settings,
+    deliveryInProgress: inProgress,
+  });
+  const deliverable = factoryDeliverable(input);
+  const offersStart =
+    current === undefined
+      ? input.firstDeliver
+        ? input.item.status === "todo" && deliverable
+        : queue === "can_queue"
+      : !inProgress && (queue === "can_queue" || (deliverable && current.status !== "done"));
+  const launchedBy = factoryThreadDeliveries(deliveries, input.itemRef);
+  return {
+    held: inProgress || queue === "queued",
+    offersStart,
+    launched: (threadId) => launchedBy(threadId) !== null,
+  };
+};

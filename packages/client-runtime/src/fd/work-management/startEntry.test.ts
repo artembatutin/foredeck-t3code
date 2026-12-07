@@ -50,6 +50,52 @@ describe("workStartEntry with finished or closed work", () => {
   });
 });
 
+describe("workStartEntry with an item another feature holds", () => {
+  const held = { held: true, offersStart: false };
+
+  it.each([
+    { canStart: true, openThreadId: null },
+    { canStart: true, openThreadId: open },
+    { canStart: false, openThreadId: open },
+    { canStart: true, openThreadId: open, markDone: true },
+  ])("offers no action and leads with nothing: %j", (input) => {
+    expect(workStartEntry({ ...input, hold: held })).toEqual({
+      start: false,
+      continueThreadId: null,
+      primary: null,
+    });
+  });
+
+  it("decides as without a hold once the hold ends", () => {
+    const free = { held: false, offersStart: false };
+    expect(workStartEntry({ canStart: true, openThreadId: open, hold: free })).toEqual({
+      start: true,
+      continueThreadId: open,
+      primary: "continue",
+    });
+    expect(workStartEntry({ canStart: true, openThreadId: null, hold: free })).toEqual({
+      start: true,
+      continueThreadId: null,
+      primary: "start",
+    });
+    expect(workStartEntry({ canStart: true, openThreadId: null, hold: null }).primary).toBe(
+      "start",
+    );
+  });
+
+  it("keeps Start offered but not leading where the feature's card offers its own start", () => {
+    const offers = { held: false, offersStart: true };
+    expect(workStartEntry({ canStart: true, openThreadId: null, hold: offers })).toEqual({
+      start: true,
+      continueThreadId: null,
+      primary: null,
+    });
+    expect(workStartEntry({ canStart: true, openThreadId: open, hold: offers }).primary).toBe(
+      "continue",
+    );
+  });
+});
+
 describe("workStartModelMissing", () => {
   it("reads only Work's model refusal as one", () => {
     const refusal = (reason: string) =>

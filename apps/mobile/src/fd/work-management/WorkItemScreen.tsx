@@ -13,6 +13,7 @@ import {
   workRunStatusLabel,
   workSentryFactsText,
   workStartEntry,
+  type WorkItemHold,
   workStatusInput,
   workStatusUndo,
   type WorkUndo,
@@ -40,7 +41,7 @@ import {
   useNavigation,
 } from "@react-navigation/native";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
-import { type ComponentType, useCallback, useState } from "react";
+import { type ComponentType, type ReactNode, useCallback, useState } from "react";
 import { Alert, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -92,10 +93,21 @@ import type { WorkEditField } from "./WorkEditSheet";
 export type { WorkItemParams };
 
 /**
- * A section another feature adds to the item screen, below its linked threads. The app's Stack
- * passes it in when registering the screen, so Work never imports the feature.
+ * A section another feature adds to the item screen, below its threads. The app's Stack
+ * passes it in when registering the screen, so Work never imports the feature. Its `Hold` answers
+ * whether the feature holds the item, by calling `children` with that answer, or with null while
+ * it has none.
  */
-type WorkItemSection = ComponentType<{
+type WorkItemSection = ComponentType<WorkItemSectionProps> & {
+  readonly Hold?: ComponentType<{
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+    readonly item: WorkItemDetail;
+    readonly children: (hold: WorkItemHold | null) => ReactNode;
+  }>;
+};
+
+interface WorkItemSectionProps {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: WorkItemDetail;
@@ -108,7 +120,7 @@ type WorkItemSection = ComponentType<{
    * undefined without the grant.
    */
   readonly onReleaseResult: ((title: string) => void) | undefined;
-}>;
+}
 
 const SOURCE_NAMES: Record<WorkSourceKind, string | Msg> = {
   markdown: msg({ context: "generic name for where a work item is kept" })`source`,
@@ -193,17 +205,27 @@ export function WorkItemScreen({
       </View>
     );
   }
-  return (
+  const key = `${ref.sourceId}:${ref.itemId}`;
+  const loaded = (hold: WorkItemHold | null) => (
     <LoadedItem
-      key={`${ref.sourceId}:${ref.itemId}`}
+      key={key}
       environmentId={environmentId}
       projectId={route.params.projectId}
       item={item}
+      hold={hold}
       itemSection={itemSection}
       refreshing={query.isPending}
       onReload={refreshQuery}
       onRefresh={refresh}
     />
+  );
+  const Hold = itemSection?.Hold;
+  return Hold ? (
+    <Hold key={key} environmentId={environmentId} projectId={route.params.projectId} item={item}>
+      {loaded}
+    </Hold>
+  ) : (
+    loaded(null)
   );
 }
 
@@ -221,6 +243,7 @@ function LoadedItem({
   environmentId,
   projectId,
   item,
+  hold,
   itemSection: ItemSection,
   refreshing,
   onReload,
@@ -229,6 +252,8 @@ function LoadedItem({
   environmentId: EnvironmentId;
   projectId: ProjectId;
   item: WorkItemDetail;
+  /** What the item section's feature says of the item; while it holds it, threads offer nothing. */
+  hold: WorkItemHold | null;
   itemSection: WorkItemSection | undefined;
   refreshing: boolean;
   onReload: () => void;
@@ -291,8 +316,9 @@ function LoadedItem({
       const state = runStateOf(shellById.get(link.threadId));
       return state === "working" || state === "needs-input" || state === "idle";
     });
-  const entry = workStartEntry({ canStart, openThreadId: openLink?.threadId ?? null });
+  const entry = workStartEntry({ canStart, openThreadId: openLink?.threadId ?? null, hold });
   const { continueThreadId } = entry;
+  const held = hold?.held === true;
 
   /** Shows a write's outcome; a stale write reloads the item so the owner sees why. */
   const report = <A,>(outcome: WorkWriteOutcome<A>): WorkWriteOutcome<A> => {
@@ -472,12 +498,16 @@ function LoadedItem({
   const url = item.url;
 
   const menuItems: ReadonlyArray<AppBarMenuItem> = [
-    {
-      id: "attach",
-      title: gt`Attach to a new thread draft`,
-      onPress: () => void attachToDraft(),
-    },
-    ...(canLink
+    ...(held
+      ? []
+      : [
+          {
+            id: "attach",
+            title: gt`Attach to a new thread draft`,
+            onPress: () => void attachToDraft(),
+          },
+        ]),
+    ...(canLink && !held
       ? [
           {
             id: "link",
@@ -751,7 +781,7 @@ function LoadedItem({
           </ListSection>
 
           {item.links.length > 0 ? (
-            <ListSection title={gt`Linked threads`}>
+            <ListSection title={gt`Threads`}>
               <Rows>
                 {item.links.map((link) => {
                   const shell = shellById.get(link.threadId);
@@ -768,7 +798,7 @@ function LoadedItem({
                     ...(offerDone
                       ? [{ id: "done", title: gt`Mark ${{ key: item.key }} done` }]
                       : []),
-                    ...(canLink
+                    ...(canLink && !(held && hold?.launched(link.threadId) === true)
                       ? [{ id: "unlink", title: gt`Unlink`, attributes: { destructive: true } }]
                       : []),
                   ];

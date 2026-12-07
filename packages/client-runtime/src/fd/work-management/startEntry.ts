@@ -20,7 +20,10 @@ export const WORK_START_THREAD_TEXT = {
 
 /** How an item leads to work on it: Start, which opens the dialog or sheet, and its open thread. */
 export interface WorkStartEntry {
-  /** Whether Start is offered. An open thread never hides it: a second attempt starts there too. */
+  /**
+   * Whether Start is offered. An open thread never hides it: a second attempt starts there too.
+   * An item another feature holds offers neither Start nor Continue.
+   */
   readonly start: boolean;
   /** The open thread Continue goes to; null when the item has none. */
   readonly continueThreadId: ThreadId | null;
@@ -31,6 +34,19 @@ export interface WorkStartEntry {
   readonly primary: "mark-done" | "continue" | "start" | null;
 }
 
+/**
+ * What another feature says of an item it holds, as the item section Work is given answers. Work
+ * never imports the feature; it reads only this.
+ */
+export interface WorkItemHold {
+  /** Whether the feature has the item in hand, so its own card leads and Work's threads offer nothing. */
+  readonly held: boolean;
+  /** Whether the feature's card offers to start the item itself, so Work's Start does not lead. */
+  readonly offersStart: boolean;
+  /** Whether the feature launched the thread, which Work offers no Unlink for while it holds the item. */
+  readonly launched: (threadId: ThreadId) => boolean;
+}
+
 export const workStartEntry = (input: {
   /** Whether this session may start threads on the item's environment. */
   readonly canStart: boolean;
@@ -39,19 +55,25 @@ export const workStartEntry = (input: {
   readonly markDone?: boolean;
   /** Whether the item's status is done or cancelled. */
   readonly closed?: boolean;
-}): WorkStartEntry => ({
-  start: input.canStart,
-  continueThreadId: input.openThreadId,
-  primary: input.markDone
-    ? "mark-done"
-    : input.closed
-      ? null
-      : input.openThreadId !== null
-        ? "continue"
-        : input.canStart
-          ? "start"
-          : null,
-});
+  /** What another feature says of the item; null or absent while it says nothing. */
+  readonly hold?: Pick<WorkItemHold, "held" | "offersStart"> | null;
+}): WorkStartEntry => {
+  if (input.hold?.held === true) return { start: false, continueThreadId: null, primary: null };
+  const startLeads = input.canStart && input.hold?.offersStart !== true;
+  return {
+    start: input.canStart,
+    continueThreadId: input.openThreadId,
+    primary: input.markDone
+      ? "mark-done"
+      : input.closed
+        ? null
+        : input.openThreadId !== null
+          ? "continue"
+          : startLeads
+            ? "start"
+            : null,
+  };
+};
 
 /** Shown with the model choice where a thread start has no model to run on. */
 export const WORK_START_MODEL_TEXT = {

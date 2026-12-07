@@ -31,6 +31,7 @@ import {
   workWriteOutcome,
   workSentryFactsText,
   workStartEntry,
+  type WorkItemHold,
   workCommentDisplayText,
   workCommentRuns,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -104,10 +105,20 @@ import { WorkPanelSection } from "./WorkPanelSection";
 import { useWorkToasts } from "./useWorkToasts";
 
 /**
- * A section another feature adds to the item detail, beside its linked threads. The route passes
- * it in, so Work never imports the feature.
+ * A section another feature adds to the item detail, beside its threads. The route passes it in,
+ * so Work never imports the feature. Its `Hold` answers whether the feature holds the item, by
+ * calling `children` with that answer, or with null while it has none.
  */
-export type WorkItemSection = ComponentType<{
+export type WorkItemSection = ComponentType<WorkItemSectionProps> & {
+  readonly Hold?: ComponentType<{
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+    readonly item: WorkItemDetailValue;
+    readonly children: (hold: WorkItemHold | null) => ReactNode;
+  }>;
+};
+
+interface WorkItemSectionProps {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: WorkItemDetailValue;
@@ -120,7 +131,7 @@ export type WorkItemSection = ComponentType<{
    * undefined without the grant.
    */
   readonly onReleaseResult: ((title: string) => void) | undefined;
-}>;
+}
 
 /**
  * What another feature says of a linked thread in place of its run state, which it receives as
@@ -197,11 +208,12 @@ export function WorkItemDetail({
       </aside>
     );
   }
-  return (
+  const loaded = (hold: WorkItemHold | null) => (
     <LoadedWorkItem
       environmentId={environmentId}
       projectId={projectId}
       item={item}
+      hold={hold}
       itemSection={itemSection}
       startAction={startAction}
       threadSignal={threadSignal}
@@ -213,12 +225,21 @@ export function WorkItemDetail({
       onClose={onClose}
     />
   );
+  const Hold = itemSection?.Hold;
+  return Hold ? (
+    <Hold environmentId={environmentId} projectId={projectId} item={item}>
+      {loaded}
+    </Hold>
+  ) : (
+    loaded(null)
+  );
 }
 
 function LoadedWorkItem({
   environmentId,
   projectId,
   item,
+  hold,
   itemSection: ItemSection,
   startAction,
   threadSignal: ThreadSignal,
@@ -232,6 +253,8 @@ function LoadedWorkItem({
   environmentId: EnvironmentId;
   projectId: ProjectId;
   item: WorkItemDetailValue;
+  /** What the item section's feature says of the item; while it holds it, threads offer nothing. */
+  hold: WorkItemHold | null;
   itemSection: WorkItemSection | undefined;
   startAction: StartWorkThreadAction | undefined;
   threadSignal: WorkThreadSignal | undefined;
@@ -307,11 +330,13 @@ function LoadedWorkItem({
     openThreadId: openLink?.threadId ?? null,
     markDone: waiting?.markDone === true,
     closed: item.status === "done" || item.status === "cancelled",
+    hold,
   });
   const continueThreadId = entry.continueThreadId;
+  const held = hold?.held === true;
   // One identity: the item section reports it to the command palette.
   const openStart = useStableCallback(() =>
-    setStartTarget({ environmentId, projectId, item, openThreadId: continueThreadId }),
+    setStartTarget({ environmentId, projectId, item, openThreadId: openLink?.threadId ?? null }),
   );
   const can = (field: WorkItemDetailValue["capabilities"]["fields"][number]) =>
     writable && item.capabilities.fields.includes(field);
@@ -545,23 +570,25 @@ function LoadedWorkItem({
           ) : (
             runStateBadge
           )}
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={!canLink}
-            onClick={async () => {
-              report(
-                workWriteOutcome(
-                  await setLink({
-                    environmentId,
-                    input: { ref: item.ref, threadId: link.threadId, action: "unlink" },
-                  }),
-                ),
-              );
-            }}
-          >
-            <T>Unlink</T>
-          </Button>
+          {held && hold?.launched(link.threadId) === true ? null : (
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={!canLink}
+              onClick={async () => {
+                report(
+                  workWriteOutcome(
+                    await setLink({
+                      environmentId,
+                      input: { ref: item.ref, threadId: link.threadId, action: "unlink" },
+                    }),
+                  ),
+                );
+              }}
+            >
+              <T>Unlink</T>
+            </Button>
+          )}
         </div>
         {link.run ? (
           <p className="text-muted-foreground text-xs">
@@ -611,43 +638,45 @@ function LoadedWorkItem({
     const groups = workLinkedThreadGroups(item.links, deliveryOf);
     return (
       <WorkPanelSection
-        title={<T>Linked threads</T>}
-        label={gt`Linked threads`}
+        title={gt`Threads`}
+        label={gt`Threads`}
         actions={
-          <>
-            {continueThreadId !== null ? (
+          held ? undefined : (
+            <>
+              {continueThreadId !== null ? (
+                <Button
+                  size="xs"
+                  variant={entry.primary === "continue" ? "default" : "outline"}
+                  onClick={() => openThread(continueThreadId)}
+                >
+                  <MessageSquareIcon />
+                  <T context="continue the open thread">Continue</T>
+                </Button>
+              ) : null}
               <Button
                 size="xs"
-                variant={entry.primary === "continue" ? "default" : "outline"}
-                onClick={() => openThread(continueThreadId)}
+                variant={entry.primary === "start" ? "default" : "outline"}
+                disabled={!entry.start}
+                onClick={openStart}
               >
-                <MessageSquareIcon />
-                <T context="continue the open thread">Continue</T>
+                <PlayIcon />
+                {gt({ context: "button that opens the dialog to start work on an item" })`Start`}
               </Button>
-            ) : null}
-            <Button
-              size="xs"
-              variant={entry.primary === "start" ? "default" : "outline"}
-              disabled={!entry.start}
-              onClick={openStart}
-            >
-              <PlayIcon />
-              {gt({ context: "button that opens the dialog to start work on an item" })`Start`}
-            </Button>
-            <Button size="xs" variant="outline" onClick={() => void addToPrompt()}>
-              <MessageSquarePlusIcon />
-              <T>Add to prompt</T>
-            </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={!canLink}
-              onClick={() => setLinkOpen(true)}
-            >
-              <LinkIcon />
-              <T>Link to a thread</T>
-            </Button>
-          </>
+              <Button size="xs" variant="outline" onClick={() => void addToPrompt()}>
+                <MessageSquarePlusIcon />
+                <T>Add to prompt</T>
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={!canLink}
+                onClick={() => setLinkOpen(true)}
+              >
+                <LinkIcon />
+                <T>Link to a thread</T>
+              </Button>
+            </>
+          )
         }
       >
         {item.links.length === 0 ? (
