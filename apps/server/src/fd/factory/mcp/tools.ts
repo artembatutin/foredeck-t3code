@@ -138,6 +138,32 @@ export const FactoryToolkit = Toolkit.make(
       ThreadManagement.ThreadManagementService,
     ],
   }).annotate(Tool.Readonly, true),
+  Tool.make("factory_wait", {
+    description:
+      "Wait for a Factory delivery to change: with delivery, until its status or stage changes; without, until any delivery of the project starts, ends, blocks or stops. Answers at once when the delivery has already ended or is blocked. On timeout it answers changed false: call again, or end your turn and look later with schedule_task.",
+    parameters: Schema.Struct({
+      delivery: Schema.optionalKey(DeliveryReference),
+      projectId: Schema.optionalKey(
+        ProjectId.annotate({
+          description:
+            "Project whose deliveries to wait on when delivery is not passed; by default the calling thread's.",
+        }),
+      ),
+      timeoutSeconds: Schema.optionalKey(
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 600 })).annotate({
+          description: "How long to wait, 1 to 600 seconds; 300 by default.",
+        }),
+      ),
+    }),
+    success: Schema.Unknown,
+    failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),
+    failureMode: "return",
+    dependencies: [
+      FactoryService.FactoryService,
+      McpInvocationContext.McpInvocationContext,
+      ThreadManagement.ThreadManagementService,
+    ],
+  }).annotate(Tool.Readonly, true),
   Tool.make("factory_deliver", {
     description:
       "Start a Factory delivery of a Work item: an author thread on a new worktree and branch, server-run verification, review and repair rounds, then a pull request. As a parent, a planner thread first plans the item's tasks for the owner to approve. Its threads never run in a broader runtime mode than yours. An item can have one delivery that is not done or cancelled; follow it with factory_status. Pass exactly one of item and next: true. With next, Factory delivers the project's next Ready item as a single item, optionally only among items with label; when nothing is Ready it starts nothing and answers nothingReady, with incomplete true when a Work source could not be listed whole. While the project already has its Deliveries at once in progress, next starts nothing and answers atLimit, with the active count and the limit. While the project's last main check failed, next starts nothing and answers paused with reason main_check_failed, the commit and the log path.",
