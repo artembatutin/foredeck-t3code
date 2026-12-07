@@ -56,6 +56,7 @@ export const IssueFieldsJson = Schema.Struct({
     Schema.NullOr(
       Schema.Array(
         Schema.Struct({
+          id: Schema.optional(Schema.String),
           type: Schema.optional(Schema.Struct({ name: Schema.optional(Schema.String) })),
           inwardIssue: Schema.optional(LinkedIssueJson),
           outwardIssue: Schema.optional(LinkedIssueJson),
@@ -153,6 +154,9 @@ export const UsersResponse = Schema.fromJsonString(
 export const CreatedResponse = Schema.fromJsonString(
   Schema.Struct({ id: Schema.String, key: Schema.String }),
 );
+export const IssueLinkTypesResponse = Schema.fromJsonString(
+  Schema.Struct({ issueLinkTypes: Schema.Array(Schema.Struct({ name: Schema.String })) }),
+);
 export const CommentCreatedResponse = Schema.fromJsonString(Schema.Struct({ id: Schema.String }));
 export const IssueTypesResponse = Schema.fromJsonString(
   Schema.Struct({
@@ -216,19 +220,33 @@ const statusOf = (
   resolution: string | null | undefined,
 ) => fromJiraStatusCategory(status?.statusCategory?.key ?? "", resolution);
 
-/** Blocked by an inward "Blocks" link to an issue that is not done. */
-const blockersOf = (fields: typeof IssueFieldsJson.Type) =>
+/** The link type `blockedBy` reads and writes. */
+export const BLOCKS_LINK_TYPE = "Blocks";
+
+/**
+ * Every inward "Blocks" link: the blocking issue is the link's `inwardIssue`, so a link posted
+ * with the blocker as `inwardIssue` and the blocked issue as `outwardIssue` reads back here.
+ */
+export const blockerLinksOf = (fields: typeof IssueFieldsJson.Type) =>
   (fields.issuelinks ?? []).flatMap((link) =>
-    link.type?.name === "Blocks" &&
-    link.inwardIssue !== undefined &&
-    link.inwardIssue.fields?.status?.statusCategory?.key !== "done"
-      ? [WorkItemId.make(normalizeIssueKey(link.inwardIssue.key))]
+    link.type?.name === BLOCKS_LINK_TYPE && link.inwardIssue !== undefined
+      ? [
+          {
+            id: link.id,
+            key: normalizeIssueKey(link.inwardIssue.key),
+            done: link.inwardIssue.fields?.status?.statusCategory?.key === "done",
+          },
+        ]
       : [],
   );
 
+/** Blocked by an inward "Blocks" link to an issue that is not done. */
+const blockersOf = (fields: typeof IssueFieldsJson.Type) =>
+  blockerLinksOf(fields).flatMap((link) => (link.done ? [] : [WorkItemId.make(link.key)]));
+
 const blockingOf = (fields: typeof IssueFieldsJson.Type) =>
   (fields.issuelinks ?? []).flatMap((link) =>
-    link.type?.name === "Blocks" && link.outwardIssue !== undefined
+    link.type?.name === BLOCKS_LINK_TYPE && link.outwardIssue !== undefined
       ? [WorkItemId.make(normalizeIssueKey(link.outwardIssue.key))]
       : [],
   );

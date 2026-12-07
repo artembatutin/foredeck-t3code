@@ -18,6 +18,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { Tool } from "effect/ai";
+import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 
 import { WorkUnsupported } from "../errors.ts";
 
@@ -29,11 +31,13 @@ import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as WorkLinkStore from "../persistence/WorkLinkStore.ts";
+import * as JiraSource from "../sources/jira/JiraSource.ts";
 import * as MarkdownSource from "../sources/markdown/MarkdownSource.ts";
 import type { WorkSourceAdapter } from "../sources/WorkSourceAdapter.ts";
 import {
   at,
   fakeAdapter,
+  jiraConfig,
   makeHarness,
   markdownConfig,
   owner,
@@ -57,10 +61,12 @@ const setup = (
   body?: string,
   /** A Markdown adapter, and the project root it writes under, in place of the fake. */
   source?: { readonly adapter: WorkSourceAdapter; readonly root: string },
+  /** Adapters of other kinds, beside the Markdown one. */
+  others: ReadonlyArray<WorkSourceAdapter> = [],
 ) =>
   Effect.gen(function* () {
     const markdown = fakeAdapter("markdown");
-    const harness = makeHarness([source?.adapter ?? markdown.adapter]);
+    const harness = makeHarness([source?.adapter ?? markdown.adapter, ...others]);
     harness.projects.set(projectId, projectRow(projectId, source?.root ?? "/projects/mcp"));
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
     const caller = liveThreadShell(callerId, modes);
@@ -463,4 +469,122 @@ describe("work MCP tools", () => {
       assert.strictEqual(markdown.count("create"), before);
     }).pipe(Effect.scoped),
   );
+
+  describe("on a Jira source", () => {
+    const decoder = new TextDecoder();
+    /** A Jira that keeps the "Blocks" links posted to it and lists them on the blocked issue. */
+    const jira = (failLinkTo?: string) => {
+      const links: Array<{ readonly inward: string; readonly outward: string }> = [];
+      const client = HttpClient.make((request: HttpClientRequest.HttpClientRequest) =>
+        Effect.sync(() => {
+          const path = new URL(request.url).pathname;
+          const body =
+            request.body._tag === "Uint8Array"
+              ? (JSON.parse(decoder.decode(request.body.body)) as {
+                  readonly inwardIssue: { readonly key: string };
+                  readonly outwardIssue: { readonly key: string };
+                })
+              : undefined;
+          const answer = (status: number, json?: unknown) =>
+            HttpClientResponse.fromWeb(
+              request,
+              new Response(json === undefined ? null : JSON.stringify(json), { status }),
+            );
+          if (path === "/rest/api/3/myself") return answer(200, { accountId: "acc-1" });
+          if (path === "/rest/api/3/serverInfo") return answer(200, { deploymentType: "Cloud" });
+          if (path === "/rest/api/3/project/PROJ") return answer(200, { key: "PROJ" });
+          if (path === "/rest/api/3/issueLinkType") {
+            return answer(200, { issueLinkTypes: [{ name: "Blocks" }] });
+          }
+          if (path.endsWith("/issuetypes")) {
+            return answer(200, { issueTypes: [{ id: "3", name: "Task" }] });
+          }
+          if (request.method === "POST" && path === "/rest/api/3/issue") {
+            return answer(201, { id: "10009", key: "PROJ-9" });
+          }
+          if (request.method === "POST" && path === "/rest/api/3/issueLink") {
+            if (body !== undefined && body.inwardIssue.key === failLinkTo) {
+              return answer(400, { errorMessages: ["Issue linking is restricted."] });
+            }
+            if (body !== undefined) {
+              links.push({ inward: body.inwardIssue.key, outward: body.outwardIssue.key });
+            }
+            return answer(201);
+          }
+          const key = path.split("/").at(-1)!;
+          return answer(200, {
+            id: "10009",
+            key,
+            fields: {
+              summary: "Next",
+              status: { name: "To Do", statusCategory: { key: "new" } },
+              updated: "2026-12-07T10:00:00.000+0000",
+              issuelinks: links
+                .filter((link) => link.outward === key)
+                .map((link, index) => ({
+                  id: String(index + 1),
+                  type: { name: "Blocks" },
+                  inwardIssue: {
+                    key: link.inward,
+                    fields: { status: { statusCategory: { key: "new" } } },
+                  },
+                })),
+            },
+          });
+        }),
+      );
+      return JiraSource.make({ readRetries: 0, issueWriteSpacingMs: 0 }).pipe(
+        Effect.provide(
+          Layer.merge(Layer.succeed(HttpClient.HttpClient, client), SourceControlRateLimit.layer),
+        ),
+      );
+    };
+
+    const createBlocked = (failLinkTo?: string) =>
+      Effect.gen(function* () {
+        const adapter = yield* jira(failLinkTo);
+        const { call, provide } = yield* setup(
+          { runtimeMode: "full-access" },
+          undefined,
+          undefined,
+          [adapter],
+        );
+        const source = yield* Effect.gen(function* () {
+          const work = yield* WorkService.WorkService;
+          return yield* work.saveSource(owner, {
+            projectId,
+            label: "Jira",
+            config: jiraConfig("PROJ"),
+            apiToken: "token",
+          });
+        }).pipe(provide);
+        return yield* call("work_create", {
+          sourceId: source.sourceId,
+          title: "Next",
+          blockedBy: ["PROJ-1", "PROJ-2"],
+        });
+      });
+
+    it.effect("creates an issue blocked by Blocks links, with no blockersNotSet", () =>
+      Effect.gen(function* () {
+        const created = yield* createBlocked();
+        assert.isFalse(created.isFailure, JSON.stringify(created.result));
+        assert.notProperty(created.result, "blockersNotSet");
+        assert.deepInclude(created.result as object, { blockedBy: ["PROJ-1", "PROJ-2"] });
+      }).pipe(Effect.scoped),
+    );
+
+    it.effect("answers the created issue with the failure when a link cannot be posted", () =>
+      Effect.gen(function* () {
+        const created = yield* createBlocked("PROJ-2");
+        assert.isFalse(created.isFailure, JSON.stringify(created.result));
+        assert.deepInclude(created.result as object, {
+          key: "PROJ-9",
+          blockedBy: ["PROJ-1"],
+          blockersNotSet: true,
+          message: "Issue linking is restricted.",
+        });
+      }).pipe(Effect.scoped),
+    );
+  });
 });

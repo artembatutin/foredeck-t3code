@@ -1121,4 +1121,254 @@ describe("JiraSource", () => {
       }),
     );
   });
+
+  describe("blockers", () => {
+    interface Link {
+      readonly id: string;
+      readonly type: string;
+      readonly inward: string;
+      readonly outward: string;
+    }
+
+    /**
+     * A Jira with issue links: each issue lists a link with the other issue on the side Jira
+     * names, so the blocked (outward) issue sees its blocker as `inwardIssue`.
+     */
+    const linkedJira = (
+      options: {
+        readonly links?: ReadonlyArray<Link>;
+        readonly linkTypes?: ReadonlyArray<string>;
+        readonly failLinkTo?: string;
+      } = {},
+    ) => {
+      const links: Array<Link> = [...(options.links ?? [])];
+      let nextId = 100;
+      const linked = (other: string) => ({
+        key: other,
+        fields: { status: { statusCategory: { key: "new" } } },
+      });
+      const fake = fakeJira((seen) => {
+        if (seen.path === "/rest/api/3/issueLinkType") {
+          return {
+            body: {
+              issueLinkTypes: (options.linkTypes ?? ["Blocks", "Relates"]).map((name) => ({
+                id: name,
+                name,
+              })),
+            },
+          };
+        }
+        if (seen.path.endsWith("/issuetypes"))
+          return { body: { issueTypes: [{ id: "3", name: "Task" }] } };
+        if (seen.method === "POST" && seen.path === "/rest/api/3/issue") {
+          return { status: 201, body: { id: "10009", key: "PROJ-9" } };
+        }
+        if (seen.method === "POST" && seen.path === "/rest/api/3/issueLink") {
+          const body = seen.body as {
+            type: { name: string };
+            inwardIssue: { key: string };
+            outwardIssue: { key: string };
+          };
+          if (body.inwardIssue.key === options.failLinkTo) {
+            return { status: 400, body: { errorMessages: ["Issue linking is restricted."] } };
+          }
+          nextId += 1;
+          links.push({
+            id: String(nextId),
+            type: body.type.name,
+            inward: body.inwardIssue.key,
+            outward: body.outwardIssue.key,
+          });
+          return { status: 201 };
+        }
+        if (seen.method === "DELETE" && seen.path.startsWith("/rest/api/3/issueLink/")) {
+          const id = seen.path.slice("/rest/api/3/issueLink/".length);
+          const at = links.findIndex((link) => link.id === id);
+          if (at === -1) return { status: 404 };
+          links.splice(at, 1);
+          return { status: 204 };
+        }
+        const key = seen.path.split("/").at(-1)!;
+        return {
+          body: issueJson(key, {
+            issuelinks: links.flatMap((link): ReadonlyArray<Record<string, unknown>> =>
+              link.outward === key
+                ? [{ id: link.id, type: { name: link.type }, inwardIssue: linked(link.inward) }]
+                : link.inward === key
+                  ? [{ id: link.id, type: { name: link.type }, outwardIssue: linked(link.outward) }]
+                  : [],
+            ),
+          }),
+        };
+      });
+      return { fake, links };
+    };
+
+    const writes = (fake: ReturnType<typeof fakeJira>) =>
+      fake.seen.filter((seen) => seen.method !== "GET" && !seen.path.endsWith("/search/jql"));
+    const blockedBy = (item: { readonly blockedBy: ReadonlyArray<string> }) =>
+      [...item.blockedBy].toSorted();
+    const existing: ReadonlyArray<Link> = [
+      { id: "1", type: "Blocks", inward: "PROJ-1", outward: "PROJ-9" },
+      { id: "2", type: "Blocks", inward: "PROJ-2", outward: "PROJ-9" },
+      { id: "3", type: "Relates", inward: "PROJ-3", outward: "PROJ-9" },
+    ];
+    const blockers = (...keys: ReadonlyArray<string>) => keys.map((key) => WorkItemId.make(key));
+    const ref = { sourceId, itemId: WorkItemId.make("PROJ-9") };
+
+    it.effect("are writable on a Jira item", () =>
+      Effect.gen(function* () {
+        const adapter = yield* adapterWith(fakeJira(() => ({ body: {} })));
+        assert.include(adapter.capabilities.fields, "blockedBy");
+      }),
+    );
+
+    it.effect("create posts one Blocks link per blocker and reads back blocked by both", () =>
+      Effect.gen(function* () {
+        const { fake, links } = linkedJira();
+        const adapter = yield* adapterWith(fake);
+        const created = yield* adapter.create(
+          runtime(),
+          { sourceId, title: "New", blockedBy: blockers("proj-1", "PROJ-2") },
+          owner,
+        );
+        assert.deepStrictEqual(blockedBy(created), ["PROJ-1", "PROJ-2"]);
+        const posts = fake.seen.filter((seen) => seen.path === "/rest/api/3/issueLink");
+        assert.deepStrictEqual(
+          posts.map((post) => post.body),
+          ["PROJ-1", "PROJ-2"].map((key) => ({
+            type: { name: "Blocks" },
+            inwardIssue: { key },
+            outwardIssue: { key: "PROJ-9" },
+          })),
+        );
+        assert.strictEqual(links.length, 2);
+      }),
+    );
+
+    it.effect("update to one blocker deletes exactly the other link", () =>
+      Effect.gen(function* () {
+        const { fake, links } = linkedJira({ links: existing });
+        const adapter = yield* adapterWith(fake);
+        const updated = yield* adapter.update(
+          runtime(),
+          { ref, blockedBy: blockers("PROJ-1") },
+          owner,
+        );
+        assert.deepStrictEqual(blockedBy(updated), ["PROJ-1"]);
+        assert.deepStrictEqual(
+          writes(fake).map((seen) => `${seen.method} ${seen.path}`),
+          ["DELETE /rest/api/3/issueLink/2"],
+        );
+        assert.deepStrictEqual(
+          links.map((link) => link.id),
+          ["1", "3"],
+        );
+      }),
+    );
+
+    it.effect("update adds only the missing blockers and leaves listed ones alone", () =>
+      Effect.gen(function* () {
+        const { fake } = linkedJira({ links: existing });
+        const adapter = yield* adapterWith(fake);
+        const updated = yield* adapter.update(
+          runtime(),
+          { ref, blockedBy: blockers("PROJ-1", "PROJ-2", "PROJ-4") },
+          owner,
+        );
+        assert.deepStrictEqual(blockedBy(updated), ["PROJ-1", "PROJ-2", "PROJ-4"]);
+        assert.deepStrictEqual(
+          writes(fake).map((seen) => [seen.method, seen.path, seen.body]),
+          [
+            [
+              "POST",
+              "/rest/api/3/issueLink",
+              {
+                type: { name: "Blocks" },
+                inwardIssue: { key: "PROJ-4" },
+                outwardIssue: { key: "PROJ-9" },
+              },
+            ],
+          ],
+        );
+      }),
+    );
+
+    it.effect("update to none deletes both Blocks links and leaves the Relates link", () =>
+      Effect.gen(function* () {
+        const { fake, links } = linkedJira({ links: existing });
+        const adapter = yield* adapterWith(fake);
+        const updated = yield* adapter.update(runtime(), { ref, blockedBy: [] }, owner);
+        assert.deepStrictEqual(blockedBy(updated), []);
+        assert.deepStrictEqual(
+          writes(fake).map((seen) => `${seen.method} ${seen.path}`),
+          ["DELETE /rest/api/3/issueLink/1", "DELETE /rest/api/3/issueLink/2"],
+        );
+        assert.deepStrictEqual(links, [existing[2]]);
+      }),
+    );
+
+    it.effect("a blocker of another project is refused before anything is written", () =>
+      Effect.gen(function* () {
+        const { fake, links } = linkedJira({ links: existing });
+        const adapter = yield* adapterWith(fake);
+        const created = yield* Effect.flip(
+          adapter.create(
+            runtime(),
+            { sourceId, title: "New", blockedBy: blockers("PROJ-1", "OTHER-4") },
+            owner,
+          ),
+        );
+        const updated = yield* Effect.flip(
+          adapter.update(runtime(), { ref, blockedBy: blockers("OTHER-4") }, owner),
+        );
+        for (const error of [created, updated]) {
+          assert.strictEqual(error._tag, "WorkInvalid");
+          assert.include(error.message, "OTHER-4");
+        }
+        assert.deepStrictEqual(writes(fake), []);
+        assert.deepStrictEqual(links, existing);
+      }),
+    );
+
+    it.effect("a failing link post still returns the created issue without that blocker", () =>
+      Effect.gen(function* () {
+        const { fake } = linkedJira({ failLinkTo: "PROJ-2" });
+        const adapter = yield* adapterWith(fake);
+        const created = yield* adapter.create(
+          runtime(),
+          { sourceId, title: "New", blockedBy: blockers("PROJ-1", "PROJ-2") },
+          owner,
+        );
+        assert.strictEqual(created.key, "PROJ-9");
+        assert.deepStrictEqual(blockedBy(created), ["PROJ-1"]);
+        assert.strictEqual(
+          fake.seen.filter((seen) => seen.path === "/rest/api/3/issueLink").length,
+          2,
+        );
+      }),
+    );
+
+    it.effect("a site without a Blocks link type refuses as unsupported and writes nothing", () =>
+      Effect.gen(function* () {
+        const { fake } = linkedJira({ linkTypes: ["Relates"] });
+        const adapter = yield* adapterWith(fake);
+        const created = yield* Effect.flip(
+          adapter.create(
+            runtime(),
+            { sourceId, title: "New", blockedBy: blockers("PROJ-1") },
+            owner,
+          ),
+        );
+        const updated = yield* Effect.flip(
+          adapter.update(runtime(), { ref, blockedBy: blockers("PROJ-1") }, owner),
+        );
+        for (const error of [created, updated]) {
+          assert.strictEqual(error._tag, "WorkUnsupported");
+          assert.include(error.message, "Blocks");
+        }
+        assert.deepStrictEqual(writes(fake), []);
+      }),
+    );
+  });
 });
