@@ -274,6 +274,7 @@ describe("Factory RPC errors", () => {
       list: () => unexpected,
       getForClient: () => unexpected,
       listForClients: () => unexpected,
+      listFinished: () => unexpected,
       refusedTurnActions: () => unexpected,
       listByItem: () => unexpected,
       stop: () => unexpected,
@@ -695,6 +696,31 @@ describe("Factory RPC handlers over real stores", () => {
       expect(yield* ids({ activeOnly: true, projectId: alpha })).toEqual([]);
       expect(yield* ids({ activeOnly: false })).toEqual(["delivery-new", "delivery-old"]);
       expect(yield* ids({})).toEqual(["delivery-new", "delivery-old"]);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("answers what ended since a time as summaries, never receipts or reviews", () =>
+    Effect.gen(function* () {
+      yield* store("delivery-yesterday", alpha, "fd-aaaaaa");
+      yield* store("delivery-today", beta, "fd-bbbbbb");
+      yield* store("delivery-active", alpha, "fd-cccccc");
+      const deliveries = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+      const done = {
+        ...queuedDeliveryState({ branch: "work/fd-aaaaaa", baseRef: "HEAD" }),
+        status: "done" as const,
+      };
+      yield* deliveries.update(FactoryDeliveryId.make("delivery-yesterday"), done);
+      yield* TestClock.adjust("1 day");
+      yield* deliveries.update(FactoryDeliveryId.make("delivery-today"), done);
+      const rpc = yield* handlers;
+
+      const { deliveries: finished } = yield* rpc[FACTORY_WS_METHODS.factoryDeliveriesFinished]({
+        endedSince: "1970-01-02T00:00:00.000Z",
+      });
+      expect(finished.map(({ deliveryId }) => deliveryId)).toEqual(["delivery-today"]);
+      expect(Object.keys(finished[0]!).sort()).toEqual(
+        ["deliveryId", "endedAt", "itemRef", "projectId", "startedAt", "status"].sort(),
+      );
     }).pipe(Effect.provide(layer)),
   );
 

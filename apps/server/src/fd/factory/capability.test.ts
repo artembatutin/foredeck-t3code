@@ -43,6 +43,7 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layer))("Factory capability"
         commandSetup: true,
         pipeline: true,
         nextStatus: true,
+        finished: true,
       });
     }),
   );

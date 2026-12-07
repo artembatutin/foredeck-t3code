@@ -5566,6 +5566,14 @@
   "1445fc2b094a68da": "O pásaselo a Factory",
   "5e801e280704d1fa": "Factory escribe, verifica y revisa el cambio en su propia rama y luego abre un pull request.",
   "2433f54e7f0dbcd0": "Factory planifica primero los elementos hijos.",
+  "b14f3ea04823081f": "ahora mismo",
+  "e8218ab1e3f848fe": ["hace ", ["count"], " min"],
+  "2ca22ce96f00d9a1": ["hace ", ["count"], " h"],
+  "fa500368c74b6c98": ["hace ", ["count"], " d"],
+  "2524898c2fddea48": ["cancelada ", ["ago"]],
+  "3c7ad69681d2344b": ["cancelada ", ["ago"], ", en ", ["stage"]],
+  "4e79345ed8b8b2f2": ["terminada ", ["ago"], " · duró ", ["duration"]],
+  "0ea07bd23688257a": ["PR #", ["number"], " · fusionada ", ["ago"], " · duró ", ["duration"]],
   "ec39d64b0a44abda": ["No se pudieron leer las entregas en ", ["servers"], "."],
   "074c1e820863b004": [
     [

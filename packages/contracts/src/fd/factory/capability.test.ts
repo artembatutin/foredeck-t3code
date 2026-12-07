@@ -75,6 +75,7 @@ describe("factorySupport", () => {
       commandSetup: false,
       pipeline: false,
       nextStatus: false,
+      finished: false,
     });
     expect(factorySupport(withFactory({ version: 1, features: ["plans"] }))).toEqual({
       version: 1,
@@ -82,6 +83,7 @@ describe("factorySupport", () => {
       commandSetup: false,
       pipeline: false,
       nextStatus: false,
+      finished: false,
     });
   });
 
@@ -92,6 +94,7 @@ describe("factorySupport", () => {
       commandSetup: true,
       pipeline: true,
       nextStatus: true,
+      finished: true,
     });
     const capabilities = withFactory(FACTORY_CAPABILITY);
     expect(factorySupport(capabilities)).toEqual({
@@ -100,6 +103,7 @@ describe("factorySupport", () => {
       commandSetup: true,
       pipeline: true,
       nextStatus: true,
+      finished: true,
     });
     expect(encodeCapabilities(capabilities).factory).toEqual(FACTORY_CAPABILITY);
   });
@@ -143,6 +147,7 @@ describe("factorySupport command setup", () => {
       commandSetup: false,
       pipeline: false,
       nextStatus: false,
+      finished: false,
     });
   });
 });
@@ -185,5 +190,14 @@ describe("factorySupport next status", () => {
     // A server from before it omits the field.
     expect(factorySupport(withFactory({ version: 1, pipeline: true }))?.nextStatus).toBe(false);
     expect(factorySupport(withFactory(FACTORY_CAPABILITY))?.nextStatus).toBe(true);
+  });
+});
+
+describe("factorySupport finished", () => {
+  it("reports it only for a server that advertises it", () => {
+    expect(factorySupport(withFactory({ version: 1, finished: true }))?.finished).toBe(true);
+    // A server from before it omits the field.
+    expect(factorySupport(withFactory({ version: 1, nextStatus: true }))?.finished).toBe(false);
+    expect(factorySupport(withFactory(FACTORY_CAPABILITY))?.finished).toBe(true);
   });
 });

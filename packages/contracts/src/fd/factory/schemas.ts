@@ -1083,6 +1083,40 @@ export const FactoryDeliveryList = Schema.Struct({
 });
 export type FactoryDeliveryList = typeof FactoryDeliveryList.Type;
 
+/** The finished-deliveries read answers at most this many, the newest ended. */
+export const FACTORY_FINISHED_DELIVERIES_MAX = 50;
+
+/** The environment's deliveries that ended, done or cancelled, at or after `endedSince`. */
+export const FactoryFinishedDeliveriesInput = Schema.Struct({
+  endedSince: IsoDateTime,
+});
+export type FactoryFinishedDeliveriesInput = typeof FactoryFinishedDeliveriesInput.Type;
+
+/**
+ * An ended delivery as a list shows it: never its receipts, reviews, attempts or logs. `key` and
+ * `title` are absent when its Work source could not be read in time.
+ */
+export const FactoryFinishedDelivery = Schema.Struct({
+  deliveryId: FactoryDeliveryId,
+  projectId: ProjectId,
+  itemRef: WorkItemRef,
+  key: Schema.optionalKey(Schema.String),
+  title: Schema.optionalKey(Schema.String),
+  status: literalsOr(["done", "cancelled", "unknown"], "unknown"),
+  pullRequest: Schema.optionalKey(Schema.Struct({ number: PositiveInt, url: Schema.String })),
+  startedAt: IsoDateTime,
+  endedAt: IsoDateTime,
+  /** The stage it ended in; absent when it ended before any started. */
+  stage: Schema.optionalKey(literalsOr([...FACTORY_STAGE_NAMES, "unknown"], "unknown")),
+});
+export type FactoryFinishedDelivery = typeof FactoryFinishedDelivery.Type;
+
+/** Newest ended first. A delivery this build cannot read is left out instead of failing the list. */
+export const FactoryFinishedDeliveries = Schema.Struct({
+  deliveries: ForwardCompatibleList(FactoryFinishedDelivery),
+});
+export type FactoryFinishedDeliveries = typeof FactoryFinishedDeliveries.Type;
+
 /**
  * A plan part a refused edit names: a task, with a field in draft terms (`title`, `summary`,
  * `acceptance`, `acceptance.<n>` from 1, `acceptance.<n>.testPlan`, `testPlan`,

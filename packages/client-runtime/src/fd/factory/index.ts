@@ -2,12 +2,15 @@ export { createFactoryEnvironmentAtoms, type EnvironmentTarget } from "./atoms.t
 export { factoryCreateFinish, type FactoryCreateFinish } from "./createFinish.ts";
 export {
   FACTORY_FLEET_INPUT,
+  factoryFinishedRows,
   factoryFleet,
   factoryNeedsYouCount,
   factoryThreadStatus,
   factoryWorkListGroupHint,
   factoryWorkRowSignal,
   factoryWorkRowStatus,
+  type FactoryFinishedEnvironment,
+  type FactoryFinishedRow,
   type FactoryFleetEnvironment,
   type FactoryFleetRow,
 } from "./fleet.ts";

@@ -3,9 +3,11 @@ import type {
   FactoryDelivery,
   FactoryDeliveryId,
   FactoryDeliveryListInput,
+  FactoryFinishedDelivery,
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
-import { mFallback } from "gt-i18n";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -322,3 +324,99 @@ export const factoryThreadStatus = (
 /** How many of the fleet's deliveries have their owner's move next. */
 export const factoryNeedsYouCount = (rows: ReadonlyArray<Pick<FactoryFleetRow, "presentation">>) =>
   rows.filter((row) => row.presentation.yours).length;
+
+/** One environment's deliveries that ended since local midnight; null until they load. */
+export interface FactoryFinishedEnvironment {
+  readonly environmentId: EnvironmentId;
+  readonly deliveries: ReadonlyArray<FactoryFinishedDelivery> | null;
+}
+
+/** One delivery that ended, done or cancelled, as the Factory view's "Finished today" lists it. */
+export interface FactoryFinishedRow {
+  /** Unique across environments: `<environmentId>:<deliveryId>`. */
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly deliveryId: FactoryDeliveryId;
+  readonly projectId: ProjectId;
+  readonly itemRef: WorkItemRef;
+  /** Its Work item's title, or its id when its source could not be read. */
+  readonly title: string;
+  readonly itemKey: string | undefined;
+  /** Done or Cancelled, in its tone. */
+  readonly presentation: Pick<FactoryStatusPresentation, "word" | "tone">;
+  readonly endedAt: string;
+  /** "PR #9 · merged 8m ago · took 1m 24s", or "cancelled 12m ago, in Author". */
+  readonly meta: string;
+}
+
+const agoLabel = (elapsedMs: number, resolve: M) => {
+  const minutes = Math.floor(elapsedMs / 60_000);
+  if (minutes < 1) return resolve(msg("just now"));
+  if (minutes < 60) return resolve(msg`${{ count: minutes }}m ago`);
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return resolve(msg`${{ count: hours }}h ago`);
+  return resolve(msg`${{ count: Math.floor(hours / 24) }}d ago`);
+};
+
+const finishedMeta = (delivery: FactoryFinishedDelivery, nowMs: number, resolve: M) => {
+  const endedMs = Date.parse(delivery.endedAt);
+  const ago = agoLabel(Math.max(0, nowMs - endedMs), resolve);
+  if (delivery.status === "cancelled") {
+    const stage =
+      delivery.stage === undefined || delivery.stage === "unknown"
+        ? undefined
+        : FACTORY_STAGE_LABELS[delivery.stage];
+    return stage === undefined
+      ? resolve(msg({ context: "a delivery" })`cancelled ${{ ago }}`)
+      : resolve(msg({ context: "a delivery, in a stage" })`cancelled ${{ ago }}, in ${{ stage }}`);
+  }
+  const duration = formatDuration(Math.max(0, endedMs - Date.parse(delivery.startedAt)), resolve);
+  return delivery.pullRequest === undefined
+    ? resolve(msg({ context: "a delivery" })`finished ${{ ago }} · took ${{ duration }}`)
+    : resolve(
+        msg({
+          context: "a delivery's pull request",
+        })`PR #${{ number: delivery.pullRequest.number }} · merged ${{ ago }} · took ${{ duration }}`,
+      );
+};
+
+/**
+ * The deliveries that ended, across environments, newest ended first: what the Factory view lists
+ * under "Finished today". A status this build does not know is left out.
+ */
+export function factoryFinishedRows(
+  environments: ReadonlyArray<FactoryFinishedEnvironment>,
+  nowMs: number,
+  resolve: M = mFallback,
+): ReadonlyArray<FactoryFinishedRow> {
+  const rows: Array<FactoryFinishedRow> = [];
+  for (const { environmentId, deliveries } of environments) {
+    for (const delivery of deliveries ?? []) {
+      if (delivery.status === "unknown") continue;
+      rows.push({
+        key: `${environmentId}:${delivery.deliveryId}`,
+        environmentId,
+        deliveryId: delivery.deliveryId,
+        projectId: delivery.projectId,
+        itemRef: delivery.itemRef,
+        title: delivery.title ?? delivery.itemRef.itemId,
+        itemKey: delivery.key,
+        presentation: {
+          word: factoryStatusWord(delivery.status, resolve),
+          tone: delivery.status === "done" ? "finished" : "idle",
+        },
+        endedAt: delivery.endedAt,
+        meta: finishedMeta(delivery, nowMs, resolve),
+      });
+    }
+  }
+  return rows.sort((left, right) =>
+    left.endedAt === right.endedAt
+      ? left.key < right.key
+        ? -1
+        : left.key > right.key
+          ? 1
+          : 0
+      : Date.parse(right.endedAt) - Date.parse(left.endedAt),
+  );
+}

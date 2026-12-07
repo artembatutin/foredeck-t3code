@@ -1,6 +1,8 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_QUEUE_TEXT,
+  factoryFinishedRows,
+  type FactoryFinishedRow,
   factoryFleet,
   factoryNextStatusText,
 } from "@t3tools/client-runtime/fd/factory";
@@ -10,7 +12,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { FactoryIcon } from "lucide-react";
+import { ChevronRightIcon, FactoryIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
@@ -51,6 +53,7 @@ import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowTarget } from 
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
   type FactoryUpNextList,
+  useFactoryFinished,
   useFactoryFleet,
   useFactoryQueuedItems,
   useFactoryUpNext,
@@ -72,6 +75,13 @@ export function FactoryRouteView() {
   const rows = factoryFleet(fleet.environments, messages);
   useLiveRefresh(useRefreshFactoryFleet(), { key: "factory-fleet" });
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
+  const midnight = new Date(nowMs);
+  midnight.setHours(0, 0, 0, 0);
+  const finishedRows = factoryFinishedRows(
+    useFactoryFinished(midnight.toISOString()),
+    nowMs,
+    messages,
+  );
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const projects = useProjects();
   const { environments } = useEnvironments();
@@ -211,6 +221,7 @@ export function FactoryRouteView() {
           }
         />
       ))}
+      {finishedRows.length > 0 ? <FinishedToday rows={finishedRows} /> : null}
     </>
   );
 
@@ -437,6 +448,35 @@ function UpNextRow({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** What ended since local midnight, folded; each row opens its item in Work. */
+function FinishedToday({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
+  const navigate = useNavigate();
+  const gt = useGT();
+  return (
+    <details className="group/finished space-y-1">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm px-3 font-medium text-muted-foreground text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon className="size-3.5 shrink-0 group-open/finished:rotate-90" />
+        {gt`Finished today`}
+        <span className="tabular-nums">{rows.length}</span>
+      </summary>
+      <div className="space-y-0.5 pt-1" role="list" aria-label={gt`Finished today`}>
+        {rows.map((row) => (
+          <div key={row.key} role="listitem">
+            <FdListRow
+              glyph={<FactoryIcon aria-hidden className="size-4" />}
+              reference={row.itemKey}
+              title={row.title}
+              status={<FactoryStatusBadge presentation={row.presentation} />}
+              meta={row.meta}
+              onSelect={() => void navigate(factoryFleetRowTarget(row))}
+            />
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
 

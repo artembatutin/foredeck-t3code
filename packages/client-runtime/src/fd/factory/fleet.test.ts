@@ -10,6 +10,7 @@ import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  factoryFinishedRows,
   factoryFleet,
   type FactoryFleetEnvironment,
   factoryFleetRowAction,
@@ -483,5 +484,72 @@ describe("factoryNeedsYouCount", () => {
 
   it("is 0 for no rows", () => {
     expect(factoryNeedsYouCount([])).toBe(0);
+  });
+});
+
+describe("factoryFinishedRows", () => {
+  const nowMs = Date.parse("2026-12-05T15:00:00.000Z");
+  const merged = {
+    deliveryId: FactoryDeliveryId.make("delivery-merged"),
+    projectId: projectA,
+    itemRef: { sourceId, itemId: WorkItemId.make("fd-aaaaaa") },
+    key: "fd-aaaaaa",
+    title: "Format durations",
+    status: "done",
+    pullRequest: { number: 9, url: "https://example.test/pull/9" },
+    startedAt: "2026-12-05T14:50:36.000Z",
+    endedAt: "2026-12-05T14:52:00.000Z",
+    stage: "follow_through",
+  } as const;
+  const cancelled = {
+    deliveryId: FactoryDeliveryId.make("delivery-cancelled"),
+    projectId: projectB,
+    itemRef: { sourceId, itemId: WorkItemId.make("fd-bbbbbb") },
+    status: "cancelled",
+    startedAt: "2026-12-05T14:40:00.000Z",
+    endedAt: "2026-12-05T14:48:00.000Z",
+    stage: "author",
+  } as const;
+
+  it("reads a merged delivery by its pull request, when it merged and how long it took", () => {
+    const [row] = factoryFinishedRows([{ environmentId: envA, deliveries: [merged] }], nowMs);
+    expect(row).toMatchObject({
+      key: "env-a:delivery-merged",
+      itemKey: "fd-aaaaaa",
+      title: "Format durations",
+      presentation: { word: "Done", tone: "finished" },
+      meta: "PR #9 · merged 8m ago · took 1m 24s",
+    });
+  });
+
+  it("reads a cancelled delivery by the stage it ended in, newest ended first", () => {
+    const rows = factoryFinishedRows(
+      [
+        { environmentId: envB, deliveries: [cancelled] },
+        { environmentId: envA, deliveries: [merged] },
+        { environmentId: EnvironmentId.make("env-c"), deliveries: null },
+      ],
+      nowMs,
+    );
+    expect(rows.map((row) => row.key)).toEqual([
+      "env-a:delivery-merged",
+      "env-b:delivery-cancelled",
+    ]);
+    expect(rows[1]).toMatchObject({
+      itemKey: undefined,
+      // Its source could not be read, so its id stands in for its title.
+      title: "fd-bbbbbb",
+      presentation: { word: "Cancelled", tone: "idle" },
+      meta: "cancelled 12m ago, in Author",
+    });
+  });
+
+  it("leaves out a status this build does not know", () => {
+    expect(
+      factoryFinishedRows(
+        [{ environmentId: envA, deliveries: [{ ...merged, status: "unknown" }] }],
+        nowMs,
+      ),
+    ).toEqual([]);
   });
 });

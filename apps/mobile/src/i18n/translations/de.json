@@ -5630,6 +5630,14 @@
   "1445fc2b094a68da": "Oder übergib es an Factory",
   "5e801e280704d1fa": "Factory schreibt, verifiziert und reviewt die Änderung auf einem eigenen Branch und öffnet dann einen Pull Request.",
   "2433f54e7f0dbcd0": "Factory plant zuerst untergeordnete Elemente.",
+  "b14f3ea04823081f": "gerade eben",
+  "e8218ab1e3f848fe": ["vor ", ["count"], " Min."],
+  "2ca22ce96f00d9a1": ["vor ", ["count"], " Std."],
+  "fa500368c74b6c98": ["vor ", ["count"], " T."],
+  "2524898c2fddea48": ["abgebrochen ", ["ago"]],
+  "3c7ad69681d2344b": ["abgebrochen ", ["ago"], ", in ", ["stage"]],
+  "4e79345ed8b8b2f2": ["abgeschlossen ", ["ago"], " · dauerte ", ["duration"]],
+  "0ea07bd23688257a": ["PR #", ["number"], " · gemergt ", ["ago"], " · dauerte ", ["duration"]],
   "ec39d64b0a44abda": ["Lieferungen auf ", ["servers"], " konnten nicht gelesen werden."],
   "074c1e820863b004": [
     [

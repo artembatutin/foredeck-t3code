@@ -19,6 +19,8 @@ import {
   FactoryDeliveryRefInput,
   FactoryDeliveryStartInput,
   FactoryError,
+  FactoryFinishedDeliveries,
+  FactoryFinishedDeliveriesInput,
   FactoryMainCheckResult,
   FactoryMainCheckRunning,
   FactoryNextStatus,
@@ -51,6 +53,7 @@ export const FACTORY_WS_METHODS = {
   factoryDeliveriesCloseItemOnMerge: "factory.deliveries.closeItemOnMerge",
   factoryDeliveriesGet: "factory.deliveries.get",
   factoryDeliveriesList: "factory.deliveries.list",
+  factoryDeliveriesFinished: "factory.deliveries.finished",
   factoryDeliveriesSubscribe: "factory.deliveries.subscribe",
   factoryPlanUpdate: "factory.plan.update",
   factoryPlanApprove: "factory.plan.approve",
@@ -168,6 +171,15 @@ const WsFactoryDeliveriesListRpc = Rpc.make(FACTORY_WS_METHODS.factoryDeliveries
   success: FactoryDeliveryList,
   error: FactoryRpcError,
 });
+/**
+ * The environment's deliveries that ended at or after a time, newest ended first, at most
+ * `FACTORY_FINISHED_DELIVERIES_MAX`, as summaries. Servers advertising `finished` serve it.
+ */
+const WsFactoryDeliveriesFinishedRpc = Rpc.make(FACTORY_WS_METHODS.factoryDeliveriesFinished, {
+  payload: FactoryFinishedDeliveriesInput,
+  success: FactoryFinishedDeliveries,
+  error: FactoryRpcError,
+});
 
 /**
  * The plan gate's owner actions, each on a delivery waiting at the gate and refused on any other.
@@ -225,6 +237,7 @@ export const FactoryRpcs = [
   WsFactoryDeliveriesCloseItemOnMergeRpc,
   WsFactoryDeliveriesGetRpc,
   WsFactoryDeliveriesListRpc,
+  WsFactoryDeliveriesFinishedRpc,
   WsFactoryDeliveriesSubscribeRpc,
   WsFactoryPlanUpdateRpc,
   WsFactoryPlanApproveRpc,
@@ -241,6 +254,7 @@ export const FACTORY_RPC_READ_SCOPES = {
   [FACTORY_WS_METHODS.factoryBuildBehindGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesGet]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesList]: AuthOrchestrationReadScope,
+  [FACTORY_WS_METHODS.factoryDeliveriesFinished]: AuthOrchestrationReadScope,
   [FACTORY_WS_METHODS.factoryDeliveriesSubscribe]: AuthOrchestrationReadScope,
 } as const;
 

@@ -32,9 +32,10 @@ export interface EnvironmentTarget<Input> {
 /**
  * What a request needs its destination to serve: Factory, Factory's planning (the plan gate's
  * actions and parent starts), which a server from before planning does not serve, its command
- * setup (discovering and validating commands), or the answer of its last automatic start, likewise.
+ * setup (discovering and validating commands), the answer of its last automatic start, or the
+ * deliveries that ended since a time, likewise.
  */
-type FactoryNeed = "factory" | "planning" | "commandSetup" | "nextStatus";
+type FactoryNeed = "factory" | "planning" | "commandSetup" | "nextStatus" | "finished";
 
 const serves = (support: FactorySupport | undefined, need: FactoryNeed | "pipeline") =>
   support !== undefined && (need === "factory" || support[need]);
@@ -67,7 +68,8 @@ export function createFactoryEnvironmentAtoms<R, E>(
   const planning = viewServes("planning");
   const commandSetup = viewServes("commandSetup");
   const nextStatus = viewServes("nextStatus");
-  const viewed = { factory: supported, planning, commandSetup, nextStatus } as const;
+  const finished = viewServes("finished");
+  const viewed = { factory: supported, planning, commandSetup, nextStatus, finished } as const;
 
   /** Whether a request needing `need` may leave now for the environment the effect targets. */
   const servedNow = Effect.fn("FactoryAtoms.servedNow")(function* (need: FactoryNeed) {
@@ -107,6 +109,7 @@ export function createFactoryEnvironmentAtoms<R, E>(
       planning: "Factory planning. Update its server to plan deliveries.",
       commandSetup: "Factory command setup. Update its server to find and check commands.",
       nextStatus: "Factory's automatic start status. Update its server to see why nothing starts.",
+      finished: "Factory's finished deliveries. Update its server to see what finished.",
     } as const;
     return yield* new EnvironmentRpcUnavailableError({
       environmentId,
@@ -222,6 +225,22 @@ export function createFactoryEnvironmentAtoms<R, E>(
         staleTimeMs: 30_000,
         refreshTrigger,
       }),
+    ),
+    /**
+     * The environment's deliveries that ended at or after `endedSince`, as summaries; refetched as
+     * Factory changes, so one that ends joins them. Idle on a server from before it.
+     */
+    finished: supportedOnly(
+      "factory:finished",
+      createEnvironmentRpcQueryAtomFamily(runtime, {
+        label: "environment-data:factory:finished",
+        tag: WS_METHODS.factoryDeliveriesFinished,
+        execute: (input) =>
+          readWhenServed(request(WS_METHODS.factoryDeliveriesFinished, input), "finished"),
+        staleTimeMs: 30_000,
+        refreshTrigger,
+      }),
+      "finished",
     ),
     delivery: supportedOnly(
       "factory:delivery",

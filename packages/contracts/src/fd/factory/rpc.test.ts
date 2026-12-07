@@ -75,6 +75,7 @@ describe("Factory RPC methods", () => {
       "factory.build.behind": AuthOrchestrationReadScope,
       "factory.deliveries.get": AuthOrchestrationReadScope,
       "factory.deliveries.list": AuthOrchestrationReadScope,
+      "factory.deliveries.finished": AuthOrchestrationReadScope,
       "factory.deliveries.subscribe": AuthOrchestrationReadScope,
     });
   });

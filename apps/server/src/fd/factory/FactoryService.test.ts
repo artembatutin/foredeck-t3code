@@ -1061,6 +1061,94 @@ describe("FactoryService.get", () => {
     );
   });
 
+  describe("listFinished", () => {
+    const finishedSince = (endedSince: string) =>
+      Effect.flatMap(FactoryService.FactoryService, (service) =>
+        service.listFinished({ endedSince }),
+      );
+    const end = (deliveryId: FactoryDeliveryId, status: "done" | "cancelled") =>
+      Effect.gen(function* () {
+        const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+        const current = Option.getOrThrow(yield* store.get(deliveryId));
+        yield* store.update(deliveryId, {
+          ...current.state,
+          status,
+          stage: "pr",
+          awaiting: null,
+          pullRequest: {
+            number: 9,
+            url: "https://example.test/pull/9",
+            headBranch: current.state.branch,
+            outcome: "merged",
+          },
+        });
+      });
+
+    it.effect("lists only what ended since the time, as a summary without evidence", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          yield* useVerify;
+          const yesterday = yield* start(canonicalRef);
+          yield* drain;
+          yield* end(yesterday.deliveryId, "done");
+          yield* TestClock.adjust("1 day");
+          // The test clock starts at the epoch, so a day on is the next midnight.
+          const midnight = "1970-01-02T00:00:00.000Z";
+          const today = yield* start(otherItem);
+          yield* drain;
+          yield* TestClock.adjust("84 seconds");
+          yield* end(today.deliveryId, "done");
+          // The item that ended yesterday is under way again.
+          const active = yield* start(canonicalRef);
+          yield* drain;
+          world.summaries = (itemIds) =>
+            Effect.succeed(
+              itemIds.map((itemId) => summaryOf(itemId, { title: "Format durations" })),
+            );
+
+          const finished = yield* finishedSince(midnight);
+          assert.deepStrictEqual(finished, [
+            {
+              deliveryId: today.deliveryId,
+              projectId,
+              itemRef: otherItem,
+              key: otherItem.itemId,
+              title: "Format durations",
+              status: "done",
+              pullRequest: { number: 9, url: "https://example.test/pull/9" },
+              startedAt: "1970-01-02T00:00:00.000Z",
+              endedAt: "1970-01-02T00:01:24.000Z",
+              stage: "pr",
+            },
+          ]);
+          // Only the listed delivery's item was asked about.
+          assert.deepStrictEqual(world.summaryReads, [[otherItem.itemId]]);
+          assert.notStrictEqual(active.deliveryId, today.deliveryId);
+        }),
+      ),
+    );
+
+    it.effect(
+      "lists a cancelled delivery in its stage, without a name its source cannot give",
+      () =>
+        withWorld(() =>
+          Effect.gen(function* () {
+            yield* useVerify;
+            const started = yield* start(canonicalRef);
+            yield* drain;
+            yield* storeStatus(started.deliveryId, "cancelled", "author");
+
+            const [finished] = yield* finishedSince("1970-01-01T00:00:00.000Z");
+            assert.strictEqual(finished?.status, "cancelled");
+            assert.strictEqual(finished?.stage, "author");
+            assert.notProperty(finished, "pullRequest");
+            assert.notProperty(finished, "title");
+            assert.deepStrictEqual(yield* finishedSince("not a time"), []);
+          }),
+        ),
+    );
+  });
+
   describe("listingChanges", () => {
     /** Makes Work's and the queue's counters, then answers the epoch a new subscription gets. */
     const following = (world: World) =>

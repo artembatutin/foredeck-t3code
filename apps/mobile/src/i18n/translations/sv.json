@@ -5537,6 +5537,14 @@
   "1445fc2b094a68da": "Eller lämna över den till Factory",
   "5e801e280704d1fa": "Factory skriver, verifierar och granskar ändringen på en egen gren och öppnar sedan en pull request.",
   "2433f54e7f0dbcd0": "Factory planerar underobjekt först.",
+  "b14f3ea04823081f": "nyss",
+  "e8218ab1e3f848fe": [["count"], " min sedan"],
+  "2ca22ce96f00d9a1": [["count"], " h sedan"],
+  "fa500368c74b6c98": [["count"], " d sedan"],
+  "2524898c2fddea48": ["avbruten ", ["ago"]],
+  "3c7ad69681d2344b": ["avbruten ", ["ago"], ", i ", ["stage"]],
+  "4e79345ed8b8b2f2": ["klar ", ["ago"], " · tog ", ["duration"]],
+  "0ea07bd23688257a": ["PR #", ["number"], " · sammanfogad ", ["ago"], " · tog ", ["duration"]],
   "ec39d64b0a44abda": ["Kunde inte läsa leveranser på ", ["servers"], "."],
   "074c1e820863b004": [
     [

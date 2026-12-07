@@ -6231,6 +6231,14 @@
   "1445fc2b094a68da": "Albo przekaż to do Factory",
   "5e801e280704d1fa": "Factory samodzielnie pisze, weryfikuje i recenzuje zmianę na własnej gałęzi, a potem otwiera pull request.",
   "2433f54e7f0dbcd0": "Factory najpierw planuje elementy podrzędne.",
+  "b14f3ea04823081f": "właśnie teraz",
+  "e8218ab1e3f848fe": [["count"], "m temu"],
+  "2ca22ce96f00d9a1": [["count"], "h temu"],
+  "fa500368c74b6c98": [["count"], "d temu"],
+  "2524898c2fddea48": ["anulowano ", ["ago"]],
+  "3c7ad69681d2344b": ["anulowano ", ["ago"], ", na etapie ", ["stage"]],
+  "4e79345ed8b8b2f2": ["ukończono ", ["ago"], " · trwało ", ["duration"]],
+  "0ea07bd23688257a": ["PR #", ["number"], " · scalono ", ["ago"], " · trwało ", ["duration"]],
   "ec39d64b0a44abda": ["Nie udało się odczytać dostarczeń na ", ["servers"], "."],
   "074c1e820863b004": [
     [

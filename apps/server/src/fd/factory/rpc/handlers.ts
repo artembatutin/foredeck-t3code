@@ -128,6 +128,11 @@ export const wsHandlers = (input: {
         Effect.map((deliveries) => ({ deliveries: deliveries.map(toFactoryDelivery) })),
         Effect.mapError(toFactoryError),
       ),
+    [FACTORY_WS_METHODS.factoryDeliveriesFinished]: ({ endedSince }) =>
+      factory.listFinished({ endedSince }).pipe(
+        Effect.map((deliveries) => ({ deliveries })),
+        Effect.mapError(toFactoryError),
+      ),
     // The last automatic start's answer and the running main check are read beside the
     // deliveries, so a change to either moves it too.
     [FACTORY_WS_METHODS.factoryDeliveriesSubscribe]: () =>
