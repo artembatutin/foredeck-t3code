@@ -5570,10 +5570,14 @@
   "e8218ab1e3f848fe": ["hace ", ["count"], " min"],
   "2ca22ce96f00d9a1": ["hace ", ["count"], " h"],
   "fa500368c74b6c98": ["hace ", ["count"], " d"],
-  "2524898c2fddea48": ["cancelada ", ["ago"]],
-  "3c7ad69681d2344b": ["cancelada ", ["ago"], ", en ", ["stage"]],
+  "e9c5f6d3e1b3d979": ["cancelada ", ["ago"], " · tras ", ["duration"]],
+  "9a985a285cd2e10f": ["cancelada ", ["ago"], " en ", ["stage"], " · tras ", ["duration"]],
   "4e79345ed8b8b2f2": ["terminada ", ["ago"], " · duró ", ["duration"]],
   "0ea07bd23688257a": ["PR #", ["number"], " · fusionada ", ["ago"], " · duró ", ["duration"]],
+  "798a750ddce8b9b9": [["done"], " fusionadas"],
+  "d1273858c5a94ff2": [["cancelled"], " canceladas"],
+  "492cc8dafd279ba2": ["PR más reciente #", ["number"], ", ", ["ago"]],
+  "bc94a85fe3299769": ["Se muestran las ", ["shown"], " más recientes de ", ["total"], "."],
   "ec39d64b0a44abda": ["No se pudieron leer las entregas en ", ["servers"], "."],
   "074c1e820863b004": [
     [

@@ -5541,10 +5541,14 @@
   "e8218ab1e3f848fe": [["count"], " min sedan"],
   "2ca22ce96f00d9a1": [["count"], " h sedan"],
   "fa500368c74b6c98": [["count"], " d sedan"],
-  "2524898c2fddea48": ["avbruten ", ["ago"]],
-  "3c7ad69681d2344b": ["avbruten ", ["ago"], ", i ", ["stage"]],
+  "e9c5f6d3e1b3d979": ["avbruten ", ["ago"], " · efter ", ["duration"]],
+  "9a985a285cd2e10f": ["avbruten ", ["ago"], " i ", ["stage"], " · efter ", ["duration"]],
   "4e79345ed8b8b2f2": ["klar ", ["ago"], " · tog ", ["duration"]],
   "0ea07bd23688257a": ["PR #", ["number"], " · sammanfogad ", ["ago"], " · tog ", ["duration"]],
+  "798a750ddce8b9b9": [["done"], " sammanfogade"],
+  "d1273858c5a94ff2": [["cancelled"], " avbrutna"],
+  "492cc8dafd279ba2": ["senaste PR #", ["number"], ", ", ["ago"]],
+  "bc94a85fe3299769": ["Visar de senaste ", ["shown"], " av ", ["total"], "."],
   "ec39d64b0a44abda": ["Kunde inte läsa leveranser på ", ["servers"], "."],
   "074c1e820863b004": [
     [

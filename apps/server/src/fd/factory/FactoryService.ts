@@ -576,14 +576,18 @@ export class FactoryService extends Context.Service<
       readonly activeOnly?: boolean;
     }) => Effect.Effect<ReadonlyArray<FactoryDeliveryWithRuns>, FactoryStoreError>;
     /**
-     * The deliveries that ended, done or cancelled, at or after `endedSince`, newest ended first,
-     * at most `FACTORY_FINISHED_DELIVERIES_MAX`, as summaries with what their Work items are
-     * called. A source that cannot answer in time leaves its items' key and title out; a time
-     * that does not parse lists none.
+     * Deliveries ended at or after `endedSince`, newest first, at most the cap with cancelled ones
+     * kept before done ones, plus uncapped counts of each. A source that cannot answer in time
+     * leaves its items' key and title out; a time that does not parse lists none.
      */
-    readonly listFinished: (input: {
-      readonly endedSince: string;
-    }) => Effect.Effect<ReadonlyArray<FactoryFinishedDelivery>, FactoryStoreError>;
+    readonly listFinished: (input: { readonly endedSince: string }) => Effect.Effect<
+      {
+        readonly deliveries: ReadonlyArray<FactoryFinishedDelivery>;
+        readonly done: number;
+        readonly cancelled: number;
+      },
+      FactoryStoreError
+    >;
     /**
      * The item in Work's canonical spelling, which deliveries are stored under, and every
      * delivery of it, whatever its status, newest first. An item without deliveries has none,
@@ -1017,11 +1021,29 @@ const make = Effect.gen(function* () {
     "FactoryService.listFinished",
   )(function* ({ endedSince }) {
     const since = DateTime.make(endedSince);
-    if (Option.isNone(since)) return [];
-    const ended = yield* deliveries.listEnded({
-      endedSince: DateTime.formatIso(since.value),
-      limit: FACTORY_FINISHED_DELIVERIES_MAX,
-    });
+    if (Option.isNone(since)) return { deliveries: [], done: 0, cancelled: 0 };
+    const sinceIso = DateTime.formatIso(since.value);
+    const [cancelled, counts] = yield* Effect.all([
+      deliveries.listEnded({
+        status: "cancelled",
+        endedSince: sinceIso,
+        limit: FACTORY_FINISHED_DELIVERIES_MAX,
+      }),
+      deliveries.countEnded({ endedSince: sinceIso }),
+    ]);
+    const done =
+      cancelled.length < FACTORY_FINISHED_DELIVERIES_MAX
+        ? yield* deliveries.listEnded({
+            status: "done",
+            endedSince: sinceIso,
+            limit: FACTORY_FINISHED_DELIVERIES_MAX - cancelled.length,
+          })
+        : [];
+    const ended = [...cancelled, ...done].sort((left, right) =>
+      left.updatedAt === right.updatedAt
+        ? right.deliveryId.localeCompare(left.deliveryId)
+        : right.updatedAt.localeCompare(left.updatedAt),
+    );
     const bySource = new Map<WorkSourceId, Array<WorkItemId>>();
     for (const { itemRef } of ended) {
       bySource.set(itemRef.sourceId, [...(bySource.get(itemRef.sourceId) ?? []), itemRef.itemId]);
@@ -1034,22 +1056,25 @@ const make = Effect.gen(function* () {
     const named = new Map(
       summaries.flat().map((summary) => [workItemRefString(summary.ref), summary] as const),
     );
-    return ended.map(({ deliveryId, projectId, itemRef, state, createdAt, updatedAt }) => {
-      const summary = named.get(workItemRefString(itemRef));
-      return {
-        deliveryId,
-        projectId,
-        itemRef,
-        ...(summary === undefined ? {} : { key: summary.key, title: summary.title }),
-        status: state.status === "done" ? "done" : "cancelled",
-        ...(state.pullRequest === null
-          ? {}
-          : { pullRequest: { number: state.pullRequest.number, url: state.pullRequest.url } }),
-        startedAt: createdAt,
-        endedAt: updatedAt,
-        ...(state.stage === null ? {} : { stage: state.stage }),
-      } satisfies FactoryFinishedDelivery;
-    });
+    const finished = ended.map(
+      ({ deliveryId, projectId, itemRef, state, createdAt, updatedAt }) => {
+        const summary = named.get(workItemRefString(itemRef));
+        return {
+          deliveryId,
+          projectId,
+          itemRef,
+          ...(summary === undefined ? {} : { key: summary.key, title: summary.title }),
+          status: state.status === "done" ? "done" : "cancelled",
+          ...(state.pullRequest === null
+            ? {}
+            : { pullRequest: { number: state.pullRequest.number, url: state.pullRequest.url } }),
+          startedAt: createdAt,
+          endedAt: updatedAt,
+          ...(state.stage === null ? {} : { stage: state.stage }),
+        } satisfies FactoryFinishedDelivery;
+      },
+    );
+    return { deliveries: finished, ...counts };
   });
 
   /** The deliveries with their newest attempts, in one read however many there are. */

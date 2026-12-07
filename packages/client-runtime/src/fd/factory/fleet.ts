@@ -325,13 +325,21 @@ export const factoryThreadStatus = (
 export const factoryNeedsYouCount = (rows: ReadonlyArray<Pick<FactoryFleetRow, "presentation">>) =>
   rows.filter((row) => row.presentation.yours).length;
 
-/** One environment's deliveries that ended since local midnight; null until they load. */
+/**
+ * One environment's deliveries that ended in the window; null until they load. `done` and
+ * `cancelled` are its server's uncapped counts, absent from a server older than them.
+ */
 export interface FactoryFinishedEnvironment {
   readonly environmentId: EnvironmentId;
   readonly deliveries: ReadonlyArray<FactoryFinishedDelivery> | null;
+  readonly done?: number | undefined;
+  readonly cancelled?: number | undefined;
 }
 
-/** One delivery that ended, done or cancelled, as the Factory view's "Finished today" lists it. */
+/** How far back the Factory view lists what finished. */
+export const FACTORY_FINISHED_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** One delivery that ended, done or cancelled, as the Factory view's finished list shows it. */
 export interface FactoryFinishedRow {
   /** Unique across environments: `<environmentId>:<deliveryId>`. */
   readonly key: string;
@@ -345,7 +353,9 @@ export interface FactoryFinishedRow {
   /** Done or Cancelled, in its tone. */
   readonly presentation: Pick<FactoryStatusPresentation, "word" | "tone">;
   readonly endedAt: string;
-  /** "PR #9 · merged 8m ago · took 1m 24s", or "cancelled 12m ago, in Author". */
+  /** Its pull request's number; undefined when it has none. */
+  readonly pullRequestNumber: number | undefined;
+  /** "PR #9 · merged 8m ago · took 1m 24s", or "cancelled 12m ago in Author · after 8m". */
   readonly meta: string;
 }
 
@@ -361,16 +371,20 @@ const agoLabel = (elapsedMs: number, resolve: M) => {
 const finishedMeta = (delivery: FactoryFinishedDelivery, nowMs: number, resolve: M) => {
   const endedMs = Date.parse(delivery.endedAt);
   const ago = agoLabel(Math.max(0, nowMs - endedMs), resolve);
+  const duration = formatDuration(Math.max(0, endedMs - Date.parse(delivery.startedAt)), resolve);
   if (delivery.status === "cancelled") {
     const stage =
       delivery.stage === undefined || delivery.stage === "unknown"
         ? undefined
         : FACTORY_STAGE_LABELS[delivery.stage];
     return stage === undefined
-      ? resolve(msg({ context: "a delivery" })`cancelled ${{ ago }}`)
-      : resolve(msg({ context: "a delivery, in a stage" })`cancelled ${{ ago }}, in ${{ stage }}`);
+      ? resolve(msg({ context: "a delivery" })`cancelled ${{ ago }} · after ${{ duration }}`)
+      : resolve(
+          msg({
+            context: "a delivery, in a stage",
+          })`cancelled ${{ ago }} in ${{ stage }} · after ${{ duration }}`,
+        );
   }
-  const duration = formatDuration(Math.max(0, endedMs - Date.parse(delivery.startedAt)), resolve);
   return delivery.pullRequest === undefined
     ? resolve(msg({ context: "a delivery" })`finished ${{ ago }} · took ${{ duration }}`)
     : resolve(
@@ -382,7 +396,7 @@ const finishedMeta = (delivery: FactoryFinishedDelivery, nowMs: number, resolve:
 
 /**
  * The deliveries that ended, across environments, newest ended first: what the Factory view lists
- * under "Finished today". A status this build does not know is left out.
+ * as finished. A status this build does not know is left out.
  */
 export function factoryFinishedRows(
   environments: ReadonlyArray<FactoryFinishedEnvironment>,
@@ -406,6 +420,7 @@ export function factoryFinishedRows(
           tone: delivery.status === "done" ? "finished" : "idle",
         },
         endedAt: delivery.endedAt,
+        pullRequestNumber: delivery.pullRequest?.number,
         meta: finishedMeta(delivery, nowMs, resolve),
       });
     }
@@ -419,4 +434,76 @@ export function factoryFinishedRows(
           : 0
       : Date.parse(right.endedAt) - Date.parse(left.endedAt),
   );
+}
+
+/** What finished in the window, across environments, split by whether it merged. */
+export interface FactoryFinished {
+  /** Cancelled deliveries, newest ended first, shown without unfolding. */
+  readonly notMerged: ReadonlyArray<FactoryFinishedRow>;
+  /** Done deliveries, newest ended first, folded. */
+  readonly merged: ReadonlyArray<FactoryFinishedRow>;
+  /** "53 merged · 1 cancelled", a zero part left out; empty when nothing finished. */
+  readonly counts: string;
+  /** "49 merged · newest PR #9, 8m ago"; null without merged rows. */
+  readonly mergedSummary: string | null;
+  /** "Showing the newest 50 of 61." when the server's cap cut the list; null otherwise. */
+  readonly truncated: string | null;
+}
+
+/**
+ * The finished deliveries as the Factory view shows them. Counts are the servers' own, uncapped;
+ * an environment whose server gives none counts its rows.
+ */
+export function factoryFinished(
+  environments: ReadonlyArray<FactoryFinishedEnvironment>,
+  nowMs: number,
+  resolve: M = mFallback,
+): FactoryFinished {
+  const rows = factoryFinishedRows(environments, nowMs, resolve);
+  const notMerged = rows.filter((row) => row.presentation.tone !== "finished");
+  const merged = rows.filter((row) => row.presentation.tone === "finished");
+  let done = 0;
+  let cancelled = 0;
+  for (const environment of environments) {
+    const deliveries = environment.deliveries ?? [];
+    if (environment.done !== undefined && environment.cancelled !== undefined) {
+      done += environment.done;
+      cancelled += environment.cancelled;
+    } else {
+      done += deliveries.filter((delivery) => delivery.status === "done").length;
+      cancelled += deliveries.filter((delivery) => delivery.status === "cancelled").length;
+    }
+  }
+  const counts = [
+    done === 0 ? null : resolve(msg({ context: "deliveries" })`${{ done }} merged`),
+    cancelled === 0 ? null : resolve(msg({ context: "deliveries" })`${{ cancelled }} cancelled`),
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+  const newest = merged.find((row) => row.pullRequestNumber !== undefined);
+  const mergedCount =
+    merged.length === 0
+      ? null
+      : resolve(msg({ context: "deliveries" })`${{ done: merged.length }} merged`);
+  const mergedSummary =
+    mergedCount === null || newest?.pullRequestNumber === undefined
+      ? mergedCount
+      : `${mergedCount} · ${resolve(
+          msg({
+            context: "the newest merged pull request",
+          })`newest PR #${{ number: newest.pullRequestNumber }}, ${{
+            ago: agoLabel(Math.max(0, nowMs - Date.parse(newest.endedAt)), resolve),
+          }}`,
+        )}`;
+  const total = done + cancelled;
+  return {
+    notMerged,
+    merged,
+    counts,
+    mergedSummary,
+    truncated:
+      rows.length < total
+        ? resolve(msg`Showing the newest ${{ shown: rows.length }} of ${{ total }}.`)
+        : null,
+  };
 }

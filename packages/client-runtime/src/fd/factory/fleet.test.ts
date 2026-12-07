@@ -10,6 +10,7 @@ import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  factoryFinished,
   factoryFinishedRows,
   factoryFleet,
   type FactoryFleetEnvironment,
@@ -540,8 +541,28 @@ describe("factoryFinishedRows", () => {
       // Its source could not be read, so its id stands in for its title.
       title: "fd-bbbbbb",
       presentation: { word: "Cancelled", tone: "idle" },
-      meta: "cancelled 12m ago, in Author",
+      meta: "cancelled 12m ago in Author · after 8m 0s",
     });
+  });
+
+  it("says how long a cancelled delivery ran, with or without its stage", () => {
+    const [row] = factoryFinishedRows(
+      [
+        {
+          environmentId: envB,
+          deliveries: [
+            {
+              ...cancelled,
+              startedAt: "2026-12-05T07:00:00.000Z",
+              endedAt: "2026-12-05T14:39:00.000Z",
+              stage: "unknown",
+            },
+          ],
+        },
+      ],
+      nowMs,
+    );
+    expect(row?.meta).toBe("cancelled 21m ago · after 7h 39m 0s");
   });
 
   it("leaves out a status this build does not know", () => {
@@ -551,5 +572,85 @@ describe("factoryFinishedRows", () => {
         nowMs,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("factoryFinished", () => {
+  const nowMs = Date.parse("2026-12-05T15:00:00.000Z");
+  const done = (id: string, endedAt: string, pullRequest?: number) =>
+    ({
+      deliveryId: FactoryDeliveryId.make(id),
+      projectId: projectA,
+      itemRef: { sourceId, itemId: WorkItemId.make(id) },
+      status: "done",
+      ...(pullRequest === undefined
+        ? {}
+        : {
+            pullRequest: { number: pullRequest, url: `https://example.test/pull/${pullRequest}` },
+          }),
+      startedAt: "2026-12-05T10:00:00.000Z",
+      endedAt,
+      stage: "follow_through",
+    }) as const;
+  const cancelled = {
+    deliveryId: FactoryDeliveryId.make("fd-cancel"),
+    projectId: projectA,
+    itemRef: { sourceId, itemId: WorkItemId.make("fd-cancel") },
+    status: "cancelled",
+    startedAt: "2026-12-05T10:00:00.000Z",
+    endedAt: "2026-12-05T12:00:00.000Z",
+    stage: "verify",
+  } as const;
+
+  it("shows what did not merge apart from what merged, under the servers' uncapped counts", () => {
+    const finished = factoryFinished(
+      [
+        {
+          environmentId: envA,
+          deliveries: [
+            done("fd-old", "2026-12-05T11:00:00.000Z", 7),
+            cancelled,
+            done("fd-new", "2026-12-05T14:52:00.000Z", 9),
+          ],
+          done: 60,
+          cancelled: 1,
+        },
+      ],
+      nowMs,
+    );
+    expect(finished.notMerged.map((row) => row.deliveryId)).toEqual(["fd-cancel"]);
+    expect(finished.merged.map((row) => row.deliveryId)).toEqual(["fd-new", "fd-old"]);
+    expect(finished.counts).toBe("60 merged · 1 cancelled");
+    expect(finished.mergedSummary).toBe("2 merged · newest PR #9, 8m ago");
+    expect(finished.truncated).toBe("Showing the newest 3 of 61.");
+  });
+
+  it("counts its rows for a server that gives no counts, leaving a zero part out", () => {
+    const merged = factoryFinished(
+      [
+        {
+          environmentId: envA,
+          deliveries: [
+            done("fd-nopr", "2026-12-05T14:59:00.000Z"),
+            done("fd-pr", "2026-12-05T13:00:00.000Z", 4),
+          ],
+        },
+        { environmentId: envB, deliveries: null },
+      ],
+      nowMs,
+    );
+    expect(merged.counts).toBe("2 merged");
+    expect(merged.notMerged).toEqual([]);
+    // The newest merged pull request, past a newer delivery that has none.
+    expect(merged.mergedSummary).toBe("2 merged · newest PR #4, 2h ago");
+    expect(merged.truncated).toBeNull();
+
+    const onlyCancelled = factoryFinished(
+      [{ environmentId: envA, deliveries: [cancelled], done: 0, cancelled: 1 }],
+      nowMs,
+    );
+    expect(onlyCancelled.counts).toBe("1 cancelled");
+    expect(onlyCancelled.mergedSummary).toBeNull();
+    expect(factoryFinished([], nowMs).counts).toBe("");
   });
 });

@@ -1,7 +1,9 @@
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
+  FACTORY_FINISHED_WINDOW_MS,
   FACTORY_QUEUE_TEXT,
-  factoryFinishedRows,
+  type FactoryFinished,
+  factoryFinished,
   type FactoryFinishedRow,
   factoryFleet,
   factoryNextStatusText,
@@ -75,13 +77,15 @@ export function FactoryRouteView() {
   const rows = factoryFleet(fleet.environments, messages);
   useLiveRefresh(useRefreshFactoryFleet(), { key: "factory-fleet" });
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
-  const midnight = new Date(nowMs);
-  midnight.setHours(0, 0, 0, 0);
-  const finishedRows = factoryFinishedRows(
-    useFactoryFinished(midnight.toISOString()),
+  // On the hour, so the read is not keyed anew, refetched and blanked every minute.
+  const finished = factoryFinished(
+    useFactoryFinished(
+      new Date(Math.floor((nowMs - FACTORY_FINISHED_WINDOW_MS) / HOUR_MS) * HOUR_MS).toISOString(),
+    ),
     nowMs,
     messages,
   );
+  const anyFinished = finished.notMerged.length > 0 || finished.merged.length > 0;
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const projects = useProjects();
   const { environments } = useEnvironments();
@@ -187,6 +191,8 @@ export function FactoryRouteView() {
             <Skeleton key={index} className="h-12 w-full" />
           ))}
         </div>
+      ) : notices.empty !== null && upNext.length === 0 && anyFinished ? (
+        <p className="px-3 text-muted-foreground text-sm">{notices.empty}</p>
       ) : notices.empty !== null && upNext.length === 0 ? (
         <Empty>
           <EmptyMedia variant="icon">
@@ -221,7 +227,7 @@ export function FactoryRouteView() {
           }
         />
       ))}
-      {finishedRows.length > 0 ? <FinishedToday rows={finishedRows} /> : null}
+      {anyFinished ? <FinishedRecently finished={finished} /> : null}
     </>
   );
 
@@ -451,32 +457,61 @@ function UpNextRow({
   );
 }
 
-/** What ended since local midnight, folded; each row opens its item in Work. */
-function FinishedToday({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
-  const navigate = useNavigate();
-  const gt = useGT();
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * What ended in the last day: its counts, what did not merge always shown, then what merged,
+ * folded. Each row opens its item in Work.
+ */
+function FinishedRecently({ finished }: { finished: FactoryFinished }) {
+  const headingId = useId();
   return (
-    <details className="group/finished space-y-1">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm px-3 font-medium text-muted-foreground text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        <ChevronRightIcon className="size-3.5 shrink-0 group-open/finished:rotate-90" />
-        {gt`Finished today`}
-        <span className="tabular-nums">{rows.length}</span>
-      </summary>
-      <div className="space-y-0.5 pt-1" role="list" aria-label={gt`Finished today`}>
-        {rows.map((row) => (
-          <div key={row.key} role="listitem">
-            <FdListRow
-              glyph={<FactoryIcon aria-hidden className="size-4" />}
-              reference={row.itemKey}
-              title={row.title}
-              status={<FactoryStatusBadge presentation={row.presentation} />}
-              meta={row.meta}
-              onSelect={() => void navigate(factoryFleetRowTarget(row))}
-            />
+    <section className="space-y-1" aria-labelledby={headingId}>
+      <h2
+        id={headingId}
+        className="flex min-w-0 items-center gap-1.5 px-3 font-medium text-muted-foreground text-xs"
+      >
+        <T>Finished in the last 24 hours</T>
+        {finished.counts === "" ? null : (
+          <span className="min-w-0 truncate tabular-nums">· {finished.counts}</span>
+        )}
+      </h2>
+      {finished.notMerged.length > 0 ? <FinishedRows rows={finished.notMerged} /> : null}
+      {finished.mergedSummary === null ? null : (
+        <details className="group/finished space-y-1">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-sm px-3 text-muted-foreground text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <ChevronRightIcon className="size-3.5 shrink-0 group-open/finished:rotate-90" />
+            <span className="min-w-0 truncate tabular-nums">{finished.mergedSummary}</span>
+          </summary>
+          <div className="pt-1">
+            <FinishedRows rows={finished.merged} />
           </div>
-        ))}
-      </div>
-    </details>
+        </details>
+      )}
+      {finished.truncated === null ? null : (
+        <p className="px-3 text-muted-foreground text-xs">{finished.truncated}</p>
+      )}
+    </section>
+  );
+}
+
+function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
+  const navigate = useNavigate();
+  return (
+    <div className="space-y-0.5" role="list">
+      {rows.map((row) => (
+        <div key={row.key} role="listitem">
+          <FdListRow
+            glyph={<FactoryIcon aria-hidden className="size-4" />}
+            reference={row.itemKey}
+            title={row.title}
+            status={<FactoryStatusBadge presentation={row.presentation} />}
+            meta={row.meta}
+            onSelect={() => void navigate(factoryFleetRowTarget(row))}
+          />
+        </div>
+      ))}
+    </div>
   );
 }
 

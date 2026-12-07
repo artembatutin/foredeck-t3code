@@ -450,13 +450,19 @@ export class FactoryDeliveryStore extends Context.Service<
       readonly activeOnly?: boolean;
     }) => Effect.Effect<ReadonlyArray<StoredFactoryDelivery>, FactoryStoreError>;
     /**
-     * Deliveries done or cancelled whose last change, their end, is at or after `endedSince`,
-     * newest ended first, at most `limit`. `endedSince` is an ISO time as stored, in UTC.
+     * Deliveries in `status`, done or cancelled, whose last change, their end, is at or after
+     * `endedSince`, newest ended first, at most `limit`. `endedSince` is an ISO time as stored, in
+     * UTC.
      */
     readonly listEnded: (input: {
+      readonly status: "done" | "cancelled";
       readonly endedSince: string;
       readonly limit: number;
     }) => Effect.Effect<ReadonlyArray<StoredFactoryDelivery>, FactoryStoreError>;
+    /** How many deliveries ended done and how many cancelled at or after `endedSince`. */
+    readonly countEnded: (input: {
+      readonly endedSince: string;
+    }) => Effect.Effect<{ readonly done: number; readonly cancelled: number }, FactoryStoreError>;
     /**
      * Deliveries, cancelled ones included, that must still end the pull request watch a Factory
      * command started (`releaseWatch`), oldest first, for the boot sweep.
@@ -515,9 +521,13 @@ const make = Effect.gen(function* () {
   });
 
   const selectEnded = SqlSchema.findAll({
-    Request: Schema.Struct({ endedSince: Schema.String, limit: Schema.Number }),
+    Request: Schema.Struct({
+      status: Schema.Literals(["done", "cancelled"]),
+      endedSince: Schema.String,
+      limit: Schema.Number,
+    }),
     Result: DeliveryDbRow,
-    execute: ({ endedSince, limit }) => sql`
+    execute: ({ status, endedSince, limit }) => sql`
       SELECT
         delivery_id AS "deliveryId",
         project_id AS "projectId",
@@ -528,9 +538,20 @@ const make = Effect.gen(function* () {
         created_at AS "createdAt",
         updated_at AS "updatedAt"
       FROM fd_factory_deliveries
-      WHERE status IN ('done', 'cancelled') AND updated_at >= ${endedSince}
+      WHERE status = ${status} AND updated_at >= ${endedSince}
       ORDER BY updated_at DESC, delivery_id DESC
       LIMIT ${limit}
+    `,
+  });
+
+  const selectEndedCounts = SqlSchema.findAll({
+    Request: Schema.Struct({ endedSince: Schema.String }),
+    Result: Schema.Struct({ status: Schema.String, count: Schema.Number }),
+    execute: ({ endedSince }) => sql`
+      SELECT status, COUNT(*) AS count
+      FROM fd_factory_deliveries
+      WHERE status IN ('done', 'cancelled') AND updated_at >= ${endedSince}
+      GROUP BY status
     `,
   });
 
@@ -643,6 +664,15 @@ const make = Effect.gen(function* () {
       selectEnded(input).pipe(
         Effect.map((rows) => rows.map(fromRow)),
         Effect.catchTags(FactoryStoreError.catchStorage("deliveries.listEnded")),
+      ),
+    ),
+    countEnded: Effect.fn("FactoryDeliveryStore.countEnded")((input) =>
+      selectEndedCounts(input).pipe(
+        Effect.map((rows) => ({
+          done: rows.find((row) => row.status === "done")?.count ?? 0,
+          cancelled: rows.find((row) => row.status === "cancelled")?.count ?? 0,
+        })),
+        Effect.catchTags(FactoryStoreError.catchStorage("deliveries.countEnded")),
       ),
     ),
     listReleasingWatch: Effect.fn("FactoryDeliveryStore.listReleasingWatch")(() =>
