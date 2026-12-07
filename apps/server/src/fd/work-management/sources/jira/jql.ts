@@ -1,4 +1,8 @@
-import type { WorkListQuery, WorkNativeStatus } from "@t3tools/contracts/fd/work-management";
+import type {
+  WorkListQuery,
+  WorkListStatus,
+  WorkNativeStatus,
+} from "@t3tools/contracts/fd/work-management";
 
 import { jiraCategoryFor } from "../../model/status.ts";
 
@@ -23,12 +27,27 @@ const categories = (statuses: ReadonlyArray<WorkNativeStatus>) => [
   ...new Set(statuses.map((status) => CATEGORY_IDS[jiraCategoryFor(status)])),
 ];
 
+/**
+ * The status category clause for a list's statuses. `unknown` is a category this build does not
+ * know, which only an exclusion can name: the known categories nobody asked for are left out.
+ */
+const statusClause = (statuses: ReadonlyArray<WorkListStatus>): string | null => {
+  const asked = categories(
+    statuses.filter((status): status is WorkNativeStatus => status !== "unknown"),
+  );
+  if (!statuses.includes("unknown")) return `statusCategory in (${asked.join(", ")})`;
+  const left = Object.values(CATEGORY_IDS).filter((id) => !asked.includes(id));
+  return left.length === 0 ? null : `statusCategory not in (${left.join(", ")})`;
+};
+
 /** The search for one page of a project's issues, newest first with a stable tie break. */
 export const listJql = (projectKey: string, query: WorkListQuery): string => {
   const clauses = [`project = ${jqlString(projectKey)}`];
-  if (query.statuses !== undefined && query.statuses.length > 0) {
-    clauses.push(`statusCategory in (${categories(query.statuses).join(", ")})`);
-  }
+  const status =
+    query.statuses === undefined || query.statuses.length === 0
+      ? null
+      : statusClause(query.statuses);
+  if (status !== null) clauses.push(status);
   if (query.assignee === "me") clauses.push("assignee = currentUser()");
   if (query.labels !== undefined && query.labels.length > 0) {
     clauses.push(...query.labels.map((label) => `labels = ${jqlString(label)}`));

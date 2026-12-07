@@ -436,7 +436,7 @@ describe("following a Work item link under a saved Ready filter", () => {
 
       // Open items first; the done ones only once Done unfolds for the item the link opens.
       const done = itemId === "fd-done" || itemId === "fd-gone";
-      expect(lastListRead()?.statuses).toEqual(["todo", "in_progress"]);
+      expect(lastListRead()?.statuses).toEqual(["todo", "in_progress", "unknown"]);
       expect(lastClosedRead()?.statuses).toEqual(done ? ["done", "cancelled"] : undefined);
       expect(rows(view).filter((row) => row.current)).toEqual([
         { current: true, text: expect.stringContaining(itemId) },
@@ -604,6 +604,16 @@ describe("following a Work item link under a saved Ready filter", () => {
     expect(lastClosedRead()).toBeUndefined();
     expect(rows(view)).toHaveLength(90);
     expect(buttonLabelled(view, "Load more open items")).toBeUndefined();
+  });
+
+  it("lists an item whose status cannot be read with the open ones, Done still unread", async () => {
+    world.items = [item("fd-broken", { status: "unknown" }), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    expect(groups(view).map(({ header, rows: listed }) => ({ header, rows: listed }))).toEqual([
+      { header: "Not started1", rows: ["fd-broken"] },
+      { header: "Done", rows: [] },
+    ]);
+    expect(lastClosedRead()).toBeUndefined();
   });
 
   it("reads further flat pages only while a filtered view comes up short", async () => {

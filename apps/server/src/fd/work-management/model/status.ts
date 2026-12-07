@@ -1,4 +1,8 @@
-import type { WorkNativeStatus, WorkStatus } from "@t3tools/contracts/fd/work-management";
+import type {
+  WorkListStatus,
+  WorkNativeStatus,
+  WorkStatus,
+} from "@t3tools/contracts/fd/work-management";
 
 /**
  * Status vocabulary per source kind. Each remote source is mapped through a table in both
@@ -162,10 +166,13 @@ const CODE_QUALITY_STATES_FOR: Readonly<
   cancelled: ["open", "accepted", "false_positive"],
 };
 
+/** No backlog item reads as `unknown`, so asking for it adds no state. */
 export const codeQualityStatesFor = (
-  statuses: ReadonlyArray<WorkNativeStatus>,
+  statuses: ReadonlyArray<WorkListStatus>,
 ): ReadonlyArray<CodeQualityIssueState> => [
-  ...new Set(statuses.flatMap((status) => CODE_QUALITY_STATES_FOR[status])),
+  ...new Set(
+    statuses.flatMap((status) => (status === "unknown" ? [] : CODE_QUALITY_STATES_FOR[status])),
+  ),
 ];
 
 /**

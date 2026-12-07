@@ -28,6 +28,19 @@ describe("JQL", () => {
     );
   });
 
+  it("names an unknown status category by leaving out the known ones nobody asked for", () => {
+    expect(
+      listJql("PROJ", { sourceId, limit: 50, statuses: ["todo", "in_progress", "unknown"] }),
+    ).toBe('project = "PROJ" AND statusCategory not in (3) ORDER BY updated DESC, key DESC');
+    expect(
+      listJql("PROJ", {
+        sourceId,
+        limit: 50,
+        statuses: ["todo", "in_progress", "done", "unknown"],
+      }),
+    ).toBe('project = "PROJ" ORDER BY updated DESC, key DESC');
+  });
+
   it("upper-cases issue keys", () => {
     expect(normalizeIssueKey(" proj-12 ")).toBe("PROJ-12");
     expect(keysJql(["proj-1", "PROJ-2"])).toBe('key in ("PROJ-1", "PROJ-2")');

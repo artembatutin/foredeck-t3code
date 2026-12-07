@@ -1,7 +1,7 @@
 import { type EnvironmentId, type ServerConfig, WS_METHODS } from "@t3tools/contracts";
 import {
   type WorkManagementSupport,
-  type WorkNativeStatus,
+  type WorkListStatus,
   type WorkSourceId,
   type WorkSourceKind,
   WorkItemDetail,
@@ -33,7 +33,7 @@ export interface WorkPagedListInput {
   readonly search?: string | undefined;
   readonly labels?: ReadonlyArray<string> | undefined;
   readonly assignee?: "me" | undefined;
-  readonly statuses?: ReadonlyArray<WorkNativeStatus> | undefined;
+  readonly statuses?: ReadonlyArray<WorkListStatus> | undefined;
   readonly pageCount: number;
 }
 

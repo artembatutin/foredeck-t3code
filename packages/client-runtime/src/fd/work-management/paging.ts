@@ -1,7 +1,7 @@
 import type {
   WorkItemSummary,
   WorkListResult,
-  WorkNativeStatus,
+  WorkListStatus,
   WorkSourceKind,
 } from "@t3tools/contracts/fd/work-management";
 import { workItemRefString } from "@t3tools/contracts/fd/work-management";
@@ -19,18 +19,21 @@ import type { WorkView } from "./model.ts";
 /** The page size a source serves: Markdown pages hold up to 100 items, remote pages 50. */
 export const workPageLimit = (kind: WorkSourceKind): number => (kind === "markdown" ? 100 : 50);
 
-/** The statuses of items still to finish, which the grouped views read first and to their end. */
-const WORK_OPEN_STATUSES: ReadonlyArray<WorkNativeStatus> = ["todo", "in_progress"];
+/**
+ * The statuses of items still to finish, which the grouped views read first and to their end.
+ * `unknown` is open too: an item whose status cannot be read stays listed so it can be fixed.
+ */
+const WORK_OPEN_STATUSES: ReadonlyArray<WorkListStatus> = ["todo", "in_progress", "unknown"];
 /** The statuses under Done, read only once the owner unfolds it. */
-const WORK_CLOSED_STATUSES: ReadonlyArray<WorkNativeStatus> = ["done", "cancelled"];
+const WORK_CLOSED_STATUSES: ReadonlyArray<WorkListStatus> = ["done", "cancelled"];
 
 /**
  * The statuses a flat list asks the server for. Ready pushes `todo` down so a backlog of finished
  * or in-progress items cannot fill whole pages with nothing Ready; blocked and open-thread
- * filtering stay on the client because they depend on links and live thread state. Active never
- * shows a done or cancelled item, so it reads only the open statuses; All reads every status.
+ * filtering stay on the client because they depend on links and live thread state. Active reads
+ * only the open statuses, which it alone shows; All reads every status.
  */
-export const workViewStatuses = (view: WorkView): ReadonlyArray<WorkNativeStatus> | undefined => {
+export const workViewStatuses = (view: WorkView): ReadonlyArray<WorkListStatus> | undefined => {
   switch (view) {
     case "ready":
       return ["todo"];
@@ -54,11 +57,11 @@ export const workGroupedReads = <Base extends object>(
   paging: { readonly openPages: number; readonly closedPages: number },
 ): {
   readonly open: Base & {
-    readonly statuses: ReadonlyArray<WorkNativeStatus>;
+    readonly statuses: ReadonlyArray<WorkListStatus>;
     readonly pageCount: number;
   };
   readonly closed:
-    | (Base & { readonly statuses: ReadonlyArray<WorkNativeStatus>; readonly pageCount: number })
+    | (Base & { readonly statuses: ReadonlyArray<WorkListStatus>; readonly pageCount: number })
     | null;
 } => ({
   open: { ...base, statuses: WORK_OPEN_STATUSES, pageCount: Math.max(1, paging.openPages) },

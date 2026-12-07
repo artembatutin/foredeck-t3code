@@ -117,7 +117,15 @@ const listSearch = (
   query: WorkListQuery,
 ): { readonly query: string; readonly empty: boolean } => {
   const requested = query.statuses ?? [];
-  const states = [...new Set(requested.flatMap((status) => toSentryStatus(status)?.status ?? []))];
+  // Sentry has no search term for a status this build does not know (`reprocessing`, which is
+  // transient), so asking for `unknown` adds none and the open statuses keep their `is:` term.
+  const states = [
+    ...new Set(
+      requested.flatMap((status) =>
+        status === "unknown" ? [] : (toSentryStatus(status)?.status ?? []),
+      ),
+    ),
+  ];
   // Sentry issues carry no labels and no in-progress state, so neither filter matches any.
   if ((query.labels ?? []).length > 0 || (requested.length > 0 && states.length === 0)) {
     return { query: "", empty: true };

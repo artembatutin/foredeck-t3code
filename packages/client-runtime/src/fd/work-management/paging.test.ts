@@ -145,7 +145,7 @@ describe("collectWorkPages", () => {
     expect(workViewStatuses("ready")).toEqual(["todo"]);
     expect(workViewStatuses("all")).toBeUndefined();
     // Active never shows a done or cancelled item, so it reads no closed page.
-    expect(workViewStatuses("active")).toEqual(["todo", "in_progress"]);
+    expect(workViewStatuses("active")).toEqual(["todo", "in_progress", "unknown"]);
     expect(workPageLimit("markdown")).toBe(100);
     expect(workPageLimit("jira")).toBe(50);
   });
@@ -225,9 +225,25 @@ describe("the grouped views' two reads", () => {
     expect(done.nextCursor).not.toBeNull();
   });
 
+  it("lists an item whose status cannot be read in the open read, never the closed one", () => {
+    // An invalid task file reads as `unknown`: still open, and listed so it can be fixed.
+    const fake = server([...backlog, item("broken", { status: "unknown", title: "broken" })], 100);
+    const { result } = readOpen(fake.pages, {});
+    expect(result.items.map((entry) => entry.key)).toContain("broken");
+    expect(
+      workListGroup(
+        result.items.find((entry) => entry.key === "broken")!,
+        null,
+        null,
+      ),
+    ).toBe("not-started");
+    const closed = workGroupedReads({}, "all", { openPages: 1, closedPages: 2 }).closed!;
+    expect(fake.pages(closed).items.map((entry) => entry.key)).not.toContain("broken");
+  });
+
   it("never reads closed pages for Active, which shows none", () => {
     const reads = workGroupedReads({}, "active", { openPages: 1, closedPages: 3 });
-    expect(reads.open.statuses).toEqual(["todo", "in_progress"]);
+    expect(reads.open.statuses).toEqual(["todo", "in_progress", "unknown"]);
     expect(reads.closed).toBeNull();
   });
 

@@ -271,6 +271,13 @@ export const WorkStatus = Schema.String.pipe(
 );
 export type WorkStatus = typeof WorkStatus.Type;
 
+/**
+ * A status a list can ask for: a native one, or `unknown` for items whose status cannot be read
+ * (an invalid task file), which are still open and must stay listed so they can be fixed.
+ */
+export const WorkListStatus = Schema.Literals([...WORK_NATIVE_STATUSES, "unknown"]);
+export type WorkListStatus = typeof WorkListStatus.Type;
+
 export const WorkPriority = Schema.Literals(["high", "medium", "low"]);
 export type WorkPriority = typeof WorkPriority.Type;
 
@@ -577,7 +584,7 @@ export type WorkItemGetInput = typeof WorkItemGetInput.Type;
 export const WorkListQuery = Schema.Struct({
   sourceId: WorkSourceId,
   search: Schema.optionalKey(WorkSearchText),
-  statuses: Schema.optionalKey(Schema.Array(WorkNativeStatus)),
+  statuses: Schema.optionalKey(Schema.Array(WorkListStatus)),
   assignee: Schema.optionalKey(Schema.Literals(["me"])),
   labels: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Opaque continuation from the previous page. */

@@ -224,5 +224,7 @@ describe("SonarQube statuses", () => {
     expect(codeQualityStatesFor(["cancelled"])).toEqual(["open", "accepted", "false_positive"]);
     expect(codeQualityStatesFor(["done"])).toContain("open");
     expect(codeQualityStatesFor(["in_progress"])).toEqual([]);
+    // No backlog item reads as unknown, so asking for it reads nothing more.
+    expect(codeQualityStatesFor(["todo", "in_progress", "unknown"])).toEqual(["open"]);
   });
 });
