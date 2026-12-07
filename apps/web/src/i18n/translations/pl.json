@@ -25325,6 +25325,39 @@
     "."
   ],
   "61a2286e99f96035": "Komentarze można tylko dodawać.",
+  "6a5355dc3297e375": [
+    "Dokończone · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "da0f567624d30347": [
+    "Dokończone · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · dostarczono ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " temu"
+  ],
+  "d092a69aeec625fc": [
+    "Dokończone · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · anulowano ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " temu"
+  ],
   "b48ee48d5e483150": [
     {
       "i": 1,

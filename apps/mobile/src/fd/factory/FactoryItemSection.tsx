@@ -22,6 +22,7 @@ import {
   FACTORY_VERIFY_SETTINGS_TEXT,
   type FactoryVerifyBlockCard,
   factoryVerifyBlockCard,
+  factoryThreadDeliveries,
 } from "@t3tools/client-runtime/fd/factory";
 import type { WorkItemHold } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
@@ -127,6 +128,26 @@ function FactoryItemHold({
 }
 
 FactoryItemSection.Hold = FactoryItemHold;
+
+/** Tells the item screen which of the item's deliveries each linked thread belongs to. */
+function FactoryThreadDeliveries({
+  environmentId,
+  projectId,
+  item,
+  children,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: Pick<WorkItemSummary, "ref">;
+  readonly children: (deliveryOf: ReturnType<typeof factoryThreadDeliveries> | null) => ReactNode;
+}) {
+  const m = useMessages();
+  const { destination } = useFactoryDeliverState({ environmentId, projectId, itemRef: item.ref });
+  const { deliveries } = destination;
+  return children(deliveries === null ? null : factoryThreadDeliveries(deliveries, item.ref, m));
+}
+
+FactoryItemSection.ThreadDeliveries = FactoryThreadDeliveries;
 
 type Action = "stop" | "resume" | "cancel" | "start";
 

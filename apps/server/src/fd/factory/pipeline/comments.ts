@@ -12,8 +12,9 @@ import type { FactoryBlock, FactoryDeliveryState } from "./state.ts";
 
 /**
  * The statuses whose entry is announced: blocked and waiting need the owner; the others report.
- * Cancelled is announced only when the pull request closed: the owner's own cancel needs no word.
- * Done is the merge, closed out.
+ * Cancelled is announced however it came, so each item's last Factory comment says how its
+ * delivery ended: a parent's cancel cancels its children, each on its own item. Done is the merge,
+ * closed out.
  */
 export type FactoryCommentedStatus = Extract<
   FactoryDeliveryStatus,
@@ -68,8 +69,7 @@ const blockedBody = (reason: string | undefined) =>
 
 /**
  * The comment for moving from `before` to `after`: one for entering blocked, waiting, approved,
- * pr_open or done from another status, or cancelled because the pull request closed unmerged; none
- * otherwise. A blocked comment keeps the reason's fixed text when it drops the facts. A child's
+ * pr_open, cancelled or done from another status; none otherwise. A blocked comment keeps the reason's fixed text when it drops the facts. A child's
  * approval opens no pull request: its parent's carries it.
  */
 export const transitionComment = (
@@ -136,7 +136,9 @@ export const transitionComment = (
     }
     case "cancelled": {
       const { pullRequest } = after;
-      if (pullRequest?.outcome !== "closed") return undefined;
+      if (pullRequest?.outcome !== "closed") {
+        return { status: "cancelled", body: "The delivery was cancelled." };
+      }
       const closed = (url: string) =>
         `Pull request #${pullRequest.number}${url} for this item was closed without merging, so Factory cancelled the delivery; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.`;
       return {

@@ -35,6 +35,10 @@ import {
   type WorkItemHold,
   workCommentDisplayText,
   workCommentRuns,
+  type WorkDeliveryEnd,
+  type WorkLinkedThreadRow,
+  type WorkThreadDeliveryOf,
+  workLinkedThreadGroups,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -87,11 +91,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { FdRelativeTime } from "../list-rows";
 import { LinkThreadDialog } from "./LinkThreadDialog";
-import {
-  type WorkLinkedThreadRow,
-  type WorkThreadDeliveryOf,
-  workLinkedThreadGroups,
-} from "./linkedThreadGroups";
 import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusBadge } from "./shared";
 import {
   type StartWorkThreadAction,
@@ -691,6 +690,17 @@ function LoadedWorkItem({
             <T>None yet.</T>
           </p>
         ) : null}
+        {groups.settled === null ? null : (
+          <details>
+            <summary className="cursor-pointer text-muted-foreground text-xs">
+              <SettledSummary
+                roles={groups.settled.roles.join(", ")}
+                ended={groups.settled.ended}
+              />
+            </summary>
+            <div className="mt-2 space-y-2">{groups.settled.rows.map(renderLinkRow)}</div>
+          </details>
+        )}
         {groups.shown.map(renderLinkRow)}
         {groups.earlier.length > 0 ? (
           <details>
@@ -1247,6 +1257,33 @@ function LoadedWorkItem({
  * The draft stays editable throughout. Reapplying is offered once the item shown is newer than the
  * draft's base, so the owner overwrites exactly the version on screen.
  */
+/** The line of the latest delivery's threads once all settled: their roles and how it ended. */
+function SettledSummary({
+  roles,
+  ended,
+}: {
+  readonly roles: string;
+  readonly ended: WorkDeliveryEnd | null;
+}) {
+  if (ended === null) {
+    return (
+      <T context="the settled threads of an item's latest delivery">
+        Settled · <Var>{roles}</Var>
+      </T>
+    );
+  }
+  const ago = <FdRelativeTime at={ended.at} />;
+  return ended.outcome === "delivered" ? (
+    <T context="the settled threads of a delivered item">
+      Settled · <Var>{roles}</Var> · delivered <Var>{ago}</Var>
+    </T>
+  ) : (
+    <T context="the settled threads of a cancelled delivery">
+      Settled · <Var>{roles}</Var> · cancelled <Var>{ago}</Var>
+    </T>
+  );
+}
+
 export function DraftConflict({
   draft,
   item,

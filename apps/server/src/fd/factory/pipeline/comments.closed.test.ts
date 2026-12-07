@@ -43,12 +43,15 @@ describe("transitionComment for a pull request closed without merging", () => {
     });
   });
 
-  it("says nothing for the owner's own cancel, whatever the delivery was doing", () => {
-    expect(commentOf(prOpen, { type: "cancel" })).toBeUndefined();
+  it("says the delivery was cancelled for the owner's own cancel, whatever it was doing", () => {
+    const cancelledComment = { status: "cancelled", body: "The delivery was cancelled." };
+    expect(commentOf(prOpen, { type: "cancel" })).toEqual(cancelledComment);
     const closingOut = advance(prOpen, merged).delivery;
-    expect(commentOf(closingOut, { type: "cancel" })).toBeUndefined();
+    expect(commentOf(closingOut, { type: "cancel" })).toEqual(cancelledComment);
     const running = { ...prOpen, status: "running" as const, pullRequest: null };
-    expect(commentOf(running, { type: "cancel" })).toBeUndefined();
+    expect(commentOf(running, { type: "cancel" })).toEqual(cancelledComment);
+    const cancelled = advance(running, { type: "cancel" }).delivery;
+    expect(commentOf(cancelled, { type: "cancel" })).toBeUndefined();
   });
 
   it("says nothing for a merge before its close-out, or for a repeated close", () => {

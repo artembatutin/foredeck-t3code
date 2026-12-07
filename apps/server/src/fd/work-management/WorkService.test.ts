@@ -993,6 +993,66 @@ describe("WorkService stale writes", () => {
 });
 
 describe("WorkService links", () => {
+  it.effect(
+    "an item's detail lists a settled thread's link, marked, and leaves out kept-out threads",
+    () => {
+      const markdown = fakeAdapter("markdown");
+      const harness = seeded(markdown.adapter);
+      const open = ThreadId.make("thread-open");
+      const settled = ThreadId.make("thread-settled");
+      const settledArchived = ThreadId.make("thread-settled-archived");
+      const settledDeleted = ThreadId.make("thread-settled-deleted");
+      const when = DateTime.makeUnsafe(at);
+      for (const threadId of [open, settled, settledArchived, settledDeleted]) {
+        harness.threads.set(threadId, threadShell(threadId, alpha));
+      }
+      return Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const store = yield* WorkLinkStore.WorkLinkStore;
+        const source = yield* work.saveSource(owner, {
+          projectId: alpha,
+          label: "Tasks",
+          config: markdownConfig("tasks"),
+        });
+        const { ref } = yield* work.createItem(owner, {
+          sourceId: source.sourceId,
+          title: "Ship it",
+        });
+        for (const threadId of [open, settled, settledArchived, settledDeleted]) {
+          yield* work.setLink(owner, { ref, threadId, action: "link" });
+        }
+        // The threads settle, as a merged delivery's do; two are then archived or deleted.
+        for (const threadId of [settled, settledArchived, settledDeleted]) {
+          harness.threads.set(threadId, threadShell(threadId, alpha, { settledAt: when }));
+          assert.isTrue(yield* store.settle(ref.sourceId, ref.itemId, threadId));
+        }
+        harness.threads.set(
+          settledArchived,
+          threadShell(settledArchived, alpha, { settledAt: when, archivedAt: when }),
+        );
+        harness.threads.set(
+          settledDeleted,
+          threadShell(settledDeleted, alpha, { settledAt: when, deletedAt: when }),
+        );
+
+        const detail = yield* work.getItem(owner, { ref });
+        assert.deepStrictEqual(
+          detail.links.map((link) => [link.threadId, link.settledAt !== undefined]).sort(),
+          [
+            [open, false],
+            [settled, true],
+          ],
+        );
+        assert.isUndefined(detail.links.find((link) => link.threadId === open)?.settledAt);
+        // The other listings still show live links only.
+        assert.deepStrictEqual(
+          (yield* work.listLinks(owner, { ref })).links.map((link) => link.threadId),
+          [open],
+        );
+      }).pipe(Effect.provide(harness.layer));
+    },
+  );
+
   it.effect("links items to live threads and lists only open links by default", () => {
     const markdown = fakeAdapter("markdown");
     const harness = seeded(markdown.adapter);

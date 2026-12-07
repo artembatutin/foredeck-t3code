@@ -74,6 +74,7 @@ const COMMENTED: ReadonlySet<FactoryDeliveryStatus> = new Set([
   "waiting",
   "approved",
   "pr_open",
+  "cancelled",
   "done",
 ]);
 
@@ -132,7 +133,7 @@ const blockedText = (reason: string) =>
   `Factory is blocked on this item and needs you. ${reason} Resume or cancel the delivery in Foredeck.`;
 
 describe("transitionComment", () => {
-  it("comments on entering blocked, waiting, approved, pr_open or done from any other status, and on nothing else", () => {
+  it("comments on entering blocked, waiting, approved, pr_open, cancelled or done from any other status, and on nothing else", () => {
     for (const from of FactoryDeliveryStatus.literals) {
       for (const to of FactoryDeliveryStatus.literals) {
         const comment = transitionComment(inStatus(from), inStatus(to));

@@ -968,14 +968,16 @@ const make = Effect.gen(function* () {
     for (const effect of next.effects) {
       yield* queueJob({ delivery: stored, effect, release: yield* countJob(deliveryId) });
     }
-    if (Option.isSome(announced)) {
-      yield* queueComment({ itemRef: stored.itemRef, comment: announced.value });
-    }
+    const announce = Option.isSome(announced)
+      ? queueComment({ itemRef: stored.itemRef, comment: announced.value })
+      : Effect.void;
+    const cancelling = next.delivery.status === "cancelled" && before.status !== "cancelled";
+    if (!cancelling) yield* announce;
     // Cancelled: once the cancel is stored, each of the delivery's threads stops what it still
     // runs, so a run's end finds the delivery cancelled. Not only the run it awaited: a review
     // that blocked on its submissions awaits nothing while the reviewer's turn goes on. A parent's
     // rounds run on its last child's author thread, which only the child records.
-    if (next.delivery.status === "cancelled" && before.status !== "cancelled") {
+    if (cancelling) {
       // Held first, so a delivery started again while the threads stop is not held by this one.
       // Suspended: a hold that cannot be written, or a port that has none, never undoes a cancel.
       yield* Effect.suspend(() => pullRequests.holdCancelledItem(stored)).pipe(
@@ -985,6 +987,8 @@ const make = Effect.gen(function* () {
             : Effect.logWarning("factory could not hold a cancelled delivery's item", cause),
         ),
       );
+      // After the hold: the comment's write would move the revision its status reset expects.
+      yield* announce;
       const awaited = before.awaiting?.type === "run" ? before.awaiting : undefined;
       const recorded = new Set([...Object.values(before.threads), followedThread(before)]);
       for (const threadId of recorded) {

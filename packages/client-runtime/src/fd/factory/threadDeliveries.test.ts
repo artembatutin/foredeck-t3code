@@ -64,6 +64,7 @@ describe("factoryThreadDeliveries", () => {
       deliveryId: SECOND,
       role: "Author",
       latest: true,
+      ended: null,
     });
   });
 
@@ -72,6 +73,19 @@ describe("factoryThreadDeliveries", () => {
       deliveryId: FIRST,
       role: "Author",
       latest: false,
+      ended: { outcome: "cancelled", at: "2026-12-05T09:00:00.000Z" },
+    });
+  });
+
+  it("says a done delivery was delivered, when it last changed", () => {
+    const done = delivery({
+      status: "done",
+      updatedAt: "2026-12-06T12:00:00.000Z",
+      threads: { author: ThreadId.make("author-1") },
+    });
+    expect(factoryThreadDeliveries([done], itemRef)(ThreadId.make("author-1"))?.ended).toEqual({
+      outcome: "delivered",
+      at: "2026-12-06T12:00:00.000Z",
     });
   });
 

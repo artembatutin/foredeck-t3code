@@ -38,7 +38,8 @@ open, **Continue** returns to it, and a second attempt or a delivery still start
 from **Start**. While Factory is delivering the item, or the item is queued for it, the item's
 **Threads** section only lists its threads, which still open on click: **Continue**, **Start**,
 **Add to prompt** and **Link to a thread** come back when the delivery ends, and so does
-**Unlink** on the threads Factory started. A project's first delivery is set up there too: Start asks for a
+**Unlink** on the threads Factory started. Once a delivery's threads have all settled, they fold
+under one **Settled** line that says whether it was delivered or cancelled. A project's first delivery is set up there too: Start asks for a
 missing verify command or author model and saves it as it delivers. Where the project's Factory
 [starts items automatically](./factory.md#deliver-automatically), the item's Factory section
 offers **Queue for Factory** on a `todo` item and says what a queued item is waiting for.

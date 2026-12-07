@@ -23686,6 +23686,37 @@
     "."
   ],
   "61a2286e99f96035": "Comentários só podem ser adicionados.",
+  "6a5355dc3297e375": [
+    "Concluídas · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "da0f567624d30347": [
+    "Concluídas · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · entregue há ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "d092a69aeec625fc": [
+    "Concluídas · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · cancelada há ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "b48ee48d5e483150": [
     {
       "i": 1,

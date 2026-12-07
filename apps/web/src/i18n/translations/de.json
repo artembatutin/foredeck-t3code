@@ -23752,6 +23752,37 @@
     "."
   ],
   "61a2286e99f96035": "Kommentare können nur hinzugefügt werden.",
+  "6a5355dc3297e375": [
+    "Erledigt · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "da0f567624d30347": [
+    "Erledigt · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · geliefert vor ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "d092a69aeec625fc": [
+    "Erledigt · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · abgebrochen vor ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "b48ee48d5e483150": [
     {
       "i": 1,
