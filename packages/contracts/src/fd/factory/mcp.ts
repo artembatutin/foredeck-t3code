@@ -12,8 +12,8 @@ export class FactoryMcpFailure extends Schema.TaggedError<FactoryMcpFailure>()(
     /**
      * Refusals record or send nothing: a caller in the wrong role or stage (`not_*`, `*_not_active`,
      * `already_accepted`, `forbidden`), an input to correct (`invalid_*`), a delivery that blocked
-     * on it (`delivery_blocked`), a target it cannot find or ask, a run's spent `factory_ask`
-     * allowance, or a start Factory refused, with one code per reason.
+     * on it, a target it cannot find or ask, a spent `factory_ask` allowance, a refused start
+     * (one code per reason), or a control its status refuses (`not_allowed_now`).
      */
     code: Schema.Literals([
       "not_reviewer",
@@ -39,6 +39,7 @@ export class FactoryMcpFailure extends Schema.TaggedError<FactoryMcpFailure>()(
       "no_target",
       "target_busy",
       "questions_exhausted",
+      "not_allowed_now",
     ]),
     message: Schema.String,
   },
