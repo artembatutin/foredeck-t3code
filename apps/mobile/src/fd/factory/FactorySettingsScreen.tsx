@@ -26,6 +26,8 @@ import {
   factoryRoleOptionControls,
   type FactorySettingsAccess,
   factorySettingsDraft,
+  factoryScheduledStartNotice,
+  factoryStartingScheduledTasks,
   type FactorySettingsDraft,
   factorySettingsDraftAfterSave,
   factorySettingsDraftEdited,
@@ -43,15 +45,14 @@ import {
   updateFactoryReviewer,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId, ServerProvider } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import type {
   FactoryCommandDiscovery,
   FactoryCommandProposal,
   FactoryCommandValidation,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
-import type { StaticScreenProps } from "@react-navigation/native";
-import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
+import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { msg, T, useGT, useLocale, useMessages, Var, type Msg } from "gt-react-native";
 import { type ReactNode, useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -71,6 +72,8 @@ import { Menu } from "../../components/ui/Menu";
 import { Notice } from "../../components/ui/Notice";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { SettingsScreen } from "../../features/settings/components/SettingsScreen";
+import { formatScheduledTaskInterval } from "../../features/settings/scheduledTaskPresentation";
+import { openSettings } from "../../features/settings/settings-navigation";
 import { relativeTime } from "../../lib/time";
 import { useProject, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
@@ -378,6 +381,23 @@ function SettingsEditor({
     factoryEnvironment.discoverCommands.permissionAtom(target.environmentId),
   );
   const pipelineServed = useAtomValue(factoryEnvironment.pipeline(target.environmentId));
+  const navigation = useNavigation();
+  const locale = useLocale();
+  const scheduledTasks = useEnvironmentQuery(
+    serverEnvironment.scheduledTasksLive({ environmentId: target.environmentId, input: {} }),
+  ).data?.tasks;
+  // Only an interval has a shared label here; other schedules are named without one.
+  const scheduledStartNotice = factoryScheduledStartNotice(
+    factoryStartingScheduledTasks(scheduledTasks ?? [], target.projectId).map((task) => ({
+      title: task.title,
+      schedule:
+        task.schedule.type === "interval"
+          ? formatScheduledTaskInterval(task.schedule.everyMs, messages)
+          : undefined,
+    })),
+    locale,
+    messages,
+  );
   const [discovery, setDiscovery] = useState<FactoryCommandDiscovery | null>(null);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
   const editable = factorySettingsMode(access) === "editable";
@@ -540,6 +560,8 @@ function SettingsEditor({
           errors={errors}
           providers={providers}
           disabled={disabled}
+          scheduledStartNotice={scheduledStartNotice}
+          onOpenScheduledTasks={() => openSettings(navigation, "SettingsScheduledTasks")}
           onDraft={setDraft}
         />
       ) : null}
@@ -783,12 +805,16 @@ function PipelineSection({
   errors,
   providers,
   disabled,
+  scheduledStartNotice,
+  onOpenScheduledTasks,
   onDraft,
 }: {
   readonly draft: FactorySettingsDraft;
   readonly errors: FactorySettingsErrors;
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly disabled: boolean;
+  readonly scheduledStartNotice: string | null;
+  readonly onOpenScheduledTasks: () => void;
   readonly onDraft: (draft: FactorySettingsDraft) => void;
 }) {
   const gt = useGT();
@@ -810,13 +836,23 @@ function PipelineSection({
           label={gt({ context: "Factory pipeline stage" })`Start automatically`}
           description={
             pipeline.start === "automatic"
-              ? gt`Starts Ready items labeled ${{ label: FACTORY_AUTOPILOT_LABEL }} by itself, highest priority first, as soon as one can start.`
+              ? gt`Starts queued items by itself, highest priority first.`
               : gt`Waits for you to start each item.`
           }
           disabled={disabled}
           value={pipeline.start === "automatic"}
           onValueChange={(automatic) => setPipeline({ start: automatic ? "automatic" : "owner" })}
         />
+        {pipeline.start === "automatic" && scheduledStartNotice !== null ? (
+          <View className="border-t border-border-subtle">
+            <ListActionRow
+              icon="clock"
+              label={gt`Open scheduled tasks`}
+              description={scheduledStartNotice}
+              onPress={onOpenScheduledTasks}
+            />
+          </View>
+        ) : null}
         <View className="border-t border-border-subtle">
           <ListRowLayout
             label={gt({ context: "Factory pipeline stage" })`Plan`}

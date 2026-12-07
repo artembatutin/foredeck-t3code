@@ -10,7 +10,6 @@ import {
   updateFactoryReviewer,
 } from "@t3tools/client-runtime/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -48,12 +47,17 @@ export function PipelineEditor({
   errors,
   providers,
   disabled,
+  scheduledStartNotice,
+  onOpenScheduledTasks,
   onDraft,
 }: {
   draft: FactorySettingsDraft;
   errors: FactorySettingsErrors;
   providers: ServerConfig["providers"];
   disabled: boolean;
+  /** Names the scheduled tasks that also start items; null when there are none. */
+  scheduledStartNotice: string | null;
+  onOpenScheduledTasks: () => void;
   onDraft: (draft: FactorySettingsDraft) => void;
 }) {
   const gt = useGT();
@@ -79,7 +83,7 @@ export function PipelineEditor({
           label={gt({ context: "delivery stage that starts an item" })`Start`}
           detail={
             pipeline.start === "automatic"
-              ? gt`Starts Ready items labeled ${{ label: FACTORY_AUTOPILOT_LABEL }} by itself, highest priority first, as soon as one can start.`
+              ? gt`Starts queued items by itself, highest priority first.`
               : gt`Waits for you to start each item.`
           }
           control={
@@ -89,6 +93,16 @@ export function PipelineEditor({
               disabled={disabled}
               onChange={(start) => setPipeline({ start })}
             />
+          }
+          notice={
+            pipeline.start === "automatic" && scheduledStartNotice !== null ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-warning-foreground">{scheduledStartNotice}</p>
+                <Button size="xs" variant="outline" onClick={onOpenScheduledTasks}>
+                  <T>Open scheduled tasks</T>
+                </Button>
+              </div>
+            ) : undefined
           }
         />
         <Stage
@@ -215,18 +229,23 @@ function Stage({
   label,
   detail,
   control,
+  notice,
 }: {
   label: string;
   detail?: string | undefined;
   control?: ReactNode;
+  notice?: ReactNode;
 }) {
   return (
-    <li className="flex items-center justify-between gap-3 p-3">
-      <div>
-        <p className="font-medium">{label}</p>
-        {detail !== undefined ? <p className="text-muted-foreground">{detail}</p> : null}
+    <li className="space-y-2 p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-medium">{label}</p>
+          {detail !== undefined ? <p className="text-muted-foreground">{detail}</p> : null}
+        </div>
+        {control !== undefined ? <div className="shrink-0">{control}</div> : null}
       </div>
-      {control !== undefined ? <div className="shrink-0">{control}</div> : null}
+      {notice}
     </li>
   );
 }

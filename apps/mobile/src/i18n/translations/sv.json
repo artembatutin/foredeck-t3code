@@ -5716,6 +5716,23 @@
   "215a7c05b0ec4763": "Factory avvisade detta i sin nuvarande form.",
   "117ef81eae108428": "Factory avvisade den här uppgiften i sin nuvarande form.",
   "e854e7f734a6b464": ["Lägg till en testplanpost för kriterium ", ["criterion"], "."],
+  "bf4958d9d5641181": [
+    "De schemalagda uppgifterna ",
+    ["titles"],
+    " startar också objekt. De behövs inte längre."
+  ],
+  "b387fd5a1ce5d90d": [
+    "Den schemalagda uppgiften ",
+    ["title"],
+    " startar också objekt. Den behövs inte längre."
+  ],
+  "cac66246c33f621e": [
+    "Den schemalagda uppgiften ",
+    ["title"],
+    " startar också objekt, ",
+    ["schedule"],
+    ". Den behövs inte längre."
+  ],
   "3882e8bad4d0cf5c": "Godkänt",
   "41dc0adb406e35a4": "Misslyckades",
   "f26ce5a2a336b284": "Blockerad",
@@ -7808,12 +7825,9 @@
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Faserna körs i den här ordningen. Ett blockerande fynd från en granskare går tillbaka till författaren, och sedan kontrollerar varje granskare åtgärden.",
   "2f4ff045b8bba5da": "Starta automatiskt",
-  "2507f6257f7127e0": [
-    "Startar själv Redo-objekt med etiketten ",
-    ["label"],
-    ", högst prioritet först, så snart ett kan starta."
-  ],
+  "7d2b827acb82f132": "Startar köade objekt av sig själv, högsta prioritet först.",
   "6edade769f9f5e9c": "Väntar på att du startar varje objekt.",
+  "79c8393ac9e9f5cd": "Öppna schemalagda uppgifter",
   "c0f7d347e8675153": "Plan",
   "7fff9ccb404afed8": "Delar upp en större leverans i uppgifter.",
   "8b7000d38811a18d": "Godkänn planen",

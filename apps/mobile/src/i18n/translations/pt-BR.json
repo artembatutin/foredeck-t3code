@@ -5758,6 +5758,23 @@
     ["criterion"],
     "."
   ],
+  "bf4958d9d5641181": [
+    "As tarefas agendadas ",
+    ["titles"],
+    " também iniciam itens. Elas não são mais necessárias."
+  ],
+  "b387fd5a1ce5d90d": [
+    "A tarefa agendada ",
+    ["title"],
+    " também inicia itens. Ela não é mais necessária."
+  ],
+  "cac66246c33f621e": [
+    "A tarefa agendada ",
+    ["title"],
+    " também inicia itens, ",
+    ["schedule"],
+    ". Ela não é mais necessária."
+  ],
   "3882e8bad4d0cf5c": "Passou",
   "41dc0adb406e35a4": "Falhou",
   "f26ce5a2a336b284": "Bloqueado",
@@ -7871,12 +7888,9 @@
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "As etapas são executadas nesta ordem. Um apontamento bloqueante de qualquer revisor volta para o autor, e depois todos os revisores verificam a correção.",
   "2f4ff045b8bba5da": "Iniciar automaticamente",
-  "2507f6257f7127e0": [
-    "Inicia sozinho os itens Prontos com o rótulo ",
-    ["label"],
-    ", maior prioridade primeiro, assim que um puder começar."
-  ],
+  "7d2b827acb82f132": "Inicia sozinho os itens da fila, primeiro os de maior prioridade.",
   "6edade769f9f5e9c": "Aguarda você iniciar cada item.",
+  "79c8393ac9e9f5cd": "Abrir tarefas agendadas",
   "c0f7d347e8675153": "Plano",
   "7fff9ccb404afed8": "Divide uma entrega maior em tarefas.",
   "8b7000d38811a18d": "Aprovar plano",

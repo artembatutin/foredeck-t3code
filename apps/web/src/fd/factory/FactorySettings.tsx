@@ -19,6 +19,8 @@ import {
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
   factorySettingsSaveReach,
+  factoryScheduledStartNotice,
+  factoryStartingScheduledTasks,
   rebaseFactorySettingsDraft,
   setFactoryRoleOption,
   settleFactoryRoleModel,
@@ -31,9 +33,11 @@ import type {
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useLocale, useMessages, Var, type Msg } from "gt-react";
 import { useEffect, useId, useState } from "react";
 
+import { scheduleLabel } from "../../components/settings/scheduledTasksSettings.logic";
 import { scrollToSettingsTarget, SettingsSection } from "../../components/settings/settingsLayout";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
@@ -45,11 +49,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select";
+import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { useServerConfigs } from "../../state/entities";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
-import { providersIgnoringCheckedAtAtom } from "../../state/server";
+import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { CheckMainNow } from "./CheckMainNow";
@@ -296,6 +301,26 @@ function SettingsEditor({
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
   const commandSetup = commandSetupPermitted && factorySettingsMode(access) === "editable";
   const { environmentId, projectId } = target;
+  const navigate = useNavigate();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const scheduledTasks = useEnvironmentQuery(
+    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+  ).data;
+  const scheduledStartNotice = factoryScheduledStartNotice(
+    factoryStartingScheduledTasks(scheduledTasks?.tasks ?? [], projectId).map((task) => ({
+      title: task.title,
+      schedule: scheduleLabel(
+        task.schedule,
+        timestampFormat,
+        scheduledTasks?.timeZone,
+        task.nextRunAt,
+        messages,
+        locale,
+      ),
+    })),
+    locale,
+    messages,
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the permission-guarded discovery RPC for the open target and drops a reply that lands after the target changes or the editor unmounts
   useEffect(() => {
     if (!commandSetup) return;
@@ -530,6 +555,10 @@ function SettingsEditor({
           errors={errors}
           providers={providers}
           disabled={disabled}
+          scheduledStartNotice={scheduledStartNotice}
+          onOpenScheduledTasks={() =>
+            void navigate({ to: "/settings/scheduled-tasks", search: { environmentId } })
+          }
           onDraft={setDraft}
         />
       ) : null}
