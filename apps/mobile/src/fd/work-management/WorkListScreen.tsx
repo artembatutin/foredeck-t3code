@@ -12,6 +12,7 @@ import {
   runStateOf,
   selectWorkProject,
   shouldAutoLoadWorkPage,
+  WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_ITEM_SIGNAL_LABELS,
   WORK_VIEWS,
   workEmptyState,
@@ -61,7 +62,7 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { loadWorkListPreferences, saveWorkListPreferences } from "./preferences";
-import { STATUS_LABELS, STATUS_SYMBOLS, WorkRepairNotice } from "./shared";
+import { STATUS_LABELS, STATUS_SYMBOLS, WorkRepairNotice, workCommandError } from "./shared";
 import {
   useReadableWorkEnvironments,
   useWorkShellsKnown,
@@ -571,12 +572,10 @@ export function WorkListScreen({
           </View>
         ) : sources.length === 0 && sourcesQuery.data !== null ? (
           <View className="flex-1 justify-center">
-            <EmptyState
-              variant="plain"
-              title={gt`No Work sources`}
-              detail={gt`Add a Markdown folder, GitHub repository, Jira project or Sentry issues for ${{ project: project.title }} in Settings, under Projects.`}
-              actionLabel={gt`Open project settings`}
-              onAction={() => navigation.navigate("SettingsProjectOverview")}
+            <NoSourcesState
+              project={project}
+              onOpenSettings={() => navigation.navigate("SettingsProjectOverview")}
+              onAdded={refreshSources}
             />
           </View>
         ) : (
@@ -686,6 +685,78 @@ export function WorkListScreen({
         )}
       </ScreenContent>
     </View>
+  );
+}
+
+/**
+ * A project without sources. Where the server takes Markdown sources and this connection may
+ * change sources, one tap adds the default Markdown folder; Settings stays one tap away.
+ */
+function NoSourcesState({
+  project,
+  onOpenSettings,
+  onAdded,
+}: {
+  readonly project: {
+    readonly environmentId: EnvironmentId;
+    readonly id: ProjectId;
+    readonly title: string;
+  };
+  readonly onOpenSettings: () => void;
+  readonly onAdded: () => void;
+}) {
+  const gt = useGT();
+  const support = useWorkSupport();
+  const offered =
+    useWorkWritable(project.environmentId, workCommands.saveSource, "sources") &&
+    support.get(project.environmentId)?.sourceKinds.has("markdown") === true;
+  const save = useAtomCommand(workCommands.saveSource);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!offered) {
+    return (
+      <EmptyState
+        variant="plain"
+        title={gt`No Work sources`}
+        detail={gt`Add a Markdown folder, GitHub repository, Jira project or Sentry issues for ${{ project: project.title }} in Settings, under Projects.`}
+        actionLabel={gt`Open project settings`}
+        onAction={onOpenSettings}
+      />
+    );
+  }
+  const add = async () => {
+    setAdding(true);
+    setError(null);
+    const result = await save({
+      environmentId: project.environmentId,
+      input: { projectId: project.id, ...WORK_DEFAULT_MARKDOWN_SOURCE },
+    });
+    setAdding(false);
+    if (result._tag === "Success") onAdded();
+    else setError(workCommandError(result));
+  };
+  return (
+    <EmptyState
+      variant="plain"
+      title={gt`Track this project's work`}
+      detail={gt`Tasks are Markdown files in a folder of the repository. Factory delivers them.`}
+      action={
+        <View className="items-center gap-3">
+          {error === null ? null : <ErrorBanner message={error} />}
+          <Button
+            tone="primary"
+            label={
+              adding
+                ? gt`Adding…`
+                : gt`Use ${{ directory: WORK_DEFAULT_MARKDOWN_SOURCE.config.directory }}`
+            }
+            disabled={adding}
+            onPress={() => void add()}
+          />
+          <Button label={gt`Open project settings`} onPress={onOpenSettings} />
+        </View>
+      }
+    />
   );
 }
 

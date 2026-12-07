@@ -5,8 +5,10 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   WorkItemId,
   WorkSourceId,
+  WorkSourceSaveInput,
   type WorkThreadLink,
 } from "@t3tools/contracts/fd/work-management";
+import * as Schema from "effect/Schema";
 
 import {
   changedSinceLink,
@@ -20,6 +22,7 @@ import {
   readWorkListPreferences,
   runStateOf,
   selectWorkProject,
+  WORK_DEFAULT_MARKDOWN_SOURCE,
   type WorkThreadShell,
   workBranchPreview,
   workCloseOnMerge,
@@ -1162,5 +1165,21 @@ describe("workRowMeta", () => {
         }),
       ),
     ).toEqual(["priority:high", "mentions fd-abc123"]);
+  });
+});
+
+const decodeSaveInput = Schema.decodeSync(WorkSourceSaveInput);
+
+describe("WORK_DEFAULT_MARKDOWN_SOURCE", () => {
+  it("saves the .foredeck/work folder as Tasks, marking items in progress on start", () => {
+    const input = decodeSaveInput({
+      projectId: ProjectId.make("project-a"),
+      ...WORK_DEFAULT_MARKDOWN_SOURCE,
+    });
+    expect(input).toEqual({
+      projectId: "project-a",
+      label: "Tasks",
+      config: { kind: "markdown", directory: ".foredeck/work", autoStart: true },
+    });
   });
 });

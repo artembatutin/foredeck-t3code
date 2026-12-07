@@ -69,6 +69,7 @@ export {
   RUN_STATE_LABELS,
   runStateOf,
   selectWorkProject,
+  WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_READ_SCOPE,
   WORK_SORTS,
   WORK_VIEWS,

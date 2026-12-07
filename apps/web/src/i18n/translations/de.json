@@ -23786,9 +23786,6 @@
   "3e8c76289c9b95cb": "Anderes Projekt öffnen",
   "56a35a99f908382f": "Keine Projekte",
   "a85af1aef729f35a": "Füge ein Projekt hinzu, um seine Arbeit zu verfolgen.",
-  "8a7c410410603e66": "Keine Arbeitsquellen",
-  "9dc61c4d451ce179": "Füge diesem Projekt einen Ordner mit Markdown-Aufgaben, ein GitHub-Repository, ein Jira-Projekt oder Sentry-Issues hinzu.",
-  "0a2023551d0bcec5": "Quelle hinzufügen",
   "0c4aae3a17d57ed8": [
     {
       "i": 1,
@@ -23803,6 +23800,13 @@
   "5caaa9815067ed10": "Alle Quellen",
   "95b3315d03ef3288": "Mir zugewiesen",
   "3fe9728594a7340c": "Filter zurücksetzen",
+  "8a7c410410603e66": "Keine Arbeitsquellen",
+  "9dc61c4d451ce179": "Füge diesem Projekt einen Ordner mit Markdown-Aufgaben, ein GitHub-Repository, ein Jira-Projekt oder Sentry-Issues hinzu.",
+  "0a2023551d0bcec5": "Quelle hinzufügen",
+  "2253352adc39d2b0": "Die Arbeit dieses Projekts verfolgen",
+  "1d16f116211ddf94": "Aufgaben sind Markdown-Dateien in einem Ordner des Repositorys. Factory liefert sie aus.",
+  "844d0b58acce190d": "Wird hinzugefügt…",
+  "da6a8592f464822e": "Andere Quellen",
   "a992ae5f423f73cb": "Arbeit",
   "4af59d8ba9c897f2": "Arbeit",
   "8bf83a9230636f6d": ["Arbeitsquellen · ", ["environment"]],

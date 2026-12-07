@@ -23692,9 +23692,6 @@
   "3e8c76289c9b95cb": "Abrir otro proyecto",
   "56a35a99f908382f": "No hay proyectos",
   "a85af1aef729f35a": "Añade un proyecto para hacer seguimiento de su trabajo.",
-  "8a7c410410603e66": "No hay orígenes de Trabajo",
-  "9dc61c4d451ce179": "Añade a este proyecto una carpeta de tareas en Markdown, un repositorio de GitHub, un proyecto de Jira o issues de Sentry.",
-  "0a2023551d0bcec5": "Añadir un origen",
   "0c4aae3a17d57ed8": [
     "No se pudo leer ",
     {
@@ -23710,6 +23707,13 @@
   "5caaa9815067ed10": "Todos los orígenes",
   "95b3315d03ef3288": "Asignados a mí",
   "3fe9728594a7340c": "Borrar filtros",
+  "8a7c410410603e66": "No hay orígenes de Trabajo",
+  "9dc61c4d451ce179": "Añade a este proyecto una carpeta de tareas en Markdown, un repositorio de GitHub, un proyecto de Jira o issues de Sentry.",
+  "0a2023551d0bcec5": "Añadir un origen",
+  "2253352adc39d2b0": "Seguir el trabajo de este proyecto",
+  "1d16f116211ddf94": "Las tareas son archivos Markdown en una carpeta del repositorio. Factory las entrega.",
+  "844d0b58acce190d": "Añadiendo…",
+  "da6a8592f464822e": "Otros orígenes",
   "a992ae5f423f73cb": "Trabajo",
   "4af59d8ba9c897f2": "Trabajo",
   "8bf83a9230636f6d": ["Orígenes de Trabajo · ", ["environment"]],

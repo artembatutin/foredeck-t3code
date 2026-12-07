@@ -23355,9 +23355,6 @@
   "3e8c76289c9b95cb": "Open another project",
   "56a35a99f908382f": "No projects",
   "a85af1aef729f35a": "Add a project to track its work.",
-  "8a7c410410603e66": "No Work sources",
-  "9dc61c4d451ce179": "Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues to this project.",
-  "0a2023551d0bcec5": "Add a source",
   "0c4aae3a17d57ed8": [
     "Could not read ",
     {
@@ -23373,6 +23370,13 @@
   "5caaa9815067ed10": "All sources",
   "95b3315d03ef3288": "Assigned to me",
   "3fe9728594a7340c": "Clear filters",
+  "8a7c410410603e66": "No Work sources",
+  "9dc61c4d451ce179": "Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues to this project.",
+  "0a2023551d0bcec5": "Add a source",
+  "2253352adc39d2b0": "Track this project's work",
+  "1d16f116211ddf94": "Tasks are Markdown files in a folder of the repository. Factory delivers them.",
+  "844d0b58acce190d": "Adding…",
+  "da6a8592f464822e": "Other sources",
   "a992ae5f423f73cb": "Work",
   "4af59d8ba9c897f2": "Work",
   "8bf83a9230636f6d": ["Work sources · ", ["environment"]],

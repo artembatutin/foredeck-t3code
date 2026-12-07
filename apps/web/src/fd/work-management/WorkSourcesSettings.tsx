@@ -1,5 +1,6 @@
 import {
   WORK_CLOSE_ON_MERGE_LABEL,
+  WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_READ_SCOPE,
   workCloseOnMerge,
   workCloseOnMergeSave,
@@ -39,8 +40,6 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SOURCE_KIND_LABELS, WorkRepairNotice, workCommandError } from "./shared";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
-
-const DEFAULT_DIRECTORY = ".foredeck/work";
 
 const listOf = (text: string) => [
   ...new Set(
@@ -460,8 +459,10 @@ function AddSourceForm({
   const save = useAtomCommand(workCommands.saveSource);
   const identity = project.repositoryIdentity;
   const [kind, setKind] = useState<WorkSourceKind>(kinds[0] ?? "markdown");
-  const [directory, setDirectory] = useState(DEFAULT_DIRECTORY);
-  const [autoStart, setAutoStart] = useState(true);
+  const [directory, setDirectory] = useState<string>(WORK_DEFAULT_MARKDOWN_SOURCE.config.directory);
+  const [autoStart, setAutoStart] = useState<boolean>(
+    WORK_DEFAULT_MARKDOWN_SOURCE.config.autoStart,
+  );
   const [closeOnMerge, setCloseOnMerge] = useState(false);
   const [owner, setOwner] = useState(identity?.owner ?? "");
   const [name, setName] = useState(identity?.name ?? "");
@@ -533,7 +534,7 @@ function AddSourceForm({
     config === null
       ? ""
       : config.kind === "markdown"
-        ? "Tasks"
+        ? WORK_DEFAULT_MARKDOWN_SOURCE.label
         : config.kind === "github"
           ? `${config.owner}/${config.name}`
           : config.kind === "jira"
@@ -589,7 +590,7 @@ function AddSourceForm({
             <Input
               size="sm"
               font="mono"
-              placeholder={DEFAULT_DIRECTORY}
+              placeholder={WORK_DEFAULT_MARKDOWN_SOURCE.config.directory}
               value={directory}
               onChange={(event) => setDirectory(event.target.value)}
             />

@@ -23805,9 +23805,6 @@
   "3e8c76289c9b95cb": "Ouvrir un autre projet",
   "56a35a99f908382f": "Aucun projet",
   "a85af1aef729f35a": "Ajoutez un projet pour suivre son travail.",
-  "8a7c410410603e66": "Aucune source de Travail",
-  "9dc61c4d451ce179": "Ajoutez à ce projet un dossier de tâches Markdown, un dépôt GitHub, un projet Jira ou des problèmes Sentry.",
-  "0a2023551d0bcec5": "Ajouter une source",
   "0c4aae3a17d57ed8": [
     "Impossible de lire ",
     {
@@ -23823,6 +23820,13 @@
   "5caaa9815067ed10": "Toutes les sources",
   "95b3315d03ef3288": "Qui me sont assignés",
   "3fe9728594a7340c": "Effacer les filtres",
+  "8a7c410410603e66": "Aucune source de Travail",
+  "9dc61c4d451ce179": "Ajoutez à ce projet un dossier de tâches Markdown, un dépôt GitHub, un projet Jira ou des problèmes Sentry.",
+  "0a2023551d0bcec5": "Ajouter une source",
+  "2253352adc39d2b0": "Suivre le travail de ce projet",
+  "1d16f116211ddf94": "Les tâches sont des fichiers Markdown dans un dossier du dépôt. Factory les livre.",
+  "844d0b58acce190d": "Ajout…",
+  "da6a8592f464822e": "Autres sources",
   "a992ae5f423f73cb": "Travail",
   "4af59d8ba9c897f2": "Travail",
   "8bf83a9230636f6d": ["Sources de Travail · ", ["environment"]],
