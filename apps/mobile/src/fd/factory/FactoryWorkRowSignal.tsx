@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { factoryWorkRowSignal } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -28,3 +29,6 @@ export function FactoryWorkRowSignal({
     </Text>
   );
 }
+
+// The row's Factory status says what the queue label would.
+FactoryWorkRowSignal.ownedLabels = [FACTORY_AUTOPILOT_LABEL] as ReadonlyArray<string>;

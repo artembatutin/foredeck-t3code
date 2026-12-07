@@ -42,6 +42,8 @@ from **Start**. While Factory is delivering the item, or the item is queued for 
 missing verify command or author model and saves it as it delivers. Where the project's Factory
 [starts items automatically](./factory.md#deliver-automatically), the item's Factory section
 offers **Queue for Factory** on a `todo` item and says what a queued item is waiting for.
+All and Active list queued items under **Queued** in the order Factory will start them, the
+first marked **Next**; an item another item blocks comes last, after that item.
 
 Filter by labels to show items carrying every selected label; each applied label can be removed
 on its own. **Assigned to me**

@@ -11,7 +11,8 @@ import {
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 
-import { factoryUpNext } from "./upNext.ts";
+import { workQueuePlaceLabel } from "../work-management/index.ts";
+import { factoryQueuedPlaces, factoryUpNext } from "./upNext.ts";
 
 const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
 
@@ -110,5 +111,68 @@ describe("factoryUpNext", () => {
       delivery("done", "done"),
     ];
     expect(keys(factoryUpNext(items, deliveries))).toEqual(["cancelled", "done"]);
+  });
+});
+
+describe("factoryQueuedPlaces", () => {
+  const places = (
+    items: ReadonlyArray<WorkItemSummary>,
+    keyOf: (ref: WorkItemSummary["ref"]) => string | undefined = () => undefined,
+  ) =>
+    factoryQueuedPlaces(items, keyOf).map(
+      ({ item, place }) => `${item.key} ${workQueuePlaceLabel(place)}`,
+    );
+  const undated = (key: string, overrides: Partial<WorkItemSummary>) => {
+    const { createdAt: _createdAt, ...rest } = item(key, overrides);
+    return rest;
+  };
+
+  it("orders the Queued group by priority, then oldest, whatever order it was listed in", () => {
+    expect(
+      places([
+        item("fd-esz7fz", { priority: "medium", createdAt: "2026-12-03T09:00:00.000Z" }),
+        item("fd-ve64z8", { priority: "medium", createdAt: "2026-12-02T09:00:00.000Z" }),
+        item("fd-low001", { priority: "low", createdAt: "2026-11-01T09:00:00.000Z" }),
+        item("fd-none01", { priority: null, createdAt: "2026-10-01T09:00:00.000Z" }),
+        item("fd-high01", { priority: "high", createdAt: "2026-12-04T09:00:00.000Z" }),
+        undated("fd-nodate", { priority: "high" }),
+      ]),
+    ).toEqual([
+      "fd-high01 Next",
+      "fd-nodate 2",
+      "fd-ve64z8 3",
+      "fd-esz7fz 4",
+      "fd-low001 5",
+      "fd-none01 6",
+    ]);
+  });
+
+  it("puts blocked items last, unnumbered, after the item blocking them", () => {
+    const blocked = (key: string, blocker: string, priority: WorkItemSummary["priority"]) =>
+      item(key, { blocked: true, blockedBy: [WorkItemId.make(blocker)], priority });
+    const keyOf = (ref: { readonly itemId: string }) =>
+      ref.itemId === "id-known" ? "fd-known1" : undefined;
+    expect(
+      places(
+        [
+          blocked("fd-block1", "id-known", "high"),
+          item("fd-free01"),
+          blocked("fd-block2", "id-unknown", "low"),
+          item("fd-free02", { createdAt: "2026-12-05T09:00:00.000Z" }),
+        ],
+        keyOf,
+      ),
+    ).toEqual([
+      "fd-free01 Next",
+      "fd-free02 2",
+      "fd-block1 after fd-known1",
+      "fd-block2 after id-unknown",
+    ]);
+  });
+
+  it("names no Next when every queued item is blocked", () => {
+    expect(
+      places([item("fd-block1", { blocked: true, blockedBy: [WorkItemId.make("x")] })]),
+    ).toEqual(["fd-block1 after x"]);
   });
 });

@@ -1,7 +1,9 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   type FactoryFleetRow,
+  factoryQueuedPlaces,
   factoryWorkListGroupHint,
+  factoryWorkRowLine,
   factoryWorkRowStatus,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
@@ -139,17 +141,21 @@ function FactoryWorkRowAction({
       </FactoryWorkRowMerge>
     );
   }
-  return children(row.presentation.tone === "finished" ? null : "delivery", null);
+  return children(
+    row.presentation.tone === "finished" ? null : "delivery",
+    null,
+    factoryWorkRowLine(row),
+  );
 }
 
 /**
  * Renders a Work row from Factory's hint for its action, its Merge, and, while its delivery waits
- * for its owner's merge, the pull request's one line its item's card shows.
+ * on its owner, the line the Factory view's row shows (see `factoryWorkRowLine`).
  */
 type WorkRowActionChildren = (
   hint: WorkRowActionHint | null,
   merge: ReactNode,
-  pullRequestLine?: string | undefined,
+  line?: string | undefined,
 ) => ReactNode;
 
 /** Mounted only for a delivery ready for review, so other rows read no pull request. */
@@ -202,3 +208,6 @@ function FactoryWorkRowMerge({
 
 FactoryWorkRowSignal.GroupHints = FactoryWorkGroupHints;
 FactoryWorkRowSignal.Action = FactoryWorkRowAction;
+// The Queued group's header and place say what the queue label would.
+FactoryWorkRowSignal.ownedLabels = [FACTORY_AUTOPILOT_LABEL] as ReadonlyArray<string>;
+FactoryWorkRowSignal.queuePlaces = factoryQueuedPlaces;

@@ -39,6 +39,9 @@ import {
   workListGroupCount,
   workListGroups,
   workRowAction,
+  workRowMeta,
+  workRowShowsStatus,
+  workShownLabels,
   workViewGrouped,
   workRunStatusLabel,
   workSearchFirst,
@@ -1056,5 +1059,108 @@ describe("workSearchMention", () => {
     expect(workSearchMention(item, "fd-g4t")).toBeNull();
     expect(workSearchMention(item, "review threads")).toBeNull();
     expect(workSearchMention(item, undefined)).toBeNull();
+  });
+});
+
+describe("a Work row's one badge", () => {
+  const at = "2026-12-05T10:00:00.000Z";
+
+  it("reads a merged delivery's held result as Merged, a thread's finished result as before", () => {
+    const label = (...args: Parameters<typeof workItemSignalLabel>) =>
+      mFallback(workItemSignalLabel(...args));
+    expect(label("finished", { held: { ended: "delivery", outcome: "finished", at } })).toBe(
+      "Merged",
+    );
+    expect(label("finished", { held: { ended: "thread", outcome: "finished", at } })).toBe(
+      "Finished, review",
+    );
+    expect(label("finished", {})).toBe("Finished, review");
+  });
+
+  const item = (status: "todo" | "in_progress" | "done", nativeStatus: string | null = null) => ({
+    status,
+    nativeStatus: nativeStatus === null ? null : { id: "s", name: nativeStatus },
+  });
+
+  it("leaves the status badge to the group headers and the Ready and Done tabs", () => {
+    for (const view of ["all", "active"] as const) {
+      expect(workRowShowsStatus({ view, grouped: true, item: item("in_progress") })).toBe(false);
+      expect(workRowShowsStatus({ view, grouped: false, item: item("in_progress") })).toBe(true);
+    }
+    expect(workRowShowsStatus({ view: "ready", grouped: false, item: item("todo") })).toBe(false);
+    expect(workRowShowsStatus({ view: "done", grouped: false, item: item("done") })).toBe(false);
+  });
+
+  it("shows a status the source names in its own words, and not one it names as the default", () => {
+    const grouped = { view: "all", grouped: true } as const;
+    expect(workRowShowsStatus({ ...grouped, item: item("todo", "Backlog") })).toBe(true);
+    expect(
+      workRowShowsStatus({ view: "ready", grouped: false, item: item("todo", "Triage") }),
+    ).toBe(true);
+    expect(workRowShowsStatus({ ...grouped, item: item("in_progress", "In Progress") })).toBe(
+      false,
+    );
+    expect(workRowShowsStatus({ ...grouped, item: item("done", "  done ") })).toBe(false);
+  });
+});
+
+describe("workRowMeta", () => {
+  const item = {
+    priority: "high",
+    labels: ["Tasks", "autopilot", "ui"],
+    assignee: null,
+  } as const;
+  const text = (parts: ReturnType<typeof workRowMeta>) =>
+    parts.map((part) => (part.kind === "priority" ? `priority:${part.priority}` : part.text));
+
+  it("names the source only when the project lists more than one", () => {
+    const meta = (sourceCount: number) =>
+      text(workRowMeta({ item, sourceLabel: "Tasks", sourceCount, ownedLabels: [] }));
+    expect(meta(1)).toEqual(["priority:high", "Tasks, autopilot, ui"]);
+    expect(meta(2)).toEqual(["Tasks", "priority:high", "Tasks, autopilot, ui"]);
+  });
+
+  it("leaves out the label another feature owns", () => {
+    expect(workShownLabels(item.labels, ["autopilot"])).toEqual(["Tasks", "ui"]);
+    expect(workShownLabels(["autopilot"], ["autopilot"])).toEqual([]);
+    expect(
+      text(
+        workRowMeta({
+          item: { ...item, labels: ["autopilot"] },
+          sourceLabel: "Tasks",
+          sourceCount: 1,
+          ownedLabels: ["autopilot"],
+        }),
+      ),
+    ).toEqual(["priority:high"]);
+  });
+
+  it("leads with the queue place, then the line of a delivery waiting on the owner", () => {
+    expect(
+      text(
+        workRowMeta({
+          item: { ...item, priority: null, assignee: { id: "a", label: "Ann" } },
+          sourceLabel: "Tasks",
+          sourceCount: 2,
+          ownedLabels: ["autopilot"],
+          place: "Next",
+          line: "PR #12 · checks passed",
+        }),
+      ),
+    ).toEqual(["Next", "PR #12 · checks passed", "Tasks", "Tasks, ui", "Ann"]);
+  });
+
+  it("shows the search a row was found by in place of its labels", () => {
+    expect(
+      text(
+        workRowMeta({
+          item,
+          sourceLabel: "Tasks",
+          sourceCount: 1,
+          ownedLabels: ["autopilot"],
+          mention: "fd-abc123",
+        }),
+      ),
+    ).toEqual(["priority:high", "mentions fd-abc123"]);
   });
 });

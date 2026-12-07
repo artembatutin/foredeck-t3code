@@ -29,17 +29,21 @@ import {
   workSearchMention,
   workItemSignal,
   workRowAction,
+  workRowMeta,
+  workRowShowsStatus,
+  workQueuePlaceLabel,
   workWaitingLink,
   workWaitingPanel,
   type WorkItemSignal,
   type WorkListGroup,
   type WorkListGroupHint,
   type WorkPagedSource,
+  type WorkQueuePlace,
   type WorkRowActionHint,
+  type WorkRowMetaPart,
   type WorkRunState,
   type WorkSort,
   type WorkView,
-  workSentryFactsText,
   workGroupedReads,
   workListsUnknownStatus,
   workViewStatuses,
@@ -48,6 +52,7 @@ import {
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   parseWorkItemRefString,
+  type WorkItemRef,
   type WorkItemSummary,
   type WorkPriority,
   type WorkSource,
@@ -207,12 +212,22 @@ export type WorkRowSignal = ComponentType<{
   readonly GroupHints?: WorkRowGroupHints;
   /** What the same feature says of a row's one action, with its own control for it. */
   readonly Action?: WorkRowActionSlot;
+  /** Labels the same feature shows as its own state, which the row and panel leave out. */
+  readonly ownedLabels?: ReadonlyArray<string>;
+  /**
+   * The Queued group in the order the same feature starts it, each item with its place; `keyOf`
+   * names a listed open item.
+   */
+  readonly queuePlaces?: <Item extends WorkItemSummary>(
+    items: ReadonlyArray<Item>,
+    keyOf: (ref: WorkItemRef) => string | undefined,
+  ) => ReadonlyArray<{ readonly item: Item; readonly place: WorkQueuePlace }>;
 };
 
 /**
  * Hands `children` the feature's hint for one row's action, the control it offers for Merge, and
- * the line the row's meta shows in place of its labels while that merge waits on the owner, so the
- * row places at most one button and imports no feature.
+ * the line the row's meta leads with while the item waits on the owner, so the row places at most
+ * one button and imports no feature.
  */
 export type WorkRowActionSlot = ComponentType<{
   readonly environmentId: EnvironmentId;
@@ -221,7 +236,7 @@ export type WorkRowActionSlot = ComponentType<{
   readonly children: (
     hint: WorkRowActionHint | null,
     merge: ReactNode,
-    pullRequestLine?: string | undefined,
+    line?: string | undefined,
   ) => ReactNode;
 }>;
 
@@ -252,6 +267,7 @@ const rowButton = (listItem: Element | null | undefined) =>
   listItem?.querySelector<HTMLButtonElement>("button") ?? null;
 
 const NO_GROUP_HINT = () => null;
+const NO_LABELS: ReadonlyArray<string> = [];
 
 /**
  * The Work page: one project's items from all of its sources, with an inline detail. The route may
@@ -619,7 +635,11 @@ export function WorkRouteView({
   });
   const markItemDone = useWorkRowMarkDone({ onStale: refreshQueries, openItem: selectItem });
   const isSelected = refMatches;
-  const renderRow = ({ source, item, signal, markDone }: (typeof rowEntries)[number]) =>
+  const ownedLabels = rowSignal?.ownedLabels ?? NO_LABELS;
+  const renderRow = (
+    { source, item, signal, markDone }: (typeof rowEntries)[number],
+    place?: WorkQueuePlace,
+  ) =>
     selectedProject === undefined ? null : (
       <WorkItemRow
         key={workItemRefString(item.ref)}
@@ -629,6 +649,10 @@ export function WorkRouteView({
         item={item}
         signal={signal}
         rowSignal={rowSignal}
+        showStatus={workRowShowsStatus({ view, grouped, item }, messages)}
+        sourceCount={sources.length}
+        ownedLabels={ownedLabels}
+        place={place === undefined ? undefined : workQueuePlaceLabel(place, messages)}
         markDone={markDone}
         mention={workSearchMention(item, term)}
         onMarkDone={markItemDone}
@@ -693,7 +717,26 @@ export function WorkRouteView({
       )}
     </div>
   );
-  // Each group keeps the list's own order, so a row moves only when its group changes.
+  // Each group keeps the list's own order, so a row moves only when its group changes; Queued
+  // reads in the order the row signal starts it.
+  const openKeyOf = (ref: WorkItemRef) =>
+    rowEntries.find(
+      ({ item }) =>
+        workItemOpen(item) && item.ref.sourceId === ref.sourceId && item.ref.itemId === ref.itemId,
+    )?.item.key;
+  const renderGroupRows = (
+    group: WorkListGroup,
+    entries: ReadonlyArray<(typeof rowEntries)[number]>,
+  ) => {
+    const queuePlaces = rowSignal?.queuePlaces;
+    if (group !== "queued" || queuePlaces === undefined) {
+      return entries.map((entry) => renderRow(entry));
+    }
+    return queuePlaces(
+      entries.map((entry) => ({ ...entry.item, entry })),
+      openKeyOf,
+    ).map(({ item, place }) => renderRow(item.entry, place));
+  };
   const renderList = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => (
     <div
       ref={listRef}
@@ -739,7 +782,7 @@ export function WorkRouteView({
                       : null
                   }
                 >
-                  {entries.map(renderRow)}
+                  {renderGroupRows(group, entries)}
                 </WorkListGroupSection>
                 {lastOpenGroup && hasMore
                   ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
@@ -747,7 +790,7 @@ export function WorkRouteView({
               </Fragment>
             );
           })
-        : rowEntries.map(renderRow)}
+        : rowEntries.map((entry) => renderRow(entry))}
     </div>
   );
   const GroupHints = grouped ? rowSignal?.GroupHints : undefined;
@@ -1117,6 +1160,7 @@ export function WorkRouteView({
                   lists.flatMap(({ pages }) => pages.items),
                   selectedRef.sourceId,
                 )}
+                ownedLabels={ownedLabels}
                 onClose={() => setSearch({ item: undefined })}
               />
             </WorkItemPanel>
@@ -1212,14 +1256,42 @@ const PRIORITY_GLYPHS = {
 } as const;
 
 /** The item's own priority, as quiet meta text: a property of the item, not something waiting on you. */
-function WorkRowPriority({ priority }: { priority: WorkPriority }) {
+function WorkRowPriority({ priority, separator }: { priority: WorkPriority; separator: string }) {
   const messages = useMessages();
   const Glyph = PRIORITY_GLYPHS[priority];
   return (
     <span className="flex shrink-0 items-center gap-1">
-      ·
+      {separator}
       <Glyph aria-hidden className="size-3" />
       {messages(PRIORITY_LABELS[priority])}
+    </span>
+  );
+}
+
+const TRUNCATED_META = new Set(["line", "mention", "labels", "sentry"]);
+
+function WorkRowMeta({ parts }: { parts: ReadonlyArray<WorkRowMetaPart> }) {
+  if (parts.length === 0) return null;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      {parts.map((part, index) => {
+        const separator = index === 0 ? "" : "·";
+        if (part.kind === "priority") {
+          return <WorkRowPriority key={part.kind} priority={part.priority} separator={separator} />;
+        }
+        return (
+          <span
+            key={part.kind}
+            className={cn(
+              TRUNCATED_META.has(part.kind) ? "truncate" : "shrink-0",
+              part.kind === "place" && "tabular-nums font-medium text-foreground",
+            )}
+          >
+            {separator === "" ? null : `${separator} `}
+            {part.text}
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -1232,6 +1304,10 @@ const WorkItemRow = memo(function WorkItemRow({
   item,
   signal,
   rowSignal: RowSignal,
+  showStatus,
+  sourceCount,
+  ownedLabels,
+  place,
   markDone,
   mention,
   onMarkDone,
@@ -1244,6 +1320,13 @@ const WorkItemRow = memo(function WorkItemRow({
   item: WorkItemSummary;
   signal: WorkItemSignal | null;
   rowSignal: WorkRowSignal | undefined;
+  /** Whether the row shows its status badge; see `workRowShowsStatus`. */
+  showStatus: boolean;
+  /** How many sources the project lists; the row names its own only when there are several. */
+  sourceCount: number;
+  ownedLabels: ReadonlyArray<string>;
+  /** Its place in the Queued group, read from the row signal. */
+  place: string | undefined;
   /** Whether the item's panel offers Mark done. */
   markDone: boolean;
   /** The key-shaped search the row was found by only through its body, shown for its labels. */
@@ -1255,7 +1338,6 @@ const WorkItemRow = memo(function WorkItemRow({
   const gt = useGT();
   const messages = useMessages();
   const [marking, setMarking] = useState(false);
-  const sentryFacts = workSentryFactsText(item, {}, messages);
   const threadBadge =
     signal === null ? null : (
       <Badge
@@ -1293,7 +1375,7 @@ const WorkItemRow = memo(function WorkItemRow({
         return undefined;
     }
   };
-  const row = (hint: WorkRowActionHint | null, merge: ReactNode, pullRequestLine?: string) => (
+  const row = (hint: WorkRowActionHint | null, merge: ReactNode, line?: string) => (
     <FdListRow
       actions={actionFor(hint, merge)}
       glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
@@ -1319,25 +1401,28 @@ const WorkItemRow = memo(function WorkItemRow({
         </>
       }
       status={
-        <WorkStatusBadge
-          status={item.status}
-          {...(item.nativeStatus ? { label: item.nativeStatus.name } : {})}
-        />
+        showStatus ? (
+          <WorkStatusBadge
+            status={item.status}
+            {...(item.nativeStatus ? { label: item.nativeStatus.name } : {})}
+          />
+        ) : undefined
       }
       meta={
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0">{source.label}</span>
-          {item.priority === null ? null : <WorkRowPriority priority={item.priority} />}
-          {mention !== null ? (
-            <span className="truncate">· {gt`mentions ${{ query: mention }}`}</span>
-          ) : pullRequestLine !== undefined ? (
-            <span className="truncate">· {pullRequestLine}</span>
-          ) : item.labels.length > 0 ? (
-            <span className="truncate">· {item.labels.join(", ")}</span>
-          ) : null}
-          {item.assignee ? <span className="shrink-0">· {item.assignee.label}</span> : null}
-          {sentryFacts ? <span className="truncate">· {sentryFacts}</span> : null}
-        </span>
+        <WorkRowMeta
+          parts={workRowMeta(
+            {
+              item,
+              sourceLabel: source.label,
+              sourceCount,
+              ownedLabels,
+              place,
+              line,
+              mention,
+            },
+            messages,
+          )}
+        />
       }
       updatedAt={item.updatedAt}
       selected={selected}
