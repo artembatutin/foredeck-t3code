@@ -817,4 +817,99 @@ describe("JiraSource", () => {
       );
     }),
   );
+
+  describe("a search that names an issue", () => {
+    const textResults = [issueJson("PROJ-9"), issueJson("PROJ-42"), issueJson("PROJ-8")];
+    const searchFor = (issue: (path: string) => Answer) =>
+      fakeJira((seen) =>
+        seen.path === "/rest/api/3/search/jql"
+          ? { body: { issues: textResults, nextPageToken: "T2" } }
+          : issue(seen.path),
+      );
+    const doneEpic = (key: string) =>
+      issueJson(key, {
+        summary: "Old epic",
+        status: { name: "Done", statusCategory: { key: "done" } },
+        resolution: { name: "Done" },
+        labels: [],
+      });
+    const issueReads = (fake: ReturnType<typeof fakeJira>) =>
+      fake.seen.filter((seen) => seen.path.startsWith("/rest/api/3/issue/")).map((s) => s.path);
+
+    it.effect.each(["proj-42", " PROJ-42 ", "42"])(
+      "lists the issue %j names first, whatever the filters, with no second copy",
+      (search) =>
+        Effect.gen(function* () {
+          const fake = searchFor((path) =>
+            path === "/rest/api/3/issue/PROJ-42" ? { body: doneEpic("PROJ-42") } : { status: 404 },
+          );
+          const adapter = yield* adapterWith(fake);
+          const result = yield* adapter.list(runtime(), {
+            sourceId,
+            limit: 50,
+            search,
+            statuses: ["in_progress"],
+            labels: ["auth"],
+            assignee: "me",
+          });
+          assert.deepStrictEqual(
+            result.items.map((item) => item.key),
+            ["PROJ-42", "PROJ-9", "PROJ-8"],
+          );
+          assert.strictEqual(result.items[0]?.title, "Old epic");
+          assert.strictEqual(result.items[0]?.status, "done");
+          assert.strictEqual(result.nextCursor, "T2");
+          assert.deepStrictEqual(issueReads(fake), ["/rest/api/3/issue/PROJ-42"]);
+        }),
+    );
+
+    it.effect("lists the text results alone for another project's key", () =>
+      Effect.gen(function* () {
+        const fake = searchFor(() => ({ body: doneEpic("OTHER-42") }));
+        const adapter = yield* adapterWith(fake);
+        const result = yield* adapter.list(runtime(), { sourceId, limit: 50, search: "other-42" });
+        assert.deepStrictEqual(
+          result.items.map((item) => item.key),
+          ["PROJ-9", "PROJ-42", "PROJ-8"],
+        );
+        assert.deepStrictEqual(issueReads(fake), []);
+      }),
+    );
+
+    it.effect.each([
+      ["missing", { status: 404, body: { errorMessages: ["Issue does not exist"] } }],
+      ["moved out of the project", { body: doneEpic("OTHER-1") }],
+      ["unreadable", { status: 500 }],
+    ] as const)("lists the text results alone when the issue is %s", ([, answer]) =>
+      Effect.gen(function* () {
+        const fake = searchFor(() => answer);
+        const adapter = yield* adapterWith(fake);
+        const result = yield* adapter.list(runtime(), { sourceId, limit: 50, search: "PROJ-404" });
+        assert.deepStrictEqual(
+          result.items.map((item) => item.key),
+          ["PROJ-9", "PROJ-42", "PROJ-8"],
+        );
+        assert.deepStrictEqual(issueReads(fake), ["/rest/api/3/issue/PROJ-404"]);
+      }),
+    );
+
+    it.effect("reads the issue for the first page only", () =>
+      Effect.gen(function* () {
+        const fake = searchFor(() => ({ body: doneEpic("PROJ-77") }));
+        const adapter = yield* adapterWith(fake);
+        const query = { sourceId, limit: 50, search: "PROJ-77" };
+        const first = yield* adapter.list(runtime(), query);
+        assert.deepStrictEqual(
+          first.items.map((item) => item.key),
+          ["PROJ-77", "PROJ-9", "PROJ-42", "PROJ-8"],
+        );
+        const later = yield* adapter.list(runtime(), { ...query, cursor: first.nextCursor! });
+        assert.deepStrictEqual(
+          later.items.map((item) => item.key),
+          ["PROJ-9", "PROJ-42", "PROJ-8"],
+        );
+        assert.deepStrictEqual(issueReads(fake), ["/rest/api/3/issue/PROJ-77"]);
+      }),
+    );
+  });
 });
