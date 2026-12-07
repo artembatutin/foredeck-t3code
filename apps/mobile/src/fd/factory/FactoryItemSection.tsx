@@ -454,7 +454,7 @@ function NextAction({
           {
             key: "stop",
             icon: "pause",
-            label: gt`Stop after this step`,
+            label: gt`Stop after this stage`,
             onPress: onStop,
           } as const,
         ]
@@ -733,7 +733,7 @@ function DeliveryRecord({
           )}
         </View>
       </ListSection>
-      <ListSection title={gt`Allowances`} footer={view.counters.scope}>
+      <ListSection title={gt`Rounds used`} footer={view.counters.scope}>
         <View className="gap-1.5 px-4 py-3">
           {view.counters.lines.map((line) => (
             <FactLine key={line.key} label={line.label} value={line.text} />

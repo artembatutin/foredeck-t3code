@@ -833,7 +833,7 @@ function AddSourceForm({
           <T>Cancel</T>
         </Button>
         <Button size="sm" disabled={pending || config === null} onClick={() => void submit()}>
-          {pending ? gt`Adding...` : gt`Add source`}
+          {pending ? gt`Adding…` : gt`Add source`}
         </Button>
       </div>
     </div>
@@ -900,7 +900,7 @@ function ReplaceTokenForm({
           disabled={pending || token.trim().length === 0}
           onClick={() => void submit()}
         >
-          {pending ? gt`Testing...` : gt`Save token`}
+          {pending ? gt`Testing…` : gt`Save token`}
         </Button>
       </div>
     </div>

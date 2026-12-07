@@ -36,7 +36,7 @@ export function workPaletteActions(input: {
       kind: "action",
       value: "action:work",
       searchTerms: ["work", "tasks", "issues", "jira", "sentry", "github", "todo", "backlog"],
-      title: resolve(msg("Open work")),
+      title: resolve(msg("Open Work")),
       icon: <ListChecksIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "work.open",
       run: input.openWork,

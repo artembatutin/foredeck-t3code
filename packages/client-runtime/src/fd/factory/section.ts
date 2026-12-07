@@ -211,8 +211,8 @@ const factoryCounters = (
   const { verify, review } = allowance.attempts;
   return {
     lines: [
-      ...line("fix", resolve(msg("Verification fixes")), allowance.verificationFixes),
-      ...line("review", resolve(msg("Review follow-ups")), allowance.reviewFollowUps),
+      ...line("fix", resolve(msg("Fix rounds")), allowance.verificationFixes),
+      ...line("review", resolve(msg("Review rounds")), allowance.reviewFollowUps),
       ...line("fix-commit", resolve(msg("Fix-commit turns")), allowance.fixCommitTurns),
     ],
     attempts: resolve(

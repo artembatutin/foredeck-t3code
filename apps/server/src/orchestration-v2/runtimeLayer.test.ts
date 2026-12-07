@@ -14,6 +14,7 @@ import { PullRequestProviderError } from "@t3tools/source-control-core/server/Pu
 import { PullRequestUnavailableError, SourceControlProviderKind } from "@t3tools/contracts";
 import { limitRecoveryCommand } from "./UsageLimitRecoveryWorker.ts";
 import { createOrchestrationV2TurnItemVisibility } from "@t3tools/shared/orchestrationV2Timeline";
+import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -8984,7 +8985,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           notification: {
             source: { kind: "system" as const },
             outcome: "updated" as const,
-            summary: "T3 Code restarted and resumed this turn",
+            summary: `${FOREDECK_PRODUCT_NAME} restarted and resumed this turn`,
             detail: "Continue where you left off.",
           },
           attachments: [],
@@ -9005,7 +9006,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           continuationItems.flatMap((item) =>
             item.type === "notification" ? [[item.summary, item.detail]] : [],
           ),
-          ["T3 Code restarted and resumed this turn", "Continue where you left off."],
+          [
+            `${FOREDECK_PRODUCT_NAME} restarted and resumed this turn`,
+            "Continue where you left off.",
+          ],
         );
         yield* orchestrator.dispatch({
           ...command,

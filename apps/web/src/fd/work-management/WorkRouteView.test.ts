@@ -803,7 +803,7 @@ describe("the Work filter toolbar", () => {
       "input:Search work",
       "div:View",
       "input:Filter by labels",
-      "button:Add label",
+      "button:Filter",
       "button:Assigned to me",
       "button:Clear filters",
     ]);

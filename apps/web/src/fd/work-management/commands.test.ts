@@ -23,7 +23,7 @@ const actions = (serverConfig: Pick<ServerConfig, "environment">, newWorkItem = 
 describe("workPaletteActions", () => {
   it("offers New work item beside Open work where an environment offers Work", () => {
     expect(actions(config(WORK_MANAGEMENT_CAPABILITY)).map((action) => action.title)).toEqual([
-      "Open work",
+      "Open Work",
       "New work item",
     ]);
   });

@@ -373,7 +373,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         ) : null}
         {delivery.controls.stop ? (
           <Button size="xs" variant="outline" disabled={busy} onClick={() => control("stop")}>
-            {pending === "stop" ? gt`Stopping…` : gt`Stop after step`}
+            {pending === "stop" ? gt`Stopping…` : gt`Stop after this stage`}
           </Button>
         ) : null}
         {delivery.nextAction.reviewThread !== null ? (
@@ -581,7 +581,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           ) : null}
           <div className="space-y-1" aria-label={gt`Delivery counts`}>
             <h4 className="font-medium text-muted-foreground text-xs">
-              <T>Allowances</T>
+              <T>Rounds used</T>
             </h4>
             <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere text-xs">
               {delivery.counters.lines.map((line) => (

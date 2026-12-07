@@ -319,7 +319,7 @@ export const factoryNextAction = (
         : nothingFromYou(resolve(msg("Factory is working")), nothingNeeded());
     case "stopping":
       return nothingFromYou(
-        resolve(msg("Stopping after this step")),
+        resolve(msg("Stopping after this stage")),
         resolve(msg("The step under way finishes first. Resume takes the stop back.")),
       );
     case "stopped":

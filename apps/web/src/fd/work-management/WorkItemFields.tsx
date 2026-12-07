@@ -311,7 +311,7 @@ export function WorkRelationshipEditor({
                   current:
                     current.length === 0 ? gt({ context: "no related work items" })`none` : current,
                 }}`
-              : gt`${{ key: item.key }} changed while you were editing. Loading it...`}
+              : gt`${{ key: item.key }} changed while you were editing. Loading it…`}
           </p>
           <div className="flex gap-2">
             <Button

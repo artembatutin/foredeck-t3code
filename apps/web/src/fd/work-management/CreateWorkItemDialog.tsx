@@ -126,7 +126,7 @@ export function CreateWorkItemDialog({
     }
   };
   const blocked = pending !== null || title.trim().length === 0;
-  const creatingLabel = gt`Creating...`;
+  const creatingLabel = gt`Creating…`;
   const footer = (finish: CreateWorkItemFinish | null) => (
     <DialogFooter>
       <Button

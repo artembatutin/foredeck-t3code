@@ -48,7 +48,7 @@ export function WorkLabelFilter({
       </div>
       <Button type="submit" size="sm" variant="outline" disabled={text.trim() === ""}>
         <PlusIcon />
-        <T>Add label</T>
+        <T>Filter</T>
       </Button>
     </form>
   );
