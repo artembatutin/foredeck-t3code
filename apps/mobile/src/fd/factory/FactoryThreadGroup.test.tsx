@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
+import { factoryFleet, type FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
+import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";
 import { type Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
@@ -70,6 +71,7 @@ vi.mock("./state", async () => {
   );
   return {
     activeDeliveries: active,
+    factoryFleetRowsAtom: reactivity.Atom.make<ReadonlyArray<unknown>>([]),
     factoryEnvironment: {
       supported: () => supported,
       deliveries: () => active,
@@ -89,10 +91,11 @@ vi.mock("../../state/threads", async () => {
   };
 });
 
-const { FactoryThreadGroupRows } = await import("./FactoryThreadGroup");
+const { FactoryThreadGroupRows, useFactoryThreadSignal } = await import("./FactoryThreadGroup");
 const { FactoryOpenThreadContext, useFactoryGroupedThreadLabels } = await import("./threadGroups");
-const { activeDeliveries } = (await import("./state")) as unknown as {
+const { activeDeliveries, factoryFleetRowsAtom } = (await import("./state")) as unknown as {
   activeDeliveries: Atom.Writable<AsyncResult.AsyncResult<{ deliveries: ReadonlyArray<unknown> }>>;
+  factoryFleetRowsAtom: Atom.Writable<ReadonlyArray<FactoryFleetRow>>;
 };
 const { threadIndex } = (await import("../../state/threads")) as unknown as {
   threadIndex: Atom.Writable<ReadonlyMap<ThreadId, unknown>>;
@@ -107,33 +110,35 @@ let root: Root;
 let container: HTMLDivElement;
 let registry: AtomRegistry.AtomRegistry;
 
+const delivery = (overrides: Partial<FactoryDelivery> = {}): FactoryDelivery => ({
+  deliveryId: FactoryDeliveryId.make("d1"),
+  projectId: ProjectId.make("p1"),
+  itemRef: {
+    sourceId: WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"),
+    itemId: WorkItemId.make("fd-1"),
+  },
+  childIds: [],
+  status: "running",
+  rounds: { fix: 0, review: 0 },
+  threads: { author: AUTHOR, reviewer: REVIEWER },
+  receipts: [],
+  reviews: [],
+  stageRuns: [],
+  createdAt: "2026-12-05T09:00:00.000Z",
+  updatedAt: "2026-12-05T09:00:00.000Z",
+  ...overrides,
+});
+
+const fleet = (deliveries: ReadonlyArray<FactoryDelivery>) =>
+  registry.set(
+    factoryFleetRowsAtom,
+    factoryFleet([{ environmentId: ENV, supported: true, deliveries }]),
+  );
+
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   registry = AtomRegistry.make();
-  registry.set(
-    activeDeliveries,
-    AsyncResult.success({
-      deliveries: [
-        {
-          deliveryId: FactoryDeliveryId.make("d1"),
-          projectId: ProjectId.make("p1"),
-          itemRef: {
-            sourceId: WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"),
-            itemId: WorkItemId.make("fd-1"),
-          },
-          childIds: [],
-          status: "running",
-          rounds: { fix: 0, review: 0 },
-          threads: { author: AUTHOR, reviewer: REVIEWER },
-          receipts: [],
-          reviews: [],
-          stageRuns: [],
-          createdAt: "2026-12-05T09:00:00.000Z",
-          updatedAt: "2026-12-05T09:00:00.000Z",
-        },
-      ],
-    }),
-  );
+  registry.set(activeDeliveries, AsyncResult.success({ deliveries: [delivery()] }));
   registry.set(
     threadIndex,
     // What the grouping reads of a shell.
@@ -229,5 +234,28 @@ describe("the mobile thread list's Factory group", () => {
     render(<Probe />);
     expect(labelOf?.({ environmentId: ENV, threadId: REVIEWER })).toBe(LABEL);
     expect(labelOf?.({ environmentId: ENV, threadId: AUTHOR })).toBeNull();
+  });
+
+  it("reads its delivery's word for a thread: the stage while it runs, Blocked once it waits on the owner", () => {
+    let signal: unknown;
+    function Probe({ threadId }: { readonly threadId: ThreadId }) {
+      const next = useFactoryThreadSignal(ENV, threadId);
+      useLayoutEffect(() => {
+        signal = next;
+      });
+      return null;
+    }
+    fleet([delivery({ stage: { name: "review", kind: "agent" } })]);
+    render(<Probe threadId={AUTHOR} />);
+    expect(signal).toEqual({ word: "Review", tone: "idle" });
+    render(<Probe threadId={REVIEWER} />);
+    expect(signal).toBeNull();
+
+    act(() => fleet([delivery({ status: "blocked", stage: { name: "verify", kind: "command" } })]));
+    render(<Probe threadId={AUTHOR} />);
+    expect(signal).toEqual({ word: "Blocked", tone: "yours" });
+
+    act(() => fleet([]));
+    expect(signal).toBeNull();
   });
 });

@@ -475,7 +475,7 @@ describe("what a thread is called", () => {
   const described = { ...item, body: `Users can export the current table.\n\n${criteria}` };
 
   it("takes the item's short title, while its prompt keeps every criterion", () => {
-    assert.strictEqual(authorThreadTitle(described), "fd-aaaaaa: Add the export button");
+    assert.strictEqual(authorThreadTitle(described), "Add the export button · fd-aaaaaa");
     const text = renderAuthorPrompt({
       item: described,
       branch: "feature/fd-aaaaaa",
@@ -489,7 +489,8 @@ describe("what a thread is called", () => {
     const stored = "Format ".repeat(70).trim();
     const legacy = { ...described, title: stored };
     assert.strictEqual(authorThreadTitle(legacy).length, 100);
-    assert.isTrue(authorThreadTitle(legacy).startsWith("fd-aaaaaa: Format Format"));
+    assert.isTrue(authorThreadTitle(legacy).startsWith("Format Format"));
+    assert.isTrue(authorThreadTitle(legacy).endsWith("… · fd-aaaaaa"));
     // The label is cut on its own: the item and what its prompt says of it are as they were.
     assert.strictEqual(legacy.title, stored);
     const text = renderAuthorPrompt({
@@ -527,7 +528,7 @@ describe("FactoryThreadEffects launches", () => {
         assert.strictEqual(launch?.projectId, projectId);
         assert.deepStrictEqual(launch?.modelSelection, authorModel);
         assert.strictEqual(launch?.interactionMode, "default");
-        assert.strictEqual(launch?.title, "fd-aaaaaa: Add the export button");
+        assert.strictEqual(launch?.title, "Add the export button · fd-aaaaaa");
         const text = launch?.initialMessage?.text ?? "";
         for (const expected of [
           "Work item fd-aaaaaa: Add the export button",
@@ -950,7 +951,7 @@ describe("FactoryThreadEffects runs that ended before their result was stored", 
         yield* drain;
 
         const launch = world.launches[1];
-        assert.strictEqual(launch?.title, "Security review fd-aaaaaa: Add the export button");
+        assert.strictEqual(launch?.title, "Security review: Add the export button · fd-aaaaaa");
         assert.deepStrictEqual(launch?.modelSelection, projectModel);
         assert.strictEqual(launch?.interactionMode, "plan");
         const text = launch?.initialMessage?.text ?? "";

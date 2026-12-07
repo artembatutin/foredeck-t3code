@@ -78,6 +78,8 @@ export interface FactoryFleetRow {
   readonly pullRequest: FactoryDelivery["pullRequest"];
   /** The threads it runs or links: its planner, author and reviewer, and its pull request's. */
   readonly threadIds: ReadonlyArray<ThreadId>;
+  /** Its author's thread, once one started. */
+  readonly authorThreadId: ThreadId | undefined;
   /** When the delivery started, as the server reports it. */
   readonly startedAt: string;
   /** When the delivery last changed, as the server reports it. */
@@ -184,6 +186,7 @@ const row =
         delivery.threads.reviewer,
         delivery.pullRequest?.threadId,
       ].filter((threadId) => threadId !== undefined),
+      authorThreadId: delivery.threads.author,
       startedAt: delivery.createdAt,
       updatedAt: delivery.updatedAt,
       readOnly: readOnly(delivery),
@@ -320,24 +323,35 @@ export const factoryWorkListGroupHint = (
 };
 
 /**
- * What a thread says of its delivery: the delivery's status word when a row of the thread's
- * environment lists it and its next move is the owner's, else null. The fleet holds active
- * deliveries only, so the threads of an ended delivery read as their own state.
+ * What a thread says of its delivery: the delivery's status word in its tone, on any of its
+ * threads, while a row of the thread's environment lists it and its next move is the owner's;
+ * else, on its author's thread while it runs, its stage in the neutral tone; else null. The fleet
+ * holds active deliveries only, so the threads of an ended delivery read as their own state.
  */
 export const factoryThreadStatus = (
-  rows: ReadonlyArray<Pick<FactoryFleetRow, "environmentId" | "threadIds" | "presentation">>,
+  rows: ReadonlyArray<
+    Pick<
+      FactoryFleetRow,
+      "environmentId" | "threadIds" | "authorThreadId" | "presentation" | "deliveryStatus" | "stage"
+    >
+  >,
   thread: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId },
-): string | null => {
+): Pick<FactoryStatusPresentation, "word" | "tone"> | null => {
+  let stage: string | undefined;
   for (const row of rows) {
+    if (row.environmentId !== thread.environmentId) continue;
+    if (row.presentation.yours && row.threadIds.includes(thread.threadId)) {
+      return { word: row.presentation.word, tone: row.presentation.tone };
+    }
     if (
-      row.presentation.yours &&
-      row.environmentId === thread.environmentId &&
-      row.threadIds.includes(thread.threadId)
+      stage === undefined &&
+      row.authorThreadId === thread.threadId &&
+      row.deliveryStatus === "running"
     ) {
-      return row.presentation.word;
+      stage = row.stage;
     }
   }
-  return null;
+  return stage === undefined ? null : { word: stage, tone: "idle" };
 };
 
 /** How many of the fleet's deliveries have their owner's move next. */

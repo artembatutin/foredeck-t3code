@@ -1,12 +1,16 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   factoryGroupedThreadLabel,
   type FactoryGroupedThreadLabel,
   factoryThreadGroupCount,
   type FactoryGroupedThread,
   type FactoryThreadGroup,
+  factoryThreadStatus,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import * as Equal from "effect/Equal";
+import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
@@ -14,6 +18,8 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { useThreadShell } from "../../state/entities";
+import { factoryFleetRowsAtom } from "./state";
+import type { FactoryThreadSignal } from "./threadRowStatus";
 import {
   useFactoryGroupedThreadLabel,
   useFactoryThreadGroup,
@@ -21,6 +27,26 @@ import {
 } from "./threadGroups";
 
 type OnSelect = (thread: EnvironmentThreadShell) => void;
+
+/** One value per thread, so a row re-renders only when its own word or tone changes. */
+const signalFamily = Atom.family((environmentId: EnvironmentId) =>
+  Atom.family((threadId: ThreadId) =>
+    Atom.make((get) =>
+      factoryThreadStatus(get(factoryFleetRowsAtom), { environmentId, threadId }),
+    ).pipe(
+      Atom.withEquality(Equal.equals),
+      Atom.withLabel(`factory:thread-status:${environmentId}:${threadId}`),
+    ),
+  ),
+);
+
+/** The delivery's word for a thread's row; see `factoryThreadStatus`. */
+export function useFactoryThreadSignal(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): FactoryThreadSignal | null {
+  return useAtomValue(signalFamily(environmentId)(threadId));
+}
 
 function GroupedRow({
   group,

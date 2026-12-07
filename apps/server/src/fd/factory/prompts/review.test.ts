@@ -164,12 +164,18 @@ describe("renderReviewPrompt", () => {
 });
 
 describe("reviewThreadTitle", () => {
-  it("prefixes the item and stays within the thread title limit", () => {
-    expect(reviewThreadTitle(item)).toBe("Review fd-aaaaaa: Add the export button");
+  it("leads with the title and ends with the item's key", () => {
+    expect(reviewThreadTitle(item)).toBe("Review: Add the export button · fd-aaaaaa");
     expect(reviewThreadTitle(item, "Security")).toBe(
-      "Security review fd-aaaaaa: Add the export button",
+      "Security review: Add the export button · fd-aaaaaa",
     );
-    expect(reviewThreadTitle({ key: "fd-aaaaaa", title: "x".repeat(200) })).toHaveLength(100);
+  });
+
+  it("cuts a long title from its end, so the key survives within the limit", () => {
+    const title = reviewThreadTitle({ key: "fd-aaaaaa", title: "x".repeat(200) });
+    expect(title).toHaveLength(100);
+    expect(title.startsWith("Review: xxx")).toBe(true);
+    expect(title.endsWith("x… · fd-aaaaaa")).toBe(true);
   });
 });
 

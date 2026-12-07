@@ -1,7 +1,7 @@
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
-import { DEPENDENT_TESTS, renderAuthorPrompt } from "./author.ts";
+import { authorThreadTitle, DEPENDENT_TESTS, renderAuthorPrompt } from "./author.ts";
 
 const item = {
   ref: {
@@ -82,5 +82,20 @@ describe("renderAuthorPrompt", () => {
 
     expect(prompt).toContain("Project rules");
     expect(prompt).not.toContain(DEPENDENT_TESTS);
+  });
+});
+
+describe("authorThreadTitle", () => {
+  it("leads with the item's title and ends with its key", () => {
+    expect(authorThreadTitle({ key: "fd-ve64z8", title: "Add the export button" })).toBe(
+      "Add the export button · fd-ve64z8",
+    );
+  });
+
+  it("cuts a long title from its end, so the key survives within the limit", () => {
+    const title = authorThreadTitle({ key: "fd-ve64z8", title: "Export ".repeat(30).trim() });
+    expect(title).toHaveLength(100);
+    expect(title.startsWith("Export Export")).toBe(true);
+    expect(title.endsWith("… · fd-ve64z8")).toBe(true);
   });
 });

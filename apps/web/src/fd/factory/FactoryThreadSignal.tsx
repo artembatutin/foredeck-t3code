@@ -5,8 +5,8 @@ import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { useFactoryThreadStatus } from "./hooks";
 
 /**
- * A thread's Factory marker: its delivery's status word while the delivery is the owner's move,
- * else `children`, the thread's own state.
+ * A thread's Factory marker: its delivery's status word while the delivery is the owner's move, or
+ * its stage on its running author's thread, else `children`, the thread's own state.
  */
 export function FactoryThreadSignal({
   environmentId,
@@ -17,6 +17,6 @@ export function FactoryThreadSignal({
   readonly threadId: ThreadId;
   readonly children?: ReactNode;
 }) {
-  const word = useFactoryThreadStatus(environmentId, threadId);
-  return word === null ? children : <FactoryStatusBadge presentation={{ word, tone: "yours" }} />;
+  const presentation = useFactoryThreadStatus(environmentId, threadId);
+  return presentation === null ? children : <FactoryStatusBadge presentation={presentation} />;
 }

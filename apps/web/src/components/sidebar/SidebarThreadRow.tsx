@@ -962,11 +962,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         className: "text-warning-foreground",
                       }
                     : factoryStatus !== null
-                      ? {
-                          label: factoryStatus,
-                          icon: "failed" as const,
-                          className: "text-warning-foreground",
-                        }
+                      ? factoryStatus.tone === "yours"
+                        ? {
+                            label: factoryStatus.word,
+                            icon: "failed" as const,
+                            className: "text-warning-foreground",
+                          }
+                        : {
+                            label: factoryStatus.word,
+                            icon: "waiting" as const,
+                            className: "text-muted-foreground",
+                          }
                       : isUnread
                         ? {
                             label: gt({ context: "thread status" })`Done`,

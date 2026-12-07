@@ -1,6 +1,6 @@
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 
-import { type FactoryAuthorItem, itemSections } from "./author.ts";
+import { type FactoryAuthorItem, factoryThreadTitle, itemSections } from "./author.ts";
 
 /**
  * The reviewer's messages: the first turn of a review, and the one retry after an invalid
@@ -27,17 +27,11 @@ export interface FactoryReviewPromptInput {
   readonly pullRequestEvidence?: string | undefined;
 }
 
-const TITLE_MAX_CHARS = 100;
-
-/** `Review <key>: <title>`, or `<reviewer> review <key>: <title>`, cut to the title limit. */
+/** `Review: <title> · <key>`, or `<reviewer> review: <title> · <key>`, cut to the title limit. */
 export const reviewThreadTitle = (
   item: Pick<FactoryAuthorItem, "key" | "title">,
   reviewer?: string,
-): string =>
-  `${reviewer === undefined ? "Review" : `${reviewer} review`} ${item.key}: ${item.title}`.slice(
-    0,
-    TITLE_MAX_CHARS,
-  );
+): string => factoryThreadTitle(item, reviewer === undefined ? "Review: " : `${reviewer} review: `);
 
 const RULES = [
   "Review independently and read-only: change no file, stage or commit nothing, and switch no branch. The server refuses a review once the code under review changes.",
