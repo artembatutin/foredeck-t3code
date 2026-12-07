@@ -1261,6 +1261,7 @@ describe("Factory RPC authorization", () => {
                 [FACTORY_WS_METHODS.factoryDeliveriesCloseItemOnMerge]: reached("closeItemOnMerge"),
                 [FACTORY_WS_METHODS.factoryDeliveriesGet]: reached("get"),
                 [FACTORY_WS_METHODS.factoryDeliveriesList]: reached("list"),
+                [FACTORY_WS_METHODS.factoryDeliveriesFinished]: reached("finished"),
                 [FACTORY_WS_METHODS.factoryDeliveriesSubscribe]: () =>
                   Stream.fromEffect(reached("subscribe")()),
                 [FACTORY_WS_METHODS.factoryPlanUpdate]: reached("plan.update"),
@@ -1402,6 +1403,14 @@ describe("Factory RPC authorization", () => {
       name: "list without orchestration:read",
       missing: AuthOrchestrationReadScope,
       call: (client: FactoryClient) => client[FACTORY_WS_METHODS.factoryDeliveriesList]({}),
+    },
+    {
+      name: "finished without orchestration:read",
+      missing: AuthOrchestrationReadScope,
+      call: (client: FactoryClient) =>
+        client[FACTORY_WS_METHODS.factoryDeliveriesFinished]({
+          endedSince: "2026-12-05T00:00:00.000Z",
+        }),
     },
     {
       name: "subscribe without orchestration:read",

@@ -11,11 +11,13 @@ import {
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
   boundedPendingActions,
   factoryCountsAgainstLimit,
+  FACTORY_FINISHED_DELIVERIES_MAX,
   type FactoryDeliveryBlockLog,
   type FactoryDeliveryExecution,
   FactoryDeliveryId,
   type FactoryDeliverySource,
   FactoryDeliveryStatus,
+  type FactoryFinishedDelivery,
   type FactoryPendingAction,
   type FactoryPendingActions,
   FactoryPlanField,
@@ -41,6 +43,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -573,6 +576,15 @@ export class FactoryService extends Context.Service<
       readonly activeOnly?: boolean;
     }) => Effect.Effect<ReadonlyArray<FactoryDeliveryWithRuns>, FactoryStoreError>;
     /**
+     * The deliveries that ended, done or cancelled, at or after `endedSince`, newest ended first,
+     * at most `FACTORY_FINISHED_DELIVERIES_MAX`, as summaries with what their Work items are
+     * called. A source that cannot answer in time leaves its items' key and title out; a time
+     * that does not parse lists none.
+     */
+    readonly listFinished: (input: {
+      readonly endedSince: string;
+    }) => Effect.Effect<ReadonlyArray<FactoryFinishedDelivery>, FactoryStoreError>;
+    /**
      * The item in Work's canonical spelling, which deliveries are stored under, and every
      * delivery of it, whatever its status, newest first. An item without deliveries has none,
      * and an item of an unknown source keeps the spelling given.
@@ -998,6 +1010,45 @@ const make = Effect.gen(function* () {
             }),
         ...(priority === undefined ? {} : { queuePriority: priority }),
       };
+    });
+  });
+
+  const listFinished: FactoryService["Service"]["listFinished"] = Effect.fn(
+    "FactoryService.listFinished",
+  )(function* ({ endedSince }) {
+    const since = DateTime.make(endedSince);
+    if (Option.isNone(since)) return [];
+    const ended = yield* deliveries.listEnded({
+      endedSince: DateTime.formatIso(since.value),
+      limit: FACTORY_FINISHED_DELIVERIES_MAX,
+    });
+    const bySource = new Map<WorkSourceId, Array<WorkItemId>>();
+    for (const { itemRef } of ended) {
+      bySource.set(itemRef.sourceId, [...(bySource.get(itemRef.sourceId) ?? []), itemRef.itemId]);
+    }
+    const summaries = yield* Effect.forEach(
+      [...bySource],
+      ([sourceId, itemIds]) => listedSummaries(sourceId, itemIds),
+      { concurrency: "unbounded" },
+    );
+    const named = new Map(
+      summaries.flat().map((summary) => [workItemRefString(summary.ref), summary] as const),
+    );
+    return ended.map(({ deliveryId, projectId, itemRef, state, createdAt, updatedAt }) => {
+      const summary = named.get(workItemRefString(itemRef));
+      return {
+        deliveryId,
+        projectId,
+        itemRef,
+        ...(summary === undefined ? {} : { key: summary.key, title: summary.title }),
+        status: state.status === "done" ? "done" : "cancelled",
+        ...(state.pullRequest === null
+          ? {}
+          : { pullRequest: { number: state.pullRequest.number, url: state.pullRequest.url } }),
+        startedAt: createdAt,
+        endedAt: updatedAt,
+        ...(state.stage === null ? {} : { stage: state.stage }),
+      } satisfies FactoryFinishedDelivery;
     });
   });
 
@@ -1917,6 +1968,7 @@ const make = Effect.gen(function* () {
     listForClients: Effect.fn("FactoryService.listForClients")((input) =>
       readWithRuns("service.list", deliveries.list(input)).pipe(Effect.flatMap(withListingFacts)),
     ),
+    listFinished,
     listByItem: Effect.fn("FactoryService.listByItem")(function* (input) {
       const itemRef = yield* work.canonicalRef(input);
       const read = yield* readWithRuns("service.listByItem", deliveries.list({ itemRef }));

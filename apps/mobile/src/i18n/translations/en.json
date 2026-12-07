@@ -5464,6 +5464,14 @@
   "1445fc2b094a68da": "Or hand it to Factory",
   "5e801e280704d1fa": "Factory writes, verifies and reviews the change on its own branch, then opens a pull request.",
   "2433f54e7f0dbcd0": "Factory plans child items first.",
+  "b14f3ea04823081f": "just now",
+  "e8218ab1e3f848fe": [["count"], "m ago"],
+  "2ca22ce96f00d9a1": [["count"], "h ago"],
+  "fa500368c74b6c98": [["count"], "d ago"],
+  "2524898c2fddea48": ["cancelled ", ["ago"]],
+  "3c7ad69681d2344b": ["cancelled ", ["ago"], ", in ", ["stage"]],
+  "4e79345ed8b8b2f2": ["finished ", ["ago"], " · took ", ["duration"]],
+  "0ea07bd23688257a": ["PR #", ["number"], " · merged ", ["ago"], " · took ", ["duration"]],
   "ec39d64b0a44abda": ["Could not read deliveries on ", ["servers"], "."],
   "074c1e820863b004": [
     [

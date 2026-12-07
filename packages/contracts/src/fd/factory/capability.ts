@@ -26,6 +26,11 @@ export const FactoryCapability = Schema.Struct({
    * before it, where a client shows no reason for waiting.
    */
   nextStatus: Schema.optionalKey(Schema.Boolean),
+  /**
+   * The deliveries that ended since a time (`factory.deliveries.finished`). Absent from servers
+   * from before it, where a client lists nothing finished.
+   */
+  finished: Schema.optionalKey(Schema.Boolean),
 });
 export type FactoryCapability = typeof FactoryCapability.Type;
 
@@ -39,6 +44,8 @@ export interface FactorySupport {
   readonly pipeline: boolean;
   /** Whether the server answers what its last automatic start found; a client shows none when not. */
   readonly nextStatus: boolean;
+  /** Whether the server lists the deliveries that ended since a time; a client lists none when not. */
+  readonly finished: boolean;
 }
 
 /**
@@ -56,6 +63,7 @@ export function factorySupport(capabilities: {
         commandSetup: factory.commandSetup === true,
         pipeline: factory.pipeline === true,
         nextStatus: factory.nextStatus === true,
+        finished: factory.finished === true,
       }
     : undefined;
 }
@@ -70,4 +78,5 @@ export const FACTORY_CAPABILITY: FactoryCapability = {
   commandSetup: true,
   pipeline: true,
   nextStatus: true,
+  finished: true,
 };

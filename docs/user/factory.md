@@ -655,6 +655,12 @@ which opens its item, and a pull request ready for your review can be merged fro
 same confirmation. On web and desktop, a project whose failed main check
 holds its scheduled deliveries is named there too, even with no active deliveries.
 
+On web and desktop, the Factory view also keeps what finished today: under the active deliveries,
+a folded **Finished today** group, with its count, lists the deliveries that were done or cancelled
+since midnight, newest first. Each row says when its pull request merged and how long the delivery
+took, or in which stage it was cancelled, and opens its item in Work. With nothing finished today,
+the group is not shown.
+
 Factory also posts one comment on the Work item each time a delivery becomes blocked or starts
 waiting, so the GitHub issue, Jira issue, Sentry issue or task file shows it too; for a SonarQube
 item the comment goes on one of its open issues. It posts again when a commit is approved, when the

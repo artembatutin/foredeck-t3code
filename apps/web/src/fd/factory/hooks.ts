@@ -2,6 +2,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
 import {
   createFactoryFleetAtom,
   FACTORY_FLEET_INPUT,
+  type FactoryFinishedEnvironment,
   factoryFleet,
   factoryQueuedItems,
   type FactoryStartSetupFix,
@@ -131,6 +132,27 @@ export function useFactorySupported(): boolean {
 /** The Factory view's fleet: active deliveries across environments, needing you first. */
 export function useFactoryFleet() {
   return useAtomValue(fleetAtom);
+}
+
+/**
+ * The fleet's environments' deliveries that ended at or after `endedSince`, each read on its own
+ * and refetched on its environment's change epoch, so a delivery that ends joins them.
+ */
+const finishedAtom = Atom.family((endedSince: string) =>
+  Atom.make((get): ReadonlyArray<FactoryFinishedEnvironment> =>
+    get(fleetStateAtom).environments.map(({ environmentId }) => {
+      const result = get(factoryEnvironment.finished({ environmentId, input: { endedSince } }));
+      return {
+        environmentId,
+        deliveries: Option.getOrNull(AsyncResult.value(result))?.deliveries ?? null,
+      };
+    }),
+  ).pipe(Atom.withLabel(`factory:finished:${endedSince}`)),
+);
+
+/** What the Factory view lists as finished: the fleet's deliveries that ended since `endedSince`. */
+export function useFactoryFinished(endedSince: string): ReadonlyArray<FactoryFinishedEnvironment> {
+  return useAtomValue(finishedAtom(endedSince));
 }
 
 /** One value per thread, so a sidebar row re-renders only when its own word changes. */

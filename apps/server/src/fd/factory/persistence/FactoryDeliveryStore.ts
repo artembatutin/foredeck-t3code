@@ -450,6 +450,14 @@ export class FactoryDeliveryStore extends Context.Service<
       readonly activeOnly?: boolean;
     }) => Effect.Effect<ReadonlyArray<StoredFactoryDelivery>, FactoryStoreError>;
     /**
+     * Deliveries done or cancelled whose last change, their end, is at or after `endedSince`,
+     * newest ended first, at most `limit`. `endedSince` is an ISO time as stored, in UTC.
+     */
+    readonly listEnded: (input: {
+      readonly endedSince: string;
+      readonly limit: number;
+    }) => Effect.Effect<ReadonlyArray<StoredFactoryDelivery>, FactoryStoreError>;
+    /**
      * Deliveries, cancelled ones included, that must still end the pull request watch a Factory
      * command started (`releaseWatch`), oldest first, for the boot sweep.
      */
@@ -503,6 +511,26 @@ const make = Effect.gen(function* () {
           ? sql`ORDER BY created_at DESC, delivery_id DESC`
           : sql`ORDER BY created_at ASC, delivery_id ASC`
       }
+    `,
+  });
+
+  const selectEnded = SqlSchema.findAll({
+    Request: Schema.Struct({ endedSince: Schema.String, limit: Schema.Number }),
+    Result: DeliveryDbRow,
+    execute: ({ endedSince, limit }) => sql`
+      SELECT
+        delivery_id AS "deliveryId",
+        project_id AS "projectId",
+        source_id AS "sourceId",
+        item_id AS "itemId",
+        parent_id AS "parentId",
+        state_json AS state,
+        created_at AS "createdAt",
+        updated_at AS "updatedAt"
+      FROM fd_factory_deliveries
+      WHERE status IN ('done', 'cancelled') AND updated_at >= ${endedSince}
+      ORDER BY updated_at DESC, delivery_id DESC
+      LIMIT ${limit}
     `,
   });
 
@@ -609,6 +637,12 @@ const make = Effect.gen(function* () {
       }).pipe(
         Effect.map((rows) => rows.map(fromRow)),
         Effect.catchTags(FactoryStoreError.catchStorage("deliveries.list")),
+      ),
+    ),
+    listEnded: Effect.fn("FactoryDeliveryStore.listEnded")((input) =>
+      selectEnded(input).pipe(
+        Effect.map((rows) => rows.map(fromRow)),
+        Effect.catchTags(FactoryStoreError.catchStorage("deliveries.listEnded")),
       ),
     ),
     listReleasingWatch: Effect.fn("FactoryDeliveryStore.listReleasingWatch")(() =>
