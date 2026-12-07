@@ -6046,6 +6046,44 @@
   "cc9b8da8f26cb298": "Esta conexão não pode alterar as configurações do Factory.",
   "06669f3e10e8ad3e": "Abrir configurações do Factory",
   "44faca1620404c24": "Executa no worktree da entrega após cada alteração.",
+  "f22b114f75b55314": [
+    ["reviewer"],
+    ", revisão ",
+    ["number"],
+    " de ",
+    ["commit"],
+    ": substituída por uma revisão posterior"
+  ],
+  "288437796072bc03": [["reviewer"], ", revisão ", ["number"], " de ", ["commit"], ": aprovada"],
+  "a13f272cf1f5e8c2": [["reviewer"], ", revisão ", ["number"], " de ", ["commit"], ": bloqueante"],
+  "f8b598cb8271d9ab": [
+    ["reviewer"],
+    ", revisão ",
+    ["number"],
+    " de ",
+    ["commit"],
+    ": ",
+    [
+      "findings",
+      "plural",
+      {
+        "one": [["findings"], " achado bloqueante"],
+        "other": [["findings"], " achados bloqueantes"]
+      }
+    ]
+  ],
+  "1eb58502a7cf82ae": [["stage"], ", tentativa ", ["attempt"], ": ainda em andamento"],
+  "fda315b3ad2e69d0": [["stage"], ", tentativa ", ["attempt"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "f723c6b212d5dc26": "Atualize este servidor antes de executar uma conversa com vários repositórios.",
   "740d10052331b03c": "O provedor selecionado não pode usar vários repositórios neste modo de permissão. Escolha um provedor ou modo suportado.",
   "23d3a22ce6d57438": [
@@ -7901,6 +7939,9 @@
   ],
   "88cb43c754a224d2": "Entregar",
   "8d7211351598e2fc": "Entregar como pai",
+  "a069b8e067b76254": "Aguardando você",
+  "b1c5440242fa8ec2": ["Ocultar ", ["count"], " desta entrega"],
+  "f256b358d2fca114": ["Mostrar ", ["count"], " desta entrega"],
   "87d2014222080543": "O Factory não conseguiu concluir a solicitação. Tente novamente.",
   "7c277a8e814ddfc6": "Snapshots da conversa · selecione um repositório para ler o diff",
   "86f77ff50bf1662e": [

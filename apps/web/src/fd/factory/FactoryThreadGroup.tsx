@@ -1,0 +1,118 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  factoryGroupedThreadLabel,
+  factoryThreadGroupCount,
+  type FactoryThreadGroup,
+} from "@t3tools/client-runtime/fd/factory";
+import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { useGT, useMessages } from "gt-react";
+import { ChevronRightIcon, CircleDotIcon } from "lucide-react";
+import type { SyntheticEvent } from "react";
+
+import { cn } from "../../lib/utils";
+import { useFactoryThreadGroup, useFactoryThreadGroupOpen } from "./threadGroups";
+
+interface AuthorRow {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+}
+
+// The row under these controls opens its thread on click, key and drag.
+const keepFromRow = (event: SyntheticEvent) => event.stopPropagation();
+
+function Toggle({ group }: { readonly group: FactoryThreadGroup }) {
+  const gt = useGT();
+  const messages = useMessages();
+  const { open, held, toggle } = useFactoryThreadGroupOpen(group);
+  const count = factoryThreadGroupCount(group.threads.length, messages);
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-disabled={held || undefined}
+      aria-label={
+        held
+          ? gt`${{ count }} under this delivery, open while one of them is open or waits for you`
+          : open
+            ? gt`Hide ${{ count }} under this delivery`
+            : gt`Show ${{ count }} under this delivery`
+      }
+      onClick={(event) => {
+        event.stopPropagation();
+        if (!held) toggle();
+      }}
+      onPointerDown={keepFromRow}
+      onKeyDown={keepFromRow}
+      onDoubleClick={keepFromRow}
+      className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-sm px-1 text-secondary-label text-xs hover:bg-sidebar-foreground/8 hover:text-foreground aria-disabled:cursor-default"
+    >
+      <ChevronRightIcon aria-hidden className={cn("size-3 shrink-0", open && "rotate-90")} />
+      {group.threads.length}
+    </button>
+  );
+}
+
+/** The disclosure on a delivery's author row; nothing on any other row. */
+export function FactoryThreadGroupToggle({ environmentId, threadId }: AuthorRow) {
+  const group = useFactoryThreadGroup(scopeThreadRef(environmentId, threadId));
+  return group === null ? null : <Toggle group={group} />;
+}
+
+function Rows({
+  group,
+  onOpen,
+}: {
+  readonly group: FactoryThreadGroup;
+  readonly onOpen: (ref: ScopedThreadRef) => void;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const { open, routeThreadId } = useFactoryThreadGroupOpen(group);
+  if (!open) return null;
+  return (
+    <ul role="group" aria-label={gt`Threads under this delivery`} className="mt-px flex flex-col">
+      {group.threads.map((thread) => {
+        const active = thread.threadId === routeThreadId;
+        return (
+          <li key={thread.threadId} className="list-none">
+            <button
+              type="button"
+              aria-current={active ? "page" : undefined}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpen(scopeThreadRef(group.environmentId, thread.threadId));
+              }}
+              onPointerDown={keepFromRow}
+              onKeyDown={keepFromRow}
+              className={cn(
+                "flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-md pr-2 pl-7 text-left text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+                active && "bg-sidebar-row-hover text-sidebar-foreground",
+              )}
+            >
+              <span className="min-w-0 flex-1 truncate">
+                {factoryGroupedThreadLabel(thread.label, messages)}
+              </span>
+              {thread.waitsOnOwner ? (
+                <CircleDotIcon
+                  role="img"
+                  aria-label={gt`Waiting for you`}
+                  className="size-3 shrink-0 text-warning-foreground"
+                />
+              ) : null}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The threads under a delivery's author row while its disclosure is open. */
+export function FactoryThreadGroupRows({
+  environmentId,
+  threadId,
+  onOpen,
+}: AuthorRow & { readonly onOpen: (ref: ScopedThreadRef) => void }) {
+  const group = useFactoryThreadGroup(scopeThreadRef(environmentId, threadId));
+  return group === null ? null : <Rows group={group} onOpen={onOpen} />;
+}

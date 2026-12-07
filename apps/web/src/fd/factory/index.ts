@@ -7,6 +7,13 @@ export { FactorySidebarItem } from "./FactorySidebarItem";
 export { FactoryStartDialogAction } from "./FactoryStartDialogAction";
 export { FactoryThreadDeliveries } from "./FactoryThreadDeliveries";
 export { FactoryThreadSignal } from "./FactoryThreadSignal";
+export { FactoryThreadGroupRows, FactoryThreadGroupToggle } from "./FactoryThreadGroup";
+export {
+  factorySearchableThreads,
+  useFactoryGroupedThreadKeys,
+  useFactoryListUnderParent,
+  useFactorySidebarGroups,
+} from "./threadGroups";
 export { FactoryWorkRowSignal } from "./FactoryWorkRowSignal";
 export { useFactoryPaletteActions, useFactoryThreadStatus } from "./hooks";
 

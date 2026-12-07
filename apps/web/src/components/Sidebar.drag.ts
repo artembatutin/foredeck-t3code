@@ -103,6 +103,8 @@ export function createSidebarSortingStrategy(input: {
   cardHeightFor?: (key: string) => number;
   slimHeight?: number;
   boundaryLabelHeight?: number;
+  /** Rows that can show rows under them, so their height says nothing of a row's own. */
+  rowsUnder?: ReadonlySet<string>;
 }): SortingStrategy {
   if (input.enabled === false) return () => stationary;
   const { items } = input;
@@ -135,6 +137,10 @@ export function createSidebarSortingStrategy(input: {
         }
         continue;
       }
+      if (input.rowsUnder?.has(item.key)) {
+        if (item.key !== active.key) groups[item.section].push(item);
+        continue;
+      }
       if (item.section === "pinned" || item.section === "active" || item.section === "working") {
         if (cardHeight === undefined) {
           cardHeight = rects[index]?.height;
@@ -151,6 +157,20 @@ export function createSidebarSortingStrategy(input: {
     cardHeight ??= 82 * scale;
     slimHeight ??= 36 * scale;
     const labelHeight = (input.boundaryLabelHeight ?? 0) * scale;
+    const isCard = (item: ThreadItem) =>
+      item.section === "pinned" || item.section === "active" || item.section === "working";
+    const ownHeight = (item: ThreadItem) =>
+      isCard(item)
+        ? input.cardHeightFor
+          ? input.cardHeightFor(item.key) * scale
+          : cardHeight
+        : slimHeight;
+    // The rows under the moved row move with it in either variant.
+    const activeRect = rects[activeIndex];
+    const movedRowsUnder =
+      activeRect && input.rowsUnder?.has(active.key)
+        ? Math.max(0, activeRect.height - ownHeight(active))
+        : 0;
     const group = groups[target.section];
     const order =
       target.section === "pinned"
@@ -202,13 +222,7 @@ export function createSidebarSortingStrategy(input: {
     const heights = projected.map((item) => {
       const index = indices.get(sidebarListItemId(item));
       const rect = index === undefined ? undefined : rects[index];
-      const fallback =
-        item.kind === "thread" &&
-        (item.section === "pinned" || item.section === "active" || item.section === "working")
-          ? input.cardHeightFor
-            ? input.cardHeightFor(item.key) * scale
-            : cardHeight
-          : slimHeight;
+      const fallback = item.kind === "thread" ? ownHeight(item) : slimHeight;
       const moved = item.kind === "thread" && item.key === active.key;
       return item.kind === "marker" &&
         (item.marker === "pinned-header" || item.marker === "pinned-divider")
@@ -216,7 +230,7 @@ export function createSidebarSortingStrategy(input: {
         : item.kind === "marker" && item.marker.endsWith("placeholder")
           ? slimHeight
           : moved
-            ? fallback
+            ? fallback + movedRowsUnder
             : (rect?.height ?? fallback);
     });
     const firstShelf = items.findIndex(isShelfHeader);

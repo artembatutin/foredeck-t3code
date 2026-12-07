@@ -1,7 +1,11 @@
 import { THREAD_ROW_ACTION_CLASS_NAME } from "~/fd/sidebar-thread-layout";
 import { WorkingSpinner } from "~/fd/working-indicator";
 import { ThreadWorkBadge } from "~/fd/work-management";
-import { useFactoryThreadStatus } from "~/fd/factory";
+import {
+  FactoryThreadGroupRows,
+  FactoryThreadGroupToggle,
+  useFactoryThreadStatus,
+} from "~/fd/factory";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -1628,6 +1632,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <>
             {title}
             <ThreadWorkBadge environmentId={thread.environmentId} threadId={thread.id} />
+            <FactoryThreadGroupToggle environmentId={thread.environmentId} threadId={thread.id} />
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>
@@ -1974,6 +1979,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           </div>
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
+        <FactoryThreadGroupRows
+          environmentId={thread.environmentId}
+          threadId={thread.id}
+          onOpen={onThreadActivate}
+        />
       </li>
     );
   }
@@ -2157,6 +2167,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {metaLine}
         </div>
       </ThreadHoverCardTrigger>
+      <FactoryThreadGroupRows
+        environmentId={thread.environmentId}
+        threadId={thread.id}
+        onOpen={onThreadActivate}
+      />
     </li>
   );
 });

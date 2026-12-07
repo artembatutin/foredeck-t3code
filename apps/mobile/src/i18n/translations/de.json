@@ -6100,6 +6100,44 @@
   "cc9b8da8f26cb298": "Diese Verbindung kann die Factory-Einstellungen nicht ändern.",
   "06669f3e10e8ad3e": "Factory-Einstellungen öffnen",
   "44faca1620404c24": "Läuft nach jeder Änderung im Worktree der Lieferung.",
+  "f22b114f75b55314": [
+    ["reviewer"],
+    ", Review ",
+    ["number"],
+    " von ",
+    ["commit"],
+    ": durch eine spätere Review ersetzt"
+  ],
+  "288437796072bc03": [["reviewer"], ", Review ", ["number"], " von ", ["commit"], ": freigegeben"],
+  "a13f272cf1f5e8c2": [["reviewer"], ", Review ", ["number"], " von ", ["commit"], ": blockierend"],
+  "f8b598cb8271d9ab": [
+    ["reviewer"],
+    ", Review ",
+    ["number"],
+    " von ",
+    ["commit"],
+    ": ",
+    [
+      "findings",
+      "plural",
+      {
+        "one": [["findings"], " blockierender Befund"],
+        "other": [["findings"], " blockierende Befunde"]
+      }
+    ]
+  ],
+  "1eb58502a7cf82ae": [["stage"], ", Versuch ", ["attempt"], ": läuft noch"],
+  "fda315b3ad2e69d0": [["stage"], ", Versuch ", ["attempt"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread"],
+        "other": [["count"], " Threads"]
+      }
+    ]
+  ],
   "f723c6b212d5dc26": "Aktualisiere diesen Server, bevor du ein Gespräch mit mehreren Repositorys ausführst.",
   "740d10052331b03c": "Der ausgewählte Anbieter kann in diesem Berechtigungsmodus nicht mehrere Repositorys verwenden. Wähle einen unterstützten Anbieter oder Modus.",
   "23d3a22ce6d57438": [
@@ -7956,6 +7994,9 @@
   ],
   "88cb43c754a224d2": "Liefern",
   "8d7211351598e2fc": "Als übergeordnetes Element liefern",
+  "a069b8e067b76254": "Wartet auf dich",
+  "b1c5440242fa8ec2": [["count"], " unter dieser Lieferung ausblenden"],
+  "f256b358d2fca114": [["count"], " unter dieser Lieferung einblenden"],
   "87d2014222080543": "Factory konnte die Anfrage nicht abschließen. Versuche es erneut.",
   "7c277a8e814ddfc6": "Gesprächs-Snapshots · wähle ein Repository, um seinen Diff zu lesen",
   "86f77ff50bf1662e": [

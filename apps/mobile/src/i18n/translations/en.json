@@ -5906,6 +5906,44 @@
   "cc9b8da8f26cb298": "This connection cannot change Factory settings.",
   "06669f3e10e8ad3e": "Open Factory settings",
   "44faca1620404c24": "Runs in the delivery's worktree after each change.",
+  "f22b114f75b55314": [
+    ["reviewer"],
+    ", review ",
+    ["number"],
+    " of ",
+    ["commit"],
+    ": replaced by a later review"
+  ],
+  "288437796072bc03": [["reviewer"], ", review ", ["number"], " of ", ["commit"], ": approved"],
+  "a13f272cf1f5e8c2": [["reviewer"], ", review ", ["number"], " of ", ["commit"], ": blocking"],
+  "f8b598cb8271d9ab": [
+    ["reviewer"],
+    ", review ",
+    ["number"],
+    " of ",
+    ["commit"],
+    ": ",
+    [
+      "findings",
+      "plural",
+      {
+        "one": [["findings"], " blocking finding"],
+        "other": [["findings"], " blocking findings"]
+      }
+    ]
+  ],
+  "1eb58502a7cf82ae": [["stage"], ", attempt ", ["attempt"], ": still running"],
+  "fda315b3ad2e69d0": [["stage"], ", attempt ", ["attempt"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
   "f723c6b212d5dc26": "Update this server before running a multi-repository conversation.",
   "740d10052331b03c": "The selected provider cannot use multiple repositories in this permission mode. Choose a supported provider or mode.",
   "23d3a22ce6d57438": [
@@ -7740,6 +7778,9 @@
   ],
   "88cb43c754a224d2": "Deliver",
   "8d7211351598e2fc": "Deliver as parent",
+  "a069b8e067b76254": "Waiting for you",
+  "b1c5440242fa8ec2": ["Hide ", ["count"], " under this delivery"],
+  "f256b358d2fca114": ["Show ", ["count"], " under this delivery"],
   "87d2014222080543": "Factory could not complete the request. Try again.",
   "7c277a8e814ddfc6": "Conversation snapshots · select a repository to read its diff",
   "86f77ff50bf1662e": ["Turn ", ["turn"], " snapshots · select a repository to read its diff"],

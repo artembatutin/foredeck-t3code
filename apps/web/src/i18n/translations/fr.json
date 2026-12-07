@@ -6063,6 +6063,44 @@
   "cc9b8da8f26cb298": "Cette connexion ne peut pas modifier les paramètres de Factory.",
   "06669f3e10e8ad3e": "Ouvrir les paramètres de Factory",
   "44faca1620404c24": "S’exécute dans le worktree de la livraison après chaque modification.",
+  "f22b114f75b55314": [
+    ["reviewer"],
+    ", revue ",
+    ["number"],
+    " de ",
+    ["commit"],
+    " : remplacée par une revue ultérieure"
+  ],
+  "288437796072bc03": [["reviewer"], ", revue ", ["number"], " de ", ["commit"], " : approuvée"],
+  "a13f272cf1f5e8c2": [["reviewer"], ", revue ", ["number"], " de ", ["commit"], " : bloquante"],
+  "f8b598cb8271d9ab": [
+    ["reviewer"],
+    ", revue ",
+    ["number"],
+    " de ",
+    ["commit"],
+    " : ",
+    [
+      "findings",
+      "plural",
+      {
+        "one": [["findings"], " constat bloquant"],
+        "other": [["findings"], " constats bloquants"]
+      }
+    ]
+  ],
+  "1eb58502a7cf82ae": [["stage"], ", tentative ", ["attempt"], " : toujours en cours"],
+  "fda315b3ad2e69d0": [["stage"], ", tentative ", ["attempt"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil"],
+        "other": [["count"], " fils"]
+      }
+    ]
+  ],
   "f723c6b212d5dc26": "Mettez à jour ce serveur avant de lancer une conversation multi-dépôts.",
   "740d10052331b03c": "Le fournisseur sélectionné ne peut pas utiliser plusieurs dépôts dans ce mode d’autorisation. Choisissez un fournisseur ou un mode pris en charge.",
   "23d3a22ce6d57438": [
@@ -23441,6 +23479,14 @@
   ],
   "111affd64dacb04f": "Factory",
   "71118d3f13482f09": "Planifier d'abord les éléments enfants (livrer comme parent)",
+  "098babab93964418": [
+    ["count"],
+    " de cette livraison, ouvert tant que l’un d’eux est ouvert ou vous attend"
+  ],
+  "b1c5440242fa8ec2": ["Masquer ", ["count"], " de cette livraison"],
+  "f256b358d2fca114": ["Afficher ", ["count"], " de cette livraison"],
+  "1cdd3218f6473ff6": "Fils de cette livraison",
+  "a069b8e067b76254": "Vous attend",
   "a124061a83d46f7b": ["Fusionner la pull request de ", ["key"]],
   "b77abfc5df4e6a2c": "Vous",
   "5b9452d8167d0e4b": "Automatique",
