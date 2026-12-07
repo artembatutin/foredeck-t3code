@@ -15,7 +15,7 @@ vi.mock(import("./threadGroups"), async (original) => ({
 }));
 
 const REVIEWER = ThreadId.make("factory-thread:d1:2");
-const LABEL = "Code review, review 1 of 1111111: approved";
+const LABEL = "Code review 1: approved · 1111111";
 labels.set(REVIEWER, {
   kind: "review",
   reviewer: null,

@@ -5628,21 +5628,12 @@
   "cc9b8da8f26cb298": "이 연결로는 Factory 설정을 변경할 수 없습니다.",
   "06669f3e10e8ad3e": "Factory 설정 열기",
   "44faca1620404c24": "각 변경 후 전달의 워크트리에서 실행됩니다.",
-  "f22b114f75b55314": [
+  "328b154197a7bc42": [["reviewer"], " ", ["number"], ": 이후 검토로 대체됨 · ", ["commit"]],
+  "e54c9d778563560a": [["reviewer"], " ", ["number"], ": 승인됨 · ", ["commit"]],
+  "8f82df318312b09b": [["reviewer"], " ", ["number"], ": 차단 · ", ["commit"]],
+  "39d0b72017984185": [
     ["reviewer"],
-    ", ",
-    ["commit"],
-    "의 검토 ",
-    ["number"],
-    ": 이후 검토로 대체됨"
-  ],
-  "288437796072bc03": [["reviewer"], ", ", ["commit"], "의 검토 ", ["number"], ": 승인됨"],
-  "a13f272cf1f5e8c2": [["reviewer"], ", ", ["commit"], "의 검토 ", ["number"], ": 차단"],
-  "f8b598cb8271d9ab": [
-    ["reviewer"],
-    ", ",
-    ["commit"],
-    "의 검토 ",
+    " ",
     ["number"],
     ": ",
     [
@@ -5651,7 +5642,9 @@
       {
         "other": ["차단 지적 ", ["findings"], "개"]
       }
-    ]
+    ],
+    " · ",
+    ["commit"]
   ],
   "1eb58502a7cf82ae": [["stage"], ", 시도 ", ["attempt"], ": 진행 중"],
   "fda315b3ad2e69d0": [["stage"], ", 시도 ", ["attempt"]],

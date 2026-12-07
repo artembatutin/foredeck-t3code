@@ -6063,22 +6063,19 @@
   "cc9b8da8f26cb298": "Cette connexion ne peut pas modifier les paramètres de Factory.",
   "06669f3e10e8ad3e": "Ouvrir les paramètres de Factory",
   "44faca1620404c24": "S’exécute dans le worktree de la livraison après chaque modification.",
-  "f22b114f75b55314": [
+  "328b154197a7bc42": [
     ["reviewer"],
-    ", revue ",
+    " ",
     ["number"],
-    " de ",
-    ["commit"],
-    " : remplacée par une revue ultérieure"
+    " : remplacée par une revue ultérieure · ",
+    ["commit"]
   ],
-  "288437796072bc03": [["reviewer"], ", revue ", ["number"], " de ", ["commit"], " : approuvée"],
-  "a13f272cf1f5e8c2": [["reviewer"], ", revue ", ["number"], " de ", ["commit"], " : bloquante"],
-  "f8b598cb8271d9ab": [
+  "e54c9d778563560a": [["reviewer"], " ", ["number"], " : approuvée · ", ["commit"]],
+  "8f82df318312b09b": [["reviewer"], " ", ["number"], " : bloquante · ", ["commit"]],
+  "39d0b72017984185": [
     ["reviewer"],
-    ", revue ",
+    " ",
     ["number"],
-    " de ",
-    ["commit"],
     " : ",
     [
       "findings",
@@ -6087,7 +6084,9 @@
         "one": [["findings"], " constat bloquant"],
         "other": [["findings"], " constats bloquants"]
       }
-    ]
+    ],
+    " · ",
+    ["commit"]
   ],
   "1eb58502a7cf82ae": [["stage"], ", tentative ", ["attempt"], " : toujours en cours"],
   "fda315b3ad2e69d0": [["stage"], ", tentative ", ["attempt"]],
