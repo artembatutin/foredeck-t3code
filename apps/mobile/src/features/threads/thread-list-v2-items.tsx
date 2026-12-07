@@ -50,7 +50,11 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
-import { FactoryThreadGroupRows } from "../../fd/factory";
+import {
+  factoryThreadRowStatus,
+  FactoryThreadGroupRows,
+  useFactoryThreadSignal,
+} from "../../fd/factory";
 import { WorkingSpinner } from "../../fd/working-indicator";
 import {
   ProviderIcon,
@@ -1024,10 +1028,15 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const status = resolveThreadListV2RowStatus(thread);
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
-  const statusEntry = threadRowStatusLabel(status, {
-    goalActive: thread.goal?.status === "active",
-    unread: isUnread,
-  });
+  const factorySignal = useFactoryThreadSignal(thread.environmentId, thread.id);
+  const statusEntry = factoryThreadRowStatus(
+    status,
+    factorySignal,
+    threadRowStatusLabel(status, {
+      goalActive: thread.goal?.status === "active",
+      unread: isUnread,
+    }),
+  );
   const statusLabel = statusEntry && {
     ...statusEntry,
     label: statusEntry.label === null ? null : m(statusEntry.label),
@@ -1672,7 +1681,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               timerStartedAt:
                 status === "working"
                   ? resolveThreadWorkingStartedAt(thread)
-                  : status === "waiting"
+                  : status === "waiting" && factorySignal === null
                     ? (thread.latestRun?.completedAt ?? null)
                     : null,
             }}

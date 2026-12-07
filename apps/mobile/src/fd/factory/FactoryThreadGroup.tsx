@@ -6,7 +6,6 @@ import {
   type FactoryGroupedThread,
   type FactoryThreadGroup,
   factoryThreadStatus,
-  type FactoryStatusPresentation,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -20,6 +19,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { useThreadShell } from "../../state/entities";
 import { factoryFleetRowsAtom } from "./state";
+import type { FactoryThreadSignal } from "./threadRowStatus";
 import {
   useFactoryGroupedThreadLabel,
   useFactoryThreadGroup,
@@ -27,8 +27,6 @@ import {
 } from "./threadGroups";
 
 type OnSelect = (thread: EnvironmentThreadShell) => void;
-
-type Signal = Pick<FactoryStatusPresentation, "word" | "tone">;
 
 /** One value per thread, so a row re-renders only when its own word or tone changes. */
 const signalFamily = Atom.family((environmentId: EnvironmentId) =>
@@ -42,19 +40,12 @@ const signalFamily = Atom.family((environmentId: EnvironmentId) =>
   ),
 );
 
-/** The delivery's word for its thread's row: the owner's move in amber, a stage muted. */
-function SignalWord({ signal }: { readonly signal: Signal }) {
-  return (
-    <Text
-      className={cn(
-        "text-xs font-t3-medium",
-        signal.tone === "yours" ? "text-adaptive-amber-700-300" : "text-foreground-muted",
-      )}
-      numberOfLines={1}
-    >
-      {signal.word}
-    </Text>
-  );
+/** The delivery's word for a thread's row; see `factoryThreadStatus`. */
+export function useFactoryThreadSignal(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): FactoryThreadSignal | null {
+  return useAtomValue(signalFamily(environmentId)(threadId));
 }
 
 function GroupedRow({
@@ -102,11 +93,9 @@ function GroupedRow({
 
 function Group({
   group,
-  signal,
   onSelect,
 }: {
   readonly group: FactoryThreadGroup;
-  readonly signal: Signal | null;
   readonly onSelect: OnSelect;
 }) {
   const gt = useGT();
@@ -118,14 +107,11 @@ function Group({
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open, disabled: held }}
-        accessibilityLabel={[
+        accessibilityLabel={
           open
             ? gt`Hide ${{ count }} under this delivery`
-            : gt`Show ${{ count }} under this delivery`,
-          signal?.word,
-        ]
-          .filter(Boolean)
-          .join(", ")}
+            : gt`Show ${{ count }} under this delivery`
+        }
         onPress={held ? undefined : toggle}
         className="min-h-8 flex-row items-center gap-1.5 pr-4 pl-10 active:bg-row-hover"
       >
@@ -136,8 +122,7 @@ function Group({
           type="monochrome"
           style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}
         />
-        <Text className="flex-1 text-xs text-foreground-muted">{count}</Text>
-        {signal === null ? null : <SignalWord signal={signal} />}
+        <Text className="text-xs text-foreground-muted">{count}</Text>
       </Pressable>
       {open
         ? group.threads.map((thread) => (
@@ -166,8 +151,7 @@ function GroupedLabel({ label }: { readonly label: FactoryGroupedThreadLabel }) 
 
 /**
  * The disclosure under a delivery's author row and, while open, the delivery's other threads; under
- * one of those threads, listed on its own by a search, its label. The delivery's word for the
- * thread (see `factoryThreadStatus`) ends the disclosure, or stands alone under a row without one.
+ * one of those threads, listed on its own by a search, its label.
  */
 export function FactoryThreadGroupRows({
   environmentId,
@@ -180,12 +164,6 @@ export function FactoryThreadGroupRows({
 }) {
   const group = useFactoryThreadGroup({ environmentId, threadId });
   const label = useFactoryGroupedThreadLabel({ environmentId, threadId });
-  const signal = useAtomValue(signalFamily(environmentId)(threadId));
-  if (group !== null) return <Group group={group} signal={signal} onSelect={onSelect} />;
-  if (label !== null) return <GroupedLabel label={label} />;
-  return signal === null ? null : (
-    <View className="pr-4 pb-2 pl-10">
-      <SignalWord signal={signal} />
-    </View>
-  );
+  if (group !== null) return <Group group={group} onSelect={onSelect} />;
+  return label === null ? null : <GroupedLabel label={label} />;
 }

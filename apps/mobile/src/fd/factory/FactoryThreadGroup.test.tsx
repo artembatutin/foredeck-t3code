@@ -91,7 +91,7 @@ vi.mock("../../state/threads", async () => {
   };
 });
 
-const { FactoryThreadGroupRows } = await import("./FactoryThreadGroup");
+const { FactoryThreadGroupRows, useFactoryThreadSignal } = await import("./FactoryThreadGroup");
 const { FactoryOpenThreadContext, useFactoryGroupedThreadLabels } = await import("./threadGroups");
 const { activeDeliveries, factoryFleetRowsAtom } = (await import("./state")) as unknown as {
   activeDeliveries: Atom.Writable<AsyncResult.AsyncResult<{ deliveries: ReadonlyArray<unknown> }>>;
@@ -236,18 +236,26 @@ describe("the mobile thread list's Factory group", () => {
     expect(labelOf?.({ environmentId: ENV, threadId: AUTHOR })).toBeNull();
   });
 
-  it("ends the author's disclosure with its delivery's stage, and with Blocked once it waits on the owner", () => {
+  it("reads its delivery's word for a thread: the stage while it runs, Blocked once it waits on the owner", () => {
+    let signal: unknown;
+    function Probe({ threadId }: { readonly threadId: ThreadId }) {
+      const next = useFactoryThreadSignal(ENV, threadId);
+      useLayoutEffect(() => {
+        signal = next;
+      });
+      return null;
+    }
     fleet([delivery({ stage: { name: "review", kind: "agent" } })]);
-    render(<FactoryThreadGroupRows environmentId={ENV} threadId={AUTHOR} onSelect={vi.fn()} />);
-    expect(disclosure()?.textContent).toBe("1 threadReview");
-    expect(disclosure()?.getAttribute("aria-label")).toBe(
-      "Show 1 thread under this delivery, Review",
-    );
+    render(<Probe threadId={AUTHOR} />);
+    expect(signal).toEqual({ word: "Review", tone: "idle" });
+    render(<Probe threadId={REVIEWER} />);
+    expect(signal).toBeNull();
 
     act(() => fleet([delivery({ status: "blocked", stage: { name: "verify", kind: "command" } })]));
-    expect(disclosure()?.textContent).toBe("1 threadBlocked");
+    render(<Probe threadId={AUTHOR} />);
+    expect(signal).toEqual({ word: "Blocked", tone: "yours" });
 
     act(() => fleet([]));
-    expect(disclosure()?.textContent).toBe("1 thread");
+    expect(signal).toBeNull();
   });
 });
