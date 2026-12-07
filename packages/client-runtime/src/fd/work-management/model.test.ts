@@ -25,6 +25,8 @@ import {
   workCloseOnMerge,
   workCloseOnMergeSave,
   workCommentDisplayText,
+  workCommentDeliveryReference,
+  workCommentRuns,
   workEmptyState,
   workListPhase,
   workItemLinkTarget,
@@ -649,6 +651,66 @@ describe("helpers", () => {
     expect(workCommentDisplayText(`See ${reference} again.`)).toBe(`See ${reference} again.`);
     expect(workCommentDisplayText("Factory delivery is great.")).toBe("Factory delivery is great.");
     expect(workCommentDisplayText("Looks good to me.")).toBe("Looks good to me.");
+  });
+
+  it("reads the delivery reference a comment ends with", () => {
+    const delivery = "0b6f4a52-9c1e-4d7a-8f3b-2e5d6c7a8b9c";
+    expect(
+      workCommentDeliveryReference(`Factory merged it. Factory delivery ${delivery}, update 3.`),
+    ).toBe(delivery);
+    expect(
+      workCommentDeliveryReference(`Factory delivery ${delivery}, update 3. Quoted by the owner.`),
+    ).toBeUndefined();
+    expect(workCommentDeliveryReference("Looks good to me.")).toBeUndefined();
+  });
+
+  describe("comment runs", () => {
+    const first = "0b6f4a52-9c1e-4d7a-8f3b-2e5d6c7a8b9c";
+    const second = "1c7e5b63-0d2f-4e8b-9a4c-3f6e7d8b9c0d";
+    const factory = (id: string, delivery: string, update: number) => ({
+      id,
+      body: `Factory did step ${update}. Factory delivery ${delivery}, update ${update}.`,
+    });
+    const ids = (runs: ReadonlyArray<ReadonlyArray<{ readonly id: string }>>) =>
+      runs.map((run) => run.map((comment) => comment.id));
+
+    it("folds three comments of one delivery into one run", () => {
+      expect(
+        ids(
+          workCommentRuns([factory("a", first, 1), factory("b", first, 2), factory("c", first, 3)]),
+        ),
+      ).toEqual([["a", "b", "c"]]);
+    });
+
+    it("splits runs at an owner comment and at a different delivery", () => {
+      expect(
+        ids(
+          workCommentRuns([
+            factory("a", first, 1),
+            factory("b", first, 2),
+            { id: "owner", body: "Please also check the mobile list." },
+            factory("c", second, 1),
+            factory("d", second, 2),
+          ]),
+        ),
+      ).toEqual([["a", "b"], ["owner"], ["c", "d"]]);
+      expect(ids(workCommentRuns([factory("a", first, 1), factory("b", second, 1)]))).toEqual([
+        ["a"],
+        ["b"],
+      ]);
+    });
+
+    it("leaves comments without a reference standing alone", () => {
+      expect(
+        ids(
+          workCommentRuns([
+            { id: "x", body: "Looks good to me." },
+            { id: "y", body: "Looks good to me." },
+          ]),
+        ),
+      ).toEqual([["x"], ["y"]]);
+      expect(workCommentRuns([])).toEqual([]);
+    });
   });
 
   it("groups links by thread", () => {
