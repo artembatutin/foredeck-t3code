@@ -5749,6 +5749,23 @@
     ["criterion"],
     "."
   ],
+  "bf4958d9d5641181": [
+    "Las tareas programadas ",
+    ["titles"],
+    " también inician elementos. Ya no hacen falta."
+  ],
+  "b387fd5a1ce5d90d": [
+    "La tarea programada ",
+    ["title"],
+    " también inicia elementos. Ya no hace falta."
+  ],
+  "cac66246c33f621e": [
+    "La tarea programada ",
+    ["title"],
+    " también inicia elementos, ",
+    ["schedule"],
+    ". Ya no hace falta."
+  ],
   "3882e8bad4d0cf5c": "Superada",
   "41dc0adb406e35a4": "Fallido",
   "f26ce5a2a336b284": "Bloqueado",
@@ -7867,12 +7884,9 @@
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Las fases se ejecutan en este orden. Cualquier hallazgo bloqueante de un revisor vuelve al autor, y luego todos los revisores comprueban la corrección.",
   "2f4ff045b8bba5da": "Iniciar automáticamente",
-  "2507f6257f7127e0": [
-    "Inicia por sí solo los elementos Listos con la etiqueta ",
-    ["label"],
-    ", primero los de mayor prioridad, en cuanto uno puede iniciarse."
-  ],
+  "7d2b827acb82f132": "Inicia por sí sola los elementos en cola, primero los de mayor prioridad.",
   "6edade769f9f5e9c": "Espera a que inicies cada elemento.",
+  "79c8393ac9e9f5cd": "Abrir tareas programadas",
   "c0f7d347e8675153": "Plan",
   "7fff9ccb404afed8": "Divide una entrega grande en tareas.",
   "8b7000d38811a18d": "Aprobar plan",

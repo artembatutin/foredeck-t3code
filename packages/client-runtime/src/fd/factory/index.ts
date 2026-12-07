@@ -265,3 +265,4 @@ export {
   type FactoryThreadGroup,
   type FactoryThreadGroups,
 } from "./threadGroups.ts";
+export { factoryScheduledStartNotice, factoryStartingScheduledTasks } from "./scheduledStart.ts";

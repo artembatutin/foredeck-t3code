@@ -5814,6 +5814,23 @@
   "215a7c05b0ec4763": "Factory hat das in dieser Form abgelehnt.",
   "117ef81eae108428": "Factory hat diese Aufgabe in dieser Form abgelehnt.",
   "e854e7f734a6b464": ["Füge einen Testplan-Eintrag für Kriterium ", ["criterion"], " hinzu."],
+  "bf4958d9d5641181": [
+    "Die geplanten Aufgaben ",
+    ["titles"],
+    " starten ebenfalls Elemente. Sie werden nicht mehr gebraucht."
+  ],
+  "b387fd5a1ce5d90d": [
+    "Die geplante Aufgabe ",
+    ["title"],
+    " startet ebenfalls Elemente. Sie wird nicht mehr gebraucht."
+  ],
+  "cac66246c33f621e": [
+    "Die geplante Aufgabe ",
+    ["title"],
+    " startet ebenfalls Elemente, ",
+    ["schedule"],
+    ". Sie wird nicht mehr gebraucht."
+  ],
   "3882e8bad4d0cf5c": "Bestanden",
   "41dc0adb406e35a4": "Fehlgeschlagen",
   "f26ce5a2a336b284": "Blockiert",
@@ -7931,12 +7948,9 @@
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Die Phasen laufen in dieser Reihenfolge. Ein blockierender Befund eines Reviewers geht zurück an den Autor, und danach prüft jeder Reviewer die Korrektur.",
   "2f4ff045b8bba5da": "Automatisch starten",
-  "2507f6257f7127e0": [
-    "Startet „Bereit“-Elemente mit dem Label ",
-    ["label"],
-    " von selbst, höchste Priorität zuerst, sobald eines starten kann."
-  ],
+  "7d2b827acb82f132": "Startet Elemente aus der Warteschlange von selbst, höchste Priorität zuerst.",
   "6edade769f9f5e9c": "Wartet, bis du jedes Element startest.",
+  "79c8393ac9e9f5cd": "Geplante Aufgaben öffnen",
   "c0f7d347e8675153": "Plan",
   "7fff9ccb404afed8": "Teilt eine größere Lieferung in Aufgaben auf.",
   "8b7000d38811a18d": "Plan genehmigen",

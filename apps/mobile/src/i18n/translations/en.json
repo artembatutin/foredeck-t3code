@@ -5626,6 +5626,23 @@
   "215a7c05b0ec4763": "Factory refused this as written.",
   "117ef81eae108428": "Factory refused this task as written.",
   "e854e7f734a6b464": ["Add a test plan entry for criterion ", ["criterion"], "."],
+  "bf4958d9d5641181": [
+    "The scheduled tasks ",
+    ["titles"],
+    " also start items. They are no longer needed."
+  ],
+  "b387fd5a1ce5d90d": [
+    "The scheduled task ",
+    ["title"],
+    " also starts items. It is no longer needed."
+  ],
+  "cac66246c33f621e": [
+    "The scheduled task ",
+    ["title"],
+    " also starts items, ",
+    ["schedule"],
+    ". It is no longer needed."
+  ],
   "3882e8bad4d0cf5c": "Passed",
   "41dc0adb406e35a4": "Failed",
   "f26ce5a2a336b284": "Blocked",
@@ -7699,12 +7716,9 @@
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Stages run in this order. Any reviewer's blocking finding goes back to the author, and every reviewer then checks the fix.",
   "2f4ff045b8bba5da": "Start automatically",
-  "2507f6257f7127e0": [
-    "Starts Ready items labeled ",
-    ["label"],
-    " by itself, highest priority first, as soon as one can start."
-  ],
+  "7d2b827acb82f132": "Starts queued items by itself, highest priority first.",
   "6edade769f9f5e9c": "Waits for you to start each item.",
+  "79c8393ac9e9f5cd": "Open scheduled tasks",
   "c0f7d347e8675153": "Plan",
   "7fff9ccb404afed8": "Splits a larger delivery into tasks.",
   "8b7000d38811a18d": "Approve plan",

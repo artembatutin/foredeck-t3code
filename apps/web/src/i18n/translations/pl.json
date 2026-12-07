@@ -6488,6 +6488,23 @@
   "215a7c05b0ec4763": "Factory odrzuciło to w tej postaci.",
   "117ef81eae108428": "Factory odrzuciło to zadanie w tej postaci.",
   "e854e7f734a6b464": ["Dodaj pozycję planu testów dla kryterium ", ["criterion"], "."],
+  "bf4958d9d5641181": [
+    "Zaplanowane zadania ",
+    ["titles"],
+    " też uruchamiają elementy. Nie są już potrzebne."
+  ],
+  "b387fd5a1ce5d90d": [
+    "Zaplanowane zadanie ",
+    ["title"],
+    " też uruchamia elementy. Nie jest już potrzebne."
+  ],
+  "cac66246c33f621e": [
+    "Zaplanowane zadanie ",
+    ["title"],
+    " też uruchamia elementy, ",
+    ["schedule"],
+    ". Nie jest już potrzebne."
+  ],
   "3882e8bad4d0cf5c": "Zaliczone",
   "41dc0adb406e35a4": "Niepowodzenie",
   "f26ce5a2a336b284": "Zablokowane",
@@ -25025,11 +25042,7 @@
   "5b9452d8167d0e4b": "Automatycznie",
   "ab0c4365c9078422": "Czeka, aż zatwierdzisz plan.",
   "75bf02408ddcbd6e": "Uruchamia zadania, gdy tylko plan jest gotowy.",
-  "2507f6257f7127e0": [
-    "Sam rozpoczyna elementy Do podjęcia z etykietą ",
-    ["label"],
-    ", od najwyższego priorytetu, gdy tylko któryś może się rozpocząć."
-  ],
+  "7d2b827acb82f132": "Sam uruchamia elementy z kolejki, zaczynając od najwyższego priorytetu.",
   "6edade769f9f5e9c": "Czeka, aż rozpoczniesz każdy element.",
   "ef3ed534739dc33f": "Wbudowana recenzja zmiany.",
   "fbd4635eaf7e3b53": "Wł.",
@@ -25047,6 +25060,7 @@
   "73c208c494de6616": ["Model: ", ["title"]],
   "eb4bf13cf679da03": "Potok",
   "467836165cdbbba8": "Etapy działają w tej kolejności. Blokujące ustalenie dowolnego recenzenta wraca do autora, a potem każdy recenzent sprawdza poprawkę.",
+  "df91c0394c6d91d3": "Otwórz zaplanowane zadania",
   "913291e4422c96ee": "Dodaj recenzenta",
   "d27d2caa3cf94ca5": "Plan, autor, weryfikacja, pull request i doprowadzenie do końca odbywają się pomiędzy nimi samoczynnie.",
   "c877e0082b29071d": "Nazwa",

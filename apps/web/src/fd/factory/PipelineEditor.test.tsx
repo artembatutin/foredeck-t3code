@@ -56,8 +56,15 @@ const SETTINGS = Schema.decodeSync(FactoryProjectSettings)({
 });
 const DRAFT = factorySettingsDraft(SETTINGS);
 
-const render = (draft: FactorySettingsDraft = DRAFT) => {
+const NOTICE =
+  "The scheduled task Factory autopilot also starts items, every 10 min. It is no longer needed.";
+
+const render = (
+  draft: FactorySettingsDraft = DRAFT,
+  scheduledStartNotice: string | null = null,
+) => {
   const onDraft = vi.fn<(draft: FactorySettingsDraft) => void>();
+  const onOpenScheduledTasks = vi.fn<() => void>();
   let renderer: ReactTestRenderer | undefined;
   act(() => {
     renderer = create(
@@ -66,12 +73,14 @@ const render = (draft: FactorySettingsDraft = DRAFT) => {
         errors={{}}
         providers={[]}
         disabled={false}
+        scheduledStartNotice={scheduledStartNotice}
+        onOpenScheduledTasks={onOpenScheduledTasks}
         onDraft={onDraft}
       />,
     );
   });
   if (renderer === undefined) throw new Error("Nothing rendered.");
-  return { root: renderer.root, onDraft };
+  return { root: renderer.root, onDraft, onOpenScheduledTasks };
 };
 
 const choose = (stage: string, value: ReadonlyArray<string>) => {
@@ -122,5 +131,23 @@ describe("PipelineEditor", () => {
         .flatMap((node) => node.children);
     expect(text({ ...DRAFT, pipeline: { ...DRAFT.pipeline, codeReview: true } })).toContain("On");
     expect(text({ ...DRAFT, pipeline: { ...DRAFT.pipeline, codeReview: false } })).toContain("Off");
+  });
+
+  it("names the scheduled tasks that also start items only while Start is automatic", () => {
+    const texts = (root: ReactTestRenderer["root"]) =>
+      root.findAllByType("p").flatMap((node) => node.children);
+    const automatic = { ...DRAFT, pipeline: { ...DRAFT.pipeline, start: "automatic" as const } };
+
+    const shown = render(automatic, NOTICE);
+    expect(texts(shown.root)).toContain(NOTICE);
+    expect(texts(shown.root)).toContain("Starts queued items by itself, highest priority first.");
+    act(() => shown.root.findByProps({ children: "Open scheduled tasks" }).parent?.props.onClick());
+    expect(shown.onOpenScheduledTasks).toHaveBeenCalledOnce();
+
+    const owner = render(DRAFT, NOTICE).root;
+    expect(texts(owner)).not.toContain(NOTICE);
+    expect(owner.findAllByProps({ children: "Open scheduled tasks" })).toStrictEqual([]);
+
+    expect(texts(render(automatic, null).root)).not.toContain(NOTICE);
   });
 });

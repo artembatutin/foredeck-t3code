@@ -5771,6 +5771,23 @@
   "215a7c05b0ec4763": "Factory a refusé ceci tel qu’il est rédigé.",
   "117ef81eae108428": "Factory a refusé cette tâche telle qu’elle est rédigée.",
   "e854e7f734a6b464": ["Ajoutez une entrée au plan de test pour le critère ", ["criterion"], "."],
+  "bf4958d9d5641181": [
+    "Les tâches planifiées ",
+    ["titles"],
+    " démarrent aussi des éléments. Elles ne sont plus nécessaires."
+  ],
+  "b387fd5a1ce5d90d": [
+    "La tâche planifiée ",
+    ["title"],
+    " démarre aussi des éléments. Elle n’est plus nécessaire."
+  ],
+  "cac66246c33f621e": [
+    "La tâche planifiée ",
+    ["title"],
+    " démarre aussi des éléments, ",
+    ["schedule"],
+    ". Elle n’est plus nécessaire."
+  ],
   "3882e8bad4d0cf5c": "Réussie",
   "41dc0adb406e35a4": "Échoué",
   "f26ce5a2a336b284": "Bloqué",
@@ -7910,12 +7927,9 @@
   "1b4f572fe5c14704": "Pipeline",
   "689dbcd790aededc": "Les étapes s’exécutent dans cet ordre. Tout constat bloquant d’un relecteur revient à l’auteur, puis chaque relecteur vérifie la correction.",
   "2f4ff045b8bba5da": "Démarrer automatiquement",
-  "2507f6257f7127e0": [
-    "Démarre de lui-même les éléments Prêts portant le libellé ",
-    ["label"],
-    ", la priorité la plus haute d’abord, dès que l’un peut démarrer."
-  ],
+  "7d2b827acb82f132": "Démarre seul les éléments en file, la priorité la plus haute d’abord.",
   "6edade769f9f5e9c": "Attend que vous démarriez chaque élément.",
+  "79c8393ac9e9f5cd": "Ouvrir les tâches planifiées",
   "c0f7d347e8675153": "Plan",
   "7fff9ccb404afed8": "Découpe une livraison plus importante en tâches.",
   "8b7000d38811a18d": "Approuver le plan",

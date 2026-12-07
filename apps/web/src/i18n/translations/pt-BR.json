@@ -5758,6 +5758,23 @@
     ["criterion"],
     "."
   ],
+  "bf4958d9d5641181": [
+    "As tarefas agendadas ",
+    ["titles"],
+    " também iniciam itens. Elas não são mais necessárias."
+  ],
+  "b387fd5a1ce5d90d": [
+    "A tarefa agendada ",
+    ["title"],
+    " também inicia itens. Ela não é mais necessária."
+  ],
+  "cac66246c33f621e": [
+    "A tarefa agendada ",
+    ["title"],
+    " também inicia itens, ",
+    ["schedule"],
+    ". Ela não é mais necessária."
+  ],
   "3882e8bad4d0cf5c": "Passou",
   "41dc0adb406e35a4": "Falhou",
   "f26ce5a2a336b284": "Bloqueado",
@@ -23390,11 +23407,7 @@
   "5b9452d8167d0e4b": "Automático",
   "ab0c4365c9078422": "Aguarda você aprovar o plano.",
   "75bf02408ddcbd6e": "Inicia as tarefas assim que o plano fica pronto.",
-  "2507f6257f7127e0": [
-    "Inicia sozinho os itens Prontos com o rótulo ",
-    ["label"],
-    ", maior prioridade primeiro, assim que um puder começar."
-  ],
+  "7d2b827acb82f132": "Inicia sozinho os itens da fila, primeiro os de maior prioridade.",
   "6edade769f9f5e9c": "Aguarda você iniciar cada item.",
   "ef3ed534739dc33f": "A revisão integrada da alteração.",
   "fbd4635eaf7e3b53": "Ligado",
@@ -23412,6 +23425,7 @@
   "73c208c494de6616": ["Modelo de ", ["title"]],
   "eb4bf13cf679da03": "Pipeline",
   "467836165cdbbba8": "As etapas são executadas nesta ordem. Um apontamento bloqueante de qualquer revisor volta para o autor, e depois todos os revisores verificam a correção.",
+  "df91c0394c6d91d3": "Abrir tarefas agendadas",
   "913291e4422c96ee": "Adicionar revisor",
   "d27d2caa3cf94ca5": "Plano, autor, verificação, pull request e acompanhamento rodam sozinhos entre essas etapas.",
   "c877e0082b29071d": "Nome",

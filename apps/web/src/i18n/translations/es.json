@@ -5749,6 +5749,23 @@
     ["criterion"],
     "."
   ],
+  "bf4958d9d5641181": [
+    "Las tareas programadas ",
+    ["titles"],
+    " también inician elementos. Ya no hacen falta."
+  ],
+  "b387fd5a1ce5d90d": [
+    "La tarea programada ",
+    ["title"],
+    " también inicia elementos. Ya no hace falta."
+  ],
+  "cac66246c33f621e": [
+    "La tarea programada ",
+    ["title"],
+    " también inicia elementos, ",
+    ["schedule"],
+    ". Ya no hace falta."
+  ],
   "3882e8bad4d0cf5c": "Superado",
   "41dc0adb406e35a4": "Fallido",
   "f26ce5a2a336b284": "Bloqueado",
@@ -23366,11 +23383,7 @@
   "5b9452d8167d0e4b": "Automático",
   "ab0c4365c9078422": "Espera a que apruebes el plan.",
   "75bf02408ddcbd6e": "Inicia las tareas en cuanto el plan está listo.",
-  "2507f6257f7127e0": [
-    "Inicia por sí solo los elementos Listos con la etiqueta ",
-    ["label"],
-    ", primero los de mayor prioridad, en cuanto uno puede iniciarse."
-  ],
+  "7d2b827acb82f132": "Inicia por sí sola los elementos en cola, primero los de mayor prioridad.",
   "6edade769f9f5e9c": "Espera a que inicies cada elemento.",
   "ef3ed534739dc33f": "La revisión integrada del cambio.",
   "fbd4635eaf7e3b53": "Activado",
@@ -23388,6 +23401,7 @@
   "73c208c494de6616": ["Modelo de ", ["title"]],
   "eb4bf13cf679da03": "Pipeline",
   "467836165cdbbba8": "Las fases se ejecutan en este orden. Cualquier hallazgo bloqueante de un revisor vuelve al autor, y luego todos los revisores comprueban la corrección.",
+  "df91c0394c6d91d3": "Abrir tareas programadas",
   "913291e4422c96ee": "Añadir revisor",
   "d27d2caa3cf94ca5": "Plan, autor, verificar, pull request y seguimiento se ejecutan solos entre medias.",
   "c877e0082b29071d": "Nombre",
