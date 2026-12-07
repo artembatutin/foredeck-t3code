@@ -73,7 +73,7 @@ import {
 } from "./FactoryReview.ts";
 import { FactoryBranchStartError, readBranchCreation } from "./git/branchStart.ts";
 import * as FactorySettings from "./FactorySettings.ts";
-import { resolveSetupCommand } from "./lockfileSetup.ts";
+import { resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
@@ -780,11 +780,13 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
-  /** What a review binds as setup: the saved command, or the install the checkout's lockfile names. */
+  /**
+   * What a review binds as setup: the saved command, or the install of the lockfile committed at
+   * the checkout's HEAD, which a delivery's worktree starts from, not its uncommitted files.
+   */
   const setupCommandIn = (saved: FactoryCommand | null, root: string) =>
-    resolveSetupCommand(saved, root).pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(Path.Path, path),
+    resolveSetupCommandAtCommit(saved, root, "HEAD").pipe(
+      Effect.provideService(GitVcsDriver.GitVcsDriver, git),
     );
   const exists = (path: string) => fileSystem.exists(path).pipe(Effect.orElseSucceed(() => false));
   const realPath = (path: string) =>

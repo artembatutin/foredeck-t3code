@@ -3,6 +3,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
+import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+
 /** In the order a checkout holding several lockfiles reads them. */
 export const PACKAGE_MANAGERS = [
   { name: "pnpm", lockfiles: ["pnpm-lock.yaml"], install: ["install", "--frozen-lockfile"] },
@@ -28,11 +30,35 @@ export const presentIn = Effect.fn("lockfileSetup.presentIn")(function* (
   return present;
 });
 
-export const lockfilesIn = (root: string) =>
-  presentIn(
-    root,
-    PACKAGE_MANAGERS.flatMap(({ lockfiles }) => lockfiles),
-  );
+const LOCKFILES = PACKAGE_MANAGERS.flatMap(({ lockfiles }) => lockfiles);
+
+export const lockfilesIn = (root: string) => presentIn(root, LOCKFILES);
+
+/**
+ * The lockfiles the commit `ref` names holds at its root, read from git in the checkout at
+ * `root`: what a worktree made from it will have, whatever that checkout's own files hold. None
+ * when git cannot read the ref.
+ */
+const lockfilesAtCommit = Effect.fn("lockfileSetup.lockfilesAtCommit")(function* (
+  root: string,
+  ref: string,
+) {
+  // A leading dash would reach git as an option.
+  if (ref.startsWith("-")) return [];
+  const git = yield* GitVcsDriver.GitVcsDriver;
+  const listed = yield* git
+    .execute({
+      operation: "lockfileSetup.lockfilesAtCommit",
+      cwd: root,
+      args: ["ls-tree", "--name-only", `${ref}^{commit}`, "--", ...LOCKFILES],
+      allowNonZeroExit: true,
+      timeoutMs: 30_000,
+    })
+    .pipe(Effect.catchTags({ GitCommandError: () => Effect.undefined }));
+  if (listed === undefined || listed.exitCode !== 0) return [];
+  const names = listed.stdout.split("\n").map((name) => name.trim());
+  return LOCKFILES.filter((lockfile) => names.includes(lockfile));
+});
 
 /**
  * The install of the one package manager whose lockfile the checkout holds. None without a
@@ -52,8 +78,8 @@ export const lockfileSetup = (lockfiles: ReadonlyArray<string>): FactoryLockfile
 };
 
 /**
- * The setup command a run uses: the saved one, or with none saved the install of the checkout's
- * lockfile, or none.
+ * The setup command a run uses: the saved one, or with none saved the install of the lockfile
+ * the checkout at `root` holds, or none.
  */
 export const resolveSetupCommand = Effect.fn("lockfileSetup.resolveSetupCommand")(function* (
   saved: FactoryCommand | null,
@@ -62,3 +88,11 @@ export const resolveSetupCommand = Effect.fn("lockfileSetup.resolveSetupCommand"
   if (saved !== null) return saved;
   return lockfileSetup(yield* lockfilesIn(root))?.command ?? null;
 });
+
+/** As `resolveSetupCommand`, for the commit `ref` names rather than a checkout's files. */
+export const resolveSetupCommandAtCommit = Effect.fn("lockfileSetup.resolveSetupCommandAtCommit")(
+  function* (saved: FactoryCommand | null, root: string, ref: string) {
+    if (saved !== null) return saved;
+    return lockfileSetup(yield* lockfilesAtCommit(root, ref))?.command ?? null;
+  },
+);

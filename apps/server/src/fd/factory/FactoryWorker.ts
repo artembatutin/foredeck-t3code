@@ -1,6 +1,7 @@
 import type { ProjectId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import {
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
+  type FactoryCommand,
   FactoryDeliveryId,
   FactoryStageName,
   type FactoryStageOutcome,
@@ -35,7 +36,7 @@ import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import { readBranchCreation } from "./git/branchStart.ts";
 import { readSettle } from "./git/settleCheck.ts";
-import { resolveSetupCommand } from "./lockfileSetup.ts";
+import { resolveSetupCommand, resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
@@ -617,39 +618,54 @@ const make = Effect.gen(function* () {
     effect: Extract<FactoryEffect, { readonly type: "launch_thread" }>,
   ) {
     if (effect.role !== "author") return undefined;
-    const { reviewedExecution } = delivery.state;
     const { setupCommand: saved, limits } =
-      reviewedExecution ?? (yield* settings.get(delivery.projectId));
-    // Read before the launch, which runs setup only when there is one: the worktree a resumed
-    // delivery has, else the checkout a new one is made from.
-    const checkout =
-      delivery.state.worktreePath ??
-      (Option.isSome(projects)
-        ? Option.getOrUndefined(yield* projects.value.get(delivery.projectId))?.workspaceRoot
-        : undefined);
-    const setupCommand =
-      saved !== null || checkout === undefined
-        ? saved
-        : yield* resolveSetupCommand(saved, checkout).pipe(Effect.provideContext(fileContext));
-    if (setupCommand === null) return undefined;
+      delivery.state.reviewedExecution ?? (yield* settings.get(delivery.projectId));
     const { deliveryId } = delivery;
+    const stillAwaited = Effect.flatMap(deliveries.get(deliveryId), (current) => {
+      const awaiting = Option.getOrUndefined(current)?.state.awaiting;
+      return awaiting?.type === "effect" && awaiting.effect.id === effect.id
+        ? Effect.void
+        : Effect.fail(new FactoryLaunchWithdrawnError({ deliveryId }));
+    });
+    const run = (command: FactoryCommand, worktreePath: string) =>
+      verifyRunner.setup({
+        deliveryId,
+        worktreePath,
+        command,
+        timeoutMinutes: limits.verifyTimeoutMinutes,
+      });
+    if (saved !== null) {
+      return (worktreePath: string) => run(saved, worktreePath).pipe(Effect.andThen(stillAwaited));
+    }
+    // With none saved, the lockfile decides. The launch runs setup only when it is given one, so
+    // whether there is one is read before it: from the worktree being reused, or from the commit
+    // a new one is made from, never the owner's checkout files. The worktree itself has the last
+    // word once it exists.
+    const { workspace } = effect;
+    const root =
+      workspace.type === "existing_worktree"
+        ? undefined
+        : Option.isSome(projects)
+          ? Option.getOrUndefined(yield* projects.value.get(delivery.projectId))?.workspaceRoot
+          : undefined;
+    const expected =
+      workspace.type === "existing_worktree"
+        ? yield* resolveSetupCommand(null, workspace.worktreePath).pipe(
+            Effect.provideContext(fileContext),
+          )
+        : root === undefined
+          ? null
+          : yield* resolveSetupCommandAtCommit(null, root, workspace.baseRef).pipe(
+              Effect.provideContext(gitContext),
+              Effect.provideContext(fileContext),
+            );
+    if (expected === null) return undefined;
     return (worktreePath: string) =>
-      verifyRunner
-        .setup({
-          deliveryId,
-          worktreePath,
-          command: setupCommand,
-          timeoutMinutes: limits.verifyTimeoutMinutes,
-        })
-        .pipe(
-          Effect.andThen(deliveries.get(deliveryId)),
-          Effect.flatMap((current) => {
-            const awaiting = Option.getOrUndefined(current)?.state.awaiting;
-            return awaiting?.type === "effect" && awaiting.effect.id === effect.id
-              ? Effect.void
-              : Effect.fail(new FactoryLaunchWithdrawnError({ deliveryId }));
-          }),
-        );
+      resolveSetupCommand(null, worktreePath).pipe(
+        Effect.provideContext(fileContext),
+        Effect.flatMap((command) => (command === null ? Effect.void : run(command, worktreePath))),
+        Effect.andThen(stillAwaited),
+      );
   });
 
   /** A failed run's outcome with its failure fingerprint: verify failed on its tree. */
