@@ -43,6 +43,7 @@ import * as FactoryService from "../FactoryService.ts";
 import { toFactoryDelivery } from "../snapshot.ts";
 import type { FactoryStoreError } from "../persistence/errors.ts";
 import { toFactoryError } from "../wireError.ts";
+import { factoryGuide } from "./guide.ts";
 import { FactoryToolkit } from "./tools.ts";
 
 const decodeDeliveryId = Schema.decodeUnknownOption(FactoryDeliveryId);
@@ -686,6 +687,26 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
       }
       if (delivery === undefined && item === undefined) return yield* projectStatus(projectId);
       return yield* invalidRequest("Pass at most one of delivery and item.");
+    }),
+  ),
+  // Fixed text and the project's pipeline choices, no command text, so any reader may call it.
+  factory_guide: McpToolAccess.reads(({ projectId }) =>
+    Effect.gen(function* () {
+      const resolved = yield* resolveProjectId(yield* loadCaller(), projectId);
+      const service = yield* FactoryService.FactoryService;
+      const { settings } = yield* service
+        .projectOverview(resolved)
+        .pipe(Effect.mapError(storeUnavailable));
+      return {
+        guide: factoryGuide(FACTORY_AUTOPILOT_LABEL),
+        project: {
+          projectId: resolved,
+          queueLabel: FACTORY_AUTOPILOT_LABEL,
+          start: settings.pipeline.start,
+          merge: settings.pipeline.merge,
+          deliveriesAtOnce: settings.limits.maxActiveDeliveries,
+        },
+      };
     }),
   ),
   // A wait reads what factory_status reads, so it takes the same access; a client that drops the

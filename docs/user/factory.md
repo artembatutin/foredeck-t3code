@@ -200,6 +200,7 @@ also releases an item held after a cancelled or failed delivery, as **Queue agai
 answers each item's place in the queue or why it will not start. Agents stop, resume or cancel a
 delivery with `factory_control`, but never one they work on. Only you decide a parent's plan. Agents in plan mode and outside clients you approved as read-only can only read.
 A delivery's threads never run with broader permissions than those of the agent that started it.
+Before writing or queuing items for Factory, agents read `factory_guide` once: how Work and Factory fit together, what makes an item Factory can finish, and this project's queue label and how it starts and merges.
 
 ## Deliver a parent
 

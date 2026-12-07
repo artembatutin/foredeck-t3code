@@ -289,6 +289,7 @@ describe("factory MCP tools", () => {
         "factory_submit_plan",
         "factory_ask",
         "factory_status",
+        "factory_guide",
         "factory_wait",
         "factory_deliver",
         "factory_queue",
