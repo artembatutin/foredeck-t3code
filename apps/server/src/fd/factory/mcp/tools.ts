@@ -118,7 +118,7 @@ export const FactoryToolkit = Toolkit.make(
   }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("factory_status", {
     description:
-      "Read where Factory stands, three ways. Pass delivery for one delivery. Pass item for every delivery of that Work item, newest first. Each shows its status, stage, rounds, allowance left, pull request, branch, threads, verify receipt, reviews and, when blocked, what needs the owner. Pass neither for a project's whole picture (projectId, else your thread's): its settings, active deliveries, what holds the next automatic start, the main check, what finished in the last 24 hours, and how far this build is behind.",
+      "Read where Factory stands, three ways. Pass delivery for one delivery. Pass item for every delivery of that Work item, newest first. Each shows its status, stage, rounds, allowance left, pull request, branch, threads, verify receipt, reviews and, when blocked, what needs the owner. Pass neither for a project's whole picture (projectId, else your thread's): its settings, active deliveries, what holds the next automatic start, the main check, what finished in the last 24 hours, and how far this build is behind. Its queue lists the items with the queue label in the order next would start them, and notStarting says why each other labeled todo item will not start: blocked, held, open_thread or delivering.",
     parameters: Schema.Struct({
       delivery: Schema.optionalKey(DeliveryReference),
       item: Schema.optionalKey(ItemReference),

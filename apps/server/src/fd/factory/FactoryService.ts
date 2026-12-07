@@ -30,6 +30,7 @@ import {
 } from "@t3tools/contracts/fd/factory";
 import { isOwnerDecidedRequest } from "@t3tools/shared/fd/approvals";
 import {
+  type WorkHeldOutcome,
   type WorkItemId,
   workItemHeld,
   type WorkItemRef,
@@ -475,6 +476,25 @@ export type FactoryStartNextResult =
   /** A main check is queued or running, on `commit` once read; nothing starts until it ends. */
   | { readonly type: "main_checking"; readonly commit: string | null };
 
+/** A todo item `startNext` would pass over, and what keeps it from starting. */
+export type FactoryQueueSkip = { readonly item: WorkItemSummary } & (
+  | { readonly reason: "blocked"; readonly blockedBy: ReadonlyArray<WorkItemId> }
+  | { readonly reason: "held"; readonly outcome: WorkHeldOutcome }
+  | { readonly reason: "delivering"; readonly deliveryId: FactoryDeliveryId }
+  | { readonly reason: "open_thread"; readonly threadId: ThreadId }
+);
+
+/** The queue a next start with a label would walk, as `startNext` lists it, starting nothing. */
+export interface FactoryQueue {
+  /** In the order a next start would try them. */
+  readonly queue: ReadonlyArray<WorkItemSummary>;
+  /** More candidates exist than were checked for an open thread. */
+  readonly truncated: boolean;
+  readonly notStarting: ReadonlyArray<FactoryQueueSkip>;
+  /** A source could not be listed whole; the rest holds what was seen. */
+  readonly incomplete: boolean;
+}
+
 /** What holds the project's next automatic start, as `startNext` answers it without starting. */
 export type FactoryStartHold = Extract<
   FactoryStartNextResult,
@@ -555,6 +575,19 @@ export class FactoryService extends Context.Service<
     }) => Effect.Effect<
       FactoryStartNextResult,
       FactoryStartError | ProjectionStore.ProjectionStoreV2Error
+    >;
+    /**
+     * The items carrying `label` that a next start would try, in its order, and the todo ones it
+     * would skip with why, listed as `startNext` lists them. Only the first `limit` candidates are
+     * checked for an open thread. Starts and writes nothing.
+     */
+    readonly queue: (input: {
+      readonly projectId: ProjectId;
+      readonly label: string;
+      readonly limit: number;
+    }) => Effect.Effect<
+      FactoryQueue,
+      WorkDomainError | ProjectionStore.ProjectionStoreV2Error | FactoryStoreError
     >;
     /**
      * A project's Factory state beside its deliveries: its settings (defaults when unsaved), what
@@ -1364,18 +1397,119 @@ const make = Effect.gen(function* () {
   );
 
   /**
-   * Whether the item has an open linked thread, as Work's own starts judge one: a launch Work has
-   * in flight, checked before the thread because it holds until the thread exists, or a thread
-   * that is not deleted, settled or archived. A link with neither is a launch that died.
+   * The item's open linked thread, as Work's own starts judge one: a launch Work has in flight,
+   * checked before the thread because it holds until the thread exists, or a thread that is not
+   * deleted, settled or archived. A link with neither is a launch that died.
    */
-  const hasOpenThread = Effect.fn("FactoryService.hasOpenThread")(function* (ref: WorkItemRef) {
+  const openThreadOf = Effect.fn("FactoryService.openThreadOf")(function* (ref: WorkItemRef) {
     const { links } = yield* work.listLinks(itemReader, { ref });
     for (const { threadId } of links) {
       if ((yield* work.isLaunching(threadId)) || (yield* threads.openThread(threadId))) {
-        return true;
+        return Option.some(threadId);
       }
     }
-    return false;
+    return Option.none<ThreadId>();
+  });
+
+  /**
+   * The project's todo items, optionally by `label`, a next start would try, in the order it would
+   * try them, and those it skips with why; open threads are left to the caller, who reads links
+   * only for the items it needs. `incomplete` ends the walk: a source could not be listed whole.
+   */
+  const listQueue = Effect.fn("FactoryService.listQueue")(function* (
+    projectId: ProjectId,
+    label: string | undefined,
+    inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
+  ) {
+    const { sources } = yield* work.listSources(itemReader, {
+      projectId,
+      includeDisconnected: false,
+    });
+    // `start` refuses these too; skipping them first saves reading their items and branches.
+    const active = new Map(
+      inProgress.map(({ itemRef, deliveryId }) => [workItemRefString(itemRef), deliveryId]),
+    );
+    // The best pick may be anywhere, so every page of every source is read before any start.
+    const candidates: Array<WorkItemSummary> = [];
+    const skipped: Array<FactoryQueueSkip> = [];
+    const listed = (incomplete: boolean) => ({
+      candidates: candidates.toSorted(factoryNextPickOrder),
+      skipped,
+      incomplete,
+    });
+    for (const source of sources) {
+      // Markdown lists unreadable task files as unlabeled items of unknown status, which its own
+      // filters would hide, so it is listed whole and filtered here. The remote sources fail the
+      // page instead, so they filter at the source and skip reading every closed issue.
+      const filtered = source.kind !== "markdown";
+      let cursor: string | null = null;
+      let pages = 0;
+      do {
+        if (pages === NEXT_PAGES_PER_SOURCE) return listed(true);
+        pages += 1;
+        // A page Work cannot serve is a part of the listing nobody saw, never an empty one.
+        const page: Option.Option<WorkListResult> = yield* Effect.option(
+          work.listItems(itemReader, {
+            sourceId: source.sourceId,
+            ...(filtered
+              ? { statuses: ["todo"], ...(label === undefined ? {} : { labels: [label] }) }
+              : {}),
+            limit: NEXT_PAGE,
+            ...(cursor === null ? {} : { cursor }),
+          }),
+        );
+        if (Option.isNone(page) || page.value.stale) return listed(true);
+        for (const item of page.value.items) {
+          // Work could not read it whole, so what it lists of the item may be wrong, and the
+          // item may be the best Ready one.
+          if (item.invalid !== null) return listed(true);
+          if (item.status !== "todo") continue;
+          if (!filtered && label !== undefined && !item.labels.includes(label)) continue;
+          if (item.blocked) {
+            skipped.push({ item, reason: "blocked", blockedBy: item.blockedBy });
+            continue;
+          }
+          // A result of the item waits on the owner: nothing is delivered again until they act.
+          if (workItemHeld(item) && item.held !== undefined) {
+            skipped.push({ item, reason: "held", outcome: item.held.outcome });
+            continue;
+          }
+          const deliveryId = active.get(workItemRefString(item.ref));
+          if (deliveryId !== undefined) {
+            skipped.push({ item, reason: "delivering", deliveryId });
+            continue;
+          }
+          candidates.push(item);
+        }
+        cursor = page.value.nextCursor;
+      } while (cursor !== null);
+    }
+    return listed(false);
+  });
+
+  const queue: FactoryService["Service"]["queue"] = Effect.fn("FactoryService.queue")(function* ({
+    projectId,
+    label,
+    limit,
+  }) {
+    const inProgress = yield* deliveries.listActive();
+    const listed = yield* listQueue(projectId, label, inProgress);
+    const ready: Array<WorkItemSummary> = [];
+    const open: Array<FactoryQueueSkip> = [];
+    for (const item of listed.candidates.slice(0, limit)) {
+      const threadId = yield* openThreadOf(item.ref);
+      if (Option.isSome(threadId)) {
+        open.push({ item, reason: "open_thread", threadId: threadId.value });
+      } else {
+        ready.push(item);
+      }
+    }
+    return {
+      queue: ready,
+      truncated: listed.candidates.length > limit,
+      notStarting: [...listed.skipped, ...open],
+      incomplete: listed.incomplete,
+    };
   });
 
   /** The first block reason and stage two or more of the project's deliveries share, if any. */
@@ -1448,54 +1582,11 @@ const make = Effect.gen(function* () {
       const inProgress = yield* deliveries.listActive();
       const held = yield* holdOf(projectId, deliverySettings, inProgress);
       if (held !== undefined) return held;
-      const { sources } = yield* work.listSources(itemReader, {
-        projectId,
-        includeDisconnected: false,
-      });
-      // `start` refuses these too; skipping them first saves reading their items and branches.
-      const active = new Set(inProgress.map(({ itemRef }) => workItemRefString(itemRef)));
-      const incomplete: FactoryStartNextResult = { type: "nothing_ready", incomplete: true };
-      // The best pick may be anywhere, so every page of every source is read before any start.
-      const candidates: Array<WorkItemSummary> = [];
-      for (const source of sources) {
-        // Markdown lists unreadable task files as unlabeled items of unknown status, which its own
-        // filters would hide, so it is listed whole and filtered here. The remote sources fail the
-        // page instead, so they filter at the source and skip reading every closed issue.
-        const filtered = source.kind !== "markdown";
-        let cursor: string | null = null;
-        let pages = 0;
-        do {
-          if (pages === NEXT_PAGES_PER_SOURCE) return incomplete;
-          pages += 1;
-          // A page Work cannot serve is a part of the listing nobody saw, never an empty one.
-          const page: Option.Option<WorkListResult> = yield* Effect.option(
-            work.listItems(itemReader, {
-              sourceId: source.sourceId,
-              ...(filtered
-                ? { statuses: ["todo"], ...(label === undefined ? {} : { labels: [label] }) }
-                : {}),
-              limit: NEXT_PAGE,
-              ...(cursor === null ? {} : { cursor }),
-            }),
-          );
-          if (Option.isNone(page) || page.value.stale) return incomplete;
-          for (const item of page.value.items) {
-            // Work could not read it whole, so what it lists of the item may be wrong, and the
-            // item may be the best Ready one.
-            if (item.invalid !== null) return incomplete;
-            if (item.status !== "todo" || item.blocked) continue;
-            // A result of the item waits on the owner: nothing is delivered again until they act.
-            if (workItemHeld(item)) continue;
-            if (!filtered && label !== undefined && !item.labels.includes(label)) continue;
-            if (active.has(workItemRefString(item.ref))) continue;
-            candidates.push(item);
-          }
-          cursor = page.value.nextCursor;
-        } while (cursor !== null);
-      }
-      for (const item of candidates.toSorted(factoryNextPickOrder)) {
+      const listed = yield* listQueue(projectId, label, inProgress);
+      if (listed.incomplete) return { type: "nothing_ready", incomplete: true } as const;
+      for (const item of listed.candidates) {
         // Checked in pick order, so only the items tried read their links.
-        if (yield* hasOpenThread(item.ref)) continue;
+        if (Option.isSome(yield* openThreadOf(item.ref))) continue;
         const started = yield* start({
           itemRef: item.ref,
           ...(runtimeModeCeiling === undefined ? {} : { runtimeModeCeiling }),
@@ -2011,6 +2102,7 @@ const make = Effect.gen(function* () {
     previewReviewedExecution: threads.previewReviewedExecution,
     reviewedExecutionHolds: threads.reviewedExecutionHolds,
     startNext,
+    queue,
     get: Effect.fn("FactoryService.get")((deliveryId) =>
       readWithRuns("service.get", deliveries.get(deliveryId).pipe(Effect.map(Option.toArray))).pipe(
         Effect.map(([delivery]) => Option.fromUndefinedOr(delivery)),

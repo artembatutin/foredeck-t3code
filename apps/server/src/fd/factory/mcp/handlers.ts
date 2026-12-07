@@ -9,7 +9,11 @@ import {
   type FactoryErrorReason,
   FactoryMcpFailure,
 } from "@t3tools/contracts/fd/factory";
-import { WorkSourceId, workItemRefString } from "@t3tools/contracts/fd/work-management";
+import {
+  type WorkItemSummary,
+  WorkSourceId,
+  workItemRefString,
+} from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -192,6 +196,30 @@ const holdingOf = (hold: FactoryService.FactoryStartHold) => {
   }
 };
 
+/** A status read lists at most this many queued items, and as many skipped ones. */
+const STATUS_QUEUE_MAX = 50;
+
+const queuedItem = ({ ref, key, title }: WorkItemSummary) => ({
+  item: workItemRefString(ref),
+  key,
+  title,
+});
+
+/** Why a labeled todo item will not start, as a status read lists it. */
+const notStartingOf = (skip: FactoryService.FactoryQueueSkip) => {
+  const item = queuedItem(skip.item);
+  switch (skip.reason) {
+    case "blocked":
+      return { ...item, reason: skip.reason, blockedBy: skip.blockedBy };
+    case "held":
+      return { ...item, reason: skip.reason, outcome: skip.outcome };
+    case "delivering":
+      return { ...item, reason: skip.reason, deliveryId: skip.deliveryId };
+    case "open_thread":
+      return { ...item, reason: skip.reason, threadId: skip.threadId };
+  }
+};
+
 /** A project's active deliveries the status read lists, newest first. */
 const STATUS_ACTIVE_MAX = 20;
 const FINISHED_WINDOW = Duration.hours(24);
@@ -215,6 +243,9 @@ const projectStatus = Effect.fn("handlers.projectStatus")(function* (requested?:
     ],
     { concurrency: "unbounded" },
   ).pipe(Effect.mapError(storeUnavailable));
+  const queued = yield* service
+    .queue({ projectId, label: FACTORY_AUTOPILOT_LABEL, limit: STATUS_QUEUE_MAX })
+    .pipe(Effect.mapError(workUnavailable));
   const { settings } = overview;
   return {
     projectId,
@@ -230,6 +261,14 @@ const projectStatus = Effect.fn("handlers.projectStatus")(function* (requested?:
     active: active.slice(0, STATUS_ACTIVE_MAX).map(toFactoryDelivery),
     activeTruncated: active.length > STATUS_ACTIVE_MAX,
     holding: Option.match(overview.holding, { onNone: () => null, onSome: holdingOf }),
+    queue: queued.queue.map((item, index) => ({
+      ...queuedItem(item),
+      priority: item.priority,
+      position: index + 1,
+    })),
+    queueTruncated: queued.truncated,
+    notStarting: queued.notStarting.slice(0, STATUS_QUEUE_MAX).map(notStartingOf),
+    queueIncomplete: queued.incomplete,
     mainCheck: {
       last: Option.match(overview.lastMainCheck, {
         onNone: () => null,
