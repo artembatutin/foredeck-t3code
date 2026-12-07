@@ -1,0 +1,156 @@
+import { assert, describe, it } from "@effect/vitest";
+import {
+  EnvironmentId,
+  type OrchestrationV2ThreadShell,
+  type ProjectId,
+  ThreadId,
+} from "@t3tools/contracts";
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+// Loaded before the MCP modules, as the core toolkit tests do, so their import cycle resolves.
+import "../../../orchestration-v2/ThreadLaunchService.ts";
+import * as McpInvocationContext from "../../../mcp/McpInvocationContext.ts";
+import * as McpToolAccess from "../../../mcp/McpToolAccess.ts";
+import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
+import { OrchestratorToolkit } from "../../../mcp/toolkits/orchestrator/tools.ts";
+import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
+import { WorkToolkit } from "../../work-management/index.ts";
+import * as FactorySettings from "../FactorySettings.ts";
+import { verifyCommands, withProject } from "../testkit/deliveryHarness.ts";
+import { toolLayer } from "./handlers.ts";
+import { FactoryToolkit } from "./tools.ts";
+
+const callerThread = ThreadId.make("thread-caller");
+
+const threadIn = (
+  projectId: ProjectId,
+  modes: Parameters<typeof liveThreadShell>[1] = {},
+): OrchestrationV2ThreadShell => ({ ...liveThreadShell(callerThread, modes), projectId });
+
+interface GuideAnswer {
+  readonly guide: string;
+  readonly project: {
+    readonly projectId: string;
+    readonly queueLabel: string;
+    readonly start: string;
+    readonly merge: string;
+    readonly deliveriesAtOnce: number;
+  };
+}
+
+/** factory_guide as `thread` calls it, decoded from its parameters like over MCP. */
+const readGuide = (thread: OrchestrationV2ThreadShell, params: Record<string, unknown> = {}) =>
+  Effect.gen(function* () {
+    const toolkit = yield* FactoryToolkit;
+    const result = yield* toolkit.handle("factory_guide", params as never).pipe(
+      Stream.unwrap,
+      Stream.runCollect,
+      Effect.map((results) => results.at(-1)!),
+    );
+    assert.isFalse(result.isFailure, JSON.stringify(result.result));
+    return result.result as GuideAnswer;
+  }).pipe(
+    Effect.provideService(McpInvocationContext.McpInvocationContext, {
+      environmentId: EnvironmentId.make("environment"),
+      requestNamespace: "session",
+      thread: {
+        threadId: thread.id,
+        providerSessionId: "session",
+        providerInstanceId: thread.providerInstanceId,
+      },
+      client: undefined,
+      issuedAt: 0,
+      capabilities: new Set(["orchestration" as const]),
+    }),
+    Effect.provide(McpToolAccess.HandlersLayer.layer(toolLayer)),
+    (effect) =>
+      Effect.flatMap(ThreadManagement.ThreadManagementService, (threads) =>
+        Effect.provideService(effect, ThreadManagement.ThreadManagementService, {
+          ...threads,
+          getThreadShell: (threadId) =>
+            threadId === thread.id ? Effect.succeed(thread) : threads.getThreadShell(threadId),
+        }),
+      ),
+  );
+
+/** Every tool an agent in a project thread is offered by the toolkits the guide draws on. */
+const published = new Set([
+  ...Object.keys(FactoryToolkit.tools),
+  ...Object.keys(WorkToolkit.tools),
+  ...Object.keys(OrchestratorToolkit.tools),
+]);
+/** The guide names this one as optional: "when you have it". */
+const OPTIONAL_TOOLS = new Set(["factory_wait"]);
+
+describe("factory_guide", () => {
+  it.live("answers the guide with the project's queue label and its saved start and merge", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const settings = yield* FactorySettings.FactorySettings;
+        const current = yield* settings.get(world.projectId).pipe(Effect.orDie);
+        yield* settings
+          .set(world.projectId, {
+            ...current,
+            pipeline: { ...current.pipeline, start: "automatic", merge: "automatic" },
+            limits: { ...current.limits, maxActiveDeliveries: 3 },
+          })
+          .pipe(Effect.orDie);
+
+        const answer = yield* readGuide(threadIn(world.projectId));
+
+        assert.deepStrictEqual(answer.project, {
+          projectId: world.projectId,
+          queueLabel: FACTORY_AUTOPILOT_LABEL,
+          start: "automatic",
+          merge: "automatic",
+          deliveriesAtOnce: 3,
+        });
+        assert.include(answer.guide, `Ready items with the label \`${FACTORY_AUTOPILOT_LABEL}\``);
+        assert.notInclude(answer.guide, "{queueLabel}");
+        assert.isBelow(answer.guide.length, 3_500);
+      }),
+    ),
+  );
+
+  it.live("names only published tools in backticks, apart from the one it calls optional", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const answer = yield* readGuide(threadIn(world.projectId));
+        const named = [...answer.guide.matchAll(/`([^`]+)`/g)]
+          .map(([, name]) => name!)
+          .filter((name) => name !== answer.project.queueLabel);
+
+        assert.deepStrictEqual(
+          named.filter((name) => !OPTIONAL_TOOLS.has(name) && !published.has(name)),
+          [],
+        );
+        assert.includeMembers(named, ["work_list", "work_create", "factory_queue", "factory_wait"]);
+      }),
+    ),
+  );
+
+  it.live("answers a plan-mode caller, since it only reads", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const answer = yield* readGuide(threadIn(world.projectId, { interactionMode: "plan" }));
+        assert.strictEqual(answer.project.queueLabel, FACTORY_AUTOPILOT_LABEL);
+      }),
+    ),
+  );
+
+  it("points the queueing and item-writing tools at the guide", () => {
+    for (const tool of [FactoryToolkit.tools.factory_queue, FactoryToolkit.tools.factory_deliver]) {
+      assert.isTrue(
+        tool.description?.endsWith("New to this project's Factory? Read factory_guide once first."),
+        tool.name,
+      );
+    }
+    assert.isTrue(
+      WorkToolkit.tools.work_create.description?.endsWith(
+        "Writing items for Factory: see factory_guide.",
+      ),
+    );
+  });
+});

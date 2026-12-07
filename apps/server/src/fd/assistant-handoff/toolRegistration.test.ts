@@ -134,6 +134,7 @@ const fdTools = [
   "factory_submit_review",
   "factory_submit_plan",
   "factory_status",
+  "factory_guide",
   "factory_deliver",
   "factory_queue",
   "factory_control",
@@ -157,6 +158,8 @@ it.effect("the production MCP tool set publishes every fd tool, each with a call
     expect(factoryControl?.annotations?.readOnlyHint).toBe(false);
     const factoryWait = tools.find((tool) => tool.name === "factory_wait");
     expect(factoryWait?.annotations?.readOnlyHint).toBe(true);
+    const factoryGuide = tools.find((tool) => tool.name === "factory_guide");
+    expect(factoryGuide?.annotations?.readOnlyHint).toBe(true);
 
     // MCP requires every tool input schema to be a top-level object schema.
     for (const tool of tools.filter(({ name }) => fdTools.includes(name))) {

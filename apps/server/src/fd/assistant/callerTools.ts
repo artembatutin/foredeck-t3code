@@ -55,6 +55,7 @@ const ALLOWED: ReadonlySet<string> = new Set([
   "device_list",
   "device_open",
   "device_screenshot",
+  "factory_guide",
   "factory_status",
   "factory_submit_plan",
   "factory_submit_review",

@@ -89,7 +89,7 @@ export const WorkToolkit = Toolkit.make(
   Tool.make("work_create", {
     ...common,
     description:
-      "Create a Work item in a project's source. Give blockedBy to keep it from starting until other items are done.",
+      "Create a Work item in a project's source. Give blockedBy to keep it from starting until other items are done. Writing items for Factory: see factory_guide.",
     parameters: Schema.Struct({
       projectId: Schema.optionalKey(TargetProject),
       sourceId: Schema.optionalKey(SourceId),
