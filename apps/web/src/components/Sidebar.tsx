@@ -164,6 +164,7 @@ import {
 import {
   readThreadShell,
   useAllEnvironmentProjectSnapshotsReady,
+  useDelegatedUnderParent,
   useProjects,
   useServerConfigs,
   useQuietThreadShells,
@@ -983,7 +984,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectScopeItems: lookupProjectScopeItems,
   } = useSidebarLookups();
   // A delivery's other threads sit under its author row, as tasks sit under their parent.
-  const delegatedUnderParent = useFactoryListUnderParent();
+  const delegatedUnderParent = useFactoryListUnderParent(useDelegatedUnderParent());
   const factoryGroups = useFactorySidebarGroups();
   const factoryGroupedKeys = useFactoryGroupedThreadKeys();
   const router = useRouter();

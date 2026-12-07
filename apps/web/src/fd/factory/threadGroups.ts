@@ -28,10 +28,6 @@ const groupsAtom = createFactoryThreadGroupsAtom({
   hiddenThreadKeysAtom: environmentThreadShells.hiddenThreadKeysAtom,
 });
 
-const listUnderParentAtom = Atom.make((get) =>
-  factoryListUnderParent(get(environmentThreadShells.delegatedUnderParentAtom), get(groupsAtom)),
-).pipe(Atom.withLabel("factory:list-under-parent"));
-
 /** One value per author row, so a row re-renders only when its own group changes. */
 const groupFamily = Atom.family((key: string) =>
   Atom.make((get) => get(groupsAtom).byAuthor.get(key) ?? null).pipe(
@@ -77,11 +73,11 @@ const sidebarGroupsAtom = Atom.make((get) => factorySidebarGroups(get(groupsAtom
 );
 
 /**
- * The threads the sidebar leaves out of its top level, by thread key: those shown under a parent
- * and those under a delivery's author row.
+ * The threads the sidebar leaves out of its top level, by thread key: those `underParent` shows
+ * under a parent, which the caller reads as every list does, and those under an author row.
  */
-export function useFactoryListUnderParent(): ReadonlySet<string> {
-  return useAtomValue(listUnderParentAtom);
+export function useFactoryListUnderParent(underParent: ReadonlySet<string>): ReadonlySet<string> {
+  return factoryListUnderParent(underParent, useAtomValue(groupsAtom));
 }
 
 export function useFactorySidebarGroups(): FactorySidebarGroups {
