@@ -41,6 +41,7 @@ vi.mock("./state", async () => {
       supported: () => yes,
       planning: () => yes,
       deliveries: () => destination.deliveries,
+      settings: () => unread,
       delivery: () => unread,
       start: command,
       stop: command,

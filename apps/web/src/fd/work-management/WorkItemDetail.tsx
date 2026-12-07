@@ -500,7 +500,7 @@ function LoadedWorkItem({
     changeStatus({ status: "done" }, () => gt`${{ key: item.key }} marked done`);
 
   /** Releases the held result; a section another feature adds does it under its own title. */
-  const dismiss = async (title = () => gt`${{ key: item.key }}: result dismissed`) => {
+  const dismiss = async (title?: string) => {
     const releaseId = randomUUID();
     const outcome = report(
       workWriteOutcome(await dismissResult({ environmentId, input: { ref: item.ref, releaseId } })),
@@ -509,11 +509,11 @@ function LoadedWorkItem({
     const undo = workDismissUndo(item.ref, releaseId);
     toasts.add({
       type: "success",
-      title: title(),
+      title: title ?? gt`${{ key: item.key }}: result dismissed`,
       actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) },
     });
   };
-  const releaseResult = (title: string) => void dismiss(() => title);
+  const releaseResult = (title: string) => void dismiss(title);
 
   const renderLinkRow = ({ link, role }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
     const shell = shellById.get(link.threadId);
