@@ -4,7 +4,10 @@ import type {
   WorkListStatus,
   WorkSourceKind,
 } from "@t3tools/contracts/fd/work-management";
-import { workItemRefString } from "@t3tools/contracts/fd/work-management";
+import {
+  type WorkManagementSupport,
+  workItemRefString,
+} from "@t3tools/contracts/fd/work-management";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 
@@ -20,10 +23,19 @@ import type { WorkView } from "./model.ts";
 export const workPageLimit = (kind: WorkSourceKind): number => (kind === "markdown" ? 100 : 50);
 
 /**
+ * Whether an environment's list filter takes `unknown`. A server from before it refuses a list
+ * that names the status, so only an advertised feature adds it.
+ */
+export const workListsUnknownStatus = (
+  support: Pick<WorkManagementSupport, "features"> | undefined,
+): boolean => support?.features.has("items.unknown-status") === true;
+
+/**
  * The statuses of items still to finish, which the grouped views read first and to their end.
  * `unknown` is open too: an item whose status cannot be read stays listed so it can be fixed.
  */
-const WORK_OPEN_STATUSES: ReadonlyArray<WorkListStatus> = ["todo", "in_progress", "unknown"];
+const workOpenStatuses = (listsUnknown: boolean): ReadonlyArray<WorkListStatus> =>
+  listsUnknown ? ["todo", "in_progress", "unknown"] : ["todo", "in_progress"];
 /** The statuses under Done, read only once the owner unfolds it. */
 const WORK_CLOSED_STATUSES: ReadonlyArray<WorkListStatus> = ["done", "cancelled"];
 
@@ -33,14 +45,17 @@ const WORK_CLOSED_STATUSES: ReadonlyArray<WorkListStatus> = ["done", "cancelled"
  * filtering stay on the client because they depend on links and live thread state. Active reads
  * only the open statuses, which it alone shows; All reads every status.
  */
-export const workViewStatuses = (view: WorkView): ReadonlyArray<WorkListStatus> | undefined => {
+export const workViewStatuses = (
+  view: WorkView,
+  listsUnknown: boolean,
+): ReadonlyArray<WorkListStatus> | undefined => {
   switch (view) {
     case "ready":
       return ["todo"];
     case "done":
       return WORK_CLOSED_STATUSES;
     case "active":
-      return WORK_OPEN_STATUSES;
+      return workOpenStatuses(listsUnknown);
     case "all":
       return undefined;
   }
@@ -54,7 +69,12 @@ export const workViewStatuses = (view: WorkView): ReadonlyArray<WorkListStatus> 
 export const workGroupedReads = <Base extends object>(
   base: Base,
   view: WorkView,
-  paging: { readonly openPages: number; readonly closedPages: number },
+  paging: {
+    readonly openPages: number;
+    readonly closedPages: number;
+    /** From `workListsUnknownStatus`. */
+    readonly listsUnknown: boolean;
+  },
 ): {
   readonly open: Base & {
     readonly statuses: ReadonlyArray<WorkListStatus>;
@@ -64,7 +84,11 @@ export const workGroupedReads = <Base extends object>(
     | (Base & { readonly statuses: ReadonlyArray<WorkListStatus>; readonly pageCount: number })
     | null;
 } => ({
-  open: { ...base, statuses: WORK_OPEN_STATUSES, pageCount: Math.max(1, paging.openPages) },
+  open: {
+    ...base,
+    statuses: workOpenStatuses(paging.listsUnknown),
+    pageCount: Math.max(1, paging.openPages),
+  },
   closed:
     view === "all" && paging.closedPages > 0
       ? { ...base, statuses: WORK_CLOSED_STATUSES, pageCount: paging.closedPages }

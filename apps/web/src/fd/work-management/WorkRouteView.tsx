@@ -39,6 +39,7 @@ import {
   type WorkView,
   workSentryFactsText,
   workGroupedReads,
+  workListsUnknownStatus,
   workViewStatuses,
   writeWorkListPreferences,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -369,16 +370,17 @@ export function WorkRouteView({
           labels,
           assignee: assignedToMe ? ("me" as const) : undefined,
         };
+  const listsUnknown = environmentId !== null && workListsUnknownStatus(support.get(environmentId));
   // Grouped views read their open items first and to their end; done ones wait for Done to open.
   const groupedReads = (closedPages: number) =>
     listBase === null
       ? null
-      : workGroupedReads(listBase, view, { openPages: pageCount, closedPages });
+      : workGroupedReads(listBase, view, { openPages: pageCount, closedPages, listsUnknown });
   const openRead = grouped
     ? (groupedReads(0)?.open ?? null)
     : listBase === null
       ? null
-      : { ...listBase, statuses: workViewStatuses(view), pageCount };
+      : { ...listBase, statuses: workViewStatuses(view, listsUnknown), pageCount };
   const openAtom = openRead === null ? null : workEnvironment.pagedList(openRead);
   const openLists = useAtomValue(openAtom ?? EMPTY_LISTS_ATOM);
   const refreshOpen = useAtomRefresh(openAtom ?? EMPTY_LISTS_ATOM);

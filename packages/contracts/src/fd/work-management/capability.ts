@@ -13,6 +13,8 @@ export const WorkManagementFeature = Schema.Literals([
   "links",
   "threads.start",
   "people",
+  // A list's status filter takes `unknown`; an older server refuses a list that names it.
+  "items.unknown-status",
 ]);
 export type WorkManagementFeature = typeof WorkManagementFeature.Type;
 
@@ -71,6 +73,14 @@ export const workManagementCapability = (input: {
  */
 export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManagementCapability({
   sourceKinds: ["markdown", "github", "jira", "sentry", "code-quality"],
-  features: ["sources", "items.write", "comments", "links", "threads.start", "people"],
+  features: [
+    "sources",
+    "items.write",
+    "comments",
+    "links",
+    "threads.start",
+    "people",
+    "items.unknown-status",
+  ],
   closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });

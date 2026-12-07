@@ -85,7 +85,15 @@ describe("workManagementSupport", () => {
     ]);
     const support = workManagementSupport(withWork(WORK_MANAGEMENT_CAPABILITY));
     expect(support?.features).toEqual(
-      new Set(["sources", "items.write", "comments", "links", "threads.start", "people"]),
+      new Set([
+        "sources",
+        "items.write",
+        "comments",
+        "links",
+        "threads.start",
+        "people",
+        "items.unknown-status",
+      ]),
     );
     expect(support?.closeOnMergeKinds).toEqual(new Set(["markdown", "github", "jira", "sentry"]));
   });

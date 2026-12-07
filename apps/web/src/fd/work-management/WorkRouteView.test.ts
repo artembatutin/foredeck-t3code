@@ -46,6 +46,8 @@ const world = vi.hoisted(() => ({
   links: [] as Array<{ ref: { sourceId: string; itemId: string }; threadId: string }>,
   shells: [] as Array<object>,
   writable: false,
+  /** The Work features env-a advertises. */
+  features: new Set<string>(),
   passthrough: ({ children }: { children?: ReactNode }) => children ?? null,
 }));
 
@@ -141,7 +143,7 @@ vi.mock("./shared", () => ({
 }));
 vi.mock("./state", () => ({
   useReadableWorkEnvironments: () => world.readable,
-  useWorkSupport: () => new Set(["env-a"]),
+  useWorkSupport: () => new Map([["env-a", { features: world.features }]]),
   useWorkWritable: () => world.writable,
   workCommands: { refresh: "refresh", createItem: "createItem" },
   workEnvironment: {
@@ -260,6 +262,7 @@ beforeEach(() => {
   world.links = [];
   world.shells = [];
   world.writable = false;
+  world.features = new Set(["sources", "items.unknown-status"]);
   world.sources.mockImplementation(() => ({
     sources: [
       {
@@ -614,6 +617,17 @@ describe("following a Work item link under a saved Ready filter", () => {
       { header: "Done", rows: [] },
     ]);
     expect(lastClosedRead()).toBeUndefined();
+  });
+
+  it("asks a server without the unknown-status filter for the native open statuses alone", async () => {
+    world.features = new Set(["sources"]);
+    world.items = [item("fd-open"), item("fd-broken", { status: "unknown" })];
+    for (const view of ["all", "active"] as const) {
+      await open({ project: "env-a:project-a", view });
+      expect(lastListRead()?.statuses).toEqual(["todo", "in_progress"]);
+    }
+    const shown = await open({ project: "env-a:project-a", view: "all" });
+    expect(groups(shown).find((group) => group.name === "Not started")?.rows).toEqual(["fd-open"]);
   });
 
   it("reads further flat pages only while a filtered view comes up short", async () => {

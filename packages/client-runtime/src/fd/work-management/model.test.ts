@@ -487,7 +487,7 @@ describe("workItemLinkTarget", () => {
     expect(itemInView(view, done, [])).toBe(true);
     expect(itemInView(view, cancelled, [])).toBe(true);
     expect(itemInView(view, captured, [])).toBe(true);
-    expect(workViewStatuses(view)).toBeUndefined();
+    expect(workViewStatuses(view, true)).toBeUndefined();
   });
 });
 

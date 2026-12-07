@@ -3,8 +3,11 @@ import {
   WorkItemId,
   type WorkItemSummary,
   type WorkListResult,
+  type WorkManagementFeature,
+  WorkNativeStatus,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
+import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 
 import { itemInView, workListGroup, workListGroups } from "./model.ts";
@@ -15,6 +18,7 @@ import {
   shouldAutoLoadWorkPage,
   WORK_AUTO_PAGE_LIMIT,
   workGroupedReads,
+  workListsUnknownStatus,
   workPageLimit,
   workViewStatuses,
 } from "./paging.ts";
@@ -142,10 +146,10 @@ describe("collectWorkPages", () => {
   });
 
   it("asks the server for todo only in Ready and sizes pages per source kind", () => {
-    expect(workViewStatuses("ready")).toEqual(["todo"]);
-    expect(workViewStatuses("all")).toBeUndefined();
+    expect(workViewStatuses("ready", true)).toEqual(["todo"]);
+    expect(workViewStatuses("all", true)).toBeUndefined();
     // Active never shows a done or cancelled item, so it reads no closed page.
-    expect(workViewStatuses("active")).toEqual(["todo", "in_progress", "unknown"]);
+    expect(workViewStatuses("active", true)).toEqual(["todo", "in_progress", "unknown"]);
     expect(workPageLimit("markdown")).toBe(100);
     expect(workPageLimit("jira")).toBe(50);
   });
@@ -179,7 +183,11 @@ describe("the grouped views' two reads", () => {
   ) => {
     let openPages = 1;
     for (;;) {
-      const read = workGroupedReads(base, "all", { openPages, closedPages: 0 }).open;
+      const read = workGroupedReads(base, "all", {
+        openPages,
+        closedPages: 0,
+        listsUnknown: true,
+      }).open;
       const result = pages(read);
       if (
         !shouldAutoLoadOpenWorkPage({
@@ -216,8 +224,14 @@ describe("the grouped views' two reads", () => {
       ),
     ).toEqual([["not-started", 8]]);
 
-    expect(workGroupedReads({}, "all", { openPages: 1, closedPages: 0 }).closed).toBeNull();
-    const closed = workGroupedReads({}, "all", { openPages: 1, closedPages: 1 }).closed!;
+    expect(
+      workGroupedReads({}, "all", { openPages: 1, closedPages: 0, listsUnknown: true }).closed,
+    ).toBeNull();
+    const closed = workGroupedReads({}, "all", {
+      openPages: 1,
+      closedPages: 1,
+      listsUnknown: true,
+    }).closed!;
     expect(closed.statuses).toEqual(["done", "cancelled"]);
     const done = fake.pages(closed);
     expect(done.items).toHaveLength(100);
@@ -237,12 +251,51 @@ describe("the grouped views' two reads", () => {
         null,
       ),
     ).toBe("not-started");
-    const closed = workGroupedReads({}, "all", { openPages: 1, closedPages: 2 }).closed!;
+    const closed = workGroupedReads({}, "all", {
+      openPages: 1,
+      closedPages: 2,
+      listsUnknown: true,
+    }).closed!;
     expect(fake.pages(closed).items.map((entry) => entry.key)).not.toContain("broken");
   });
 
+  it("names `unknown` only to a server that advertises it, which older ones would refuse", () => {
+    // What a server from before the feature decodes a list's statuses with.
+    const olderServer = Schema.decodeUnknownSync(Schema.Array(WorkNativeStatus));
+    const older = { features: new Set<WorkManagementFeature>(["sources", "items.write"]) };
+    const current = { features: new Set<WorkManagementFeature>(["items.unknown-status"]) };
+    expect(workListsUnknownStatus(undefined)).toBe(false);
+    expect(workListsUnknownStatus(older)).toBe(false);
+    expect(workListsUnknownStatus(current)).toBe(true);
+
+    const listsUnknown = workListsUnknownStatus(older);
+    const reads = workGroupedReads({}, "all", { openPages: 1, closedPages: 1, listsUnknown });
+    expect(reads.open.statuses).toEqual(["todo", "in_progress"]);
+    expect(workViewStatuses("active", listsUnknown)).toEqual(["todo", "in_progress"]);
+    for (const statuses of [
+      reads.open.statuses,
+      reads.closed!.statuses,
+      workViewStatuses("active", listsUnknown),
+      workViewStatuses("ready", listsUnknown),
+      workViewStatuses("done", listsUnknown),
+    ]) {
+      expect(() => olderServer(statuses)).not.toThrow();
+    }
+    const newer = workGroupedReads({}, "all", {
+      openPages: 1,
+      closedPages: 0,
+      listsUnknown: workListsUnknownStatus(current),
+    });
+    expect(newer.open.statuses).toEqual(["todo", "in_progress", "unknown"]);
+    expect(() => olderServer(newer.open.statuses)).toThrow();
+  });
+
   it("never reads closed pages for Active, which shows none", () => {
-    const reads = workGroupedReads({}, "active", { openPages: 1, closedPages: 3 });
+    const reads = workGroupedReads({}, "active", {
+      openPages: 1,
+      closedPages: 3,
+      listsUnknown: true,
+    });
     expect(reads.open.statuses).toEqual(["todo", "in_progress", "unknown"]);
     expect(reads.closed).toBeNull();
   });
@@ -269,7 +322,11 @@ describe("the grouped views' two reads", () => {
       100,
     );
     const base = { search: "sync", labels: ["auth"], assignee: "me" as const };
-    const reads = workGroupedReads(base, "all", { openPages: 1, closedPages: 1 });
+    const reads = workGroupedReads(base, "all", {
+      openPages: 1,
+      closedPages: 1,
+      listsUnknown: true,
+    });
     expect(reads.open).toMatchObject(base);
     expect(reads.closed).toMatchObject(base);
     expect(fake.pages(reads.open).items.map((entry) => entry.key)).toEqual(["open-match"]);

@@ -20,6 +20,7 @@ import {
   type WorkPagedSource,
   type WorkRunState,
   workSentryFactsText,
+  workListsUnknownStatus,
   workViewStatuses,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -198,12 +199,15 @@ export function WorkListScreen({
               kind: source.kind,
             })),
             search: term.length === 0 ? undefined : term,
-            statuses: workViewStatuses(view),
+            statuses: workViewStatuses(
+              view,
+              workListsUnknownStatus(support.get(project.environmentId)),
+            ),
             labels,
             assignee: filterAssignedToMe ? "me" : undefined,
             pageCount,
           }),
-    [filterAssignedToMe, labels, pageCount, project, shownSources, term, view],
+    [filterAssignedToMe, labels, pageCount, project, shownSources, support, term, view],
   );
   const lists = useAtomValue(listsAtom ?? EMPTY_LISTS);
   const refreshLists = useAtomRefresh(listsAtom ?? EMPTY_LISTS);
