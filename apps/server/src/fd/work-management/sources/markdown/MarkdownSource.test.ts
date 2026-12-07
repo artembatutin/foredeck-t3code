@@ -430,6 +430,33 @@ describe("MarkdownSource", () => {
     }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
   );
 
+  it.effect("lists only the children of the parent a query names", () =>
+    Effect.gen(function* () {
+      const { adapter, runtime, writeTask } = yield* setup;
+      yield* writeTask("fd-aaaaaa.md", [...ROWS, "parent: fd-dddddd"]);
+      yield* writeTask("fd-bbbbbb.md", ["id: fd-bbbbbb", "title: Beta", "status: todo"]);
+      yield* writeTask("fd-cccccc.md", [
+        "id: fd-cccccc",
+        "title: Gamma",
+        "status: done",
+        "parent: fd-dddddd",
+      ]);
+      yield* writeTask("fd-dddddd.md", ["id: fd-dddddd", "title: Delta", "status: todo"]);
+      yield* writeTask("fd-eeeeee.md", [
+        "id: fd-eeeeee",
+        "title: Epsilon",
+        "status: todo",
+        "parent: fd-bbbbbb",
+      ]);
+
+      const listed = yield* adapter.list(runtime, query({ parent: id("FD-DDDDDD") }));
+      assert.deepStrictEqual(listed.items.map((item) => item.key).toSorted(), [
+        "fd-aaaaaa",
+        "fd-cccccc",
+      ]);
+    }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
   it.effect("lists unreadable and duplicated files read-only with the reason", () =>
     Effect.gen(function* () {
       const { adapter, runtime, writeTask, readTask, fs, path, directory } = yield* setup;

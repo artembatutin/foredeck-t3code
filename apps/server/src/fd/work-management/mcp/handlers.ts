@@ -187,9 +187,11 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
       const { caller, actor } = yield* context;
       const service = yield* WorkService.WorkService;
       const sourceId = yield* resolveSource(actor, caller, params);
+      const parent = yield* optionalItemId(params.parent);
       const result = yield* work(
         service.listItems(actor, {
           sourceId,
+          ...(parent === undefined ? {} : { parent }),
           ...(params.search === undefined ? {} : { search: params.search }),
           ...(params.statuses === undefined ? {} : { statuses: params.statuses }),
           ...(params.assignee === undefined ? {} : { assignee: params.assignee }),

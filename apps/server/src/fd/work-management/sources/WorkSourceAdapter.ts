@@ -80,6 +80,8 @@ export interface WorkSourceAdapter {
   readonly postsThreadResults: boolean;
   /** The kind has native issue types a create may name; the service refuses a type elsewhere. */
   readonly types?: true;
+  /** `list` honors a query's `parent`; the service refuses that query for other kinds. */
+  readonly listsByParent?: true;
   /** Pure: the identity a config names, unique among a project's live sources of this kind. */
   readonly identity: (config: WorkSourceConfig) => string;
   /** Validates the config (and credential) against the source without changing anything. */

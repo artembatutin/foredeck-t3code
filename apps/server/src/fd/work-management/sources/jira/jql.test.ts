@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
 import { jqlString, keysJql, listJql, normalizeIssueKey } from "./jql.ts";
 
@@ -39,6 +39,12 @@ describe("JQL", () => {
         statuses: ["todo", "in_progress", "done", "unknown"],
       }),
     ).toBe('project = "PROJ" ORDER BY updated DESC, key DESC');
+  });
+
+  it("narrows a search to one parent", () => {
+    expect(listJql("PROJ", { sourceId, limit: 50, parent: WorkItemId.make("proj-10") })).toBe(
+      'project = "PROJ" AND parent = "PROJ-10" ORDER BY updated DESC, key DESC',
+    );
   });
 
   it("upper-cases issue keys", () => {

@@ -762,9 +762,11 @@ export const make: Effect.Effect<
       const search = query.search?.trim().toLowerCase() ?? "";
       const statuses = query.statuses === undefined ? undefined : new Set<string>(query.statuses);
       const labels = query.labels ?? [];
+      const parent = query.parent === undefined ? undefined : normalizeId(query.parent);
       const matches = view.items
         .filter((item) => {
           const { file } = item;
+          if (parent !== undefined && file.fields.parent !== parent) return false;
           if (statuses !== undefined && !statuses.has(file.status)) return false;
           if (!labels.every((label) => file.fields.labels.includes(label))) return false;
           return (
@@ -1020,6 +1022,7 @@ export const make: Effect.Effect<
     kind: "markdown",
     capabilities,
     postsThreadResults: true,
+    listsByParent: true,
     identity,
     test,
     prepare,

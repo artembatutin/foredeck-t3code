@@ -225,6 +225,39 @@ it("keeps the relationship editors open once the item has a parent or blockers",
   await act(async () => view.unmount());
 });
 
+it("opens a child of the item from its row in Relationships", async () => {
+  const onOpenItem = vi.fn();
+  shownItem = detailItem({
+    children: [
+      {
+        itemId: WorkItemId.make("fd-bbbbbb"),
+        key: "fd-bbbbbb",
+        title: "Write docs",
+        status: "todo",
+      },
+    ],
+  });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemDetail
+        environmentId={EnvironmentId.make("env")}
+        projectId={ProjectId.make("project")}
+        itemRef={ref}
+        onOpenItem={onOpenItem}
+        onClose={vi.fn()}
+      />,
+    );
+  });
+  const [row] = buttonsNamed(section(view, "Relationships"), "fd-bbbbbb Write docs");
+  await act(async () => row!.props.onClick());
+  expect(onOpenItem).toHaveBeenCalledWith({
+    sourceId: ref.sourceId,
+    itemId: WorkItemId.make("fd-bbbbbb"),
+  });
+  await act(async () => view.unmount());
+});
+
 it("puts the thread actions in the Threads section, which says None yet. when empty", async () => {
   const view = await renderDetail(detailItem());
   const linked = section(view, "Threads");

@@ -715,6 +715,34 @@ describe("WorkService items", () => {
     }).pipe(Effect.scoped, Effect.provide(harness.layer));
   });
 
+  it.effect("refuses a list by parent from a source that cannot filter by parent", () => {
+    const jira = fakeAdapter("jira");
+    const markdown = fakeAdapter("markdown");
+    const harness = seeded(jira.adapter, { ...markdown.adapter, listsByParent: true });
+    return Effect.gen(function* () {
+      const work = yield* WorkService.WorkService;
+      const issues = yield* work.saveSource(owner, {
+        projectId: alpha,
+        label: "Issues",
+        config: jiraConfig("PROJ"),
+        apiToken: "token-1",
+      });
+      const tasks = yield* work.saveSource(owner, {
+        projectId: alpha,
+        label: "Tasks",
+        config: markdownConfig("tasks"),
+      });
+      const parent = WorkItemId.make("fd-aaaaaa");
+      assert.strictEqual(
+        yield* failureOf(work.listItems(owner, { sourceId: issues.sourceId, limit: 50, parent })),
+        "WorkUnsupported",
+      );
+      assert.strictEqual(jira.count("list"), 0);
+      yield* work.listItems(owner, { sourceId: tasks.sourceId, limit: 50, parent });
+      assert.strictEqual(markdown.count("list"), 1);
+    }).pipe(Effect.scoped, Effect.provide(harness.layer));
+  });
+
   it.effect(
     "drops only the changed source's cached reads, while every change wakes clients",
     () => {
