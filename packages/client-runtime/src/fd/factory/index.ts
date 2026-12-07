@@ -102,10 +102,9 @@ export {
 export {
   factoryDeliveriesInProgress,
   factoryNextStatusFromMainCheck,
-  factoryNextStatusText,
   factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
-  factoryQueuedItems,
+  factoryUpNextReason,
 } from "./nextStatus.ts";
 export {
   cancelConfirmationTarget,

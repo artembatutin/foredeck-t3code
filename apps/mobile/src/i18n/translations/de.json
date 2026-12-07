@@ -5776,6 +5776,24 @@
   "5996d6f4684f8381": "Automatische und geplante Starts sind angehalten, weil der letzte Main-Check fehlgeschlagen ist.",
   "69042e98bc2e1e8e": "Warte, bis der Main-Check abgeschlossen ist.",
   "450203f1b6d100bf": ["Warte, bis der Main-Check auf ", ["commit"], " abgeschlossen ist."],
+  "4ae3a23433444681": ["startet, wenn eine von ", ["n"], " Lieferungen fertig ist"],
+  "65ccf9df80a686e4": ["startet, nachdem du ", ["key"], " zusammenführst"],
+  "b5ec81b19e3fcb55": ["startet, wenn ", ["key"], " fertig ist"],
+  "06e97660254205ec": [
+    "angehalten: ",
+    ["n"],
+    " Lieferungen sind bei ",
+    ["stage"],
+    " auf dieselbe Weise blockiert"
+  ],
+  "7df7e0a27ff17c2a": [
+    "angehalten: Lieferungen sind bei ",
+    ["stage"],
+    " auf dieselbe Weise blockiert"
+  ],
+  "31a0403818cf61dd": "angehalten, weil die letzte Main-Prüfung fehlgeschlagen ist",
+  "e7f4608bd3e458f2": "startet, wenn die Main-Prüfung besteht",
+  "433293bded5a2f8f": ["startet, wenn die Main-Prüfung auf ", ["commit"], " besteht"],
   "01a08e0bf9a44090": "Es werden keine untergeordneten Elemente erstellt.",
   "3a2416df1b8d514c": "Schreib, was der Planer ändern soll.",
   "8f3a63af6e304780": ["Verwende höchstens ", ["max"], " Zeichen."],
@@ -7764,6 +7782,7 @@
   "11f84023d1b7d359": "Lieferungen werden geladen",
   "e21ae5d49a82310c": "Liefere ein Element aus „Arbeit“, und sein Fortschritt erscheint hier.",
   "d5ab66d923736091": "„Arbeit“ öffnen",
+  "0893f8c294c11464": ["Als Nächstes · ", ["reason"]],
   "c9cb54bf147f4c73": ["Den Plan von ", ["item"], " genehmigen?"],
   "115a36f4f46db2a3": [
     "Factory erstellt ",

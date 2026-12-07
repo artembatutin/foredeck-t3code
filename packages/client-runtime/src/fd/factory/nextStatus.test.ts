@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { FactoryDeliveryId, FactoryNextAttempt } from "@t3tools/contracts/fd/factory";
+import type { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
 import {
   factoryDeliveriesInProgress,
@@ -7,7 +8,7 @@ import {
   factoryNextStatusText,
   factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
-  factoryQueuedItems,
+  factoryUpNextReason,
 } from "./nextStatus.ts";
 
 const after = (attempt: FactoryNextAttempt) => ({
@@ -240,26 +241,91 @@ describe("factoryOwnersMoveInProgress", () => {
   });
 });
 
-describe("factoryQueuedItems", () => {
-  const page = (
-    items: ReadonlyArray<string>,
-    state: { waiting?: boolean; failed?: boolean } = {},
-  ) => ({
-    pages: { items, waiting: state.waiting ?? false, failed: state.failed ?? false },
+describe("factoryUpNextReason", () => {
+  type Delivery = NonNullable<Parameters<typeof factoryUpNextReason>[1]>[number];
+  const delivery = (
+    key: string,
+    fields: Partial<Omit<Delivery, "itemRef" | "source">> = {},
+  ): Delivery => ({
+    status: "running",
+    itemRef: { sourceId: "local" as WorkSourceId, itemId: key as WorkItemId },
+    source: { key, title: key, status: "todo", statusName: null, assignee: null },
+    ...fields,
+  });
+  const atLimit = after({ type: "at_limit", active: 1, limit: 1 });
+
+  it("names the running delivery, not a blocked one beside it, at limit 1", () => {
+    expect(
+      factoryUpNextReason(atLimit, [
+        delivery("fd-blocked", { status: "blocked", needsYou: "Verify failed." }),
+        delivery("fd-running"),
+      ]),
+    ).toBe("starts when fd-running finishes");
   });
 
-  it("is known empty only when every first page loaded whole with no item", () => {
-    expect(factoryQueuedItems([page([]), page([])])).toEqual([]);
-    expect(factoryQueuedItems([])).toEqual([]);
+  it("asks for the merge when the counted delivery's pull request waits on the owner", () => {
+    expect(
+      factoryUpNextReason(atLimit, [
+        delivery("fd-review", {
+          status: "pr_open",
+          proceeding: false,
+          pullRequest: { number: 4, url: "https://example.test/pull/4" },
+        }),
+      ]),
+    ).toBe("starts after you merge fd-review");
   });
 
-  it("lists the queued items of every source", () => {
-    expect(factoryQueuedItems([page(["a"]), page([]), page(["b"])])).toEqual(["a", "b"]);
+  it("counts the deliveries when several hold a place", () => {
+    expect(
+      factoryUpNextReason(after({ type: "at_limit", active: 2, limit: 2 }), [
+        delivery("fd-one"),
+        delivery("fd-two", { status: "waiting" }),
+        delivery("fd-blocked", { status: "blocked" }),
+      ]),
+    ).toBe("starts when one of 2 deliveries finishes");
   });
 
-  it("is unknown while a page loads or after one failed", () => {
-    expect(factoryQueuedItems(null)).toBeNull();
-    expect(factoryQueuedItems([page([]), page([], { waiting: true })])).toBeNull();
-    expect(factoryQueuedItems([page([]), page([], { failed: true })])).toBeNull();
+  it("says nothing of the limit once a place is free, or while deliveries load", () => {
+    expect(factoryUpNextReason(atLimit, [delivery("fd-blocked", { status: "blocked" })])).toBe(
+      null,
+    );
+    expect(factoryUpNextReason(atLimit, null)).toBeNull();
+  });
+
+  it("counts the deliveries blocked the same way when paused", () => {
+    const blocked = (key: string) =>
+      delivery(key, {
+        status: "blocked",
+        blockReason: "verify_failed",
+        stage: { name: "verify", kind: "command" },
+      });
+    expect(
+      factoryUpNextReason(after({ type: "paused", reason: "verify_failed", stage: "verify" }), [
+        blocked("fd-a"),
+        blocked("fd-b"),
+        delivery("fd-running"),
+      ]),
+    ).toBe("on hold: 2 deliveries are blocked the same way at Verify");
+  });
+
+  it("waits for the main check on its commit", () => {
+    expect(factoryUpNextReason(after({ type: "main_checking", commit: "abcdef1234567" }), [])).toBe(
+      "starts when the main check on abcdef1 passes",
+    );
+    expect(factoryUpNextReason(after({ type: "main_checking", commit: null }), [])).toBe(
+      "starts when the main check passes",
+    );
+  });
+
+  it("points at Work in lower case when a source could not be read whole", () => {
+    expect(factoryUpNextReason(after({ type: "nothing_ready", incomplete: true }), [])).toBe(
+      "a Work source could not be read completely, so nothing starts. Check the source in Work.",
+    );
+  });
+
+  it("says nothing before an attempt, after a start, or when nothing is ready", () => {
+    expect(factoryUpNextReason(null, [])).toBeNull();
+    expect(factoryUpNextReason(after({ type: "started" }), [])).toBeNull();
+    expect(factoryUpNextReason(after({ type: "nothing_ready", incomplete: false }), [])).toBeNull();
   });
 });

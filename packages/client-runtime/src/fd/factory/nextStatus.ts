@@ -99,44 +99,88 @@ export const factoryQueuedItemStatusText = (
   return factoryNextStatusText(status, resolve, ownersMove);
 };
 
+type OwnersMoveFields = Pick<
+  FactoryDelivery,
+  "status" | "needsYou" | "blockReason" | "parentId" | "pullRequest" | "proceeding"
+>;
+
+const waitsOnOwner = (delivery: OwnersMoveFields): boolean =>
+  factoryNextAction({
+    status: delivery.status,
+    needsYou: delivery.needsYou,
+    blockReason: delivery.blockReason,
+    child: delivery.parentId !== undefined,
+    pullRequest: delivery.pullRequest,
+    proceeding: delivery.proceeding,
+  }).forYou;
+
 /**
  * Whether a delivery counted against the project's limit waits on its owner. A blocked one needs
  * them too, but holds no place, so it is never what the limit waits for.
  */
 export const factoryOwnersMoveInProgress = (
-  deliveries: ReadonlyArray<
-    Pick<
-      FactoryDelivery,
-      "status" | "needsYou" | "blockReason" | "parentId" | "pullRequest" | "proceeding"
-    >
-  > | null,
+  deliveries: ReadonlyArray<OwnersMoveFields> | null,
 ): boolean =>
-  (deliveries ?? []).some(
-    (delivery) =>
-      countedAgainstLimit(delivery) &&
-      factoryNextAction({
-        status: delivery.status,
-        needsYou: delivery.needsYou,
-        blockReason: delivery.blockReason,
-        child: delivery.parentId !== undefined,
-        pullRequest: delivery.pullRequest,
-        proceeding: delivery.proceeding,
-      }).forYou,
-  );
+  (deliveries ?? []).some((delivery) => countedAgainstLimit(delivery) && waitsOnOwner(delivery));
+
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 
 /**
- * A project's queued items, from the first page of each of its Work sources listed for Ready
- * autopilot items; null until every page loaded, and when any failed.
+ * What a project's queue waits for, as the second half of its Up next heading ("Up next · …"),
+ * from the last start attempt and the project's deliveries (null while they load); null when there
+ * is nothing to say. A wait for the limit names the one delivery that holds the place, by the rule
+ * `factoryOwnersMoveInProgress` uses: a blocked delivery holds none.
  */
-export const factoryQueuedItems = <Item>(
-  sources: ReadonlyArray<{
-    readonly pages: {
-      readonly items: ReadonlyArray<Item>;
-      readonly waiting: boolean;
-      readonly failed: boolean;
-    };
-  }> | null,
-): ReadonlyArray<Item> | null =>
-  sources === null || sources.some(({ pages }) => pages.waiting || pages.failed)
-    ? null
-    : sources.flatMap(({ pages }) => pages.items);
+export const factoryUpNextReason = (
+  status: FactoryNextStatus | null | undefined,
+  deliveries: ReadonlyArray<
+    OwnersMoveFields & Pick<FactoryDelivery, "itemRef" | "source" | "stage">
+  > | null,
+  resolve: M = mFallback,
+): string | null => {
+  if (status === null || status === undefined) return null;
+  const { attempt } = status;
+  switch (attempt.type) {
+    case "started":
+      return null;
+    case "nothing_ready": {
+      const text = factoryNextStatusText(status, resolve);
+      return attempt.incomplete && text !== null ? lowerFirst(text) : null;
+    }
+    case "at_limit": {
+      if (deliveries === null) return null;
+      const counted = deliveries.filter(countedAgainstLimit);
+      // A delivery finished since the attempt, so the next one starts on its own.
+      if (counted.length === 0 || counted.length < attempt.limit) return null;
+      const [only] = counted;
+      if (counted.length > 1 || only === undefined) {
+        return resolve(msg`starts when one of ${{ n: counted.length }} deliveries finishes`);
+      }
+      const key = only.source?.key ?? only.itemRef.itemId;
+      return waitsOnOwner(only) &&
+        only.pullRequest !== undefined &&
+        only.pullRequest.outcome === undefined
+        ? resolve(msg`starts after you merge ${{ key }}`)
+        : resolve(msg`starts when ${{ key }} finishes`);
+    }
+    case "paused": {
+      const stage = FACTORY_STAGE_LABELS[attempt.stage ?? "unknown"];
+      const n = (deliveries ?? []).filter(
+        (delivery) =>
+          delivery.status === "blocked" &&
+          delivery.blockReason === attempt.reason &&
+          (delivery.stage?.name ?? null) === attempt.stage,
+      ).length;
+      return n >= 2
+        ? resolve(msg`on hold: ${{ n }} deliveries are blocked the same way at ${{ stage }}`)
+        : resolve(msg`on hold: deliveries are blocked the same way at ${{ stage }}`);
+    }
+    case "main_failing":
+      return resolve(msg("on hold because the last main check failed"));
+    case "main_checking": {
+      if (attempt.commit === null) return resolve(msg("starts when the main check passes"));
+      const commit = shortCommit(attempt.commit);
+      return resolve(msg`starts when the main check on ${{ commit }} passes`);
+    }
+  }
+};
