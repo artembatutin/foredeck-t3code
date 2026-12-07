@@ -25,6 +25,9 @@ const REFUSED: ReadonlySet<string> = new Set([
   "watch_pull_request",
   "work_start_thread",
   "factory_deliver",
+  // Stops, resumes or cancels a delivery's runs, which the project assistant does through
+  // assistant_control and only for its own assignments.
+  "factory_control",
   // A delivery's own agents do not queue work, and the project assistant queues through
   // assistant_assign.
   "factory_queue",

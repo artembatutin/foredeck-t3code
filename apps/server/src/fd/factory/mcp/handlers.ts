@@ -40,6 +40,7 @@ import {
 import * as FactoryQuestions from "../FactoryQuestions.ts";
 import * as FactoryService from "../FactoryService.ts";
 import { toFactoryDelivery } from "../snapshot.ts";
+import type { FactoryStoreError } from "../persistence/errors.ts";
 import { toFactoryError } from "../wireError.ts";
 import { FactoryToolkit } from "./tools.ts";
 
@@ -409,6 +410,51 @@ const queuePlaceOf = (written: QueueWritten, queued: FactoryService.FactoryQueue
 
 const QUEUE_READ_MAX = 50;
 
+/**
+ * Every thread recorded as the delivery's own: its planner, author and reviewers, including a
+ * project reviewer's of an earlier round and the thread its pull request is linked to.
+ */
+const deliveryThreads = (delivery: FactoryService.FactoryDeliveryWithRuns) =>
+  new Set([
+    ...Object.values(delivery.state.threads),
+    delivery.state.pullRequestThread,
+    ...delivery.state.reviews.map(({ threadId }) => threadId),
+    ...delivery.stageRuns.map(({ threadId }) => threadId),
+  ]);
+
+type ControlAction = "stop" | "resume" | "cancel";
+
+type ControlError =
+  | FactoryService.FactoryStopRefusedError
+  | FactoryService.FactoryResumeRefusedError
+  | FactoryService.FactoryCancelRefusedError
+  | FactoryService.FactoryPullRequestUnknownError
+  | FactoryService.FactoryDeliveryNotFoundError
+  | FactoryStoreError
+  | ProjectionStoreV2Error;
+
+/** A refused control with the RPC's fixed text; a storage failure's cause stays server-side. */
+const controlFailure = (action: ControlAction) => (error: ControlError) => {
+  switch (error._tag) {
+    case "FactoryDeliveryNotFoundError":
+      return new FactoryMcpFailure({ code: "not_found", message: toFactoryError(error).message });
+    case "FactoryStopRefusedError":
+    case "FactoryResumeRefusedError":
+    case "FactoryCancelRefusedError":
+      return new FactoryMcpFailure({
+        code: "not_allowed_now",
+        message: toFactoryError(error).message,
+      });
+    case "FactoryPullRequestUnknownError":
+      return new FactoryMcpFailure({ code: "unavailable", message: toFactoryError(error).message });
+    default:
+      return new FactoryMcpFailure({
+        code: "unavailable",
+        message: `Factory could not ${action} the delivery; nothing changed. Try again.`,
+      });
+  }
+};
+
 export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
   // Acts as the calling thread, while its run is live, and submits only that thread's own review.
   // Factory's rule admits it in plan mode, where Work's read-only rule would refuse a write: the
@@ -673,6 +719,48 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
         }),
         message: queueMessage(action, overview.settings.pipeline.start),
       };
+    }),
+  ),
+  // factory_deliver's access: stop, resume and cancel run and interrupt the delivery's threads,
+  // so the caller needs the grant to start threads. A read-only client is refused before this
+  // runs, a plan-mode thread here. Resume keeps the ceiling the delivery was stored with.
+  factory_control: McpToolAccess.writesWithCapability(({ delivery, action }) =>
+    Effect.gen(function* () {
+      const caller = yield* loadCaller();
+      if (!actorFromCaller(caller).grants.includes(AuthOrchestrationOperateScope)) {
+        return yield* new FactoryMcpFailure({
+          code: "forbidden",
+          message:
+            "Controlling a Factory delivery runs and interrupts its threads, and a plan-mode thread or read-only client only reads.",
+        });
+      }
+      const service = yield* FactoryService.FactoryService;
+      const deliveryId = decodeDeliveryId(delivery);
+      const found = Option.isNone(deliveryId)
+        ? Option.none()
+        : yield* service.get(deliveryId.value).pipe(Effect.mapError(storeUnavailable));
+      if (Option.isNone(found)) {
+        return yield* new FactoryMcpFailure({
+          code: "not_found",
+          message: "No Factory delivery has that id.",
+        });
+      }
+      const callerThread = caller.scope.thread?.threadId;
+      if (callerThread !== undefined && deliveryThreads(found.value).has(callerThread)) {
+        return yield* new FactoryMcpFailure({
+          code: "forbidden",
+          message: "A delivery's own agents cannot control it.",
+        });
+      }
+      const id = found.value.deliveryId;
+      const controlled = yield* (
+        action === "stop"
+          ? service.stop(id)
+          : action === "resume"
+            ? service.resume(id)
+            : service.cancel(id)
+      ).pipe(Effect.mapError(controlFailure(action)));
+      return { delivery: toFactoryDelivery(controlled) };
     }),
   ),
 });

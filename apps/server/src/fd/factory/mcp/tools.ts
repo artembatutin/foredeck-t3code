@@ -10,10 +10,9 @@ import * as FactoryQuestions from "../FactoryQuestions.ts";
 import * as FactoryService from "../FactoryService.ts";
 
 /**
- * The `factory_*` MCP tools: how a Factory reviewer or planner hands its review or plan to the
- * server, how one agent of a delivery asks another, how any agent reads or starts a delivery.
- * Every failure is a Factory failure or a refusal the access layer raises before the handler runs,
- * so both are declared.
+ * The `factory_*` MCP tools: a reviewer's or planner's submission, one agent of a delivery asking
+ * another, and any agent reading, starting or controlling a delivery. Every failure is a Factory
+ * failure or a refusal the access layer raises before the handler runs, so both are declared.
  */
 
 /**
@@ -185,6 +184,24 @@ export const FactoryToolkit = Toolkit.make(
     dependencies: [
       FactoryService.FactoryService,
       WorkService.WorkService,
+      McpInvocationContext.McpInvocationContext,
+      ThreadManagement.ThreadManagementService,
+    ],
+  }),
+  Tool.make("factory_control", {
+    description:
+      "Stop, resume or cancel one Factory delivery. stop ends it after its current step. resume continues a stopped or blocked delivery from its checkpoint, with a fresh retry allowance. cancel ends it at once, interrupts its agents and keeps its branch; the item can be delivered again. Read needsYou with factory_status first. Resume a blocked delivery only after what blocked it has changed. Cancel only when the owner asked, or the item is no longer wanted. Answers the delivery as factory_status shows it afterwards.",
+    parameters: Schema.Struct({
+      delivery: DeliveryReference,
+      action: Schema.Literals(["stop", "resume", "cancel"]).annotate({
+        description: "stop, resume or cancel.",
+      }),
+    }),
+    success: Schema.Unknown,
+    failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),
+    failureMode: "return",
+    dependencies: [
+      FactoryService.FactoryService,
       McpInvocationContext.McpInvocationContext,
       ThreadManagement.ThreadManagementService,
     ],
