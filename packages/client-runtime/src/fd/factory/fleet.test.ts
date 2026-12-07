@@ -402,6 +402,7 @@ describe("factoryThreadStatus", () => {
     env(envA, [
       delivery("blocked", "2026-10-26T09:00:00.000Z", {
         status: "blocked",
+        stage: { name: "verify", kind: "command" },
         threads: {
           planner: thread("blocked-planner"),
           author: thread("blocked-author"),
@@ -419,30 +420,50 @@ describe("factoryThreadStatus", () => {
         },
       }),
       delivery("running", "2026-10-26T10:00:00.000Z", {
-        threads: { author: thread("running-author") },
+        stage: { name: "review", kind: "agent" },
+        threads: { author: thread("running-author"), reviewer: thread("running-reviewer") },
+      }),
+      delivery("starting", "2026-10-26T10:30:00.000Z", {
+        threads: { author: thread("starting-author") },
+      }),
+      delivery("done", "2026-10-26T11:00:00.000Z", {
+        status: "done",
+        stage: { name: "pr", kind: "pr" },
+        threads: { author: thread("done-author") },
       }),
     ]),
     env(envB, [delivery("other", "2026-10-26T10:00:00.000Z", { status: "running" })]),
   ]);
   const status = (environmentId: EnvironmentId, id: string) =>
     factoryThreadStatus(rows, { environmentId, threadId: thread(id) });
+  const yours = (word: string) => ({ word, tone: "yours" });
 
   it("names the delivery's status word on each of its threads while it is the owner's move", () => {
-    expect(status(envA, "blocked-planner")).toBe("Blocked");
-    expect(status(envA, "blocked-author")).toBe("Blocked");
-    expect(status(envA, "blocked-reviewer")).toBe("Blocked");
-    expect(status(envA, "review-author")).toBe("PR open");
-    expect(status(envA, "review-pr")).toBe("PR open");
+    expect(status(envA, "blocked-planner")).toEqual(yours("Blocked"));
+    expect(status(envA, "blocked-author")).toEqual(yours("Blocked"));
+    expect(status(envA, "blocked-reviewer")).toEqual(yours("Blocked"));
+    expect(status(envA, "review-author")).toEqual(yours("PR open"));
+    expect(status(envA, "review-pr")).toEqual(yours("PR open"));
   });
 
-  it("is null for a running delivery's thread and for a thread no delivery lists", () => {
-    expect(status(envA, "running-author")).toBeNull();
+  it("names a running delivery's stage on its author's thread, in the neutral tone", () => {
+    expect(status(envA, "running-author")).toEqual({ word: "Review", tone: "idle" });
+  });
+
+  it("is null for a running delivery's other threads, and before its first stage", () => {
+    expect(status(envA, "running-reviewer")).toBeNull();
+    expect(status(envA, "starting-author")).toBeNull();
+  });
+
+  it("is null once the delivery is done, and for a thread no delivery lists", () => {
+    expect(status(envA, "done-author")).toBeNull();
     expect(status(envA, "nobody")).toBeNull();
   });
 
   it("reads only the thread's own environment", () => {
     expect(status(envB, "blocked-author")).toBeNull();
     expect(status(envB, "review-pr")).toBeNull();
+    expect(status(envB, "running-author")).toBeNull();
   });
 });
 

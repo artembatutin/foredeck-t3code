@@ -17,9 +17,25 @@ const TITLE_MAX_CHARS = 100;
 const truncate = (text: string, max: number) =>
   text.length <= max ? { text, truncated: false } : { text: text.slice(0, max), truncated: true };
 
-/** `<key>: <title>`, cut to the thread title limit. */
+/**
+ * `<prefix><title> · <key>`, so a thread list reads the title first. Past the thread title limit
+ * the title loses its end, never the key.
+ */
+export const factoryThreadTitle = (
+  item: Pick<FactoryAuthorItem, "key" | "title">,
+  prefix = "",
+): string => {
+  const suffix = ` · ${item.key}`;
+  const full = `${prefix}${item.title}${suffix}`;
+  if (full.length <= TITLE_MAX_CHARS) return full;
+  const room = TITLE_MAX_CHARS - prefix.length - suffix.length - 1;
+  if (room <= 0) return full.slice(0, TITLE_MAX_CHARS);
+  return `${prefix}${item.title.slice(0, room).trimEnd()}…${suffix}`;
+};
+
+/** `<title> · <key>`, cut to the thread title limit. */
 export const authorThreadTitle = (item: Pick<FactoryAuthorItem, "key" | "title">): string =>
-  truncate(`${item.key}: ${item.title}`, TITLE_MAX_CHARS).text;
+  factoryThreadTitle(item);
 
 const FOCUSED_CHECKS =
   "Run focused checks while you work. The server runs the project's full verification after you finish.";

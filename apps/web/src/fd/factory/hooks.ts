@@ -7,6 +7,7 @@ import {
   type FactoryStartSetupFix,
   factoryThreadStatus,
   factoryStartSetupSettings,
+  type FactoryStatusPresentation,
   factoryUpNext,
 } from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
@@ -18,6 +19,7 @@ import {
   workSourceClosesOnMerge,
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useMessages } from "gt-react";
@@ -156,20 +158,24 @@ export function useFactoryFinished(endedSince: string): ReadonlyArray<FactoryFin
   return useAtomValue(finishedAtom(endedSince));
 }
 
-/** One value per thread, so a sidebar row re-renders only when its own word changes. */
+/** One value per thread, so a sidebar row re-renders only when its own word or tone changes. */
 const threadStatusAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.family((threadId: ThreadId) =>
     Atom.make((get) => factoryThreadStatus(get(fleetAtom).rows, { environmentId, threadId })).pipe(
+      Atom.withEquality(Equal.equals),
       Atom.withLabel(`factory:thread-status:${environmentId}:${threadId}`),
     ),
   ),
 );
 
-/** The status word of the thread's delivery while its next move is the owner's; null otherwise. */
+/**
+ * What the thread's delivery says on its row: the status word while its next move is the owner's,
+ * or its stage on its running author's thread; null otherwise. See `factoryThreadStatus`.
+ */
 export function useFactoryThreadStatus(
   environmentId: EnvironmentId,
   threadId: ThreadId,
-): string | null {
+): Pick<FactoryStatusPresentation, "word" | "tone"> | null {
   return useAtomValue(threadStatusAtom(environmentId)(threadId));
 }
 

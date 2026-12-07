@@ -516,7 +516,7 @@ describe("the reviewer launch", () => {
           type: "existing_worktree",
           worktreePath: cwd,
         });
-        assert.strictEqual(launch?.title, "Review fd-aaaaaa: Add the export button");
+        assert.strictEqual(launch?.title, "Review: Add the export button · fd-aaaaaa");
         const text = launch?.initialMessage?.text ?? "";
         for (const expected of [
           "Work item fd-aaaaaa: Add the export button",

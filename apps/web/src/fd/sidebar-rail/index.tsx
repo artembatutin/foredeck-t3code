@@ -91,7 +91,11 @@ const RailThread = memo(function RailThread(props: {
   const dot =
     ownDot ??
     (factoryStatus !== null
-      ? { label: factoryStatus, className: "bg-warning-foreground" }
+      ? {
+          label: factoryStatus.word,
+          className:
+            factoryStatus.tone === "yours" ? "bg-warning-foreground" : "bg-muted-foreground",
+        }
       : hasUnseenCompletion({ ...thread, lastVisitedAt })
         ? DONE_DOT
         : null);
