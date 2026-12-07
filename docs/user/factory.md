@@ -600,7 +600,7 @@ unless it has uncommitted changes, a thread is still working in it, or a commit 
 branch on the remote. The branch always stays. The
 delivery then shows **Done**, and Factory settles the delivery's idle threads, except one you wrote
 in after Factory's last turn there, one where you watch a pull request, and one waiting to resume
-after a usage limit; **Unsettle** reopens any of them. If an item that should be marked done cannot be, the delivery blocks; **Resume** tries again. A
+after a usage limit; **Unsettle** reopens any of them. A week after a delivery is done or cancelled, Factory archives those of its threads that are still settled and that you have not written in since; they stay one click away from the item's stage history, and **Settings → Archive** brings any back. If an item that should be marked done cannot be, the delivery blocks; **Resume** tries again. A
 worktree that cannot be removed stays, and the delivery is done anyway.
 
 Factory never marks a [SonarQube backlog](./work.md#sonarqube) item done itself. After the merge

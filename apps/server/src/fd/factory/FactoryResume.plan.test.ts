@@ -91,6 +91,7 @@ const scriptedThreads = (world: World) =>
       liveRunsOn: () => Effect.die("live runs read not scripted"),
       launchedLiveRuns: Effect.die("live runs read not scripted"),
       settleFinished: () => Effect.void,
+      archiveEnded: Effect.void,
       declineReviewerApprovals: () => Effect.void,
       runEnded: (_threadId, runId) =>
         Effect.sync(() =>

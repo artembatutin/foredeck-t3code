@@ -88,6 +88,7 @@ interface PullRequestEnded {
 type Job =
   | "boot"
   | "settled-pull-requests"
+  | "archive-ended"
   | FactoryThreadEvent
   | LiveRun
   | RunEnded
@@ -97,6 +98,9 @@ type Job =
 
 /** How often Factory asks the host about open pull requests whose thread core no longer syncs. */
 const SETTLED_PULL_REQUEST_INTERVAL = "5 minutes";
+
+/** How often Factory archives the settled threads of deliveries that ended a while ago. */
+const ARCHIVE_ENDED_INTERVAL = "1 day";
 
 /** A runtime request opened or closed on a thread, which a delivery's listing may show. */
 interface RequestChanged {
@@ -484,6 +488,7 @@ const make = Effect.gen(function* () {
   const jobs: DrainableWorker<Job> = yield* makeDrainableWorker((job: Job) => {
     if (job === "boot") return bootSweep;
     if (job === "settled-pull-requests") return refreshSettledPullRequests;
+    if (job === "archive-ended") return worker.archiveEnded;
     if (job.type === "request.changed") {
       return announceRequest(job).pipe(Effect.andThen(declineReviewerRequests(job)));
     }
@@ -569,6 +574,9 @@ const make = Effect.gen(function* () {
         jobs
           .enqueue("settled-pull-requests")
           .pipe(Effect.repeat(Schedule.spaced(SETTLED_PULL_REQUEST_INTERVAL))),
+      );
+      yield* Effect.forkScoped(
+        jobs.enqueue("archive-ended").pipe(Effect.repeat(Schedule.spaced(ARCHIVE_ENDED_INTERVAL))),
       );
       yield* Deferred.succeed(ready, undefined);
       yield* Stream.runForEach(eventSink.stream({ afterSequence: position }), (stored) =>

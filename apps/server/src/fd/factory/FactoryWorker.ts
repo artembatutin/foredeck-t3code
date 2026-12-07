@@ -257,6 +257,8 @@ export class FactoryWorker extends Context.Service<
      * calls this for runs that went live before the reactor was listening.
      */
     readonly stopCancelledRuns: Effect.Effect<void>;
+    /** Archives the settled threads of deliveries ended a while ago (see `FactoryThreadEffects`). */
+    readonly archiveEnded: Effect.Effect<void>;
     /** Declines these approvals on a reviewer's thread (see `FactoryThreadEffects`). Never fails. */
     readonly declineReviewerApprovals: (
       threadId: ThreadId,
@@ -1974,6 +1976,7 @@ const make = Effect.gen(function* () {
     stopCancelledRun,
     stopCancelledRuns,
     declineReviewerApprovals: threads.declineReviewerApprovals,
+    archiveEnded: threads.archiveEnded,
     postUnfinishedComments,
     releaseWatches,
     drain: TxRef.get(outstanding).pipe(
