@@ -1634,7 +1634,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <>
             {title}
             <ThreadWorkBadge environmentId={thread.environmentId} threadId={thread.id} />
-            <FactoryGroupedThreadLabel environmentId={thread.environmentId} threadId={thread.id} />
             <FactoryThreadGroupToggle environmentId={thread.environmentId} threadId={thread.id} />
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
@@ -2316,7 +2315,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             tabIndex={-1}
             aria-selected={props.isHighlighted}
             aria-current={accessibility.current}
-            aria-describedby={`${props.resultId}-pr`}
+            aria-describedby={`${props.resultId}-pr ${props.resultId}-factory`}
             aria-label={accessibility.label}
             {...dragListeners}
             onMouseMove={props.onHighlight}
@@ -2390,6 +2389,11 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
               <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
             </span>
           </span>
+          <FactoryGroupedThreadLabel
+            id={`${props.resultId}-factory`}
+            environmentId={thread.environmentId}
+            threadId={thread.id}
+          />
           {props.searchMatch ? (
             <ThreadSearchMatchExcerpt
               match={{

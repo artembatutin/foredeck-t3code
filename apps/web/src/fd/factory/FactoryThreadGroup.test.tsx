@@ -51,14 +51,24 @@ function rendered(element: ReactElement) {
 }
 
 describe("a grouped thread listed on its own", () => {
-  it("says who reviewed what beside its title in search, and nothing beside another's", () => {
+  it("says who reviewed what under its title in search, and nothing under another's", () => {
     expect(
       rendered(
-        <FactoryGroupedThreadLabel environmentId={ENV} threadId={ThreadId.make("reviewer")} />,
+        <FactoryGroupedThreadLabel
+          id="result-0-factory"
+          environmentId={ENV}
+          threadId={ThreadId.make("reviewer")}
+        />,
       ),
     ).toBe("Code review, review 1 of 1111111: approved");
     expect(
-      rendered(<FactoryGroupedThreadLabel environmentId={ENV} threadId={ThreadId.make("other")} />),
+      rendered(
+        <FactoryGroupedThreadLabel
+          id="result-1-factory"
+          environmentId={ENV}
+          threadId={ThreadId.make("other")}
+        />,
+      ),
     ).toBe("");
   });
 

@@ -128,13 +128,18 @@ function useGroupedLabelText(environmentId: EnvironmentId, threadId: ThreadId): 
 }
 
 /**
- * Beside the title of a thread that sits under its delivery's author row, so where search lists it
- * on its own it still says who reviewed what; nothing beside any other thread's title.
+ * A line under a search result's title for a thread that sits under its delivery's author row, so
+ * where search lists it on its own it still says who reviewed what; nothing for any other thread.
+ * `id` lets the result name it in its accessible description.
  */
-export function FactoryGroupedThreadLabel({ environmentId, threadId }: AuthorRow) {
+export function FactoryGroupedThreadLabel({
+  id,
+  environmentId,
+  threadId,
+}: AuthorRow & { readonly id: string }) {
   const label = useGroupedLabelText(environmentId, threadId);
   return label === null ? null : (
-    <span className="min-w-0 max-w-1/2 shrink-0 truncate text-secondary-label text-xs">
+    <span id={id} className="truncate text-secondary-label text-xs">
       {label}
     </span>
   );
