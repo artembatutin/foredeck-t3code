@@ -64,6 +64,8 @@ export const workWaitingPanel = (input: {
       };
     }
     if (item.held === undefined || !workItemHeld(item) || signal !== item.held.outcome) return null;
+    // A cancelled delivery's item is out of the queue, which its Factory section says and undoes.
+    if (item.held.ended === "delivery" && item.held.outcome === "stopped") return null;
     return {
       kind: signal,
       threadId: null,
@@ -103,7 +105,7 @@ export const workWaitingLine = (
   if (held === null || (kind !== "finished" && kind !== "failed" && kind !== "stopped")) {
     return resolve(WORK_WAITING_LINES[kind]);
   }
-  if (held === "delivery") return resolve(WORK_HELD_DELIVERY_LINES[kind]);
+  if (held === "delivery" && kind !== "stopped") return resolve(WORK_HELD_DELIVERY_LINES[kind]);
   return resolve(
     kind === "finished" && !panel.markDone
       ? WORK_HELD_THREAD_FINISHED_NO_DONE

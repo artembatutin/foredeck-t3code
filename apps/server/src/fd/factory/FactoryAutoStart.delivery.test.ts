@@ -452,6 +452,45 @@ describe("FactoryAutoStart on a delivery's events", () => {
     ),
   );
 
+  it.live(
+    "starts a cancelled item again once queued again and a place is free, with no Deliver",
+    () =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          const first = yield* writeWaiting(world, { ...autopilot, priority: "high" });
+          const second = yield* writeWaiting(world, {
+            id: "fd-a00002",
+            labels: FACTORY_AUTOPILOT_LABEL,
+          });
+          yield* editSettings(world, (current) => startAutomatically(oneAtOnce(current)));
+          const cancelled = yield* startedOne(world, first);
+
+          // Cancelled in its author stage: its run stops and the second takes the place.
+          const factory = yield* Factory.FactoryService.FactoryService;
+          yield* factory.cancel(cancelled.deliveryId).pipe(Effect.orDie);
+          yield* drainFactory;
+          yield* world.endRun(cancelled.runId, "cancelled");
+          yield* drainFactory;
+          const running = yield* startedOne(world, second);
+
+          // Queue again releases the held result while the second still runs.
+          const work = yield* WorkService.WorkService;
+          yield* work.dismissResult(owner, { ref: first }).pipe(Effect.orDie);
+          yield* drainFactory;
+          assert.lengthOf(yield* deliveriesOf(world, first), 1);
+
+          // The second blocks, freeing the place: the first starts again by itself.
+          yield* world.endRun(running.runId, "failed");
+          assert.strictEqual((yield* stateOf(running.deliveryId)).status, "blocked");
+          yield* drainFactory;
+          const [again] = yield* deliveriesOf(world, first);
+          if (again === undefined) return assert.fail("no delivery");
+          assert.notStrictEqual(again.deliveryId, cancelled.deliveryId);
+          yield* world.launched(again.deliveryId);
+        }),
+      ),
+  );
+
   it.live("starts the next item when a delivery blocks, and goes on with both once resumed", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {

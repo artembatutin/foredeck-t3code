@@ -68,6 +68,8 @@ const host = vi.hoisted(() => ({
   sourceClosesOnMerge: null as boolean | null,
   /** Whether asking for the item done on merge fails. */
   closeItemFails: false,
+  /** The project's Factory settings; unread while undefined. */
+  settings: undefined as unknown,
 }));
 
 const destination = vi.hoisted(() => {
@@ -100,6 +102,10 @@ vi.mock("./state", async () => {
       stop: command("stop"),
       resume: command("resume"),
       cancel: command("cancel"),
+      settings: () =>
+        host.settings === undefined
+          ? unread
+          : Atom.make(AsyncResult.success(host.settings)).pipe(Atom.keepAlive),
       closeItemOnMerge: command("closeItemOnMerge"),
       updatePlan: command("updatePlan"),
       approvePlan: command("approvePlan"),
@@ -262,9 +268,10 @@ afterEach(async () => {
   host.record = undefined;
   host.sourceClosesOnMerge = null;
   host.closeItemFails = false;
+  host.settings = undefined;
 });
 
-async function mount(status?: "todo" | "in_progress", extra: object = {}) {
+async function mount(status?: "todo" | "in_progress", extra: object = {}, props: object = {}) {
   await act(() => {
     renderer = create(
       <RegistryContext.Provider value={registry}>
@@ -277,6 +284,7 @@ async function mount(status?: "todo" | "in_progress", extra: object = {}) {
             ...(status === undefined ? {} : { status }),
             ...extra,
           }}
+          {...props}
         />
       </RegistryContext.Provider>,
     );
@@ -559,6 +567,57 @@ describe("queued after an ended delivery", () => {
     expect(textOf(root())).not.toContain(sentence);
     expect(textOf(root())).toContain("Queue block");
     expect(textOf(root())).toContain("Details");
+  });
+});
+
+describe("a cancelled delivery that holds its item out of the queue", () => {
+  const held = {
+    nativeStatus: null,
+    assignee: null,
+    held: { ended: "delivery", outcome: "stopped", at: "2026-10-21T09:10:00.000Z" },
+  };
+  const cancelledInAuthor = () =>
+    change(
+      destination.get().deliveries,
+      AsyncResult.success({
+        deliveries: [
+          delivery("delivery-a", { status: "cancelled", stage: { name: "author", kind: "agent" } }),
+        ],
+      }),
+    );
+  const header = () =>
+    textOf(
+      root().find((node) => node.type === "section" && node.props["aria-label"] === "Factory")
+        .children[0] as ReactTestInstance,
+    );
+
+  it("says it is out of the queue and leads with Queue again, which releases the result", async () => {
+    host.settings = { pipeline: { start: "automatic" } };
+    const released: Array<string> = [];
+    await mount(
+      "todo",
+      { ...held, labels: ["autopilot"] },
+      { onReleaseResult: (title: string) => released.push(title) },
+    );
+    await cancelledInAuthor();
+    expect(header()).toContain("Cancelled");
+    expect(header()).toContain(", in Author");
+    expect(textOf(root())).toContain("Out of the queue until you queue or deliver it again.");
+    expect(buttons(root(), "Deliver again")).toEqual([]);
+    expect(buttons(root(), "Deliver now")).toHaveLength(1);
+    await press(buttons(root(), "Queue again")[0]);
+    expect(released).toEqual(["FD-12 queued again"]);
+    expect(destination.get().sent).toEqual([]);
+  });
+
+  it("offers Deliver again alone without the queue label or automatic start", async () => {
+    host.settings = { pipeline: { start: "automatic" } };
+    await mount("todo", { ...held, labels: [] }, { onReleaseResult: () => undefined });
+    await cancelledInAuthor();
+    expect(textOf(root())).toContain("Out of the queue until you queue or deliver it again.");
+    expect(buttons(root(), "Queue again")).toEqual([]);
+    expect(buttons(root(), "Deliver now")).toEqual([]);
+    expect(buttons(root(), "Deliver again")).toHaveLength(1);
   });
 });
 

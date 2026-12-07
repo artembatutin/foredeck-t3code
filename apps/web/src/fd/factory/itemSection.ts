@@ -31,6 +31,7 @@ export function factoryItemSection(
   return {
     deliverAgain: section.deliverAgain,
     deliverAgainLeads: section.deliverAgainLeads,
+    outOfQueue: section.outOfQueue,
     delivery: {
       ...delivery,
       nextAction: {

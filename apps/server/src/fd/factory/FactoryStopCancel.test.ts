@@ -71,7 +71,13 @@ import {
   type World as HarnessWorld,
 } from "./testkit/deliveryHarness.ts";
 import { endTurnOnly, providerTurnRunning } from "./testkit/familyThreads.ts";
-import { linkOf, openSingle, syncPullRequest } from "./testkit/followThrough.ts";
+import {
+  awaitedRun,
+  linkOf,
+  openSingle,
+  syncPullRequest,
+  threadShell,
+} from "./testkit/followThrough.ts";
 import { requireRoleModel } from "./testkit/roleModel.ts";
 
 const projectId = ProjectId.make("project-alpha");
@@ -1519,6 +1525,51 @@ describe("stop and cancel on the server's real stack", () => {
           yield* git(world.root, ["rev-parse", `refs/heads/${state.branch}`]),
           later,
         );
+      }),
+    ).pipe(Effect.orDie),
+  );
+});
+
+describe("a cancelled delivery's threads on the server's real stack", () => {
+  const isSettled = (threadId: ThreadId) =>
+    Effect.map(threadShell(threadId), (shell) => shell.settledAt !== null);
+
+  it.live("settles the idle author thread once its interrupted run has stopped", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* Factory.FactoryService.FactoryService;
+        const author = yield* world.start;
+
+        yield* factory.cancel(author.deliveryId);
+        yield* drainFactory;
+        // Its run has not stopped yet, so the thread is left as it is.
+        assert.isFalse(yield* isSettled(author.threadId));
+
+        yield* world.endRun(author.runId, "cancelled");
+        yield* drainFactory;
+        assert.isTrue(yield* isSettled(author.threadId));
+      }),
+    ).pipe(Effect.orDie),
+  );
+
+  it.live("leaves open a thread the owner wrote in after Factory's last turn", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* Factory.FactoryService.FactoryService;
+        const author = yield* world.start;
+        yield* authorCommits(author.worktreePath, "feat: add the export button");
+        yield* world.endRun(author.runId, "completed");
+        const reviewer = yield* awaitedRun(author.deliveryId);
+        const own = yield* world.ownerTurn(author.threadId, "Why did you name it that?");
+        assert.strictEqual(yield* world.endRun(own, "completed"), "completed");
+
+        yield* factory.cancel(author.deliveryId);
+        yield* drainFactory;
+        yield* world.endRun(reviewer.runId, "cancelled");
+        yield* drainFactory;
+
+        assert.isTrue(yield* isSettled(reviewer.threadId));
+        assert.isFalse(yield* isSettled(author.threadId));
       }),
     ).pipe(Effect.orDie),
   );

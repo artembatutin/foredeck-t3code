@@ -344,11 +344,13 @@ export const WORK_WAITING_LINES: Record<WorkWaitingKind, string> = {
 /** The top line for a finished Scope or Plan run, whose next step is starting the work. */
 export const WORK_WAITING_PLAN_READY = msg("The plan is ready. Review it, then start the work.");
 
-/** The top line for an ended delivery, whose result is held with no thread left to open. */
-export const WORK_HELD_DELIVERY_LINES: Record<WorkHeldOutcome, string> = {
+/**
+ * The top line for an ended delivery, whose result is held with no thread left to open. A
+ * cancelled one has none: its Factory section says the item is out of the queue.
+ */
+export const WORK_HELD_DELIVERY_LINES: Record<Exclude<WorkHeldOutcome, "stopped">, string> = {
   finished: msg("The delivery finished. Review the result, then mark the item done or dismiss it."),
   failed: msg("The delivery failed. Deliver again, or dismiss the result."),
-  stopped: msg("The delivery was cancelled. Deliver again, or dismiss the result."),
 };
 
 /** The top line for an ended run whose thread is no longer open, so there is none to open. */

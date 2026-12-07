@@ -320,7 +320,10 @@ Each run starts at most one delivery, as a single item: an item Work shows as **
 unblocked `todo` item nobody is working on and with no result waiting on you, that has no delivery
 in progress. An item whose thread or delivery ended is skipped until you
 [act on its result](./work.md#when-work-on-an-item-ends), so a finished or cancelled delivery is
-never delivered again by itself. Factory looks at the Ready items of all the project's Work
+never delivered again by itself. A cancelled item leaves the queue until you press **Queue again**
+or **Deliver now** in its Factory section; with the queue label still on it, **Queue again** puts
+it back in line without starting it. Factory also skips an item with an open linked thread, such as
+one you started yourself; its queue line says it starts once that thread is settled. Factory looks at the Ready items of all the project's Work
 sources and starts the one with the highest priority first, then the oldest: an item with no
 priority comes after the low ones, and editing an item does not move it ahead. If Factory cannot
 read a source's whole list, it starts nothing that run and says the list was incomplete. To
@@ -520,8 +523,11 @@ while the delivery runs. The item's status changes on its own only three times: 
 when the delivery starts, for a To do item of a Markdown source with **Mark as in progress on
 start** on; back to To do when that delivery is cancelled while the item is still in progress; and
 to done once its pull request merges, where the item's source is set to close on merge. Once a
-delivery ends, done or cancelled, the item itself says so and offers **Mark done**, where its
-source takes it, and **Dismiss**; **Deliver again** stays in the Factory section.
+delivery is done, the item itself says so and offers **Mark done**, where its source takes it, and
+**Dismiss**; **Deliver again** stays in the Factory section. A cancelled delivery's item says it is
+out of the queue in its Factory section instead, with **Queue again** and **Deliver now** when
+automatic start is on and the item carries the queue label, and **Deliver again** otherwise.
+**Queue again** offers an Undo.
 
 ## When the pull request gets feedback
 
@@ -585,8 +591,8 @@ analysed the merge.
 
 Closing the pull request without merging cancels the delivery and posts a comment on the item.
 It never closes the item, whatever its source's setting: like any cancelled delivery, the item
-waits on you with **Deliver again** and **Dismiss**, and a cancelled parent's child items wait the
-same way. The branch and commits stay, and the worktree is removed as for a cancel (see [Stop, resume or cancel](#stop-resume-or-cancel)); a parent's approved children keep their approval. A merge
+is out of the queue until you queue or deliver it again, and a cancelled parent's child items wait
+the same way. The branch and commits stay, and the worktree is removed as for a cancel (see [Stop, resume or cancel](#stop-resume-or-cancel)); a parent's approved children keep their approval. A merge
 or close during a feedback round ends the round the same way.
 
 Factory notices a merge or close made outside the app on that thread. If you settle the thread,
@@ -618,7 +624,9 @@ Factory checks the pull request on its host instead, within about five minutes.
   and never creates a child twice. After its last child is approved, it integrates again with a
   fresh verify and a new reviewer on a separate thread, with no repair round.
 - **Cancel delivery** asks first, then interrupts what the delivery's agents are working on and
-  ends it. Cancelling a parent also ends its child deliveries. Cancelling a child ends its parent
+  ends it, and the item leaves the queue. Once their runs have stopped, the delivery's threads are
+  settled as a finished delivery's are; one you wrote in after Factory's last message, or one
+  watching a pull request, stays open. Cancelling a parent also ends its child deliveries. Cancelling a child ends its parent
   and the parent's other children. Approved children keep their recorded approval, and their
   items can be delivered again. The branch and commits stay. Factory pushes a branch with commits its remote lacks to the remote under the same name, after the same checks as a pull request and without opening one; a push those checks refuse is skipped, and the cancel stands. Once the delivery's threads have stopped, Factory removes its worktree when every commit is on the branch on the remote, nothing is uncommitted and no thread is working in it, and otherwise keeps it. A delivery that committed nothing has its worktree removed without a push, when nothing is uncommitted and no thread is working in it. Verification or a pull request the server has
   already started finishes, but no longer changes the delivery. A pull request stays open on its

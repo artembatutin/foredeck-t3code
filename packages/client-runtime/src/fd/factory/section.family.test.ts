@@ -163,9 +163,9 @@ describe("a parent's child rollup", () => {
 });
 
 describe("FACTORY_CANCEL_TEXT", () => {
-  it("keeps the wording of a delivery on its own", () => {
+  it("says a delivery on its own stops and its item leaves the queue", () => {
     expect(FACTORY_CANCEL_TEXT.single).toBe(
-      "Its agents stop what they are working on and the delivery ends. Its branch and commits stay, and Factory pushes the branch to its remote. Its worktree is removed once every commit is on the remote, nothing is uncommitted and no thread is working in it. Delivering the item again starts on a new branch.",
+      "It stops now and the item leaves the queue. Its branch stays, pushed to the remote.",
     );
   });
 
@@ -179,17 +179,14 @@ describe("FACTORY_CANCEL_TEXT", () => {
     for (const text of [FACTORY_CANCEL_TEXT.parent, FACTORY_CANCEL_TEXT.child]) {
       expect(text).toContain("Approved children keep their approval.");
     }
-    expect(FACTORY_CANCEL_TEXT.child).toContain("shared branch and commits stay");
+    expect(FACTORY_CANCEL_TEXT.child).toContain("The shared branch stays, pushed to the remote.");
   });
 
-  it("says the branch is pushed and when the worktree is removed, never that it stays", () => {
+  it("says the item leaves the queue and the branch is pushed, with no worktree sentence", () => {
     for (const text of Object.values(FACTORY_CANCEL_TEXT)) {
-      expect(text).toMatch(/branch and commits stay/);
-      expect(text).toMatch(/Factory pushes the (shared )?branch to its remote\./);
-      expect(text).toContain(
-        "worktree is removed once every commit is on the remote, nothing is uncommitted and no thread is working in it.",
-      );
-      expect(text).not.toMatch(/worktree and commits stay/);
+      expect(text).toMatch(/leaves? the queue/);
+      expect(text).toMatch(/branch stays, pushed to the remote\.$/);
+      expect(text).not.toContain("worktree");
     }
   });
 });

@@ -1,7 +1,11 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import type { FactoryDelivery } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef, WorkItemSummary } from "@t3tools/contracts/fd/work-management";
-import { mFallback } from "gt-i18n";
+import { FACTORY_AUTOPILOT_LABEL, type FactoryDelivery } from "@t3tools/contracts/fd/factory";
+import {
+  type WorkItemRef,
+  workItemHeld,
+  type WorkItemSummary,
+} from "@t3tools/contracts/fd/work-management";
+import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -10,7 +14,9 @@ import {
   type FactoryDeliverInput,
   type FactoryStartedDelivery,
 } from "./deliver.ts";
+import { factoryAgoLabel } from "./fleet.ts";
 import { factoryPlanGate, type FactoryPlanGateInput } from "./planGate.ts";
+import { currentDelivery, FACTORY_STAGE_LABELS } from "./model.ts";
 import {
   type FactoryControlPermissions,
   factoryDeliveryView,
@@ -23,12 +29,41 @@ export interface FactoryItemPermissions extends FactoryControlPermissions {
   readonly start: boolean;
 }
 
+/** The copy of a cancelled delivery whose result holds its item out of the queue. */
+export const FACTORY_OUT_OF_QUEUE_TEXT = {
+  line: msg("Out of the queue until you queue or deliver it again."),
+  queueAgain: msg("Queue again"),
+  deliverNow: msg("Deliver now"),
+};
+
+/** The toast a Queue again answers with, beside its Undo. */
+export const factoryQueuedAgainText = (key: string, resolve: M = mFallback) =>
+  resolve(
+    msg({
+      context: "a Work item key, then that it is back in Factory's queue",
+    })`${{ key }} queued again`,
+  );
+
+/** A cancelled delivery whose held result keeps its item out of Factory's queue. */
+export interface FactoryOutOfQueueView {
+  /** When and where it was cancelled, beside its badge: "8m ago, in Author". */
+  readonly when: string;
+  readonly line: string;
+  /**
+   * Whether Queue again leads, releasing the held result, with Deliver now beside it: the project
+   * starts deliveries by itself and the item carries the queue label. Otherwise Deliver again alone.
+   */
+  readonly queueAgain: boolean;
+}
+
 export interface FactoryItemSectionView {
   /** Whether the section offers its one start, Deliver again, beside the delivery that ended. */
   readonly deliverAgain: boolean;
   /** Whether Deliver again leads the panel: only while the item is To do, or no item was given. */
   readonly deliverAgainLeads: boolean;
   readonly delivery: FactoryDeliveryView;
+  /** Set while the item's held result is its cancelled delivery; null otherwise. */
+  readonly outOfQueue: FactoryOutOfQueueView | null;
 }
 
 /**
@@ -51,7 +86,14 @@ export function factoryItemSection(
     /** The shell of the thread the current delivery's pull request is linked to, when held. */
     readonly pullRequestThread?: FactoryPullRequestThread | null;
     /** The item as the Work page read it, for what its source says now. */
-    readonly item?: Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">;
+    readonly item?: Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee"> &
+      Partial<Pick<WorkItemSummary, "held" | "labels">>;
+    /** Whether the project starts deliveries by itself; undefined until its settings load. */
+    readonly startsAutomatically?: boolean | undefined;
+    /** Whether this session may release the item's held result, which Queue again does. */
+    readonly queueAgainPermitted?: boolean;
+    /** Now, for how long ago a cancel was; without it the section names only the stage. */
+    readonly nowMs?: number;
   },
   resolve: M = mFallback,
 ): FactoryItemSectionView | null {
@@ -63,6 +105,47 @@ export function factoryItemSection(
     deliverAgain: factoryDeliverable({ ...input, startPermitted: input.permitted.start }),
     deliverAgainLeads: input.item === undefined || input.item.status === "todo",
     delivery,
+    outOfQueue: outOfQueue(input, deliveries, resolve),
+  };
+}
+
+function outOfQueue(
+  input: Parameters<typeof factoryItemSection>[0],
+  deliveries: ReadonlyArray<FactoryDelivery>,
+  resolve: M,
+): FactoryOutOfQueueView | null {
+  const { item } = input;
+  const current = currentDelivery(deliveries, input.itemRef);
+  if (
+    current?.status !== "cancelled" ||
+    item?.held === undefined ||
+    item.held.ended !== "delivery" ||
+    !workItemHeld(item)
+  ) {
+    return null;
+  }
+  const ago =
+    input.nowMs === undefined
+      ? undefined
+      : factoryAgoLabel(Math.max(0, input.nowMs - Date.parse(item.held.at)), resolve);
+  const name = current.stage?.name;
+  const stage = name === undefined || name === "unknown" ? undefined : FACTORY_STAGE_LABELS[name];
+  return {
+    when:
+      stage === undefined
+        ? (ago ?? "")
+        : ago === undefined
+          ? stage
+          : resolve(
+              msg({
+                context: "when a delivery was cancelled, then the stage it was in",
+              })`${{ ago }}, in ${{ stage }}`,
+            ),
+    line: resolve(FACTORY_OUT_OF_QUEUE_TEXT.line),
+    queueAgain:
+      input.startsAutomatically === true &&
+      input.queueAgainPermitted === true &&
+      item.labels?.includes(FACTORY_AUTOPILOT_LABEL) === true,
   };
 }
 

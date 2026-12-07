@@ -117,6 +117,7 @@ export {
   factoryDetailsFold,
   factoryExecutionView,
   factoryPullRequestThreadId,
+  factoryQueuedItemLine,
   factoryQueueState,
   factoryStageStrip,
   type FactoryChangePart,
@@ -199,10 +200,13 @@ export {
   type FactoryStartFailure,
 } from "./deliver.ts";
 export {
+  FACTORY_OUT_OF_QUEUE_TEXT,
   factoryItemPlanGate,
   factoryItemSection,
+  factoryQueuedAgainText,
   type FactoryItemPermissions,
   type FactoryItemSectionView,
+  type FactoryOutOfQueueView,
 } from "./itemSection.ts";
 export {
   factoryDiscoveryNote,

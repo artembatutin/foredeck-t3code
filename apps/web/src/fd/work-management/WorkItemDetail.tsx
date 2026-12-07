@@ -113,6 +113,13 @@ export type WorkItemSection = ComponentType<{
   readonly item: WorkItemDetailValue;
   /** Opens the item's start dialog, whatever the Start button's own state. */
   readonly onStart: () => void;
+  /** Whether a linked thread of the item is open, which holds back Factory's automatic start. */
+  readonly openThread: boolean;
+  /**
+   * Releases the item's held result, answering with `title` and an Undo, as Dismiss does;
+   * undefined without the grant.
+   */
+  readonly onReleaseResult: ((title: string) => void) | undefined;
 }>;
 
 /**
@@ -492,7 +499,8 @@ function LoadedWorkItem({
   const markDone = () =>
     changeStatus({ status: "done" }, () => gt`${{ key: item.key }} marked done`);
 
-  const dismiss = async () => {
+  /** Releases the held result; a section another feature adds does it under its own title. */
+  const dismiss = async (title = () => gt`${{ key: item.key }}: result dismissed`) => {
     const releaseId = randomUUID();
     const outcome = report(
       workWriteOutcome(await dismissResult({ environmentId, input: { ref: item.ref, releaseId } })),
@@ -501,10 +509,11 @@ function LoadedWorkItem({
     const undo = workDismissUndo(item.ref, releaseId);
     toasts.add({
       type: "success",
-      title: gt`${{ key: item.key }}: result dismissed`,
+      title: title(),
       actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) },
     });
   };
+  const releaseResult = (title: string) => void dismiss(() => title);
 
   const renderLinkRow = ({ link, role }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
     const shell = shellById.get(link.threadId);
@@ -967,6 +976,8 @@ function LoadedWorkItem({
             projectId={projectId}
             item={item}
             onStart={openStart}
+            openThread={openLink !== undefined}
+            onReleaseResult={canDismiss && writable ? releaseResult : undefined}
           />
         ) : null}
 

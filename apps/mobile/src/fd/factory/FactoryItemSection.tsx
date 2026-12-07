@@ -2,6 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_CANCEL_TEXT,
+  FACTORY_OUT_OF_QUEUE_TEXT,
+  FACTORY_QUEUE_TEXT,
   factoryCancelOffered,
   type FactoryDeliveryView,
   factoryDetailsFold,
@@ -9,6 +11,7 @@ import {
   factoryExecutionView,
   type FactoryOutcomeTone,
   factoryPullRequestThreadId,
+  factoryQueuedAgainText,
   type FactoryReviewLine,
   factoryStartRefusalText,
   type FactoryStartFailure,
@@ -34,6 +37,7 @@ import { ListSection } from "../../components/ui/ListSection";
 import { StatusPill } from "../../components/StatusPill";
 import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { useNowMinuteMs } from "../../lib/clock";
 import { relativeTime } from "../../lib/time";
 import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
@@ -60,6 +64,10 @@ interface FactoryItemSectionProps {
     Partial<Pick<WorkItemSummary, "nativeStatus" | "assignee">>;
   /** Opens Work's start sheet for the item, whose Factory block sets up a refused start. */
   readonly onStart?: (() => void) | undefined;
+  /** Whether a linked thread of the item is open, which Factory waits on before it starts it. */
+  readonly openThread?: boolean;
+  /** Releases the item's held result under this title, with an Undo; undefined without the grant. */
+  readonly onReleaseResult?: ((title: string) => void) | undefined;
 }
 
 /**
@@ -88,7 +96,14 @@ const OUTCOME_CLASSES: Record<FactoryOutcomeTone, string> = {
   neutral: "text-sm text-foreground-muted",
 };
 
-function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSectionProps) {
+function ItemSection({
+  environmentId,
+  projectId,
+  item,
+  onStart,
+  openThread: threadOpen = false,
+  onReleaseResult,
+}: FactoryItemSectionProps) {
   const gt = useGT();
   const messages = useMessages();
   const navigation = useNavigation();
@@ -127,6 +142,10 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   const [error, setError] = useState<string | null>(null);
   const [startFailure, setStartFailure] = useState<FactoryStartFailure | null>(null);
   const [detailsFold, setDetailsFold] = useState<FactoryDetailsFold | null>(null);
+  const settings = useEnvironmentQuery(
+    factoryEnvironment.settings({ environmentId, input: { projectId } }),
+  );
+  const nowMs = useNowMinuteMs();
 
   const { deliveries, started } = destination;
   const section = mobileFactoryItemSection(
@@ -145,11 +164,24 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       item.assignee === undefined
         ? {}
         : {
-            item: { status: item.status, nativeStatus: item.nativeStatus, assignee: item.assignee },
+            item: {
+              status: item.status,
+              nativeStatus: item.nativeStatus,
+              assignee: item.assignee,
+              ...(item.held === undefined ? {} : { held: item.held }),
+              ...(item.labels === undefined ? {} : { labels: item.labels }),
+            },
           }),
+      startsAutomatically:
+        settings.data === undefined || settings.data === null
+          ? undefined
+          : settings.data.pipeline.start === "automatic",
+      queueAgainPermitted: onReleaseResult !== undefined,
+      nowMs,
     },
     messages,
   );
+  const outOfQueue = section?.outOfQueue ?? null;
   const view = section?.delivery ?? null;
   const fold = view === null ? null : factoryDetailsFold(view, detailsFold);
   // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
@@ -177,6 +209,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       item={item}
       deliveries={deliveries}
       standalone={standalone}
+      openThread={threadOpen}
     />
   );
   if (section === null) {
@@ -266,7 +299,11 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               {view.stage !== undefined ? (
                 <Text className="text-xs text-foreground-muted">{view.stage}</Text>
               ) : null}
-              {view.ended ? (
+              {outOfQueue !== null ? (
+                <Text className="min-w-0 shrink text-xs text-foreground-muted">
+                  {outOfQueue.when}
+                </Text>
+              ) : view.ended ? (
                 <Text className="min-w-0 shrink text-xs text-foreground-muted">
                   {view.nextAction.detail}
                 </Text>
@@ -278,6 +315,11 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name */}
         Factory
       </SectionTitle>
+      {outOfQueue !== null ? (
+        <Text selectable className="text-xs text-foreground-muted">
+          {outOfQueue.line}
+        </Text>
+      ) : null}
       {view?.childRollup !== undefined ? (
         <Text selectable className="text-xs text-foreground-muted">
           {view.childRollup}
@@ -303,7 +345,29 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           }}
         />
       ) : null}
-      {section.deliverAgain ? (
+      {outOfQueue?.queueAgain === true && onReleaseResult !== undefined ? (
+        <ListSection>
+          <ListActionRow
+            icon="tray.and.arrow.down"
+            label={messages(FACTORY_OUT_OF_QUEUE_TEXT.queueAgain)}
+            description={messages(FACTORY_QUEUE_TEXT.queueNote)}
+            disabled={pending !== null}
+            onPress={() => onReleaseResult(factoryQueuedAgainText(item.key, messages))}
+          />
+          {section.deliverAgain ? (
+            <View className="border-t border-border-subtle">
+              <ListActionRow
+                icon="hammer"
+                label={messages(FACTORY_OUT_OF_QUEUE_TEXT.deliverNow)}
+                description={gt`Factory delivers this item on its own.`}
+                loading={pending === "start"}
+                disabled={pending !== null}
+                onPress={() => void deliverAgain()}
+              />
+            </View>
+          ) : null}
+        </ListSection>
+      ) : section.deliverAgain ? (
         <ListSection>
           <ListActionRow
             icon="hammer"
@@ -392,6 +456,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         <DeliveryDetails
           environmentId={environmentId}
           view={view}
+          outOfQueue={outOfQueue !== null}
           open={fold?.open === true}
           onToggle={(open) => setDetailsFold({ deliveryId: view.deliveryId, open, byPerson: true })}
           onOpenThread={openThread}
@@ -572,12 +637,15 @@ function FactLine({ label, value, mono }: { label: string; value: string; mono?:
 function DeliveryDetails({
   environmentId,
   view,
+  outOfQueue,
   open,
   onToggle,
   onOpenThread,
 }: {
   readonly environmentId: EnvironmentId;
   readonly view: FactoryDeliveryView;
+  /** Whether the section's line says the item is out of the queue, so the outcome moves here. */
+  readonly outOfQueue: boolean;
   readonly open: boolean;
   readonly onToggle: (open: boolean) => void;
   readonly onOpenThread: (thread: FactoryThreadTarget) => void;
@@ -605,6 +673,9 @@ function DeliveryDetails({
   return (
     <>
       {header}
+      {outOfQueue ? (
+        <Text className="px-1 text-xs text-foreground-muted">{view.nextAction.detail}</Text>
+      ) : null}
       {view.ended && view.controlsNote !== undefined ? (
         <Text className="px-1 text-xs text-foreground-muted">{view.controlsNote}</Text>
       ) : null}

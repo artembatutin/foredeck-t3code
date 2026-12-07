@@ -39,7 +39,7 @@ import { usageLimitFailure, withLimitSweep } from "./testkit/handoff.ts";
 
 /**
  * A delivery's close-out settles the threads its launches made, as the owner's Settle does, on
- * the server's real stack: never one someone wrote in since, nor any of a cancelled delivery.
+ * the server's real stack: never one someone wrote in since.
  */
 
 /** The threads Factory's settles named, in order, as they reached core's thread management. */
@@ -272,7 +272,7 @@ describe("Factory's close-out settles its delivery's threads", () => {
     ),
   );
 
-  it.live("settles nothing of a delivery its owner cancels while it closes out", () =>
+  it.live("settles a delivery its owner cancels while it closes out as a cancelled one", () =>
     Effect.gen(function* () {
       const writing = yield* Deferred.make<void>();
       const release = yield* Deferred.make<void>();
@@ -299,10 +299,11 @@ describe("Factory's close-out settles its delivery's threads", () => {
             yield* Deferred.succeed(release, undefined);
             yield* drainFactory;
 
+            // The cancel won, so its threads are settled by the cancel's rule, each once.
             assert.strictEqual((yield* stateOf(deliveryId)).status, "cancelled");
-            assert.isFalse(yield* isSettled(author));
-            assert.isFalse(yield* isSettled(reviewer));
-            assert.deepStrictEqual(settled, []);
+            assert.isTrue(yield* isSettled(author));
+            assert.isTrue(yield* isSettled(reviewer));
+            assert.sameMembers(settled, [author, reviewer]);
           }),
         {
           work: (work) => ({
