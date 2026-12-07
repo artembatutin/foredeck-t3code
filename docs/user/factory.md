@@ -191,8 +191,9 @@ lists the criteria the review judged, so check there that the item was understoo
 Agents start deliveries with the `factory_deliver` tool, as a single item or a parent, or start
 the project's next Ready item (see [Deliver on a schedule](#deliver-on-a-schedule)). The tool
 refuses a project with no verify command or no author model and says which; you set them. Agents follow
-them with `factory_status`, which reads one delivery or every delivery of an item. Only you decide
-a parent's plan. Agents in plan mode and outside clients you approved as read-only can only read.
+them with `factory_status`, which reads one delivery or every delivery of an item. Called with
+neither, it answers for the whole project: what runs, what holds the queue and what finished in the
+last 24 hours. Only you decide a parent's plan. Agents in plan mode and outside clients you approved as read-only can only read.
 A delivery's threads never run with broader permissions than those of the agent that started it.
 
 ## Deliver a parent

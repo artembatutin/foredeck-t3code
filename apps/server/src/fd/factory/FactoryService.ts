@@ -21,6 +21,7 @@ import {
   type FactoryPendingAction,
   type FactoryPendingActions,
   FactoryPlanField,
+  type FactoryProjectSettings,
   FactoryReplanNote,
   type FactoryReviewedExecution,
   type FactoryStageName,
@@ -71,6 +72,7 @@ import {
   withRefusedTurns,
 } from "./pendingActions.ts";
 import * as FactoryAdmission from "./FactoryAdmission.ts";
+import * as FactoryBuildBehind from "./FactoryBuildBehind.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
 import * as FactoryReview from "./FactoryReview.ts";
@@ -86,6 +88,7 @@ import { readWorktreeState } from "./git/worktreeState.ts";
 import { boundBlockLog, readLogTail } from "./verify/logTail.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
+import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import {
@@ -472,6 +475,12 @@ export type FactoryStartNextResult =
   /** A main check is queued or running, on `commit` once read; nothing starts until it ends. */
   | { readonly type: "main_checking"; readonly commit: string | null };
 
+/** What holds the project's next automatic start, as `startNext` answers it without starting. */
+export type FactoryStartHold = Extract<
+  FactoryStartNextResult,
+  { readonly type: "at_limit" | "paused" | "main_failing" | "main_checking" }
+>;
+
 /**
  * Factory's deliveries for transports, MCP tools and scheduled tasks. Each returned delivery
  * carries its stage attempts from the same moment. A control whose attempt read fails fails,
@@ -547,6 +556,24 @@ export class FactoryService extends Context.Service<
       FactoryStartNextResult,
       FactoryStartError | ProjectionStore.ProjectionStoreV2Error
     >;
+    /**
+     * A project's Factory state beside its deliveries: its settings (defaults when unsaved), what
+     * holds its next automatic start (checked as `startNext` checks before reading Work), its last
+     * and pending main checks, and how far this build is behind. Starts and writes nothing.
+     */
+    readonly projectOverview: (projectId: ProjectId) => Effect.Effect<
+      {
+        readonly settings: FactoryProjectSettings;
+        readonly holding: Option.Option<FactoryStartHold>;
+        readonly lastMainCheck: Option.Option<StoredMainCheck>;
+        readonly runningMainCheck: Option.Option<{
+          readonly commit: string | null;
+          readonly startedAt: string;
+        }>;
+        readonly buildBehind: number;
+      },
+      FactoryStoreError | FactorySettings.FactorySettingsStorageError
+    >;
     readonly get: (
       deliveryId: FactoryDeliveryId,
     ) => Effect.Effect<Option.Option<FactoryDeliveryWithRuns>, FactoryStoreError>;
@@ -556,6 +583,8 @@ export class FactoryService extends Context.Service<
      */
     readonly list: (input: {
       readonly projectId?: ProjectId;
+      /** Only those not done or cancelled. */
+      readonly activeOnly?: boolean;
     }) => Effect.Effect<ReadonlyArray<FactoryDeliveryWithRuns>, FactoryStoreError>;
     /**
      * `get` for a client showing this one delivery, with what each role it uses runs on. A failed read
@@ -578,9 +607,13 @@ export class FactoryService extends Context.Service<
     /**
      * Deliveries ended at or after `endedSince`, newest first, at most the cap with cancelled ones
      * kept before done ones, plus uncapped counts of each. A source that cannot answer in time
-     * leaves its items' key and title out; a time that does not parse lists none.
+     * leaves its items' key and title out; a time that does not parse lists none. With
+     * `projectId`, only that project's deliveries, listed and counted.
      */
-    readonly listFinished: (input: { readonly endedSince: string }) => Effect.Effect<
+    readonly listFinished: (input: {
+      readonly endedSince: string;
+      readonly projectId?: ProjectId;
+    }) => Effect.Effect<
       {
         readonly deliveries: ReadonlyArray<FactoryFinishedDelivery>;
         readonly done: number;
@@ -851,6 +884,7 @@ const make = Effect.gen(function* () {
   const stageRuns = yield* FactoryStageRunStore.FactoryStageRunStore;
   const tasks = yield* FactoryTaskStore.FactoryTaskStore;
   const worker = yield* FactoryWorker.FactoryWorker;
+  const buildBehind = yield* FactoryBuildBehind.FactoryBuildBehind;
   const plans = yield* FactoryPlanning.FactoryPlanning;
   const reviews = yield* FactoryReview.FactoryReview;
   const threads = yield* FactoryThreadEffects.FactoryThreadEffects;
@@ -1019,17 +1053,19 @@ const make = Effect.gen(function* () {
 
   const listFinished: FactoryService["Service"]["listFinished"] = Effect.fn(
     "FactoryService.listFinished",
-  )(function* ({ endedSince }) {
+  )(function* ({ endedSince, projectId }) {
     const since = DateTime.make(endedSince);
     if (Option.isNone(since)) return { deliveries: [], done: 0, cancelled: 0 };
     const sinceIso = DateTime.formatIso(since.value);
+    const ofProject = projectId === undefined ? {} : { projectId };
     const [cancelled, counts] = yield* Effect.all([
       deliveries.listEnded({
         status: "cancelled",
         endedSince: sinceIso,
         limit: FACTORY_FINISHED_DELIVERIES_MAX,
+        ...ofProject,
       }),
-      deliveries.countEnded({ endedSince: sinceIso }),
+      deliveries.countEnded({ endedSince: sinceIso, ...ofProject }),
     ]);
     const done =
       cancelled.length < FACTORY_FINISHED_DELIVERIES_MAX
@@ -1037,6 +1073,7 @@ const make = Effect.gen(function* () {
             status: "done",
             endedSince: sinceIso,
             limit: FACTORY_FINISHED_DELIVERIES_MAX - cancelled.length,
+            ...ofProject,
           })
         : [];
     const ended = [...cancelled, ...done].sort((left, right) =>
@@ -1360,6 +1397,44 @@ const make = Effect.gen(function* () {
     return [...groups.values()].find(({ items }) => items.length >= 2);
   });
 
+  /** What holds the project's next start, given its settings and every active delivery. */
+  const holdOf = Effect.fn("FactoryService.holdOf")(function* (
+    projectId: ProjectId,
+    { limits, mainCheckCommand }: Pick<FactoryProjectSettings, "limits" | "mainCheckCommand">,
+    inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
+  ) {
+    // A failing main fails every new item's verify too. An unset main check holds nothing.
+    if (mainCheckCommand !== null) {
+      // Held from a merge's close-out until its check ends, so Work's debounced signal cannot
+      // start an item on the result before it.
+      const checking = Option.getOrUndefined(yield* worker.mainCheckPending(projectId));
+      if (checking !== undefined) {
+        return { type: "main_checking", commit: checking.commit } as const;
+      }
+      const last = Option.getOrUndefined(yield* settings.mainCheck(projectId));
+      if (last !== undefined && !last.passed) {
+        return { type: "main_failing", commit: last.commit, logPath: last.logPath } as const;
+      }
+    }
+    // Checked before the limit: the shared block is what the owner has to act on.
+    const paused = yield* sharedBlock(projectId);
+    if (paused !== undefined) return paused;
+    // A blocked delivery waits on its owner and holds no place.
+    const ownActive = inProgress.filter(
+      (delivery) =>
+        delivery.projectId === projectId &&
+        factoryCountsAgainstLimit({
+          status: delivery.state.status,
+          child: delivery.parentId !== null,
+        }),
+    ).length;
+    const limit = limits.maxActiveDeliveries;
+    if (limit !== null && ownActive >= limit) {
+      return { type: "at_limit", active: ownActive, limit } as const;
+    }
+    return undefined;
+  });
+
   const startNext: FactoryService["Service"]["startNext"] = Effect.fn("FactoryService.startNext")(
     function* ({ projectId, label, runtimeModeCeiling }) {
       const project = Option.getOrUndefined(yield* projects.get(projectId));
@@ -1368,38 +1443,11 @@ const make = Effect.gen(function* () {
       }
       // Every start would be refused without these, so a scheduled run hears it even with nothing
       // Ready.
-      const { limits, mainCheckCommand } = yield* settings.requireDeliverySettings(projectId);
+      const deliverySettings = yield* settings.requireDeliverySettings(projectId);
       yield* threads.requireRoleModel(project, "author");
-      // A failing main fails every new item's verify too. An unset main check holds nothing.
-      if (mainCheckCommand !== null) {
-        // Held from a merge's close-out until its check ends, so Work's debounced signal cannot
-        // start an item on the result before it.
-        const checking = Option.getOrUndefined(yield* worker.mainCheckPending(projectId));
-        if (checking !== undefined) {
-          return { type: "main_checking", commit: checking.commit } as const;
-        }
-        const last = Option.getOrUndefined(yield* settings.mainCheck(projectId));
-        if (last !== undefined && !last.passed) {
-          return { type: "main_failing", commit: last.commit, logPath: last.logPath } as const;
-        }
-      }
-      // Checked before the limit: the shared block is what the owner has to act on.
-      const paused = yield* sharedBlock(projectId);
-      if (paused !== undefined) return paused;
       const inProgress = yield* deliveries.listActive();
-      // A blocked delivery waits on its owner and holds no place; its item stays in `active` below.
-      const ownActive = inProgress.filter(
-        (delivery) =>
-          delivery.projectId === projectId &&
-          factoryCountsAgainstLimit({
-            status: delivery.state.status,
-            child: delivery.parentId !== null,
-          }),
-      ).length;
-      const limit = limits.maxActiveDeliveries;
-      if (limit !== null && ownActive >= limit) {
-        return { type: "at_limit", active: ownActive, limit } as const;
-      }
+      const held = yield* holdOf(projectId, deliverySettings, inProgress);
+      if (held !== undefined) return held;
       const { sources } = yield* work.listSources(itemReader, {
         projectId,
         includeDisconnected: false,
@@ -1994,6 +2042,26 @@ const make = Effect.gen(function* () {
       readWithRuns("service.list", deliveries.list(input)).pipe(Effect.flatMap(withListingFacts)),
     ),
     listFinished,
+    projectOverview: Effect.fn("FactoryService.projectOverview")(function* (projectId) {
+      const projectSettings = yield* settings.get(projectId);
+      const inProgress = yield* deliveries.listActive();
+      const [holding, lastMainCheck, runningMainCheck, behind] = yield* Effect.all(
+        [
+          holdOf(projectId, projectSettings, inProgress),
+          settings.mainCheck(projectId),
+          worker.mainCheckPending(projectId),
+          buildBehind.get(projectId),
+        ],
+        { concurrency: "unbounded" },
+      );
+      return {
+        settings: projectSettings,
+        holding: Option.fromUndefinedOr(holding),
+        lastMainCheck,
+        runningMainCheck,
+        buildBehind: behind,
+      };
+    }),
     listByItem: Effect.fn("FactoryService.listByItem")(function* (input) {
       const itemRef = yield* work.canonicalRef(input);
       const read = yield* readWithRuns("service.listByItem", deliveries.list({ itemRef }));
@@ -2049,4 +2117,6 @@ const make = Effect.gen(function* () {
 });
 
 /** The service, reading its family's activity through its own readers (see `FactoryActivity`). */
-export const layer = Layer.effect(FactoryService, make).pipe(Layer.provide(FactoryActivity.layer));
+export const layer = Layer.effect(FactoryService, make).pipe(
+  Layer.provide(Layer.mergeAll(FactoryActivity.layer, FactoryBuildBehind.layer)),
+);

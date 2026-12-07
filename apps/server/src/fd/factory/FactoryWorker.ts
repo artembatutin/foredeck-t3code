@@ -219,7 +219,9 @@ export class FactoryWorker extends Context.Service<
      */
     readonly mainCheckPending: (
       projectId: ProjectId,
-    ) => Effect.Effect<Option.Option<{ readonly commit: string | null }>>;
+    ) => Effect.Effect<
+      Option.Option<{ readonly commit: string | null; readonly startedAt: string }>
+    >;
     /**
      * Steps a parent with the approval of the child it waits for, once; a parent without a recorded
      * branch start takes that child's start again first. The boot sweep calls this for a child

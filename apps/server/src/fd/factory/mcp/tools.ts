@@ -57,6 +57,10 @@ const TargetProject = ProjectId.annotate({
   description:
     "Project whose Work sources resolve the item, by default the calling thread's; with next, the project to start the next Ready item of, which next requires.",
 });
+const StatusProject = ProjectId.annotate({
+  description:
+    "Project whose Work sources resolve the item, or whose picture to read when neither delivery nor item is passed; by default the calling thread's.",
+});
 const NextReady = Schema.Boolean.annotate({
   description:
     "true starts the next Ready item of projectId instead of a named item: the first todo item, in Work's list order, that is not blocked and has no open thread or delivery. Pass it instead of item.",
@@ -114,12 +118,12 @@ export const FactoryToolkit = Toolkit.make(
   }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("factory_status", {
     description:
-      "Read where Factory deliveries stand: pass delivery for one delivery, or item for every delivery of that Work item, newest first. Each shows its status, stage, rounds, what it has left of its allowance, its pull request, branch, threads by role, verify receipt and review summaries, and, when blocked, what needs the owner. Pass exactly one of delivery and item.",
+      "Read where Factory stands, three ways. Pass delivery for one delivery. Pass item for every delivery of that Work item, newest first. Each shows its status, stage, rounds, allowance left, pull request, branch, threads, verify receipt, reviews and, when blocked, what needs the owner. Pass neither for a project's whole picture (projectId, else your thread's): its settings, active deliveries, what holds the next automatic start, the main check, what finished in the last 24 hours, and how far this build is behind.",
     parameters: Schema.Struct({
       delivery: Schema.optionalKey(DeliveryReference),
       item: Schema.optionalKey(ItemReference),
       sourceId: Schema.optionalKey(SourceId),
-      projectId: Schema.optionalKey(TargetProject),
+      projectId: Schema.optionalKey(StatusProject),
     }),
     success: Schema.Unknown,
     failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),

@@ -528,17 +528,7 @@ describe("factory_status failures", () => {
       failure: {
         _tag: "FactoryMcpFailure",
         code: "invalid_request",
-        message: "Pass exactly one of delivery and item.",
-      },
-    },
-    {
-      name: "neither a delivery nor an item",
-      caller: readOnlyClient,
-      params: {},
-      failure: {
-        _tag: "FactoryMcpFailure",
-        code: "invalid_request",
-        message: "Pass exactly one of delivery and item.",
+        message: "Pass at most one of delivery and item.",
       },
     },
   ])("answers $name with fixed text and writes nothing", ({ caller, params, failure }) =>

@@ -451,17 +451,19 @@ export class FactoryDeliveryStore extends Context.Service<
     }) => Effect.Effect<ReadonlyArray<StoredFactoryDelivery>, FactoryStoreError>;
     /**
      * Deliveries in `status`, done or cancelled, whose last change, their end, is at or after
-     * `endedSince`, newest ended first, at most `limit`. `endedSince` is an ISO time as stored, in
-     * UTC.
+     * `endedSince`, newest ended first, at most `limit`, of one project when `projectId` is set.
+     * `endedSince` is an ISO time as stored, in UTC.
      */
     readonly listEnded: (input: {
       readonly status: "done" | "cancelled";
       readonly endedSince: string;
       readonly limit: number;
+      readonly projectId?: ProjectId;
     }) => Effect.Effect<ReadonlyArray<StoredFactoryDelivery>, FactoryStoreError>;
-    /** How many deliveries ended done and how many cancelled at or after `endedSince`. */
+    /** How many deliveries (of one project, with `projectId`) ended done and cancelled since. */
     readonly countEnded: (input: {
       readonly endedSince: string;
+      readonly projectId?: ProjectId;
     }) => Effect.Effect<{ readonly done: number; readonly cancelled: number }, FactoryStoreError>;
     /**
      * Deliveries, cancelled ones included, that must still end the pull request watch a Factory
@@ -525,9 +527,10 @@ const make = Effect.gen(function* () {
       status: Schema.Literals(["done", "cancelled"]),
       endedSince: Schema.String,
       limit: Schema.Number,
+      projectId: Schema.optional(ProjectId),
     }),
     Result: DeliveryDbRow,
-    execute: ({ status, endedSince, limit }) => sql`
+    execute: ({ status, endedSince, limit, projectId }) => sql`
       SELECT
         delivery_id AS "deliveryId",
         project_id AS "projectId",
@@ -539,18 +542,20 @@ const make = Effect.gen(function* () {
         updated_at AS "updatedAt"
       FROM fd_factory_deliveries
       WHERE status = ${status} AND updated_at >= ${endedSince}
+        ${projectId === undefined ? sql`` : sql`AND project_id = ${projectId}`}
       ORDER BY updated_at DESC, delivery_id DESC
       LIMIT ${limit}
     `,
   });
 
   const selectEndedCounts = SqlSchema.findAll({
-    Request: Schema.Struct({ endedSince: Schema.String }),
+    Request: Schema.Struct({ endedSince: Schema.String, projectId: Schema.optional(ProjectId) }),
     Result: Schema.Struct({ status: Schema.String, count: Schema.Number }),
-    execute: ({ endedSince }) => sql`
+    execute: ({ endedSince, projectId }) => sql`
       SELECT status, COUNT(*) AS count
       FROM fd_factory_deliveries
       WHERE status IN ('done', 'cancelled') AND updated_at >= ${endedSince}
+        ${projectId === undefined ? sql`` : sql`AND project_id = ${projectId}`}
       GROUP BY status
     `,
   });
