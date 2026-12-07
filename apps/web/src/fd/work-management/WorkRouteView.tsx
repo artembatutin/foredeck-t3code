@@ -62,7 +62,14 @@ import {
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import { type ComponentType, memo, type ReactNode, useState } from "react";
+import {
+  type ComponentType,
+  type KeyboardEvent,
+  memo,
+  type ReactNode,
+  useRef,
+  useState,
+} from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
@@ -95,6 +102,7 @@ import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useClientSettings } from "~/hooks/useSettings";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { useEscapeToGoBack } from "./useEscapeToGoBack";
+import { isEditableFocused } from "../../lib/editableFocus";
 import { cn } from "../../lib/utils";
 import {
   useAllEnvironmentShellsBootstrapped,
@@ -212,6 +220,24 @@ export type WorkRowGroupHints = ComponentType<{
   readonly items: ReadonlyArray<WorkItemSummary>;
   readonly children: (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => ReactNode;
 }>;
+
+/** The row a list key moves focus to, or null when the key moves nothing (including at either end). */
+export function workListKeyStep(key: string, index: number, count: number): number | null {
+  const next =
+    key === "ArrowDown"
+      ? index + 1
+      : key === "ArrowUp"
+        ? index - 1
+        : key === "Home"
+          ? 0
+          : key === "End"
+            ? count - 1
+            : null;
+  return next === null || next < 0 || next >= count || next === index ? null : next;
+}
+
+const rowButton = (listItem: Element | null | undefined) =>
+  listItem?.querySelector<HTMLButtonElement>("button") ?? null;
 
 const NO_GROUP_HINT = () => null;
 
@@ -541,9 +567,53 @@ export function WorkRouteView({
         onSelect={selectItem}
       />
     );
+  const listRef = useRef<HTMLDivElement>(null);
+  const focusRow = (ref: string) => {
+    const listItems = listRef.current?.querySelectorAll("[data-work-item]") ?? [];
+    rowButton(
+      [...listItems].find((element) => element.getAttribute("data-work-item") === ref),
+    )?.focus();
+  };
+  // Group headers sit outside the list items, so only rows take part in the walk.
+  const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const listItems = [...event.currentTarget.querySelectorAll("[data-work-item]")];
+    const index = listItems.findIndex((element) => rowButton(element) === event.target);
+    if (index === -1) return;
+    const next = workListKeyStep(event.key, index, listItems.length);
+    if (next === null) return;
+    event.preventDefault();
+    const target = listItems[next];
+    rowButton(target)?.focus();
+    if (selectedRef === undefined) return;
+    const ref = target?.getAttribute("data-work-item");
+    const entry = rowEntries.find(({ item }) => workItemRefString(item.ref) === ref);
+    if (entry) selectItem(entry.item);
+  };
+  const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape" || event.defaultPrevented || search.item === undefined) return;
+    if (isEditableFocused(event.target)) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest('[role="menu"],[role="listbox"],[role="dialog"],[role="alertdialog"]')
+    )
+      return;
+    event.preventDefault();
+    const ref = search.item;
+    setSearch({ item: undefined });
+    focusRow(ref);
+    // A narrow layout hides the list while an item is open, so its row takes focus a frame later.
+    requestAnimationFrame(() => focusRow(ref));
+  };
   // Each group keeps the list's own order, so a row moves only when its group changes.
   const renderList = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => (
-    <div className={grouped ? "space-y-3" : "space-y-0.5"} role="list" aria-label={gt`Work items`}>
+    <div
+      ref={listRef}
+      className={grouped ? "space-y-3" : "space-y-0.5"}
+      role="list"
+      aria-label={gt`Work items`}
+      onKeyDown={onListKeyDown}
+    >
       {grouped
         ? workListGroups(rowEntries, (entry) =>
             workListGroup(entry.item, entry.signal, hintOf(entry.item)),
@@ -937,23 +1007,25 @@ export function WorkRouteView({
           </div>
         </div>
         {selectedRef !== undefined && selectedProject !== undefined ? (
-          <WorkItemPanel>
-            <WorkItemDetail
-              key={search.item}
-              environmentId={selectedProject.environmentId}
-              projectId={selectedProject.id}
-              itemRef={selectedRef}
-              itemSection={itemSection}
-              startAction={startAction}
-              threadSignal={threadSignal}
-              threadDeliveries={threadDeliveries}
-              assigneeSuggestions={workAssigneeSuggestions(
-                lists.flatMap(({ pages }) => pages.items),
-                selectedRef.sourceId,
-              )}
-              onClose={() => setSearch({ item: undefined })}
-            />
-          </WorkItemPanel>
+          <div className="contents" onKeyDown={onPanelKeyDown}>
+            <WorkItemPanel>
+              <WorkItemDetail
+                key={search.item}
+                environmentId={selectedProject.environmentId}
+                projectId={selectedProject.id}
+                itemRef={selectedRef}
+                itemSection={itemSection}
+                startAction={startAction}
+                threadSignal={threadSignal}
+                threadDeliveries={threadDeliveries}
+                assigneeSuggestions={workAssigneeSuggestions(
+                  lists.flatMap(({ pages }) => pages.items),
+                  selectedRef.sourceId,
+                )}
+                onClose={() => setSearch({ item: undefined })}
+              />
+            </WorkItemPanel>
+          </div>
         ) : null}
       </div>
       {selectedProject !== undefined ? (
@@ -1158,7 +1230,7 @@ const WorkItemRow = memo(function WorkItemRow({
   );
   const Action = RowSignal?.Action;
   return (
-    <div role="listitem">
+    <div role="listitem" data-work-item={workItemRefString(item.ref)}>
       {Action ? (
         <Action environmentId={environmentId} projectId={projectId} item={item}>
           {row}
