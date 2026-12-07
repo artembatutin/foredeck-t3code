@@ -17,7 +17,10 @@ fields on its **Deliver with Factory** path, with the project's own `verify`, `c
 filled in when it has one, and **Save and deliver** saves them and starts the delivery. Nothing is
 saved until you choose it. A connection that may not change settings sees what is missing and a
 link to the settings instead. Everything else is in the project's settings, under **Factory**;
-**Open Factory settings** in an item's Factory section and on the Factory view goes straight there:
+**Open Factory settings** in an item's Factory section and on the Factory view goes straight there.
+On web and desktop, links at the top jump to each block, and **Advanced** holds each role's model
+options, the verify timeout, blocking severities and high-risk effort. It opens by itself when any
+of those differs from its default or needs fixing:
 
 - **Verify command** runs in the delivery's worktree after each change, on the environment that
   owns the project. It decides whether the work passes, so use the command that runs your checks,
@@ -46,11 +49,11 @@ link to the settings instead. Everything else is in the project's settings, unde
 - **Role models** pick the model for the **Planner**, the **Author** and the **Reviewer** from that
   environment's providers. **Default** uses the project's model, and the planner and the reviewer
   default to the author's. With no author model and no project default model, a delivery does not
-  start: Factory never picks a model or a provider for you. The planner plans an item delivered as a parent. Below each model are the
-  options that model describes, such as reasoning effort and service tier, and none where it
+  start: Factory never picks a model or a provider for you. The planner plans an item delivered as a parent. Each model has the
+  options it describes, such as reasoning effort and service tier, and none where it
   describes none. An option is a request: the provider decides what it runs and how it bills.
-- **Pipeline** lists the delivery's stages in run order and lets this project change five of
-  them. Start, Approve plan and Merge each choose between **You** and **Automatic**; on mobile, Start
+- **Pipeline** shows, in run order, the stages this project decides; plan, author, verify, pull
+  request and follow-through always run by themselves in between. Start, Approve plan and Merge each choose between **You** and **Automatic**; on mobile, Start
   and Merge show the same choice as a switch named **Start automatically** and **Merge automatically**.
   **Start** set to **Automatic** has Factory start the project's Ready items labeled `autopilot` by
   itself (see [Deliver automatically](#deliver-automatically)). **Approve plan** set to **Automatic** starts a parent's tasks as soon as its plan is ready,

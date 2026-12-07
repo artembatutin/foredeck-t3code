@@ -148,6 +148,7 @@ export {
   factoryCommandToCheck,
   factoryRoleOptionControls,
   factorySettingsDraft,
+  factorySettingsDraftAdvanced,
   factorySettingsDraftAfterSave,
   factorySettingsDraftChangeKeys,
   factorySettingsDraftChanges,
