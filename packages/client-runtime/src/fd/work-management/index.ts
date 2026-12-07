@@ -83,6 +83,7 @@ export {
   WorkListPreferences,
   workSentryFactsText,
   workCommentDisplayText,
+  workCommentRuns,
   workSupport,
   writeWorkListPreferences,
   type WorkEmptyState,

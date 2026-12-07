@@ -517,7 +517,7 @@ export const parseWorkLabelFilter = (text: string): ReadonlyArray<string> =>
   normalizeWorkLabels(text.split(","));
 
 const CLOSING_FACTORY_REFERENCE =
-  / Factory delivery [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}, update \d+\.$/i;
+  / Factory delivery ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}), update \d+\.$/i;
 
 /**
  * A comment's body as the clients show it: without the closing sentence Factory adds so a
@@ -525,6 +525,29 @@ const CLOSING_FACTORY_REFERENCE =
  */
 export const workCommentDisplayText = (body: string): string =>
   body.replace(CLOSING_FACTORY_REFERENCE, "");
+
+/** The Factory delivery a comment's closing reference names, if it ends with one. */
+export const workCommentDeliveryReference = (body: string): string | undefined =>
+  CLOSING_FACTORY_REFERENCE.exec(body)?.[1]?.toLowerCase();
+
+/**
+ * Consecutive comments closing with the same delivery reference form one run; every other
+ * comment is a run of its own.
+ */
+export const workCommentRuns = <C extends { readonly body: string }>(
+  comments: ReadonlyArray<C>,
+): ReadonlyArray<ReadonlyArray<C>> => {
+  const runs: Array<Array<C>> = [];
+  let previous: string | undefined;
+  for (const comment of comments) {
+    const reference = workCommentDeliveryReference(comment.body);
+    const run = runs.at(-1);
+    if (run && reference !== undefined && reference === previous) run.push(comment);
+    else runs.push([comment]);
+    previous = reference;
+  }
+  return runs;
+};
 
 export type WorkListPhase = "loading" | "no-sources" | "empty" | "items";
 

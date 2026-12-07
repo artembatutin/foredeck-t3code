@@ -32,6 +32,7 @@ import {
   workSentryFactsText,
   workStartEntry,
   workCommentDisplayText,
+  workCommentRuns,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -1108,19 +1109,33 @@ function LoadedWorkItem({
               </p>
             )
           ) : (
-            item.comments.map((entry) => (
-              <div key={entry.id} className="space-y-0.5">
-                <p className="text-muted-foreground text-xs">
-                  {entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`} ·{" "}
-                  <FdRelativeTime at={entry.createdAt} />
-                </p>
-                <WorkMarkdown
-                  text={workCommentDisplayText(entry.body)}
-                  environmentId={environmentId}
-                  fold
-                />
-              </div>
-            ))
+            workCommentRuns(item.comments).map((run) => {
+              const renderComment = (entry: (typeof run)[number]) => (
+                <div key={entry.id} className="space-y-0.5">
+                  <p className="text-muted-foreground text-xs">
+                    {entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`} ·{" "}
+                    <FdRelativeTime at={entry.createdAt} />
+                  </p>
+                  <WorkMarkdown
+                    text={workCommentDisplayText(entry.body)}
+                    environmentId={environmentId}
+                    fold
+                  />
+                </div>
+              );
+              const [first] = run;
+              const last = run.at(-1);
+              if (!first || !last) return null;
+              if (run.length === 1) return renderComment(first);
+              return (
+                <details key={last.id}>
+                  <summary className="cursor-pointer truncate text-muted-foreground text-xs">
+                    {workCommentDisplayText(last.body)} · <FdRelativeTime at={last.createdAt} />
+                  </summary>
+                  <div className="mt-2 space-y-2">{run.map(renderComment)}</div>
+                </details>
+              );
+            })
           )}
           {item.commentsTruncated ? (
             <p className="text-muted-foreground text-xs">
