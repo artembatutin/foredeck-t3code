@@ -22,7 +22,7 @@ import {
   environmentRpcKey,
   followStreamInEnvironment,
 } from "../../state/runtime.ts";
-import { serverFactorySupport } from "./model.ts";
+import { factoryEnded, serverFactorySupport } from "./model.ts";
 
 export interface EnvironmentTarget<Input> {
   readonly environmentId: EnvironmentId;
@@ -250,6 +250,20 @@ export function createFactoryEnvironmentAtoms<R, E>(
         execute: (input) => readWhenServed(request(WS_METHODS.factoryDeliveriesGet, input)),
         staleTimeMs: 15_000,
         refreshTrigger,
+      }),
+    ),
+    /**
+     * A delivery read for one that ended: Factory's changes refetch it only until it answers done
+     * or cancelled, after which it no longer changes, so each crosses the wire once.
+     */
+    endedDelivery: supportedOnly(
+      "factory:ended-delivery",
+      createEnvironmentRpcQueryAtomFamily(runtime, {
+        label: "environment-data:factory:ended-delivery",
+        tag: WS_METHODS.factoryDeliveriesGet,
+        execute: (input) => readWhenServed(request(WS_METHODS.factoryDeliveriesGet, input)),
+        refreshTrigger,
+        isFinal: (delivery) => factoryEnded(delivery.status),
       }),
     ),
     settings: supportedOnly(

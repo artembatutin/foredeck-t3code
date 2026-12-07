@@ -4,6 +4,12 @@ export { factoryReviewCodeBlock } from "./FactoryReviewCodeBlock";
 export { FactorySettingsEntry } from "./FactorySettingsEntry";
 export { FactorySettingsScreen, type FactorySettingsParams } from "./FactorySettingsScreen";
 export { FactoryStartAction, type FactoryStartActionProps } from "./FactoryStartAction";
+export { FactoryThreadGroupRows } from "./FactoryThreadGroup";
+export {
+  FactoryOpenThreadContext,
+  useFactoryGroupedThreadLabels,
+  useFactoryListedThreads,
+} from "./threadGroups";
 export { FactoryWorkRowSignal } from "./FactoryWorkRowSignal";
 export { useFactoryHeaderAction } from "./useFactoryHeaderAction";
 

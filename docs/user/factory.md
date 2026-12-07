@@ -9,6 +9,12 @@ failure on the same tree ends the repairs early. Once a commit passes verify and
 approval and opens one pull request for the branch. Merging it is up to you, unless the
 project's pipeline has **Merge** set to **Automatic**.
 
+In the thread list, a delivery keeps one row, its author's thread. Its reviewer threads sit under
+that row: open them from the count on it, and each says which review it was, of which
+commit, and how it ended. The group stays open while one of its threads is open or waits on
+you. Search and the command palette still list them on their own, with the same label. Only
+the most recent finished deliveries group; older ones keep a row per thread.
+
 ## Before you start
 
 A delivery cannot start until the project has a verify command and a model for its author. A

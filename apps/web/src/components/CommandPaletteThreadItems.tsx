@@ -41,6 +41,7 @@ import type { SidebarThreadSummary } from "../types";
 import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
+import { FactoryGroupedThreadDescription } from "~/fd/factory";
 import {
   ThreadRowLeadingStatus,
   ThreadRowTrailingStatus,
@@ -155,25 +156,31 @@ function useThreadActionItems(input: {
             `${thread.environmentId}:${modelInstanceId}`,
           ) ?? null;
         return (
-          <ThreadCommandSubtitle
-            project={projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null}
-            projectTitle={projectTitle ?? null}
-            environmentLabel={
-              projectEnvironmentLocationById.get(thread.environmentId)?.label ??
-              gt({ context: "machine location" })`Remote`
-            }
-            branch={thread.branch}
-            worktreePath={thread.worktreePath}
-            isCurrent={
-              thread.id === activeThread?.id && thread.environmentId === activeThread.environmentId
-            }
-            driverKind={providerEntry?.driverKind ?? null}
-            providerDisplayName={
-              thread.runtime?.providerName ?? providerEntry?.displayName ?? modelInstanceId
-            }
-            acpRegistryAgentId={providerEntry?.acpRegistryAgentId}
-            acpRegistryIconUrl={providerEntry?.acpRegistryIconUrl}
-          />
+          <FactoryGroupedThreadDescription
+            environmentId={thread.environmentId}
+            threadId={thread.id}
+          >
+            <ThreadCommandSubtitle
+              project={projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null}
+              projectTitle={projectTitle ?? null}
+              environmentLabel={
+                projectEnvironmentLocationById.get(thread.environmentId)?.label ??
+                gt({ context: "machine location" })`Remote`
+              }
+              branch={thread.branch}
+              worktreePath={thread.worktreePath}
+              isCurrent={
+                thread.id === activeThread?.id &&
+                thread.environmentId === activeThread.environmentId
+              }
+              driverKind={providerEntry?.driverKind ?? null}
+              providerDisplayName={
+                thread.runtime?.providerName ?? providerEntry?.displayName ?? modelInstanceId
+              }
+              acpRegistryAgentId={providerEntry?.acpRegistryAgentId}
+              acpRegistryIconUrl={providerEntry?.acpRegistryIconUrl}
+            />
+          </FactoryGroupedThreadDescription>
         );
       },
       runThread,

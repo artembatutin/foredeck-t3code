@@ -240,3 +240,18 @@ export { factoryCommandFromLine, factoryCommandLine } from "./commandLine.ts";
 export { decodeFactoryReviewBlock } from "./reviewBlock.ts";
 export { factoryUpNext } from "./upNext.ts";
 export { factoryThreadDeliveries, type FactoryThreadDelivery } from "./threadDeliveries.ts";
+export {
+  createFactoryThreadGroupsAtom,
+  factoryGroupedThreadLabel,
+  factoryListUnderParent,
+  factoryThreadGroupCount,
+  factoryThreadGroupDisclosure,
+  factoryThreadGroups,
+  factoryTopLevelThreads,
+  indexFactoryThreadGroups,
+  type FactoryGroupedThread,
+  type FactoryGroupedThreadLabel,
+  type FactoryGroupThreadState,
+  type FactoryThreadGroup,
+  type FactoryThreadGroups,
+} from "./threadGroups.ts";

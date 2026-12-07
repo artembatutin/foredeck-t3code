@@ -613,6 +613,48 @@ describe("sidebar drag projection", () => {
     expect(strategy({ ...args, index: 4 })?.y).toBe(64 * scale + 1);
   });
 
+  describe("with rows under a row", () => {
+    // "a" is a delivery's author row with its threads open under it.
+    const heightOf = (key: string) => (key === "a" ? 142 : 82);
+    const project = (items: readonly SidebarListItem[], active: string, over: string) => {
+      const strategy = createSidebarSortingStrategy({
+        items,
+        settledOrder: ["s"],
+        settledExpanded: true,
+        rowsUnder: new Set(["a"]),
+      });
+      const args = layout(items, active, over, 1, heightOf);
+      return (id: string) =>
+        strategy({ ...args, index: items.findIndex((item) => sidebarListItemId(item) === id) });
+    };
+
+    it("sizes an entering card by a row's own height, not the open author row's", () => {
+      const items = [
+        pinnedHeader,
+        divider,
+        thread("a", "active"),
+        thread("b", "active"),
+        settledHeader,
+        thread("s", "settled"),
+      ];
+      expect(project(items, "s", "b")(sidebarMarkerId("settled-header"))?.y).toBe(83);
+    });
+
+    it("moves the rows under a dragged author row with it", () => {
+      const items = [
+        pinnedHeader,
+        divider,
+        thread("b", "active"),
+        thread("a", "active"),
+        settledHeader,
+        thread("s", "settled"),
+      ];
+      expect(
+        project(items, "a", sidebarMarkerId("pinned-header"))(sidebarMarkerId("pinned-divider"))?.y,
+      ).toBe(143);
+    });
+  });
+
   it("uses shelf height for empty target sizing when card height differs from its default", () => {
     const items = [
       pinnedHeader,

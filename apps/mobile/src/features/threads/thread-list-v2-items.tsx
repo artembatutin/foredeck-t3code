@@ -50,6 +50,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
+import { FactoryThreadGroupRows } from "../../fd/factory";
 import { WorkingSpinner } from "../../fd/working-indicator";
 import {
   ProviderIcon,
@@ -1823,8 +1824,20 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       </RowPressable>
     );
 
+  const factoryGroup = (
+    <FactoryThreadGroupRows
+      environmentId={thread.environmentId}
+      threadId={thread.id}
+      onSelect={onSelectThread}
+    />
+  );
   if (!canSwipe)
-    return <View style={rowAppearance.swipeContainerStyle}>{rowContent(() => {})}</View>;
+    return (
+      <View style={rowAppearance.swipeContainerStyle}>
+        {rowContent(() => {})}
+        {factoryGroup}
+      </View>
+    );
 
   return (
     <View collapsable={false}>
@@ -1865,6 +1878,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           </Menu>
         )}
       </ThreadSwipeable>
+      {factoryGroup}
     </View>
   );
 });

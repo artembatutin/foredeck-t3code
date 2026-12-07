@@ -7,6 +7,12 @@ import { isProjectAssistantThread } from "@t3tools/shared/fd/assistant";
 import { AssistantEntry, labelRetiredAssistant, useAssistantProjectRef } from "~/fd/assistant";
 import { SidebarThreadRail } from "~/fd/sidebar-rail";
 import { startNewThreadChoosingProject } from "~/fd/draft-project-picker";
+import {
+  factorySearchableThreads,
+  useFactoryGroupedThreadKeys,
+  useFactoryListUnderParent,
+  useFactorySidebarGroups,
+} from "~/fd/factory";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
   dropThreadContext,
@@ -977,7 +983,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectGroupByScopeKey,
     projectScopeItems: lookupProjectScopeItems,
   } = useSidebarLookups();
-  const delegatedUnderParent = useDelegatedUnderParent();
+  // A delivery's other threads sit under its author row, as tasks sit under their parent.
+  const delegatedUnderParent = useFactoryListUnderParent(useDelegatedUnderParent());
+  const factoryGroups = useFactorySidebarGroups();
+  const factoryGroupedKeys = useFactoryGroupedThreadKeys();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -1182,10 +1191,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
-  const routeRowThreadKey =
+  const routeRowThreadKey = factoryGroups.rowKeyOf(
     routeThreadRef === null
       ? null
-      : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
+      : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads)),
+  );
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
@@ -1388,7 +1398,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     snoozedThreads,
     settledThreads,
     snoozeNow,
-    searchableThreads,
+    searchableThreads: listedSearchableThreads,
     settledVisibleCount,
     settledCount,
     olderSettledShelf,
@@ -1434,6 +1444,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
+
+  // Search lists every thread on its own, those under a delivery's author row too.
+  const searchableThreads = factorySearchableThreads(
+    listedSearchableThreads,
+    listedThreads,
+    factoryGroupedKeys,
+    (thread) =>
+      scopedProjectKeys === null ||
+      scopedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`),
+  );
 
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
@@ -2167,6 +2187,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledVisibleCount,
     routeThreadKey: routeRowThreadKey,
     snoozedThreadCount: snoozedThreads.length,
+    rowsUnder: factoryGroups.authorRowKeys,
   });
   const draggedThreadKey = dragState?.activeKey;
   const draggedFromSection = dragState?.activeSection;

@@ -1,7 +1,12 @@
 import { THREAD_ROW_ACTION_CLASS_NAME } from "~/fd/sidebar-thread-layout";
 import { WorkingSpinner } from "~/fd/working-indicator";
 import { ThreadWorkBadge } from "~/fd/work-management";
-import { useFactoryThreadStatus } from "~/fd/factory";
+import {
+  FactoryThreadGroupRows,
+  FactoryGroupedThreadLabel,
+  FactoryThreadGroupToggle,
+  useFactoryThreadStatus,
+} from "~/fd/factory";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -1243,7 +1248,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ? "relative truncate text-muted-foreground"
           : variant !== "slim"
             ? cn(
-                titleWraps ? "line-clamp-2 break-words whitespace-normal" : "truncate",
+                // fd: fd's text-sm line is under the 20px a card reserves per wrapped title line.
+                titleWraps ? "line-clamp-2 break-words whitespace-normal leading-5" : "truncate",
                 shouldRecede
                   ? "text-foreground/75 group-hover/sidebar-row:text-foreground group-focus-visible/sidebar-row:text-foreground"
                   : status === "failed" && !isUnread && !isWoke
@@ -1628,6 +1634,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <>
             {title}
             <ThreadWorkBadge environmentId={thread.environmentId} threadId={thread.id} />
+            <FactoryThreadGroupToggle environmentId={thread.environmentId} threadId={thread.id} />
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>
@@ -1974,6 +1981,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           </div>
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
+        <FactoryThreadGroupRows
+          environmentId={thread.environmentId}
+          threadId={thread.id}
+          onOpen={onThreadActivate}
+        />
       </li>
     );
   }
@@ -2157,6 +2169,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {metaLine}
         </div>
       </ThreadHoverCardTrigger>
+      <FactoryThreadGroupRows
+        environmentId={thread.environmentId}
+        threadId={thread.id}
+        onOpen={onThreadActivate}
+      />
     </li>
   );
 });
@@ -2298,7 +2315,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             tabIndex={-1}
             aria-selected={props.isHighlighted}
             aria-current={accessibility.current}
-            aria-describedby={`${props.resultId}-pr`}
+            aria-describedby={`${props.resultId}-pr ${props.resultId}-factory`}
             aria-label={accessibility.label}
             {...dragListeners}
             onMouseMove={props.onHighlight}
@@ -2372,6 +2389,11 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
               <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
             </span>
           </span>
+          <FactoryGroupedThreadLabel
+            id={`${props.resultId}-factory`}
+            environmentId={thread.environmentId}
+            threadId={thread.id}
+          />
           {props.searchMatch ? (
             <ThreadSearchMatchExcerpt
               match={{
