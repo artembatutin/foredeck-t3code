@@ -1,11 +1,12 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import {
   addFactoryReviewer,
-  chooseFactoryCommandProposal,
   chooseFactoryRoleModel,
   clearSetupRefusal,
   factoryAddReviewerBlocked,
   type FactoryCommandDraft,
+  factoryCommandFromLine,
+  factoryCommandLine,
   type FactoryCommandName,
   factoryCommandToCheck,
   factoryDiscoveryNote,
@@ -31,13 +32,12 @@ import {
   type FactorySettingsErrors,
   factorySettingsMode,
   factorySettingsSave,
-  factorySetupSuggestion,
+  factorySetupHelp,
+  factorySetupPlaceholder,
   type FactorySettingsTarget,
-  matchingFactoryProposal,
   moveFactoryReviewer,
   rebaseFactorySettingsDraft,
   removeFactoryReviewer,
-  restoreFactoryCustomCommand,
   setFactoryRoleOption,
   settleFactoryRoleModel,
   updateFactoryReviewer,
@@ -463,27 +463,29 @@ function SettingsEditor({
     }
   };
 
-  const commandEditor = (name: FactoryCommandName, title: string, description: string) => (
+  const commandEditor = (
+    name: FactoryCommandName,
+    title: string,
+    help?: string,
+    placeholder?: string,
+  ) => (
     <CommandEditor
       name={name}
       title={title}
-      description={description}
+      help={help}
+      placeholder={placeholder}
       command={draft[name]}
       errors={errors}
       disabled={disabled}
       proposals={factoryFieldProposals(discovery, name)}
-      customKept={draft.customCommands[name] !== undefined}
       commandSetup={commandSetup}
       target={target}
       onChange={(command) => setDraft({ ...draft, [name]: command })}
-      onPropose={(proposal, proposals) =>
-        setDraft(chooseFactoryCommandProposal(draft, name, proposal, proposals))
-      }
-      onRestoreCustom={() => setDraft(restoreFactoryCustomCommand(draft, name))}
     />
   );
+  const verifyEmpty =
+    draft.verifyCommand.executable.length === 0 && draft.verifyCommand.args.length === 0;
   const discoveryNote = factoryDiscoveryNote(discovery, messages);
-  const setupSuggestion = factorySetupSuggestion(discovery, draft);
 
   return (
     <>
@@ -495,43 +497,21 @@ function SettingsEditor({
       ) : null}
       {query.error !== null ? <ErrorBanner message={query.error} /> : null}
       <BuildBehindNotice target={target} />
-      {commandEditor(
-        "verifyCommand",
-        gt`Verify command`,
-        gt`Runs in the delivery's worktree after each change. Required before delivering.`,
-      )}
-      {setupSuggestion !== undefined ? (
-        <View className="gap-2">
-          <Notice
-            message={gt`No setup command is saved, so each delivery's worktree starts without dependencies. This project has ${{ lockfiles: setupSuggestion.lockfiles }}: use ${{ command: setupSuggestion.command }}?`}
-          />
-          <Button
-            size="compact"
-            label={gt`Apply`}
-            disabled={disabled}
-            onPress={() =>
-              setDraft(
-                chooseFactoryCommandProposal(
-                  draft,
-                  "setupCommand",
-                  setupSuggestion.proposal,
-                  factoryFieldProposals(discovery, "setupCommand"),
-                ),
-              )
-            }
-          />
-        </View>
-      ) : null}
-      {commandEditor(
-        "setupCommand",
-        gt`Setup command`,
-        gt`Optional. Runs in the delivery's worktree before each author starts.`,
-      )}
-      {commandEditor(
-        "mainCheckCommand",
-        gt`Main check`,
-        gt`Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, automatic and scheduled starts are on hold.`,
-      )}
+      <View className="gap-4">
+        {commandEditor(
+          "verifyCommand",
+          gt({ context: "Factory verify command" })`Verify`,
+          verifyEmpty ? gt`Required before delivering.` : undefined,
+        )}
+        {commandEditor(
+          "setupCommand",
+          gt({ context: "Factory setup command" })`Setup`,
+          factorySetupHelp(discovery, messages),
+          factorySetupPlaceholder(discovery, messages),
+        )}
+        {commandEditor("mainCheckCommand", gt`Main check`)}
+        <CommandRule />
+      </View>
       <MainCheckStatus target={target} saved={draft.base} />
       {discoveryError !== null ? (
         <ErrorBanner message={discoveryError} />
@@ -1044,46 +1024,36 @@ function ReviewerEditor({
   );
 }
 
-/** The choice that stands for a command no proposal matches. */
-const CUSTOM_COMMAND_VALUE = "custom";
-
 /**
- * A command field: what the project's checkout offers, then the executable and arguments it
- * fills, each argument its own field so none is split or joined. Any value can be entered by
- * hand, and one replaced by a proposal is one choice away. Checking asks the server what it would
- * resolve; nothing runs or saves until a delivery runs the saved command.
+ * A command row: its label, one line typed as in a terminal that splits into the executable and
+ * arguments it saves (nothing runs through a shell), a menu of what the project's checkout offers,
+ * and Check, which asks the server what it would resolve. Clearing the line removes the command.
  */
 export function CommandEditor({
   name,
   title,
-  description,
+  help,
+  placeholder,
   command,
   errors,
   disabled,
   proposals,
-  customKept,
   commandSetup,
   target,
   onChange,
-  onPropose,
-  onRestoreCustom,
 }: {
   readonly name: FactoryCommandName;
   readonly title: string;
-  readonly description: string;
+  readonly help?: string | undefined;
+  /** What an empty field shows; an example command when absent. */
+  readonly placeholder?: string | undefined;
   readonly command: FactoryCommandDraft;
   readonly errors: FactorySettingsErrors;
   readonly disabled: boolean;
   readonly proposals: ReadonlyArray<FactoryCommandProposal>;
-  readonly customKept: boolean;
   readonly commandSetup: boolean;
   readonly target: FactorySettingsTarget;
   readonly onChange: (command: FactoryCommandDraft) => void;
-  readonly onPropose: (
-    proposal: FactoryCommandProposal,
-    proposals: ReadonlyArray<FactoryCommandProposal>,
-  ) => void;
-  readonly onRestoreCustom: () => void;
 }) {
   const gt = useGT();
   const validate = useAtomCommand(factoryEnvironment.validateCommand, { reportFailure: false });
@@ -1096,12 +1066,27 @@ export function CommandEditor({
   const [checking, setChecking] = useState(false);
   const executableError = errors[`${name}.executable`];
   const argsError = errors[`${name}.args`];
-  const setArg = (index: number, value: string) =>
-    onChange({ ...command, args: command.args.map((arg, at) => (at === index ? value : arg)) });
+  // The typed text is kept so a trailing space or half-typed quote survives; a command that no
+  // longer splits from it (a suggestion, another client's save) rewrites it.
+  const [line, setLine] = useState(() => factoryCommandLine(command));
+  const typed = factoryCommandFromLine(line);
+  if (
+    typed.executable !== command.executable ||
+    typed.args.length !== command.args.length ||
+    typed.args.some((arg, at) => arg !== command.args[at])
+  ) {
+    setLine(factoryCommandLine(command));
+  }
+  const edit = (text: string) => {
+    setLine(text);
+    onChange(factoryCommandFromLine(text));
+  };
   const toCheck = factoryCommandToCheck(command, name);
   const checkKey = JSON.stringify(command);
   const shownCheck = check?.key === checkKey ? check : null;
-  const matched = matchingFactoryProposal(command, proposals);
+  const suggestions = [
+    ...new Set(proposals.map((proposal) => factoryCommandLine(proposal.command))),
+  ];
   const runCheck = async () => {
     if (toCheck === null) return;
     setChecking(true);
@@ -1116,124 +1101,67 @@ export function CommandEditor({
         : { key: checkKey, status: result.value.status, text: result.value.message },
     );
   };
-  const present = command.executable.length > 0 || command.args.length > 0;
+  const error =
+    executableError ??
+    argsError ??
+    (command.executable.length === 0 && command.args.length > 0
+      ? gt`Without an executable, saving removes this command and its arguments.`
+      : undefined);
   return (
-    <View className="gap-3">
-      <View className="gap-1 px-2">
-        <Text textRole="footnote" className="font-t3-medium text-foreground-muted">
-          {title}
-        </Text>
-        <Text textRole="footnote" className="text-foreground-muted">
-          {description}
-        </Text>
-      </View>
-      {proposals.length > 0 ? (
-        <ListSection>
-          <ChoiceRow
-            label={gt`From this project`}
-            value={matched?.label ?? gt`Custom command`}
-            disabled={disabled}
-            choices={[
-              ...proposals.map((proposal) => ({
-                id: proposal.id,
-                title: proposal.label,
-                selected: proposal.id === matched?.id,
-              })),
-              {
-                id: CUSTOM_COMMAND_VALUE,
-                title: customKept ? gt`Custom command (the one you had)` : gt`Custom command`,
-                selected: matched === undefined,
-              },
-            ]}
-            onChoose={(value) => {
-              if (value === CUSTOM_COMMAND_VALUE) return onRestoreCustom();
-              const proposal = proposals.find((entry) => entry.id === value);
-              if (proposal !== undefined) onPropose(proposal, proposals);
-            }}
-          />
-        </ListSection>
-      ) : null}
-      <Field
-        label={gt({ context: "the program a command runs" })`Executable`}
-        error={executableError}
-        hint={
-          command.executable.length === 0 && command.args.length > 0
-            ? gt`Without an executable, saving removes this command and its arguments.`
-            : undefined
-        }
-      >
+    <View className="gap-1.5">
+      <Text textRole="footnote" className="px-2 font-t3-medium text-foreground-muted">
+        {title}
+      </Text>
+      <View className="flex-row items-center gap-2">
         <AppTextInput
-          accessibilityLabel={gt`${{ command: title }} executable`}
-          className="font-mono"
-          placeholder={gt`For example ${{ example: "node" }}`}
+          accessibilityLabel={title}
+          className="flex-1 font-mono"
+          placeholder={placeholder ?? gt`For example ${{ example: "npm run test" }}`}
           autoCapitalize="none"
           autoCorrect={false}
           editable={!disabled}
-          value={command.executable}
-          onChangeText={(executable) => onChange({ ...command, executable })}
+          value={line}
+          onChangeText={edit}
         />
-      </Field>
-      {command.args.length > 0 ? (
-        <Field
-          label={gt({ context: "arguments passed to a command" })`Arguments`}
-          error={argsError}
-          hint={gt`One argument per field, in order.`}
-        >
-          {command.args.map((arg, index) => (
-            // oxlint-disable-next-line react/no-array-index-key -- an argument is its position
-            <View key={index} className="flex-row items-center gap-2">
-              <AppTextInput
-                accessibilityLabel={gt`${{ command: title }} argument ${{ position: index + 1 }}`}
-                className="flex-1 font-mono"
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!disabled}
-                value={arg}
-                onChangeText={(value) => setArg(index, value)}
-              />
-              <IconButton
-                accessibilityLabel={gt`Remove argument ${{ position: index + 1 }}`}
-                icon="xmark"
-                disabled={disabled}
-                onPress={() =>
-                  onChange({ ...command, args: command.args.filter((_, at) => at !== index) })
-                }
-              />
-            </View>
-          ))}
-        </Field>
-      ) : null}
-      <ListSection>
-        <ListActionRow
-          icon="plus"
-          label={gt`Add argument`}
-          disabled={disabled}
-          onPress={() => onChange({ ...command, args: [...command.args, ""] })}
-        />
+        {suggestions.length > 0 && !disabled ? (
+          <Menu
+            title={gt`From this project`}
+            actions={suggestions.map((suggestion) => ({
+              id: suggestion,
+              title: suggestion,
+              state: suggestion === line ? ("on" as const) : ("off" as const),
+            }))}
+            onPressAction={({ nativeEvent }) => edit(nativeEvent.event)}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`${{ command: title }} suggestion`}
+              accessibilityHint={gt`Opens the choices`}
+              className="size-10 items-center justify-center"
+            >
+              <SymbolView name="chevron.down" size={16} tintColorClassName="accent-chevron" />
+            </Pressable>
+          </Menu>
+        ) : null}
         {commandSetup ? (
-          <View className="border-t border-border-subtle">
-            <ListActionRow
-              icon="checkmark.circle"
-              label={gt`Check command`}
-              description={gt`Asks the server what it would resolve. Nothing runs.`}
-              loading={checking}
-              disabled={disabled || toCheck === null}
-              onPress={() => void runCheck()}
-            />
-          </View>
+          <Button
+            size="compact"
+            tone="secondary"
+            label={gt({ context: "checks a command without running it" })`Check`}
+            accessibilityHint={gt`Asks the server what it would resolve. Nothing runs.`}
+            loading={checking}
+            disabled={disabled || checking || toCheck === null}
+            onPress={() => void runCheck()}
+          />
         ) : null}
-        {present ? (
-          <View className="border-t border-border-subtle">
-            <ListActionRow
-              icon="trash"
-              tone="danger"
-              label={gt`Remove command`}
-              disabled={disabled}
-              onPress={() => onChange({ executable: "", args: [] })}
-            />
-          </View>
-        ) : null}
-      </ListSection>
+      </View>
+      {error !== undefined ? (
+        <Text className="px-2 text-sm text-danger-foreground">{error}</Text>
+      ) : help !== undefined ? (
+        <Text textRole="footnote" className="px-2 text-foreground-muted">
+          {help}
+        </Text>
+      ) : null}
       {shownCheck !== null ? (
         <Notice
           tone={shownCheck.status === "found" ? "default" : "danger"}
@@ -1241,5 +1169,15 @@ export function CommandEditor({
         />
       ) : null}
     </View>
+  );
+}
+
+/** How every command field reads its line; shown once under the fields it applies to. */
+export function CommandRule() {
+  const gt = useGT();
+  return (
+    <Text textRole="footnote" className="px-2 text-foreground-muted">
+      {gt`One program and its arguments. Pipes, &&, variables and wildcards are not run; put several steps in a script.`}
+    </Text>
   );
 }

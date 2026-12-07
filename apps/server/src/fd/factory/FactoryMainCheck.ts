@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -17,6 +18,7 @@ import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import { fetchedUpstream } from "./git/startBase.ts";
+import { resolveSetupCommand } from "./lockfileSetup.ts";
 import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
 import type * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
@@ -136,6 +138,7 @@ const make = Effect.gen(function* () {
   const git = yield* GitVcsDriver.GitVcsDriver;
   const signals = yield* FactoryStartSignals.FactoryStartSignals;
   const fileSystem = yield* FileSystem.FileSystem;
+  const fileContext = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
   const locks = yield* KeyedLock.make<ProjectId>();
   const pending = yield* Ref.make(new Map<ProjectId, Pending>());
   const epoch = yield* SubscriptionRef.make(0);
@@ -264,12 +267,17 @@ const make = Effect.gen(function* () {
     }
     const runOnce = Effect.scoped(
       Effect.flatMap(worktreeOf(projectId, root, commit), (worktreePath) =>
-        runner.mainCheck({
-          projectId,
-          worktreePath,
-          commands: setupCommand === null ? [mainCheckCommand] : [setupCommand, mainCheckCommand],
-          timeoutMinutes: limits.verifyTimeoutMinutes,
-        }),
+        resolveSetupCommand(setupCommand, worktreePath).pipe(
+          Effect.provideContext(fileContext),
+          Effect.flatMap((setup) =>
+            runner.mainCheck({
+              projectId,
+              worktreePath,
+              commands: setup === null ? [mainCheckCommand] : [setup, mainCheckCommand],
+              timeoutMinutes: limits.verifyTimeoutMinutes,
+            }),
+          ),
+        ),
       ),
     );
     const first = yield* runOnce;

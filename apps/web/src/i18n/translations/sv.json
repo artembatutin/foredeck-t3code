@@ -5941,6 +5941,9 @@
   "0b999b063d8c6d73": "Standard",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (inte tillgänglig)"],
   "3ee773fb0fc10131": "Standard (granskarens modell)",
+  "0a9cdf03f263d364": [["command"], " · från ", ["lockfile"]],
+  "fa1ee63b19f0c51f": "Körs innan varje författare startar.",
+  "fa896de62a181e0c": "Körs innan varje författare startar. Lämna tomt för att använda lockfilens installationskommando.",
   "59e98d7404e72dc5": "Factory kunde inte läsa projektets package.json, så inga skript visas.",
   "ef173e4a795eb0b9": "Ingen låsfil anger vilken pakethanterare projektet använder, så skript använder npm.",
   "753df9d904fdac8e": [
@@ -23140,20 +23143,17 @@
   "bd7913b2f1da9dfc": "låg blockerar granskningen",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Factory-inställningar",
-  "cd1309087ed31009": "Körs i leveransens worktree efter varje ändring. Krävs innan leverans.",
-  "33e1e38f218475a4": "Valfritt. Körs i leveransens worktree innan varje författare startar.",
-  "6340f99d6493db5b": "Valfritt. Körs på basgrenens senaste commit efter varje merge, efter förberedelsekommandot. Så länge den misslyckas är automatiska och schemalagda starter pausade.",
+  "49f06b31f1f162ae": "Verifiering",
+  "036dd66cc5001142": "Krävs innan leverans.",
+  "3f548c2636dc96c5": "Konfiguration",
   "428c610aa6c254a6": ["Inte sparat: ", ["settings"]],
   "5b5582adcd183dad": ["Sparat: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modell för ", ["role"]],
   "6e4eb80265881c6d": ["Sparade alternativ för ", ["role"]],
   "1305dd60249b695e": "(den nya modellen erbjuder inte detta)",
   "ada561ef9f57da03": [["role"], " ", ["option"]],
-  "fa1204157b6887d4": ["Förslag för ", ["command"]],
-  "486e58ae71be4f2d": "Anpassat kommando",
-  "eb8e81eb2f1f6de1": "Anpassat kommando (det du hade)",
   "bcaa54c44bc84fa7": ["Till exempel ", ["example"]],
-  "6961eb2f5b2c4d11": "Kontrollera kommandot",
+  "8fe2382242e7cc7b": "Kontrollera",
   "114e5480448ab223": [
     "Den här appen ligger ",
     {
@@ -23164,24 +23164,6 @@
   ],
   "76c0e414a4a14beb": "Läser in Factory-inställningar…",
   "476f2c64188894cf": "Det här är standardvärden för framtida leveranser. En leverans som du har granskat behåller det du granskade. Andra leveranser läser dem igen medan de körs, förutom deras rundgränser och pipeline.",
-  "ca5ae0a907235ddd": [
-    "Inget konfigurationskommando är sparat, så varje leverans worktree startar utan beroenden. Projektet har ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ": använda ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
-    "?"
-  ],
-  "e321d312eb7386a8": "Använd",
   "81d1d462953f8254": "Rollmodeller",
   "2bb9298c4540910e": "Modeller från den här miljöns leverantörer. Standard använder projektets modell; planerarens och granskarens standard är författarens. Varje modells alternativ finns under Avancerat.",
   "25adc12314cdb81f": "Gränser",
@@ -23215,10 +23197,8 @@
   "3c0356a444580db7": "Ta bort dem",
   "a85c510959ca5d2c": "Behåll den gamla modellen",
   "43cc3f7a1466784b": "Den här modellen erbjuder inte det värdet. Det förblir sparat tills du ändrar det, och en granskad leverans startar inte med det.",
-  "65a69bf2304196c2": "Från det här projektet",
   "640c521647959c95": "Ett program och dess argument. Pipes, &&, variabler och jokertecken körs inte; lägg flera steg i ett skript.",
   "20651c75821dc51a": "Utan körbar fil tar sparandet bort det här kommandot och dess argument.",
-  "ed68dab46f4adf43": "Ta bort kommandot",
   "ecb393d6f22a16a5": "Factory",
   "9834b6e114cac8d3": [
     "Factory, ",

@@ -12,12 +12,14 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import type * as FileSystem from "effect/FileSystem";
+import type * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as TxRef from "effect/TxRef";
 
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import type * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as FactoryAdmission from "./FactoryAdmission.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
@@ -33,6 +35,7 @@ import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import { readBranchCreation } from "./git/branchStart.ts";
 import { readSettle } from "./git/settleCheck.ts";
+import { resolveSetupCommand } from "./lockfileSetup.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
@@ -476,6 +479,9 @@ const make = Effect.gen(function* () {
   const mainCheck = yield* FactoryMainCheck.FactoryMainCheck;
   const startSignals = yield* FactoryStartSignals.FactoryStartSignals;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
+  const fileContext = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  // The server always provides it; without it a launch with no saved setup runs none.
+  const projects = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
   const scope = yield* Effect.scope;
   const locks = yield* KeyedLock.make<FactoryDeliveryId>();
   // One drainable worker per delivery: a delivery's effects run in order, and one delivery's
@@ -611,8 +617,20 @@ const make = Effect.gen(function* () {
     effect: Extract<FactoryEffect, { readonly type: "launch_thread" }>,
   ) {
     if (effect.role !== "author") return undefined;
-    const { setupCommand, limits } =
-      delivery.state.reviewedExecution ?? (yield* settings.get(delivery.projectId));
+    const { reviewedExecution } = delivery.state;
+    const { setupCommand: saved, limits } =
+      reviewedExecution ?? (yield* settings.get(delivery.projectId));
+    // Read before the launch, which runs setup only when there is one: the worktree a resumed
+    // delivery has, else the checkout a new one is made from.
+    const checkout =
+      delivery.state.worktreePath ??
+      (Option.isSome(projects)
+        ? Option.getOrUndefined(yield* projects.value.get(delivery.projectId))?.workspaceRoot
+        : undefined);
+    const setupCommand =
+      saved !== null || checkout === undefined
+        ? saved
+        : yield* resolveSetupCommand(saved, checkout).pipe(Effect.provideContext(fileContext));
     if (setupCommand === null) return undefined;
     const { deliveryId } = delivery;
     return (worktreePath: string) =>

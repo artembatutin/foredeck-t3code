@@ -132,6 +132,8 @@ it.layer(NodeServices.layer)("FactoryCommandSetup discovery", (it) => {
         assert.strictEqual(discovery.scripts, "found");
         assert.strictEqual(discovery.packageManager, manager);
         assert.deepStrictEqual(discovery.lockfiles, [lockfile]);
+        // What a delivery runs as setup while none is saved.
+        assert.deepStrictEqual(discovery.defaultSetup, { command: install, lockfile });
         assert.deepStrictEqual(discovery.proposals, [
           {
             id: "script:test",
@@ -282,6 +284,8 @@ it.layer(NodeServices.layer)("FactoryCommandSetup discovery", (it) => {
       const discovery = yield* discoverAt(root);
       assert.strictEqual(discovery.packageManager, "yarn");
       assert.deepStrictEqual(discovery.lockfiles, ["yarn.lock", "package-lock.json"]);
+      // Two managers' lockfiles make the install a guess, so nothing runs by default.
+      assert.isNull(discovery.defaultSetup);
     }),
   );
 
@@ -290,6 +294,7 @@ it.layer(NodeServices.layer)("FactoryCommandSetup discovery", (it) => {
       const root = yield* checkout({ "package.json": JSON.stringify({ scripts: { test: "x" } }) });
       const discovery = yield* discoverAt(root);
       assert.isNull(discovery.packageManager);
+      assert.isNull(discovery.defaultSetup);
       assert.deepStrictEqual(
         discovery.proposals.map(({ command }) => command),
         [{ executable: "npm", args: ["run", "test"] }],

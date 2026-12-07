@@ -29,6 +29,7 @@ import { mFallback, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { resolveProviderInstanceDisplayName } from "../../state/providerInstanceDisplay.ts";
+import { factoryCommandLine } from "./commandLine.ts";
 import { shortCommit } from "./model.ts";
 
 /**
@@ -301,24 +302,35 @@ export const factoryFieldProposals = (
 };
 
 /**
- * The setup command to offer while none is saved or drafted: the install the project's lockfile
- * proposes, its lockfiles, and the command as one line. Undefined before discovery answers too.
+ * What an empty setup field runs: the install of the lockfile the checkout holds, and that
+ * lockfile. Undefined without one, or before discovery answers.
  */
-export const factorySetupSuggestion = (
+export const factorySetupPlaceholder = (
   discovery: FactoryCommandDiscovery | null,
-  draft: FactorySettingsDraft,
-) => {
-  if (discovery === null || draft.base.setupCommand !== null) return undefined;
-  if (draft.setupCommand.executable.trim().length > 0) return undefined;
-  const proposal = discovery.proposals.find(({ purpose }) => purpose === "setup");
-  if (proposal === undefined) return undefined;
-  const { executable, args } = proposal.command;
-  return {
-    proposal,
-    lockfiles: discovery.lockfiles.join(", "),
-    command: [executable, ...args].join(" "),
-  };
+  resolve: M = mFallback,
+): string | undefined => {
+  const setup = discovery?.defaultSetup ?? null;
+  if (setup === null) return undefined;
+  const command = factoryCommandLine(setup.command);
+  return resolve(
+    msg({
+      context: "a command, then the lockfile it comes from",
+    })`${{ command }} · from ${{ lockfile: setup.lockfile }}`,
+  );
 };
+
+/** The setup field's help: what it does, and what leaving it empty runs when that is something. */
+export const factorySetupHelp = (
+  discovery: FactoryCommandDiscovery | null,
+  resolve: M = mFallback,
+): string =>
+  (discovery?.defaultSetup ?? null) === null
+    ? resolve(msg("Runs before each author starts."))
+    : resolve(
+        msg(
+          "Runs before each author starts. Leave it empty to use the lockfile's install command.",
+        ),
+      );
 
 /** What the owner should know of how discovery read the checkout; undefined when nothing. */
 export const factoryDiscoveryNote = (

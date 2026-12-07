@@ -997,6 +997,13 @@ export const FactoryCommandProposal = Schema.Struct({
 });
 export type FactoryCommandProposal = typeof FactoryCommandProposal.Type;
 
+/** A package manager's install and the lockfile that names it. */
+export const FactoryLockfileSetup = Schema.Struct({
+  command: FactoryCommand,
+  lockfile: Schema.String,
+});
+export type FactoryLockfileSetup = typeof FactoryLockfileSetup.Type;
+
 /**
  * What discovery read of the checkout and what it proposes from that. `scripts` says how the read of
  * `package.json` went, so a checkout with nothing to offer reads differently from one Factory could
@@ -1007,6 +1014,14 @@ export const FactoryCommandDiscovery = Schema.Struct({
   packageManager: Schema.NullOr(Schema.String),
   /** Every package manager lockfile the checkout holds; more than one makes the choice a guess. */
   lockfiles: Schema.Array(Schema.String),
+  /**
+   * What a delivery runs as setup while none is saved: the install of the one package manager
+   * whose lockfile the checkout holds. Null without a lockfile, with several managers', or from a
+   * server before this default.
+   */
+  defaultSetup: Schema.NullOr(FactoryLockfileSetup).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   proposals: ForwardCompatibleList(FactoryCommandProposal),
   /** The scripts left out past the bound, or for names no command can carry. */
   omittedScripts: NonNegativeInt,

@@ -196,6 +196,7 @@ describe("what the settings form asks of a checkout", () => {
         scripts: "none",
         packageManager: null,
         lockfiles: [],
+        defaultSetup: null,
         proposals: [],
         omittedScripts: 0,
       };
