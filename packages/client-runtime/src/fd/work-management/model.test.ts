@@ -36,6 +36,7 @@ import {
   workItemSignalCancelled,
   workItemSignalLabel,
   workListGroup,
+  workListGroupCount,
   workListGroups,
   workRowAction,
   workViewGrouped,
@@ -321,6 +322,42 @@ describe("workListGroup", () => {
     ]);
   });
 
+  it("keeps an unread Done header to unfold even with nothing under it", () => {
+    const entries = [{ key: "a", group: "not-started" }] as const;
+    expect(
+      workListGroups(entries, (entry) => entry.group, ["done"]).map(
+        ({ group, entries: listed }) => [group, listed.length],
+      ),
+    ).toEqual([
+      ["not-started", 1],
+      ["done", 0],
+    ]);
+  });
+
+  it("counts open groups exactly unless the budget stopped them, and Done only once read", () => {
+    const complete = { openMore: false, closedRead: false, closedMore: false };
+    expect(workListGroupCount("not-started", 8, complete)).toEqual({ count: 8, more: false });
+    expect(workListGroupCount("needs-you", 3, { ...complete, openMore: true })).toEqual({
+      count: 3,
+      more: true,
+    });
+    // Nothing done is read yet, whatever the open read found.
+    expect(workListGroupCount("done", 0, { ...complete, openMore: true })).toEqual({
+      count: null,
+      more: false,
+    });
+    expect(
+      workListGroupCount("done", 100, { ...complete, closedRead: true, closedMore: true }),
+    ).toEqual({
+      count: 100,
+      more: true,
+    });
+    expect(workListGroupCount("done", 40, { ...complete, closedRead: true })).toEqual({
+      count: 40,
+      more: false,
+    });
+  });
+
   it("groups only the All and Active views", () => {
     expect(workViewGrouped("all")).toBe(true);
     expect(workViewGrouped("active")).toBe(true);
@@ -450,7 +487,7 @@ describe("workItemLinkTarget", () => {
     expect(itemInView(view, done, [])).toBe(true);
     expect(itemInView(view, cancelled, [])).toBe(true);
     expect(itemInView(view, captured, [])).toBe(true);
-    expect(workViewStatuses(view)).toBeUndefined();
+    expect(workViewStatuses(view, true)).toBeUndefined();
   });
 });
 

@@ -316,11 +316,15 @@ describe("SentrySource", () => {
             },
       );
       const adapter = yield* adapterWith(fake);
-      const list = (statuses: ReadonlyArray<"todo" | "in_progress" | "done" | "cancelled">) =>
-        adapter.list(runtime(), { sourceId, limit: 50, statuses, search: "checkout" });
+      const list = (
+        statuses: ReadonlyArray<"todo" | "in_progress" | "done" | "cancelled" | "unknown">,
+      ) => adapter.list(runtime(), { sourceId, limit: 50, statuses, search: "checkout" });
 
       yield* list(["done"]);
       assert.strictEqual(fake.seen.at(-1)?.query.get("query"), "is:resolved checkout");
+      // Sentry cannot search a status this build does not know, so the open read keeps its term.
+      yield* list(["todo", "in_progress", "unknown"]);
+      assert.strictEqual(fake.seen.at(-1)?.query.get("query"), "is:unresolved checkout");
       // Sentry searches one status; several are read whole and filtered, keeping the cursor.
       const closed = yield* list(["done", "cancelled"]);
       assert.strictEqual(fake.seen.at(-1)?.query.get("query"), "checkout");

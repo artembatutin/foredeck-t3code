@@ -1,10 +1,13 @@
 import type {
   WorkItemSummary,
   WorkListResult,
-  WorkNativeStatus,
+  WorkListStatus,
   WorkSourceKind,
 } from "@t3tools/contracts/fd/work-management";
-import { workItemRefString } from "@t3tools/contracts/fd/work-management";
+import {
+  type WorkManagementSupport,
+  workItemRefString,
+} from "@t3tools/contracts/fd/work-management";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 
@@ -20,22 +23,77 @@ import type { WorkView } from "./model.ts";
 export const workPageLimit = (kind: WorkSourceKind): number => (kind === "markdown" ? 100 : 50);
 
 /**
- * The statuses a view asks the server for. Ready pushes `todo` down so a backlog of finished or
- * in-progress items cannot fill whole pages with nothing Ready; blocked and open-thread
- * filtering stay on the client because they depend on links and live thread state. Active is
- * any item with an open thread, at any status but done or cancelled, so it reads every status.
+ * Whether an environment's list filter takes `unknown`. A server from before it refuses a list
+ * that names the status, so only an advertised feature adds it.
  */
-export const workViewStatuses = (view: WorkView): ReadonlyArray<WorkNativeStatus> | undefined => {
+export const workListsUnknownStatus = (
+  support: Pick<WorkManagementSupport, "features"> | undefined,
+): boolean => support?.features.has("items.unknown-status") === true;
+
+/**
+ * The statuses of items still to finish, which the grouped views read first and to their end.
+ * `unknown` is open too: an item whose status cannot be read stays listed so it can be fixed.
+ */
+const workOpenStatuses = (listsUnknown: boolean): ReadonlyArray<WorkListStatus> =>
+  listsUnknown ? ["todo", "in_progress", "unknown"] : ["todo", "in_progress"];
+/** The statuses under Done, read only once the owner unfolds it. */
+const WORK_CLOSED_STATUSES: ReadonlyArray<WorkListStatus> = ["done", "cancelled"];
+
+/**
+ * The statuses a flat list asks the server for. Ready pushes `todo` down so a backlog of finished
+ * or in-progress items cannot fill whole pages with nothing Ready; blocked and open-thread
+ * filtering stay on the client because they depend on links and live thread state. Active reads
+ * only the open statuses, which it alone shows; All reads every status.
+ */
+export const workViewStatuses = (
+  view: WorkView,
+  listsUnknown: boolean,
+): ReadonlyArray<WorkListStatus> | undefined => {
   switch (view) {
     case "ready":
       return ["todo"];
     case "done":
-      return ["done", "cancelled"];
+      return WORK_CLOSED_STATUSES;
     case "active":
+      return workOpenStatuses(listsUnknown);
     case "all":
       return undefined;
   }
 };
+
+/**
+ * The two reads of a grouped view (All, Active), each carrying the same search and filters. Open
+ * is read first and paged to its end, so every open group is complete however many done items
+ * are newer; closed is read only for All, and only once Done is unfolded (`closedPages > 0`).
+ */
+export const workGroupedReads = <Base extends object>(
+  base: Base,
+  view: WorkView,
+  paging: {
+    readonly openPages: number;
+    readonly closedPages: number;
+    /** From `workListsUnknownStatus`. */
+    readonly listsUnknown: boolean;
+  },
+): {
+  readonly open: Base & {
+    readonly statuses: ReadonlyArray<WorkListStatus>;
+    readonly pageCount: number;
+  };
+  readonly closed:
+    | (Base & { readonly statuses: ReadonlyArray<WorkListStatus>; readonly pageCount: number })
+    | null;
+} => ({
+  open: {
+    ...base,
+    statuses: workOpenStatuses(paging.listsUnknown),
+    pageCount: Math.max(1, paging.openPages),
+  },
+  closed:
+    view === "all" && paging.closedPages > 0
+      ? { ...base, statuses: WORK_CLOSED_STATUSES, pageCount: paging.closedPages }
+      : null,
+});
 
 /** One source's pages, accumulated. */
 export interface WorkSourcePages {
@@ -108,6 +166,16 @@ export const shouldAutoLoadWorkPage = (input: {
   !input.waiting &&
   input.visible < WORK_WANTED_VISIBLE &&
   input.pageCount < WORK_AUTO_PAGE_LIMIT;
+
+/**
+ * Whether a grouped view's open read should fetch another page on its own: it reads to its end,
+ * one page at a time, within the same automatic budget filtered views use.
+ */
+export const shouldAutoLoadOpenWorkPage = (input: {
+  readonly hasMore: boolean;
+  readonly waiting: boolean;
+  readonly pageCount: number;
+}): boolean => input.hasMore && !input.waiting && input.pageCount < WORK_AUTO_PAGE_LIMIT;
 
 /**
  * An explicit refresh: the server drops its cached reads and every client refetches through the

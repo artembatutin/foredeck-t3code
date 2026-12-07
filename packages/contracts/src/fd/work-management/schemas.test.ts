@@ -272,6 +272,12 @@ describe("WorkListQuery", () => {
     expect(decode({ sourceId: uuid })).toEqual({ sourceId: uuid, limit: 50 });
   });
 
+  it("asks for items whose status cannot be read beside the open statuses", () => {
+    expect(
+      decode({ sourceId: uuid, statuses: ["todo", "in_progress", "unknown"] }).statuses,
+    ).toEqual(["todo", "in_progress", "unknown"]);
+  });
+
   it.each([1, 100])("accepts a page size of %d", (limit) => {
     expect(decode({ sourceId: uuid, limit }).limit).toBe(limit);
   });

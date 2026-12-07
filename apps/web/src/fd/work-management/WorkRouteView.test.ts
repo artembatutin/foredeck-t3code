@@ -46,6 +46,8 @@ const world = vi.hoisted(() => ({
   links: [] as Array<{ ref: { sourceId: string; itemId: string }; threadId: string }>,
   shells: [] as Array<object>,
   writable: false,
+  /** The Work features env-a advertises. */
+  features: new Set<string>(),
   passthrough: ({ children }: { children?: ReactNode }) => children ?? null,
 }));
 
@@ -141,7 +143,7 @@ vi.mock("./shared", () => ({
 }));
 vi.mock("./state", () => ({
   useReadableWorkEnvironments: () => world.readable,
-  useWorkSupport: () => new Set(["env-a"]),
+  useWorkSupport: () => new Map([["env-a", { features: world.features }]]),
   useWorkWritable: () => world.writable,
   workCommands: { refresh: "refresh", createItem: "createItem" },
   workEnvironment: {
@@ -236,7 +238,13 @@ const groups = (view: ReactTestRenderer) =>
     });
 const details = (view: ReactTestRenderer) =>
   view.root.findAllByType("section").filter((node) => node.props["data-detail"]);
-const lastListRead = () => world.pagedList.mock.lastCall?.[0] as PagedListInput | undefined;
+const listReads = () => world.pagedList.mock.calls.map(([input]) => input as PagedListInput);
+const isClosedRead = (input: PagedListInput) => input.statuses?.includes("done") === true;
+/** The last read of the open statuses (or of a flat view's statuses). */
+const lastListRead = () => listReads().findLast((input) => !isClosedRead(input));
+const lastClosedRead = () => listReads().findLast(isClosedRead);
+const buttonLabelled = (view: ReactTestRenderer, label: string) =>
+  view.root.findAllByType("button").find((node) => labelOf(node.props.children) === label);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -254,6 +262,7 @@ beforeEach(() => {
   world.links = [];
   world.shells = [];
   world.writable = false;
+  world.features = new Set(["sources", "items.unknown-status"]);
   world.sources.mockImplementation(() => ({
     sources: [
       {
@@ -428,12 +437,15 @@ describe("following a Work item link under a saved Ready filter", () => {
       const before = stored.get(PREFERENCES_KEY);
       const view = await open(linkTo(itemId));
 
-      expect(lastListRead()?.statuses).toBeUndefined();
+      // Open items first; the done ones only once Done unfolds for the item the link opens.
+      const done = itemId === "fd-done" || itemId === "fd-gone";
+      expect(lastListRead()?.statuses).toEqual(["todo", "in_progress", "unknown"]);
+      expect(lastClosedRead()?.statuses).toEqual(done ? ["done", "cancelled"] : undefined);
       expect(rows(view).filter((row) => row.current)).toEqual([
         { current: true, text: expect.stringContaining(itemId) },
       ]);
       // Done starts folded, unless it holds the item the link opens.
-      const folded = itemId === "fd-done" || itemId === "fd-gone" ? 0 : 2;
+      const folded = done ? 0 : 2;
       expect(rows(view)).toHaveLength(world.items.length - folded);
       expect(details(view)).toHaveLength(1);
       expect(details(view)[0]!.props).toMatchObject({
@@ -470,48 +482,69 @@ describe("following a Work item link under a saved Ready filter", () => {
   it.each([
     ["Markdown", 100, 500],
     ["remote", 50, 250],
-  ])("lists a %s item past the page budget, without reading more pages", async (_, size, ahead) => {
-    world.pageSize = size;
+  ])(
+    "lists an open %s item past the page budget first, without reading more pages",
+    async (_, size, ahead) => {
+      world.pageSize = size;
+      world.items = [
+        ...Array.from({ length: ahead }, (_, index) => item(`fd-first-${index}`)),
+        item("fd-far"),
+      ];
+      const view = await open(linkTo("fd-far"));
+
+      expect(lastListRead()?.pageCount).toBe(5);
+      expect(lastClosedRead()).toBeUndefined();
+      expect(world.detail).toHaveBeenLastCalledWith({
+        environmentId: envA,
+        input: { ref: refOf("fd-far") },
+      });
+      const shown = rows(view);
+      expect(shown).toHaveLength(ahead + 1);
+      expect(groups(view).find((group) => group.name === "Not started")?.rows[0]).toBe("fd-far");
+      expect(shown.filter((row) => row.current)).toEqual([
+        { current: true, text: expect.stringContaining("fd-far") },
+      ]);
+      expect(details(view)[0]!.props.itemRef).toEqual(refOf("fd-far"));
+      expect(buttonLabelled(view, "Load more open items")).toBeDefined();
+    },
+  );
+
+  it("reads one Done page for a done item behind every open one, unfolding Done", async () => {
     world.items = [
-      ...Array.from({ length: ahead }, (_, index) => item(`fd-first-${index}`)),
+      ...Array.from({ length: 150 }, (_, index) =>
+        item(`fd-closed-${index}`, { status: "done", updatedAt: "2026-11-30T00:00:00.000Z" }),
+      ),
+      ...Array.from({ length: 8 }, (_, index) => item(`fd-open-${index}`)),
       item("fd-far", { status: "done" }),
     ];
     const view = await open(linkTo("fd-far"));
 
-    expect(lastListRead()?.pageCount).toBe(1);
-    expect(world.detail).toHaveBeenLastCalledWith({
-      environmentId: envA,
-      input: { ref: refOf("fd-far") },
-    });
-    const shown = rows(view);
-    expect(shown).toHaveLength(size + 1);
-    expect(groups(view).find((group) => group.name === "Done")?.rows[0]).toBe("fd-far");
-    expect(shown.filter((row) => row.current)).toEqual([
-      { current: true, text: expect.stringContaining("fd-far") },
-    ]);
-    expect(details(view)[0]!.props.itemRef).toEqual(refOf("fd-far"));
+    expect(lastClosedRead()?.pageCount).toBe(1);
+    const done = groups(view).find((group) => group.name === "Done")!;
+    // Its first page holds 100 newer done items; the linked one is listed first until reached.
+    expect(done).toMatchObject({ header: "Done101+", open: true });
+    expect(done.rows[0]).toBe("fd-far");
+    expect(groups(view).find((group) => group.name === "Not started")?.rows).toHaveLength(8);
   });
 
-  it("moves it into place once the pages reach it, listed once", async () => {
+  it("moves an open item into place once the pages reach it, listed once", async () => {
     world.pageSize = 30;
     world.items = [
-      ...Array.from({ length: 35 }, (_, index) => item(`fd-first-${index}`)),
-      item("fd-far", { status: "done" }),
+      ...Array.from({ length: 150 }, (_, index) => item(`fd-first-${index}`)),
+      item("fd-far"),
     ];
     const view = await open(linkTo("fd-far"));
-    expect(rows(view)).toHaveLength(31);
+    expect(rows(view)).toHaveLength(151);
 
     world.detail.mockClear();
-    const more = view.root
-      .findAllByType("button")
-      .find((node) => labelOf(node.props.children) === "Load more items")!;
-    await act(async () => more.props.onClick());
+    await act(async () => buttonLabelled(view, "Load more open items")!.props.onClick());
 
-    expect(lastListRead()?.pageCount).toBe(2);
-    expect(rows(view)).toHaveLength(36);
+    expect(lastListRead()?.pageCount).toBe(6);
+    expect(rows(view)).toHaveLength(151);
     expect(rows(view).filter((row) => row.current)).toEqual([
       { current: true, text: expect.stringContaining("fd-far") },
     ]);
+    expect(buttonLabelled(view, "Load more open items")).toBeUndefined();
     expect(world.detail).not.toHaveBeenCalled();
   });
 
@@ -519,8 +552,8 @@ describe("following a Work item link under a saved Ready filter", () => {
     world.pageSize = 30;
     world.items = Array.from({ length: 90 }, (_, index) => item(`fd-first-${index}`));
     const view = await open(linkTo("fd-missing"));
-    expect(lastListRead()?.pageCount).toBe(1);
-    expect(rows(view)).toHaveLength(30);
+    expect(lastListRead()?.pageCount).toBe(3);
+    expect(rows(view)).toHaveLength(90);
     expect(rows(view).filter((row) => row.current)).toEqual([]);
   });
 
@@ -563,10 +596,44 @@ describe("following a Work item link under a saved Ready filter", () => {
     expect(none).toContain("No Work sources");
   });
 
-  it("reads no further pages once the list shows enough and no item is linked", async () => {
+  it("reads the open items to their end by itself and no done item until Done opens", async () => {
+    world.pageSize = 30;
+    world.items = [
+      ...Array.from({ length: 60 }, (_, index) => item(`fd-closed-${index}`, { status: "done" })),
+      ...Array.from({ length: 90 }, (_, index) => item(`fd-first-${index}`)),
+    ];
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    expect(lastListRead()?.pageCount).toBe(3);
+    expect(lastClosedRead()).toBeUndefined();
+    expect(rows(view)).toHaveLength(90);
+    expect(buttonLabelled(view, "Load more open items")).toBeUndefined();
+  });
+
+  it("lists an item whose status cannot be read with the open ones, Done still unread", async () => {
+    world.items = [item("fd-broken", { status: "unknown" }), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    expect(groups(view).map(({ header, rows: listed }) => ({ header, rows: listed }))).toEqual([
+      { header: "Not started1", rows: ["fd-broken"] },
+      { header: "Done", rows: [] },
+    ]);
+    expect(lastClosedRead()).toBeUndefined();
+  });
+
+  it("asks a server without the unknown-status filter for the native open statuses alone", async () => {
+    world.features = new Set(["sources"]);
+    world.items = [item("fd-open"), item("fd-broken", { status: "unknown" })];
+    for (const view of ["all", "active"] as const) {
+      await open({ project: "env-a:project-a", view });
+      expect(lastListRead()?.statuses).toEqual(["todo", "in_progress"]);
+    }
+    const shown = await open({ project: "env-a:project-a", view: "all" });
+    expect(groups(shown).find((group) => group.name === "Not started")?.rows).toEqual(["fd-open"]);
+  });
+
+  it("reads further flat pages only while a filtered view comes up short", async () => {
     world.pageSize = 30;
     world.items = Array.from({ length: 90 }, (_, index) => item(`fd-first-${index}`));
-    await open({ project: "env-a:project-a", view: "all" });
+    await open({ project: "env-a:project-a", view: "ready" });
     expect(lastListRead()?.pageCount).toBe(1);
   });
 
@@ -874,7 +941,7 @@ describe("Work label and assignee filters", () => {
       ...Array.from({ length: 35 }, (_, index) => item(`other-${index}`, { assignee: "me" })),
       item("matching", { labels: ["later"], assignee: "me" }),
     ];
-    const view = await open({ project: "env-a:project-a", view: "all" });
+    const view = await open({ project: "env-a:project-a", view: "ready" });
     const more = view.root
       .findAllByType("button")
       .find((node) => labelOf(node.props.children) === "Load more items")!;
@@ -989,10 +1056,12 @@ describe("grouping the list by whose move it is", () => {
           : [
               ...expected,
               { header: "Not started2", open: true, rows: ["fd-new", "fd-later"] },
-              { header: "Done2", open: false, rows: [] },
+              // Unread until it is unfolded, so it counts nothing yet.
+              { header: "Done", open: false, rows: [] },
             ],
       );
       expect(shown.root.findAll((node) => node.props.role === "list")).toHaveLength(1);
+      expect(lastClosedRead()).toBeUndefined();
     },
   );
 
@@ -1003,7 +1072,11 @@ describe("grouping the list by whose move it is", () => {
         .find((group) => group.name === "Done")!
         .toggle(),
     );
-    expect(groups(view).at(-1)).toMatchObject({ open: true, rows: ["fd-done-1", "fd-gone"] });
+    expect(groups(view).at(-1)).toMatchObject({
+      header: "Done2",
+      open: true,
+      rows: ["fd-done-1", "fd-gone"],
+    });
     await act(async () =>
       groups(view)
         .find((group) => group.name === "Needs you")!
@@ -1018,22 +1091,65 @@ describe("grouping the list by whose move it is", () => {
     expect(groups(view).at(-1)).toMatchObject({ open: false, rows: [] });
   });
 
-  it("counts the loaded items and marks Done n+ while more pages exist", async () => {
-    // One item a page: the list reads its automatic budget of five and leaves fd-later unread.
+  it("counts every open item exactly, and Done n+ once read while more pages exist", async () => {
+    // One item a page: the four open items fit the automatic budget of five.
     world.pageSize = 1;
     const view = await open({ project: "env-a:project-a", view: "all" });
     expect(groups(view).map((group) => group.header)).toEqual([
       "Needs you1",
       "In progress1",
-      "Not started1",
-      "Done2+",
+      "Not started2",
+      "Done",
     ]);
-    const buttons = view.root.findAllByType("button");
-    expect(labelOf(buttons.at(-1)!.props.children)).toBe("Load more items");
+    expect(buttonLabelled(view, "Load more open items")).toBeUndefined();
+    expect(buttonLabelled(view, "Load more items")).toBeUndefined();
+
+    await act(async () =>
+      groups(view)
+        .find((group) => group.name === "Done")!
+        .toggle(),
+    );
+    expect(groups(view).at(-1)).toMatchObject({ header: "Done1+", rows: ["fd-done-1"] });
+    await act(async () => buttonLabelled(view, "Load more done items")!.props.onClick());
+    expect(lastClosedRead()?.pageCount).toBe(2);
+    expect(groups(view).at(-1)).toMatchObject({ header: "Done2", rows: ["fd-done-1", "fd-gone"] });
+    expect(buttonLabelled(view, "Load more done items")).toBeUndefined();
   });
 
-  it("filters before grouping", async () => {
+  it("marks open groups n+ and offers more under the last one when the budget stops them", async () => {
+    world.pageSize = 1;
+    world.items = [
+      ...world.items,
+      item("fd-older", { updatedAt: "2026-10-31T03:00:00.000Z" }),
+      item("fd-oldest", { updatedAt: "2026-10-31T02:00:00.000Z" }),
+    ];
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    expect(lastListRead()?.pageCount).toBe(5);
+    expect(groups(view).map((group) => group.header)).toEqual([
+      "Needs you1+",
+      "In progress1+",
+      "Not started3+",
+      "Done",
+    ]);
+    await act(async () => buttonLabelled(view, "Load more open items")!.props.onClick());
+    expect(lastListRead()?.pageCount).toBe(6);
+    expect(groups(view).find((group) => group.name === "Not started")?.header).toBe("Not started4");
+  });
+
+  it("filters before grouping, in both reads", async () => {
     const view = await open({ project: "env-a:project-a", view: "all", q: "fd-later" });
+    expect(summary(view)).toEqual([
+      { header: "Not started1", open: true, rows: ["fd-later"] },
+      { header: "Done", open: false, rows: [] },
+    ]);
+    await act(async () =>
+      groups(view)
+        .find((group) => group.name === "Done")!
+        .toggle(),
+    );
+    expect(lastClosedRead()).toMatchObject({ search: "fd-later", statuses: ["done", "cancelled"] });
+    expect(lastListRead()).toMatchObject({ search: "fd-later" });
+    // Nothing done matches, so once read Done has nothing to show.
     expect(summary(view)).toEqual([{ header: "Not started1", open: true, rows: ["fd-later"] }]);
   });
 
@@ -1070,7 +1186,7 @@ describe("grouping the list by whose move it is", () => {
       { header: "Needs you2", open: true, rows: ["fd-asks", "fd-later"] },
       { header: "In progress1", open: true, rows: ["fd-runs"] },
       { header: "Queued1", open: true, rows: ["fd-new"] },
-      { header: "Done2", open: false, rows: [] },
+      { header: "Done", open: false, rows: [] },
     ]);
   });
 });

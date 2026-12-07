@@ -15,7 +15,8 @@ with its **New item** dialog. Pick a project; the list shows its items from ever
 **Ready** shows unblocked `todo` items nobody is working on and that have no
 result waiting on you, **Active** items that are in progress, have an open
 linked thread or have a result waiting on you, unless they are done or
-cancelled, **Done** finished or cancelled items, and **All** everything. A row is marked when its item waits on you: a
+cancelled, **Done** finished or cancelled items, and **All** everything. All lists every open item
+first and reads done items only when you unfold **Done**. A row is marked when its item waits on you: a
 linked thread needs your input, its last run or delivery finished, failed or
 stopped, or the item is in progress with no open thread. Select an item to read, edit, comment, change its status, start
 work on it or link a thread. **Add to prompt** opens a new thread in the item's project

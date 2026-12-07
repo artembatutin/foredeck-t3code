@@ -22,6 +22,7 @@ export {
   WorkNativeStatus,
   isWorkNativeStatus,
   WorkStatus,
+  WorkListStatus,
   WorkPriority,
   WorkPerson,
   WorkItemField,

@@ -415,6 +415,20 @@ describe("MarkdownSource", () => {
         ],
       );
       assert.match(byKey.get("fd-bbbbbb")?.invalid?.message ?? "", /`title` is missing/);
+      // Asked for the open statuses and `unknown`, a list keeps the files it cannot read.
+      const open = yield* adapter.list(
+        runtime,
+        query({ statuses: ["todo", "in_progress", "unknown"] }),
+      );
+      assert.deepStrictEqual(
+        open.items.map((item) => [item.key, item.status]),
+        [
+          ["README", "unknown"],
+          ["fd-aaaaaa", "todo"],
+          ["fd-bbbbbb", "unknown"],
+          ["fd-cccccc", "unknown"],
+        ],
+      );
 
       for (const itemId of ["fd-aaaaaa", "fd-bbbbbb", "fd-cccccc", "README"]) {
         const refusal = yield* failure(

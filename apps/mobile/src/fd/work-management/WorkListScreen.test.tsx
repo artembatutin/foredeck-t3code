@@ -9,6 +9,8 @@ const world = vi.hoisted(() => ({
   savePreferences: vi.fn(),
   preferences: { view: "ready", assignedToMe: false },
   pagedList: vi.fn(),
+  /** The Work features env-a advertises. */
+  features: new Set<string>(),
   projects: [{ environmentId: "env-a", id: "project-a", title: "Project", isScratch: false }],
   sources: [] as Array<{
     sourceId: string;
@@ -149,7 +151,7 @@ vi.mock("./shared", () => ({
   STATUS_SYMBOLS: { todo: { icon: "circle", tint: "" } },
 }));
 vi.mock("./state", () => ({
-  useWorkSupport: () => new Set(["env-a"]),
+  useWorkSupport: () => new Map([["env-a", { features: world.features }]]),
   useReadableWorkEnvironments: () => ["env-a"],
   useWorkWritable: () => false,
   useWorkShellsKnown: () => true,
@@ -213,6 +215,8 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  world.preferences = { view: "ready", assignedToMe: false };
+  world.features = new Set(["sources", "items.unknown-status"]);
   world.sources = [source("remote", "github", true), source("local", "markdown", false)];
   world.items = [
     row("mine-auth", "remote", ["auth"]),
@@ -289,5 +293,17 @@ describe("mobile Work filters", () => {
     ]);
     change("Filter by source", "\u0000all");
     expect(texts()).toContain("mine-ui");
+  });
+});
+
+describe("mobile Work statuses", () => {
+  it.each([
+    ["a server that takes the unknown-status filter", true, ["todo", "in_progress", "unknown"]],
+    ["an older server, which would refuse it", false, ["todo", "in_progress"]],
+  ])("asks %s for Active's open statuses", (_, advertised, statuses) => {
+    world.preferences = { view: "active", assignedToMe: false };
+    world.features = new Set(advertised ? ["sources", "items.unknown-status"] : ["sources"]);
+    render();
+    expect(world.pagedList.mock.lastCall?.[0].statuses).toEqual(statuses);
   });
 });
