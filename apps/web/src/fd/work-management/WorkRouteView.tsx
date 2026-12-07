@@ -11,6 +11,7 @@ import {
   refreshWork,
   runStateOf,
   selectWorkProject,
+  shouldAutoLoadOpenWorkPage,
   shouldAutoLoadWorkPage,
   workAssigneeSuggestions,
   workItemSignalCancelled,
@@ -20,6 +21,7 @@ import {
   WORK_VIEWS,
   workEmptyState,
   workListGroup,
+  workListGroupCount,
   workListGroups,
   workListPhase,
   workViewGrouped,
@@ -36,6 +38,7 @@ import {
   type WorkSort,
   type WorkView,
   workSentryFactsText,
+  workGroupedReads,
   workViewStatuses,
   writeWorkListPreferences,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -66,6 +69,7 @@ import {
   type ComponentType,
   type KeyboardEvent,
   memo,
+  Fragment,
   type ReactNode,
   useRef,
   useState,
@@ -343,15 +347,19 @@ export function WorkRouteView({
   };
 
   const term = search.q?.trim() || undefined;
+  const grouped = workViewGrouped(view);
   // Pages loaded so far; any change to what the list shows starts again from the first page.
   const listKey = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${view}|${term ?? ""}|${JSON.stringify(labels)}|${assignedToMe}`;
-  const [paging, setPaging] = useState({ key: listKey, pageCount: 1 });
+  const [paging, setPaging] = useState({ key: listKey, pageCount: 1, closedPageCount: 1 });
   const pageCount = paging.key === listKey ? paging.pageCount : 1;
-  const loadMore = () => setPaging({ key: listKey, pageCount: pageCount + 1 });
-  const listAtom =
+  const closedPageCount = paging.key === listKey ? paging.closedPageCount : 1;
+  const loadMore = () => setPaging({ key: listKey, pageCount: pageCount + 1, closedPageCount });
+  const loadMoreDone = () =>
+    setPaging({ key: listKey, pageCount, closedPageCount: closedPageCount + 1 });
+  const listBase =
     environmentId === null || shownSources.length === 0
       ? null
-      : workEnvironment.pagedList({
+      : {
           environmentId,
           sources: shownSources.map((source) => ({
             sourceId: source.sourceId,
@@ -359,12 +367,53 @@ export function WorkRouteView({
           })),
           search: term,
           labels,
-          assignee: assignedToMe ? "me" : undefined,
-          statuses: workViewStatuses(view),
-          pageCount,
-        });
-  const lists = useAtomValue(listAtom ?? EMPTY_LISTS_ATOM);
-  const refreshList = useAtomRefresh(listAtom ?? EMPTY_LISTS_ATOM);
+          assignee: assignedToMe ? ("me" as const) : undefined,
+        };
+  // Grouped views read their open items first and to their end; done ones wait for Done to open.
+  const groupedReads = (closedPages: number) =>
+    listBase === null
+      ? null
+      : workGroupedReads(listBase, view, { openPages: pageCount, closedPages });
+  const openRead = grouped
+    ? (groupedReads(0)?.open ?? null)
+    : listBase === null
+      ? null
+      : { ...listBase, statuses: workViewStatuses(view), pageCount };
+  const openAtom = openRead === null ? null : workEnvironment.pagedList(openRead);
+  const openLists = useAtomValue(openAtom ?? EMPTY_LISTS_ATOM);
+  const refreshOpen = useAtomRefresh(openAtom ?? EMPTY_LISTS_ATOM);
+  const selectedRef = search.item === undefined ? undefined : parseWorkItemRefString(search.item);
+  const refMatches = (item: WorkItemSummary) =>
+    selectedRef !== undefined &&
+    selectedRef.sourceId === item.ref.sourceId &&
+    selectedRef.itemId === item.ref.itemId;
+  // All leaves nothing out, so an item open beside it that it does not list is further down than
+  // this view reads by itself, however far that is. Its own read, the one the detail makes, lists
+  // it first until the pages reach it, and unfolds Done when it is done. A search or another source
+  // can leave it out on purpose.
+  const selectedReadable =
+    view === "all" &&
+    term === undefined &&
+    labels.length === 0 &&
+    !assignedToMe &&
+    selectedRef !== undefined &&
+    (search.source === undefined || search.source === selectedRef.sourceId);
+  const selectedDetail = useEnvironmentQuery(
+    environmentId === null ||
+      !selectedReadable ||
+      openLists.some(({ pages }) => pages.items.some(refMatches))
+      ? null
+      : workEnvironment.detail({ environmentId, input: { ref: selectedRef } }),
+  ).data;
+  const selectedDone =
+    selectedDetail !== null &&
+    (selectedDetail.status === "done" || selectedDetail.status === "cancelled");
+  const doneOpen = groupOpen.done ?? selectedDone;
+  const closedRead = groupedReads(doneOpen ? closedPageCount : 0)?.closed ?? null;
+  const closedAtom = !grouped || closedRead === null ? null : workEnvironment.pagedList(closedRead);
+  const closedLists = useAtomValue(closedAtom ?? EMPTY_LISTS_ATOM);
+  const refreshClosed = useAtomRefresh(closedAtom ?? EMPTY_LISTS_ATOM);
+  const lists = closedAtom === null ? openLists : [...openLists, ...closedLists];
   const linksQuery = useEnvironmentQuery(
     selectedProject === undefined
       ? null
@@ -393,13 +442,30 @@ export function WorkRouteView({
 
   const sourceById = new Map(shownSources.map((source) => [source.sourceId, source] as const));
   const pending = lists.some(({ pages }) => pages.waiting);
-  const hasMore = lists.some(({ pages }) => pages.nextCursor !== null);
+  const openPending = openLists.some(({ pages }) => pages.waiting);
+  const hasMore = openLists.some(({ pages }) => pages.nextCursor !== null);
+  const closedPending = closedLists.some(({ pages }) => pages.waiting);
+  const closedMore = closedLists.some(({ pages }) => pages.nextCursor !== null);
+  // Done counts nothing until each source's first closed page has come back.
+  const closedLoaded =
+    closedAtom !== null &&
+    closedLists.length > 0 &&
+    closedLists.every(({ pages }) => pages.updatedAt > 0 || pages.failed);
+  const doneUnread = view === "all" && !closedLoaded;
   const lastRefreshed = Math.max(0, ...lists.map(({ pages }) => pages.updatedAt));
   const compare = compareWorkItems(sort);
+  const listedKeys = new Set<string>();
   const sortedItems = lists
     .flatMap(({ sourceId, pages }) => {
       const source = sourceById.get(sourceId);
       return source === undefined ? [] : pages.items.map((item) => ({ source, item }));
+    })
+    // An item whose status changed between the two reads can come back from both.
+    .filter(({ item }) => {
+      const key = workItemRefString(item.ref);
+      if (listedKeys.has(key)) return false;
+      listedKeys.add(key);
+      return true;
     })
     .filter(({ item }) => itemInView(view, item, runStates.get(workItemRefString(item.ref)) ?? []))
     .toSorted((left, right) => compare(left.item, right.item));
@@ -430,45 +496,33 @@ export function WorkRouteView({
       setHeld({ key: heldKey, keys, releasedAt: null });
     }
   }
-  const selectedRef = search.item === undefined ? undefined : parseWorkItemRefString(search.item);
-  // All leaves nothing out, so an item open beside it that it does not list is further down than
-  // this view reads by itself, however far that is. Its own read, the one the detail makes, lists
-  // it first until the pages reach it. A search or another source can leave it out on purpose.
-  const selectedOffList =
-    view === "all" &&
-    term === undefined &&
-    labels.length === 0 &&
-    !assignedToMe &&
-    selectedRef !== undefined &&
-    (search.source === undefined || search.source === selectedRef.sourceId) &&
-    !listedItems.some(({ item }) => workItemRefString(item.ref) === search.item);
-  const selectedItem = useEnvironmentQuery(
-    environmentId === null || !selectedOffList
-      ? null
-      : workEnvironment.detail({ environmentId, input: { ref: selectedRef } }),
-  ).data;
+  const selectedItem =
+    selectedReadable && !listedItems.some(({ item }) => refMatches(item)) ? selectedDetail : null;
   const selectedSource =
     selectedItem === null ? undefined : sourceById.get(selectedItem.ref.sourceId);
   const items =
     selectedItem === null ||
     selectedSource === undefined ||
-    (pending && listedItems.length === 0) ||
+    (openPending && listedItems.length === 0) ||
     listedItems.some(
       ({ item }) => workItemRefString(item.ref) === workItemRefString(selectedItem.ref),
     )
       ? listedItems
       : [{ source: selectedSource, item: selectedItem }, ...listedItems];
-  // A filtered view that came up short reads further pages by itself, within a small budget.
-  // Adjusted during render: each step raises the page count, so it settles within the budget.
+  // A grouped view reads its open items to their end, and a filtered view that came up short
+  // reads further pages, both by themselves within a small budget. Adjusted during render: each
+  // step raises the page count, so it settles within the budget.
   if (
-    shouldAutoLoadWorkPage({
-      visible: listedItems.length,
-      hasMore,
-      waiting: pending,
-      pageCount,
-    })
+    grouped
+      ? shouldAutoLoadOpenWorkPage({ hasMore, waiting: openPending, pageCount })
+      : shouldAutoLoadWorkPage({
+          visible: listedItems.length,
+          hasMore,
+          waiting: pending,
+          pageCount,
+        })
   ) {
-    setPaging({ key: listKey, pageCount: pageCount + 1 });
+    setPaging({ key: listKey, pageCount: pageCount + 1, closedPageCount });
   }
   const failures = lists.flatMap(({ sourceId, pages }) =>
     pages.failed ? [sourceById.get(sourceId)?.label ?? sourceId] : [],
@@ -481,7 +535,8 @@ export function WorkRouteView({
   const refreshQueries = () => {
     refreshSources();
     refreshLinks();
-    refreshList();
+    refreshOpen();
+    refreshClosed();
   };
   // The button drops the server's caches, and every client refetches through the refresh
   // subscription. Focus and the live interval refresh this view's queries alone.
@@ -511,8 +566,9 @@ export function WorkRouteView({
     sourcesRead: sourcesQuery.data !== null,
     sourcesFailed: sourcesQuery.error !== null,
     sourceCount: sources.length,
-    listsWaiting: pending,
-    itemCount: items.length,
+    listsWaiting: openPending,
+    // Done unread still has a header to unfold once the open items are in.
+    itemCount: items.length + (doneUnread && !openPending ? 1 : 0),
   });
   const filtering = labels.length > 0 || assignedToMe || term !== undefined;
   const applyLabels = (next: ReadonlyArray<string>) =>
@@ -530,7 +586,6 @@ export function WorkRouteView({
   const dialogSource = creating ?? (search.new === true ? createSource : null);
   const selectItem = (item: WorkItemSummary) =>
     setSearch({ item: workItemRefString(item.ref), assignedToMe });
-  const grouped = workViewGrouped(view);
   const rowEntries = items.map((entry) => {
     const links = itemLinks.get(workItemRefString(entry.item.ref));
     const signal = workItemSignal(entry.item, linksKnown ? links : null, shellOf);
@@ -547,10 +602,7 @@ export function WorkRouteView({
     return { ...entry, signal, markDone };
   });
   const markItemDone = useWorkRowMarkDone({ onStale: refreshQueries, openItem: selectItem });
-  const isSelected = (item: WorkItemSummary) =>
-    selectedRef !== undefined &&
-    selectedRef.sourceId === item.ref.sourceId &&
-    selectedRef.itemId === item.ref.itemId;
+  const isSelected = refMatches;
   const renderRow = ({ source, item, signal, markDone }: (typeof rowEntries)[number]) =>
     selectedProject === undefined ? null : (
       <WorkItemRow
@@ -605,6 +657,25 @@ export function WorkRouteView({
     // A narrow layout hides the list while an item is open, so its row takes focus a frame later.
     requestAnimationFrame(() => focusRow(ref));
   };
+  const loadMoreRow = (label: ReactNode, onClick: () => void, waiting: boolean) => (
+    <div className="flex justify-center py-3 text-xs text-muted-foreground">
+      {waiting ? (
+        <span className="flex items-center gap-2">
+          <Spinner aria-hidden size="sm" />
+          <T>Loading more</T>
+        </span>
+      ) : (
+        <Button size="sm" variant="outline" onClick={onClick}>
+          {label}
+        </Button>
+      )}
+      {sort === "updated" ? null : (
+        <span className="ms-3 self-center">
+          <T>Sorted among the items loaded so far.</T>
+        </span>
+      )}
+    </div>
+  );
   // Each group keeps the list's own order, so a row moves only when its group changes.
   const renderList = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => (
     <div
@@ -614,24 +685,49 @@ export function WorkRouteView({
       aria-label={gt`Work items`}
       onKeyDown={onListKeyDown}
     >
+      {/* With no open group to sit under, the open read's Load more leads the list. */}
+      {grouped && hasMore && !rowEntries.some(({ item }) => workItemOpen(item))
+        ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
+        : null}
       {grouped
-        ? workListGroups(rowEntries, (entry) =>
-            workListGroup(entry.item, entry.signal, hintOf(entry.item)),
-          ).map(({ group, entries }) => {
+        ? workListGroups(
+            rowEntries,
+            (entry) => workListGroup(entry.item, entry.signal, hintOf(entry.item)),
+            doneUnread ? ["done"] : [],
+          ).map(({ group, entries }, index, shown) => {
             const open =
-              groupOpen[group] ??
-              (group !== "done" || entries.some(({ item }) => isSelected(item)));
+              group === "done"
+                ? doneOpen ||
+                  (groupOpen.done === undefined && entries.some(({ item }) => isSelected(item)))
+                : (groupOpen[group] ?? true);
+            const { count, more } = workListGroupCount(group, entries.length, {
+              openMore: hasMore,
+              closedRead: closedLoaded,
+              closedMore,
+            });
+            const lastOpenGroup =
+              group !== "done" &&
+              (shown[index + 1] === undefined || shown[index + 1]!.group === "done");
             return (
-              <WorkListGroupSection
-                key={group}
-                group={group}
-                count={entries.length}
-                more={group === "done" && hasMore}
-                open={open}
-                onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
-              >
-                {entries.map(renderRow)}
-              </WorkListGroupSection>
+              <Fragment key={group}>
+                <WorkListGroupSection
+                  group={group}
+                  count={count}
+                  more={more}
+                  open={open}
+                  onToggle={() => setGroupOpen({ ...groupOpen, [group]: !open })}
+                  footer={
+                    group === "done" && closedMore
+                      ? loadMoreRow(<T>Load more done items</T>, loadMoreDone, closedPending)
+                      : null
+                  }
+                >
+                  {entries.map(renderRow)}
+                </WorkListGroupSection>
+                {lastOpenGroup && hasMore
+                  ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending)
+                  : null}
+              </Fragment>
             );
           })
         : rowEntries.map(renderRow)}
@@ -789,25 +885,7 @@ export function WorkRouteView({
           {renderList}
         </GroupHints>
       )}
-      {hasMore ? (
-        <div className="flex justify-center py-3 text-xs text-muted-foreground">
-          {pending ? (
-            <span className="flex items-center gap-2">
-              <Spinner aria-hidden size="sm" />
-              <T>Loading more</T>
-            </span>
-          ) : (
-            <Button size="sm" variant="outline" onClick={loadMore}>
-              <T>Load more items</T>
-            </Button>
-          )}
-          {sort === "updated" ? null : (
-            <span className="ms-3 self-center">
-              <T>Sorted among the items loaded so far.</T>
-            </span>
-          )}
-        </div>
-      ) : null}
+      {!grouped && hasMore ? loadMoreRow(<T>Load more items</T>, loadMore, pending) : null}
     </>
   );
 
@@ -1047,6 +1125,9 @@ export function WorkRouteView({
   );
 }
 
+const workItemOpen = (item: WorkItemSummary) =>
+  item.status !== "done" && item.status !== "cancelled";
+
 const EMPTY_LISTS_ATOM = Atom.make([] as ReadonlyArray<WorkPagedSource>);
 
 function ListSkeleton() {
@@ -1061,14 +1142,18 @@ function WorkListGroupSection({
   more,
   open,
   onToggle,
+  footer,
   children,
 }: {
   group: WorkListGroup;
-  count: number;
+  /** Null until the group's read has come back. */
+  count: number | null;
   /** More pages exist, so the count is of the items loaded so far. */
   more: boolean;
   open: boolean;
   onToggle: () => void;
+  /** Shown under the rows while the group is open. */
+  footer: ReactNode;
   children: ReactNode;
 }) {
   const messages = useMessages();
@@ -1086,12 +1171,19 @@ function WorkListGroupSection({
           className={cn("size-3.5 transition-transform", open && "rotate-90")}
         />
         <span>{label}</span>
-        <span className="tabular-nums">
-          {count}
-          {more ? "+" : null}
-        </span>
+        {count === null ? null : (
+          <span className="tabular-nums">
+            {count}
+            {more ? "+" : null}
+          </span>
+        )}
       </button>
-      {open ? <div className="space-y-0.5">{children}</div> : null}
+      {open ? (
+        <>
+          <div className="space-y-0.5">{children}</div>
+          {footer}
+        </>
+      ) : null}
     </div>
   );
 }

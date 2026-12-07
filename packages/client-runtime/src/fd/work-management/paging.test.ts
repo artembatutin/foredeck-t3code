@@ -7,12 +7,14 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { AsyncResult } from "effect/reactivity";
 
-import { itemInView } from "./model.ts";
+import { itemInView, workListGroup, workListGroups } from "./model.ts";
 import {
   collectWorkPages,
   refreshWork,
+  shouldAutoLoadOpenWorkPage,
   shouldAutoLoadWorkPage,
   WORK_AUTO_PAGE_LIMIT,
+  workGroupedReads,
   workPageLimit,
   workViewStatuses,
 } from "./paging.ts";
@@ -142,9 +144,120 @@ describe("collectWorkPages", () => {
   it("asks the server for todo only in Ready and sizes pages per source kind", () => {
     expect(workViewStatuses("ready")).toEqual(["todo"]);
     expect(workViewStatuses("all")).toBeUndefined();
-    expect(workViewStatuses("active")).toBeUndefined();
+    // Active never shows a done or cancelled item, so it reads no closed page.
+    expect(workViewStatuses("active")).toEqual(["todo", "in_progress"]);
     expect(workPageLimit("markdown")).toBe(100);
     expect(workPageLimit("jira")).toBe(50);
+  });
+});
+
+describe("the grouped views' two reads", () => {
+  type Read = {
+    readonly statuses: ReadonlyArray<string>;
+    readonly search?: string | undefined;
+    readonly pageCount: number;
+  };
+  /** A fake server honouring each read's statuses and search, newest update first. */
+  const server = (all: ReadonlyArray<WorkItemSummary>, size: number) => {
+    const reads: Array<{ readonly statuses: ReadonlyArray<string>; readonly cursor?: string }> = [];
+    const pages = (read: Read) =>
+      collectWorkPages(read.pageCount, (cursor) => {
+        reads.push({ statuses: read.statuses, ...(cursor === undefined ? {} : { cursor }) });
+        const matching = all.filter(
+          (entry) =>
+            read.statuses.includes(entry.status) &&
+            (read.search === undefined || entry.title.includes(read.search)),
+        );
+        return pagedServer(matching, size).read(cursor);
+      });
+    return { pages, reads };
+  };
+  /** The open read paged as the list pages it: by itself, until it reaches the end or the budget. */
+  const readOpen = (
+    pages: (read: Read) => ReturnType<typeof collectWorkPages>,
+    base: { readonly search?: string },
+  ) => {
+    let openPages = 1;
+    for (;;) {
+      const read = workGroupedReads(base, "all", { openPages, closedPages: 0 }).open;
+      const result = pages(read);
+      if (
+        !shouldAutoLoadOpenWorkPage({
+          hasMore: result.nextCursor !== null,
+          waiting: result.waiting,
+          pageCount: openPages,
+        })
+      ) {
+        return { result, openPages };
+      }
+      openPages += 1;
+    }
+  };
+  // 150 done items updated after 8 open ones, on 100-item Markdown pages.
+  const backlog = [
+    ...Array.from({ length: 150 }, (_, index) => item(`done-${index}`, { status: "done" })),
+    ...Array.from({ length: 8 }, (_, index) =>
+      item(`open-${index}`, { status: index % 2 === 0 ? "todo" : "in_progress" }),
+    ),
+  ];
+
+  it("lists every open item and no done one until Done is opened", () => {
+    const fake = server(backlog, 100);
+    const { result } = readOpen(fake.pages, {});
+    expect(result.items.map((entry) => entry.key)).toEqual(
+      Array.from({ length: 8 }, (_, index) => `open-${index}`),
+    );
+    expect(result.nextCursor).toBeNull();
+    expect(fake.reads.every((read) => !read.statuses.includes("done"))).toBe(true);
+    // Every open item lands under an open header.
+    expect(
+      workListGroups(result.items, (entry) => workListGroup(entry, null, null)).map(
+        ({ group, entries }) => [group, entries.length],
+      ),
+    ).toEqual([["not-started", 8]]);
+
+    expect(workGroupedReads({}, "all", { openPages: 1, closedPages: 0 }).closed).toBeNull();
+    const closed = workGroupedReads({}, "all", { openPages: 1, closedPages: 1 }).closed!;
+    expect(closed.statuses).toEqual(["done", "cancelled"]);
+    const done = fake.pages(closed);
+    expect(done.items).toHaveLength(100);
+    expect(done.items.every((entry) => entry.status === "done")).toBe(true);
+    expect(done.nextCursor).not.toBeNull();
+  });
+
+  it("never reads closed pages for Active, which shows none", () => {
+    const reads = workGroupedReads({}, "active", { openPages: 1, closedPages: 3 });
+    expect(reads.open.statuses).toEqual(["todo", "in_progress"]);
+    expect(reads.closed).toBeNull();
+  });
+
+  it("stops the open read at its page budget and reports that more exist", () => {
+    const fake = server(
+      Array.from({ length: 12 }, (_, index) => item(`open-${index}`)),
+      2,
+    );
+    const { result, openPages } = readOpen(fake.pages, {});
+    expect(openPages).toBe(WORK_AUTO_PAGE_LIMIT);
+    expect(result.items).toHaveLength(10);
+    expect(result.nextCursor).not.toBeNull();
+  });
+
+  it("narrows both reads by the same filter", () => {
+    const fake = server(
+      [
+        item("done-match", { status: "done", title: "sync done" }),
+        item("done-other", { status: "cancelled" }),
+        item("open-match", { title: "sync open" }),
+        item("open-other", { status: "in_progress" }),
+      ],
+      100,
+    );
+    const base = { search: "sync", labels: ["auth"], assignee: "me" as const };
+    const reads = workGroupedReads(base, "all", { openPages: 1, closedPages: 1 });
+    expect(reads.open).toMatchObject(base);
+    expect(reads.closed).toMatchObject(base);
+    expect(fake.pages(reads.open).items.map((entry) => entry.key)).toEqual(["open-match"]);
+    expect(fake.pages(reads.closed!).items.map((entry) => entry.key)).toEqual(["done-match"]);
   });
 });
 

@@ -7,7 +7,9 @@ export {
 } from "./atoms.ts";
 export {
   refreshWork,
+  shouldAutoLoadOpenWorkPage,
   shouldAutoLoadWorkPage,
+  workGroupedReads,
   workViewStatuses,
   type WorkSourcePages,
 } from "./paging.ts";
@@ -71,6 +73,7 @@ export {
   WORK_VIEWS,
   workEmptyState,
   workListGroup,
+  workListGroupCount,
   workListGroups,
   workRowAction,
   workListPhase,

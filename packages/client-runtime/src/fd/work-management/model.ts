@@ -314,10 +314,14 @@ export const workRowAction = (input: {
   return signal === "finished" && markDone ? "mark-done" : null;
 };
 
-/** Entries under their headers, each group keeping the order it was given; empty groups left out. */
+/**
+ * Entries under their headers, each group keeping the order it was given; empty groups left out
+ * except those in `keepEmpty` (Done before its first page is read, so it can be unfolded).
+ */
 export const workListGroups = <Entry>(
   entries: ReadonlyArray<Entry>,
   groupOf: (entry: Entry) => WorkListGroup,
+  keepEmpty: ReadonlyArray<WorkListGroup> = [],
 ): Array<{ readonly group: WorkListGroup; readonly entries: ReadonlyArray<Entry> }> => {
   const byGroup = new Map<WorkListGroup, Array<Entry>>();
   for (const entry of entries) {
@@ -328,8 +332,29 @@ export const workListGroups = <Entry>(
   }
   return WORK_LIST_GROUPS.flatMap(({ value }) => {
     const list = byGroup.get(value);
-    return list === undefined ? [] : [{ group: value, entries: list }];
+    if (list !== undefined) return [{ group: value, entries: list }];
+    return keepEmpty.includes(value) ? [{ group: value, entries: [] }] : [];
   });
+};
+
+/**
+ * What a group header counts. Open groups come from the open read, exact once it reached its end
+ * and marked `more` while its page budget stopped it. Done comes from the closed read: no number
+ * until its first page is read, then its count, marked `more` while further pages exist.
+ */
+export const workListGroupCount = (
+  group: WorkListGroup,
+  loaded: number,
+  reads: {
+    readonly openMore: boolean;
+    readonly closedRead: boolean;
+    readonly closedMore: boolean;
+  },
+): { readonly count: number | null; readonly more: boolean } => {
+  if (group !== "done") return { count: loaded, more: reads.openMore };
+  return reads.closedRead
+    ? { count: loaded, more: reads.closedMore }
+    : { count: null, more: false };
 };
 
 /** The one line at the top of an item saying what waits on its owner. */
