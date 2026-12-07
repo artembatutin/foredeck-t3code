@@ -42,7 +42,7 @@ const PLAN_APPROVAL_DETAIL: Record<FactoryPipelineDraft["planApproval"], string>
   automatic: msg("Starts the tasks as soon as the plan is ready."),
 };
 
-/** The delivery's stages in run order, with the ones a project can change editable in place. */
+/** The delivery stages a project decides, in run order; the ones that always run are one line. */
 export function PipelineEditor({
   draft,
   errors,
@@ -92,10 +92,6 @@ export function PipelineEditor({
           }
         />
         <Stage
-          label={gt({ context: "delivery stage that plans the work" })`Plan`}
-          detail={gt`Splits a larger delivery into tasks.`}
-        />
-        <Stage
           label={gt`Approve plan`}
           detail={messages(PLAN_APPROVAL_DETAIL[pipeline.planApproval])}
           control={
@@ -106,14 +102,6 @@ export function PipelineEditor({
               onChange={(planApproval) => setPipeline({ planApproval })}
             />
           }
-        />
-        <Stage
-          label={gt({ context: "delivery stage that writes the change" })`Author`}
-          detail={gt`Makes the change.`}
-        />
-        <Stage
-          label={gt({ context: "delivery stage that runs the verify command" })`Verify`}
-          detail={gt`Runs the verify command.`}
         />
         <Stage
           label={gt`Code review`}
@@ -164,7 +152,6 @@ export function PipelineEditor({
             <span className="text-muted-foreground">{addBlocked}</span>
           ) : null}
         </li>
-        <Stage label={gt`Pull request`} detail={gt`Opens a pull request with the change.`} />
         <Stage
           label={gt({ context: "delivery stage that merges the pull request" })`Merge`}
           detail={
@@ -181,11 +168,10 @@ export function PipelineEditor({
             />
           }
         />
-        <Stage
-          label={gt({ context: "delivery stage that watches the pull request" })`Follow-through`}
-          detail={gt`Watches the pull request until it is merged or closed.`}
-        />
       </ol>
+      <p className="text-muted-foreground text-xs">
+        <T>Plan, author, verify, pull request and follow-through run by themselves in between.</T>
+      </p>
       {errors["pipeline.review"] ? (
         <p className="text-destructive text-xs">{errors["pipeline.review"]}</p>
       ) : null}

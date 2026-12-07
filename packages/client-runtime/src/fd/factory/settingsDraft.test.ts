@@ -22,6 +22,7 @@ import {
   factoryRoleOptionControls,
   factorySettingsDraft,
   type FactorySettingsDraft,
+  factorySettingsDraftAdvanced,
   factorySettingsDraftAfterSave,
   factorySettingsDraftChanged,
   factorySettingsDraftChangeKeys,
@@ -882,5 +883,59 @@ describe("pipeline", () => {
     const rebased = rebaseFactorySettingsDraft(edited, next);
     expect(rebased.pipeline).toStrictEqual(edited.pipeline);
     expect(valid(rebased).pipeline.reviewers.map(({ id }) => id)).toEqual(["security"]);
+  });
+});
+
+describe("factorySettingsDraftAdvanced", () => {
+  const defaults = factorySettingsDraft(DEFAULTS);
+
+  it("leaves a default draft, and one changed only outside the advanced values, folded", () => {
+    expect(factorySettingsDraftAdvanced(defaults)).toBe(false);
+    expect(
+      factorySettingsDraftAdvanced({
+        ...defaults,
+        verifyCommand: { executable: "vp", args: ["test"] },
+        limits: { ...defaults.limits, maxFixRounds: "5", maxActiveDeliveries: "2" },
+        roles: { ...defaults.roles, author: POPULATED.roles.planner },
+        pipeline: { ...defaults.pipeline, codeReview: true },
+      }),
+    ).toBe(false);
+  });
+
+  it("opens on a verify timeout other than the default", () => {
+    const changed = { ...defaults, limits: { ...defaults.limits, verifyTimeoutMinutes: "45" } };
+    expect(factorySettingsDraftAdvanced(changed)).toBe(true);
+    const cleared = { ...defaults, limits: { ...defaults.limits, verifyTimeoutMinutes: "" } };
+    expect(factorySettingsDraftAdvanced(cleared)).toBe(true);
+  });
+
+  it("opens on a different set of blocking severities", () => {
+    expect(
+      factorySettingsDraftAdvanced({ ...defaults, blockingSeverities: ["high", "medium"] }),
+    ).toBe(true);
+    expect(factorySettingsDraftAdvanced({ ...defaults, blockingSeverities: [] })).toBe(true);
+    expect(
+      factorySettingsDraftAdvanced({
+        ...defaults,
+        blockingSeverities: [...defaults.blockingSeverities],
+      }),
+    ).toBe(false);
+  });
+
+  it("opens on another high-risk effort", () => {
+    expect(factorySettingsDraftAdvanced({ ...defaults, highRiskEffort: "max" })).toBe(true);
+  });
+
+  it("opens on any role option, and folds again once it is removed", () => {
+    const withModel = {
+      ...defaults,
+      roles: { ...defaults.roles, reviewer: POPULATED.roles.planner },
+    };
+    const withOption = setFactoryRoleOption(withModel, "reviewer", "effort", "high");
+    expect(factorySettingsDraftAdvanced(withOption)).toBe(true);
+    expect(factorySettingsDraftAdvanced(factorySettingsDraft(POPULATED))).toBe(true);
+    expect(
+      factorySettingsDraftAdvanced(setFactoryRoleOption(withOption, "reviewer", "effort", null)),
+    ).toBe(false);
   });
 });

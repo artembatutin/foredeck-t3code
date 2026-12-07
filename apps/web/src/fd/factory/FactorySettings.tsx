@@ -14,6 +14,7 @@ import {
   type FactorySettingsDraft,
   type FactorySettingsErrors,
   factorySettingsDraft,
+  factorySettingsDraftAdvanced,
   factorySettingsDraftAfterSave,
   factorySettingsDraftChangeKeys,
   factorySettingsDraftChanges,
@@ -36,7 +37,7 @@ import type { ServerConfig } from "@t3tools/contracts";
 import { msg, T, useGT, useLocale, useMessages, Var, type Msg } from "gt-react";
 import { useEffect, useState } from "react";
 
-import { SettingsSection } from "../../components/settings/settingsLayout";
+import { scrollToSettingsTarget, SettingsSection } from "../../components/settings/settingsLayout";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
@@ -90,16 +91,48 @@ const COMMAND_HEADINGS = {
   mainCheckCommand: "factory-main-check",
 } as const;
 
-const LIMITS: ReadonlyArray<{
+interface LimitField {
   readonly limit: FactoryLimitName;
   readonly label: string;
   /** What an empty field means; absent where it must hold a number. */
   readonly placeholder?: string;
-}> = [
+}
+
+const LIMITS: ReadonlyArray<LimitField> = [
+  { limit: "maxActiveDeliveries", label: msg("Deliveries at once"), placeholder: msg("No limit") },
   { limit: "maxFixRounds", label: msg("Fix rounds") },
   { limit: "maxReviewRounds", label: msg("Review rounds") },
-  { limit: "verifyTimeoutMinutes", label: msg("Verify timeout (minutes)") },
-  { limit: "maxActiveDeliveries", label: msg("Deliveries at once"), placeholder: msg("No limit") },
+];
+
+const VERIFY_TIMEOUT: LimitField = {
+  limit: "verifyTimeoutMinutes",
+  label: msg("Verify timeout (minutes)"),
+};
+
+const ADVANCED_ID = "factory-advanced";
+const ADVANCED_LABEL = msg({ context: "Factory settings block" })`Advanced`;
+
+/** The fields under Advanced that can hold an error, which opens it. */
+const ADVANCED_ERROR_FIELDS = ["limits.verifyTimeoutMinutes", "highRiskEffort"] as const;
+
+const SECTION_LINKS: ReadonlyArray<{
+  readonly id: string;
+  readonly label: string | Msg;
+  /** Shown only when the server serves the pipeline. */
+  readonly pipeline?: true;
+}> = [
+  {
+    id: COMMAND_HEADINGS.verifyCommand,
+    label: msg({ context: "Factory settings block" })`Commands`,
+  },
+  { id: "factory-models", label: msg({ context: "Factory settings block" })`Models` },
+  {
+    id: "factory-pipeline",
+    label: msg({ context: "the stages a delivery runs through" })`Pipeline`,
+    pipeline: true,
+  },
+  { id: "factory-limits", label: msg("Limits") },
+  { id: ADVANCED_ID, label: ADVANCED_LABEL },
 ];
 
 const SEVERITIES = [
@@ -297,6 +330,9 @@ function SettingsEditor({
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The owner's last open or close of Advanced; until then it follows the draft.
+  const [advancedChoice, setAdvancedChoice] = useState<boolean | null>(null);
+  const [advancedErrorShown, setAdvancedErrorShown] = useState(false);
   // The value this session last saved, with the names and reach of the draft that saved it.
   const [saved, setSaved] = useState<{
     readonly value: string;
@@ -341,6 +377,34 @@ function SettingsEditor({
   const blockedOnVerify =
     savedShown && saved.verifyCommand ? factoryBlockedOnVerifyText(deliveries, messages) : null;
   const showsSaveState = edited || pending || error !== null || savedShown;
+  const advancedError = ADVANCED_ERROR_FIELDS.some((field) => errors[field] !== undefined);
+  // A new error under Advanced opens it again, even after the owner closed it.
+  if (advancedError !== advancedErrorShown) {
+    setAdvancedErrorShown(advancedError);
+    if (advancedError) setAdvancedChoice(null);
+  }
+  const advancedOpen = advancedChoice ?? (advancedError || factorySettingsDraftAdvanced(draft));
+  const limitField = ({ limit, label, placeholder }: LimitField) => (
+    <label key={limit} className="space-y-1 text-xs">
+      <span className="text-muted-foreground">{messages(label)}</span>
+      <Input
+        type="number"
+        inputMode="numeric"
+        size="sm"
+        aria-label={messages(label)}
+        aria-invalid={errors[`limits.${limit}`] !== undefined}
+        disabled={disabled}
+        placeholder={placeholder === undefined ? undefined : messages(placeholder)}
+        value={draft.limits[limit]}
+        onChange={(event) =>
+          setDraft({ ...draft, limits: { ...draft.limits, [limit]: event.target.value } })
+        }
+      />
+      {errors[`limits.${limit}`] ? (
+        <span className="block text-destructive">{errors[`limits.${limit}`]}</span>
+      ) : null}
+    </label>
+  );
 
   const submit = async () => {
     if (outcome._tag !== "Save") return;
@@ -387,6 +451,25 @@ function SettingsEditor({
 
   return (
     <div className="space-y-5 p-4">
+      <nav
+        aria-label={gt`Factory settings`}
+        className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs"
+      >
+        {SECTION_LINKS.filter((link) => pipelineServed || link.pipeline !== true).map((link) => (
+          <a
+            key={link.id}
+            href={`#${link.id}`}
+            className="underline-offset-4 hover:text-foreground hover:underline"
+            onClick={(event) => {
+              event.preventDefault();
+              if (link.id === ADVANCED_ID) setAdvancedChoice(true);
+              scrollToSettingsTarget(link.id, { highlight: false });
+            }}
+          >
+            {messages(link.label)}
+          </a>
+        ))}
+      </nav>
       {query.error ? <p className="text-destructive text-sm">{query.error}</p> : null}
       <BuildBehindNotice target={target} />
       <p className="text-muted-foreground text-xs">
@@ -453,14 +536,14 @@ function SettingsEditor({
         </FactorySettingsHeading>
         <p className="text-muted-foreground text-xs">
           <T>
-            Models from this environment's providers, with the options each one describes. Default
-            uses the project's model; the planner's and reviewer's default is the author's. An
-            option is a request: the provider decides what it runs and how it bills.
+            Models from this environment's providers. Default uses the project's model; the
+            planner's and reviewer's default is the author's. Each model's options are under
+            Advanced.
           </T>
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
           {ROLES.map(({ role, label }) => (
-            <RoleEditor
+            <RoleModelEditor
               key={role}
               role={role}
               label={messages(label)}
@@ -485,29 +568,7 @@ function SettingsEditor({
         <FactorySettingsHeading id="factory-limits">
           <T>Limits</T>
         </FactorySettingsHeading>
-        <div className="grid gap-2 sm:grid-cols-4">
-          {LIMITS.map(({ limit, label, placeholder }) => (
-            <label key={limit} className="space-y-1 text-xs">
-              <span className="text-muted-foreground">{messages(label)}</span>
-              <Input
-                type="number"
-                inputMode="numeric"
-                size="sm"
-                aria-label={messages(label)}
-                aria-invalid={errors[`limits.${limit}`] !== undefined}
-                disabled={disabled}
-                placeholder={placeholder === undefined ? undefined : messages(placeholder)}
-                value={draft.limits[limit]}
-                onChange={(event) =>
-                  setDraft({ ...draft, limits: { ...draft.limits, [limit]: event.target.value } })
-                }
-              />
-              {errors[`limits.${limit}`] ? (
-                <span className="block text-destructive">{errors[`limits.${limit}`]}</span>
-              ) : null}
-            </label>
-          ))}
-        </div>
+        <div className="grid gap-2 sm:grid-cols-3">{LIMITS.map(limitField)}</div>
         <p className="text-muted-foreground text-xs">
           <T>A delivery keeps the round limits it started with.</T>{" "}
           <T>
@@ -517,55 +578,92 @@ function SettingsEditor({
           <T>A blocked delivery does not count.</T>
         </p>
       </div>
-      <fieldset className="space-y-2" disabled={disabled}>
-        <legend className="font-medium text-sm">
-          <T>Blocking severities</T>
-        </legend>
-        <p className="text-muted-foreground text-xs">
-          <T>Findings at these severities require a fix even when the review verdict passes.</T>
-        </p>
-        <div className="flex gap-4">
-          {SEVERITIES.map(({ severity, label, blocks }) => (
-            <label key={severity} className="flex items-center gap-2 text-xs">
-              <Checkbox
-                aria-label={messages(blocks)}
-                disabled={disabled}
-                checked={draft.blockingSeverities.includes(severity)}
-                onCheckedChange={(checked) =>
-                  setDraft({
-                    ...draft,
-                    blockingSeverities: checked
-                      ? [...draft.blockingSeverities, severity]
-                      : draft.blockingSeverities.filter((value) => value !== severity),
-                  })
-                }
-              />
-              {messages(label)}
-            </label>
-          ))}
+      <details
+        open={advancedOpen}
+        onToggle={(event) => setAdvancedChoice(event.currentTarget.open)}
+      >
+        <summary
+          id={ADVANCED_ID}
+          className="cursor-pointer font-medium text-sm outline-none focus-visible:underline"
+        >
+          {messages(ADVANCED_LABEL)}
+        </summary>
+        <div className="mt-3 space-y-5">
+          <div className="space-y-2">
+            <p className="text-muted-foreground text-xs">
+              <T>
+                The options each role's model describes appear here. An option is a request: the
+                provider decides what it runs and how it bills.
+              </T>
+            </p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {ROLES.map(({ role, label }) => (
+                <RoleOptionsEditor
+                  key={role}
+                  titled
+                  role={role}
+                  label={messages(label)}
+                  draft={draft}
+                  providers={providers}
+                  disabled={disabled}
+                  onDraft={setDraft}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">{limitField(VERIFY_TIMEOUT)}</div>
+          <fieldset className="space-y-2" disabled={disabled}>
+            <legend className="font-medium text-sm">
+              <T>Blocking severities</T>
+            </legend>
+            <p className="text-muted-foreground text-xs">
+              <T>Findings at these severities require a fix even when the review verdict passes.</T>
+            </p>
+            <div className="flex gap-4">
+              {SEVERITIES.map(({ severity, label, blocks }) => (
+                <label key={severity} className="flex items-center gap-2 text-xs">
+                  <Checkbox
+                    aria-label={messages(blocks)}
+                    disabled={disabled}
+                    checked={draft.blockingSeverities.includes(severity)}
+                    onCheckedChange={(checked) =>
+                      setDraft({
+                        ...draft,
+                        blockingSeverities: checked
+                          ? [...draft.blockingSeverities, severity]
+                          : draft.blockingSeverities.filter((value) => value !== severity),
+                      })
+                    }
+                  />
+                  {messages(label)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="block space-y-1 text-xs">
+            <span className="text-muted-foreground">
+              <T>High-risk effort</T>
+            </span>
+            <Input
+              size="sm"
+              aria-label={gt`High-risk effort`}
+              aria-invalid={errors.highRiskEffort !== undefined}
+              disabled={disabled}
+              value={draft.highRiskEffort}
+              onChange={(event) => setDraft({ ...draft, highRiskEffort: event.target.value })}
+            />
+            <span className="block text-muted-foreground">
+              <T>
+                Used for high-risk tasks and later rounds when the model offers it; never lowers
+                effort.
+              </T>
+            </span>
+            {errors.highRiskEffort ? (
+              <span className="block text-destructive">{errors.highRiskEffort}</span>
+            ) : null}
+          </label>
         </div>
-      </fieldset>
-      <label className="block space-y-1 text-xs">
-        <span className="text-muted-foreground">
-          <T>High-risk effort</T>
-        </span>
-        <Input
-          size="sm"
-          aria-label={gt`High-risk effort`}
-          aria-invalid={errors.highRiskEffort !== undefined}
-          disabled={disabled}
-          value={draft.highRiskEffort}
-          onChange={(event) => setDraft({ ...draft, highRiskEffort: event.target.value })}
-        />
-        <span className="block text-muted-foreground">
-          <T>
-            Used for high-risk tasks and later rounds when the model offers it; never lowers effort.
-          </T>
-        </span>
-        {errors.highRiskEffort ? (
-          <span className="block text-destructive">{errors.highRiskEffort}</span>
-        ) : null}
-      </label>
+      </details>
       {editable ? (
         <div
           className={cn(
@@ -633,37 +731,36 @@ function SettingsEditor({
   );
 }
 
-/**
- * One role's model and the options that model describes. A value the model does not offer stays
- * listed and flagged until the owner changes it, and a model change on a role with saved options
- * waits here for their choice, so nothing saved disappears.
- */
-export function RoleEditor({
-  role,
-  label,
-  draft,
-  providers,
-  disabled,
-  onDraft,
-}: {
+interface RoleEditorProps {
   role: FactoryRoleName;
   label: string;
   draft: FactorySettingsDraft;
   providers: ServerConfig["providers"];
   disabled: boolean;
   onDraft: (draft: FactorySettingsDraft) => void;
-}) {
+}
+
+/** One role's model and the options that model describes. */
+export function RoleEditor(props: RoleEditorProps) {
+  return (
+    <div className="space-y-2">
+      <RoleModelEditor {...props} />
+      <RoleOptionsEditor {...props} />
+    </div>
+  );
+}
+
+/**
+ * One role's model. A model change on a role with saved options waits here for the owner's
+ * choice, so nothing saved disappears.
+ */
+function RoleModelEditor({ role, label, draft, providers, disabled, onDraft }: RoleEditorProps) {
   const gt = useGT();
   const messages = useMessages();
   const stored = draft.roles[role];
   const choice = factoryRoleChoice(providers, stored, draft.pendingRoles[role], messages);
   const selected = choice.options.find((option) => option.value === choice.value);
   const pending = factoryPendingModelView(providers, draft, role, messages);
-  const controls = factoryRoleOptionControls(
-    stored,
-    factoryRoleDescriptors(providers, stored),
-    messages,
-  );
   return (
     <div className="space-y-2">
       <label className="block space-y-1 text-xs">
@@ -745,6 +842,35 @@ export function RoleEditor({
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The options one role's model describes. A value the model does not offer stays listed and
+ * flagged until the owner changes it. Renders nothing for a model without options.
+ */
+function RoleOptionsEditor({
+  role,
+  label,
+  draft,
+  providers,
+  disabled,
+  onDraft,
+  titled = false,
+}: RoleEditorProps & { titled?: boolean }) {
+  const gt = useGT();
+  const messages = useMessages();
+  const stored = draft.roles[role];
+  const controls = factoryRoleOptionControls(
+    stored,
+    factoryRoleDescriptors(providers, stored),
+    messages,
+  );
+  if (controls.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      {titled ? <p className="font-medium text-xs">{label}</p> : null}
       {controls.map((control) => (
         <label key={control.id} className="block space-y-1 text-xs">
           <span className="text-muted-foreground">{control.label}</span>

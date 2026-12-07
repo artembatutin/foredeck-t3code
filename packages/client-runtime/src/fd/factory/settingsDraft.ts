@@ -8,11 +8,12 @@ import {
   type FactoryCommand,
   type FactoryCommandProposal,
   type FactoryPipelineSettings,
-  type FactoryProjectSettings,
+  FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import * as Schema from "effect/Schema";
 
 /** The bounds `FactoryProjectSettings` decodes with; the draft refuses anything outside them. */
 export const FACTORY_SETTINGS_BOUNDS = {
@@ -855,4 +856,22 @@ export const moveFactoryReviewer = (
   reviewers[to] = moving;
   reviewers[from] = other;
   return withReviewers(draft, reviewers);
+};
+
+const FACTORY_SETTINGS_DEFAULTS = Schema.decodeSync(FactoryProjectSettings)({});
+
+/**
+ * Whether any value Settings folds under Advanced (role options, the verify timeout, blocking
+ * severities, high-risk effort) differs from what a project without saved settings has.
+ */
+export const factorySettingsDraftAdvanced = (draft: FactorySettingsDraft): boolean => {
+  const defaults = FACTORY_SETTINGS_DEFAULTS;
+  const severities = new Set(draft.blockingSeverities);
+  return (
+    Object.values(draft.roles).some((role) => (role?.options?.length ?? 0) > 0) ||
+    draft.limits.verifyTimeoutMinutes.trim() !== String(defaults.limits.verifyTimeoutMinutes) ||
+    severities.size !== defaults.blockingSeverities.length ||
+    defaults.blockingSeverities.some((severity) => !severities.has(severity)) ||
+    draft.highRiskEffort.trim() !== defaults.highRiskEffort
+  );
 };
