@@ -6620,6 +6620,27 @@
   ],
   "be0c161c8a8fa711": "Bieżący etap",
   "cd87684b53d5a27b": "W toku",
+  "eb01ee4b288f9003": "Scalanie",
+  "2f0a515ff26a7f6a": "Wymagane zmiany",
+  "c1c6f639c6d69495": "Zastąpiona",
+  "901e10a696fd128e": "Zatwierdzona",
+  "15e1b8da5b1ff460": ["na ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Przegląd ", ["number"]],
+  "6a264bfa01d0a567": "Raz nie przeszedł, potem przeszedł",
+  "4f57b5afc9276a4d": "Dwa razy nie przeszedł, potem przeszedł",
+  "89e0f0d1b5315f90": [["count"], " razy nie przeszedł, potem przeszedł"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " poprawka"],
+        "few": [["fixes"], " poprawki"],
+        "many": [["fixes"], " poprawek"],
+        "other": [["fixes"], " poprawki"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Scalenie",
   "86a52e8462fecb8a": "ty",
   "d7db054b9152e5aa": "automatycznie",
@@ -8605,10 +8626,7 @@
   "aa9bd35439d94b81": "Czego to dostarczenie potrzebuje dalej",
   "108445da994290ce": "Wznawianie…",
   "384f947bc1c12ae6": "Szczegóły",
-  "08ccce1a7f46af19": "Oś czasu",
-  "8c5b3f983e1e073b": ["· Próba ", ["round"]],
-  "7f0a16219d00069f": ["· rozpoczęto ", ["time"], " temu"],
-  "701384fa284db72c": ["Otwórz wątek etapu ", ["stage"], ", próba ", ["round"], ", ", ["outcome"]],
+  "2eb22acd35fb4aae": "Historia etapów",
   "d58691b54bc19914": ["Otwórz wątek etapu ", ["stage"], ", ", ["outcome"]],
   "7432e8cf2bf1ca82": "Potwierdzenia i recenzje",
   "46354e84cbe78817": "Element i dostarczenie",
@@ -8616,6 +8634,21 @@
   "b7d7a51110cc0ac3": "Gałąź",
   "64fe6c436be84ddb": "Wykorzystane rundy",
   "6bc86693a881aa12": "Wykonane próby",
+  "8c5b3f983e1e073b": ["· Próba ", ["round"]],
+  "7f0a16219d00069f": ["· rozpoczęto ", ["time"], " temu"],
+  "701384fa284db72c": ["Otwórz wątek etapu ", ["stage"], ", próba ", ["round"], ", ", ["outcome"]],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " notatka"],
+        "few": [["count"], " notatki"],
+        "many": [["count"], " notatek"],
+        "other": [["count"], " notatek"]
+      }
+    ]
+  ],
   "3603526957d7e3f4": "Wymagane",
   "2f9c9d5f2862f783": "Blokujące",
   "d5ae7e6bfb193215": "Na czym działa każda rola",
@@ -8637,6 +8670,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "więcej",
   "8700463ce147b077": "Odśwież dostarczenia",
   "5094ac1f457029c8": "Factory jest offline",
   "50944ae711670297": "Factory jest niedostępne",

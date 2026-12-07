@@ -6001,6 +6001,25 @@
   ],
   "be0c161c8a8fa711": "Aktuelle Phase",
   "cd87684b53d5a27b": "In Arbeit",
+  "eb01ee4b288f9003": "Zusammenführen",
+  "2f0a515ff26a7f6a": "Änderungen angefordert",
+  "c1c6f639c6d69495": "Ersetzt",
+  "901e10a696fd128e": "Freigegeben",
+  "15e1b8da5b1ff460": ["auf ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Review ", ["number"]],
+  "6a264bfa01d0a567": "Einmal fehlgeschlagen, dann bestanden",
+  "4f57b5afc9276a4d": "Zweimal fehlgeschlagen, dann bestanden",
+  "89e0f0d1b5315f90": [["count"], "-mal fehlgeschlagen, dann bestanden"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " Korrektur"],
+        "other": [["fixes"], " Korrekturen"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Zusammenführen",
   "86a52e8462fecb8a": "du",
   "d7db054b9152e5aa": "automatisch",
@@ -7753,10 +7772,7 @@
   "aa9bd35439d94b81": "Was diese Lieferung als Nächstes braucht",
   "108445da994290ce": "Wird fortgesetzt…",
   "384f947bc1c12ae6": "Details",
-  "08ccce1a7f46af19": "Zeitleiste",
-  "8c5b3f983e1e073b": ["· Versuch ", ["round"]],
-  "7f0a16219d00069f": ["· vor ", ["time"], " gestartet"],
-  "701384fa284db72c": ["Thread von ", ["stage"], " öffnen, Versuch ", ["round"], ", ", ["outcome"]],
+  "2eb22acd35fb4aae": "Phasenverlauf",
   "d58691b54bc19914": ["Thread von ", ["stage"], " öffnen, ", ["outcome"]],
   "7432e8cf2bf1ca82": "Belege und Reviews",
   "46354e84cbe78817": "Element und Lieferung",
@@ -7764,6 +7780,19 @@
   "b7d7a51110cc0ac3": "Branch",
   "64fe6c436be84ddb": "Verbrauchte Runden",
   "6bc86693a881aa12": "Ausgeführte Versuche",
+  "8c5b3f983e1e073b": ["· Versuch ", ["round"]],
+  "7f0a16219d00069f": ["· vor ", ["time"], " gestartet"],
+  "701384fa284db72c": ["Thread von ", ["stage"], " öffnen, Versuch ", ["round"], ", ", ["outcome"]],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Notiz"],
+        "other": [["count"], " Notizen"]
+      }
+    ]
+  ],
   "3603526957d7e3f4": "Erforderlich",
   "2f9c9d5f2862f783": "Blockierend",
   "d5ae7e6bfb193215": "Womit jede Rolle läuft",
@@ -7785,6 +7814,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "mehr",
   "8700463ce147b077": "Lieferungen aktualisieren",
   "5094ac1f457029c8": "Factory ist offline",
   "50944ae711670297": "Factory ist nicht verfügbar",

@@ -6001,6 +6001,25 @@
   ],
   "be0c161c8a8fa711": "Aktuelle Phase",
   "cd87684b53d5a27b": "In Arbeit",
+  "eb01ee4b288f9003": "Zusammenführen",
+  "2f0a515ff26a7f6a": "Änderungen angefordert",
+  "c1c6f639c6d69495": "Ersetzt",
+  "901e10a696fd128e": "Freigegeben",
+  "15e1b8da5b1ff460": ["auf ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Review ", ["number"]],
+  "6a264bfa01d0a567": "Einmal fehlgeschlagen, dann bestanden",
+  "4f57b5afc9276a4d": "Zweimal fehlgeschlagen, dann bestanden",
+  "89e0f0d1b5315f90": [["count"], "-mal fehlgeschlagen, dann bestanden"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " Korrektur"],
+        "other": [["fixes"], " Korrekturen"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Zusammenführen",
   "86a52e8462fecb8a": "du",
   "d7db054b9152e5aa": "automatisch",
@@ -23158,8 +23177,18 @@
   "8d2a8bd11f25c050": "Wird gestartet…",
   "aa9bd35439d94b81": "Was diese Lieferung als Nächstes braucht",
   "80bf071a846679dd": "Zähler der Lieferung",
-  "99f6def5e6d8778e": "Zeitachse der Lieferung",
   "7432e8cf2bf1ca82": "Belege und Reviews",
+  "99f6def5e6d8778e": "Zeitachse der Lieferung",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Notiz"],
+        "other": [["count"], " Notizen"]
+      }
+    ]
+  ],
   "4dae7e054f5e2965": "Review-Befunde",
   "eb16915627bfa756": "Erforderlich",
   "1d86a07235bad377": "Blockierend",
@@ -23183,6 +23212,27 @@
   "d2676480cdc88d77": "Details",
   "dfa95006a455f527": "Verbrauchte Runden",
   "6ad719120eba2be9": "Ausgeführte Versuche",
+  "8d2f2d71aef75160": "Belege und Reviews",
+  "db33a69663bfb3bf": [
+    "Verifizierung: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1153c3f590afbb8b": "Element und Lieferung",
+  "ebcec93a4d919b01": [
+    "Lieferung von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " abbrechen?"
+  ],
+  "766951b0e92aae33": "Nur das Ende der Ausgabe wird angezeigt.",
+  "50fe0c663fac729a": "Womit jede Rolle läuft",
+  "2959a8e15e4e825b": "Angefordert",
+  "8c21124fbc061f4b": "Vom Anbieter gemeldet",
   "6ebeb52ef415e320": "Phasenverlauf",
   "219d024b68f9ae77": [
     "Versuch ",
@@ -23199,27 +23249,6 @@
       "v": "v"
     }
   ],
-  "db33a69663bfb3bf": [
-    "Verifizierung: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "8d2f2d71aef75160": "Belege und Reviews",
-  "1153c3f590afbb8b": "Element und Lieferung",
-  "ebcec93a4d919b01": [
-    "Lieferung von ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " abbrechen?"
-  ],
-  "766951b0e92aae33": "Nur das Ende der Ausgabe wird angezeigt.",
-  "50fe0c663fac729a": "Womit jede Rolle läuft",
-  "2959a8e15e4e825b": "Angefordert",
-  "8c21124fbc061f4b": "Vom Anbieter gemeldet",
   "78fb115ca42339b5": [
     "Review: ",
     {
@@ -23227,6 +23256,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "mehr",
   "75085049da5ef929": ["Pull Request #", ["number"], " mergen?"],
   "aa311678e6f4be9a": [
     "Mergt #",
@@ -23991,16 +24021,6 @@
     " sind nicht im geladenen Diff."
   ],
   "400e883fd0e1a9b6": "In Code öffnen",
-  "67d8d81163c601bc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Notiz"],
-        "other": [["count"], " Notizen"]
-      }
-    ]
-  ],
   "00e01016036ec853": "Notizen zu diesem Halt",
   "21f01eabc7b5096e": "Review-Tour",
   "16d94435a8c5fa70": [

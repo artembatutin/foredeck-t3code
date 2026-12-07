@@ -9,7 +9,9 @@ import {
   factoryDetailsFold,
   type FactoryDetailsFold,
   factoryExecutionView,
+  type FactoryHistoryRow,
   factoryItemHold,
+  factoryNoteFolds,
   type FactoryOutcomeTone,
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
@@ -27,7 +29,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { T, useGT, useMessages, Var } from "gt-react-native";
+import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 
@@ -801,76 +803,41 @@ function DeliveryRecord({
   readonly onOpenThread: (thread: FactoryThreadTarget) => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
   return (
     <>
-      {view.timeline.length > 0 ? (
-        <ListSection title={gt`Timeline`}>
-          {view.timeline.map(({ thread, ...row }, index) => {
-            const body = (
-              <View className="min-w-0 flex-1 gap-1">
-                <Text className="text-base font-t3-medium text-foreground">
-                  {row.stage}
-                  {row.round !== null ? (
-                    <Text className="text-sm font-sans text-foreground-muted">
-                      {" "}
-                      {gt`· Attempt ${{ round: row.round }}`}
-                    </Text>
-                  ) : null}
-                </Text>
-                <Text className={OUTCOME_CLASSES[row.outcomeTone]}>
-                  {row.outcome}
-                  {row.startedAt !== undefined ? (
-                    <Text className="font-sans text-foreground-tertiary">
-                      {" "}
-                      {gt`· started ${{ time: relativeTime(row.startedAt, undefined, messages) }} ago`}
-                    </Text>
-                  ) : null}
-                </Text>
-                {row.receipts.map((receipt) => (
-                  <Text key={receipt.key} className="text-xs text-foreground">
-                    <T>
-                      Verify: <Var>{receipt.text}</Var>
-                    </T>
-                  </Text>
-                ))}
-                {row.reviews.map((review) => (
-                  <ReviewEvidence key={review.key} review={review} />
-                ))}
-              </View>
-            );
-            const content = (
-              <View className="flex-row items-center gap-3 px-4 py-3">
-                {body}
-                {thread !== null ? (
-                  <SymbolView name="chevron.right" size={16} tintColorClassName="accent-chevron" />
-                ) : null}
-              </View>
-            );
-            return (
-              <View
-                key={row.key}
-                className={index === 0 ? undefined : "border-t border-border-subtle"}
-              >
-                {thread !== null ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      row.round !== null
-                        ? gt`Open the thread of ${{ stage: row.stage }}, attempt ${{ round: row.round }}, ${{ outcome: row.outcome }}`
-                        : gt`Open the thread of ${{ stage: row.stage }}, ${{ outcome: row.outcome }}`
-                    }
-                    className="active:bg-row-hover"
-                    onPress={() => onOpenThread(thread)}
+      {view.history.length > 0 ? (
+        <ListSection title={gt`Stage history`}>
+          {view.history.map((row, index) => (
+            <View
+              key={row.key}
+              className={index === 0 ? undefined : "border-t border-border-subtle"}
+            >
+              {row.kind === "verify" ? (
+                <VerifyHistoryRow row={row} onOpenThread={onOpenThread} />
+              ) : (
+                <>
+                  <ThreadRow
+                    thread={row.thread}
+                    label={gt`Open the thread of ${{ stage: row.title }}, ${{ outcome: row.outcome }}`}
+                    onOpenThread={onOpenThread}
                   >
-                    {content}
-                  </Pressable>
-                ) : (
-                  content
-                )}
-              </View>
-            );
-          })}
+                    <HistoryLineText
+                      title={row.title}
+                      round={row.round !== null && row.round > 1 ? row.round : null}
+                      outcome={row.outcome}
+                      outcomeTone={row.outcomeTone}
+                      detail={row.detail}
+                      startedAt={row.startedAt}
+                      duration={row.duration}
+                    />
+                    <AttemptEvidence receipts={row.receipts} reviews={row.reviews} />
+                  </ThreadRow>
+                  {/* Keyed on whether it starts open, so a newer review folds this one again. */}
+                  <HistoryReviewNotes key={`${row.notesOpen}`} row={row} />
+                </>
+              )}
+            </View>
+          ))}
         </ListSection>
       ) : null}
       {view.receipts.length > 0 || view.reviews.length > 0 ? (
@@ -920,9 +887,215 @@ function DeliveryRecord({
   );
 }
 
+/** A row that opens its thread when it has one. */
+function ThreadRow({
+  thread,
+  label,
+  onOpenThread,
+  children,
+}: {
+  readonly thread: FactoryThreadTarget | null;
+  readonly label: string;
+  readonly onOpenThread: (thread: FactoryThreadTarget) => void;
+  readonly children: ReactNode;
+}) {
+  const content = (
+    <View className="flex-row items-center gap-3 px-4 py-3">
+      <View className="min-w-0 flex-1 gap-1">{children}</View>
+      {thread !== null ? (
+        <SymbolView name="chevron.right" size={16} tintColorClassName="accent-chevron" />
+      ) : null}
+    </View>
+  );
+  if (thread === null) return content;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      className="active:bg-row-hover"
+      onPress={() => onOpenThread(thread)}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+/** One line of the stage history: what ran, how it went and how long it took. */
+function HistoryLineText({
+  title,
+  round,
+  outcome,
+  outcomeTone,
+  detail,
+  startedAt,
+  duration,
+}: {
+  readonly title: string;
+  readonly round: number | null;
+  readonly outcome: string;
+  readonly outcomeTone: FactoryOutcomeTone;
+  readonly detail: string | undefined;
+  readonly startedAt: string | undefined;
+  readonly duration: string | undefined;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  return (
+    <>
+      <Text className="text-base font-t3-medium text-foreground">
+        {title}
+        {round !== null ? (
+          <Text className="text-sm font-sans text-foreground-muted">
+            {" "}
+            {gt`· Attempt ${{ round }}`}
+          </Text>
+        ) : null}
+      </Text>
+      <Text className={OUTCOME_CLASSES[outcomeTone]}>
+        {outcome}
+        {detail !== undefined ? (
+          <Text className="font-sans text-foreground-muted"> · {detail}</Text>
+        ) : null}
+        {duration !== undefined ? (
+          <Text className="font-sans text-foreground-tertiary"> · {duration}</Text>
+        ) : startedAt !== undefined ? (
+          <Text className="font-sans text-foreground-tertiary">
+            {" "}
+            {gt`· started ${{ time: relativeTime(startedAt, undefined, messages) }} ago`}
+          </Text>
+        ) : null}
+      </Text>
+    </>
+  );
+}
+
+function AttemptEvidence({
+  receipts,
+  reviews,
+}: {
+  readonly receipts: FactoryHistoryRow["receipts"];
+  readonly reviews: ReadonlyArray<FactoryReviewLine>;
+}) {
+  return (
+    <>
+      {receipts.map((receipt) => (
+        <Text key={receipt.key} className="text-xs text-foreground">
+          <T>
+            Verify: <Var>{receipt.text}</Var>
+          </T>
+        </Text>
+      ))}
+      {reviews.map((review) => (
+        <ReviewEvidence key={review.key} review={review} />
+      ))}
+    </>
+  );
+}
+
+/** Verify attempts and the repairs between them as one row, which opens to a row per attempt. */
+function VerifyHistoryRow({
+  row,
+  onOpenThread,
+}: {
+  readonly row: FactoryHistoryRow;
+  readonly onOpenThread: (thread: FactoryThreadTarget) => void;
+}) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        className="flex-row items-center gap-3 px-4 py-3 active:bg-row-hover"
+        onPress={() => setOpen(!open)}
+      >
+        <View className="min-w-0 flex-1 gap-1">
+          <HistoryLineText
+            title={row.title}
+            round={null}
+            outcome={row.outcome}
+            outcomeTone={row.outcomeTone}
+            detail={row.detail}
+            startedAt={row.startedAt}
+            duration={row.duration}
+          />
+        </View>
+        <SymbolView
+          name={open ? "chevron.down" : "chevron.right"}
+          size={14}
+          tintColorClassName="accent-chevron"
+        />
+      </Pressable>
+      {open
+        ? row.attempts.map((attempt) => (
+            <View key={attempt.key} className="ps-4">
+              <ThreadRow
+                thread={attempt.thread}
+                label={
+                  attempt.round !== null
+                    ? gt`Open the thread of ${{ stage: attempt.stage }}, attempt ${{ round: attempt.round }}, ${{ outcome: attempt.outcome }}`
+                    : gt`Open the thread of ${{ stage: attempt.stage }}, ${{ outcome: attempt.outcome }}`
+                }
+                onOpenThread={onOpenThread}
+              >
+                <HistoryLineText
+                  title={attempt.stage}
+                  round={attempt.round}
+                  outcome={attempt.outcome}
+                  outcomeTone={attempt.outcomeTone}
+                  detail={undefined}
+                  startedAt={attempt.startedAt}
+                  duration={attempt.duration}
+                />
+                <AttemptEvidence receipts={attempt.receipts} reviews={attempt.reviews} />
+              </ThreadRow>
+            </View>
+          ))
+        : null}
+    </>
+  );
+}
+
+/** A review row's notes, folded except under the delivery's last review. */
+function HistoryReviewNotes({ row }: { readonly row: FactoryHistoryRow }) {
+  const gt = useGT();
+  const [open, setOpen] = useState(row.notesOpen);
+  const count = row.notes.length;
+  const omitted =
+    row.omitted !== undefined ? (
+      <Text className="px-4 pb-3 text-xs text-foreground-muted">{row.omitted}</Text>
+    ) : null;
+  if (count === 0) return omitted;
+  return (
+    <View className="pb-2">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        className="min-h-11 flex-row items-center gap-2 px-4 active:opacity-70"
+        onPress={() => setOpen(!open)}
+      >
+        <SymbolView
+          name={open ? "chevron.down" : "chevron.right"}
+          size={12}
+          tintColorClassName="accent-chevron"
+        />
+        <Text className="text-xs font-t3-medium text-foreground-muted">
+          {gt`${plural({ count }, { one: part`${{ count }} note`, other: part`${{ count }} notes` })}`}
+        </Text>
+      </Pressable>
+      {open ? (
+        <View className="gap-1 px-4">
+          <ReviewNotesList notes={row.notes} />
+          {omitted}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** A review's line and what it raised. Reviewer text is shown as plain text, never as markup. */
 function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
-  const gt = useGT();
   return (
     <View className="gap-0.5">
       <Text className="text-xs text-foreground">
@@ -930,23 +1103,51 @@ function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
           Review: <Var>{review.text}</Var>
         </T>
       </Text>
-      {review.notes.map((note) => (
-        <View key={note.key} className="ps-3">
-          <Text className="text-xs font-t3-medium text-foreground">
-            {note.label}
-            {note.required ? ` · ${gt({ context: "review note severity" })`Required`}` : ""}
-            {note.blocking ? ` · ${gt({ context: "review note severity" })`Blocking`}` : ""}
-            {note.location !== undefined ? ` ${note.location}` : ""}
-          </Text>
-          <Text selectable className="text-xs text-foreground">
-            {note.detail}
-          </Text>
-        </View>
-      ))}
+      <ReviewNotesList notes={review.notes} />
       {review.omitted !== undefined ? (
         <Text className="ps-3 text-xs text-foreground-muted">{review.omitted}</Text>
       ) : null}
     </View>
+  );
+}
+
+function ReviewNotesList({ notes }: { readonly notes: FactoryReviewLine["notes"] }) {
+  const gt = useGT();
+  return notes.map((note) => (
+    <View key={note.key} className="ps-3">
+      <Text className="text-xs font-t3-medium text-foreground">
+        {note.label}
+        {note.required ? ` · ${gt({ context: "review note severity" })`Required`}` : ""}
+        {note.blocking ? ` · ${gt({ context: "review note severity" })`Blocking`}` : ""}
+        {note.location !== undefined ? ` ${note.location}` : ""}
+      </Text>
+      <ReviewNoteDetail detail={note.detail} />
+    </View>
+  ));
+}
+
+/** A note's words, cut to three lines with "more" when long; "more" opens it in place. */
+function ReviewNoteDetail({ detail }: { readonly detail: string }) {
+  const [shown, setShown] = useState(false);
+  const folded = !shown && factoryNoteFolds(detail);
+  return (
+    <>
+      <Text selectable className="text-xs text-foreground" numberOfLines={folded ? 3 : undefined}>
+        {detail}
+      </Text>
+      {folded ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          className="self-start active:opacity-70"
+          onPress={() => setShown(true)}
+        >
+          <Text className="text-xs font-t3-medium text-primary-text">
+            <T context="opens the rest of a cut review note">more</T>
+          </Text>
+        </Pressable>
+      ) : null}
+    </>
   );
 }
 

@@ -114,6 +114,45 @@ export interface FactoryTimelineRow {
 }
 
 /**
+ * One line of a delivery's stage history. A `stage` line is one attempt as `FactoryTimelineRow`
+ * reads it. A `review` line is one review attempt with its verdict and, under it, its notes. A
+ * `verify` line folds consecutive Verify attempts and the Repair attempts between them, and opens
+ * to their rows in `attempts`.
+ */
+export interface FactoryHistoryRow {
+  readonly key: string;
+  readonly kind: "stage" | "review" | "verify";
+  /** "Author", "Review 2", "Verify" or "Merge". */
+  readonly title: string;
+  /** A `stage` line's attempt number within its stage; null otherwise. */
+  readonly round: number | null;
+  readonly outcome: string;
+  readonly outcomeTone: FactoryOutcomeTone;
+  /** A review's "on 0123456 · 1 high, 2 medium", or a verify line's "2 fixes"; else undefined. */
+  readonly detail: string | undefined;
+  readonly startedAt: string | undefined;
+  /** How long it took, all folded attempts together; undefined while it is under way. */
+  readonly duration: string | undefined;
+  readonly thread: FactoryThreadTarget | null;
+  /** A `stage` line's evidence, as its attempt row holds it. */
+  readonly receipts: ReadonlyArray<FactoryEvidenceLine>;
+  readonly reviews: ReadonlyArray<FactoryReviewLine>;
+  /** A `review` line's notes and whether they start open: only the delivery's last review's. */
+  readonly notes: ReadonlyArray<FactoryReviewNote>;
+  readonly omitted: string | undefined;
+  readonly notesOpen: boolean;
+  /** A `verify` line's attempt and repair rows; empty otherwise. */
+  readonly attempts: ReadonlyArray<FactoryTimelineRow>;
+}
+
+/** A review note's words longer than this are cut to three lines with "more" on both surfaces. */
+const NOTE_FOLD_LENGTH = 200;
+
+/** Whether a review note's words are long enough to start cut to three lines. */
+export const factoryNoteFolds = (detail: string): boolean =>
+  detail.length > NOTE_FOLD_LENGTH || detail.split("\n").length > 3;
+
+/**
  * A delivery's place in a parent's family, which decides what cancelling it ends: `parent` once
  * its approved plan has child deliveries, `child` for one of those, and `single` otherwise,
  * every delivery from a server from before planning included.
@@ -459,6 +498,8 @@ export interface FactoryDeliveryView {
   readonly branch: string | undefined;
   readonly controls: FactoryControls;
   readonly timeline: ReadonlyArray<FactoryTimelineRow>;
+  /** The timeline as its Stage history lists it; see `FactoryHistoryRow`. */
+  readonly history: ReadonlyArray<FactoryHistoryRow>;
   /** The receipts and reviews no attempt of the timeline holds. */
   readonly receipts: ReadonlyArray<FactoryEvidenceLine>;
   readonly reviews: ReadonlyArray<FactoryReviewLine>;
@@ -757,6 +798,10 @@ export function factoryDeliveryView(
   const { connected, permitted } = input;
   const controls = factoryControls(current);
   const timeline = shownTimeline(current);
+  const attempts = timeline.entries.map((entry, index) => ({
+    entry,
+    row: timelineRow(entry, index, input.environmentId, resolve),
+  }));
   const { view: nextAction, said } = nextActionOf(
     current,
     input.deliveries,
@@ -840,26 +885,8 @@ export function factoryDeliveryView(
       resume: connected && controls.resume && permitted.resume,
       cancel: connected && controls.cancel && permitted.cancel,
     },
-    timeline: timeline.entries.map((entry, index) => ({
-      key: `${entry.stage}:${entry.round ?? "-"}:${entry.startedAt ?? "-"}:${index}`,
-      stage: FACTORY_STAGE_LABELS[entry.stage],
-      round: entry.round,
-      outcome:
-        entry.outcome === null
-          ? entry.round === null
-            ? resolve(msg("Current stage"))
-            : resolve(msg({ context: "stage attempt outcome" })`In progress`)
-          : resolve(OUTCOME_LABELS[entry.outcome]),
-      outcomeTone: entry.outcome === null ? "active" : OUTCOME_TONES[entry.outcome],
-      startedAt: entry.startedAt,
-      duration: attemptDuration(entry),
-      receipts: entry.receipts.map(receiptLine(resolve)),
-      reviews: entry.reviews.map(reviewLine(resolve)),
-      thread:
-        entry.threadId === undefined
-          ? null
-          : { environmentId: input.environmentId, threadId: entry.threadId },
-    })),
+    timeline: attempts.map(({ row }) => row),
+    history: stageHistory(attempts, resolve),
     receipts: timeline.receipts.map(receiptLine(resolve)),
     reviews: timeline.reviews.map(reviewLine(resolve)),
   };
@@ -924,6 +951,229 @@ const attemptDuration = (
 ): string | undefined => {
   const elapsed = attemptMs(entry);
   return elapsed === undefined ? undefined : formatDuration(elapsed);
+};
+
+const timelineRow = (
+  entry: FactoryTimelineEntry,
+  index: number,
+  environmentId: EnvironmentId,
+  resolve: M,
+): FactoryTimelineRow => ({
+  key: `${entry.stage}:${entry.round ?? "-"}:${entry.startedAt ?? "-"}:${index}`,
+  stage: FACTORY_STAGE_LABELS[entry.stage],
+  round: entry.round,
+  outcome:
+    entry.outcome === null
+      ? entry.round === null
+        ? resolve(msg("Current stage"))
+        : resolve(IN_PROGRESS)
+      : resolve(OUTCOME_LABELS[entry.outcome]),
+  outcomeTone: entry.outcome === null ? "active" : OUTCOME_TONES[entry.outcome],
+  startedAt: entry.startedAt,
+  duration: attemptDuration(entry),
+  receipts: entry.receipts.map(receiptLine(resolve)),
+  reviews: entry.reviews.map(reviewLine(resolve)),
+  thread: entry.threadId === undefined ? null : { environmentId, threadId: entry.threadId },
+});
+
+const IN_PROGRESS = msg({ context: "stage attempt outcome" })`In progress`;
+
+interface TimelineAttempt {
+  readonly entry: FactoryTimelineEntry;
+  readonly row: FactoryTimelineRow;
+}
+
+const plainLine = (row: FactoryTimelineRow) => ({
+  round: null,
+  detail: undefined,
+  startedAt: row.startedAt,
+  duration: row.duration,
+  thread: row.thread,
+  receipts: [],
+  reviews: [],
+  notes: [],
+  omitted: undefined,
+  notesOpen: false,
+  attempts: [],
+});
+
+const stageLine = ({ entry, row }: TimelineAttempt, resolve: M): FactoryHistoryRow => ({
+  ...plainLine(row),
+  key: row.key,
+  kind: "stage",
+  title:
+    entry.stage === "follow_through"
+      ? resolve(msg({ context: "the Follow-through stage in a delivery's stage history" })`Merge`)
+      : row.stage,
+  round: row.round,
+  outcome: row.outcome,
+  outcomeTone: row.outcomeTone,
+  receipts: row.receipts,
+  reviews: row.reviews,
+});
+
+const reviewVerdict = (
+  { entry }: TimelineAttempt,
+  replaced: boolean,
+  resolve: M,
+): { readonly outcome: string; readonly outcomeTone: FactoryOutcomeTone } => {
+  const [summary] = entry.reviews;
+  if (entry.outcome === null) return { outcome: resolve(IN_PROGRESS), outcomeTone: "active" };
+  if (summary?.verdict === "changes-required") {
+    return {
+      outcome: resolve(msg({ context: "review verdict" })`Changes requested`),
+      outcomeTone: "warning",
+    };
+  }
+  if (replaced) {
+    return {
+      outcome: resolve(msg({ context: "review verdict" })`Replaced`),
+      outcomeTone: "neutral",
+    };
+  }
+  if (summary?.verdict === "pass") {
+    return {
+      outcome: resolve(msg({ context: "review verdict" })`Approved`),
+      outcomeTone: "success",
+    };
+  }
+  return {
+    outcome: resolve(OUTCOME_LABELS[entry.outcome]),
+    outcomeTone: OUTCOME_TONES[entry.outcome],
+  };
+};
+
+const reviewDetail = (summary: FactoryReviewSummary, resolve: M): string => {
+  const sha = shortCommit(summary.headSha);
+  const counts = findingCounts(summary.findings, resolve);
+  const findings = counts.length === 0 ? resolve(msg("no findings")) : counts.join(", ");
+  const text = resolve(
+    msg({ context: "a review in a delivery's stage history" })`on ${{ sha }} · ${{ findings }}`,
+  );
+  return summary.reviewer === undefined ? text : `${summary.reviewer.name} · ${text}`;
+};
+
+const reviewHistoryLine = (
+  attempt: TimelineAttempt,
+  ordinal: number,
+  last: boolean,
+  resolve: M,
+): FactoryHistoryRow => {
+  const { entry, row } = attempt;
+  const [summary] = entry.reviews;
+  const [line] = row.reviews;
+  const notes = line?.notes ?? [];
+  return {
+    ...plainLine(row),
+    key: row.key,
+    kind: "review",
+    title: resolve(msg`Review ${{ number: entry.round ?? ordinal }}`),
+    ...reviewVerdict(attempt, !last, resolve),
+    detail: summary === undefined ? undefined : reviewDetail(summary, resolve),
+    receipts: row.receipts,
+    notes,
+    omitted: line?.omitted,
+    notesOpen: last && notes.length > 0,
+  };
+};
+
+const failedThenPassed = (count: number, resolve: M): string => {
+  if (count === 1) {
+    return resolve(
+      msg({ context: "how a delivery's verify attempts went" })`Failed once, then passed`,
+    );
+  }
+  if (count === 2) {
+    return resolve(
+      msg({ context: "how a delivery's verify attempts went" })`Failed twice, then passed`,
+    );
+  }
+  return resolve(
+    msg({
+      context: "how a delivery's verify attempts went",
+    })`Failed ${{ count }} times, then passed`,
+  );
+};
+
+type AttemptGroup = [TimelineAttempt, ...Array<TimelineAttempt>];
+
+const verifyHistoryLine = (group: AttemptGroup, resolve: M): FactoryHistoryRow => {
+  const [first] = group;
+  const last = group[group.length - 1] ?? first;
+  const fixes = group.filter(({ entry }) => entry.stage === "repair").length;
+  const active = group.some(({ entry }) => entry.outcome === null);
+  const failed = group.filter(
+    ({ entry }) => entry.stage === "verify" && entry.outcome === "failed",
+  ).length;
+  const outcome =
+    last.entry.outcome === null
+      ? { outcome: resolve(IN_PROGRESS), outcomeTone: "active" as const }
+      : last.entry.stage === "verify" && last.entry.outcome === "passed"
+        ? {
+            outcome:
+              failed === 0 ? resolve(OUTCOME_LABELS.passed) : failedThenPassed(failed, resolve),
+            outcomeTone: "success" as const,
+          }
+        : {
+            outcome: resolve(OUTCOME_LABELS[last.entry.outcome]),
+            outcomeTone: OUTCOME_TONES[last.entry.outcome],
+          };
+  const spans = group.flatMap(({ entry }) => {
+    const elapsed = attemptMs(entry);
+    return elapsed === undefined ? [] : [elapsed];
+  });
+  return {
+    ...plainLine(first.row),
+    key: `verify:${first.row.key}`,
+    kind: "verify",
+    title: FACTORY_STAGE_LABELS.verify,
+    ...outcome,
+    detail:
+      fixes === 0
+        ? undefined
+        : resolve(
+            msg`${plural({ fixes }, { one: part`${{ fixes }} fix`, other: part`${{ fixes }} fixes` })}`,
+          ),
+    duration:
+      active || spans.length === 0
+        ? undefined
+        : formatDuration(spans.reduce((total, elapsed) => total + elapsed, 0)),
+    thread: null,
+    attempts: group.map(({ row }) => row),
+  };
+};
+
+/**
+ * A delivery's attempts as its Stage history lists them: one line per stage, with Record left out,
+ * each review its own line, and a verify with the repairs and verifies that follow it one line.
+ */
+const stageHistory = (
+  attempts: ReadonlyArray<TimelineAttempt>,
+  resolve: M,
+): ReadonlyArray<FactoryHistoryRow> => {
+  const shown = attempts.filter(({ entry }) => entry.stage !== "record");
+  const groups: Array<AttemptGroup> = [];
+  for (const attempt of shown) {
+    const open = groups[groups.length - 1];
+    // Only a verify opens a fold, so a repair that answers a review stays a line of its own.
+    const folds = attempt.entry.stage === "verify" || attempt.entry.stage === "repair";
+    if (folds && open !== undefined && open[0].entry.stage === "verify") {
+      open.push(attempt);
+    } else {
+      groups.push([attempt]);
+    }
+  }
+  const reviewCount = shown.filter(({ entry }) => entry.stage === "review").length;
+  let reviews = 0;
+  return groups.map((group) => {
+    const [attempt] = group;
+    // A server that sends no attempts gives one stage holding all its evidence: list it whole.
+    if (attempt.entry.round === null) return stageLine(attempt, resolve);
+    if (attempt.entry.stage === "verify") return verifyHistoryLine(group, resolve);
+    if (attempt.entry.stage !== "review") return stageLine(attempt, resolve);
+    reviews += 1;
+    return reviewHistoryLine(attempt, reviews, reviews === reviewCount, resolve);
+  });
 };
 
 /** A step of a delivery's stage strip; see `factoryStageStrip`. */

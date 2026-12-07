@@ -5903,6 +5903,25 @@
   ],
   "be0c161c8a8fa711": "Aktuell fas",
   "cd87684b53d5a27b": "Pågår",
+  "eb01ee4b288f9003": "Sammanslagning",
+  "2f0a515ff26a7f6a": "Ändringar begärda",
+  "c1c6f639c6d69495": "Ersatt",
+  "901e10a696fd128e": "Godkänd",
+  "15e1b8da5b1ff460": ["på ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Granskning ", ["number"]],
+  "6a264bfa01d0a567": "Misslyckades en gång, sedan godkänd",
+  "4f57b5afc9276a4d": "Misslyckades två gånger, sedan godkänd",
+  "89e0f0d1b5315f90": ["Misslyckades ", ["count"], " gånger, sedan godkänd"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " rättning"],
+        "other": [["fixes"], " rättningar"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Sammanslagning",
   "86a52e8462fecb8a": "du",
   "d7db054b9152e5aa": "automatiskt",
@@ -7630,10 +7649,7 @@
   "aa9bd35439d94b81": "Vad leveransen behöver härnäst",
   "108445da994290ce": "Återupptar…",
   "384f947bc1c12ae6": "Detaljer",
-  "08ccce1a7f46af19": "Tidslinje",
-  "8c5b3f983e1e073b": ["· Försök ", ["round"]],
-  "7f0a16219d00069f": ["· startade för ", ["time"], " sedan"],
-  "701384fa284db72c": ["Öppna tråden för ", ["stage"], ", försök ", ["round"], ", ", ["outcome"]],
+  "2eb22acd35fb4aae": "Fashistorik",
   "d58691b54bc19914": ["Öppna tråden för ", ["stage"], ", ", ["outcome"]],
   "7432e8cf2bf1ca82": "Kvitton och granskningar",
   "46354e84cbe78817": "Objekt och leverans",
@@ -7641,6 +7657,19 @@
   "b7d7a51110cc0ac3": "Gren",
   "64fe6c436be84ddb": "Använda rundor",
   "6bc86693a881aa12": "Körda försök",
+  "8c5b3f983e1e073b": ["· Försök ", ["round"]],
+  "7f0a16219d00069f": ["· startade för ", ["time"], " sedan"],
+  "701384fa284db72c": ["Öppna tråden för ", ["stage"], ", försök ", ["round"], ", ", ["outcome"]],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anteckning"],
+        "other": [["count"], " anteckningar"]
+      }
+    ]
+  ],
   "3603526957d7e3f4": "Krävs",
   "2f9c9d5f2862f783": "Blockerande",
   "d5ae7e6bfb193215": "Vad varje roll körs på",
@@ -7662,6 +7691,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "mer",
   "8700463ce147b077": "Uppdatera leveranser",
   "5094ac1f457029c8": "Factory är offline",
   "50944ae711670297": "Factory är inte tillgänglig",

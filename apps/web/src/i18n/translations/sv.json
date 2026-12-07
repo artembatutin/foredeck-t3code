@@ -5903,6 +5903,25 @@
   ],
   "be0c161c8a8fa711": "Aktuell fas",
   "cd87684b53d5a27b": "Pågår",
+  "eb01ee4b288f9003": "Sammanslagning",
+  "2f0a515ff26a7f6a": "Ändringar begärda",
+  "c1c6f639c6d69495": "Ersatt",
+  "901e10a696fd128e": "Godkänd",
+  "15e1b8da5b1ff460": ["på ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Granskning ", ["number"]],
+  "6a264bfa01d0a567": "Misslyckades en gång, sedan godkänd",
+  "4f57b5afc9276a4d": "Misslyckades två gånger, sedan godkänd",
+  "89e0f0d1b5315f90": ["Misslyckades ", ["count"], " gånger, sedan godkänd"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " rättning"],
+        "other": [["fixes"], " rättningar"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Sammanslagning",
   "86a52e8462fecb8a": "du",
   "d7db054b9152e5aa": "automatiskt",
@@ -22929,8 +22948,18 @@
   "8d2a8bd11f25c050": "Startar…",
   "aa9bd35439d94b81": "Vad leveransen behöver härnäst",
   "80bf071a846679dd": "Leveransräknare",
-  "99f6def5e6d8778e": "Leveransens tidslinje",
   "7432e8cf2bf1ca82": "Kvitton och granskningar",
+  "99f6def5e6d8778e": "Leveransens tidslinje",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anteckning"],
+        "other": [["count"], " anteckningar"]
+      }
+    ]
+  ],
   "4dae7e054f5e2965": "Granskningsfynd",
   "eb16915627bfa756": "Krävs",
   "1d86a07235bad377": "Blockerande",
@@ -22954,6 +22983,27 @@
   "d2676480cdc88d77": "Detaljer",
   "dfa95006a455f527": "Använda rundor",
   "6ad719120eba2be9": "Körda försök",
+  "8d2f2d71aef75160": "Kvitton och granskningar",
+  "db33a69663bfb3bf": [
+    "Verifiering: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1153c3f590afbb8b": "Objekt och leverans",
+  "ebcec93a4d919b01": [
+    "Avbryta leveransen av ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "766951b0e92aae33": "Bara slutet av utdata visas.",
+  "50fe0c663fac729a": "Vad varje roll körs på",
+  "2959a8e15e4e825b": "Begärt",
+  "8c21124fbc061f4b": "Rapporterat av leverantören",
   "6ebeb52ef415e320": "Fashistorik",
   "219d024b68f9ae77": [
     "Försök ",
@@ -22970,27 +23020,6 @@
       "v": "v"
     }
   ],
-  "db33a69663bfb3bf": [
-    "Verifiering: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "8d2f2d71aef75160": "Kvitton och granskningar",
-  "1153c3f590afbb8b": "Objekt och leverans",
-  "ebcec93a4d919b01": [
-    "Avbryta leveransen av ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
-  "766951b0e92aae33": "Bara slutet av utdata visas.",
-  "50fe0c663fac729a": "Vad varje roll körs på",
-  "2959a8e15e4e825b": "Begärt",
-  "8c21124fbc061f4b": "Rapporterat av leverantören",
   "78fb115ca42339b5": [
     "Granskning: ",
     {
@@ -22998,6 +23027,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "mer",
   "75085049da5ef929": ["Merga pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Mergar #",
@@ -23759,16 +23789,6 @@
     " finns inte i den inlästa diffen."
   ],
   "400e883fd0e1a9b6": "Öppna i Kod",
-  "67d8d81163c601bc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " anteckning"],
-        "other": [["count"], " anteckningar"]
-      }
-    ]
-  ],
   "00e01016036ec853": "Anteckningar för det här stoppet",
   "21f01eabc7b5096e": "Granskningsrundtur",
   "16d94435a8c5fa70": [

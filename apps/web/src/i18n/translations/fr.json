@@ -5953,6 +5953,25 @@
   ],
   "be0c161c8a8fa711": "Étape actuelle",
   "cd87684b53d5a27b": "En cours",
+  "eb01ee4b288f9003": "Fusion",
+  "2f0a515ff26a7f6a": "Modifications demandées",
+  "c1c6f639c6d69495": "Remplacée",
+  "901e10a696fd128e": "Approuvée",
+  "15e1b8da5b1ff460": ["sur ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Revue ", ["number"]],
+  "6a264bfa01d0a567": "Échec une fois, puis réussi",
+  "4f57b5afc9276a4d": "Échec deux fois, puis réussi",
+  "89e0f0d1b5315f90": ["Échec ", ["count"], " fois, puis réussi"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " correction"],
+        "other": [["fixes"], " corrections"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Fusion",
   "86a52e8462fecb8a": "vous",
   "d7db054b9152e5aa": "automatique",
@@ -23184,8 +23203,18 @@
   "8d2a8bd11f25c050": "Démarrage…",
   "aa9bd35439d94b81": "Ce dont cette livraison a besoin ensuite",
   "80bf071a846679dd": "Compteurs de la livraison",
-  "99f6def5e6d8778e": "Chronologie de la livraison",
   "7432e8cf2bf1ca82": "Reçus et revues",
+  "99f6def5e6d8778e": "Chronologie de la livraison",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " note"],
+        "other": [["count"], " notes"]
+      }
+    ]
+  ],
   "4dae7e054f5e2965": "Constats de revue",
   "eb16915627bfa756": "Requis",
   "1d86a07235bad377": "Bloquant",
@@ -23210,6 +23239,27 @@
   "d2676480cdc88d77": "Détails",
   "dfa95006a455f527": "Tours utilisés",
   "6ad719120eba2be9": "Tentatives exécutées",
+  "8d2f2d71aef75160": "Reçus et revues",
+  "db33a69663bfb3bf": [
+    "Vérification : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1153c3f590afbb8b": "Élément et livraison",
+  "ebcec93a4d919b01": [
+    "Annuler la livraison de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ?"
+  ],
+  "766951b0e92aae33": "Seule la fin de la sortie est affichée.",
+  "50fe0c663fac729a": "Sur quoi s’exécute chaque rôle",
+  "2959a8e15e4e825b": "Demandé",
+  "8c21124fbc061f4b": "Signalé par le fournisseur",
   "6ebeb52ef415e320": "Historique des étapes",
   "219d024b68f9ae77": [
     "Tentative ",
@@ -23226,27 +23276,6 @@
       "v": "v"
     }
   ],
-  "db33a69663bfb3bf": [
-    "Vérification : ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "8d2f2d71aef75160": "Reçus et revues",
-  "1153c3f590afbb8b": "Élément et livraison",
-  "ebcec93a4d919b01": [
-    "Annuler la livraison de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ?"
-  ],
-  "766951b0e92aae33": "Seule la fin de la sortie est affichée.",
-  "50fe0c663fac729a": "Sur quoi s’exécute chaque rôle",
-  "2959a8e15e4e825b": "Demandé",
-  "8c21124fbc061f4b": "Signalé par le fournisseur",
   "78fb115ca42339b5": [
     "Revue : ",
     {
@@ -23254,6 +23283,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "plus",
   "75085049da5ef929": ["Fusionner la pull request #", ["number"], " ?"],
   "aa311678e6f4be9a": [
     "Fusionne #",
@@ -24013,16 +24043,6 @@
     " ne sont pas dans le diff chargé."
   ],
   "400e883fd0e1a9b6": "Ouvrir dans Code",
-  "67d8d81163c601bc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " note"],
-        "other": [["count"], " notes"]
-      }
-    ]
-  ],
   "00e01016036ec853": "Notes sur cette étape",
   "21f01eabc7b5096e": "Visite de revue",
   "16d94435a8c5fa70": [

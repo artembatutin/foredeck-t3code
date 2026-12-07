@@ -5806,6 +5806,25 @@
   ],
   "be0c161c8a8fa711": "Current stage",
   "cd87684b53d5a27b": "In progress",
+  "eb01ee4b288f9003": "Merge",
+  "2f0a515ff26a7f6a": "Changes requested",
+  "c1c6f639c6d69495": "Replaced",
+  "901e10a696fd128e": "Approved",
+  "15e1b8da5b1ff460": ["on ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Review ", ["number"]],
+  "6a264bfa01d0a567": "Failed once, then passed",
+  "4f57b5afc9276a4d": "Failed twice, then passed",
+  "89e0f0d1b5315f90": ["Failed ", ["count"], " times, then passed"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " fix"],
+        "other": [["fixes"], " fixes"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Merge",
   "86a52e8462fecb8a": "you",
   "d7db054b9152e5aa": "automatic",
@@ -7514,7 +7533,14 @@
   "aa9bd35439d94b81": "What this delivery needs next",
   "108445da994290ce": "Resuming…",
   "384f947bc1c12ae6": "Details",
-  "08ccce1a7f46af19": "Timeline",
+  "2eb22acd35fb4aae": "Stage history",
+  "d58691b54bc19914": ["Open the thread of ", ["stage"], ", ", ["outcome"]],
+  "7432e8cf2bf1ca82": "Receipts and reviews",
+  "46354e84cbe78817": "Item and delivery",
+  "9ccf2a4bebe1aabb": "Item facts",
+  "b7d7a51110cc0ac3": "Branch",
+  "64fe6c436be84ddb": "Rounds used",
+  "6bc86693a881aa12": "Attempts run",
   "8c5b3f983e1e073b": ["· Attempt ", ["round"]],
   "7f0a16219d00069f": ["· started ", ["time"], " ago"],
   "701384fa284db72c": [
@@ -7525,13 +7551,16 @@
     ", ",
     ["outcome"]
   ],
-  "d58691b54bc19914": ["Open the thread of ", ["stage"], ", ", ["outcome"]],
-  "7432e8cf2bf1ca82": "Receipts and reviews",
-  "46354e84cbe78817": "Item and delivery",
-  "9ccf2a4bebe1aabb": "Item facts",
-  "b7d7a51110cc0ac3": "Branch",
-  "64fe6c436be84ddb": "Rounds used",
-  "6bc86693a881aa12": "Attempts run",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " note"],
+        "other": [["count"], " notes"]
+      }
+    ]
+  ],
   "3603526957d7e3f4": "Required",
   "2f9c9d5f2862f783": "Blocking",
   "d5ae7e6bfb193215": "What each role runs on",
@@ -7553,6 +7582,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "more",
   "8700463ce147b077": "Refresh deliveries",
   "5094ac1f457029c8": "Factory is offline",
   "50944ae711670297": "Factory isn't available",

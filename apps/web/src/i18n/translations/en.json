@@ -5806,6 +5806,25 @@
   ],
   "be0c161c8a8fa711": "Current stage",
   "cd87684b53d5a27b": "In progress",
+  "eb01ee4b288f9003": "Merge",
+  "2f0a515ff26a7f6a": "Changes requested",
+  "c1c6f639c6d69495": "Replaced",
+  "901e10a696fd128e": "Approved",
+  "15e1b8da5b1ff460": ["on ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Review ", ["number"]],
+  "6a264bfa01d0a567": "Failed once, then passed",
+  "4f57b5afc9276a4d": "Failed twice, then passed",
+  "89e0f0d1b5315f90": ["Failed ", ["count"], " times, then passed"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " fix"],
+        "other": [["fixes"], " fixes"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Merge",
   "86a52e8462fecb8a": "you",
   "d7db054b9152e5aa": "automatic",
@@ -22739,8 +22758,18 @@
   "8d2a8bd11f25c050": "Starting…",
   "aa9bd35439d94b81": "What this delivery needs next",
   "80bf071a846679dd": "Delivery counts",
-  "99f6def5e6d8778e": "Delivery timeline",
   "7432e8cf2bf1ca82": "Receipts and reviews",
+  "99f6def5e6d8778e": "Delivery timeline",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " note"],
+        "other": [["count"], " notes"]
+      }
+    ]
+  ],
   "4dae7e054f5e2965": "Review findings",
   "eb16915627bfa756": "Required",
   "1d86a07235bad377": "Blocking",
@@ -22764,6 +22793,27 @@
   "d2676480cdc88d77": "Details",
   "dfa95006a455f527": "Rounds used",
   "6ad719120eba2be9": "Attempts run",
+  "8d2f2d71aef75160": "Receipts and reviews",
+  "db33a69663bfb3bf": [
+    "Verify: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1153c3f590afbb8b": "Item and delivery",
+  "ebcec93a4d919b01": [
+    "Cancel the delivery of ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "766951b0e92aae33": "Only the end of the output is shown.",
+  "50fe0c663fac729a": "What each role runs on",
+  "2959a8e15e4e825b": "Requested",
+  "8c21124fbc061f4b": "Provider reported",
   "6ebeb52ef415e320": "Stage history",
   "219d024b68f9ae77": [
     "Attempt ",
@@ -22780,27 +22830,6 @@
       "v": "v"
     }
   ],
-  "db33a69663bfb3bf": [
-    "Verify: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "8d2f2d71aef75160": "Receipts and reviews",
-  "1153c3f590afbb8b": "Item and delivery",
-  "ebcec93a4d919b01": [
-    "Cancel the delivery of ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
-  "766951b0e92aae33": "Only the end of the output is shown.",
-  "50fe0c663fac729a": "What each role runs on",
-  "2959a8e15e4e825b": "Requested",
-  "8c21124fbc061f4b": "Provider reported",
   "78fb115ca42339b5": [
     "Review: ",
     {
@@ -22808,6 +22837,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "more",
   "75085049da5ef929": ["Merge pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Merges #",
@@ -23562,16 +23592,6 @@
     " are not in the loaded diff."
   ],
   "400e883fd0e1a9b6": "Open in Code",
-  "67d8d81163c601bc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " note"],
-        "other": [["count"], " notes"]
-      }
-    ]
-  ],
   "00e01016036ec853": "Notes on this stop",
   "21f01eabc7b5096e": "Review tour",
   "16d94435a8c5fa70": [

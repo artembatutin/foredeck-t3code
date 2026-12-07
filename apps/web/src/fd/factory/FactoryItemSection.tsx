@@ -9,8 +9,12 @@ import {
   factoryDeliveryTook,
   factoryDetailsFold,
   type FactoryDetailsFold,
+  type FactoryEvidenceLine,
   factoryExecutionView,
+  type FactoryHistoryRow,
   factoryItemHold,
+  factoryNoteFolds,
+  type FactoryOutcomeTone,
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
   factoryReviewNotes,
@@ -18,6 +22,7 @@ import {
   factoryStageStrip,
   type FactoryStageStep,
   factoryStatusWord,
+  type FactoryThreadTarget,
   factoryVerifyBlockCard,
 } from "@t3tools/client-runtime/fd/factory";
 import { type WorkItemHold, workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
@@ -701,77 +706,14 @@ function ItemSection({
               ) : null}
             </div>
           )}
-          {delivery.timeline.length > 0 ? (
-            <div className="space-y-1">
-              <h4 className="font-medium text-muted-foreground text-xs">
-                <T>Stage history</T>
-              </h4>
-              <ol className="space-y-1" aria-label={gt`Delivery timeline`}>
-                {delivery.timeline.map(({ thread, ...row }) => (
-                  <li key={row.key} className="space-y-0.5 rounded-md border p-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-medium">{row.stage}</span>
-                      {row.round !== null && row.round > 1 ? (
-                        <span className="text-muted-foreground">
-                          <T>
-                            Attempt <Var>{row.round}</Var>
-                          </T>
-                        </span>
-                      ) : null}
-                      <Badge variant={OUTCOME_VARIANTS[row.outcomeTone]}>{row.outcome}</Badge>
-                      <div className="flex-1" />
-                      {row.startedAt === undefined ? null : row.duration !== undefined ? (
-                        <Tooltip>
-                          <TooltipTrigger
-                            render={
-                              <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums" />
-                            }
-                          >
-                            {row.duration}
-                          </TooltipTrigger>
-                          <TooltipPopup>
-                            <T>
-                              Started{" "}
-                              <Var>{formatDateTimeTimestamp(row.startedAt, timestampFormat)}</Var>
-                            </T>
-                          </TooltipPopup>
-                        </Tooltip>
-                      ) : (
-                        <span className="text-muted-foreground">
-                          <T>
-                            Started{" "}
-                            <Var>
-                              <FdRelativeTime at={row.startedAt} />
-                            </Var>
-                          </T>
-                        </span>
-                      )}
-                      {thread !== null ? (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          onClick={() =>
-                            void navigate({ to: "/$environmentId/$threadId", params: thread })
-                          }
-                        >
-                          <T>Open thread</T>
-                        </Button>
-                      ) : null}
-                    </div>
-                    {row.receipts.map((receipt) => (
-                      <p key={receipt.key}>
-                        <T>
-                          Verify: <Var>{receipt.text}</Var>
-                        </T>
-                      </p>
-                    ))}
-                    {row.reviews.map((review) => (
-                      <ReviewEvidence key={review.key} review={review} />
-                    ))}
-                  </li>
-                ))}
-              </ol>
-            </div>
+          {delivery.history.length > 0 ? (
+            <StageHistory
+              rows={delivery.history}
+              timestampFormat={timestampFormat}
+              onOpenThread={(thread) =>
+                void navigate({ to: "/$environmentId/$threadId", params: thread })
+              }
+            />
           ) : null}
           {delivery.receipts.length > 0 || delivery.reviews.length > 0 ? (
             <div
@@ -953,6 +895,213 @@ function DeliveryRoles({
   );
 }
 
+type TimestampFormat = Parameters<typeof formatDateTimeTimestamp>[1];
+
+const SUMMARY_CLASS =
+  "flex cursor-pointer list-none items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden";
+
+/**
+ * A delivery's stages, one line each: a review opens to its notes, and a run of verify attempts
+ * and repairs opens to a line per attempt.
+ */
+function StageHistory({
+  rows,
+  timestampFormat,
+  onOpenThread,
+}: {
+  readonly rows: ReadonlyArray<FactoryHistoryRow>;
+  readonly timestampFormat: TimestampFormat;
+  readonly onOpenThread: (thread: FactoryThreadTarget) => void;
+}) {
+  const gt = useGT();
+  return (
+    <div className="space-y-1">
+      <h4 className="font-medium text-muted-foreground text-xs">
+        <T>Stage history</T>
+      </h4>
+      <ol className="divide-y rounded-md border text-xs" aria-label={gt`Delivery timeline`}>
+        {rows.map((row) => (
+          <li key={row.key} className="space-y-1 px-2 py-1.5">
+            {row.kind === "verify" ? (
+              <details className="group/verify">
+                <summary className={SUMMARY_CLASS}>
+                  <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground group-open/verify:rotate-90" />
+                  <HistoryLine
+                    title={row.title}
+                    round={null}
+                    outcome={row.outcome}
+                    outcomeTone={row.outcomeTone}
+                    detail={row.detail}
+                    startedAt={row.startedAt}
+                    duration={row.duration}
+                    thread={null}
+                    timestampFormat={timestampFormat}
+                    onOpenThread={onOpenThread}
+                  />
+                </summary>
+                <ol className="mt-1 space-y-1 border-s ps-3 ms-1.5">
+                  {row.attempts.map((attempt) => (
+                    <li key={attempt.key} className="space-y-0.5">
+                      <HistoryLine
+                        title={attempt.stage}
+                        round={attempt.round}
+                        outcome={attempt.outcome}
+                        outcomeTone={attempt.outcomeTone}
+                        detail={undefined}
+                        startedAt={attempt.startedAt}
+                        duration={attempt.duration}
+                        thread={attempt.thread}
+                        timestampFormat={timestampFormat}
+                        onOpenThread={onOpenThread}
+                      />
+                      <AttemptEvidence receipts={attempt.receipts} reviews={attempt.reviews} />
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            ) : (
+              <>
+                <HistoryLine
+                  title={row.title}
+                  round={row.round}
+                  outcome={row.outcome}
+                  outcomeTone={row.outcomeTone}
+                  detail={row.detail}
+                  startedAt={row.startedAt}
+                  duration={row.duration}
+                  thread={row.thread}
+                  timestampFormat={timestampFormat}
+                  onOpenThread={onOpenThread}
+                />
+                <AttemptEvidence receipts={row.receipts} reviews={row.reviews} />
+                <HistoryReviewNotes row={row} />
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** One line of the stage history: what ran, how it went, how long it took and its thread. */
+function HistoryLine({
+  title,
+  round,
+  outcome,
+  outcomeTone,
+  detail,
+  startedAt,
+  duration,
+  thread,
+  timestampFormat,
+  onOpenThread,
+}: {
+  readonly title: string;
+  readonly round: number | null;
+  readonly outcome: string;
+  readonly outcomeTone: FactoryOutcomeTone;
+  readonly detail: string | undefined;
+  readonly startedAt: string | undefined;
+  readonly duration: string | undefined;
+  readonly thread: FactoryThreadTarget | null;
+  readonly timestampFormat: TimestampFormat;
+  readonly onOpenThread: (thread: FactoryThreadTarget) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="font-medium">{title}</span>
+      {round !== null && round > 1 ? (
+        <span className="text-muted-foreground">
+          <T>
+            Attempt <Var>{round}</Var>
+          </T>
+        </span>
+      ) : null}
+      <Badge variant={OUTCOME_VARIANTS[outcomeTone]}>{outcome}</Badge>
+      {detail !== undefined ? (
+        <span className="min-w-0 truncate text-muted-foreground">{detail}</span>
+      ) : null}
+      <div className="flex-1" />
+      {startedAt === undefined ? null : duration !== undefined ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums" />
+            }
+          >
+            {duration}
+          </TooltipTrigger>
+          <TooltipPopup>
+            <T>
+              Started <Var>{formatDateTimeTimestamp(startedAt, timestampFormat)}</Var>
+            </T>
+          </TooltipPopup>
+        </Tooltip>
+      ) : (
+        <span className="text-muted-foreground">
+          <T>
+            Started{" "}
+            <Var>
+              <FdRelativeTime at={startedAt} />
+            </Var>
+          </T>
+        </span>
+      )}
+      {thread !== null ? (
+        <Button size="xs" variant="ghost" onClick={() => onOpenThread(thread)}>
+          <T>Open thread</T>
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function AttemptEvidence({
+  receipts,
+  reviews,
+}: {
+  readonly receipts: ReadonlyArray<FactoryEvidenceLine>;
+  readonly reviews: ReadonlyArray<FactoryReviewLine>;
+}) {
+  return (
+    <>
+      {receipts.map((receipt) => (
+        <p key={receipt.key}>
+          <T>
+            Verify: <Var>{receipt.text}</Var>
+          </T>
+        </p>
+      ))}
+      {reviews.map((review) => (
+        <ReviewEvidence key={review.key} review={review} />
+      ))}
+    </>
+  );
+}
+
+/** A review line's notes, folded except under the delivery's last review. */
+function HistoryReviewNotes({ row }: { readonly row: FactoryHistoryRow }) {
+  const gt = useGT();
+  const count = row.notes.length;
+  const omitted =
+    row.omitted !== undefined ? <p className="ps-3 text-muted-foreground">{row.omitted}</p> : null;
+  if (count === 0) return omitted;
+  return (
+    // Native and uncontrolled, so a reader's toggle stays until a newer review takes the open one.
+    <details className="group/notes" open={row.notesOpen}>
+      <summary className={cn(SUMMARY_CLASS, "text-muted-foreground")}>
+        <ChevronRightIcon className="size-3.5 shrink-0 group-open/notes:rotate-90" />
+        {gt`${plural({ count }, { one: part`${{ count }} note`, other: part`${{ count }} notes` })}`}
+      </summary>
+      <div className="space-y-1 pt-1">
+        <ReviewNotesList notes={row.notes} />
+        {omitted}
+      </div>
+    </details>
+  );
+}
+
 /**
  * A review's line and what it raised. Reviewer text is rendered as text, never as HTML or
  * Markdown, so nothing in it can run or link anywhere.
@@ -992,10 +1141,30 @@ function ReviewNotesList({ notes }: { readonly notes: ReadonlyArray<FactoryRevie
               <span className="font-mono text-muted-foreground"> {note.location}</span>
             ) : null}
           </p>
-          <p className="whitespace-pre-wrap break-words">{note.detail}</p>
+          <ReviewNoteDetail detail={note.detail} />
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A note's words, cut to three lines with "more" when long; "more" opens it in place. */
+function ReviewNoteDetail({ detail }: { readonly detail: string }) {
+  const [shown, setShown] = useState(false);
+  const folded = !shown && factoryNoteFolds(detail);
+  return (
+    <>
+      <p className={cn("whitespace-pre-wrap break-words", folded && "line-clamp-3")}>{detail}</p>
+      {folded ? (
+        <button
+          type="button"
+          className="rounded-sm text-muted-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onClick={() => setShown(true)}
+        >
+          <T context="opens the rest of a cut review note">more</T>
+        </button>
+      ) : null}
+    </>
   );
 }
 

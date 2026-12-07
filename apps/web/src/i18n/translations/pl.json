@@ -6677,6 +6677,27 @@
   ],
   "be0c161c8a8fa711": "Bieżący etap",
   "cd87684b53d5a27b": "W toku",
+  "eb01ee4b288f9003": "Scalanie",
+  "2f0a515ff26a7f6a": "Wymagane zmiany",
+  "c1c6f639c6d69495": "Zastąpiona",
+  "901e10a696fd128e": "Zatwierdzona",
+  "15e1b8da5b1ff460": ["na ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Przegląd ", ["number"]],
+  "6a264bfa01d0a567": "Raz nie przeszedł, potem przeszedł",
+  "4f57b5afc9276a4d": "Dwa razy nie przeszedł, potem przeszedł",
+  "89e0f0d1b5315f90": [["count"], " razy nie przeszedł, potem przeszedł"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " poprawka"],
+        "few": [["fixes"], " poprawki"],
+        "many": [["fixes"], " poprawek"],
+        "other": [["fixes"], " poprawki"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Scalenie",
   "86a52e8462fecb8a": "ty",
   "d7db054b9152e5aa": "automatycznie",
@@ -24724,8 +24745,20 @@
   "8d2a8bd11f25c050": "Uruchamianie…",
   "aa9bd35439d94b81": "Czego to dostarczenie potrzebuje dalej",
   "80bf071a846679dd": "Liczniki dostarczenia",
-  "99f6def5e6d8778e": "Oś czasu dostarczenia",
   "7432e8cf2bf1ca82": "Potwierdzenia i recenzje",
+  "99f6def5e6d8778e": "Oś czasu dostarczenia",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " notatki"],
+        "many": [["count"], " notatek"],
+        "one": [["count"], " notatka"],
+        "other": [["count"], " notatek"]
+      }
+    ]
+  ],
   "4dae7e054f5e2965": "Ustalenia recenzji",
   "eb16915627bfa756": "Wymagane",
   "1d86a07235bad377": "Blokujące",
@@ -24751,6 +24784,27 @@
   "d2676480cdc88d77": "Szczegóły",
   "dfa95006a455f527": "Wykorzystane rundy",
   "6ad719120eba2be9": "Wykonane próby",
+  "8d2f2d71aef75160": "Potwierdzenia i recenzje",
+  "db33a69663bfb3bf": [
+    "Weryfikacja: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1153c3f590afbb8b": "Element i dostarczenie",
+  "ebcec93a4d919b01": [
+    "Anulować dostarczenie: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "766951b0e92aae33": "Pokazano tylko koniec wyjścia.",
+  "50fe0c663fac729a": "Na czym działa każda rola",
+  "2959a8e15e4e825b": "Żądane",
+  "8c21124fbc061f4b": "Zgłoszone przez dostawcę",
   "6ebeb52ef415e320": "Historia etapów",
   "219d024b68f9ae77": [
     "Próba ",
@@ -24767,27 +24821,6 @@
       "v": "v"
     }
   ],
-  "db33a69663bfb3bf": [
-    "Weryfikacja: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "8d2f2d71aef75160": "Potwierdzenia i recenzje",
-  "1153c3f590afbb8b": "Element i dostarczenie",
-  "ebcec93a4d919b01": [
-    "Anulować dostarczenie: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
-  "766951b0e92aae33": "Pokazano tylko koniec wyjścia.",
-  "50fe0c663fac729a": "Na czym działa każda rola",
-  "2959a8e15e4e825b": "Żądane",
-  "8c21124fbc061f4b": "Zgłoszone przez dostawcę",
   "78fb115ca42339b5": [
     "Recenzja: ",
     {
@@ -24795,6 +24828,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "więcej",
   "75085049da5ef929": ["Scalić pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Scala #",
@@ -25564,18 +25598,6 @@
     " nie ma we wczytanym diffie."
   ],
   "400e883fd0e1a9b6": "Otwórz w Code",
-  "67d8d81163c601bc": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " notatki"],
-        "many": [["count"], " notatek"],
-        "one": [["count"], " notatka"],
-        "other": [["count"], " notatek"]
-      }
-    ]
-  ],
   "00e01016036ec853": "Notatki do tego przystanku",
   "21f01eabc7b5096e": "Przegląd z przewodnikiem",
   "16d94435a8c5fa70": [

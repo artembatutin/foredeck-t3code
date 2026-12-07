@@ -21,6 +21,7 @@ import {
   factoryDetailsFold,
   factoryDeliveryInProgress,
   factoryExecutionView,
+  factoryNoteFolds,
   type FactoryPullRequestThread,
   factoryQueueState,
   factoryStageStrip,
@@ -461,6 +462,267 @@ describe("factoryDeliveryView", () => {
         ],
         omitted: "Not shown: 4 more findings and 1 more missing evidence entry.",
       },
+    ]);
+  });
+});
+
+describe("the stage history", () => {
+  let minute = 0;
+  const run = (
+    stage: FactoryStageRunSummary["stage"],
+    attempt: number,
+    outcome: FactoryStageRunSummary["outcome"],
+    extra: Partial<FactoryStageRunSummary> = {},
+  ): FactoryStageRunSummary => {
+    const start = minute;
+    minute += 10;
+    const at = (offset: number) =>
+      `2026-10-21T${String(9 + Math.floor(offset / 60)).padStart(2, "0")}:${String(offset % 60).padStart(2, "0")}:00.000Z`;
+    return {
+      stage,
+      attempt,
+      outcome,
+      startedAt: at(start),
+      ...(outcome === null ? {} : { finishedAt: at(start + 5) }),
+      ...extra,
+    };
+  };
+  const finding = (id: string, detail: string) => ({
+    id,
+    severity: "high" as const,
+    required: true,
+    blocking: true,
+    file: "src/a.ts",
+    line: 3,
+    detail,
+  });
+  const noted = (number: number, detail: string): FactoryReviewSummary =>
+    review({
+      number,
+      details: {
+        findings: [finding(`f${number}`, detail)],
+        criteria: [],
+        missingEvidence: [],
+        omitted: { findings: 0, criteria: 0, missingEvidence: 0 },
+      },
+    });
+  const historyOf = (overrides: Partial<FactoryDelivery>) =>
+    view({ deliveries: [delivery("d1", overrides)] })?.history ?? [];
+
+  it("lists three reviews as three lines with their verdicts, only the last one's notes open", () => {
+    minute = 0;
+    const history = historyOf({
+      stageRuns: [
+        run("author", 1, "passed"),
+        run("verify", 1, "passed"),
+        run("review", 1, "failed", { reviewNumber: 1, threadId: reviewer }),
+        run("repair", 1, "passed", { threadId: author }),
+        run("verify", 2, "passed"),
+        run("review", 2, "failed", { reviewNumber: 2 }),
+        run("repair", 2, "passed"),
+        run("verify", 3, "passed"),
+        run("review", 3, "passed", { reviewNumber: 3 }),
+      ],
+      reviews: [
+        noted(1, "First."),
+        noted(2, "Second."),
+        review({
+          number: 3,
+          verdict: "pass",
+          blocking: false,
+          findings: { high: 0, medium: 0, low: 1 },
+          details: {
+            findings: [{ ...finding("f3", "Third."), severity: "low", blocking: false }],
+            criteria: [],
+            missingEvidence: [],
+            omitted: { findings: 0, criteria: 0, missingEvidence: 0 },
+          },
+        }),
+      ],
+    });
+    // A repair that answers a review is its own line: it is no verification fix.
+    expect(
+      history.map(({ kind, title, outcome, detail }) => [kind, title, outcome, detail]),
+    ).toEqual([
+      ["stage", "Author", "Passed", undefined],
+      ["verify", "Verify", "Passed", undefined],
+      ["review", "Review 1", "Changes requested", "on 0123456 · 1 high, 2 medium"],
+      ["stage", "Repair", "Passed", undefined],
+      ["verify", "Verify", "Passed", undefined],
+      ["review", "Review 2", "Changes requested", "on 0123456 · 1 high, 2 medium"],
+      ["stage", "Repair", "Passed", undefined],
+      ["verify", "Verify", "Passed", undefined],
+      ["review", "Review 3", "Approved", "on 0123456 · 1 low"],
+    ]);
+    expect(history[3]?.thread).toEqual({ environmentId, threadId: author });
+    const reviews = history.filter((row) => row.kind === "review");
+    expect(
+      reviews.map(({ title, outcome, outcomeTone, detail, notesOpen, notes }) => ({
+        title,
+        outcome,
+        outcomeTone,
+        detail,
+        notesOpen,
+        notes: notes.map((note) => note.detail),
+      })),
+    ).toEqual([
+      {
+        title: "Review 1",
+        outcome: "Changes requested",
+        outcomeTone: "warning",
+        detail: "on 0123456 · 1 high, 2 medium",
+        notesOpen: false,
+        notes: ["First."],
+      },
+      {
+        title: "Review 2",
+        outcome: "Changes requested",
+        outcomeTone: "warning",
+        detail: "on 0123456 · 1 high, 2 medium",
+        notesOpen: false,
+        notes: ["Second."],
+      },
+      {
+        title: "Review 3",
+        outcome: "Approved",
+        outcomeTone: "success",
+        detail: "on 0123456 · 1 low",
+        notesOpen: true,
+        notes: ["Third."],
+      },
+    ]);
+    expect(reviews[0]?.thread).toEqual({ environmentId, threadId: reviewer });
+    expect(reviews[0]?.duration).toBe("5m 0s");
+  });
+
+  it("calls a review a later one superseded replaced, and one under way in progress", () => {
+    minute = 0;
+    const history = historyOf({
+      stageRuns: [
+        run("review", 1, "passed", { reviewNumber: 1 }),
+        run("review", 2, "cancelled"),
+        run("review", 3, null),
+      ],
+      reviews: [review({ number: 1, verdict: "pass", blocking: false })],
+    });
+    expect(history.map(({ title, outcome }) => [title, outcome])).toEqual([
+      ["Review 1", "Replaced"],
+      ["Review 2", "Replaced"],
+      ["Review 3", "In progress"],
+    ]);
+    // The last review raised nothing, so nothing starts open.
+    expect(history.some((row) => row.notesOpen)).toBe(false);
+  });
+
+  it("folds verify attempts and the repairs between them into one line that opens to each", () => {
+    minute = 0;
+    const history = historyOf({
+      stageRuns: [
+        run("author", 1, "passed", { threadId: author }),
+        run("verify", 1, "failed", { receiptNumber: 1 }),
+        run("repair", 1, "passed"),
+        run("verify", 2, "failed", { receiptNumber: 2 }),
+        run("repair", 2, "passed"),
+        run("verify", 3, "passed", { receiptNumber: 3 }),
+        run("review", 1, "passed", { reviewNumber: 1 }),
+      ],
+      receipts: [
+        receipt("2026-10-21T09:15:00.000Z", 1, 1),
+        receipt("2026-10-21T09:35:00.000Z", 1, 2),
+        receipt("2026-10-21T09:55:00.000Z", 0, 3),
+      ],
+      reviews: [review({ number: 1, verdict: "pass", blocking: false })],
+    });
+    expect(history.map(({ kind, title }) => [kind, title])).toEqual([
+      ["stage", "Author"],
+      ["verify", "Verify"],
+      ["review", "Review 1"],
+    ]);
+    const verify = history[1];
+    expect(verify).toMatchObject({
+      outcome: "Failed twice, then passed",
+      outcomeTone: "success",
+      detail: "2 fixes",
+      duration: "25m 0s",
+      thread: null,
+    });
+    expect(
+      verify?.attempts.map(({ stage, round, outcome, receipts }) => [
+        stage,
+        round,
+        outcome,
+        receipts.length,
+      ]),
+    ).toEqual([
+      ["Verify", 1, "Failed", 1],
+      ["Repair", 1, "Passed", 0],
+      ["Verify", 2, "Failed", 1],
+      ["Repair", 2, "Passed", 0],
+      ["Verify", 3, "Passed", 1],
+    ]);
+  });
+
+  it("reads a verify line that passed first time, one that failed, and one under way", () => {
+    const outcomeOf = (stageRuns: ReadonlyArray<FactoryStageRunSummary>) => {
+      const [line] = historyOf({ stageRuns: [...stageRuns] });
+      return [line?.outcome, line?.detail];
+    };
+    minute = 0;
+    expect(outcomeOf([run("verify", 1, "passed")])).toEqual(["Passed", undefined]);
+    expect(outcomeOf([run("verify", 1, "failed"), run("repair", 1, "passed")])).toEqual([
+      "Passed",
+      "1 fix",
+    ]);
+    expect(
+      outcomeOf([
+        run("verify", 1, "failed"),
+        run("repair", 1, "passed"),
+        run("verify", 2, "failed"),
+      ]),
+    ).toEqual(["Failed", "1 fix"]);
+    expect(outcomeOf([run("verify", 1, "failed"), run("repair", 1, null)])).toEqual([
+      "In progress",
+      "1 fix",
+    ]);
+  });
+
+  it("cuts a note longer than three lines, by its line breaks or its length", () => {
+    expect(factoryNoteFolds("Short.")).toBe(false);
+    expect(factoryNoteFolds("one\ntwo\nthree")).toBe(false);
+    expect(factoryNoteFolds("one\ntwo\nthree\nfour")).toBe(true);
+    expect(factoryNoteFolds("x".repeat(200))).toBe(false);
+    expect(factoryNoteFolds("x".repeat(201))).toBe(true);
+  });
+
+  it("lists a server's stage without attempts as one line holding all its evidence", () => {
+    const history = historyOf({
+      stage: { name: "review", kind: "agent" },
+      reviews: [noted(1, "First."), noted(2, "Second.")],
+    });
+    expect(history.map(({ kind, title, outcome }) => [kind, title, outcome])).toEqual([
+      ["stage", "Review", "Current stage"],
+    ]);
+    expect(history[0]?.reviews.map(({ notes }) => notes.map(({ detail }) => detail))).toEqual([
+      ["First."],
+      ["Second."],
+    ]);
+  });
+
+  it("leaves the record stage out and shows Follow-through as Merge", () => {
+    minute = 0;
+    const history = historyOf({
+      stageRuns: [
+        run("author", 1, "passed"),
+        run("record", 1, "passed"),
+        run("record", 2, "failed"),
+        run("pr", 1, "passed"),
+        run("follow_through", 1, null),
+      ],
+    });
+    expect(history.map(({ title, outcome }) => [title, outcome])).toEqual([
+      ["Author", "Passed"],
+      ["Pull request", "Passed"],
+      ["Merge", "In progress"],
     ]);
   });
 });
