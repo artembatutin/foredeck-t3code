@@ -33,6 +33,7 @@ import {
   type World,
   withProject,
 } from "./testkit/deliveryHarness.ts";
+import { threadShell } from "./testkit/followThrough.ts";
 
 /**
  * An approved parent's children on the server's real stack: Markdown children, real Git in the
@@ -836,20 +837,29 @@ describe("an approved parent's children", () => {
             assert.deepStrictEqual(yield* restartIntent(author.runId), ["succeeded"]);
 
             // Core carried the turn on, and Factory interrupted it through the thread's own
-            // interrupt; once its provider stops, no run of the thread is live.
+            // interrupt; once its provider stops, no run of the thread is live. A pending
+            // continuation can instead find the thread settled, as a cancelled delivery's idle
+            // threads are, and core carries nothing on.
             const continued = (yield* threadProjection(author.threadId)).runs.find(
               (run) => run.restartContinuationOfRunId === author.runId,
             );
-            if (continued === undefined) return assert.fail("Core did not continue the turn.");
+            if (continued === undefined) {
+              if (continuation === "already running") {
+                return assert.fail("Core did not continue the turn.");
+              }
+              assert.isNotNull((yield* threadShell(author.threadId)).settledAt);
+            }
             // Every turn the continuation got was asked to stop: an already running one's always,
             // and a pending one's only if the provider started it before the interrupt landed.
-            const turns = world.provider.started.filter(({ runId }) => runId === continued.id);
+            const turns = world.provider.started.filter(({ runId }) => runId === continued?.id);
             if (continuation === "already running") assert.strictEqual(turns.length, 1);
             assert.deepStrictEqual(
               world.provider.interrupted.map(({ providerTurnId }) => providerTurnId),
               turns.map(({ attemptId }) => `provider-turn:${attemptId}`),
             );
-            if (turns.length > 0) yield* world.boot(world.endRun(continued.id, "cancelled"));
+            if (continued !== undefined && turns.length > 0) {
+              yield* world.boot(world.endRun(continued.id, "cancelled"));
+            }
             const settled = (yield* threadProjection(author.threadId)).runs;
             assert.isTrue(settled.every(({ status }) => isTerminalRunStatus(status)));
             for (const deliveryId of [parent.parentId, first, second]) {

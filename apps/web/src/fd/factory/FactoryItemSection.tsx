@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_CANCEL_TEXT,
+  FACTORY_OUT_OF_QUEUE_TEXT,
   factoryCancelOffered,
   type FactoryChangePart,
   factoryDeliveryTook,
@@ -9,6 +10,7 @@ import {
   type FactoryDetailsFold,
   factoryExecutionView,
   factoryPullRequestThreadId,
+  factoryQueuedAgainText,
   factoryReviewNotes,
   type FactoryReviewNote,
   factoryStageStrip,
@@ -43,6 +45,7 @@ import { cn } from "../../lib/utils";
 import { PendingActionsList } from "../approvals";
 import { FdRelativeTime } from "../list-rows";
 import { useClientSettings } from "~/hooks/useSettings";
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { formatDateTimeTimestamp } from "../../timestampFormat";
@@ -84,6 +87,10 @@ interface FactoryItemSectionProps {
     Partial<Pick<WorkItemSummary, "nativeStatus" | "assignee">>;
   /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
   readonly onStart?: (() => void) | undefined;
+  /** Whether a linked thread of the item is open, which Factory waits on before it starts it. */
+  readonly openThread?: boolean;
+  /** Releases the item's held result under this title, with an Undo; undefined without the grant. */
+  readonly onReleaseResult?: ((title: string) => void) | undefined;
 }
 
 /**
@@ -113,7 +120,14 @@ const OUTCOME_VARIANTS = {
   neutral: "outline",
 } as const;
 
-function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSectionProps) {
+function ItemSection({
+  environmentId,
+  projectId,
+  item,
+  onStart,
+  openThread = false,
+  onReleaseResult,
+}: FactoryItemSectionProps) {
   const navigate = useNavigate();
   const gt = useGT();
   const messages = useMessages();
@@ -151,6 +165,10 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
   // The delivery the open cancel confirmation was opened for, and what it said cancelling ends.
   const [confirmingCancel, setConfirmingCancel] = useState<FactoryCancelConfirmation | null>(null);
   const [detailsFold, setDetailsFold] = useState<FactoryDetailsFold | null>(null);
+  const settings = useEnvironmentQuery(
+    factoryEnvironment.settings({ environmentId, input: { projectId } }),
+  );
+  const nowMinute = useNowMinute();
 
   const view = factoryItemSection(
     {
@@ -164,8 +182,20 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       item.assignee === undefined
         ? {}
         : {
-            item: { status: item.status, nativeStatus: item.nativeStatus, assignee: item.assignee },
+            item: {
+              status: item.status,
+              nativeStatus: item.nativeStatus,
+              assignee: item.assignee,
+              ...(item.held === undefined ? {} : { held: item.held }),
+              ...(item.labels === undefined ? {} : { labels: item.labels }),
+            },
           }),
+      startsAutomatically:
+        settings.data === undefined || settings.data === null
+          ? undefined
+          : settings.data.pipeline.start === "automatic",
+      queueAgainPermitted: onReleaseResult !== undefined,
+      nowMs: Date.parse(`${nowMinute}:00.000Z`),
     },
     messages,
   );
@@ -219,7 +249,13 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     view === null &&
     item.status === "todo" &&
     factoryDeliverable({ ...destination, environmentId, itemRef: item.ref });
-  const queueProps = { environmentId, projectId, item, deliveries: destination.deliveries };
+  const queueProps = {
+    environmentId,
+    projectId,
+    item,
+    deliveries: destination.deliveries,
+    openThread,
+  };
   const queueBlock = <FactoryQueueBlock {...queueProps} />;
   const queueShown = firstDelivery || view?.delivery.ended === true;
   const { queued, settingsLink: queueLinks } = useFactoryQueueHeader(queueProps, queueShown);
@@ -306,6 +342,7 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
     );
   }
   const delivery = view.delivery;
+  const { outOfQueue } = view;
   const fold = factoryDetailsFold(delivery, detailsFold);
   // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
   if (fold !== detailsFold) setDetailsFold(fold);
@@ -435,7 +472,9 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         ) : (
           <>
             <FactoryStatusBadge presentation={delivery.presentation} />
-            {delivery.ended || listed === undefined ? null : took !== undefined ? (
+            {outOfQueue !== null ? (
+              <span className="truncate text-muted-foreground text-xs">{outOfQueue.when}</span>
+            ) : delivery.ended || listed === undefined ? null : took !== undefined ? (
               <span className="truncate text-muted-foreground text-xs">{took}</span>
             ) : (
               <FdRelativeTime at={listed.createdAt} className="text-muted-foreground text-xs" />
@@ -447,10 +486,21 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
         <>
           {/* The blocked card and the queue block's line carry their own link. */}
           {blocked || (delivery.ended && queueLinks) ? null : settingsLink}
+          {outOfQueue?.queueAgain === true && onReleaseResult !== undefined ? (
+            <Button
+              size="xs"
+              disabled={busy}
+              onClick={() => onReleaseResult(factoryQueuedAgainText(item.key, messages))}
+            >
+              {messages(FACTORY_OUT_OF_QUEUE_TEXT.queueAgain)}
+            </Button>
+          ) : null}
           {view.deliverAgain ? (
             <Button
               size="xs"
-              variant={view.deliverAgainLeads ? "default" : "outline"}
+              variant={
+                view.deliverAgainLeads && outOfQueue?.queueAgain !== true ? "default" : "outline"
+              }
               disabled={busy}
               onClick={deliver}
             >
@@ -462,7 +512,11 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
               ) : (
                 <>
                   <FactoryIcon />
-                  <T>Deliver again</T>
+                  {outOfQueue?.queueAgain === true ? (
+                    messages(FACTORY_OUT_OF_QUEUE_TEXT.deliverNow)
+                  ) : (
+                    <T>Deliver again</T>
+                  )}
                 </>
               )}
             </Button>
@@ -471,7 +525,9 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
       }
     >
       {delivery.ended && !queuedAgain ? (
-        <p className="text-muted-foreground text-xs">{delivery.nextAction.detail}</p>
+        <p className="text-muted-foreground text-xs">
+          {outOfQueue !== null ? outOfQueue.line : delivery.nextAction.detail}
+        </p>
       ) : null}
       {delivery.childRollup !== undefined ? (
         <p className="text-muted-foreground text-xs">{delivery.childRollup}</p>
@@ -564,6 +620,9 @@ function ItemSection({ environmentId, projectId, item, onStart }: FactoryItemSec
           <T context="heading of a delivery's folded record">Details</T>
         </summary>
         <div className="space-y-2 pt-2">
+          {outOfQueue !== null ? (
+            <p className="text-muted-foreground">{delivery.nextAction.detail}</p>
+          ) : null}
           {delivery.ended && delivery.controlsNote !== undefined ? (
             <p className="text-muted-foreground">{delivery.controlsNote}</p>
           ) : null}

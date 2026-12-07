@@ -522,6 +522,8 @@ const make = Effect.gen(function* () {
     TxRef.update(outstanding, (count) => count + 1).pipe(Effect.andThen(commentLane.enqueue(job)));
   // A cancelled delivery's branch is pushed, then its worktree removed, on a lane of its own, so a
   // slow remote never holds up the cancel. Suspended: a port that has none never undoes a cancel.
+  // Its idle threads are settled as a finished delivery's are; this runs again as each of the
+  // family's runs ends (see `removeAfterCancelledRun`), so a thread is settled once it stopped.
   const endPushLane = yield* makeDrainableWorker(
     (delivery: FactoryDeliveryStore.StoredFactoryDelivery) =>
       Effect.suspend(() => pullRequests.pushEnded(delivery)).pipe(
@@ -531,6 +533,7 @@ const make = Effect.gen(function* () {
             ? Effect.interrupt
             : Effect.logWarning("factory could not push a cancelled delivery's branch", cause),
         ),
+        Effect.andThen(Effect.suspend(() => settleFamily(delivery))),
         Effect.ensuring(TxRef.update(outstanding, (count) => count - 1)),
       ),
   );

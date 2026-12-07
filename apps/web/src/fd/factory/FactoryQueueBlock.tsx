@@ -4,6 +4,7 @@ import {
   factoryDeliveriesInProgress,
   factoryNextStatusFromMainCheck,
   factoryOwnersMoveInProgress,
+  factoryQueuedItemLine,
   factoryQueuedItemStatusText,
   factoryQueueState,
 } from "@t3tools/client-runtime/fd/factory";
@@ -35,11 +36,13 @@ interface FactoryQueueProps {
   readonly item: FactoryQueueItem;
   /** The project's deliveries; null until they load. */
   readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
+  /** Whether a linked thread of the item is open, which Factory waits on before it starts it. */
+  readonly openThread?: boolean;
 }
 
 /** What the queue block's line says, and whether it ends with the Factory settings link. */
 function useFactoryQueueLine(
-  { environmentId, projectId, item, deliveries }: FactoryQueueProps,
+  { environmentId, projectId, item, deliveries, openThread = false }: FactoryQueueProps,
   enabled = true,
 ) {
   const messages = useMessages();
@@ -76,7 +79,13 @@ function useFactoryQueueLine(
     item.blocked !== true &&
     waiting !== null &&
     factoryNextStatusFromMainCheck(nextStatus.data);
-  return { state, queued, waiting, settingsLink: state === "off" || fromMainCheck };
+  const line = queued ? factoryQueuedItemLine({ openThread, waiting }, messages) : (waiting ?? "");
+  return {
+    state,
+    queued,
+    line,
+    settingsLink: state === "off" || (fromMainCheck && !openThread),
+  };
 }
 
 /**
@@ -96,7 +105,7 @@ export function useFactoryQueueHeader(props: FactoryQueueProps, enabled: boolean
 export function FactoryQueueBlock(props: FactoryQueueProps) {
   const { environmentId, projectId, item } = props;
   const messages = useMessages();
-  const { state, queued, waiting, settingsLink } = useFactoryQueueLine(props);
+  const { state, queued, line, settingsLink } = useFactoryQueueLine(props);
   const updateItem = useAtomCommand(workCommands.updateItem);
   const writable = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
   const [pending, setPending] = useState(false);
@@ -139,11 +148,7 @@ export function FactoryQueueBlock(props: FactoryQueueProps) {
   return (
     <div className="space-y-1 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-muted-foreground text-xs">
-          {[queued ? messages(FACTORY_QUEUE_TEXT.queued) : null, waiting]
-            .filter((line) => line !== null)
-            .join(" ")}
-        </p>
+        <p className="min-w-0 flex-1 text-muted-foreground text-xs">{line}</p>
         {settingsLink ? (
           <FactorySettingsLink environmentId={environmentId} projectId={projectId} />
         ) : null}

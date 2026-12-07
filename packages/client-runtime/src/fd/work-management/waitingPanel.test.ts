@@ -140,13 +140,17 @@ it("offers Dismiss for a held result no open thread carries, and done only where
     markDone: false,
     dismiss: false,
   });
-  expect(panel("stopped", cancelled)).toMatchObject({
+  const failedDelivery = { ended: "delivery", outcome: "failed", at } as const;
+  expect(panel("failed", failedDelivery)).toMatchObject({
     markDone: false,
     backToTodo: false,
     dismiss: true,
     held: "delivery",
   });
-  expect(panel("stopped", cancelled, { status: "in_progress" })?.backToTodo).toBe(true);
+  expect(panel("failed", failedDelivery, { status: "in_progress" })?.backToTodo).toBe(true);
+  // A cancelled delivery's item is out of the queue: its Factory section says so, not this line.
+  expect(panel("stopped", cancelled)).toBeNull();
+  expect(panel("stopped", cancelled, { status: "in_progress" })).toBeNull();
 
   // An open thread that carries the wait keeps its own actions: dismissing would change nothing.
   expect(panel("finished", finished, { link: link("completed") })).toMatchObject({
@@ -157,9 +161,9 @@ it("offers Dismiss for a held result no open thread carries, and done only where
   expect(panel("finished", finished, { status: "done" })).toBeNull();
   expect(panel("working", finished)).toBeNull();
 
-  expect(
-    workWaitingLine({ kind: "stopped", held: "delivery", markDone: false, start: false }),
-  ).toBe("The delivery was cancelled. Deliver again, or dismiss the result.");
+  expect(workWaitingLine({ kind: "failed", held: "delivery", markDone: false, start: false })).toBe(
+    "The delivery failed. Deliver again, or dismiss the result.",
+  );
   // A held run has no thread left to open, and its line never names an action it lacks.
   expect(workWaitingLine({ kind: "failed", held: "thread", markDone: false, start: false })).toBe(
     "The last run failed. Start again, or dismiss the result.",

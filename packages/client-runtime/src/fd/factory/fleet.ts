@@ -359,7 +359,8 @@ export interface FactoryFinishedRow {
   readonly meta: string;
 }
 
-const agoLabel = (elapsedMs: number, resolve: M) => {
+/** How long ago, compactly: "just now", "8m ago", "3h ago" or "2d ago". */
+export const factoryAgoLabel = (elapsedMs: number, resolve: M) => {
   const minutes = Math.floor(elapsedMs / 60_000);
   if (minutes < 1) return resolve(msg("just now"));
   if (minutes < 60) return resolve(msg`${{ count: minutes }}m ago`);
@@ -370,7 +371,7 @@ const agoLabel = (elapsedMs: number, resolve: M) => {
 
 const finishedMeta = (delivery: FactoryFinishedDelivery, nowMs: number, resolve: M) => {
   const endedMs = Date.parse(delivery.endedAt);
-  const ago = agoLabel(Math.max(0, nowMs - endedMs), resolve);
+  const ago = factoryAgoLabel(Math.max(0, nowMs - endedMs), resolve);
   const duration = formatDuration(Math.max(0, endedMs - Date.parse(delivery.startedAt)), resolve);
   if (delivery.status === "cancelled") {
     const stage =
@@ -492,7 +493,7 @@ export function factoryFinished(
           msg({
             context: "the newest merged pull request",
           })`newest PR #${{ number: newest.pullRequestNumber }}, ${{
-            ago: agoLabel(Math.max(0, nowMs - Date.parse(newest.endedAt)), resolve),
+            ago: factoryAgoLabel(Math.max(0, nowMs - Date.parse(newest.endedAt)), resolve),
           }}`,
         )}`;
   const total = done + cancelled;

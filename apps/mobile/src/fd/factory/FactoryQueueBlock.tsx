@@ -3,6 +3,7 @@ import {
   factoryDeliveryInProgress,
   factoryDeliveriesInProgress,
   factoryOwnersMoveInProgress,
+  factoryQueuedItemLine,
   factoryQueuedItemStatusText,
   factoryQueueState,
 } from "@t3tools/client-runtime/fd/factory";
@@ -43,6 +44,7 @@ export function FactoryQueueBlock({
   item,
   deliveries,
   standalone,
+  openThread = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
@@ -50,6 +52,8 @@ export function FactoryQueueBlock({
   /** The project's deliveries; null until they load. */
   readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
   readonly standalone: boolean;
+  /** Whether a linked thread of the item is open, which Factory waits on before it starts it. */
+  readonly openThread?: boolean;
 }) {
   const messages = useMessages();
   const project = { environmentId, input: { projectId } };
@@ -101,9 +105,7 @@ export function FactoryQueueBlock({
             factoryOwnersMoveInProgress(deliveries),
           )
         : messages(FACTORY_QUEUE_TEXT.queueNote);
-  const line = [queued ? messages(FACTORY_QUEUE_TEXT.queued) : null, waiting]
-    .filter((part) => part !== null)
-    .join(" ");
+  const line = queued ? factoryQueuedItemLine({ openThread, waiting }, messages) : (waiting ?? "");
 
   const block = (
     <View className="gap-2">

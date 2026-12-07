@@ -132,13 +132,13 @@ export const factoryDeliveryFamily = (
  */
 export const FACTORY_CANCEL_TEXT: Record<FactoryDeliveryFamily, string> = {
   single: msg(
-    "Its agents stop what they are working on and the delivery ends. Its branch and commits stay, and Factory pushes the branch to its remote. Its worktree is removed once every commit is on the remote, nothing is uncommitted and no thread is working in it. Delivering the item again starts on a new branch.",
+    "It stops now and the item leaves the queue. Its branch stays, pushed to the remote.",
   ),
   parent: msg(
-    "Its agents stop what they are working on and the delivery ends, and so does each of its child deliveries not yet approved. Approved children keep their approval. The branch and commits stay, and Factory pushes the branch to its remote. The worktree is removed once every commit is on the remote, nothing is uncommitted and no thread is working in it. Delivering the item again starts on a new branch.",
+    "It stops now and the item leaves the queue, and so does each of its child deliveries not yet approved. Approved children keep their approval. Its branch stays, pushed to the remote.",
   ),
   child: msg(
-    "This delivery is one child of a parent's plan. Cancelling it ends it, its parent and each of the parent's other child deliveries not yet approved, and their agents stop what they are working on. Approved children keep their approval. The shared branch and commits stay, and Factory pushes the shared branch to its remote. The shared worktree is removed once every commit is on the remote, nothing is uncommitted and no thread is working in it.",
+    "This delivery is one child of a parent's plan. Cancelling it ends it, its parent and each of the parent's other child deliveries not yet approved: they stop now and their items leave the queue. Approved children keep their approval. The shared branch stays, pushed to the remote.",
   ),
 };
 
@@ -1186,6 +1186,7 @@ export const FACTORY_QUEUE_TEXT = {
   queue: msg("Queue for Factory"),
   queueNote: msg("Factory starts it when a delivery slot is free, highest priority first."),
   queued: msg("Queued for Factory."),
+  queuedOpenThread: msg("Queued. It starts once its open thread is settled."),
   queuing: msg("Queuing…"),
   remove: msg("Remove from queue"),
   removing: msg("Removing…"),
@@ -1194,3 +1195,19 @@ export const FACTORY_QUEUE_TEXT = {
   off: msg("Items can be queued once automatic start is on."),
   queuedOff: msg("Queued for Factory, but automatic start is off, so it does not start."),
 };
+
+/**
+ * The queue block's line for a queued item. One with an open linked thread does not wait for a
+ * place: Factory starts no item while a thread of it is open, so the line says that instead.
+ */
+export const factoryQueuedItemLine = (
+  input: {
+    readonly openThread: boolean;
+    /** What else it waits for, its blockers or the next start's status; null when nothing. */
+    readonly waiting: string | null;
+  },
+  resolve: M = mFallback,
+): string =>
+  input.openThread
+    ? resolve(FACTORY_QUEUE_TEXT.queuedOpenThread)
+    : [resolve(FACTORY_QUEUE_TEXT.queued), input.waiting].filter((line) => line !== null).join(" ");

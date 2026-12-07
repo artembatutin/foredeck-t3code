@@ -101,6 +101,13 @@ type WorkItemSection = ComponentType<{
   readonly item: WorkItemDetail;
   /** Opens the item's start sheet, whether or not this screen offers its Start button. */
   readonly onStart: () => void;
+  /** Whether a linked thread of the item is open, which holds back Factory's automatic start. */
+  readonly openThread: boolean;
+  /**
+   * Releases the item's held result, answering with `title` and an Undo, as Dismiss does;
+   * undefined without the grant.
+   */
+  readonly onReleaseResult: ((title: string) => void) | undefined;
 }>;
 
 const SOURCE_NAMES: Record<WorkSourceKind, string | Msg> = {
@@ -423,7 +430,8 @@ function LoadedItem({
     openThread(environmentId, threadId);
   };
 
-  const dismiss = async () => {
+  /** Releases the held result; a section another feature adds does it under its own title. */
+  const dismiss = async (title?: string) => {
     setNotice(null);
     const releaseId = uuidv4();
     const outcome = report(
@@ -432,7 +440,7 @@ function LoadedItem({
     if (outcome._tag !== "success") return;
     onReload();
     setNotice({
-      message: gt`${{ key: item.key }}: result dismissed`,
+      message: title ?? gt`${{ key: item.key }}: result dismissed`,
       undo: workDismissUndo(item.ref, releaseId),
     });
   };
@@ -823,6 +831,8 @@ function LoadedItem({
               projectId={projectId}
               item={item}
               onStart={openStart}
+              openThread={openLink !== undefined}
+              onReleaseResult={canDismiss && writable ? (title) => void dismiss(title) : undefined}
             />
           ) : null}
 

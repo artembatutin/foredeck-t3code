@@ -242,7 +242,9 @@ failed or stopped on an item in progress. After a **Scope** or **Plan** run
 finished, the plan is ready but the work is not done, so the line offers
 **Start** instead of **Mark done**. While the run's thread is still open the line
 opens that thread; once the thread is settled, archived or deleted, or after a
-delivery ended, it offers **Dismiss** instead. Both status changes and
+delivery ended, it offers **Dismiss** instead. A cancelled delivery shows no line
+here: its Factory section says the item is out of the queue and offers **Queue
+again** or **Deliver again**. Both status changes and
 **Dismiss** can be undone for 15 minutes, and Undo puts back the result that
 waited, so the item is held again. A status change undoes only while nobody else
 has changed the item since; otherwise Work tells you and changes nothing. Once a
@@ -257,7 +259,9 @@ assistant. This holds whether or not its thread is still open; settling or
 deleting the thread does not free the item. Any of these ends the hold:
 
 - changing the item's status yourself, or anyone setting it done or cancelled;
-- starting a thread on it, or **Deliver** and **Deliver again**;
+- starting a thread on it, or **Deliver**, **Deliver again** and **Deliver now**;
+- **Queue again** in the Factory section of an item whose delivery was cancelled,
+  which works like **Dismiss**;
 - **Dismiss**, offered once no open thread carries the result, which leaves the
   status alone and returns a `todo` item to **Ready**. A SonarQube item, which
   cannot be marked done by hand, offers only this, so settle its thread first.

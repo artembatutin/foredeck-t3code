@@ -36,7 +36,8 @@ export interface MobileFactoryDestination {
   /** The shell of the thread the current delivery's pull request is linked to, when held. */
   readonly pullRequestThread?: FactoryPullRequestThread | null;
   /** The item as the Work item screen read it, for what its source says now. */
-  readonly item?: Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee">;
+  readonly item?: Pick<WorkItemSummary, "status" | "nativeStatus" | "assignee"> &
+    Partial<Pick<WorkItemSummary, "held" | "labels">>;
 }
 
 /**
@@ -60,6 +61,11 @@ export const mobileFactoryItemSection = (
   input: MobileFactoryDestination & {
     readonly startPermitted: boolean;
     readonly started: ReadonlyArray<FactoryStartedDelivery>;
+    /** Whether the project starts deliveries by itself; undefined until its settings load. */
+    readonly startsAutomatically?: boolean | undefined;
+    /** Whether this session may release the item's held result, which Queue again does. */
+    readonly queueAgainPermitted?: boolean;
+    readonly nowMs?: number;
   },
   resolve: MessageResolver = m,
 ): FactoryItemSectionView | null =>
