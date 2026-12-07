@@ -78,6 +78,8 @@ export interface WorkSourceAdapter {
    * comment cannot be tied to the item, as on a group of SonarQube issues.
    */
   readonly postsThreadResults: boolean;
+  /** The kind has native issue types a create may name; the service refuses a type elsewhere. */
+  readonly types?: true;
   /** Pure: the identity a config names, unique among a project's live sources of this kind. */
   readonly identity: (config: WorkSourceConfig) => string;
   /** Validates the config (and credential) against the source without changing anything. */

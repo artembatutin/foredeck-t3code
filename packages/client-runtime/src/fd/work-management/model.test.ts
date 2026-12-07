@@ -11,6 +11,7 @@ import {
 import * as Schema from "effect/Schema";
 
 import {
+  workItemKeyLabel,
   changedSinceLink,
   compareWorkItems,
   holdWorkOrder,
@@ -1200,5 +1201,14 @@ describe("WORK_DEFAULT_MARKDOWN_SOURCE", () => {
       label: "Tasks",
       config: { kind: "markdown", directory: ".foredeck/work", autoStart: true },
     });
+  });
+});
+
+describe("workItemKeyLabel", () => {
+  it("shows a tracker's own type beside the key, and the key alone without one", () => {
+    expect(workItemKeyLabel({ key: "PROJ-12", nativeType: { id: "10000", name: "Epic" } })).toBe(
+      "PROJ-12 · Epic",
+    );
+    expect(workItemKeyLabel({ key: "fd-7k3qa2" })).toBe("fd-7k3qa2");
   });
 });

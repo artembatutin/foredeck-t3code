@@ -1215,6 +1215,9 @@ const make = Effect.gen(function* () {
     function* (actor, input) {
       yield* requireGrants(actor, [AuthWorkWriteScope]);
       const { adapter, runtime } = yield* resolveSource(input.sourceId, { interactive: true });
+      if (input.type !== undefined && adapter.types !== true) {
+        return yield* new WorkUnsupported({ detail: "This source has no issue types to choose." });
+      }
       const created = yield* replayed(
         actor,
         "create",

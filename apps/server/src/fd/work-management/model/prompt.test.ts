@@ -154,6 +154,17 @@ describe("renderWorkPrompt", () => {
     expect(prompt).not.toContain("Fixes ");
   });
 
+  it("names a tracker's own issue type in the header line", () => {
+    const epic = item({
+      kind: "jira",
+      key: "PROJ-12",
+      ref: { sourceId, itemId: WorkItemId.make("PROJ-12") },
+      nativeType: { id: "10000", name: "Epic" },
+    });
+    const [header] = renderWorkPrompt({ item: epic, mode: "plan" }).split("\n");
+    expect(header).toBe("Work item PROJ-12 (jira Epic): Add Jira sync");
+  });
+
   it("asks an implementing thread to name the Sentry issue its pull request fixes", () => {
     const sentry = item({ kind: "sentry", key: "WEB-1A2" });
     expect(renderWorkPrompt({ item: sentry, mode: "implement" })).toContain(

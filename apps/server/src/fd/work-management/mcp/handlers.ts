@@ -286,6 +286,7 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
           ...(params.labels === undefined ? {} : { labels: params.labels }),
           ...(params.assignee === undefined ? {} : { assignee: params.assignee }),
           ...(parent === undefined ? {} : { parent }),
+          ...(params.type === undefined ? {} : { type: params.type }),
           ...(blockedBy === undefined ? {} : { blockedBy }),
           ...(params.clientRequestId === undefined
             ? {}

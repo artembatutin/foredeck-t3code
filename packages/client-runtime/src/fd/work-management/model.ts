@@ -285,6 +285,10 @@ export const workRowShowsStatus = (
   return !input.grouped && (input.view === "all" || input.view === "active");
 };
 
+/** An item's key, with its tracker's own type beside it where it has one: `PROJ-12 · Epic`. */
+export const workItemKeyLabel = (item: Pick<WorkItemSummary, "key" | "nativeType">): string =>
+  item.nativeType === undefined ? item.key : `${item.key} · ${item.nativeType.name}`;
+
 /** An item's labels without those another feature shows as its own (Factory's queue label). */
 export const workShownLabels = (
   labels: ReadonlyArray<string>,

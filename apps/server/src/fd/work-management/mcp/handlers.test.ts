@@ -11,6 +11,7 @@ import {
   type RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
+import type { WorkItemCreateInput } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -424,6 +425,42 @@ describe("work MCP tools", () => {
         message: "Change blockers elsewhere.",
       });
       assert.strictEqual(fake.count("create"), 2);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("passes a named type through to a source with types", () =>
+    Effect.gen(function* () {
+      const fake = fakeAdapter("markdown");
+      const inputs: Array<WorkItemCreateInput> = [];
+      const adapter: WorkSourceAdapter = {
+        ...fake.adapter,
+        types: true,
+        create: (runtime, input, actor) => {
+          inputs.push(input);
+          return fake.adapter.create(runtime, input, actor);
+        },
+      };
+      const { call } = yield* setup({ runtimeMode: "full-access" }, undefined, {
+        adapter,
+        root: "/projects/mcp",
+      });
+      const created = yield* call("work_create", { title: "Plan the epic", type: "Epic" });
+      assert.isFalse(created.isFailure, JSON.stringify(created.result));
+      assert.deepStrictEqual(
+        inputs.filter((input) => input.title === "Plan the epic").map((input) => input.type),
+        ["Epic"],
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("refuses a type for a source without types and creates nothing", () =>
+    Effect.gen(function* () {
+      const { call, markdown } = yield* setup({ runtimeMode: "full-access" });
+      const before = markdown.count("create");
+      const result = yield* call("work_create", { title: "Plan the epic", type: "Epic" });
+      assert.isTrue(result.isFailure);
+      assert.include(JSON.stringify(result.result), "no issue types");
+      assert.strictEqual(markdown.count("create"), before);
     }).pipe(Effect.scoped),
   );
 });

@@ -281,32 +281,52 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     }));
   });
 
-  const issueTypeFor = (runtime: WorkSourceRuntime) =>
-    call(runtime, {
+  /**
+   * The type a create posts: the creatable type named, compared without case, else the project's
+   * Task, else Story, else its first type that is not a sub-task. A sub-task type needs a parent.
+   */
+  const issueTypeFor = Effect.fn("JiraSource.issueTypeFor")(function* (
+    runtime: WorkSourceRuntime,
+    input: { readonly type?: string | undefined; readonly parent?: string | undefined },
+  ) {
+    const response = yield* call(runtime, {
       operation: "jira.createmeta",
       kind: "read",
       path: `/rest/api/3/issue/createmeta/${encodeURIComponent(configOf(runtime).projectKey.toUpperCase())}/issuetypes`,
-    }).pipe(
-      Effect.flatMap((response) =>
-        decodeIssueTypes(response.body).pipe(Effect.mapError(unexpected)),
-      ),
-      Effect.flatMap((types) => {
-        const all = [...(types.issueTypes ?? types.values ?? [])].filter(
-          (type) => type.subtask !== true,
-        );
-        const preferred =
-          PREFERRED_TYPES.map((name) => all.find((type) => type.name.toLowerCase() === name)).find(
-            (type) => type !== undefined,
-          ) ?? all[0];
-        return preferred === undefined
-          ? Effect.fail(
-              new WorkUnsupported({
-                detail: "This Jira project offers no issue type to create.",
-              }),
-            )
-          : Effect.succeed(preferred.id);
-      }),
-    );
+    });
+    const types = yield* decodeIssueTypes(response.body).pipe(Effect.mapError(unexpected));
+    const creatable = types.issueTypes ?? types.values ?? [];
+    if (input.type !== undefined) {
+      const wanted = input.type.trim().toLowerCase();
+      const named = creatable.find((type) => type.name.toLowerCase() === wanted);
+      if (named === undefined) {
+        const names = creatable.map((type) => type.name);
+        return yield* new WorkInvalid({
+          detail:
+            names.length === 0
+              ? `This Jira project offers no issue type named ${input.type}.`
+              : `This Jira project offers no issue type named ${input.type}; choose one of: ${names.join(", ")}.`,
+        });
+      }
+      if (named.subtask === true && input.parent === undefined) {
+        return yield* new WorkInvalid({
+          detail: `A ${named.name} is a sub-task type and needs a parent.`,
+        });
+      }
+      return named.id;
+    }
+    const all = creatable.filter((type) => type.subtask !== true);
+    const preferred =
+      PREFERRED_TYPES.map((name) => all.find((type) => type.name.toLowerCase() === name)).find(
+        (type) => type !== undefined,
+      ) ?? all[0];
+    if (preferred === undefined) {
+      return yield* new WorkUnsupported({
+        detail: "This Jira project offers no issue type to create.",
+      });
+    }
+    return preferred.id;
+  });
 
   /** Applies the unique transition reaching a status, or answers with the choices. */
   const transitionTo = Effect.fn("JiraSource.transitionTo")(function* (
@@ -392,6 +412,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
   const adapter: WorkSourceAdapter = {
     kind: "jira",
     postsThreadResults: true,
+    types: true,
     capabilities: {
       create: true,
       statuses: JIRA_WRITABLE_STATUSES,
@@ -492,7 +513,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     people: (runtime, query) => people(runtime, query.query, query.itemId),
     create: Effect.fn("JiraSource.create")(function* (runtime, input) {
       const config = configOf(runtime);
-      const issueType = yield* issueTypeFor(runtime);
+      const issueType = yield* issueTypeFor(runtime, input);
       const response = yield* call(runtime, {
         operation: "jira.create",
         kind: "write",
