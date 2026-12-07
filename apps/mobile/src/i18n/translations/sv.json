@@ -5683,6 +5683,19 @@
   "5996d6f4684f8381": "Automatiska och schemalagda starter är pausade eftersom den senaste main-kontrollen misslyckades.",
   "69042e98bc2e1e8e": "Väntar på att main-kontrollen ska bli klar.",
   "450203f1b6d100bf": ["Väntar på att main-kontrollen på ", ["commit"], " ska bli klar."],
+  "4ae3a23433444681": ["startar när en av ", ["n"], " leveranser är klar"],
+  "65ccf9df80a686e4": ["startar när du har sammanfogat ", ["key"]],
+  "b5ec81b19e3fcb55": ["startar när ", ["key"], " är klar"],
+  "06e97660254205ec": [
+    "pausad: ",
+    ["n"],
+    " leveranser är blockerade på samma sätt vid ",
+    ["stage"]
+  ],
+  "7df7e0a27ff17c2a": ["pausad: leveranser är blockerade på samma sätt vid ", ["stage"]],
+  "31a0403818cf61dd": "pausad eftersom den senaste main-kontrollen misslyckades",
+  "e7f4608bd3e458f2": "startar när main-kontrollen går igenom",
+  "433293bded5a2f8f": ["startar när main-kontrollen på ", ["commit"], " går igenom"],
   "01a08e0bf9a44090": "Inga underobjekt skapas.",
   "3a2416df1b8d514c": "Skriv vad planeraren ska ändra.",
   "8f3a63af6e304780": ["Använd högst ", ["max"], " tecken."],
@@ -7646,6 +7659,7 @@
   "11f84023d1b7d359": "Läser in leveranser",
   "e21ae5d49a82310c": "Leverera ett objekt från Arbete så visas dess förlopp här.",
   "d5ab66d923736091": "Öppna Arbete",
+  "0893f8c294c11464": ["Härnäst · ", ["reason"]],
   "c9cb54bf147f4c73": ["Godkänna planen för ", ["item"], "?"],
   "115a36f4f46db2a3": [
     "Factory skapar ",

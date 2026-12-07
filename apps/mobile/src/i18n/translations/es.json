@@ -5712,6 +5712,19 @@
   "5996d6f4684f8381": "Los inicios automáticos y programados están en espera porque falló la última comprobación de main.",
   "69042e98bc2e1e8e": "Esperando a que termine la comprobación de main.",
   "450203f1b6d100bf": ["Esperando a que termine la comprobación de main en ", ["commit"], "."],
+  "4ae3a23433444681": ["empieza cuando termine una de ", ["n"], " entregas"],
+  "65ccf9df80a686e4": ["empieza cuando fusiones ", ["key"]],
+  "b5ec81b19e3fcb55": ["empieza cuando termine ", ["key"]],
+  "06e97660254205ec": [
+    "en pausa: ",
+    ["n"],
+    " entregas están bloqueadas del mismo modo en ",
+    ["stage"]
+  ],
+  "7df7e0a27ff17c2a": ["en pausa: hay entregas bloqueadas del mismo modo en ", ["stage"]],
+  "31a0403818cf61dd": "en pausa porque falló la última comprobación de main",
+  "e7f4608bd3e458f2": "empieza cuando pase la comprobación de main",
+  "433293bded5a2f8f": ["empieza cuando pase la comprobación de main en ", ["commit"]],
   "01a08e0bf9a44090": "No se crea ningún elemento hijo.",
   "3a2416df1b8d514c": "Escribe qué debe cambiar el planificador.",
   "8f3a63af6e304780": ["Usa como máximo ", ["max"], " caracteres."],
@@ -7705,6 +7718,7 @@
   "11f84023d1b7d359": "Cargando entregas",
   "e21ae5d49a82310c": "Entrega un elemento desde Trabajo y su progreso aparecerá aquí.",
   "d5ab66d923736091": "Abrir Trabajo",
+  "0893f8c294c11464": ["A continuación · ", ["reason"]],
   "c9cb54bf147f4c73": ["¿Aprobar el plan de ", ["item"], "?"],
   "115a36f4f46db2a3": [
     "Factory crea ",

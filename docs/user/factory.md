@@ -297,13 +297,13 @@ check, the next item starts after the check that follows a merge passes, not at 
 project's roles and modes, as one you start from Work does.
 
 When nothing starts, Factory says why after its last try: a queued item's Factory section shows
-it after **Queued for Factory.**, and the Factory view shows one line per project that starts
-automatically, such as "Waiting for a delivery to finish (1 of 1 in progress)." When the delivery
-it waits for needs you, stopped, waiting for your decision or ready for your review, the
-line says "Waiting for a delivery that needs you." instead. On web and desktop, the Factory view
-shows the line only for a project with a queued item. A queued item that other items block starts
-after they are done. The Factory view on web and desktop lists a project's queued items under
-**Up next**, in the order they will start.
+it after **Queued for Factory.**, and the Factory view puts it on each project's **Up next**
+heading, which lists the queued items numbered in the order they will start, such as "Up next ·
+starts when fd-a1b2c3 finishes". It names the delivery that holds the place, or says "starts after
+you merge fd-a1b2c3" when that delivery's pull request waits for you. A blocked delivery holds no
+place, so the queue never waits for it unless several are blocked the same way, which puts the
+queue on hold. A queued item that other items block starts after they are done. Remove an item from
+the queue with **×** on its row. The mobile app shows the same sentence above the deliveries.
 
 With this setting on, you do not need a scheduled task to deliver a backlog. A scheduled task still
 works, with or without it, for another label or a prompt of your own.

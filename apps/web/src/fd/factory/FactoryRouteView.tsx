@@ -6,7 +6,7 @@ import {
   factoryFinished,
   type FactoryFinishedRow,
   factoryFleet,
-  factoryNextStatusText,
+  factoryUpNextReason,
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget, workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
@@ -14,7 +14,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ChevronRightIcon, FactoryIcon } from "lucide-react";
+import { ChevronRightIcon, FactoryIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
@@ -57,7 +57,6 @@ import {
   type FactoryUpNextList,
   useFactoryFinished,
   useFactoryFleet,
-  useFactoryQueuedItems,
   useFactoryUpNext,
   useRefreshFactoryFleet,
 } from "./hooks";
@@ -140,20 +139,6 @@ export function FactoryRouteView() {
           title={project.title}
         />
       ))}
-      {factoryProjects.map((project) => (
-        <NextStartNotice
-          key={scopedProjectKey(scopeProjectRef(project.environmentId, project.id))}
-          environmentId={project.environmentId}
-          projectId={project.id}
-          title={project.title}
-          ownersMove={rows.some(
-            (row) =>
-              row.environmentId === project.environmentId &&
-              row.projectId === project.id &&
-              row.nextAction.forYou,
-          )}
-        />
-      ))}
       {rows.length > 0 ? (
         <div className="space-y-0.5" role="list" aria-label={gt`Active deliveries`}>
           {rows.map((row) => (
@@ -218,6 +203,11 @@ export function FactoryRouteView() {
         <UpNextList
           key={scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId))}
           list={list}
+          deliveries={
+            fleet.environments
+              .find((entry) => entry.environmentId === list.environmentId)
+              ?.deliveries?.filter((delivery) => delivery.projectId === list.projectId) ?? null
+          }
           title={
             upNext.length > 1
               ? (projectTitles.get(
@@ -316,65 +306,45 @@ function MainCheckHoldNotice({
   );
 }
 
-/**
- * What a project that starts deliveries by itself is waiting for, after its last attempt, while it
- * may have an item queued. A failed main check already has its own notice above.
- */
-function NextStartNotice({
-  environmentId,
-  projectId,
+/** A project's queued items in the order Factory starts them; each row opens its item in Work. */
+function UpNextList({
+  list,
+  deliveries,
   title,
-  ownersMove,
 }: {
-  environmentId: EnvironmentId;
-  projectId: ProjectId;
-  title: string;
-  /** Whether one of the project's deliveries in progress waits on its owner. */
-  ownersMove: boolean;
+  list: FactoryUpNextList;
+  /** The project's deliveries; null while they load. */
+  deliveries: Parameters<typeof factoryUpNextReason>[1];
+  title: string | undefined;
 }) {
+  const navigate = useNavigate();
   const messages = useMessages();
-  const project = { environmentId, input: { projectId } };
+  const project = { environmentId: list.environmentId, input: { projectId: list.projectId } };
   const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
   const mainCheck = useEnvironmentQuery(factoryEnvironment.mainCheck(project));
   const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
-  const text =
-    settings.data?.pipeline.start !== "automatic" ||
-    factoryMainCheckOnHold(settings.data, mainCheck.data)
-      ? null
-      : factoryNextStatusText(nextStatus.data, messages, ownersMove);
-  const queued = useFactoryQueuedItems(environmentId, projectId, text !== null);
-  if (text === null || queued?.length === 0) return null;
-  return (
-    <div className="flex items-center gap-2 text-sm">
-      <p className="min-w-0 flex-1 text-muted-foreground">
-        <T>
-          <Var>{title}</Var>: <Var>{text}</Var>
-        </T>
-      </p>
-      <FactorySettingsLink environmentId={environmentId} projectId={projectId} />
-    </div>
-  );
-}
-
-/** A project's queued items in the order Factory starts them; each row opens its item in Work. */
-function UpNextList({ list, title }: { list: FactoryUpNextList; title: string | undefined }) {
-  const navigate = useNavigate();
+  // A failed main check has its own notice above.
+  const reason = factoryMainCheckOnHold(settings.data, mainCheck.data)
+    ? null
+    : factoryUpNextReason(nextStatus.data, deliveries, messages);
   const writable = useWorkWritable(list.environmentId, workCommands.updateItem, "items.write");
   const headingId = useId();
   return (
     <section className="space-y-1" aria-labelledby={headingId}>
       <h2
         id={headingId}
-        className="flex min-w-0 items-center gap-1.5 px-3 font-medium text-muted-foreground text-xs"
+        className="flex min-w-0 flex-wrap items-center gap-x-1.5 px-3 font-medium text-muted-foreground text-xs"
       >
         <T>Up next</T>
         {title === undefined ? null : <span className="min-w-0 truncate">· {title}</span>}
+        {reason === null ? null : <span className="min-w-0 font-normal">· {reason}</span>}
       </h2>
       <div className="space-y-0.5" role="list">
-        {list.rows.map(({ item, source }) => (
+        {list.rows.map(({ item, source }, index) => (
           <UpNextRow
             key={`${item.ref.sourceId}:${item.ref.itemId}`}
             environmentId={list.environmentId}
+            position={index + 1}
             item={item}
             source={source}
             removable={writable && source.capabilities.fields.includes("labels")}
@@ -401,18 +371,22 @@ function UpNextList({ list, title }: { list: FactoryUpNextList; title: string | 
 
 function UpNextRow({
   environmentId,
+  position,
   item,
   source,
   removable,
   onSelect,
 }: {
   environmentId: EnvironmentId;
+  /** Where it stands in the order Factory starts the project's items, from 1. */
+  position: number;
   item: WorkItemSummary;
   source: WorkSource;
   removable: boolean;
   onSelect: () => void;
 }) {
   const messages = useMessages();
+  const gt = useGT();
   const updateItem = useAtomCommand(workCommands.updateItem);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -429,6 +403,7 @@ function UpNextRow({
     if (outcome._tag === "failed" || outcome._tag === "stale") setError(outcome.message);
   };
   const meta = [
+    String(position),
     item.priority === null ? null : messages(PRIORITY_LABELS[item.priority]),
     item.blocked ? messages(FACTORY_QUEUE_TEXT.blocked) : null,
   ].filter((part) => part !== null);
@@ -438,12 +413,18 @@ function UpNextRow({
         glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
         reference={item.key}
         title={item.title}
-        meta={meta.length === 0 ? undefined : meta.join(" · ")}
+        meta={meta.join(" · ")}
         onSelect={onSelect}
         actions={
           removable ? (
-            <Button size="xs" variant="outline" disabled={pending} onClick={() => void remove()}>
-              {messages(pending ? FACTORY_QUEUE_TEXT.removing : FACTORY_QUEUE_TEXT.remove)}
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={gt`Remove ${{ key: item.key }} from the queue`}
+              disabled={pending}
+              onClick={() => void remove()}
+            >
+              <XIcon aria-hidden />
             </Button>
           ) : undefined
         }

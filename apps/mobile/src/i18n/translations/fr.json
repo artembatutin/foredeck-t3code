@@ -5738,6 +5738,19 @@
   "5996d6f4684f8381": "Les démarrages automatiques et planifiés sont en pause, car la dernière vérification de main a échoué.",
   "69042e98bc2e1e8e": "En attente de la fin de la vérification de main.",
   "450203f1b6d100bf": ["En attente de la fin de la vérification de main sur ", ["commit"], "."],
+  "4ae3a23433444681": ["démarre quand l’une des ", ["n"], " livraisons se termine"],
+  "65ccf9df80a686e4": ["démarre après que vous avez fusionné ", ["key"]],
+  "b5ec81b19e3fcb55": ["démarre quand ", ["key"], " se termine"],
+  "06e97660254205ec": [
+    "en pause : ",
+    ["n"],
+    " livraisons sont bloquées de la même façon à ",
+    ["stage"]
+  ],
+  "7df7e0a27ff17c2a": ["en pause : des livraisons sont bloquées de la même façon à ", ["stage"]],
+  "31a0403818cf61dd": "en pause car la dernière vérification de main a échoué",
+  "e7f4608bd3e458f2": "démarre quand la vérification de main réussit",
+  "433293bded5a2f8f": ["démarre quand la vérification de main sur ", ["commit"], " réussit"],
   "01a08e0bf9a44090": "Aucun élément enfant n’est créé.",
   "3a2416df1b8d514c": "Écrivez ce que le planificateur doit modifier.",
   "8f3a63af6e304780": ["Utilisez au maximum ", ["max"], " caractères."],
@@ -7748,6 +7761,7 @@
   "11f84023d1b7d359": "Chargement des livraisons",
   "e21ae5d49a82310c": "Livrez un élément depuis Travail et sa progression s’affiche ici.",
   "d5ab66d923736091": "Ouvrir Travail",
+  "0893f8c294c11464": ["À suivre · ", ["reason"]],
   "c9cb54bf147f4c73": ["Approuver le plan de ", ["item"], " ?"],
   "115a36f4f46db2a3": [
     "Factory crée ",

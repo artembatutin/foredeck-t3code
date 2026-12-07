@@ -5721,6 +5721,19 @@
   "5996d6f4684f8381": "Os inícios automáticos e agendados estão em espera porque a última verificação da main falhou.",
   "69042e98bc2e1e8e": "Aguardando a verificação da main terminar.",
   "450203f1b6d100bf": ["Aguardando a verificação da main em ", ["commit"], " terminar."],
+  "4ae3a23433444681": ["começa quando uma de ", ["n"], " entregas terminar"],
+  "65ccf9df80a686e4": ["começa depois que você mesclar ", ["key"]],
+  "b5ec81b19e3fcb55": ["começa quando ", ["key"], " terminar"],
+  "06e97660254205ec": [
+    "em espera: ",
+    ["n"],
+    " entregas estão bloqueadas do mesmo jeito em ",
+    ["stage"]
+  ],
+  "7df7e0a27ff17c2a": ["em espera: há entregas bloqueadas do mesmo jeito em ", ["stage"]],
+  "31a0403818cf61dd": "em espera porque a última verificação da main falhou",
+  "e7f4608bd3e458f2": "começa quando a verificação da main passar",
+  "433293bded5a2f8f": ["começa quando a verificação da main em ", ["commit"], " passar"],
   "01a08e0bf9a44090": "Nenhum item filho é criado.",
   "3a2416df1b8d514c": "Escreva o que o planejador deve mudar.",
   "8f3a63af6e304780": ["Use no máximo ", ["max"], " caracteres."],
@@ -7709,6 +7722,7 @@
   "11f84023d1b7d359": "Carregando entregas",
   "e21ae5d49a82310c": "Entregue um item de Trabalho e o progresso aparece aqui.",
   "d5ab66d923736091": "Abrir Trabalho",
+  "0893f8c294c11464": ["A seguir · ", ["reason"]],
   "c9cb54bf147f4c73": ["Aprovar o plano de ", ["item"], "?"],
   "115a36f4f46db2a3": [
     "O Factory cria ",

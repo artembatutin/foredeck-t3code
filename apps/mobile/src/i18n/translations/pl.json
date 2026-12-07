@@ -6398,6 +6398,19 @@
   "5996d6f4684f8381": "Automatyczne i zaplanowane starty są wstrzymane, bo ostatnie sprawdzenie main się nie powiodło.",
   "69042e98bc2e1e8e": "Czekam na zakończenie sprawdzenia main.",
   "450203f1b6d100bf": ["Czekam na zakończenie sprawdzenia main na ", ["commit"], "."],
+  "4ae3a23433444681": ["startuje, gdy skończy się jedna z ", ["n"], " dostaw"],
+  "65ccf9df80a686e4": ["startuje po scaleniu ", ["key"]],
+  "b5ec81b19e3fcb55": ["startuje, gdy skończy się ", ["key"]],
+  "06e97660254205ec": [
+    "wstrzymane: ",
+    ["n"],
+    " dostaw jest zablokowanych w ten sam sposób na etapie ",
+    ["stage"]
+  ],
+  "7df7e0a27ff17c2a": ["wstrzymane: dostawy są zablokowane w ten sam sposób na etapie ", ["stage"]],
+  "31a0403818cf61dd": "wstrzymane, bo ostatnie sprawdzenie main nie powiodło się",
+  "e7f4608bd3e458f2": "startuje, gdy przejdzie sprawdzenie main",
+  "433293bded5a2f8f": ["startuje, gdy przejdzie sprawdzenie main na ", ["commit"]],
   "01a08e0bf9a44090": "Nie powstają żadne elementy podrzędne.",
   "3a2416df1b8d514c": "Napisz, co planista powinien zmienić.",
   "8f3a63af6e304780": ["Użyj maksymalnie ", ["max"], " znaków."],
@@ -8619,6 +8632,7 @@
   "11f84023d1b7d359": "Wczytywanie dostarczeń",
   "e21ae5d49a82310c": "Dostarcz element z Pracy, a jego postęp pojawi się tutaj.",
   "d5ab66d923736091": "Otwórz Pracę",
+  "0893f8c294c11464": ["Następne · ", ["reason"]],
   "c9cb54bf147f4c73": ["Zatwierdzić plan: ", ["item"], "?"],
   "115a36f4f46db2a3": [
     "Factory tworzy ",
