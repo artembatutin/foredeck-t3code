@@ -18,6 +18,7 @@ import {
   factoryBlockedNextStep,
   factoryBlockedOnVerifyText,
   factoryNextAction,
+  factoryVerifyBlockCard,
   factoryStatusPresentation,
   factoryTimeline,
   type FactoryStatus,
@@ -267,6 +268,88 @@ describe("factoryBlockedOnVerifyText", () => {
     expect(factoryBlockedOnVerifyText([onVerify, onVerify])).toBe(
       "2 deliveries are blocked on verify; Resume will run the new command.",
     );
+  });
+
+  it("counts a repeated failure at verify, and not one at review", () => {
+    const verifyStage = { name: "verify", kind: "command" } as const;
+    const reviewStage = { name: "review", kind: "agent" } as const;
+    expect(
+      factoryBlockedOnVerifyText([
+        { status: "blocked", blockReason: "repeated_failure", stage: verifyStage },
+        { status: "blocked", blockReason: "repeated_failure", stage: reviewStage },
+      ]),
+    ).toBe("1 delivery is blocked on verify; Resume will run the new command.");
+  });
+});
+
+describe("factoryVerifyBlockCard", () => {
+  const blockedAtVerify = (verifyBlock: FactoryDelivery["verifyBlock"]) =>
+    delivery({
+      status: "blocked",
+      blockReason: "repeated_failure",
+      stage: { name: "verify", kind: "command" },
+      ...(verifyBlock === undefined ? {} : { verifyBlock }),
+    });
+  const savedAt = at(10);
+  const saved = {
+    verifyCommand: { executable: "npm", args: ["test"] },
+    nowMs: Date.parse(at(15)),
+  };
+
+  it("leads with the settings, and says Resume would change nothing, on the same command and commit", () => {
+    expect(
+      factoryVerifyBlockCard(
+        blockedAtVerify({ sameHead: true, commandChanged: false, savedAt }),
+        saved,
+      ),
+    ).toEqual({
+      lead: "settings",
+      line: "Resume would run the same command on the same commit.",
+    });
+  });
+
+  it("leads with the settings and adds nothing when the commit changed", () => {
+    expect(
+      factoryVerifyBlockCard(
+        blockedAtVerify({ sameHead: false, commandChanged: false, savedAt }),
+        saved,
+      ),
+    ).toEqual({ lead: "settings", line: null });
+  });
+
+  it("leads with Resume and names the saved command once it changed", () => {
+    for (const sameHead of [true, false]) {
+      expect(
+        factoryVerifyBlockCard(blockedAtVerify({ sameHead, commandChanged: true, savedAt }), saved),
+      ).toEqual({
+        lead: "resume",
+        line: "The verify command changed 5m ago. Resume runs npm test.",
+      });
+    }
+  });
+
+  it("leads with Resume without a line until the settings load", () => {
+    expect(
+      factoryVerifyBlockCard(blockedAtVerify({ sameHead: true, commandChanged: true, savedAt }), {
+        ...saved,
+        verifyCommand: undefined,
+      }),
+    ).toEqual({ lead: "resume", line: null });
+  });
+
+  it("says nothing without the server's facts, or for a block at review", () => {
+    expect(factoryVerifyBlockCard(blockedAtVerify(undefined), saved)).toBeNull();
+    expect(
+      factoryVerifyBlockCard(
+        delivery({
+          status: "blocked",
+          blockReason: "repeated_failure",
+          stage: { name: "review", kind: "agent" },
+          verifyBlock: { sameHead: true, commandChanged: false },
+        }),
+        saved,
+      ),
+    ).toBeNull();
   });
 });
 

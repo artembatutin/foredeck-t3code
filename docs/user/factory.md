@@ -657,11 +657,15 @@ delivery** and deliver the item again. A deleted thread, for example, cannot be 
 resuming goes on without it where it can, and blocks again where the delivery still needs it.
 
 When verify blocked the delivery, on web and desktop the section also shows the end of that verify's
-output under the reason, so you can see why it failed without opening a thread, and an **Open
-Factory settings** button that opens the project's Factory settings at the verify command, so you
-can fix it. **Resume** runs the verify command saved at that moment, not the one the delivery
-started with, and after you save a changed verify command the Save row says how many deliveries are
-blocked on verify.
+output under the reason, so you can see why it failed without opening a thread, and an **Open verify
+settings** button that opens the project's Factory settings at the verify command, so you can fix
+it. **Resume** runs the verify command saved at that moment, not the one the delivery started with.
+While that command is the one that failed, **Open verify settings** is the main button and the
+section says when Resume would run the same command on the same commit, as after a repair that
+changed no code. Once you save a different command, the Save row says how many deliveries are
+blocked on verify, and the section says when the command changed and which one **Resume** runs,
+with Resume as the main button again. On mobile the section makes the same choice; what Resume
+does in full is under **Details**.
 
 The sidebar's **Factory** button on web and desktop counts every delivery whose next move is yours,
 including a stopped one and a pull request waiting for your merge.

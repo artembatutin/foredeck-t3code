@@ -743,6 +743,19 @@ export const FactoryDeliveryBlockLog = Schema.Struct({
 export type FactoryDeliveryBlockLog = typeof FactoryDeliveryBlockLog.Type;
 
 /**
+ * What a delivery blocked at its verify stage knows about trying again: whether its last two verify
+ * receipts ran on the same commit, and whether the verify command saved now differs from the one
+ * its last receipt ran, with when the settings holding it were last saved. Facts only, never a
+ * command.
+ */
+export const FactoryVerifyBlockFacts = Schema.Struct({
+  sameHead: Schema.Boolean,
+  commandChanged: Schema.Boolean,
+  savedAt: Schema.optionalKey(IsoDateTime),
+});
+export type FactoryVerifyBlockFacts = typeof FactoryVerifyBlockFacts.Type;
+
+/**
  * A delivery as clients see it. From a newer server, an unknown status, stage name, stage kind or
  * attempt outcome decodes as `unknown` (show it read-only, offer no controls), unknown fields are
  * dropped, and an unreadable receipt, review summary or attempt is left out, not fatal.
@@ -895,6 +908,11 @@ export const FactoryDelivery = Schema.Struct({
    * from older servers.
    */
   blockLog: ForwardCompatibleOptional(FactoryDeliveryBlockLog),
+  /**
+   * Set while it is blocked at its verify stage, when the server read the project's settings.
+   * Absent otherwise and from older servers.
+   */
+  verifyBlock: ForwardCompatibleOptional(FactoryVerifyBlockFacts),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

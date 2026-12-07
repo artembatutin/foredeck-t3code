@@ -1,6 +1,7 @@
 import type { ThreadId } from "@t3tools/contracts";
 import {
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
+  FactoryCommand,
   type FactoryDelivery,
   type FactoryDeliveryAllowance,
   type FactoryPlan,
@@ -9,8 +10,10 @@ import {
   type FactoryStageName,
   type FactoryStageRunSummary,
   type FactoryVerifyReceipt,
+  type FactoryVerifyBlockFacts,
   type FactoryVerifyReceiptSummary,
 } from "@t3tools/contracts/fd/factory";
+import * as Schema from "effect/Schema";
 
 import type { FactoryDeliveryWithRuns } from "./FactoryService.ts";
 import type { StoredFactoryStageRun } from "./persistence/FactoryStageRunStore.ts";
@@ -177,6 +180,39 @@ const theReview = (summary: FactoryReviewSummary | undefined) =>
     ? "The review"
     : `The review by ${summary.reviewer.name.replace(/\s+/g, " ")}`;
 
+/** Whether a block is at the verify stage: a failed verify, or one that failed as before. */
+export const blockedAtVerify = (block: FactoryBlock | null) =>
+  block?.reason === "verify_failed" ||
+  (block?.reason === "repeated_failure" && block.stage === "verify");
+
+/** Whether the last two verify receipts ran on one commit, so the repair between changed no code. */
+const sameHead = ({ receipts }: FactoryDeliveryState) => {
+  const last = receipts.at(-1);
+  const before = receipts.at(-2);
+  return last !== undefined && before !== undefined && last.headSha === before.headSha;
+};
+
+const sameCommand = Schema.toEquivalence(Schema.NullOr(FactoryCommand));
+
+/**
+ * What a delivery blocked at verify knows about trying again, from the verify settings
+ * `listForClients` or `getForClient` read; undefined elsewhere and for any other state.
+ */
+const verifyBlockOf = ({
+  state,
+  savedVerify,
+}: FactoryDeliveryWithRuns): FactoryVerifyBlockFacts | undefined => {
+  const last = state.receipts.at(-1);
+  if (savedVerify === undefined || state.status !== "blocked" || !blockedAtVerify(state.block)) {
+    return undefined;
+  }
+  return {
+    sameHead: sameHead(state),
+    commandChanged: last !== undefined && !sameCommand(last.command, savedVerify.verifyCommand),
+    ...(savedVerify.savedAt === undefined ? {} : { savedAt: savedVerify.savedAt }),
+  };
+};
+
 /**
  * Why a blocked delivery waits on its owner, as one sentence: fixed text and the block's bounded
  * facts (roles, statuses, counts, settle and validation problems, an empty plan's note), never a
@@ -199,9 +235,12 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
         ? "Verify of the whole branch failed."
         : "Verify failed with no fix round left.";
     case "repeated_failure":
-      return block.stage === "verify"
-        ? "Verify failed the same way after a repair, so Factory stopped repairing."
-        : `${theReview(state.reviews.at(-1)?.summary)} blocked on the same findings after a repair, so Factory stopped repairing.`;
+      if (block.stage === "verify") {
+        return sameHead(state)
+          ? "Verify failed the same way after a repair that changed no code."
+          : "Verify failed the same way after a repair, so Factory stopped repairing.";
+      }
+      return `${theReview(state.reviews.at(-1)?.summary)} blocked on the same findings after a repair, so Factory stopped repairing.`;
     case "receipt_refused":
       return block.refusals.length === 0
         ? "Factory refused the verify result."
@@ -330,6 +369,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
   const receipts = state.receipts.map(receiptSummary);
   const reviews = state.reviews.map(reviewSummary);
   const evidence = { receipts: numbersOf(receipts), reviews: numbersOf(reviews) };
+  const verifyBlock = verifyBlockOf(delivery);
   return {
     deliveryId: delivery.deliveryId,
     projectId: delivery.projectId,
@@ -361,6 +401,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     ...(delivery.pendingActions === undefined ? {} : { pendingActions: delivery.pendingActions }),
     ...(delivery.execution === undefined ? {} : { execution: delivery.execution }),
     ...(delivery.blockLog === undefined ? {} : { blockLog: delivery.blockLog }),
+    ...(verifyBlock === undefined ? {} : { verifyBlock }),
     createdAt: delivery.createdAt,
     updatedAt: delivery.updatedAt,
   };

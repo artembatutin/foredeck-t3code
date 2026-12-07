@@ -6,6 +6,7 @@ import {
   pendingActionReason,
 } from "@t3tools/shared/fd/approvals";
 import {
+  type FactoryCommand,
   type FactoryDelivery,
   type FactoryPendingAction,
   type FactoryPendingActions,
@@ -25,6 +26,16 @@ import type { M } from "gt-i18n";
  * delivery's status means, when it needs its owner, which controls it offers and how its stage
  * attempts read as a timeline.
  */
+
+/** How long ago, compactly: "just now", "8m ago", "3h ago" or "2d ago". */
+export const factoryAgoLabel = (elapsedMs: number, resolve: M) => {
+  const minutes = Math.floor(elapsedMs / 60_000);
+  if (minutes < 1) return resolve(msg("just now"));
+  if (minutes < 60) return resolve(msg`${{ count: minutes }}m ago`);
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return resolve(msg`${{ count: hours }}h ago`);
+  return resolve(msg`${{ count: Math.floor(hours / 24) }}d ago`);
+};
 
 /** The Factory an environment's server advertises, or undefined. */
 export const serverFactorySupport = (
@@ -248,21 +259,77 @@ export const factoryBlockedNextStep = (
 const generalStep = (resolve: M) =>
   resolve(msg("Fix what it names if needed, then resume or cancel it."));
 
+type FactoryVerifyBlockDelivery = Pick<FactoryDelivery, "status" | "blockReason" | "stage">;
+
+/** Whether a delivery is blocked at its verify stage: a failed verify, or one that failed as before. */
+export const factoryBlockedAtVerify = (delivery: FactoryVerifyBlockDelivery): boolean =>
+  delivery.status === "blocked" &&
+  (delivery.blockReason === "verify_failed" ||
+    (delivery.blockReason === "repeated_failure" && delivery.stage?.name === "verify"));
+
 /**
  * After a save that changed the verify command, how many of the project's deliveries are blocked
- * on verify, whose Resume runs the command saved now; null when none is.
+ * at verify, whose Resume runs the command saved now; null when none is.
  */
 export const factoryBlockedOnVerifyText = (
-  deliveries: ReadonlyArray<Pick<FactoryDelivery, "status" | "blockReason">> | null | undefined,
+  deliveries: ReadonlyArray<FactoryVerifyBlockDelivery> | null | undefined,
   resolve: M = mFallback,
 ): string | null => {
-  const count = (deliveries ?? []).filter(
-    (delivery) => delivery.status === "blocked" && delivery.blockReason === "verify_failed",
-  ).length;
+  const count = (deliveries ?? []).filter(factoryBlockedAtVerify).length;
   if (count === 0) return null;
   return resolve(
     msg`${plural({ count }, { one: part`${{ count }} delivery is blocked on verify; Resume will run the new command.`, other: part`${{ count }} deliveries are blocked on verify; Resume will run the new command.` })}`,
   );
+};
+
+/** A command as the owner wrote it in the settings: its executable, then its arguments. */
+const commandText = ({ executable, args }: FactoryCommand) => [executable, ...args].join(" ");
+
+/** What a card blocked at verify leads with, and the one line that says why. */
+export interface FactoryVerifyBlockCard {
+  /** "settings" while Resume would run the command it ran; "resume" once that command changed. */
+  readonly lead: "settings" | "resume";
+  /** Null when there is nothing to add to the reason. */
+  readonly line: string | null;
+}
+
+export const FACTORY_VERIFY_SETTINGS_TEXT = msg("Open verify settings");
+
+/**
+ * Whether Resume can change anything for a delivery blocked at verify, from the facts the server
+ * read: the verify command unchanged leads with its settings, and a changed one with Resume. Null
+ * for any other delivery, and when the server did not say.
+ */
+export const factoryVerifyBlockCard = (
+  delivery: FactoryVerifyBlockDelivery & Pick<FactoryDelivery, "verifyBlock">,
+  saved: {
+    /** The verify command in the project settings the client loaded; undefined until they load. */
+    readonly verifyCommand: FactoryCommand | null | undefined;
+    readonly nowMs: number;
+  },
+  resolve: M = mFallback,
+): FactoryVerifyBlockCard | null => {
+  const facts = delivery.verifyBlock;
+  if (facts === undefined || !factoryBlockedAtVerify(delivery)) return null;
+  if (!facts.commandChanged) {
+    return {
+      lead: "settings",
+      line: facts.sameHead
+        ? resolve(msg("Resume would run the same command on the same commit."))
+        : null,
+    };
+  }
+  const { verifyCommand, nowMs } = saved;
+  if (verifyCommand === null || verifyCommand === undefined || facts.savedAt === undefined) {
+    return { lead: "resume", line: null };
+  }
+  const ago = factoryAgoLabel(Math.max(0, nowMs - Date.parse(facts.savedAt)), resolve);
+  return {
+    lead: "resume",
+    line: resolve(
+      msg`The verify command changed ${{ ago }}. Resume runs ${{ command: commandText(verifyCommand) }}.`,
+    ),
+  };
 };
 
 /** A blocked delivery's reason, then the step for it alone; without a reason, the general step. */

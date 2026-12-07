@@ -11,6 +11,7 @@ import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
+  factoryAgoLabel,
   FACTORY_STAGE_LABELS,
   factoryCapacityNote,
   factoryControls,
@@ -358,16 +359,6 @@ export interface FactoryFinishedRow {
   /** "PR #9 · merged 8m ago · took 1m 24s", or "cancelled 12m ago in Author · after 8m". */
   readonly meta: string;
 }
-
-/** How long ago, compactly: "just now", "8m ago", "3h ago" or "2d ago". */
-export const factoryAgoLabel = (elapsedMs: number, resolve: M) => {
-  const minutes = Math.floor(elapsedMs / 60_000);
-  if (minutes < 1) return resolve(msg("just now"));
-  if (minutes < 60) return resolve(msg`${{ count: minutes }}m ago`);
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return resolve(msg`${{ count: hours }}h ago`);
-  return resolve(msg`${{ count: Math.floor(hours / 24) }}d ago`);
-};
 
 const finishedMeta = (delivery: FactoryFinishedDelivery, nowMs: number, resolve: M) => {
   const endedMs = Date.parse(delivery.endedAt);

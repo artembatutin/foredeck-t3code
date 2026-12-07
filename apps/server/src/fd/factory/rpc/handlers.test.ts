@@ -86,6 +86,7 @@ describe("what a client's reads follow", () => {
   const unset = Effect.die("not called in this test");
   const settings = FactorySettings.FactorySettings.of({
     get: () => unset,
+    savedVerify: () => unset,
     set: () => unset,
     requireDeliverySettings: () => unset,
     mainCheck: () => unset,
@@ -180,6 +181,7 @@ describe("what the settings form asks of a checkout", () => {
   ) as unknown as FactoryService.FactoryService["Service"];
   const settings = FactorySettings.FactorySettings.of({
     get: () => unset,
+    savedVerify: () => unset,
     set: () => unset,
     requireDeliverySettings: () => unset,
     mainCheck: () => unset,
@@ -317,6 +319,7 @@ describe("Factory RPC errors", () => {
           cause: new Error("SQLITE_IOERR: disk I/O error in /home/owner/.t3/userdata/state.sqlite"),
         }),
       ),
+    savedVerify: () => unexpected,
     set: () => unexpected,
     requireDeliverySettings: () => unexpected,
     mainCheck: () => unexpected,

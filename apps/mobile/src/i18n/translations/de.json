@@ -5630,10 +5630,6 @@
   "1445fc2b094a68da": "Oder übergib es an Factory",
   "5e801e280704d1fa": "Factory schreibt, verifiziert und reviewt die Änderung auf einem eigenen Branch und öffnet dann einen Pull Request.",
   "2433f54e7f0dbcd0": "Factory plant zuerst untergeordnete Elemente.",
-  "b14f3ea04823081f": "gerade eben",
-  "e8218ab1e3f848fe": ["vor ", ["count"], " Min."],
-  "2ca22ce96f00d9a1": ["vor ", ["count"], " Std."],
-  "fa500368c74b6c98": ["vor ", ["count"], " T."],
   "e9c5f6d3e1b3d979": ["abgebrochen ", ["ago"], " · nach ", ["duration"]],
   "9a985a285cd2e10f": ["abgebrochen ", ["ago"], " in ", ["stage"], " · nach ", ["duration"]],
   "4e79345ed8b8b2f2": ["abgeschlossen ", ["ago"], " · dauerte ", ["duration"]],
@@ -5659,6 +5655,10 @@
   "8696f5b4541ae22f": "Jetzt liefern",
   "dfe1ca604b1b2764": [["key"], " wieder eingereiht"],
   "09fb5121811eb64e": [["ago"], ", in ", ["stage"]],
+  "b14f3ea04823081f": "gerade eben",
+  "e8218ab1e3f848fe": ["vor ", ["count"], " Min."],
+  "2ca22ce96f00d9a1": ["vor ", ["count"], " Std."],
+  "fa500368c74b6c98": ["vor ", ["count"], " T."],
   "e8c73e526c4eccdd": "In Warteschlange",
   "ce37df28da281133": "Läuft",
   "d815ebe87fd340aa": "Wartet auf dich",
@@ -5703,6 +5703,15 @@
         ]
       }
     ]
+  ],
+  "7587587f2dc9c0cb": "Verifizierungseinstellungen öffnen",
+  "0dee2fa2b0f7d4a6": "Fortsetzen würde denselben Befehl auf demselben Commit ausführen.",
+  "25d24992946c7c5a": [
+    "Der Verifizierungsbefehl wurde ",
+    ["ago"],
+    " geändert. Fortsetzen führt ",
+    ["command"],
+    " aus."
   ],
   "956702a379fc2cc2": "Factory hat diese Lieferung blockiert.",
   "5fc8ecf85e8eaf52": "Von dir wird nichts gebraucht.",

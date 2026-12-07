@@ -82,6 +82,17 @@ export class FactorySettings extends Context.Service<
       projectId: ProjectId,
     ) => Effect.Effect<FactoryProjectSettings, FactorySettingsStorageError>;
     /**
+     * The verify command saved now and when the settings holding it were last saved, at or after
+     * that command was; no time before the project's settings are first set.
+     */
+    readonly savedVerify: (projectId: ProjectId) => Effect.Effect<
+      {
+        readonly verifyCommand: FactoryCommand | null;
+        readonly savedAt: string | undefined;
+      },
+      FactorySettingsStorageError
+    >;
+    /**
      * Replaces the project's settings. Once stored, the change epoch moves, so every client
      * showing them refetches; a refused write moves nothing. A different main check command
      * forgets the last main check's result in the same write. Settings that start automatically,
@@ -134,6 +145,16 @@ const make = Effect.gen(function* () {
 
   return FactorySettings.of({
     get,
+    savedVerify: Effect.fn("FactorySettings.savedVerify")(function* (projectId) {
+      const { verifyCommand } = yield* get(projectId);
+      const savedAt = yield* store.savedAt(projectId).pipe(
+        Effect.catchTags({
+          FactoryStoreError: (cause) =>
+            Effect.fail(new FactorySettingsStorageError({ operation: "get", projectId, cause })),
+        }),
+      );
+      return { verifyCommand, savedAt: Option.getOrUndefined(savedAt) };
+    }),
     set: Effect.fn("FactorySettings.set")(function* (projectId, settings) {
       if (!pipelines.has(settings.pipelineId)) {
         return yield* new FactoryUnknownPipelineError({

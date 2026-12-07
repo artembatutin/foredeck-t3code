@@ -1,4 +1,7 @@
-import { FACTORY_START_SETUP_TEXT } from "@t3tools/client-runtime/fd/factory";
+import {
+  FACTORY_START_SETUP_TEXT,
+  FACTORY_VERIFY_SETTINGS_TEXT,
+} from "@t3tools/client-runtime/fd/factory";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useMessages } from "gt-react";
 
@@ -7,17 +10,20 @@ import { useProjects } from "../../state/entities";
 import { type ProjectSettingsSection, useOpenProjectSettings } from "../work-management";
 
 /**
- * Opens Settings on the project, at its Factory section or the block of it a reason is about;
- * nothing while the project is unknown.
+ * Opens Settings on the project, at its Factory section or the block of it a reason is about,
+ * named for the verify block when it opens there; nothing while the project is unknown.
  */
 export function FactorySettingsLink({
   environmentId,
   projectId,
   section = "factory",
+  leads = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly section?: Extract<ProjectSettingsSection, `factory${string}`>;
+  /** Whether it is the step that can work, so it is the filled button. */
+  readonly leads?: boolean;
 }) {
   const messages = useMessages();
   const openProjectSettings = useOpenProjectSettings();
@@ -26,8 +32,16 @@ export function FactorySettingsLink({
   );
   if (project === undefined) return null;
   return (
-    <Button size="xs" variant="outline" onClick={() => openProjectSettings(project, section)}>
-      {messages(FACTORY_START_SETUP_TEXT.openSettings)}
+    <Button
+      size="xs"
+      variant={leads ? "default" : "outline"}
+      onClick={() => openProjectSettings(project, section)}
+    >
+      {messages(
+        section === "factory-verify"
+          ? FACTORY_VERIFY_SETTINGS_TEXT
+          : FACTORY_START_SETUP_TEXT.openSettings,
+      )}
     </Button>
   );
 }

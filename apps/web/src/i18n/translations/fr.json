@@ -5592,10 +5592,6 @@
   "1445fc2b094a68da": "Ou confiez-le à Factory",
   "5e801e280704d1fa": "Factory écrit, vérifie et relit la modification sur sa propre branche, puis ouvre une pull request.",
   "2433f54e7f0dbcd0": "Factory planifie d’abord les éléments enfants.",
-  "b14f3ea04823081f": "à l’instant",
-  "e8218ab1e3f848fe": ["il y a ", ["count"], " min"],
-  "2ca22ce96f00d9a1": ["il y a ", ["count"], " h"],
-  "fa500368c74b6c98": ["il y a ", ["count"], " j"],
   "e9c5f6d3e1b3d979": ["annulée ", ["ago"], " · après ", ["duration"]],
   "9a985a285cd2e10f": ["annulée ", ["ago"], " à l’étape ", ["stage"], " · après ", ["duration"]],
   "4e79345ed8b8b2f2": ["terminée ", ["ago"], " · a pris ", ["duration"]],
@@ -5621,6 +5617,10 @@
   "8696f5b4541ae22f": "Livrer maintenant",
   "dfe1ca604b1b2764": [["key"], " remis en file"],
   "09fb5121811eb64e": [["ago"], ", à l’étape ", ["stage"]],
+  "b14f3ea04823081f": "à l’instant",
+  "e8218ab1e3f848fe": ["il y a ", ["count"], " min"],
+  "2ca22ce96f00d9a1": ["il y a ", ["count"], " h"],
+  "fa500368c74b6c98": ["il y a ", ["count"], " j"],
   "e8c73e526c4eccdd": "En file d’attente",
   "ce37df28da281133": "En cours",
   "d815ebe87fd340aa": "Vous attend",
@@ -5665,6 +5665,15 @@
         ]
       }
     ]
+  ],
+  "7587587f2dc9c0cb": "Ouvrir les paramètres de vérification",
+  "0dee2fa2b0f7d4a6": "Reprendre exécuterait la même commande sur le même commit.",
+  "25d24992946c7c5a": [
+    "La commande de vérification a changé ",
+    ["ago"],
+    ". Reprendre exécute ",
+    ["command"],
+    "."
   ],
   "956702a379fc2cc2": "Factory a bloqué cette livraison.",
   "5fc8ecf85e8eaf52": "Vous n’avez rien à faire.",

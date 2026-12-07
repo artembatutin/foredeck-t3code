@@ -875,7 +875,7 @@ describe("blocked delivery", () => {
     expect(buttons(root(), "Open Factory settings")).toHaveLength(1);
   });
 
-  it("opens Factory settings at the verify command when verify blocked it", async () => {
+  const blockedAtVerify = (overrides: Partial<FactoryDelivery>) => {
     destination.box.current = {
       ...destination.get(),
       deliveries: keep<Destination["deliveries"] extends Atom.Writable<infer R> ? R : never>(
@@ -883,16 +883,58 @@ describe("blocked delivery", () => {
           deliveries: [
             delivery("delivery-a", {
               status: "blocked",
+              stage: { name: "verify", kind: "command" },
               needsYou: "Verify failed.",
-              blockReason: "verify_failed",
+              ...overrides,
             }),
           ],
         }),
       ),
     };
+  };
+  const variantOf = (label: string) => buttons(root(), label)[0]?.props.variant;
+
+  it.each([{ blockReason: "verify_failed" }, { blockReason: "repeated_failure" }] as const)(
+    "opens Open verify settings at the verify command when $blockReason blocked it at verify",
+    async ({ blockReason }) => {
+      blockedAtVerify({ blockReason });
+      await mount();
+      expect(buttons(root(), "Open Factory settings")).toHaveLength(0);
+      await press(buttons(root(), "Open verify settings")[0]);
+      expect(host.openProjectSettings).toHaveBeenCalledWith(host.projects[0], "factory-verify");
+    },
+  );
+
+  it("fills Open verify settings while Resume would run the same command on the same commit", async () => {
+    blockedAtVerify({
+      blockReason: "repeated_failure",
+      verifyBlock: { sameHead: true, commandChanged: false, savedAt: "2026-10-21T09:00:00.000Z" },
+    });
     await mount();
-    await press(buttons(root(), "Open Factory settings")[0]);
-    expect(host.openProjectSettings).toHaveBeenCalledWith(host.projects[0], "factory-verify");
+    expect(variantOf("Open verify settings")).toBe("default");
+    expect(variantOf("Resume")).toBe("outline");
+    const card = root().findAll(
+      (node) => node.props["aria-label"] === "What this delivery needs next",
+    )[0]!;
+    expect(textOf(card)).toContain("Resume would run the same command on the same commit.");
+    expect(textOf(card)).not.toContain("Resume forgets the repeat");
+    expect(textOf(root())).toContain("Resume forgets the repeat");
+  });
+
+  it("fills Resume and names the saved command once the verify command changed", async () => {
+    host.settings = {
+      verifyCommand: { executable: "npm", args: ["test"] },
+      pipeline: { start: "owner" },
+    };
+    blockedAtVerify({
+      blockReason: "repeated_failure",
+      verifyBlock: { sameHead: true, commandChanged: true, savedAt: "2020-01-01T00:00:00.000Z" },
+    });
+    await mount();
+    expect(variantOf("Resume")).toBe("default");
+    expect(variantOf("Open verify settings")).toBe("outline");
+    expect(textOf(root())).toMatch(/The verify command changed \d+d ago\. Resume runs npm test\./);
+    expect(textOf(root())).not.toContain("Resume would run the same command");
   });
 
   it("opens the Factory section when another reason blocked it", async () => {

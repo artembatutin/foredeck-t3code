@@ -6288,10 +6288,6 @@
   "1445fc2b094a68da": "Albo przekaż to do Factory",
   "5e801e280704d1fa": "Factory samodzielnie pisze, weryfikuje i recenzuje zmianę na własnej gałęzi, a potem otwiera pull request.",
   "2433f54e7f0dbcd0": "Factory najpierw planuje elementy podrzędne.",
-  "b14f3ea04823081f": "właśnie teraz",
-  "e8218ab1e3f848fe": [["count"], "m temu"],
-  "2ca22ce96f00d9a1": [["count"], "h temu"],
-  "fa500368c74b6c98": [["count"], "d temu"],
   "e9c5f6d3e1b3d979": ["anulowano ", ["ago"], " · po ", ["duration"]],
   "9a985a285cd2e10f": ["anulowano ", ["ago"], " na etapie ", ["stage"], " · po ", ["duration"]],
   "4e79345ed8b8b2f2": ["ukończono ", ["ago"], " · trwało ", ["duration"]],
@@ -6317,6 +6313,10 @@
   "8696f5b4541ae22f": "Dostarcz teraz",
   "dfe1ca604b1b2764": [["key"], " ponownie w kolejce"],
   "09fb5121811eb64e": [["ago"], ", na etapie ", ["stage"]],
+  "b14f3ea04823081f": "właśnie teraz",
+  "e8218ab1e3f848fe": [["count"], "m temu"],
+  "2ca22ce96f00d9a1": [["count"], "h temu"],
+  "fa500368c74b6c98": [["count"], "d temu"],
   "e8c73e526c4eccdd": "W kolejce",
   "ce37df28da281133": "W toku",
   "d815ebe87fd340aa": "Czeka na Ciebie",
@@ -6373,6 +6373,15 @@
         ]
       }
     ]
+  ],
+  "7587587f2dc9c0cb": "Otwórz ustawienia weryfikacji",
+  "0dee2fa2b0f7d4a6": "Wznowienie uruchomiłoby to samo polecenie na tym samym commicie.",
+  "25d24992946c7c5a": [
+    "Polecenie weryfikacji zmieniono ",
+    ["ago"],
+    ". Wznowienie uruchomi ",
+    ["command"],
+    "."
   ],
   "956702a379fc2cc2": "Factory zablokowało to dostarczenie.",
   "5fc8ecf85e8eaf52": "Nic nie jest od Ciebie potrzebne.",
