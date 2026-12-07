@@ -317,7 +317,7 @@ through these tools:
 
 | Tool                | What it does                                              |
 | ------------------- | --------------------------------------------------------- |
-| `work_list`         | Lists a project's items, newest first.                    |
+| `work_list`         | Lists a project's items, newest first, or one's children. |
 | `work_read`         | Reads one item with comments, links and transitions.      |
 | `work_create`       | Creates an item; in Jira, of a named type.                |
 | `work_update`       | Changes title, body, priority, labels, assignee, parents. |

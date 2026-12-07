@@ -52,10 +52,16 @@ export const listJql = (projectKey: string, query: WorkListQuery): string => {
   if (query.labels !== undefined && query.labels.length > 0) {
     clauses.push(...query.labels.map((label) => `labels = ${jqlString(label)}`));
   }
+  if (query.parent !== undefined)
+    clauses.push(`parent = ${jqlString(normalizeIssueKey(query.parent))}`);
   const search = query.search?.trim();
   if (search !== undefined && search.length > 0) clauses.push(`text ~ ${jqlString(search)}`);
   return `${clauses.join(" AND ")} ORDER BY updated DESC, key DESC`;
 };
+
+/** An issue's children in its project, sub-tasks included, oldest first. */
+export const childrenJql = (projectKey: string, parentKey: string) =>
+  `project = ${jqlString(projectKey)} AND parent = ${jqlString(normalizeIssueKey(parentKey))} ORDER BY created ASC, key ASC`;
 
 /** A search for specific issues, used to refresh linked items in one request. */
 export const keysJql = (keys: ReadonlyArray<string>) =>

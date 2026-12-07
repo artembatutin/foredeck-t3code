@@ -1019,4 +1019,106 @@ describe("JiraSource", () => {
       }),
     );
   });
+  describe("an issue's children", () => {
+    const subtask = {
+      key: "PROJ-12",
+      fields: { summary: "Write docs", status: { statusCategory: { key: "new" } } },
+    };
+    const epicReading = (search: (seen: Seen) => Answer) =>
+      fakeJira((seen) =>
+        seen.path === "/rest/api/3/search/jql"
+          ? search(seen)
+          : seen.path.endsWith("/comment")
+            ? { body: { comments: [] } }
+            : { body: issueJson("PROJ-10", { subtasks: [subtask] }) },
+      );
+
+    it.effect("are the sub-tasks and the project's issues under it, oldest first, once each", () =>
+      Effect.gen(function* () {
+        const fake = epicReading(() => ({
+          body: {
+            issues: [
+              issueJson("PROJ-11", { summary: "First story" }),
+              issueJson("PROJ-12", { summary: "Write docs", status: subtask.fields.status }),
+              issueJson("PROJ-14", {
+                summary: "Second story",
+                status: { statusCategory: { key: "done" } },
+              }),
+            ],
+          },
+        }));
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-10"));
+        assert.deepStrictEqual(read.children, [
+          {
+            itemId: WorkItemId.make("PROJ-11"),
+            key: "PROJ-11",
+            title: "First story",
+            status: "in_progress",
+          },
+          {
+            itemId: WorkItemId.make("PROJ-12"),
+            key: "PROJ-12",
+            title: "Write docs",
+            status: "todo",
+          },
+          {
+            itemId: WorkItemId.make("PROJ-14"),
+            key: "PROJ-14",
+            title: "Second story",
+            status: "done",
+          },
+        ]);
+        const searched = fake.seen.find((seen) => seen.path === "/rest/api/3/search/jql");
+        assert.deepInclude(searched?.body as object, {
+          jql: 'project = "PROJ" AND parent = "PROJ-10" ORDER BY created ASC, key ASC',
+          maxResults: 50,
+        });
+      }),
+    );
+
+    it.effect("leave out an issue of another project", () =>
+      Effect.gen(function* () {
+        const fake = epicReading(() => ({
+          body: { issues: [issueJson("OTHER-3"), issueJson("PROJ-11")] },
+        }));
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-10"));
+        assert.deepStrictEqual(
+          read.children.map((child) => child.key),
+          ["PROJ-11", "PROJ-12"],
+        );
+      }),
+    );
+
+    it.effect("keep the sub-tasks when the children search fails", () =>
+      Effect.gen(function* () {
+        const fake = epicReading(() => ({ status: 500, body: { errorMessages: ["boom"] } }));
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-10"));
+        assert.strictEqual(read.key, "PROJ-10");
+        assert.deepStrictEqual(
+          read.children.map((child) => child.key),
+          ["PROJ-12"],
+        );
+      }),
+    );
+
+    it.effect("narrow a list to one parent", () =>
+      Effect.gen(function* () {
+        const fake = fakeJira(() => ({ body: { issues: [issueJson("PROJ-11")] } }));
+        const adapter = yield* adapterWith(fake);
+        const listed = yield* adapter.list(runtime(), {
+          sourceId,
+          limit: 20,
+          parent: WorkItemId.make("proj-10"),
+        });
+        assert.deepStrictEqual(
+          listed.items.map((item) => item.key),
+          ["PROJ-11"],
+        );
+        assert.include((fake.seen[0]!.body as { jql: string }).jql, 'AND parent = "PROJ-10"');
+      }),
+    );
+  });
 });

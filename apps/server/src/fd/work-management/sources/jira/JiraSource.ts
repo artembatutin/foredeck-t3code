@@ -39,7 +39,14 @@ import {
   TransitionsResponse,
   UsersResponse,
 } from "./jiraJson.ts";
-import { JIRA_ISSUE_KEY, JIRA_PROJECT_KEY, keysJql, listJql, normalizeIssueKey } from "./jql.ts";
+import {
+  childrenJql,
+  JIRA_ISSUE_KEY,
+  JIRA_PROJECT_KEY,
+  keysJql,
+  listJql,
+  normalizeIssueKey,
+} from "./jql.ts";
 
 type JiraConfig = Extract<WorkSourceConfig, { readonly kind: "jira" }>;
 
@@ -51,6 +58,7 @@ const COMMENTS_PAGE = 100;
 /** Walks a lookup starts before it gives up on comments that keep changing under it. */
 const COMMENT_WALKS = 3;
 const PREFERRED_TYPES = ["task", "story"];
+const CHILDREN_MAX = 50;
 
 const decodeSearch = Schema.decodeEffect(SearchResponse);
 const decodeIssue = Schema.decodeEffect(IssueResponse);
@@ -197,16 +205,36 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
   ) {
     const key = yield* projectIssueKey(runtime, itemId);
     const issue = yield* readIssue(runtime, key, "transitions");
-    const comments = yield* call(runtime, {
-      operation: "jira.comments",
-      kind: "read",
-      path: `/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
-      query: { maxResults: "50", orderBy: "-created" },
-      itemId: key,
-    }).pipe(
-      Effect.flatMap((response) => decodeComments(response.body).pipe(Effect.mapError(unexpected))),
+    const config = configOf(runtime);
+    const [comments, found] = yield* Effect.all(
+      [
+        call(runtime, {
+          operation: "jira.comments",
+          kind: "read",
+          path: `/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
+          query: { maxResults: "50", orderBy: "-created" },
+          itemId: key,
+        }).pipe(
+          Effect.flatMap((response) =>
+            decodeComments(response.body).pipe(Effect.mapError(unexpected)),
+          ),
+        ),
+        // An epic's stories are not in its `subtasks` field. The sub-tasks still show without it.
+        search(
+          runtime,
+          childrenJql(config.projectKey.toUpperCase(), key),
+          CHILDREN_MAX,
+          undefined,
+        ).pipe(
+          Effect.map((result) =>
+            result.issues.filter((child) => inProject(config, normalizeIssueKey(child.key))),
+          ),
+          Effect.orElseSucceed(() => []),
+        ),
+      ],
+      { concurrency: "unbounded" },
     );
-    return toDetail(runtime.sourceId, originOf(configOf(runtime)), issue, comments);
+    return toDetail(runtime.sourceId, originOf(config), issue, comments, found, CHILDREN_MAX);
   });
 
   const summary = (runtime: WorkSourceRuntime, key: string) =>
@@ -413,6 +441,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     kind: "jira",
     postsThreadResults: true,
     types: true,
+    listsByParent: true,
     capabilities: {
       create: true,
       statuses: JIRA_WRITABLE_STATUSES,

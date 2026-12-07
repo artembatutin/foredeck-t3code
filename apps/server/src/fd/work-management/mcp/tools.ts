@@ -71,6 +71,9 @@ export const WorkToolkit = Toolkit.make(
       statuses: Schema.optionalKey(Schema.Array(WorkNativeStatus)),
       assignee: Schema.optionalKey(Schema.Literal("me")),
       labels: Schema.optionalKey(Schema.Array(Schema.String)),
+      parent: Schema.optionalKey(
+        Schema.String.annotate({ description: "Only the children of this item, such as an epic." }),
+      ),
       search: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000))),
       cursor: Schema.optionalKey(Schema.String),
       limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),

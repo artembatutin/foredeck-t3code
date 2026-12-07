@@ -594,6 +594,8 @@ export const WorkListQuery = Schema.Struct({
   statuses: Schema.optionalKey(Schema.Array(WorkListStatus)),
   assignee: Schema.optionalKey(Schema.Literals(["me"])),
   labels: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** Only the items whose parent is this item; a source that cannot filter refuses the query. */
+  parent: Schema.optionalKey(WorkItemId),
   /** Opaque continuation from the previous page. */
   cursor: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(1, 2048))),
   limit: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })).pipe(

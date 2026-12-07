@@ -1,5 +1,6 @@
 import {
   type WorkComment,
+  type WorkItemChild,
   WorkItemId,
   type WorkItemSummary,
   type WorkPriority,
@@ -322,6 +323,21 @@ export const toComment = (comment: CommentJson): WorkComment => ({
   updatedAt: comment.updated ? normalizeTimestamp(comment.updated) : null,
 });
 
+const childrenOf = (issue: IssueJson, found: ReadonlyArray<IssueJson>): Array<WorkItemChild> => {
+  const children = new Map<string, WorkItemChild>();
+  for (const child of [...found, ...(issue.fields.subtasks ?? [])]) {
+    const key = normalizeIssueKey(child.key);
+    if (key === normalizeIssueKey(issue.key) || children.has(key)) continue;
+    children.set(key, {
+      itemId: WorkItemId.make(key),
+      key,
+      title: child.fields?.summary ?? child.key,
+      status: statusOf(child.fields?.status, undefined),
+    });
+  }
+  return [...children.values()];
+};
+
 const encodeDocument = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 export const toDetail = (
@@ -329,6 +345,9 @@ export const toDetail = (
   siteOrigin: string,
   issue: IssueJson,
   comments: typeof CommentsResponse.Type,
+  /** The project's issues whose parent this is, oldest first; sub-tasks missing here follow. */
+  found: ReadonlyArray<IssueJson> = [],
+  childrenMax = 50,
 ): WorkSourceItemDetail => {
   const description = issue.fields.description ?? null;
   const body = adfToMarkdown(description);
@@ -355,12 +374,7 @@ export const toDetail = (
     }),
     comments: shown,
     commentsTruncated: (comments.total ?? comments.comments.length) > shown.length,
-    children: (issue.fields.subtasks ?? []).map((subtask) => ({
-      itemId: WorkItemId.make(normalizeIssueKey(subtask.key)),
-      key: normalizeIssueKey(subtask.key),
-      title: subtask.fields?.summary ?? subtask.key,
-      status: statusOf(subtask.fields?.status, undefined),
-    })),
+    children: childrenOf(issue, found).slice(0, childrenMax),
     blocking: blockingOf(issue.fields),
     transitions: (issue.transitions ?? []).map(toTransition),
   };

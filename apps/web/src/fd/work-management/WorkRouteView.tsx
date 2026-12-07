@@ -1146,6 +1146,7 @@ export function WorkRouteView({
                   selectedRef.sourceId,
                 )}
                 ownedLabels={ownedLabels}
+                onOpenItem={(ref) => setSearch({ item: workItemRefString(ref), assignedToMe })}
                 onClose={() => setSearch({ item: undefined })}
               />
             </WorkItemPanel>

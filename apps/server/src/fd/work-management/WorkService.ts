@@ -1063,7 +1063,13 @@ const make = Effect.gen(function* () {
     (key: string): Effect.Effect<WorkListResult, WorkDomainError> => {
       const [sourceId, query] = decodeListKey(key);
       return resolveSource(sourceId, { interactive: true }).pipe(
-        Effect.flatMap(({ adapter, runtime }) => observed(sourceId, adapter.list(runtime, query))),
+        Effect.flatMap(({ adapter, runtime }) =>
+          query.parent !== undefined && adapter.listsByParent !== true
+            ? Effect.fail(
+                new WorkUnsupported({ detail: "This source cannot list items by parent." }),
+              )
+            : observed(sourceId, adapter.list(runtime, query)),
+        ),
       );
     },
     { capacity: CACHE_CAPACITY, timeToLive: liveFor(LIST_TTL) },

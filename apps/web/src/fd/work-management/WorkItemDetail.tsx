@@ -170,6 +170,7 @@ export function WorkItemDetail({
   threadDeliveries,
   assigneeSuggestions,
   ownedLabels = [],
+  onOpenItem,
   onClose,
 }: {
   environmentId: EnvironmentId;
@@ -183,6 +184,8 @@ export function WorkItemDetail({
   assigneeSuggestions?: ReadonlyArray<WorkPerson> | undefined;
   /** Labels another feature shows as its own state; not shown as chips, still added by hand. */
   ownedLabels?: ReadonlyArray<string> | undefined;
+  /** Opens another item of the panel's source, such as a child; without it children are text. */
+  onOpenItem?: ((ref: WorkItemRef) => void) | undefined;
   onClose: () => void;
 }) {
   const gt = useGT();
@@ -224,6 +227,7 @@ export function WorkItemDetail({
       threadDeliveries={threadDeliveries}
       assigneeSuggestions={assigneeSuggestions}
       ownedLabels={ownedLabels}
+      onOpenItem={onOpenItem}
       refreshing={query.isPending}
       onRefresh={query.refresh}
       onFullRefresh={fullRefresh}
@@ -251,6 +255,7 @@ function LoadedWorkItem({
   threadDeliveries: ThreadDeliveries,
   assigneeSuggestions,
   ownedLabels,
+  onOpenItem,
   refreshing,
   onRefresh,
   onFullRefresh,
@@ -267,6 +272,7 @@ function LoadedWorkItem({
   threadDeliveries: WorkThreadDeliveries | undefined;
   assigneeSuggestions: ReadonlyArray<WorkPerson> | undefined;
   ownedLabels: ReadonlyArray<string>;
+  onOpenItem: ((ref: WorkItemRef) => void) | undefined;
   refreshing: boolean;
   onRefresh: () => void;
   onFullRefresh: () => void;
@@ -1153,7 +1159,22 @@ function LoadedWorkItem({
             ) : null}
             {item.children.map((child) => (
               <p key={child.itemId}>
-                {child.key} {child.title} <WorkStatusBadge status={child.status} />
+                {onOpenItem ? (
+                  <button
+                    type="button"
+                    className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                    onClick={() =>
+                      onOpenItem({ sourceId: item.ref.sourceId, itemId: child.itemId })
+                    }
+                  >
+                    {child.key} {child.title}
+                  </button>
+                ) : (
+                  <>
+                    {child.key} {child.title}
+                  </>
+                )}{" "}
+                <WorkStatusBadge status={child.status} />
               </p>
             ))}
           </WorkPanelSection>
