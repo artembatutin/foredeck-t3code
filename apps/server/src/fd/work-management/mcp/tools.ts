@@ -88,7 +88,8 @@ export const WorkToolkit = Toolkit.make(
   }).annotate(Tool.Readonly, true),
   Tool.make("work_create", {
     ...common,
-    description: "Create a Work item in a project's source.",
+    description:
+      "Create a Work item in a project's source. Give blockedBy to keep it from starting until other items are done.",
     parameters: Schema.Struct({
       projectId: Schema.optionalKey(TargetProject),
       sourceId: Schema.optionalKey(SourceId),
@@ -98,6 +99,11 @@ export const WorkToolkit = Toolkit.make(
       labels: Schema.optionalKey(Schema.Array(Schema.String)),
       assignee: Schema.optionalKey(Schema.String),
       parent: Schema.optionalKey(Schema.String),
+      blockedBy: Schema.optionalKey(
+        Schema.Array(Schema.String).check(Schema.isMaxLength(50)).annotate({
+          description: "Ids of the items that must be done first, such as fd-7k3qa2.",
+        }),
+      ),
       clientRequestId: Schema.optionalKey(ClientRequestId),
     }),
   }),

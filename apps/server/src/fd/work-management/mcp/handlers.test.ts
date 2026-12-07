@@ -13,9 +13,12 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { Tool } from "effect/ai";
+
+import { WorkUnsupported } from "../errors.ts";
 
 // Loaded before the MCP modules, as the core toolkit tests do, so their import cycle resolves.
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
@@ -25,6 +28,8 @@ import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as WorkLinkStore from "../persistence/WorkLinkStore.ts";
+import * as MarkdownSource from "../sources/markdown/MarkdownSource.ts";
+import type { WorkSourceAdapter } from "../sources/WorkSourceAdapter.ts";
 import {
   at,
   fakeAdapter,
@@ -49,11 +54,13 @@ const setup = (
     readonly interactionMode?: ProviderInteractionMode;
   },
   body?: string,
+  /** A Markdown adapter, and the project root it writes under, in place of the fake. */
+  source?: { readonly adapter: WorkSourceAdapter; readonly root: string },
 ) =>
   Effect.gen(function* () {
     const markdown = fakeAdapter("markdown");
-    const harness = makeHarness([markdown.adapter]);
-    harness.projects.set(projectId, projectRow(projectId, "/projects/mcp"));
+    const harness = makeHarness([source?.adapter ?? markdown.adapter]);
+    harness.projects.set(projectId, projectRow(projectId, source?.root ?? "/projects/mcp"));
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
     const caller = liveThreadShell(callerId, modes);
     /** Threads other than the caller, as the tools read them. */
@@ -332,6 +339,91 @@ describe("work MCP tools", () => {
       // A closed item waits on no one, whatever its thread asks.
       yield* call("work_set_status", { item: refOf(item), status: "done" });
       assert.deepInclude(yield* seen, { read: null, list: [null] });
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("creates a Markdown item blocked from its first write", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "work-mcp-" });
+      const writes: Array<string> = [];
+      const adapter = yield* MarkdownSource.make.pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          writeFile: (filePath, bytes, options) => {
+            writes.push(new TextDecoder().decode(bytes));
+            return fs.writeFile(filePath, bytes, options);
+          },
+        }),
+      );
+      const { call, item } = yield* setup({ runtimeMode: "full-access" }, undefined, {
+        adapter,
+        root,
+      });
+      writes.length = 0;
+
+      const created = yield* call("work_create", {
+        title: "Ship it next",
+        labels: ["queue"],
+        blockedBy: [item.ref.itemId],
+      });
+      assert.isFalse(created.isFailure, JSON.stringify(created.result));
+      assert.strictEqual(writes.length, 1);
+      assert.include(writes[0], `blocked_by: ${item.ref.itemId}`);
+      assert.notProperty(created.result, "blockersNotSet");
+
+      const listed = (yield* call("work_list", {})).result as {
+        readonly items: ReadonlyArray<{
+          readonly title: string;
+          readonly blocked: boolean;
+          readonly blockedBy: ReadonlyArray<string>;
+        }>;
+      };
+      const blocked = listed.items.find((entry) => entry.title === "Ship it next");
+      assert.deepInclude(blocked, { blocked: true, blockedBy: [item.ref.itemId] });
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)), Effect.scoped),
+  );
+
+  it.effect("creates nothing when a blocker is not a Work item id", () =>
+    Effect.gen(function* () {
+      const { call, markdown } = yield* setup({ runtimeMode: "full-access" });
+      const created = markdown.count("create");
+      const result = yield* call("work_create", {
+        title: "Ship it next",
+        blockedBy: ["not an id"],
+      });
+      assert.isTrue(result.isFailure);
+      assert.deepInclude(result.result as object, { code: "invalid_request" });
+      assert.strictEqual(markdown.count("create"), created);
+      const listed = (yield* call("work_list", {})).result as {
+        readonly items: ReadonlyArray<unknown>;
+      };
+      assert.strictEqual(listed.items.length, 1);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("answers the created item when a source cannot set its blockers", () =>
+    Effect.gen(function* () {
+      const fake = fakeAdapter("markdown");
+      const adapter: WorkSourceAdapter = {
+        ...fake.adapter,
+        update: () => Effect.fail(new WorkUnsupported({ detail: "Change blockers elsewhere." })),
+      };
+      const { call, item } = yield* setup({ runtimeMode: "full-access" }, undefined, {
+        adapter,
+        root: "/projects/mcp",
+      });
+      const created = yield* call("work_create", {
+        title: "Ship it next",
+        blockedBy: [item.ref.itemId],
+      });
+      assert.isFalse(created.isFailure, JSON.stringify(created.result));
+      assert.deepInclude(created.result as object, {
+        title: "Ship it next",
+        blockersNotSet: true,
+        message: "Change blockers elsewhere.",
+      });
+      assert.strictEqual(fake.count("create"), 2);
     }).pipe(Effect.scoped),
   );
 });

@@ -273,7 +273,11 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
       const service = yield* WorkService.WorkService;
       const sourceId = yield* resolveSource(actor, caller, params);
       const parent = yield* optionalItemId(params.parent);
-      return yield* work(
+      const blockedBy =
+        params.blockedBy === undefined
+          ? undefined
+          : yield* Effect.forEach(params.blockedBy, itemId);
+      const created = yield* work(
         service.createItem(actor, {
           sourceId,
           title: params.title,
@@ -282,11 +286,23 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
           ...(params.labels === undefined ? {} : { labels: params.labels }),
           ...(params.assignee === undefined ? {} : { assignee: params.assignee }),
           ...(parent === undefined ? {} : { parent }),
+          ...(blockedBy === undefined ? {} : { blockedBy }),
           ...(params.clientRequestId === undefined
             ? {}
             : { clientRequestId: `${caller.scope.requestNamespace}:${params.clientRequestId}` }),
         }),
       );
+      // A source that cannot create with blockers leaves them off; they are set right after.
+      if (blockedBy === undefined || blockedBy.length === 0 || created.blockedBy.length > 0) {
+        return created;
+      }
+      return yield* service
+        .updateItem(actor, { ref: created.ref, blockedBy })
+        .pipe(
+          Effect.catch((error) =>
+            Effect.succeed({ ...created, blockersNotSet: true, message: failure(error).message }),
+          ),
+        );
     }),
   ),
   work_update: McpToolAccess.writesWithCapability((params) =>

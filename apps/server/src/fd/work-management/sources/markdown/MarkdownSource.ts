@@ -824,6 +824,8 @@ export const make: Effect.Effect<
       if (labels.length > 0) fields.labels = formatCommaList(labels);
       if (assignee !== "") fields.assignee = assignee;
       if (input.parent !== undefined) fields.parent = yield* normalizeReference(input.parent);
+      const blockers = unique(yield* Effect.forEach(input.blockedBy ?? [], normalizeReference));
+      if (blockers.length > 0) fields.blocked_by = formatCommaList(blockers);
       const rendered = renderTaskDocument({
         id,
         title: input.title,
