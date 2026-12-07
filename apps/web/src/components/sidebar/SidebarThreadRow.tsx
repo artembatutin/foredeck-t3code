@@ -1247,7 +1247,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ? "relative truncate text-muted-foreground"
           : variant !== "slim"
             ? cn(
-                titleWraps ? "line-clamp-2 break-words whitespace-normal" : "truncate",
+                // fd: fd's text-sm line is under the 20px a card reserves per wrapped title line.
+                titleWraps ? "line-clamp-2 break-words whitespace-normal leading-5" : "truncate",
                 shouldRecede
                   ? "text-foreground/75 group-hover/sidebar-row:text-foreground group-focus-visible/sidebar-row:text-foreground"
                   : status === "failed" && !isUnread && !isWoke
