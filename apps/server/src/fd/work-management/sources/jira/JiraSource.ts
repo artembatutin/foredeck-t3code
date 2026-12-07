@@ -103,6 +103,15 @@ const projectIssueKey = (
       );
 };
 
+/** The issue a search names: a key of the source's project in any case, or only its number. */
+const searchedKey = (config: JiraConfig, search: string | undefined): string | null => {
+  const text = search?.trim() ?? "";
+  const key = /^\d+$/.test(text)
+    ? `${config.projectKey.trim().toUpperCase()}-${text}`
+    : normalizeIssueKey(text);
+  return inProject(config, key) ? key : null;
+};
+
 export type JiraSourceOptions = JiraApi.JiraApiOptions;
 
 /** Jira Cloud issues of one project, through an unscoped API token stored on the server. */
@@ -444,23 +453,35 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     prepare: () => Effect.void,
     list: Effect.fn("JiraSource.list")(function* (runtime, query) {
       const config = configOf(runtime);
-      const result = yield* search(
-        runtime,
-        listJql(config.projectKey.toUpperCase(), query),
-        Math.min(query.limit, 50),
-        query.cursor,
+      const named = query.cursor === undefined ? searchedKey(config, query.search) : null;
+      const [result, direct] = yield* Effect.all(
+        [
+          search(
+            runtime,
+            listJql(config.projectKey.toUpperCase(), query),
+            Math.min(query.limit, 50),
+            query.cursor,
+          ),
+          // Jira's text search never matches a key, and `key = …` fails the whole search when
+          // the issue is missing, so a named issue is read on its own and kept only if it exists.
+          named === null ? Effect.succeedNone : Effect.option(summary(runtime, named)),
+        ],
+        { concurrency: "unbounded" },
       );
       // Done and Cancelled share Jira's done category. Filter after normalization, keeping
       // the remote page's cursor even when all its issues were excluded.
       const statuses = query.statuses;
-      const items = result.issues
+      const first = Option.getOrUndefined(direct);
+      const matches = result.issues
         .map((issue) => toSummary(runtime.sourceId, originOf(config), issue))
         .filter(
           (item) =>
-            statuses === undefined ||
-            statuses.length === 0 ||
-            statuses.some((status) => status === item.status),
+            item.key !== first?.key &&
+            (statuses === undefined ||
+              statuses.length === 0 ||
+              statuses.some((status) => status === item.status)),
         );
+      const items = first === undefined ? matches : [first, ...matches];
       const token = result.nextPageToken ?? null;
       // A token that does not move would page forever; stop instead.
       const nextCursor =
