@@ -7,10 +7,14 @@ import {
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, CircleDotIcon } from "lucide-react";
-import type { SyntheticEvent } from "react";
+import type { ReactNode, SyntheticEvent } from "react";
 
 import { cn } from "../../lib/utils";
-import { useFactoryThreadGroup, useFactoryThreadGroupOpen } from "./threadGroups";
+import {
+  useFactoryGroupedThreadLabel,
+  useFactoryThreadGroup,
+  useFactoryThreadGroupOpen,
+} from "./threadGroups";
 
 interface AuthorRow {
   readonly environmentId: EnvironmentId;
@@ -115,4 +119,46 @@ export function FactoryThreadGroupRows({
 }: AuthorRow & { readonly onOpen: (ref: ScopedThreadRef) => void }) {
   const group = useFactoryThreadGroup(scopeThreadRef(environmentId, threadId));
   return group === null ? null : <Rows group={group} onOpen={onOpen} />;
+}
+
+function useGroupedLabelText(environmentId: EnvironmentId, threadId: ThreadId): string | null {
+  const messages = useMessages();
+  const label = useFactoryGroupedThreadLabel(scopeThreadRef(environmentId, threadId));
+  return label === null ? null : factoryGroupedThreadLabel(label, messages);
+}
+
+/**
+ * Beside the title of a thread that sits under its delivery's author row, so where search lists it
+ * on its own it still says who reviewed what; nothing beside any other thread's title.
+ */
+export function FactoryGroupedThreadLabel({ environmentId, threadId }: AuthorRow) {
+  const label = useGroupedLabelText(environmentId, threadId);
+  return label === null ? null : (
+    <span className="min-w-0 max-w-1/2 shrink-0 truncate text-secondary-label text-xs">
+      {label}
+    </span>
+  );
+}
+
+/** A palette row's description, led by the thread's label when it sits under an author row. */
+export function FactoryGroupedThreadDescription({
+  environmentId,
+  threadId,
+  children,
+}: AuthorRow & { readonly children: ReactNode }) {
+  const label = useGroupedLabelText(environmentId, threadId);
+  if (label === null) return children;
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <span className="min-w-0 shrink truncate">{label}</span>
+      {children === null ? null : (
+        <>
+          <span aria-hidden className="shrink-0 text-muted-foreground/50">
+            ·
+          </span>
+          {children}
+        </>
+      )}
+    </span>
+  );
 }

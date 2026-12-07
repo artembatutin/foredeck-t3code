@@ -2,13 +2,14 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   createFactoryThreadGroupsAtom,
+  type FactoryGroupedThreadLabel,
   factoryListUnderParent,
   type FactoryThreadGroup,
+  factoryThreadGroupDisclosure,
   type FactoryThreadGroups,
 } from "@t3tools/client-runtime/fd/factory";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
-import type { FactoryDeliveryListInput } from "@t3tools/contracts/fd/factory";
 import { Atom } from "effect/reactivity";
 
 import { useThreadRouteRef } from "../../hooks/useThreadRouteTarget";
@@ -16,14 +17,9 @@ import { environmentSummaries } from "../../state/presentation";
 import { environmentThreadShells } from "../../state/threads";
 import { factoryEnvironment } from "./state";
 
-/** Every delivery, ended ones included, so an ended delivery's threads group as well. */
-const ALL_DELIVERIES: FactoryDeliveryListInput = {};
-
 const groupsAtom = createFactoryThreadGroupsAtom({
   environmentsAtom: environmentSummaries.environmentsAtom,
-  supported: factoryEnvironment.supported,
-  deliveries: (environmentId) =>
-    factoryEnvironment.deliveries({ environmentId, input: ALL_DELIVERIES }),
+  factory: factoryEnvironment,
   threadIndex: environmentThreadShells.environmentThreadIndexAtom,
   hiddenThreadKeysAtom: environmentThreadShells.hiddenThreadKeysAtom,
 });
@@ -124,24 +120,35 @@ export function useFactoryThreadGroup(ref: ScopedThreadRef): FactoryThreadGroup 
   return useAtomValue(groupFamily(threadKey(ref)));
 }
 
+/** One value per thread, so a row re-renders only when its own label changes. */
+const labelFamily = Atom.family((key: string) =>
+  Atom.make((get) => get(groupsAtom).labelOf.get(key) ?? null).pipe(
+    Atom.withLabel(`factory:grouped-thread-label:${key}`),
+  ),
+);
+
+/** The label of a thread that sits under its delivery's author row; null for any other thread. */
+export function useFactoryGroupedThreadLabel(
+  ref: ScopedThreadRef,
+): FactoryGroupedThreadLabel | null {
+  return useAtomValue(labelFamily(threadKey(ref)));
+}
+
 /**
- * Whether the group shows its threads, and whether the owner may close it: it stays open while
- * one of its threads is the open thread or waits on the owner.
+ * Whether the group shows its threads, and whether the owner may close it: see
+ * `factoryThreadGroupDisclosure`, with the routed thread as the open one.
  */
 export function useFactoryThreadGroupOpen(group: FactoryThreadGroup) {
   const key = threadKey({ environmentId: group.environmentId, threadId: group.authorThreadId });
   const chosen = useAtomValue(openFamily(key));
   const setChosen = useAtomSet(openFamily(key));
   const route = useThreadRouteRef();
-  const routeThreadId =
-    route !== null && route.environmentId === group.environmentId ? route.threadId : null;
-  const held = group.threads.some(
-    (thread) => thread.waitsOnOwner || thread.threadId === routeThreadId,
-  );
+  const { open, held } = factoryThreadGroupDisclosure(group, chosen, route);
   return {
-    open: held || chosen,
+    open,
     held,
-    routeThreadId,
+    routeThreadId:
+      route !== null && route.environmentId === group.environmentId ? route.threadId : null,
     toggle: () => setChosen(!chosen),
   };
 }

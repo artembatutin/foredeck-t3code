@@ -77,6 +77,7 @@ const reactTests = [
   "src/features/voice-input/useVoiceInputController.test.tsx",
   "src/fd/work-management/WorkListScreen.test.tsx",
   "src/fd/work-management/LinkedWorkRow.test.tsx",
+  "src/fd/factory/FactoryThreadGroup.test.tsx",
 ];
 
 const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", import.meta.url)))}/`;

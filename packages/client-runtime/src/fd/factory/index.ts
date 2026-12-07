@@ -245,6 +245,7 @@ export {
   factoryGroupedThreadLabel,
   factoryListUnderParent,
   factoryThreadGroupCount,
+  factoryThreadGroupDisclosure,
   factoryThreadGroups,
   factoryTopLevelThreads,
   indexFactoryThreadGroups,

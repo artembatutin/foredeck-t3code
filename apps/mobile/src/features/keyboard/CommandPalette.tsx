@@ -52,6 +52,7 @@ import {
   useThreadShell,
   useVisibleThreadShells,
 } from "../../state/entities";
+import { useFactoryGroupedThreadLabels } from "../../fd/factory";
 import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
@@ -241,6 +242,7 @@ export function CommandPalette(props: {
   const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
   const threads = useVisibleThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
+  const factoryLabelOf = useFactoryGroupedThreadLabels();
   const activeThreadRef = parseActiveThreadPath(props.pathname);
   const activeThread = useThreadShell(activeThreadRef);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
@@ -501,7 +503,13 @@ export function CommandPalette(props: {
           key: scopedThreadKey(thread.environmentId, thread.id),
           kind: "thread",
           title: thread.title || gt`Untitled thread`,
-          detail: [project?.title, environment].filter(Boolean).join(" · "),
+          detail: [
+            factoryLabelOf({ environmentId: thread.environmentId, threadId: thread.id }),
+            project?.title,
+            environment,
+          ]
+            .filter(Boolean)
+            .join(" · "),
           searchTerms: [],
           threadSearch: threadSearchSubject(
             thread,
@@ -544,6 +552,7 @@ export function CommandPalette(props: {
     startTriage,
     threads,
     delegatedUnderParent,
+    factoryLabelOf,
     triageEnvironmentId,
     gt,
   ]);

@@ -3,6 +3,7 @@ import { WorkingSpinner } from "~/fd/working-indicator";
 import { ThreadWorkBadge } from "~/fd/work-management";
 import {
   FactoryThreadGroupRows,
+  FactoryGroupedThreadLabel,
   FactoryThreadGroupToggle,
   useFactoryThreadStatus,
 } from "~/fd/factory";
@@ -1633,6 +1634,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <>
             {title}
             <ThreadWorkBadge environmentId={thread.environmentId} threadId={thread.id} />
+            <FactoryGroupedThreadLabel environmentId={thread.environmentId} threadId={thread.id} />
             <FactoryThreadGroupToggle environmentId={thread.environmentId} threadId={thread.id} />
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">

@@ -27,7 +27,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useProjects } from "../../state/entities";
-import { useFactoryListedThreads } from "../../fd/factory";
+import { FactoryOpenThreadContext, useFactoryListedThreads } from "../../fd/factory";
 import { steadyNavigationThreadShellsAtom } from "../../state/threads";
 import { useThreadSearch } from "../../state/queries";
 import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
@@ -123,7 +123,9 @@ export function ThreadNavigationSidebar(props: ThreadNavigationSidebarProps) {
   return (
     <ThreadPrDemandProvider visible={props.visible}>
       <WorkspaceSidebarColumn width={props.width}>
-        <ThreadNavigationSidebarPane {...props} />
+        <FactoryOpenThreadContext value={props.selectedThreadKey}>
+          <ThreadNavigationSidebarPane {...props} />
+        </FactoryOpenThreadContext>
       </WorkspaceSidebarColumn>
     </ThreadPrDemandProvider>
   );

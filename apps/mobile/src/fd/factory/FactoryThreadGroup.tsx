@@ -1,5 +1,6 @@
 import {
   factoryGroupedThreadLabel,
+  type FactoryGroupedThreadLabel,
   factoryThreadGroupCount,
   type FactoryGroupedThread,
   type FactoryThreadGroup,
@@ -11,18 +12,25 @@ import { Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { cn } from "../../lib/cn";
 import { useThreadShell } from "../../state/entities";
-import { useFactoryThreadGroup, useFactoryThreadGroupOpen } from "./threadGroups";
+import {
+  useFactoryGroupedThreadLabel,
+  useFactoryThreadGroup,
+  useFactoryThreadGroupOpen,
+} from "./threadGroups";
 
 type OnSelect = (thread: EnvironmentThreadShell) => void;
 
 function GroupedRow({
   group,
   thread,
+  active,
   onSelect,
 }: {
   readonly group: FactoryThreadGroup;
   readonly thread: FactoryGroupedThread;
+  readonly active: boolean;
   readonly onSelect: OnSelect;
 }) {
   const gt = useGT();
@@ -33,11 +41,15 @@ function GroupedRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={thread.waitsOnOwner ? `${label}, ${gt`Waiting for you`}` : label}
+      accessibilityState={{ selected: active, disabled: shell === null }}
       disabled={shell === null}
       onPress={() => {
         if (shell !== null) onSelect(shell);
       }}
-      className="min-h-9 flex-row items-center gap-2 pr-4 pl-10 active:bg-row-hover"
+      className={cn(
+        "min-h-9 flex-row items-center gap-2 pr-4 pl-10 active:bg-row-hover",
+        active && "bg-row-hover",
+      )}
     >
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
         {label}
@@ -62,7 +74,7 @@ function Group({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const { open, held, toggle } = useFactoryThreadGroupOpen(group);
+  const { open, held, openThreadId, toggle } = useFactoryThreadGroupOpen(group);
   const count = factoryThreadGroupCount(group.threads.length, messages);
   return (
     <View>
@@ -88,14 +100,33 @@ function Group({
       </Pressable>
       {open
         ? group.threads.map((thread) => (
-            <GroupedRow key={thread.threadId} group={group} thread={thread} onSelect={onSelect} />
+            <GroupedRow
+              key={thread.threadId}
+              group={group}
+              thread={thread}
+              active={thread.threadId === openThreadId}
+              onSelect={onSelect}
+            />
           ))
         : null}
     </View>
   );
 }
 
-/** The disclosure under a delivery's author row and, while open, the delivery's other threads. */
+/** Under a grouped thread's row where search lists it on its own: who reviewed what. */
+function GroupedLabel({ label }: { readonly label: FactoryGroupedThreadLabel }) {
+  const messages = useMessages();
+  return (
+    <Text className="pr-4 pb-2 pl-10 text-xs text-foreground-muted" numberOfLines={1}>
+      {factoryGroupedThreadLabel(label, messages)}
+    </Text>
+  );
+}
+
+/**
+ * The disclosure under a delivery's author row and, while open, the delivery's other threads; under
+ * one of those threads, listed on its own by a search, its label.
+ */
 export function FactoryThreadGroupRows({
   environmentId,
   threadId,
@@ -106,5 +137,7 @@ export function FactoryThreadGroupRows({
   readonly onSelect: OnSelect;
 }) {
   const group = useFactoryThreadGroup({ environmentId, threadId });
-  return group === null ? null : <Group group={group} onSelect={onSelect} />;
+  const label = useFactoryGroupedThreadLabel({ environmentId, threadId });
+  if (group !== null) return <Group group={group} onSelect={onSelect} />;
+  return label === null ? null : <GroupedLabel label={label} />;
 }

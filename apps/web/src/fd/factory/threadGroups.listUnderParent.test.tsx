@@ -3,10 +3,10 @@ import { act, create } from "react-test-renderer";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const groups = vi.hoisted(() => ({
-  current: { byAuthor: new Map(), authorOf: new Map<string, string>() },
+  current: { byAuthor: new Map(), authorOf: new Map<string, string>(), labelOf: new Map() },
 }));
 
-// The groups atom reads every environment's deliveries; this test holds them still.
+// The groups atom reads each environment's Factory deliveries; this test holds them still.
 vi.mock("@effect/atom-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@effect/atom-react")>()),
   useAtomValue: () => groups.current,
@@ -39,6 +39,7 @@ describe("useFactoryListUnderParent", () => {
     groups.current = {
       byAuthor: new Map(),
       authorOf: new Map([[reviewer, `${EnvironmentId.make("env")}\u0000author`]]),
+      labelOf: new Map(),
     };
     expect([...listUnderParent(new Set([delegated]))]).toEqual([delegated, reviewer]);
   });

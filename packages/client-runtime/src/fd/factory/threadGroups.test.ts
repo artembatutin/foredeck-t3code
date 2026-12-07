@@ -9,12 +9,16 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 
 import { threadKey } from "../../state/entities.ts";
 import {
+  factoryEndedDeliveryIds,
   factoryGroupedThreadLabel,
   type FactoryGroupThreadState,
+  factoryLaunchDeliveryId,
   factoryListUnderParent,
   factoryThreadGroupCount,
+  factoryThreadGroupDisclosure,
   factoryThreadGroups,
   factoryTopLevelThreads,
+  indexFactoryThreadGroups,
 } from "./threadGroups.ts";
 
 const ENV = EnvironmentId.make("env-1");
@@ -155,18 +159,7 @@ describe("factoryThreadGroups", () => {
     expect(threadIds(groups)).toEqual([{ author: id("author"), threads: [id("reviewer-1")] }]);
     const top = factoryTopLevelThreads(
       ["author", "reviewer-1", "old"].map((threadId) => ({ environmentId: ENV, id: id(threadId) })),
-      // Same groups, indexed as the atom does.
-      {
-        byAuthor: new Map([
-          [threadKey({ environmentId: ENV, threadId: id("author") }), groups[0]!],
-        ]),
-        authorOf: new Map([
-          [
-            threadKey({ environmentId: ENV, threadId: id("reviewer-1") }),
-            threadKey({ environmentId: ENV, threadId: id("author") }),
-          ],
-        ]),
-      },
+      indexFactoryThreadGroups(groups),
     );
     expect(top.map((thread) => thread.id)).toEqual([id("author"), id("old")]);
   });
@@ -188,11 +181,90 @@ describe("factoryThreadGroups", () => {
   });
 });
 
+describe("indexFactoryThreadGroups", () => {
+  it("keeps each grouped thread's label for where it is listed on its own", () => {
+    const groups = factoryThreadGroups(ENV, [firstReview], listed("author", "reviewer-1"));
+    const { labelOf } = indexFactoryThreadGroups(groups);
+    expect(labelOf.get(threadKey({ environmentId: ENV, threadId: id("reviewer-1") }))).toEqual(
+      groups[0]?.threads[0]?.label,
+    );
+    expect(labelOf.has(threadKey({ environmentId: ENV, threadId: id("author") }))).toBe(false);
+  });
+});
+
+describe("factoryThreadGroupDisclosure", () => {
+  const [group] = factoryThreadGroups(ENV, [firstReview], listed("author", "reviewer-1"));
+  const open = (threadId: string, environmentId = ENV) => ({
+    environmentId,
+    threadId: id(threadId),
+  });
+
+  it("is closed until the owner opens it", () => {
+    expect(factoryThreadGroupDisclosure(group!, false, null)).toEqual({ open: false, held: false });
+    expect(factoryThreadGroupDisclosure(group!, true, null)).toEqual({ open: true, held: false });
+  });
+
+  it("is held open while one of its threads is the open thread", () => {
+    expect(factoryThreadGroupDisclosure(group!, false, open("reviewer-1"))).toEqual({
+      open: true,
+      held: true,
+    });
+    // The author's own thread, or a thread of that id elsewhere, holds nothing open.
+    expect(factoryThreadGroupDisclosure(group!, false, open("author"))).toEqual({
+      open: false,
+      held: false,
+    });
+    expect(
+      factoryThreadGroupDisclosure(group!, false, open("reviewer-1", EnvironmentId.make("env-2"))),
+    ).toEqual({ open: false, held: false });
+  });
+
+  it("is held open while one of its threads waits on the owner", () => {
+    const [waiting] = factoryThreadGroups(ENV, [firstReview], (threadId) => ({
+      listed: true,
+      waitsOnOwner: threadId === "reviewer-1",
+    }));
+    expect(factoryThreadGroupDisclosure(waiting!, false, null)).toEqual({ open: true, held: true });
+  });
+});
+
+describe("factoryLaunchDeliveryId", () => {
+  it("reads the delivery from the id its launch gave the thread", () => {
+    expect(factoryLaunchDeliveryId(id("factory-thread:2d7653f0-3571:10"))).toBe("2d7653f0-3571");
+    expect(factoryLaunchDeliveryId(id("factory-thread:d1"))).toBeNull();
+    expect(factoryLaunchDeliveryId(id("thread-1"))).toBeNull();
+  });
+});
+
+describe("factoryEndedDeliveryIds", () => {
+  const d = FactoryDeliveryId.make;
+  it("names the ended deliveries the list holds threads of, newest first, up to the cap", () => {
+    const launched = [
+      { deliveryId: d("resumed"), createdAt: 1 },
+      { deliveryId: d("active"), createdAt: 9 },
+      { deliveryId: d("new"), createdAt: 5 },
+      { deliveryId: d("old"), createdAt: 3 },
+      // A delivery's newest thread, such as a reviewer after a resume, dates it.
+      { deliveryId: d("resumed"), createdAt: 4 },
+    ];
+    expect(factoryEndedDeliveryIds(launched, new Set([d("active")]), 10)).toEqual([
+      d("new"),
+      d("resumed"),
+      d("old"),
+    ]);
+    expect(factoryEndedDeliveryIds(launched, new Set([d("active")]), 2)).toEqual([
+      d("new"),
+      d("resumed"),
+    ]);
+  });
+});
+
 describe("factoryListUnderParent", () => {
   it("adds the grouped threads to those already under a parent", () => {
     const groups = {
       byAuthor: new Map(),
       authorOf: new Map([["env\u0000reviewer", "env\u0000author"]]),
+      labelOf: new Map(),
     };
     expect([...factoryListUnderParent(new Set(["env\u0000subagent"]), groups)]).toEqual([
       "env\u0000subagent",
