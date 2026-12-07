@@ -803,7 +803,11 @@ export function factoryDeliveryView(
     endedWhen:
       current.status === "cancelled" ? cancelledWhen(current, input.nowMs, resolve) : undefined,
     detailsNotes: [
-      ...(current.status === "stopped" || current.status === "cancelled" ? [said] : []),
+      ...(current.status === "stopping" ||
+      current.status === "stopped" ||
+      current.status === "cancelled"
+        ? [said]
+        : []),
       ...(controlsNote === undefined ? [] : [controlsNote]),
     ],
     childRollup: factoryChildRollup(current, input.deliveries, resolve),

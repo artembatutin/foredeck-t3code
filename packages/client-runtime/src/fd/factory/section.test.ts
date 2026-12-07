@@ -574,6 +574,9 @@ describe("the next action", () => {
     expect(view({ deliveries: [delivery("d1", { status: "stopped" })] })?.detailsNotes).toEqual([
       "Resume when you want it to go on, or cancel it.",
     ]);
+    expect(view({ deliveries: [delivery("d1", { status: "stopping" })] })?.detailsNotes).toEqual([
+      "The step under way finishes first. Resume takes the stop back.",
+    ]);
     expect(view({ deliveries: [delivery("d1", { status: "queued" })] })?.detailsNotes).toEqual([
       "It has not started, so there is nothing to stop yet. Cancel ends it.",
     ]);
