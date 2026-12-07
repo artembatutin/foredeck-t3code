@@ -207,6 +207,7 @@ export {
 export {
   FACTORY_OUT_OF_QUEUE_TEXT,
   factoryItemPlanGate,
+  factoryItemHold,
   factoryItemSection,
   factoryQueuedAgainText,
   type FactoryItemPermissions,

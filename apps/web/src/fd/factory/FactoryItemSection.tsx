@@ -10,6 +10,7 @@ import {
   factoryDetailsFold,
   type FactoryDetailsFold,
   factoryExecutionView,
+  factoryItemHold,
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
   factoryReviewNotes,
@@ -19,7 +20,7 @@ import {
   factoryStatusWord,
   factoryVerifyBlockCard,
 } from "@t3tools/client-runtime/fd/factory";
-import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
+import { type WorkItemHold, workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
@@ -27,7 +28,7 @@ import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { ArrowUpRightIcon, ChevronRightIcon, FactoryIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import {
   AlertDialog,
@@ -67,6 +68,7 @@ import {
 import { FactorySettingsLink } from "./FactorySettingsLink";
 import {
   useFactoryDeliverState,
+  useFactorySetupRefusal,
   useFactoryStart,
   useReportOpenWorkItem,
   useWorkSourceClosesOnMerge,
@@ -97,7 +99,7 @@ interface FactoryItemSectionProps {
 
 /**
  * The Work item detail's Factory section: the current delivery, its record in a Details fold, and
- * Deliver again once it ended. A To do item never delivered gets Deliver and `FactoryQueueBlock`;
+ * Deliver again once it ended short of done. A To do item never delivered gets Deliver and `FactoryQueueBlock`;
  * otherwise an undelivered item shows nothing, and the section stays mounted, reporting its item to
  * the palette's Deliver commands.
  */
@@ -111,6 +113,40 @@ export function FactoryItemSection(props: FactoryItemSectionProps) {
   ]);
   return <ItemSection key={key} {...props} />;
 }
+
+/**
+ * Tells Work whether Factory holds the item, by calling `children` with that answer, or with null
+ * until the deliveries load: while a delivery is neither done nor cancelled, or the item is queued.
+ */
+function FactoryItemHold({
+  environmentId,
+  projectId,
+  item,
+  children,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: Pick<WorkItemSummary, "ref" | "status" | "labels"> &
+    Partial<Pick<WorkItemSummary, "held">>;
+  readonly children: (hold: WorkItemHold | null) => ReactNode;
+}) {
+  const { destination } = useFactoryDeliverState({ environmentId, projectId, itemRef: item.ref });
+  const settings = useEnvironmentQuery(
+    factoryEnvironment.settings({ environmentId, input: { projectId } }),
+  );
+  return children(
+    factoryItemHold({
+      environmentId,
+      itemRef: item.ref,
+      ...destination,
+      item,
+      settings: settings.data,
+      firstDeliver: true,
+    }),
+  );
+}
+
+FactoryItemSection.Hold = FactoryItemHold;
 
 type Action = "start" | "stop" | "resume" | "cancel";
 
@@ -263,7 +299,11 @@ function ItemSection({
   const queueBlock = <FactoryQueueBlock {...queueProps} />;
   const queueShown = firstDelivery || view?.delivery.ended === true;
   const { queued, settingsLink: queueLinks } = useFactoryQueueHeader(queueProps, queueShown);
-  const settingsLink = <FactorySettingsLink environmentId={environmentId} projectId={projectId} />;
+  // The header links to the settings only once Deliver was refused for missing setup.
+  const settingsLink =
+    useFactorySetupRefusal(target) === null ? null : (
+      <FactorySettingsLink environmentId={environmentId} projectId={projectId} />
+    );
   /**
    * Runs one command. The view changes only when the change stream refetches the deliveries (or,
    * for a start, once the start's delivery is recorded), so a refused command leaves it as it

@@ -9,6 +9,7 @@ import {
   factoryDetailsFold,
   type FactoryDetailsFold,
   factoryExecutionView,
+  factoryItemHold,
   type FactoryOutcomeTone,
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
@@ -20,13 +21,14 @@ import {
   type FactoryVerifyBlockCard,
   factoryVerifyBlockCard,
 } from "@t3tools/client-runtime/fd/factory";
+import type { WorkItemHold } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { T, useGT, useMessages, Var } from "gt-react-native";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -88,6 +90,41 @@ export function FactoryItemSection(props: FactoryItemSectionProps) {
   ]);
   return <ItemSection key={key} {...props} />;
 }
+
+/**
+ * Tells Work whether Factory holds the item, by calling `children` with that answer, or with null
+ * until the deliveries load: while a delivery is neither done nor cancelled, or the item is queued.
+ */
+function FactoryItemHold({
+  environmentId,
+  projectId,
+  item,
+  children,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly item: Pick<WorkItemSummary, "ref" | "status" | "labels"> &
+    Partial<Pick<WorkItemSummary, "held">>;
+  readonly children: (hold: WorkItemHold | null) => ReactNode;
+}) {
+  const { destination } = useFactoryDeliverState({ environmentId, projectId, itemRef: item.ref });
+  const settings = useEnvironmentQuery(
+    factoryEnvironment.settings({ environmentId, input: { projectId } }),
+  );
+  // An item never delivered starts from Work's start sheet; this section offers it only Queue.
+  return children(
+    factoryItemHold({
+      environmentId,
+      itemRef: item.ref,
+      ...destination,
+      item,
+      settings: settings.data,
+      firstDeliver: false,
+    }),
+  );
+}
+
+FactoryItemSection.Hold = FactoryItemHold;
 
 type Action = "stop" | "resume" | "cancel" | "start";
 

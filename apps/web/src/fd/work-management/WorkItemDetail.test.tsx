@@ -1,13 +1,18 @@
 import { isValidElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
-import { beginWorkDraft, settleWorkDraft } from "@t3tools/client-runtime/fd/work-management";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import {
+  beginWorkDraft,
+  settleWorkDraft,
+  type WorkItemHold,
+} from "@t3tools/client-runtime/fd/work-management";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   type WorkItemDetail as WorkItemDetailValue,
   WorkItemId,
   type WorkItemSummary,
   WorkSourceId,
+  type WorkThreadLink,
 } from "@t3tools/contracts/fd/work-management";
 
 // The detail view renders against stubs: real controls and data sources stay out of reach.
@@ -90,7 +95,7 @@ vi.mock("./WorkItemFields", () => ({
 vi.mock("./WorkMarkdown", () => ({ WorkMarkdown: () => null }));
 vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: vi.fn() }) }));
 vi.mock("./removeWorkLabel", () => ({ removeWorkLabel: vi.fn() }));
-import { DraftConflict, WorkItemDetail } from "./WorkItemDetail";
+import { DraftConflict, WorkItemDetail, type WorkItemSection } from "./WorkItemDetail";
 
 const ref = {
   sourceId: WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"),
@@ -175,18 +180,20 @@ const detailItem = (overrides: Partial<WorkItemDetailValue> = {}) =>
     ...overrides,
   }) as WorkItemDetailValue;
 
-const renderDetail = async (item: WorkItemDetailValue) => {
+const detail = (itemSection?: WorkItemSection) => (
+  <WorkItemDetail
+    environmentId={EnvironmentId.make("env")}
+    projectId={ProjectId.make("project")}
+    itemRef={ref}
+    itemSection={itemSection}
+    onClose={vi.fn()}
+  />
+);
+const renderDetail = async (item: WorkItemDetailValue, itemSection?: WorkItemSection) => {
   shownItem = item;
   let view!: ReactTestRenderer;
   await act(async () => {
-    view = create(
-      <WorkItemDetail
-        environmentId={EnvironmentId.make("env")}
-        projectId={ProjectId.make("project")}
-        itemRef={ref}
-        onClose={vi.fn()}
-      />,
-    );
+    view = create(detail(itemSection));
   });
   return view;
 };
@@ -217,9 +224,9 @@ it("keeps the relationship editors open once the item has a parent or blockers",
   await act(async () => view.unmount());
 });
 
-it("puts the thread actions in the Linked threads section, which says None yet. when empty", async () => {
+it("puts the thread actions in the Threads section, which says None yet. when empty", async () => {
   const view = await renderDetail(detailItem());
-  const linked = section(view, "Linked threads");
+  const linked = section(view, "Threads");
   for (const name of ["Start", "Add to prompt", "Link to a thread"]) {
     expect(buttonsNamed(linked, name)).toHaveLength(1);
     expect(buttonsNamed(view.root, name)).toHaveLength(1);
@@ -266,4 +273,62 @@ it("refreshes from an icon button in the header", async () => {
   ).toHaveLength(1);
   expect(buttonsNamed(view.root, "Refresh")).toHaveLength(0);
   await act(async () => view.unmount());
+});
+
+const THREAD_ACTIONS = ["Continue", "Start", "Add to prompt", "Link to a thread"];
+// A feature's section that answers whether it holds the item, and which threads it launched.
+const sectionHolding = (answer: () => WorkItemHold): WorkItemSection =>
+  Object.assign(() => null, {
+    Hold: ({ children }: { readonly children: (hold: WorkItemHold | null) => ReactNode }) =>
+      children(answer()),
+  });
+
+it("offers no thread actions, and no Unlink on the holding feature's threads, while it holds the item", async () => {
+  const launched = ThreadId.make("thread-launched");
+  const own = ThreadId.make("thread-own");
+  let held = true;
+  const Section = sectionHolding(() => ({
+    held,
+    offersStart: false,
+    launched: (threadId) => threadId === launched,
+  }));
+  const link = (threadId: ThreadId): WorkThreadLink => ({
+    ref,
+    threadId,
+    source: "started",
+    linkedAt: "2026-12-06T04:20:00.000Z",
+    snapshot: {
+      key: "fd-7k3qa2",
+      title: "Ship",
+      status: "todo",
+      url: null,
+      revision: "r1",
+      autoStarted: false,
+    },
+    run: null,
+  });
+  const view = await renderDetail(detailItem({ links: [link(launched), link(own)] }), Section);
+  const threads = () => section(view, "Threads");
+  for (const name of THREAD_ACTIONS) expect(buttonsNamed(threads(), name)).toHaveLength(0);
+  // Each row still opens its thread; only the owner's own thread keeps its Unlink.
+  expect(buttonsNamed(threads(), "thread-launched")).toHaveLength(1);
+  expect(buttonsNamed(threads(), "Unlink")).toHaveLength(1);
+
+  held = false;
+  await act(async () => view.update(detail(Section)));
+  for (const name of ["Start", "Add to prompt", "Link to a thread"]) {
+    expect(buttonsNamed(threads(), name)).toHaveLength(1);
+  }
+  expect(buttonsNamed(threads(), "Unlink")).toHaveLength(2);
+  await act(async () => view.unmount());
+});
+
+it("keeps Start outline where the feature's card offers its own start", async () => {
+  const Section = sectionHolding(() => ({ held: false, offersStart: true, launched: () => false }));
+  const view = await renderDetail(detailItem(), Section);
+  expect(buttonsNamed(section(view, "Threads"), "Start")[0]!.props.variant).toBe("outline");
+  await act(async () => view.unmount());
+  const alone = await renderDetail(detailItem());
+  expect(buttonsNamed(section(alone, "Threads"), "Start")[0]!.props.variant).toBe("default");
+  await act(async () => alone.unmount());
 });

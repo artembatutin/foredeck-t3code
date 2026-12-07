@@ -35,7 +35,10 @@ its own branch, then opens a pull request. Tick **Plan child items first** to ha
 Markdown task into child tasks first; see
 [Deliver a parent](./factory.md#deliver-a-parent). While a thread on the item is
 open, **Continue** returns to it, and a second attempt or a delivery still starts
-from **Start**. A project's first delivery is set up there too: Start asks for a
+from **Start**. While Factory is delivering the item, or the item is queued for it, the item's
+**Threads** section only lists its threads, which still open on click: **Continue**, **Start**,
+**Add to prompt** and **Link to a thread** come back when the delivery ends, and so does
+**Unlink** on the threads Factory started. A project's first delivery is set up there too: Start asks for a
 missing verify command or author model and saves it as it delivers. Where the project's Factory
 [starts items automatically](./factory.md#deliver-automatically), the item's Factory section
 offers **Queue for Factory** on a `todo` item and says what a queued item is waiting for.
@@ -58,7 +61,9 @@ On mobile, open **Work** from the **Foredeck** menu in the threads header (iOS) 
 toolbar (Android). The view and **Assigned to me** choices are remembered on the device. An item's **Details** rows change its status,
 priority, assignee, labels and relationships; **Start** offers the same two paths,
 a thread or, where the server has Factory, a delivery, and stays beside **Continue
-thread** while a thread on the item is open. Other actions are in the item's menu. Threads show their linked
+thread** while a thread on the item is open. While Factory is delivering the item or it is queued,
+neither shows and the item's threads offer no Unlink for those Factory started. Other actions are
+in the item's menu. Threads show their linked
 items above the conversation, where **Link Work item** adds one, and **Settings →
 Projects & threads → Overview** manages a project's Work sources.
 

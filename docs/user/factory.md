@@ -24,7 +24,8 @@ fields on its **Deliver with Factory** path, with the project's own `verify`, `c
 filled in when it has one, and **Save and deliver** saves them and starts the delivery. Nothing is
 saved until you choose it. A connection that may not change settings sees what is missing and a
 link to the settings instead. Everything else is in the project's settings, under **Factory**;
-**Open Factory settings** in an item's Factory section and on the Factory view goes straight there.
+**Open Factory settings** on the Factory view goes straight there, and so does the one an item's
+Factory section shows once a delivery is blocked or Deliver was refused for missing setup.
 On web and desktop, links at the top jump to each block, and **Advanced** holds each role's model
 options, the verify timeout, blocking severities and high-risk effort. It opens by itself when any
 of those differs from its default or needs fixing:
@@ -167,7 +168,8 @@ On web and desktop, start one from an item in Work:
 - **Start** on the item, then **Deliver**. The dialog opens on **Deliver with Factory** where the
   item can be delivered; **Work in a thread** switches to the thread path.
 - **Deliver work item** in the command palette, for the item open in Work.
-- **Deliver again** in the item's Factory section, once its last delivery is done or cancelled.
+- **Deliver again** in the item's Factory section, once its last delivery was cancelled. A done
+  delivery offers none; deliver it again from **Start** or the command palette.
 
 While an item is open in Work, the command palette also offers **Resume delivery**, **Stop delivery
 after this stage** and **Cancel delivery** whenever its Factory section offers the same control.
@@ -517,7 +519,7 @@ review it produced, and the findings a review raised. A record step that passed 
 left out, since it asks nothing of you; one that did not pass stays listed. **Open thread** opens the
 thread a step ran on. On mobile, the item's screen in Work shows the same next action, Details and
 controls, **Deliver** is in the item's **Start** sheet, and **Deliver again** is in its Factory
-section once a delivery ended.
+section once a delivery was cancelled.
 
 Details also says what each role runs on. **Reviewed** is the value your review holds it to, and
 **Requested** is what its latest turn actually asked for, or what its launch would ask for before it
@@ -533,7 +535,7 @@ when the delivery starts, for a To do item of a Markdown source with **Mark as i
 start** on; back to To do when that delivery is cancelled while the item is still in progress; and
 to done once its pull request merges, where the item's source is set to close on merge. Once a
 delivery is done, the item itself says so and offers **Mark done**, where its source takes it, and
-**Dismiss**; **Deliver again** stays in the Factory section. A cancelled delivery's item says it is
+**Dismiss**; the Factory section offers no **Deliver again**. A cancelled delivery's item says it is
 out of the queue in its Factory section instead, with **Queue again** and **Deliver now** when
 automatic start is on and the item carries the queue label, and **Deliver again** otherwise.
 **Queue again** offers an Undo.
@@ -642,8 +644,8 @@ Factory checks the pull request on its host instead, within about five minutes.
   host. Delivering the item again starts a new delivery on a branch of its own, named like the
   first with `-2`, `-3` and so on added.
 
-A delivery that is done or cancelled does not reopen: deliver the item again instead. A done one
-shows its status beside **Deliver again** and one line such as `PR #9 merged 8m ago · 3 files, +40 −2`;
+A delivery that is done or cancelled does not reopen: deliver the item again instead, from
+**Start** after a done one. A done one shows its status and one line such as `PR #9 merged 8m ago · 3 files, +40 −2`;
 a cancelled one shows when and in which stage it was cancelled beside its status. Its record stays
 folded under **Details**. Where a control is not offered, Details says why, such as a lost connection or a session without the permission.
 
