@@ -23045,7 +23045,7 @@
   "ef3ed534739dc33f": "The built-in review of the change.",
   "fbd4635eaf7e3b53": "On",
   "067ae63ae98144e9": "Off",
-  "fb469e665b620638": "Merges the pull request as soon as it opens, its reviews passed.",
+  "5510039c82510cb5": "Merges the pull request once its reviews pass, and marks the item done.",
   "71581fbb39618f43": "Waits for you to merge the pull request.",
   "eb605b38a0fb61ea": ["Reviewer ", ["position"]],
   "916287535ebfd8bc": ["Move ", ["title"], " earlier"],

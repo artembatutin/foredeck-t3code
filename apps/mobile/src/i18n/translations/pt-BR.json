@@ -7890,7 +7890,7 @@
   "1549d85e18cf0cb3": "Pull request",
   "9c70fa5cf69593ab": "Abre um pull request com a alteração.",
   "c81e2244ccb783c7": "Fazer merge automaticamente",
-  "fb469e665b620638": "Faz o merge do pull request assim que ele é aberto, pois as revisões passaram.",
+  "5510039c82510cb5": "Faz o merge do pull request quando as revisões passam e marca o item como concluído.",
   "71581fbb39618f43": "Aguarda você fazer o merge do pull request.",
   "370d730f4ee96134": "Acompanhamento",
   "9de1413350bd0636": "Acompanha o pull request até ele ter merge ou ser fechado.",

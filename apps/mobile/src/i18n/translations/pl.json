@@ -8806,7 +8806,7 @@
   "1549d85e18cf0cb3": "Pull request",
   "9c70fa5cf69593ab": "Otwiera pull request ze zmianą.",
   "c81e2244ccb783c7": "Scalaj automatycznie",
-  "fb469e665b620638": "Scala pull request, gdy tylko zostanie otwarty, a jego recenzje przejdą.",
+  "5510039c82510cb5": "Scala pull request, gdy przejdzie recenzje, i oznacza element jako ukończony.",
   "71581fbb39618f43": "Czeka, aż scalisz pull request.",
   "370d730f4ee96134": "Doprowadzenie do końca",
   "9de1413350bd0636": "Śledzi pull request, dopóki nie zostanie scalony lub zamknięty.",

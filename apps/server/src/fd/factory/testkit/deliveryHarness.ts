@@ -730,6 +730,8 @@ const hostedPullRequests = () => {
   const merges: Array<{ readonly number: number; readonly expectedHeadSha?: string }> = [];
   return {
     merges,
+    /** Takes a merge in without merging, as a merge queue does; the pull request stays open. */
+    queuesMerges: false,
     of: (branch: string) => {
       const known = byBranch.get(branch);
       if (known !== undefined) return known;
@@ -905,7 +907,7 @@ const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
           number,
           ...(expectedHeadSha === undefined ? {} : { expectedHeadSha }),
         });
-        hosted.setState(number, "merged");
+        if (!hosted.queuesMerges) hosted.setState(number, "merged");
         return undefined;
       }),
     detail: ({ number }) =>
@@ -1757,6 +1759,8 @@ export const withProject = <A, E>(
     readonly closeOnMerge?: boolean;
     /** Whether the project's source starts an item on launch; false, as a new source has it. */
     readonly autoStart?: boolean;
+    /** Whether the fake host queues a merge it is asked for instead of merging at once. */
+    readonly queuesMerges?: boolean;
     /** Fake GitHub transport for tests of the real Work GitHub adapter. */
     readonly githubApi?: Partial<WorkManagement.WorkGitHubApi["Service"]>;
     /** Fake host and stored token for tests of a real Work source that reads over HTTP. */
@@ -1800,6 +1804,7 @@ export const withProject = <A, E>(
     const hostEnvironment: World["hostEnvironment"] = {};
     const worktreeRemovals: Array<VcsRemoveWorktreeInput> = [];
     const hosted = hostedPullRequests();
+    hosted.queuesMerges = options.queuesMerges ?? false;
     const publishHooks: Array<Effect.Effect<void>> = [];
     const publishing: World["publishing"] = {};
     const gitProcesses: World["gitProcesses"] = {};

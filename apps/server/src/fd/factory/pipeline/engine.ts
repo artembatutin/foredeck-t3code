@@ -843,6 +843,10 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         ...delivery,
         status: "running" as const,
         baseline: event.baseline ?? delivery.baseline,
+        // Nobody is asked to merge, so nobody is left to mark the merged item done.
+        ...(delivery.kind !== "child" && deliveryPipeline(delivery).merge === "automatic"
+          ? { closeItemOnMerge: true as const }
+          : {}),
       };
       return delivery.kind === "parent"
         ? beginPlan(started)

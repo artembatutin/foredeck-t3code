@@ -897,7 +897,7 @@ function PipelineSection({
             label={gt({ context: "Factory pipeline stage" })`Merge automatically`}
             description={
               pipeline.merge === "automatic"
-                ? gt`Merges the pull request as soon as it opens, its reviews passed.`
+                ? gt`Merges the pull request once its reviews pass, and marks the item done.`
                 : gt`Waits for you to merge the pull request.`
             }
             disabled={disabled}

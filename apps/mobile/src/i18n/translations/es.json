@@ -7886,7 +7886,7 @@
   "1549d85e18cf0cb3": "Pull request",
   "9c70fa5cf69593ab": "Abre un pull request con el cambio.",
   "c81e2244ccb783c7": "Fusionar automáticamente",
-  "fb469e665b620638": "Fusiona el pull request en cuanto se abre, ya que sus revisiones pasaron.",
+  "5510039c82510cb5": "Fusiona el pull request cuando pasan sus revisiones y marca el elemento como hecho.",
   "71581fbb39618f43": "Espera a que fusiones el pull request.",
   "370d730f4ee96134": "Seguimiento",
   "9de1413350bd0636": "Vigila el pull request hasta que se fusiona o se cierra.",

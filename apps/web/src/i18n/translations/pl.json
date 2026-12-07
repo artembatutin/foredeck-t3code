@@ -25034,7 +25034,7 @@
   "ef3ed534739dc33f": "Wbudowana recenzja zmiany.",
   "fbd4635eaf7e3b53": "Wł.",
   "067ae63ae98144e9": "Wył.",
-  "fb469e665b620638": "Scala pull request, gdy tylko zostanie otwarty, a jego recenzje przejdą.",
+  "5510039c82510cb5": "Scala pull request, gdy przejdzie recenzje, i oznacza element jako ukończony.",
   "71581fbb39618f43": "Czeka, aż scalisz pull request.",
   "eb605b38a0fb61ea": ["Recenzent ", ["position"]],
   "916287535ebfd8bc": ["Przenieś ", ["title"], " wcześniej"],

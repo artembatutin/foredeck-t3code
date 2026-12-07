@@ -23465,7 +23465,7 @@
   "ef3ed534739dc33f": "Das integrierte Review der Änderung.",
   "fbd4635eaf7e3b53": "An",
   "067ae63ae98144e9": "Aus",
-  "fb469e665b620638": "Mergt den Pull Request, sobald er geöffnet ist, da seine Reviews bestanden sind.",
+  "5510039c82510cb5": "Mergt den Pull Request, sobald seine Reviews bestanden sind, und markiert das Element als erledigt.",
   "71581fbb39618f43": "Wartet darauf, dass du den Pull Request mergst.",
   "eb605b38a0fb61ea": ["Reviewer ", ["position"]],
   "916287535ebfd8bc": [["title"], " nach vorne verschieben"],

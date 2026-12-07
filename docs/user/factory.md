@@ -78,9 +78,10 @@ of those differs from its default or needs fixing:
   pipeline needs at least one review: the code review or a reviewer of yours. A parent's
   whole-branch review stays the built-in one. **Merge** set to **Automatic** has Factory merge each pull
   request as soon as it opens, which it does only after every review passed, at the commit those
-  reviews judged. If the host refuses, for example over a conflict or a required check, the
-  delivery blocks: merge it yourself, or **Resume** to try again. A delivery keeps the setting it
-  started with. A delivery you
+  reviews judged, and marks the item done when the merge lands, whatever its Work source's
+  **Close the item when its pull request merges** says. If the host refuses, for example over a
+  conflict or a required check, the delivery blocks: merge it yourself, or **Resume** to try again.
+  A delivery keeps the setting it started with. A delivery you
   [reviewed and started](#review-and-start) runs every reviewer on the reviewer model you reviewed,
   not on a reviewer's own.
 - **Limits** set how many **Fix rounds** and **Review rounds** a delivery may spend, and the
@@ -536,7 +537,8 @@ Factory's threads are linked to the item but do not offer **Mark done** or **Mov
 while the delivery runs. The item's status changes on its own only three times: to in progress
 when the delivery starts, for a To do item of a Markdown source with **Mark as in progress on
 start** on; back to To do when that delivery is cancelled while the item is still in progress; and
-to done once its pull request merges, where the item's source is set to close on merge. Once a
+to done once its pull request merges, where the item's source is set to close on merge or the
+delivery merged it by itself. Once a
 delivery is done, the item itself says so and offers **Mark done**, where its source takes it, and
 **Dismiss**; the Factory section offers no **Deliver again**. A cancelled delivery's item says it is
 out of the queue in its Factory section instead, with **Queue again** and **Deliver now** when
@@ -587,7 +589,10 @@ Factory follows the pull request on the thread it is linked to: the author's thr
 parent the last child's author's. When you merge it, what happens to the item depends on its Work
 source's **Close the item when its pull request merges** setting, which is off by default. Off,
 Factory leaves the item's status alone: the item waits on you with **Mark done** and **Dismiss**,
-and is held from scheduled delivery until you act. On, Factory marks the item done. A parent's
+and is held from scheduled delivery until you act. On, Factory marks the item done. A delivery that
+started with **Merge** set to **Automatic** marks its item done when its pull request merges, with
+the setting off too, so nothing waits on you. If the item cannot be marked done, it waits on you
+as with the setting off. A parent's
 child items are treated the same way, each by its own source's setting, and items already done or
 cancelled are left as they are; with the setting off you mark each child item done yourself, and
 until then each still blocks the next. Then Factory removes the delivery's worktree,

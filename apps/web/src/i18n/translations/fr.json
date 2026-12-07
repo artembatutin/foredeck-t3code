@@ -23491,7 +23491,7 @@
   "ef3ed534739dc33f": "La revue intégrée de la modification.",
   "fbd4635eaf7e3b53": "Activé",
   "067ae63ae98144e9": "Désactivé",
-  "fb469e665b620638": "Fusionne la pull request dès son ouverture, ses revues étant validées.",
+  "5510039c82510cb5": "Fusionne la pull request une fois ses revues passées, et marque l’élément comme terminé.",
   "71581fbb39618f43": "Attend que vous fusionniez la pull request.",
   "eb605b38a0fb61ea": ["Relecteur ", ["position"]],
   "916287535ebfd8bc": ["Déplacer ", ["title"], " plus tôt"],
