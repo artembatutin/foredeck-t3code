@@ -173,9 +173,17 @@ function render(node: ReactNode, openThreadKey: string | null = null) {
 const disclosure = () => container.querySelector("button[aria-expanded]");
 
 describe("the mobile thread list's Factory group", () => {
-  it("is closed until opened, and held open while its thread is open beside the list", () => {
+  it("counts its threads, is closed until opened, and is held open while its thread is open beside the list", () => {
     render(<FactoryThreadGroupRows environmentId={ENV} threadId={AUTHOR} onSelect={vi.fn()} />);
     expect(disclosure()?.getAttribute("aria-expanded")).toBe("false");
+    expect(disclosure()?.textContent).toBe("1 thread");
+    expect(disclosure()?.getAttribute("aria-label")).toBe("Show 1 thread under this delivery");
+    expect(container.textContent).not.toContain(LABEL);
+
+    act(() => (disclosure() as HTMLButtonElement).click());
+    expect(disclosure()?.getAttribute("aria-label")).toBe("Hide 1 thread under this delivery");
+    expect(container.textContent).toContain(LABEL);
+    act(() => (disclosure() as HTMLButtonElement).click());
     expect(container.textContent).not.toContain(LABEL);
 
     render(
