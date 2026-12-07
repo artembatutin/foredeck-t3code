@@ -25351,9 +25351,6 @@
   "3e8c76289c9b95cb": "Otwórz inny projekt",
   "56a35a99f908382f": "Brak projektów",
   "a85af1aef729f35a": "Dodaj projekt, aby śledzić jego pracę.",
-  "8a7c410410603e66": "Brak źródeł Pracy",
-  "9dc61c4d451ce179": "Dodaj do tego projektu folder zadań Markdown, repozytorium GitHub, projekt Jira lub zgłoszenia Sentry.",
-  "0a2023551d0bcec5": "Dodaj źródło",
   "0c4aae3a17d57ed8": [
     "Nie udało się odczytać: ",
     {
@@ -25369,6 +25366,13 @@
   "5caaa9815067ed10": "Wszystkie źródła",
   "95b3315d03ef3288": "Przypisane do mnie",
   "3fe9728594a7340c": "Wyczyść filtry",
+  "8a7c410410603e66": "Brak źródeł Pracy",
+  "9dc61c4d451ce179": "Dodaj do tego projektu folder zadań Markdown, repozytorium GitHub, projekt Jira lub zgłoszenia Sentry.",
+  "0a2023551d0bcec5": "Dodaj źródło",
+  "2253352adc39d2b0": "Śledź pracę tego projektu",
+  "1d16f116211ddf94": "Zadania to pliki Markdown w folderze repozytorium. Factory je dostarcza.",
+  "844d0b58acce190d": "Dodawanie…",
+  "da6a8592f464822e": "Inne źródła",
   "a992ae5f423f73cb": "Praca",
   "4af59d8ba9c897f2": "Praca",
   "8bf83a9230636f6d": ["Źródła Pracy · ", ["environment"]],

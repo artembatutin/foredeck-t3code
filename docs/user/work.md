@@ -53,9 +53,13 @@ assignees and do not support that filter. These filters are also available on mo
 Sort the list by last update, creation or priority. It keeps its order while you edit items,
 until you refresh or change a filter.
 
-To add a source, open the project's settings and use **Work sources**. Each
-source there also has **Close the item when its pull request merges**, off by
-default; see [When work on an item ends](#when-work-on-an-item-ends). In a
+A project without sources starts with **Use .foredeck/work**, which adds a
+Markdown source on the `.foredeck/work` folder of its repository in one press;
+**New item** then writes the first task there. **Other sources** (on mobile,
+**Open project settings**) opens the project's settings at **Work sources**,
+where you add a GitHub repository, a Jira project, Sentry issues or another
+folder. Each source there also has **Close the item when its pull request
+merges**, off by default; see [When work on an item ends](#when-work-on-an-item-ends). In a
 thread, the details panel lists the thread's linked items; use **Link work item**
 there or in the command palette.
 

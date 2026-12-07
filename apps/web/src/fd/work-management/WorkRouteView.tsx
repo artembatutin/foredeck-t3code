@@ -17,6 +17,7 @@ import {
   workItemSignalCancelled,
   workItemSignalLabel,
   WORK_LIST_GROUPS,
+  WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_SORTS,
   WORK_VIEWS,
   workEmptyState,
@@ -125,7 +126,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdListGhost, FdListRow } from "../list-rows";
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
-import { WorkRepairNotice, WorkSourceGlyph, WorkStatusBadge } from "./shared";
+import { WorkRepairNotice, WorkSourceGlyph, WorkStatusBadge, workCommandError } from "./shared";
 import {
   useReadableWorkEnvironments,
   useWorkSupport,
@@ -861,28 +862,11 @@ export function WorkRouteView({
   ) : phase === "loading" ? (
     <ListSkeleton />
   ) : phase === "no-sources" ? (
-    <Empty>
-      <EmptyMedia variant="icon">
-        <ListTodoIcon />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>No Work sources</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>
-            Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues to
-            this project.
-          </T>
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button size="sm" onClick={() => openProjectSettings(selectedProject, "work-sources")}>
-          <PlusIcon />
-          <T>Add a source</T>
-        </Button>
-      </EmptyContent>
-    </Empty>
+    <NoSourcesEmpty
+      project={selectedProject}
+      onOtherSources={() => openProjectSettings(selectedProject, "work-sources")}
+      onAdded={refreshSources}
+    />
   ) : (
     <>
       {sources
@@ -1183,6 +1167,102 @@ export function WorkRouteView({
         />
       ) : null}
     </SidebarInset>
+  );
+}
+
+/**
+ * A project without sources. Where the server takes Markdown sources and this connection may
+ * change sources, one press adds the default Markdown folder; otherwise it points at Settings.
+ */
+function NoSourcesEmpty({
+  project,
+  onOtherSources,
+  onAdded,
+}: {
+  project: { readonly environmentId: EnvironmentId; readonly id: ProjectId };
+  onOtherSources: () => void;
+  onAdded: () => void;
+}) {
+  const support = useWorkSupport();
+  const offered =
+    useWorkWritable(project.environmentId, workCommands.saveSource, "sources") &&
+    support.get(project.environmentId)?.sourceKinds.has("markdown") === true;
+  const save = useAtomCommand(workCommands.saveSource);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const add = async () => {
+    setAdding(true);
+    setError(null);
+    const result = await save({
+      environmentId: project.environmentId,
+      input: { projectId: project.id, ...WORK_DEFAULT_MARKDOWN_SOURCE },
+    });
+    setAdding(false);
+    if (result._tag === "Success") onAdded();
+    else setError(workCommandError(result));
+  };
+  if (!offered) {
+    return (
+      <Empty>
+        <EmptyMedia variant="icon">
+          <ListTodoIcon />
+        </EmptyMedia>
+        <EmptyHeader>
+          <EmptyTitle>
+            <T>No Work sources</T>
+          </EmptyTitle>
+          <EmptyDescription>
+            <T>
+              Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues
+              to this project.
+            </T>
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button size="sm" onClick={onOtherSources}>
+            <PlusIcon />
+            <T>Add a source</T>
+          </Button>
+        </EmptyContent>
+      </Empty>
+    );
+  }
+  return (
+    <Empty>
+      <EmptyMedia variant="icon">
+        <ListTodoIcon />
+      </EmptyMedia>
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>Track this project's work</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>Tasks are Markdown files in a folder of the repository. Factory delivers them.</T>
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        {error === null ? null : (
+          <Alert variant="error">
+            <CircleAlertIcon />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button size="sm" disabled={adding} onClick={() => void add()}>
+            {adding ? (
+              <T>Adding…</T>
+            ) : (
+              <T>
+                Use <Var>{WORK_DEFAULT_MARKDOWN_SOURCE.config.directory}</Var>
+              </T>
+            )}
+          </Button>
+          <Button size="sm" variant="outline" onClick={onOtherSources}>
+            <T>Other sources</T>
+          </Button>
+        </div>
+      </EmptyContent>
+    </Empty>
   );
 }
 

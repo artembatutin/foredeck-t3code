@@ -48,6 +48,11 @@ const world = vi.hoisted(() => ({
   writable: false,
   /** The Work features env-a advertises. */
   features: new Set<string>(),
+  /** The source kinds env-a advertises. */
+  sourceKinds: new Set<string>(),
+  sourcesWritable: false,
+  saveSource: vi.fn(),
+  openProjectSettings: vi.fn(),
   passthrough: ({ children }: { children?: ReactNode }) => children ?? null,
 }));
 
@@ -127,7 +132,18 @@ vi.mock("../../state/entities", () => ({
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (data: unknown) => ({ data, error: null, refresh: () => undefined }),
 }));
-vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => () => undefined }));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: string) =>
+    command === "saveSource" ? world.saveSource : () => undefined,
+}));
+vi.mock("./projectSettingsLink", () => ({
+  useOpenProjectSettings: () => world.openProjectSettings,
+}));
+vi.mock("../../components/ui/alert", () => ({
+  Alert: (props: object) => createElement("div", { ...props, role: "alert" }),
+  AlertAction: world.passthrough,
+  AlertDescription: world.passthrough,
+}));
 vi.mock("./CreateWorkItemDialog", () => ({
   CreateWorkItemDialog: (props: object) =>
     createElement("aside", { ...props, "data-create": true }),
@@ -140,12 +156,15 @@ vi.mock("./shared", () => ({
   WorkRepairNotice: () => null,
   WorkSourceGlyph: () => null,
   WorkStatusBadge: () => null,
+  workCommandError: (result: { cause: string }) => result.cause,
 }));
 vi.mock("./state", () => ({
   useReadableWorkEnvironments: () => world.readable,
-  useWorkSupport: () => new Map([["env-a", { features: world.features }]]),
-  useWorkWritable: () => world.writable,
-  workCommands: { refresh: "refresh", createItem: "createItem" },
+  useWorkSupport: () =>
+    new Map([["env-a", { features: world.features, sourceKinds: world.sourceKinds }]]),
+  useWorkWritable: (_: unknown, command: string) =>
+    command === "saveSource" ? world.sourcesWritable : world.writable,
+  workCommands: { refresh: "refresh", createItem: "createItem", saveSource: "saveSource" },
   workEnvironment: {
     sources: world.sources,
     pagedList: world.pagedList,
@@ -263,6 +282,8 @@ beforeEach(() => {
   world.shells = [];
   world.writable = false;
   world.features = new Set(["sources", "items.unknown-status"]);
+  world.sourceKinds = new Set(["markdown", "github"]);
+  world.sourcesWritable = false;
   world.sources.mockImplementation(() => ({
     sources: [
       {
@@ -655,6 +676,69 @@ describe("following a Work item link under a saved Ready filter", () => {
     });
     expect(world.detail).not.toHaveBeenCalled();
     expect(rows(view).filter((row) => row.current)).toEqual([]);
+  });
+});
+
+describe("Work on a project without sources", () => {
+  const text = (view: ReactTestRenderer) => JSON.stringify(view.toJSON());
+  const textOf = (node: ReactTestInstance | string): string =>
+    typeof node === "string" ? node : node.children.map(textOf).join("");
+  const buttonReading = (view: ReactTestRenderer, label: string) =>
+    view.root.findAllByType("button").find((node) => textOf(node) === label);
+  const openEmpty = () => open({ project: "env-a:project-a", view: "all" });
+
+  beforeEach(() => {
+    world.sourcesWritable = true;
+    world.sources.mockImplementation(() => ({ sources: [] }));
+  });
+
+  it("adds the default Markdown source in one press, reading Adding… meanwhile", async () => {
+    let settle!: (result: unknown) => void;
+    world.saveSource.mockReturnValue(new Promise((resolve) => (settle = resolve)));
+    const view = await openEmpty();
+    expect(text(view)).toContain("Track this project's work");
+    expect(text(view)).not.toContain("No Work sources");
+    await act(async () => buttonReading(view, "Use .foredeck/work")!.props.onClick());
+    expect(world.saveSource).toHaveBeenCalledWith({
+      environmentId: envA,
+      input: {
+        projectId,
+        label: "Tasks",
+        config: { kind: "markdown", directory: ".foredeck/work", autoStart: true },
+      },
+    });
+    expect(buttonReading(view, "Adding…")?.props.disabled).toBe(true);
+    await act(async () => settle({ _tag: "Success", value: {} }));
+    expect(buttonReading(view, "Adding…")).toBeUndefined();
+  });
+
+  it("shows why the source could not be added, keeping both buttons", async () => {
+    world.saveSource.mockResolvedValue({ _tag: "Failure", cause: "The folder is not writable." });
+    const view = await openEmpty();
+    await act(async () => buttonReading(view, "Use .foredeck/work")!.props.onClick());
+    expect(text(view)).toContain("The folder is not writable.");
+    expect(buttonReading(view, "Use .foredeck/work")?.props.disabled).toBe(false);
+    expect(buttonReading(view, "Other sources")).toBeDefined();
+  });
+
+  it("opens Settings at Work sources from Other sources", async () => {
+    const view = await openEmpty();
+    await act(async () => buttonReading(view, "Other sources")!.props.onClick());
+    expect(world.openProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ environmentId: envA, id: projectId }),
+      "work-sources",
+    );
+  });
+
+  it.each([
+    ["without the Markdown kind", () => (world.sourceKinds = new Set(["github"]))],
+    ["without the permission to change sources", () => (world.sourcesWritable = false)],
+  ])("offers only Add a source %s", async (_, setUp) => {
+    setUp();
+    const view = await openEmpty();
+    expect(text(view)).toContain("No Work sources");
+    expect(buttonReading(view, "Use .foredeck/work")).toBeUndefined();
+    expect(buttonReading(view, "Add a source")).toBeDefined();
   });
 });
 

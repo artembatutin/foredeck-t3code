@@ -23552,9 +23552,6 @@
   "3e8c76289c9b95cb": "Öppna ett annat projekt",
   "56a35a99f908382f": "Inga projekt",
   "a85af1aef729f35a": "Lägg till ett projekt för att följa dess arbete.",
-  "8a7c410410603e66": "Inga arbetskällor",
-  "9dc61c4d451ce179": "Lägg till en mapp med Markdown-uppgifter, ett GitHub-repo, ett Jira-projekt eller Sentry-ärenden i det här projektet.",
-  "0a2023551d0bcec5": "Lägg till en källa",
   "0c4aae3a17d57ed8": [
     "Kunde inte läsa ",
     {
@@ -23570,6 +23567,13 @@
   "5caaa9815067ed10": "Alla källor",
   "95b3315d03ef3288": "Tilldelade mig",
   "3fe9728594a7340c": "Rensa filter",
+  "8a7c410410603e66": "Inga arbetskällor",
+  "9dc61c4d451ce179": "Lägg till en mapp med Markdown-uppgifter, ett GitHub-repo, ett Jira-projekt eller Sentry-ärenden i det här projektet.",
+  "0a2023551d0bcec5": "Lägg till en källa",
+  "2253352adc39d2b0": "Följ projektets arbete",
+  "1d16f116211ddf94": "Uppgifter är Markdown-filer i en mapp i repositoryt. Factory levererar dem.",
+  "844d0b58acce190d": "Lägger till…",
+  "da6a8592f464822e": "Andra källor",
   "a992ae5f423f73cb": "Arbete",
   "4af59d8ba9c897f2": "Arbete",
   "8bf83a9230636f6d": ["Arbetskällor · ", ["environment"]],

@@ -49,6 +49,13 @@ export const workSupport = (
 /** The scope a session needs to see Work at all; without it the surfaces ask to re-pair. */
 export const WORK_READ_SCOPE = AuthWorkReadScope;
 
+/** The Markdown source the add-source forms start from and Work's empty state adds in one tap. */
+export const WORK_DEFAULT_MARKDOWN_SOURCE = {
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- the source's stored name, saved in English as the forms always have
+  label: "Tasks",
+  config: { kind: "markdown", directory: ".foredeck/work", autoStart: true },
+} as const satisfies Pick<WorkSourceSaveInput, "label" | "config">;
+
 /** The thread fields Work reads; the clients' thread shell satisfies it. */
 export interface WorkThreadShell {
   readonly id: ThreadId;

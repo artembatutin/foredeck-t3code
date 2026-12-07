@@ -1,5 +1,6 @@
 import {
   WORK_CLOSE_ON_MERGE_LABEL,
+  WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_READ_SCOPE,
   workCloseOnMerge,
   workCloseOnMergeSave,
@@ -404,8 +405,10 @@ function AddSource({
   const save = useAtomCommand(workCommands.saveSource);
   const [kind, setKind] = useState<AddableKind>(kinds[0] ?? "markdown");
   const [closeOnMerge, setCloseOnMerge] = useState(false);
-  const [directory, setDirectory] = useState(".foredeck/work");
-  const [autoStart, setAutoStart] = useState(true);
+  const [directory, setDirectory] = useState<string>(WORK_DEFAULT_MARKDOWN_SOURCE.config.directory);
+  const [autoStart, setAutoStart] = useState<boolean>(
+    WORK_DEFAULT_MARKDOWN_SOURCE.config.autoStart,
+  );
   const [owner, setOwner] = useState(project.repositoryIdentity?.owner ?? "");
   const [name, setName] = useState(project.repositoryIdentity?.name ?? "");
   const [host, setHost] = useState("github.com");
@@ -466,7 +469,7 @@ function AddSource({
     setPending(true);
     const label =
       config.kind === "markdown"
-        ? "Tasks"
+        ? WORK_DEFAULT_MARKDOWN_SOURCE.label
         : config.kind === "github"
           ? `${config.owner}/${config.name}`
           : config.kind === "jira"

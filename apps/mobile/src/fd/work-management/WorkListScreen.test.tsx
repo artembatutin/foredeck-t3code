@@ -11,6 +11,10 @@ const world = vi.hoisted(() => ({
   pagedList: vi.fn(),
   /** The Work features env-a advertises. */
   features: new Set<string>(),
+  /** The source kinds env-a advertises. */
+  sourceKinds: new Set<string>(),
+  sourcesWritable: false,
+  saveSource: vi.fn(),
   projects: [{ environmentId: "env-a", id: "project-a", title: "Project", isScratch: false }],
   sources: [] as Array<{
     sourceId: string;
@@ -101,8 +105,25 @@ vi.mock("../../components/ui/AppText", () => ({
 }));
 vi.mock("../../components/ui/Button", () => ({ Button }));
 vi.mock("../../components/ui/Chip", () => ({ Chip: Button }));
-vi.mock("../../components/ui/EmptyState", () => ({ EmptyState: () => null }));
-vi.mock("../../components/ui/ErrorBanner", () => ({ ErrorBanner: () => null }));
+vi.mock("../../components/ui/EmptyState", () => ({
+  EmptyState: (props: {
+    title: string;
+    action?: ReactNode;
+    actionLabel?: string;
+    onAction?: () => void;
+  }) => (
+    <div aria-label="Empty state">
+      <span>{props.title}</span>
+      {props.action ??
+        (props.actionLabel && props.onAction ? (
+          <Button label={props.actionLabel} onPress={props.onAction} />
+        ) : null)}
+    </div>
+  ),
+}));
+vi.mock("../../components/ui/ErrorBanner", () => ({
+  ErrorBanner: ({ message }: { message: string }) => <p role="alert">{message}</p>,
+}));
 vi.mock("../../components/ui/Notice", () => ({ Notice: () => null }));
 vi.mock("../../components/ui/RefreshControl", () => ({ RefreshControl: () => null }));
 vi.mock("../../components/ui/ScreenContent", () => ({
@@ -140,22 +161,28 @@ vi.mock("../../state/entities", () => ({
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (data: unknown) => ({ data, refresh: () => undefined, error: null }),
 }));
-vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => () => undefined }));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: string) =>
+    command === "saveSource" ? world.saveSource : () => undefined,
+}));
 vi.mock("./preferences", () => ({
   loadWorkListPreferences: () => world.preferences,
   saveWorkListPreferences: world.savePreferences,
 }));
 vi.mock("./shared", () => ({
   WorkRepairNotice: () => null,
+  workCommandError: (result: { cause: string }) => result.cause,
   STATUS_LABELS: { todo: "To do" },
   STATUS_SYMBOLS: { todo: { icon: "circle", tint: "" } },
 }));
 vi.mock("./state", () => ({
-  useWorkSupport: () => new Map([["env-a", { features: world.features }]]),
+  useWorkSupport: () =>
+    new Map([["env-a", { features: world.features, sourceKinds: world.sourceKinds }]]),
   useReadableWorkEnvironments: () => ["env-a"],
-  useWorkWritable: () => false,
+  useWorkWritable: (_: unknown, command: string) =>
+    command === "saveSource" && world.sourcesWritable,
   useWorkShellsKnown: () => true,
-  workCommands: { refresh: "refresh", createItem: "create" },
+  workCommands: { refresh: "refresh", createItem: "create", saveSource: "saveSource" },
   workEnvironment: {
     sources: () => ({ sources: world.sources }),
     links: () => ({ links: [] }),
@@ -217,6 +244,9 @@ beforeEach(() => {
   root = createRoot(container);
   world.preferences = { view: "ready", assignedToMe: false };
   world.features = new Set(["sources", "items.unknown-status"]);
+  world.sourceKinds = new Set(["markdown", "github"]);
+  world.sourcesWritable = true;
+  world.saveSource.mockResolvedValue({ _tag: "Success", value: {} });
   world.sources = [source("remote", "github", true), source("local", "markdown", false)];
   world.items = [
     row("mine-auth", "remote", ["auth"]),
@@ -305,5 +335,54 @@ describe("mobile Work statuses", () => {
     world.features = new Set(advertised ? ["sources", "items.unknown-status"] : ["sources"]);
     render();
     expect(world.pagedList.mock.lastCall?.[0].statuses).toEqual(statuses);
+  });
+});
+
+describe("mobile Work without sources", () => {
+  const emptyText = () => container.querySelector('[aria-label="Empty state"]')?.textContent;
+
+  beforeEach(() => {
+    world.sources = [];
+  });
+
+  it("adds the default Markdown source in one tap and keeps the settings link", async () => {
+    render();
+    expect(emptyText()).toContain("Track this project's work");
+    await act(async () => press("Use .foredeck/work"));
+    expect(world.saveSource).toHaveBeenCalledWith({
+      environmentId: "env-a",
+      input: {
+        projectId: "project-a",
+        label: "Tasks",
+        config: { kind: "markdown", directory: ".foredeck/work", autoStart: true },
+      },
+    });
+    press("Open project settings");
+    expect(world.navigate).toHaveBeenCalledWith("SettingsProjectOverview");
+  });
+
+  it("shows why the source could not be added and keeps both buttons", async () => {
+    world.saveSource.mockResolvedValue({
+      _tag: "Failure",
+      cause: "The folder is outside the project.",
+    });
+    render();
+    await act(async () => press("Use .foredeck/work"));
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "The folder is outside the project.",
+    );
+    expect(container.querySelector('button[aria-label="Use .foredeck/work"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="Open project settings"]')).not.toBeNull();
+  });
+
+  it.each([
+    ["without the Markdown kind", () => (world.sourceKinds = new Set(["github"]))],
+    ["without the permission to change sources", () => (world.sourcesWritable = false)],
+  ])("points at Settings alone %s", (_, setUp) => {
+    setUp();
+    render();
+    expect(emptyText()).toContain("No Work sources");
+    expect(container.querySelector('button[aria-label="Use .foredeck/work"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Open project settings"]')).not.toBeNull();
   });
 });
