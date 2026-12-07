@@ -921,11 +921,7 @@ const make = Effect.gen(function* () {
     const evidence = evidenceOf(event, before);
     // Only the step that stores a transition announces it, and records its comment with it: a
     // repeated event changes nothing, and a restart posts only what no process has attempted.
-    // A cancel another delivery's end made is told on the item of the delivery that ended.
-    const comment =
-      event.type === "cancel" && event.cascaded === true
-        ? undefined
-        : transitionComment(before, next.delivery);
+    const comment = transitionComment(before, next.delivery);
     // The approval freezes the plan: its tasks are stored with it, so no approved parent lacks
     // them and none is stored twice.
     const approvedTasks =
@@ -1170,7 +1166,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const child = yield* deliveries.get(childId);
         if (Option.isNone(child) || isTerminal(child.value.state)) return;
-        yield* stepLocked(childId, { type: "cancel", cascaded: true });
+        yield* stepLocked(childId, { type: "cancel" });
       }),
     );
 
@@ -1189,7 +1185,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const parent = yield* deliveries.get(parentId);
         if (Option.isNone(parent) || isTerminal(parent.value.state)) return;
-        yield* stepLocked(parentId, { type: "cancel", cascaded: true });
+        yield* stepLocked(parentId, { type: "cancel" });
       }),
     );
 

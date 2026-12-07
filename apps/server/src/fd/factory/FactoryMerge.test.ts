@@ -600,7 +600,7 @@ describe("Factory follow-through of a parent's pull request", () => {
           assert.strictEqual(yield* itemStatus(itemRef), "todo");
           assert.deepStrictEqual(yield* heldOf(itemRef), ["delivery", "stopped", null]);
         }
-        // One comment, on the parent's item.
+        // The close on the parent's item, and each child's cancel on its own item.
         assert.deepStrictEqual(
           world.commentCalls.slice(before).map(({ input }) => [input.ref, input.body]),
           [
@@ -608,6 +608,10 @@ describe("Factory follow-through of a parent's pull request", () => {
               world.itemRef,
               `${closedText(fakePullRequest.url)} Factory delivery ${parent.deliveryId}, update 4.`,
             ],
+            ...parent.children.map(({ deliveryId, itemRef }) => [
+              itemRef,
+              `The delivery was cancelled. Factory delivery ${deliveryId}, update 2.`,
+            ]),
           ],
         );
         // The worktree the children share goes once, with the parent's end.
@@ -615,6 +619,65 @@ describe("Factory follow-through of a parent's pull request", () => {
         assert.deepStrictEqual(world.worktreeRemovals, [
           { cwd: world.root, path: parent.worktreePath },
         ]);
+      }),
+    ),
+  );
+});
+
+/** The last Factory comment posted on the item, as the tracker shows it. */
+const lastCommentOn = (
+  world: {
+    readonly commentCalls: ReadonlyArray<{
+      readonly input: { readonly ref: WorkItemRef; readonly body: string };
+    }>;
+  },
+  ref: WorkItemRef,
+) =>
+  world.commentCalls
+    .filter(({ input }) => input.ref.sourceId === ref.sourceId && input.ref.itemId === ref.itemId)
+    .at(-1)?.input.body;
+
+const cancelledComment = (deliveryId: FactoryDeliveryId) =>
+  new RegExp(`^The delivery was cancelled\\. Factory delivery ${deliveryId}, update \\d+\\.$`);
+
+describe("Factory's cancel of a parent and its children, on each item", () => {
+  it.live("ends every item on its own cancel when its owner cancels the parent", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* Factory.FactoryService.FactoryService;
+        const parent = yield* openParent(world);
+
+        yield* factory.cancel(parent.deliveryId).pipe(Effect.orDie);
+        yield* drainFactory;
+
+        for (const { deliveryId, itemRef } of [
+          { deliveryId: parent.deliveryId, itemRef: world.itemRef },
+          ...parent.children,
+        ]) {
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "cancelled");
+          assert.match(lastCommentOn(world, itemRef) ?? "", cancelledComment(deliveryId));
+        }
+      }),
+    ),
+  );
+
+  it.live("ends every item on its own cancel when its owner cancels one child", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* Factory.FactoryService.FactoryService;
+        const parent = yield* openParent(world);
+        const first = parent.children[0] ?? assert.fail("Two children.");
+
+        yield* factory.cancel(first.deliveryId).pipe(Effect.orDie);
+        yield* drainFactory;
+
+        for (const { deliveryId, itemRef } of [
+          { deliveryId: parent.deliveryId, itemRef: world.itemRef },
+          ...parent.children,
+        ]) {
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "cancelled");
+          assert.match(lastCommentOn(world, itemRef) ?? "", cancelledComment(deliveryId));
+        }
       }),
     ),
   );

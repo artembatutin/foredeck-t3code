@@ -1101,9 +1101,13 @@ describe("WorkSyncReactor held results", () => {
           assert.deepInclude(waiting.held, { ended: "thread", outcome: "finished" });
           assert.isTrue(workItemHeld(waiting));
           const detail = yield* work.getItem(owner, { ref: item.ref });
-          assert.deepStrictEqual(detail.links, []);
+          // The settled thread's link is still listed on its item, marked as settled.
+          assert.deepStrictEqual(
+            detail.links.map((link) => [link.threadId, link.settledAt !== undefined]),
+            [[thread, true]],
+          );
           assert.strictEqual(
-            workItemWaiting(detail, detail.links, () => "missing"),
+            workItemWaiting(detail, detail.links, () => "settled"),
             "finished",
           );
 

@@ -12,9 +12,9 @@ import type { FactoryBlock, FactoryDeliveryState } from "./state.ts";
 
 /**
  * The statuses whose entry is announced: blocked and waiting need the owner; the others report.
- * Cancelled is announced, by the owner or by the pull request's close, so the item's last Factory
- * comment says how the delivery ended; the worker leaves out a cancel another delivery's end made.
- * Done is the merge, closed out.
+ * Cancelled is announced however it came, so each item's last Factory comment says how its
+ * delivery ended: a parent's cancel cancels its children, each on its own item. Done is the merge,
+ * closed out.
  */
 export type FactoryCommentedStatus = Extract<
   FactoryDeliveryStatus,
