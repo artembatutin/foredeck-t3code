@@ -25,6 +25,9 @@ const REFUSED: ReadonlySet<string> = new Set([
   "watch_pull_request",
   "work_start_thread",
   "factory_deliver",
+  // A delivery's own agents do not queue work, and the project assistant queues through
+  // assistant_assign.
+  "factory_queue",
   "factory_ask",
   "voice_reply",
   // Factory opens, edits and merges its delivery's pull request itself, past its own gates.

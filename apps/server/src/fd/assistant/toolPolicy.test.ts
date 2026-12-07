@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { ProjectId, ThreadId } from "@t3tools/contracts";
+import { callerToolClass, isClassifiedTool } from "./callerTools.ts";
 import { assistantInstructionsForThread } from "./index.ts";
 import { assistantProject, assistantProjectRefusal, managesAssignment } from "./projectScope.ts";
 import { AssistantToolkit } from "./tools.ts";
@@ -24,6 +25,12 @@ it("tells an agent which words are scope and that authorization is only authoriz
 });
 type ToolCall = { readonly tool: string; readonly arguments?: unknown };
 
+it("classes factory_queue as refused beside factory_deliver, not by falling through", () => {
+  assert.isTrue(isClassifiedTool("factory_queue"));
+  assert.strictEqual(callerToolClass("factory_queue"), "refuse");
+  assert.strictEqual(callerToolClass("factory_queue"), callerToolClass("factory_deliver"));
+});
+
 it("routes manager worker mutations through the queue without restricting ordinary project agents", () => {
   const refused: ReadonlyArray<ToolCall> = [
     ...[
@@ -40,6 +47,7 @@ it("routes manager worker mutations through the queue without restricting ordina
       "watch_pull_request",
       "work_start_thread",
       "factory_ask",
+      "factory_queue",
       // A tool nobody classified yet is refused rather than reached by falling through.
       "some_tool_published_later",
     ].map((tool) => ({ tool })),

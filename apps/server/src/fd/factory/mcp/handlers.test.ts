@@ -290,6 +290,7 @@ describe("factory MCP tools", () => {
         "factory_ask",
         "factory_status",
         "factory_deliver",
+        "factory_queue",
       ],
     );
     const schema = Tool.getJsonSchema(FactoryToolkit.tools.factory_submit_review);

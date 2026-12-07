@@ -1,6 +1,8 @@
 import {
   AuthOrchestrationOperateScope,
   AuthWorkReadScope,
+  AuthWorkWriteScope,
+  type OrchestratorMcpFailure,
   type ProjectId,
 } from "@t3tools/contracts";
 import {
@@ -10,6 +12,8 @@ import {
   FactoryMcpFailure,
 } from "@t3tools/contracts/fd/factory";
 import {
+  workItemHeld,
+  type WorkItemRef,
   type WorkItemSummary,
   WorkSourceId,
   workItemRefString,
@@ -28,7 +32,9 @@ import {
   actorFromCaller,
   parseWorkItemReference,
   resolveWorkTarget,
+  toWorkError,
   type WorkActor,
+  type WorkDomainError,
   WorkService,
 } from "../../work-management/index.ts";
 import * as FactoryQuestions from "../FactoryQuestions.ts";
@@ -205,20 +211,25 @@ const queuedItem = ({ ref, key, title }: WorkItemSummary) => ({
   title,
 });
 
-/** Why a labeled todo item will not start, as a status read lists it. */
-const notStartingOf = (skip: FactoryService.FactoryQueueSkip) => {
-  const item = queuedItem(skip.item);
+/** Why a labeled todo item will not start, with what holds it. */
+const skipReasonOf = (skip: FactoryService.FactoryQueueSkip) => {
   switch (skip.reason) {
     case "blocked":
-      return { ...item, reason: skip.reason, blockedBy: skip.blockedBy };
+      return { reason: skip.reason, blockedBy: skip.blockedBy };
     case "held":
-      return { ...item, reason: skip.reason, outcome: skip.outcome };
+      return { reason: skip.reason, outcome: skip.outcome };
     case "delivering":
-      return { ...item, reason: skip.reason, deliveryId: skip.deliveryId };
+      return { reason: skip.reason, deliveryId: skip.deliveryId };
     case "open_thread":
-      return { ...item, reason: skip.reason, threadId: skip.threadId };
+      return { reason: skip.reason, threadId: skip.threadId };
   }
 };
+
+/** Why a labeled todo item will not start, as a status read lists it. */
+const notStartingOf = (skip: FactoryService.FactoryQueueSkip) => ({
+  ...queuedItem(skip.item),
+  ...skipReasonOf(skip),
+});
 
 /** A project's active deliveries the status read lists, newest first. */
 const STATUS_ACTIVE_MAX = 20;
@@ -318,6 +329,85 @@ const resolveItem = Effect.fn("handlers.resolveItem")(function* (params: {
       "No single active Work source of the project holds that item. Pass sourceId, or name the item as <sourceId>:<itemId>.",
   });
 });
+
+const forbiddenQueue = () =>
+  new FactoryMcpFailure({
+    code: "forbidden",
+    message:
+      "Queuing changes Work items for Factory to start threads on, and a plan-mode thread or read-only client only reads.",
+  });
+
+/** One item `factory_queue` failed on: Work's bounded message, or the reference's refusal. */
+const queueItemFailure = (error: FactoryMcpFailure | OrchestratorMcpFailure | WorkDomainError) =>
+  error._tag === "FactoryMcpFailure" || error._tag === "OrchestratorMcpFailure"
+    ? error.message
+    : toWorkError(error).message;
+
+interface QueueWritten {
+  readonly ref: WorkItemRef;
+  readonly key: string;
+  readonly status: string;
+}
+
+/**
+ * Puts one item in the queue or takes it out: the label alone, written only when it changes,
+ * and for add the held result released as the item panel's Queue again does. Its status stays.
+ */
+const queueOne = Effect.fn("handlers.queueOne")(function* (input: {
+  readonly item: string;
+  readonly action: "add" | "remove";
+  readonly actor: WorkActor;
+  readonly sourceId: string | undefined;
+  readonly projectId: ProjectId;
+}) {
+  const ref = yield* resolveItem({
+    item: input.item,
+    projectId: input.projectId,
+    ...(input.sourceId === undefined ? {} : { sourceId: input.sourceId }),
+  });
+  const work = yield* WorkService.WorkService;
+  const current = yield* work.getItem(input.actor, { ref });
+  const labeled = current.labels.includes(FACTORY_AUTOPILOT_LABEL);
+  if (input.action === "remove") {
+    if (labeled) {
+      yield* work.updateItem(input.actor, {
+        ref: current.ref,
+        labels: { add: [], remove: [FACTORY_AUTOPILOT_LABEL] },
+      });
+    }
+  } else {
+    if (!labeled) {
+      yield* work.updateItem(input.actor, {
+        ref: current.ref,
+        labels: { add: [FACTORY_AUTOPILOT_LABEL], remove: [] },
+      });
+    }
+    if (workItemHeld(current)) yield* work.dismissResult(input.actor, { ref: current.ref });
+  }
+  return { ref: current.ref, key: current.key, status: current.status } satisfies QueueWritten;
+});
+
+const queueMessage = (action: "add" | "remove", start: "owner" | "automatic") => {
+  if (action === "remove") return "Taken out of the queue. Factory starts none of these by itself.";
+  return start === "automatic"
+    ? "Factory starts these by itself, in this order."
+    : "Queued. Nothing starts until the owner starts one, or factory_deliver is called with next.";
+};
+
+/** A queued item's place, or why it will not start, as the queue read after the writes shows. */
+const queuePlaceOf = (written: QueueWritten, queued: FactoryService.FactoryQueue) => {
+  const item = workItemRefString(written.ref);
+  const position = queued.queue.findIndex(({ ref }) => workItemRefString(ref) === item);
+  if (position >= 0) return { position: position + 1 };
+  const skip = queued.notStarting.find(({ item: { ref } }) => workItemRefString(ref) === item);
+  if (skip !== undefined) return skipReasonOf(skip);
+  // Only todo items are delivered; others keep the label until they are todo again.
+  if (written.status !== "todo") return { reason: "not_todo", status: written.status } as const;
+  // Past the checked part of the queue, in a source not listed whole, or of another project.
+  return { reason: "not_listed" } as const;
+};
+
+const QUEUE_READ_MAX = 50;
 
 export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
   // Acts as the calling thread, while its run is live, and submits only that thread's own review.
@@ -511,5 +601,78 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
       }),
     // Factory threads carry no link origin, so a linked caller cannot start a delivery.
     { refused: "start Factory deliveries in this environment" },
+  ),
+  // factory_deliver's access: queued items become deliveries that start threads, so the caller
+  // needs Work's write grant and the grant to start threads. A read-only client is refused
+  // before this runs, a plan-mode thread here, both before anything is written.
+  factory_queue: McpToolAccess.writesWithCapability(({ items, action, sourceId, projectId }) =>
+    Effect.gen(function* () {
+      const caller = yield* loadCaller();
+      const actor = actorFromCaller(caller);
+      if (
+        !actor.grants.includes(AuthWorkWriteScope) ||
+        !actor.grants.includes(AuthOrchestrationOperateScope)
+      ) {
+        return yield* forbiddenQueue();
+      }
+      const project = yield* resolveProjectId(caller, projectId);
+      const service = yield* FactoryService.FactoryService;
+      // Each item is written on its own: one Work refuses fails alone.
+      const written = yield* Effect.forEach(items, (item) =>
+        queueOne({ item, action, actor, sourceId, projectId: project }).pipe(
+          Effect.mapError(queueItemFailure),
+          Effect.result,
+        ),
+      );
+      const [queued, overview, active] = yield* Effect.all(
+        [
+          service
+            .queue({ projectId: project, label: FACTORY_AUTOPILOT_LABEL, limit: QUEUE_READ_MAX })
+            .pipe(
+              Effect.mapError(
+                () =>
+                  new FactoryMcpFailure({
+                    code: "unavailable",
+                    message:
+                      "The items were written, but Factory could not read the queue. Read it with factory_status.",
+                  }),
+              ),
+            ),
+          service.projectOverview(project).pipe(Effect.mapError(storeUnavailable)),
+          action === "remove"
+            ? service.list({ activeOnly: true }).pipe(Effect.mapError(storeUnavailable))
+            : Effect.succeed([]),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const running = new Map(
+        active.map(({ itemRef, deliveryId }) => [workItemRefString(itemRef), deliveryId]),
+      );
+      return {
+        items: written.map((result, index) => {
+          if (result._tag === "Failure") return { item: items[index], error: result.failure };
+          const entry = {
+            item: workItemRefString(result.success.ref),
+            key: result.success.key,
+          };
+          if (action === "add") {
+            return { ...entry, queued: true, ...queuePlaceOf(result.success, queued) };
+          }
+          const deliveryId = running.get(entry.item);
+          return {
+            ...entry,
+            queued: false,
+            reason: "not_queued",
+            ...(deliveryId === undefined
+              ? {}
+              : {
+                  deliveryId,
+                  note: "Its delivery is already running and was left alone; the owner can cancel it in Factory.",
+                }),
+          };
+        }),
+        message: queueMessage(action, overview.settings.pipeline.start),
+      };
+    }),
   ),
 });
