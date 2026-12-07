@@ -37,6 +37,12 @@ it("classes factory_control as refused beside factory_deliver, not by falling th
   assert.strictEqual(callerToolClass("factory_control"), callerToolClass("factory_deliver"));
 });
 
+it("classes factory_wait as allowed beside factory_status, not by falling through", () => {
+  assert.isTrue(isClassifiedTool("factory_wait"));
+  assert.strictEqual(callerToolClass("factory_wait"), "allow");
+  assert.strictEqual(callerToolClass("factory_wait"), callerToolClass("factory_status"));
+});
+
 it("routes manager worker mutations through the queue without restricting ordinary project agents", () => {
   const refused: ReadonlyArray<ToolCall> = [
     ...[

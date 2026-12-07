@@ -23,6 +23,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import { requireThreadScope } from "../../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../../mcp/McpToolAccess.ts";
@@ -455,6 +456,112 @@ const controlFailure = (action: ControlAction) => (error: ControlError) => {
   }
 };
 
+const WAIT_DEFAULT_SECONDS = 300;
+
+/** Statuses a delivery leaves only when someone acts, so a wait on it answers at once. */
+const WAIT_SETTLED: ReadonlySet<string> = new Set(["done", "cancelled", "blocked", "stopped"]);
+
+/** Statuses a project wait answers on when an active delivery moves into one. */
+const WAIT_HALTED: ReadonlySet<string> = new Set(["blocked", "stopped"]);
+
+/**
+ * The first answer `check` gives as Factory's change epoch moves, the feed the deliveries
+ * subscription serves, or none once `seconds` pass. The epoch's first value comes on subscribe,
+ * so a change between the caller's read and the subscription is still seen.
+ */
+const firstChange = <A, E, R>(check: Effect.Effect<Option.Option<A>, E, R>, seconds: number) =>
+  Effect.flatMap(FactoryService.FactoryService, (service) =>
+    service.subscribe.pipe(
+      Stream.mapEffect(() => check),
+      Stream.filter(Option.isSome),
+      Stream.runHead,
+      Effect.map(Option.flatten),
+      Effect.timeoutOption(Duration.seconds(seconds)),
+      Effect.map(Option.flatten),
+    ),
+  );
+
+/** Waits for one delivery's status or stage to move from what it is now. */
+const waitForDelivery = Effect.fn("handlers.waitForDelivery")(function* (
+  delivery: string,
+  seconds: number,
+) {
+  const service = yield* FactoryService.FactoryService;
+  const deliveryId = decodeDeliveryId(delivery);
+  const found = Option.isNone(deliveryId)
+    ? Option.none()
+    : yield* service.get(deliveryId.value).pipe(Effect.mapError(storeUnavailable));
+  if (Option.isNone(found)) {
+    return yield* new FactoryMcpFailure({
+      code: "not_found",
+      message: "No Factory delivery has that id.",
+    });
+  }
+  const before = found.value.state;
+  if (WAIT_SETTLED.has(before.status)) {
+    return { changed: true, delivery: toFactoryDelivery(found.value) };
+  }
+  const moved = yield* firstChange(
+    service
+      .get(found.value.deliveryId)
+      .pipe(
+        Effect.map(
+          Option.filter(
+            ({ state }) => state.status !== before.status || state.stage !== before.stage,
+          ),
+        ),
+        Effect.mapError(storeUnavailable),
+      ),
+    seconds,
+  );
+  return Option.match(moved, {
+    onNone: () => ({ changed: false, delivery: toFactoryDelivery(found.value) }),
+    onSome: (current) => ({ changed: true, delivery: toFactoryDelivery(current) }),
+  });
+});
+
+/** Waits for a delivery of the project to start, end, block or stop. */
+const waitForProject = Effect.fn("handlers.waitForProject")(function* (
+  requested: ProjectId | undefined,
+  seconds: number,
+) {
+  const projectId = yield* resolveProjectId(yield* loadCaller(), requested);
+  const service = yield* FactoryService.FactoryService;
+  const listActive = service
+    .list({ projectId, activeOnly: true })
+    .pipe(Effect.mapError(storeUnavailable));
+  const before = yield* listActive;
+  const statusBefore = new Map(before.map(({ deliveryId, state }) => [deliveryId, state.status]));
+  const changes = Effect.gen(function* () {
+    const active = yield* listActive;
+    const activeIds = new Set(active.map(({ deliveryId }) => deliveryId));
+    const moved = active.filter(({ deliveryId, state }) => {
+      const status = statusBefore.get(deliveryId);
+      return status === undefined || (WAIT_HALTED.has(state.status) && !WAIT_HALTED.has(status));
+    });
+    const ended = yield* Effect.forEach(
+      [...statusBefore.keys()].filter((deliveryId) => !activeIds.has(deliveryId)),
+      (deliveryId) => service.get(deliveryId).pipe(Effect.mapError(storeUnavailable)),
+    );
+    const changed = [...moved, ...ended.flatMap(Option.toArray)];
+    return changed.length === 0 ? Option.none() : Option.some(changed);
+  });
+  const changed = yield* firstChange(changes, seconds);
+  return Option.match(changed, {
+    onNone: () => ({
+      changed: false,
+      projectId,
+      active: before.slice(0, STATUS_ACTIVE_MAX).map(toFactoryDelivery),
+      activeTruncated: before.length > STATUS_ACTIVE_MAX,
+    }),
+    onSome: (deliveries) => ({
+      changed: true,
+      projectId,
+      deliveries: deliveries.slice(0, STATUS_ACTIVE_MAX).map(toFactoryDelivery),
+    }),
+  });
+});
+
 export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
   // Acts as the calling thread, while its run is live, and submits only that thread's own review.
   // Factory's rule admits it in plan mode, where Work's read-only rule would refuse a write: the
@@ -579,6 +686,15 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
       }
       if (delivery === undefined && item === undefined) return yield* projectStatus(projectId);
       return yield* invalidRequest("Pass at most one of delivery and item.");
+    }),
+  ),
+  // A wait reads what factory_status reads, so it takes the same access; a client that drops the
+  // call interrupts it, and with it the subscription.
+  factory_wait: McpToolAccess.reads(({ delivery, projectId, timeoutSeconds }) =>
+    Effect.gen(function* () {
+      const seconds = timeoutSeconds ?? WAIT_DEFAULT_SECONDS;
+      if (delivery !== undefined) return yield* waitForDelivery(delivery, seconds);
+      return yield* waitForProject(projectId, seconds);
     }),
   ),
   // A delivery starts threads, so it takes Work's grant for thread starts (`actorFromCaller`):
