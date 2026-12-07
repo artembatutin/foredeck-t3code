@@ -4,11 +4,14 @@ import {
   type ProjectId,
 } from "@t3tools/contracts";
 import {
+  FACTORY_AUTOPILOT_LABEL,
   FactoryDeliveryId,
   type FactoryErrorReason,
   FactoryMcpFailure,
 } from "@t3tools/contracts/fd/factory";
 import { WorkSourceId, workItemRefString } from "@t3tools/contracts/fd/work-management";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -95,34 +98,48 @@ const nextFailure = (error: DeliverError) =>
       })
     : startFailure(error);
 
+type Hold<T extends FactoryService.FactoryStartHold["type"]> = Extract<
+  FactoryService.FactoryStartHold,
+  { type: T }
+>;
+
+const pausedMessage = (result: Hold<"paused">) =>
+  `Nothing was started: the autopilot is paused, because ${result.items.length} of the project's deliveries (${result.items.join(", ")}) are blocked with ${result.reason}${result.stage === null ? "" : ` at ${result.stage}`}. It stays paused until the owner resumes or cancels one of them.`;
+
+/** The status read leaves `logPath` out: no log path reaches a read-only caller. */
+const mainFailingMessage = (commit: string, logPath?: string) =>
+  `Nothing was started: the autopilot is paused, because the project's main check failed on commit ${commit}${logPath === undefined ? "" : ` (log: ${logPath})`}. It stays paused until a main check passes: after the next merge, or when the owner runs Check main now in the project's Factory settings.`;
+
+const mainCheckingMessage = (commit: string | null) =>
+  `Nothing was started: the project's main check is still running${commit === null ? "" : ` on commit ${commit}`} after a merge. Nothing starts until it has finished; if it passes, call next again.`;
+
+const atLimitMessage = (active: number, limit: number) =>
+  `Nothing was started: the project has ${active} ${active === 1 ? "delivery" : "deliveries"} in progress and allows ${limit} at once. Factory starts the next item once one is done, cancelled or blocked.`;
+
 /** What a next call answers when it started nothing because deliveries share a block. */
-const paused = (result: Extract<FactoryService.FactoryStartNextResult, { type: "paused" }>) => ({
+const paused = (result: Hold<"paused">) => ({
   paused: true,
   reason: result.reason,
   stage: result.stage,
   items: result.items,
-  message: `Nothing was started: the autopilot is paused, because ${result.items.length} of the project's deliveries (${result.items.join(", ")}) are blocked with ${result.reason}${result.stage === null ? "" : ` at ${result.stage}`}. It stays paused until the owner resumes or cancels one of them.`,
+  message: pausedMessage(result),
 });
 
 /** What a next call answers when it started nothing because the last main check failed. */
-const mainFailing = (
-  result: Extract<FactoryService.FactoryStartNextResult, { type: "main_failing" }>,
-) => ({
+const mainFailing = (result: Hold<"main_failing">) => ({
   paused: true,
   reason: "main_check_failed",
   commit: result.commit,
   logPath: result.logPath,
-  message: `Nothing was started: the autopilot is paused, because the project's main check failed on commit ${result.commit} (log: ${result.logPath}). It stays paused until a main check passes: after the next merge, or when the owner runs Check main now in the project's Factory settings.`,
+  message: mainFailingMessage(result.commit, result.logPath),
 });
 
 /** What a next call answers when it started nothing because a main check has not ended. */
-const mainChecking = (
-  result: Extract<FactoryService.FactoryStartNextResult, { type: "main_checking" }>,
-) => ({
+const mainChecking = (result: Hold<"main_checking">) => ({
   waiting: true,
   reason: "main_check_running",
   commit: result.commit,
-  message: `Nothing was started: the project's main check is still running${result.commit === null ? "" : ` on commit ${result.commit}`} after a merge. Nothing starts until it has finished; if it passes, call next again.`,
+  message: mainCheckingMessage(result.commit),
 });
 
 /** What a next call answers when it started nothing. */
@@ -139,7 +156,93 @@ const atLimit = (active: number, limit: number) => ({
   atLimit: true,
   active,
   limit,
-  message: `Nothing was started: the project has ${active} ${active === 1 ? "delivery" : "deliveries"} in progress and allows ${limit} at once. Factory starts the next item once one is done, cancelled or blocked.`,
+  message: atLimitMessage(active, limit),
+});
+
+/** What holds the next automatic start, as a status read shows it, with next's sentence. */
+const holdingOf = (hold: FactoryService.FactoryStartHold) => {
+  switch (hold.type) {
+    case "main_checking":
+      return {
+        type: "main_check_running",
+        commit: hold.commit,
+        message: mainCheckingMessage(hold.commit),
+      } as const;
+    case "main_failing":
+      return {
+        type: "main_check_failed",
+        commit: hold.commit,
+        message: mainFailingMessage(hold.commit),
+      } as const;
+    case "paused":
+      return {
+        type: "paused",
+        reason: hold.reason,
+        stage: hold.stage,
+        items: hold.items,
+        message: pausedMessage(hold),
+      } as const;
+    case "at_limit":
+      return {
+        type: "at_limit",
+        active: hold.active,
+        limit: hold.limit,
+        message: atLimitMessage(hold.active, hold.limit),
+      } as const;
+  }
+};
+
+/** A project's active deliveries the status read lists, newest first. */
+const STATUS_ACTIVE_MAX = 20;
+const FINISHED_WINDOW = Duration.hours(24);
+
+/**
+ * One project's whole Factory picture: settings without command text, active deliveries, what
+ * holds the next automatic start, the main check without its log, what ended in the last day,
+ * and how far the build is behind. Reads only.
+ */
+const projectStatus = Effect.fn("handlers.projectStatus")(function* (requested?: ProjectId) {
+  const projectId = yield* resolveProjectId(yield* loadCaller(), requested);
+  const service = yield* FactoryService.FactoryService;
+  const endedSince = DateTime.formatIso(
+    DateTime.subtractDuration(yield* DateTime.now, FINISHED_WINDOW),
+  );
+  const [overview, active, finished] = yield* Effect.all(
+    [
+      service.projectOverview(projectId),
+      service.list({ projectId, activeOnly: true }),
+      service.listFinished({ endedSince, projectId }),
+    ],
+    { concurrency: "unbounded" },
+  ).pipe(Effect.mapError(storeUnavailable));
+  const { settings } = overview;
+  return {
+    projectId,
+    settings: {
+      start: settings.pipeline.start,
+      merge: settings.pipeline.merge,
+      planApproval: settings.pipeline.planApproval,
+      deliveriesAtOnce: settings.limits.maxActiveDeliveries,
+      queueLabel: FACTORY_AUTOPILOT_LABEL,
+      verifyCommandSet: settings.verifyCommand !== null,
+      mainCheckCommandSet: settings.mainCheckCommand !== null,
+    },
+    active: active.slice(0, STATUS_ACTIVE_MAX).map(toFactoryDelivery),
+    activeTruncated: active.length > STATUS_ACTIVE_MAX,
+    holding: Option.match(overview.holding, { onNone: () => null, onSome: holdingOf }),
+    mainCheck: {
+      last: Option.match(overview.lastMainCheck, {
+        onNone: () => null,
+        onSome: ({ commit, passed, finishedAt }) => ({ commit, passed, finishedAt }),
+      }),
+      running: Option.match(overview.runningMainCheck, {
+        onNone: () => null,
+        onSome: ({ commit, startedAt }) => ({ commit, startedAt }),
+      }),
+    },
+    finished,
+    buildBehind: overview.buildBehind,
+  };
 });
 
 /** The item a tool names, resolved among its project's sources as `work_read` does. */
@@ -263,8 +366,8 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
       );
     }),
   ),
-  // Snapshots only, never a log or evidence path, so a read-only client or a plan-mode thread
-  // may read any delivery, as `work_read` reads any item.
+  // Snapshots and summaries only, never a log, evidence path or command, so a read-only client or
+  // a plan-mode thread may read any delivery or project, as `work_read` reads any item.
   factory_status: McpToolAccess.reads(({ delivery, item, sourceId, projectId }) =>
     Effect.gen(function* () {
       const service = yield* FactoryService.FactoryService;
@@ -299,7 +402,8 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
           deliveries: listed.deliveries.map(toFactoryDelivery),
         };
       }
-      return yield* invalidRequest("Pass exactly one of delivery and item.");
+      if (delivery === undefined && item === undefined) return yield* projectStatus(projectId);
+      return yield* invalidRequest("Pass at most one of delivery and item.");
     }),
   ),
   // A delivery starts threads, so it takes Work's grant for thread starts (`actorFromCaller`):

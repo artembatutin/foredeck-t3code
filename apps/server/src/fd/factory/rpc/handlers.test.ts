@@ -270,6 +270,7 @@ describe("Factory RPC errors", () => {
     FactoryService.FactoryService.of({
       start: () => unexpected,
       startNext: () => unexpected,
+      projectOverview: () => unexpected,
       get: () => unexpected,
       list: () => unexpected,
       getForClient: () => unexpected,

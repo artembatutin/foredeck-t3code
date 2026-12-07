@@ -133,6 +133,7 @@ describe("Factory plan RPC errors", () => {
       factory: FactoryService.FactoryService.of({
         start: () => unexpected,
         startNext: () => unexpected,
+        projectOverview: () => unexpected,
         get: () => unexpected,
         list: () => unexpected,
         getForClient: () => unexpected,
@@ -547,6 +548,7 @@ describe("Factory plan RPC authorization", () => {
         factory: FactoryService.FactoryService.of({
           start: () => unexpected,
           startNext: () => unexpected,
+          projectOverview: () => unexpected,
           get: () => unexpected,
           list: () => unexpected,
           getForClient: () => unexpected,
