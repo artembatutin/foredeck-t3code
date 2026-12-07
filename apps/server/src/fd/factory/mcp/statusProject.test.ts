@@ -88,6 +88,10 @@ interface ProjectStatus {
   readonly active: ReadonlyArray<{ readonly deliveryId: string; readonly status: string }>;
   readonly activeTruncated: boolean;
   readonly holding: Record<string, unknown> | null;
+  readonly queue: ReadonlyArray<Record<string, unknown>>;
+  readonly queueTruncated: boolean;
+  readonly notStarting: ReadonlyArray<Record<string, unknown>>;
+  readonly queueIncomplete: boolean;
   readonly mainCheck: { readonly last: unknown; readonly running: unknown };
   readonly finished: {
     readonly deliveries: ReadonlyArray<{ readonly deliveryId: string; readonly status: string }>;
@@ -285,6 +289,11 @@ describe("factory_status for a project", () => {
           active: [],
           activeTruncated: false,
           holding: null,
+          // The harness's item carries no queue label.
+          queue: [],
+          queueTruncated: false,
+          notStarting: [],
+          queueIncomplete: false,
           mainCheck: { last: null, running: null },
           finished: { deliveries: [], done: 0, cancelled: 0 },
           buildBehind: 0,

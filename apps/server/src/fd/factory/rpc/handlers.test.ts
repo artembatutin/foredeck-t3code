@@ -271,6 +271,7 @@ describe("Factory RPC errors", () => {
       start: () => unexpected,
       startNext: () => unexpected,
       projectOverview: () => unexpected,
+      queue: () => unexpected,
       get: () => unexpected,
       list: () => unexpected,
       getForClient: () => unexpected,
