@@ -330,6 +330,7 @@ const plannerThreads = (calls: PlannerCalls, release: Deferred.Deferred<void>) =
       liveRunsOn: () => Effect.die("live runs read not scripted"),
       launchedLiveRuns: Effect.die("live runs read not scripted"),
       settleFinished: () => Effect.void,
+      archiveEnded: Effect.void,
       declineReviewerApprovals: () => Effect.void,
       // Every run is still going; its end arrives as a step.
       runEnded: () => Effect.succeedNone,

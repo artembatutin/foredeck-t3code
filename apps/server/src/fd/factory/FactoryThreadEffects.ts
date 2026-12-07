@@ -35,7 +35,9 @@ import {
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { getProviderOptionCurrentValue, modelSelectionsEqual } from "@t3tools/shared/model";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -587,6 +589,13 @@ export class FactoryThreadEffects extends Context.Service<
       deliveries: ReadonlyArray<StoredFactoryDelivery>,
     ) => Effect.Effect<void>;
     /**
+     * Archives, as the owner's Archive does, each thread the launches of a delivery done or
+     * cancelled more than `ARCHIVE_ENDED_AFTER` ago made, while it is settled, idle, unpinned,
+     * without a pull request watch, and nobody wrote in it after Factory's last message. Never
+     * fails: a failure is logged per delivery or thread.
+     */
+    readonly archiveEnded: Effect.Effect<void>;
+    /**
      * Declines every approval still pending on a reviewer's thread, or only those of `requestIds`,
      * as nobody answers an unattended reviewer. Questions are left. Never fails: a request it
      * cannot read or decline is logged and skipped.
@@ -597,6 +606,9 @@ export class FactoryThreadEffects extends Context.Service<
     ) => Effect.Effect<void>;
   }
 >()("t3/fd/factory/FactoryThreadEffects") {}
+
+/** How long after a delivery ended its settled threads stay in the thread list. */
+const ARCHIVE_ENDED_AFTER = Duration.days(7);
 
 const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const decodeNativeThinking = Schema.decodeUnknownEffect(
@@ -2149,6 +2161,28 @@ const make = Effect.gen(function* () {
     return factory ? live.runId : undefined;
   });
 
+  /** Whether the thread's last written message is Factory's, with the thread's runs. */
+  const factoryWroteLast = Effect.fn("FactoryThreadEffects.factoryWroteLast")(function* (
+    threadId: ThreadId,
+  ) {
+    const { runs, messages } = yield* projections.getThreadRecords(threadId, ["runs", "messages"], {
+      messageRoles: ["user"],
+    });
+    // Wakes, notices, compactions and restart continuations are the system's; any other message
+    // not Factory's was written.
+    const continuations = new Set(
+      runs.flatMap((run) =>
+        run.restartContinuationOfRunId === undefined ? [] : [run.userMessageId],
+      ),
+    );
+    const lastWritten = messages.findLast(
+      (message) =>
+        FACTORY_MESSAGE.test(message.id) ||
+        (message.createdBy !== "system" && !continuations.has(message.id)),
+    );
+    return { runs, factory: lastWritten !== undefined && FACTORY_MESSAGE.test(lastWritten.id) };
+  });
+
   const settleIdle = Effect.fn("FactoryThreadEffects.settleIdle")(function* (
     deliveryId: FactoryDeliveryId,
     threadId: ThreadId,
@@ -2168,23 +2202,9 @@ const make = Effect.gen(function* () {
     ) {
       return;
     }
-    const { runs, messages } = yield* projections.getThreadRecords(threadId, ["runs", "messages"], {
-      messageRoles: ["user"],
-    });
-    // Wakes, notices, compactions and restart continuations are the system's; any other message
-    // not Factory's was written.
-    const continuations = new Set(
-      runs.flatMap((run) =>
-        run.restartContinuationOfRunId === undefined ? [] : [run.userMessageId],
-      ),
-    );
-    const lastWritten = messages.findLast(
-      (message) =>
-        FACTORY_MESSAGE.test(message.id) ||
-        (message.createdBy !== "system" && !continuations.has(message.id)),
-    );
-    if (lastWritten === undefined || !FACTORY_MESSAGE.test(lastWritten.id)) return;
-    const latest = runs.reduce<(typeof runs)[number] | undefined>(
+    const written = yield* factoryWroteLast(threadId);
+    if (!written.factory) return;
+    const latest = written.runs.reduce<(typeof written.runs)[number] | undefined>(
       (found, run) => (found === undefined || run.ordinal > found.ordinal ? run : found),
       undefined,
     );
@@ -2218,6 +2238,60 @@ const make = Effect.gen(function* () {
         ),
       { discard: true },
     );
+
+  const archiveSettled = Effect.fn("FactoryThreadEffects.archiveSettled")(function* (
+    deliveryId: FactoryDeliveryId,
+    threadId: ThreadId,
+  ) {
+    const shell = yield* projections.getThreadShell(threadId);
+    if (
+      shell === null ||
+      shell.deletedAt !== null ||
+      shell.archivedAt !== null ||
+      shell.settledAt === null ||
+      shell.settledOverride === "active" ||
+      shell.pinnedAt != null ||
+      shell.activeRunId !== null ||
+      (shell.pullRequests ?? []).some((link) => link.watch !== undefined)
+    ) {
+      return;
+    }
+    if (!(yield* factoryWroteLast(threadId)).factory) return;
+    yield* threads.dispatch({
+      type: "thread.archive",
+      commandId: CommandId.make(`factory-archive:${deliveryId}:${threadId}`),
+      threadId,
+    });
+  });
+
+  const archiveEnded: FactoryThreadEffects["Service"]["archiveEnded"] = Effect.gen(function* () {
+    const before = (yield* Clock.currentTimeMillis) - Duration.toMillis(ARCHIVE_ENDED_AFTER);
+    const ended = (yield* deliveries.list({})).filter(
+      ({ state, updatedAt }) =>
+        (state.status === "done" || state.status === "cancelled") && Date.parse(updatedAt) < before,
+    );
+    for (const { deliveryId, state } of ended) {
+      for (let index = 1; index <= state.effectsIssued; index += 1) {
+        const threadId = launchThreadId(deliveryId, index);
+        yield* archiveSettled(deliveryId, threadId).pipe(
+          Effect.catchCause((cause) =>
+            Cause.hasInterruptsOnly(cause)
+              ? Effect.interrupt
+              : Effect.logWarning("factory could not archive an ended delivery's thread", {
+                  threadId,
+                  cause,
+                }),
+          ),
+        );
+      }
+    }
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("factory could not list its ended deliveries to archive", cause),
+    ),
+  );
 
   const logDeclineFailure = (threadId: ThreadId) => (cause: Cause.Cause<unknown>) =>
     Cause.hasInterruptsOnly(cause)
@@ -3074,6 +3148,7 @@ const make = Effect.gen(function* () {
     carriesFactoryTurn,
     liveRunsOn,
     settleFinished,
+    archiveEnded,
     declineReviewerApprovals,
     launchedLiveRuns: projections
       .getRecoveryThreadIds("runtime")

@@ -234,8 +234,8 @@ const fakes = (world: World) =>
     Layer.mock(FactoryPlanning.FactoryPlanning)({}),
     Layer.mock(FactoryRecord.FactoryRecord)({}),
     Layer.mock(FactoryPullRequest.FactoryPullRequest)({}),
-    // Answers the ref lookups a start makes for a free branch name, from `world.refs`, and its
-    // read of a commit at HEAD.
+    // Answers the ref lookups a start makes for a free branch name, from `world.refs`, its read
+    // of a commit at HEAD, and its lockfile listing at HEAD, which finds none.
     Layer.mock(GitVcsDriver.GitVcsDriver)({
       execute: ({ cwd, args }) =>
         Effect.sync(() => {
@@ -253,7 +253,9 @@ const fakes = (world: World) =>
               world.behindUpstream ? "refs/remotes/origin/main\0origin\0refs/heads/main\n" : "\n",
             );
           }
-          if (args[0] === "fetch" || args[0] === "merge-base") return answer(0, "");
+          if (args[0] === "fetch" || args[0] === "merge-base" || args[0] === "ls-tree") {
+            return answer(0, "");
+          }
           if (args[0] === "rev-parse" && args.length === 3) {
             return answer(0, `${"c".repeat(40)}\n${"d".repeat(40)}\n`);
           }
