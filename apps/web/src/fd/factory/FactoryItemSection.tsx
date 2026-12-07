@@ -57,7 +57,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorkPanelSection } from "../work-management";
 import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from "./deliver";
-import { useFactoryMerge } from "./FactoryMergePullRequest";
+import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
@@ -71,7 +71,6 @@ import {
   useFactorySetupRefusal,
   useFactoryStart,
   useReportOpenWorkItem,
-  useWorkSourceClosesOnMerge,
 } from "./hooks";
 import {
   type FactoryCancelConfirmation,
@@ -194,10 +193,6 @@ function ItemSection({
   const stop = useAtomCommand(factoryEnvironment.stop);
   const resume = useAtomCommand(factoryEnvironment.resume);
   const cancel = useAtomCommand(factoryEnvironment.cancel);
-  const closeItemOnMerge = useAtomCommand(factoryEnvironment.closeItemOnMerge);
-  const closeItemPermitted = useAtomValue(
-    factoryEnvironment.closeItemOnMerge.permissionAtom(environmentId),
-  );
   const [pending, setPending] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The delivery the open cancel confirmation was opened for, and what it said cancelling ends.
@@ -257,32 +252,20 @@ function ItemSection({
     )?.pullRequest,
     thread: pullRequestThread,
   });
-  // A source that closes its items on merge, or takes no done, needs no second step.
-  const canMarkDone =
-    item.invalid === null && item.capabilities?.statuses.includes("done") === true;
-  const sourceClosesOnMerge = useWorkSourceClosesOnMerge(
-    environmentId,
-    projectId,
-    item.ref.sourceId,
-    mergeReference !== null && canMarkDone,
-  );
   const mergingDelivery = view?.delivery.deliveryId;
   const merge = useFactoryMerge({
     environmentId,
     projectId,
     reference: mergeReference,
-    markDone:
-      closeItemPermitted &&
-      canMarkDone &&
-      sourceClosesOnMerge === false &&
-      mergingDelivery !== undefined
-        ? {
+    delivery:
+      mergingDelivery === undefined
+        ? null
+        : {
+            deliveryId: mergingDelivery,
+            itemRef: item.ref,
             itemKey: item.key,
-            request: command(() =>
-              closeItemOnMerge({ environmentId, input: { deliveryId: mergingDelivery } }),
-            ),
-          }
-        : undefined,
+            invalid: item.invalid === undefined ? undefined : item.invalid !== null,
+          },
   });
   const busy = pending !== null || merge.merging;
   const firstDelivery =
@@ -450,19 +433,7 @@ function ItemSection({
       <div className={FACTORY_DELIVERY_ACTIONS_CLASS}>
         {settingsLeads ? blockedSettingsLink : null}
         {merge.offered ? (
-          <Button size="xs" disabled={busy} onClick={merge.confirm}>
-            <span className="grid">
-              <span className="col-start-1 row-start-1">
-                {merge.merging ? gt`Merging…` : gt`Merge pull request`}
-              </span>
-              {merge.merging ? (
-                // Holds the button at its resting width while it reads the shorter word.
-                <span aria-hidden className="invisible col-start-1 row-start-1">
-                  {gt`Merge pull request`}
-                </span>
-              ) : null}
-            </span>
-          </Button>
+          <FactoryMergeButton merging={merge.merging} disabled={busy} onClick={merge.confirm} />
         ) : null}
         {delivery.controls.resume ? (
           <Button

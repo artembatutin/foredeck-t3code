@@ -477,7 +477,8 @@ and one line such as `PR #9 · 3 files, +40 −2 · verify passed · review: no 
 how many fixes it needed when it needed any, and the review gives its findings by severity. Where
 the project merges pull requests automatically, the strip's last step reads **Merge · automatic**
 and the one line says it merges by itself once the host allows it. When the host allows the merge (no checks failing or still running, no conflicts, not a draft, and you may
-merge), **Merge pull request** comes first; it asks you to confirm and names the merge method.
+merge), **Merge** comes first; it asks you to confirm and names the merge method. The item's Work row
+and its Factory view row offer the same **Merge** with the same confirmation.
 Where the item's source does not close items on merge and can mark them done, the confirmation
 offers **Merge and mark done** beside **Merge only**: the item is marked done when the merge lands,
 with no **Mark done** left to press afterwards. If it cannot be marked done then, it waits on you as

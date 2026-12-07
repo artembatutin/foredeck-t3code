@@ -22892,8 +22892,6 @@
   "108445da994290ce": "Återupptar…",
   "fefdf312fff9e9f3": "Återuppta",
   "c473aaf93dfb864c": "Granska plan",
-  "6918728f87efdcf5": "Mergar…",
-  "e7212b9a08691a74": "Merga pull requesten",
   "55cb8763f39ee9f5": "Factory",
   "62fb42b638eaedc1": "Stoppa efter den här fasen",
   "babcd4b974e6ebd8": "Öppna pull request",
@@ -22972,8 +22970,8 @@
     }
   ],
   "75085049da5ef929": ["Merga pull request #", ["number"], "?"],
-  "a8514444629511db": [
-    "Det här mergar #",
+  "aa311678e6f4be9a": [
+    "Mergar #",
     ["number"],
     " med ",
     [
@@ -22991,6 +22989,7 @@
     ["key"],
     " som klar när mergen har gått igenom."
   ],
+  "6918728f87efdcf5": "Mergar…",
   "b6d8748e67ba7638": "Bara merga",
   "214803a81373f944": "Merga och markera som klar",
   "07029c0f784b466b": "Plan",

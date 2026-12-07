@@ -23147,8 +23147,6 @@
   "108445da994290ce": "Reprise…",
   "fefdf312fff9e9f3": "Reprendre",
   "c473aaf93dfb864c": "Examiner le plan",
-  "6918728f87efdcf5": "Fusion…",
-  "e7212b9a08691a74": "Fusionner la pull request",
   "55cb8763f39ee9f5": "Factory",
   "62fb42b638eaedc1": "Arrêter après cette étape",
   "babcd4b974e6ebd8": "Ouvrir la pull request",
@@ -23228,8 +23226,8 @@
     }
   ],
   "75085049da5ef929": ["Fusionner la pull request #", ["number"], " ?"],
-  "a8514444629511db": [
-    "Cette action fusionne #",
+  "aa311678e6f4be9a": [
+    "Fusionne #",
     ["number"],
     " avec ",
     [
@@ -23247,6 +23245,7 @@
     ["key"],
     " comme terminé une fois la fusion effectuée."
   ],
+  "6918728f87efdcf5": "Fusion…",
   "b6d8748e67ba7638": "Fusionner seulement",
   "214803a81373f944": "Fusionner et marquer comme terminé",
   "07029c0f784b466b": "Plan",

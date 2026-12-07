@@ -24687,8 +24687,6 @@
   "108445da994290ce": "Wznawianie…",
   "fefdf312fff9e9f3": "Wznów",
   "c473aaf93dfb864c": "Przejrzyj plan",
-  "6918728f87efdcf5": "Scalanie…",
-  "e7212b9a08691a74": "Scal pull request",
   "55cb8763f39ee9f5": "Factory",
   "62fb42b638eaedc1": "Zatrzymaj po tym etapie",
   "babcd4b974e6ebd8": "Otwórz pull request",
@@ -24769,8 +24767,8 @@
     }
   ],
   "75085049da5ef929": ["Scalić pull request #", ["number"], "?"],
-  "a8514444629511db": [
-    "To scala #",
+  "aa311678e6f4be9a": [
+    "Scala #",
     ["number"],
     " metodą ",
     [
@@ -24788,6 +24786,7 @@
     ["key"],
     " jako gotowe, gdy scalenie dotrze."
   ],
+  "6918728f87efdcf5": "Scalanie…",
   "b6d8748e67ba7638": "Tylko scal",
   "214803a81373f944": "Scal i oznacz jako gotowe",
   "07029c0f784b466b": "Plan",

@@ -23055,8 +23055,6 @@
   "108445da994290ce": "Retomando…",
   "fefdf312fff9e9f3": "Retomar",
   "c473aaf93dfb864c": "Revisar plano",
-  "6918728f87efdcf5": "Mesclando…",
-  "e7212b9a08691a74": "Mesclar pull request",
   "55cb8763f39ee9f5": "Factory",
   "62fb42b638eaedc1": "Parar após esta etapa",
   "babcd4b974e6ebd8": "Abrir pull request",
@@ -23136,8 +23134,8 @@
     }
   ],
   "75085049da5ef929": ["Mesclar o pull request #", ["number"], "?"],
-  "a8514444629511db": [
-    "Isso mescla o #",
+  "aa311678e6f4be9a": [
+    "Mescla o #",
     ["number"],
     " usando ",
     [
@@ -23155,6 +23153,7 @@
     ["key"],
     " como concluído quando a mesclagem for concluída."
   ],
+  "6918728f87efdcf5": "Mesclando…",
   "b6d8748e67ba7638": "Só mesclar",
   "214803a81373f944": "Mesclar e marcar como concluído",
   "07029c0f784b466b": "Plano",

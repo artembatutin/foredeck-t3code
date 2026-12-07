@@ -66,8 +66,8 @@ const host = vi.hoisted(() => ({
   record: undefined as unknown,
   /** What the queue block tells the card's header. */
   queueHeader: { queued: false, settingsLink: false },
-  /** Whether the item's Work source closes its items on merge; null while unknown. */
-  sourceClosesOnMerge: null as boolean | null,
+  /** Whether the item's Work source marks items done as a second step; null while unknown. */
+  sourceMarksDone: null as boolean | null,
   /** Whether asking for the item done on merge fails. */
   closeItemFails: false,
   /** The project's Factory settings; unread while undefined. */
@@ -175,7 +175,11 @@ vi.mock("../work-management/projectSettingsLink", () => ({
 }));
 vi.mock("./hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hooks")>()),
-  useWorkSourceClosesOnMerge: () => host.sourceClosesOnMerge,
+  useWorkSourceMarksDoneOnMerge: (
+    _environmentId: unknown,
+    _projectId: unknown,
+    sourceId: unknown,
+  ) => (sourceId === null ? null : host.sourceMarksDone),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
 vi.mock("./FactoryQueueBlock", () => ({
@@ -275,7 +279,7 @@ afterEach(async () => {
   host.startNeedsSetup = false;
   host.pendingAction = null;
   host.record = undefined;
-  host.sourceClosesOnMerge = null;
+  host.sourceMarksDone = null;
   host.closeItemFails = false;
   host.settings = undefined;
 });
@@ -300,8 +304,13 @@ async function mount(status?: "todo" | "in_progress", extra: object = {}, props:
   });
 }
 
+// A part hidden from assistive tech, such as a width sizer, is not part of what a node says.
 const textOf = (node: ReactTestInstance): string =>
-  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+  node.children
+    .map((child) =>
+      typeof child === "string" ? child : child.props?.["aria-hidden"] ? "" : textOf(child),
+    )
+    .join("");
 const root = () => {
   if (renderer === undefined) throw new Error("Not mounted.");
   return renderer.root;
@@ -772,10 +781,10 @@ describe("merge", () => {
           node.props["aria-label"] === "Open pull request"),
     )[0];
 
-  it("offers Merge pull request first, with Open pull request outlined", async () => {
+  it("offers Merge first, with Open pull request outlined", async () => {
     host.detail = mergeable();
     await mount();
-    const merge = buttons(root(), "Merge pull request");
+    const merge = buttons(root(), "Merge");
     expect(merge).toHaveLength(1);
     const all = root().findAll((node) => node.type === "button");
     expect(all.indexOf(merge[0]!)).toBeLessThan(all.indexOf(openPullRequest()!));
@@ -789,7 +798,7 @@ describe("merge", () => {
       (node) => node.props["aria-label"] === "What this delivery needs next",
     )[0]!;
     const sentence = card.findAll((node) => node.type === "p" && textOf(node) === "PR #42")[0]!;
-    const merge = buttons(card, "Merge pull request")[0]!;
+    const merge = buttons(card, "Merge")[0]!;
     const order = card.findAll((node) => node === merge || node === sentence);
     expect(order).toEqual([merge, sentence]);
     let row = merge.parent!;
@@ -801,7 +810,7 @@ describe("merge", () => {
     expect(textOf(openPullRequest()!)).toBe("");
   });
 
-  it("keeps Merge at its resting width while it reads Merging…", async () => {
+  it("keeps Merge at one width while it reads Merging…", async () => {
     host.detail = mergeable();
     host.pendingAction = "merge";
     await mount();
@@ -813,18 +822,18 @@ describe("merge", () => {
     );
     expect(sizer).toBeDefined();
     expect(textOf(shown!)).toBe("Merging…");
-    // Both labels share one grid cell, so the wider resting label sets the button's width.
+    // Both labels share one grid cell, so the button keeps the wider label's width.
     expect(shown!.props.className).toContain("row-start-1");
     expect(sizer!.props.className).toContain("row-start-1");
     expect(sizer!.props.className).toContain("invisible");
     expect(sizer!.props["aria-hidden"]).toBe(true);
-    expect(textOf(sizer!)).toBe("Merge pull request");
+    expect(textOf(sizer!)).toBe("Merge");
   });
 
   it("confirms, then sends one merge pinned to the head it opened on", async () => {
     host.detail = mergeable();
     await mount();
-    await press(buttons(root(), "Merge pull request")[0]);
+    await press(buttons(root(), "Merge")[0]);
     expect(textOf(dialog()!)).toContain("#42");
     expect(textOf(dialog()!)).toContain("squash");
     expect(host.ran).toEqual([]);
@@ -841,11 +850,11 @@ describe("merge", () => {
 
     it("asks for the item done on merge, then sends the same merge", async () => {
       host.detail = mergeable();
-      host.sourceClosesOnMerge = false;
+      host.sourceMarksDone = true;
       await mount("in_progress", settable);
-      await press(buttons(root(), "Merge pull request")[0]);
+      await press(buttons(root(), "Merge")[0]);
       expect(textOf(dialog()!)).toContain(
-        "This merges #42 using squash, and marks FD-12 done when the merge lands.",
+        "Merges #42 using squash and marks FD-12 done when the merge lands.",
       );
       expect(buttons(dialog()!, "Merge")).toEqual([]);
       expect(buttons(dialog()!, "Merge only")[0]?.props.variant).toBe("outline");
@@ -859,9 +868,9 @@ describe("merge", () => {
 
     it("merges only, asking for nothing, from Merge only", async () => {
       host.detail = mergeable();
-      host.sourceClosesOnMerge = false;
+      host.sourceMarksDone = true;
       await mount("in_progress", settable);
-      await press(buttons(root(), "Merge pull request")[0]);
+      await press(buttons(root(), "Merge")[0]);
       await press(buttons(dialog()!, "Merge only")[0]);
       expect(destination.get().sent).toEqual([]);
       expect(host.ran).toEqual([{ action: "merge", method: "squash", headSha: HEAD }]);
@@ -869,10 +878,10 @@ describe("merge", () => {
 
     it("shows the failure and does not merge when the item cannot be asked done", async () => {
       host.detail = mergeable();
-      host.sourceClosesOnMerge = false;
+      host.sourceMarksDone = true;
       host.closeItemFails = true;
       await mount("in_progress", settable);
-      await press(buttons(root(), "Merge pull request")[0]);
+      await press(buttons(root(), "Merge")[0]);
       await press(buttons(dialog()!, "Merge and mark done")[0]);
       expect(host.ran).toEqual([]);
       const alerts = dialog()!.findAll((node) => node.props.role === "alert");
@@ -880,18 +889,14 @@ describe("merge", () => {
     });
 
     it.each([
-      ["its source closes items on merge", true, settable],
+      ["its source closes items on merge or takes no done", false, settable],
       ["its source is not known", null, settable],
-      [
-        "its source takes no done",
-        false,
-        { ...settable, capabilities: { ...settable.capabilities, statuses: ["todo"] } },
-      ],
-    ] as const)("offers the one Merge when %s", async (_name, closes, item) => {
+      ["the item cannot be read", true, { ...settable, invalid: { code: "x", message: "Bad." } }],
+    ] as const)("offers the one Merge when %s", async (_name, marksDone, item) => {
       host.detail = mergeable();
-      host.sourceClosesOnMerge = closes;
+      host.sourceMarksDone = marksDone;
       await mount("in_progress", item);
-      await press(buttons(root(), "Merge pull request")[0]);
+      await press(buttons(root(), "Merge")[0]);
       expect(textOf(dialog()!)).toContain("This merges #42 using squash.");
       expect(buttons(dialog()!, "Merge")).toHaveLength(1);
       expect(buttons(dialog()!, "Merge and mark done")).toEqual([]);
@@ -901,7 +906,7 @@ describe("merge", () => {
   it("offers no merge while checks are pending, and the card stays as it was", async () => {
     host.detail = mergeable({ checks: [{ name: "ci", status: "pending" }] });
     await mount();
-    expect(buttons(root(), "Merge pull request")).toEqual([]);
+    expect(buttons(root(), "Merge")).toEqual([]);
     expect(openPullRequest()?.props.variant).not.toBe("outline");
   });
 });
