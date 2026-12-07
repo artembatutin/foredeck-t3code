@@ -5575,10 +5575,6 @@
   "1445fc2b094a68da": "Ou entregue ao Factory",
   "5e801e280704d1fa": "O Factory escreve, verifica e revisa a alteração em sua própria branch e depois abre um pull request.",
   "2433f54e7f0dbcd0": "O Factory planeja itens filhos primeiro.",
-  "b14f3ea04823081f": "agora mesmo",
-  "e8218ab1e3f848fe": ["há ", ["count"], "min"],
-  "2ca22ce96f00d9a1": ["há ", ["count"], "h"],
-  "fa500368c74b6c98": ["há ", ["count"], "d"],
   "e9c5f6d3e1b3d979": ["cancelada ", ["ago"], " · após ", ["duration"]],
   "9a985a285cd2e10f": ["cancelada ", ["ago"], " em ", ["stage"], " · após ", ["duration"]],
   "4e79345ed8b8b2f2": ["concluída ", ["ago"], " · levou ", ["duration"]],
@@ -5604,6 +5600,10 @@
   "8696f5b4541ae22f": "Entregar agora",
   "dfe1ca604b1b2764": [["key"], " na fila de novo"],
   "09fb5121811eb64e": [["ago"], ", em ", ["stage"]],
+  "b14f3ea04823081f": "agora mesmo",
+  "e8218ab1e3f848fe": ["há ", ["count"], "min"],
+  "2ca22ce96f00d9a1": ["há ", ["count"], "h"],
+  "fa500368c74b6c98": ["há ", ["count"], "d"],
   "e8c73e526c4eccdd": "Na fila",
   "ce37df28da281133": "Em andamento",
   "d815ebe87fd340aa": "Aguardando você",
@@ -5648,6 +5648,15 @@
         ]
       }
     ]
+  ],
+  "7587587f2dc9c0cb": "Abrir configurações de verificação",
+  "0dee2fa2b0f7d4a6": "Retomar executaria o mesmo comando no mesmo commit.",
+  "25d24992946c7c5a": [
+    "O comando de verificação mudou ",
+    ["ago"],
+    ". Retomar executa ",
+    ["command"],
+    "."
   ],
   "956702a379fc2cc2": "O Factory bloqueou esta entrega.",
   "5fc8ecf85e8eaf52": "Nada é necessário da sua parte.",

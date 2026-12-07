@@ -5537,10 +5537,6 @@
   "1445fc2b094a68da": "Eller lämna över den till Factory",
   "5e801e280704d1fa": "Factory skriver, verifierar och granskar ändringen på en egen gren och öppnar sedan en pull request.",
   "2433f54e7f0dbcd0": "Factory planerar underobjekt först.",
-  "b14f3ea04823081f": "nyss",
-  "e8218ab1e3f848fe": [["count"], " min sedan"],
-  "2ca22ce96f00d9a1": [["count"], " h sedan"],
-  "fa500368c74b6c98": [["count"], " d sedan"],
   "e9c5f6d3e1b3d979": ["avbruten ", ["ago"], " · efter ", ["duration"]],
   "9a985a285cd2e10f": ["avbruten ", ["ago"], " i ", ["stage"], " · efter ", ["duration"]],
   "4e79345ed8b8b2f2": ["klar ", ["ago"], " · tog ", ["duration"]],
@@ -5566,6 +5562,10 @@
   "8696f5b4541ae22f": "Leverera nu",
   "dfe1ca604b1b2764": [["key"], " köad igen"],
   "09fb5121811eb64e": [["ago"], ", i ", ["stage"]],
+  "b14f3ea04823081f": "nyss",
+  "e8218ab1e3f848fe": [["count"], " min sedan"],
+  "2ca22ce96f00d9a1": [["count"], " h sedan"],
+  "fa500368c74b6c98": [["count"], " d sedan"],
   "e8c73e526c4eccdd": "I kö",
   "ce37df28da281133": "Pågår",
   "d815ebe87fd340aa": "Väntar på dig",
@@ -5610,6 +5610,15 @@
         ]
       }
     ]
+  ],
+  "7587587f2dc9c0cb": "Öppna verifieringsinställningar",
+  "0dee2fa2b0f7d4a6": "Återuppta skulle köra samma kommando på samma commit.",
+  "25d24992946c7c5a": [
+    "Verifieringskommandot ändrades ",
+    ["ago"],
+    ". Återuppta kör ",
+    ["command"],
+    "."
   ],
   "956702a379fc2cc2": "Factory blockerade den här leveransen.",
   "5fc8ecf85e8eaf52": "Du behöver inte göra något.",

@@ -16,6 +16,9 @@ import {
   factoryStartRefusalText,
   type FactoryStartFailure,
   type FactoryThreadTarget,
+  FACTORY_VERIFY_SETTINGS_TEXT,
+  type FactoryVerifyBlockCard,
+  factoryVerifyBlockCard,
 } from "@t3tools/client-runtime/fd/factory";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
@@ -183,6 +186,16 @@ function ItemSection({
   );
   const outOfQueue = section?.outOfQueue ?? null;
   const view = section?.delivery ?? null;
+  const listed = deliveries?.find(({ deliveryId }) => deliveryId === view?.deliveryId);
+  const verifyCard =
+    listed === undefined
+      ? null
+      : factoryVerifyBlockCard(
+          listed,
+          { verifyCommand: settings.data?.verifyCommand, nowMs },
+          messages,
+        );
+  const openSettings = () => navigation.navigate("FactorySettings", { environmentId, projectId });
   const fold = view === null ? null : factoryDetailsFold(view, detailsFold);
   // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
   if (fold !== detailsFold) setDetailsFold(fold);
@@ -335,6 +348,8 @@ function ItemSection({
         <NextAction
           view={view}
           cancelOffered={factoryCancelOffered(view.controls, gate)}
+          verifyCard={verifyCard}
+          onOpenSettings={openSettings}
           pending={pending}
           onResume={() => void run("resume", () => resume(control(view.deliveryId)))}
           onStop={() => void run("stop", () => stop(control(view.deliveryId)))}
@@ -384,11 +399,7 @@ function ItemSection({
         <>
           <ErrorBanner message={startFailure.message} />
           {startFailure.needsSetup ? (
-            <Button
-              label={gt`Open Factory settings`}
-              icon="gearshape"
-              onPress={() => navigation.navigate("FactorySettings", { environmentId, projectId })}
-            />
+            <Button label={gt`Open Factory settings`} icon="gearshape" onPress={openSettings} />
           ) : null}
         </>
       ) : null}
@@ -457,6 +468,7 @@ function ItemSection({
           environmentId={environmentId}
           view={view}
           outOfQueue={outOfQueue !== null}
+          step={verifyCard === null ? undefined : view.nextAction.step}
           open={fold?.open === true}
           onToggle={(open) => setDetailsFold({ deliveryId: view.deliveryId, open, byPerson: true })}
           onOpenThread={openThread}
@@ -470,6 +482,8 @@ function ItemSection({
 function NextAction({
   view,
   cancelOffered,
+  verifyCard,
+  onOpenSettings,
   pending,
   onResume,
   onStop,
@@ -479,6 +493,9 @@ function NextAction({
   readonly view: FactoryDeliveryView;
   /** See `factoryCancelOffered`. */
   readonly cancelOffered: boolean;
+  /** Set while it is blocked at verify and the server said whether Resume can change anything. */
+  readonly verifyCard: FactoryVerifyBlockCard | null;
+  readonly onOpenSettings: () => void;
   readonly pending: Action | null;
   readonly onResume: () => void;
   readonly onStop: () => void;
@@ -486,13 +503,17 @@ function NextAction({
   readonly onReview: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { nextAction, controls } = view;
   const { forYou, pullRequestUrl } = nextAction;
   const detailClassName = forYou
     ? "text-xs text-warning-foreground"
     : "text-xs text-foreground-muted";
-  // One primary action: the pull request once there is one, else resuming what waits on you.
-  const resumeIsPrimary = pullRequestUrl === null && controls.resume && forYou;
+  // One primary action: the pull request once there is one, else the verify settings while Resume
+  // would run the verify that blocked it again, else resuming what waits on you.
+  const settingsIsPrimary = pullRequestUrl === null && verifyCard?.lead === "settings";
+  const resumeIsPrimary =
+    pullRequestUrl === null && controls.resume && forYou && !settingsIsPrimary;
   const secondary = [
     ...(nextAction.reviewThread !== null
       ? [
@@ -511,6 +532,16 @@ function NextAction({
             icon: "play",
             label: gt({ context: "verb, resume a delivery" })`Resume`,
             onPress: onResume,
+          } as const,
+        ]
+      : []),
+    ...(verifyCard !== null && !settingsIsPrimary
+      ? [
+          {
+            key: "settings",
+            icon: "gearshape",
+            label: messages(FACTORY_VERIFY_SETTINGS_TEXT),
+            onPress: onOpenSettings,
           } as const,
         ]
       : []),
@@ -546,7 +577,16 @@ function NextAction({
             {nextAction.title}
           </Text>
         )}
-        <Text className={detailClassName}>{nextAction.detail}</Text>
+        {verifyCard === null ? (
+          <Text className={detailClassName}>{nextAction.detail}</Text>
+        ) : (
+          <>
+            <Text className={detailClassName}>{view.needsYou ?? nextAction.detail}</Text>
+            {verifyCard.line === null ? null : (
+              <Text className={detailClassName}>{verifyCard.line}</Text>
+            )}
+          </>
+        )}
         <DeliveryChanges lines={view.changes} className={detailClassName} />
         {view.controlsNote !== undefined ? (
           <Text className={detailClassName}>{view.controlsNote}</Text>
@@ -562,6 +602,15 @@ function NextAction({
           icon="arrow.up.right"
           label={gt`Open pull request`}
           onPress={() => void tryOpenExternalUrl(pullRequestUrl, "pull-request")}
+        />
+      ) : settingsIsPrimary ? (
+        <Button
+          fullWidth
+          tone="primary"
+          icon="gearshape"
+          label={messages(FACTORY_VERIFY_SETTINGS_TEXT)}
+          disabled={pending !== null}
+          onPress={onOpenSettings}
         />
       ) : resumeIsPrimary ? (
         <Button
@@ -638,6 +687,7 @@ function DeliveryDetails({
   environmentId,
   view,
   outOfQueue,
+  step,
   open,
   onToggle,
   onOpenThread,
@@ -646,6 +696,8 @@ function DeliveryDetails({
   readonly view: FactoryDeliveryView;
   /** Whether the section's line says the item is out of the queue, so the outcome moves here. */
   readonly outOfQueue: boolean;
+  /** What Resume does, when the card says only whether it can change anything. */
+  readonly step: string | undefined;
   readonly open: boolean;
   readonly onToggle: (open: boolean) => void;
   readonly onOpenThread: (thread: FactoryThreadTarget) => void;
@@ -673,6 +725,9 @@ function DeliveryDetails({
   return (
     <>
       {header}
+      {step !== undefined ? (
+        <Text className="px-1 text-xs text-foreground-muted">{step}</Text>
+      ) : null}
       {outOfQueue ? (
         <Text className="px-1 text-xs text-foreground-muted">{view.nextAction.detail}</Text>
       ) : null}

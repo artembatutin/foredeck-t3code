@@ -3,6 +3,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   FACTORY_CANCEL_TEXT,
   FACTORY_OUT_OF_QUEUE_TEXT,
+  factoryBlockedAtVerify,
   factoryCancelOffered,
   type FactoryChangePart,
   factoryDeliveryTook,
@@ -16,6 +17,7 @@ import {
   factoryStageStrip,
   type FactoryStageStep,
   factoryStatusWord,
+  factoryVerifyBlockCard,
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
@@ -169,6 +171,7 @@ function ItemSection({
     factoryEnvironment.settings({ environmentId, input: { projectId } }),
   );
   const nowMinute = useNowMinute();
+  const nowMs = Date.parse(`${nowMinute}:00.000Z`);
 
   const view = factoryItemSection(
     {
@@ -195,7 +198,7 @@ function ItemSection({
           ? undefined
           : settings.data.pipeline.start === "automatic",
       queueAgainPermitted: onReleaseResult !== undefined,
-      nowMs: Date.parse(`${nowMinute}:00.000Z`),
+      nowMs,
     },
     messages,
   );
@@ -362,6 +365,24 @@ function ItemSection({
     ({ deliveryId }) => deliveryId === delivery.deliveryId,
   );
   const blocked = listed?.status === "blocked";
+  const atVerify = listed !== undefined && factoryBlockedAtVerify(listed);
+  const verifyCard =
+    listed === undefined
+      ? null
+      : factoryVerifyBlockCard(
+          listed,
+          { verifyCommand: settings.data?.verifyCommand, nowMs },
+          messages,
+        );
+  const settingsLeads = verifyCard?.lead === "settings";
+  const blockedSettingsLink = blocked ? (
+    <FactorySettingsLink
+      environmentId={environmentId}
+      projectId={projectId}
+      section={atVerify ? "factory-verify" : "factory"}
+      leads={settingsLeads}
+    />
+  ) : null;
   const stageStrip =
     listed === undefined || delivery.ended ? [] : factoryStageStrip(listed, messages);
   const took = listed === undefined ? undefined : factoryDeliveryTook(listed, messages);
@@ -382,6 +403,7 @@ function ItemSection({
     cancelOffered ||
     blocked ? (
       <div className={FACTORY_DELIVERY_ACTIONS_CLASS}>
+        {settingsLeads ? blockedSettingsLink : null}
         {merge.offered ? (
           <Button size="xs" disabled={busy} onClick={merge.confirm}>
             <span className="grid">
@@ -400,8 +422,9 @@ function ItemSection({
         {delivery.controls.resume ? (
           <Button
             size="xs"
-            // The one way on for a delivery at rest; taking a stop back is the lesser choice.
-            variant={delivery.nextAction.forYou ? "default" : "outline"}
+            // The one way on for a delivery at rest; taking a stop back is the lesser choice, and
+            // so is a Resume that would run the verify that blocked it again.
+            variant={delivery.nextAction.forYou && !settingsLeads ? "default" : "outline"}
             disabled={busy}
             onClick={() => control("resume")}
           >
@@ -442,13 +465,7 @@ function ItemSection({
             <ArrowUpRightIcon />
           </Button>
         )}
-        {blocked ? (
-          <FactorySettingsLink
-            environmentId={environmentId}
-            projectId={projectId}
-            section={listed?.blockReason === "verify_failed" ? "factory-verify" : "factory"}
-          />
-        ) : null}
+        {settingsLeads ? null : blockedSettingsLink}
         {cancelOffered ? (
           <>
             <div className="flex-1" />
@@ -555,7 +572,11 @@ function ItemSection({
           {blocked ? (
             <BlockedDeliveryLog environmentId={environmentId} deliveryId={delivery.deliveryId} />
           ) : null}
-          {blocked && delivery.nextAction.step !== undefined ? (
+          {!blocked ? null : verifyCard !== null ? (
+            verifyCard.line === null ? null : (
+              <p className="text-muted-foreground text-xs">{verifyCard.line}</p>
+            )
+          ) : delivery.nextAction.step !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.nextAction.step}</p>
           ) : null}
           {delivery.controlsNote !== undefined ? (
@@ -620,6 +641,10 @@ function ItemSection({
           <T context="heading of a delivery's folded record">Details</T>
         </summary>
         <div className="space-y-2 pt-2">
+          {/* At verify, the card says whether Resume can change anything; what it does is here. */}
+          {blocked && verifyCard !== null && delivery.nextAction.step !== undefined ? (
+            <p className="text-muted-foreground">{delivery.nextAction.step}</p>
+          ) : null}
           {outOfQueue !== null ? (
             <p className="text-muted-foreground">{delivery.nextAction.detail}</p>
           ) : null}

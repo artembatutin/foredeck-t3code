@@ -82,6 +82,37 @@ describe("boundBlockLog", () => {
     );
   });
 
+  it("drops the lines that only point at npm's own log, on one line or two", () => {
+    const missing = 'npm error Missing script: "nope"';
+    assert.deepStrictEqual(
+      boundBlockLog({
+        text: [
+          missing,
+          "npm error A complete log of this run can be found in: /Users/owner/.npm/_logs/2026-12-06T10_00_00_000Z-debug-0.log",
+        ].join("\n"),
+        cut: false,
+      }),
+      { text: missing, cut: false },
+    );
+    assert.deepStrictEqual(
+      boundBlockLog({
+        text: [
+          missing,
+          "npm ERR! A complete log of this run can be found in:",
+          "npm ERR!     /Users/owner/.npm/_logs/2026-12-06T10_00_00_000Z-debug-0.log",
+        ].join("\n"),
+        cut: false,
+      }),
+      { text: missing, cut: false },
+    );
+  });
+
+  it("keeps a pointer at a tool's own log when nothing else is left", () => {
+    const text =
+      "npm error A complete log of this run can be found in: /Users/owner/.npm/_logs/debug-0.log";
+    assert.deepStrictEqual(boundBlockLog({ text, cut: false }), { text, cut: false });
+  });
+
   it("shows nothing for a log with no visible text", () => {
     assert.strictEqual(boundBlockLog({ text: "\u001b[0m\n", cut: false }), undefined);
   });

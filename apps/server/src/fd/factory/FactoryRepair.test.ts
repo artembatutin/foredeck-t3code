@@ -64,6 +64,7 @@ import { failureFingerprint } from "./pipeline/fingerprint.ts";
 import { queuedDeliveryState } from "./pipeline/state.ts";
 import type { FactoryEffect, FactoryEvent, FactoryRoundLimits } from "./pipeline/state.ts";
 import type { FactoryAuthorItem } from "./prompts/author.ts";
+import { toFactoryDelivery } from "./snapshot.ts";
 import * as FactoryEvidence from "./verify/FactoryEvidence.ts";
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
 
@@ -630,6 +631,34 @@ describe("fix-verify rounds", () => {
         assert.isFalse(blockLog?.cut);
       }),
     ),
+  );
+
+  it.effect(
+    "tells clients a repair changed no code, and when the verify command changed since",
+    () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          yield* useSettings(verifyCommands.fails);
+          yield* authorFinishes(world, { limits: limits(3, 2) });
+          yield* runEnds(author, runOf(world.sends[0]));
+
+          const unchanged = toFactoryDelivery(yield* forClient);
+          assert.strictEqual(
+            unchanged.needsYou,
+            "Verify failed the same way after a repair that changed no code.",
+          );
+          assert.include(unchanged.verifyBlock, { sameHead: true, commandChanged: false });
+          assert.isString(unchanged.verifyBlock?.savedAt);
+
+          yield* useSettings(verifyCommands.passes);
+          const listed = yield* Effect.flatMap(FactoryService.FactoryService, (service) =>
+            service.listForClients({}),
+          );
+          const changed = toFactoryDelivery(listed[0]!);
+          assert.include(changed.verifyBlock, { sameHead: true, commandChanged: true });
+          assert.notInclude(JSON.stringify(changed), "export has no header row");
+        }),
+      ),
   );
 
   it.effect("blocks verify_failed once the fix rounds are spent", () =>

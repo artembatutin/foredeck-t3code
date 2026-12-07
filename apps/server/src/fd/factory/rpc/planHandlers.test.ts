@@ -173,6 +173,7 @@ describe("Factory plan RPC errors", () => {
       }),
       settings: FactorySettings.FactorySettings.of({
         get: () => unexpected,
+        savedVerify: () => unexpected,
         set: () => unexpected,
         requireDeliverySettings: () => unexpected,
         mainCheck: () => unexpected,
@@ -588,6 +589,7 @@ describe("Factory plan RPC authorization", () => {
         }),
         settings: FactorySettings.FactorySettings.of({
           get: () => unexpected,
+          savedVerify: () => unexpected,
           set: () => unexpected,
           requireDeliverySettings: () => unexpected,
           mainCheck: () => unexpected,

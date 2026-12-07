@@ -31,6 +31,10 @@ export class FactorySettingsStore extends Context.Service<
     readonly get: (
       projectId: ProjectId,
     ) => Effect.Effect<Option.Option<FactoryProjectSettings>, FactoryStoreError>;
+    /** When the project's settings were last saved; none until they are first set. */
+    readonly savedAt: (
+      projectId: ProjectId,
+    ) => Effect.Effect<Option.Option<string>, FactoryStoreError>;
     /** Replaces the project's settings. */
     readonly set: (
       projectId: ProjectId,
@@ -58,6 +62,14 @@ const make = Effect.gen(function* () {
     Result: Schema.Struct({ settings: SettingsJson }),
     execute: (projectId) => sql`
       SELECT settings_json AS settings FROM fd_factory_settings WHERE project_id = ${projectId}
+    `,
+  });
+
+  const selectSavedAt = SqlSchema.findOneOption({
+    Request: ProjectId,
+    Result: Schema.Struct({ savedAt: Schema.String }),
+    execute: (projectId) => sql`
+      SELECT updated_at AS "savedAt" FROM fd_factory_settings WHERE project_id = ${projectId}
     `,
   });
 
@@ -111,6 +123,12 @@ const make = Effect.gen(function* () {
       selectSettings(projectId).pipe(
         Effect.map(Option.map((row) => row.settings)),
         Effect.catchTags(FactoryStoreError.catchStorage("settings.get")),
+      ),
+    ),
+    savedAt: Effect.fn("FactorySettingsStore.savedAt")((projectId) =>
+      selectSavedAt(projectId).pipe(
+        Effect.map(Option.map((row) => row.savedAt)),
+        Effect.catchTags(FactoryStoreError.catchStorage("settings.savedAt")),
       ),
     ),
     set: Effect.fn("FactorySettingsStore.set")(

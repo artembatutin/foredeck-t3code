@@ -25,7 +25,11 @@ export {
 export {
   FACTORY_CAPACITY_WAIT_NOTE,
   FACTORY_FACT_NOT_READ,
+  factoryBlockedAtVerify,
   factoryBlockedOnVerifyText,
+  FACTORY_VERIFY_SETTINGS_TEXT,
+  factoryVerifyBlockCard,
+  type FactoryVerifyBlockCard,
   factoryItemFacts,
   factoryLinkableUrl,
   factoryNextAction,

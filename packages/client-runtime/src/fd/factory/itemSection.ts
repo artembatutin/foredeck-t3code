@@ -14,9 +14,8 @@ import {
   type FactoryDeliverInput,
   type FactoryStartedDelivery,
 } from "./deliver.ts";
-import { factoryAgoLabel } from "./fleet.ts";
 import { factoryPlanGate, type FactoryPlanGateInput } from "./planGate.ts";
-import { currentDelivery, FACTORY_STAGE_LABELS } from "./model.ts";
+import { currentDelivery, factoryAgoLabel, FACTORY_STAGE_LABELS } from "./model.ts";
 import {
   type FactoryControlPermissions,
   factoryDeliveryView,

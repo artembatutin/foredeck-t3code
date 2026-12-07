@@ -285,6 +285,10 @@ describe("FactorySettings", () => {
           Effect.fail(
             new FactoryStoreError({ operation: "settings.get", cause: new Error(secret) }),
           ),
+        savedAt: () =>
+          Effect.fail(
+            new FactoryStoreError({ operation: "settings.get", cause: new Error(secret) }),
+          ),
         set: () =>
           Effect.fail(
             new FactoryStoreError({ operation: "settings.set", cause: new Error(secret) }),

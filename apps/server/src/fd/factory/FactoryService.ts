@@ -12,6 +12,7 @@ import {
   boundedPendingActions,
   factoryCountsAgainstLimit,
   FACTORY_FINISHED_DELIVERIES_MAX,
+  type FactoryCommand,
   type FactoryDeliveryBlockLog,
   type FactoryDeliveryExecution,
   FactoryDeliveryId,
@@ -86,6 +87,7 @@ import { FactoryRemoteMissingError, hasNoRemote } from "./git/remote.ts";
 import { deliveryBaseRef } from "./git/startBase.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
+import { blockedAtVerify } from "./snapshot.ts";
 import { boundBlockLog, readLogTail } from "./verify/logTail.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -453,7 +455,18 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
   readonly execution?: FactoryDeliveryExecution;
   /** What `getForClient` read of the failed verify log that blocked it; absent elsewhere. */
   readonly blockLog?: FactoryDeliveryBlockLog;
+  /**
+   * What `listForClients` and `getForClient` read of its project's verify settings while it is
+   * blocked at verify; absent elsewhere, or when they could not.
+   */
+  readonly savedVerify?: FactorySavedVerify;
 };
+
+/** A project's verify command saved now, and when its settings were last saved. */
+export interface FactorySavedVerify {
+  readonly verifyCommand: FactoryCommand | null;
+  readonly savedAt: string | undefined;
+}
 
 /**
  * What `startNext` did. `incomplete` says a source could not be listed whole, so an item it did
@@ -2065,6 +2078,33 @@ const make = Effect.gen(function* () {
         ),
       );
 
+  /** Adds its project's verify settings to each delivery blocked at verify, where they read. */
+  const withSavedVerify = Effect.fn("FactoryService.withSavedVerify")(function* (
+    listed: ReadonlyArray<FactoryDeliveryWithRuns>,
+  ) {
+    const projectIds = new Set(
+      listed.flatMap(({ projectId, state }) =>
+        state.status === "blocked" && blockedAtVerify(state.block) ? [projectId] : [],
+      ),
+    );
+    const read = yield* Effect.forEach(
+      [...projectIds],
+      (projectId) =>
+        settings.savedVerify(projectId).pipe(
+          Effect.map((saved) => [[projectId, saved] as const]),
+          orNothing("factory read no verify settings"),
+        ),
+      { concurrency: "unbounded" },
+    );
+    const saved = new Map<ProjectId, FactorySavedVerify>(
+      read.flatMap((entry) => (Array.isArray(entry) ? entry : [])),
+    );
+    return listed.map((delivery) => {
+      const savedVerify = saved.get(delivery.projectId);
+      return savedVerify === undefined ? delivery : { ...delivery, savedVerify };
+    });
+  });
+
   /**
    * The bounded end of the failed verify log that blocked a delivery: when it is blocked for a
    * failed verify, or for one that failed as before, and its last receipt failed.
@@ -2072,12 +2112,9 @@ const make = Effect.gen(function* () {
   const readBlockLog = (delivery: FactoryDeliveryStore.StoredFactoryDelivery) => {
     const { state } = delivery;
     const receipt = state.receipts.at(-1);
-    const verifyBlock =
-      state.block?.reason === "verify_failed" ||
-      (state.block?.reason === "repeated_failure" && state.block.stage === "verify");
     if (
       state.status !== "blocked" ||
-      !verifyBlock ||
+      !blockedAtVerify(state.block) ||
       receipt === undefined ||
       (receipt.code === 0 && !receipt.timedOut)
     ) {
@@ -2119,9 +2156,10 @@ const make = Effect.gen(function* () {
                   orNothing("factory read no role execution"),
                 ),
                 readBlockLog(delivery),
+                withSavedVerify([delivery]),
               ]).pipe(
-                Effect.map(([execution, blockLog]) =>
-                  Option.some({ ...delivery, ...execution, ...blockLog }),
+                Effect.map(([execution, blockLog, [withSettings = delivery]]) =>
+                  Option.some({ ...withSettings, ...execution, ...blockLog }),
                 ),
               ),
         ),
@@ -2131,7 +2169,10 @@ const make = Effect.gen(function* () {
       readWithRuns("service.list", deliveries.list(input)),
     ),
     listForClients: Effect.fn("FactoryService.listForClients")((input) =>
-      readWithRuns("service.list", deliveries.list(input)).pipe(Effect.flatMap(withListingFacts)),
+      readWithRuns("service.list", deliveries.list(input)).pipe(
+        Effect.flatMap(withListingFacts),
+        Effect.flatMap(withSavedVerify),
+      ),
     ),
     listFinished,
     projectOverview: Effect.fn("FactoryService.projectOverview")(function* (projectId) {
