@@ -45,7 +45,7 @@ const wire = <A>(effect: Effect.Effect<A, WorkDomainError>): Effect.Effect<A, Wo
  * Thin WebSocket handlers: decode is done by the group, each entry calls one service method
  * and maps domain errors to the wire error.
  */
-const wsHandlers = (input: {
+export const wsHandlers = (input: {
   readonly work: WorkService.WorkService["Service"];
   readonly workThreads: WorkThreads.WorkThreads["Service"];
   readonly startup: ServerRuntimeStartup.ServerRuntimeStartup["Service"];
@@ -79,6 +79,11 @@ const wsHandlers = (input: {
     [WORK_WS_METHODS.workLinksSet]: (payload) => wire(work.setLink(actor, payload)),
     [WORK_WS_METHODS.workRefresh]: (payload) => wire(work.refresh(actor, payload)),
     [WORK_WS_METHODS.workSubscribeRefreshes]: () => work.subscribeRefreshes,
+    [WORK_WS_METHODS.workProposalsGet]: (payload) => wire(work.readProposal(actor, payload)),
+    [WORK_WS_METHODS.workProposalsSave]: (payload) => wire(work.saveProposal(actor, payload)),
+    [WORK_WS_METHODS.workProposalsCreate]: (payload) =>
+      wire(work.createProposalItems(actor, payload)),
+    [WORK_WS_METHODS.workProposalsClose]: (payload) => wire(work.closeProposal(actor, payload)),
     // Direct WebSocket calls are not gated on command readiness, so the launch queues like core's.
     [WORK_WS_METHODS.workThreadsStart]: (payload) =>
       Effect.annotateCurrentSpan({

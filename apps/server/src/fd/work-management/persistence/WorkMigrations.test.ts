@@ -73,6 +73,7 @@ describe("runWorkMigrations", () => {
       assert.deepStrictEqual(yield* workTables, [
         "fd_work_item_results",
         "fd_work_migrations",
+        "fd_work_proposals",
         "fd_work_sources",
         "fd_work_thread_links",
       ]);
@@ -171,6 +172,7 @@ describe("WorkThreadLinkOrigin migration", () => {
         [5, "WorkItemResults"],
         [6, "WorkItemResultRelease"],
         [7, "WorkThreadLinkSettled"],
+        [8, "WorkProposals"],
       ]);
       // An open item whose run had already ended is held; no merge seen before now closes it.
       assert.deepStrictEqual(
@@ -274,6 +276,7 @@ describe("WorkThreadLinkSettled migration", () => {
 
       assert.deepStrictEqual(yield* WorkMigrations.runWorkMigrations(), [
         [7, "WorkThreadLinkSettled"],
+        [8, "WorkProposals"],
       ]);
       const columns = yield* sql<{ readonly name: string }>`
         SELECT name FROM pragma_table_info('fd_work_thread_links') WHERE name = 'settled_at'
@@ -306,13 +309,15 @@ describe("Work persistence composition", () => {
           readonly sources: number;
           readonly links: number;
           readonly results: number;
+          readonly proposals: number;
         }>`
           SELECT
             (SELECT COUNT(*) FROM fd_work_sources) AS sources,
             (SELECT COUNT(*) FROM fd_work_thread_links) AS links,
-            (SELECT COUNT(*) FROM fd_work_item_results) AS results
+            (SELECT COUNT(*) FROM fd_work_item_results) AS results,
+            (SELECT COUNT(*) FROM fd_work_proposals) AS proposals
         `;
-        assert.deepStrictEqual(counts, [{ sources: 0, links: 0, results: 0 }]);
+        assert.deepStrictEqual(counts, [{ sources: 0, links: 0, results: 0, proposals: 0 }]);
         assert.deepStrictEqual(yield* coreLedger, migrationManifest);
         return yield* schemaObjects;
       }).pipe(Effect.provide(productionPersistence));
@@ -325,11 +330,14 @@ describe("Work persistence composition", () => {
         withWork.filter((object) => isWorkObject(object.name)).map((object) => object.name),
         [
           "fd_work_item_results_thread",
+          "fd_work_proposals_open",
+          "fd_work_proposals_thread",
           "fd_work_sources_live",
           "fd_work_sources_project",
           "fd_work_thread_links_thread",
           "fd_work_item_results",
           "fd_work_migrations",
+          "fd_work_proposals",
           "fd_work_sources",
           "fd_work_thread_links",
         ],

@@ -92,6 +92,22 @@ export {
 } from "./rpc.ts";
 export { WorkMcpFailure } from "./mcp.ts";
 export {
+  WORK_PROPOSAL_ENTRIES_MAX,
+  WorkProposalId,
+  WorkProposalEntryId,
+  WorkProposalState,
+  WorkProposalOutcome,
+  WorkProposalEntryEdit,
+  WorkProposalEntry,
+  WorkProposal,
+  WorkProposalGetInput,
+  WorkProposalGetResult,
+  WorkProposalSaveInput,
+  WorkProposalCreateInput,
+  WorkProposalCloseInput,
+  WorkProposalWriteResult,
+} from "./proposals.ts";
+export {
   WorkWaitingKind,
   WORK_HELD_OUTCOMES,
   workItemHeld,

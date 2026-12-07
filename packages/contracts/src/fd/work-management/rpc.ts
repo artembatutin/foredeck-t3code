@@ -40,6 +40,15 @@ import {
   WorkStartThreadInput,
   WorkStartThreadResult,
 } from "./schemas.ts";
+import {
+  WorkProposal,
+  WorkProposalCloseInput,
+  WorkProposalCreateInput,
+  WorkProposalGetInput,
+  WorkProposalGetResult,
+  WorkProposalSaveInput,
+  WorkProposalWriteResult,
+} from "./proposals.ts";
 
 /**
  * The Work WebSocket methods. Core `rpc.ts` spreads these into `WS_METHODS` and `WorkRpcs`
@@ -66,6 +75,10 @@ export const WORK_WS_METHODS = {
   workRefresh: "work.refresh",
   workSubscribeRefreshes: "work.subscribeRefreshes",
   workThreadsStart: "work.threads.start",
+  workProposalsGet: "work.proposals.get",
+  workProposalsSave: "work.proposals.save",
+  workProposalsCreate: "work.proposals.create",
+  workProposalsClose: "work.proposals.close",
 } as const;
 
 const WorkRpcError = Schema.Union([WorkError, EnvironmentAuthorizationError]);
@@ -168,6 +181,27 @@ const WsWorkThreadsStartRpc = Rpc.make(WORK_WS_METHODS.workThreadsStart, {
   error: WorkRpcError,
 });
 
+const WsWorkProposalsGetRpc = Rpc.make(WORK_WS_METHODS.workProposalsGet, {
+  payload: WorkProposalGetInput,
+  success: WorkProposalGetResult,
+  error: WorkRpcError,
+});
+const WsWorkProposalsSaveRpc = Rpc.make(WORK_WS_METHODS.workProposalsSave, {
+  payload: WorkProposalSaveInput,
+  success: WorkProposalWriteResult,
+  error: WorkRpcError,
+});
+const WsWorkProposalsCreateRpc = Rpc.make(WORK_WS_METHODS.workProposalsCreate, {
+  payload: WorkProposalCreateInput,
+  success: WorkProposalWriteResult,
+  error: WorkRpcError,
+});
+const WsWorkProposalsCloseRpc = Rpc.make(WORK_WS_METHODS.workProposalsClose, {
+  payload: WorkProposalCloseInput,
+  success: WorkProposal,
+  error: WorkRpcError,
+});
+
 export const WorkRpcs = [
   WsWorkSourcesListRpc,
   WsWorkSourcesSaveRpc,
@@ -188,6 +222,10 @@ export const WorkRpcs = [
   WsWorkRefreshRpc,
   WsWorkSubscribeRefreshesRpc,
   WsWorkThreadsStartRpc,
+  WsWorkProposalsGetRpc,
+  WsWorkProposalsSaveRpc,
+  WsWorkProposalsCreateRpc,
+  WsWorkProposalsCloseRpc,
 ] as const;
 
 /**
@@ -202,6 +240,7 @@ export const WORK_RPC_READ_SCOPES = {
   [WORK_WS_METHODS.workLinksList]: AuthWorkReadScope,
   [WORK_WS_METHODS.workSubscribeRefreshes]: AuthWorkReadScope,
   [WORK_WS_METHODS.workRefresh]: AuthWorkReadScope,
+  [WORK_WS_METHODS.workProposalsGet]: AuthWorkReadScope,
 } as const;
 
 /** Writes, guarded on the client through `permissionAtom` and again on the server. */
@@ -218,6 +257,9 @@ export const WORK_CLIENT_GUARDED_RPC_SCOPES = {
   [WORK_WS_METHODS.workItemsRestoreResult]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workLinksSet]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workThreadsStart]: AuthOrchestrationOperateScope,
+  [WORK_WS_METHODS.workProposalsSave]: AuthWorkWriteScope,
+  [WORK_WS_METHODS.workProposalsCreate]: AuthWorkWriteScope,
+  [WORK_WS_METHODS.workProposalsClose]: AuthWorkWriteScope,
 } as const;
 
 /** Every Work method under one instrumentation class. */

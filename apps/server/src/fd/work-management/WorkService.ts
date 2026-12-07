@@ -95,6 +95,7 @@ import {
 } from "./model/threadResult.ts";
 import * as WorkItemResultStore from "./persistence/WorkItemResultStore.ts";
 import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
+import * as WorkProposalStore from "./persistence/WorkProposalStore.ts";
 import * as WorkSourceStore from "./persistence/WorkSourceStore.ts";
 import { directoriesOverlap } from "./sources/sourceRoot.ts";
 import {
@@ -103,6 +104,7 @@ import {
   type WorkSourceItemDetail,
   type WorkSourceRuntime,
 } from "./sources/WorkSourceAdapter.ts";
+import { makeWorkProposals, type WorkProposalMethods } from "./WorkProposals.ts";
 
 const LIST_TTL = "30 seconds";
 const ITEM_TTL = "15 seconds";
@@ -434,6 +436,13 @@ export class WorkService extends Context.Service<
       readonly ref: WorkItemRef;
       readonly threadIds: ReadonlyArray<ThreadId>;
     }) => Effect.Effect<boolean>;
+    readonly proposeItems: WorkProposalMethods["proposeItems"];
+    readonly readProposal: WorkProposalMethods["readProposal"];
+    readonly saveProposal: WorkProposalMethods["saveProposal"];
+    readonly createProposalItems: WorkProposalMethods["createProposalItems"];
+    readonly closeProposal: WorkProposalMethods["closeProposal"];
+    readonly deleteThreadProposals: WorkProposalMethods["deleteThreadProposals"];
+    readonly proposalThreads: WorkProposalMethods["proposalThreads"];
     /**
      * Runs another module's thread launch for an item, writing the item's link (canonical ref,
      * that module's origin) first so the thread's runs always find it. A launch ending without a
@@ -512,6 +521,7 @@ const make = Effect.gen(function* () {
   const sources = yield* WorkSourceStore.WorkSourceStore;
   const links = yield* WorkLinkStore.WorkLinkStore;
   const results = yield* WorkItemResultStore.WorkItemResultStore;
+  const proposalStore = yield* WorkProposalStore.WorkProposalStore;
   const registry = yield* WorkSourceAdapterRegistry;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -2144,7 +2154,18 @@ const make = Effect.gen(function* () {
     if (rows.length > 0) yield* bumpEpoch;
   });
 
+  const proposals = makeWorkProposals({
+    store: proposalStore,
+    sourceProject: (sourceId) =>
+      Effect.map(resolveSource(sourceId), (source) => source.stored.projectId),
+    createItem,
+    updateItem,
+    notifyChanged,
+    uuid: crypto.uuidV4(),
+  });
+
   return WorkService.of({
+    ...proposals,
     listSources,
     saveSource,
     disconnectSource,

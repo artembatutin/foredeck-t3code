@@ -27,6 +27,16 @@ const withWork = (workManagement: unknown) =>
   }).capabilities;
 
 describe("workManagementSupport", () => {
+  it("tells an older server without proposals from this one", () => {
+    const older = workManagementSupport(
+      withWork({ version: 1, sourceKinds: ["markdown"], features: ["sources", "items.write"] }),
+    );
+    expect(older?.features.has("proposals")).toBe(false);
+    expect(
+      workManagementSupport(withWork(WORK_MANAGEMENT_CAPABILITY))?.features.has("proposals"),
+    ).toBe(true);
+  });
+
   it("leaves descriptors without Work unchanged and unsupported", () => {
     const capabilities = decodeDescriptor(descriptor).capabilities;
     expect(capabilities).toEqual({ repositoryIdentity: true, pullRequests: true });
@@ -93,6 +103,7 @@ describe("workManagementSupport", () => {
         "threads.start",
         "people",
         "items.unknown-status",
+        "proposals",
       ]),
     );
     expect(support?.closeOnMergeKinds).toEqual(new Set(["markdown", "github", "jira", "sentry"]));
