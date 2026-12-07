@@ -10,14 +10,13 @@ import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdListRow } from "../list-rows";
 import { factoryErrorText } from "./deliver";
-import { useFactoryMerge } from "./FactoryMergePullRequest";
+import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { factoryMergeReference } from "./itemSection";
 import { factoryEnvironment } from "./state";
 
 /**
  * A Factory view row with the one move its delivery needs from its owner beside it: Resume, Review
- * plan (which opens the item, where the plan is decided) or Merge pull request. Stop and Cancel
- * stay on the item.
+ * plan (which opens the item, where the plan is decided) or Merge. Stop and Cancel stay on the item.
  */
 export function FactoryFleetListRow({
   row,
@@ -47,6 +46,7 @@ export function FactoryFleetListRow({
       pullRequest: row.pullRequest,
       thread: pullRequestThread,
     }),
+    delivery: { deliveryId: row.deliveryId, itemRef: row.itemRef, itemKey: row.itemKey },
   });
 
   const runResume = async () => {
@@ -71,9 +71,11 @@ export function FactoryFleetListRow({
         {gt`Review plan`}
       </Button>
     ) : row.action === "merge" && merge.offered ? (
-      <Button size="xs" disabled={merge.merging} onClick={merge.confirm}>
-        {merge.merging ? gt`Merging…` : gt`Merge pull request`}
-      </Button>
+      <FactoryMergeButton
+        merging={merge.merging}
+        disabled={merge.merging}
+        onClick={merge.confirm}
+      />
     ) : undefined;
 
   return (

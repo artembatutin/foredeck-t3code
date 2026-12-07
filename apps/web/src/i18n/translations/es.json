@@ -23031,8 +23031,6 @@
   "108445da994290ce": "Reanudando…",
   "fefdf312fff9e9f3": "Reanudar",
   "c473aaf93dfb864c": "Revisar plan",
-  "6918728f87efdcf5": "Fusionando…",
-  "e7212b9a08691a74": "Fusionar pull request",
   "55cb8763f39ee9f5": "Factory",
   "62fb42b638eaedc1": "Detener tras esta fase",
   "babcd4b974e6ebd8": "Abrir pull request",
@@ -23112,8 +23110,8 @@
     }
   ],
   "75085049da5ef929": ["¿Fusionar la pull request #", ["number"], "?"],
-  "a8514444629511db": [
-    "Esto fusiona #",
+  "aa311678e6f4be9a": [
+    "Fusiona #",
     ["number"],
     " con ",
     [
@@ -23131,6 +23129,7 @@
     ["key"],
     " como terminado cuando la fusión se complete."
   ],
+  "6918728f87efdcf5": "Fusionando…",
   "b6d8748e67ba7638": "Solo fusionar",
   "214803a81373f944": "Fusionar y marcar como terminado",
   "07029c0f784b466b": "Plan",

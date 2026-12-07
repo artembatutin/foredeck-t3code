@@ -210,14 +210,19 @@ export type WorkRowSignal = ComponentType<{
 };
 
 /**
- * Hands `children` the feature's hint for one row's action and the control it offers for Merge,
- * so the row places at most one button and imports no feature.
+ * Hands `children` the feature's hint for one row's action, the control it offers for Merge, and
+ * the line the row's meta shows in place of its labels while that merge waits on the owner, so the
+ * row places at most one button and imports no feature.
  */
 export type WorkRowActionSlot = ComponentType<{
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly item: WorkItemSummary;
-  readonly children: (hint: WorkRowActionHint | null, merge: ReactNode) => ReactNode;
+  readonly children: (
+    hint: WorkRowActionHint | null,
+    merge: ReactNode,
+    pullRequestLine?: string | undefined,
+  ) => ReactNode;
 }>;
 
 /** Hands `children` one lookup of each listed item's hint, so the list reads no feature itself. */
@@ -1288,7 +1293,7 @@ const WorkItemRow = memo(function WorkItemRow({
         return undefined;
     }
   };
-  const row = (hint: WorkRowActionHint | null, merge: ReactNode) => (
+  const row = (hint: WorkRowActionHint | null, merge: ReactNode, pullRequestLine?: string) => (
     <FdListRow
       actions={actionFor(hint, merge)}
       glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
@@ -1325,6 +1330,8 @@ const WorkItemRow = memo(function WorkItemRow({
           {item.priority === null ? null : <WorkRowPriority priority={item.priority} />}
           {mention !== null ? (
             <span className="truncate">· {gt`mentions ${{ query: mention }}`}</span>
+          ) : pullRequestLine !== undefined ? (
+            <span className="truncate">· {pullRequestLine}</span>
           ) : item.labels.length > 0 ? (
             <span className="truncate">· {item.labels.join(", ")}</span>
           ) : null}

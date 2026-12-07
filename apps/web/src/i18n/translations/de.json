@@ -23121,8 +23121,6 @@
   "108445da994290ce": "Wird fortgesetzt…",
   "fefdf312fff9e9f3": "Fortsetzen",
   "c473aaf93dfb864c": "Plan prüfen",
-  "6918728f87efdcf5": "Wird gemergt…",
-  "e7212b9a08691a74": "Pull Request mergen",
   "55cb8763f39ee9f5": "Factory",
   "62fb42b638eaedc1": "Nach dieser Phase stoppen",
   "babcd4b974e6ebd8": "Pull Request öffnen",
@@ -23201,8 +23199,8 @@
     }
   ],
   "75085049da5ef929": ["Pull Request #", ["number"], " mergen?"],
-  "a8514444629511db": [
-    "Dadurch wird #",
+  "aa311678e6f4be9a": [
+    "Mergt #",
     ["number"],
     " per ",
     [
@@ -23216,10 +23214,11 @@
         "squash": "Squash"
       }
     ],
-    " zusammengeführt und ",
+    " und markiert ",
     ["key"],
-    " als erledigt markiert, sobald der Merge ankommt."
+    " als erledigt, sobald der Merge ankommt."
   ],
+  "6918728f87efdcf5": "Wird gemergt…",
   "b6d8748e67ba7638": "Nur mergen",
   "214803a81373f944": "Mergen und als erledigt markieren",
   "07029c0f784b466b": "Plan",

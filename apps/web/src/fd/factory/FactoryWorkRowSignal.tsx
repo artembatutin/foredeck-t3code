@@ -11,13 +11,12 @@ import type {
   WorkRowActionHint,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
-import { T, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
-import { Button } from "../../components/ui/button";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
-import { useFactoryMerge } from "./FactoryMergePullRequest";
+import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { useFactoryFleet } from "./hooks";
 import { factoryMergeReference } from "./itemSection";
@@ -122,8 +121,8 @@ function FactoryWorkRowAction({
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
-  readonly item: Pick<WorkItemSummary, "ref" | "key">;
-  readonly children: (hint: WorkRowActionHint | null, merge: ReactNode) => ReactNode;
+  readonly item: Pick<WorkItemSummary, "ref" | "key" | "invalid">;
+  readonly children: WorkRowActionChildren;
 }) {
   const fleet = useFactoryFleet();
   const row = fleet.rows.find(
@@ -135,7 +134,7 @@ function FactoryWorkRowAction({
   if (row === undefined) return children(null, null);
   if (row.action === "merge") {
     return (
-      <FactoryWorkRowMerge row={row} itemKey={item.key}>
+      <FactoryWorkRowMerge row={row} item={item}>
         {children}
       </FactoryWorkRowMerge>
     );
@@ -143,15 +142,25 @@ function FactoryWorkRowAction({
   return children(row.presentation.tone === "finished" ? null : "delivery", null);
 }
 
+/**
+ * Renders a Work row from Factory's hint for its action, its Merge, and, while its delivery waits
+ * for its owner's merge, the pull request's one line its item's card shows.
+ */
+type WorkRowActionChildren = (
+  hint: WorkRowActionHint | null,
+  merge: ReactNode,
+  pullRequestLine?: string | undefined,
+) => ReactNode;
+
 /** Mounted only for a delivery ready for review, so other rows read no pull request. */
 function FactoryWorkRowMerge({
   row,
-  itemKey,
+  item,
   children,
 }: {
   readonly row: FactoryFleetRow;
-  readonly itemKey: string;
-  readonly children: (hint: WorkRowActionHint | null, merge: ReactNode) => ReactNode;
+  readonly item: Pick<WorkItemSummary, "ref" | "key" | "invalid">;
+  readonly children: WorkRowActionChildren;
 }) {
   const gt = useGT();
   const { environmentId } = row;
@@ -168,21 +177,26 @@ function FactoryWorkRowMerge({
       pullRequest: row.pullRequest,
       thread: pullRequestThread,
     }),
+    delivery: {
+      deliveryId: row.deliveryId,
+      itemRef: item.ref,
+      itemKey: item.key,
+      invalid: item.invalid !== null,
+    },
   });
-  if (!merge.offered) return children("delivery", null);
+  if (!merge.offered) return children("delivery", null, row.pullRequestLine);
   return children(
     "merge",
     <>
-      <Button
-        size="xs"
+      <FactoryMergeButton
+        merging={merge.merging}
         disabled={merge.merging}
-        aria-label={gt`Merge the pull request of ${{ key: itemKey }}`}
+        aria-label={gt`Merge the pull request of ${{ key: item.key }}`}
         onClick={merge.confirm}
-      >
-        {merge.merging ? gt`Merging…` : <T context="verb, merges a pull request">Merge</T>}
-      </Button>
+      />
       {merge.dialog}
     </>,
+    row.pullRequestLine,
   );
 }
 

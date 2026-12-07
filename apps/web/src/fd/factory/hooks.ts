@@ -182,18 +182,18 @@ export function useRefreshFactoryFleet() {
 }
 
 /**
- * Whether the Work source is set to close its items on merge; null while unknown, where this
- * session may not read Work, and while `enabled` is false, which reads nothing.
+ * Whether marking an item done on merge is a second step its Work source takes: the source can mark
+ * items done and does not close them on merge itself. Null while unknown, where this session may
+ * not read Work, and for a null `sourceId`, which reads nothing.
  */
-export function useWorkSourceClosesOnMerge(
+export function useWorkSourceMarksDoneOnMerge(
   environmentId: EnvironmentId,
   projectId: ProjectId,
-  sourceId: WorkSourceId,
-  enabled: boolean,
+  sourceId: WorkSourceId | null,
 ): boolean | null {
   const readable = useWorkReadable(environmentId);
   const { data, error } = useEnvironmentQuery(
-    enabled && readable
+    sourceId !== null && readable
       ? workEnvironment.sources({
           environmentId,
           input: { projectId, includeDisconnected: false },
@@ -201,7 +201,9 @@ export function useWorkSourceClosesOnMerge(
       : null,
   );
   const source = error === null ? data?.sources.find((found) => found.sourceId === sourceId) : null;
-  return source == null ? null : workSourceClosesOnMerge(source.config);
+  return source == null
+    ? null
+    : source.capabilities.statuses.includes("done") && !workSourceClosesOnMerge(source.config);
 }
 
 /** A project's queued items in the order Factory starts them, each with its Work source. */
