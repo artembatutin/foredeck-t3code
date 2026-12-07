@@ -7950,7 +7950,7 @@
   "1549d85e18cf0cb3": "Pull Request",
   "9c70fa5cf69593ab": "Öffnet einen Pull Request mit der Änderung.",
   "c81e2244ccb783c7": "Automatisch mergen",
-  "fb469e665b620638": "Mergt den Pull Request, sobald er geöffnet ist, da seine Reviews bestanden sind.",
+  "5510039c82510cb5": "Mergt den Pull Request, sobald seine Reviews bestanden sind, und markiert das Element als erledigt.",
   "71581fbb39618f43": "Wartet darauf, dass du den Pull Request mergst.",
   "370d730f4ee96134": "Nachverfolgung",
   "9de1413350bd0636": "Beobachtet den Pull Request, bis er gemergt oder geschlossen ist.",

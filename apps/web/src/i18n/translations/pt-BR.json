@@ -23399,7 +23399,7 @@
   "ef3ed534739dc33f": "A revisão integrada da alteração.",
   "fbd4635eaf7e3b53": "Ligado",
   "067ae63ae98144e9": "Desligado",
-  "fb469e665b620638": "Faz o merge do pull request assim que ele é aberto, pois as revisões passaram.",
+  "5510039c82510cb5": "Faz o merge do pull request quando as revisões passam e marca o item como concluído.",
   "71581fbb39618f43": "Aguarda você fazer o merge do pull request.",
   "eb605b38a0fb61ea": ["Revisor ", ["position"]],
   "916287535ebfd8bc": ["Mover ", ["title"], " para antes"],

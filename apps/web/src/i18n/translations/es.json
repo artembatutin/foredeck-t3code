@@ -23375,7 +23375,7 @@
   "ef3ed534739dc33f": "La revisión integrada del cambio.",
   "fbd4635eaf7e3b53": "Activado",
   "067ae63ae98144e9": "Desactivado",
-  "fb469e665b620638": "Fusiona el pull request en cuanto se abre, ya que sus revisiones pasaron.",
+  "5510039c82510cb5": "Fusiona el pull request cuando pasan sus revisiones y marca el elemento como hecho.",
   "71581fbb39618f43": "Espera a que fusiones el pull request.",
   "eb605b38a0fb61ea": ["Revisor ", ["position"]],
   "916287535ebfd8bc": ["Mover ", ["title"], " antes"],

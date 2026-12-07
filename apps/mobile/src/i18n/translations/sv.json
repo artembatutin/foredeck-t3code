@@ -7827,7 +7827,7 @@
   "1549d85e18cf0cb3": "Pull request",
   "9c70fa5cf69593ab": "Öppnar en pull request med ändringen.",
   "c81e2244ccb783c7": "Sammanfoga automatiskt",
-  "fb469e665b620638": "Sammanfogar pull requesten så snart den öppnas, eftersom granskningarna godkänts.",
+  "5510039c82510cb5": "Mergar pull requesten när dess granskningar har gått igenom och markerar objektet som klart.",
   "71581fbb39618f43": "Väntar på att du sammanfogar pull requesten.",
   "370d730f4ee96134": "Uppföljning",
   "9de1413350bd0636": "Bevakar pull requesten tills den mergas eller stängs.",

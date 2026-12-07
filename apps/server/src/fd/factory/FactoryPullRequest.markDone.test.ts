@@ -13,6 +13,7 @@ import {
   withProject,
 } from "./testkit/deliveryHarness.ts";
 import {
+  authorAndReview,
   itemStatus,
   linkOf,
   openSingle,
@@ -155,4 +156,98 @@ describe("Factory's merge and mark done", () => {
       { closeOnMerge: false },
     ),
   );
+});
+
+/** A single item authored and reviewed; with Merge automatic, Factory merges its pull request. */
+const deliver = (world: Parameters<Parameters<typeof withProject>[1]>[0]) =>
+  Effect.gen(function* () {
+    const author = yield* world.start;
+    yield* authorAndReview(
+      world,
+      author,
+      author.worktreePath,
+      "feat: add the export button",
+      "export const x = 1;\n",
+    );
+    yield* drainFactory;
+    return author;
+  }).pipe(Effect.orDie);
+
+const doneWrites = (writes: ReturnType<typeof statusWrites>) =>
+  writes.calls
+    .filter(({ input }) => input.status === "done")
+    .map(({ actor, input }) => [actor.id, input]);
+
+describe("Factory's automatic merge", () => {
+  it.live("marks the item done when it merges, holding nothing, with close on merge off", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId } = yield* deliver(world);
+          const done = yield* stateOf(deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.strictEqual(done.pullRequest?.outcome, "merged");
+          assert.deepStrictEqual(doneWrites(writes), [
+            [`factory:${deliveryId}`, { ref: world.itemRef, status: "done" }],
+          ]);
+          assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+          assert.isUndefined(yield* heldOf(world.itemRef));
+        }),
+      { work: writes.work, closeOnMerge: false, autoStart: true, merge: "automatic" },
+    );
+  });
+
+  it.live("with Merge set to you, leaves the item in progress and holds it", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author } = yield* deliver(world);
+          const open = yield* stateOf(deliveryId);
+          assert.strictEqual(open.status, "pr_open");
+          assert.isUndefined(open.closeItemOnMerge);
+          yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "merged");
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+          assert.deepStrictEqual(doneWrites(writes), []);
+          assert.strictEqual(yield* itemStatus(world.itemRef), "in_progress");
+          assert.deepStrictEqual(yield* heldOf(world.itemRef), [
+            "delivery",
+            "finished",
+            fakePullRequest.number,
+          ]);
+        }),
+      { work: writes.work, closeOnMerge: false, autoStart: true, merge: "owner" },
+    );
+  });
+
+  it.live("leaves the item as before when its pull request closes unmerged", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const { deliveryId, threadId: author } = yield* deliver(world);
+          // The host took the merge into its queue, then the pull request closed unmerged.
+          assert.lengthOf(world.hostedMerges, 1);
+          const queued = yield* stateOf(deliveryId);
+          assert.strictEqual(queued.status, "pr_open");
+          assert.strictEqual(queued.closeItemOnMerge, true);
+          yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "closed");
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "cancelled");
+          assert.deepStrictEqual(doneWrites(writes), []);
+          assert.notStrictEqual(yield* itemStatus(world.itemRef), "done");
+          assert.deepStrictEqual(yield* heldOf(world.itemRef), ["delivery", "stopped", null]);
+        }),
+      {
+        work: writes.work,
+        closeOnMerge: false,
+        autoStart: true,
+        merge: "automatic",
+        queuesMerges: true,
+      },
+    );
+  });
 });

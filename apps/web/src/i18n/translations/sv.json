@@ -23235,7 +23235,7 @@
   "ef3ed534739dc33f": "Den inbyggda granskningen av ändringen.",
   "fbd4635eaf7e3b53": "På",
   "067ae63ae98144e9": "Av",
-  "fb469e665b620638": "Sammanfogar pull requesten så snart den öppnas, eftersom granskningarna godkänts.",
+  "5510039c82510cb5": "Mergar pull requesten när dess granskningar har gått igenom och markerar objektet som klart.",
   "71581fbb39618f43": "Väntar på att du sammanfogar pull requesten.",
   "eb605b38a0fb61ea": ["Granskare ", ["position"]],
   "916287535ebfd8bc": ["Flytta ", ["title"], " tidigare"],

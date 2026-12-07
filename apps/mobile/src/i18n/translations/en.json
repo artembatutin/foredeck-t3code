@@ -7718,7 +7718,7 @@
   "1549d85e18cf0cb3": "Pull request",
   "9c70fa5cf69593ab": "Opens a pull request with the change.",
   "c81e2244ccb783c7": "Merge automatically",
-  "fb469e665b620638": "Merges the pull request as soon as it opens, its reviews passed.",
+  "5510039c82510cb5": "Merges the pull request once its reviews pass, and marks the item done.",
   "71581fbb39618f43": "Waits for you to merge the pull request.",
   "370d730f4ee96134": "Follow-through",
   "9de1413350bd0636": "Watches the pull request until it is merged or closed.",
