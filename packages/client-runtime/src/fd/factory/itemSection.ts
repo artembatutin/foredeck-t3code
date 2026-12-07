@@ -19,6 +19,7 @@ import { currentDelivery, factoryAgoLabel, FACTORY_STAGE_LABELS } from "./model.
 import {
   type FactoryControlPermissions,
   factoryDeliveryView,
+  type FactoryMergeDecider,
   type FactoryDeliveryView,
   type FactoryPullRequestThread,
 } from "./section.ts";
@@ -93,6 +94,8 @@ export function factoryItemSection(
     readonly queueAgainPermitted?: boolean;
     /** Now, for how long ago a cancel was; without it the section names only the stage. */
     readonly nowMs?: number;
+    /** Who merges the project's pull requests; undefined until its settings load. */
+    readonly merge?: FactoryMergeDecider | undefined;
   },
   resolve: M = mFallback,
 ): FactoryItemSectionView | null {

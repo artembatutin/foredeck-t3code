@@ -26,12 +26,12 @@ import type { M } from "gt-i18n";
 
 import {
   currentDelivery,
+  factoryAgoLabel,
   FACTORY_STAGE_LABELS,
   factoryCapacityNote,
   type FactoryStage,
   type FactoryControls,
   factoryControls,
-  factoryDetailsOpenByDefault,
   factoryEnded,
   type FactoryItemFact,
   factoryItemFacts,
@@ -142,8 +142,13 @@ export const FACTORY_CANCEL_TEXT: Record<FactoryDeliveryFamily, string> = {
   ),
 };
 
-/** The next action with what it needs on hand, at the top of the delivery. */
-export interface FactoryNextActionView extends FactoryNextAction {
+/**
+ * The next action with what it needs on hand, at the top of the delivery. The card says nothing
+ * its badge, buttons and stage strip already do, so a title or detail is undefined where they say it.
+ */
+export interface FactoryNextActionView extends Omit<FactoryNextAction, "title" | "detail"> {
+  readonly title: string | undefined;
+  readonly detail: string | undefined;
   /** Whether the title only repeats the status badge, so the section shows the badge alone. */
   readonly titleRestatesStatus: boolean;
   /** Null without a pull request, or for a URL a link should not open. */
@@ -173,31 +178,39 @@ const COUNTED_SCOPES: Record<NonNullable<FactoryDelivery["allowance"]>["counted"
   unknown: msg("This build does not know what these counts cover."),
 };
 
+/** Whether a stop or block of the delivery was taken back, as the stage attempts it holds show. */
+const resumed = (delivery: Pick<FactoryDelivery, "stageRuns">) =>
+  delivery.stageRuns.some(
+    (run, index) =>
+      index < delivery.stageRuns.length - 1 &&
+      (run.outcome === "blocked" || run.outcome === "cancelled"),
+  );
+
 /**
- * What the delivery's counts say. Repair turns and attempts are different things, and each is named
- * for what it counts: one repair and two review attempts reads the same here and in the timeline.
+ * What the delivery's counts say, listing only the counts it used; null when it used none.
+ * Repair turns and attempts are different things, and each is named for what it counts: one repair
+ * and two review attempts reads the same here and in the timeline.
  */
 const factoryCounters = (
-  delivery: Pick<FactoryDelivery, "allowance" | "rounds">,
+  delivery: Pick<FactoryDelivery, "allowance" | "rounds" | "stageRuns">,
   resolve: M,
-): FactoryCountersView => {
+): FactoryCountersView | null => {
   const { allowance, rounds } = delivery;
   if (allowance === undefined) {
-    return {
-      lines: [
-        { key: "fix", label: resolve(msg("Fix rounds")), text: `${rounds.fix}` },
-        { key: "review", label: resolve(msg("Review rounds")), text: `${rounds.review}` },
-      ],
-      attempts: undefined,
-      scope: undefined,
-    };
+    const lines = [
+      { key: "fix", label: resolve(msg("Fix rounds")), count: rounds.fix },
+      { key: "review", label: resolve(msg("Review rounds")), count: rounds.review },
+    ]
+      .filter(({ count }) => count > 0)
+      .map(({ key, label, count }) => ({ key, label, text: `${count}` }));
+    return lines.length === 0 ? null : { lines, attempts: undefined, scope: undefined };
   }
   const line = (
     key: string,
     label: string,
     count: NonNullable<FactoryDelivery["allowance"]>["fixCommitTurns"] | null,
   ) =>
-    count === null
+    count === null || count.used === 0
       ? []
       : [
           {
@@ -209,16 +222,21 @@ const factoryCounters = (
           },
         ];
   const { verify, review } = allowance.attempts;
+  const lines = [
+    ...line("fix", resolve(msg("Fix rounds")), allowance.verificationFixes),
+    ...line("review", resolve(msg("Review rounds")), allowance.reviewFollowUps),
+    ...line("fix-commit", resolve(msg("Fix-commit turns")), allowance.fixCommitTurns),
+  ];
+  if (lines.length === 0) return null;
   return {
-    lines: [
-      ...line("fix", resolve(msg("Fix rounds")), allowance.verificationFixes),
-      ...line("review", resolve(msg("Review rounds")), allowance.reviewFollowUps),
-      ...line("fix-commit", resolve(msg("Fix-commit turns")), allowance.fixCommitTurns),
-    ],
+    lines,
     attempts: resolve(
       msg`${plural({ verify }, { one: part`${{ verify }} verify attempt`, other: part`${{ verify }} verify attempts` })} · ${plural({ review }, { one: part`${{ review }} review attempt`, other: part`${{ review }} review attempts` })}`,
     ),
-    scope: resolve(COUNTED_SCOPES[allowance.counted]),
+    scope:
+      allowance.counted === "since_resume" && !resumed(delivery)
+        ? undefined
+        : resolve(COUNTED_SCOPES[allowance.counted]),
   };
 };
 
@@ -247,7 +265,7 @@ const factoryControlsNote = (input: {
   readonly delivery: FactoryDelivery;
   readonly connected: boolean;
   readonly permitted: FactoryControlPermissions;
-  readonly next: FactoryNextAction;
+  readonly next: Pick<FactoryNextAction, "readyForReview">;
   readonly resolve: M;
 }): string | undefined => {
   const { delivery, connected, permitted, next, resolve } = input;
@@ -313,12 +331,34 @@ const factoryControlsNote = (input: {
   }
 };
 
+/** Who merges a delivery's pull request, as its project's pipeline says. */
+export type FactoryMergeDecider = FactoryPipelineSettings["merge"];
+
+/** Whether a delivery's open pull request merges by itself under its project's pipeline. */
+const mergesAutomatically = (
+  delivery: Pick<FactoryDelivery, "status" | "pullRequest">,
+  merge: FactoryMergeDecider | undefined,
+) =>
+  merge === "automatic" &&
+  delivery.status === "pr_open" &&
+  delivery.pullRequest !== undefined &&
+  delivery.pullRequest.outcome === undefined;
+
+/**
+ * Whether the card says nothing under the badge and strip: a delivery under way or waiting its
+ * turn, and one approved that goes on by itself, which the strip's current step shows.
+ */
+const quietCard = (status: FactoryDelivery["status"], next: FactoryNextAction) =>
+  !next.forYou &&
+  (status === "queued" || status === "running" || status === "stopping" || status === "approved");
+
 const nextActionOf = (
   delivery: FactoryDelivery,
   deliveries: ReadonlyArray<FactoryDelivery>,
   environmentId: EnvironmentId,
+  merge: FactoryMergeDecider | undefined,
   resolve: M,
-): FactoryNextActionView => {
+): { readonly view: FactoryNextActionView; readonly said: string } => {
   const { pullRequest } = delivery;
   // A running parent waits on its child; the server reports a child's block on the child alone.
   const childBlocked =
@@ -348,8 +388,20 @@ const nextActionOf = (
         },
         resolve,
       );
-  return {
+  const automatic = mergesAutomatically(delivery, merge);
+  const { status } = delivery;
+  // The pull request line, the merge strip step or the header carries what these said.
+  const untitled =
+    quietCard(status, next) || automatic || next.readyForReview || factoryEnded(status);
+  const undetailed = untitled || status === "stopped";
+  const view: FactoryNextActionView = {
     ...next,
+    title: untitled ? undefined : next.title,
+    detail: automatic
+      ? resolve(msg("Merges by itself once the host allows it."))
+      : undetailed
+        ? undefined
+        : next.detail,
     titleRestatesStatus: factoryTitleRestatesStatus(delivery.status, next.title, resolve),
     pullRequestUrl: factoryLinkableUrl(pullRequest?.url),
     reviewThread:
@@ -357,6 +409,7 @@ const nextActionOf = (
         ? { environmentId, threadId: pullRequest.threadId }
         : null,
   };
+  return { view, said: next.detail };
 };
 
 export interface FactoryDeliveryView {
@@ -368,26 +421,34 @@ export interface FactoryDeliveryView {
   /** Its status word, tone and whether its next move is the owner's; see `factoryStatusPresentation`. */
   readonly presentation: FactoryStatusPresentation;
   /**
-   * Whether it is over, done or cancelled. An ended delivery reads as its badge and one outcome
-   * sentence, `nextAction.detail`; the rest is its record.
+   * Whether it is over, done or cancelled. An ended delivery reads as its badge, a done one's
+   * `summary` and a cancelled one's `endedWhen`; the rest is its record.
    */
   readonly ended: boolean;
-  /** Whether its record starts open; see `factoryDetailsOpenByDefault` and `factoryDetailsFold`. */
-  readonly detailsOpenByDefault: boolean;
   /** What it comes to now, for the top of the delivery. */
   readonly nextAction: FactoryNextActionView;
-  /** What it delivered and how it was checked, once it ended or is ready for review; see `factoryDeliveryChanges`. */
-  readonly changes: ReadonlyArray<string>;
-  /** `changes` as each line's parts, naming the commit or pull request a part mentions. */
-  readonly changeLines: ReadonlyArray<ReadonlyArray<FactoryChangePart>>;
+  /** Whether its open pull request merges by itself, as the project's pipeline says. */
+  readonly mergesAutomatically: boolean;
+  /**
+   * Its one line of facts while its pull request waits for its owner, or once done; undefined
+   * otherwise. See `factoryDeliveryLine`.
+   */
+  readonly summary: string | undefined;
+  /** `summary` as its parts, naming the pull request a part mentions. */
+  readonly summaryParts: ReadonlyArray<FactoryChangePart>;
+  /** When and where a cancelled delivery stopped, beside its badge: "8m ago, in Author". */
+  readonly endedWhen: string | undefined;
+  /** What stopping, resuming and cancelling it come to, first in its record, one line each. */
+  readonly detailsNotes: ReadonlyArray<string>;
   /** A parent's children in one line; see `factoryChildRollup`. */
   readonly childRollup: string | undefined;
   /** What it waits on someone for, each with where that is decided. */
   readonly pendingActions: FactoryPendingActionsView;
   /** The item's status, queue priority, assignee and delivery, each labelled as itself. */
   readonly facts: ReadonlyArray<FactoryItemFact>;
-  readonly counters: FactoryCountersView;
-  /** Why no control is offered, or what stands in for one; part of an ended delivery's record. */
+  /** Null when it used none of its counts. */
+  readonly counters: FactoryCountersView | null;
+  /** Why no control is offered, or what stands in for one; one of `detailsNotes`. */
   readonly controlsNote: string | undefined;
   readonly needsYou: string | undefined;
   /** That it waits for a project assistant slot, which asks nothing of its owner. */
@@ -470,66 +531,31 @@ export interface FactoryPullRequestThread {
 const passedReceipt = (receipt: FactoryVerifyReceiptSummary) =>
   receipt.code === 0 && !receipt.timedOut;
 
-const findingsText = (review: Pick<FactoryReviewSummary, "blocking" | "findings">, resolve: M) => {
-  const counts = findingCounts(review.findings, resolve);
-  if (review.blocking) {
-    return counts.length === 0
-      ? resolve(msg({ context: "a review that blocks the delivery" })`blocking`)
-      : resolve(msg`blocking, with ${{ counts: counts.join(", ") }}`);
-  }
-  return counts.length === 0
-    ? resolve(msg("no findings"))
-    : resolve(msg`no blocking findings, ${{ counts: counts.join(", ") }}`);
-};
-
 /**
- * What a delivery delivered and how it was checked, in at most two lines, from what Factory
- * stored and the linked thread's pull request snapshot: never a reviewer's or agent's words.
- * Each part drops out when nothing records it, so a delivery that ran nothing has no lines.
+ * A delivery's one line of facts, from what Factory stored and the linked thread's pull request
+ * snapshot, never a reviewer's or agent's words. While its pull request waits for its owner:
+ * `PR #9 · 3 files, +40 −2 · verify passed · review: no findings`; once done: `PR #9 merged 8m ago
+ * · 3 files, +40 −2`. Each part drops out when nothing records it; none without a pull request.
  */
-const factoryDeliveryChanges = (
-  delivery: Pick<FactoryDelivery, "status" | "receipts" | "reviews" | "allowance" | "pullRequest">,
+const factoryDeliveryLine = (
+  delivery: Pick<
+    FactoryDelivery,
+    "status" | "receipts" | "reviews" | "pullRequest" | "stage" | "stageRuns" | "updatedAt"
+  >,
   thread: FactoryPullRequestThread | null | undefined,
-  resolve: M = mFallback,
-): ReadonlyArray<ReadonlyArray<FactoryChangePart>> => {
+  nowMs: number | undefined,
+  resolve: M,
+): ReadonlyArray<FactoryChangePart> => {
   const { receipts, reviews, pullRequest } = delivery;
-  const verified = receipts.findLast(passedReceipt);
-  const outcome =
-    pullRequest?.outcome ??
-    (pullRequest === undefined || factoryEnded(delivery.status) ? undefined : "open");
+  if (pullRequest === undefined) return [];
+  const pullRequestText = resolve(msg`PR #${{ number: pullRequest.number }}`);
+  const link = { text: pullRequestText, url: factoryLinkableUrl(pullRequest.url) };
   const snapshot =
-    pullRequest === undefined
-      ? null
-      : (thread?.pullRequests?.find(
-          (link) => link.number === pullRequest.number && link.url === pullRequest.url,
-        )?.snapshot ?? null);
-  const pullRequestText =
-    pullRequest === undefined ? undefined : resolve(msg`PR #${{ number: pullRequest.number }}`);
-  const delivered: ReadonlyArray<FactoryChangePart> = [
-    ...(verified === undefined
-      ? []
-      : [
-          {
-            text: resolve(msg`Verified commit ${{ sha: shortCommit(verified.headSha) }}`),
-            commit: shortCommit(verified.headSha),
-          },
-        ]),
-    ...(pullRequest === undefined || pullRequestText === undefined
-      ? []
-      : [
-          {
-            text:
-              outcome === "open"
-                ? resolve(msg`${{ pullRequest: pullRequestText }} open`)
-                : outcome === "merged"
-                  ? resolve(msg`${{ pullRequest: pullRequestText }} merged`)
-                  : outcome === "closed"
-                    ? resolve(msg`${{ pullRequest: pullRequestText }} closed`)
-                    : pullRequestText,
-            pullRequest: { text: pullRequestText, url: factoryLinkableUrl(pullRequest.url) },
-          },
-        ]),
-    ...(snapshot?.changedFiles === undefined ||
+    thread?.pullRequests?.find(
+      (entry) => entry.number === pullRequest.number && entry.url === pullRequest.url,
+    )?.snapshot ?? null;
+  const size: ReadonlyArray<FactoryChangePart> =
+    snapshot?.changedFiles === undefined ||
     snapshot.additions === undefined ||
     snapshot.deletions === undefined
       ? []
@@ -539,11 +565,24 @@ const factoryDeliveryChanges = (
               msg`${plural({ files: snapshot.changedFiles }, { one: part`${{ files: snapshot.changedFiles }} file`, other: part`${{ files: snapshot.changedFiles }} files` })}, +${{ additions: snapshot.additions }} −${{ deletions: snapshot.deletions }}`,
             ),
           },
-        ]),
-  ];
-  const runs = Math.max(delivery.allowance?.attempts.verify ?? 0, receipts.length);
-  const passed = receipts.filter(passedReceipt).length;
-  const failed = receipts.length - passed;
+        ];
+  if (delivery.status === "done") {
+    const ago =
+      nowMs === undefined
+        ? undefined
+        : factoryAgoLabel(Math.max(0, nowMs - Date.parse(delivery.updatedAt)), resolve);
+    return [
+      {
+        text:
+          ago === undefined
+            ? resolve(msg`${{ pullRequest: pullRequestText }} merged`)
+            : resolve(msg`${{ pullRequest: pullRequestText }} merged ${{ ago }}`),
+        pullRequest: link,
+      },
+      ...size,
+    ];
+  }
+  const fixes = verifyFixes(delivery);
   const last = reviews.at(-1);
   // A commit reviewed again without changing stands on each reviewer's newest pass only.
   const final = [
@@ -553,47 +592,61 @@ const factoryDeliveryChanges = (
         .map((entry) => [entry.reviewer?.id, entry] as const),
     ).values(),
   ];
-  const unrecorded = runs - receipts.length;
-  const results = [
-    ...(passed > 0 ? [resolve(msg`${{ passed }} passed`)] : []),
-    ...(failed > 0 ? [resolve(msg`${{ failed }} failed`)] : []),
-    ...(unrecorded > 0 ? [resolve(msg`${{ unrecorded }} with no result`)] : []),
-  ];
-  const checked = [
-    ...(runs === 0
-      ? []
-      : [
-          resolve(
-            msg`${plural({ runs }, { one: part`${{ runs }} verify run`, other: part`${{ runs }} verify runs` })}: ${{ results: results.join(", ") }}`,
-          ),
-        ]),
+  const counts = findingCounts(
+    {
+      high: final.reduce((sum, entry) => sum + entry.findings.high, 0),
+      medium: final.reduce((sum, entry) => sum + entry.findings.medium, 0),
+      low: final.reduce((sum, entry) => sum + entry.findings.low, 0),
+    },
+    resolve,
+  );
+  return [
+    { text: pullRequestText, pullRequest: link },
+    ...size,
+    ...(receipts.some(passedReceipt)
+      ? [
+          {
+            text:
+              fixes === 0
+                ? resolve(msg("verify passed"))
+                : resolve(
+                    msg`${plural({ fixes }, { one: part`verify passed after ${{ fixes }} fix`, other: part`verify passed after ${{ fixes }} fixes` })}`,
+                  ),
+          },
+        ]
+      : []),
     ...(last === undefined
       ? []
       : [
-          final.length > 1
-            ? resolve(
-                msg`${plural({ reviews: reviews.length }, { one: part`${{ reviews: reviews.length }} review`, other: part`${{ reviews: reviews.length }} reviews` })}; the last ${{ count: final.length }}, on one commit: ${{
-                  findings: findingsText(
-                    {
-                      blocking: final.some((entry) => entry.blocking),
-                      findings: {
-                        high: final.reduce((sum, entry) => sum + entry.findings.high, 0),
-                        medium: final.reduce((sum, entry) => sum + entry.findings.medium, 0),
-                        low: final.reduce((sum, entry) => sum + entry.findings.low, 0),
-                      },
-                    },
-                    resolve,
-                  ),
-                }}`,
-              )
-            : resolve(
-                msg`${plural({ reviews: reviews.length }, { one: part`${{ reviews: reviews.length }} review`, other: part`${{ reviews: reviews.length }} reviews` })}; last one: ${{ findings: findingsText(last, resolve) }}`,
-              ),
+          {
+            text:
+              counts.length === 0
+                ? resolve(msg("review: no findings"))
+                : resolve(msg`review: ${{ counts: counts.join(", ") }}`),
+          },
         ]),
   ];
-  return [delivered, checked.map((text): FactoryChangePart => ({ text }))].filter(
-    (parts) => parts.length > 0,
+};
+
+/**
+ * The one line of a delivery whose pull request waits for its owner, for a surface that holds no
+ * thread snapshot, so it says no size; undefined for any other delivery.
+ */
+export const factoryPullRequestLine = (
+  delivery: FactoryDelivery,
+  resolve: M = mFallback,
+): string | undefined => {
+  const next = factoryNextAction(
+    {
+      status: delivery.status,
+      pullRequest: delivery.pullRequest,
+      proceeding: delivery.proceeding,
+    },
+    resolve,
   );
+  if (!next.readyForReview) return undefined;
+  const parts = factoryDeliveryLine(delivery, null, undefined, resolve);
+  return parts.length === 0 ? undefined : parts.map(({ text }) => text).join(" · ");
 };
 
 /**
@@ -691,6 +744,10 @@ export function factoryDeliveryView(
       readonly nativeStatus: WorkItemSummary["nativeStatus"];
       readonly assignee: WorkItemSummary["assignee"];
     };
+    /** Who merges the project's pull requests; undefined until its settings load. */
+    readonly merge?: FactoryMergeDecider | undefined;
+    /** Now, for how long ago it ended; without it the section leaves that out. */
+    readonly nowMs?: number;
   },
   resolve: M = mFallback,
 ): FactoryDeliveryView | null {
@@ -700,7 +757,14 @@ export function factoryDeliveryView(
   const { connected, permitted } = input;
   const controls = factoryControls(current);
   const timeline = shownTimeline(current);
-  const nextAction = nextActionOf(current, input.deliveries, input.environmentId, resolve);
+  const { view: nextAction, said } = nextActionOf(
+    current,
+    input.deliveries,
+    input.environmentId,
+    input.merge,
+    resolve,
+  );
+  const automatic = mergesAutomatically(current, input.merge);
   const presentation = factoryStatusPresentation(
     {
       status: current.status,
@@ -714,23 +778,38 @@ export function factoryDeliveryView(
   );
   const { item } = input;
   const ended = factoryEnded(current.status);
-  const changeLines =
-    ended || nextAction.readyForReview
-      ? factoryDeliveryChanges(current, input.pullRequestThread, resolve)
+  const summaryParts =
+    current.status === "done" || (nextAction.readyForReview && !automatic)
+      ? factoryDeliveryLine(current, input.pullRequestThread, input.nowMs, resolve)
       : [];
+  const controlsNote = factoryControlsNote({
+    delivery: current,
+    connected,
+    permitted,
+    next: nextAction,
+    resolve,
+  });
   return {
     deliveryId: current.deliveryId,
     family: factoryDeliveryFamily(current),
     label: presentation.word,
     presentation,
     ended,
-    detailsOpenByDefault: factoryDetailsOpenByDefault({
-      status: current.status,
-      readyForReview: nextAction.readyForReview,
-    }),
     nextAction,
-    changes: changeLines.map((parts) => parts.map((entry) => entry.text).join(" · ")),
-    changeLines,
+    mergesAutomatically: automatic,
+    summary:
+      summaryParts.length === 0 ? undefined : summaryParts.map(({ text }) => text).join(" · "),
+    summaryParts,
+    endedWhen:
+      current.status === "cancelled" ? cancelledWhen(current, input.nowMs, resolve) : undefined,
+    detailsNotes: [
+      ...(current.status === "stopping" ||
+      current.status === "stopped" ||
+      current.status === "cancelled"
+        ? [said]
+        : []),
+      ...(controlsNote === undefined ? [] : [controlsNote]),
+    ],
     childRollup: factoryChildRollup(current, input.deliveries, resolve),
     pendingActions: factoryPendingActions(withoutOwnPlanGate(current, input.itemRef), resolve),
     facts: factoryItemFacts(
@@ -749,13 +828,7 @@ export function factoryDeliveryView(
       resolve,
     ),
     counters: factoryCounters(current, resolve),
-    controlsNote: factoryControlsNote({
-      delivery: current,
-      connected,
-      permitted,
-      next: nextAction,
-      resolve,
-    }),
+    controlsNote,
     needsYou: factoryNeedsYou(current),
     capacityNote: factoryCapacityNote(current),
     stage:
@@ -791,6 +864,28 @@ export function factoryDeliveryView(
     reviews: timeline.reviews.map(reviewLine(resolve)),
   };
 }
+
+/** When a cancelled delivery stopped and the stage it was in: "8m ago, in Author". */
+const cancelledWhen = (
+  delivery: Pick<FactoryDelivery, "stage" | "updatedAt">,
+  nowMs: number | undefined,
+  resolve: M,
+): string | undefined => {
+  const ago =
+    nowMs === undefined
+      ? undefined
+      : factoryAgoLabel(Math.max(0, nowMs - Date.parse(delivery.updatedAt)), resolve);
+  const name = delivery.stage?.name;
+  const stage = name === undefined || name === "unknown" ? undefined : FACTORY_STAGE_LABELS[name];
+  if (stage === undefined) return ago;
+  return ago === undefined
+    ? stage
+    : resolve(
+        msg({
+          context: "when a delivery was cancelled, then the stage it was in",
+        })`${{ ago }}, in ${{ stage }}`,
+      );
+};
 
 /**
  * The timeline as an item shows it: a Record attempt that passed asks nothing of the owner, so it
@@ -901,14 +996,10 @@ const stripStepOf = (
 };
 
 /**
- * A delivery's stages in the order its own pipeline runs them, each done, current, failed (where it
- * is blocked) or still to come: Plan and Plan approval for a parent, then Author, Verify, Review
- * when it reviews, and for all but a child, which its parent publishes, Pull request and Merge.
+ * What each strip step's attempts add up to: how long they took and, for Verify, how many repairs
+ * answered it; and the step the newest attempt belongs to.
  */
-export const factoryStageStrip = (
-  delivery: FactoryStageStripDelivery,
-  resolve: M = mFallback,
-): ReadonlyArray<FactoryStageStep> => {
+const stripRuns = (delivery: Pick<FactoryDelivery, "stage" | "stageRuns">) => {
   const { entries } = factoryTimeline({ ...delivery, receipts: [], reviews: [] });
   const ran = new Map<FactoryStageStepKey, { ms: number; timed: boolean; fixes: number }>();
   let previous: FactoryStageStepKey | undefined;
@@ -924,6 +1015,23 @@ export const factoryStageStrip = (
     });
     previous = key;
   }
+  return { ran, previous };
+};
+
+/** How many repairs answered a failed verify, as the strip's Verify step counts them. */
+const verifyFixes = (delivery: Pick<FactoryDelivery, "stage" | "stageRuns">) =>
+  stripRuns(delivery).ran.get("verify")?.fixes ?? 0;
+
+/**
+ * A delivery's stages in the order its own pipeline runs them, each done, current, failed (where it
+ * is blocked) or still to come: Plan and Plan approval for a parent, then Author, Verify, Review
+ * when it reviews, and for all but a child, which its parent publishes, Pull request and Merge.
+ */
+export const factoryStageStrip = (
+  delivery: FactoryStageStripDelivery,
+  resolve: M = mFallback,
+): ReadonlyArray<FactoryStageStep> => {
+  const { ran, previous } = stripRuns(delivery);
   const { pipeline, pullRequest } = delivery;
   const parent =
     delivery.childIds.length > 0 ||
@@ -945,8 +1053,9 @@ export const factoryStageStrip = (
     ...(delivery.parentId === undefined ? (["pr", "merge"] as const) : []),
   ];
   const stage = delivery.stage?.name;
+  // An open pull request waits on its merge, whatever stage last ran.
   const current =
-    stage === undefined
+    (delivery.status === "pr_open" && pullRequest !== undefined) || stage === undefined
       ? pullRequest === undefined
         ? undefined
         : "merge"
@@ -1121,19 +1230,16 @@ export interface FactoryDetailsFold {
 }
 
 /**
- * A delivery's fold as a surface holds it, the same object while nothing changes. The person's own
- * open or close stands until the delivery is replaced. Left alone it opens when the delivery comes
- * to need its owner and stays open as it moves on, so it never shuts on a reader, until it ends.
+ * A delivery's fold as a surface holds it, the same object while nothing changes. It starts folded
+ * in every state, and the person's own open or close stands until the delivery is replaced.
  */
 export const factoryDetailsFold = (
-  delivery: Pick<FactoryDeliveryView, "deliveryId" | "ended" | "detailsOpenByDefault">,
+  delivery: Pick<FactoryDeliveryView, "deliveryId">,
   fold: FactoryDetailsFold | null,
-): FactoryDetailsFold => {
-  const held = fold !== null && fold.deliveryId === delivery.deliveryId ? fold : null;
-  if (held?.byPerson === true) return held;
-  const open = !delivery.ended && (delivery.detailsOpenByDefault || held?.open === true);
-  return held?.open === open ? held : { deliveryId: delivery.deliveryId, open, byPerson: false };
-};
+): FactoryDetailsFold =>
+  fold !== null && fold.deliveryId === delivery.deliveryId
+    ? fold
+    : { deliveryId: delivery.deliveryId, open: false, byPerson: false };
 
 /**
  * The delivery an open cancel confirmation cancels: the one it was opened for, while that is

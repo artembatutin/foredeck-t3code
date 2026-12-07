@@ -125,6 +125,7 @@ export {
   factoryQueueState,
   factoryStageStrip,
   type FactoryChangePart,
+  type FactoryMergeDecider,
   type FactoryControlPermissions,
   type FactoryCounterLine,
   type FactoryCountersView,

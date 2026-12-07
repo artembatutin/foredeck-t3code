@@ -49,6 +49,23 @@ describe("factoryFleetRowMeta", () => {
     ]);
   });
 
+  it("says a pull request waiting for its owner in the line its item's card shows", () => {
+    const parts = factoryFleetRowMeta(
+      {
+        stage: undefined,
+        startedAt,
+        needsYou: undefined,
+        capacityNote: undefined,
+        pullRequestLine: "PR #7 · verify passed · review: no findings",
+      },
+      context,
+    );
+    expect(parts.at(-1)).toEqual({
+      kind: "reason",
+      text: "PR #7 · verify passed · review: no findings",
+    });
+  });
+
   it("leaves out the stage before the first stage starts", () => {
     const parts = factoryFleetRowMeta(
       { stage: undefined, startedAt, needsYou: undefined, capacityNote: undefined },

@@ -507,17 +507,6 @@ export const factoryStatusPresentation = (
 /** Whether a delivery is over: done or cancelled, the two statuses nothing leaves. */
 export const factoryEnded = (status: FactoryStatus) => status === "done" || status === "cancelled";
 
-/**
- * Whether a delivery's record (allowances, stage history, evidence, facts and roles) starts open:
- * only while it needs its owner to read it, blocked, waiting for a decision or ready for review.
- * Everything else, an ended delivery included, starts folded.
- */
-export const factoryDetailsOpenByDefault = (delivery: {
-  readonly status: FactoryStatus;
-  readonly readyForReview: boolean;
-}): boolean =>
-  delivery.status === "blocked" || delivery.status === "waiting" || delivery.readyForReview;
-
 const TITLE_RESTATES_STATUS: ReadonlySet<FactoryStatus> = new Set([
   "stopped",
   "blocked",

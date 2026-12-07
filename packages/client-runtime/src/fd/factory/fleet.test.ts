@@ -170,6 +170,37 @@ describe("factoryFleet", () => {
     expect(unread?.startedAt).toBe("2026-10-26T11:00:00.000Z");
   });
 
+  it("gives a pull request waiting for its owner the one line its item's card shows", () => {
+    const opened = { number: 7, url: "https://github.com/acme/alpha/pull/7" };
+    const [ready, following] = factoryFleet([
+      env(envA, [
+        delivery("a", "2026-10-26T10:00:00.000Z", {
+          status: "pr_open",
+          proceeding: false,
+          pullRequest: opened,
+          receipts: [
+            {
+              headSha: "0".repeat(40),
+              tree: "0".repeat(40),
+              startedAt: "2026-10-26T10:05:00.000Z",
+              finishedAt: "2026-10-26T10:06:00.000Z",
+              code: 0,
+              timedOut: false,
+              durationMs: 60_000,
+            },
+          ],
+        }),
+        delivery("b", "2026-10-26T09:00:00.000Z", {
+          status: "pr_open",
+          proceeding: true,
+          pullRequest: { ...opened, number: 8 },
+        }),
+      ]),
+    ]);
+    expect(ready?.pullRequestLine).toBe("PR #7 · verify passed");
+    expect(following?.pullRequestLine).toBeUndefined();
+  });
+
   it("orders ties the same whatever the input order", () => {
     const at = "2026-10-26T10:00:00.000Z";
     const first = [

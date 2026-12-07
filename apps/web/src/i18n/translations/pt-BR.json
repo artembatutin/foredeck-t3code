@@ -5805,6 +5805,7 @@
   "f705503314a49c93": "Ela está sendo finalizada sozinha, então não há nada para parar ou retomar. Cancelar a encerra.",
   "51acc3f2be86eeec": "Aguardando uma filha bloqueada",
   "7694595cc09a26f1": "Uma das entregas filhas está bloqueada. Retome ou cancele-a pelo item dessa filha; esta entrega continua assim que a filha for aprovada.",
+  "595a9685a6aef8e5": "Faz merge sozinho assim que o host permitir.",
   "d9583a75bfb8b5de": [["high"], " alta"],
   "5e5597b50a92e5fc": [["medium"], " média"],
   "bd98628b881da04d": [["low"], " baixa"],
@@ -5824,14 +5825,7 @@
   "a453905981f33730": ["Aprovado em ", ["sha"], ": ", ["findings"]],
   "bc8310630dcea109": ["Alterações necessárias, bloqueante em ", ["sha"], ": ", ["findings"]],
   "63b90cebb26d01ed": ["Alterações necessárias em ", ["sha"], ": ", ["findings"]],
-  "f28b9b74d96206a2": "bloqueante",
-  "21c1c122fddc7e1b": ["bloqueante, com ", ["counts"]],
-  "19ca1fcbdd9ebbf4": ["nenhum apontamento bloqueante, ", ["counts"]],
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],
-  "c6431b36cbc44822": ["Commit verificado ", ["sha"]],
-  "1ff182eca0e55dc3": [["pullRequest"], " aberto"],
-  "65044c54c94edd3a": [["pullRequest"], " com merge feito"],
-  "0f61c7f6ede32cc5": [["pullRequest"], " fechado"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5846,47 +5840,21 @@
     " −",
     ["deletions"]
   ],
-  "fa9ba0f2112d53e5": [["passed"], " passaram"],
-  "e9b143ff56fcc911": [["failed"], " com falha"],
-  "4f90a1642efcc7fd": [["unrecorded"], " sem resultado"],
-  "90a83e30bf2d8386": [
+  "65044c54c94edd3a": [["pullRequest"], " com merge feito"],
+  "e083de37bbd06655": [["pullRequest"], " com merge feito ", ["ago"]],
+  "94cdd5575d624964": "verify aprovado",
+  "8846b9e429d0ee00": [
     [
-      "runs",
+      "fixes",
       "plural",
       {
-        "one": [["runs"], " execução de verificação"],
-        "other": [["runs"], " execuções de verificação"]
+        "one": ["verify aprovado após ", ["fixes"], " correção"],
+        "other": ["verify aprovado após ", ["fixes"], " correções"]
       }
-    ],
-    ": ",
-    ["results"]
+    ]
   ],
-  "1ee6ae53173996e0": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " revisão"],
-        "other": [["reviews"], " revisões"]
-      }
-    ],
-    "; as últimas ",
-    ["count"],
-    ", em um mesmo commit: ",
-    ["findings"]
-  ],
-  "d8cc759d48349d77": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " revisão"],
-        "other": [["reviews"], " revisões"]
-      }
-    ],
-    "; a última: ",
-    ["findings"]
-  ],
+  "76ffb3f0ee0502dd": "revisão: nenhum apontamento",
+  "7397aef37e21f1e7": ["revisão: ", ["counts"]],
   "f63e4f09b536025e": [
     ["done"],
     " de ",
@@ -15795,6 +15763,7 @@
   "de362c885cc0eb94": "Corrigir os apontamentos em uma thread",
   "1e4cf3ff5b623253": [["pending"], " de ", ["total"], " em execução"],
   "d9d94f6262580527": [["actionRequired"], " de ", ["total"], " aguardando ação"],
+  "e9b143ff56fcc911": [["failed"], " com falha"],
   "65188586054eb059": [["failed"], " de ", ["total"], " falhando"],
   "6ec90227c1607200": "Todas as verificações passaram",
   "60da053abc3c4c8d": [["passed"], " de ", ["total"], " passando"],

@@ -30,6 +30,7 @@ export interface MobileFleetRow {
   readonly nextAction: string;
   readonly status: string;
   readonly stage: string | undefined;
+  /** Why it waits on its owner, or the line of a pull request that waits for them. */
   readonly needsYou: string | undefined;
   /** A blocked delivery's step for its reason, under that reason. */
   readonly nextStep: string | undefined;
@@ -108,7 +109,7 @@ export function mobileFleetRows(
       nextAction: row.nextAction.title,
       status: row.status,
       stage: row.stage,
-      needsYou: row.needsYou,
+      needsYou: row.needsYou ?? row.pullRequestLine,
       nextStep: row.nextAction.step,
       capacityNote: row.capacityNote,
       facts: mobileFleetFacts(row.facts),

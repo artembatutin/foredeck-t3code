@@ -5673,6 +5673,7 @@
   "f705503314a49c93": "It is finishing on its own, so there is nothing to stop or resume. Cancel ends it.",
   "51acc3f2be86eeec": "Waiting on a blocked child",
   "7694595cc09a26f1": "One of its child deliveries is blocked. Resume or cancel it from that child's item; this delivery goes on once the child is approved.",
+  "595a9685a6aef8e5": "Merges by itself once the host allows it.",
   "d9583a75bfb8b5de": [["high"], " high"],
   "5e5597b50a92e5fc": [["medium"], " medium"],
   "bd98628b881da04d": [["low"], " low"],
@@ -5685,14 +5686,7 @@
   "a453905981f33730": ["Pass on ", ["sha"], ": ", ["findings"]],
   "bc8310630dcea109": ["Changes required, blocking on ", ["sha"], ": ", ["findings"]],
   "63b90cebb26d01ed": ["Changes required on ", ["sha"], ": ", ["findings"]],
-  "f28b9b74d96206a2": "blocking",
-  "21c1c122fddc7e1b": ["blocking, with ", ["counts"]],
-  "19ca1fcbdd9ebbf4": ["no blocking findings, ", ["counts"]],
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],
-  "c6431b36cbc44822": ["Verified commit ", ["sha"]],
-  "1ff182eca0e55dc3": [["pullRequest"], " open"],
-  "65044c54c94edd3a": [["pullRequest"], " merged"],
-  "0f61c7f6ede32cc5": [["pullRequest"], " closed"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5707,47 +5701,21 @@
     " −",
     ["deletions"]
   ],
-  "fa9ba0f2112d53e5": [["passed"], " passed"],
-  "e9b143ff56fcc911": [["failed"], " failed"],
-  "4f90a1642efcc7fd": [["unrecorded"], " with no result"],
-  "90a83e30bf2d8386": [
+  "65044c54c94edd3a": [["pullRequest"], " merged"],
+  "e083de37bbd06655": [["pullRequest"], " merged ", ["ago"]],
+  "94cdd5575d624964": "verify passed",
+  "8846b9e429d0ee00": [
     [
-      "runs",
+      "fixes",
       "plural",
       {
-        "one": [["runs"], " verify run"],
-        "other": [["runs"], " verify runs"]
+        "one": ["verify passed after ", ["fixes"], " fix"],
+        "other": ["verify passed after ", ["fixes"], " fixes"]
       }
-    ],
-    ": ",
-    ["results"]
+    ]
   ],
-  "1ee6ae53173996e0": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " review"],
-        "other": [["reviews"], " reviews"]
-      }
-    ],
-    "; the last ",
-    ["count"],
-    ", on one commit: ",
-    ["findings"]
-  ],
-  "d8cc759d48349d77": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " review"],
-        "other": [["reviews"], " reviews"]
-      }
-    ],
-    "; last one: ",
-    ["findings"]
-  ],
+  "76ffb3f0ee0502dd": "review: no findings",
+  "7397aef37e21f1e7": ["review: ", ["counts"]],
   "f63e4f09b536025e": [
     ["done"],
     " of ",

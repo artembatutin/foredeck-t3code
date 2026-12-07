@@ -5861,6 +5861,7 @@
   "f705503314a49c93": "Sie wird von selbst abgeschlossen, daher gibt es nichts zu stoppen oder fortzusetzen. Abbrechen beendet sie.",
   "51acc3f2be86eeec": "Wartet auf eine blockierte untergeordnete Lieferung",
   "7694595cc09a26f1": "Eine ihrer untergeordneten Lieferungen ist blockiert. Setze sie über das Element dieser untergeordneten Lieferung fort oder brich sie dort ab; diese Lieferung geht weiter, sobald die untergeordnete genehmigt ist.",
+  "595a9685a6aef8e5": "Wird automatisch gemergt, sobald der Host es zulässt.",
   "d9583a75bfb8b5de": [["high"], " hoch"],
   "5e5597b50a92e5fc": [["medium"], " mittel"],
   "bd98628b881da04d": [["low"], " niedrig"],
@@ -5880,14 +5881,7 @@
   "a453905981f33730": ["Bestanden auf ", ["sha"], ": ", ["findings"]],
   "bc8310630dcea109": ["Änderungen erforderlich, blockierend auf ", ["sha"], ": ", ["findings"]],
   "63b90cebb26d01ed": ["Änderungen erforderlich auf ", ["sha"], ": ", ["findings"]],
-  "f28b9b74d96206a2": "blockierend",
-  "21c1c122fddc7e1b": ["blockierend, mit ", ["counts"]],
-  "19ca1fcbdd9ebbf4": ["keine blockierenden Befunde, ", ["counts"]],
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],
-  "c6431b36cbc44822": ["Verifizierter Commit ", ["sha"]],
-  "1ff182eca0e55dc3": [["pullRequest"], " offen"],
-  "65044c54c94edd3a": [["pullRequest"], " gemergt"],
-  "0f61c7f6ede32cc5": [["pullRequest"], " geschlossen"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5902,47 +5896,21 @@
     " −",
     ["deletions"]
   ],
-  "fa9ba0f2112d53e5": [["passed"], " bestanden"],
-  "e9b143ff56fcc911": [["failed"], " fehlgeschlagen"],
-  "4f90a1642efcc7fd": [["unrecorded"], " ohne Ergebnis"],
-  "90a83e30bf2d8386": [
+  "65044c54c94edd3a": [["pullRequest"], " gemergt"],
+  "e083de37bbd06655": [["pullRequest"], " gemergt ", ["ago"]],
+  "94cdd5575d624964": "Verify bestanden",
+  "8846b9e429d0ee00": [
     [
-      "runs",
+      "fixes",
       "plural",
       {
-        "one": [["runs"], " Verifizierungslauf"],
-        "other": [["runs"], " Verifizierungsläufe"]
+        "one": ["Verify bestanden nach ", ["fixes"], " Korrektur"],
+        "other": ["Verify bestanden nach ", ["fixes"], " Korrekturen"]
       }
-    ],
-    ": ",
-    ["results"]
+    ]
   ],
-  "1ee6ae53173996e0": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " Review"],
-        "other": [["reviews"], " Reviews"]
-      }
-    ],
-    "; die letzten ",
-    ["count"],
-    " auf einem Commit: ",
-    ["findings"]
-  ],
-  "d8cc759d48349d77": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " Review"],
-        "other": [["reviews"], " Reviews"]
-      }
-    ],
-    "; das letzte: ",
-    ["findings"]
-  ],
+  "76ffb3f0ee0502dd": "Review: keine Befunde",
+  "7397aef37e21f1e7": ["Review: ", ["counts"]],
   "f63e4f09b536025e": [
     ["done"],
     " von ",

@@ -5225,6 +5225,7 @@
   "f705503314a49c93": "它正在自行收尾，因此没有可停止或恢复的内容。取消会结束它。",
   "51acc3f2be86eeec": "正在等待受阻的子项",
   "7694595cc09a26f1": "它的一个子交付已受阻。请在该子项中恢复或取消它；子项获批后此交付会继续。",
+  "595a9685a6aef8e5": "主机允许后会自动合并。",
   "d9583a75bfb8b5de": [["high"], " 高"],
   "5e5597b50a92e5fc": [["medium"], " 中"],
   "bd98628b881da04d": [["low"], " 低"],
@@ -5237,14 +5238,7 @@
   "a453905981f33730": ["在 ", ["sha"], " 上通过：", ["findings"]],
   "bc8310630dcea109": ["需要修改，在 ", ["sha"], " 上存在阻塞：", ["findings"]],
   "63b90cebb26d01ed": ["在 ", ["sha"], " 上需要修改：", ["findings"]],
-  "f28b9b74d96206a2": "阻塞",
-  "21c1c122fddc7e1b": ["阻塞，", ["counts"]],
-  "19ca1fcbdd9ebbf4": ["无阻塞问题，", ["counts"]],
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],
-  "c6431b36cbc44822": ["已验证提交 ", ["sha"]],
-  "1ff182eca0e55dc3": [["pullRequest"], " 已打开"],
-  "65044c54c94edd3a": [["pullRequest"], " 已合并"],
-  "0f61c7f6ede32cc5": [["pullRequest"], " 已关闭"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5259,47 +5253,20 @@
     " −",
     ["deletions"]
   ],
-  "fa9ba0f2112d53e5": [["passed"], " 次通过"],
-  "e9b143ff56fcc911": [["failed"], " 个失败"],
-  "4f90a1642efcc7fd": [["unrecorded"], " 次无结果"],
-  "90a83e30bf2d8386": [
+  "65044c54c94edd3a": [["pullRequest"], " 已合并"],
+  "e083de37bbd06655": [["pullRequest"], " ", ["ago"], "已合并"],
+  "94cdd5575d624964": "verify 已通过",
+  "8846b9e429d0ee00": [
     [
-      "runs",
+      "fixes",
       "plural",
       {
-        "one": [["runs"], " 次验证运行"],
-        "other": [["runs"], " 次验证运行"]
+        "other": ["经过 ", ["fixes"], " 次修复后 verify 已通过"]
       }
-    ],
-    "：",
-    ["results"]
+    ]
   ],
-  "1ee6ae53173996e0": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " 次审查"],
-        "other": [["reviews"], " 次审查"]
-      }
-    ],
-    "；最近 ",
-    ["count"],
-    " 次针对同一提交：",
-    ["findings"]
-  ],
-  "d8cc759d48349d77": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " 次审查"],
-        "other": [["reviews"], " 次审查"]
-      }
-    ],
-    "；最近一次：",
-    ["findings"]
-  ],
+  "76ffb3f0ee0502dd": "审查：未发现问题",
+  "7397aef37e21f1e7": ["审查：", ["counts"]],
   "f63e4f09b536025e": [
     [
       "total",
@@ -14586,6 +14553,7 @@
   "de362c885cc0eb94": "在会话中修复问题",
   "1e4cf3ff5b623253": [["total"], " 个中有 ", ["pending"], " 个正在运行"],
   "d9d94f6262580527": [["total"], " 个中有 ", ["actionRequired"], " 个等待操作"],
+  "e9b143ff56fcc911": [["failed"], " 个失败"],
   "65188586054eb059": [["total"], " 个中有 ", ["failed"], " 个失败"],
   "6ec90227c1607200": "所有检查均已通过",
   "60da053abc3c4c8d": [["total"], " 个中有 ", ["passed"], " 个通过"],

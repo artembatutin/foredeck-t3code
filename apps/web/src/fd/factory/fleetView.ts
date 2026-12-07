@@ -25,10 +25,12 @@ export type FactoryFleetMetaPart =
 
 /**
  * A fleet row's meta line, in order: its project, the server's label when given, its stage once
- * one started, how long it has run, and why it waits on its owner or for a slot.
+ * one started, how long it has run, and why it waits on its owner or for a slot; for a pull
+ * request waiting for its owner, the line its item's card shows.
  */
 export const factoryFleetRowMeta = (
-  row: Pick<FactoryFleetRow, "stage" | "startedAt" | "needsYou" | "capacityNote">,
+  row: Pick<FactoryFleetRow, "stage" | "startedAt" | "needsYou" | "capacityNote"> &
+    Partial<Pick<FactoryFleetRow, "pullRequestLine">>,
   context: {
     readonly project: string;
     readonly environment: string | undefined;
@@ -46,7 +48,7 @@ export const factoryFleetRowMeta = (
     text: formatElapsedDurationLabel(row.startedAt, context.nowMs, context.resolve),
     startedAt: row.startedAt,
   });
-  const reason = row.needsYou ?? row.capacityNote;
+  const reason = row.pullRequestLine ?? row.needsYou ?? row.capacityNote;
   if (reason !== undefined) parts.push({ kind: "reason", text: reason });
   return parts;
 };
