@@ -153,4 +153,39 @@ describe("Factory's Work comments on a single-item delivery", () => {
       }),
     ),
   );
+
+  it.live("an owner's cancel records one closing comment, once", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* service;
+        const author = yield* world.start;
+        const { deliveryId } = author;
+
+        const cancelled = yield* factory.cancel(deliveryId).pipe(Effect.orDie);
+        assert.strictEqual(cancelled.state.status, "cancelled");
+        yield* drainOrchestration;
+        yield* world.endRun(author.runId, "completed");
+        yield* drainFactory;
+        // A second cancel is refused and announces nothing more.
+        assert.strictEqual(
+          (yield* Effect.flip(factory.cancel(deliveryId)))._tag,
+          "FactoryCancelRefusedError",
+        );
+        yield* drainFactory;
+
+        const expected = [`The delivery was cancelled. Factory delivery ${deliveryId}, update 1.`];
+        assert.deepStrictEqual(
+          world.commentCalls.map(({ input }) => input.body),
+          expected,
+        );
+        const item = yield* Effect.flatMap(WorkService.WorkService, (work) =>
+          work.getItem(reader, { ref: world.itemRef }),
+        ).pipe(Effect.orDie);
+        assert.deepStrictEqual(
+          item.comments.map(({ body }) => body),
+          expected,
+        );
+      }),
+    ),
+  );
 });

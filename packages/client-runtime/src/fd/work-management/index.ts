@@ -1,4 +1,12 @@
 export {
+  workLinkedThreadGroups,
+  type WorkDeliveryEnd,
+  type WorkLinkedThreadRow,
+  type WorkSettledThreads,
+  type WorkThreadDelivery,
+  type WorkThreadDeliveryOf,
+} from "./linkedThreadGroups.ts";
+export {
   createWorkCommands,
   createWorkEnvironmentAtoms,
   createWorkSupportAtom,

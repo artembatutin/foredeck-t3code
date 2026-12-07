@@ -1103,9 +1103,21 @@ const make = Effect.gen(function* () {
     source: link.source,
     ...(link.origin === null ? {} : { origin: link.origin }),
     linkedAt: link.linkedAt,
+    ...(link.settledAt === undefined ? {} : { settledAt: link.settledAt }),
     snapshot: link.snapshot,
     run: link.run,
   });
+
+  /** A settled link stays listed on its item while its thread is kept: not archived or deleted. */
+  const keptLink = (link: WorkLinkStore.StoredWorkLink) =>
+    link.settledAt === undefined
+      ? Effect.succeed(true)
+      : projections.getThreadShell(link.threadId).pipe(
+          Effect.map(
+            (shell) => shell !== null && shell.deletedAt === null && shell.archivedAt === null,
+          ),
+          Effect.mapError(unavailable("Thread state could not be read.")),
+        );
 
   const getItem: WorkService["Service"]["getItem"] = Effect.fn("WorkService.getItem")(
     function* (actor, input) {
@@ -1115,8 +1127,13 @@ const make = Effect.gen(function* () {
       const at = yield* cacheGeneration(ref.sourceId);
       const detail = yield* Cache.get(itemCache, encodeItemKey([ref.sourceId, ref.itemId, at]));
       const itemLinks = yield* links
-        .listByItem(ref.sourceId, ref.itemId)
-        .pipe(Effect.mapError(storeFailure));
+        .listByItem(ref.sourceId, ref.itemId, { includeSettled: true })
+        .pipe(
+          Effect.mapError(storeFailure),
+          Effect.flatMap((rows) =>
+            Effect.filter(rows, keptLink, { concurrency: OPEN_LINK_READ_CONCURRENCY }),
+          ),
+        );
       const held = Option.getOrUndefined(
         yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure)),
       );

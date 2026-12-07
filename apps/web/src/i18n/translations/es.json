@@ -23662,6 +23662,37 @@
     "."
   ],
   "61a2286e99f96035": "Los comentarios solo se pueden añadir.",
+  "6a5355dc3297e375": [
+    "Resuelto · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "da0f567624d30347": [
+    "Resuelto · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · entregado hace ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "d092a69aeec625fc": [
+    "Resuelto · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " · cancelado hace ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "b48ee48d5e483150": [
     {
       "i": 1,

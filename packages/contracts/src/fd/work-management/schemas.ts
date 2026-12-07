@@ -505,6 +505,11 @@ export const WorkThreadLink = Schema.Struct({
   /** An origin from a newer server decodes as absent. */
   origin: ForwardCompatibleOptional(WorkThreadLinkOrigin),
   linkedAt: IsoDateTime,
+  /**
+   * When its thread settled, ending the link: only an item's detail lists such a link, and only
+   * while the thread is neither archived nor deleted.
+   */
+  settledAt: Schema.optionalKey(IsoDateTime),
   snapshot: Schema.Struct({
     key: Schema.String,
     title: Schema.String,

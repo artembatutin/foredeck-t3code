@@ -551,8 +551,11 @@ export type FactoryEvent =
    * or blocked one picks up from its checkpoint with what `check` found.
    */
   | { readonly type: "resume"; readonly check: FactoryResumeCheck | null }
-  /** The owner's cancel: the delivery ends, whatever it awaits. */
-  | { readonly type: "cancel" }
+  /**
+   * The owner's cancel: the delivery ends, whatever it awaits. `cascaded` marks one its parent's
+   * or child's cancel made, which posts no Work comment of its own.
+   */
+  | { readonly type: "cancel"; readonly cascaded?: true }
   /** The owner's merge and mark done: the close-out sets the item done (`closeItemOnMerge`). */
   | { readonly type: "item.close_on_merge" }
   /**

@@ -599,9 +599,9 @@ export const workItemReferenceText = (
  * and agent reads it: Factory's progress comments and a status change are not requirements.
  */
 export const changedSinceLink = (
-  link: Pick<WorkThreadLink, "snapshot">,
+  link: Pick<WorkThreadLink, "snapshot" | "settledAt">,
   item: Pick<WorkItemDetail, "scopeFingerprint">,
-): boolean => workItemScopeChanged(link, item);
+): boolean => link.settledAt === undefined && workItemScopeChanged(link, item);
 
 /** Factory drives a thread it launched; git actions from its rail would move the branch under it. */
 export const factoryOwnsThread = (links: ReadonlyArray<Pick<WorkThreadLink, "origin">>): boolean =>
@@ -614,14 +614,16 @@ export const workLinkPlansOnly = (link: Pick<WorkThreadLink, "snapshot">): boole
 /**
  * The reverse prompts a linked item offers. "Back to todo?" undoes an automatic start whose run
  * failed or stopped; "Mark done?" follows a run that completed while the item is still open.
- * A Scope or Plan run never offers done; one an older server auto-started can go back to todo
- * once its run ended. A Factory link offers neither: Factory moves the item's status itself.
+ * A Scope or Plan run never offers done; an older auto-start can go back once its run ended.
+ * A Factory link (Factory moves the status itself) or a settled one offers neither.
  */
 export const linkPrompts = (
-  link: Pick<WorkThreadLink, "snapshot" | "run" | "origin">,
+  link: Pick<WorkThreadLink, "snapshot" | "run" | "origin" | "settledAt">,
   item: Pick<WorkItemSummary, "status">,
 ): { readonly backToTodo: boolean; readonly markDone: boolean } => {
-  if (link.origin === "factory") return { backToTodo: false, markDone: false };
+  if (link.origin === "factory" || link.settledAt !== undefined) {
+    return { backToTodo: false, markDone: false };
+  }
   if (workLinkPlansOnly(link)) {
     return {
       backToTodo: link.snapshot.autoStarted && item.status === "in_progress" && link.run !== null,

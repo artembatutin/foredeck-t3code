@@ -39,8 +39,9 @@ marks the link live however long the launch takes; a launch that ends without a
 thread removes its link. A link without a thread or a reservation is a launch
 that died with the process and is dropped.
 
-The sync reactor drops links when their thread is deleted, and on settlement the
-links that existed when the thread settled, and records each linked run's
+The sync reactor drops links when their thread is deleted, and on settlement
+settles the links that existed when the thread settled: only the item's detail
+still lists them, marked, while the thread is not archived. It records each linked run's
 terminal status, which is how a client knows to offer "Mark done?" or "Back to
 todo?". Factory-origin links (`origin: "factory"`) offer no reverse prompts,
 because a Factory thread's run is one stage of a delivery, and the delivery, not

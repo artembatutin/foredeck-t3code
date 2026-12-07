@@ -14,6 +14,10 @@ import {
   workSentryFactsText,
   workStartEntry,
   type WorkItemHold,
+  type WorkDeliveryEnd,
+  type WorkLinkedThreadRow,
+  type WorkThreadDeliveryOf,
+  workLinkedThreadGroups,
   workStatusInput,
   workStatusUndo,
   type WorkUndo,
@@ -104,6 +108,13 @@ type WorkItemSection = ComponentType<WorkItemSectionProps> & {
     readonly projectId: ProjectId;
     readonly item: WorkItemDetail;
     readonly children: (hold: WorkItemHold | null) => ReactNode;
+  }>;
+  /** Answers which delivery each linked thread belongs to, or null while it has none. */
+  readonly ThreadDeliveries?: ComponentType<{
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+    readonly item: WorkItemDetail;
+    readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
   }>;
 };
 
@@ -283,6 +294,8 @@ function LoadedItem({
   const canStart = useWorkWritable(environmentId, workCommands.startThread, "threads.start");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<StatusNotice | null>(null);
+  const [settledOpen, setSettledOpen] = useState(false);
+  const ThreadDeliveries = ItemSection?.ThreadDeliveries;
   const writable = canWrite && item.invalid === null;
   const can = (field: WorkItemDetail["capabilities"]["fields"][number]) =>
     writable && item.capabilities.fields.includes(field);
@@ -539,6 +552,117 @@ function LoadedItem({
 
   const bodyEditable = can("body") && item.bodyFidelity === "exact" && !item.bodyTruncated;
 
+  const settledSummary = (roles: string, ended: WorkDeliveryEnd | null) => {
+    if (ended === null) {
+      return gt({
+        context: "the settled threads of an item's latest delivery",
+      })`Settled · ${{ roles }}`;
+    }
+    const time = relativeTime(ended.at, undefined, m);
+    return ended.outcome === "delivered"
+      ? gt({
+          context: "the settled threads of a delivered item",
+        })`Settled · ${{ roles }} · delivered ${{ time }} ago`
+      : gt({
+          context: "the settled threads of a cancelled delivery",
+        })`Settled · ${{ roles }} · cancelled ${{ time }} ago`;
+  };
+
+  const renderLinkRow = ({ link }: WorkLinkedThreadRow<(typeof item.links)[number]>) => {
+    const shell = shellById.get(link.threadId);
+    const title = shell?.title ?? gt({ context: "fallback title of a thread" })`Thread`;
+    const prompts = linkPrompts(link, item);
+    const changed = changedSinceLink(link, item);
+    const offerDone = canMarkDone && prompts.markDone;
+    const actions = [
+      ...(changed ? [{ id: "update", title: gt`Send update to thread` }] : []),
+      ...(writable && prompts.backToTodo
+        ? [{ id: "todo", title: gt`Move ${{ key: item.key }} back to To do` }]
+        : []),
+      ...(offerDone ? [{ id: "done", title: gt`Mark ${{ key: item.key }} done` }] : []),
+      ...(canLink && !(held && hold?.launched(link.threadId) === true)
+        ? [{ id: "unlink", title: gt`Unlink`, attributes: { destructive: true } }]
+        : []),
+    ];
+    return (
+      <View key={link.threadId} className="flex-row items-center bg-grouped-card">
+        <RowPressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Open thread ${{ title }}`}
+          className="min-w-0 flex-1"
+          onPress={() => openThread(environmentId, link.threadId)}
+        >
+          <ListRowLayout
+            label={title}
+            description={[
+              m(RUN_STATE_LABELS[runStateOf(shell)]),
+              link.run ? gt`last run ${{ status: workRunStatusLabel(link.run.status, m) }}` : null,
+              changed ? gt`item changed since it started` : null,
+              offerDone ? gt`ready to mark done` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
+        </RowPressable>
+        {actions.length > 0 ? (
+          <Menu
+            title={gt`Actions for ${{ title }}`}
+            actions={actions}
+            onPressAction={({ nativeEvent }) => {
+              if (nativeEvent.event === "update") void sendUpdate(link.threadId);
+              if (nativeEvent.event === "todo") backToTodo();
+              if (nativeEvent.event === "done") markDone();
+              if (nativeEvent.event === "unlink") confirmUnlink(link, title);
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Actions for ${{ title }}`}
+              className="size-11 items-center justify-center active:opacity-60"
+            >
+              <SymbolView name="ellipsis" size={18} tintColorClassName="accent-icon-muted" />
+            </Pressable>
+          </Menu>
+        ) : null}
+      </View>
+    );
+  };
+
+  const linkedThreads = (deliveryOf: WorkThreadDeliveryOf | null) => {
+    const groups = workLinkedThreadGroups(item.links, deliveryOf);
+    const settled = groups.settled;
+    const settledLine =
+      settled === null ? "" : settledSummary(settled.roles.join(", "), settled.ended);
+    return (
+      <ListSection title={gt`Threads`}>
+        <Rows>
+          {settled === null ? null : (
+            <RowPressable
+              accessibilityRole="button"
+              accessibilityLabel={settledLine}
+              accessibilityState={{ expanded: settledOpen }}
+              className="bg-grouped-card"
+              onPress={() => setSettledOpen((open) => !open)}
+            >
+              <ListRowLayout
+                label={settledLine}
+                accessory={
+                  <SymbolView
+                    name={settledOpen ? "chevron.up" : "chevron.down"}
+                    size={16}
+                    tintColorClassName="accent-chevron"
+                  />
+                }
+              />
+            </RowPressable>
+          )}
+          {settled !== null && settledOpen ? settled.rows.map(renderLinkRow) : null}
+          {groups.shown.map(renderLinkRow)}
+          {groups.earlier.map(renderLinkRow)}
+        </Rows>
+      </ListSection>
+    );
+  };
   return (
     <View className="flex-1 bg-screen">
       <AppBar
@@ -781,78 +905,13 @@ function LoadedItem({
           </ListSection>
 
           {item.links.length > 0 ? (
-            <ListSection title={gt`Threads`}>
-              <Rows>
-                {item.links.map((link) => {
-                  const shell = shellById.get(link.threadId);
-                  const title =
-                    shell?.title ?? gt({ context: "fallback title of a thread" })`Thread`;
-                  const prompts = linkPrompts(link, item);
-                  const changed = changedSinceLink(link, item);
-                  const offerDone = canMarkDone && prompts.markDone;
-                  const actions = [
-                    ...(changed ? [{ id: "update", title: gt`Send update to thread` }] : []),
-                    ...(writable && prompts.backToTodo
-                      ? [{ id: "todo", title: gt`Move ${{ key: item.key }} back to To do` }]
-                      : []),
-                    ...(offerDone
-                      ? [{ id: "done", title: gt`Mark ${{ key: item.key }} done` }]
-                      : []),
-                    ...(canLink && !(held && hold?.launched(link.threadId) === true)
-                      ? [{ id: "unlink", title: gt`Unlink`, attributes: { destructive: true } }]
-                      : []),
-                  ];
-                  return (
-                    <View key={link.threadId} className="flex-row items-center bg-grouped-card">
-                      <RowPressable
-                        accessibilityRole="button"
-                        accessibilityLabel={gt`Open thread ${{ title }}`}
-                        className="min-w-0 flex-1"
-                        onPress={() => openThread(environmentId, link.threadId)}
-                      >
-                        <ListRowLayout
-                          label={title}
-                          description={[
-                            m(RUN_STATE_LABELS[runStateOf(shell)]),
-                            link.run
-                              ? gt`last run ${{ status: workRunStatusLabel(link.run.status, m) }}`
-                              : null,
-                            changed ? gt`item changed since it started` : null,
-                            offerDone ? gt`ready to mark done` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        />
-                      </RowPressable>
-                      {actions.length > 0 ? (
-                        <Menu
-                          title={gt`Actions for ${{ title }}`}
-                          actions={actions}
-                          onPressAction={({ nativeEvent }) => {
-                            if (nativeEvent.event === "update") void sendUpdate(link.threadId);
-                            if (nativeEvent.event === "todo") backToTodo();
-                            if (nativeEvent.event === "done") markDone();
-                            if (nativeEvent.event === "unlink") confirmUnlink(link, title);
-                          }}
-                        >
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={gt`Actions for ${{ title }}`}
-                            className="size-11 items-center justify-center active:opacity-60"
-                          >
-                            <SymbolView
-                              name="ellipsis"
-                              size={18}
-                              tintColorClassName="accent-icon-muted"
-                            />
-                          </Pressable>
-                        </Menu>
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </Rows>
-            </ListSection>
+            ThreadDeliveries ? (
+              <ThreadDeliveries environmentId={environmentId} projectId={projectId} item={item}>
+                {linkedThreads}
+              </ThreadDeliveries>
+            ) : (
+              linkedThreads(null)
+            )
           ) : null}
 
           {ItemSection ? (

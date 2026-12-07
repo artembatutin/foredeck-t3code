@@ -452,7 +452,7 @@ describe("Factory follow-through of a single item's pull request", () => {
     ),
   );
 
-  it.live("posts nothing when its owner cancels the open pull request's delivery", () =>
+  it.live("posts only the cancel when its owner cancels the open pull request's delivery", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
         const factory = yield* service;
@@ -465,12 +465,15 @@ describe("Factory follow-through of a single item's pull request", () => {
         assert.strictEqual(cancelled.status, "cancelled");
         assert.strictEqual(cancelled.stage, "pr");
         assert.isUndefined(cancelled.pullRequest?.outcome);
-        assert.strictEqual(world.commentCalls.length, before);
+        assert.deepStrictEqual(
+          world.commentCalls.slice(before).map(({ input }) => input.body),
+          [`The delivery was cancelled. Factory delivery ${deliveryId}, update 3.`],
+        );
 
         // A close reported afterwards finds it ended.
         yield* syncPullRequest(author, yield* linkOf(author, fakePullRequest.number), "closed");
         assert.deepStrictEqual(yield* stateOf(deliveryId), cancelled);
-        assert.strictEqual(world.commentCalls.length, before);
+        assert.strictEqual(world.commentCalls.length, before + 1);
       }),
     ),
   );

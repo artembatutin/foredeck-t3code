@@ -5,6 +5,7 @@ import {
   beginWorkDraft,
   settleWorkDraft,
   type WorkItemHold,
+  type WorkThreadDeliveryOf,
 } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -232,6 +233,60 @@ it("puts the thread actions in the Threads section, which says None yet. when em
     expect(buttonsNamed(view.root, name)).toHaveLength(1);
   }
   expect(textOf(linked)).toContain("None yet.");
+  await act(async () => view.unmount());
+});
+
+it("folds the latest delivery's settled threads under one line saying how it ended", async () => {
+  const settledAt = "2026-12-06T10:00:00.000Z";
+  const settledLink = (threadId: string) =>
+    ({
+      ref,
+      threadId: ThreadId.make(threadId),
+      source: "started",
+      origin: "factory",
+      linkedAt: "2026-12-06T09:00:00.000Z",
+      settledAt,
+      snapshot: {
+        key: "fd-7k3qa2",
+        title: "Ship",
+        status: "todo",
+        url: null,
+        revision: "r1",
+        autoStarted: false,
+      },
+      run: null,
+    }) satisfies WorkThreadLink;
+  shownItem = detailItem({ links: [settledLink("author"), settledLink("reviewer")] });
+  const ended = { outcome: "delivered" as const, at: settledAt };
+  const roles: Record<string, string> = { author: "Author", reviewer: "Reviewer" };
+  const threadDeliveries = ({
+    children,
+  }: {
+    readonly children: (deliveryOf: WorkThreadDeliveryOf | null) => ReactNode;
+  }) => children((threadId) => ({ deliveryId: "d1", role: roles[threadId]!, latest: true, ended }));
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemDetail
+        environmentId={EnvironmentId.make("env")}
+        projectId={ProjectId.make("project")}
+        itemRef={ref}
+        threadDeliveries={threadDeliveries}
+        onClose={vi.fn()}
+      />,
+    );
+  });
+  const linked = section(view, "Threads");
+  expect(textOf(linked)).not.toContain("None yet.");
+  const folds = linked.findAll((node) => node.type === "details");
+  expect(folds).toHaveLength(1);
+  expect(folds[0]!.props.open).toBeUndefined();
+  expect(textOf(folds[0]!.find((node) => node.type === "summary"))).toBe(
+    "Settled · Author, Reviewer · delivered ",
+  );
+  expect(
+    folds[0]!.findAll((node) => node.type === "button" && textOf(node) === "author"),
+  ).toHaveLength(1);
   await act(async () => view.unmount());
 });
 

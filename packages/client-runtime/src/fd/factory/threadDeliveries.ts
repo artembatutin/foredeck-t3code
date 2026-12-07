@@ -12,7 +12,16 @@ export interface FactoryThreadDelivery {
   readonly role: string;
   /** Whether the delivery is the item's current one. */
   readonly latest: boolean;
+  /** Delivered once done, else cancelled; null while it has not ended. */
+  readonly ended: { readonly outcome: "delivered" | "cancelled"; readonly at: string } | null;
 }
+
+const endOf = (delivery: FactoryDelivery): FactoryThreadDelivery["ended"] =>
+  delivery.status === "done"
+    ? { outcome: "delivered", at: delivery.updatedAt }
+    : delivery.status === "cancelled"
+      ? { outcome: "cancelled", at: delivery.updatedAt }
+      : null;
 
 type Role = keyof FactoryDelivery["threads"];
 
@@ -45,6 +54,7 @@ export const factoryThreadDeliveries = (
       deliveryId: delivery.deliveryId,
       role,
       latest: delivery === latest,
+      ended: endOf(delivery),
     });
   };
   for (const delivery of deliveries) {

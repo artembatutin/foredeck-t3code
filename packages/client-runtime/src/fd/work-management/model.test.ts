@@ -553,6 +553,11 @@ describe("changedSinceLink", () => {
   it("claims none from an older server that sends no fingerprint", () => {
     expect(changedSinceLink(baselined("scope"), {})).toBe(false);
   });
+
+  it("claims none for a link its thread's settlement ended", () => {
+    const settled = { ...baselined("scope"), settledAt: "2026-12-06T10:00:00.000Z" };
+    expect(changedSinceLink(settled, { scopeFingerprint: "edited" })).toBe(false);
+  });
 });
 
 describe("workAssigneeSuggestions", () => {
@@ -593,6 +598,20 @@ describe("workAssigneeSuggestions", () => {
 });
 
 describe("linkPrompts", () => {
+  it("offers nothing on a link its thread's settlement ended", () => {
+    const settled = link({
+      run: { status: "failed", at: "x" },
+      settledAt: "2026-12-06T10:00:00.000Z",
+    });
+    expect(linkPrompts(settled, { status: "in_progress" })).toEqual({
+      backToTodo: false,
+      markDone: false,
+    });
+    expect(
+      linkPrompts({ ...settled, run: { status: "completed", at: "x" } }, { status: "todo" }),
+    ).toEqual({ backToTodo: false, markDone: false });
+  });
+
   it("offers Back to todo only for a failed automatic start", () => {
     expect(
       linkPrompts(link({ run: { status: "failed", at: "x" } }), { status: "in_progress" }),

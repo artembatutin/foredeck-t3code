@@ -921,7 +921,11 @@ const make = Effect.gen(function* () {
     const evidence = evidenceOf(event, before);
     // Only the step that stores a transition announces it, and records its comment with it: a
     // repeated event changes nothing, and a restart posts only what no process has attempted.
-    const comment = transitionComment(before, next.delivery);
+    // A cancel another delivery's end made is told on the item of the delivery that ended.
+    const comment =
+      event.type === "cancel" && event.cascaded === true
+        ? undefined
+        : transitionComment(before, next.delivery);
     // The approval freezes the plan: its tasks are stored with it, so no approved parent lacks
     // them and none is stored twice.
     const approvedTasks =
@@ -968,14 +972,16 @@ const make = Effect.gen(function* () {
     for (const effect of next.effects) {
       yield* queueJob({ delivery: stored, effect, release: yield* countJob(deliveryId) });
     }
-    if (Option.isSome(announced)) {
-      yield* queueComment({ itemRef: stored.itemRef, comment: announced.value });
-    }
+    const announce = Option.isSome(announced)
+      ? queueComment({ itemRef: stored.itemRef, comment: announced.value })
+      : Effect.void;
+    const cancelling = next.delivery.status === "cancelled" && before.status !== "cancelled";
+    if (!cancelling) yield* announce;
     // Cancelled: once the cancel is stored, each of the delivery's threads stops what it still
     // runs, so a run's end finds the delivery cancelled. Not only the run it awaited: a review
     // that blocked on its submissions awaits nothing while the reviewer's turn goes on. A parent's
     // rounds run on its last child's author thread, which only the child records.
-    if (next.delivery.status === "cancelled" && before.status !== "cancelled") {
+    if (cancelling) {
       // Held first, so a delivery started again while the threads stop is not held by this one.
       // Suspended: a hold that cannot be written, or a port that has none, never undoes a cancel.
       yield* Effect.suspend(() => pullRequests.holdCancelledItem(stored)).pipe(
@@ -985,6 +991,8 @@ const make = Effect.gen(function* () {
             : Effect.logWarning("factory could not hold a cancelled delivery's item", cause),
         ),
       );
+      // After the hold: the comment's write would move the revision its status reset expects.
+      yield* announce;
       const awaited = before.awaiting?.type === "run" ? before.awaiting : undefined;
       const recorded = new Set([...Object.values(before.threads), followedThread(before)]);
       for (const threadId of recorded) {
@@ -1162,7 +1170,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const child = yield* deliveries.get(childId);
         if (Option.isNone(child) || isTerminal(child.value.state)) return;
-        yield* stepLocked(childId, { type: "cancel" });
+        yield* stepLocked(childId, { type: "cancel", cascaded: true });
       }),
     );
 
@@ -1181,7 +1189,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const parent = yield* deliveries.get(parentId);
         if (Option.isNone(parent) || isTerminal(parent.value.state)) return;
-        yield* stepLocked(parentId, { type: "cancel" });
+        yield* stepLocked(parentId, { type: "cancel", cascaded: true });
       }),
     );
 

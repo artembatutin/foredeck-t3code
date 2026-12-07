@@ -31,6 +31,8 @@ export const StoredWorkLink = Schema.Struct({
   snapshot: WorkThreadLinkSnapshot,
   run: WorkThreadLink.fields.run,
   linkedAt: IsoDateTime,
+  /** When its thread's settlement ended it; only an item's listing with settled links has it. */
+  settledAt: Schema.optionalKey(IsoDateTime),
 });
 export type StoredWorkLink = typeof StoredWorkLink.Type;
 
@@ -44,6 +46,11 @@ const LinkDbRow = Schema.Struct({
   snapshot: Schema.fromJsonString(WorkThreadLinkSnapshot),
   run: Schema.NullOr(Schema.fromJsonString(WorkThreadLinkRun)),
 });
+
+const ListedLinkRow = Schema.Struct({ ...LinkDbRow.fields, settledAt: Schema.NullOr(IsoDateTime) });
+
+const toStored = ({ settledAt, ...row }: typeof ListedLinkRow.Type): StoredWorkLink =>
+  settledAt === null ? row : { ...row, settledAt };
 
 const LinkKey = Schema.Struct({ sourceId: WorkSourceId, itemId: WorkItemId, threadId: ThreadId });
 type LinkKey = typeof LinkKey.Type;
@@ -100,9 +107,11 @@ export class WorkLinkStore extends Context.Service<
     readonly listByThread: (
       threadId: ThreadId,
     ) => Effect.Effect<ReadonlyArray<StoredWorkLink>, WorkStoreError>;
+    /** With `includeSettled`, settled links come too, carrying their `settledAt`. */
     readonly listByItem: (
       sourceId: WorkSourceId,
       itemId: WorkItemId,
+      options?: { readonly includeSettled?: boolean },
     ) => Effect.Effect<ReadonlyArray<StoredWorkLink>, WorkStoreError>;
     /** Links of every source in the project, live or disconnected. */
     readonly listByProject: (
@@ -167,8 +176,9 @@ const make = Effect.gen(function* () {
       threadId: Schema.optional(ThreadId),
       projectId: Schema.optional(ProjectId),
       limit: Schema.optional(Schema.Int),
+      includeSettled: Schema.optional(Schema.Boolean),
     }),
-    Result: LinkDbRow,
+    Result: ListedLinkRow,
     execute: (request) => sql`
       SELECT
         source_id AS "sourceId",
@@ -178,10 +188,11 @@ const make = Effect.gen(function* () {
         origin,
         snapshot_json AS snapshot,
         run_json AS run,
-        linked_at AS "linkedAt"
+        linked_at AS "linkedAt",
+        settled_at AS "settledAt"
       FROM fd_work_thread_links
       WHERE ${sql.and([
-        sql`settled_at IS NULL`,
+        ...(request.includeSettled === true ? [] : [sql`settled_at IS NULL`]),
         ...(request.sourceId === undefined ? [] : [sql`source_id = ${request.sourceId}`]),
         ...(request.itemId === undefined ? [] : [sql`item_id = ${request.itemId}`]),
         ...(request.threadId === undefined ? [] : [sql`thread_id = ${request.threadId}`]),
@@ -351,7 +362,7 @@ const make = Effect.gen(function* () {
       // A link made on purpose after its thread settled outlives that settlement.
       yield* relinkSettled({ ...key, linkedAt });
       const [existing] = yield* selectLinks(key);
-      if (existing !== undefined) return { link: existing, inserted: false };
+      if (existing !== undefined) return { link: toStored(existing), inserted: false };
       const created: StoredWorkLink = {
         ...key,
         source: input.source,
@@ -368,7 +379,10 @@ const make = Effect.gen(function* () {
   );
 
   const list = (operation: string, request: Parameters<typeof selectLinks>[0]) =>
-    selectLinks(request).pipe(Effect.catchTags(storageFailure(operation)));
+    selectLinks(request).pipe(
+      Effect.map((rows) => rows.map(toStored)),
+      Effect.catchTags(storageFailure(operation)),
+    );
 
   return WorkLinkStore.of({
     link,
@@ -411,8 +425,8 @@ const make = Effect.gen(function* () {
     listByThread: Effect.fn("WorkLinkStore.listByThread")((threadId) =>
       list("listByThread", { threadId }),
     ),
-    listByItem: Effect.fn("WorkLinkStore.listByItem")((sourceId, itemId) =>
-      list("listByItem", { sourceId, itemId }),
+    listByItem: Effect.fn("WorkLinkStore.listByItem")((sourceId, itemId, options) =>
+      list("listByItem", { sourceId, itemId, includeSettled: options?.includeSettled }),
     ),
     listByProject: Effect.fn("WorkLinkStore.listByProject")((projectId) =>
       list("listByProject", { projectId }),
