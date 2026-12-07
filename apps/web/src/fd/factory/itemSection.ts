@@ -4,6 +4,7 @@ import {
   type FactoryDeliveryFamily,
   factoryItemSection as sharedItemSection,
   type FactoryItemSectionView,
+  type FactoryThreadTarget,
 } from "@t3tools/client-runtime/fd/factory";
 import type { ProjectId, PullRequestRef, ThreadPullRequestLink } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
@@ -46,16 +47,22 @@ export function factoryItemSection(
                 ),
               ),
       },
-      timeline: delivery.timeline.map((row) => ({
-        ...row,
-        thread:
-          row.thread === null
-            ? null
-            : buildThreadRouteParams(scopeThreadRef(row.thread.environmentId, row.thread.threadId)),
+      timeline: delivery.timeline.map(routed),
+      history: delivery.history.map((row) => ({
+        ...routed(row),
+        attempts: row.attempts.map(routed),
       })),
     },
   };
 }
+
+const routed = <Row extends { readonly thread: FactoryThreadTarget | null }>(row: Row): Row => ({
+  ...row,
+  thread:
+    row.thread === null
+      ? null
+      : buildThreadRouteParams(scopeThreadRef(row.thread.environmentId, row.thread.threadId)),
+});
 
 /** A cancel confirmation as it was opened: for one delivery, saying what cancelling it ends. */
 export interface FactoryCancelConfirmation {

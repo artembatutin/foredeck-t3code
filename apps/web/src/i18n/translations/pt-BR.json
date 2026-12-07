@@ -5945,6 +5945,25 @@
   ],
   "be0c161c8a8fa711": "Etapa atual",
   "cd87684b53d5a27b": "Em andamento",
+  "eb01ee4b288f9003": "Mesclagem",
+  "2f0a515ff26a7f6a": "Alterações solicitadas",
+  "c1c6f639c6d69495": "Substituída",
+  "901e10a696fd128e": "Aprovada",
+  "15e1b8da5b1ff460": ["em ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Revisão ", ["number"]],
+  "6a264bfa01d0a567": "Falhou uma vez, depois passou",
+  "4f57b5afc9276a4d": "Falhou duas vezes, depois passou",
+  "89e0f0d1b5315f90": ["Falhou ", ["count"], " vezes, depois passou"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " correção"],
+        "other": [["fixes"], " correções"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Mesclagem",
   "86a52e8462fecb8a": "você",
   "d7db054b9152e5aa": "automático",
@@ -23092,8 +23111,18 @@
   "8d2a8bd11f25c050": "Iniciando…",
   "aa9bd35439d94b81": "Do que esta entrega precisa a seguir",
   "80bf071a846679dd": "Contagens da entrega",
-  "99f6def5e6d8778e": "Linha do tempo da entrega",
   "7432e8cf2bf1ca82": "Recibos e revisões",
+  "99f6def5e6d8778e": "Linha do tempo da entrega",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nota"],
+        "other": [["count"], " notas"]
+      }
+    ]
+  ],
   "4dae7e054f5e2965": "Apontamentos da revisão",
   "eb16915627bfa756": "Obrigatório",
   "1d86a07235bad377": "Bloqueante",
@@ -23118,6 +23147,27 @@
   "d2676480cdc88d77": "Detalhes",
   "dfa95006a455f527": "Rodadas usadas",
   "6ad719120eba2be9": "Tentativas executadas",
+  "8d2f2d71aef75160": "Recibos e revisões",
+  "db33a69663bfb3bf": [
+    "Verificação: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1153c3f590afbb8b": "Item e entrega",
+  "ebcec93a4d919b01": [
+    "Cancelar a entrega de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "766951b0e92aae33": "Apenas o final da saída é exibido.",
+  "50fe0c663fac729a": "Em que cada função é executada",
+  "2959a8e15e4e825b": "Solicitado",
+  "8c21124fbc061f4b": "Informado pelo provedor",
   "6ebeb52ef415e320": "Histórico de etapas",
   "219d024b68f9ae77": [
     "Tentativa ",
@@ -23134,27 +23184,6 @@
       "v": "v"
     }
   ],
-  "db33a69663bfb3bf": [
-    "Verificação: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "8d2f2d71aef75160": "Recibos e revisões",
-  "1153c3f590afbb8b": "Item e entrega",
-  "ebcec93a4d919b01": [
-    "Cancelar a entrega de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
-  "766951b0e92aae33": "Apenas o final da saída é exibido.",
-  "50fe0c663fac729a": "Em que cada função é executada",
-  "2959a8e15e4e825b": "Solicitado",
-  "8c21124fbc061f4b": "Informado pelo provedor",
   "78fb115ca42339b5": [
     "Revisão: ",
     {
@@ -23162,6 +23191,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "mais",
   "75085049da5ef929": ["Mesclar o pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Mescla o #",
@@ -23924,16 +23954,6 @@
     " não estão no diff carregado."
   ],
   "400e883fd0e1a9b6": "Abrir em Código",
-  "67d8d81163c601bc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " nota"],
-        "other": [["count"], " notas"]
-      }
-    ]
-  ],
   "00e01016036ec853": "Notas desta parada",
   "21f01eabc7b5096e": "Tour de revisão",
   "16d94435a8c5fa70": [

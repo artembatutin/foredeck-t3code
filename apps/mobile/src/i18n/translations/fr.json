@@ -5953,6 +5953,25 @@
   ],
   "be0c161c8a8fa711": "Étape actuelle",
   "cd87684b53d5a27b": "En cours",
+  "eb01ee4b288f9003": "Fusion",
+  "2f0a515ff26a7f6a": "Modifications demandées",
+  "c1c6f639c6d69495": "Remplacée",
+  "901e10a696fd128e": "Approuvée",
+  "15e1b8da5b1ff460": ["sur ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Revue ", ["number"]],
+  "6a264bfa01d0a567": "Échec une fois, puis réussi",
+  "4f57b5afc9276a4d": "Échec deux fois, puis réussi",
+  "89e0f0d1b5315f90": ["Échec ", ["count"], " fois, puis réussi"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " correction"],
+        "other": [["fixes"], " corrections"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Fusion",
   "86a52e8462fecb8a": "vous",
   "d7db054b9152e5aa": "automatique",
@@ -7725,7 +7744,14 @@
   "aa9bd35439d94b81": "Ce dont cette livraison a besoin ensuite",
   "108445da994290ce": "Reprise…",
   "384f947bc1c12ae6": "Détails",
-  "08ccce1a7f46af19": "Chronologie",
+  "2eb22acd35fb4aae": "Historique des étapes",
+  "d58691b54bc19914": ["Ouvrir le fil de ", ["stage"], ", ", ["outcome"]],
+  "7432e8cf2bf1ca82": "Reçus et revues",
+  "46354e84cbe78817": "Élément et livraison",
+  "9ccf2a4bebe1aabb": "Informations sur l’élément",
+  "b7d7a51110cc0ac3": "Branche",
+  "64fe6c436be84ddb": "Tours utilisés",
+  "6bc86693a881aa12": "Tentatives exécutées",
   "8c5b3f983e1e073b": ["· Tentative ", ["round"]],
   "7f0a16219d00069f": ["· démarrée il y a ", ["time"]],
   "701384fa284db72c": [
@@ -7736,13 +7762,16 @@
     ", ",
     ["outcome"]
   ],
-  "d58691b54bc19914": ["Ouvrir le fil de ", ["stage"], ", ", ["outcome"]],
-  "7432e8cf2bf1ca82": "Reçus et revues",
-  "46354e84cbe78817": "Élément et livraison",
-  "9ccf2a4bebe1aabb": "Informations sur l’élément",
-  "b7d7a51110cc0ac3": "Branche",
-  "64fe6c436be84ddb": "Tours utilisés",
-  "6bc86693a881aa12": "Tentatives exécutées",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " note"],
+        "other": [["count"], " notes"]
+      }
+    ]
+  ],
   "3603526957d7e3f4": "Requis",
   "2f9c9d5f2862f783": "Bloquant",
   "d5ae7e6bfb193215": "Sur quoi s’exécute chaque rôle",
@@ -7764,6 +7793,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "plus",
   "8700463ce147b077": "Actualiser les livraisons",
   "5094ac1f457029c8": "Factory est hors ligne",
   "50944ae711670297": "Factory n’est pas disponible",

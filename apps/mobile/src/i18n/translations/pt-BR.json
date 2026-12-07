@@ -5945,6 +5945,25 @@
   ],
   "be0c161c8a8fa711": "Etapa atual",
   "cd87684b53d5a27b": "Em andamento",
+  "eb01ee4b288f9003": "Mesclagem",
+  "2f0a515ff26a7f6a": "Alterações solicitadas",
+  "c1c6f639c6d69495": "Substituída",
+  "901e10a696fd128e": "Aprovada",
+  "15e1b8da5b1ff460": ["em ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Revisão ", ["number"]],
+  "6a264bfa01d0a567": "Falhou uma vez, depois passou",
+  "4f57b5afc9276a4d": "Falhou duas vezes, depois passou",
+  "89e0f0d1b5315f90": ["Falhou ", ["count"], " vezes, depois passou"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " correção"],
+        "other": [["fixes"], " correções"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Mesclagem",
   "86a52e8462fecb8a": "você",
   "d7db054b9152e5aa": "automático",
@@ -7686,7 +7705,14 @@
   "aa9bd35439d94b81": "Do que esta entrega precisa a seguir",
   "108445da994290ce": "Retomando…",
   "384f947bc1c12ae6": "Detalhes",
-  "08ccce1a7f46af19": "Linha do tempo",
+  "2eb22acd35fb4aae": "Histórico de etapas",
+  "d58691b54bc19914": ["Abrir a thread de ", ["stage"], ", ", ["outcome"]],
+  "7432e8cf2bf1ca82": "Recibos e revisões",
+  "46354e84cbe78817": "Item e entrega",
+  "9ccf2a4bebe1aabb": "Dados do item",
+  "b7d7a51110cc0ac3": "Branch",
+  "64fe6c436be84ddb": "Rodadas usadas",
+  "6bc86693a881aa12": "Tentativas executadas",
   "8c5b3f983e1e073b": ["· Tentativa ", ["round"]],
   "7f0a16219d00069f": ["· iniciada há ", ["time"]],
   "701384fa284db72c": [
@@ -7697,13 +7723,16 @@
     ", ",
     ["outcome"]
   ],
-  "d58691b54bc19914": ["Abrir a thread de ", ["stage"], ", ", ["outcome"]],
-  "7432e8cf2bf1ca82": "Recibos e revisões",
-  "46354e84cbe78817": "Item e entrega",
-  "9ccf2a4bebe1aabb": "Dados do item",
-  "b7d7a51110cc0ac3": "Branch",
-  "64fe6c436be84ddb": "Rodadas usadas",
-  "6bc86693a881aa12": "Tentativas executadas",
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nota"],
+        "other": [["count"], " notas"]
+      }
+    ]
+  ],
   "3603526957d7e3f4": "Obrigatório",
   "2f9c9d5f2862f783": "Bloqueante",
   "d5ae7e6bfb193215": "Em que cada função é executada",
@@ -7725,6 +7754,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "mais",
   "8700463ce147b077": "Atualizar entregas",
   "5094ac1f457029c8": "O Factory está offline",
   "50944ae711670297": "O Factory não está disponível",

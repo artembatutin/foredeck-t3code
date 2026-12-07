@@ -5936,6 +5936,25 @@
   ],
   "be0c161c8a8fa711": "Fase actual",
   "cd87684b53d5a27b": "En curso",
+  "eb01ee4b288f9003": "Fusión",
+  "2f0a515ff26a7f6a": "Cambios solicitados",
+  "c1c6f639c6d69495": "Reemplazada",
+  "901e10a696fd128e": "Aprobada",
+  "15e1b8da5b1ff460": ["en ", ["sha"], " · ", ["findings"]],
+  "e2049e0a77aafaa0": ["Revisión ", ["number"]],
+  "6a264bfa01d0a567": "Falló una vez, luego pasó",
+  "4f57b5afc9276a4d": "Falló dos veces, luego pasó",
+  "89e0f0d1b5315f90": ["Falló ", ["count"], " veces, luego pasó"],
+  "db4a0a89c8a61a51": [
+    [
+      "fixes",
+      "plural",
+      {
+        "one": [["fixes"], " corrección"],
+        "other": [["fixes"], " correcciones"]
+      }
+    ]
+  ],
   "0c039e50e9088fcc": "Fusión",
   "86a52e8462fecb8a": "tú",
   "d7db054b9152e5aa": "automático",
@@ -7689,10 +7708,7 @@
   "aa9bd35439d94b81": "Qué necesita ahora esta entrega",
   "108445da994290ce": "Reanudando…",
   "384f947bc1c12ae6": "Detalles",
-  "08ccce1a7f46af19": "Cronología",
-  "8c5b3f983e1e073b": ["· Intento ", ["round"]],
-  "7f0a16219d00069f": ["· iniciado hace ", ["time"]],
-  "701384fa284db72c": ["Abrir el hilo de ", ["stage"], ", intento ", ["round"], ", ", ["outcome"]],
+  "2eb22acd35fb4aae": "Historial de fases",
   "d58691b54bc19914": ["Abrir el hilo de ", ["stage"], ", ", ["outcome"]],
   "7432e8cf2bf1ca82": "Recibos y revisiones",
   "46354e84cbe78817": "Elemento y entrega",
@@ -7700,6 +7716,19 @@
   "b7d7a51110cc0ac3": "Rama",
   "64fe6c436be84ddb": "Rondas usadas",
   "6bc86693a881aa12": "Intentos ejecutados",
+  "8c5b3f983e1e073b": ["· Intento ", ["round"]],
+  "7f0a16219d00069f": ["· iniciado hace ", ["time"]],
+  "701384fa284db72c": ["Abrir el hilo de ", ["stage"], ", intento ", ["round"], ", ", ["outcome"]],
+  "67d8d81163c601bc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nota"],
+        "other": [["count"], " notas"]
+      }
+    ]
+  ],
   "3603526957d7e3f4": "Obligatorio",
   "2f9c9d5f2862f783": "Bloqueante",
   "d5ae7e6bfb193215": "Con qué se ejecuta cada rol",
@@ -7721,6 +7750,7 @@
       "v": "v"
     }
   ],
+  "74c16bf49674bb64": "más",
   "8700463ce147b077": "Actualizar entregas",
   "5094ac1f457029c8": "Factory no tiene conexión",
   "50944ae711670297": "Factory no está disponible",
