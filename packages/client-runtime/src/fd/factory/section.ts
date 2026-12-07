@@ -983,8 +983,6 @@ interface TimelineAttempt {
   readonly row: FactoryTimelineRow;
 }
 
-const FOLDED_STAGES: ReadonlySet<FactoryStage> = new Set(["verify", "repair"]);
-
 const plainLine = (row: FactoryTimelineRow) => ({
   round: null,
   detail: undefined,
@@ -1147,7 +1145,7 @@ const verifyHistoryLine = (group: AttemptGroup, resolve: M): FactoryHistoryRow =
 
 /**
  * A delivery's attempts as its Stage history lists them: one line per stage, with Record left out,
- * each review its own line and a run of Verify and Repair attempts one line.
+ * each review its own line, and a verify with the repairs and verifies that follow it one line.
  */
 const stageHistory = (
   attempts: ReadonlyArray<TimelineAttempt>,
@@ -1157,8 +1155,9 @@ const stageHistory = (
   const groups: Array<AttemptGroup> = [];
   for (const attempt of shown) {
     const open = groups[groups.length - 1];
-    const folds = FOLDED_STAGES.has(attempt.entry.stage);
-    if (folds && open !== undefined && FOLDED_STAGES.has(open[0].entry.stage)) {
+    // Only a verify opens a fold, so a repair that answers a review stays a line of its own.
+    const folds = attempt.entry.stage === "verify" || attempt.entry.stage === "repair";
+    if (folds && open !== undefined && open[0].entry.stage === "verify") {
       open.push(attempt);
     } else {
       groups.push([attempt]);
@@ -1170,7 +1169,7 @@ const stageHistory = (
     const [attempt] = group;
     // A server that sends no attempts gives one stage holding all its evidence: list it whole.
     if (attempt.entry.round === null) return stageLine(attempt, resolve);
-    if (FOLDED_STAGES.has(attempt.entry.stage)) return verifyHistoryLine(group, resolve);
+    if (attempt.entry.stage === "verify") return verifyHistoryLine(group, resolve);
     if (attempt.entry.stage !== "review") return stageLine(attempt, resolve);
     reviews += 1;
     return reviewHistoryLine(attempt, reviews, reviews === reviewCount, resolve);

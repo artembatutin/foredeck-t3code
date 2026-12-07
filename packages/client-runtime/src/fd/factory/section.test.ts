@@ -514,10 +514,13 @@ describe("the stage history", () => {
     const history = historyOf({
       stageRuns: [
         run("author", 1, "passed"),
+        run("verify", 1, "passed"),
         run("review", 1, "failed", { reviewNumber: 1, threadId: reviewer }),
-        run("repair", 1, "passed"),
+        run("repair", 1, "passed", { threadId: author }),
+        run("verify", 2, "passed"),
         run("review", 2, "failed", { reviewNumber: 2 }),
         run("repair", 2, "passed"),
+        run("verify", 3, "passed"),
         run("review", 3, "passed", { reviewNumber: 3 }),
       ],
       reviews: [
@@ -537,6 +540,21 @@ describe("the stage history", () => {
         }),
       ],
     });
+    // A repair that answers a review is its own line: it is no verification fix.
+    expect(
+      history.map(({ kind, title, outcome, detail }) => [kind, title, outcome, detail]),
+    ).toEqual([
+      ["stage", "Author", "Passed", undefined],
+      ["verify", "Verify", "Passed", undefined],
+      ["review", "Review 1", "Changes requested", "on 0123456 · 1 high, 2 medium"],
+      ["stage", "Repair", "Passed", undefined],
+      ["verify", "Verify", "Passed", undefined],
+      ["review", "Review 2", "Changes requested", "on 0123456 · 1 high, 2 medium"],
+      ["stage", "Repair", "Passed", undefined],
+      ["verify", "Verify", "Passed", undefined],
+      ["review", "Review 3", "Approved", "on 0123456 · 1 low"],
+    ]);
+    expect(history[3]?.thread).toEqual({ environmentId, threadId: author });
     const reviews = history.filter((row) => row.kind === "review");
     expect(
       reviews.map(({ title, outcome, outcomeTone, detail, notesOpen, notes }) => ({
