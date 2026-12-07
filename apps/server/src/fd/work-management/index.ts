@@ -19,7 +19,7 @@ import * as WorkSyncReactor from "./sync/WorkSyncReactor.ts";
 import * as WorkThreads from "./WorkThreads.ts";
 
 export type { WorkActor } from "./authority.ts";
-export type { WorkDomainError } from "./errors.ts";
+export { toWorkError, type WorkDomainError } from "./errors.ts";
 export { canWriteMarkdownItem } from "./documents/taskDocument.ts";
 export { workBranchName } from "./model/prompt.ts";
 export { workItemNotes, workItemScopeFingerprint } from "./model/scope.ts";

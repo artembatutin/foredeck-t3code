@@ -65,6 +65,10 @@ const NextReady = Schema.Boolean.annotate({
   description:
     "true starts the next Ready item of projectId instead of a named item: the first todo item, in Work's list order, that is not blocked and has no open thread or delivery. Pass it instead of item.",
 });
+const QueueProject = ProjectId.annotate({
+  description:
+    "Project whose Work sources resolve the items and whose queue is answered; by default the calling thread's.",
+});
 const ReadyLabel = TrimmedNonEmptyString.check(Schema.isMaxLength(256)).annotate({
   description: "With next, only items with this label are considered.",
 });
@@ -150,6 +154,30 @@ export const FactoryToolkit = Toolkit.make(
             "single (the default) delivers the item itself. parent plans the item's tasks first, as child items once the owner approves; only an item in a Markdown Work source can be a parent.",
         }),
       ),
+    }),
+    success: Schema.Unknown,
+    failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),
+    failureMode: "return",
+    dependencies: [
+      FactoryService.FactoryService,
+      WorkService.WorkService,
+      McpInvocationContext.McpInvocationContext,
+      ThreadManagement.ThreadManagementService,
+    ],
+  }),
+  Tool.make("factory_queue", {
+    description:
+      "Queue Work items for Factory, or take them out of the queue. Queued items are delivered one after another, by priority and then age, as the project's Factory settings allow. add also releases an item held after a cancelled or failed delivery. Answers each item's place in the queue, or why it will not start. Follow the queue with factory_status.",
+    parameters: Schema.Struct({
+      items: Schema.Array(ItemReference)
+        .check(Schema.isBetweenLength(1, 20))
+        .annotate({ description: "1 to 20 Work items, each as work_read takes it." }),
+      action: Schema.Literals(["add", "remove"]).annotate({
+        description:
+          "add puts each item in the queue and never changes its status; remove takes it out, leaving a delivery already running alone.",
+      }),
+      sourceId: Schema.optionalKey(SourceId),
+      projectId: Schema.optionalKey(QueueProject),
     }),
     success: Schema.Unknown,
     failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),
