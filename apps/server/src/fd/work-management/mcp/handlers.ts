@@ -295,8 +295,10 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
             : { clientRequestId: `${caller.scope.requestNamespace}:${params.clientRequestId}` }),
         }),
       );
-      // A source that cannot create with blockers leaves them off; they are set right after.
-      if (blockedBy === undefined || blockedBy.length === 0 || created.blockedBy.length > 0) {
+      // A source that cannot create with blockers, or failed to set some, leaves them off; they
+      // are set right after, and a failure then is answered with the created item.
+      const set = new Set(created.blockedBy.map((id) => id.toUpperCase()));
+      if (blockedBy === undefined || blockedBy.every((id) => set.has(id.toUpperCase()))) {
         return created;
       }
       return yield* service

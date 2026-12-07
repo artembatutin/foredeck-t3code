@@ -20,9 +20,12 @@ import type { WorkSourceAdapter, WorkSourceRuntime } from "../WorkSourceAdapter.
 import { markdownToAdf } from "./adf.ts";
 import * as JiraApi from "./JiraApi.ts";
 import {
+  BLOCKS_LINK_TYPE,
+  blockerLinksOf,
   CommentCreatedResponse,
   CommentsResponse,
   CreatedResponse,
+  IssueLinkTypesResponse,
   IssueResponse,
   IssueTypesResponse,
   MyselfResponse,
@@ -68,6 +71,7 @@ const decodeUsers = Schema.decodeEffect(UsersResponse);
 const decodeCreated = Schema.decodeEffect(CreatedResponse);
 const decodeCommentCreated = Schema.decodeEffect(CommentCreatedResponse);
 const decodeIssueTypes = Schema.decodeEffect(IssueTypesResponse);
+const decodeIssueLinkTypes = Schema.decodeEffect(IssueLinkTypesResponse);
 const decodeMyself = Schema.decodeEffect(MyselfResponse);
 const decodeProject = Schema.decodeEffect(ProjectResponse);
 const decodeServerInfo = Schema.decodeEffect(ServerInfoResponse);
@@ -109,6 +113,31 @@ const projectIssueKey = (
           detail: `It is not an issue of the ${config.projectKey.trim().toUpperCase()} project.`,
         }),
       );
+};
+
+/**
+ * The upper-cased blockers named, once each. A blocker is an issue of the source's project; one
+ * already linked from elsewhere may stay, so an issue's own blocker list can be saved back.
+ */
+const blockerKeys = (
+  config: JiraConfig,
+  blockedBy: ReadonlyArray<string>,
+  self?: string,
+  linked: ReadonlySet<string> = new Set(),
+): Effect.Effect<ReadonlyArray<string>, WorkInvalid> => {
+  const keys = [...new Set(blockedBy.map(normalizeIssueKey))];
+  const outside = keys.filter((key) => !linked.has(key) && !inProject(config, key));
+  if (outside.length > 0) {
+    return Effect.fail(
+      new WorkInvalid({
+        detail: `Blockers must be issues of the ${config.projectKey.trim().toUpperCase()} project: ${outside.join(", ")}.`,
+      }),
+    );
+  }
+  if (self !== undefined && keys.includes(self)) {
+    return Effect.fail(new WorkInvalid({ detail: "An issue cannot block itself." }));
+  }
+  return Effect.succeed(keys);
 };
 
 /** The issue a search names: a key of the source's project in any case, or only its number. */
@@ -434,6 +463,80 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     });
   });
 
+  const requireBlocksType = (runtime: WorkSourceRuntime) =>
+    call(runtime, {
+      operation: "jira.linkTypes",
+      kind: "read",
+      path: "/rest/api/3/issueLinkType",
+    }).pipe(
+      Effect.flatMap((response) =>
+        decodeIssueLinkTypes(response.body).pipe(Effect.mapError(unexpected)),
+      ),
+      Effect.filterOrFail(
+        ({ issueLinkTypes }) => issueLinkTypes.some((type) => type.name === BLOCKS_LINK_TYPE),
+        () =>
+          new WorkUnsupported({
+            detail: `This Jira site has no "${BLOCKS_LINK_TYPE}" issue link type, so Work cannot set blockers.`,
+          }),
+      ),
+    );
+
+  /** The blocker is the link's inward issue, as `blockerLinksOf` reads it back. */
+  const linkBlocker = (runtime: WorkSourceRuntime, key: string, blocker: string) =>
+    call(runtime, {
+      operation: "jira.link",
+      kind: "write",
+      method: "POST",
+      path: "/rest/api/3/issueLink",
+      body: {
+        type: { name: BLOCKS_LINK_TYPE },
+        inwardIssue: { key: blocker },
+        outwardIssue: { key },
+      },
+      itemId: key,
+    }).pipe(
+      Effect.catchTags({
+        WorkItemNotFound: () =>
+          Effect.fail(new WorkInvalid({ detail: `Jira could not find ${blocker} to link.` })),
+      }),
+    );
+
+  const unlink = (runtime: WorkSourceRuntime, key: string, linkId: string) =>
+    call(runtime, {
+      operation: "jira.unlink",
+      kind: "write",
+      method: "DELETE",
+      path: `/rest/api/3/issueLink/${encodeURIComponent(linkId)}`,
+      itemId: key,
+    }).pipe(
+      // A link someone already removed is the outcome asked for.
+      Effect.catchTags({ WorkItemNotFound: () => Effect.void }),
+    );
+
+  /**
+   * What replacing an issue's blockers writes: links to unlisted blockers to delete and listed
+   * ones to add. Links to done issues are not blockers any more and stay as history.
+   */
+  const planBlockers = Effect.fn("JiraSource.planBlockers")(function* (
+    runtime: WorkSourceRuntime,
+    key: string,
+    blockedBy: ReadonlyArray<string>,
+  ) {
+    const issue = yield* readIssue(runtime, key);
+    const existing = blockerLinksOf(issue.fields);
+    const linked = new Set(existing.map((link) => link.key));
+    const wanted = yield* blockerKeys(configOf(runtime), blockedBy, key, linked);
+    const add = wanted.filter((blocker) => !linked.has(blocker));
+    const remove: Array<string> = [];
+    for (const link of existing) {
+      if (link.done || wanted.includes(link.key)) continue;
+      if (link.id === undefined) return yield* unexpected();
+      remove.push(link.id);
+    }
+    if (add.length > 0) yield* requireBlocksType(runtime);
+    return { add, remove };
+  });
+
   const after = (runtime: WorkSourceRuntime, key: string) =>
     summary(runtime, key).pipe(Effect.tap((item) => remember(runtime, item.nativeId ?? "")));
 
@@ -445,7 +548,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     capabilities: {
       create: true,
       statuses: JIRA_WRITABLE_STATUSES,
-      fields: ["title", "body", "priority", "labels", "assignee", "parent"],
+      fields: ["title", "body", "priority", "labels", "assignee", "parent", "blockedBy"],
       comments: "add",
       transitions: true,
       people: true,
@@ -542,6 +645,8 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     people: (runtime, query) => people(runtime, query.query, query.itemId),
     create: Effect.fn("JiraSource.create")(function* (runtime, input) {
       const config = configOf(runtime);
+      const blockers = yield* blockerKeys(config, input.blockedBy ?? []);
+      if (blockers.length > 0) yield* requireBlocksType(runtime);
       const issueType = yield* issueTypeFor(runtime, input);
       const response = yield* call(runtime, {
         operation: "jira.create",
@@ -567,7 +672,24 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       });
       const created = yield* decodeCreated(response.body).pipe(Effect.mapError(unexpected));
       yield* remember(runtime, created.id);
-      return yield* summary(runtime, normalizeIssueKey(created.key));
+      const key = normalizeIssueKey(created.key);
+      // The issue exists now: a link that fails leaves it unblocked by that issue, which the
+      // summary shows and the caller sets again, instead of failing the create.
+      yield* issueWrite(
+        runtime,
+        key,
+        Effect.forEach(
+          blockers,
+          (blocker) =>
+            linkBlocker(runtime, key, blocker).pipe(
+              Effect.catch((error) =>
+                Effect.logWarning("work could not link a Jira blocker", { key, blocker, error }),
+              ),
+            ),
+          { discard: true },
+        ),
+      );
+      return yield* summary(runtime, key);
     }),
     update: (runtime, patch) => {
       const key = normalizeIssueKey(patch.ref.itemId);
@@ -576,9 +698,10 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         key,
         Effect.gen(function* () {
           yield* projectIssueKey(runtime, key);
-          if (patch.blockedBy !== undefined) {
-            return yield* new WorkUnsupported({ detail: "Change Jira issue links in Jira." });
-          }
+          const links =
+            patch.blockedBy === undefined
+              ? undefined
+              : yield* planBlockers(runtime, key, patch.blockedBy);
           if (patch.body !== undefined) {
             const current = yield* detail(runtime, key);
             // A description Work shows only in part, or cannot write back as it reads, would
@@ -642,6 +765,8 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
               itemId: key,
             });
           }
+          for (const linkId of links?.remove ?? []) yield* unlink(runtime, key, linkId);
+          for (const blocker of links?.add ?? []) yield* linkBlocker(runtime, key, blocker);
           return yield* after(runtime, key);
         }),
       );

@@ -156,8 +156,9 @@ Duplicate). Changing the status applies the Jira transition that reaches it; whe
 several do, Work lists them to choose from, and transitions that need extra fields
 are done in Jira. Descriptions are shown as Markdown; content Work cannot show,
 such as tables, appears as a placeholder, and such a description is edited in
-Jira so nothing is lost. Issue links are read to show what blocks an issue and are
-changed in Jira. Each issue shows its type, such as Epic or Bug, beside its key; an
+Jira so nothing is lost. **Blocked by** lists the issues that block an issue
+through Jira's "Blocks" links; changing it adds or removes those links, and other
+links are left alone. Blockers must be issues of the same project. Each issue shows its type, such as Epic or Bug, beside its key; an
 agent can create an issue of a named type, while a new item from the app is a Task
 where the project has one.
 
