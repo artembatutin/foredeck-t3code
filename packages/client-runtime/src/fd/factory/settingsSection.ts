@@ -358,7 +358,7 @@ export const factoryDiscoveryNote = (
 /**
  * The project's last main check as one line: the outcome on its short commit, when it finished
  * through the caller's `when`, and for a failure its exit code or that it timed out. `held`, from
- * `factoryMainCheckOnHold`, adds that scheduled deliveries wait for a passing check. While a check
+ * `factoryMainCheckOnHold`, adds that automatic and scheduled starts wait for a passing check. While a check
  * is `running`, the line says so in place of the last result.
  */
 export const factoryMainCheckText = (
@@ -386,10 +386,10 @@ export const factoryMainCheckText = (
           msg`The last main check failed on ${{ commit }} with exit code ${{ code: last.code }}, ${{ time }}.`,
         );
   if (!held) return result;
-  return `${result} ${resolve(msg("Scheduled deliveries start nothing until a main check passes."))}`;
+  return `${result} ${resolve(msg("Automatic and scheduled starts are on hold until a main check passes."))}`;
 };
 
-/** Whether scheduled deliveries are held: a main check command is saved and its last run failed. */
+/** Whether automatic and scheduled starts are held: a main check command is saved and its last run failed. */
 export const factoryMainCheckOnHold = (
   settings: Pick<FactoryProjectSettings, "mainCheckCommand"> | null | undefined,
   last: FactoryMainCheckResult | null | undefined,

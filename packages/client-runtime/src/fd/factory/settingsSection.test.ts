@@ -382,7 +382,7 @@ describe("factoryMainCheckText", () => {
   };
   const when = (finishedAt: string) => `at ${finishedAt}`;
 
-  const hold = "Scheduled deliveries start nothing until a main check passes.";
+  const hold = "Automatic and scheduled starts are on hold until a main check passes.";
 
   it("names the short commit, the exit code and when a failure finished", () => {
     expect(factoryMainCheckText(failed, when, true)).toBe(

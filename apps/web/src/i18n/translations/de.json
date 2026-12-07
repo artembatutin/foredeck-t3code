@@ -5700,7 +5700,7 @@
   "26690e6582440adc": "Wartet auf Start",
   "3cea42d30ae48ce3": "Factory startet sie, sobald es geht. Von dir wird nichts gebraucht.",
   "415b2303851bad33": "Factory arbeitet",
-  "e4d99b02751b5749": "Stoppt nach diesem Schritt",
+  "6c0dab891e06ef63": "Stoppt nach dieser Phase",
   "aca98844b3467bec": "Der laufende Schritt wird zuerst abgeschlossen. Fortsetzen nimmt den Stopp zurück.",
   "87660acb02ecf499": "Setze fort, wenn es weitergehen soll, oder brich sie ab.",
   "1d63b68dd9298986": "Wartet auf deine Entscheidung",
@@ -5769,7 +5769,7 @@
     ["stage"],
     " blockiert. Setze eine davon fort oder brich sie ab."
   ],
-  "9d05735b9f5216c0": "Geplante Lieferungen sind angehalten, weil der letzte Main-Check fehlgeschlagen ist.",
+  "5996d6f4684f8381": "Automatische und geplante Starts sind angehalten, weil der letzte Main-Check fehlgeschlagen ist.",
   "69042e98bc2e1e8e": "Warte, bis der Main-Check abgeschlossen ist.",
   "450203f1b6d100bf": ["Warte, bis der Main-Check auf ", ["commit"], " abgeschlossen ist."],
   "01a08e0bf9a44090": "Es werden keine untergeordneten Elemente erstellt.",
@@ -5790,8 +5790,6 @@
   "93c833c3bc771eb1": "Gezählt seit dem letzten Fortsetzen, das sie neu beginnen lässt.",
   "af0f05acc236e8d2": "Diese Version weiß nicht, was diese Zähler umfassen.",
   "17e688da03a5d25f": [["used"], " verbraucht, ", ["remaining"], " von ", ["limit"], " übrig"],
-  "e11110be480d8195": "Korrekturen nach Verifizierung",
-  "5e78109d02f557b7": "Nacharbeiten nach Review",
   "b675d3e1e2abd7aa": [
     [
       "verify",
@@ -6091,7 +6089,7 @@
     ["time"],
     "."
   ],
-  "b3ebd352178701da": "Geplante Lieferungen starten nichts, bis eine Main-Prüfung erfolgreich ist.",
+  "530719ebd3687fab": "Automatische und geplante Starts sind angehalten, bis eine Main-Prüfung erfolgreich ist.",
   "f4646638ae305ba5": "Factory braucht einen Verifizierungsbefehl und ein Modell für den Autor, bevor es liefern kann.",
   "334ab8f109ce3ec0": "Factory braucht einen Verifizierungsbefehl für dieses Projekt, bevor es liefern kann.",
   "181e4f87f7b044de": "Factory braucht ein Modell für den Autor, bevor es liefern kann.",
@@ -18168,7 +18166,11 @@
       "c": "Mehr Infos"
     }
   ],
-  "b98758fde5f1896b": "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange T3 Code geöffnet ist.",
+  "e51f3ee3d1c6cd44": [
+    "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange ",
+    ["appName"],
+    " geöffnet ist."
+  ],
   "8f3543ce0f2efc8f": "Benachrichtigungen erfordern einen unterstützten Browser über HTTPS oder die Desktop-App. Nur Ton ist weiterhin verfügbar.",
   "ef17f1556922239b": "Benachrichtigungen sind in diesem Browser nicht verfügbar. Nur Ton ist weiterhin verfügbar.",
   "9ee6f063bf6f5ed6": "Erlaube Benachrichtigungen in deinen Browser- oder Systemeinstellungen und wähle diese Option dann erneut. Nur Ton ist weiterhin verfügbar.",
@@ -23117,7 +23119,7 @@
   "6918728f87efdcf5": "Wird gemergt…",
   "e7212b9a08691a74": "Pull Request mergen",
   "55cb8763f39ee9f5": "Factory",
-  "6680da2b53b00532": "Nach Schritt stoppen",
+  "62fb42b638eaedc1": "Nach dieser Phase stoppen",
   "babcd4b974e6ebd8": "Pull Request öffnen",
   "5d4b16777d8d0444": "Wird abgebrochen…",
   "9d45feac917175fa": "Lieferung abbrechen",
@@ -23147,7 +23149,7 @@
   "30e5685f395a35b8": "Pull Request öffnen",
   "dea2d1f52298fbc7": "Erneut liefern",
   "d2676480cdc88d77": "Details",
-  "017805ca8de7a53b": "Kontingente",
+  "dfa95006a455f527": "Verbrauchte Runden",
   "6ad719120eba2be9": "Ausgeführte Versuche",
   "6ebeb52ef415e320": "Phasenverlauf",
   "219d024b68f9ae77": [
@@ -23331,12 +23333,12 @@
   "a8176b7646549478": "Verbinde dich mit einem Server, der Factory anbietet.",
   "7dccce45019811f5": "Liefere ein Element aus „Arbeit“ oder prüfe und starte eine Idee mit dem Assistenten, und ihr Fortschritt erscheint hier.",
   "9bc440c5b22628ae": "„Arbeit“ öffnen",
-  "765536f05124f7e1": [
+  "5e688ee237421cf6": [
     {
       "i": 1,
       "v": "v"
     },
-    ": Geplante Lieferungen sind angehalten, weil die letzte Main-Prüfung fehlgeschlagen ist. Repariere den Basis-Branch und prüfe Main dann erneut."
+    ": automatische und geplante Starts sind angehalten, weil die letzte Main-Prüfung fehlgeschlagen ist. Repariere den Basis-Branch und prüfe Main dann erneut."
   ],
   "a6e1d478878588a5": "Als Nächstes",
   "91335fa292c762a8": "Weitere Elemente stehen in der Warteschlange.",
@@ -23356,7 +23358,7 @@
   "59a83eee6c220ad7": "Factory-Einstellungen",
   "cd1309087ed31009": "Läuft nach jeder Änderung im Worktree der Lieferung. Vor dem Liefern erforderlich.",
   "33e1e38f218475a4": "Optional. Läuft im Worktree der Lieferung, bevor jeder Autor beginnt.",
-  "6d44bdaf235441cb": "Optional. Läuft nach jedem Merge auf dem neuesten Commit des Basis-Branches, nach dem Setup-Befehl. Solange sie fehlschlägt, startet eine geplante Lieferung kein nächstes Element.",
+  "6340f99d6493db5b": "Optional. Läuft nach jedem Merge auf dem neuesten Commit des Basis-Branches, nach dem Setup-Befehl. Solange sie fehlschlägt, sind automatische und geplante Starts angehalten.",
   "428c610aa6c254a6": ["Nicht gespeichert: ", ["settings"]],
   "5b5582adcd183dad": ["Gespeichert: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modell für ", ["role"]],
@@ -23577,7 +23579,7 @@
   "43763e6efb86b3fb": "Mit einem Thread verknüpfen",
   "b24df399bb35a2b3": "Wähle einen Thread in diesem Projekt.",
   "d6bab59aa40ea0f1": "Keine passenden Threads.",
-  "b2d83552f424f51b": "Quellen werden geladen...",
+  "bc3c91075ef2434b": "Quellen werden geladen…",
   "9ef28edb04035341": "Dieses Projekt hat keine Arbeitsquellen.",
   "af3679eaa9caad80": "Elemente durchsuchen",
   "cba624c6eeed682f": "Arbeitselement verknüpfen",
@@ -23721,7 +23723,7 @@
     " hat sich geändert, während du bearbeitet hast."
   ],
   "be4c3b5bf13d3cc0": "Aktuelle Version:",
-  "9f798129f1b05899": "Aktuelle Version wird geladen...",
+  "67ae53a151b4a22b": "Aktuelle Version wird geladen…",
   "f1de2f38d13a4d38": "Deine Änderung ist oben erhalten; bearbeite weiter oder wähle:",
   "d71bf4488dc6d71e": "Meine Änderung erneut anwenden",
   "822546a0eb13e439": "Meine Änderung verwerfen",
@@ -23743,7 +23745,7 @@
     ["current"]
   ],
   "324ae7e861a529e7": "keine",
-  "0028e68195892291": [["key"], " hat sich geändert, während du bearbeitet hast. Wird geladen..."],
+  "6ecc3c2b987f2773": [["key"], " hat sich geändert, während du bearbeitet hast. Wird geladen…"],
   "007f49ad71b4c885": "Zuweisung aufheben",
   "b71e01b97c676b71": "Keine",
   "e540b0f0eb39a298": "Nach Labels filtern",
@@ -23751,7 +23753,7 @@
   "2ed828f101ee52bf": "Nach Label filtern",
   "7549c08c7c7a1ec2": "Label-Filter",
   "a1a9b5f825e8ab56": ["Label-Filter ", ["label"], " entfernen"],
-  "fa6b0c1841bdc815": "Label hinzufügen",
+  "09e409a914e00842": "Filtern",
   "8bf6e089fb51b05d": "Arbeitselemente",
   "7396d44bd1e6a2d7": "Suche leeren",
   "edbf20fd9c940163": "Filter zurücksetzen",
@@ -23848,7 +23850,7 @@
   "025d5fcc1a524acf": "Quelle hinzufügen",
   "0327177a9e3711e0": "Token für jede Quelle auf dieser Site und mit diesem Konto ersetzt.",
   "e9f38255d398bed0": "Neues API-Token",
-  "d6c57201cc3bb0b6": "Wird getestet...",
+  "ecea0195303bda42": "Wird getestet…",
   "d3c30d5c145b89d4": "Token speichern",
   "41e043d8dd38ef24": "Noch keine Arbeitsquellen.",
   "28e802cd83d7d54b": "Getrennt",
@@ -23886,7 +23888,7 @@
   "84f2b5312966e3a2": "Zum Ändern der Arbeitsquellen braucht es eine aktive Verbindung mit der Berechtigung für Einstellungen.",
   "5d673c0929cc4e7a": "Beim Start als „In Arbeit“ markieren",
   "dd7528f727693b5a": "Listet die Issues des Haupt-Branches auf, ein Element pro Regel und Datei, über die SonarQube-Verbindung in den Einstellungen dieses Projekts. Ein Element ist erledigt, sobald eine Analyse seine Issues nicht mehr findet.",
-  "d4db6c141aceae00": "Arbeit öffnen",
+  "d5ab66d923736091": "„Arbeit“ öffnen",
   "14d64803e12bc236": "Neues Arbeitselement",
   "743335f793bb919c": "Arbeitselement mit Thread verknüpfen",
   "e922a5e3b591753f": "Zu erledigen",

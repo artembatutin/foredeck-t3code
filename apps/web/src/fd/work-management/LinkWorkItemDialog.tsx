@@ -130,7 +130,7 @@ function LinkWorkItemDialog({
           <div className="space-y-2">
             {available.length === 0 ? (
               <p className="text-muted-foreground text-sm">
-                {sources.isPending ? gt`Loading sources...` : gt`This project has no Work sources.`}
+                {sources.isPending ? gt`Loading sources…` : gt`This project has no Work sources.`}
               </p>
             ) : (
               <div className="flex gap-2">

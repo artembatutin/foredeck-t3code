@@ -5636,7 +5636,7 @@
   "26690e6582440adc": "Esperando para iniciar",
   "3cea42d30ae48ce3": "Factory la inicia cuando puede. No tienes que hacer nada.",
   "415b2303851bad33": "Factory está trabajando",
-  "e4d99b02751b5749": "Se detendrá tras este paso",
+  "6c0dab891e06ef63": "Se detendrá tras esta fase",
   "aca98844b3467bec": "Primero termina el paso en curso. Al reanudar se anula la detención.",
   "87660acb02ecf499": "Reanúdala cuando quieras que continúe o cancélala.",
   "1d63b68dd9298986": "Esperando tu decisión",
@@ -5705,7 +5705,7 @@
     ["stage"],
     ". Reanuda o cancela una de ellas."
   ],
-  "9d05735b9f5216c0": "Las entregas programadas están en espera porque falló la última comprobación de main.",
+  "5996d6f4684f8381": "Los inicios automáticos y programados están en espera porque falló la última comprobación de main.",
   "69042e98bc2e1e8e": "Esperando a que termine la comprobación de main.",
   "450203f1b6d100bf": ["Esperando a que termine la comprobación de main en ", ["commit"], "."],
   "01a08e0bf9a44090": "No se crea ningún elemento hijo.",
@@ -5730,8 +5730,6 @@
   "93c833c3bc771eb1": "Contados desde la última reanudación, que los pone a cero.",
   "af0f05acc236e8d2": "Esta versión no sabe qué cubren estos recuentos.",
   "17e688da03a5d25f": [["used"], " usados, quedan ", ["remaining"], " de ", ["limit"]],
-  "e11110be480d8195": "Correcciones de verificación",
-  "5e78109d02f557b7": "Seguimientos de revisión",
   "b675d3e1e2abd7aa": [
     [
       "verify",
@@ -6028,7 +6026,7 @@
     ["time"],
     "."
   ],
-  "b3ebd352178701da": "Las entregas programadas no inician nada hasta que una comprobación de main pase.",
+  "530719ebd3687fab": "Los inicios automáticos y programados están en espera hasta que una comprobación de main pase.",
   "f4646638ae305ba5": "Factory necesita un comando de verificación y un modelo para su autor antes de poder entregar.",
   "334ab8f109ce3ec0": "Factory necesita un comando de verificación para este proyecto antes de poder entregar.",
   "181e4f87f7b044de": "Factory necesita un modelo para su autor antes de poder entregar.",
@@ -18086,7 +18084,11 @@
       "c": "Más información"
     }
   ],
-  "b98758fde5f1896b": "Alertas del sistema cuando un hilo termina, falla o necesita una respuesta o aprobación. Se aplica a este dispositivo mientras T3 Code está abierto.",
+  "e51f3ee3d1c6cd44": [
+    "Alertas del sistema cuando un hilo termina, falla o necesita una respuesta o aprobación. Se aplica a este dispositivo mientras ",
+    ["appName"],
+    " está abierto."
+  ],
   "8f3543ce0f2efc8f": "Las notificaciones requieren un navegador compatible con HTTPS, o la app de escritorio. Solo sonido sigue disponible.",
   "ef17f1556922239b": "Las notificaciones no están disponibles en este navegador. Solo sonido sigue disponible.",
   "9ee6f063bf6f5ed6": "Permite las notificaciones en los ajustes del navegador o del sistema y vuelve a elegir esta opción. Solo sonido sigue disponible.",
@@ -23032,7 +23034,7 @@
   "6918728f87efdcf5": "Fusionando…",
   "e7212b9a08691a74": "Fusionar pull request",
   "55cb8763f39ee9f5": "Factory",
-  "6680da2b53b00532": "Detener tras el paso",
+  "62fb42b638eaedc1": "Detener tras esta fase",
   "babcd4b974e6ebd8": "Abrir pull request",
   "5d4b16777d8d0444": "Cancelando…",
   "9d45feac917175fa": "Cancelar entrega",
@@ -23063,7 +23065,7 @@
   "30e5685f395a35b8": "Abrir pull request",
   "dea2d1f52298fbc7": "Volver a entregar",
   "d2676480cdc88d77": "Detalles",
-  "017805ca8de7a53b": "Márgenes",
+  "dfa95006a455f527": "Rondas usadas",
   "6ad719120eba2be9": "Intentos ejecutados",
   "6ebeb52ef415e320": "Historial de fases",
   "219d024b68f9ae77": [
@@ -23246,12 +23248,12 @@
   "a8176b7646549478": "Conéctate a un servidor que ofrezca Factory.",
   "7dccce45019811f5": "Entrega un elemento desde Trabajo, o revisa e inicia una idea con el asistente, y su progreso aparecerá aquí.",
   "9bc440c5b22628ae": "Abrir Trabajo",
-  "765536f05124f7e1": [
+  "5e688ee237421cf6": [
     {
       "i": 1,
       "v": "v"
     },
-    ": las entregas programadas están en espera porque la última comprobación de main falló. Arregla la rama base y luego vuelve a comprobar main."
+    ": los inicios automáticos y programados están en espera porque la última comprobación de main falló. Arregla la rama base y luego vuelve a comprobar main."
   ],
   "a6e1d478878588a5": "A continuación",
   "91335fa292c762a8": "Hay más elementos en cola.",
@@ -23271,7 +23273,7 @@
   "59a83eee6c220ad7": "Ajustes de Factory",
   "cd1309087ed31009": "Se ejecuta en el worktree de la entrega después de cada cambio. Obligatorio antes de entregar.",
   "33e1e38f218475a4": "Opcional. Se ejecuta en el worktree de la entrega antes de que empiece cada autor.",
-  "6d44bdaf235441cb": "Opcional. Se ejecuta en el último commit de la rama base tras cada merge, después del comando de preparación. Mientras falle, una entrega programada no inicia el siguiente elemento.",
+  "6340f99d6493db5b": "Opcional. Se ejecuta en el último commit de la rama base tras cada merge, después del comando de preparación. Mientras falle, los inicios automáticos y programados están en espera.",
   "428c610aa6c254a6": ["Sin guardar: ", ["settings"]],
   "5b5582adcd183dad": ["Guardado: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modelo de ", ["role"]],
@@ -23492,7 +23494,7 @@
   "43763e6efb86b3fb": "Vincular a un hilo",
   "b24df399bb35a2b3": "Elige un hilo de este proyecto.",
   "d6bab59aa40ea0f1": "No hay hilos que coincidan.",
-  "b2d83552f424f51b": "Cargando orígenes...",
+  "bc3c91075ef2434b": "Cargando orígenes…",
   "9ef28edb04035341": "Este proyecto no tiene orígenes de Trabajo.",
   "af3679eaa9caad80": "Buscar elementos",
   "cba624c6eeed682f": "Vincular elemento de trabajo",
@@ -23636,7 +23638,7 @@
     " cambió mientras editabas."
   ],
   "be4c3b5bf13d3cc0": "Versión actual:",
-  "9f798129f1b05899": "Cargando la versión actual...",
+  "67ae53a151b4a22b": "Cargando la versión actual…",
   "f1de2f38d13a4d38": "Tu cambio se conserva arriba; sigue editando o elige:",
   "d71bf4488dc6d71e": "Volver a aplicar mi cambio",
   "822546a0eb13e439": "Descartar mi cambio",
@@ -23654,7 +23656,7 @@
   "c211df8c802463fb": "ID de elementos, separados por comas",
   "2360613aa6a353cf": [["key"], " cambió mientras editabas. Ahora: ", ["current"]],
   "324ae7e861a529e7": "ninguno",
-  "0028e68195892291": [["key"], " cambió mientras editabas. Cargándolo..."],
+  "6ecc3c2b987f2773": [["key"], " cambió mientras editabas. Cargándolo…"],
   "007f49ad71b4c885": "Quitar asignación",
   "b71e01b97c676b71": "Ninguno",
   "e540b0f0eb39a298": "Filtrar por etiquetas",
@@ -23662,7 +23664,7 @@
   "2ed828f101ee52bf": "Filtrar por etiqueta",
   "7549c08c7c7a1ec2": "Filtros de etiquetas",
   "a1a9b5f825e8ab56": ["Quitar el filtro de etiqueta ", ["label"]],
-  "fa6b0c1841bdc815": "Añadir etiqueta",
+  "09e409a914e00842": "Filtrar",
   "8bf6e089fb51b05d": "Elementos de trabajo",
   "7396d44bd1e6a2d7": "Borrar búsqueda",
   "edbf20fd9c940163": "Borrar filtros",
@@ -23768,7 +23770,7 @@
   "025d5fcc1a524acf": "Añadir origen",
   "0327177a9e3711e0": "Token reemplazado para todos los orígenes de este sitio y cuenta.",
   "e9f38255d398bed0": "Nuevo token de API",
-  "d6c57201cc3bb0b6": "Probando...",
+  "ecea0195303bda42": "Probando…",
   "d3c30d5c145b89d4": "Guardar token",
   "41e043d8dd38ef24": "Aún no hay orígenes de Trabajo.",
   "28e802cd83d7d54b": "Desconectado",
@@ -23806,7 +23808,7 @@
   "84f2b5312966e3a2": "Cambiar los orígenes de Trabajo necesita una conexión activa con el permiso de ajustes.",
   "5d673c0929cc4e7a": "Marcar como en curso al iniciar",
   "dd7528f727693b5a": "Lista las issues de la rama principal, un elemento por regla y archivo, mediante la conexión de SonarQube de los ajustes de este proyecto. Un elemento se termina cuando un análisis ya no encuentra sus issues.",
-  "d4db6c141aceae00": "Abrir trabajo",
+  "d5ab66d923736091": "Abrir Trabajo",
   "14d64803e12bc236": "Nuevo elemento de trabajo",
   "743335f793bb919c": "Vincular elemento de trabajo al hilo",
   "e922a5e3b591753f": "Por hacer",

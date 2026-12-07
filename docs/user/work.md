@@ -8,7 +8,7 @@ issues, Sentry issues, or a SonarQube backlog. Agents read and update the same i
 
 ## Open Work
 
-Choose **Work** in the sidebar, **Open work** in the command palette, or press
+Choose **Work** in the sidebar, **Open Work** in the command palette, or press
 `mod+shift+u`. Inside Work and Factory the sidebar keeps Work, Factory and
 Settings beside **Back**. **New work item** in the command palette opens Work
 with its **New item** dialog. Pick a project; the list shows its items from every source.

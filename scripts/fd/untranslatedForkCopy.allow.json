@@ -127,7 +127,8 @@
       "576edba4188f95cf": "\"Workspace\" is the Brazilian Portuguese term upstream uses too.",
       "b589f35e5c9fa802": "\"Branch {branch}\" reads the same in Brazilian Portuguese.",
       "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
-      "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in Brazilian Portuguese."
+      "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in Brazilian Portuguese.",
+      "d95855c349d15cb6": "\"Thread\" is the Brazilian Portuguese term upstream uses too."
     },
     "ru": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -260,7 +261,8 @@
       "1549d85e18cf0cb3": "\"Pull request\" is the Brazilian Portuguese term upstream uses too.",
       "7242c806018112d4": "\"Status\" is used as-is in Brazilian Portuguese.",
       "8f6dba89bf72fc44": "\"Thread\" is the Brazilian Portuguese term upstream uses too.",
-      "6a3eb16b2c49b761": "\"Merge\" is used as-is in Brazilian Portuguese."
+      "6a3eb16b2c49b761": "\"Merge\" is used as-is in Brazilian Portuguese.",
+      "d95855c349d15cb6": "\"Thread\" is the Brazilian Portuguese term upstream uses too."
     },
     "ru": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",

@@ -5607,7 +5607,7 @@
   "26690e6582440adc": "Väntar på att starta",
   "3cea42d30ae48ce3": "Factory startar den när det går. Du behöver inte göra något.",
   "415b2303851bad33": "Factory arbetar",
-  "e4d99b02751b5749": "Stoppar efter det här steget",
+  "6c0dab891e06ef63": "Stoppar efter den här fasen",
   "aca98844b3467bec": "Det pågående steget slutförs först. Återuppta ångrar stoppet.",
   "87660acb02ecf499": "Återuppta när du vill att den ska fortsätta, eller avbryt den.",
   "1d63b68dd9298986": "Väntar på ditt beslut",
@@ -5676,7 +5676,7 @@
     ["stage"],
     ". Återuppta eller avbryt en av dem."
   ],
-  "9d05735b9f5216c0": "Schemalagda leveranser är pausade eftersom den senaste main-kontrollen misslyckades.",
+  "5996d6f4684f8381": "Automatiska och schemalagda starter är pausade eftersom den senaste main-kontrollen misslyckades.",
   "69042e98bc2e1e8e": "Väntar på att main-kontrollen ska bli klar.",
   "450203f1b6d100bf": ["Väntar på att main-kontrollen på ", ["commit"], " ska bli klar."],
   "01a08e0bf9a44090": "Inga underobjekt skapas.",
@@ -5697,8 +5697,6 @@
   "93c833c3bc771eb1": "Räknas sedan den senaste återupptagningen, som nollställer dem.",
   "af0f05acc236e8d2": "Den här versionen vet inte vad de här siffrorna omfattar.",
   "17e688da03a5d25f": [["used"], " använda, ", ["remaining"], " kvar av ", ["limit"]],
-  "e11110be480d8195": "Verifieringsåtgärder",
-  "5e78109d02f557b7": "Granskningsuppföljningar",
   "b675d3e1e2abd7aa": [
     [
       "verify",
@@ -5989,7 +5987,7 @@
     ["time"],
     "."
   ],
-  "b3ebd352178701da": "Schemalagda leveranser startar inget förrän en main-kontroll lyckas.",
+  "530719ebd3687fab": "Automatiska och schemalagda starter är pausade tills en main-kontroll lyckas.",
   "f4646638ae305ba5": "Factory behöver ett verifieringskommando och en modell för författaren innan den kan leverera.",
   "334ab8f109ce3ec0": "Factory behöver ett verifieringskommando för det här projektet innan den kan leverera.",
   "181e4f87f7b044de": "Factory behöver en modell för författaren innan den kan leverera.",
@@ -17995,7 +17993,11 @@
       "c": "Mer info"
     }
   ],
-  "b98758fde5f1896b": "Systemaviseringar när en tråd blir klar, misslyckas eller behöver indata eller godkännande. Gäller den här enheten medan T3 Code är öppen.",
+  "e51f3ee3d1c6cd44": [
+    "Systemaviseringar när en tråd blir klar, misslyckas eller behöver indata eller godkännande. Gäller den här enheten medan ",
+    ["appName"],
+    " är öppen."
+  ],
   "8f3543ce0f2efc8f": "Aviseringar kräver en webbläsare som stöds via HTTPS, eller skrivbordsappen. Endast ljud är fortfarande tillgängligt.",
   "ef17f1556922239b": "Aviseringar är inte tillgängliga i den här webbläsaren. Endast ljud är fortfarande tillgängligt.",
   "9ee6f063bf6f5ed6": "Tillåt aviseringar i webbläsarens eller systemets inställningar och välj sedan det här alternativet igen. Endast ljud är fortfarande tillgängligt.",
@@ -22893,7 +22895,7 @@
   "6918728f87efdcf5": "Mergar…",
   "e7212b9a08691a74": "Merga pull requesten",
   "55cb8763f39ee9f5": "Factory",
-  "6680da2b53b00532": "Stoppa efter steget",
+  "62fb42b638eaedc1": "Stoppa efter den här fasen",
   "babcd4b974e6ebd8": "Öppna pull request",
   "5d4b16777d8d0444": "Avbryter…",
   "9d45feac917175fa": "Avbryt leverans",
@@ -22923,7 +22925,7 @@
   "30e5685f395a35b8": "Öppna pull request",
   "dea2d1f52298fbc7": "Leverera igen",
   "d2676480cdc88d77": "Detaljer",
-  "017805ca8de7a53b": "Ramar",
+  "dfa95006a455f527": "Använda rundor",
   "6ad719120eba2be9": "Körda försök",
   "6ebeb52ef415e320": "Fashistorik",
   "219d024b68f9ae77": [
@@ -23106,12 +23108,12 @@
   "a8176b7646549478": "Anslut till en server som erbjuder Factory.",
   "7dccce45019811f5": "Leverera ett objekt från Arbete, eller granska och starta en idé med assistenten, så visas dess förlopp här.",
   "9bc440c5b22628ae": "Öppna Arbete",
-  "765536f05124f7e1": [
+  "5e688ee237421cf6": [
     {
       "i": 1,
       "v": "v"
     },
-    ": schemalagda leveranser är pausade eftersom den senaste main-kontrollen misslyckades. Åtgärda basgrenen och kontrollera sedan main igen."
+    ": automatiska och schemalagda starter är pausade eftersom den senaste main-kontrollen misslyckades. Åtgärda basgrenen och kontrollera sedan main igen."
   ],
   "a6e1d478878588a5": "Näst på tur",
   "91335fa292c762a8": "Fler objekt står i kö.",
@@ -23131,7 +23133,7 @@
   "59a83eee6c220ad7": "Factory-inställningar",
   "cd1309087ed31009": "Körs i leveransens worktree efter varje ändring. Krävs innan leverans.",
   "33e1e38f218475a4": "Valfritt. Körs i leveransens worktree innan varje författare startar.",
-  "6d44bdaf235441cb": "Valfritt. Körs på basgrenens senaste commit efter varje merge, efter förberedelsekommandot. Så länge den misslyckas startar en schemalagd leverans inget nästa objekt.",
+  "6340f99d6493db5b": "Valfritt. Körs på basgrenens senaste commit efter varje merge, efter förberedelsekommandot. Så länge den misslyckas är automatiska och schemalagda starter pausade.",
   "428c610aa6c254a6": ["Inte sparat: ", ["settings"]],
   "5b5582adcd183dad": ["Sparat: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modell för ", ["role"]],
@@ -23352,7 +23354,7 @@
   "43763e6efb86b3fb": "Länka till en tråd",
   "b24df399bb35a2b3": "Välj en tråd i det här projektet.",
   "d6bab59aa40ea0f1": "Inga matchande trådar.",
-  "b2d83552f424f51b": "Läser in källor...",
+  "bc3c91075ef2434b": "Läser in källor…",
   "9ef28edb04035341": "Det här projektet har inga arbetskällor.",
   "af3679eaa9caad80": "Sök objekt",
   "cba624c6eeed682f": "Länka arbetsobjekt",
@@ -23496,7 +23498,7 @@
     " ändrades medan du redigerade."
   ],
   "be4c3b5bf13d3cc0": "Aktuell version:",
-  "9f798129f1b05899": "Läser in den aktuella versionen...",
+  "67ae53a151b4a22b": "Läser in den aktuella versionen…",
   "f1de2f38d13a4d38": "Din ändring finns kvar ovan; fortsätt redigera eller välj:",
   "d71bf4488dc6d71e": "Tillämpa min ändring igen",
   "822546a0eb13e439": "Förkasta min ändring",
@@ -23514,7 +23516,7 @@
   "c211df8c802463fb": "Objekt-id:n, kommaseparerade",
   "2360613aa6a353cf": [["key"], " ändrades medan du redigerade. Nu: ", ["current"]],
   "324ae7e861a529e7": "ingen",
-  "0028e68195892291": [["key"], " ändrades medan du redigerade. Läser in det..."],
+  "6ecc3c2b987f2773": [["key"], " ändrades medan du redigerade. Läser in det…"],
   "007f49ad71b4c885": "Ta bort tilldelning",
   "b71e01b97c676b71": "Ingen",
   "e540b0f0eb39a298": "Filtrera efter etiketter",
@@ -23522,7 +23524,7 @@
   "2ed828f101ee52bf": "Filtrera efter etikett",
   "7549c08c7c7a1ec2": "Etikettfilter",
   "a1a9b5f825e8ab56": ["Ta bort etikettfiltret ", ["label"]],
-  "fa6b0c1841bdc815": "Lägg till etikett",
+  "09e409a914e00842": "Filtrera",
   "8bf6e089fb51b05d": "Arbetsobjekt",
   "7396d44bd1e6a2d7": "Rensa sökningen",
   "edbf20fd9c940163": "Rensa filter",
@@ -23620,7 +23622,7 @@
   "025d5fcc1a524acf": "Lägg till källa",
   "0327177a9e3711e0": "Token ersatt för alla källor på den här webbplatsen och det här kontot.",
   "e9f38255d398bed0": "Ny API-token",
-  "d6c57201cc3bb0b6": "Testar...",
+  "ecea0195303bda42": "Testar…",
   "d3c30d5c145b89d4": "Spara token",
   "41e043d8dd38ef24": "Inga arbetskällor än.",
   "28e802cd83d7d54b": "Frånkopplad",
@@ -23658,7 +23660,7 @@
   "84f2b5312966e3a2": "För att ändra arbetskällor krävs en aktiv anslutning med inställningsbehörighet.",
   "5d673c0929cc4e7a": "Markera som pågående vid start",
   "dd7528f727693b5a": "Listar huvudgrenens problem, ett objekt per regel och fil, via SonarQube-anslutningen i projektets inställningar. Ett objekt är klart när en analys inte längre hittar dess problem.",
-  "d4db6c141aceae00": "Öppna arbete",
+  "d5ab66d923736091": "Öppna Arbete",
   "14d64803e12bc236": "Nytt arbetsobjekt",
   "743335f793bb919c": "Länka arbetsobjekt till tråd",
   "e922a5e3b591753f": "Att göra",

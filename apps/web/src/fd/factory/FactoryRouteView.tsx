@@ -249,7 +249,7 @@ export function FactoryRouteView() {
 
 /**
  * One sentence while the project's main check runs, or while its failed main check holds its
- * scheduled deliveries, with Check main now after it.
+ * automatic and scheduled starts, with Check main now after it.
  */
 function MainCheckHoldNotice({
   environmentId,
@@ -301,8 +301,8 @@ function MainCheckHoldNotice({
       ) : (
         <p className="min-w-0 flex-1 text-warning-foreground">
           <T>
-            <Var>{title}</Var>: scheduled deliveries are on hold because the last main check failed.
-            Fix the base branch, then check main again.
+            <Var>{title}</Var>: automatic and scheduled starts are on hold because the last main
+            check failed. Fix the base branch, then check main again.
           </T>
         </p>
       )}

@@ -166,7 +166,7 @@ describe("the next action on mobile", () => {
   it.each<[string, Partial<FactoryDelivery>, string]>([
     ["queued", { status: "queued" }, "Waiting to start"],
     ["running", { status: "running" }, "Factory is working"],
-    ["stopping", { status: "stopping" }, "Stopping after this step"],
+    ["stopping", { status: "stopping" }, "Stopping after this stage"],
     ["stopped", { status: "stopped" }, "Stopped"],
     ["blocked", { status: "blocked" }, "Blocked"],
     ["waiting", { status: "waiting" }, "Waiting for your decision"],
