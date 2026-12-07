@@ -665,11 +665,13 @@ which opens its item, and a pull request ready for your review can be merged fro
 same confirmation. On web and desktop, a project whose failed main check
 holds its automatic and scheduled starts is named there too, even with no active deliveries.
 
-On web and desktop, the Factory view also keeps what finished today: under the active deliveries,
-a folded **Finished today** group, with its count, lists the deliveries that were done or cancelled
-since midnight, newest first. Each row says when its pull request merged and how long the delivery
-took, or in which stage it was cancelled, and opens its item in Work. With nothing finished today,
-the group is not shown.
+On web and desktop, the Factory view also keeps what finished in the last 24 hours, so it still
+answers what happened overnight after midnight. Under the active deliveries, **Finished in the last
+24 hours** counts how many merged and how many were cancelled. Every delivery that did not merge is
+listed right there, with the stage it was cancelled in and how long it ran; the merged ones are
+folded below, newest first. Each row opens its item in Work. When many finished, the newest are
+listed and the counts still cover them all. With nothing finished in that time, the group is not
+shown.
 
 Factory also posts one comment on the Work item each time a delivery becomes blocked or starts
 waiting, so the GitHub issue, Jira issue, Sentry issue or task file shows it too; for a SonarQube

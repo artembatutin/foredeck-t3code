@@ -5634,10 +5634,14 @@
   "e8218ab1e3f848fe": ["vor ", ["count"], " Min."],
   "2ca22ce96f00d9a1": ["vor ", ["count"], " Std."],
   "fa500368c74b6c98": ["vor ", ["count"], " T."],
-  "2524898c2fddea48": ["abgebrochen ", ["ago"]],
-  "3c7ad69681d2344b": ["abgebrochen ", ["ago"], ", in ", ["stage"]],
+  "e9c5f6d3e1b3d979": ["abgebrochen ", ["ago"], " · nach ", ["duration"]],
+  "9a985a285cd2e10f": ["abgebrochen ", ["ago"], " in ", ["stage"], " · nach ", ["duration"]],
   "4e79345ed8b8b2f2": ["abgeschlossen ", ["ago"], " · dauerte ", ["duration"]],
   "0ea07bd23688257a": ["PR #", ["number"], " · gemergt ", ["ago"], " · dauerte ", ["duration"]],
+  "798a750ddce8b9b9": [["done"], " gemergt"],
+  "d1273858c5a94ff2": [["cancelled"], " abgebrochen"],
+  "492cc8dafd279ba2": ["neuester PR #", ["number"], ", ", ["ago"]],
+  "bc94a85fe3299769": ["Die neuesten ", ["shown"], " von ", ["total"], " werden angezeigt."],
   "ec39d64b0a44abda": ["Lieferungen auf ", ["servers"], " konnten nicht gelesen werden."],
   "074c1e820863b004": [
     [

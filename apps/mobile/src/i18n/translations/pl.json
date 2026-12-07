@@ -6235,10 +6235,14 @@
   "e8218ab1e3f848fe": [["count"], "m temu"],
   "2ca22ce96f00d9a1": [["count"], "h temu"],
   "fa500368c74b6c98": [["count"], "d temu"],
-  "2524898c2fddea48": ["anulowano ", ["ago"]],
-  "3c7ad69681d2344b": ["anulowano ", ["ago"], ", na etapie ", ["stage"]],
+  "e9c5f6d3e1b3d979": ["anulowano ", ["ago"], " · po ", ["duration"]],
+  "9a985a285cd2e10f": ["anulowano ", ["ago"], " na etapie ", ["stage"], " · po ", ["duration"]],
   "4e79345ed8b8b2f2": ["ukończono ", ["ago"], " · trwało ", ["duration"]],
   "0ea07bd23688257a": ["PR #", ["number"], " · scalono ", ["ago"], " · trwało ", ["duration"]],
+  "798a750ddce8b9b9": ["scalono: ", ["done"]],
+  "d1273858c5a94ff2": ["anulowano: ", ["cancelled"]],
+  "492cc8dafd279ba2": ["najnowszy PR #", ["number"], ", ", ["ago"]],
+  "bc94a85fe3299769": ["Najnowsze ", ["shown"], " z ", ["total"], "."],
   "ec39d64b0a44abda": ["Nie udało się odczytać dostarczeń na ", ["servers"], "."],
   "074c1e820863b004": [
     [

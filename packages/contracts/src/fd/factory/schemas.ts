@@ -1111,9 +1111,15 @@ export const FactoryFinishedDelivery = Schema.Struct({
 });
 export type FactoryFinishedDelivery = typeof FactoryFinishedDelivery.Type;
 
-/** Newest ended first. A delivery this build cannot read is left out instead of failing the list. */
+/**
+ * Newest ended first, every cancelled one before the cap drops any, then done ones. A delivery
+ * this build cannot read is left out instead of failing the list. `done` and `cancelled` count
+ * every delivery that ended each way since the time, uncapped; an older server leaves them out.
+ */
 export const FactoryFinishedDeliveries = Schema.Struct({
   deliveries: ForwardCompatibleList(FactoryFinishedDelivery),
+  done: Schema.optionalKey(NonNegativeInt),
+  cancelled: Schema.optionalKey(NonNegativeInt),
 });
 export type FactoryFinishedDeliveries = typeof FactoryFinishedDeliveries.Type;
 

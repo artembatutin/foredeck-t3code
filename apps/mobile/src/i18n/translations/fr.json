@@ -5596,10 +5596,14 @@
   "e8218ab1e3f848fe": ["il y a ", ["count"], " min"],
   "2ca22ce96f00d9a1": ["il y a ", ["count"], " h"],
   "fa500368c74b6c98": ["il y a ", ["count"], " j"],
-  "2524898c2fddea48": ["annulée ", ["ago"]],
-  "3c7ad69681d2344b": ["annulée ", ["ago"], ", à l’étape ", ["stage"]],
+  "e9c5f6d3e1b3d979": ["annulée ", ["ago"], " · après ", ["duration"]],
+  "9a985a285cd2e10f": ["annulée ", ["ago"], " à l’étape ", ["stage"], " · après ", ["duration"]],
   "4e79345ed8b8b2f2": ["terminée ", ["ago"], " · a pris ", ["duration"]],
   "0ea07bd23688257a": ["PR #", ["number"], " · fusionnée ", ["ago"], " · a pris ", ["duration"]],
+  "798a750ddce8b9b9": [["done"], " fusionnées"],
+  "d1273858c5a94ff2": [["cancelled"], " annulées"],
+  "492cc8dafd279ba2": ["dernière PR #", ["number"], ", ", ["ago"]],
+  "bc94a85fe3299769": ["Affichage des ", ["shown"], " plus récentes sur ", ["total"], "."],
   "ec39d64b0a44abda": ["Impossible de lire les livraisons sur ", ["servers"], "."],
   "074c1e820863b004": [
     [

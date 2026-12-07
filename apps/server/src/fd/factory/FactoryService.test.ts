@@ -1106,7 +1106,7 @@ describe("FactoryService.get", () => {
               itemIds.map((itemId) => summaryOf(itemId, { title: "Format durations" })),
             );
 
-          const finished = yield* finishedSince(midnight);
+          const { deliveries: finished } = yield* finishedSince(midnight);
           assert.deepStrictEqual(finished, [
             {
               deliveryId: today.deliveryId,
@@ -1138,12 +1138,69 @@ describe("FactoryService.get", () => {
             yield* drain;
             yield* storeStatus(started.deliveryId, "cancelled", "author");
 
-            const [finished] = yield* finishedSince("1970-01-01T00:00:00.000Z");
+            const {
+              deliveries: [finished],
+            } = yield* finishedSince("1970-01-01T00:00:00.000Z");
             assert.strictEqual(finished?.status, "cancelled");
             assert.strictEqual(finished?.stage, "author");
             assert.notProperty(finished, "pullRequest");
             assert.notProperty(finished, "title");
-            assert.deepStrictEqual(yield* finishedSince("not a time"), []);
+            assert.deepStrictEqual(yield* finishedSince("not a time"), {
+              deliveries: [],
+              done: 0,
+              cancelled: 0,
+            });
+          }),
+        ),
+    );
+
+    it.effect(
+      "keeps every cancelled delivery past the cap and counts the last 24 hours uncapped",
+      () =>
+        withWorld(() =>
+          Effect.gen(function* () {
+            yield* useVerify;
+            const template = yield* start(canonicalRef);
+            yield* drain;
+            const store = yield* FactoryDeliveryStore.FactoryDeliveryStore;
+            const { state } = Option.getOrThrow(yield* store.get(template.deliveryId));
+            const ended = (index: number, status: "done" | "cancelled") =>
+              store.insert({
+                deliveryId: FactoryDeliveryId.make(`delivery-ended-${index}`),
+                projectId,
+                itemRef: { sourceId, itemId: WorkItemId.make(`fd-ended${index}`) },
+                state: { ...state, status, awaiting: null },
+              });
+            yield* storeStatus(template.deliveryId, "cancelled", "author");
+            const old = yield* ended(0, "done");
+            yield* TestClock.adjust("1 hour");
+            // The oldest in the window: a list cut at the 50 newest would drop it.
+            const cancelled = yield* ended(1, "cancelled");
+            const done: Array<FactoryDeliveryId> = [];
+            for (let index = 2; index < 62; index++) {
+              yield* TestClock.adjust("1 second");
+              done.push((yield* ended(index, "done")).deliveryId);
+            }
+            yield* TestClock.adjust("23 hours");
+            yield* TestClock.adjust("59 minutes");
+            // Now is 25 hours after the first two ended; the window is the last 24 hours.
+            const since = "1970-01-01T01:00:00.000Z";
+
+            const finished = yield* finishedSince(since);
+            assert.strictEqual(finished.done, 60);
+            assert.strictEqual(finished.cancelled, 1);
+            assert.deepStrictEqual(
+              finished.deliveries.map(({ deliveryId }) => deliveryId),
+              [...done.slice(-49).toReversed(), cancelled.deliveryId],
+            );
+            assert.notInclude(
+              finished.deliveries.map(({ deliveryId }) => deliveryId),
+              old.deliveryId,
+            );
+            assert.notInclude(
+              finished.deliveries.map(({ deliveryId }) => deliveryId),
+              template.deliveryId,
+            );
           }),
         ),
     );

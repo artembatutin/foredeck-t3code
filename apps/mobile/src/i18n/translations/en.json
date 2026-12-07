@@ -5468,10 +5468,14 @@
   "e8218ab1e3f848fe": [["count"], "m ago"],
   "2ca22ce96f00d9a1": [["count"], "h ago"],
   "fa500368c74b6c98": [["count"], "d ago"],
-  "2524898c2fddea48": ["cancelled ", ["ago"]],
-  "3c7ad69681d2344b": ["cancelled ", ["ago"], ", in ", ["stage"]],
+  "e9c5f6d3e1b3d979": ["cancelled ", ["ago"], " · after ", ["duration"]],
+  "9a985a285cd2e10f": ["cancelled ", ["ago"], " in ", ["stage"], " · after ", ["duration"]],
   "4e79345ed8b8b2f2": ["finished ", ["ago"], " · took ", ["duration"]],
   "0ea07bd23688257a": ["PR #", ["number"], " · merged ", ["ago"], " · took ", ["duration"]],
+  "798a750ddce8b9b9": [["done"], " merged"],
+  "d1273858c5a94ff2": [["cancelled"], " cancelled"],
+  "492cc8dafd279ba2": ["newest PR #", ["number"], ", ", ["ago"]],
+  "bc94a85fe3299769": ["Showing the newest ", ["shown"], " of ", ["total"], "."],
   "ec39d64b0a44abda": ["Could not read deliveries on ", ["servers"], "."],
   "074c1e820863b004": [
     [

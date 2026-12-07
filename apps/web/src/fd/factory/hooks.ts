@@ -142,9 +142,12 @@ const finishedAtom = Atom.family((endedSince: string) =>
   Atom.make((get): ReadonlyArray<FactoryFinishedEnvironment> =>
     get(fleetStateAtom).environments.map(({ environmentId }) => {
       const result = get(factoryEnvironment.finished({ environmentId, input: { endedSince } }));
+      const finished = Option.getOrNull(AsyncResult.value(result));
       return {
         environmentId,
-        deliveries: Option.getOrNull(AsyncResult.value(result))?.deliveries ?? null,
+        deliveries: finished?.deliveries ?? null,
+        done: finished?.done,
+        cancelled: finished?.cancelled,
       };
     }),
   ).pipe(Atom.withLabel(`factory:finished:${endedSince}`)),
