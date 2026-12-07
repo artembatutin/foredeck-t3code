@@ -625,6 +625,8 @@ export const WorkItemCreateInput = Schema.Struct({
   labels: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(32))),
   assignee: Schema.optionalKey(Schema.String),
   parent: Schema.optionalKey(WorkItemId),
+  /** Written with the item where the source can; other sources ignore it. */
+  blockedBy: Schema.optionalKey(Schema.Array(WorkItemId).check(Schema.isMaxLength(50))),
   clientRequestId: Schema.optionalKey(WorkClientRequestId),
 });
 export type WorkItemCreateInput = typeof WorkItemCreateInput.Type;
