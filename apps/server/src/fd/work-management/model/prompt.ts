@@ -65,7 +65,7 @@ export const renderWorkPrompt = (input: {
 }): string => {
   const { item, mode } = input;
   const header = [
-    `Work item ${item.key} (${item.kind}): ${item.title}`,
+    `Work item ${item.key} (${item.nativeType === undefined ? item.kind : `${item.kind} ${item.nativeType.name}`}): ${item.title}`,
     field("Link", item.url),
     field("File", item.locator),
     field("Status", item.nativeStatus?.name ?? item.status),

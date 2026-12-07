@@ -42,6 +42,11 @@ export const IssueFieldsJson = Schema.Struct({
     ),
   ),
   priority: Schema.optional(Schema.NullOr(Schema.Struct({ name: Schema.optional(Schema.String) }))),
+  issuetype: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({ id: Schema.optional(Schema.String), name: Schema.optional(Schema.String) }),
+    ),
+  ),
   parent: Schema.optional(Schema.NullOr(Schema.Struct({ key: Schema.String }))),
   updated: Schema.optional(Schema.NullOr(Schema.String)),
   created: Schema.optional(Schema.NullOr(Schema.String)),
@@ -248,6 +253,14 @@ export const toSummary = (
       fields.status?.name === undefined
         ? null
         : { id: fields.status.id ?? fields.status.name, name: fields.status.name },
+    ...(fields.issuetype?.name === undefined
+      ? {}
+      : {
+          nativeType: {
+            id: fields.issuetype.id ?? fields.issuetype.name,
+            name: fields.issuetype.name,
+          },
+        }),
     blocked: blockers.length > 0,
     priority: PRIORITY_BY_NAME[(fields.priority?.name ?? "").toLowerCase()] ?? null,
     labels: (fields.labels ?? []).slice(0, 32),

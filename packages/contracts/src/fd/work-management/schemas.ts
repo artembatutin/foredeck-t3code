@@ -414,6 +414,8 @@ export const WorkItemSummary = Schema.Struct({
   title: WorkItemTitle,
   status: WorkStatus,
   nativeStatus: Schema.NullOr(Schema.Struct({ id: Schema.String, name: Schema.String })),
+  /** The tracker's own issue type, such as a Jira Epic. Absent for sources without types. */
+  nativeType: Schema.optionalKey(Schema.Struct({ id: Schema.String, name: Schema.String })),
   blocked: Schema.Boolean,
   priority: ForwardCompatibleNullable(WorkPriority),
   labels: Schema.Array(Schema.String).check(Schema.isMaxLength(32)),
@@ -630,6 +632,8 @@ export const WorkItemCreateInput = Schema.Struct({
   labels: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(32))),
   assignee: Schema.optionalKey(Schema.String),
   parent: Schema.optionalKey(WorkItemId),
+  /** The tracker's issue type by name; a source without types refuses it. */
+  type: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(255))),
   /** Written with the item where the source can; other sources ignore it. */
   blockedBy: Schema.optionalKey(Schema.Array(WorkItemId).check(Schema.isMaxLength(50))),
   clientRequestId: Schema.optionalKey(WorkClientRequestId),

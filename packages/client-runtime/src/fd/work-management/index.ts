@@ -88,6 +88,7 @@ export {
   workRowAction,
   workRowMeta,
   workRowShowsStatus,
+  workItemKeyLabel,
   workShownLabels,
   workQueuePlaceLabel,
   WORK_STATUS_LABELS,

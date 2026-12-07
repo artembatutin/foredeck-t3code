@@ -28,6 +28,7 @@ import {
   type WorkWriteOutcome,
   workWriteOutcome,
   workCommentDisplayText,
+  workItemKeyLabel,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type {
@@ -666,7 +667,7 @@ function LoadedItem({
   return (
     <View className="flex-1 bg-screen">
       <AppBar
-        title={item.key}
+        title={workItemKeyLabel(item)}
         onBack={() => navigation.goBack()}
         menus={[{ title: gt`Item actions`, icon: "ellipsis.circle", items: menuItems }]}
       />

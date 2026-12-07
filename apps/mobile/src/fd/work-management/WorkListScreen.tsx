@@ -18,6 +18,7 @@ import {
   workEmptyState,
   type WorkItemSignal,
   workItemSignal,
+  workItemKeyLabel,
   type WorkPagedSource,
   type WorkRunState,
   workSentryFactsText,
@@ -782,7 +783,7 @@ function WorkListRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[
-        item.key,
+        workItemKeyLabel(item),
         item.title,
         status,
         item.blocked ? gt({ context: "work item state" })`blocked` : null,
@@ -802,7 +803,7 @@ function WorkListRow({
       <View className="min-w-0 flex-1 gap-1 border-b border-border-subtle py-2.5">
         <View className="flex-row items-center gap-1.5">
           <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-            {item.key} <Text className="text-foreground-tertiary">· {status}</Text>
+            {workItemKeyLabel(item)} <Text className="text-foreground-tertiary">· {status}</Text>
           </Text>
           {item.priority === "high" ? (
             <Text className="text-2xs font-t3-medium text-danger-foreground">

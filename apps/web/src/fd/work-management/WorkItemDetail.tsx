@@ -39,6 +39,7 @@ import {
   type WorkLinkedThreadRow,
   type WorkThreadDeliveryOf,
   workLinkedThreadGroups,
+  workItemKeyLabel,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -722,7 +723,7 @@ function LoadedWorkItem({
       <div className="flex min-w-0 flex-col gap-4 p-4 wrap-anywhere">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-muted-foreground text-xs">{item.key}</p>
+            <p className="text-muted-foreground text-xs">{workItemKeyLabel(item)}</p>
             {sentryFacts ? <p className="text-muted-foreground text-xs">{sentryFacts}</p> : null}
             {titleDraft !== null ? (
               <>

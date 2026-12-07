@@ -157,7 +157,9 @@ several do, Work lists them to choose from, and transitions that need extra fiel
 are done in Jira. Descriptions are shown as Markdown; content Work cannot show,
 such as tables, appears as a placeholder, and such a description is edited in
 Jira so nothing is lost. Issue links are read to show what blocks an issue and are
-changed in Jira.
+changed in Jira. Each issue shows its type, such as Epic or Bug, beside its key; an
+agent can create an issue of a named type, while a new item from the app is a Task
+where the project has one.
 
 ## Sentry
 
@@ -317,7 +319,7 @@ through these tools:
 | ------------------- | --------------------------------------------------------- |
 | `work_list`         | Lists a project's items, newest first.                    |
 | `work_read`         | Reads one item with comments, links and transitions.      |
-| `work_create`       | Creates an item.                                          |
+| `work_create`       | Creates an item; in Jira, of a named type.                |
 | `work_update`       | Changes title, body, priority, labels, assignee, parents. |
 | `work_set_status`   | Sets the status.                                          |
 | `work_comment`      | Adds a comment, signed with the agent's name.             |

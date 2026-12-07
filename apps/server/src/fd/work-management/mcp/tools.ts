@@ -99,6 +99,12 @@ export const WorkToolkit = Toolkit.make(
       labels: Schema.optionalKey(Schema.Array(Schema.String)),
       assignee: Schema.optionalKey(Schema.String),
       parent: Schema.optionalKey(Schema.String),
+      type: Schema.optionalKey(
+        Schema.String.check(Schema.isBetweenLength(1, 255)).annotate({
+          description:
+            "Jira only: the issue type's name, such as Epic or Bug. A wrong name is answered with the names it accepts.",
+        }),
+      ),
       blockedBy: Schema.optionalKey(
         Schema.Array(Schema.String).check(Schema.isMaxLength(50)).annotate({
           description: "Ids of the items that must be done first, such as fd-7k3qa2.",

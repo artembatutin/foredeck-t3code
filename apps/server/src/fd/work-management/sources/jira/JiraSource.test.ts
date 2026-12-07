@@ -553,6 +553,113 @@ describe("JiraSource", () => {
     }),
   );
 
+  describe("issue types", () => {
+    const epic = { issuetype: { id: "10000", name: "Epic" } };
+
+    it.effect("a listed and a read issue carry their type", () =>
+      Effect.gen(function* () {
+        const fake = fakeJira((seen) =>
+          seen.path === "/rest/api/3/search/jql"
+            ? { body: { issues: [issueJson("PROJ-7", epic), issueJson("PROJ-8")] } }
+            : seen.path.endsWith("/comment")
+              ? { body: { comments: [] } }
+              : { body: issueJson("PROJ-7", { issuetype: { id: "10001", name: "Story" } }) },
+        );
+        const adapter = yield* adapterWith(fake);
+        const listed = yield* adapter.list(runtime(), { sourceId, limit: 20 });
+        assert.deepStrictEqual(listed.items[0]?.nativeType, { id: "10000", name: "Epic" });
+        assert.isFalse("nativeType" in listed.items[1]!);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-7"));
+        assert.deepStrictEqual(read.nativeType, { id: "10001", name: "Story" });
+      }),
+    );
+
+    const creating = () => {
+      const fake = fakeJira((seen) => {
+        if (seen.path.endsWith("/issuetypes")) {
+          return {
+            body: {
+              issueTypes: [
+                { id: "10000", name: "Epic" },
+                { id: "1", name: "Bug" },
+                { id: "2", name: "Sub-task", subtask: true },
+                { id: "3", name: "Task" },
+              ],
+            },
+          };
+        }
+        if (seen.method === "POST" && seen.path === "/rest/api/3/issue") {
+          return { body: { id: "10009", key: "PROJ-9" } };
+        }
+        return { body: issueJson("PROJ-9", epic) };
+      });
+      const posted = () =>
+        fake.seen
+          .filter((seen) => seen.method === "POST" && seen.path === "/rest/api/3/issue")
+          .map((seen) => (seen.body as { fields: Record<string, unknown> }).fields);
+      return { fake, posted };
+    };
+
+    it.effect.each(["Epic", "epic", " EPIC "])("creates the type named %j", (type) =>
+      Effect.gen(function* () {
+        const { fake, posted } = creating();
+        const adapter = yield* adapterWith(fake);
+        const created = yield* adapter.create(runtime(), { sourceId, title: "New", type }, owner);
+        assert.deepStrictEqual(created.nativeType, { id: "10000", name: "Epic" });
+        assert.deepStrictEqual(
+          posted().map((fields) => fields.issuetype),
+          [{ id: "10000" }],
+        );
+      }),
+    );
+
+    it.effect("refuses an unknown type with the creatable names and posts nothing", () =>
+      Effect.gen(function* () {
+        const { fake, posted } = creating();
+        const adapter = yield* adapterWith(fake);
+        const error = yield* Effect.flip(
+          adapter.create(runtime(), { sourceId, title: "New", type: "Feature" }, owner),
+        );
+        assert.strictEqual(error._tag, "WorkInvalid");
+        assert.include(error.message, "Epic, Bug, Sub-task, Task");
+        assert.deepStrictEqual(posted(), []);
+      }),
+    );
+
+    it.effect("takes a sub-task type only with a parent", () =>
+      Effect.gen(function* () {
+        const { fake, posted } = creating();
+        const adapter = yield* adapterWith(fake);
+        const error = yield* Effect.flip(
+          adapter.create(runtime(), { sourceId, title: "New", type: "sub-task" }, owner),
+        );
+        assert.strictEqual(error._tag, "WorkInvalid");
+        assert.include(error.message, "parent");
+        assert.deepStrictEqual(posted(), []);
+
+        yield* adapter.create(
+          runtime(),
+          { sourceId, title: "New", type: "Sub-task", parent: WorkItemId.make("PROJ-1") },
+          owner,
+        );
+        assert.deepStrictEqual(posted()[0]?.issuetype, { id: "2" });
+        assert.deepStrictEqual(posted()[0]?.parent, { key: "PROJ-1" });
+      }),
+    );
+
+    it.effect("creates a Task as before when no type is named", () =>
+      Effect.gen(function* () {
+        const { fake, posted } = creating();
+        const adapter = yield* adapterWith(fake);
+        yield* adapter.create(runtime(), { sourceId, title: "New" }, owner);
+        assert.deepStrictEqual(
+          posted().map((fields) => fields.issuetype),
+          [{ id: "3" }],
+        );
+      }),
+    );
+  });
+
   it.effect("explains a rejected token as a scoped one and never echoes it", () =>
     Effect.gen(function* () {
       const fake = fakeJira(() => ({ status: 401, body: { message: TOKEN } }));

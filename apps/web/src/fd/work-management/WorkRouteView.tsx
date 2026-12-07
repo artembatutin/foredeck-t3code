@@ -46,6 +46,7 @@ import {
   type WorkSort,
   type WorkView,
   workGroupedReads,
+  workItemKeyLabel,
   workListsUnknownStatus,
   workViewStatuses,
   writeWorkListPreferences,
@@ -1459,7 +1460,7 @@ const WorkItemRow = memo(function WorkItemRow({
     <FdListRow
       actions={actionFor(hint, merge)}
       glyph={<WorkSourceGlyph kind={source.kind} className="size-4" />}
-      reference={item.key}
+      reference={workItemKeyLabel(item)}
       title={item.title}
       signals={
         <>
