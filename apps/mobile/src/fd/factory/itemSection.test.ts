@@ -163,27 +163,24 @@ describe("the next action on mobile", () => {
     threadId: ThreadId.make("thread-author"),
   };
 
-  it.each<[string, Partial<FactoryDelivery>, string]>([
-    ["queued", { status: "queued" }, "Waiting to start"],
-    ["running", { status: "running" }, "Factory is working"],
-    ["stopping", { status: "stopping" }, "Stopping after this stage"],
+  // The card's title; undefined where the badge and the stage already say it.
+  it.each<[string, Partial<FactoryDelivery>, string | undefined]>([
+    ["queued", { status: "queued" }, undefined],
+    ["running", { status: "running" }, undefined],
+    ["stopping", { status: "stopping" }, undefined],
     ["stopped", { status: "stopped" }, "Stopped"],
     ["blocked", { status: "blocked" }, "Blocked"],
     ["waiting", { status: "waiting" }, "Waiting for your decision"],
-    ["approved", { status: "approved", proceeding: true }, "Opening the pull request"],
-    [
-      "pr_open idle",
-      { status: "pr_open", proceeding: false, pullRequest: opened },
-      "Ready for your review",
-    ],
+    ["approved", { status: "approved", proceeding: true }, undefined],
+    ["pr_open idle", { status: "pr_open", proceeding: false, pullRequest: opened }, undefined],
     [
       "pr_open following up",
       { status: "pr_open", proceeding: true, pullRequest: opened },
       "Following up on the pull request",
     ],
-    ["done", { status: "done" }, "Done"],
-    ["cancelled", { status: "cancelled" }, "Cancelled"],
-    ["a receipt-less legacy delivery", { status: "pr_open" }, "Ready for your review"],
+    ["done", { status: "done" }, undefined],
+    ["cancelled", { status: "cancelled" }, undefined],
+    ["a receipt-less legacy delivery", { status: "pr_open" }, undefined],
   ])("reads %s the same as every surface", (_name, overrides, title) => {
     expect(section({ deliveries: [delivery("d1", overrides)] })?.nextAction.title).toBe(title);
   });

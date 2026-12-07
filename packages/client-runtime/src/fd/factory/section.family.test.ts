@@ -158,7 +158,7 @@ describe("a parent's child rollup", () => {
       forYou: true,
     });
     const running = view({}, ["approved", "approved", "running", "queued", "queued"]);
-    expect(running?.nextAction).toMatchObject({ title: "Factory is working", forYou: false });
+    expect(running?.nextAction).toMatchObject({ title: undefined, forYou: false });
   });
 });
 

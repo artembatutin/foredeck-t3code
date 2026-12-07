@@ -5379,6 +5379,7 @@
   "f705503314a49c93": "자동으로 마무리되고 있으므로 중지하거나 재개할 것이 없습니다. 취소하면 종료됩니다.",
   "51acc3f2be86eeec": "차단된 하위 항목 대기 중",
   "7694595cc09a26f1": "하위 전달 중 하나가 차단되었습니다. 해당 하위 항목에서 재개하거나 취소하세요. 하위 항목이 승인되면 이 전달이 계속됩니다.",
+  "595a9685a6aef8e5": "호스트가 허용하면 자동으로 병합됩니다.",
   "d9583a75bfb8b5de": ["높음 ", ["high"]],
   "5e5597b50a92e5fc": ["보통 ", ["medium"]],
   "bd98628b881da04d": ["낮음 ", ["low"]],
@@ -5391,14 +5392,7 @@
   "a453905981f33730": [["sha"], "에서 통과: ", ["findings"]],
   "bc8310630dcea109": [["sha"], "에서 변경 필요, 차단: ", ["findings"]],
   "63b90cebb26d01ed": [["sha"], "에서 변경 필요: ", ["findings"]],
-  "f28b9b74d96206a2": "차단",
-  "21c1c122fddc7e1b": ["차단, ", ["counts"]],
-  "19ca1fcbdd9ebbf4": ["차단 발견 사항 없음, ", ["counts"]],
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],
-  "c6431b36cbc44822": ["검증된 커밋 ", ["sha"]],
-  "1ff182eca0e55dc3": [["pullRequest"], " 열림"],
-  "65044c54c94edd3a": [["pullRequest"], " 병합됨"],
-  "0f61c7f6ede32cc5": [["pullRequest"], " 닫힘"],
   "628b5fabe424e195": [
     "파일 ",
     [
@@ -5414,50 +5408,20 @@
     " −",
     ["deletions"]
   ],
-  "fa9ba0f2112d53e5": ["통과 ", ["passed"]],
-  "e9b143ff56fcc911": [["failed"], "개 실패"],
-  "4f90a1642efcc7fd": ["결과 없음 ", ["unrecorded"]],
-  "90a83e30bf2d8386": [
-    "검증 실행 ",
+  "65044c54c94edd3a": [["pullRequest"], " 병합됨"],
+  "e083de37bbd06655": [["pullRequest"], " ", ["ago"], " 병합됨"],
+  "94cdd5575d624964": "verify 통과",
+  "8846b9e429d0ee00": [
     [
-      "runs",
+      "fixes",
       "plural",
       {
-        "one": [["runs"], "회"],
-        "other": [["runs"], "회"]
+        "other": ["수정 ", ["fixes"], "회 후 verify 통과"]
       }
-    ],
-    ": ",
-    ["results"]
+    ]
   ],
-  "1ee6ae53173996e0": [
-    "검토 ",
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], "회"],
-        "other": [["reviews"], "회"]
-      }
-    ],
-    ", 한 커밋에 대한 최근 ",
-    ["count"],
-    "회: ",
-    ["findings"]
-  ],
-  "d8cc759d48349d77": [
-    "검토 ",
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], "회"],
-        "other": [["reviews"], "회"]
-      }
-    ],
-    ", 마지막 검토: ",
-    ["findings"]
-  ],
+  "76ffb3f0ee0502dd": "리뷰: 발견 사항 없음",
+  "7397aef37e21f1e7": ["리뷰: ", ["counts"]],
   "f63e4f09b536025e": [
     "하위 항목 ",
     [

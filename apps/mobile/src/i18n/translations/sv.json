@@ -5763,6 +5763,7 @@
   "f705503314a49c93": "Den avslutas av sig själv, så det finns inget att stoppa eller återuppta. Avbryt avslutar den.",
   "51acc3f2be86eeec": "Väntar på en blockerad underleverans",
   "7694595cc09a26f1": "En av dess underleveranser är blockerad. Återuppta eller avbryt den från underleveransens objekt; den här leveransen fortsätter när underleveransen har godkänts.",
+  "595a9685a6aef8e5": "Mergas automatiskt så snart värden tillåter det.",
   "d9583a75bfb8b5de": [["high"], " hög"],
   "5e5597b50a92e5fc": [["medium"], " medel"],
   "bd98628b881da04d": [["low"], " låg"],
@@ -5782,14 +5783,7 @@
   "a453905981f33730": ["Godkänd på ", ["sha"], ": ", ["findings"]],
   "bc8310630dcea109": ["Ändringar krävs, blockerande på ", ["sha"], ": ", ["findings"]],
   "63b90cebb26d01ed": ["Ändringar krävs på ", ["sha"], ": ", ["findings"]],
-  "f28b9b74d96206a2": "blockerande",
-  "21c1c122fddc7e1b": ["blockerande, med ", ["counts"]],
-  "19ca1fcbdd9ebbf4": ["inga blockerande fynd, ", ["counts"]],
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],
-  "c6431b36cbc44822": ["Verifierad commit ", ["sha"]],
-  "1ff182eca0e55dc3": [["pullRequest"], " öppen"],
-  "65044c54c94edd3a": [["pullRequest"], " mergad"],
-  "0f61c7f6ede32cc5": [["pullRequest"], " stängd"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5804,47 +5798,21 @@
     " −",
     ["deletions"]
   ],
-  "fa9ba0f2112d53e5": [["passed"], " godkända"],
-  "e9b143ff56fcc911": [["failed"], " misslyckades"],
-  "4f90a1642efcc7fd": [["unrecorded"], " utan resultat"],
-  "90a83e30bf2d8386": [
+  "65044c54c94edd3a": [["pullRequest"], " mergad"],
+  "e083de37bbd06655": [["pullRequest"], " mergad ", ["ago"]],
+  "94cdd5575d624964": "verify godkänd",
+  "8846b9e429d0ee00": [
     [
-      "runs",
+      "fixes",
       "plural",
       {
-        "one": [["runs"], " verifieringskörning"],
-        "other": [["runs"], " verifieringskörningar"]
+        "one": ["verify godkänd efter ", ["fixes"], " åtgärd"],
+        "other": ["verify godkänd efter ", ["fixes"], " åtgärder"]
       }
-    ],
-    ": ",
-    ["results"]
+    ]
   ],
-  "1ee6ae53173996e0": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " granskning"],
-        "other": [["reviews"], " granskningar"]
-      }
-    ],
-    "; de senaste ",
-    ["count"],
-    ", på en commit: ",
-    ["findings"]
-  ],
-  "d8cc759d48349d77": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " granskning"],
-        "other": [["reviews"], " granskningar"]
-      }
-    ],
-    "; den senaste: ",
-    ["findings"]
-  ],
+  "76ffb3f0ee0502dd": "granskning: inga fynd",
+  "7397aef37e21f1e7": ["granskning: ", ["counts"]],
   "f63e4f09b536025e": [
     ["done"],
     " av ",

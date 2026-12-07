@@ -467,18 +467,19 @@ opens. A pull request closed without merging cancels it.
 
 ## Follow a delivery
 
-The item's Factory section starts with what the delivery comes to now and what, if anything, it
-needs from you. Once its pull request is open and nothing else is running, it says **Ready for your
-review**, with **Open pull request**, **Review changes** and two lines on what it delivered and how
-it was checked. When the host allows the merge (no checks failing or still running, no conflicts, not a draft, and you may
+The item's Factory section shows the delivery's status, its buttons and a strip of its stages with
+the current one marked, and says nothing those already say: a delivery that is queued, running or
+opening its pull request shows no sentence under them. Once its pull request is open and nothing
+else is running, it offers **Open pull request** and **Review changes**, with the reviewer's notes
+and one line such as `PR #9 · 3 files, +40 −2 · verify passed · review: no findings`: verify says
+how many fixes it needed when it needed any, and the review gives its findings by severity. Where
+the project merges pull requests automatically, the strip's last step reads **Merge · automatic**
+and the one line says it merges by itself once the host allows it. When the host allows the merge (no checks failing or still running, no conflicts, not a draft, and you may
 merge), **Merge pull request** comes first; it asks you to confirm and names the merge method.
 Where the item's source does not close items on merge and can mark them done, the confirmation
 offers **Merge and mark done** beside **Merge only**: the item is marked done when the merge lands,
 with no **Mark done** left to press afterwards. If it cannot be marked done then, it waits on you as
-after any merge. The two
-lines on what it delivered give the verified commit, the pull request and its size where the host reports one, then
-its verify runs and reviews with what the last review found by severity. That is not done: only a
-merge you make finishes it. A message in a thread from earlier in the delivery stays as it was
+after any merge. An open pull request is not done: only a merge you make finishes it. A message in a thread from earlier in the delivery stays as it was
 written, so where it says Factory is still running, this section and the assistant's
 **Assignments** list say what is true now.
 
@@ -491,9 +492,9 @@ that host allows; see
 [permission modes](./permission-modes.md#when-a-hosts-policy-refuses-a-mode). A parent also shows
 this for the child it waits on, with a link to that child's item, where you resume it.
 
-**Details** holds the delivery's record. It opens when the delivery needs you (blocked,
-waiting for your decision, or ready for your review) and stays open as the delivery moves on, until
-it ends. Once you open or close it yourself it stays as you set it until the item is delivered again. The item's
+**Details** holds the delivery's record and starts folded. It begins with what stopping, resuming
+and cancelling the delivery come to where they still apply. Once you open or close it yourself it
+stays as you set it until the item is delivered again. The item's
 **Work status** and **Human assignee** from its source and the **Factory delivery** status are
 separate, and shown separately: on web the item panel shows the Work status and assignee in its
 header and the delivery's status in the Factory section's header, and Details adds the project
@@ -506,9 +507,10 @@ within a few minutes.
 
 Details counts **verification fixes** and **review follow-ups**, the repair turns a failed verify
 or a blocking review took, and **fix-commit turns**, with what each has left, beside how many verify
-and review attempts ran. One repair after a blocking review shows one review follow-up and two
-review attempts. A delivery you [reviewed and started](#review-and-start) counts what you approved
-for the whole delivery; any other delivery counts since its last resume. The timeline lists each
+and review attempts ran; it lists only the counts the delivery used, and none when it used none. One
+repair after a blocking review shows one review follow-up and two review attempts. A delivery you
+[reviewed and started](#review-and-start) counts what you approved for the whole delivery; any other
+delivery counts since its last resume, which Details says once it was resumed. The timeline lists each
 step in order (author, verify, review, repair, record, pull request) with its outcome, how long it
 took (or when it started, while it runs) and its attempt from the second on, the verify receipt or
 review it produced, and the findings a review raised. A record step that passed is
@@ -640,10 +642,10 @@ Factory checks the pull request on its host instead, within about five minutes.
   host. Delivering the item again starts a new delivery on a branch of its own, named like the
   first with `-2`, `-3` and so on added.
 
-A delivery that is done or cancelled does not reopen: deliver the item again instead. It shows as
-its status and one sentence on how it ended, beside **Deliver again**, then the same two lines on
-what it delivered and how it was checked when it got that far, with its record folded under
-**Details**. Where a control is not offered, the section says why, such as a lost connection or a session without the permission.
+A delivery that is done or cancelled does not reopen: deliver the item again instead. A done one
+shows its status beside **Deliver again** and one line such as `PR #9 merged 8m ago · 3 files, +40 −2`;
+a cancelled one shows when and in which stage it was cancelled beside its status. Its record stays
+folded under **Details**. Where a control is not offered, Details says why, such as a lost connection or a session without the permission.
 
 ## When a delivery needs you
 
@@ -674,7 +676,8 @@ To see what needs you everywhere at once, open **Factory** from the sidebar or t
 on web and desktop, or on mobile tap **Factory** in the threads header (iOS) or toolbar (Android).
 It lists the active deliveries of every connected server that offers Factory, across projects, with
 those that need you first. Each row shows the item's key, title and status, then its project, its
-stage, how long the delivery has run and the reason a blocked or waiting one waits. A blocked
+stage, how long the delivery has run and the reason a blocked or waiting one waits; a pull request
+waiting for you shows the same one line as its item, without its size. A blocked
 delivery's next step shows on its item; on mobile it also shows under its reason in the list. A
 blocked delivery the project assistant follows shows the same step. A server that
 offers Factory but is not connected is named instead, and its deliveries return once it reconnects. Opening one takes you to

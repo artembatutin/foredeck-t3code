@@ -12,7 +12,6 @@ import {
   currentDelivery,
   factoryCapacityNote,
   factoryControls,
-  factoryDetailsOpenByDefault,
   factoryEnded,
   factoryNeedsYou,
   factoryBlockedNextStep,
@@ -388,35 +387,29 @@ describe("factoryControls", () => {
 });
 
 describe("a delivery's record", () => {
-  const expected: Record<FactoryStatus, [ended: boolean, open: boolean]> = {
-    queued: [false, false],
-    running: [false, false],
-    waiting: [false, true],
-    blocked: [false, true],
-    stopping: [false, false],
-    stopped: [false, false],
-    approved: [false, false],
-    pr_open: [false, false],
-    done: [true, false],
-    cancelled: [true, false],
-    unknown: [false, false],
+  const ended: Record<FactoryStatus, boolean> = {
+    queued: false,
+    running: false,
+    waiting: false,
+    blocked: false,
+    stopping: false,
+    stopped: false,
+    approved: false,
+    pr_open: false,
+    done: true,
+    cancelled: true,
+    unknown: false,
   };
-  it.each(STATUSES)("starts open for %s only while it needs its owner", (status) => {
-    const [ended, open] = expected[status];
-    expect(factoryEnded(status)).toBe(ended);
-    expect(factoryDetailsOpenByDefault({ status, readyForReview: false })).toBe(open);
+  it.each(STATUSES)("reads %s as ended only once done or cancelled", (status) => {
+    expect(factoryEnded(status)).toBe(ended[status]);
   });
 
-  it("starts open for a pull request ready for review, and folded while it is followed up", () => {
+  it("reads a pull request as ready for review only while nothing follows it up", () => {
     const next = (proceeding: boolean) => factoryNextAction({ status: "pr_open", proceeding });
-    expect(
-      [true, false].map((proceeding) =>
-        factoryDetailsOpenByDefault({
-          status: "pr_open",
-          readyForReview: next(proceeding).readyForReview,
-        }),
-      ),
-    ).toEqual([false, true]);
+    expect([true, false].map((proceeding) => next(proceeding).readyForReview)).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it("asks for a merge of a pull request ready for review without naming where", () => {

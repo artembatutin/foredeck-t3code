@@ -25,7 +25,7 @@ import {
   factoryStatusWord,
 } from "./model.ts";
 import type { WorkListGroupHint } from "../work-management/index.ts";
-import { factoryQueueState } from "./section.ts";
+import { factoryPullRequestLine, factoryQueueState } from "./section.ts";
 
 /**
  * What the fleet reads of each environment: only deliveries not done or cancelled, so ended ones
@@ -70,6 +70,8 @@ export interface FactoryFleetRow {
   readonly needsYou: string | undefined;
   /** That it waits for a project assistant slot, which asks nothing of its owner. */
   readonly capacityNote: string | undefined;
+  /** A pull request waiting for its owner, as its item's card says it; see `factoryPullRequestLine`. */
+  readonly pullRequestLine: string | undefined;
   /** The delivery's branch, once it has one. */
   readonly branch: string | undefined;
   /** Its pull request, once one opened. */
@@ -173,6 +175,7 @@ const row =
       stage: delivery.stage === undefined ? undefined : FACTORY_STAGE_LABELS[delivery.stage.name],
       needsYou: factoryNeedsYou(delivery),
       capacityNote: factoryCapacityNote(delivery),
+      pullRequestLine: factoryPullRequestLine(delivery, resolve),
       branch: delivery.branch,
       pullRequest: delivery.pullRequest,
       threadIds: [

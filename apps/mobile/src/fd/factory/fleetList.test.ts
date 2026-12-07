@@ -52,6 +52,26 @@ const LABELS = {
 };
 
 describe("mobileFleetRows", () => {
+  it("says a pull request waiting for its owner in the line its item's card shows", () => {
+    const [row] = mobileFleetRows(
+      [
+        {
+          environmentId: envA,
+          supported: true,
+          deliveries: [
+            delivery("ready", "2026-10-26T08:00:00.000Z", {
+              status: "pr_open",
+              proceeding: false,
+              pullRequest: { number: 7, url: "https://github.com/acme/alpha/pull/7" },
+            }),
+          ],
+        },
+      ],
+      LABELS,
+    );
+    expect(row?.needsYou).toBe("PR #7");
+  });
+
   it("names an item by its source's title, and says what its delivery comes to", () => {
     const [row] = mobileFleetRows(
       [

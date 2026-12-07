@@ -123,12 +123,10 @@ describe("factoryDeliveryView", () => {
       rounds: { fix: 2, review: 0 },
       controls: { stop: false, resume: true, cancel: true },
       ended: false,
-      detailsOpenByDefault: true,
       nextAction: { titleRestatesStatus: true },
     });
     expect(view({ deliveries: [delivery("d1")] })).toMatchObject({
       ended: false,
-      detailsOpenByDefault: false,
       nextAction: { titleRestatesStatus: false },
     });
     expect(view({ deliveries: [delivery("d1", { status: "blocked" })] })?.needsYou).toBe(
@@ -164,13 +162,10 @@ describe("factoryDeliveryView", () => {
       label: "Cancelled",
       controls: NONE,
       ended: true,
-      detailsOpenByDefault: false,
       // It is at no stage any more, on the badge's line and among its facts.
       stage: undefined,
-      nextAction: {
-        detail:
-          "Its branch and commits stay. Its worktree is removed once its commits are on the remote and nothing is working in it.",
-      },
+      nextAction: { detail: undefined },
+      endedWhen: "Review",
     });
     expect(history?.facts.find((fact) => fact.key === "delivery")?.value).toBe("Cancelled");
     // An open delivery wins over a newer terminal one.
@@ -476,20 +471,15 @@ describe("the next action", () => {
   const nextOf = (overrides: Partial<FactoryDelivery>) =>
     view({ deliveries: [delivery("d1", overrides)] })?.nextAction;
 
-  it.each<[string, Partial<FactoryDelivery>, string, boolean, boolean]>([
-    ["queued", { status: "queued" }, "Waiting to start", false, false],
-    ["running", { status: "running" }, "Factory is working", false, false],
-    ["stopping", { status: "stopping" }, "Stopping after this stage", false, false],
+  // The card's title; undefined where the badge and the strip's current step already say it.
+  it.each<[string, Partial<FactoryDelivery>, string | undefined, boolean, boolean]>([
+    ["queued", { status: "queued" }, undefined, false, false],
+    ["running", { status: "running" }, undefined, false, false],
+    ["stopping", { status: "stopping" }, undefined, false, false],
     ["stopped", { status: "stopped" }, "Stopped", true, true],
     ["blocked", { status: "blocked" }, "Blocked", true, true],
     ["waiting", { status: "waiting" }, "Waiting for your decision", true, true],
-    [
-      "opening its pull request",
-      { status: "approved", proceeding: true },
-      "Opening the pull request",
-      false,
-      false,
-    ],
+    ["opening its pull request", { status: "approved", proceeding: true }, undefined, false, false],
     [
       "approved before pull requests existed",
       { status: "approved", proceeding: false },
@@ -497,32 +487,32 @@ describe("the next action", () => {
       true,
       false,
     ],
-    ["approved, from a server that cannot say", { status: "approved" }, "Approved", false, true],
+    ["approved, from a server that cannot say", { status: "approved" }, undefined, false, true],
     [
       "an approved child, whose parent carries its work",
       { status: "approved", parentId: FactoryDeliveryId.make("parent"), proceeding: false },
-      "Approved",
+      undefined,
       false,
       true,
     ],
     [
       "running a round of its pull request's feedback",
       { status: "running", pullRequest: opened, stage: { name: "follow_through", kind: "agent" } },
-      "Following up on the pull request",
+      undefined,
       false,
       false,
     ],
     [
       "approved again in a round, about to push it",
       { status: "approved", pullRequest: opened, proceeding: true },
-      "Following up on the pull request",
+      undefined,
       false,
       false,
     ],
     [
       "pr_open idle",
       { status: "pr_open", pullRequest: opened, proceeding: false },
-      "Ready for your review",
+      undefined,
       true,
       false,
     ],
@@ -543,14 +533,55 @@ describe("the next action", () => {
     [
       "done",
       { status: "done", pullRequest: { ...opened, outcome: "merged" } },
-      "Done",
+      undefined,
       false,
       true,
     ],
-    ["cancelled", { status: "cancelled" }, "Cancelled", false, true],
+    ["cancelled", { status: "cancelled" }, undefined, false, true],
     ["of a status this build cannot read", { status: "unknown" }, "Unknown status", false, true],
   ])("reads a delivery %s", (_name, overrides, title, forYou, titleRestatesStatus) => {
-    expect(nextOf(overrides)).toMatchObject({ title, forYou, titleRestatesStatus });
+    const next = nextOf(overrides);
+    expect(next).toMatchObject({ forYou, titleRestatesStatus });
+    expect(next?.title).toBe(title);
+  });
+
+  it.each<[string, Partial<FactoryDelivery>]>([
+    ["queued", { status: "queued" }],
+    ["running", { status: "running" }],
+    ["stopping", { status: "stopping" }],
+    ["stopped", { status: "stopped" }],
+    ["opening its pull request", { status: "approved", proceeding: true }],
+    ["approved", { status: "approved" }],
+    ["running its pull request's feedback", { status: "running", pullRequest: opened }],
+    ["ready for review", { status: "pr_open", pullRequest: opened, proceeding: false }],
+    ["done", { status: "done", pullRequest: { ...opened, outcome: "merged" } }],
+    ["cancelled", { status: "cancelled" }],
+  ])("says no detail sentence for a delivery %s", (_name, overrides) => {
+    expect(nextOf(overrides)?.detail).toBeUndefined();
+  });
+
+  it("keeps the sentence that says what only it can: a reason, a block, a decision", () => {
+    expect(nextOf({ status: "waiting", needsYou: "Review the plan." })?.detail).toBe(
+      "Review the plan.",
+    );
+    expect(nextOf({ status: "blocked", needsYou: "Verify failed." })?.detail).toMatch(
+      /^Verify failed\./,
+    );
+    expect(nextOf({ status: "approved", proceeding: false })?.detail).toMatch(/Cancel it/);
+  });
+
+  it("moves what stopping, resuming and cancelling come to under Details, one line each", () => {
+    expect(view({ deliveries: [delivery("d1", { status: "stopped" })] })?.detailsNotes).toEqual([
+      "Resume when you want it to go on, or cancel it.",
+    ]);
+    expect(view({ deliveries: [delivery("d1", { status: "queued" })] })?.detailsNotes).toEqual([
+      "It has not started, so there is nothing to stop yet. Cancel ends it.",
+    ]);
+    expect(view({ deliveries: [delivery("d1", { status: "cancelled" })] })?.detailsNotes).toEqual([
+      "Its branch and commits stay. Its worktree is removed once its commits are on the remote and nothing is working in it.",
+      "A cancelled delivery does not reopen. Delivering the item again starts a new one on its own branch.",
+    ]);
+    expect(view({ deliveries: [delivery("d1", { status: "running" })] })?.detailsNotes).toEqual([]);
   });
 
   it("never reads an open pull request as completed", () => {
@@ -558,15 +589,9 @@ describe("the next action", () => {
       deliveries: [delivery("d1", { status: "pr_open", pullRequest: opened, proceeding: false })],
     });
     expect(shown?.label).toBe("PR open");
-    expect(shown?.nextAction).toMatchObject({
-      title: "Ready for your review",
-      readyForReview: true,
-    });
-    expect(shown?.nextAction.detail).not.toContain("never merges");
-    expect(shown?.nextAction.detail).toMatch(/merge/i);
-    // Mobile shows the same sentence without a Merge button, so it names no place.
-    expect(shown?.nextAction.detail).not.toMatch(/here|from its thread|on its host/);
-    expect(`${shown?.nextAction.title} ${shown?.nextAction.detail}`).not.toMatch(/complete|done/i);
+    expect(shown?.nextAction).toMatchObject({ readyForReview: true });
+    expect(shown?.summary).toBe("PR #7");
+    expect(`${shown?.nextAction.title} ${shown?.summary}`).not.toMatch(/complete|done/i);
   });
 
   it("reads ready only with nothing else under way", () => {
@@ -583,7 +608,7 @@ describe("the next action", () => {
     const moving = following?.nextAction;
     expect(moving?.readyForReview).toBe(false);
     expect(moving?.reviewThread).toBeNull();
-    expect(following?.changes).toEqual([]);
+    expect(following?.summary).toBeUndefined();
     // Following up, the link stays on hand, without asking the owner to judge a moving branch.
     expect(moving?.pullRequestUrl).toBe(url);
   });
@@ -598,11 +623,11 @@ describe("the next action", () => {
   it("reads a delivery from an older server, with no evidence or pull request, honestly", () => {
     const shown = view({ deliveries: [delivery("d1", { status: "pr_open" })] });
     expect(shown?.nextAction).toMatchObject({
-      title: "Ready for your review",
+      readyForReview: true,
       pullRequestUrl: null,
       reviewThread: null,
     });
-    expect(shown?.changes).toEqual([]);
+    expect(shown?.summary).toBeUndefined();
   });
 
   it("links only a pull request a browser should open, whatever else is recorded", () => {
@@ -632,19 +657,22 @@ describe("the next action", () => {
     );
   });
 
+  const movedOf = (overrides: Partial<FactoryDelivery>) =>
+    view({ deliveries: [delivery("d1", overrides)] })?.detailsNotes[0];
+
   it("says how a pull request closed without merging ended it", () => {
     expect(
-      nextOf({ status: "cancelled", pullRequest: { ...opened, outcome: "closed" } })?.detail,
+      movedOf({ status: "cancelled", pullRequest: { ...opened, outcome: "closed" } }),
     ).toContain("closed without merging");
-    expect(nextOf({ status: "cancelled" })?.detail).not.toContain("closed without merging");
+    expect(movedOf({ status: "cancelled" })).not.toContain("closed without merging");
   });
 
   it("never says a cancelled delivery's worktree stays, closed pull request or not", () => {
-    const closed = nextOf({ status: "cancelled", pullRequest: { ...opened, outcome: "closed" } });
-    expect(closed?.detail).toBe(
+    const closed = movedOf({ status: "cancelled", pullRequest: { ...opened, outcome: "closed" } });
+    expect(closed).toBe(
       "Its pull request closed without merging; its branch and commits stay, and its worktree is removed once its commits are on the remote and nothing is working in it.",
     );
-    for (const detail of [closed?.detail, nextOf({ status: "cancelled" })?.detail]) {
+    for (const detail of [closed, movedOf({ status: "cancelled" })]) {
       expect(detail).not.toMatch(/worktree and commits stay/);
       expect(detail).toContain("worktree is removed once its commits are on the remote");
     }
@@ -698,70 +726,68 @@ describe("what a delivery changed", () => {
       ...(reviewerId === undefined ? {} : { reviewer: { id: reviewerId, name: reviewerId } }),
     });
 
-  it.each<[string, Partial<FactoryDelivery>, FactoryPullRequestThread | null, string[]]>([
+  const run = (
+    stage: FactoryStageRunSummary["stage"],
+    attempt: number,
+    outcome: FactoryStageRunSummary["outcome"],
+  ): FactoryStageRunSummary => ({
+    stage,
+    attempt,
+    outcome,
+    startedAt: "2026-10-21T09:10:00.000Z",
+    finishedAt: "2026-10-21T09:11:00.000Z",
+  });
+  const ready = { status: "pr_open", proceeding: false, pullRequest: opened } as const;
+  const passed = [receipt("2026-10-21T09:22:00.000Z", 0, 1)];
+
+  it.each<[string, Partial<FactoryDelivery>, FactoryPullRequestThread | null, string | undefined]>([
     [
-      "ended done, with a merged pull request and its size",
+      "ready for review after a clean review",
       {
-        status: "done",
-        pullRequest: { ...opened, outcome: "merged" },
-        allowance: allowance(2, 2),
-        receipts: [
-          { ...receipt("2026-10-21T09:12:00.000Z", 1, 1), headSha: OTHER },
-          receipt("2026-10-21T09:22:00.000Z", 0, 2),
-        ],
+        ...ready,
+        allowance: allowance(1, 1),
+        receipts: passed,
+        reviews: [reviewed(HEAD, false, { high: 0, medium: 0, low: 0 })],
+      },
+      FULL,
+      "PR #7 · 12 files, +340 −25 · verify passed · review: no findings",
+    ],
+    [
+      "ready for review with findings",
+      {
+        ...ready,
+        receipts: passed,
         reviews: [
           reviewed(OTHER, true, { high: 1, medium: 2, low: 0 }),
           reviewed(HEAD, false, { high: 0, medium: 1, low: 2 }),
         ],
       },
       FULL,
-      [
-        "Verified commit 0123456 · PR #7 merged · 12 files, +340 −25",
-        "2 verify runs: 1 passed, 1 failed · 2 reviews; last one: no blocking findings, 1 medium, 2 low",
-      ],
+      "PR #7 · 12 files, +340 −25 · verify passed · review: 1 medium, 2 low",
     ],
     [
-      "ended cancelled, its pull request closed",
+      "ready for review after a verify that needed fixes",
       {
-        status: "cancelled",
-        pullRequest: { ...opened, outcome: "closed" },
-        receipts: [receipt("2026-10-21T09:22:00.000Z", 0, 1)],
-        reviews: [reviewed(HEAD, true, { high: 1, medium: 0, low: 0 })],
-      },
-      null,
-      [
-        "Verified commit 0123456 · PR #7 closed",
-        "1 verify run: 1 passed · 1 review; last one: blocking, with 1 high",
-      ],
-    ],
-    [
-      "ready for review, with verify runs no receipt records",
-      {
-        status: "pr_open",
-        proceeding: false,
-        pullRequest: opened,
-        allowance: allowance(3, 1),
-        receipts: [receipt("2026-10-21T09:22:00.000Z", 0, 1)],
+        ...ready,
+        receipts: [{ ...receipt("2026-10-21T09:12:00.000Z", 1, 1), headSha: OTHER }, ...passed],
+        stageRuns: [
+          run("author", 1, "passed"),
+          run("verify", 1, "failed"),
+          run("repair", 1, "passed"),
+          run("verify", 2, "failed"),
+          run("repair", 2, "passed"),
+          run("verify", 3, "passed"),
+          run("review", 1, "passed"),
+        ],
         reviews: [reviewed(HEAD, false, { high: 0, medium: 0, low: 0 })],
       },
-      FULL,
-      [
-        "Verified commit 0123456 · PR #7 open · 12 files, +340 −25",
-        "3 verify runs: 1 passed, 2 with no result · 1 review; last one: no findings",
-      ],
+      null,
+      "PR #7 · verify passed after 2 fixes · review: no findings",
     ],
     [
-      "running, which says nothing yet",
-      { status: "running", receipts: [receipt("2026-10-21T09:22:00.000Z", 0, 1)] },
-      FULL,
-      [],
-    ],
-    ["ended before anything ran", { status: "cancelled" }, null, []],
-    [
-      "ended with several reviewers in its last round",
+      "ready for review with several reviewers in its last round",
       {
-        status: "done",
-        pullRequest: { ...opened, outcome: "merged" },
+        ...ready,
         reviews: [
           reviewed(OTHER, true, { high: 1, medium: 0, low: 0 }, "security"),
           reviewed(HEAD, false, { high: 0, medium: 1, low: 0 }, "security"),
@@ -769,90 +795,86 @@ describe("what a delivery changed", () => {
         ],
       },
       null,
-      [
-        "PR #7 merged",
-        "3 reviews; the last 2, on one commit: no blocking findings, 1 medium, 2 low",
-      ],
+      "PR #7 · review: 1 medium, 2 low",
     ],
     [
-      "reviewed again on an unchanged commit",
+      "ready for review, reviewed again on an unchanged commit",
       {
-        status: "done",
-        pullRequest: { ...opened, outcome: "merged" },
+        ...ready,
         reviews: [
           reviewed(HEAD, true, { high: 1, medium: 0, low: 0 }),
           reviewed(HEAD, false, { high: 0, medium: 0, low: 1 }),
         ],
       },
       null,
-      ["PR #7 merged", "2 reviews; last one: no blocking findings, 1 low"],
+      "PR #7 · review: 1 low",
     ],
     [
-      "with one of several reviewers reviewing an unchanged commit again",
-      {
-        status: "done",
-        pullRequest: { ...opened, outcome: "merged" },
-        reviews: [
-          reviewed(HEAD, true, { high: 1, medium: 0, low: 0 }, "security"),
-          reviewed(HEAD, false, { high: 0, medium: 0, low: 2 }, "style"),
-          reviewed(HEAD, false, { high: 0, medium: 1, low: 0 }, "security"),
-        ],
-      },
-      null,
-      [
-        "PR #7 merged",
-        "3 reviews; the last 2, on one commit: no blocking findings, 1 medium, 2 low",
-      ],
-    ],
-    [
-      "with a snapshot of the same number in another repository",
-      { status: "done", pullRequest: { ...opened, outcome: "merged" } },
+      "ready for review, with a snapshot of the same number in another repository",
+      ready,
       sized(
         { changedFiles: 12, additions: 340, deletions: 25 },
         7,
         "https://github.com/acme/beta/pull/7",
       ),
-      ["PR #7 merged"],
+      "PR #7",
     ],
     [
-      "without the shell's snapshot",
+      "ready for review, with a stale snapshot missing its sizes",
+      ready,
+      sized({ changedFiles: 1 }),
+      "PR #7",
+    ],
+    [
+      "done, with a merged pull request and its size",
+      {
+        status: "done",
+        pullRequest: { ...opened, outcome: "merged" },
+        updatedAt: "2026-10-21T10:00:00.000Z",
+        receipts: passed,
+        reviews: [reviewed(HEAD, false, { high: 0, medium: 1, low: 2 })],
+      },
+      FULL,
+      "PR #7 merged 8m ago · 12 files, +340 −25",
+    ],
+    [
+      "done, without the shell's snapshot",
       { status: "done", pullRequest: { ...opened, outcome: "merged" } },
       { pullRequests: [{ number: 7, url: opened.url, snapshot: null }] },
-      ["PR #7 merged"],
+      "PR #7 merged 1h ago",
     ],
     [
-      "with a snapshot of another pull request",
-      { status: "done", pullRequest: { ...opened, outcome: "merged" } },
-      sized({ changedFiles: 12, additions: 340, deletions: 25 }, 8),
-      ["PR #7 merged"],
+      "following up on its pull request",
+      { ...ready, proceeding: true, receipts: passed },
+      FULL,
+      undefined,
     ],
+    ["running, which says nothing yet", { status: "running", receipts: passed }, FULL, undefined],
     [
-      "with a stale snapshot missing its sizes",
-      { status: "done", pullRequest: { ...opened, outcome: "merged" } },
-      sized({ changedFiles: 1 }),
-      ["PR #7 merged"],
-    ],
-    [
-      "ended cancelled, no longer following an open pull request",
-      { status: "cancelled", pullRequest: opened },
+      "cancelled, its pull request closed",
+      { status: "cancelled", pullRequest: { ...opened, outcome: "closed" }, receipts: passed },
       null,
-      ["PR #7"],
+      undefined,
     ],
-  ])("reads a delivery %s", (_name, overrides, pullRequestThread, lines) => {
-    expect(view({ deliveries: [delivery("d1", overrides)], pullRequestThread })?.changes).toEqual(
-      lines,
-    );
+    ["done before it opened a pull request", { status: "done", receipts: passed }, null, undefined],
+  ])("reads a delivery %s in one line", (_name, overrides, pullRequestThread, summary) => {
+    expect(
+      view({
+        deliveries: [delivery("d1", overrides)],
+        pullRequestThread,
+        nowMs: Date.parse("2026-10-21T10:08:00.000Z"),
+      })?.summary,
+    ).toBe(summary);
   });
 
-  it("names the commit and the pull request with its URL in the first line's parts", () => {
-    const done = delivery("d1", {
-      status: "done",
-      pullRequest: { ...opened, outcome: "merged" },
-      receipts: [receipt("2026-10-21T09:22:00.000Z", 0, 1)],
-    });
-    expect(view({ deliveries: [done], pullRequestThread: null })?.changeLines[0]).toEqual([
-      { text: "Verified commit 0123456", commit: "0123456" },
-      { text: "PR #7 merged", pullRequest: { text: "PR #7", url: opened.url } },
+  it("leaves out how long ago it merged without the time", () => {
+    const done = delivery("d1", { status: "done", pullRequest: { ...opened, outcome: "merged" } });
+    expect(view({ deliveries: [done] })?.summary).toBe("PR #7 merged");
+  });
+
+  it("names the pull request with its URL among the line's parts", () => {
+    expect(view({ deliveries: [delivery("d1", ready)] })?.summaryParts).toEqual([
+      { text: "PR #7", pullRequest: { text: "PR #7", url: opened.url } },
     ]);
   });
 
@@ -861,9 +883,38 @@ describe("what a delivery changed", () => {
       status: "done",
       pullRequest: { ...opened, url: "javascript:alert(1)", outcome: "merged" },
     });
-    expect(view({ deliveries: [done], pullRequestThread: null })?.changeLines).toEqual([
-      [{ text: "PR #7 merged", pullRequest: { text: "PR #7", url: null } }],
+    expect(view({ deliveries: [done] })?.summaryParts).toEqual([
+      { text: "PR #7 merged", pullRequest: { text: "PR #7", url: null } },
     ]);
+  });
+
+  it("says a pull request that merges by itself merges once the host allows it, and nothing else", () => {
+    for (const proceeding of [true, false]) {
+      const shown = view({
+        deliveries: [delivery("d1", { ...ready, proceeding, receipts: passed })],
+        pullRequestThread: FULL,
+        merge: "automatic",
+      });
+      expect(shown?.mergesAutomatically).toBe(true);
+      expect(shown?.nextAction.title).toBeUndefined();
+      expect(shown?.nextAction.detail).toBe("Merges by itself once the host allows it.");
+      expect(shown?.summary).toBeUndefined();
+    }
+    const yours = view({ deliveries: [delivery("d1", ready)], merge: "owner" });
+    expect(yours?.mergesAutomatically).toBe(false);
+    expect(yours?.nextAction.detail).toBeUndefined();
+  });
+
+  it("says when and where a cancelled delivery stopped, beside its badge", () => {
+    const cancelled = delivery("d1", {
+      status: "cancelled",
+      stage: { name: "author", kind: "agent" },
+      updatedAt: "2026-10-21T10:00:00.000Z",
+    });
+    expect(
+      view({ deliveries: [cancelled], nowMs: Date.parse("2026-10-21T10:08:00.000Z") })?.endedWhen,
+    ).toBe("8m ago, in Author");
+    expect(view({ deliveries: [cancelled] })?.endedWhen).toBe("Author");
   });
 });
 
@@ -956,30 +1007,59 @@ describe("the counts", () => {
       ],
     })?.counters;
     expect(shown).toEqual({
-      lines: [
-        { key: "fix", label: "Fix rounds", text: "0 used, 2 left of 2" },
-        { key: "review", label: "Review rounds", text: "1 used, 1 left of 2" },
-        { key: "fix-commit", label: "Fix-commit turns", text: "0 used, 1 left of 1" },
-      ],
+      lines: [{ key: "review", label: "Review rounds", text: "1 used, 1 left of 2" }],
       attempts: "2 verify attempts · 2 review attempts",
       scope: "Approved in your review for the whole delivery. A resume adds none.",
     });
   });
 
-  it("labels a delivery without a review as counted since its last resume", () => {
-    const shown = view({
-      deliveries: [
-        delivery("d1", {
-          allowance: {
-            counted: "since_resume",
-            ...counts(1, 0),
-            attempts: { verify: 1, review: 0 },
-          },
-        }),
-      ],
-    })?.counters;
-    expect(shown?.scope).toBe("Counted since the last resume, which starts them over.");
-    expect(shown?.attempts).toBe("1 verify attempt · 0 review attempts");
+  it("says a delivery without a review counts since its last resume only after one", () => {
+    const shown = (stageRuns: ReadonlyArray<FactoryStageRunSummary>) =>
+      view({
+        deliveries: [
+          delivery("d1", {
+            stageRuns: [...stageRuns],
+            allowance: {
+              counted: "since_resume",
+              ...counts(1, 0),
+              attempts: { verify: 1, review: 0 },
+            },
+          }),
+        ],
+      })?.counters;
+    const attempt = (
+      stage: FactoryStageRunSummary["stage"],
+      outcome: FactoryStageRunSummary["outcome"],
+    ): FactoryStageRunSummary => ({
+      stage,
+      attempt: 1,
+      outcome,
+      startedAt: "2026-10-21T09:10:00.000Z",
+    });
+    expect(
+      shown([attempt("author", "passed"), attempt("verify", "failed")])?.scope,
+    ).toBeUndefined();
+    // Blocked, then resumed into a new attempt.
+    const resumed = shown([attempt("verify", "blocked"), attempt("verify", null)]);
+    expect(resumed?.scope).toBe("Counted since the last resume, which starts them over.");
+    expect(resumed?.attempts).toBe("1 verify attempt · 0 review attempts");
+  });
+
+  it("renders no counts block for a delivery that used none", () => {
+    expect(
+      view({
+        deliveries: [
+          delivery("d1", {
+            allowance: {
+              counted: "whole_delivery",
+              ...counts(0, 0),
+              attempts: { verify: 1, review: 1 },
+            },
+          }),
+        ],
+      })?.counters,
+    ).toBeNull();
+    expect(view({ deliveries: [delivery("d1")] })?.counters).toBeNull();
   });
 
   it("leaves out the repair counts a parent does not have", () => {
@@ -995,18 +1075,15 @@ describe("the counts", () => {
           },
         }),
       ],
-    })?.counters.lines;
+    })?.counters?.lines;
     expect(lines?.map((line) => line.label)).toEqual(["Fix-commit turns"]);
   });
 
   it("shows an older server's rounds as what they are", () => {
     expect(
-      view({ deliveries: [delivery("d1", { rounds: { fix: 1, review: 2 } })] })?.counters,
+      view({ deliveries: [delivery("d1", { rounds: { fix: 0, review: 2 } })] })?.counters,
     ).toEqual({
-      lines: [
-        { key: "fix", label: "Fix rounds", text: "1" },
-        { key: "review", label: "Review rounds", text: "2" },
-      ],
+      lines: [{ key: "review", label: "Review rounds", text: "2" }],
       attempts: undefined,
       scope: undefined,
     });
@@ -1132,17 +1209,24 @@ describe("gated controls", () => {
 
 describe("factoryDetailsFold", () => {
   const blocked = view({ deliveries: [delivery("d1", { status: "blocked" })] })!;
+  const waiting = view({ deliveries: [delivery("d1", { status: "waiting" })] })!;
+  const ready = view({
+    deliveries: [delivery("d1", { status: "pr_open", proceeding: false })],
+  })!;
   const running = view({ deliveries: [delivery("d1")] })!;
   const done = view({ deliveries: [delivery("d1", { status: "done" })] })!;
 
-  it("opens for a delivery that needs its owner and stays open while it moves on", () => {
-    expect(factoryDetailsFold(running, null).open).toBe(false);
-    const opened = factoryDetailsFold(blocked, null);
-    expect(opened.open).toBe(true);
-    // Resumed, or a follow-up turn started: what the person is reading does not shut on them.
-    expect(factoryDetailsFold(running, opened)).toBe(opened);
-    expect(factoryDetailsFold(blocked, factoryDetailsFold(running, null)).open).toBe(true);
-    expect(factoryDetailsFold(done, opened).open).toBe(false);
+  it("starts folded in every state, the ones that need their owner included", () => {
+    for (const shown of [blocked, waiting, ready, running, done]) {
+      expect(factoryDetailsFold(shown, null)).toEqual({
+        deliveryId: shown.deliveryId,
+        open: false,
+        byPerson: false,
+      });
+    }
+    // Moving on keeps the same fold, so it never shuts on a reader.
+    const folded = factoryDetailsFold(running, null);
+    expect(factoryDetailsFold(blocked, folded)).toBe(folded);
   });
 
   it("keeps the person's own open or close until the delivery changes", () => {
@@ -1151,9 +1235,9 @@ describe("factoryDetailsFold", () => {
     expect(factoryDetailsFold(blocked, closed)).toBe(closed);
     expect(factoryDetailsFold(running, open)).toBe(open);
     expect(factoryDetailsFold(done, open)).toBe(open);
-    // A new delivery of the item starts as its own status has it, whatever the last one was left at.
+    // A new delivery of the item starts folded, whatever the last one was left at.
     const again = view({ deliveries: [delivery("d2", { status: "blocked" })] })!;
-    expect(factoryDetailsFold(again, closed)).toMatchObject({ open: true, byPerson: false });
+    expect(factoryDetailsFold(again, open)).toMatchObject({ open: false, byPerson: false });
   });
 });
 
@@ -1727,6 +1811,30 @@ describe("factoryStageStrip", () => {
         stripStep("Review", "done", "1m 0s"),
         stripStep("Pull request", "done", "#135"),
         stripStep("Merge", "current", "you"),
+      ],
+    },
+    {
+      name: "a pull request that merges by itself, its last attempt the one that opened it",
+      delivery: {
+        ...stripDelivery({
+          status: "pr_open",
+          stage: { name: "pr", kind: "pr" },
+          pullRequest: { number: 135, url: "https://example.test/pull/135" },
+          stageRuns: [
+            stripRun("author", 1, stripAt(0), stripAt(1)),
+            stripRun("verify", 1, stripAt(1), stripAt(2)),
+            stripRun("review", 1, stripAt(2), stripAt(3)),
+            stripRun("pr", 1, stripAt(3), stripAt(4)),
+          ],
+        }),
+        pipeline: stripPipeline("automatic"),
+      },
+      steps: [
+        stripStep("Author", "done", "1m 0s"),
+        stripStep("Verify", "done", "1m 0s"),
+        stripStep("Review", "done", "1m 0s"),
+        stripStep("Pull request", "done", "#135"),
+        stripStep("Merge", "current", "automatic"),
       ],
     },
     {

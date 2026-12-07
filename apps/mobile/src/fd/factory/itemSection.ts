@@ -7,6 +7,7 @@ import {
   type FactoryDeliveryView,
   factoryItemSection,
   type FactoryItemSectionView,
+  type FactoryMergeDecider,
   factoryPendingActionDestination,
   factoryPendingActionTarget,
   type FactoryPullRequestThread,
@@ -66,6 +67,8 @@ export const mobileFactoryItemSection = (
     /** Whether this session may release the item's held result, which Queue again does. */
     readonly queueAgainPermitted?: boolean;
     readonly nowMs?: number;
+    /** Who merges the project's pull requests; undefined until its settings load. */
+    readonly merge?: FactoryMergeDecider | undefined;
   },
   resolve: MessageResolver = m,
 ): FactoryItemSectionView | null =>

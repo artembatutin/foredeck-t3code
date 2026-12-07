@@ -5796,6 +5796,7 @@
   "f705503314a49c93": "Está terminando por sí sola, así que no hay nada que detener ni reanudar. Cancelar la termina.",
   "51acc3f2be86eeec": "Esperando a una hija bloqueada",
   "7694595cc09a26f1": "Una de sus entregas hijas está bloqueada. Reanúdala o cancélala desde el elemento de esa hija; esta entrega continúa en cuanto se aprueba la hija.",
+  "595a9685a6aef8e5": "Se fusiona sola en cuanto el host lo permita.",
   "d9583a75bfb8b5de": [["high"], " altos"],
   "5e5597b50a92e5fc": [["medium"], " medios"],
   "bd98628b881da04d": [["low"], " bajos"],
@@ -5815,14 +5816,7 @@
   "a453905981f33730": ["Aprobado en ", ["sha"], ": ", ["findings"]],
   "bc8310630dcea109": ["Cambios necesarios, bloqueante en ", ["sha"], ": ", ["findings"]],
   "63b90cebb26d01ed": ["Cambios necesarios en ", ["sha"], ": ", ["findings"]],
-  "f28b9b74d96206a2": "bloqueante",
-  "21c1c122fddc7e1b": ["bloqueante, con ", ["counts"]],
-  "19ca1fcbdd9ebbf4": ["sin hallazgos bloqueantes, ", ["counts"]],
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],
-  "c6431b36cbc44822": ["Commit verificado ", ["sha"]],
-  "1ff182eca0e55dc3": [["pullRequest"], " abierto"],
-  "65044c54c94edd3a": [["pullRequest"], " fusionado"],
-  "0f61c7f6ede32cc5": [["pullRequest"], " cerrado"],
   "628b5fabe424e195": [
     [
       "files",
@@ -5837,47 +5831,21 @@
     " −",
     ["deletions"]
   ],
-  "fa9ba0f2112d53e5": [["passed"], " superadas"],
-  "e9b143ff56fcc911": [["failed"], " fallidas"],
-  "4f90a1642efcc7fd": [["unrecorded"], " sin resultado"],
-  "90a83e30bf2d8386": [
+  "65044c54c94edd3a": [["pullRequest"], " fusionado"],
+  "e083de37bbd06655": [["pullRequest"], " fusionado ", ["ago"]],
+  "94cdd5575d624964": "verify superado",
+  "8846b9e429d0ee00": [
     [
-      "runs",
+      "fixes",
       "plural",
       {
-        "one": [["runs"], " ejecución de verificación"],
-        "other": [["runs"], " ejecuciones de verificación"]
+        "one": ["verify superado tras ", ["fixes"], " corrección"],
+        "other": ["verify superado tras ", ["fixes"], " correcciones"]
       }
-    ],
-    ": ",
-    ["results"]
+    ]
   ],
-  "1ee6ae53173996e0": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " revisión"],
-        "other": [["reviews"], " revisiones"]
-      }
-    ],
-    "; las últimas ",
-    ["count"],
-    ", sobre un mismo commit: ",
-    ["findings"]
-  ],
-  "d8cc759d48349d77": [
-    [
-      "reviews",
-      "plural",
-      {
-        "one": [["reviews"], " revisión"],
-        "other": [["reviews"], " revisiones"]
-      }
-    ],
-    "; la última: ",
-    ["findings"]
-  ],
+  "76ffb3f0ee0502dd": "revisión: sin hallazgos",
+  "7397aef37e21f1e7": ["revisión: ", ["counts"]],
   "f63e4f09b536025e": [
     ["done"],
     " de ",

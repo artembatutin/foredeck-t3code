@@ -485,7 +485,13 @@ describe("running delivery's stages", () => {
     const [list] = stages();
     if (list === undefined) throw new Error("No stage list.");
     const steps = list.findAll((node) => node.type === "li");
-    expect(steps.map(textOf)).toEqual(["Author2m 0s", "Verify", "Review", "Pull request", "Merge"]);
+    expect(steps.map(textOf)).toEqual([
+      "Author· 2m 0s",
+      "Verify",
+      "Review",
+      "Pull request",
+      "Merge",
+    ]);
     expect(steps.map((step) => step.props["aria-current"])).toEqual([
       undefined,
       "step",
@@ -550,12 +556,18 @@ describe("queued after an ended delivery", () => {
         .children[0] as ReactTestInstance,
     );
 
-  it("heads the card with the ended delivery's status and sentence while not queued", async () => {
+  const outsideDetails = () => {
+    const details = root().find((node) => node.type === "details");
+    return textOf(root()).replace(textOf(details), "");
+  };
+
+  it("heads the card with the ended delivery's status, its sentence under Details", async () => {
     await mount("todo");
     await cancelled();
     expect(status()).toContain("Cancelled");
     expect(status()).not.toContain("Queued");
-    expect(textOf(root())).toContain(sentence);
+    expect(outsideDetails()).not.toContain(sentence);
+    expect(textOf(root().find((node) => node.type === "details"))).toContain(sentence);
   });
 
   it("heads the card with Queued and drops the ended delivery's sentence once queued", async () => {
@@ -564,7 +576,7 @@ describe("queued after an ended delivery", () => {
     await cancelled();
     expect(status()).toContain("Queued");
     expect(status()).not.toContain("Cancelled");
-    expect(textOf(root())).not.toContain(sentence);
+    expect(outsideDetails()).not.toContain(sentence);
     expect(textOf(root())).toContain("Queue block");
     expect(textOf(root())).toContain("Details");
   });
@@ -592,7 +604,15 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
     );
 
   it("says it is out of the queue and leads with Queue again, which releases the result", async () => {
-    host.settings = { pipeline: { start: "automatic" } };
+    host.settings = {
+      pipeline: {
+        start: "automatic",
+        codeReview: true,
+        reviewers: [],
+        planApproval: "owner",
+        merge: "owner",
+      },
+    };
     const released: Array<string> = [];
     await mount(
       "todo",
@@ -611,7 +631,15 @@ describe("a cancelled delivery that holds its item out of the queue", () => {
   });
 
   it("offers Deliver again alone without the queue label or automatic start", async () => {
-    host.settings = { pipeline: { start: "automatic" } };
+    host.settings = {
+      pipeline: {
+        start: "automatic",
+        codeReview: true,
+        reviewers: [],
+        planApproval: "owner",
+        merge: "owner",
+      },
+    };
     await mount("todo", { ...held, labels: [] }, { onReleaseResult: () => undefined });
     await cancelledInAuthor();
     expect(textOf(root())).toContain("Out of the queue until you queue or deliver it again.");
@@ -704,18 +732,13 @@ describe("merge", () => {
     expect(openPullRequest()?.props.variant).toBe("outline");
   });
 
-  it("puts its buttons above the sentence, with Cancel delivery last in the row", async () => {
+  it("puts its buttons above the pull request's one line, with Cancel delivery last in the row", async () => {
     host.detail = mergeable();
     await mount();
     const card = root().findAll(
       (node) => node.props["aria-label"] === "What this delivery needs next",
     )[0]!;
-    const sentence = card.findAll(
-      (node) =>
-        node.type === "p" &&
-        textOf(node) ===
-          "Its pull request is open and nothing else is running. Merge it when you are satisfied.",
-    )[0]!;
+    const sentence = card.findAll((node) => node.type === "p" && textOf(node) === "PR #42")[0]!;
     const merge = buttons(card, "Merge pull request")[0]!;
     const order = card.findAll((node) => node === merge || node === sentence);
     expect(order).toEqual([merge, sentence]);
@@ -924,7 +947,13 @@ describe("blocked delivery", () => {
   it("fills Resume and names the saved command once the verify command changed", async () => {
     host.settings = {
       verifyCommand: { executable: "npm", args: ["test"] },
-      pipeline: { start: "owner" },
+      pipeline: {
+        start: "owner",
+        codeReview: true,
+        reviewers: [],
+        planApproval: "owner",
+        merge: "owner",
+      },
     };
     blockedAtVerify({
       blockReason: "repeated_failure",
@@ -998,13 +1027,13 @@ describe("reviewer notes on a card ready for review", () => {
     return { card: textOf(card), notes };
   };
 
-  it("shows the last review's one note, with severity and location, above the summary lines", async () => {
+  it("shows the last review's one note, with severity and location, above the summary line", async () => {
     const { card, notes } = await mountReady([passed(1)]);
     expect(notes).toHaveLength(1);
     expect(notes[0]).toContain("The reviewer left 1 note for you.");
     expect(notes[0]).toContain("Low src/file1.ts:1");
     expect(notes[0]).toContain("Reviewer note 1.");
-    expect(card.indexOf("Reviewer note 1.")).toBeLessThan(card.indexOf("1 review; last one"));
+    expect(card.indexOf("Reviewer note 1.")).toBeLessThan(card.indexOf("review: 1 low"));
   });
 
   it("shows only the last review's notes", async () => {
@@ -1035,5 +1064,71 @@ describe("reviewer notes on a card ready for review", () => {
   it("shows no notes while the delivery is not ready for the owner's review", async () => {
     const { notes } = await mountReady([passed(1)], { proceeding: true });
     expect(notes).toEqual([]);
+  });
+});
+
+describe("the card says each thing once", () => {
+  const url = "https://github.com/acme/app/pull/42";
+  const showing = (overrides: Partial<FactoryDelivery>) =>
+    change(
+      destination.get().deliveries,
+      AsyncResult.success({ deliveries: [delivery("delivery-a", overrides)] }),
+    );
+  const details = () => root().find((node) => node.type === "details");
+  const card = () =>
+    root().find((node) => node.props["aria-label"] === "What this delivery needs next");
+
+  it.each<[string, Partial<FactoryDelivery>]>([
+    ["blocked", { status: "blocked", needsYou: "Verify failed." }],
+    ["waiting", { status: "waiting", needsYou: "Review the plan." }],
+    [
+      "ready for review",
+      { status: "pr_open", proceeding: false, pullRequest: { number: 42, url } },
+    ],
+  ])("starts Details closed for a delivery %s", async (_name, overrides) => {
+    await mount();
+    await showing(overrides);
+    expect(details().props.open).toBe(false);
+  });
+
+  it("shows a running delivery's badge and strip with no sentence under them", async () => {
+    await mount();
+    await showing({ status: "running", stage: { name: "author", kind: "agent" } });
+    expect(textOf(card())).not.toContain("Factory is working");
+    expect(textOf(card())).not.toContain("Nothing is needed from you.");
+  });
+
+  it("marks Merge automatic as the current step of a pull request that merges by itself", async () => {
+    host.settings = {
+      pipeline: {
+        start: "owner",
+        codeReview: true,
+        reviewers: [],
+        planApproval: "owner",
+        merge: "automatic",
+      },
+    };
+    await mount();
+    await showing({ status: "pr_open", proceeding: true, pullRequest: { number: 42, url } });
+    const steps = root()
+      .find((node) => node.type === "ol" && node.props["aria-label"] === "Delivery stages")
+      .findAll((node) => node.type === "li");
+    expect(textOf(steps.at(-1)!)).toBe("Merge· automatic");
+    expect(steps.at(-1)!.props["aria-current"]).toBe("step");
+    expect(textOf(card())).toContain("Merges by itself once the host allows it.");
+    expect(textOf(card())).not.toContain("feedback");
+    const open = card().find(
+      (node) => node.type === "button" && node.props["aria-label"] === "Open pull request",
+    );
+    expect(open.props.size).toBe("icon-xs");
+    expect(textOf(open)).toBe("");
+  });
+
+  it("renders no Rounds used block for a delivery that used none", async () => {
+    await mount();
+    await showing({ status: "running" });
+    expect(textOf(details())).not.toContain("Rounds used");
+    await showing({ status: "running", rounds: { fix: 1, review: 0 } });
+    expect(textOf(details())).toContain("Rounds used");
   });
 });

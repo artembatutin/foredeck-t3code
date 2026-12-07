@@ -181,6 +181,7 @@ function ItemSection({
           : settings.data.pipeline.start === "automatic",
       queueAgainPermitted: onReleaseResult !== undefined,
       nowMs,
+      merge: settings.data?.pipeline.merge,
     },
     messages,
   );
@@ -316,9 +317,9 @@ function ItemSection({
                 <Text className="min-w-0 shrink text-xs text-foreground-muted">
                   {outOfQueue.when}
                 </Text>
-              ) : view.ended ? (
+              ) : view.endedWhen !== undefined ? (
                 <Text className="min-w-0 shrink text-xs text-foreground-muted">
-                  {view.nextAction.detail}
+                  {view.endedWhen}
                 </Text>
               ) : null}
             </>
@@ -338,7 +339,7 @@ function ItemSection({
           {view.childRollup}
         </Text>
       ) : null}
-      {view?.ended === true ? <DeliveryChanges lines={view.changes} /> : null}
+      {view?.ended === true ? <DeliverySummary line={view.summary} /> : null}
       {deliveriesQuery.error !== null ? (
         <ErrorBanner
           message={gt`Couldn't refresh Factory deliveries: ${{ error: deliveriesQuery.error }}`}
@@ -467,7 +468,6 @@ function ItemSection({
         <DeliveryDetails
           environmentId={environmentId}
           view={view}
-          outOfQueue={outOfQueue !== null}
           step={verifyCard === null ? undefined : view.nextAction.step}
           open={fold?.open === true}
           onToggle={(open) => setDetailsFold({ deliveryId: view.deliveryId, open, byPerson: true })}
@@ -556,49 +556,59 @@ function NextAction({
         ]
       : []),
   ];
+  const { title, detail } = nextAction;
+  const said =
+    (!nextAction.titleRestatesStatus && title !== undefined) ||
+    detail !== undefined ||
+    verifyCard !== null ||
+    view.summary !== undefined ||
+    view.capacityNote !== undefined;
   return (
     <View className="gap-3">
-      <View
-        accessibilityLabel={gt`What this delivery needs next`}
-        className={
-          forYou
-            ? "gap-1 rounded-2xl bg-warning px-3.5 py-3"
-            : "gap-1 rounded-2xl bg-grouped-card px-3.5 py-3"
-        }
-      >
-        {nextAction.titleRestatesStatus ? null : (
-          <Text
-            className={
-              forYou
-                ? "text-sm font-t3-medium text-warning-foreground"
-                : "text-sm font-t3-medium text-foreground"
-            }
-          >
-            {nextAction.title}
-          </Text>
-        )}
-        {verifyCard === null ? (
-          <Text className={detailClassName}>{nextAction.detail}</Text>
-        ) : (
-          <>
-            <Text className={detailClassName}>{view.needsYou ?? nextAction.detail}</Text>
-            {verifyCard.line === null ? null : (
-              <Text className={detailClassName}>{verifyCard.line}</Text>
-            )}
-          </>
-        )}
-        <DeliveryChanges lines={view.changes} className={detailClassName} />
-        {view.controlsNote !== undefined ? (
-          <Text className={detailClassName}>{view.controlsNote}</Text>
-        ) : null}
-        {view.capacityNote !== undefined ? (
-          <Text className={detailClassName}>{view.capacityNote}</Text>
-        ) : null}
-      </View>
+      {/* The badge and its stage say what a delivery under way is doing; the card adds only what they do not. */}
+      {said ? (
+        <View
+          accessibilityLabel={gt`What this delivery needs next`}
+          className={
+            forYou
+              ? "gap-1 rounded-2xl bg-warning px-3.5 py-3"
+              : "gap-1 rounded-2xl bg-grouped-card px-3.5 py-3"
+          }
+        >
+          {nextAction.titleRestatesStatus || title === undefined ? null : (
+            <Text
+              className={
+                forYou
+                  ? "text-sm font-t3-medium text-warning-foreground"
+                  : "text-sm font-t3-medium text-foreground"
+              }
+            >
+              {title}
+            </Text>
+          )}
+          {verifyCard === null ? (
+            detail === undefined ? null : (
+              <Text className={detailClassName}>{detail}</Text>
+            )
+          ) : (
+            <>
+              <Text className={detailClassName}>{view.needsYou ?? detail}</Text>
+              {verifyCard.line === null ? null : (
+                <Text className={detailClassName}>{verifyCard.line}</Text>
+              )}
+            </>
+          )}
+          <DeliverySummary line={view.summary} className={detailClassName} />
+          {view.capacityNote !== undefined ? (
+            <Text className={detailClassName}>{view.capacityNote}</Text>
+          ) : null}
+        </View>
+      ) : null}
       {pullRequestUrl !== null ? (
         <Button
           fullWidth
-          tone="primary"
+          // A pull request that merges by itself asks nothing of its owner.
+          tone={view.mergesAutomatically ? "secondary" : "primary"}
           icon="arrow.up.right"
           label={gt`Open pull request`}
           onPress={() => void tryOpenExternalUrl(pullRequestUrl, "pull-request")}
@@ -686,7 +696,6 @@ function FactLine({ label, value, mono }: { label: string; value: string; mono?:
 function DeliveryDetails({
   environmentId,
   view,
-  outOfQueue,
   step,
   open,
   onToggle,
@@ -694,8 +703,6 @@ function DeliveryDetails({
 }: {
   readonly environmentId: EnvironmentId;
   readonly view: FactoryDeliveryView;
-  /** Whether the section's line says the item is out of the queue, so the outcome moves here. */
-  readonly outOfQueue: boolean;
   /** What Resume does, when the card says only whether it can change anything. */
   readonly step: string | undefined;
   readonly open: boolean;
@@ -725,15 +732,15 @@ function DeliveryDetails({
   return (
     <>
       {header}
+      {view.detailsNotes.map((note) => (
+        <Text key={note} className="px-1 text-xs text-foreground-muted">
+          {note}
+        </Text>
+      ))}
       {step !== undefined ? (
         <Text className="px-1 text-xs text-foreground-muted">{step}</Text>
       ) : null}
-      {outOfQueue ? (
-        <Text className="px-1 text-xs text-foreground-muted">{view.nextAction.detail}</Text>
-      ) : null}
-      {view.ended && view.controlsNote !== undefined ? (
-        <Text className="px-1 text-xs text-foreground-muted">{view.controlsNote}</Text>
-      ) : null}
+
       {view.ended && pullRequestUrl !== null ? (
         <Button
           fullWidth
@@ -859,16 +866,18 @@ function DeliveryRecord({
           )}
         </View>
       </ListSection>
-      <ListSection title={gt`Rounds used`} footer={view.counters.scope}>
-        <View className="gap-1.5 px-4 py-3">
-          {view.counters.lines.map((line) => (
-            <FactLine key={line.key} label={line.label} value={line.text} />
-          ))}
-          {view.counters.attempts !== undefined ? (
-            <FactLine label={gt`Attempts run`} value={`${view.counters.attempts}`} />
-          ) : null}
-        </View>
-      </ListSection>
+      {view.counters === null ? null : (
+        <ListSection title={gt`Rounds used`} footer={view.counters.scope}>
+          <View className="gap-1.5 px-4 py-3">
+            {view.counters.lines.map((line) => (
+              <FactLine key={line.key} label={line.label} value={line.text} />
+            ))}
+            {view.counters.attempts !== undefined ? (
+              <FactLine label={gt`Attempts run`} value={`${view.counters.attempts}`} />
+            ) : null}
+          </View>
+        </ListSection>
+      )}
       <DeliveryRoles environmentId={environmentId} deliveryId={view.deliveryId} />
     </>
   );
@@ -958,21 +967,17 @@ function DeliveryRoles({
   );
 }
 
-/** What the delivery delivered and how it was checked, in at most two lines. */
-function DeliveryChanges({
-  lines,
+/** The delivery's one line of facts; see the view's `summary`. */
+function DeliverySummary({
+  line,
   className = "text-xs text-foreground-muted",
 }: {
-  readonly lines: ReadonlyArray<string>;
+  readonly line: string | undefined;
   readonly className?: string;
 }) {
-  return lines.length === 0 ? null : (
-    <View className="gap-0.5">
-      {lines.map((line) => (
-        <Text key={line} selectable className={className}>
-          {line}
-        </Text>
-      ))}
-    </View>
+  return line === undefined ? null : (
+    <Text selectable className={className}>
+      {line}
+    </Text>
   );
 }

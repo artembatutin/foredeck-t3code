@@ -199,6 +199,7 @@ function ItemSection({
           : settings.data.pipeline.start === "automatic",
       queueAgainPermitted: onReleaseResult !== undefined,
       nowMs,
+      merge: settings.data?.pipeline.merge,
     },
     messages,
   );
@@ -383,12 +384,16 @@ function ItemSection({
       leads={settingsLeads}
     />
   ) : null;
+  const pipeline = settings.data?.pipeline;
   const stageStrip =
-    listed === undefined || delivery.ended ? [] : factoryStageStrip(listed, messages);
+    listed === undefined || delivery.ended
+      ? []
+      : factoryStageStrip(pipeline === undefined ? listed : { ...listed, pipeline }, messages);
   const took = listed === undefined ? undefined : factoryDeliveryTook(listed, messages);
   const lastReview = delivery.nextAction.readyForReview ? listed?.reviews.at(-1) : undefined;
   const reviewerNotes =
     lastReview === undefined ? [] : factoryReviewNotes(lastReview, messages).notes;
+  const { title, detail } = delivery.nextAction;
   const detailClass =
     delivery.nextAction.titleRestatesStatus && delivery.nextAction.forYou
       ? "text-xs"
@@ -449,7 +454,7 @@ function ItemSection({
             <T>Review changes</T>
           </Button>
         ) : null}
-        {pullRequestUrl === null ? null : merge.offered ? (
+        {pullRequestUrl === null ? null : merge.offered || delivery.mergesAutomatically ? (
           <Button
             size="icon-xs"
             variant="outline"
@@ -491,6 +496,8 @@ function ItemSection({
             <FactoryStatusBadge presentation={delivery.presentation} />
             {outOfQueue !== null ? (
               <span className="truncate text-muted-foreground text-xs">{outOfQueue.when}</span>
+            ) : delivery.endedWhen !== undefined ? (
+              <span className="truncate text-muted-foreground text-xs">{delivery.endedWhen}</span>
             ) : delivery.ended || listed === undefined ? null : took !== undefined ? (
               <span className="truncate text-muted-foreground text-xs">{took}</span>
             ) : (
@@ -541,15 +548,13 @@ function ItemSection({
         </>
       }
     >
-      {delivery.ended && !queuedAgain ? (
-        <p className="text-muted-foreground text-xs">
-          {outOfQueue !== null ? outOfQueue.line : delivery.nextAction.detail}
-        </p>
+      {delivery.ended && !queuedAgain && outOfQueue !== null ? (
+        <p className="text-muted-foreground text-xs">{outOfQueue.line}</p>
       ) : null}
       {delivery.childRollup !== undefined ? (
         <p className="text-muted-foreground text-xs">{delivery.childRollup}</p>
       ) : null}
-      {delivery.ended ? <DeliveryChanges lines={delivery.changeLines} /> : null}
+      {delivery.ended ? <DeliverySummary parts={delivery.summaryParts} /> : null}
       {!delivery.ended ? (
         <div
           className="space-y-1 rounded-md border p-2 text-sm"
@@ -557,18 +562,18 @@ function ItemSection({
         >
           {actions}
           <DeliveryStages steps={stageStrip} />
-          {delivery.nextAction.titleRestatesStatus ? null : (
+          {delivery.nextAction.titleRestatesStatus || title === undefined ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
-              {delivery.nextAction.title}
+              {title}
             </p>
           )}
-          <p className={detailClass}>
-            {blocked
-              ? (delivery.needsYou ?? delivery.nextAction.detail)
-              : delivery.nextAction.detail}
-          </p>
+          {blocked ? (
+            <p className={detailClass}>{delivery.needsYou ?? detail}</p>
+          ) : detail === undefined ? null : (
+            <p className={detailClass}>{detail}</p>
+          )}
           <ReviewerNotesForYou notes={reviewerNotes} />
-          <DeliveryChanges lines={delivery.changeLines} />
+          <DeliverySummary parts={delivery.summaryParts} />
           {blocked ? (
             <BlockedDeliveryLog environmentId={environmentId} deliveryId={delivery.deliveryId} />
           ) : null}
@@ -578,9 +583,6 @@ function ItemSection({
             )
           ) : delivery.nextAction.step !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.nextAction.step}</p>
-          ) : null}
-          {delivery.controlsNote !== undefined ? (
-            <p className="text-muted-foreground text-xs">{delivery.controlsNote}</p>
           ) : null}
           {delivery.capacityNote !== undefined ? (
             <p className="text-muted-foreground text-xs">{delivery.capacityNote}</p>
@@ -641,15 +643,14 @@ function ItemSection({
           <T context="heading of a delivery's folded record">Details</T>
         </summary>
         <div className="space-y-2 pt-2">
+          {delivery.detailsNotes.map((note) => (
+            <p key={note} className="text-muted-foreground">
+              {note}
+            </p>
+          ))}
           {/* At verify, the card says whether Resume can change anything; what it does is here. */}
           {blocked && verifyCard !== null && delivery.nextAction.step !== undefined ? (
             <p className="text-muted-foreground">{delivery.nextAction.step}</p>
-          ) : null}
-          {outOfQueue !== null ? (
-            <p className="text-muted-foreground">{delivery.nextAction.detail}</p>
-          ) : null}
-          {delivery.ended && delivery.controlsNote !== undefined ? (
-            <p className="text-muted-foreground">{delivery.controlsNote}</p>
           ) : null}
           {delivery.ended && delivery.nextAction.pullRequestUrl !== null ? (
             <Button
@@ -663,30 +664,32 @@ function ItemSection({
               <ArrowUpRightIcon />
             </Button>
           ) : null}
-          <div className="space-y-1" aria-label={gt`Delivery counts`}>
-            <h4 className="font-medium text-muted-foreground text-xs">
-              <T>Rounds used</T>
-            </h4>
-            <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere text-xs">
-              {delivery.counters.lines.map((line) => (
-                <div key={line.key} className="contents">
-                  <dt className="text-muted-foreground">{line.label}</dt>
-                  <dd className="tabular-nums">{line.text}</dd>
-                </div>
-              ))}
-              {delivery.counters.attempts !== undefined ? (
-                <div className="contents">
-                  <dt className="text-muted-foreground">
-                    <T>Attempts run</T>
-                  </dt>
-                  <dd className="tabular-nums">{delivery.counters.attempts}</dd>
-                </div>
+          {delivery.counters === null ? null : (
+            <div className="space-y-1" aria-label={gt`Delivery counts`}>
+              <h4 className="font-medium text-muted-foreground text-xs">
+                <T>Rounds used</T>
+              </h4>
+              <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere text-xs">
+                {delivery.counters.lines.map((line) => (
+                  <div key={line.key} className="contents">
+                    <dt className="text-muted-foreground">{line.label}</dt>
+                    <dd className="tabular-nums">{line.text}</dd>
+                  </div>
+                ))}
+                {delivery.counters.attempts !== undefined ? (
+                  <div className="contents">
+                    <dt className="text-muted-foreground">
+                      <T>Attempts run</T>
+                    </dt>
+                    <dd className="tabular-nums">{delivery.counters.attempts}</dd>
+                  </div>
+                ) : null}
+              </dl>
+              {delivery.counters.scope !== undefined ? (
+                <p className="text-muted-foreground text-xs">{delivery.counters.scope}</p>
               ) : null}
-            </dl>
-            {delivery.counters.scope !== undefined ? (
-              <p className="text-muted-foreground text-xs">{delivery.counters.scope}</p>
-            ) : null}
-          </div>
+            </div>
+          )}
           {delivery.timeline.length > 0 ? (
             <div className="space-y-1">
               <h4 className="font-medium text-muted-foreground text-xs">
@@ -1044,7 +1047,7 @@ function DeliveryStages({ steps }: { steps: ReadonlyArray<FactoryStageStep> }) {
           />
           {step.label}
           {step.note === undefined ? null : (
-            <span className="font-normal text-muted-foreground tabular-nums">{step.note}</span>
+            <span className="font-normal text-muted-foreground tabular-nums">· {step.note}</span>
           )}
         </li>
       ))}
@@ -1052,25 +1055,17 @@ function DeliveryStages({ steps }: { steps: ReadonlyArray<FactoryStageStep> }) {
   );
 }
 
-/** What the delivery delivered and how it was checked, in at most two lines. */
-function DeliveryChanges({
-  lines,
-}: {
-  readonly lines: ReadonlyArray<ReadonlyArray<FactoryChangePart>>;
-}) {
-  return lines.length === 0 ? null : (
-    <div className="space-y-0.5 text-muted-foreground text-xs">
-      {lines.map((parts) => (
-        <p key={parts.map((entry) => entry.text).join(" · ")}>
-          {parts.map((entry, index) => (
-            <span key={entry.text}>
-              {index > 0 ? " · " : null}
-              <DeliveryChangePart part={entry} />
-            </span>
-          ))}
-        </p>
+/** The delivery's one line of facts; see the view's `summary`. */
+function DeliverySummary({ parts }: { readonly parts: ReadonlyArray<FactoryChangePart> }) {
+  return parts.length === 0 ? null : (
+    <p className="text-muted-foreground text-xs">
+      {parts.map((entry, index) => (
+        <span key={entry.text}>
+          {index > 0 ? " · " : null}
+          <DeliveryChangePart part={entry} />
+        </span>
       ))}
-    </div>
+    </p>
   );
 }
 
