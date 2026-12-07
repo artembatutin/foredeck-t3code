@@ -9,6 +9,7 @@ import { useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, CircleDotIcon } from "lucide-react";
 import type { ReactNode, SyntheticEvent } from "react";
 
+import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import { cn } from "../../lib/utils";
 import {
   useFactoryGroupedThreadLabel,
@@ -77,25 +78,30 @@ function Rows({
     <ul role="group" aria-label={gt`Threads under this delivery`} className="mt-px flex flex-col">
       {group.threads.map((thread) => {
         const active = thread.threadId === routeThreadId;
+        const label = factoryGroupedThreadLabel(thread.label, messages);
         return (
           <li key={thread.threadId} className="list-none">
-            <button
-              type="button"
-              aria-current={active ? "page" : undefined}
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpen(scopeThreadRef(group.environmentId, thread.threadId));
-              }}
-              onPointerDown={keepFromRow}
-              onKeyDown={keepFromRow}
-              className={cn(
-                "flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-md pr-2 pl-7 text-left text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
-                active && "bg-sidebar-row-hover text-sidebar-foreground",
-              )}
+            <SharedTooltipTrigger
+              side="right"
+              label={label}
+              render={
+                <button
+                  type="button"
+                  aria-current={active ? "page" : undefined}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpen(scopeThreadRef(group.environmentId, thread.threadId));
+                  }}
+                  onPointerDown={keepFromRow}
+                  onKeyDown={keepFromRow}
+                  className={cn(
+                    "flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-md pr-2 pl-7 text-left text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+                    active && "bg-sidebar-row-hover text-sidebar-foreground",
+                  )}
+                />
+              }
             >
-              <span className="min-w-0 flex-1 truncate">
-                {factoryGroupedThreadLabel(thread.label, messages)}
-              </span>
+              <span className="min-w-0 flex-1 truncate">{label}</span>
               {thread.waitsOnOwner ? (
                 <CircleDotIcon
                   role="img"
@@ -103,7 +109,7 @@ function Rows({
                   className="size-3 shrink-0 text-warning-foreground"
                 />
               ) : null}
-            </button>
+            </SharedTooltipTrigger>
           </li>
         );
       })}

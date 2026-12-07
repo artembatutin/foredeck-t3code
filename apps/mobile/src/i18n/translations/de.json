@@ -6100,22 +6100,19 @@
   "cc9b8da8f26cb298": "Diese Verbindung kann die Factory-Einstellungen nicht ändern.",
   "06669f3e10e8ad3e": "Factory-Einstellungen öffnen",
   "44faca1620404c24": "Läuft nach jeder Änderung im Worktree der Lieferung.",
-  "f22b114f75b55314": [
+  "328b154197a7bc42": [
     ["reviewer"],
-    ", Review ",
+    " ",
     ["number"],
-    " von ",
-    ["commit"],
-    ": durch eine spätere Review ersetzt"
+    ": durch eine spätere Review ersetzt · ",
+    ["commit"]
   ],
-  "288437796072bc03": [["reviewer"], ", Review ", ["number"], " von ", ["commit"], ": freigegeben"],
-  "a13f272cf1f5e8c2": [["reviewer"], ", Review ", ["number"], " von ", ["commit"], ": blockierend"],
-  "f8b598cb8271d9ab": [
+  "e54c9d778563560a": [["reviewer"], " ", ["number"], ": freigegeben · ", ["commit"]],
+  "8f82df318312b09b": [["reviewer"], " ", ["number"], ": blockierend · ", ["commit"]],
+  "39d0b72017984185": [
     ["reviewer"],
-    ", Review ",
+    " ",
     ["number"],
-    " von ",
-    ["commit"],
     ": ",
     [
       "findings",
@@ -6124,7 +6121,9 @@
         "one": [["findings"], " blockierender Befund"],
         "other": [["findings"], " blockierende Befunde"]
       }
-    ]
+    ],
+    " · ",
+    ["commit"]
   ],
   "1eb58502a7cf82ae": [["stage"], ", Versuch ", ["attempt"], ": läuft noch"],
   "fda315b3ad2e69d0": [["stage"], ", Versuch ", ["attempt"]],

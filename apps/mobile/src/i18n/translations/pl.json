@@ -6721,36 +6721,19 @@
   "cc9b8da8f26cb298": "To połączenie nie może zmieniać ustawień Factory.",
   "06669f3e10e8ad3e": "Otwórz ustawienia Factory",
   "44faca1620404c24": "Uruchamiane w worktree dostarczenia po każdej zmianie.",
-  "f22b114f75b55314": [
+  "328b154197a7bc42": [
     ["reviewer"],
-    ", recenzja ",
+    " ",
     ["number"],
-    " commita ",
-    ["commit"],
-    ": zastąpiona późniejszą recenzją"
+    ": zastąpiona późniejszą recenzją · ",
+    ["commit"]
   ],
-  "288437796072bc03": [
+  "e54c9d778563560a": [["reviewer"], " ", ["number"], ": zatwierdzona · ", ["commit"]],
+  "8f82df318312b09b": [["reviewer"], " ", ["number"], ": blokująca · ", ["commit"]],
+  "39d0b72017984185": [
     ["reviewer"],
-    ", recenzja ",
+    " ",
     ["number"],
-    " commita ",
-    ["commit"],
-    ": zatwierdzona"
-  ],
-  "a13f272cf1f5e8c2": [
-    ["reviewer"],
-    ", recenzja ",
-    ["number"],
-    " commita ",
-    ["commit"],
-    ": blokująca"
-  ],
-  "f8b598cb8271d9ab": [
-    ["reviewer"],
-    ", recenzja ",
-    ["number"],
-    " commita ",
-    ["commit"],
     ": ",
     [
       "findings",
@@ -6761,7 +6744,9 @@
         "many": [["findings"], " blokujących zastrzeżeń"],
         "other": [["findings"], " blokującego zastrzeżenia"]
       }
-    ]
+    ],
+    " · ",
+    ["commit"]
   ],
   "1eb58502a7cf82ae": [["stage"], ", próba ", ["attempt"], ": nadal trwa"],
   "fda315b3ad2e69d0": [["stage"], ", próba ", ["attempt"]],

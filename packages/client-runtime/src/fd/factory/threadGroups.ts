@@ -243,22 +243,34 @@ export const factoryLaunchDeliveryId = (threadId: ThreadId): FactoryDeliveryId |
 export const FACTORY_GROUPED_ENDED_MAX = 20;
 
 /**
- * The ended deliveries whose threads the list holds, newest first, at most `max`: those a listed
- * thread was launched for (`launched`, with the thread's creation in epoch milliseconds) that are
- * not among the `active` ones.
+ * The ended deliveries whose threads the list holds, at most `max`: those a listed thread was
+ * launched for (`launched`, with the thread's creation in epoch milliseconds and whether it is
+ * settled) that are not among the `active` ones. Those with a thread outside Settled come first,
+ * so newer settled history never pushes out a group the active list shows; each part newest first.
  */
 export const factoryEndedDeliveryIds = (
-  launched: ReadonlyArray<{ readonly deliveryId: FactoryDeliveryId; readonly createdAt: number }>,
+  launched: ReadonlyArray<{
+    readonly deliveryId: FactoryDeliveryId;
+    readonly createdAt: number;
+    readonly settled: boolean;
+  }>,
   active: ReadonlySet<FactoryDeliveryId>,
   max: number,
 ): ReadonlyArray<FactoryDeliveryId> => {
-  const newest = new Map<FactoryDeliveryId, number>();
-  for (const { deliveryId, createdAt } of launched) {
+  const ended = new Map<FactoryDeliveryId, { newest: number; unsettled: boolean }>();
+  for (const { deliveryId, createdAt, settled } of launched) {
     if (active.has(deliveryId)) continue;
-    newest.set(deliveryId, Math.max(createdAt, newest.get(deliveryId) ?? createdAt));
+    const seen = ended.get(deliveryId);
+    ended.set(deliveryId, {
+      newest: Math.max(createdAt, seen?.newest ?? createdAt),
+      unsettled: !settled || seen?.unsettled === true,
+    });
   }
-  return [...newest]
-    .sort(([, left], [, right]) => right - left)
+  return [...ended]
+    .sort(
+      ([, left], [, right]) =>
+        Number(right.unsettled) - Number(left.unsettled) || right.newest - left.newest,
+    )
     .slice(0, max)
     .map(([deliveryId]) => deliveryId);
 };
@@ -350,14 +362,22 @@ export const createFactoryThreadGroupsAtom = (sources: FactoryThreadGroupSources
       // Until the active ones are known, any delivery could be one of them.
       if (active === null) return previous;
       const hidden = get(sources.hiddenThreadKeysAtom);
-      const launched: Array<{ deliveryId: FactoryDeliveryId; createdAt: number }> = [];
+      const launched: Array<{
+        deliveryId: FactoryDeliveryId;
+        createdAt: number;
+        settled: boolean;
+      }> = [];
       for (const thread of get(sources.threadIndex(environmentId)).values()) {
         if (thread.archivedAt !== null) continue;
         const deliveryId = factoryLaunchDeliveryId(thread.id);
         if (deliveryId === null || hidden.has(threadKey({ environmentId, threadId: thread.id }))) {
           continue;
         }
-        launched.push({ deliveryId, createdAt: DateTime.toEpochMillis(thread.createdAt) });
+        launched.push({
+          deliveryId,
+          createdAt: DateTime.toEpochMillis(thread.createdAt),
+          settled: thread.settledOverride === "settled",
+        });
       }
       const next = factoryEndedDeliveryIds(
         launched,
@@ -448,7 +468,10 @@ export const createFactoryThreadGroupsAtom = (sources: FactoryThreadGroupSources
   }).pipe(Atom.withLabel("factory:thread-groups"));
 };
 
-/** Who reviewed what, of which commit and how it ended; or the stage and attempt it worked. */
+/**
+ * Who reviewed, which review it was and how it ended, then the commit, so a cut-off row still says
+ * how it ended; or the stage and attempt it worked.
+ */
 export const factoryGroupedThreadLabel = (
   label: FactoryGroupedThreadLabel,
   resolve: M = mFallback,
@@ -459,17 +482,17 @@ export const factoryGroupedThreadLabel = (
       const { number, commit } = label;
       if (label.ending === "replaced") {
         return resolve(
-          msg`${{ reviewer }}, review ${{ number }} of ${{ commit }}: replaced by a later review`,
+          msg`${{ reviewer }} ${{ number }}: replaced by a later review · ${{ commit }}`,
         );
       }
       if (label.ending === "approved") {
-        return resolve(msg`${{ reviewer }}, review ${{ number }} of ${{ commit }}: approved`);
+        return resolve(msg`${{ reviewer }} ${{ number }}: approved · ${{ commit }}`);
       }
       const findings = label.blockingFindings;
       return findings === null || findings === 0
-        ? resolve(msg`${{ reviewer }}, review ${{ number }} of ${{ commit }}: blocking`)
+        ? resolve(msg`${{ reviewer }} ${{ number }}: blocking · ${{ commit }}`)
         : resolve(
-            msg`${{ reviewer }}, review ${{ number }} of ${{ commit }}: ${plural({ findings }, { one: part`${{ findings }} blocking finding`, other: part`${{ findings }} blocking findings` })}`,
+            msg`${{ reviewer }} ${{ number }}: ${plural({ findings }, { one: part`${{ findings }} blocking finding`, other: part`${{ findings }} blocking findings` })} · ${{ commit }}`,
           );
     }
     case "attempt": {

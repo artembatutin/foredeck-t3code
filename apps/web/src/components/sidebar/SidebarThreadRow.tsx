@@ -1805,6 +1805,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {draftIndicator}
             {title}
+            <FactoryThreadGroupToggle environmentId={thread.environmentId} threadId={thread.id} />
             {multiline ? titleLineItems : null}
             {pinIndicator}
             {hostPressureIcon}

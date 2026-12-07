@@ -6037,22 +6037,19 @@
   "cc9b8da8f26cb298": "Esta conexión no puede cambiar los ajustes de Factory.",
   "06669f3e10e8ad3e": "Abrir ajustes de Factory",
   "44faca1620404c24": "Se ejecuta en el worktree de la entrega después de cada cambio.",
-  "f22b114f75b55314": [
+  "328b154197a7bc42": [
     ["reviewer"],
-    ", revisión ",
+    " ",
     ["number"],
-    " de ",
-    ["commit"],
-    ": sustituida por una revisión posterior"
+    ": sustituida por una revisión posterior · ",
+    ["commit"]
   ],
-  "288437796072bc03": [["reviewer"], ", revisión ", ["number"], " de ", ["commit"], ": aprobada"],
-  "a13f272cf1f5e8c2": [["reviewer"], ", revisión ", ["number"], " de ", ["commit"], ": bloqueante"],
-  "f8b598cb8271d9ab": [
+  "e54c9d778563560a": [["reviewer"], " ", ["number"], ": aprobada · ", ["commit"]],
+  "8f82df318312b09b": [["reviewer"], " ", ["number"], ": bloqueante · ", ["commit"]],
+  "39d0b72017984185": [
     ["reviewer"],
-    ", revisión ",
+    " ",
     ["number"],
-    " de ",
-    ["commit"],
     ": ",
     [
       "findings",
@@ -6061,7 +6058,9 @@
         "one": [["findings"], " hallazgo bloqueante"],
         "other": [["findings"], " hallazgos bloqueantes"]
       }
-    ]
+    ],
+    " · ",
+    ["commit"]
   ],
   "1eb58502a7cf82ae": [["stage"], ", intento ", ["attempt"], ": aún en curso"],
   "fda315b3ad2e69d0": [["stage"], ", intento ", ["attempt"]],

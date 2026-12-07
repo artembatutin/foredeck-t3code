@@ -10,6 +10,7 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 import { threadKey } from "../../state/entities.ts";
 import {
   factoryEndedDeliveryIds,
+  type FactoryGroupedThreadLabel,
   factoryGroupedThreadLabel,
   type FactoryGroupThreadState,
   factoryLaunchDeliveryId,
@@ -240,12 +241,12 @@ describe("factoryEndedDeliveryIds", () => {
   const d = FactoryDeliveryId.make;
   it("names the ended deliveries the list holds threads of, newest first, up to the cap", () => {
     const launched = [
-      { deliveryId: d("resumed"), createdAt: 1 },
-      { deliveryId: d("active"), createdAt: 9 },
-      { deliveryId: d("new"), createdAt: 5 },
-      { deliveryId: d("old"), createdAt: 3 },
+      { deliveryId: d("resumed"), createdAt: 1, settled: true },
+      { deliveryId: d("active"), createdAt: 9, settled: false },
+      { deliveryId: d("new"), createdAt: 5, settled: true },
+      { deliveryId: d("old"), createdAt: 3, settled: true },
       // A delivery's newest thread, such as a reviewer after a resume, dates it.
-      { deliveryId: d("resumed"), createdAt: 4 },
+      { deliveryId: d("resumed"), createdAt: 4, settled: true },
     ];
     expect(factoryEndedDeliveryIds(launched, new Set([d("active")]), 10)).toEqual([
       d("new"),
@@ -256,6 +257,25 @@ describe("factoryEndedDeliveryIds", () => {
       d("new"),
       d("resumed"),
     ]);
+  });
+
+  it("takes a delivery with a thread outside Settled ahead of newer settled ones", () => {
+    const settled = Array.from({ length: 20 }, (_, index) => ({
+      deliveryId: d(`settled-${index}`),
+      createdAt: 100 + index,
+      settled: true,
+    }));
+    const launched = [
+      // The author is settled; its review thread is not.
+      { deliveryId: d("cancelled"), createdAt: 1, settled: true },
+      { deliveryId: d("cancelled"), createdAt: 2, settled: false },
+      { deliveryId: d("older"), createdAt: 0, settled: false },
+      ...settled,
+    ];
+    const ids = factoryEndedDeliveryIds(launched, new Set(), 20);
+    expect(ids).toHaveLength(20);
+    expect(ids.slice(0, 3)).toEqual([d("cancelled"), d("older"), d("settled-19")]);
+    expect(ids).not.toContain(d("settled-0"));
   });
 });
 
@@ -289,7 +309,7 @@ describe("factoryGroupedThreadLabel", () => {
         stageRuns: [run("review", "reviewer-1", { reviewNumber: 1 })],
         reviews: [review({ number: 1 })],
       }),
-    ).toBe("Code review, review 1 of 1111111: approved");
+    ).toBe("Code review 1: approved · 1111111");
   });
 
   it("names the project reviewer and counts its blocking findings", () => {
@@ -324,10 +344,10 @@ describe("factoryGroupedThreadLabel", () => {
         ],
       });
     expect(blocked([finding(true), finding(true), finding(false)])).toBe(
-      "Security, review 3 of 2222222: 2 blocking findings",
+      "Security 3: 2 blocking findings · 2222222",
     );
-    expect(blocked([finding(true)])).toBe("Security, review 3 of 2222222: 1 blocking finding");
-    expect(blocked([])).toBe("Security, review 3 of 2222222: blocking");
+    expect(blocked([finding(true)])).toBe("Security 3: 1 blocking finding · 2222222");
+    expect(blocked([])).toBe("Security 3: blocking · 2222222");
   });
 
   it("says a review a later one by the same reviewer replaced", () => {
@@ -342,7 +362,7 @@ describe("factoryGroupedThreadLabel", () => {
           review({ number: 2, headSha: SHA_2, reviewedAt: "2026-12-05T11:00:00.000Z" }),
         ],
       }),
-    ).toBe("Code review, review 1 of 1111111: replaced by a later review");
+    ).toBe("Code review 1: replaced by a later review · 1111111");
   });
 
   it("says the stage and attempt of an attempt with no review", () => {
@@ -355,6 +375,49 @@ describe("factoryGroupedThreadLabel", () => {
     expect(word({ threads: { author: id("author"), reviewer: id("reviewer-1") } })).toBe(
       "Reviewer",
     );
+  });
+
+  it("says how each review ended before the commit it reviewed", () => {
+    const endings: ReadonlyArray<FactoryGroupedThreadLabel> = [
+      {
+        kind: "review",
+        reviewer: null,
+        number: 1,
+        commit: "1111111",
+        ending: "approved",
+        blockingFindings: null,
+      },
+      {
+        kind: "review",
+        reviewer: "Security",
+        number: 2,
+        commit: "1111111",
+        ending: "blocking",
+        blockingFindings: 3,
+      },
+      {
+        kind: "review",
+        reviewer: "Security",
+        number: 2,
+        commit: "1111111",
+        ending: "blocking",
+        blockingFindings: null,
+      },
+      {
+        kind: "review",
+        reviewer: null,
+        number: 1,
+        commit: "1111111",
+        ending: "replaced",
+        blockingFindings: null,
+      },
+    ];
+    expect(endings.map((ending) => factoryGroupedThreadLabel(ending))).toEqual([
+      "Code review 1: approved · 1111111",
+      "Security 2: 3 blocking findings · 1111111",
+      "Security 2: blocking · 1111111",
+      "Code review 1: replaced by a later review · 1111111",
+    ]);
   });
 
   it("counts the threads under an author", () => {

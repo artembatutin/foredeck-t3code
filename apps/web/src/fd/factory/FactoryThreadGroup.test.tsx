@@ -60,7 +60,7 @@ describe("a grouped thread listed on its own", () => {
           threadId={ThreadId.make("reviewer")}
         />,
       ),
-    ).toBe("Code review, review 1 of 1111111: approved");
+    ).toBe("Code review 1: approved · 1111111");
     expect(
       rendered(
         <FactoryGroupedThreadLabel
@@ -79,7 +79,7 @@ describe("a grouped thread listed on its own", () => {
           <span>web</span>
         </FactoryGroupedThreadDescription>,
       );
-    expect(description("reviewer")).toBe("Code review, review 1 of 1111111: approved·web");
+    expect(description("reviewer")).toBe("Code review 1: approved · 1111111·web");
     expect(description("other")).toBe("web");
   });
 });

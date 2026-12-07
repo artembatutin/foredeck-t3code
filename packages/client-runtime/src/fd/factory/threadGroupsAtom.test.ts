@@ -150,6 +150,33 @@ describe("createFactoryThreadGroupsAtom", () => {
     ).toBe(false);
   });
 
+  it("keeps an unsettled delivery's group when newer settled threads arrive after it", () => {
+    const cancelled = delivery("cancelled", "cancelled");
+    const settledAt = DateTime.add(v2Now, { minutes: 1 });
+    const settled = Array.from({ length: FACTORY_GROUPED_ENDED_MAX }, (_, index) =>
+      delivery(`s${index}`, "done"),
+    );
+    const settledThreads = settled.flatMap((_, index) =>
+      threadsOf(`s${index}`, 100 + index).map((thread) => ({
+        ...thread,
+        settledOverride: "settled" as const,
+        settledAt,
+      })),
+    );
+    const cancelledThreads = threadsOf("cancelled", 0);
+    using reads = harness({
+      active: [],
+      ended: [cancelled, ...settled],
+      threads: cancelledThreads,
+    });
+    const reviewerKey = threadKey({ environmentId: ENV, threadId: launch("cancelled", 2) });
+    expect(reads.groups().authorOf.get(reviewerKey)).toBe(authorKey("cancelled"));
+
+    reads.setThreads([...cancelledThreads, ...settledThreads]);
+    expect(reads.groups().authorOf.get(reviewerKey)).toBe(authorKey("cancelled"));
+    expect(reads.groups().byAuthor.size).toBe(FACTORY_GROUPED_ENDED_MAX);
+  });
+
   it("walks no delivery on a thread shell's tick, yet follows a grouped thread's state", () => {
     let walks = 0;
     const walked = delivery("a1", "running");
