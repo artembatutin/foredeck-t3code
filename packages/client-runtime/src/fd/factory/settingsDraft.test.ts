@@ -30,11 +30,9 @@ import {
   factorySettingsDraftEdited,
   factorySettingsFromDraft,
   factorySettingsSaveReach,
-  matchingFactoryProposal,
   moveFactoryReviewer,
   rebaseFactorySettingsDraft,
   removeFactoryReviewer,
-  restoreFactoryCustomCommand,
   setFactoryRoleOption,
   settleFactoryRoleModel,
   updateFactoryReviewer,
@@ -709,54 +707,19 @@ describe("command proposals", () => {
     }) satisfies FactoryCommandProposal;
   const test = proposal("test", "pnpm", ["run", "test"]);
   const check = proposal("check", "pnpm", ["run", "check"]);
-  const proposals = [test, check];
 
   it("fills the executable and arguments, as separate fields, with no text to parse", () => {
     const draft = chooseFactoryCommandProposal(
       factorySettingsDraft(decode({})),
       "verifyCommand",
       test,
-      proposals,
     );
     expect(draft.verifyCommand).toEqual({ executable: "pnpm", args: ["run", "test"] });
     expect(valid(draft).verifyCommand).toEqual({ executable: "pnpm", args: ["run", "test"] });
-    expect(draft.customCommands).toEqual({});
-    expect(matchingFactoryProposal(draft.verifyCommand, proposals)).toBe(test);
-  });
-
-  it("keeps a custom command through any choice, and gives it back exactly", () => {
-    const custom = { executable: "./ci/verify 2.sh", args: ["--flag", "a b", ""] };
-    const saved = decode({ verifyCommand: custom });
-    const draft = factorySettingsDraft(saved);
-    expect(matchingFactoryProposal(draft.verifyCommand, proposals)).toBeUndefined();
-
-    const chosen = chooseFactoryCommandProposal(draft, "verifyCommand", test, proposals);
-    expect(chosen.verifyCommand.executable).toBe("pnpm");
-    // Moving between proposals does not take its place.
-    const next = chooseFactoryCommandProposal(chosen, "verifyCommand", check, proposals);
-    expect(next.customCommands.verifyCommand).toEqual(custom);
-
-    const restored = restoreFactoryCustomCommand(next, "verifyCommand");
-    expect(restored.verifyCommand).toEqual(custom);
-    expect(restored.customCommands).toEqual({});
-    expect(factorySettingsDraftEdited(restored)).toBe(false);
-    expect(valid(restored).verifyCommand).toEqual(custom);
-    // Nothing kept, nothing changes.
-    expect(restoreFactoryCustomCommand(restored, "verifyCommand")).toBe(restored);
-  });
-
-  it("keeps each field's custom command to itself", () => {
-    const draft = factorySettingsDraft(
-      decode({
-        verifyCommand: { executable: "custom-verify", args: [] },
-        setupCommand: { executable: "custom-setup", args: [] },
-      }),
+    // Each field to itself.
+    expect(chooseFactoryCommandProposal(draft, "setupCommand", check).verifyCommand).toEqual(
+      draft.verifyCommand,
     );
-    const chosen = chooseFactoryCommandProposal(draft, "setupCommand", check, proposals);
-    expect(chosen.verifyCommand.executable).toBe("custom-verify");
-    expect(chosen.customCommands).toEqual({
-      setupCommand: { executable: "custom-setup", args: [] },
-    });
   });
 
   it("checks only a command the form could save, as it would save it", () => {

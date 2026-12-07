@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  chooseFactoryCommandProposal,
   FACTORY_START_SETUP_TEXT,
   FACTORY_START_TEXT,
   factoryDeliverable,
@@ -15,7 +14,6 @@ import {
   factoryStartSetupNeeded,
   factoryStartSetupSave,
   factoryStartSetupText,
-  restoreFactoryCustomCommand,
 } from "@t3tools/client-runtime/fd/factory";
 import {
   type EnvironmentId,
@@ -40,7 +38,7 @@ import { useProject, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { CommandEditor, RoleEditor } from "./FactorySettingsScreen";
+import { CommandEditor, CommandRule, RoleEditor } from "./FactorySettingsScreen";
 import { factoryEnvironment } from "./state";
 import {
   useFactoryDeliverState,
@@ -198,23 +196,21 @@ export function FactoryStartAction({
           {messages(FACTORY_START_TEXT.body)} {text}
         </Text>
         {missing.verifyCommand ? (
-          <CommandEditor
-            name="verifyCommand"
-            title={messages(FACTORY_START_SETUP_TEXT.verifyTitle)}
-            description={messages(FACTORY_START_SETUP_TEXT.verifyDescription)}
-            command={draft.verifyCommand}
-            errors={save._tag === "Invalid" ? save.errors : {}}
-            disabled={busy}
-            proposals={factoryFieldProposals(discovery, "verifyCommand")}
-            customKept={draft.customCommands.verifyCommand !== undefined}
-            commandSetup={discoverPermitted}
-            target={target}
-            onChange={(verifyCommand) => editVerify({ ...draft, verifyCommand })}
-            onPropose={(proposal, offered) =>
-              editVerify(chooseFactoryCommandProposal(draft, "verifyCommand", proposal, offered))
-            }
-            onRestoreCustom={() => editVerify(restoreFactoryCustomCommand(draft, "verifyCommand"))}
-          />
+          <View className="gap-1.5">
+            <CommandEditor
+              name="verifyCommand"
+              title={messages(FACTORY_START_SETUP_TEXT.verifyTitle)}
+              help={messages(FACTORY_START_SETUP_TEXT.verifyDescription)}
+              command={draft.verifyCommand}
+              errors={save._tag === "Invalid" ? save.errors : {}}
+              disabled={busy}
+              proposals={factoryFieldProposals(discovery, "verifyCommand")}
+              commandSetup={discoverPermitted}
+              target={target}
+              onChange={(verifyCommand) => editVerify({ ...draft, verifyCommand })}
+            />
+            <CommandRule />
+          </View>
         ) : null}
         {missing.model ? (
           <RoleEditor

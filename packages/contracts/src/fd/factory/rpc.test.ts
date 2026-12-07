@@ -137,6 +137,8 @@ describe("Factory RPC payloads", () => {
       omittedScripts: 0,
     });
     expect(discovery.scripts).toBe("unknown");
+    // A server from before the lockfile default says nothing of it.
+    expect(discovery.defaultSetup).toBeNull();
     expect(discovery.proposals).toEqual([
       {
         id: "script:test",

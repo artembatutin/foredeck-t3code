@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  chooseFactoryCommandProposal,
   FACTORY_START_SETUP_TEXT,
   factoryProjectProviders,
   type FactorySettingsDraft,
@@ -9,7 +8,6 @@ import {
   factoryStartSetupNeeded,
   factoryStartSetupSave,
   factoryStartSetupText,
-  restoreFactoryCustomCommand,
 } from "@t3tools/client-runtime/fd/factory";
 import {
   type EnvironmentId,
@@ -37,7 +35,7 @@ import {
   factoryDeliverable,
   factoryParentDeliverable,
 } from "./deliver";
-import { CommandEditor, RoleEditor } from "./FactorySettings";
+import { CommandEditor, CommandRule, RoleEditor } from "./FactorySettings";
 import {
   useFactoryDeliverState,
   useFactorySetupRefusal,
@@ -221,25 +219,21 @@ export function FactoryStartDialogAction({
             {body} {sentence === null ? null : messages(sentence)}
           </p>
           {missing.verifyCommand ? (
-            <CommandEditor
-              name="verifyCommand"
-              title={messages(FACTORY_START_SETUP_TEXT.verifyTitle)}
-              description={messages(FACTORY_START_SETUP_TEXT.verifyDescription)}
-              command={draft.verifyCommand}
-              errors={save._tag === "Invalid" ? save.errors : {}}
-              disabled={disabled}
-              proposals={proposals}
-              customKept={draft.customCommands.verifyCommand !== undefined}
-              commandSetup={discoverPermitted}
-              target={target}
-              onChange={(verifyCommand) => editVerify({ ...draft, verifyCommand })}
-              onPropose={(proposal, offered) =>
-                editVerify(chooseFactoryCommandProposal(draft, "verifyCommand", proposal, offered))
-              }
-              onRestoreCustom={() =>
-                editVerify(restoreFactoryCustomCommand(draft, "verifyCommand"))
-              }
-            />
+            <div className="space-y-1">
+              <CommandEditor
+                name="verifyCommand"
+                title={messages(FACTORY_START_SETUP_TEXT.verifyTitle)}
+                help={messages(FACTORY_START_SETUP_TEXT.verifyDescription)}
+                command={draft.verifyCommand}
+                errors={save._tag === "Invalid" ? save.errors : {}}
+                disabled={disabled}
+                proposals={proposals}
+                commandSetup={discoverPermitted}
+                target={target}
+                onChange={(verifyCommand) => editVerify({ ...draft, verifyCommand })}
+              />
+              <CommandRule />
+            </div>
           ) : null}
           {missing.model ? (
             <RoleEditor

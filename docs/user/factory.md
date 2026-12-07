@@ -34,13 +34,16 @@ of those differs from its default or needs fixing:
   owns the project. It decides whether the work passes, so use the command that runs your checks,
   such as your test script. It must leave the checkout as it found it: a run that commits or
   changes files is refused and the delivery blocks.
-- **Setup command** is optional. It runs in the prepared delivery worktree before the first
-  author turn of a single item or each child of a parent. Use it for what the author needs first,
-  such as installing dependencies. It uses the verify timeout. A nonzero exit, signal, timeout or
-  failure to start blocks the delivery before that turn; fix the problem and **Resume** to retry.
+- **Setup command** runs in the prepared delivery worktree before the first author turn of a
+  single item or each child of a parent. Use it for what the author needs first, such as
+  installing dependencies. Left empty, a project with one package manager's lockfile installs
+  from it (for example `npm ci` beside `package-lock.json`, `pnpm install --frozen-lockfile` beside
+  `pnpm-lock.yaml`); the empty field shows that command. A project with no lockfile, or with
+  lockfiles of several package managers, runs no setup until you enter one. It uses the verify
+  timeout. A nonzero exit, signal, timeout or failure to start blocks the delivery before that
+  turn; fix the problem and **Resume** to retry.
   It does not run for planning, review, repairs or pull request feedback rounds. Setup logs stay
-  with the delivery's evidence under T3 home; setup does not produce a verify receipt. While none is
-  saved and the project has a lockfile, the settings offer its install command to apply.
+  with the delivery's evidence under T3 home; setup does not produce a verify receipt.
 - **Main check** is optional. When set, after a delivery's pull request merges and its item closes
   out, the server runs it on the base branch's latest commit, in a fresh worktree it removes
   afterwards, after the setup command when there is one. It uses the verify timeout, and its log
@@ -96,21 +99,20 @@ of those differs from its default or needs fixing:
   you chose. Mechanical fix-commit turns use `medium` when offered; that temporary choice does
   not become the effort for later turns.
 
-Each command is an executable plus its arguments, not a shell line. On web and desktop you type
+Each command is one field holding an executable plus its arguments, not a shell line. You type
 it on one line, such as `npm run test`: it is split on spaces, the first word is the executable,
-and an argument that holds a space goes in quotes (`"my file.txt"` or `'my file.txt'`). The mobile
-app still has one field for the executable and one per argument. Pipes, `&&`, variables and
-wildcards are not interpreted, so put several steps in a script and run that.
+and an argument that holds a space goes in quotes (`"my file.txt"` or `'my file.txt'`). Pipes,
+`&&`, variables and wildcards are not interpreted, so put several steps in a script and run that.
+Clearing the field removes the command.
 
-Above each command, **From this project** lists the scripts in the `package.json` of the project's
-checkout, run through the package manager its lockfile names, and tested presets such as a frozen
-install. A checkout without a `package.json` is offered a test preset only for a build file it
-holds: `Cargo.toml`, `go.mod`, `pytest.ini` or `pyproject.toml`, or a `Makefile`. Choosing one fills in the executable and arguments for you to save. Any other command still
-works: type it in, and **Custom command** brings back one a suggestion replaced. **Check command**
-looks for the command where this environment would run it and says what is missing, such as an
-executable not on its `PATH`, a runtime its script needs, or a Windows batch script, which has to be
-replaced by the program itself. Neither runs anything or changes what is saved. A check that finds
-the command does not say it passes; only a delivery runs it, in its own worktree.
+The field suggests the scripts in the `package.json` of the project's checkout, run through the
+package manager its lockfile names, and tested presets such as a frozen install. A checkout without
+a `package.json` is offered a test preset only for a build file it holds: `Cargo.toml`, `go.mod`,
+`pytest.ini` or `pyproject.toml`, or a `Makefile`. Any other command works too: type it in.
+**Check** looks for the command where this environment would run it and says what is missing, such
+as an executable not on its `PATH`, a runtime its script needs, or a Windows batch script, which has
+to be replaced by the program itself. Neither runs anything or changes what is saved. A check that
+finds the command does not say it passes; only a delivery runs it, in its own worktree.
 
 If you pick another model for a role with saved options, nothing changes until you choose what
 happens to them: keep them, remove them, or keep the old model. A saved value the model does not

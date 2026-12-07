@@ -1,6 +1,8 @@
+import { factoryCommandFromLine } from "./commandLine.ts";
 import {
   chooseFactoryRoleModel,
   factorySettingsDraft,
+  factorySettingsFromDraft,
   settleFactoryRoleModel,
 } from "./settingsDraft.ts";
 import {
@@ -26,7 +28,8 @@ import {
   factoryRoleDescriptors,
   factorySettingsMode,
   factorySettingsSave,
-  factorySetupSuggestion,
+  factorySetupHelp,
+  factorySetupPlaceholder,
   type FactorySettingsForm,
   type FactorySettingsTarget,
 } from "./settingsSection.ts";
@@ -308,6 +311,7 @@ describe("what a command field proposes", () => {
     scripts: "found" as const,
     packageManager: "pnpm",
     lockfiles: ["pnpm-lock.yaml"],
+    defaultSetup: null,
     proposals: [
       proposal("script", "any"),
       proposal("install", "setup"),
@@ -343,32 +347,26 @@ describe("what a command field proposes", () => {
     expect(factoryDiscoveryNote({ ...discovery, omittedScripts: 1 })).toContain("1 more script is");
   });
 
-  it("suggests the lockfile's frozen install while no setup command is saved or drafted", () => {
-    const frozen = {
-      id: "preset:install",
-      label: "install",
-      source: "preset" as const,
-      purpose: "setup" as const,
-      command: { executable: "pnpm", args: ["install", "--frozen-lockfile"] },
+  it("treats an emptied setup field as no command, and shows what that runs", () => {
+    const withLockfile = {
+      ...discovery,
+      defaultSetup: { command: { executable: "npm", args: ["ci"] }, lockfile: "package-lock.json" },
     };
-    const proposing = { ...discovery, proposals: [proposal("script", "any"), frozen] };
-    const unset = factorySettingsDraft(SETTINGS);
-    expect(factorySetupSuggestion(proposing, unset)).toStrictEqual({
-      proposal: frozen,
-      lockfiles: "pnpm-lock.yaml",
-      command: "pnpm install --frozen-lockfile",
-    });
-
     const saved = factorySettingsDraft(
       decode({ ...SETTINGS, setupCommand: { executable: "make", args: ["deps"] } }),
     );
-    expect(factorySetupSuggestion(proposing, saved)).toBeUndefined();
-    const drafted = { ...unset, setupCommand: { executable: "make", args: ["deps"] } };
-    expect(factorySetupSuggestion(proposing, drafted)).toBeUndefined();
-    expect(
-      factorySetupSuggestion({ ...proposing, proposals: [proposal("script", "any")] }, unset),
-    ).toBeUndefined();
-    expect(factorySetupSuggestion(null, unset)).toBeUndefined();
+    const emptied = { ...saved, setupCommand: factoryCommandFromLine("") };
+    const result = factorySettingsFromDraft(emptied);
+    expect(result._tag === "Valid" ? result.settings.setupCommand : result).toBeNull();
+    expect(factorySetupPlaceholder(withLockfile)).toBe("npm ci · from package-lock.json");
+    expect(factorySetupHelp(withLockfile)).toBe(
+      "Runs before each author starts. Leave it empty to use the lockfile's install command.",
+    );
+
+    // Without a lockfile, or two managers', an empty field runs nothing, and says only what it does.
+    expect(factorySetupPlaceholder(discovery)).toBeUndefined();
+    expect(factorySetupPlaceholder(null)).toBeUndefined();
+    expect(factorySetupHelp(discovery)).toBe("Runs before each author starts.");
   });
 });
 

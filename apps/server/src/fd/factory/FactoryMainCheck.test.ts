@@ -30,13 +30,17 @@ const decodeSettings = Schema.decodeUnknownSync(FactoryProjectSettings);
 const node = (script: string) => ({ executable: process.execPath, args: ["-e", script] });
 
 /** The main check over real git and processes, for a project rooted at `workspaceRoot`. */
-const layerFor = (workspaceRoot: string) =>
+const layerFor = (
+  workspaceRoot: string,
+  runner: Layer.Layer<FactoryVerifyRunner.FactoryVerifyRunner, never, never> | null = null,
+) =>
   FactoryMainCheck.layer.pipe(
     Layer.provide(
-      FactoryVerifyRunner.layer.pipe(
-        Layer.provide(FactoryEvidence.layer),
-        Layer.provide(ProcessRunner.layer),
-      ),
+      runner ??
+        FactoryVerifyRunner.layer.pipe(
+          Layer.provide(FactoryEvidence.layer),
+          Layer.provide(ProcessRunner.layer),
+        ),
     ),
     Layer.provide(
       Layer.mock(ProjectStore.ProjectStoreV2)({
@@ -219,6 +223,48 @@ describe("FactoryMainCheck.run", () => {
         assert.strictEqual(yield* gitIn(root, ["rev-parse", "HEAD"]), head);
       }).pipe(Effect.provide(layerFor(root)));
     }).pipe(Effect.scoped, Effect.provide(gitLayer)),
+  );
+
+  it.live.each([
+    {
+      lockfiles: ["package-lock.json"],
+      saved: null,
+      setup: [{ executable: "npm", args: ["ci"] }],
+    },
+    { lockfiles: ["package-lock.json", "pnpm-lock.yaml"], saved: null, setup: [] },
+    {
+      lockfiles: ["package-lock.json"],
+      saved: { executable: "make", args: ["deps"] },
+      setup: [{ executable: "make", args: ["deps"] }],
+    },
+  ])(
+    "with $lockfiles and $saved saved, runs $setup before the check",
+    ({ lockfiles, saved, setup }) =>
+      Effect.gen(function* () {
+        const { root, other } = yield* checkoutBehindOrigin;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        for (const lockfile of lockfiles) {
+          yield* fileSystem.writeFileString(path.join(other, lockfile), "{}\n");
+        }
+        yield* gitIn(other, ["add", "-A"]);
+        yield* gitIn(other, [...commitArgs, "chore: lockfiles"]);
+        yield* gitIn(other, ["push", "origin", "main"]);
+        const asked: Array<ReadonlyArray<unknown>> = [];
+        const runner = Layer.mock(FactoryVerifyRunner.FactoryVerifyRunner)({
+          mainCheck: (input) =>
+            Effect.sync(() => {
+              asked.push(input.commands);
+              return { code: 0, timedOut: false, logPath: path.join(root, "main-check.log") };
+            }),
+        });
+        const check = node("process.exit(0)");
+        yield* Effect.gen(function* () {
+          yield* setMainCheck({ setupCommand: saved, mainCheckCommand: check });
+          yield* run;
+        }).pipe(Effect.provide(layerFor(root, runner)));
+        assert.deepStrictEqual(asked, [[...setup, check]]);
+      }).pipe(Effect.scoped, Effect.provide(gitLayer)),
   );
 
   it.live("records a failing check with its exit code and output", () =>

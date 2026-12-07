@@ -77,8 +77,6 @@ export interface FactorySettingsDraft {
   readonly pipeline: FactoryPipelineDraft;
   /** Model changes waiting on the owner's choice; `roles` and any save keep the old value till then. */
   readonly pendingRoles: Partial<Record<FactoryRoleName, FactoryRolePendingModel>>;
-  /** What each field held when a proposal replaced it, so choosing one never loses a custom value. */
-  readonly customCommands: Partial<Record<FactoryCommandName, FactoryCommandDraft>>;
 }
 
 export type FactorySettingsField =
@@ -134,7 +132,6 @@ export const factorySettingsDraft = (settings: FactoryProjectSettings): FactoryS
   },
   pipeline: pipelineDraft(settings.pipeline),
   pendingRoles: {},
-  customCommands: {},
 });
 
 /**
@@ -524,8 +521,7 @@ export const rebaseFactorySettingsDraft = (
   draft: FactorySettingsDraft,
   next: FactoryProjectSettings,
 ): FactorySettingsDraft => {
-  const { customCommands } = draft;
-  if (!factorySettingsDraftEdited(draft)) return { ...factorySettingsDraft(next), customCommands };
+  if (!factorySettingsDraftEdited(draft)) return factorySettingsDraft(next);
   const followed = (role: FactoryRoleName) =>
     sameSelection(draft.roles[role], draft.base.roles[role]) ? next.roles[role] : draft.roles[role];
   return {
@@ -549,7 +545,6 @@ export const factorySettingsDraftAfterSave = (
 ): FactorySettingsDraft => ({
   ...factorySettingsDraft(saved),
   pendingRoles: draft.pendingRoles,
-  customCommands: draft.customCommands,
 });
 
 const withoutPending = (draft: FactorySettingsDraft, role: FactoryRoleName) => {
@@ -745,41 +740,12 @@ export const setFactoryRoleOption = (
   };
 };
 
-/** The proposal a field's command is, if it is one exactly. */
-export const matchingFactoryProposal = (
-  command: FactoryCommandDraft,
-  proposals: ReadonlyArray<FactoryCommandProposal>,
-): FactoryCommandProposal | undefined =>
-  proposals.find((proposal) => sameCommand(command, commandDraft(proposal.command)));
-
-/**
- * Fills a field from a proposal, keeping what it held if the owner wrote it, so going back is one
- * choice away. A proposal is only ever a draft's value: nothing runs or saves by being chosen.
- */
+/** Fills a field from a proposal. A proposal is only ever a draft's value: nothing runs or saves. */
 export const chooseFactoryCommandProposal = (
   draft: FactorySettingsDraft,
   name: FactoryCommandName,
   proposal: FactoryCommandProposal,
-  proposals: ReadonlyArray<FactoryCommandProposal>,
-): FactorySettingsDraft => {
-  const current = draft[name];
-  const custom =
-    current.executable.length === 0 || matchingFactoryProposal(current, proposals) !== undefined
-      ? draft.customCommands
-      : { ...draft.customCommands, [name]: current };
-  return { ...draft, [name]: commandDraft(proposal.command), customCommands: custom };
-};
-
-/** Puts back the custom command a proposal replaced, exactly as it stood. */
-export const restoreFactoryCustomCommand = (
-  draft: FactorySettingsDraft,
-  name: FactoryCommandName,
-): FactorySettingsDraft => {
-  const custom = draft.customCommands[name];
-  if (custom === undefined) return draft;
-  const { [name]: _restored, ...customCommands } = draft.customCommands;
-  return { ...draft, [name]: custom, customCommands };
-};
+): FactorySettingsDraft => ({ ...draft, [name]: commandDraft(proposal.command) });
 
 /** The command a validation would check, or null for a draft that holds none it could save. */
 export const factoryCommandToCheck = (

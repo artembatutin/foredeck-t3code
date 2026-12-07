@@ -6717,6 +6717,9 @@
   "0b999b063d8c6d73": "Domyślne",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (niedostępny)"],
   "3ee773fb0fc10131": "Domyślny (model recenzenta)",
+  "0a9cdf03f263d364": [["command"], " · z ", ["lockfile"]],
+  "fa1ee63b19f0c51f": "Uruchamiane, zanim każdy autor zacznie pracę.",
+  "fa896de62a181e0c": "Uruchamiane, zanim każdy autor zacznie pracę. Zostaw puste, aby użyć polecenia instalacji z lockfile.",
   "59e98d7404e72dc5": "Factory nie mogło odczytać pliku package.json tego projektu, więc nie wyświetla skryptów.",
   "ef173e4a795eb0b9": "Żaden plik blokady nie wskazuje, jakiego menedżera pakietów używa ten projekt, więc skrypty używają npm.",
   "753df9d904fdac8e": [
@@ -24937,20 +24940,17 @@
   "bd7913b2f1da9dfc": "niska waga blokuje recenzję",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Ustawienia Factory",
-  "cd1309087ed31009": "Uruchamiane w worktree dostarczenia po każdej zmianie. Wymagane przed dostarczaniem.",
-  "33e1e38f218475a4": "Opcjonalne. Uruchamiane w worktree dostarczenia, zanim każdy autor zacznie pracę.",
-  "6340f99d6493db5b": "Opcjonalne. Uruchamiane na najnowszym commicie gałęzi bazowej po każdym scaleniu, po poleceniu konfiguracji. Dopóki się nie powodzi, automatyczne i zaplanowane starty są wstrzymane.",
+  "49f06b31f1f162ae": "Weryfikacja",
+  "036dd66cc5001142": "Wymagane przed dostarczaniem.",
+  "3f548c2636dc96c5": "Konfiguracja",
   "428c610aa6c254a6": ["Niezapisane: ", ["settings"]],
   "5b5582adcd183dad": ["Zapisano: ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Model: ", ["role"]],
   "6e4eb80265881c6d": ["Zapisane opcje: ", ["role"]],
   "1305dd60249b695e": "(nowy model tego nie oferuje)",
   "ada561ef9f57da03": [["role"], ": ", ["option"]],
-  "fa1204157b6887d4": ["Sugestia: ", ["command"]],
-  "486e58ae71be4f2d": "Własne polecenie",
-  "eb8e81eb2f1f6de1": "Własne polecenie (poprzednie)",
   "bcaa54c44bc84fa7": ["Na przykład ", ["example"]],
-  "6961eb2f5b2c4d11": "Sprawdź polecenie",
+  "8fe2382242e7cc7b": "Sprawdź",
   "114e5480448ab223": [
     "Liczba zmian Factory z main, których brakuje tej aplikacji: ",
     {
@@ -24961,24 +24961,6 @@
   ],
   "76c0e414a4a14beb": "Wczytywanie ustawień Factory…",
   "476f2c64188894cf": "To są wartości domyślne dla przyszłych dostarczeń. Zrecenzowane przez Ciebie dostarczenie zachowuje to, co zrecenzowano. Każde inne dostarczenie odczytuje je ponownie w trakcie działania, z wyjątkiem limitów rund i potoku.",
-  "ca5ae0a907235ddd": [
-    "Nie zapisano polecenia konfiguracji, więc worktree każdego dostarczenia startuje bez zależności. Ten projekt ma ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ": użyć ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
-    "?"
-  ],
-  "e321d312eb7386a8": "Zastosuj",
   "81d1d462953f8254": "Modele ról",
   "2bb9298c4540910e": "Modele od dostawców tego środowiska. Domyślny używa modelu projektu; domyślnym modelem planisty i recenzenta jest model autora. Opcje każdego modelu są w sekcji Zaawansowane.",
   "25adc12314cdb81f": "Limity",
@@ -25012,10 +24994,8 @@
   "3c0356a444580db7": "Usuń je",
   "a85c510959ca5d2c": "Zachowaj stary model",
   "43cc3f7a1466784b": "Ten model nie oferuje tej wartości. Pozostaje zapisana, dopóki jej nie zmienisz, a zrecenzowane dostarczenie się z nią nie uruchomi.",
-  "65a69bf2304196c2": "Z tego projektu",
   "640c521647959c95": "Jeden program i jego argumenty. Potoki, &&, zmienne i symbole wieloznaczne nie są wykonywane; umieść kilka kroków w skrypcie.",
   "20651c75821dc51a": "Bez pliku wykonywalnego zapisanie usuwa to polecenie i jego argumenty.",
-  "ed68dab46f4adf43": "Usuń polecenie",
   "ecb393d6f22a16a5": "Factory",
   "9834b6e114cac8d3": [
     "Factory, ",

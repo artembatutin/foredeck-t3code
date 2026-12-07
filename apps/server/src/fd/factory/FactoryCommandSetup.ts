@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import { FactoryProjectMissingError } from "./FactoryThreadEffects.ts";
+import { lockfileSetup, lockfilesIn, PACKAGE_MANAGERS, presentIn } from "./lockfileSetup.ts";
 import { resolveFactoryCommand } from "./verify/FactoryVerifyRunner.ts";
 
 /** The most `package.json` Factory reads, far past any real one. */
@@ -25,14 +26,6 @@ const SCRIPTS_MAX = 50;
 const SCRIPT_NAME_MAX = 256;
 /** A script's first line is all that names its interpreter. */
 const SHEBANG_BYTES_MAX = 256;
-
-/** In the order a checkout holding several lockfiles reads them. */
-const PACKAGE_MANAGERS = [
-  { name: "pnpm", lockfiles: ["pnpm-lock.yaml"], install: ["install", "--frozen-lockfile"] },
-  { name: "yarn", lockfiles: ["yarn.lock"], install: ["install", "--frozen-lockfile"] },
-  { name: "bun", lockfiles: ["bun.lock", "bun.lockb"], install: ["install", "--frozen-lockfile"] },
-  { name: "npm", lockfiles: ["package-lock.json", "npm-shrinkwrap.json"], install: ["ci"] },
-] as const;
 
 /**
  * For a checkout without `package.json`, whose build nothing here reads: each is offered only
@@ -170,25 +163,6 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => ({ type: "unreadable" }) as const),
   );
 
-  const presentIn = Effect.fn("FactoryCommandSetup.presentIn")(function* (
-    root: string,
-    files: ReadonlyArray<string>,
-  ) {
-    const present: Array<string> = [];
-    for (const file of files) {
-      const found = yield* fileSystem
-        .exists(path.join(root, file))
-        .pipe(Effect.orElseSucceed(() => false));
-      if (found) present.push(file);
-    }
-    return present;
-  });
-  const lockfilesIn = (root: string) =>
-    presentIn(
-      root,
-      PACKAGE_MANAGERS.flatMap(({ lockfiles }) => lockfiles),
-    );
-
   /** An executable's interpreter, if its script names one this environment does not have. */
   const missingRuntime = Effect.fn("FactoryCommandSetup.missingRuntime")(
     function* (resolvedPath: string, root: string) {
@@ -270,7 +244,7 @@ const make = Effect.gen(function* () {
     "FactoryCommandSetup.discover",
   )(function* (projectId) {
     const root = yield* workspaceRootOf(projectId);
-    const lockfiles = yield* lockfilesIn(root);
+    const lockfiles = yield* lockfilesIn(root).pipe(Effect.provideContext(context));
     const manager = PACKAGE_MANAGERS.find((candidate) =>
       candidate.lockfiles.some((lockfile) => lockfiles.includes(lockfile)),
     );
@@ -292,6 +266,7 @@ const make = Effect.gen(function* () {
       scripts,
       packageManager: manager?.name ?? null,
       lockfiles,
+      defaultSetup: lockfileSetup(lockfiles),
       proposals,
       omittedScripts,
     });
@@ -299,7 +274,7 @@ const make = Effect.gen(function* () {
       const markers = yield* presentIn(
         root,
         VERIFY_PRESETS.flatMap(({ markers }) => markers),
-      );
+      ).pipe(Effect.provideContext(context));
       return answer("no_package_json", [
         ...install,
         ...VERIFY_PRESETS.filter((preset) =>

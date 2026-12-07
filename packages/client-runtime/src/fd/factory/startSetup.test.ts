@@ -25,6 +25,7 @@ const discoveryOf = (
   scripts: "found",
   packageManager: "pnpm",
   lockfiles: ["pnpm-lock.yaml"],
+  defaultSetup: null,
   omittedScripts: 0,
   proposals: proposals.map(([id, source]) => ({
     id,

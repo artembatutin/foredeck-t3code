@@ -97,20 +97,11 @@ export const factoryStartSetupDraft = (
   const start =
     settings.verifyCommand !== null || preselected === undefined
       ? read
-      : chooseFactoryCommandProposal(
-          read,
-          "verifyCommand",
-          preselected,
-          factoryFieldProposals(discovery, "verifyCommand"),
-        );
+      : chooseFactoryCommandProposal(read, "verifyCommand", preselected);
   if (edited === undefined || edited === null) return start;
   return edited.verifyTouched
     ? edited.draft
-    : {
-        ...edited.draft,
-        verifyCommand: start.verifyCommand,
-        customCommands: start.customCommands,
-      };
+    : { ...edited.draft, verifyCommand: start.verifyCommand };
 };
 
 /** What the in-place save changes; a key left out is not touched. */

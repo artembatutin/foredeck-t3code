@@ -5991,6 +5991,9 @@
   "0b999b063d8c6d73": "Par défaut",
   "6d71446b7487f2af": [["provider"], " · ", ["model"], " (indisponible)"],
   "3ee773fb0fc10131": "Par défaut (modèle du relecteur)",
+  "0a9cdf03f263d364": [["command"], " · depuis ", ["lockfile"]],
+  "fa1ee63b19f0c51f": "S’exécute avant le démarrage de chaque auteur.",
+  "fa896de62a181e0c": "S’exécute avant le démarrage de chaque auteur. Laissez vide pour utiliser la commande d’installation du lockfile.",
   "59e98d7404e72dc5": "Factory n’a pas pu lire le package.json de ce projet ; il ne liste donc aucun script.",
   "ef173e4a795eb0b9": "Aucun lockfile n’indique quel gestionnaire de paquets ce projet utilise ; les scripts utilisent donc npm.",
   "753df9d904fdac8e": [
@@ -23396,20 +23399,17 @@
   "bd7913b2f1da9dfc": "une gravité faible bloque la revue",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Paramètres de Factory",
-  "cd1309087ed31009": "S’exécute dans le worktree de la livraison après chaque modification. Requise avant de livrer.",
-  "33e1e38f218475a4": "Facultative. S’exécute dans le worktree de la livraison avant le démarrage de chaque auteur.",
-  "6340f99d6493db5b": "Facultatif. S'exécute sur le dernier commit de la branche de base après chaque merge, après la commande de préparation. Tant qu'elle échoue, les démarrages automatiques et planifiés sont en pause.",
+  "49f06b31f1f162ae": "Vérification",
+  "036dd66cc5001142": "Requise avant de livrer.",
+  "3f548c2636dc96c5": "Préparation",
   "428c610aa6c254a6": ["Non enregistré : ", ["settings"]],
   "5b5582adcd183dad": ["Enregistré : ", ["settings"], "."],
   "9b5aaf076dc5f160": ["Modèle ", ["role"]],
   "6e4eb80265881c6d": ["Options enregistrées ", ["role"]],
   "1305dd60249b695e": "(le nouveau modèle ne propose pas ceci)",
   "ada561ef9f57da03": [["role"], " ", ["option"]],
-  "fa1204157b6887d4": ["Suggestion ", ["command"]],
-  "486e58ae71be4f2d": "Commande personnalisée",
-  "eb8e81eb2f1f6de1": "Commande personnalisée (celle que vous aviez)",
   "bcaa54c44bc84fa7": ["Par exemple ", ["example"]],
-  "6961eb2f5b2c4d11": "Vérifier la commande",
+  "8fe2382242e7cc7b": "Vérifier",
   "114e5480448ab223": [
     "Cette app a ",
     {
@@ -23420,24 +23420,6 @@
   ],
   "76c0e414a4a14beb": "Chargement des paramètres de Factory…",
   "476f2c64188894cf": "Ce sont les valeurs par défaut des futures livraisons. Une livraison que vous avez vérifiée conserve ce que vous avez vérifié. Toute autre livraison les relit pendant son exécution, sauf ses limites de tours et son pipeline.",
-  "ca5ae0a907235ddd": [
-    "Aucune commande de préparation n’est enregistrée, donc le worktree de chaque livraison démarre sans dépendances. Ce projet contient ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " : utiliser ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
-    " ?"
-  ],
-  "e321d312eb7386a8": "Appliquer",
   "81d1d462953f8254": "Modèles des rôles",
   "2bb9298c4540910e": "Modèles des fournisseurs de cet environnement. Par défaut utilise le modèle du projet ; celui du planificateur et du relecteur est par défaut celui de l’auteur. Les options de chaque modèle sont sous Avancé.",
   "25adc12314cdb81f": "Limites",
@@ -23471,10 +23453,8 @@
   "3c0356a444580db7": "Les retirer",
   "a85c510959ca5d2c": "Conserver l’ancien modèle",
   "43cc3f7a1466784b": "Ce modèle ne propose pas cette valeur. Elle reste enregistrée jusqu’à ce que vous la changiez, et une livraison vérifiée ne démarrera pas avec elle.",
-  "65a69bf2304196c2": "Depuis ce projet",
   "640c521647959c95": "Un programme et ses arguments. Les pipes, &&, les variables et les jokers ne sont pas exécutés ; mettez plusieurs étapes dans un script.",
   "20651c75821dc51a": "Sans exécutable, l’enregistrement retire cette commande et ses arguments.",
-  "ed68dab46f4adf43": "Retirer la commande",
   "ecb393d6f22a16a5": "Factory",
   "9834b6e114cac8d3": [
     "Factory, ",

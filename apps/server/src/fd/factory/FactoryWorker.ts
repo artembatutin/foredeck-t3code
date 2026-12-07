@@ -1,6 +1,7 @@
 import type { ProjectId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import {
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
+  type FactoryCommand,
   FactoryDeliveryId,
   FactoryStageName,
   type FactoryStageOutcome,
@@ -12,12 +13,14 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import type * as FileSystem from "effect/FileSystem";
+import type * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as TxRef from "effect/TxRef";
 
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import type * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as FactoryAdmission from "./FactoryAdmission.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
@@ -33,6 +36,7 @@ import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import { readBranchCreation } from "./git/branchStart.ts";
 import { readSettle } from "./git/settleCheck.ts";
+import { resolveSetupCommand, resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
@@ -476,6 +480,9 @@ const make = Effect.gen(function* () {
   const mainCheck = yield* FactoryMainCheck.FactoryMainCheck;
   const startSignals = yield* FactoryStartSignals.FactoryStartSignals;
   const gitContext = yield* Effect.context<FileSystem.FileSystem | GitVcsDriver.GitVcsDriver>();
+  const fileContext = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  // The server always provides it; without it a launch with no saved setup runs none.
+  const projects = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
   const scope = yield* Effect.scope;
   const locks = yield* KeyedLock.make<FactoryDeliveryId>();
   // One drainable worker per delivery: a delivery's effects run in order, and one delivery's
@@ -611,27 +618,54 @@ const make = Effect.gen(function* () {
     effect: Extract<FactoryEffect, { readonly type: "launch_thread" }>,
   ) {
     if (effect.role !== "author") return undefined;
-    const { setupCommand, limits } =
+    const { setupCommand: saved, limits } =
       delivery.state.reviewedExecution ?? (yield* settings.get(delivery.projectId));
-    if (setupCommand === null) return undefined;
     const { deliveryId } = delivery;
+    const stillAwaited = Effect.flatMap(deliveries.get(deliveryId), (current) => {
+      const awaiting = Option.getOrUndefined(current)?.state.awaiting;
+      return awaiting?.type === "effect" && awaiting.effect.id === effect.id
+        ? Effect.void
+        : Effect.fail(new FactoryLaunchWithdrawnError({ deliveryId }));
+    });
+    const run = (command: FactoryCommand, worktreePath: string) =>
+      verifyRunner.setup({
+        deliveryId,
+        worktreePath,
+        command,
+        timeoutMinutes: limits.verifyTimeoutMinutes,
+      });
+    if (saved !== null) {
+      return (worktreePath: string) => run(saved, worktreePath).pipe(Effect.andThen(stillAwaited));
+    }
+    // With none saved, the lockfile decides. The launch runs setup only when it is given one, so
+    // whether there is one is read before it: from the worktree being reused, or from the commit
+    // a new one is made from, never the owner's checkout files. The worktree itself has the last
+    // word once it exists.
+    const { workspace } = effect;
+    const root =
+      workspace.type === "existing_worktree"
+        ? undefined
+        : Option.isSome(projects)
+          ? Option.getOrUndefined(yield* projects.value.get(delivery.projectId))?.workspaceRoot
+          : undefined;
+    const expected =
+      workspace.type === "existing_worktree"
+        ? yield* resolveSetupCommand(null, workspace.worktreePath).pipe(
+            Effect.provideContext(fileContext),
+          )
+        : root === undefined
+          ? null
+          : yield* resolveSetupCommandAtCommit(null, root, workspace.baseRef).pipe(
+              Effect.provideContext(gitContext),
+              Effect.provideContext(fileContext),
+            );
+    if (expected === null) return undefined;
     return (worktreePath: string) =>
-      verifyRunner
-        .setup({
-          deliveryId,
-          worktreePath,
-          command: setupCommand,
-          timeoutMinutes: limits.verifyTimeoutMinutes,
-        })
-        .pipe(
-          Effect.andThen(deliveries.get(deliveryId)),
-          Effect.flatMap((current) => {
-            const awaiting = Option.getOrUndefined(current)?.state.awaiting;
-            return awaiting?.type === "effect" && awaiting.effect.id === effect.id
-              ? Effect.void
-              : Effect.fail(new FactoryLaunchWithdrawnError({ deliveryId }));
-          }),
-        );
+      resolveSetupCommand(null, worktreePath).pipe(
+        Effect.provideContext(fileContext),
+        Effect.flatMap((command) => (command === null ? Effect.void : run(command, worktreePath))),
+        Effect.andThen(stillAwaited),
+      );
   });
 
   /** A failed run's outcome with its failure fingerprint: verify failed on its tree. */

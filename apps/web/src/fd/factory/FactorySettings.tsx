@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  chooseFactoryCommandProposal,
   chooseFactoryRoleModel,
   factoryBlockedOnVerifyText,
   type FactoryCommandDraft,
@@ -20,9 +19,7 @@ import {
   factorySettingsDraftChanges,
   factorySettingsDraftEdited,
   factorySettingsSaveReach,
-  matchingFactoryProposal,
   rebaseFactorySettingsDraft,
-  restoreFactoryCustomCommand,
   setFactoryRoleOption,
   settleFactoryRoleModel,
 } from "@t3tools/client-runtime/fd/factory";
@@ -35,7 +32,7 @@ import type {
 } from "@t3tools/contracts/fd/factory";
 import type { ServerConfig } from "@t3tools/contracts";
 import { msg, T, useGT, useLocale, useMessages, Var, type Msg } from "gt-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { scrollToSettingsTarget, SettingsSection } from "../../components/settings/settingsLayout";
 import { Button } from "../../components/ui/button";
@@ -75,7 +72,8 @@ import {
   factoryRoleDescriptors,
   factorySettingsMode,
   factorySettingsSave,
-  factorySetupSuggestion,
+  factorySetupHelp,
+  factorySetupPlaceholder,
 } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
@@ -427,27 +425,29 @@ function SettingsEditor({
     }
   };
 
-  const commandEditor = (name: FactoryCommandName, title: string, description: string) => (
+  const commandEditor = (
+    name: FactoryCommandName,
+    title: string,
+    help?: string,
+    placeholder?: string,
+  ) => (
     <CommandEditor
       name={name}
       headingId={COMMAND_HEADINGS[name]}
       title={title}
-      description={description}
+      help={help}
+      placeholder={placeholder}
       command={draft[name]}
       errors={errors}
       disabled={disabled}
       proposals={factoryFieldProposals(discovery, name)}
-      customKept={draft.customCommands[name] !== undefined}
       commandSetup={commandSetup}
       target={target}
       onChange={(command) => setDraft({ ...draft, [name]: command })}
-      onPropose={(proposal, proposals) =>
-        setDraft(chooseFactoryCommandProposal(draft, name, proposal, proposals))
-      }
-      onRestoreCustom={() => setDraft(restoreFactoryCustomCommand(draft, name))}
     />
   );
-  const setupSuggestion = factorySetupSuggestion(discovery, draft);
+  const verifyEmpty =
+    draft.verifyCommand.executable.length === 0 && draft.verifyCommand.args.length === 0;
 
   return (
     <div className="space-y-5 p-4">
@@ -478,52 +478,21 @@ function SettingsEditor({
           Any other delivery reads them again as it runs, except its round limits and pipeline.
         </T>
       </p>
-      {commandEditor(
-        "verifyCommand",
-        gt`Verify command`,
-        gt`Runs in the delivery's worktree after each change. Required before delivering.`,
-      )}
-      {setupSuggestion !== undefined ? (
-        <div className="flex items-center gap-2 text-xs">
-          <p className="min-w-0 flex-1 text-muted-foreground">
-            <T>
-              No setup command is saved, so each delivery's worktree starts without dependencies.
-              This project has <Var>{setupSuggestion.lockfiles}</Var>: use{" "}
-              <code className="font-mono">
-                <Var>{setupSuggestion.command}</Var>
-              </code>
-              ?
-            </T>
-          </p>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={disabled}
-            onClick={() =>
-              setDraft(
-                chooseFactoryCommandProposal(
-                  draft,
-                  "setupCommand",
-                  setupSuggestion.proposal,
-                  factoryFieldProposals(discovery, "setupCommand"),
-                ),
-              )
-            }
-          >
-            <T>Apply</T>
-          </Button>
-        </div>
-      ) : null}
-      {commandEditor(
-        "setupCommand",
-        gt`Setup command`,
-        gt`Optional. Runs in the delivery's worktree before each author starts.`,
-      )}
-      {commandEditor(
-        "mainCheckCommand",
-        gt`Main check`,
-        gt`Optional. Runs on the base branch's latest commit after each merge, after the setup command. While it fails, automatic and scheduled starts are on hold.`,
-      )}
+      <div className="space-y-3">
+        {commandEditor(
+          "verifyCommand",
+          gt({ context: "Factory verify command" })`Verify`,
+          verifyEmpty ? gt`Required before delivering.` : undefined,
+        )}
+        {commandEditor(
+          "setupCommand",
+          gt({ context: "Factory setup command" })`Setup`,
+          factorySetupHelp(discovery, messages),
+          factorySetupPlaceholder(discovery, messages),
+        )}
+        {commandEditor("mainCheckCommand", gt`Main check`)}
+        <CommandRule />
+      </div>
       <MainCheckStatus target={target} saved={draft.base} />
       {discoveryError !== null ? (
         <p className="text-destructive text-xs">{discoveryError}</p>
@@ -917,51 +886,54 @@ function RoleOptionsEditor({
   );
 }
 
-/** The choice that stands for a command no proposal matches. */
-const CUSTOM_COMMAND_VALUE = "custom";
+/** How every command field reads its line; shown once under the fields it applies to. */
+export function CommandRule() {
+  return (
+    <p className="text-muted-foreground text-xs">
+      <T>
+        One program and its arguments. Pipes, &&, variables and wildcards are not run; put several
+        steps in a script.
+      </T>
+    </p>
+  );
+}
 
 /**
- * A command field: what the project's checkout offers, then one line typed as in a terminal that
- * splits into the executable and arguments it saves; nothing runs through a shell. Any value can be
- * entered by hand, and one replaced by a proposal is one choice away. Checking asks the server what
- * it would resolve; nothing runs or saves until a delivery runs the saved command.
+ * A command row: its label, one line typed as in a terminal that splits into the executable and
+ * arguments it saves (nothing runs through a shell), suggesting what the project's checkout offers,
+ * and Check, which asks the server what it would resolve. Clearing the line removes the command.
  */
 export function CommandEditor({
   name,
   headingId,
   title,
-  description,
+  help,
+  placeholder,
   command,
   errors,
   disabled,
   proposals,
-  customKept,
   commandSetup,
   target,
   onChange,
-  onPropose,
-  onRestoreCustom,
 }: {
   name: FactoryCommandName;
   /** Where Settings links to this command; absent outside Settings. */
   headingId?: (typeof COMMAND_HEADINGS)[FactoryCommandName];
   title: string;
-  description: string;
+  help?: string | undefined;
+  /** What an empty field shows; an example command when absent. */
+  placeholder?: string | undefined;
   command: FactoryCommandDraft;
   errors: FactorySettingsErrors;
   disabled: boolean;
   proposals: ReadonlyArray<FactoryCommandProposal>;
-  customKept: boolean;
   commandSetup: boolean;
   target: FactorySettingsTarget;
   onChange: (command: FactoryCommandDraft) => void;
-  onPropose: (
-    proposal: FactoryCommandProposal,
-    proposals: ReadonlyArray<FactoryCommandProposal>,
-  ) => void;
-  onRestoreCustom: () => void;
 }) {
   const gt = useGT();
+  const listId = useId();
   const validate = useAtomCommand(factoryEnvironment.validateCommand, { reportFailure: false });
   // What the last check said, with what it checked: an edit makes it say nothing of this command.
   const [check, setCheck] = useState<{
@@ -973,7 +945,7 @@ export function CommandEditor({
   const executableError = errors[`${name}.executable`];
   const argsError = errors[`${name}.args`];
   // The typed text is kept so a trailing space or half-typed quote survives; a command that no
-  // longer splits from it (a suggestion, Discard, another client's save) rewrites it.
+  // longer splits from it (Discard, another client's save) rewrites it.
   const [line, setLine] = useState(() => factoryCommandLine(command));
   const typed = factoryCommandFromLine(line);
   if (
@@ -986,7 +958,9 @@ export function CommandEditor({
   const toCheck = factoryCommandToCheck(command, name);
   const checkKey = JSON.stringify(command);
   const shownCheck = check?.key === checkKey ? check : null;
-  const matched = matchingFactoryProposal(command, proposals);
+  const suggestions = [
+    ...new Set(proposals.map((proposal) => factoryCommandLine(proposal.command))),
+  ];
   const runCheck = async () => {
     if (toCheck === null) return;
     setChecking(true);
@@ -1001,77 +975,41 @@ export function CommandEditor({
         : { key: checkKey, status: result.value.status, text: result.value.message },
     );
   };
+  const below = "text-xs sm:ps-31";
   return (
-    <div className="space-y-2">
-      <div>
-        {headingId === undefined ? (
-          <h4 className="font-medium text-sm">{title}</h4>
-        ) : (
-          <FactorySettingsHeading id={headingId}>{title}</FactorySettingsHeading>
-        )}
-        <p className="text-muted-foreground text-xs">{description}</p>
-      </div>
-      {proposals.length > 0 ? (
-        <label className="block space-y-1 text-xs">
-          <span className="text-muted-foreground">
-            <T>From this project</T>
-          </span>
-          <Select
-            value={matched?.id ?? CUSTOM_COMMAND_VALUE}
-            disabled={disabled}
-            onValueChange={(value) => {
-              if (value === CUSTOM_COMMAND_VALUE) {
-                onRestoreCustom();
-                return;
-              }
-              const proposal = proposals.find((entry) => entry.id === value);
-              if (proposal !== undefined) onPropose(proposal, proposals);
-            }}
-          >
-            <SelectTrigger aria-label={gt`${{ command: title }} suggestion`} size="sm">
-              <SelectValue>{matched?.label ?? gt`Custom command`}</SelectValue>
-            </SelectTrigger>
-            <SelectPopup>
-              {proposals.map((proposal) => (
-                <SelectItem key={proposal.id} value={proposal.id}>
-                  {proposal.label}
-                </SelectItem>
-              ))}
-              <SelectItem value={CUSTOM_COMMAND_VALUE}>
-                {customKept ? gt`Custom command (the one you had)` : gt`Custom command`}
-              </SelectItem>
-            </SelectPopup>
-          </Select>
-        </label>
-      ) : null}
-      <Input
-        size="sm"
-        font="mono"
-        aria-label={title}
-        aria-invalid={executableError !== undefined || argsError !== undefined}
-        placeholder={gt`For example ${{ example: "npm run test" }}`}
-        disabled={disabled}
-        value={line}
-        onChange={(event) => {
-          setLine(event.target.value);
-          onChange(factoryCommandFromLine(event.target.value));
-        }}
-      />
-      <p className="text-muted-foreground text-xs">
-        <T>
-          One program and its arguments. Pipes, &&, variables and wildcards are not run; put several
-          steps in a script.
-        </T>
-      </p>
-      {executableError ? (
-        <p className="text-destructive text-xs">{executableError}</p>
-      ) : command.executable.length === 0 && command.args.length > 0 ? (
-        <p className="text-muted-foreground text-xs">
-          <T>Without an executable, saving removes this command and its arguments.</T>
-        </p>
-      ) : null}
-      {argsError ? <p className="text-destructive text-xs">{argsError}</p> : null}
-      <div className="flex gap-2">
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap">
+        <div className="w-full sm:w-28 sm:shrink-0">
+          {headingId === undefined ? (
+            <h4 className="font-medium text-sm">{title}</h4>
+          ) : (
+            <FactorySettingsHeading id={headingId}>{title}</FactorySettingsHeading>
+          )}
+        </div>
+        <Input
+          size="sm"
+          font="mono"
+          className="min-w-0 flex-1"
+          aria-label={title}
+          aria-invalid={executableError !== undefined || argsError !== undefined}
+          placeholder={placeholder ?? gt`For example ${{ example: "npm run test" }}`}
+          list={suggestions.length > 0 ? listId : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          disabled={disabled}
+          value={line}
+          onChange={(event) => {
+            setLine(event.target.value);
+            onChange(factoryCommandFromLine(event.target.value));
+          }}
+        />
+        {suggestions.length > 0 ? (
+          <datalist id={listId}>
+            {suggestions.map((suggestion) => (
+              <option key={suggestion} value={suggestion} />
+            ))}
+          </datalist>
+        ) : null}
         {commandSetup ? (
           <Button
             size="xs"
@@ -1079,27 +1017,27 @@ export function CommandEditor({
             disabled={disabled || checking || toCheck === null}
             onClick={() => void runCheck()}
           >
-            {checking ? gt`Checking…` : gt`Check command`}
-          </Button>
-        ) : null}
-        {command.executable.length > 0 || command.args.length > 0 ? (
-          <Button
-            size="xs"
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => onChange({ executable: "", args: [] })}
-          >
-            <T>Remove command</T>
+            {checking
+              ? gt`Checking…`
+              : gt({ context: "checks a command without running it" })`Check`}
           </Button>
         ) : null}
       </div>
+      {help !== undefined ? <p className={cn(below, "text-muted-foreground")}>{help}</p> : null}
+      {executableError ? (
+        <p className={cn(below, "text-destructive")}>{executableError}</p>
+      ) : command.executable.length === 0 && command.args.length > 0 ? (
+        <p className={cn(below, "text-muted-foreground")}>
+          <T>Without an executable, saving removes this command and its arguments.</T>
+        </p>
+      ) : null}
+      {argsError ? <p className={cn(below, "text-destructive")}>{argsError}</p> : null}
       {shownCheck !== null ? (
         <p
-          className={
-            shownCheck.status === "found"
-              ? "text-muted-foreground text-xs"
-              : "text-destructive text-xs"
-          }
+          className={cn(
+            below,
+            shownCheck.status === "found" ? "text-muted-foreground" : "text-destructive",
+          )}
         >
           {shownCheck.text}
         </p>

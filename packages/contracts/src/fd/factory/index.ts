@@ -53,6 +53,7 @@ export {
   boundedPendingActions,
   FactoryCommandDiscoverInput,
   FactoryCommandDiscovery,
+  FactoryLockfileSetup,
   FactoryCommandProposal,
   FactoryCommandValidateInput,
   FactoryCommandValidation,
