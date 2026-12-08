@@ -23,8 +23,8 @@ import {
 } from "../../errors.ts";
 
 /**
- * The Jira Cloud REST transport. URLs are built only from the configured site's origin; links
- * inside payloads are data and never followed. Bodies are bounded, reads retry with backoff,
+ * The Jira Cloud REST transport, also for the site's Confluence pages API. URLs are built only
+ * from the configured site's origin; links inside payloads are data and never followed. Bodies are bounded, reads retry with backoff,
  * writes never retry, and rate limits pause the site in the server-wide rate-limit registry
  * (except per-issue write limits, which only later writes to that issue wait out).
  */
@@ -55,7 +55,10 @@ export interface JiraRequest {
    */
   readonly kind: "read" | "write";
   readonly method?: "GET" | "POST" | "PUT" | "DELETE";
-  /** Relative to the site, starting with `/rest/`. Query strings are passed in `query`. */
+  /**
+   * Relative to the site, starting with `/rest/` (or `/wiki/api/v2/` for Confluence). Query
+   * strings are passed in `query`.
+   */
   readonly path: string;
   readonly query?: Readonly<Record<string, string>>;
   readonly body?: unknown;
@@ -162,7 +165,10 @@ export const make = Effect.fn("JiraApi.make")(function* (options: JiraApiOptions
     const host = new URL(site.origin).host;
     const key = { provider: JIRA_PROVIDER, host };
     const url = new URL(input.path, site.origin);
-    if (url.origin !== site.origin || !url.pathname.startsWith("/rest/")) {
+    if (
+      url.origin !== site.origin ||
+      !(url.pathname.startsWith("/rest/") || url.pathname.startsWith("/wiki/api/v2/"))
+    ) {
       return yield* new WorkInvalid({
         detail: "Refused a Jira request outside the site's API.",
       });

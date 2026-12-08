@@ -152,6 +152,13 @@ reads the item first and then reads exactly the key Jira returned as its parent,
 caller names, and only its description. Nothing writes through it, so an agent can read an epic's
 initiative in another project without gaining any other key there.
 
+`work_read_document` follows no link it is handed. The adapter fetches a page only when the URL is
+on the site's own origin under `/wiki/` and names a page id, checked before any request, and when
+that page id is among the pages the item (or its parent) links to at the time of the call. It then
+builds the Confluence API path from the id alone, and the transport refuses any path outside
+`/rest/` and `/wiki/api/v2/`. A token that cannot read the page fails that read only, as a
+refusal, so the source never shows as needing a token.
+
 ## Agent grants
 
 MCP callers get Work grants from what they may change, in `mcp/actor.ts`: a

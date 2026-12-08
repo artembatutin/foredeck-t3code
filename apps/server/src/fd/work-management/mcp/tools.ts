@@ -113,6 +113,28 @@ export const WorkToolkit = Toolkit.make(
             "Also return the parent's description in parentSummary, even for a Jira parent in another project of the site.",
         }),
       ),
+      withDocuments: Schema.optionalKey(
+        Schema.Boolean.annotate({
+          description:
+            "Jira: also return documents, the Confluence pages the issue links to (with withParent, its parent's too). Read one with work_read_document.",
+        }),
+      ),
+    }),
+  }).annotate(Tool.Readonly, true),
+  Tool.make("work_read_document", {
+    ...common,
+    description:
+      "Read a Confluence page a Jira item links to, as Markdown. Pass a url from work_read's documents. A truncated page continues under the next part.",
+    parameters: Schema.Struct({
+      item: ItemReference,
+      sourceId: Schema.optionalKey(SourceId),
+      projectId: Schema.optionalKey(TargetProject),
+      url: Schema.String.check(Schema.isBetweenLength(1, 2048)),
+      part: Schema.optionalKey(
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 })).annotate({
+          description: "Which cut of a long page to read; defaults to 1.",
+        }),
+      ),
     }),
   }).annotate(Tool.Readonly, true),
   Tool.make("work_create", {

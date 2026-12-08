@@ -163,6 +163,7 @@ describe("work MCP tools", () => {
       "work_list",
       "work_propose_items",
       "work_read",
+      "work_read_document",
       "work_set_status",
       "work_start_thread",
       "work_update",
@@ -677,6 +678,32 @@ describe("work MCP tools", () => {
               if (path === "/rest/api/3/project/PROJ") return answer({ key: "PROJ" });
               if (path.endsWith("/comment")) return answer({ comments: [] });
               if (path === "/rest/api/3/search/jql") return answer({ issues: [] });
+              if (path === "/rest/api/3/issue/PROJ-5/remotelink") {
+                return answer([
+                  {
+                    object: {
+                      url: "https://acme.atlassian.net/wiki/spaces/ENG/pages/111/Requirements",
+                      title: "Requirements",
+                    },
+                  },
+                ]);
+              }
+              if (path === "/rest/api/3/issue/INIT-1/remotelink") return answer([]);
+              if (path === "/wiki/api/v2/pages/111") {
+                return answer({
+                  title: "Requirements",
+                  body: {
+                    atlas_doc_format: {
+                      value: JSON.stringify({
+                        type: "doc",
+                        content: [
+                          { type: "paragraph", content: [{ type: "text", text: "Must work" }] },
+                        ],
+                      }),
+                    },
+                  },
+                });
+              }
               if (path === "/rest/api/3/issue/INIT-1") {
                 return answer({
                   id: "20001",
@@ -758,6 +785,43 @@ describe("work MCP tools", () => {
             ),
             ["/rest/api/3/issue/PROJ-5"],
           );
+        }).pipe(Effect.scoped),
+      );
+
+      it.effect("lists the linked Confluence pages only with withDocuments", () =>
+        Effect.gen(function* () {
+          const { call, sourceId, paths } = yield* reading();
+          const plain = yield* call("work_read", { item: "PROJ-5", sourceId });
+          assert.isFalse(plain.isFailure, JSON.stringify(plain.result));
+          assert.notProperty(plain.result as object, "documents");
+          assert.isFalse(paths.some((path) => path.endsWith("/remotelink")));
+          const read = yield* call("work_read", { item: "PROJ-5", sourceId, withDocuments: true });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          assert.deepStrictEqual((read.result as { readonly documents: unknown }).documents, [
+            {
+              title: "Requirements",
+              url: "https://acme.atlassian.net/wiki/spaces/ENG/pages/111/Requirements",
+            },
+          ]);
+        }).pipe(Effect.scoped),
+      );
+
+      it.effect("reads a listed page with work_read_document", () =>
+        Effect.gen(function* () {
+          const { call, sourceId } = yield* reading();
+          const read = yield* call("work_read_document", {
+            item: "PROJ-5",
+            sourceId,
+            url: "https://acme.atlassian.net/wiki/spaces/ENG/pages/111/Requirements",
+          });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          assert.deepStrictEqual(read.result, {
+            title: "Requirements",
+            url: "https://acme.atlassian.net/wiki/spaces/ENG/pages/111/Requirements",
+            body: "Must work",
+            part: 1,
+            truncated: false,
+          });
         }).pipe(Effect.scoped),
       );
 

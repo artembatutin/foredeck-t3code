@@ -162,6 +162,10 @@ links are left alone. Blockers must be issues of the same project. Each issue sh
 agent can create an issue of a named type, while a new item from the app is a Task
 where the project has one.
 
+Agents can read the Confluence pages of the same site that an issue links to, through
+the same token and read-only; tables on those pages come through as rows. The token
+needs permission to view the page, and a page it cannot read is reported by name.
+
 ## Sentry
 
 A Sentry source lists the issues of one or more projects of a Sentry organization, so an
@@ -316,17 +320,18 @@ does with several transitions to Done, the item stays open with **Mark done**.
 Agents in your threads, scheduled tasks and outside MCP clients reach Work
 through these tools:
 
-| Tool                 | What it does                                               |
-| -------------------- | ---------------------------------------------------------- |
-| `work_list`          | Lists a project's items, newest first, or one's children.  |
-| `work_read`          | Reads an item; `withParent` adds its parent's description. |
-| `work_create`        | Creates an item; in Jira, of a named type.                 |
-| `work_update`        | Changes title, body, priority, labels, assignee, parents.  |
-| `work_set_status`    | Sets the status.                                           |
-| `work_comment`       | Adds a comment, signed with the agent's name.              |
-| `work_link_thread`   | Links or unlinks a thread.                                 |
-| `work_start_thread`  | Starts a thread from an item in the agent's own modes.     |
-| `work_propose_items` | Proposes items for you to decide on, creating none.        |
+| Tool                 | What it does                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `work_list`          | Lists a project's items, newest first, or one's children.                                    |
+| `work_read`          | Reads an item; `withParent` adds its parent's description, `withDocuments` its linked pages. |
+| `work_read_document` | Reads a Confluence page an item links to, as Markdown.                                       |
+| `work_create`        | Creates an item; in Jira, of a named type.                                                   |
+| `work_update`        | Changes title, body, priority, labels, assignee, parents.                                    |
+| `work_set_status`    | Sets the status.                                                                             |
+| `work_comment`       | Adds a comment, signed with the agent's name.                                                |
+| `work_link_thread`   | Links or unlinks a thread.                                                                   |
+| `work_start_thread`  | Starts a thread from an item in the agent's own modes.                                       |
+| `work_propose_items` | Proposes items for you to decide on, creating none.                                          |
 
 Agents deliver an item through Factory with `factory_deliver`; see
 [Factory](./factory.md#start-a-delivery).
