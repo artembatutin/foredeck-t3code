@@ -403,8 +403,59 @@ export const workProposalAfterLabel = (
 ): string | null =>
   positions.length === 0 ? null : resolve(msg`after ${{ positions: positions.join(", ") }}`);
 
+/** Create names how many it would make; with none left it says so instead of "Create 0". */
 export const workProposalCreateLabel = (count: number, resolve: M = mFallback): string =>
-  resolve(msg`Create ${{ count }}`);
+  count === 0 ? resolve(msg`Nothing selected`) : resolve(msg`Create ${{ count }}`);
+
+/** What a row's one line shows besides its checkbox: the key once the entry has an item. */
+export interface WorkProposalRowLine {
+  readonly position: number;
+  readonly title: string;
+  readonly type: string | null;
+  readonly after: string | null;
+  readonly key: string | null;
+}
+
+export const workProposalRowLine = (
+  row: WorkProposalRow,
+  resolve: M = mFallback,
+): WorkProposalRowLine => ({
+  position: row.position,
+  title: row.entry.title,
+  type: row.entry.type ?? null,
+  after: workProposalAfterLabel(row.after, resolve),
+  key: row.state._tag === "created" ? row.state.key : null,
+});
+
+/** Where an entry sits among the rows and its neighbours, which stop at the ends; null if gone. */
+export const workProposalNeighbors = (
+  rows: ReadonlyArray<WorkProposalRow>,
+  id: WorkProposalEntryId,
+): {
+  readonly position: number;
+  readonly count: number;
+  readonly previous: WorkProposalEntryId | null;
+  readonly next: WorkProposalEntryId | null;
+} | null => {
+  const index = rows.findIndex((row) => row.entry.id === id);
+  if (index < 0) return null;
+  return {
+    position: index + 1,
+    count: rows.length,
+    previous: rows[index - 1]?.entry.id ?? null,
+    next: rows[index + 1]?.entry.id ?? null,
+  };
+};
+
+/** The title of the panel tab that shows one proposed item. */
+export const workProposalItemTitle = (position: number, resolve: M = mFallback): string =>
+  resolve(msg`Proposed item ${{ position }}`);
+
+export const workProposalPositionLabel = (
+  position: number,
+  count: number,
+  resolve: M = mFallback,
+): string => resolve(msg`${{ position }} of ${{ count }}`);
 
 export const workProposalCreatedLabel = (count: number, resolve: M = mFallback): string =>
   resolve(

@@ -10,6 +10,8 @@ export { LinkedWorkSection } from "./LinkedWorkSection";
 export { ThreadWorkBadge } from "./ThreadWorkBadge";
 export { LinkWorkItemDialogHost } from "./LinkWorkItemDialog";
 export { ThreadProposalCard } from "./ThreadProposalCard";
+/** A proposed item beside its thread, in the right panel's proposal tab. */
+export { ProposalItemPanel, proposalItemTabTitle } from "./ProposalItemPanel";
 export { WorkSidebarItem } from "./WorkSidebarItem";
 export { workPaletteActions } from "./commands";
 export { type ProjectSettingsSection, useOpenProjectSettings } from "./projectSettingsLink";

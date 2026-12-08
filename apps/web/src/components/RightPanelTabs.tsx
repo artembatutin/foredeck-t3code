@@ -54,6 +54,7 @@ import {
   FileDiff,
   Files,
   Globe2,
+  ListChecks,
   MessagesSquare,
   Plus,
   TerminalSquare,
@@ -83,6 +84,7 @@ import type { RightPanelSurface } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
+import { proposalItemTabTitle } from "~/fd/work-management";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import { readLocalApi } from "~/localApi";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -647,6 +649,8 @@ function surfaceTitle(
       return resolve(msg("Thread"));
     case "workflow-run":
       return surface.title;
+    case "proposal-item":
+      return proposalItemTabTitle(surface, resolve);
     case "linked-thread":
       return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
     case "preview": {
@@ -745,6 +749,8 @@ function SurfaceIcon({
       return <MessagesSquare className="size-3 shrink-0" />;
     case "workflow-run":
       return <WorkflowIcon className="size-3 shrink-0" />;
+    case "proposal-item":
+      return <ListChecks className="size-3 shrink-0" />;
     case "device":
       return surface.target?.platform === "ios" ? (
         <AppleIcon className="size-3 shrink-0" />

@@ -1,38 +1,27 @@
 import {
-  editWorkProposalEntry,
-  followWorkProposal,
   keepWorkProposalEdits,
   mergeComposerText,
-  moveWorkProposalEntry,
-  removeWorkProposalEntry,
   selectWorkProposalEntry,
-  settleWorkProposalWrite,
   takeWorkProposal,
-  toggleWorkProposalAfter,
   workItemLinkTarget,
-  workProposalAfterChoices,
-  workProposalAfterLabel,
   workProposalAllCreated,
   workProposalChangeRequest,
   workProposalCloseNeedsConfirm,
   workProposalCreatedLabel,
   workProposalCreateLabel,
   workProposalCreateReady,
-  workProposalDraft,
-  type WorkProposalDraft,
   workProposalDraftState,
   workProposalHeading,
   workProposalNotTriedLabel,
-  workProposalRemovable,
   type WorkProposalRow,
+  workProposalRowLine,
   workProposalRows,
   workProposalSave,
   workProposalShown,
-  workProposalShowsTypes,
   workProposalToCreate,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts";
 import type {
   WorkItemRef,
   WorkProposal,
@@ -41,13 +30,10 @@ import type {
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CircleAlertIcon,
   TriangleAlertIcon,
-  XIcon,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -65,11 +51,16 @@ import {
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
-import { Input } from "../../components/ui/input";
-import { Textarea } from "../../components/ui/textarea";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { WorkMarkdown } from "./WorkMarkdown";
+import {
+  dropWorkProposalDraft,
+  type EditWorkProposalDraft,
+  openWorkProposalItem,
+  useShownWorkProposalEntry,
+  useWorkProposalDraft,
+} from "./proposalDraft";
 import {
   useWorkReadable,
   useWorkSupport,
@@ -79,7 +70,11 @@ import {
 } from "./state";
 
 type Pending = "save" | "create" | "close";
-type EditDraft = (change: (draft: WorkProposalDraft) => WorkProposalDraft) => void;
+
+/** Up to this many rows the list takes the height it needs; past it the list scrolls. */
+const UNSCROLLED_ROWS = 12;
+/** A note this long, or on several lines, is cut to one line until the owner asks for more. */
+const SHORT_NOTE = 80;
 
 /**
  * The items an agent proposed in this thread, above its composer, for the owner to edit, pick and
@@ -108,7 +103,10 @@ function ThreadProposal({ threadRef }: { readonly threadRef: ScopedThreadRef }) 
       threadRef={threadRef}
       proposal={shown}
       onCreating={setFinished}
-      onDismiss={() => setFinished(null)}
+      onDismiss={() => {
+        dropWorkProposalDraft(environmentId, shown.id);
+        setFinished(null);
+      }}
     />
   );
 }
@@ -139,38 +137,22 @@ function ProposalCard({
   ).data?.sources;
   const source = sources?.find((each) => each.sourceId === proposal.sourceId);
 
-  // The proposal last seen and the draft following it, as Factory's plan gate keeps them.
-  const [held, setHeld] = useState(() => ({
-    followed: proposal,
-    draft: workProposalDraft(proposal),
-  }));
+  const { draft, edit, settle } = useWorkProposalDraft(environmentId, proposal);
+  const shownEntry = useShownWorkProposalEntry(threadRef, proposal.id);
   const [folded, setFolded] = useState(false);
-  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmingClose, setConfirmingClose] = useState(false);
-  if (proposal !== held.followed) {
-    setHeld({
-      followed: proposal,
-      draft: followWorkProposal(held.draft, proposal) ?? workProposalDraft(proposal),
-    });
-  }
 
-  const draft = held.draft;
   const state = workProposalDraftState(draft);
   const save = workProposalSave(draft, messages);
   const rows = workProposalRows(draft);
   const allCreated = workProposalAllCreated(draft.base);
   const toCreate = workProposalToCreate(draft);
   const editable = canSave && pending === null && proposal.state === "open";
-  const showsTypes = workProposalShowsTypes(source?.kind, proposal);
-  const edit: EditDraft = (change) =>
-    setHeld((current) => ({ ...current, draft: change(current.draft) }));
-  const settle = (value: Parameters<typeof settleWorkProposalWrite>[1]) =>
-    setHeld((current) => ({
-      ...current,
-      draft: settleWorkProposalWrite(current.draft, value) ?? current.draft,
-    }));
+  const note = proposal.note;
+  const longNote = note !== undefined && (note.includes("\n") || note.length > SHORT_NOTE);
 
   const submit = async () => {
     if (save._tag !== "Save") return;
@@ -248,10 +230,28 @@ function ProposalCard({
       </div>
       {folded ? null : (
         <>
-          {proposal.note !== undefined ? (
-            <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs">
-              {proposal.note}
-            </p>
+          {note !== undefined ? (
+            <div className="flex min-w-0 items-start gap-2 text-muted-foreground text-xs">
+              <p
+                className={
+                  noteOpen
+                    ? "min-w-0 flex-1 whitespace-pre-wrap break-words"
+                    : "min-w-0 flex-1 truncate"
+                }
+              >
+                {note}
+              </p>
+              {longNote ? (
+                <Button
+                  size="xs"
+                  variant="link"
+                  aria-expanded={noteOpen}
+                  onClick={() => setNoteOpen(!noteOpen)}
+                >
+                  {noteOpen ? gt`Less` : gt`More`}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
           {state === "changed" && canSave ? (
             <Alert variant="warning">
@@ -295,19 +295,18 @@ function ProposalCard({
               {workProposalCreatedLabel(rows.length, messages)}
             </p>
           ) : null}
-          <ol className="max-h-72 space-y-1 overflow-y-auto" aria-label={gt`Proposed items`}>
+          <ol
+            className={rows.length > UNSCROLLED_ROWS ? "max-h-84 overflow-y-auto" : undefined}
+            aria-label={gt`Proposed items`}
+          >
             {rows.map((row) => (
               <ProposalRow
                 key={row.entry.id}
                 row={row}
-                draft={draft}
-                rows={rows}
-                environmentId={environmentId}
-                open={openRow === row.entry.id}
-                onToggle={() => setOpenRow(openRow === row.entry.id ? null : row.entry.id)}
+                shown={shownEntry === row.entry.id}
+                onShow={() => openWorkProposalItem(threadRef, threadRef.threadId, proposal.id, row)}
                 selectable={canSave}
                 editable={editable}
-                showsTypes={showsTypes}
                 edit={edit}
                 openItem={openItem}
               />
@@ -386,179 +385,76 @@ function ProposalCard({
 
 function ProposalRow({
   row,
-  draft,
-  rows,
-  environmentId,
-  open,
-  onToggle,
+  shown,
+  onShow,
   selectable,
   editable,
-  showsTypes,
   edit,
   openItem,
 }: {
   readonly row: WorkProposalRow;
-  readonly draft: WorkProposalDraft;
-  readonly rows: ReadonlyArray<WorkProposalRow>;
-  readonly environmentId: EnvironmentId;
-  readonly open: boolean;
-  readonly onToggle: () => void;
+  /** Whether the thread's right panel shows this item. */
+  readonly shown: boolean;
+  readonly onShow: () => void;
   readonly selectable: boolean;
   readonly editable: boolean;
-  readonly showsTypes: boolean;
-  readonly edit: EditDraft;
+  readonly edit: EditWorkProposalDraft;
   readonly openItem: (ref: WorkItemRef) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const { entry, position, state } = row;
-  const id = entry.id;
+  const { entry, state } = row;
+  const line = workProposalRowLine(row, messages);
   const created = state._tag === "created" ? state : null;
-  const after = workProposalAfterLabel(row.after, messages);
-  const choices = workProposalAfterChoices(draft, id);
-  const rowEditable = editable && created === null;
+  const problem =
+    state._tag === "failed"
+      ? state.message
+      : state._tag === "notTried"
+        ? workProposalNotTriedLabel(state.dependency, messages)
+        : null;
   return (
-    <li className="rounded-md border border-border/60 bg-background px-2 py-1.5 text-xs">
-      <div className="flex min-w-0 items-center gap-2">
-        {selectable && created === null ? (
-          <Checkbox
-            aria-label={gt`Create item ${{ position }}`}
-            checked={entry.selected}
-            disabled={!editable}
-            onCheckedChange={(checked) =>
-              edit((current) => selectWorkProposalEntry(current, id, checked === true))
+    <li
+      className={`flex h-7 min-w-0 items-center gap-2 rounded-md px-1.5 text-xs ${shown ? "bg-accent text-accent-foreground" : ""}`}
+    >
+      {selectable && created === null ? (
+        <Checkbox
+          aria-label={gt`Create item ${{ position: line.position }}`}
+          checked={entry.selected}
+          disabled={!editable}
+          onCheckedChange={(checked) =>
+            edit((current) => selectWorkProposalEntry(current, entry.id, checked === true))
+          }
+        />
+      ) : null}
+      <span className="shrink-0 text-muted-foreground tabular-nums">{line.position}.</span>
+      <button
+        type="button"
+        className="min-w-0 flex-1 truncate text-left text-sm"
+        aria-current={shown ? "true" : undefined}
+        onClick={onShow}
+      >
+        {line.title}
+      </button>
+      {problem !== null ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span role="img" aria-label={problem} className="shrink-0 text-destructive">
+                <CircleAlertIcon className="size-3.5" />
+              </span>
             }
           />
-        ) : null}
-        <span className="shrink-0 text-muted-foreground tabular-nums">{position}.</span>
-        <button
-          type="button"
-          className="min-w-0 flex-1 truncate text-left text-sm"
-          aria-expanded={open}
-          onClick={onToggle}
-        >
-          {entry.title}
-        </button>
-        {entry.type !== undefined ? <Badge variant="outline">{entry.type}</Badge> : null}
-        {after !== null ? <span className="shrink-0 text-muted-foreground">{after}</span> : null}
-        {created !== null ? (
-          <Button size="xs" variant="link" onClick={() => openItem(created.ref)}>
-            {created.key}
-          </Button>
-        ) : null}
-      </div>
-      {state._tag === "failed" ? <p className="ps-6 text-destructive">{state.message}</p> : null}
-      {state._tag === "notTried" ? (
-        <p className="ps-6 text-muted-foreground">
-          {workProposalNotTriedLabel(state.dependency, messages)}
-        </p>
+          <TooltipPopup>{problem}</TooltipPopup>
+        </Tooltip>
       ) : null}
-      {open ? (
-        <div className="space-y-2 pt-2">
-          {entry.body.trim().length > 0 ? (
-            <WorkMarkdown text={entry.body} environmentId={environmentId} />
-          ) : null}
-          {rowEditable ? (
-            <div className="space-y-2">
-              <label className="block space-y-1">
-                <span className="text-muted-foreground">
-                  {gt({ context: "a proposed item's title" })`Title`}
-                </span>
-                <Input
-                  size="sm"
-                  value={entry.title}
-                  onChange={(event) => {
-                    const title = event.target.value;
-                    edit((current) => editWorkProposalEntry(current, id, { title }));
-                  }}
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-muted-foreground">
-                  {gt({ context: "a proposed item's body" })`Description`}
-                </span>
-                <Textarea
-                  size="sm"
-                  value={entry.body}
-                  onChange={(event) => {
-                    const body = event.target.value;
-                    edit((current) => editWorkProposalEntry(current, id, { body }));
-                  }}
-                />
-              </label>
-              {showsTypes ? (
-                <label className="block space-y-1">
-                  <span className="text-muted-foreground">
-                    {gt({ context: "a proposed item's issue type" })`Type`}
-                  </span>
-                  <Input
-                    size="sm"
-                    value={entry.type ?? ""}
-                    onChange={(event) => {
-                      const type = event.target.value;
-                      edit((current) => editWorkProposalEntry(current, id, { type }));
-                    }}
-                  />
-                </label>
-              ) : null}
-              {rows.length > 1 ? (
-                <fieldset className="space-y-1">
-                  <legend className="text-muted-foreground">
-                    <T>Comes after</T>
-                  </legend>
-                  {rows
-                    .filter((other) => other.entry.id !== id)
-                    .map((other) => (
-                      <label key={other.entry.id} className="flex min-w-0 items-center gap-2">
-                        <Checkbox
-                          checked={entry.after.includes(other.entry.id)}
-                          disabled={
-                            !entry.after.includes(other.entry.id) &&
-                            !choices.includes(other.entry.id)
-                          }
-                          onCheckedChange={() =>
-                            edit((current) => toggleWorkProposalAfter(current, id, other.entry.id))
-                          }
-                        />
-                        <span className="min-w-0 truncate">
-                          {other.position}. {other.entry.title}
-                        </span>
-                      </label>
-                    ))}
-                </fieldset>
-              ) : null}
-              <div className="flex gap-1">
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label={gt`Move item ${{ position }} up`}
-                  disabled={position === 1}
-                  onClick={() => edit((current) => moveWorkProposalEntry(current, id, -1))}
-                >
-                  <ArrowUpIcon />
-                </Button>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label={gt`Move item ${{ position }} down`}
-                  disabled={position === rows.length}
-                  onClick={() => edit((current) => moveWorkProposalEntry(current, id, 1))}
-                >
-                  <ArrowDownIcon />
-                </Button>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label={gt`Remove item ${{ position }}`}
-                  disabled={!workProposalRemovable(draft, id)}
-                  onClick={() => edit((current) => removeWorkProposalEntry(current, id))}
-                >
-                  <XIcon />
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </div>
+      {line.type !== null ? <Badge variant="outline">{line.type}</Badge> : null}
+      {line.after !== null ? (
+        <span className="shrink-0 text-muted-foreground">{line.after}</span>
+      ) : null}
+      {created !== null ? (
+        <Button size="xs" variant="link" onClick={() => openItem(created.ref)}>
+          {created.key}
+        </Button>
       ) : null}
     </li>
   );

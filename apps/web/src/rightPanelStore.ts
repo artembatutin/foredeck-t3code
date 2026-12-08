@@ -38,6 +38,7 @@ const RIGHT_PANEL_KINDS = [
   "thread",
   "linked-thread",
   "workflow-run",
+  "proposal-item",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -124,6 +125,15 @@ export type RightPanelSurface =
       environmentId: string;
       runId: string;
       title: string;
+    }
+  /** fd: a thread's proposed Work item; one tab, reused for whichever item is chosen. */
+  | {
+      id: "proposal-item";
+      kind: "proposal-item";
+      threadId: string;
+      proposalId: string;
+      entryId: string;
+      position: number;
     };
 
 export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
@@ -210,7 +220,14 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
+      | "proposal-item"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
@@ -259,6 +276,11 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     target: { environmentId: string; runId: string; title: string },
   ) => void;
+  /** Shows `surface`'s item in the proposal tab, adding the tab only if the panel has none. */
+  openProposalItem: (
+    ref: ScopedThreadRef,
+    surface: Extract<RightPanelSurface, { kind: "proposal-item" }>,
+  ) => void;
   setPullRequestDetailTab: (
     ref: ScopedThreadRef,
     surfaceId: string,
@@ -299,7 +321,14 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
+      | "proposal-item"
     >,
   ) => void;
   setThreadPanelOpen: (
@@ -333,6 +362,7 @@ const singletonSurface = (
     | "thread"
     | "linked-thread"
     | "workflow-run"
+    | "proposal-item"
   >,
 ): RightPanelSurface => {
   switch (kind) {
@@ -1025,6 +1055,16 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                   ),
                 }
               : next;
+          }),
+        ),
+      openProposalItem: (ref, surface) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) => {
+            const next = upsertSurface(current, surface);
+            return {
+              ...next,
+              surfaces: next.surfaces.map((entry) => (entry.id === surface.id ? surface : entry)),
+            };
           }),
         ),
       openWorkflowRun: (ref, target) =>

@@ -142,8 +142,12 @@ export {
   workProposalDraft,
   workProposalDraftState,
   workProposalHeading,
+  workProposalItemTitle,
+  workProposalNeighbors,
   workProposalNotTriedLabel,
+  workProposalPositionLabel,
   workProposalRemovable,
+  workProposalRowLine,
   workProposalRows,
   workProposalSave,
   workProposalShown,
@@ -152,6 +156,7 @@ export {
   type WorkProposalDraft,
   type WorkProposalDraftState,
   type WorkProposalRow,
+  type WorkProposalRowLine,
   type WorkProposalRowState,
 } from "./proposal.ts";
 export { workWaitingLine, workWaitingPanel, type WorkWaitingPanel } from "./waitingPanel.ts";
