@@ -114,3 +114,17 @@ describe("T3 device instructions", () => {
     assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
   });
 });
+
+describe("T3 terminal bridge instructions", () => {
+  it("tell the agent to read a tool's arguments and find tools before calling them", () => {
+    const prompt = t3AcpPromptWithInstructions({
+      prompt: "Break this down.",
+      state: { interactionMode: "default", hasT3Mcp: true, hasDeviceTools: false },
+    });
+    const fallback = prompt.split("\n\n").find((section) => section.startsWith("ACP fallback:"));
+    assert.isDefined(fallback);
+    assert.include(fallback, "read its arguments with `acp-mcp-call <tool> --help`");
+    assert.include(fallback, `acp-mcp-call tool_search '{"query":"..."}'`);
+    assert.isBelow(new TextEncoder().encode(fallback).length, 4000);
+  });
+});

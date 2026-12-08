@@ -7,6 +7,7 @@ import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
+import * as TerminalBridge from "../fd/terminal-bridge/index.ts";
 import { discardResponseBody, responsePayloads } from "@t3tools/shared/mcpResponsePayloads";
 
 import {
@@ -95,13 +96,14 @@ export interface McpToolSession {
   ) => Effect.Effect<unknown, AcpMcpBridgeError>;
 }
 
-/**
- * One initialized MCP session over T3 Code's HTTP endpoint, terminated when
- * the scope closes. Used by the ACP terminal fallback and `t3 thread`.
- */
-export const mcpToolSession = (
+interface McpRpcSession extends McpToolSession {
+  /** Resolves to the JSON-RPC `result` of any request. */
+  readonly request: (method: string, params: unknown) => Effect.Effect<unknown, AcpMcpBridgeError>;
+}
+
+const openMcpSession = (
   options: McpToolSessionOptions,
-): Effect.Effect<McpToolSession, AcpMcpBridgeError, Scope.Scope> => {
+): Effect.Effect<McpRpcSession, AcpMcpBridgeError, Scope.Scope> => {
   const fetchImplementation = options.fetchImplementation ?? fetch;
   let sessionId: string | null = null;
   let protocolVersion: string | null = null;
@@ -189,23 +191,31 @@ export const mcpToolSession = (
         request("tools/call", { name: tool, arguments: args }).pipe(
           Effect.map((envelope) => envelope.result),
         ),
-    } satisfies McpToolSession;
+      request: (method, params) =>
+        request(method, params).pipe(Effect.map((envelope) => envelope.result)),
+    } satisfies McpRpcSession;
   });
 };
+
+/**
+ * One initialized MCP session over T3 Code's HTTP endpoint, terminated when
+ * the scope closes. Used by the ACP terminal fallback and `t3 thread`.
+ */
+export const mcpToolSession: (
+  options: McpToolSessionOptions,
+) => Effect.Effect<McpToolSession, AcpMcpBridgeError, Scope.Scope> = openMcpSession;
 
 /**
  * This is the terminal fallback for ACP agents that accept `mcpServers` in
  * `session/new` but fail to expose those tools to their model. Compliant ACP
  * agents continue to use the stdio bridge above.
  */
-function callAcpMcpTool(options: {
-  readonly endpoint: string;
-  readonly authorization: string;
-  readonly tool: string;
-  readonly arguments: Readonly<Record<string, unknown>>;
-}): Effect.Effect<unknown, AcpMcpBridgeError> {
-  return mcpToolSession({ ...options, clientName: "t3-code-acp-cli" }).pipe(
-    Effect.flatMap((session) => session.call(options.tool, options.arguments)),
+function withAcpMcpSession<A>(
+  options: { readonly endpoint: string; readonly authorization: string },
+  use: (session: McpRpcSession) => Effect.Effect<A, AcpMcpBridgeError>,
+): Effect.Effect<A, AcpMcpBridgeError> {
+  return openMcpSession({ ...options, clientName: "t3-code-acp-cli" }).pipe(
+    Effect.flatMap(use),
     Effect.scoped,
   );
 }
@@ -397,12 +407,21 @@ export async function runAcpMcpCliFastPath(
     return;
   }
   const [tool, argumentsArg] = args;
+  if (tool === "--help") {
+    process.stdout.write(TerminalBridge.TERMINAL_BRIDGE_USAGE);
+    return;
+  }
   if (tool === undefined || argumentsArg === undefined) {
-    process.stderr.write(
-      "acp-mcp-call requires <tool> and <arguments-json>, or - to read it from stdin.\n",
-    );
+    process.stderr.write(TerminalBridge.TERMINAL_BRIDGE_USAGE);
     process.exitCode = 2;
     return;
+  }
+  if (argumentsArg === "--help") {
+    return TerminalBridge.printToolHelp(
+      withAcpMcpSession({ endpoint, authorization }, (session) =>
+        TerminalBridge.toolHelp(session.request, tool),
+      ),
+    );
   }
   // Windows PowerShell 5.1 strips the quotes from JSON passed as an argument; stdin keeps them.
   const argumentsJson = argumentsArg === "-" ? await readStdin() : argumentsArg;
@@ -419,14 +438,13 @@ export async function runAcpMcpCliFastPath(
     process.exitCode = 2;
     return;
   }
-  let result = await Effect.runPromise(
-    callAcpMcpTool({
-      endpoint,
-      authorization,
-      tool,
-      arguments: parsed as Record<string, unknown>,
-    }),
+  const called = await TerminalBridge.runTerminalCall(
+    withAcpMcpSession({ endpoint, authorization }, (session) =>
+      session.call(tool, parsed as Record<string, unknown>),
+    ),
   );
+  if (Option.isNone(called)) return;
+  let result = called.value;
   // Terminal callers see both fields, unlike native MCP clients that choose one.
   if (
     typeof result === "object" &&
