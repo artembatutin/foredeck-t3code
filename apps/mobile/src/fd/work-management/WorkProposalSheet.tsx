@@ -16,6 +16,7 @@ import {
   workProposalHeading,
   workProposalNotTriedLabel,
   type WorkProposalRow,
+  workProposalRowLine,
   workProposalRows,
   workProposalSave,
   workProposalShown,
@@ -347,7 +348,8 @@ function EntryRow({
   const gt = useGT();
   const m = useMessages();
   const { entry, position, state } = row;
-  const after = workProposalAfterLabel(row.after, m);
+  const line = workProposalRowLine(row, m);
+  const details = [line.type, line.estimate, line.after].filter((part) => part !== null);
   const created = state._tag === "created" ? state : null;
   return (
     <View className="gap-1 bg-grouped-card px-4 py-3">
@@ -391,10 +393,8 @@ function EntryRow({
           </Pressable>
         ) : null}
       </View>
-      {entry.type !== undefined || after !== null ? (
-        <Text className="text-xs text-foreground-muted">
-          {[entry.type, after].filter((part) => part != null).join(" · ")}
-        </Text>
+      {details.length > 0 ? (
+        <Text className="text-xs text-foreground-muted">{details.join(" · ")}</Text>
       ) : null}
       <EntryOutcome row={row} />
     </View>
