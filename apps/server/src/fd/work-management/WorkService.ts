@@ -110,7 +110,7 @@ import {
   type WorkSourceRepository,
   type WorkSourceRuntime,
 } from "./sources/WorkSourceAdapter.ts";
-import { makeWorkProposals, type WorkProposalMethods } from "./WorkProposals.ts";
+import { makeWorkProposals, type WorkProposalMethods, WorkOwnedLabels } from "./WorkProposals.ts";
 
 const LIST_TTL = "30 seconds";
 const ITEM_TTL = "15 seconds";
@@ -595,6 +595,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const crypto = yield* SecureRandom.SecureRandom;
+  const ownedLabels = yield* WorkOwnedLabels;
 
   // One epoch tells clients to refetch, whatever changed; the wire carries nothing more. Cached
   // reads go stale per source instead, so one source's change leaves the others' caches warm.
@@ -2612,6 +2613,13 @@ const make = Effect.gen(function* () {
       Effect.map(resolveSource(sourceId), (source) => source.stored.projectId),
     createItem,
     updateItem,
+    getItem,
+    ownedLabels,
+    sourceLabels: (sourceId) =>
+      Effect.map(
+        resolveSource(sourceId),
+        (source) => source.runtime.repositories?.map((repository) => repository.label) ?? [],
+      ),
     notifyChanged,
     uuid: crypto.uuidV4(),
     // Closing a Break down thread's proposal answers the result it held its item with.

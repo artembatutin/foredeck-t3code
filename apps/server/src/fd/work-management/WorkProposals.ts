@@ -7,8 +7,10 @@ import {
 import {
   WORK_PROPOSAL_ENTRIES_MAX,
   type WorkItemCreateInput,
+  type WorkItemDetail,
   type WorkItemId,
   type WorkItemPatch,
+  type WorkItemRef,
   type WorkItemSummary,
   type WorkPriority,
   type WorkProposal,
@@ -24,6 +26,7 @@ import {
   type WorkProposalWriteResult,
   type WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -94,6 +97,15 @@ export interface WorkProposalMethods {
 
 const MAX_BODY = 65_536;
 
+/**
+ * Labels a feature composed above Work declares as its own, such as Factory's queue label: a
+ * proposed item never takes one from its parent, since Work cannot know what it sets off.
+ */
+export class WorkOwnedLabels extends Context.Reference<ReadonlyArray<string>>(
+  "t3/fd/work-management/WorkProposals/WorkOwnedLabels",
+  { defaultValue: () => [] },
+) {}
+
 const storeFailure = (cause: unknown) =>
   new WorkUnavailable({ detail: "Work storage is unavailable.", cause });
 
@@ -108,6 +120,11 @@ const titleProblem = (title: string, label: string) =>
     ? null
     : `${label} needs a nonblank single-line title of at most 512 characters.`;
 
+const labelsOf = (inherited: ReadonlyArray<string>, own: ReadonlyArray<string> | undefined) => {
+  const labels = [...new Set([...inherited, ...(own ?? [])])];
+  return own === undefined && labels.length === 0 ? {} : { labels };
+};
+
 /** Proposals over Work's own store; items are made through the service's `createItem`. */
 export const makeWorkProposals = (deps: {
   readonly store: WorkProposalStore.WorkProposalStore["Service"];
@@ -120,6 +137,16 @@ export const makeWorkProposals = (deps: {
     actor: WorkActor,
     input: WorkItemPatch,
   ) => Effect.Effect<WorkItemSummary, WorkDomainError>;
+  readonly getItem: (
+    actor: WorkActor,
+    input: { readonly ref: WorkItemRef },
+  ) => Effect.Effect<WorkItemDetail, WorkDomainError>;
+  /** Labels no proposed item inherits: those features declare as theirs. */
+  readonly ownedLabels: ReadonlyArray<string>;
+  /** The source's repository labels, which pick the source an item lands in when it is created. */
+  readonly sourceLabels: (
+    sourceId: WorkSourceId,
+  ) => Effect.Effect<ReadonlyArray<string>, WorkDomainError>;
   readonly notifyChanged: Effect.Effect<void>;
   readonly uuid: Effect.Effect<string>;
   /** Called once the thread's proposal closes; it never fails the close. */
@@ -326,6 +353,27 @@ export const makeWorkProposals = (deps: {
     },
   );
 
+  /** The parent's labels a child takes; an unreadable parent gives none and is logged. */
+  const parentLabels = (actor: WorkActor, proposal: WorkProposal) => {
+    const parent = proposal.parent;
+    if (parent === undefined) return Effect.succeed<ReadonlyArray<string>>([]);
+    return Effect.all([
+      deps.getItem(actor, { ref: { sourceId: proposal.sourceId, itemId: parent } }),
+      deps.sourceLabels(proposal.sourceId),
+    ]).pipe(
+      Effect.map(([item, repositories]) => {
+        const kept = new Set([...deps.ownedLabels, ...repositories]);
+        return item.labels.filter((label) => !kept.has(label));
+      }),
+      Effect.catch((error) =>
+        Effect.as(
+          Effect.logWarning("proposal parent labels not read", toWorkError(error).message),
+          [],
+        ),
+      ),
+    );
+  };
+
   const createProposalItems: WorkProposalMethods["createProposalItems"] = Effect.fn(
     "WorkProposals.createProposalItems",
   )(function* (actor, input) {
@@ -337,6 +385,8 @@ export const makeWorkProposals = (deps: {
           return { proposal: loaded, stale: true };
         }
         let current = loaded;
+        const pending = loaded.entries.some((entry) => entry.selected && !hasItem(entry));
+        const inherited = pending ? yield* parentLabels(actor, loaded) : [];
         const entryOf = (id: WorkProposalEntryId) =>
           current.entries.find((entry) => entry.id === id);
         // Each outcome is stored as it happens, so a create cut short resumes where it stopped.
@@ -385,7 +435,7 @@ export const makeWorkProposals = (deps: {
                   title: entry.title,
                   ...(entry.body === "" ? {} : { body: entry.body }),
                   ...(entry.priority === undefined ? {} : { priority: entry.priority }),
-                  ...(entry.labels === undefined ? {} : { labels: entry.labels }),
+                  ...labelsOf(inherited, entry.labels),
                   ...(current.parent === undefined ? {} : { parent: current.parent }),
                   ...(entry.type === undefined ? {} : { type: entry.type }),
                   ...(blockedBy.length === 0 ? {} : { blockedBy }),
