@@ -63,6 +63,22 @@ const MODE_INSTRUCTIONS: Record<WorkThreadMode, string> = {
   ].join(" "),
 };
 
+/** A labelled source of the item's Jira project: the label and its Foredeck project's title. */
+export interface WorkPromptRepository {
+  readonly label: string;
+  readonly projectTitle: string;
+}
+
+/** Only a Jira project split across two or more labelled sources names its repositories. */
+const repositoriesText = (repositories: ReadonlyArray<WorkPromptRepository>): string | null =>
+  repositories.length < 2
+    ? null
+    : [
+        "This Jira project is split across repositories, each named by a label (label: Foredeck project), this item's first:",
+        ...repositories.map((repository) => `- ${repository.label}: ${repository.projectTitle}`),
+        "Give each proposed item, in its `labels`, the label of the repository it changes, and split an item that changes two.",
+      ].join("\n");
+
 const field = (label: string, value: string | null | undefined): string | null =>
   value === null || value === undefined || value.length === 0 ? null : `${label}: ${value}`;
 
@@ -75,6 +91,8 @@ export const renderWorkPrompt = (input: {
   readonly mode: WorkThreadMode;
   readonly directory?: string | undefined;
   readonly extra?: string | undefined;
+  /** The labelled sources of the item's Jira project, its own first. */
+  readonly repositories?: ReadonlyArray<WorkPromptRepository> | undefined;
 }): string => {
   const { item, mode } = input;
   const header = [
@@ -125,6 +143,8 @@ export const renderWorkPrompt = (input: {
         : ` Put the line \`${closing}\` in the pull request's description, so the fix is linked to the issue.`
     }`,
   );
+  const repositories = mode === "breakdown" ? repositoriesText(input.repositories ?? []) : null;
+  if (repositories !== null) sections.push(repositories);
   sections.push(
     [
       "Work tools:",

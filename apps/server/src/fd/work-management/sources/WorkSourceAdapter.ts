@@ -42,6 +42,17 @@ export interface WorkSourceRuntime {
   readonly secret: string | undefined;
   /** User-initiated reads may spend a host's reserve; background reads may not. */
   readonly interactive: boolean;
+  /**
+   * The active labelled sources of the same tracker project in any Foredeck project, this one
+   * first; set only on a labelled source. Each label names the repository its tickets are for.
+   */
+  readonly repositories?: ReadonlyArray<WorkSourceRepository>;
+}
+
+export interface WorkSourceRepository {
+  readonly sourceId: WorkSourceId;
+  readonly projectId: ProjectId;
+  readonly label: string;
 }
 
 /**

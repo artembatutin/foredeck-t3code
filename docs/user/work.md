@@ -395,6 +395,11 @@ the items it depends on. An item whose create fails says why, and the items
 that depend on it wait; creating again picks up where it stopped and never makes
 an item twice.
 
+When a Jira project is split across repositories by [label](#jira-cloud), Break down
+names each label and its project, and asks for each item to carry the label of
+the repository it changes. An item carrying another source's label is created
+with that label only, so it is listed, and delivered, in that label's project.
+
 The list shows as a card above the thread's composer, one line per item; tick
 the rows you want. Click a title to open that item beside the thread, in the
 right panel, where you read its description at full height, step through the

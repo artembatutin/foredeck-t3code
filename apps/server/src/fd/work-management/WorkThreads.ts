@@ -241,6 +241,22 @@ const make = Effect.gen(function* () {
       return yield* new WorkModelMissing();
     }
 
+    // A sibling whose project cannot be read is left out.
+    const siblings = runtime.repositories ?? [];
+    const repositories =
+      input.mode === "breakdown" && siblings.length > 1
+        ? (yield* Effect.forEach(siblings, (repository) =>
+            (repository.projectId === project.projectId
+              ? Effect.succeedSome(project)
+              : projects.get(repository.projectId).pipe(Effect.orElseSucceed(Option.none))
+            ).pipe(
+              Effect.map(
+                Option.map((row) => ({ label: repository.label, projectTitle: row.title })),
+              ),
+            ),
+          )).flatMap((line) => (Option.isSome(line) ? [line.value] : []))
+        : undefined;
+
     const threadId = input.threadId ?? ThreadId.make(yield* crypto.uuidV4());
     const commandId = CommandId.make(
       `work-start:${input.ref.sourceId}:${input.ref.itemId}:${threadId}`,
@@ -289,6 +305,7 @@ const make = Effect.gen(function* () {
             mode: input.mode,
             directory: stored.config.kind === "markdown" ? stored.config.directory : undefined,
             extra: input.prompt,
+            repositories,
           }),
           attachments: [],
         },
