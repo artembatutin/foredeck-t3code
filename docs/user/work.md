@@ -361,7 +361,9 @@ read. Other agents can update items and start threads, but never with broader
 permissions than their own, on the project's default model or else their own, and never change source settings. An agent that
 lists or reads items is told what each one waits on you for, by the same rule as
 the marks in the list. An agent sees at most 16,000 characters of a body, so it
-cannot replace a longer one; edit that item in its source.
+cannot replace a longer one; edit that item in its source. An agent's item body or
+comment that names a file by its full path in your checkout is refused, so items name
+files relative to the repository root and never show your folders to your team.
 
 ### Proposed items
 

@@ -28,6 +28,7 @@ import {
   AGENT_COMMENTS_MAX,
   truncateText,
 } from "../model/bounds.ts";
+import { findLocalPath, localPathMessage } from "../model/localPath.ts";
 import * as WorkService from "../WorkService.ts";
 import * as WorkThreads from "../WorkThreads.ts";
 import { actorFromCaller } from "./actor.ts";
@@ -125,6 +126,28 @@ const resolveSource = Effect.fn("WorkTools.resolveSource")(function* (
         ? "This project has no active Work sources."
         : `Pass sourceId. Sources: ${describeSources(sources)}.`,
   });
+});
+
+/**
+ * Refuses text that names an absolute path into the project's checkouts or the caller's worktree:
+ * it means nothing to anyone else and shows the owner's folder layout to the tracker.
+ */
+const refuseLocalPaths = Effect.fn("WorkTools.refuseLocalPaths")(function* (
+  caller: Caller,
+  project: ProjectId | undefined,
+  texts: ReadonlyArray<string | undefined>,
+) {
+  if (texts.every((text) => text === undefined)) return;
+  const service = yield* WorkService.WorkService;
+  const projectId = project ?? caller.caller?.projectId;
+  const roots = [
+    ...(projectId === undefined ? [] : yield* work(service.checkoutRoots(projectId))),
+    caller.caller?.worktreePath,
+  ];
+  for (const text of texts) {
+    const path = text === undefined ? undefined : findLocalPath(text, roots);
+    if (path !== undefined) return yield* invalid(localPathMessage(path));
+  }
 });
 
 /** What a thread linked to an item is doing now. */
@@ -327,6 +350,7 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
   work_create: McpToolAccess.writesWithCapability((params) =>
     Effect.gen(function* () {
       const { caller, actor } = yield* context;
+      yield* refuseLocalPaths(caller, params.projectId, [params.body]);
       const service = yield* WorkService.WorkService;
       const sourceId = yield* resolveSource(actor, caller, params);
       const parent = yield* optionalItemId(params.parent);
@@ -368,6 +392,7 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
   work_update: McpToolAccess.writesWithCapability((params) =>
     Effect.gen(function* () {
       const { caller, actor } = yield* context;
+      yield* refuseLocalPaths(caller, params.projectId, [params.body]);
       const service = yield* WorkService.WorkService;
       const ref = yield* resolveItem(actor, caller, params);
       const parent = yield* nullableItemId(params.parent);
@@ -444,6 +469,7 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
   work_comment: McpToolAccess.writesWithCapability((params) =>
     Effect.gen(function* () {
       const { caller, actor } = yield* context;
+      yield* refuseLocalPaths(caller, params.projectId, [params.body]);
       const service = yield* WorkService.WorkService;
       const ref = yield* resolveItem(actor, caller, params);
       return yield* work(
@@ -486,6 +512,11 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
           message: "Only an agent inside a T3 thread can propose Work items.",
         });
       }
+      yield* refuseLocalPaths(
+        caller,
+        params.projectId,
+        params.items.map((item) => item.body),
+      );
       const sourceId = yield* resolveSource(actor, caller, params);
       const parent = yield* optionalItemId(params.parent);
       const { proposal, kept } = yield* work(
