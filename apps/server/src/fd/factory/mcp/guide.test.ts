@@ -126,7 +126,28 @@ describe("factory_guide", () => {
           named.filter((name) => !OPTIONAL_TOOLS.has(name) && !published.has(name)),
           [],
         );
-        assert.includeMembers(named, ["work_list", "work_create", "factory_queue", "factory_wait"]);
+        assert.includeMembers(named, [
+          "work_list",
+          "work_create",
+          "factory_queue",
+          "factory_wait",
+          "work_read",
+          "work_read_document",
+          "work_propose_items",
+        ]);
+      }),
+    ),
+  );
+
+  it.live("says how to plan an item: read it and its pages, then propose for the owner", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { guide } = yield* readGuide(threadIn(world.projectId));
+        const plan = guide.slice(guide.indexOf("Plan an item"), guide.indexOf("Work through it"));
+        assert.match(plan, /^Plan an item\n1\. `work_read`.*withParent and withDocuments/);
+        assert.include(plan, "`work_read_document`");
+        assert.include(plan, "`work_propose_items`");
+        assert.include(plan, "Only the owner creates items from a proposal.");
       }),
     ),
   );
