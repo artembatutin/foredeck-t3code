@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 const world = vi.hoisted(() => ({
   start: vi.fn(),
   features: new Set<string>(),
+  item: {} as Record<string, unknown>,
+  // The project's resolved settings; null leaves the project unknown.
+  settings: null as null | object,
+  providers: null as null | ReadonlyArray<object>,
 }));
 
 vi.mock("react-native", () => ({
@@ -16,7 +20,10 @@ vi.mock("react-native", () => ({
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: vi.fn() }),
 }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
+vi.mock("@effect/atom-react", () => ({ useAtomValue: () => world.providers }));
+vi.mock("@t3tools/shared/projectSettings", () => ({
+  resolveProjectSettings: (settings: object) => ({ settings }),
+}));
 vi.mock("@t3tools/client-runtime/fd/multirepo", () => ({ usesSharedCheckouts: () => false }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
@@ -57,6 +64,24 @@ vi.mock("../../components/ui/ListChoiceRow", () => ({
   ),
 }));
 vi.mock("../../components/ui/ListRowLayout", () => ({ ListRowLayout: () => null }));
+vi.mock("../../components/ui/ListToggleRow", () => ({
+  ListToggleRow: ({
+    label,
+    value,
+    onValueChange,
+  }: {
+    label: string;
+    value: boolean;
+    onValueChange: (value: boolean) => void;
+  }) => (
+    <button
+      role="switch"
+      aria-label={label}
+      aria-checked={value}
+      onClick={() => onValueChange(!value)}
+    />
+  ),
+}));
 vi.mock("../../components/ui/ListSection", () => ({
   ListSection: ({ title, children }: { title?: string; children?: ReactNode }) => (
     <section aria-label={title}>{children}</section>
@@ -69,8 +94,9 @@ vi.mock("../../components/ui/Notice", () => ({
   Notice: ({ message }: { message: string }) => <p role="status">{message}</p>,
 }));
 vi.mock("../../state/entities", () => ({
-  useProject: () => null,
-  useServerConfigs: () => new Map(),
+  useProject: () => (world.settings === null ? null : { id: "project-a" }),
+  useServerConfigs: () =>
+    world.settings === null ? new Map() : new Map([[environmentId, { settings: world.settings }]]),
   useThreadShells: () => [],
 }));
 vi.mock("../../state/server", () => ({
@@ -88,14 +114,17 @@ vi.mock("./shared", () => ({
   ),
 }));
 vi.mock("./state", () => ({
-  useWorkItem: () => ({ item, query: { error: null, refresh: vi.fn() } }),
+  useWorkItem: () => ({
+    item: { ...item, ...world.item },
+    query: { error: null, refresh: vi.fn() },
+  }),
   useWorkSupport: () => new Map([[environmentId, { features: world.features }]]),
   useWorkWritable: () => true,
   workCommands: { startThread: "start-thread" },
 }));
 vi.mock("./useOpenWorkThread", () => ({ useOpenWorkThread: () => vi.fn() }));
 
-import { WorkStartSheet } from "./WorkStartSheet";
+import { type WorkStartAction, WorkStartSheet } from "./WorkStartSheet";
 
 const environmentId = EnvironmentId.make("env-a");
 const projectId = ProjectId.make("project-a");
@@ -113,13 +142,18 @@ const item = {
 let root: Root;
 let container: HTMLElement;
 
-const render = () =>
+// An action, like Factory's Deliver, that offers its own body.
+const Deliver: WorkStartAction = ({ children }) =>
+  children(<p data-testid="deliver">Deliver body</p>);
+
+const render = (startAction?: WorkStartAction) =>
   act(() =>
     root.render(
       <WorkStartSheet
         {...({ route: { params: { environmentId, projectId } } } as Parameters<
           typeof WorkStartSheet
         >[0])}
+        startAction={startAction}
       />,
     ),
   );
@@ -127,6 +161,14 @@ const modes = () =>
   [...container.querySelectorAll<HTMLButtonElement>("button[role='radio']")]
     .map((row) => row.getAttribute("aria-label"))
     .filter((label) => label !== "Project checkout" && label !== "New worktree");
+const chosen = () =>
+  container
+    .querySelector(
+      "button[role='radio'][aria-checked='true']:not([aria-label='Project checkout']):not([aria-label='New worktree'])",
+    )
+    ?.getAttribute("aria-label");
+const planFirst = () =>
+  container.querySelector<HTMLButtonElement>("button[aria-label='Plan first']");
 const press = (label: string) =>
   act(async () => {
     container.querySelector<HTMLButtonElement>(`button[aria-label='${label}']`)!.click();
@@ -137,6 +179,9 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
   world.features.clear();
+  world.item = {};
+  world.settings = null;
+  world.providers = null;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -147,25 +192,29 @@ afterEach(() => {
   container.remove();
 });
 
-describe("the Start sheet's thread modes", () => {
-  it("offers Break down where the server has it, in the project checkout only", async () => {
+describe("the Start sheet's choices", () => {
+  const epic = { nativeType: { id: "10000", name: "Epic" } };
+
+  it("offers Break down, Deliver and Thread in that order, and no Scope", () => {
     world.features.add("threads.breakdown");
+    render(Deliver);
+
+    expect(modes()).toEqual(["Break down", "Deliver", "Thread"]);
+    expect(container.querySelector("button[aria-label='Scope']")).toBeNull();
+  });
+
+  it("opens an epic on Break down, in the project checkout only", async () => {
+    world.features.add("threads.breakdown");
+    world.item = epic;
     world.start.mockReturnValue(new Promise(() => {}));
-    render();
+    render(Deliver);
 
-    expect(modes()).toEqual(["Implement", "Plan", "Scope", "Break down"]);
-    expect(
-      container.querySelector("button[aria-label='Implement']")?.getAttribute("aria-checked"),
-    ).toBe("true");
-    expect(workspaceSection()).not.toBeNull();
-
-    await press("Break down");
-    const breakdown = container.querySelector("button[aria-label='Break down']");
-    expect(breakdown?.getAttribute("aria-checked")).toBe("true");
-    expect(breakdown?.textContent).toBe(
+    expect(chosen()).toBe("Break down");
+    expect(container.querySelector("button[aria-label='Break down']")?.textContent).toBe(
       "Propose child items to review; nothing is created until you choose.",
     );
     expect(workspaceSection()).toBeNull();
+    expect(planFirst()).toBeNull();
 
     await press("Start thread");
     expect(world.start.mock.calls[0]?.[0].input).toMatchObject({
@@ -174,10 +223,72 @@ describe("the Start sheet's thread modes", () => {
     });
   });
 
-  it("hides Break down from a server that does not know it", () => {
+  it("opens an item with children on Break down", () => {
+    world.features.add("threads.breakdown");
+    world.item = { children: [{ id: "child" }] };
+    render(Deliver);
+
+    expect(chosen()).toBe("Break down");
+  });
+
+  it("opens a story on Deliver, with the action's body and no Start thread", () => {
+    world.features.add("threads.breakdown");
+    render(Deliver);
+
+    expect(chosen()).toBe("Deliver");
+    expect(container.querySelector("[data-testid='deliver']")).not.toBeNull();
+    expect(container.querySelector("button[aria-label='Start thread']")).toBeNull();
+  });
+
+  it("opens on Thread where nothing is delivered and the server lacks Break down", () => {
+    world.item = epic;
     render();
 
-    expect(modes()).toEqual(["Implement", "Plan", "Scope"]);
+    expect(modes()).toEqual([]);
+    expect(planFirst()).not.toBeNull();
     expect(workspaceSection()).not.toBeNull();
+  });
+
+  it("starts an Implement thread without Plan first", async () => {
+    world.start.mockReturnValue(new Promise(() => {}));
+    render();
+    await press("Start thread");
+    expect(world.start.mock.calls[0]?.[0].input).toMatchObject({ mode: "implement" });
+  });
+
+  it("starts a Plan thread with Plan first", async () => {
+    world.start.mockReturnValue(new Promise(() => {}));
+    render();
+    await act(async () => planFirst()!.click());
+    expect(planFirst()?.getAttribute("aria-checked")).toBe("true");
+    await press("Start thread");
+    expect(world.start.mock.calls[0]?.[0].input).toMatchObject({ mode: "plan" });
+  });
+
+  it("names the project's default model the thread runs on", () => {
+    world.settings = {
+      providerInstances: {},
+      projectSettingsOverrides: {
+        "project-a": { providerInstances: { "work-claude": { enabled: true } } },
+      },
+      defaultModelSelection: { instanceId: "work-claude", model: "claude-opus" },
+      defaultThreadEnvMode: "local",
+    };
+    world.providers = [
+      {
+        instanceId: "work-claude",
+        driver: "claudeAgent",
+        displayName: "Work Claude",
+        availability: "available",
+        enabled: true,
+        models: [{ slug: "claude-opus", name: "Opus" }],
+      },
+    ];
+    render();
+
+    expect([...container.querySelectorAll("p[role='status']")].map((p) => p.textContent)).toEqual([
+      "Runs on Work Claude · Opus, the project's default model.",
+    ]);
+    expect(container.querySelector("section[aria-label='Model']")).toBeNull();
   });
 });

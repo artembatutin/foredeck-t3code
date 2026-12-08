@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   onOpenChange: vi.fn(),
   features: new Set<string>(),
+  // The project's resolved settings; null leaves the project unknown.
+  settings: null as null | object,
+  providers: [] as ReadonlyArray<object>,
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -26,6 +29,9 @@ vi.mock("gt-react", async (importOriginal) => {
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => createElement("button", props),
+}));
+vi.mock("../../components/ui/checkbox", () => ({
+  Checkbox: (props: object) => createElement("input", { ...props, type: "checkbox" }),
 }));
 vi.mock("../../components/ui/dialog", () => {
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
@@ -57,10 +63,16 @@ vi.mock("../../components/ui/toggle-group", () => ({
   ToggleGroup: (props: object) => createElement("div", props),
 }));
 vi.mock("../../state/entities", () => ({
-  useProjects: () => [],
-  useServerConfigs: () => new Map(),
+  useProjects: () => (mocks.settings === null ? [] : [{ environmentId: "env-a", id: "project-a" }]),
+  useServerConfigs: () =>
+    mocks.settings === null ? new Map() : new Map([["env-a", { settings: mocks.settings }]]),
 }));
-vi.mock("../../state/environments", () => ({ useEnvironmentProviders: () => new Map() }));
+vi.mock("@t3tools/shared/projectSettings", () => ({
+  resolveProjectSettings: (settings: object) => ({ settings }),
+}));
+vi.mock("../../state/environments", () => ({
+  useEnvironmentProviders: () => new Map([["env-a", mocks.providers]]),
+}));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.start }));
 vi.mock("./shared", () => ({ workCommandError: () => "failed" }));
 vi.mock("./state", () => ({
@@ -100,11 +112,21 @@ const Deliver: StartWorkThreadAction = ({ disabled, run, children }) =>
 const Nothing: StartWorkThreadAction = ({ children }) => children(null);
 
 let views: Array<ReactTestRenderer> = [];
-const render = async (action: StartWorkThreadAction = Deliver) => {
+const render = async (
+  action: StartWorkThreadAction = Deliver,
+  item: Partial<(typeof target)["item"]> & {
+    readonly nativeType?: { readonly id: string; readonly name: string };
+    readonly children?: ReadonlyArray<unknown>;
+  } = {},
+) => {
   let view!: ReactTestRenderer;
   await act(async () => {
     view = create(
-      <StartWorkThreadDialog target={target} action={action} onOpenChange={mocks.onOpenChange} />,
+      <StartWorkThreadDialog
+        target={{ ...target, item: { ...target.item, ...item } }}
+        action={action}
+        onOpenChange={mocks.onOpenChange}
+      />,
     );
   });
   views.push(view);
@@ -121,11 +143,19 @@ const click = (node: ReactTestInstance) =>
     node.props.onClick();
   });
 const pathControl = (view: ReactTestRenderer) =>
-  view.root.findAllByProps({ "aria-label": "Start path" }).find((node) => node.type === "div");
-const choosePath = (view: ReactTestRenderer, path: "action" | "thread") =>
+  view.root.findAllByProps({ "aria-label": "Start choice" }).find((node) => node.type === "div");
+const choosePath = (view: ReactTestRenderer, path: "breakdown" | "deliver" | "thread") =>
   act(async () => {
     pathControl(view)!.props.onValueChange([path]);
   });
+const offeredChoices = (view: ReactTestRenderer) =>
+  pathControl(view)
+    ?.findAllByType("span")
+    .map((node) => node.props["data-toggle"]);
+const planFirst = (view: ReactTestRenderer) =>
+  view.root.findAll((node) => node.type === "input" && node.props["aria-label"] === "Plan first");
+const textOf = (node: ReactTestInstance): string =>
+  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
 
 afterEach(async () => {
   await act(async () => {
@@ -133,6 +163,8 @@ afterEach(async () => {
   });
   views = [];
   mocks.features.clear();
+  mocks.settings = null;
+  mocks.providers = [];
   vi.resetAllMocks();
 });
 
@@ -159,7 +191,7 @@ describe("starting an item another way", () => {
 
     expect(button(view, "Starting…")?.props.disabled).toBe(true);
     expect(pathControl(view)?.props.disabled).toBe(true);
-    await choosePath(view, "action");
+    await choosePath(view, "deliver");
     expect(view.root.findByProps({ "data-testid": "deliver" }).props.disabled).toBe(true);
   });
 });
@@ -168,7 +200,7 @@ describe("choosing a path", () => {
   it("opens on the action's path with its primary and no Start thread", async () => {
     const view = await render();
 
-    expect(pathControl(view)?.props.value).toEqual(["action"]);
+    expect(pathControl(view)?.props.value).toEqual(["deliver"]);
     expect(view.root.findAllByProps({ "data-testid": "deliver" })).toHaveLength(1);
     expect(view.root.findAllByProps({ "data-testid": "deliver-fields" })).toHaveLength(1);
     expect(button(view, "Start thread")).toBeUndefined();
@@ -192,32 +224,28 @@ describe("choosing a path", () => {
   });
 });
 
-describe("choosing a thread mode", () => {
-  const modeControl = (view: ReactTestRenderer) =>
-    view.root.findAllByProps({ "aria-label": "Thread mode" }).find((node) => node.type === "div")!;
-  const offered = (view: ReactTestRenderer) =>
-    modeControl(view)
-      .findAllByType("span")
-      .map((node) => node.props["data-toggle"]);
+describe("the three choices", () => {
+  const epic = { nativeType: { id: "10000", name: "Epic" } };
   const workspaceControl = (view: ReactTestRenderer) =>
     view.root.findAllByProps({ "aria-label": "Workspace" });
-  const chooseMode = (view: ReactTestRenderer, mode: string) =>
-    act(async () => {
-      modeControl(view).props.onValueChange([mode]);
-    });
 
-  it("offers Break down where the server has it, in the project checkout only", async () => {
+  it("offers Break down, Deliver and Thread in that order, and no Scope", async () => {
+    mocks.features.add("threads.breakdown");
+    const view = await render();
+
+    expect(offeredChoices(view)).toEqual(["breakdown", "deliver", "thread"]);
+    expect(view.root.findAll((node) => node.props["data-toggle"] === "scope")).toHaveLength(0);
+    expect(view.root.findAll((node) => node.children.includes("Scope"))).toHaveLength(0);
+  });
+
+  it("opens an epic on Break down, in the project checkout only", async () => {
     mocks.features.add("threads.breakdown");
     mocks.start.mockReturnValue(new Promise(() => {}));
-    const view = await render(Nothing);
+    const view = await render(Deliver, epic);
 
-    expect(offered(view)).toEqual(["scope", "plan", "implement", "breakdown"]);
-    expect(modeControl(view).props.value).toEqual(["implement"]);
-    expect(workspaceControl(view).length).toBeGreaterThan(0);
-
-    await chooseMode(view, "breakdown");
-    expect(modeControl(view).props.value).toEqual(["breakdown"]);
+    expect(pathControl(view)?.props.value).toEqual(["breakdown"]);
     expect(workspaceControl(view)).toHaveLength(0);
+    expect(planFirst(view)).toHaveLength(0);
     expect(
       view.root.findAll(
         (node) =>
@@ -235,12 +263,78 @@ describe("choosing a thread mode", () => {
     });
   });
 
-  it("hides Break down from a server that does not know it", async () => {
+  it("opens an item with children on Break down", async () => {
+    mocks.features.add("threads.breakdown");
+    const view = await render(Deliver, { children: [{ id: "child" }] });
+
+    expect(pathControl(view)?.props.value).toEqual(["breakdown"]);
+  });
+
+  it("opens on Thread where nothing is delivered, and an epic there skips a missing Break down", async () => {
+    const view = await render(Nothing, epic);
+
+    expect(pathControl(view)).toBeUndefined();
+    expect(planFirst(view)).toHaveLength(1);
+    expect(workspaceControl(view).length).toBeGreaterThan(0);
+  });
+
+  it("starts Implement without Plan first and Plan with it", async () => {
+    mocks.start.mockReturnValue(new Promise(() => {}));
+    const view = await render(Nothing);
+    await click(button(view, "Start thread")!);
+    expect(mocks.start.mock.calls[0]?.[0].input).toMatchObject({ mode: "implement" });
+
+    const next = await render(Nothing);
+    await act(async () => {
+      planFirst(next)[0]!.props.onCheckedChange(true);
+    });
+    await click(button(next, "Start thread")!);
+    expect(mocks.start.mock.calls[1]?.[0].input).toMatchObject({ mode: "plan" });
+  });
+
+  it("names the project's default model the thread runs on, with no model picker", async () => {
+    mocks.features.add("threads.breakdown");
+    mocks.settings = {
+      providerInstances: {},
+      projectSettingsOverrides: {
+        "project-a": { providerInstances: { "work-claude": { enabled: true } } },
+      },
+      defaultModelSelection: { instanceId: "work-claude", model: "claude-opus" },
+      defaultThreadEnvMode: "local",
+    };
+    mocks.providers = [
+      {
+        instanceId: "work-claude",
+        driver: "claudeAgent",
+        displayName: "Work Claude",
+        availability: "available",
+        enabled: true,
+        models: [{ slug: "claude-opus", name: "Opus" }],
+      },
+    ];
+    const view = await render(Nothing);
+    const line = () => view.root.findAllByProps({ "data-testid": "start-model-line" });
+
+    expect(line().map(textOf)).toEqual([
+      "Runs on Work Claude · Opus, the project's default model.",
+    ]);
+    expect(view.root.findAllByProps({ "aria-label": "Thread model" })).toHaveLength(0);
+    await choosePath(view, "breakdown");
+    expect(line().map(textOf)).toEqual([
+      "Runs on Work Claude · Opus, the project's default model.",
+    ]);
+  });
+
+  it("shows the model picker and no model line where the project has no default", async () => {
+    mocks.settings = {
+      providerInstances: {},
+      projectSettingsOverrides: {},
+      defaultModelSelection: null,
+      defaultThreadEnvMode: "local",
+    };
     const view = await render(Nothing);
 
-    expect(offered(view)).toEqual(["scope", "plan", "implement"]);
-    await chooseMode(view, "breakdown");
-    expect(modeControl(view).props.value).toEqual(["implement"]);
-    expect(workspaceControl(view).length).toBeGreaterThan(0);
+    expect(view.root.findAllByProps({ "data-testid": "start-model-line" })).toHaveLength(0);
+    expect(view.root.findAllByProps({ "aria-label": "Thread model" }).length).toBeGreaterThan(0);
   });
 });

@@ -6,6 +6,7 @@ import {
   type ServerSettings,
   type ThreadId,
 } from "@t3tools/contracts";
+import type { WorkThreadMode } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { msg } from "gt-i18n";
@@ -17,6 +18,62 @@ export const WORK_START_THREAD_TEXT = {
   title: msg("Work on it in a thread"),
   body: msg("An agent works on the item in a thread you can follow and steer."),
 };
+
+/** The ways Start begins work on an item, in the order the dialog and sheet offer them. */
+export type WorkStartChoice = "breakdown" | "deliver" | "thread";
+
+/** Each choice's name and its one line of help; Deliver's help is the feature's own. */
+export const WORK_START_CHOICE_TEXT = {
+  breakdown: {
+    label: msg({ context: "Start choice that proposes an item's child items" })`Break down`,
+    help: msg("Propose child items to review; nothing is created until you choose."),
+  },
+  deliver: {
+    label: msg({ context: "Start choice that hands the item to Factory" })`Deliver`,
+  },
+  thread: {
+    label: msg({ context: "Start choice that works on the item in a thread" })`Thread`,
+    help: WORK_START_THREAD_TEXT.body,
+  },
+  planFirst: msg({ context: "checkbox on a thread start" })`Plan first`,
+  planFirstHelp: msg("The agent writes a plan, then stops and asks before changing files."),
+};
+
+/**
+ * The choices Start offers: Break down where the server has it, Deliver where the feature behind
+ * it offers one for the item, and Thread always.
+ */
+export const workStartChoices = (offered: {
+  readonly breakdown: boolean;
+  readonly deliver: boolean;
+}): ReadonlyArray<WorkStartChoice> => [
+  ...(offered.breakdown ? (["breakdown"] as const) : []),
+  ...(offered.deliver ? (["deliver"] as const) : []),
+  "thread",
+];
+
+/** Whether an item is one to split: its type is Epic, in any case, or it already has children. */
+const workItemBreaksDown = (item: {
+  readonly nativeType?: { readonly name: string } | undefined;
+  readonly children?: ReadonlyArray<unknown> | undefined;
+}): boolean => item.nativeType?.name.toLowerCase() === "epic" || (item.children?.length ?? 0) > 0;
+
+/** The choice Start opens on: Break down for an item to split, else Deliver, else Thread. */
+export const workStartOpensOn = (
+  choices: ReadonlyArray<WorkStartChoice>,
+  item: Parameters<typeof workItemBreaksDown>[0],
+): WorkStartChoice =>
+  choices.includes("breakdown") && workItemBreaksDown(item)
+    ? "breakdown"
+    : choices.includes("deliver")
+      ? "deliver"
+      : "thread";
+
+/** The thread mode a choice starts: Break down's own, or Plan or Implement as Plan first says. */
+export const workStartThreadMode = (
+  choice: Exclude<WorkStartChoice, "deliver">,
+  planFirst: boolean,
+): WorkThreadMode => (choice === "breakdown" ? "breakdown" : planFirst ? "plan" : "implement");
 
 /** How an item leads to work on it: Start, which opens the dialog or sheet, and its open thread. */
 export interface WorkStartEntry {
@@ -163,6 +220,18 @@ export const workStartModelChoices = (
         };
       }),
     );
+
+/** The line naming the model a thread runs on, the project's default, by its offered label. */
+export const workStartModelLine = (
+  providers: ReadonlyArray<ServerProvider>,
+  project: WorkStartProject,
+  selection: ModelSelection,
+) => {
+  const label =
+    workStartModelChoice(workStartModelChoices(providers, project), selection)?.label ??
+    selection.model;
+  return msg`Runs on ${{ model: label }}, the project's default model.`;
+};
 
 /** Whether a start was refused because nothing names a model for the thread. */
 export const workStartModelMissing = (cause: Cause.Cause<unknown>): boolean => {

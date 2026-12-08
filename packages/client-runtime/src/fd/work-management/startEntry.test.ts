@@ -3,7 +3,14 @@ import { WorkError } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import { describe, expect, it } from "vite-plus/test";
 
-import { workStartEntry, workStartModelMissing, workStartNeedsModel } from "./startEntry.ts";
+import {
+  workStartChoices,
+  workStartEntry,
+  workStartModelMissing,
+  workStartNeedsModel,
+  workStartOpensOn,
+  workStartThreadMode,
+} from "./startEntry.ts";
 
 const open = ThreadId.make("thread-1");
 
@@ -127,4 +134,53 @@ describe("workStartNeedsModel", () => {
       expect(workStartNeedsModel(model, read, refused)).toBe(expected);
     },
   );
+});
+
+describe("the choice Start opens on", () => {
+  const all = workStartChoices({ breakdown: true, deliver: true });
+  const epic = { nativeType: { id: "10000", name: "Epic" }, children: [] };
+  const story = { nativeType: { id: "10001", name: "Story" }, children: [] };
+
+  it("offers Break down, Deliver and Thread in that order, each only where it exists", () => {
+    expect(all).toEqual(["breakdown", "deliver", "thread"]);
+    expect(workStartChoices({ breakdown: false, deliver: true })).toEqual(["deliver", "thread"]);
+    expect(workStartChoices({ breakdown: true, deliver: false })).toEqual(["breakdown", "thread"]);
+    expect(workStartChoices({ breakdown: false, deliver: false })).toEqual(["thread"]);
+  });
+
+  it("opens an epic, named in any case, on Break down", () => {
+    expect(workStartOpensOn(all, epic)).toBe("breakdown");
+    expect(workStartOpensOn(all, { nativeType: { name: "EPIC" } })).toBe("breakdown");
+  });
+
+  it("opens an item with children on Break down", () => {
+    expect(workStartOpensOn(all, { ...story, children: [{ id: "child" }] })).toBe("breakdown");
+    expect(workStartOpensOn(all, { children: [{ id: "child" }] })).toBe("breakdown");
+  });
+
+  it("opens a deliverable story on Deliver", () => {
+    expect(workStartOpensOn(all, story)).toBe("deliver");
+    expect(workStartOpensOn(all, {})).toBe("deliver");
+  });
+
+  it("opens an item that cannot be delivered on Thread", () => {
+    const choices = workStartChoices({ breakdown: true, deliver: false });
+    expect(workStartOpensOn(choices, story)).toBe("thread");
+  });
+
+  it("never opens on Break down where the server lacks it", () => {
+    expect(workStartOpensOn(workStartChoices({ breakdown: false, deliver: true }), epic)).toBe(
+      "deliver",
+    );
+    expect(workStartOpensOn(workStartChoices({ breakdown: false, deliver: false }), epic)).toBe(
+      "thread",
+    );
+  });
+
+  it("starts a Plan thread with Plan first, an Implement thread without, and Break down's own", () => {
+    expect(workStartThreadMode("thread", true)).toBe("plan");
+    expect(workStartThreadMode("thread", false)).toBe("implement");
+    expect(workStartThreadMode("breakdown", false)).toBe("breakdown");
+    expect(workStartThreadMode("breakdown", true)).toBe("breakdown");
+  });
 });

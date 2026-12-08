@@ -32,9 +32,9 @@ const input = (overrides: Partial<FactoryDeliverInput> = {}): FactoryDeliverInpu
 describe("Deliver as parent", () => {
   it("is a palette action of its own where the destination plans", async () => {
     const delivered: Array<[FactoryDeliverTarget, FactoryDeliveryKind]> = [];
-    const actionsWith = (planning: boolean) =>
+    const actionsWith = (planning: boolean, kind: "markdown" | "jira" = "markdown") =>
       factoryPaletteActions({
-        openItem: { ...target, key: "FD-12" },
+        openItem: { ...target, key: "FD-12", kind },
         destination: { ...input({ planning }) },
         deliver: async (to, kind) => {
           delivered.push([to, kind]);
@@ -43,6 +43,8 @@ describe("Deliver as parent", () => {
         report: () => undefined,
       });
     expect(actionsWith(false).map((action) => action.title)).toEqual(["Deliver work item"]);
+    // The server plans children only in a Markdown source.
+    expect(actionsWith(true, "jira").map((action) => action.title)).toEqual(["Deliver work item"]);
     const actions = actionsWith(true);
     expect(actions.map((action) => action.title)).toEqual([
       "Deliver work item",

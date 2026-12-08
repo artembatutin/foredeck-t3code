@@ -161,15 +161,21 @@ export {
 } from "./proposal.ts";
 export { workWaitingLine, workWaitingPanel, type WorkWaitingPanel } from "./waitingPanel.ts";
 export {
+  WORK_START_CHOICE_TEXT,
   WORK_START_MODEL_TEXT,
   WORK_START_THREAD_TEXT,
+  workStartChoices,
   workStartEntry,
+  workStartModelLine,
+  workStartOpensOn,
+  workStartThreadMode,
   workStartModelChoice,
   workStartModelChoices,
   workStartModelMissing,
   workStartNeedsModel,
   workStartProjectDefault,
   type WorkItemHold,
+  type WorkStartChoice,
   type WorkStartEntry,
   type WorkStartModelChoice,
 } from "./startEntry.ts";

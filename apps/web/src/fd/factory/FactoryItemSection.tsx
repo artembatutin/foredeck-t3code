@@ -92,7 +92,7 @@ interface FactoryItemSectionProps {
   readonly projectId: ProjectId;
   readonly item: FactoryQueueItem &
     Pick<WorkItemSummary, "key"> &
-    Partial<Pick<WorkItemSummary, "nativeStatus" | "assignee">>;
+    Partial<Pick<WorkItemSummary, "kind" | "nativeStatus" | "assignee">>;
   /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
   readonly onStart?: (() => void) | undefined;
   /** Whether a linked thread of the item is open, which Factory waits on before it starts it. */
@@ -332,6 +332,7 @@ function ItemSection({
   useReportOpenWorkItem({
     ...target,
     key: item.key,
+    kind: item.kind,
     openStart: onStart,
     resume: current?.controls.resume === true ? paletteResume : undefined,
     stop: current?.controls.stop === true ? paletteStop : undefined,

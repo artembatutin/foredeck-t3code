@@ -133,16 +133,27 @@ describe("Deliver as parent", () => {
     input({ planning: true, ...overrides });
 
   it("is offered where Deliver is and the destination plans", () => {
-    expect(factoryParentDeliverable(planned())).toBe(true);
+    expect(factoryParentDeliverable(planned(), "markdown")).toBe(true);
     expect(
-      factoryParentDeliverable(planned({ deliveries: [delivery("d1", { status: "done" })] })),
+      factoryParentDeliverable(
+        planned({ deliveries: [delivery("d1", { status: "done" })] }),
+        "markdown",
+      ),
     ).toBe(true);
+  });
+
+  it("is offered only for an item of a Markdown source, the one the server plans", () => {
+    expect(factoryParentDeliverable(planned(), "markdown")).toBe(true);
+    for (const kind of ["jira", "github", "sentry", undefined] as const) {
+      expect(factoryParentDeliverable(planned(), kind)).toBe(false);
+      expect(factoryDeliverable(planned())).toBe(true);
+    }
   });
 
   it("is not offered without planning, where Deliver alone still is", () => {
     // A server from before planning, and a caller that does not say.
     for (const destination of [planned({ planning: false }), input()]) {
-      expect(factoryParentDeliverable(destination)).toBe(false);
+      expect(factoryParentDeliverable(destination, "markdown")).toBe(false);
       expect(factoryDeliverable(destination)).toBe(true);
     }
   });
@@ -158,7 +169,7 @@ describe("Deliver as parent", () => {
       { started: [{ environmentId: envA, delivery: delivery("d1") }] },
     ],
   ])("is not offered %s", (_name, overrides) => {
-    expect(factoryParentDeliverable(planned(overrides))).toBe(false);
+    expect(factoryParentDeliverable(planned(overrides), "markdown")).toBe(false);
   });
 
   it("starts the item as a parent, and a single start names no kind", () => {

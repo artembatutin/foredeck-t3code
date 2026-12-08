@@ -1,7 +1,7 @@
 import { currentDelivery } from "./model.ts";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryStartInput } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemRef, WorkSourceKind } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { msg } from "gt-i18n";
@@ -214,11 +214,12 @@ export const factoryDeliverable = (input: FactoryDeliverInput): boolean => {
 
 /**
  * Whether Deliver as parent is offered for an item: where Deliver is, on a destination that
- * advertises planning. The server refuses an item whose source cannot hold its children, with its
- * own message.
+ * advertises planning, for an item of a Markdown source, the only one the server plans children in.
  */
-export const factoryParentDeliverable = (input: FactoryDeliverInput): boolean =>
-  input.planning === true && factoryDeliverable(input);
+export const factoryParentDeliverable = (
+  input: FactoryDeliverInput,
+  kind: WorkSourceKind | undefined,
+): boolean => kind === "markdown" && input.planning === true && factoryDeliverable(input);
 
 /**
  * The start command a Deliver entry point sends for its item. A single start names no kind, as

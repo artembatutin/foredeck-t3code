@@ -20,7 +20,7 @@ settled ones; older ones keep a row per thread.
 
 A delivery cannot start until the project has a verify command and a model for its author. A
 project that lacks either is asked for it where you start: **Start** on an item shows the missing
-fields on its **Deliver with Factory** path, with the project's own `verify`, `check` or `test` script
+fields under its **Deliver** choice, with the project's own `verify`, `check` or `test` script
 filled in when it has one, and **Save and deliver** saves them and starts the delivery. Nothing is
 saved until you choose it. A connection that may not change settings sees what is missing and a
 link to the settings instead. Everything else is in the project's settings, under **Factory**;
@@ -168,8 +168,8 @@ blocks the delivery with the prompt's name; fix or remove that file and **Resume
 
 On web and desktop, start one from an item in Work:
 
-- **Start** on the item, then **Deliver**. The dialog opens on **Deliver with Factory** where the
-  item can be delivered; **Work in a thread** switches to the thread path.
+- **Start** on the item, then **Deliver**. The dialog opens on **Deliver** where the item can be
+  delivered, unless it is an epic or has children, which open on **Break down**.
 - **Deliver work item** in the command palette, for the item open in Work.
 - **Deliver again** in the item's Factory section, once its last delivery was cancelled. A done
   delivery offers none; deliver it again from **Start** or the command palette.
@@ -217,9 +217,9 @@ pull request.
 On web and desktop, tick **Plan child items first** before **Deliver** in the item's **Start** dialog, or
 **Deliver work item as parent** in the command palette. On mobile it is in the item's **Start**
 sheet. It is
-offered where Deliver is, when the environment can plan. Only an item from a Markdown source can
-be a parent, because its tasks become task files in that source. An item from any other source,
-such as a GitHub, Jira or Sentry issue, is refused as a parent and nothing starts; deliver it as a single
+offered where Deliver is, when the environment can plan, and only for an item from a Markdown
+source, because its tasks become task files in that source. An item from any other source, such as
+a GitHub, Jira or Sentry issue, is refused as a parent and nothing starts; deliver it as a single
 item instead.
 
 The planner reads the project on the delivery's new branch and worktree without changing it, and
