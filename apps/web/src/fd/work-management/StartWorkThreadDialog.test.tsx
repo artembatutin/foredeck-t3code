@@ -7,6 +7,7 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   onOpenChange: vi.fn(),
+  features: new Set<string>(),
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -51,7 +52,8 @@ vi.mock("../../components/ui/select", () => {
 });
 vi.mock("../../components/ui/textarea", () => ({ Textarea: () => null }));
 vi.mock("../../components/ui/toggle-group", () => ({
-  Toggle: ({ children }: { children?: ReactNode }) => children ?? null,
+  Toggle: ({ value, children }: { value: string; children?: ReactNode }) =>
+    createElement("span", { "data-toggle": value }, children),
   ToggleGroup: (props: object) => createElement("div", props),
 }));
 vi.mock("../../state/entities", () => ({
@@ -62,6 +64,7 @@ vi.mock("../../state/environments", () => ({ useEnvironmentProviders: () => new 
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.start }));
 vi.mock("./shared", () => ({ workCommandError: () => "failed" }));
 vi.mock("./state", () => ({
+  useWorkSupport: () => new Map([["env-a", { features: mocks.features }]]),
   useWorkWritable: () => true,
   workCommands: { startThread: "start-thread" },
 }));
@@ -129,6 +132,7 @@ afterEach(async () => {
     for (const view of views) view.unmount();
   });
   views = [];
+  mocks.features.clear();
   vi.resetAllMocks();
 });
 
@@ -185,5 +189,58 @@ describe("choosing a path", () => {
 
     expect(pathControl(view)).toBeUndefined();
     expect(button(view, "Start thread")?.props.disabled).toBe(false);
+  });
+});
+
+describe("choosing a thread mode", () => {
+  const modeControl = (view: ReactTestRenderer) =>
+    view.root.findAllByProps({ "aria-label": "Thread mode" }).find((node) => node.type === "div")!;
+  const offered = (view: ReactTestRenderer) =>
+    modeControl(view)
+      .findAllByType("span")
+      .map((node) => node.props["data-toggle"]);
+  const workspaceControl = (view: ReactTestRenderer) =>
+    view.root.findAllByProps({ "aria-label": "Workspace" });
+  const chooseMode = (view: ReactTestRenderer, mode: string) =>
+    act(async () => {
+      modeControl(view).props.onValueChange([mode]);
+    });
+
+  it("offers Break down where the server has it, in the project checkout only", async () => {
+    mocks.features.add("threads.breakdown");
+    mocks.start.mockReturnValue(new Promise(() => {}));
+    const view = await render(Nothing);
+
+    expect(offered(view)).toEqual(["scope", "plan", "implement", "breakdown"]);
+    expect(modeControl(view).props.value).toEqual(["implement"]);
+    expect(workspaceControl(view).length).toBeGreaterThan(0);
+
+    await chooseMode(view, "breakdown");
+    expect(modeControl(view).props.value).toEqual(["breakdown"]);
+    expect(workspaceControl(view)).toHaveLength(0);
+    expect(
+      view.root.findAll(
+        (node) =>
+          node.type === "p" &&
+          node.children.includes(
+            "Propose child items to review; nothing is created until you choose.",
+          ),
+      ),
+    ).toHaveLength(1);
+
+    await click(button(view, "Start thread")!);
+    expect(mocks.start.mock.calls[0]?.[0].input).toMatchObject({
+      mode: "breakdown",
+      workspaceStrategy: { type: "root" },
+    });
+  });
+
+  it("hides Break down from a server that does not know it", async () => {
+    const view = await render(Nothing);
+
+    expect(offered(view)).toEqual(["scope", "plan", "implement"]);
+    await chooseMode(view, "breakdown");
+    expect(modeControl(view).props.value).toEqual(["implement"]);
+    expect(workspaceControl(view).length).toBeGreaterThan(0);
   });
 });

@@ -17,6 +17,8 @@ export const WorkManagementFeature = Schema.Literals([
   "items.unknown-status",
   // Agents propose items for a thread and the owner creates the ones they choose.
   "proposals",
+  // Start offers the Break down thread mode.
+  "threads.breakdown",
 ]);
 export type WorkManagementFeature = typeof WorkManagementFeature.Type;
 
@@ -84,6 +86,7 @@ export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManageme
     "people",
     "items.unknown-status",
     "proposals",
+    "threads.breakdown",
   ],
   closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });

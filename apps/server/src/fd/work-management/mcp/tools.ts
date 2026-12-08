@@ -242,7 +242,7 @@ export const WorkToolkit = Toolkit.make(
   Tool.make("work_start_thread", {
     ...common,
     description:
-      "Start an agent thread from a Work item, in your own runtime and interaction modes. An open linked thread is returned instead of a second one unless force is true.",
+      "Start an agent thread from a Work item, in your own runtime and interaction modes. Modes: implement (default), plan, scope, or breakdown (proposes child items for the owner; creates nothing, runs in the project checkout). An open linked thread is returned instead of a second one unless force is true.",
     parameters: Schema.Struct({
       item: ItemReference,
       sourceId: Schema.optionalKey(SourceId),

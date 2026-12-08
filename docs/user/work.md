@@ -231,6 +231,10 @@ item, its recent comments and instructions in the first message. Choose a mode:
 - **Scope** investigates and replies with a plan without changing files.
 - **Plan** writes a plan and stops to ask.
 - **Implement** does the work and opens one pull request for it.
+- **Break down** reads the item and [proposes its child items](#proposed-items)
+  for you to review; nothing is created until you choose. It always works in the
+  project checkout and leaves the item's status alone. Servers that do not
+  support it do not offer it.
 
 The thread is linked to the item. Starting again while that thread is still open
 returns the same thread; choose to start another one only when you want a second
@@ -242,14 +246,15 @@ When the thread's run ends and nothing more is running, Work posts one comment
 on the item saying how the run ended, with the thread's pull request when it has
 one. The comment stays on the item after the link is gone. It is posted once per
 linked thread, not after every turn; a pull request that appears later gets one
-more comment. SonarQube items get no such comment, and deliveries are
-[commented on by Factory](./factory.md#when-a-delivery-needs-you) instead.
+more comment. SonarQube items and **Break down** threads get no such comment, and
+deliveries are [commented on by Factory](./factory.md#when-a-delivery-needs-you)
+instead.
 
 When **Mark as in progress on start** is on for a Markdown source (the
 default), a `todo` task moves to `in_progress` when an **Implement** thread or
 its Factory delivery starts, unless someone changed the task while it was
-starting. A **Scope** or **Plan** thread changes no file, so it leaves the task
-`todo`. A cancelled delivery moves the task it started back to `todo` if it is
+starting. A **Scope**, **Plan** or **Break down** thread changes no file, so it
+leaves the task `todo`. A cancelled delivery moves the task it started back to `todo` if it is
 still `in_progress`. **Send
 update to thread** appears when the item's title or description changed after its
 thread started, and opens the thread with a note added to its draft; anything you
@@ -263,7 +268,10 @@ you. The item says so at the top: finished, failed or stopped, with **Mark
 done** after a run that finished and **Move back to To do** after one that
 failed or stopped on an item in progress. After a **Scope** or **Plan** run
 finished, the plan is ready but the work is not done, so the line offers
-**Start** instead of **Mark done**. While the run's thread is still open the line
+**Start** instead of **Mark done**. After a **Break down** run finished, the line
+reads **Items proposed** and opens the thread with the proposal, never offering
+**Mark done**; closing the proposal, or creating every item in it, ends the hold
+like **Dismiss**. While the run's thread is still open the line
 opens that thread; once the thread is settled, archived or deleted, or after a
 delivery ended, it offers **Dismiss** instead. A cancelled delivery shows no line
 here: its Factory section says the item is out of the queue and offers **Queue
@@ -333,7 +341,7 @@ through these tools:
 | `work_set_status`    | Sets the status.                                                                             |
 | `work_comment`       | Adds a comment, signed with the agent's name.                                                |
 | `work_link_thread`   | Links or unlinks a thread.                                                                   |
-| `work_start_thread`  | Starts a thread from an item in the agent's own modes.                                       |
+| `work_start_thread`  | Starts a thread from an item in the agent's own modes: implement, plan, scope or breakdown.  |
 | `work_propose_items` | Proposes items for you to decide on, creating none.                                          |
 
 Agents deliver an item through Factory with `factory_deliver`; see

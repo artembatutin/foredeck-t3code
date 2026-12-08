@@ -154,6 +154,38 @@ describe("renderWorkPrompt", () => {
     expect(prompt).not.toContain("Fixes ");
   });
 
+  const STATUS_LINE = "Change its status with work_set_status";
+
+  it("tells only an implementing thread to move the item", () => {
+    expect(renderWorkPrompt({ item: item(), mode: "implement" })).toContain(STATUS_LINE);
+    for (const mode of ["scope", "plan", "breakdown"] as const) {
+      const prompt = renderWorkPrompt({ item: item(), mode });
+      expect(prompt).not.toContain(STATUS_LINE);
+      expect(prompt).not.toContain("in_progress");
+    }
+  });
+
+  it("has a Break down thread propose children of the item and change nothing", () => {
+    const prompt = renderWorkPrompt({
+      item: item(),
+      mode: "breakdown",
+      directory: ".foredeck/work",
+    });
+    expect(prompt).toContain("Mode: break down.");
+    expect(prompt).toContain(
+      `Propose the child items with work_propose_items, with \`sourceId\` \`${sourceId}\` and \`parent\` \`fd-7k3qa2\`.`,
+    );
+    expect(prompt).toContain("acceptance criteria in its body");
+    expect(prompt).toContain("`after` only for real dependencies");
+    expect(prompt).toContain("Never invent requirements: put open questions in your reply");
+    expect(prompt).toContain(
+      "Create nothing, change no file, leave the item's status alone and post no comment. End your turn after proposing.",
+    );
+    // No line asks it to report on the item or open a pull request.
+    expect(prompt).not.toContain("Report progress at milestones with work_comment");
+    expect(prompt).not.toContain("pull request with a short Conventional title");
+  });
+
   it("writes the parent line as its key and title", () => {
     const epic = item({
       kind: "jira",

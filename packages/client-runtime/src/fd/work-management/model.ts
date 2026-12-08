@@ -527,6 +527,11 @@ export const WORK_WAITING_LINES: Record<WorkWaitingKind, string> = {
 /** The top line for a finished Scope or Plan run, whose next step is starting the work. */
 export const WORK_WAITING_PLAN_READY = msg("The plan is ready. Review it, then start the work.");
 
+/** The top line for a finished Break down run, whose result is the proposal in its thread. */
+export const WORK_WAITING_PROPOSED = msg({
+  context: "a thread proposed child items for the owner to review",
+})`Items proposed`;
+
 /**
  * The top line for an ended delivery, whose result is held with no thread left to open. A
  * cancelled one has none: its Factory section says the item is out of the queue.
@@ -611,14 +616,19 @@ export const changedSinceLink = (
 export const factoryOwnsThread = (links: ReadonlyArray<Pick<WorkThreadLink, "origin">>): boolean =>
   links.some((link) => link.origin === "factory");
 
-/** A Scope or Plan thread changes no file, so its finished run leaves the work still to start. */
+/**
+ * A Scope, Plan or Break down thread changes no file, so its finished run leaves the work still
+ * to do and never offers done.
+ */
 export const workLinkPlansOnly = (link: Pick<WorkThreadLink, "snapshot">): boolean =>
-  link.snapshot.mode === "scope" || link.snapshot.mode === "plan";
+  link.snapshot.mode === "scope" ||
+  link.snapshot.mode === "plan" ||
+  link.snapshot.mode === "breakdown";
 
 /**
  * The reverse prompts a linked item offers. "Back to todo?" undoes an automatic start whose run
  * failed or stopped; "Mark done?" follows a run that completed while the item is still open.
- * A Scope or Plan run never offers done; an older auto-start can go back once its run ended.
+ * A run that changes no file never offers done; an older auto-start can go back once it ended.
  * A Factory link (Factory moves the status itself) or a settled one offers neither.
  */
 export const linkPrompts = (

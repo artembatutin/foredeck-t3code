@@ -971,6 +971,97 @@ describe("WorkSyncReactor", () => {
       }),
   );
 
+  it.effect(
+    "posts no result for a Break down thread and holds its item for the proposal alone",
+    () =>
+      Effect.gen(function* () {
+        const { domainEvents, tailSubscribed, markdown, harness, layer } = yield* setup;
+        yield* Effect.gen(function* () {
+          const work = yield* WorkService.WorkService;
+          const links = yield* WorkLinkStore.WorkLinkStore;
+          const reactor = yield* WorkSyncReactor.WorkSyncReactor;
+          const source = yield* work.saveSource(owner, {
+            projectId: alpha,
+            label: "Tasks",
+            config: markdownConfig("tasks"),
+          });
+          const epic = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Epic" });
+          const task = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Task" });
+          const breakdown = ThreadId.make("t-breakdown");
+          const implement = ThreadId.make("t-implement");
+          const started = (
+            item: typeof epic,
+            threadId: ThreadId,
+            mode: "breakdown" | "implement",
+          ) =>
+            links.link({
+              sourceId: item.ref.sourceId,
+              itemId: item.ref.itemId,
+              threadId,
+              source: "started",
+              snapshot: {
+                key: item.key,
+                title: item.title,
+                status: item.status,
+                url: null,
+                revision: item.revision,
+                mode,
+                autoStarted: false,
+              },
+            });
+          for (const [item, threadId, mode] of [
+            [epic, breakdown, "breakdown"],
+            [task, implement, "implement"],
+          ] as const) {
+            harness.threads.set(threadId, threadShell(threadId, alpha));
+            yield* started(item, threadId, mode);
+          }
+          yield* reactor.start;
+          yield* Deferred.await(tailSubscribed);
+          const pull = yield* Stream.toPull(work.subscribeRefreshes);
+          const turnEnds = Effect.fn(function* (threadId: ThreadId) {
+            yield* PubSub.publish(domainEvents, runEnded(threadId, "completed", at));
+            while ((yield* links.listByThread(threadId))[0]?.run?.at !== at) yield* pull;
+            yield* reactor.drain;
+          });
+          const held = (item: typeof epic) =>
+            work.getItem(owner, { ref: item.ref }).pipe(Effect.map((detail) => detail.held));
+
+          yield* turnEnds(breakdown);
+          yield* turnEnds(implement);
+          // Only the Implement thread's result is posted; a sweep owes the other nothing either.
+          yield* reactor.sweepLinks;
+          yield* reactor.drain;
+          assert.deepStrictEqual(
+            markdown.comments.map((comment) => [comment.itemId, comment.body]),
+            [[task.ref.itemId, resultBody(implement)]],
+          );
+          // The epic is held for its proposal, which names the thread to open and is no run
+          // result a person marks done.
+          assert.deepStrictEqual(yield* held(epic), {
+            ended: "proposal",
+            outcome: "finished",
+            at,
+            threadId: breakdown,
+          });
+          assert.deepInclude(yield* held(task), { ended: "thread", outcome: "finished" });
+          assert.notProperty(yield* held(task), "threadId");
+          assert.strictEqual((yield* work.getItem(owner, { ref: epic.ref })).status, "todo");
+
+          // Closing the proposal is the owner's answer: the hold ends, the other item's stays.
+          const { proposal } = yield* work.proposeItems(agent, {
+            threadId: breakdown,
+            sourceId: source.sourceId,
+            parent: epic.ref.itemId,
+            items: [{ title: "Child", body: "Acceptance: it works." }],
+          });
+          yield* work.closeProposal(owner, { proposalId: proposal.id });
+          assert.isUndefined(yield* held(epic));
+          assert.isDefined(yield* held(task));
+        }).pipe(Effect.scoped, Effect.provide(layer));
+      }),
+  );
+
   it.effect("finishes a result a restart left claimed without posting it twice", () =>
     Effect.gen(function* () {
       const { markdown, harness, layer } = yield* setup;
