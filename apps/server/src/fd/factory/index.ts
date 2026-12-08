@@ -1,3 +1,4 @@
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -5,6 +6,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
 import { forkParked } from "../../serverActivation.ts";
 import { RepositorySet } from "../multirepo/index.ts";
+import { WorkOwnedLabels } from "../work-management/index.ts";
 import * as FactoryAutoStart from "./FactoryAutoStart.ts";
 import * as FactoryAutomaticTurns from "./FactoryAutomaticTurns.ts";
 import * as FactoryBuildBehind from "./FactoryBuildBehind.ts";
@@ -75,6 +77,12 @@ export const layerPersistence = Layer.mergeAll(
  * persistence so the ledger migrates with theirs. Building it installs Factory's automatic turn
  * gate (see `FactoryAutomaticTurns`) until the build's scope closes.
  */
+/**
+ * Factory's queue label, declared to Work where the layers are composed: a proposed item that took
+ * it from its parent would start a delivery as soon as it was created.
+ */
+export const layerWorkOwnedLabels = Layer.succeed(WorkOwnedLabels, [FACTORY_AUTOPILOT_LABEL]);
+
 export const layerLive = FactoryAutoStart.layer.pipe(
   Layer.provideMerge(FactoryService.layer),
   Layer.merge(FactoryAutomaticTurns.layer),

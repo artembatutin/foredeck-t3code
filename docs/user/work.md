@@ -391,9 +391,10 @@ propose them with `work_propose_items` instead of creating them. The list waits
 in its thread: you edit titles, descriptions, types, order and dependencies,
 choose which ones to create, and create them in one go. Each is made in the
 order its dependencies need, under the parent the agent named, and blocked by
-the items it depends on. An item whose create fails says why, and the items
-that depend on it wait; creating again picks up where it stopped and never makes
-an item twice.
+the items it depends on. Each also gets the parent's labels besides its own,
+except the label that queues an item for Factory and a Jira source's repository
+label. An item whose create fails says why, and the items that depend on it
+wait; creating again picks up where it stopped and never makes an item twice.
 
 When a Jira project is split across repositories by [label](#jira-cloud), Break down
 names each label and its project, and asks for each item to carry the label of

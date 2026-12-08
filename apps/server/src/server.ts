@@ -843,11 +843,13 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     // admission port before a managed root's work runs.
     Layer.provideMerge(layerAssistantHandoff),
     // Work builds its own GitHub client: the GitHub driver keeps its instance private.
-    // Its SonarQube backlog source reads through the code quality service.
+    // Its SonarQube backlog source reads through the code quality service. A proposed item
+    // never takes Factory's queue label from its parent.
     Layer.provideMerge(
       WorkManagement.layerLive.pipe(
         Layer.provide(WorkManagement.layerGitHub),
         Layer.provide(layerCodeQuality),
+        Layer.provide(Factory.layerWorkOwnedLabels),
       ),
     ),
     Layer.provideMerge(layerOrchestrationApplication),

@@ -33,6 +33,7 @@ export { actorFromCaller } from "./mcp/actor.ts";
 export { toolLayer as workToolLayer } from "./mcp/handlers.ts";
 export { parseWorkItemReference, resolveWorkTarget } from "./mcp/target.ts";
 export { WorkToolkit } from "./mcp/tools.ts";
+export { WorkOwnedLabels } from "./WorkProposals.ts";
 export { WorkGitHubApi } from "./sources/github/WorkGitHubApi.ts";
 
 /**

@@ -3,6 +3,8 @@ import { ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   WorkItemId,
   type WorkItemCreateInput,
+  type WorkSourceConfig,
+  type WorkSourceKind,
   type WorkProposal,
   type WorkProposalEntry,
   WorkSourceId,
@@ -10,11 +12,14 @@ import {
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 
 import { WorkInvalid } from "./errors.ts";
 import type { WorkSourceAdapter } from "./sources/WorkSourceAdapter.ts";
 import {
   fakeAdapter,
+  jiraConfig,
   makeHarness,
   markdownConfig,
   owner,
@@ -22,9 +27,10 @@ import {
   reader,
 } from "./testkit/fakes.ts";
 import * as WorkService from "./WorkService.ts";
-import type { WorkProposedItem } from "./WorkProposals.ts";
+import { WorkOwnedLabels, type WorkProposedItem } from "./WorkProposals.ts";
 
 const alpha = ProjectId.make("project-alpha");
+const beta = ProjectId.make("project-beta");
 const threadId = ThreadId.make("thread-plan");
 const epic = WorkItemId.make("EPIC-1");
 
@@ -34,8 +40,9 @@ const epic = WorkItemId.make("EPIC-1");
  * `response` is set, a create makes its item at the source and then waits for it to be released
  * before answering, as a response still in flight does.
  */
-const recordingSource = () => {
-  const fake = fakeAdapter("markdown");
+const recordingSource = (kind: WorkSourceKind = "markdown") => {
+  // Jira item ids are canonical in upper case, so its items get keys a read finds.
+  const fake = fakeAdapter(kind, kind === "jira" ? { mintId: (n) => `ONE-${n}` } : {});
   const creates: Array<WorkItemCreateInput> = [];
   const refused = new Set<string>();
   const gate: {
@@ -72,6 +79,7 @@ const recordingSource = () => {
   };
   const harness = makeHarness([adapter]);
   harness.projects.set(alpha, projectRow(alpha, "/projects/alpha"));
+  harness.projects.set(beta, projectRow(beta, "/projects/beta"));
   return { fake, creates, refused, gate, harness };
 };
 
@@ -546,5 +554,137 @@ describe("Work proposals", () => {
         next.proposal,
       );
     }).pipe(Effect.provide(harness.layer));
+  });
+
+  describe("labels inherited from the parent", () => {
+    /** Proposes `entries` under a parent created with `parentLabels`, then creates them. */
+    const createUnder = (
+      sourceId: WorkSourceId,
+      parentLabels: ReadonlyArray<string>,
+      entries: ReadonlyArray<WorkProposedItem>,
+    ) =>
+      Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const parent = yield* work.createItem(owner, {
+          sourceId,
+          title: "Epic",
+          labels: [...parentLabels],
+        });
+        const { proposal } = yield* work.proposeItems(owner, {
+          threadId,
+          sourceId,
+          parent: parent.ref.itemId,
+          items: entries,
+        });
+        return yield* work.createProposalItems(owner, {
+          proposalId: proposal.id,
+          expectedRevision: proposal.revision,
+        });
+      });
+
+    it.effect("gives a child the parent's labels followed by its own, each once", () => {
+      const { creates, harness } = recordingSource();
+      return Effect.gen(function* () {
+        const { sourceId } = yield* withSource;
+        yield* createUnder(
+          sourceId,
+          ["team-web", "area-auth"],
+          [{ ...item("Own"), labels: ["area-auth", "small"] }, item("Bare")],
+        );
+        assert.deepStrictEqual(creates[1]!.labels, ["team-web", "area-auth", "small"]);
+        assert.deepStrictEqual(creates[2]!.labels, ["team-web", "area-auth"]);
+      }).pipe(Effect.provide(harness.layer));
+    });
+
+    it.effect("never passes on a declared label, but keeps it on an entry that names it", () => {
+      const { creates, harness } = recordingSource();
+      return Effect.gen(function* () {
+        const { sourceId } = yield* withSource;
+        yield* createUnder(
+          sourceId,
+          ["team-web", "queued"],
+          [item("Plain"), { ...item("Asked"), labels: ["queued"] }],
+        );
+        assert.deepStrictEqual(creates[1]!.labels, ["team-web"]);
+        assert.deepStrictEqual(creates[2]!.labels, ["team-web", "queued"]);
+      }).pipe(
+        Effect.provide(
+          harness.layer.pipe(Layer.provide(Layer.succeed(WorkOwnedLabels, ["queued"]))),
+        ),
+      );
+    });
+
+    it.effect("never passes on a labelled Jira source's repository labels", () => {
+      const { creates, harness } = recordingSource("jira");
+      return Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const save = (projectId: ProjectId, label: string) =>
+          work.saveSource(owner, {
+            projectId,
+            label,
+            config: { ...jiraConfig("ONE"), label } as WorkSourceConfig,
+            apiToken: "token-1",
+          });
+        const web = yield* save(alpha, "repo-web");
+        yield* save(beta, "repo-api");
+        yield* createUnder(web.sourceId, ["repo-web", "repo-api", "team-web"], [item("Child")]);
+        assert.deepStrictEqual(creates[1]!.labels, ["team-web"]);
+      }).pipe(Effect.provide(harness.layer));
+    });
+
+    it.effect("creates the entries with their own labels when the parent cannot be read", () => {
+      const { creates, harness } = recordingSource();
+      const warnings: Array<string> = [];
+      const captured = Logger.layer(
+        [
+          Logger.make(({ logLevel, message }) => {
+            const [first] = Array.isArray(message) ? message : [message];
+            if (logLevel === "Warn" && typeof first === "string") warnings.push(first);
+          }),
+        ],
+        { mergeWithExisting: false },
+      );
+      return Effect.gen(function* () {
+        const { work, sourceId } = yield* withSource;
+        const { proposal } = yield* work.proposeItems(owner, {
+          threadId,
+          sourceId,
+          parent: WorkItemId.make("MISSING-1"),
+          items: [{ ...item("Own"), labels: ["small"] }, item("Bare")],
+        });
+        const created = yield* work.createProposalItems(owner, {
+          proposalId: proposal.id,
+          expectedRevision: proposal.revision,
+        });
+        assert.isDefined(createdId(created.proposal, "Own"));
+        assert.isDefined(createdId(created.proposal, "Bare"));
+        assert.deepStrictEqual(
+          creates.map((input) => input.labels),
+          [["small"], undefined],
+        );
+        assert.deepStrictEqual(warnings, ["proposal parent labels not read"]);
+      }).pipe(Effect.provide(Layer.merge(harness.layer, captured)));
+    });
+
+    it.effect("creates what the entries name when the proposal has no parent", () => {
+      const { creates, fake, harness } = recordingSource();
+      return Effect.gen(function* () {
+        const { work, sourceId } = yield* withSource;
+        const { proposal } = yield* work.proposeItems(owner, {
+          threadId,
+          sourceId,
+          items: [{ ...item("Own"), labels: ["small"] }, item("Bare")],
+        });
+        yield* work.createProposalItems(owner, {
+          proposalId: proposal.id,
+          expectedRevision: proposal.revision,
+        });
+        assert.deepStrictEqual(
+          creates.map((input) => input.labels),
+          [["small"], undefined],
+        );
+        assert.isFalse(fake.calls.some((call) => call.startsWith("get:")));
+      }).pipe(Effect.provide(harness.layer));
+    });
   });
 });
