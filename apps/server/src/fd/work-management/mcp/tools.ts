@@ -10,6 +10,7 @@ import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as McpInvocationContext from "../../../mcp/McpInvocationContext.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
+import { WORK_ITEM_SIZE_RULE } from "../model/itemSize.ts";
 import * as WorkService from "../WorkService.ts";
 import * as WorkThreads from "../WorkThreads.ts";
 
@@ -221,8 +222,7 @@ export const WorkToolkit = Toolkit.make(
   }).annotate(Tool.Idempotent, true),
   Tool.make("work_propose_items", {
     ...common,
-    description:
-      "Propose Work items for the owner to review in this thread instead of creating them: they edit the list and create the ones they choose. Use it when planning several items, such as an epic's tickets. Creates nothing; a second call replaces the proposed items not created yet. After calling it, end your turn and do not create these items yourself.",
+    description: `Propose Work items for the owner to review in this thread instead of creating them: they edit the list and create the ones they choose. Use it when planning several items, such as an epic's tickets. ${WORK_ITEM_SIZE_RULE} Creates nothing; a second call replaces the proposed items not created yet. After calling it, end your turn and do not create these items yourself.`,
     parameters: Schema.Struct({
       items: Schema.Array(ProposedItem).check(Schema.isBetweenLength(1, 30)),
       parent: Schema.optionalKey(

@@ -1,3 +1,5 @@
+import { WORK_ITEM_SIZE_RULE } from "../../work-management/index.ts";
+
 /**
  * What `factory_guide` answers: how Work and Factory fit together, which no single tool's
  * description says. Every tool it names in backticks must be published (see guide.test.ts).
@@ -11,7 +13,7 @@ Work holds the items. Factory delivers one item as one pull request.
 - A blocked delivery waits for the owner and holds no place in the queue.
 
 Write an item Factory can finish
-- One item is one change a reviewer can read in one sitting. Split anything larger and order the parts with blockedBy.
+- ${WORK_ITEM_SIZE_RULE} Order the parts with blockedBy.
 - Title: the behavior once it ships, as a sentence.
 - Body: who asked and when; the evidence, with file paths and names; the behavior wanted, as a short list; the tests that prove it and fail without it; what not to require.
 - Name code by path and symbol, and say what must stay as it is.

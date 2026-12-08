@@ -192,6 +192,8 @@ itself is never moved.
 An item does not need acceptance criteria: a title or one line is enough. When it lists none, the
 author and the reviewer each infer the few behaviors it asks for. The pull request description
 lists the criteria the review judged, so check there that the item was understood as you meant.
+Factory finishes an item best when it changes one of server, web or mobile and asks for at most five
+behaviors; put a contract or shared client model the others need in its own item before them.
 
 Agents start deliveries with the `factory_deliver` tool, as a single item or a parent, or start
 the project's next Ready item (see [Deliver on a schedule](#deliver-on-a-schedule)). The tool

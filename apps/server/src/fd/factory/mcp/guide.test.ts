@@ -16,7 +16,7 @@ import * as McpToolAccess from "../../../mcp/McpToolAccess.ts";
 import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import { OrchestratorToolkit } from "../../../mcp/toolkits/orchestrator/tools.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
-import { WorkToolkit } from "../../work-management/index.ts";
+import { WORK_ITEM_SIZE_RULE, WorkToolkit } from "../../work-management/index.ts";
 import * as FactorySettings from "../FactorySettings.ts";
 import { verifyCommands, withProject } from "../testkit/deliveryHarness.ts";
 import { toolLayer } from "./handlers.ts";
@@ -148,6 +148,21 @@ describe("factory_guide", () => {
         assert.include(plan, "`work_read_document`");
         assert.include(plan, "`work_propose_items`");
         assert.include(plan, "Only the owner creates items from a proposal.");
+      }),
+    ),
+  );
+
+  it.live("states the size rule where it says how to write an item, within its length", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const { guide } = yield* readGuide(threadIn(world.projectId));
+        const write = guide.slice(
+          guide.indexOf("Write an item Factory can finish"),
+          guide.indexOf("Plan an item"),
+        );
+        assert.include(write, `\n- ${WORK_ITEM_SIZE_RULE} Order the parts with blockedBy.\n`);
+        assert.notInclude(guide, "one sitting");
+        assert.isBelow(guide.length, 3_500);
       }),
     ),
   );
