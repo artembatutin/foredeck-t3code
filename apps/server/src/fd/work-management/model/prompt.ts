@@ -52,7 +52,11 @@ const MODE_INSTRUCTIONS: Record<WorkThreadMode, string> = {
   breakdown: [
     "Mode: break down. Split the item into child items for the owner to review.",
     "Read the item, and its parent and linked documents where work_read offers them. Look at the code only as far as the split needs.",
+    "Call work_read with `item` `<ref>`, `withParent: true` and `withDocuments: true`.",
+    "Read each page it lists in `documents` with work_read_document, with `item` `<ref>` and that page's `url`, and not with another tool.",
     "Propose the child items with work_propose_items, with `sourceId` `<source-id>` and `parent` `<item-id>`. Make each small enough for one pull request, put its acceptance criteria in its body, and use `after` only for real dependencies.",
+    "Pass them as `items`, each with a `title`, a `body`, an optional `type` and an optional `after`, the 1-based positions in `items` of the items it depends on.",
+    "When the tracker has several types (work_read lists them in `childTypes`) and its default is not the right one, give the item a `type`.",
     "Never invent requirements: put open questions in your reply, not in an item.",
     "Create nothing, change no file, leave the item's status alone and post no comment. End your turn after proposing.",
   ].join(" "),
@@ -112,6 +116,7 @@ export const renderWorkPrompt = (input: {
   sections.push(
     `${MODE_INSTRUCTIONS[mode]
       .replace("<key>", item.key)
+      .replaceAll("<ref>", workItemRefString(item.ref))
       .replace("<source-id>", item.ref.sourceId)
       .replace("<item-id>", item.ref.itemId)}${
       closing === null

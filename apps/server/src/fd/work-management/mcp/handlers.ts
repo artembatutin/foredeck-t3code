@@ -283,11 +283,23 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
               service.listItemDocuments(actor, { ref, withParent: params.withParent === true }),
             )
           : undefined;
+      // A source that cannot list them, or fails to, leaves the field out and fails no read.
+      const childTypes =
+        detail.nativeType === undefined
+          ? undefined
+          : yield* service
+              .listChildTypes(actor, { ref, type: detail.nativeType })
+              .pipe(Effect.orElseSucceed(() => undefined));
       const { links: _links, capabilities, scopeFingerprint: _scope, ...item } = detail;
       return {
         ...item,
         ...(parentSummary === undefined ? {} : { parentSummary }),
         ...(documents === undefined ? {} : { documents }),
+        // An agent on the terminal bridge never sees tool descriptions, so the result names the call.
+        ...(documents === undefined || documents.length === 0
+          ? {}
+          : { readDocumentsWith: { tool: "work_read_document", arguments: ["item", "url"] } }),
+        ...(childTypes === undefined || childTypes.length === 0 ? {} : { childTypes }),
         ref: `${ref.sourceId}:${ref.itemId}`,
         body: body.text,
         bodyTruncated: body.truncated || detail.bodyTruncated,

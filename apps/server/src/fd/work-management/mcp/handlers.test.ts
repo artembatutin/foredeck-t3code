@@ -661,24 +661,42 @@ describe("work MCP tools", () => {
       });
 
     describe("an epic whose parent is in another project", () => {
-      const reading = () =>
+      const reading = (
+        options: {
+          /** PROJ-5 is an Epic, and the project's create metadata answers or fails. */
+          readonly typed?: "metadata" | "metadata-fails";
+          readonly pages?: boolean;
+        } = {},
+      ) =>
         Effect.gen(function* () {
           const paths: Array<string> = [];
           const client = HttpClient.make((request: HttpClientRequest.HttpClientRequest) =>
             Effect.sync(() => {
               const path = new URL(request.url).pathname;
               paths.push(path);
-              const answer = (json: unknown) =>
-                HttpClientResponse.fromWeb(
-                  request,
-                  new Response(JSON.stringify(json), { status: 200 }),
-                );
+              const answer = (json: unknown, status = 200) =>
+                HttpClientResponse.fromWeb(request, new Response(JSON.stringify(json), { status }));
               if (path === "/rest/api/3/myself") return answer({ accountId: "acc-1" });
+              if (path === "/rest/api/3/issue/createmeta/PROJ/issuetypes") {
+                if (options.typed === "metadata-fails") {
+                  return answer({ errorMessages: ["Bad request"] }, 400);
+                }
+                return answer({
+                  issueTypes: [
+                    { id: "10000", name: "Epic", hierarchyLevel: 1 },
+                    { id: "10001", name: "Story", hierarchyLevel: 0 },
+                    { id: "10002", name: "Task", hierarchyLevel: 0 },
+                    { id: "10003", name: "Bug", hierarchyLevel: 0 },
+                    { id: "10004", name: "Sub-task", subtask: true, hierarchyLevel: -1 },
+                  ],
+                });
+              }
               if (path === "/rest/api/3/serverInfo") return answer({ deploymentType: "Cloud" });
               if (path === "/rest/api/3/project/PROJ") return answer({ key: "PROJ" });
               if (path.endsWith("/comment")) return answer({ comments: [] });
               if (path === "/rest/api/3/search/jql") return answer({ issues: [] });
               if (path === "/rest/api/3/issue/PROJ-5/remotelink") {
+                if (options.pages === false) return answer([]);
                 return answer([
                   {
                     object: {
@@ -724,6 +742,9 @@ describe("work MCP tools", () => {
                 fields: {
                   summary: "Checkout epic",
                   status: { name: "To Do", statusCategory: { key: "new" } },
+                  ...(options.typed === undefined
+                    ? {}
+                    : { issuetype: { id: "10000", name: "Epic" } }),
                   updated: "2026-12-07T10:00:00.000+0000",
                   parent: {
                     key: "INIT-1",
@@ -803,6 +824,55 @@ describe("work MCP tools", () => {
               url: "https://acme.atlassian.net/wiki/spaces/ENG/pages/111/Requirements",
             },
           ]);
+        }).pipe(Effect.scoped),
+      );
+
+      it.effect("names work_read_document only in a read that lists documents", () =>
+        Effect.gen(function* () {
+          const { call, sourceId } = yield* reading();
+          const read = yield* call("work_read", { item: "PROJ-5", sourceId, withDocuments: true });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          assert.deepStrictEqual(
+            (read.result as { readonly readDocumentsWith: unknown }).readDocumentsWith,
+            { tool: "work_read_document", arguments: ["item", "url"] },
+          );
+          const plain = yield* call("work_read", { item: "PROJ-5", sourceId });
+          assert.notProperty(plain.result as object, "readDocumentsWith");
+
+          const unlinked = yield* reading({ pages: false });
+          const none = yield* unlinked.call("work_read", {
+            item: "PROJ-5",
+            sourceId: unlinked.sourceId,
+            withDocuments: true,
+          });
+          assert.isFalse(none.isFailure, JSON.stringify(none.result));
+          assert.deepStrictEqual((none.result as { readonly documents: unknown }).documents, []);
+          assert.notProperty(none.result as object, "readDocumentsWith");
+        }).pipe(Effect.scoped),
+      );
+
+      it.effect("lists the types a child of a typed item can be created as", () =>
+        Effect.gen(function* () {
+          const { call, sourceId, paths } = yield* reading({ typed: "metadata" });
+          const read = yield* call("work_read", { item: "PROJ-5", sourceId });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          assert.deepStrictEqual((read.result as { readonly childTypes: unknown }).childTypes, [
+            "Story",
+            "Task",
+            "Bug",
+          ]);
+          assert.include(paths, "/rest/api/3/issue/createmeta/PROJ/issuetypes");
+        }).pipe(Effect.scoped),
+      );
+
+      it.effect("returns a typed item without childTypes when its metadata cannot be read", () =>
+        Effect.gen(function* () {
+          const { call, sourceId, paths } = yield* reading({ typed: "metadata-fails" });
+          const read = yield* call("work_read", { item: "PROJ-5", sourceId });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          assert.include(paths, "/rest/api/3/issue/createmeta/PROJ/issuetypes");
+          assert.include(read.result as object, { key: "PROJ-5", title: "Checkout epic" });
+          assert.notProperty(read.result as object, "childTypes");
         }).pipe(Effect.scoped),
       );
 

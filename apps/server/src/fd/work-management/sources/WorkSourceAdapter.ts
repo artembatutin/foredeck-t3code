@@ -141,6 +141,14 @@ export interface WorkSourceAdapter {
     itemId: WorkItemId,
     options: { readonly withParent: boolean },
   ) => Effect.Effect<ReadonlyArray<WorkSourceDocument>, WorkDomainError>;
+  /**
+   * The type names a child of an item of `type` can be created as; undefined when the source
+   * cannot tell. Absent where a source has no types.
+   */
+  readonly childTypes?: (
+    runtime: WorkSourceRuntime,
+    type: { readonly id: string; readonly name: string },
+  ) => Effect.Effect<ReadonlyArray<string> | undefined, WorkDomainError>;
   /** Reads one of `documents`, refusing any URL not listed there at the time of the call. */
   readonly readDocument?: (
     runtime: WorkSourceRuntime,

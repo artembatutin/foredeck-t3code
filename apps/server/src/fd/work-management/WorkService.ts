@@ -276,6 +276,11 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkItemGetInput & { readonly withParent: boolean },
     ) => Effect.Effect<ReadonlyArray<WorkSourceDocument>, WorkDomainError>;
+    /** The type names a child of the item can be created as; undefined when the source cannot tell. */
+    readonly listChildTypes: (
+      actor: WorkActor,
+      input: WorkItemGetInput & { readonly type: { readonly id: string; readonly name: string } },
+    ) => Effect.Effect<ReadonlyArray<string> | undefined, WorkDomainError>;
     /** One cut of a page `listItemDocuments` lists for the item at the time of the call. */
     readonly readItemDocument: (
       actor: WorkActor,
@@ -1224,6 +1229,15 @@ const make = Effect.gen(function* () {
       ref.sourceId,
       adapter.documents(runtime, ref.itemId, { withParent: input.withParent }),
     );
+  });
+
+  const listChildTypes: WorkService["Service"]["listChildTypes"] = Effect.fn(
+    "WorkService.listChildTypes",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkReadScope]);
+    const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
+    if (adapter.childTypes === undefined) return undefined;
+    return yield* observed(input.ref.sourceId, adapter.childTypes(runtime, input.type));
   });
 
   const readItemDocument: WorkService["Service"]["readItemDocument"] = Effect.fn(
@@ -2273,6 +2287,7 @@ const make = Effect.gen(function* () {
     getItem,
     getItemParent,
     listItemDocuments,
+    listChildTypes,
     readItemDocument,
     listPeople,
     createItem,
