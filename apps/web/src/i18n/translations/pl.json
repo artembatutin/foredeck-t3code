@@ -6967,6 +6967,23 @@
   "61751c5f3e8826c2": "SonarQube zamyka zgłoszenie przy następnej analizie, więc stąd nic nie jest zamykane.",
   "fbffbb13bdb6b3a9": "Zamknij element, gdy jego pull request zostanie scalony",
   "96099db56bc0d421": "Odrzuć",
+  "6f17607c4a3b9756": ["Element ", ["position"], " wymaga tytułu."],
+  "139d2eb63f79a342": ["Proponowane elementy · ", ["count"]],
+  "bf777708e2ff2922": ["po ", ["positions"]],
+  "93a94fe4b1e9e74f": ["Utwórz ", ["count"]],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " element utworzony"],
+        "few": [["count"], " elementy utworzone"],
+        "many": [["count"], " elementów utworzonych"],
+        "other": [["count"], " elementu utworzonego"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["Nie podjęto próby: element ", ["dependency"], " nie został utworzony."],
   "0ebb35826b8e0d77": "Pracuj nad tym w wątku",
   "1c4b01aa9d72854d": "Agent pracuje nad elementem w wątku, który możesz śledzić i kierować nim.",
   "a309075d32f252a5": "Ten projekt nie ma domyślnego modelu. Wybierz model, na którym działa ten wątek.",
@@ -25231,6 +25248,24 @@
       "v": "v"
     }
   ],
+  "c18368d12f7b5977": "Proponowane elementy",
+  "dd5b8bc5fbe565e2": "Pokaż proponowane elementy",
+  "cf03b567cb7769ca": "Zwiń proponowane elementy",
+  "3ad77d35853906b1": ["Utwórz element ", ["position"]],
+  "862baa0fb0309910": "Tytuł",
+  "91f2f91faffca881": "Opis",
+  "4b4344120b8ea401": "Typ",
+  "443a12592e2a709f": ["Przenieś element ", ["position"], " w górę"],
+  "bc36ca26fd8fd0b3": ["Przenieś element ", ["position"], " w dół"],
+  "6173743e39802982": ["Usuń element ", ["position"]],
+  "259f72fae5c0bd1b": "Proponowane elementy zmieniły się podczas edycji. Zachowaj swoje zmiany na nowej liście albo weź nową listę bez zmian.",
+  "0906fdbfcdecf100": "Weź nową listę",
+  "dde3a6f36853adfa": "Poproś o zmiany",
+  "2cde31f709b69e03": "Zapisz zmiany, aby utworzyć.",
+  "e0b5ba233bd9c732": "Zamknąć proponowane elementy?",
+  "4a46a50d9f40dcc3": "Niektóre wybrane elementy nie zostały utworzone. Zamknięcie pozostawi je nieutworzone; agent może zaproponować ponownie.",
+  "0fd40505582c058b": "Zachowaj listę",
+  "023841091a1d3cc4": "Po elemencie",
   "998dee76b7d39f15": ["Powiązana praca: ", ["keys"]],
   "886cfb00dc1d677a": "Zamknij element",
   "953d1eee5a67f79b": [

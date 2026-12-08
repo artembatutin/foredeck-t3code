@@ -6179,6 +6179,21 @@
   "61751c5f3e8826c2": "SonarQube stänger ett ärende vid nästa analys, så ingenting stängs härifrån.",
   "fbffbb13bdb6b3a9": "Stäng objektet när dess pull request mergas",
   "96099db56bc0d421": "Stäng",
+  "6f17607c4a3b9756": ["Objekt ", ["position"], " behöver en rubrik."],
+  "139d2eb63f79a342": ["Föreslagna objekt · ", ["count"]],
+  "bf777708e2ff2922": ["efter ", ["positions"]],
+  "93a94fe4b1e9e74f": ["Skapa ", ["count"]],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " objekt skapat"],
+        "other": [["count"], " objekt skapade"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["Inte försökt: objekt ", ["dependency"], " skapades inte."],
   "0ebb35826b8e0d77": "Arbeta med det i en tråd",
   "1c4b01aa9d72854d": "En agent arbetar med objektet i en tråd som du kan följa och styra.",
   "a309075d32f252a5": "Det här projektet har ingen standardmodell. Välj vilken modell tråden ska köras på.",
@@ -23428,6 +23443,24 @@
       "v": "v"
     }
   ],
+  "c18368d12f7b5977": "Föreslagna objekt",
+  "dd5b8bc5fbe565e2": "Visa föreslagna objekt",
+  "cf03b567cb7769ca": "Fäll ihop föreslagna objekt",
+  "3ad77d35853906b1": ["Skapa objekt ", ["position"]],
+  "862baa0fb0309910": "Rubrik",
+  "91f2f91faffca881": "Beskrivning",
+  "4b4344120b8ea401": "Typ",
+  "443a12592e2a709f": ["Flytta objekt ", ["position"], " uppåt"],
+  "bc36ca26fd8fd0b3": ["Flytta objekt ", ["position"], " nedåt"],
+  "6173743e39802982": ["Ta bort objekt ", ["position"]],
+  "259f72fae5c0bd1b": "De föreslagna objekten ändrades medan du redigerade dem. Behåll dina ändringar i den nya listan, eller ta den nya listan som den är.",
+  "0906fdbfcdecf100": "Ta den nya listan",
+  "dde3a6f36853adfa": "Be om ändringar",
+  "2cde31f709b69e03": "Spara dina ändringar för att skapa.",
+  "e0b5ba233bd9c732": "Stänga de föreslagna objekten?",
+  "4a46a50d9f40dcc3": "Några valda objekt har inte skapats. Om du stänger förblir de oskapade; agenten kan föreslå igen.",
+  "0fd40505582c058b": "Behåll listan",
+  "023841091a1d3cc4": "Kommer efter",
   "998dee76b7d39f15": ["Länkat arbete: ", ["keys"]],
   "886cfb00dc1d677a": "Stäng objekt",
   "953d1eee5a67f79b": [

@@ -6244,6 +6244,21 @@
   "61751c5f3e8826c2": "SonarQube ferme un ticket lors de sa prochaine analyse ; rien n’est donc fermé d’ici.",
   "fbffbb13bdb6b3a9": "Fermer l’élément lorsque sa pull request est fusionnée",
   "96099db56bc0d421": "Ignorer",
+  "6f17607c4a3b9756": ["L’élément ", ["position"], " a besoin d’un titre."],
+  "139d2eb63f79a342": ["Éléments proposés · ", ["count"]],
+  "bf777708e2ff2922": ["après ", ["positions"]],
+  "93a94fe4b1e9e74f": ["Créer ", ["count"]],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " élément créé"],
+        "other": [["count"], " éléments créés"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["Non tenté : l’élément ", ["dependency"], " n’a pas été créé."],
   "0ebb35826b8e0d77": "Y travailler dans un fil",
   "1c4b01aa9d72854d": "Un agent travaille sur l’élément dans un fil que vous pouvez suivre et orienter.",
   "a309075d32f252a5": "Ce projet n’a pas de modèle par défaut. Choisissez le modèle sur lequel ce fil s’exécute.",
@@ -23684,6 +23699,24 @@
       "v": "v"
     }
   ],
+  "c18368d12f7b5977": "Éléments proposés",
+  "dd5b8bc5fbe565e2": "Afficher les éléments proposés",
+  "cf03b567cb7769ca": "Replier les éléments proposés",
+  "3ad77d35853906b1": ["Créer l’élément ", ["position"]],
+  "862baa0fb0309910": "Titre",
+  "91f2f91faffca881": "Description",
+  "4b4344120b8ea401": "Type",
+  "443a12592e2a709f": ["Monter l’élément ", ["position"]],
+  "bc36ca26fd8fd0b3": ["Descendre l’élément ", ["position"]],
+  "6173743e39802982": ["Retirer l’élément ", ["position"]],
+  "259f72fae5c0bd1b": "Les éléments proposés ont changé pendant que vous les modifiiez. Gardez vos modifications sur la nouvelle liste, ou prenez la nouvelle liste telle quelle.",
+  "0906fdbfcdecf100": "Prendre la nouvelle liste",
+  "dde3a6f36853adfa": "Demander des modifications",
+  "2cde31f709b69e03": "Enregistrez vos modifications pour créer.",
+  "e0b5ba233bd9c732": "Fermer les éléments proposés ?",
+  "4a46a50d9f40dcc3": "Certains éléments sélectionnés n’ont pas été créés. Fermer les laisse non créés ; l’agent peut proposer à nouveau.",
+  "0fd40505582c058b": "Garder la liste",
+  "023841091a1d3cc4": "Vient après",
   "998dee76b7d39f15": ["Travail lié : ", ["keys"]],
   "886cfb00dc1d677a": "Fermer l’élément",
   "953d1eee5a67f79b": [["key"], " a changé depuis son chargement. Il a été rechargé ; réessayez."],

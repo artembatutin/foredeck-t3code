@@ -6076,6 +6076,21 @@
   "61751c5f3e8826c2": "SonarQube closes an issue on its next analysis, so nothing is closed from here.",
   "fbffbb13bdb6b3a9": "Close the item when its pull request merges",
   "96099db56bc0d421": "Dismiss",
+  "6f17607c4a3b9756": ["Item ", ["position"], " needs a title."],
+  "139d2eb63f79a342": ["Proposed items · ", ["count"]],
+  "bf777708e2ff2922": ["after ", ["positions"]],
+  "93a94fe4b1e9e74f": ["Create ", ["count"]],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item created"],
+        "other": [["count"], " items created"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["Not tried: item ", ["dependency"], " was not created."],
   "0ebb35826b8e0d77": "Work on it in a thread",
   "1c4b01aa9d72854d": "An agent works on the item in a thread you can follow and steer.",
   "a309075d32f252a5": "This project has no default model. Choose the model this thread runs on.",
@@ -23234,6 +23249,24 @@
       "v": "v"
     }
   ],
+  "c18368d12f7b5977": "Proposed items",
+  "dd5b8bc5fbe565e2": "Show proposed items",
+  "cf03b567cb7769ca": "Fold proposed items",
+  "3ad77d35853906b1": ["Create item ", ["position"]],
+  "862baa0fb0309910": "Title",
+  "91f2f91faffca881": "Description",
+  "4b4344120b8ea401": "Type",
+  "443a12592e2a709f": ["Move item ", ["position"], " up"],
+  "bc36ca26fd8fd0b3": ["Move item ", ["position"], " down"],
+  "6173743e39802982": ["Remove item ", ["position"]],
+  "259f72fae5c0bd1b": "The proposed items changed while you were editing them. Keep your edits over the new list, or take the new list as it is.",
+  "0906fdbfcdecf100": "Take the new list",
+  "dde3a6f36853adfa": "Ask for changes",
+  "2cde31f709b69e03": "Save your edits to create.",
+  "e0b5ba233bd9c732": "Close the proposed items?",
+  "4a46a50d9f40dcc3": "Some selected items have not been created. Closing leaves them uncreated; the agent can propose again.",
+  "0fd40505582c058b": "Keep the list",
+  "023841091a1d3cc4": "Comes after",
   "998dee76b7d39f15": ["Linked work: ", ["keys"]],
   "886cfb00dc1d677a": "Close item",
   "953d1eee5a67f79b": [["key"], " changed since it was loaded. It has been reloaded; try again."],

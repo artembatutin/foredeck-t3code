@@ -6286,6 +6286,21 @@
   "61751c5f3e8826c2": "SonarQube schließt ein Issue bei seiner nächsten Analyse, daher wird von hier aus nichts geschlossen.",
   "fbffbb13bdb6b3a9": "Element schließen, wenn sein Pull Request gemergt wird",
   "96099db56bc0d421": "Verwerfen",
+  "6f17607c4a3b9756": ["Element ", ["position"], " braucht einen Titel."],
+  "139d2eb63f79a342": ["Vorgeschlagene Elemente · ", ["count"]],
+  "bf777708e2ff2922": ["nach ", ["positions"]],
+  "93a94fe4b1e9e74f": [["count"], " erstellen"],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Element erstellt"],
+        "other": [["count"], " Elemente erstellt"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["Nicht versucht: Element ", ["dependency"], " wurde nicht erstellt."],
   "0ebb35826b8e0d77": "In einem Thread daran arbeiten",
   "1c4b01aa9d72854d": "Ein Agent arbeitet in einem Thread an dem Element, den du verfolgen und steuern kannst.",
   "a309075d32f252a5": "Dieses Projekt hat kein Standardmodell. Wähle das Modell, mit dem dieser Thread läuft.",
@@ -23658,6 +23673,24 @@
     },
     " starten"
   ],
+  "c18368d12f7b5977": "Vorgeschlagene Elemente",
+  "dd5b8bc5fbe565e2": "Vorgeschlagene Elemente anzeigen",
+  "cf03b567cb7769ca": "Vorgeschlagene Elemente einklappen",
+  "3ad77d35853906b1": ["Element ", ["position"], " erstellen"],
+  "862baa0fb0309910": "Titel",
+  "91f2f91faffca881": "Beschreibung",
+  "4b4344120b8ea401": "Typ",
+  "443a12592e2a709f": ["Element ", ["position"], " nach oben"],
+  "bc36ca26fd8fd0b3": ["Element ", ["position"], " nach unten"],
+  "6173743e39802982": ["Element ", ["position"], " entfernen"],
+  "259f72fae5c0bd1b": "Die vorgeschlagenen Elemente haben sich geändert, während du sie bearbeitet hast. Behalte deine Änderungen über der neuen Liste oder übernimm die neue Liste unverändert.",
+  "0906fdbfcdecf100": "Neue Liste übernehmen",
+  "dde3a6f36853adfa": "Änderungen anfordern",
+  "2cde31f709b69e03": "Speichere deine Änderungen, um zu erstellen.",
+  "e0b5ba233bd9c732": "Vorgeschlagene Elemente schließen?",
+  "4a46a50d9f40dcc3": "Einige ausgewählte Elemente wurden nicht erstellt. Beim Schließen bleiben sie unerstellt; der Agent kann erneut vorschlagen.",
+  "0fd40505582c058b": "Liste behalten",
+  "023841091a1d3cc4": "Kommt nach",
   "998dee76b7d39f15": ["Verknüpfte Arbeit: ", ["keys"]],
   "886cfb00dc1d677a": "Element schließen",
   "953d1eee5a67f79b": [

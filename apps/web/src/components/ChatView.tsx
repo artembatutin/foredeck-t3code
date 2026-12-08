@@ -52,7 +52,7 @@ import { isAssistantThread } from "@t3tools/shared/fd/assistant";
 import { SavedPromptsMenu } from "~/fd/saved-prompts";
 import { AssignmentsPanel } from "~/fd/assistant";
 import { offersModelSwitch } from "~/fd/provider-failure";
-import { LinkWorkItemDialogHost } from "../fd/work-management";
+import { LinkWorkItemDialogHost, ThreadProposalCard } from "../fd/work-management";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFind, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
@@ -4122,6 +4122,9 @@ export default function ChatView(props: ChatViewProps) {
                             ) : null}
                             {isServerThread && isAssistantThread(threadId) ? (
                               <AssignmentsPanel key={routeThreadKey} threadRef={routeThreadRef} />
+                            ) : null}
+                            {isServerThread ? (
+                              <ThreadProposalCard key={routeThreadKey} threadRef={routeThreadRef} />
                             ) : null}
                             {!composerMounted ? null : (
                               <ChatComposer

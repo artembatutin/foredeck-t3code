@@ -6218,6 +6218,21 @@
   "61751c5f3e8826c2": "SonarQube cierra una issue en su siguiente análisis, así que desde aquí no se cierra nada.",
   "fbffbb13bdb6b3a9": "Cerrar el elemento cuando se fusione su pull request",
   "96099db56bc0d421": "Descartar",
+  "6f17607c4a3b9756": ["El elemento ", ["position"], " necesita un título."],
+  "139d2eb63f79a342": ["Elementos propuestos · ", ["count"]],
+  "bf777708e2ff2922": ["después de ", ["positions"]],
+  "93a94fe4b1e9e74f": ["Crear ", ["count"]],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " elemento creado"],
+        "other": [["count"], " elementos creados"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["No se intentó: el elemento ", ["dependency"], " no se creó."],
   "0ebb35826b8e0d77": "Trabajar en él en un hilo",
   "1c4b01aa9d72854d": "Un agente trabaja en el elemento en un hilo que puedes seguir y dirigir.",
   "a309075d32f252a5": "Este proyecto no tiene un modelo predeterminado. Elige el modelo con el que se ejecuta este hilo.",

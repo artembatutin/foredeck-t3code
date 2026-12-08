@@ -141,6 +141,12 @@ export function createWorkEnvironmentAtoms<R, E>(
       staleTimeMs: 15_000,
       refreshTrigger,
     }),
+    proposal: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:work:proposal",
+      tag: WS_METHODS.workProposalsGet,
+      staleTimeMs: 15_000,
+      refreshTrigger,
+    }),
     people: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:work:people",
       tag: WS_METHODS.workItemsPeople,
@@ -181,7 +187,10 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
       | typeof WS_METHODS.workItemsRestoreResult
       | typeof WS_METHODS.workLinksSet
       | typeof WS_METHODS.workRefresh
-      | typeof WS_METHODS.workThreadsStart,
+      | typeof WS_METHODS.workThreadsStart
+      | typeof WS_METHODS.workProposalsSave
+      | typeof WS_METHODS.workProposalsCreate
+      | typeof WS_METHODS.workProposalsClose,
   >(
     label: string,
     tag: Tag,
@@ -206,6 +215,9 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
     setLink: command("set-link", WS_METHODS.workLinksSet),
     refresh: command("refresh", WS_METHODS.workRefresh),
     startThread: command("start-thread", WS_METHODS.workThreadsStart),
+    saveProposal: command("save-proposal", WS_METHODS.workProposalsSave),
+    createProposalItems: command("create-proposal-items", WS_METHODS.workProposalsCreate),
+    closeProposal: command("close-proposal", WS_METHODS.workProposalsClose),
   };
 }
 

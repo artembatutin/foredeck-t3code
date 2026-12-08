@@ -352,6 +352,15 @@ the items it depends on. An item whose create fails says why, and the items
 that depend on it wait; creating again picks up where it stopped and never makes
 an item twice.
 
+The list shows as a card above the thread's composer. Open a row to read its
+description and edit it; tick the rows you want. **Save** keeps your edits, and
+**Create** makes the ticked rows that have no item yet (save first). A created
+row shows its item's key, which opens it in Work. **Ask for changes** adds the
+list as you have it to the composer, without sending it, so you can tell the
+agent what to change. **Close** puts the list away, asking first if ticked rows
+were not created. If the agent proposes again while you are editing, the card
+lets you keep your edits or take the new list.
+
 A thread has one open list. When the agent proposes again, the items not created
 yet are replaced and the created ones stay. The list closes when you close it or
 once every item in it exists. Agents in plan mode can propose too, since nothing

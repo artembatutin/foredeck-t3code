@@ -1,0 +1,284 @@
+import { ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  WorkItemId,
+  type WorkProposal,
+  type WorkProposalEntry,
+  WorkProposalEntryId,
+  WorkProposalId,
+  WorkSourceId,
+} from "@t3tools/contracts/fd/work-management";
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  editWorkProposalEntry,
+  followWorkProposal,
+  keepWorkProposalEdits,
+  moveWorkProposalEntry,
+  removeWorkProposalEntry,
+  selectWorkProposalEntry,
+  settleWorkProposalWrite,
+  takeWorkProposal,
+  toggleWorkProposalAfter,
+  workProposalAfterChoices,
+  workProposalAfterLabel,
+  workProposalChangeRequest,
+  workProposalCloseNeedsConfirm,
+  workProposalCreatedLabel,
+  workProposalCreateLabel,
+  workProposalCreateReady,
+  workProposalDraft,
+  workProposalDraftState,
+  workProposalHeading,
+  workProposalNotTriedLabel,
+  workProposalRows,
+  workProposalSave,
+  workProposalShown,
+  workProposalToCreate,
+} from "./proposal.ts";
+
+const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
+const id = (name: string) => WorkProposalEntryId.make(name);
+const entry = (name: string, over: Partial<WorkProposalEntry> = {}): WorkProposalEntry => ({
+  id: id(name),
+  title: `Title ${name}`,
+  body: `Body ${name}`,
+  after: [],
+  selected: true,
+  ...over,
+});
+const proposal = (
+  revision: number,
+  entries: ReadonlyArray<WorkProposalEntry>,
+  over: Partial<WorkProposal> = {},
+): WorkProposal => ({
+  id: WorkProposalId.make("p1"),
+  threadId: ThreadId.make("thread-1"),
+  projectId: ProjectId.make("project-1"),
+  sourceId,
+  revision,
+  state: "open",
+  entries,
+  createdAt: "2026-12-07T00:00:00.000Z",
+  updatedAt: "2026-12-07T00:00:00.000Z",
+  ...over,
+});
+const created = (key: string) =>
+  ({
+    type: "created",
+    ref: { sourceId, itemId: WorkItemId.make(key) },
+    key,
+    url: null,
+  }) as const;
+
+const P0 = proposal(0, [entry("a"), entry("b", { after: [id("a")] }), entry("c")]);
+
+describe("the proposal draft", () => {
+  it("keeps edits across a refetch of the same revision", () => {
+    const edited = editWorkProposalEntry(workProposalDraft(P0), id("a"), { title: "Mine" });
+    const refetched = followWorkProposal(edited, proposal(0, P0.entries));
+    expect(refetched).toBe(edited);
+    expect(workProposalDraftState(refetched!)).toBe("edited");
+  });
+
+  it("follows a new revision when unedited and flags it under edits", () => {
+    const next = proposal(1, [entry("a", { title: "Agent's" }), entry("b"), entry("c")]);
+    expect(followWorkProposal(workProposalDraft(P0), next)).toStrictEqual(workProposalDraft(next));
+
+    const edited = editWorkProposalEntry(workProposalDraft(P0), id("b"), { body: "My body" });
+    const flagged = followWorkProposal(edited, next)!;
+    expect(workProposalDraftState(flagged)).toBe("changed");
+    expect(flagged.entries).toStrictEqual(edited.entries);
+    expect(flagged.current).toBe(next);
+    expect(workProposalCreateReady(flagged)).toBe(false);
+  });
+
+  it("takes the new list or keeps the owner's edits over it", () => {
+    const next = proposal(1, [
+      entry("a", { title: "Agent's" }),
+      entry("b", { body: "Agent body", after: [id("a")] }),
+      entry("c"),
+      entry("d"),
+    ]);
+    const mine = selectWorkProposalEntry(
+      editWorkProposalEntry(workProposalDraft(P0), id("b"), { body: "My body" }),
+      id("c"),
+      false,
+    );
+    const flagged = followWorkProposal(mine, next)!;
+
+    expect(takeWorkProposal(flagged)).toStrictEqual(workProposalDraft(next));
+
+    const kept = keepWorkProposalEdits(flagged);
+    expect(kept.base).toBe(next);
+    expect(kept.current).toBeNull();
+    expect(kept.entries.map((each) => [each.id, each.title, each.body, each.selected])).toEqual([
+      ["a", "Agent's", "Body a", true],
+      ["b", "Title b", "My body", true],
+      ["c", "Title c", "Body c", false],
+      ["d", "Title d", "Body d", true],
+    ]);
+    expect(workProposalDraftState(kept)).toBe("edited");
+  });
+
+  it("keeps the owner's order and removals, with new entries after", () => {
+    const moved = removeWorkProposalEntry(
+      moveWorkProposalEntry(workProposalDraft(P0), id("c"), -1),
+      id("a"),
+    );
+    const next = proposal(1, [...P0.entries, entry("d")]);
+    const kept = keepWorkProposalEdits(followWorkProposal(moved, next)!);
+    expect(kept.entries.map((each) => each.id)).toEqual(["c", "b", "d"]);
+    expect(kept.entries[1]!.after).toEqual([]);
+  });
+
+  it("settles a write: success starts over from its answer, stale is flagged", () => {
+    const edited = editWorkProposalEntry(workProposalDraft(P0), id("a"), { title: "Mine" });
+    const saved = proposal(1, [entry("a", { title: "Mine" }), ...P0.entries.slice(1)]);
+    expect(settleWorkProposalWrite(edited, { proposal: saved, stale: false })).toStrictEqual(
+      workProposalDraft(saved),
+    );
+    const other = proposal(1, [entry("a", { title: "Theirs" }), ...P0.entries.slice(1)]);
+    const stale = settleWorkProposalWrite(edited, { proposal: other, stale: true })!;
+    expect(stale.current).toBe(other);
+    expect(stale.entries).toStrictEqual(edited.entries);
+  });
+
+  it("starts fresh for another proposal and empties without one", () => {
+    const edited = editWorkProposalEntry(workProposalDraft(P0), id("a"), { title: "Mine" });
+    const another = proposal(0, [entry("z")], { id: WorkProposalId.make("p2") });
+    expect(followWorkProposal(edited, another)).toStrictEqual(workProposalDraft(another));
+    expect(followWorkProposal(edited, null)).toBeNull();
+  });
+});
+
+describe("the save input", () => {
+  it("carries selection, order, dependency and field edits at the base revision", () => {
+    let draft = workProposalDraft(P0);
+    draft = selectWorkProposalEntry(draft, id("c"), false);
+    draft = moveWorkProposalEntry(draft, id("c"), -1);
+    draft = toggleWorkProposalAfter(draft, id("c"), id("a"));
+    draft = toggleWorkProposalAfter(draft, id("b"), id("a"));
+    draft = editWorkProposalEntry(draft, id("a"), { title: "  Renamed  ", type: " Story " });
+    const save = workProposalSave(draft);
+    expect(save).toStrictEqual({
+      _tag: "Save",
+      input: {
+        proposalId: P0.id,
+        expectedRevision: 0,
+        entries: [
+          {
+            id: id("a"),
+            title: "Renamed",
+            body: "Body a",
+            type: "Story",
+            after: [],
+            selected: true,
+          },
+          { id: id("c"), title: "Title c", body: "Body c", after: [id("a")], selected: false },
+          { id: id("b"), title: "Title b", body: "Body b", after: [], selected: true },
+        ],
+      },
+    });
+  });
+
+  it("drops a removed entry and the dependencies on it, but never a created one", () => {
+    const withItem = proposal(0, [
+      entry("a", { outcome: created("PROJ-1") }),
+      ...P0.entries.slice(1),
+    ]);
+    const draft = workProposalDraft(withItem);
+    expect(removeWorkProposalEntry(draft, id("a"))).toBe(draft);
+    const removed = removeWorkProposalEntry(workProposalDraft(P0), id("a"));
+    expect(removed.entries.map((each) => [each.id, each.after])).toEqual([
+      ["b", []],
+      ["c", []],
+    ]);
+  });
+
+  it("refuses a blank title and a dependency that would close a cycle", () => {
+    const blank = editWorkProposalEntry(workProposalDraft(P0), id("c"), { title: "  " });
+    expect(workProposalSave(blank)).toStrictEqual({
+      _tag: "Invalid",
+      message: "Item 3 needs a title.",
+    });
+    const draft = workProposalDraft(P0);
+    expect(workProposalAfterChoices(draft, id("a"))).toEqual([id("c")]);
+    expect(toggleWorkProposalAfter(draft, id("a"), id("b"))).toStrictEqual(draft);
+  });
+
+  it("clears a type set blank", () => {
+    const typed = workProposalDraft(proposal(0, [entry("a", { type: "Story" })]));
+    const cleared = editWorkProposalEntry(typed, id("a"), { type: "" });
+    expect("type" in cleared.entries[0]!).toBe(false);
+  });
+});
+
+describe("rows", () => {
+  it("say what the last create did: created, failed, or not tried after a failed one", () => {
+    const tried = proposal(3, [
+      entry("a", { outcome: created("PROJ-7") }),
+      entry("b", { outcome: { type: "failed", message: "Jira refused the type." } }),
+      entry("c", {
+        after: [id("b"), id("a")],
+        outcome: { type: "failed", message: 'Not tried: it comes after "Title b".' },
+      }),
+      entry("d", { selected: false }),
+    ]);
+    const rows = workProposalRows(workProposalDraft(tried));
+    expect(rows.map((row) => [row.position, row.after, row.state])).toEqual([
+      [1, [], { _tag: "created", ref: { sourceId, itemId: "PROJ-7" }, key: "PROJ-7", url: null }],
+      [2, [], { _tag: "failed", message: "Jira refused the type." }],
+      [3, [1, 2], { _tag: "notTried", dependency: 2 }],
+      [4, [], { _tag: "pending" }],
+    ]);
+    // A failed row stays selected for another try; the created one is not counted.
+    expect(workProposalToCreate(workProposalDraft(tried))).toBe(2);
+    expect(workProposalCloseNeedsConfirm(tried)).toBe(true);
+  });
+
+  it("show a closed proposal only when this session's create made every item", () => {
+    const done = proposal(4, [entry("a", { outcome: created("PROJ-1") })], { state: "closed" });
+    expect(workProposalShown(done, null)).toBeNull();
+    expect(workProposalShown(done, done.id)).toBe(done);
+    expect(workProposalShown(proposal(4, done.entries, { state: "closed" }), null)).toBeNull();
+    expect(workProposalShown(P0, null)).toBe(P0);
+    expect(workProposalShown(null, P0.id)).toBeNull();
+    expect(workProposalCloseNeedsConfirm(done)).toBe(false);
+  });
+
+  it("label the card", () => {
+    expect(workProposalHeading(7)).toBe("Proposed items · 7");
+    expect(workProposalAfterLabel([1, 2])).toBe("after 1, 2");
+    expect(workProposalAfterLabel([])).toBeNull();
+    expect(workProposalCreateLabel(3)).toBe("Create 3");
+    expect(workProposalCreatedLabel(1)).toBe("1 item created");
+    expect(workProposalCreatedLabel(4)).toBe("4 items created");
+    expect(workProposalNotTriedLabel(2)).toBe("Not tried: item 2 was not created.");
+  });
+});
+
+describe("Ask for changes", () => {
+  it("lists positions, titles, selection, created keys and the owner's edits", () => {
+    const tried = proposal(1, [
+      entry("a", { outcome: created("PROJ-7") }),
+      entry("b", { after: [id("a")] }),
+      entry("c", { type: "Story" }),
+      entry("d"),
+    ]);
+    let draft = workProposalDraft(tried);
+    draft = editWorkProposalEntry(draft, id("b"), { title: "Better b", body: "New" });
+    draft = selectWorkProposalEntry(draft, id("c"), false);
+    draft = moveWorkProposalEntry(draft, id("c"), -1);
+    draft = removeWorkProposalEntry(draft, id("d"));
+    expect(workProposalChangeRequest(draft)).toBe(
+      [
+        "Please revise the proposed items and propose them again. My current list ([x] selected, [ ] left out, [KEY] already created):",
+        "1. [PROJ-7] Title a",
+        "2. [ ] Title c · type Story · I changed: moved from 3",
+        "3. [x] Better b · after 1 · I changed: title, description, moved from 2",
+        "I removed: Title d",
+        "What to change:",
+      ].join("\n"),
+    );
+  });
+});

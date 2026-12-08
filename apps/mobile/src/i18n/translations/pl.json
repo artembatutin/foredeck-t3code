@@ -6912,6 +6912,23 @@
   "61751c5f3e8826c2": "SonarQube zamyka zgłoszenie przy następnej analizie, więc stąd nic nie jest zamykane.",
   "fbffbb13bdb6b3a9": "Zamknij element, gdy jego pull request zostanie scalony",
   "96099db56bc0d421": "Zamknij",
+  "6f17607c4a3b9756": ["Element ", ["position"], " wymaga tytułu."],
+  "139d2eb63f79a342": ["Proponowane elementy · ", ["count"]],
+  "bf777708e2ff2922": ["po ", ["positions"]],
+  "93a94fe4b1e9e74f": ["Utwórz ", ["count"]],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " element utworzony"],
+        "few": [["count"], " elementy utworzone"],
+        "many": [["count"], " elementów utworzonych"],
+        "other": [["count"], " elementu utworzonego"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["Nie podjęto próby: element ", ["dependency"], " nie został utworzony."],
   "0ebb35826b8e0d77": "Pracuj nad tym w wątku",
   "1c4b01aa9d72854d": "Agent pracuje nad elementem w wątku, który możesz śledzić i kierować nim.",
   "a309075d32f252a5": "Ten projekt nie ma domyślnego modelu. Wybierz model, na którym działa ten wątek.",

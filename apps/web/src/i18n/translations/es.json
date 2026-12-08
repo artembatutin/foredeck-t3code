@@ -6218,6 +6218,21 @@
   "61751c5f3e8826c2": "SonarQube cierra una issue en su siguiente análisis, así que desde aquí no se cierra nada.",
   "fbffbb13bdb6b3a9": "Cerrar el elemento cuando se fusione su pull request",
   "96099db56bc0d421": "Descartar",
+  "6f17607c4a3b9756": ["El elemento ", ["position"], " necesita un título."],
+  "139d2eb63f79a342": ["Elementos propuestos · ", ["count"]],
+  "bf777708e2ff2922": ["después de ", ["positions"]],
+  "93a94fe4b1e9e74f": ["Crear ", ["count"]],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " elemento creado"],
+        "other": [["count"], " elementos creados"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["No se intentó: el elemento ", ["dependency"], " no se creó."],
   "0ebb35826b8e0d77": "Trabajar en él en un hilo",
   "1c4b01aa9d72854d": "Un agente trabaja en el elemento en un hilo que puedes seguir y dirigir.",
   "a309075d32f252a5": "Este proyecto no tiene un modelo predeterminado. Elige el modelo con el que se ejecuta este hilo.",
@@ -23568,6 +23583,24 @@
       "v": "v"
     }
   ],
+  "c18368d12f7b5977": "Elementos propuestos",
+  "dd5b8bc5fbe565e2": "Mostrar elementos propuestos",
+  "cf03b567cb7769ca": "Contraer elementos propuestos",
+  "3ad77d35853906b1": ["Crear el elemento ", ["position"]],
+  "862baa0fb0309910": "Título",
+  "91f2f91faffca881": "Descripción",
+  "4b4344120b8ea401": "Tipo",
+  "443a12592e2a709f": ["Subir el elemento ", ["position"]],
+  "bc36ca26fd8fd0b3": ["Bajar el elemento ", ["position"]],
+  "6173743e39802982": ["Quitar el elemento ", ["position"]],
+  "259f72fae5c0bd1b": "Los elementos propuestos cambiaron mientras los editabas. Conserva tus cambios sobre la nueva lista o toma la nueva lista tal como está.",
+  "0906fdbfcdecf100": "Tomar la nueva lista",
+  "dde3a6f36853adfa": "Pedir cambios",
+  "2cde31f709b69e03": "Guarda tus cambios para crear.",
+  "e0b5ba233bd9c732": "¿Cerrar los elementos propuestos?",
+  "4a46a50d9f40dcc3": "Algunos elementos seleccionados no se crearon. Al cerrar quedan sin crear; el agente puede volver a proponer.",
+  "0fd40505582c058b": "Conservar la lista",
+  "023841091a1d3cc4": "Va después de",
   "998dee76b7d39f15": ["Trabajo vinculado: ", ["keys"]],
   "886cfb00dc1d677a": "Cerrar elemento",
   "953d1eee5a67f79b": [
