@@ -6286,6 +6286,21 @@
   "61751c5f3e8826c2": "SonarQube schließt ein Issue bei seiner nächsten Analyse, daher wird von hier aus nichts geschlossen.",
   "fbffbb13bdb6b3a9": "Element schließen, wenn sein Pull Request gemergt wird",
   "96099db56bc0d421": "Verwerfen",
+  "6f17607c4a3b9756": ["Element ", ["position"], " braucht einen Titel."],
+  "139d2eb63f79a342": ["Vorgeschlagene Elemente · ", ["count"]],
+  "bf777708e2ff2922": ["nach ", ["positions"]],
+  "93a94fe4b1e9e74f": [["count"], " erstellen"],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Element erstellt"],
+        "other": [["count"], " Elemente erstellt"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["Nicht versucht: Element ", ["dependency"], " wurde nicht erstellt."],
   "0ebb35826b8e0d77": "In einem Thread daran arbeiten",
   "1c4b01aa9d72854d": "Ein Agent arbeitet in einem Thread an dem Element, den du verfolgen und steuern kannst.",
   "a309075d32f252a5": "Dieses Projekt hat kein Standardmodell. Wähle das Modell, mit dem dieser Thread läuft.",

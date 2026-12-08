@@ -6179,6 +6179,21 @@
   "61751c5f3e8826c2": "SonarQube stänger ett ärende vid nästa analys, så ingenting stängs härifrån.",
   "fbffbb13bdb6b3a9": "Stäng objektet när dess pull request mergas",
   "96099db56bc0d421": "Stäng",
+  "6f17607c4a3b9756": ["Objekt ", ["position"], " behöver en rubrik."],
+  "139d2eb63f79a342": ["Föreslagna objekt · ", ["count"]],
+  "bf777708e2ff2922": ["efter ", ["positions"]],
+  "93a94fe4b1e9e74f": ["Skapa ", ["count"]],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " objekt skapat"],
+        "other": [["count"], " objekt skapade"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["Inte försökt: objekt ", ["dependency"], " skapades inte."],
   "0ebb35826b8e0d77": "Arbeta med det i en tråd",
   "1c4b01aa9d72854d": "En agent arbetar med objektet i en tråd som du kan följa och styra.",
   "a309075d32f252a5": "Det här projektet har ingen standardmodell. Välj vilken modell tråden ska köras på.",

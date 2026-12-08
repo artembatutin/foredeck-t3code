@@ -9,6 +9,7 @@ export { WorkSourcesSettings } from "./WorkSourcesSettings";
 export { LinkedWorkSection } from "./LinkedWorkSection";
 export { ThreadWorkBadge } from "./ThreadWorkBadge";
 export { LinkWorkItemDialogHost } from "./LinkWorkItemDialog";
+export { ThreadProposalCard } from "./ThreadProposalCard";
 export { WorkSidebarItem } from "./WorkSidebarItem";
 export { workPaletteActions } from "./commands";
 export { type ProjectSettingsSection, useOpenProjectSettings } from "./projectSettingsLink";

@@ -269,6 +269,45 @@ describe("Work proposals", () => {
     }).pipe(Effect.provide(harness.layer));
   });
 
+  it.effect("removes an entry a save leaves out, but never a created one", () => {
+    const { harness } = recordingSource();
+    return Effect.gen(function* () {
+      const { work, sourceId } = yield* withSource;
+      const { proposal } = yield* work.proposeItems(owner, {
+        threadId,
+        sourceId,
+        items: [item("Made"), item("Gone"), item("Stays")],
+      });
+      const selected = yield* work.saveProposal(owner, {
+        proposalId: proposal.id,
+        expectedRevision: 0,
+        entries: edits(proposal, (entry) => ({ selected: entry.title === "Made" })),
+      });
+      const created = yield* work.createProposalItems(owner, {
+        proposalId: proposal.id,
+        expectedRevision: selected.proposal.revision,
+      });
+      const kept = edits(created.proposal).filter((entry) => entry.title !== "Gone");
+      const removed = yield* work.saveProposal(owner, {
+        proposalId: proposal.id,
+        expectedRevision: created.proposal.revision,
+        entries: kept,
+      });
+      assert.isFalse(removed.stale);
+      assert.deepStrictEqual(titles(removed.proposal.entries), ["Made", "Stays"]);
+      assert.isDefined(createdId(removed.proposal, "Made"));
+
+      const refused = yield* work
+        .saveProposal(owner, {
+          proposalId: proposal.id,
+          expectedRevision: removed.proposal.revision,
+          entries: edits(removed.proposal).filter((entry) => entry.title !== "Made"),
+        })
+        .pipe(Effect.flip);
+      assert.strictEqual(refused._tag, "WorkInvalid");
+    }).pipe(Effect.provide(harness.layer));
+  });
+
   it.effect(
     "creates the selected entries in dependency order with parent, type and blockers",
     () => {

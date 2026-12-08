@@ -88,7 +88,10 @@ export type WorkProposalGetInput = typeof WorkProposalGetInput.Type;
 export const WorkProposalGetResult = Schema.Struct({ proposal: Schema.NullOr(WorkProposal) });
 export type WorkProposalGetResult = typeof WorkProposalGetResult.Type;
 
-/** Replaces the entries' edits and order. Its entries are exactly the proposal's own. */
+/**
+ * Replaces the entries' edits and order. It lists the proposal's own entries, each once; one left
+ * out that has no item is removed, and every created one must stay.
+ */
 export const WorkProposalSaveInput = Schema.Struct({
   proposalId: WorkProposalId,
   expectedRevision: NonNegativeInt,

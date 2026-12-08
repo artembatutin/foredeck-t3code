@@ -286,13 +286,14 @@ export const makeWorkProposals = (deps: {
           }
           const stored = new Map(current.entries.map((entry) => [entry.id, entry]));
           const edited = new Set(input.entries.map((entry) => entry.id));
+          // Leaving out an entry without an item removes it; a created entry always stays.
           if (
             edited.size !== input.entries.length ||
-            edited.size !== stored.size ||
-            [...edited].some((id) => !stored.has(id))
+            [...edited].some((id) => !stored.has(id)) ||
+            current.entries.some((entry) => hasItem(entry) && !edited.has(entry.id))
           ) {
             return yield* new WorkInvalid({
-              detail: "A save lists every entry of the proposal exactly once.",
+              detail: "A save lists each entry of the proposal once and keeps every created one.",
             });
           }
           const position = new Map(input.entries.map((entry, index) => [entry.id, index + 1]));

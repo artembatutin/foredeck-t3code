@@ -116,6 +116,15 @@ const browserTestProject = {
     include: [
       "vite-plus/test/browser",
       "@base-ui/react/autocomplete",
+      // Reached only through ChatView: found late on a cold cache, they reload the run mid-import.
+      "@base-ui/react/separator",
+      "@base-ui/react/toolbar",
+      "@pierre/diffs/worker",
+      "@tiptap/extension-paragraph",
+      "@tiptap/pm/view",
+      "@tiptap/react",
+      "canvas-confetti",
+      "zustand/shallow",
       "@effect/vitest",
       "@pierre/diffs/ssr",
       "effect/testing",

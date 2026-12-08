@@ -6076,6 +6076,21 @@
   "61751c5f3e8826c2": "SonarQube closes an issue on its next analysis, so nothing is closed from here.",
   "fbffbb13bdb6b3a9": "Close the item when its pull request merges",
   "96099db56bc0d421": "Dismiss",
+  "6f17607c4a3b9756": ["Item ", ["position"], " needs a title."],
+  "139d2eb63f79a342": ["Proposed items · ", ["count"]],
+  "bf777708e2ff2922": ["after ", ["positions"]],
+  "93a94fe4b1e9e74f": ["Create ", ["count"]],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item created"],
+        "other": [["count"], " items created"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["Not tried: item ", ["dependency"], " was not created."],
   "0ebb35826b8e0d77": "Work on it in a thread",
   "1c4b01aa9d72854d": "An agent works on the item in a thread you can follow and steer.",
   "a309075d32f252a5": "This project has no default model. Choose the model this thread runs on.",

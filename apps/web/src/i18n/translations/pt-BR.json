@@ -6227,6 +6227,21 @@
   "61751c5f3e8826c2": "O SonarQube fecha uma issue na próxima análise, então nada é fechado a partir daqui.",
   "fbffbb13bdb6b3a9": "Fechar o item quando o pull request dele tiver merge",
   "96099db56bc0d421": "Dispensar",
+  "6f17607c4a3b9756": ["O item ", ["position"], " precisa de um título."],
+  "139d2eb63f79a342": ["Itens propostos · ", ["count"]],
+  "bf777708e2ff2922": ["depois de ", ["positions"]],
+  "93a94fe4b1e9e74f": ["Criar ", ["count"]],
+  "69f973cc5991f685": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item criado"],
+        "other": [["count"], " itens criados"]
+      }
+    ]
+  ],
+  "c5cea9a757454a19": ["Não tentado: o item ", ["dependency"], " não foi criado."],
   "0ebb35826b8e0d77": "Trabalhar nele em uma thread",
   "1c4b01aa9d72854d": "Um agente trabalha no item em uma thread que você pode acompanhar e direcionar.",
   "a309075d32f252a5": "Este projeto não tem modelo padrão. Escolha o modelo em que esta thread será executada.",
@@ -23592,6 +23607,24 @@
       "v": "v"
     }
   ],
+  "c18368d12f7b5977": "Itens propostos",
+  "dd5b8bc5fbe565e2": "Mostrar itens propostos",
+  "cf03b567cb7769ca": "Recolher itens propostos",
+  "3ad77d35853906b1": ["Criar o item ", ["position"]],
+  "862baa0fb0309910": "Título",
+  "91f2f91faffca881": "Descrição",
+  "4b4344120b8ea401": "Tipo",
+  "443a12592e2a709f": ["Mover o item ", ["position"], " para cima"],
+  "bc36ca26fd8fd0b3": ["Mover o item ", ["position"], " para baixo"],
+  "6173743e39802982": ["Remover o item ", ["position"]],
+  "259f72fae5c0bd1b": "Os itens propostos mudaram enquanto você os editava. Mantenha suas edições sobre a nova lista ou use a nova lista como está.",
+  "0906fdbfcdecf100": "Usar a nova lista",
+  "dde3a6f36853adfa": "Pedir alterações",
+  "2cde31f709b69e03": "Salve suas edições para criar.",
+  "e0b5ba233bd9c732": "Fechar os itens propostos?",
+  "4a46a50d9f40dcc3": "Alguns itens selecionados não foram criados. Fechar os deixa sem criar; o agente pode propor de novo.",
+  "0fd40505582c058b": "Manter a lista",
+  "023841091a1d3cc4": "Vem depois de",
   "998dee76b7d39f15": ["Trabalho vinculado: ", ["keys"]],
   "886cfb00dc1d677a": "Fechar item",
   "953d1eee5a67f79b": [
