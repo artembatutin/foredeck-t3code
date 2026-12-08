@@ -215,6 +215,18 @@ describe("renderWorkPrompt", () => {
     }
   });
 
+  it("asks a Break down thread for an estimate when work_read says it is taken, and no other mode", () => {
+    const prompt = renderWorkPrompt({ item: item(), mode: "breakdown" });
+    expect(prompt).toContain(
+      "its default is not the right one, give the item a `type`. When work_read says `takesEstimate: true`, give each item an `estimate` of the work for one developer, a Jira duration such as `4h` or `1d 4h`. Never invent requirements",
+    );
+    for (const [mode, text] of OTHER_MODES) {
+      const other = renderWorkPrompt({ item: item(), mode });
+      expect(other).toContain(text);
+      expect(other).not.toContain("estimate");
+    }
+  });
+
   it("spells each Break down call with its arguments, keeping the mode's rules", () => {
     const prompt = renderWorkPrompt({ item: item(), mode: "breakdown" });
     const ref = `${sourceId}:fd-7k3qa2`;

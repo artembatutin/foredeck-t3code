@@ -353,13 +353,13 @@ through these tools:
 | `work_list`          | Lists a project's items, newest first, or one's children.                                                                                                    |
 | `work_read`          | Reads an item; `withParent` adds its parent's description, `withDocuments` its linked pages and the tool that reads them; a Jira item lists its child types. |
 | `work_read_document` | Reads a Confluence page an item links to, as Markdown.                                                                                                       |
-| `work_create`        | Creates an item; in Jira, of a named type.                                                                                                                   |
+| `work_create`        | Creates an item; in Jira, of a named type and with an original estimate such as `1d 4h`.                                                                     |
 | `work_update`        | Changes title, body, priority, labels, assignee, parents.                                                                                                    |
 | `work_set_status`    | Sets the status.                                                                                                                                             |
 | `work_comment`       | Adds a comment, signed with the agent's name.                                                                                                                |
 | `work_link_thread`   | Links or unlinks a thread.                                                                                                                                   |
 | `work_start_thread`  | Starts a thread from an item in the agent's own modes: implement, plan, scope or breakdown.                                                                  |
-| `work_propose_items` | Proposes items for you to decide on, creating none.                                                                                                          |
+| `work_propose_items` | Proposes items for you to decide on, creating none; in Jira, each can carry an estimate such as `4h`.                                                        |
 
 Agents deliver an item through Factory with `factory_deliver`; see
 [Factory](./factory.md#start-a-delivery).
@@ -391,8 +391,10 @@ choose which ones to create, and create them in one go. Each is made in the
 order its dependencies need, under the parent the agent named, and blocked by
 the items it depends on. Each also gets the parent's labels besides its own,
 except the label that queues an item for Factory and a Jira source's repository
-label. An item whose create fails says why, and the items that depend on it
-wait; creating again picks up where it stopped and never makes an item twice.
+label. In a Jira project that tracks time, an item the agent estimated is
+created with that estimate as its Original estimate. An item whose create fails
+says why, and the items that depend on it wait; creating again picks up where it
+stopped and never makes an item twice.
 
 When a Jira project is split across repositories by [label](#jira-cloud), Break down
 names each label and its project, and asks for each item to carry the label of

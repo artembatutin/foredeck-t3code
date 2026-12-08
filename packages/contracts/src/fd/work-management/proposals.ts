@@ -45,6 +45,8 @@ const editableEntry = {
   body: Schema.String.check(Schema.isMaxLength(65_536)),
   /** The tracker's issue type by name; a source without types refuses it on create. */
   type: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(255))),
+  /** A Jira duration such as `1d 4h`; a save that leaves it out keeps the stored one. */
+  estimate: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
   labels: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(32))),
   priority: Schema.optionalKey(WorkPriority),
   /** The entries this one depends on; their items become its blockers. */

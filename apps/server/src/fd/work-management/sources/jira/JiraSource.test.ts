@@ -647,6 +647,65 @@ describe("JiraSource", () => {
       }),
     );
 
+    it.effect("creates with an estimate as the original estimate and sets nothing else", () =>
+      Effect.gen(function* () {
+        const { fake, posted } = creating();
+        const adapter = yield* adapterWith(fake);
+        yield* adapter.create(runtime(), { sourceId, title: "New", estimate: "1d 4h" }, owner);
+        yield* adapter.create(runtime(), { sourceId, title: "Plain" }, owner);
+        const [estimated, plain] = posted();
+        assert.deepStrictEqual(estimated?.timetracking, { originalEstimate: "1d 4h" });
+        assert.notProperty(plain, "timetracking");
+      }),
+    );
+
+    describe("estimates", () => {
+      const withFields = (fieldIds: ReadonlyArray<string>, status = 200) => {
+        const fake = fakeJira((seen) => {
+          if (seen.path.endsWith("/issuetypes")) {
+            return {
+              body: {
+                issueTypes: [
+                  { id: "1", name: "Bug" },
+                  { id: "3", name: "Task" },
+                ],
+              },
+            };
+          }
+          if (seen.path.startsWith("/rest/api/3/issue/createmeta/PROJ/issuetypes/")) {
+            return status === 200
+              ? { body: { values: fieldIds.map((fieldId) => ({ fieldId })) } }
+              : { status, body: { errorMessages: ["No"] } };
+          }
+          return { body: issueJson("PROJ-9") };
+        });
+        return fake;
+      };
+
+      it.effect("are taken by a type whose create metadata lists time tracking", () =>
+        Effect.gen(function* () {
+          const fake = withFields(["summary", "timetracking"]);
+          const adapter = yield* adapterWith(fake);
+          assert.isTrue(yield* adapter.estimates!(runtime(), { type: "bug" }));
+          assert.isTrue(yield* adapter.estimates!(runtime(), {}));
+          assert.deepStrictEqual(
+            fake.seen.filter((seen) => seen.path.includes("/issuetypes/")).map((seen) => seen.path),
+            [
+              "/rest/api/3/issue/createmeta/PROJ/issuetypes/1",
+              "/rest/api/3/issue/createmeta/PROJ/issuetypes/3",
+            ],
+          );
+        }),
+      );
+
+      it.effect("are not taken by a type whose create metadata leaves it out", () =>
+        Effect.gen(function* () {
+          const adapter = yield* adapterWith(withFields(["summary"]));
+          assert.isFalse(yield* adapter.estimates!(runtime(), { type: "Task" }));
+        }),
+      );
+    });
+
     it.effect("creates a Task as before when no type is named", () =>
       Effect.gen(function* () {
         const { fake, posted } = creating();

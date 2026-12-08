@@ -313,6 +313,15 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
           : yield* service
               .listChildTypes(actor, { ref, type: detail.nativeType })
               .pipe(Effect.orElseSucceed(() => undefined));
+      // Whether a child takes an estimate; the first type that does answers, a failure leaves it out.
+      let takesEstimate = false;
+      for (const type of childTypes ?? []) {
+        const takes = yield* service
+          .takesEstimate(actor, { sourceId: ref.sourceId, type, parent: ref.itemId })
+          .pipe(Effect.orElseSucceed(() => undefined));
+        if (takes === true) takesEstimate = true;
+        if (takes !== false) break;
+      }
       const { links: _links, capabilities, scopeFingerprint: _scope, ...item } = detail;
       return {
         ...item,
@@ -323,6 +332,7 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
           ? {}
           : { readDocumentsWith: { tool: "work_read_document", arguments: ["item", "url"] } }),
         ...(childTypes === undefined || childTypes.length === 0 ? {} : { childTypes }),
+        ...(takesEstimate ? { takesEstimate } : {}),
         ref: `${ref.sourceId}:${ref.itemId}`,
         body: body.text,
         bodyTruncated: body.truncated || detail.bodyTruncated,
@@ -368,6 +378,7 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
           ...(params.assignee === undefined ? {} : { assignee: params.assignee }),
           ...(parent === undefined ? {} : { parent }),
           ...(params.type === undefined ? {} : { type: params.type }),
+          ...(params.estimate === undefined ? {} : { estimate: params.estimate }),
           ...(blockedBy === undefined ? {} : { blockedBy }),
           ...(params.clientRequestId === undefined
             ? {}

@@ -697,6 +697,8 @@ export const WorkItemCreateInput = Schema.Struct({
   parent: Schema.optionalKey(WorkItemId),
   /** The tracker's issue type by name; a source without types refuses it. */
   type: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(255))),
+  /** A Jira duration such as `1d 4h`, the original estimate; a source without estimates refuses it. */
+  estimate: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
   /** Written with the item where the source can; other sources ignore it. */
   blockedBy: Schema.optionalKey(Schema.Array(WorkItemId).check(Schema.isMaxLength(50))),
   clientRequestId: Schema.optionalKey(WorkClientRequestId),

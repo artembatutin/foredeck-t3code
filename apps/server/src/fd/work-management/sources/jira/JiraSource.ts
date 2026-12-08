@@ -40,6 +40,7 @@ import {
   CommentCreatedResponse,
   CommentsResponse,
   CreatedResponse,
+  CreateFieldsResponse,
   IssueLinkTypesResponse,
   IssueResponse,
   IssueTypesResponse,
@@ -80,6 +81,8 @@ const COMMENT_WALKS = 3;
 const PREFERRED_TYPES = ["task", "story"];
 const CHILDREN_MAX = 50;
 const CHILD_TYPES_MAX = 12;
+/** Fields one create-metadata page lists; Jira's own cap. */
+const CREATE_FIELDS_MAX = 200;
 
 const decodeSearch = Schema.decodeEffect(SearchResponse);
 const decodeIssue = Schema.decodeEffect(IssueResponse);
@@ -89,6 +92,7 @@ const decodeUsers = Schema.decodeEffect(UsersResponse);
 const decodeCreated = Schema.decodeEffect(CreatedResponse);
 const decodeCommentCreated = Schema.decodeEffect(CommentCreatedResponse);
 const decodeIssueTypes = Schema.decodeEffect(IssueTypesResponse);
+const decodeCreateFields = Schema.decodeEffect(CreateFieldsResponse);
 const decodeIssueLinkTypes = Schema.decodeEffect(IssueLinkTypesResponse);
 const decodeMyself = Schema.decodeEffect(MyselfResponse);
 const decodeProject = Schema.decodeEffect(ProjectResponse);
@@ -645,6 +649,22 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     return preferred.id;
   });
 
+  /** Whether a create of the type the input names, or of the default one, takes time tracking. */
+  const estimates = Effect.fn("JiraSource.estimates")(function* (
+    runtime: WorkSourceRuntime,
+    input: { readonly type?: string | undefined; readonly parent?: string | undefined },
+  ) {
+    const issueType = yield* issueTypeFor(runtime, input);
+    const response = yield* call(runtime, {
+      operation: "jira.createmeta.fields",
+      kind: "read",
+      path: `/rest/api/3/issue/createmeta/${encodeURIComponent(configOf(runtime).projectKey.toUpperCase())}/issuetypes/${encodeURIComponent(issueType)}`,
+      query: { maxResults: String(CREATE_FIELDS_MAX) },
+    });
+    const fields = yield* decodeCreateFields(response.body).pipe(Effect.mapError(unexpected));
+    return (fields.fields ?? fields.values ?? []).some((field) => field.fieldId === "timetracking");
+  });
+
   /** Applies the unique transition reaching a status, or answers with the choices. */
   const transitionTo = Effect.fn("JiraSource.transitionTo")(function* (
     runtime: WorkSourceRuntime,
@@ -944,6 +964,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     documents,
     readDocument,
     childTypes,
+    estimates,
     people: (runtime, query) => people(runtime, query.query, query.itemId),
     create: Effect.fn("JiraSource.create")(function* (runtime, input) {
       const config = configOf(runtime);
@@ -969,6 +990,10 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
               ? {}
               : { parent: { key: normalizeIssueKey(input.parent) } }),
             ...(input.assignee === undefined ? {} : { assignee: { accountId: input.assignee } }),
+            // Jira starts the remaining estimate from the original one.
+            ...(input.estimate === undefined
+              ? {}
+              : { timetracking: { originalEstimate: input.estimate.trim() } }),
           },
         },
       });

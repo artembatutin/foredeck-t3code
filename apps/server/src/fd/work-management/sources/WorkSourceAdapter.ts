@@ -168,6 +168,14 @@ export interface WorkSourceAdapter {
     runtime: WorkSourceRuntime,
     type: { readonly id: string; readonly name: string },
   ) => Effect.Effect<ReadonlyArray<string> | undefined, WorkDomainError>;
+  /**
+   * Whether an item created as `type` (the source's default when omitted) takes an estimate.
+   * Absent where a source has no estimates; the service refuses one there.
+   */
+  readonly estimates?: (
+    runtime: WorkSourceRuntime,
+    input: { readonly type?: string | undefined; readonly parent?: string | undefined },
+  ) => Effect.Effect<boolean, WorkDomainError>;
   /** Reads one of `documents`, refusing any URL not listed there at the time of the call. */
   readonly readDocument?: (
     runtime: WorkSourceRuntime,
