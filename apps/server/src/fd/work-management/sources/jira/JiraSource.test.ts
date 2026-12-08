@@ -660,6 +660,53 @@ describe("JiraSource", () => {
     );
   });
 
+  describe("a test of a source naming statuses to move to", () => {
+    const site = (seen: Seen): Answer => {
+      switch (seen.path) {
+        case "/rest/api/3/myself":
+          return { body: { accountId: "acc-1" } };
+        case "/rest/api/3/serverInfo":
+          return { body: { deploymentType: "Cloud" } };
+        case "/rest/api/3/project/PROJ":
+          return { body: { key: "PROJ" } };
+        case "/rest/api/3/project/PROJ/statuses":
+          return {
+            body: [
+              { statuses: [{ name: "Backlog" }, { name: "In Progress" }] },
+              { statuses: [{ name: "In Progress" }, { name: "Under Review" }] },
+            ],
+          };
+        default:
+          return { status: 404 };
+      }
+    };
+    const testOf = (moves: Record<string, string | null>) =>
+      Effect.gen(function* () {
+        const adapter = yield* adapterWith(fakeJira(site));
+        return yield* adapter.test({
+          projectId: runtime().projectId,
+          config: { ...runtime().config, ...moves } as WorkSourceRuntime["config"],
+          rootPath: "/repo",
+          secret: TOKEN,
+        });
+      });
+
+    it.effect("answers with the project's status names", () =>
+      Effect.gen(function* () {
+        const result = yield* testOf({ startStatus: "in progress", mergeStatus: null });
+        assert.deepStrictEqual(result.statusNames, ["Backlog", "In Progress", "Under Review"]);
+      }),
+    );
+
+    it.effect("refuses a name the project does not have", () =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(testOf({ pullRequestStatus: "Ready for QA" }));
+        assert.strictEqual(error._tag, "WorkInvalid");
+        assert.include(error.message, "Ready for QA");
+      }),
+    );
+  });
+
   it.effect("explains a rejected token as a scoped one and never echoes it", () =>
     Effect.gen(function* () {
       const fake = fakeJira(() => ({ status: 401, body: { message: TOKEN } }));

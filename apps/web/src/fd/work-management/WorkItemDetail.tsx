@@ -842,6 +842,11 @@ function LoadedWorkItem({
                 {messages(WORK_DISMISS_LABEL)}
               </Button>
             ) : null}
+            {item.held?.statusMoveSkipped !== undefined ? (
+              <span className="basis-full text-muted-foreground text-xs">
+                {gt`Not moved in Jira: ${{ reason: item.held.statusMoveSkipped }}`}
+              </span>
+            ) : null}
           </div>
         ) : null}
 

@@ -37,8 +37,22 @@ export const StoredWorkItemResult = Schema.Struct({
   closeAfter: Schema.NullOr(IsoDateTime),
   /** The source refused the close for a reason a retry cannot change; the prompt stays. */
   closeRefused: Schema.Boolean,
+  /** Why Work did not move the item to the status its source names. */
+  statusMoveSkipped: Schema.NullOr(Schema.String),
 });
 export type StoredWorkItemResult = typeof StoredWorkItemResult.Type;
+
+/**
+ * Per item, the Jira status Work last left it in or read when work started on it, and the pull
+ * request whose opening it last answered. Kept beside the results, without their hold.
+ */
+export const StoredWorkStatusMove = Schema.Struct({
+  sourceId: WorkSourceId,
+  itemId: WorkItemId,
+  statusName: Schema.NullOr(Schema.String),
+  pullRequest: Schema.NullOr(Schema.String),
+});
+export type StoredWorkStatusMove = typeof StoredWorkStatusMove.Type;
 
 const ResultDbRow = Schema.Struct({ ...StoredWorkItemResult.fields, closeRefused: Schema.Int });
 const fromRow = (row: typeof ResultDbRow.Type): StoredWorkItemResult => ({
@@ -53,7 +67,7 @@ export class WorkItemResultStore extends Context.Service<
   {
     /** Writes the item's result, replacing an earlier one. */
     readonly put: (
-      result: Omit<StoredWorkItemResult, "closeRefused">,
+      result: Omit<StoredWorkItemResult, "closeRefused" | "statusMoveSkipped">,
     ) => Effect.Effect<void, WorkStoreError>;
     readonly get: (
       sourceId: WorkSourceId,
@@ -108,8 +122,23 @@ export class WorkItemResultStore extends Context.Service<
       sourceId: WorkSourceId,
       itemId: WorkItemId,
     ) => Effect.Effect<boolean, WorkStoreError>;
-    /** Removes every result of a source; returns how many there were. */
+    /** Removes every result of a source, and its status moves; returns how many results. */
     readonly deleteBySource: (sourceId: WorkSourceId) => Effect.Effect<number, WorkStoreError>;
+    /** Records on the item's held result why a status move did not happen. */
+    readonly noteStatusMoveSkipped: (
+      sourceId: WorkSourceId,
+      itemId: WorkItemId,
+      reason: string,
+    ) => Effect.Effect<void, WorkStoreError>;
+    readonly getStatusMove: (
+      sourceId: WorkSourceId,
+      itemId: WorkItemId,
+    ) => Effect.Effect<Option.Option<StoredWorkStatusMove>, WorkStoreError>;
+    /** Writes the fields given; a field left out keeps what the row has. */
+    readonly putStatusMove: (
+      move: Pick<StoredWorkStatusMove, "sourceId" | "itemId"> &
+        Partial<Pick<StoredWorkStatusMove, "statusName" | "pullRequest">>,
+    ) => Effect.Effect<void, WorkStoreError>;
   }
 >()("t3/fd/work-management/persistence/WorkItemResultStore") {}
 
@@ -142,7 +171,8 @@ const make = Effect.gen(function* () {
         pull_request_number AS "pullRequestNumber",
         item_status AS "itemStatus",
         close_after AS "closeAfter",
-        close_refused AS "closeRefused"
+        close_refused AS "closeRefused",
+        status_move_skipped AS "statusMoveSkipped"
       FROM fd_work_item_results
       WHERE ${sql.and([
         sql`released_at IS NULL`,
@@ -156,15 +186,15 @@ const make = Effect.gen(function* () {
   });
 
   const upsert = SqlSchema.void({
-    Request: ResultDbRow,
+    Request: Schema.Struct({ ...ResultDbRow.fields, statusMoveSkipped: Schema.Null }),
     execute: (row) => sql`
       INSERT INTO fd_work_item_results (
         source_id, item_id, ended, outcome, at, thread_id, pull_request_number, item_status,
-        close_after, close_refused, released_at, release_id
+        close_after, close_refused, released_at, release_id, status_move_skipped
       )
       VALUES (
         ${row.sourceId}, ${row.itemId}, ${row.ended}, ${row.outcome}, ${row.at}, ${row.threadId},
-        ${row.pullRequestNumber}, ${row.itemStatus}, ${row.closeAfter}, ${row.closeRefused}, NULL, NULL
+        ${row.pullRequestNumber}, ${row.itemStatus}, ${row.closeAfter}, ${row.closeRefused}, NULL, NULL, NULL
       )
       ON CONFLICT (source_id, item_id) DO UPDATE SET
         ended = excluded.ended,
@@ -176,7 +206,8 @@ const make = Effect.gen(function* () {
         close_after = excluded.close_after,
         close_refused = excluded.close_refused,
         released_at = NULL,
-        release_id = NULL
+        release_id = NULL,
+        status_move_skipped = NULL
     `,
   });
 
@@ -248,6 +279,41 @@ const make = Effect.gen(function* () {
     `,
   });
 
+  const noteSkipped = SqlSchema.void({
+    Request: Schema.Struct({ ...ItemKey.fields, reason: Schema.String }),
+    execute: ({ sourceId, itemId, reason }) => sql`
+      UPDATE fd_work_item_results SET status_move_skipped = ${reason}
+      WHERE source_id = ${sourceId} AND item_id = ${itemId} AND released_at IS NULL
+    `,
+  });
+  const selectMove = SqlSchema.findAll({
+    Request: ItemKey,
+    Result: StoredWorkStatusMove,
+    execute: ({ sourceId, itemId }) => sql`
+      SELECT
+        source_id AS "sourceId",
+        item_id AS "itemId",
+        status_name AS "statusName",
+        pull_request AS "pullRequest"
+      FROM fd_work_status_moves
+      WHERE source_id = ${sourceId} AND item_id = ${itemId}
+    `,
+  });
+  const upsertMove = SqlSchema.void({
+    Request: StoredWorkStatusMove,
+    execute: (row) => sql`
+      INSERT INTO fd_work_status_moves (source_id, item_id, status_name, pull_request)
+      VALUES (${row.sourceId}, ${row.itemId}, ${row.statusName}, ${row.pullRequest})
+      ON CONFLICT (source_id, item_id) DO UPDATE SET
+        status_name = excluded.status_name,
+        pull_request = excluded.pull_request
+    `,
+  });
+  const deleteSourceMoves = SqlSchema.void({
+    Request: WorkSourceId,
+    execute: (sourceId) => sql`DELETE FROM fd_work_status_moves WHERE source_id = ${sourceId}`,
+  });
+
   const defer = SqlSchema.void({
     Request: Schema.Struct({ sourceId: WorkSourceId, at: IsoDateTime }),
     execute: ({ sourceId, at }) => sql`
@@ -257,7 +323,9 @@ const make = Effect.gen(function* () {
 
   return WorkItemResultStore.of({
     put: Effect.fn("WorkItemResultStore.put")((result) =>
-      upsert({ ...result, closeRefused: 0 }).pipe(Effect.catchTags(storageFailure("put"))),
+      upsert({ ...result, closeRefused: 0, statusMoveSkipped: null }).pipe(
+        Effect.catchTags(storageFailure("put")),
+      ),
     ),
     get: Effect.fn("WorkItemResultStore.get")((sourceId, itemId) =>
       select({ sourceId, itemId }).pipe(
@@ -317,9 +385,37 @@ const make = Effect.gen(function* () {
       ),
     ),
     deleteBySource: Effect.fn("WorkItemResultStore.deleteBySource")((sourceId) =>
-      deleteSource(sourceId).pipe(
+      deleteSourceMoves(sourceId).pipe(
+        Effect.andThen(deleteSource(sourceId)),
         Effect.map((rows) => rows.length),
         Effect.catchTags(storageFailure("deleteBySource")),
+      ),
+    ),
+    noteStatusMoveSkipped: Effect.fn("WorkItemResultStore.noteStatusMoveSkipped")(
+      (sourceId, itemId, reason) =>
+        noteSkipped({ sourceId, itemId, reason }).pipe(
+          Effect.catchTags(storageFailure("noteStatusMoveSkipped")),
+        ),
+    ),
+    getStatusMove: Effect.fn("WorkItemResultStore.getStatusMove")((sourceId, itemId) =>
+      selectMove({ sourceId, itemId }).pipe(
+        Effect.map((rows) => Option.fromNullishOr(rows[0])),
+        Effect.catchTags(storageFailure("getStatusMove")),
+      ),
+    ),
+    putStatusMove: Effect.fn("WorkItemResultStore.putStatusMove")((move) =>
+      selectMove({ sourceId: move.sourceId, itemId: move.itemId }).pipe(
+        Effect.flatMap((rows) =>
+          upsertMove({
+            sourceId: move.sourceId,
+            itemId: move.itemId,
+            statusName:
+              move.statusName !== undefined ? move.statusName : (rows[0]?.statusName ?? null),
+            pullRequest:
+              move.pullRequest !== undefined ? move.pullRequest : (rows[0]?.pullRequest ?? null),
+          }),
+        ),
+        Effect.catchTags(storageFailure("putStatusMove")),
       ),
     ),
   });

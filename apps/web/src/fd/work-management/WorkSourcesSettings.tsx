@@ -1,16 +1,18 @@
 import {
   WORK_CLOSE_ON_MERGE_LABEL,
   WORK_DEFAULT_MARKDOWN_SOURCE,
+  WORK_JIRA_MOVE_LABELS,
   WORK_READ_SCOPE,
   workCloseOnMerge,
   workCloseOnMergeSave,
   workSupport,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ServerConfig } from "@t3tools/contracts";
+import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
 import {
   WORK_CODE_QUALITY_SEVERITIES,
   WORK_CODE_QUALITY_SOFTWARE_QUALITIES,
+  WORK_JIRA_MOVE_MOMENTS,
   type WorkSource,
   type WorkSourceConfig,
   type WorkSourceKind,
@@ -38,6 +40,7 @@ import { Switch } from "../../components/ui/switch";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { jiraStatusMoveDraft, jiraStatusMovesSave } from "./jiraStatusMoves";
 import { SOURCE_KIND_LABELS, WorkRepairNotice, workCommandError } from "./shared";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
 
@@ -85,6 +88,7 @@ export function WorkSourcesSettings({
           project={project}
           kinds={[...support.sourceKinds]}
           closeOnMergeKinds={support.closeOnMergeKinds}
+          statusMoves={support.features.has("jira.status-moves")}
         />
       ) : (
         <div className="px-3 py-3 sm:px-4">
@@ -99,11 +103,14 @@ function SourcesEditor({
   project,
   kinds,
   closeOnMergeKinds,
+  statusMoves,
 }: {
   project: EnvironmentProject;
   kinds: ReadonlyArray<WorkSourceKind>;
   /** Empty on a server that does not know the setting, which then shows nothing about it. */
   closeOnMergeKinds: ReadonlySet<WorkSourceKind>;
+  /** The server moves Jira issues to the statuses a source names. */
+  statusMoves: boolean;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -215,6 +222,7 @@ function SourcesEditor({
         const closing = active
           ? workCloseOnMerge({ kind: source.kind, kinds: closeOnMergeKinds, source }, resolve)
           : null;
+        const moves = statusMoves && active && source.config.kind === "jira";
         return (
           <SettingsRow
             key={source.sourceId}
@@ -317,6 +325,7 @@ function SourcesEditor({
             }
           >
             {closing !== null ||
+            moves ||
             (replacing === source.sourceId && permitted) ||
             messages[source.sourceId] ? (
               <div className="mt-3 max-w-2xl space-y-3 pb-3.5">
@@ -326,6 +335,15 @@ function SourcesEditor({
                     checked={workSourceClosesOnMerge(source.config)}
                     disabled={!permitted}
                     onChange={(checked) => void setCloseOnMerge(source, checked)}
+                  />
+                ) : null}
+                {moves ? (
+                  <JiraStatusMovesField
+                    key={source.version}
+                    environmentId={environmentId}
+                    source={source}
+                    disabled={!permitted}
+                    onMessage={(text, ok) => note(source.sourceId, text, ok)}
                   />
                 ) : null}
                 {replacing === source.sourceId && permitted ? (
@@ -438,6 +456,120 @@ function CloseOnMergeField({
         </label>
       ) : null}
       <p className="text-muted-foreground text-xs">{closing.text}</p>
+    </div>
+  );
+}
+
+/**
+ * The statuses a Jira source moves its issues to, each one of the project's status names, which
+ * the fields offer once the project's statuses are read.
+ */
+function JiraStatusMovesField({
+  environmentId,
+  source,
+  disabled,
+  onMessage,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly source: WorkSource;
+  readonly disabled: boolean;
+  readonly onMessage: (text: string, ok: boolean) => void;
+}) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const test = useAtomCommand(workCommands.testSource);
+  const save = useAtomCommand(workCommands.saveSource);
+  const stored = jiraStatusMoveDraft(source);
+  const [draft, setDraft] = useState(stored);
+  const [statusNames, setStatusNames] = useState<ReadonlyArray<string> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const listId = `work-jira-statuses-${source.sourceId}`;
+  const changed = WORK_JIRA_MOVE_MOMENTS.some((moment) => draft[moment].trim() !== stored[moment]);
+
+  /** The project's status names, read once; a string says why they could not be. */
+  const loadStatusNames = async (): Promise<ReadonlyArray<string> | string> => {
+    if (statusNames !== null) return statusNames;
+    // Without the stored names, so a status the project dropped since does not refuse the read.
+    const config =
+      source.config.kind === "jira"
+        ? { ...source.config, startStatus: null, pullRequestStatus: null, mergeStatus: null }
+        : source.config;
+    const result = await test({
+      environmentId,
+      input: { projectId: source.projectId, sourceId: source.sourceId, config },
+    });
+    if (result._tag === "Failure") return workCommandError(result);
+    if (!result.value.ok) return result.value.message ?? gt`The source could not be read.`;
+    const names = result.value.statusNames ?? [];
+    setStatusNames(names);
+    return names;
+  };
+
+  /** Saves the names typed, answering with what to tell the owner. */
+  const saveNames = async (): Promise<{ readonly text: string; readonly ok: boolean }> => {
+    const names = await loadStatusNames();
+    if (typeof names === "string") return { text: names, ok: false };
+    const planned = jiraStatusMovesSave(source, draft, names);
+    if (planned === null) return { text: gt`The source could not be read.`, ok: false };
+    if ("missing" in planned) {
+      return {
+        text: gt`This Jira project has no status named ${{ names: planned.missing.join(", ") }}.`,
+        ok: false,
+      };
+    }
+    const result = await save({ environmentId, input: planned.input });
+    return result._tag === "Failure"
+      ? { text: workCommandError(result), ok: false }
+      : { text: gt`Saved.`, ok: true };
+  };
+
+  const submit = async () => {
+    setSaving(true);
+    const outcome = await saveNames();
+    setSaving(false);
+    onMessage(outcome.text, outcome.ok);
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        {WORK_JIRA_MOVE_MOMENTS.map((moment) => (
+          <Field key={moment} label={resolve(WORK_JIRA_MOVE_LABELS[moment])}>
+            <Input
+              size="sm"
+              list={listId}
+              placeholder={gt({ context: "no Jira status chosen" })`None`}
+              value={draft[moment]}
+              disabled={disabled}
+              onFocus={() => void loadStatusNames()}
+              onChange={(event) =>
+                setDraft((previous) => ({ ...previous, [moment]: event.target.value }))
+              }
+            />
+          </Field>
+        ))}
+      </div>
+      <datalist id={listId}>
+        {(statusNames ?? []).map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-muted-foreground text-xs">
+          <T>
+            Work moves the issue through the one transition to each status named. The merge status
+            applies while closing on merge is on.
+          </T>
+        </p>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={disabled || saving || !changed}
+          onClick={() => void submit()}
+        >
+          <T context="verb, saves the Jira statuses">Save</T>
+        </Button>
+      </div>
     </div>
   );
 }

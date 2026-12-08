@@ -1,6 +1,7 @@
 import {
   WORK_CLOSE_ON_MERGE_LABEL,
   WORK_DEFAULT_MARKDOWN_SOURCE,
+  WORK_JIRA_MOVE_LABELS,
   WORK_READ_SCOPE,
   workCloseOnMerge,
   workCloseOnMergeSave,
@@ -9,6 +10,7 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ServerConfig } from "@t3tools/contracts";
 import {
+  WORK_JIRA_MOVE_MOMENTS,
   type WorkSource,
   type WorkSourceConfig,
   type WorkSourceKind,
@@ -278,6 +280,7 @@ function Editor({
                   }}
                 />
               ) : null}
+              {source.state === "active" ? <JiraStatusMoves config={source.config} /> : null}
               {source.config.kind === "jira" && source.state === "active" ? (
                 <Text className="text-xs text-foreground-muted">
                   <T>
@@ -352,6 +355,26 @@ function Editor({
         </RowPressable>
       )}
     </>
+  );
+}
+
+/** The statuses a Jira source moves its issues to; they are set in the web client's settings. */
+function JiraStatusMoves({ config }: { config: WorkSourceConfig }) {
+  const m = useMessages();
+  if (config.kind !== "jira") return null;
+  const named = WORK_JIRA_MOVE_MOMENTS.flatMap((moment) => {
+    const status = config[moment];
+    return status === undefined || status === null ? [] : [{ moment, status }];
+  });
+  if (named.length === 0) return null;
+  return (
+    <View className="gap-0.5">
+      {named.map(({ moment, status }) => (
+        <Text key={moment} className="text-sm text-foreground">
+          {m(WORK_JIRA_MOVE_LABELS[moment])}: <Text className="font-medium">{status}</Text>
+        </Text>
+      ))}
+    </View>
   );
 }
 

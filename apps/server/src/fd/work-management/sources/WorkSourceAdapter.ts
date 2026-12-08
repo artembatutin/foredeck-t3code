@@ -109,10 +109,18 @@ export interface WorkSourceAdapter {
   readonly listsByParent?: true;
   /** Pure: the identity a config names, unique among a project's live sources of this kind. */
   readonly identity: (config: WorkSourceConfig) => string;
-  /** Validates the config (and credential) against the source without changing anything. */
-  readonly test: (
-    input: WorkSourceTestInput,
-  ) => Effect.Effect<{ readonly identity: string; readonly message?: string }, WorkDomainError>;
+  /**
+   * Validates the config (and credential) against the source without changing anything. A Jira
+   * source answers with its project's status names.
+   */
+  readonly test: (input: WorkSourceTestInput) => Effect.Effect<
+    {
+      readonly identity: string;
+      readonly message?: string;
+      readonly statusNames?: ReadonlyArray<string>;
+    },
+    WorkDomainError
+  >;
   /** Prepares a newly saved source, such as creating a Markdown directory. */
   readonly prepare: (runtime: WorkSourceRuntime) => Effect.Effect<void, WorkDomainError>;
   readonly list: (

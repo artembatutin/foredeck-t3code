@@ -753,6 +753,11 @@ function LoadedItem({
                   {workWaitingLine(waiting, m)}
                 </Text>
               </View>
+              {item.held?.statusMoveSkipped !== undefined ? (
+                <Text className="text-xs text-foreground-muted">
+                  {gt`Not moved in Jira: ${{ reason: item.held.statusMoveSkipped }}`}
+                </Text>
+              ) : null}
               {waiting.proposed &&
               waiting.threadId !== null &&
               waiting.threadId !== continueThreadId ? (

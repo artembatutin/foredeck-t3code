@@ -10,6 +10,7 @@ import {
   type WorkItemDetail,
   type WorkItemRef,
   type WorkItemSummary,
+  type WorkJiraMoveMoment,
   type WorkManagementSupport,
   type WorkPerson,
   type WorkSource,
@@ -968,6 +969,13 @@ const CLOSE_ON_MERGE_TEXT: Record<WorkSourceKind, string> = {
 
 /** The switch's label, the same on every source that has one. */
 export const WORK_CLOSE_ON_MERGE_LABEL = msg("Close the item when its pull request merges");
+
+/** What each status a Jira source names is for, under the close-on-merge setting. */
+export const WORK_JIRA_MOVE_LABELS: Record<WorkJiraMoveMoment, string | Msg> = {
+  startStatus: msg("Status when work starts"),
+  pullRequestStatus: msg("Status when a pull request opens"),
+  mergeStatus: msg("Status when it merges, instead of Done"),
+};
 
 /** The action that drops a held result, the same on every surface. */
 export const WORK_DISMISS_LABEL = msg({

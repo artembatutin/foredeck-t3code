@@ -185,6 +185,20 @@ const WorkProposals = Effect.gen(function* () {
   yield* sql`CREATE INDEX fd_work_proposals_thread ON fd_work_proposals (thread_id)`;
 });
 
+// The Jira status Work last left an item in or read when work started, and the pull request whose
+// opening last moved it: a later move fires only from that status, and once per pull request.
+const WorkStatusMoves = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE fd_work_status_moves (
+    source_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    status_name TEXT,
+    pull_request TEXT,
+    PRIMARY KEY (source_id, item_id)
+  )`;
+  yield* sql`ALTER TABLE fd_work_item_results ADD COLUMN status_move_skipped TEXT`;
+});
+
 export const workMigrationEntries = [
   [1, "WorkSources", WorkSources],
   [2, "WorkThreadLinks", WorkThreadLinks],
@@ -194,6 +208,7 @@ export const workMigrationEntries = [
   [6, "WorkItemResultRelease", WorkItemResultRelease],
   [7, "WorkThreadLinkSettled", WorkThreadLinkSettled],
   [8, "WorkProposals", WorkProposals],
+  [9, "WorkStatusMoves", WorkStatusMoves],
 ] as const;
 
 const run = Migrator.make({});
