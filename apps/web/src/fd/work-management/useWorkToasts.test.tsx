@@ -1,22 +1,57 @@
+import type { EnvironmentId } from "@t3tools/contracts";
+import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { type RefObject } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
 
-const { appWide, anchored } = vi.hoisted(() => {
+const { appWide, anchored, everRaised } = vi.hoisted(() => {
+  // Every toast raised, kept past the per-test mock clearing so a test can close what others left.
+  const everRaised: Array<{ readonly onClose?: () => void }> = [];
   const fakeManager = (prefix: string) => {
     let next = 0;
     return {
-      add: vi.fn((_toast: object) => `${prefix}-${++next}`),
+      add: vi.fn((toast: object) => {
+        everRaised.push(toast);
+        return `${prefix}-${++next}`;
+      }),
       close: vi.fn((_id: string) => {}),
     };
   };
-  return { appWide: fakeManager("app"), anchored: fakeManager("anchored") };
+  return { appWide: fakeManager("app"), anchored: fakeManager("anchored"), everRaised };
 });
 vi.mock("../../components/ui/toast", () => ({
   toastManager: appWide,
   anchoredToastManager: anchored,
 }));
-import { useWorkToasts, WorkToastAnchor } from "./useWorkToasts";
+const { setStatus } = vi.hoisted(() => ({
+  setStatus: vi.fn(async ({ input }: { readonly input: { readonly ref: unknown } }) => ({
+    _tag: "Success" as const,
+    value: { ref: input.ref, revision: "r2", status: "done" },
+  })),
+}));
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const sourceGT = await (await import("gt-react/testing")).getGT();
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+});
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => setStatus }));
+vi.mock("../../lib/utils", () => ({ randomUUID: () => "release" }));
+vi.mock("./state", () => ({ workCommands: { setStatus: {}, restoreResult: {} } }));
+import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
+import { closeWorkToastsAbove, useWorkToasts, WorkToastAnchor } from "./useWorkToasts";
+
+type RaisedToast = {
+  readonly title?: unknown;
+  readonly onClose?: () => void;
+  readonly actionProps?: { readonly children?: unknown; readonly onClick?: () => unknown };
+};
+const raised = (manager: typeof anchored) =>
+  manager.add.mock.calls.map(([toast]) => toast as RaisedToast);
+// Toasts are shared across Work surfaces; close every one raised so far, as the toaster would.
+const reset = () => {
+  for (const toast of everRaised.splice(0)) toast.onClose?.();
+  vi.clearAllMocks();
+};
 
 type WorkToasts = ReturnType<typeof useWorkToasts>;
 let toasts!: WorkToasts;
@@ -40,7 +75,7 @@ const render = async (anchorRef: RefObject<HTMLElement | null> | null) => {
 };
 
 it("raises toasts above the item panel's anchor when one is mounted", async () => {
-  vi.clearAllMocks();
+  reset();
   const anchor = {} as HTMLElement;
   await render({ current: anchor });
 
@@ -50,12 +85,13 @@ it("raises toasts above the item panel's anchor when one is mounted", async () =
   expect(anchored.add).toHaveBeenCalledWith({
     type: "success",
     title: "fd-7k3qa2 marked done",
+    onClose: expect.any(Function),
     positionerProps: { anchor, side: "top", align: "center" },
   });
 });
 
 it("falls back to the app-wide toasts when no panel anchor is mounted", async () => {
-  vi.clearAllMocks();
+  reset();
   await render(null);
   toasts.add({ type: "success", title: "without a panel" });
   await render({ current: null });
@@ -63,13 +99,13 @@ it("falls back to the app-wide toasts when no panel anchor is mounted", async ()
 
   expect(anchored.add).not.toHaveBeenCalled();
   expect(appWide.add.mock.calls).toEqual([
-    [{ type: "success", title: "without a panel" }],
-    [{ type: "success", title: "before the anchor mounts" }],
+    [{ type: "success", title: "without a panel", onClose: expect.any(Function) }],
+    [{ type: "success", title: "before the anchor mounts", onClose: expect.any(Function) }],
   ]);
 });
 
 it("closes every toast the detail raised when it unmounts, and no other", async () => {
-  vi.clearAllMocks();
+  reset();
   const anchorRef = { current: {} as HTMLElement };
   const other = await render(anchorRef);
   const otherId = toasts.add({ type: "info", title: "another item" });
@@ -87,4 +123,106 @@ it("closes every toast the detail raised when it unmounts, and no other", async 
   expect(appWide.close).not.toHaveBeenCalled();
   await act(async () => other.unmount());
   expect(anchored.close).toHaveBeenLastCalledWith(otherId);
+});
+
+const environmentId = "environment" as EnvironmentId;
+const rowItem = (key: string) =>
+  ({
+    ref: { sourceId: "source", itemId: key },
+    key,
+    title: key,
+    revision: "r1",
+    status: "todo",
+  }) as unknown as WorkItemSummary;
+type MarkDone = ReturnType<typeof useWorkRowMarkDone>;
+let markDone!: MarkDone;
+const captureMarkDone = (value: MarkDone) => {
+  markDone = value;
+};
+function Rows({
+  anchorRef,
+  onMarkDone,
+}: {
+  readonly anchorRef: RefObject<HTMLElement | null>;
+  readonly onMarkDone: (value: MarkDone) => void;
+}) {
+  onMarkDone(useWorkRowMarkDone({ onStale: () => {}, openItem: () => {}, toastAnchor: anchorRef }));
+  return null;
+}
+const renderRows = async (anchorRef: RefObject<HTMLElement | null>) => {
+  await act(async () => {
+    create(<Rows anchorRef={anchorRef} onMarkDone={captureMarkDone} />);
+  });
+};
+
+it("raises a row's Mark done above the open item panel, with the panel's Undo", async () => {
+  reset();
+  const anchor = {} as HTMLElement;
+  await renderRows({ current: anchor });
+
+  await act(() => markDone(environmentId, rowItem("fd-1")));
+
+  expect(appWide.add).not.toHaveBeenCalled();
+  expect(anchored.add).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: "success",
+      title: "fd-1 marked done",
+      actionProps: expect.objectContaining({ children: "Undo" }),
+      positionerProps: { anchor, side: "top", align: "center" },
+    }),
+  );
+});
+
+it("merges Mark done on three rows into one counted toast whose Undo undoes the last", async () => {
+  reset();
+  await renderRows({ current: {} as HTMLElement });
+
+  for (const key of ["fd-1", "fd-2", "fd-3"]) {
+    await act(() => markDone(environmentId, rowItem(key)));
+  }
+
+  const [first, second, third] = anchored.add.mock.results.map(({ value }) => value as string);
+  expect(anchored.close.mock.calls.map(([id]) => id)).toEqual([first, second]);
+  expect(third).toBeDefined();
+  const last = raised(anchored).at(-1)!;
+  expect(last.title).toBe("3 items marked done");
+  expect(last.actionProps?.children).toBe("Undo last");
+
+  setStatus.mockClear();
+  await act(async () => {
+    await last.actionProps?.onClick?.();
+  });
+  expect(setStatus).toHaveBeenCalledTimes(1);
+  expect(setStatus.mock.calls[0]![0]).toMatchObject({
+    input: { ref: rowItem("fd-3").ref, status: "todo", restoreRelease: "release" },
+  });
+});
+
+it("counts afresh once the counted toast closes, and leaves other kinds alone", async () => {
+  reset();
+  await renderRows({ current: {} as HTMLElement });
+  await act(() => markDone(environmentId, rowItem("fd-1")));
+  await act(() => markDone(environmentId, rowItem("fd-2")));
+  raised(anchored).at(-1)!.onClose?.();
+
+  await act(() => markDone(environmentId, rowItem("fd-3")));
+  expect(raised(anchored).at(-1)!.title).toBe("fd-3 marked done");
+
+  await render({ current: {} as HTMLElement });
+  toasts.add({ type: "success", title: "label removed" }, { kind: "other", counted: () => ({}) });
+  toasts.add({ type: "success", title: "no kind" });
+  expect(anchored.close).toHaveBeenCalledTimes(1);
+});
+
+it("closes the toasts raised above a panel once it leaves, and no other", async () => {
+  reset();
+  const panel = {} as HTMLElement;
+  await render({ current: panel });
+  const above = toasts.add({ type: "success", title: "above the panel" });
+  await render({ current: {} as HTMLElement });
+  toasts.add({ type: "success", title: "above another panel" });
+
+  closeWorkToastsAbove(panel);
+
+  expect(anchored.close.mock.calls).toEqual([[above]]);
 });

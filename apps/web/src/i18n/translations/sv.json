@@ -23773,6 +23773,17 @@
   "1187a20ebf40e815": "Begäran till Arbete misslyckades.",
   "453c33aa14b961d2": "Den här anslutningen kan inte läsa Arbete",
   "538646ce2615ad59": "Den parkopplades innan Arbete fanns. Parkoppla enheten igen från en session som har åtkomst till Arbete för att ge den åtkomst.",
+  "6900d688a8e65c9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " objekt markerat som klart"],
+        "other": [["count"], " objekt markerade som klara"]
+      }
+    ]
+  ],
+  "4e6da978201031a3": "Ångra senaste",
   "a74986df1028732c": ["Välj i panelen hur ", ["key"], " ska markeras som klar."],
   "5ad8bc8fd1136429": ["Det gick inte att markera ", ["key"], " som klar"],
   "79183ccad52902e4": "Terminalinmatning",

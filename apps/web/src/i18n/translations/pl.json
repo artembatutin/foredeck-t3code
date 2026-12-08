@@ -25578,6 +25578,19 @@
   "1187a20ebf40e815": "Żądanie do Pracy nie powiodło się.",
   "453c33aa14b961d2": "To połączenie nie może odczytywać Pracy",
   "538646ce2615ad59": "Zostało sparowane, zanim istniała Praca. Sparuj to urządzenie ponownie z sesji, która ma dostęp do Pracy, aby go nadać.",
+  "6900d688a8e65c9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " element oznaczono jako gotowy"],
+        "few": [["count"], " elementy oznaczono jako gotowe"],
+        "many": [["count"], " elementów oznaczono jako gotowe"],
+        "other": [["count"], " elementu oznaczono jako gotowe"]
+      }
+    ]
+  ],
+  "4e6da978201031a3": "Cofnij ostatnie",
   "a74986df1028732c": ["Wybierz w panelu, jak oznaczyć ", ["key"], " jako ukończone."],
   "5ad8bc8fd1136429": ["Nie udało się oznaczyć ", ["key"], " jako ukończone"],
   "79183ccad52902e4": "Wejście terminala",

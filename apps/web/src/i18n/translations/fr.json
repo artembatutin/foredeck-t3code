@@ -24024,6 +24024,17 @@
   "1187a20ebf40e815": "La requête Travail a échoué.",
   "453c33aa14b961d2": "Cette connexion ne peut pas lire Travail",
   "538646ce2615ad59": "Elle a été appairée avant l’existence de Travail. Appairez à nouveau cet appareil depuis une session ayant accès à Travail pour le lui accorder.",
+  "6900d688a8e65c9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " élément marqué comme terminé"],
+        "other": [["count"], " éléments marqués comme terminés"]
+      }
+    ]
+  ],
+  "4e6da978201031a3": "Annuler le dernier",
   "a74986df1028732c": ["Choisissez dans son panneau comment marquer ", ["key"], " comme terminé."],
   "5ad8bc8fd1136429": ["Impossible de marquer ", ["key"], " comme terminé"],
   "79183ccad52902e4": "Saisie du terminal",

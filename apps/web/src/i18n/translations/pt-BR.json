@@ -23935,6 +23935,17 @@
   "1187a20ebf40e815": "A solicitação de Trabalho falhou.",
   "453c33aa14b961d2": "Esta conexão não pode ler o Trabalho",
   "538646ce2615ad59": "Ele foi pareado antes de o Trabalho existir. Pareie este dispositivo novamente a partir de uma sessão com acesso ao Trabalho para concedê-lo.",
+  "6900d688a8e65c9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item marcado como concluído"],
+        "other": [["count"], " itens marcados como concluídos"]
+      }
+    ]
+  ],
+  "4e6da978201031a3": "Desfazer o último",
   "a74986df1028732c": ["Escolha no painel como marcar ", ["key"], " como concluído."],
   "5ad8bc8fd1136429": ["Não foi possível marcar ", ["key"], " como concluído"],
   "79183ccad52902e4": "Entrada do terminal",
