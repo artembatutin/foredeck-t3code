@@ -166,6 +166,19 @@ links are left alone. Blockers must be issues of the same project. Each issue sh
 agent can create an issue of a named type, while a new item from the app is a Task
 where the project has one.
 
+A Jira source can also move its issues on your board by itself. Under **Close the
+item when its pull request merges** on its row in **Work sources**, name a status
+for each moment you want: when work starts (an **Implement** thread or a delivery,
+never **Scope**, **Plan** or **Break down**), when a pull request of its thread or
+delivery opens, and when that pull request merges, in place of Done. The fields
+suggest the project's status names, and **Save** refuses a name the project does
+not have. A blank field leaves that moment alone. Work moves an issue only through
+the one transition that leads to the named status from where the issue is; when
+there is none, several, or one that needs fields, it leaves the issue where it is
+and says why on the item's waiting result. An issue someone moved in Jira since
+Work last moved it is left alone too. The mobile app shows these statuses; change
+them from the web or desktop app.
+
 Agents can read the Confluence pages of the same site that an issue links to, through
 the same token and read-only; tables on those pages come through as rows. The token
 needs permission to view the page, and a page it cannot read is reported by name.
@@ -308,13 +321,13 @@ pull request merges** for a source, when you add it or later on its row in
 **Work sources**, and Work closes an item when a pull request of its thread or
 delivery merges:
 
-| Source        | What closing does                                                      |
-| ------------- | ---------------------------------------------------------------------- |
-| Markdown      | Sets the task's status to `done` in its file.                          |
-| GitHub Issues | Closes the issue as completed.                                         |
-| Jira Cloud    | Moves the issue to Done, only when exactly one transition leads there. |
-| Sentry        | Resolves the issue.                                                    |
-| SonarQube     | Nothing: SonarQube closes an issue on its next analysis.               |
+| Source        | What closing does                                                                                                                                                      |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Markdown      | Sets the task's status to `done` in its file.                                                                                                                          |
+| GitHub Issues | Closes the issue as completed.                                                                                                                                         |
+| Jira Cloud    | Moves the issue to Done, only when exactly one transition leads there; to the status named for a merge instead, when the source names one ([Jira Cloud](#jira-cloud)). |
+| Sentry        | Resolves the issue.                                                                                                                                                    |
+| SonarQube     | Nothing: SonarQube closes an issue on its next analysis.                                                                                                               |
 
 It closes only on a merge, never on a pull request closed without merging, and
 only for a pull request linked to the item's own thread (not another pull

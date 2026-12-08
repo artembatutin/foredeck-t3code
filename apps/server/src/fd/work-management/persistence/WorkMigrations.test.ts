@@ -75,6 +75,7 @@ describe("runWorkMigrations", () => {
         "fd_work_migrations",
         "fd_work_proposals",
         "fd_work_sources",
+        "fd_work_status_moves",
         "fd_work_thread_links",
       ]);
 
@@ -173,6 +174,7 @@ describe("WorkThreadLinkOrigin migration", () => {
         [6, "WorkItemResultRelease"],
         [7, "WorkThreadLinkSettled"],
         [8, "WorkProposals"],
+        [9, "WorkStatusMoves"],
       ]);
       // An open item whose run had already ended is held; no merge seen before now closes it.
       assert.deepStrictEqual(
@@ -277,6 +279,7 @@ describe("WorkThreadLinkSettled migration", () => {
       assert.deepStrictEqual(yield* WorkMigrations.runWorkMigrations(), [
         [7, "WorkThreadLinkSettled"],
         [8, "WorkProposals"],
+        [9, "WorkStatusMoves"],
       ]);
       const columns = yield* sql<{ readonly name: string }>`
         SELECT name FROM pragma_table_info('fd_work_thread_links') WHERE name = 'settled_at'
@@ -339,6 +342,7 @@ describe("Work persistence composition", () => {
           "fd_work_migrations",
           "fd_work_proposals",
           "fd_work_sources",
+          "fd_work_status_moves",
           "fd_work_thread_links",
         ],
       );

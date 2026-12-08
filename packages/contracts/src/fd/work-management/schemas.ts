@@ -129,13 +129,27 @@ export const WorkGitHubSourceConfig = Schema.Struct({
   name: TrimmedNonEmptyString,
   closeOnMerge,
 });
+/**
+ * A Jira status name Work moves an issue to at one moment. Null clears it; a missing key, from a
+ * client built before the setting, keeps what the server has stored.
+ */
+const jiraMoveStatus = Schema.optionalKey(
+  Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(255))),
+);
 export const WorkJiraSourceConfig = Schema.Struct({
   kind: Schema.Literal("jira"),
   siteUrl: TrimmedNonEmptyString,
   projectKey: TrimmedNonEmptyString,
   email: TrimmedNonEmptyString,
   closeOnMerge,
+  /** Where an issue moves when an Implement thread or a delivery starts on it. */
+  startStatus: jiraMoveStatus,
+  /** Where an issue moves when a pull request of its thread or delivery opens. */
+  pullRequestStatus: jiraMoveStatus,
+  /** Where close on merge moves an issue instead of Done. */
+  mergeStatus: jiraMoveStatus,
 });
+export type WorkJiraSourceConfig = typeof WorkJiraSourceConfig.Type;
 export const WorkSentrySourceConfig = Schema.Struct({
   kind: Schema.Literal("sentry"),
   /** `https://sentry.io`, a regional host such as `https://de.sentry.io`, or a self-hosted site. */
@@ -186,6 +200,15 @@ export const WorkSourceConfig = Schema.Union([
   WorkCodeQualitySourceConfig,
 ]);
 export type WorkSourceConfig = typeof WorkSourceConfig.Type;
+
+export const WORK_JIRA_MOVE_MOMENTS = ["startStatus", "pullRequestStatus", "mergeStatus"] as const;
+export type WorkJiraMoveMoment = (typeof WORK_JIRA_MOVE_MOMENTS)[number];
+
+/** The Jira status a source names for a moment; undefined for none and for other kinds. */
+export const workJiraMoveStatus = (
+  config: WorkSourceConfig,
+  moment: WorkJiraMoveMoment,
+): string | undefined => (config.kind === "jira" ? (config[moment] ?? undefined) : undefined);
 
 /** Whether a source is set to close its items on merge. Off unless saved on; never for SonarQube. */
 export const workSourceClosesOnMerge = (config: WorkSourceConfig): boolean =>
@@ -380,6 +403,8 @@ export const WorkSourceTestResult = Schema.Struct({
   ok: Schema.Boolean,
   identity: Schema.optionalKey(Schema.String),
   message: Schema.optionalKey(Schema.String),
+  /** A Jira project's status names, which its source's moves may name. */
+  statusNames: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type WorkSourceTestResult = typeof WorkSourceTestResult.Type;
 
@@ -406,6 +431,8 @@ export const WorkHeldResult = Schema.Struct({
   pullRequestNumber: Schema.optionalKey(Schema.Int),
   /** The thread that holds a proposal, so the result can open it; absent for other results. */
   threadId: Schema.optionalKey(ThreadId),
+  /** Why Work did not move the item to the status its source names, when it did not. */
+  statusMoveSkipped: Schema.optionalKey(Schema.String),
 });
 export type WorkHeldResult = typeof WorkHeldResult.Type;
 

@@ -95,6 +95,17 @@ Whether a kind can be closed from here is the adapter's own declaration
 `closeOnMerge` in a source's config has no decoding default: a save without the
 key, from a client built before the setting, keeps the stored value.
 
+A Jira source's named status moves (start, pull request, merge) are skipped, never
+retried, when the workflow offers no single transition to the status: none, several,
+or one that needs fields. Nothing about the workflow changes on its own between
+attempts, so a retry would only re-read the issue every sweep and could move it
+long after the moment it stood for, over whatever the team did meanwhile. The
+reason goes on the held result, where the owner already decides what happens next;
+a skipped merge move marks the row refused like a close. `fd_work_status_moves`
+keeps, per item, the Jira status Work last left or read at a start, and the pull
+request it last answered: a status other than that one means someone moved the
+issue in Jira, where no write passes through Work, and the issue is left alone.
+
 Nothing tells an agent-named start from a scheduled one, so `factory_deliver`
 with an item and `work_start_thread` deliver a held item and clear its hold.
 

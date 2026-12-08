@@ -1,4 +1,9 @@
-import type { WorkItemSummary, WorkSourceConfig } from "@t3tools/contracts/fd/work-management";
+import {
+  WORK_JIRA_MOVE_MOMENTS,
+  type WorkItemSummary,
+  type WorkSourceConfig,
+  workJiraMoveStatus,
+} from "@t3tools/contracts/fd/work-management";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -41,6 +46,7 @@ import {
   MyselfResponse,
   PRIORITY_NAMES,
   ProjectResponse,
+  ProjectStatusesResponse,
   SEARCH_FIELDS,
   SearchResponse,
   ServerInfoResponse,
@@ -86,6 +92,7 @@ const decodeIssueTypes = Schema.decodeEffect(IssueTypesResponse);
 const decodeIssueLinkTypes = Schema.decodeEffect(IssueLinkTypesResponse);
 const decodeMyself = Schema.decodeEffect(MyselfResponse);
 const decodeProject = Schema.decodeEffect(ProjectResponse);
+const decodeProjectStatuses = Schema.decodeEffect(ProjectStatusesResponse);
 const decodeServerInfo = Schema.decodeEffect(ServerInfoResponse);
 const decodeRemoteLinks = Schema.decodeEffect(RemoteLinksResponse);
 const decodePage = Schema.decodeEffect(PageResponse);
@@ -837,7 +844,40 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
           decodeProject(response.body).pipe(Effect.mapError(unexpected)),
         ),
       );
-      return { identity: jiraIdentity(config) };
+      const named = WORK_JIRA_MOVE_MOMENTS.flatMap((moment) => {
+        const status = workJiraMoveStatus(config, moment);
+        return status === undefined ? [] : [status];
+      });
+      const listed = request({
+        operation: "jira.projectStatuses",
+        kind: "read",
+        path: `/rest/api/3/project/${encodeURIComponent(projectKey)}/statuses`,
+      }).pipe(
+        Effect.flatMap((response) =>
+          decodeProjectStatuses(response.body).pipe(Effect.mapError(unexpected)),
+        ),
+        Effect.map((types) => [
+          ...new Set(types.flatMap((type) => (type.statuses ?? []).map((status) => status.name))),
+        ]),
+      );
+      // Only the names a source moves to need the list; without any, an unreadable one is no fault.
+      const statusNames =
+        named.length === 0
+          ? yield* listed.pipe(Effect.orElseSucceed(() => undefined))
+          : yield* listed;
+      const missing = named.filter(
+        (name) =>
+          !statusNames?.some((status) => status.toLowerCase() === name.trim().toLowerCase()),
+      );
+      if (missing.length > 0) {
+        return yield* new WorkInvalid({
+          detail: `This Jira project has no status named ${missing.join(", ")}.`,
+        });
+      }
+      return {
+        identity: jiraIdentity(config),
+        ...(statusNames === undefined ? {} : { statusNames }),
+      };
     }),
     prepare: () => Effect.void,
     list: Effect.fn("JiraSource.list")(function* (runtime, query) {

@@ -161,7 +161,14 @@ const setup = Effect.gen(function* () {
   // Sentry issues are named by their upper-case short id.
   const sentry = fakeAdapter("sentry", { mintId: (n) => `WEB-${n}` });
   const sonar = fakeAdapter("code-quality", { postsThreadResults: false });
-  const harness = makeHarness([markdown.adapter, github.adapter, sentry.adapter, sonar.adapter]);
+  const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
+  const harness = makeHarness([
+    markdown.adapter,
+    github.adapter,
+    sentry.adapter,
+    sonar.adapter,
+    jira.adapter,
+  ]);
   /** Runs whose continuation has yet to start. */
   const continuing = new Set<RunId>();
   harness.projects.set(alpha, projectRow(alpha, "/projects/alpha"));
@@ -194,6 +201,7 @@ const setup = Effect.gen(function* () {
     github,
     sentry,
     sonar,
+    jira,
     continuing,
     harness,
     layer,
@@ -1365,6 +1373,59 @@ describe("WorkSyncReactor held results", () => {
         const reopened = yield* listed;
         assert.strictEqual(reopened.status, "todo");
         assert.isFalse(workItemHeld(reopened));
+      }).pipe(Effect.scoped, Effect.provide(world.layer));
+    }),
+  );
+});
+
+describe("WorkSyncReactor Jira status moves", () => {
+  it.effect("moves a started thread's issue when its pull request is linked open", () =>
+    Effect.gen(function* () {
+      const world = yield* setup;
+      yield* Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const reactor = yield* WorkSyncReactor.WorkSyncReactor;
+        const source = yield* work.saveSource(owner, {
+          projectId: alpha,
+          label: "Board",
+          config: {
+            kind: "jira",
+            siteUrl: "https://acme.atlassian.net",
+            projectKey: "PROJ",
+            email: "me@acme.test",
+            pullRequestStatus: "Under Review",
+          },
+          apiToken: "token",
+        });
+        const item = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Story" });
+        world.jira.edit(item.ref.itemId, {
+          nativeStatus: { id: "3", name: "In Progress" },
+          transitions: [
+            {
+              id: "41",
+              name: "Review",
+              to: "in_progress",
+              toName: "Under Review",
+              requiresFields: false,
+            },
+          ],
+        });
+        const thread = ThreadId.make("t-story");
+        yield* work.linkLaunch(
+          { ref: item.ref, threadId: thread, origin: "factory" },
+          Effect.sync(() => world.harness.threads.set(thread, threadShell(thread, alpha))),
+        );
+        yield* reactor.start;
+        yield* Deferred.await(world.tailSubscribed);
+        world.harness.threads.set(
+          thread,
+          threadShell(thread, alpha, { pullRequests: [pullRequestIn("open")] }),
+        );
+        yield* PubSub.publish(world.domainEvents, pullRequestLinked(thread));
+        // Queued behind the event, as the other tests here wait for it; the sweep moves nothing.
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        assert.strictEqual(world.jira.item(item.ref.itemId)?.nativeStatus?.name, "Under Review");
       }).pipe(Effect.scoped, Effect.provide(world.layer));
     }),
   );

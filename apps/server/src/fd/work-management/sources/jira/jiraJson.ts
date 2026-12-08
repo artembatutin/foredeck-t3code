@@ -201,6 +201,14 @@ export const IssueTypesResponse = Schema.fromJsonString(
 );
 export const MyselfResponse = Schema.fromJsonString(Schema.Struct({ accountId: Schema.String }));
 export const ProjectResponse = Schema.fromJsonString(Schema.Struct({ key: Schema.String }));
+/** `GET /project/{key}/statuses`: each issue type with the statuses of its workflow. */
+export const ProjectStatusesResponse = Schema.fromJsonString(
+  Schema.Array(
+    Schema.Struct({
+      statuses: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String }))),
+    }),
+  ),
+);
 export const ServerInfoResponse = Schema.fromJsonString(
   Schema.Struct({ deploymentType: Schema.optional(Schema.String) }),
 );

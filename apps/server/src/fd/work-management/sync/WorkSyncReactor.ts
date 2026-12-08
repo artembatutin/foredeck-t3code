@@ -495,7 +495,10 @@ const make = Effect.gen(function* () {
     if ("results" in job) {
       return work
         .closeMergedThread(job.results)
-        .pipe(Effect.andThen(postResultsOnce(job.results, false)));
+        .pipe(
+          Effect.andThen(work.pullRequestOpened(job.results)),
+          Effect.andThen(postResultsOnce(job.results, false)),
+        );
     }
     return runEndedOnce(job.runEnded, job.status, job.at, job.requestedAt);
   });
@@ -523,8 +526,8 @@ const make = Effect.gen(function* () {
               requestedAt: DateTime.formatIso(event.payload.requestedAt),
             })
           : Effect.void;
-      // A pull request found after the result was posted gets its own comment; a merged one may
-      // close the item.
+      // A pull request found after the result was posted gets its own comment; an open one may
+      // move its item, a merged one may close it.
       case "thread.pull-request-link-updated":
         return worker.enqueue({ results: event.threadId });
       default:

@@ -256,6 +256,13 @@ export interface FakeAdapter {
   readonly count: (call: string) => number;
   /** Identities `prepare` ran for. */
   readonly prepared: ReadonlyArray<string>;
+  /**
+   * Changes a stored item as its tracker would, behind Work's back, moving its revision. A Jira
+   * item's `transitions` are what a `setStatus` naming a transition may take.
+   */
+  readonly edit: (itemId: string, patch: Partial<WorkSourceItemDetail>) => void;
+  /** The items as stored, by id. */
+  readonly item: (itemId: string) => WorkSourceItemDetail | undefined;
   readonly tested: ReadonlyArray<{
     readonly identity: string;
     readonly secret: string | undefined;
@@ -430,20 +437,44 @@ export const fakeAdapter = (
       ),
     setStatus: (runtime, input) =>
       call("setStatus", () =>
-        find(runtime, input.ref.itemId).pipe(
-          Effect.filterOrFail(
-            () => input.status === undefined || FAKE_STATUSES[kind].includes(input.status),
-            () => new WorkUnsupported({ detail: `A ${kind} item cannot be set ${input.status}.` }),
-          ),
-          Effect.flatMap((detail) => checked(detail, input.expectedRevision)),
-          Effect.map((detail) =>
-            put(runtime, {
-              ...detail,
-              status: input.status ?? detail.status,
-              revision: `${detail.revision}+`,
-            }),
-          ),
-        ),
+        input.transitionId !== undefined
+          ? find(runtime, input.ref.itemId).pipe(
+              Effect.flatMap((detail) => checked(detail, input.expectedRevision)),
+              Effect.flatMap((detail): Effect.Effect<WorkItemSummary, WorkDomainError> => {
+                const transition = detail.transitions.find(
+                  (entry) => entry.id === input.transitionId,
+                );
+                if (transition === undefined) {
+                  return Effect.fail(new WorkInvalid({ detail: "No such transition." }));
+                }
+                if (transition.requiresFields) {
+                  return Effect.fail(new WorkUnsupported({ detail: "It needs fields." }));
+                }
+                return Effect.succeed(
+                  put(runtime, {
+                    ...detail,
+                    status: transition.to,
+                    nativeStatus: { id: transition.id, name: transition.toName },
+                    revision: `${detail.revision}+`,
+                  }),
+                );
+              }),
+            )
+          : find(runtime, input.ref.itemId).pipe(
+              Effect.filterOrFail(
+                () => input.status === undefined || FAKE_STATUSES[kind].includes(input.status),
+                () =>
+                  new WorkUnsupported({ detail: `A ${kind} item cannot be set ${input.status}.` }),
+              ),
+              Effect.flatMap((detail) => checked(detail, input.expectedRevision)),
+              Effect.map((detail) =>
+                put(runtime, {
+                  ...detail,
+                  status: input.status ?? detail.status,
+                  revision: `${detail.revision}+`,
+                }),
+              ),
+            ),
       ),
     comment: (runtime, itemId, body, actor) =>
       call("comment", () =>
@@ -510,11 +541,24 @@ export const fakeAdapter = (
         }),
   };
 
+  const storedKey = (itemId: string) =>
+    [...items.keys()].find((key) => key.endsWith(`\u0000${itemId}`));
   return {
     adapter,
     calls,
     count: (name) => calls.filter((call) => call === name).length,
     prepared,
+    edit: (itemId, patch) => {
+      const key = storedKey(itemId);
+      const detail = key === undefined ? undefined : items.get(key);
+      if (key === undefined || detail === undefined) throw new Error(`No item ${itemId}`);
+      const next = { ...detail, ...patch, revision: `${detail.revision}~` };
+      items.set(key, { ...next, scopeFingerprint: workItemContentFingerprint(next) });
+    },
+    item: (itemId) => {
+      const key = storedKey(itemId);
+      return key === undefined ? undefined : items.get(key);
+    },
     tested,
     comments,
     watchers,

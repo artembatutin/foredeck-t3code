@@ -48,6 +48,8 @@ import {
   type WorkThreadLinkOrigin,
   type WorkThreadLinkResult,
   type WorkThreadMode,
+  WORK_JIRA_MOVE_MOMENTS,
+  workJiraMoveStatus,
   workRunOutcome,
   workSourceClosesOnMerge,
 } from "@t3tools/contracts/fd/work-management";
@@ -159,6 +161,30 @@ const AUTO_START_ACTOR: WorkActor = {
   label: "Work",
 };
 
+/**
+ * Work moves a Jira issue to a status its source names, when work starts or a pull request opens,
+ * under this actor. A merge's move is the close's, under `CLOSE_ACTOR`.
+ */
+const STATUS_MOVE_ACTOR: WorkActor = {
+  id: "work:status-move",
+  grants: [AuthWorkReadScope, AuthWorkWriteScope],
+  label: "Work",
+};
+
+/** Whether a status move happened, or why not. A skipped move is never retried. */
+type StatusMove = { readonly moved: true } | { readonly moved: false; readonly reason: string };
+
+const errorText = (error: unknown): string =>
+  typeof error === "object" &&
+  error !== null &&
+  "message" in error &&
+  typeof error.message === "string"
+    ? error.message
+    : "the request failed.";
+
+const sameStatusName = (left: string, right: string) =>
+  left.trim().toLowerCase() === right.trim().toLowerCase();
+
 const isClosed = (status: string) => status === "done" || status === "cancelled";
 
 const toHeld = (row: WorkItemResultStore.StoredWorkItemResult): WorkHeldResult => ({
@@ -167,6 +193,7 @@ const toHeld = (row: WorkItemResultStore.StoredWorkItemResult): WorkHeldResult =
   at: row.at,
   ...(row.pullRequestNumber === null ? {} : { pullRequestNumber: row.pullRequestNumber }),
   ...(row.ended === "proposal" && row.threadId !== null ? { threadId: row.threadId } : {}),
+  ...(row.statusMoveSkipped === null ? {} : { statusMoveSkipped: row.statusMoveSkipped }),
 });
 
 /**
@@ -395,6 +422,12 @@ export class WorkService extends Context.Service<
      */
     readonly closeMergedThread: (threadId: ThreadId) => Effect.Effect<void>;
     /**
+     * Moves the items this thread was started on to the status their Jira source names for an
+     * opened pull request, once per item and pull request. Never fails: a move that did not
+     * happen is logged and recorded on the item's result.
+     */
+    readonly pullRequestOpened: (threadId: ThreadId) => Effect.Effect<void>;
+    /**
      * Drops held results whose item reads done or cancelled now (an item never read keeps its
      * result), then tries the closes still owed. Never fails.
      */
@@ -447,10 +480,10 @@ export class WorkService extends Context.Service<
     readonly reserveLaunch: (threadId: ThreadId) => Effect.Effect<void, never, Scope.Scope>;
     readonly isLaunching: (threadId: ThreadId) => Effect.Effect<boolean>;
     /**
-     * Moves a `todo` item of a Markdown source set to start on launch to in progress, conditional
-     * on the item the thread was started from, and marks the thread's link auto-started. A Scope or
-     * Plan thread changes no file, so it leaves the item as it is. A refused or failed write is
-     * logged and skipped. Returns whether the item moved; the caller tells the source it changed.
+     * Moves a `todo` Markdown item set to start on launch to in progress, conditional on the item
+     * the thread started from, marking the link auto-started; a Jira issue to its named start
+     * status. Scope, Plan and Break down move nothing; a failed write is logged and skipped.
+     * Returns whether the item moved; the caller tells the source it changed.
      */
     readonly autoStartItem: (input: {
       readonly actor: WorkActor;
@@ -886,18 +919,34 @@ const make = Effect.gen(function* () {
       const adapter = yield* adapterFor(request.config.kind);
       const previous =
         request.sourceId === undefined ? undefined : yield* requireSource(request.sourceId);
-      // A client built before the setting sends no key; what is stored stays.
-      const input =
+      // A client built before a setting sends no key; what is stored stays.
+      const keepsClose =
         previous !== undefined &&
         previous.config.kind !== "code-quality" &&
         previous.config.closeOnMerge !== undefined &&
         request.config.kind !== "code-quality" &&
-        request.config.closeOnMerge === undefined
-          ? {
-              ...request,
-              config: { ...request.config, closeOnMerge: previous.config.closeOnMerge },
-            }
-          : request;
+        request.config.closeOnMerge === undefined;
+      const previousConfig = previous?.config;
+      const keptMoves =
+        previousConfig?.kind === "jira" && request.config.kind === "jira"
+          ? Object.fromEntries(
+              WORK_JIRA_MOVE_MOMENTS.flatMap((moment) =>
+                moment in request.config || previousConfig[moment] === undefined
+                  ? []
+                  : [[moment, previousConfig[moment]]],
+              ),
+            )
+          : {};
+      const input = {
+        ...request,
+        config: {
+          ...request.config,
+          ...(keepsClose && previousConfig?.kind !== "code-quality"
+            ? { closeOnMerge: previousConfig?.closeOnMerge }
+            : {}),
+          ...keptMoves,
+        } as WorkSourceConfig,
+      };
       if (previous !== undefined && previous.kind !== input.config.kind) {
         return yield* new WorkInvalid({
           detail: `A ${previous.kind} source cannot become a ${input.config.kind} source; add a new source instead.`,
@@ -1100,6 +1149,7 @@ const make = Effect.gen(function* () {
             ok: true,
             identity: result.identity,
             ...(result.message === undefined ? {} : { message: result.message }),
+            ...(result.statusNames === undefined ? {} : { statusNames: result.statusNames }),
           })),
           Effect.catchTags({
             WorkInvalid: (error) => Effect.succeed({ ok: false, message: error.message }),
@@ -1561,6 +1611,105 @@ const make = Effect.gen(function* () {
   };
 
   /**
+   * Moves an item through the one transition to a status named `target` (without case), only while
+   * it is in `expected`, the status Work last left or read at the start; one in `target` counts as
+   * moved. No such transition, several, or one needing fields moves nothing. Never fails: the
+   * reason is logged and returned. `item` is a read of the item just made, when there is one.
+   */
+  const moveToNamedStatus = Effect.fn("WorkService.moveToNamedStatus")(
+    function* (input: {
+      readonly source: ResolvedSource;
+      readonly ref: WorkItemRef;
+      readonly target: string;
+      readonly expected: string | null | undefined;
+      readonly actor: WorkActor;
+      readonly item?: WorkSourceItemDetail;
+    }) {
+      const { adapter, runtime } = input.source;
+      const { ref, target } = input;
+      const item = input.item ?? (yield* observed(ref.sourceId, adapter.get(runtime, ref.itemId)));
+      const current = item.nativeStatus?.name;
+      const remember = (statusName: string | null) =>
+        results
+          .putStatusMove({ sourceId: ref.sourceId, itemId: ref.itemId, statusName })
+          .pipe(Effect.mapError(storeFailure));
+      if (current !== undefined && sameStatusName(current, target)) {
+        yield* remember(current);
+        return { moved: true } satisfies StatusMove;
+      }
+      if (
+        input.expected !== null &&
+        input.expected !== undefined &&
+        (current === undefined || !sameStatusName(current, input.expected))
+      ) {
+        return {
+          moved: false,
+          reason: `It is in ${current ?? "another status"}, not ${input.expected} where Work left it, so Work left it there.`,
+        } satisfies StatusMove;
+      }
+      const candidates = item.transitions.filter((transition) =>
+        sameStatusName(transition.toName, target),
+      );
+      const [transition] = candidates;
+      if (transition === undefined) {
+        return {
+          moved: false,
+          reason: `No Jira transition leads from ${current ?? "its status"} to ${target}.`,
+        } satisfies StatusMove;
+      }
+      if (candidates.length > 1) {
+        return {
+          moved: false,
+          reason: `Several Jira transitions lead to ${target}; move it in Jira.`,
+        } satisfies StatusMove;
+      }
+      if (transition.requiresFields) {
+        return {
+          moved: false,
+          reason: `The ${transition.name} transition needs fields Work cannot fill; move it in Jira.`,
+        } satisfies StatusMove;
+      }
+      const updated = yield* observed(
+        ref.sourceId,
+        adapter.setStatus(
+          runtime,
+          { ref, transitionId: transition.id, expectedRevision: item.revision },
+          input.actor,
+        ),
+      );
+      yield* remember(updated.nativeStatus?.name ?? transition.toName);
+      yield* sourceChanged(ref.sourceId);
+      return { moved: true } satisfies StatusMove;
+    },
+    (effect, input) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.succeed({
+                moved: false,
+                reason: `Jira could not move it to ${input.target}: ${errorText(Cause.squash(cause))}`,
+              } satisfies StatusMove),
+        ),
+        Effect.tap((move) =>
+          move.moved
+            ? Effect.void
+            : Effect.logWarning("work skipped a status move", { reason: move.reason }),
+        ),
+        Effect.annotateLogs({ itemId: input.ref.itemId, status: input.target }),
+      ),
+  );
+
+  /** Records a skipped move on the item's held result, when one waits. */
+  const noteSkipped = (ref: WorkItemRef, move: StatusMove) =>
+    move.moved
+      ? Effect.void
+      : results.noteStatusMoveSkipped(ref.sourceId, ref.itemId, move.reason).pipe(
+          Effect.andThen(notifyChanged),
+          Effect.catchCause((cause) => Effect.logWarning("work could not record a skip", cause)),
+        );
+
+  /**
    * Sets a held item done because its pull request merged. The result is the licence, read again
    * right before a write conditional on the item just read, so acting on the item meanwhile
    * cancels the close. A status other than the one the run left (someone moved the item, here or
@@ -1592,12 +1741,46 @@ const make = Effect.gen(function* () {
         yield* dropResult(ref);
         return false;
       }
-      if (row.itemStatus !== null && row.itemStatus !== item.status) return false;
+      const target = workJiraMoveStatus(stored.config, "mergeStatus");
+      const move =
+        target === undefined
+          ? undefined
+          : Option.getOrUndefined(
+              yield* results
+                .getStatusMove(ref.sourceId, ref.itemId)
+                .pipe(Effect.mapError(storeFailure)),
+            );
+      // A named move compares the Jira status Work left, which the run's own moves change too.
+      const statusLeft = move?.statusName ?? null;
+      if (statusLeft === null && row.itemStatus !== null && row.itemStatus !== item.status) {
+        return false;
+      }
       const current = Option.getOrUndefined(
         yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure)),
       );
       if (current === undefined || current.at !== row.at || current.threadId !== row.threadId) {
         return false;
+      }
+      if (target !== undefined) {
+        const moved = yield* moveToNamedStatus({
+          source: { stored, adapter, runtime },
+          ref,
+          target,
+          expected: statusLeft,
+          actor: CLOSE_ACTOR,
+          item,
+        });
+        if (!moved.moved) {
+          // Like a refused close: asked once, and the result stays for the person.
+          yield* results
+            .markCloseRefused(ref.sourceId, ref.itemId)
+            .pipe(Effect.mapError(storeFailure));
+          yield* noteSkipped(ref, moved);
+          return false;
+        }
+        yield* results.remove(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure));
+        yield* sourceChanged(ref.sourceId);
+        return true;
       }
       yield* observed(
         ref.sourceId,
@@ -1664,6 +1847,56 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  const pullRequestOpened: WorkService["Service"]["pullRequestOpened"] = Effect.fn(
+    "WorkService.pullRequestOpened",
+  )(
+    function* (threadId) {
+      const shell = yield* projections.getThreadShell(threadId);
+      // The newest open one: a thread's older pull request is not asked about again.
+      const opened = (shell?.pullRequests ?? [])
+        .filter(
+          (link) =>
+            link.source !== "stack" &&
+            link.source !== "stack-dismissed" &&
+            (link.snapshot === null || link.snapshot.state === "open"),
+        )
+        .toSorted((left, right) => Date.parse(left.linkedAt) - Date.parse(right.linkedAt))
+        .at(-1);
+      if (opened === undefined) return;
+      const key = `${opened.host}/${opened.repository}#${opened.number}`;
+      // Only a thread started on an item works on it; a link made by hand only points at it.
+      const started = (yield* links.listByThread(threadId)).filter(
+        (link) => link.source === "started",
+      );
+      for (const link of started) {
+        const stored = Option.getOrUndefined(yield* sources.get(link.sourceId));
+        if (stored?.state !== "active") continue;
+        const target = workJiraMoveStatus(stored.config, "pullRequestStatus");
+        if (target === undefined) continue;
+        const ref = { sourceId: link.sourceId, itemId: link.itemId };
+        const before = Option.getOrUndefined(
+          yield* results.getStatusMove(ref.sourceId, ref.itemId),
+        );
+        if (before?.pullRequest === key) continue;
+        // Claimed before the move: once per item and pull request, whatever the move does.
+        yield* results.putStatusMove({ ...ref, pullRequest: key });
+        const move = yield* moveToNamedStatus({
+          source: yield* resolveStored(stored, false),
+          ref,
+          target,
+          expected: before?.statusName,
+          actor: STATUS_MOVE_ACTOR,
+        });
+        yield* noteSkipped(ref, move);
+      }
+    },
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("work could not answer a thread's pull request", cause),
+    ),
+  );
+
   const deliveryEnded: WorkService["Service"]["deliveryEnded"] = Effect.fn(
     "WorkService.deliveryEnded",
   )(function* (input) {
@@ -1684,7 +1917,14 @@ const make = Effect.gen(function* () {
     // A delivery ends done only once its own pull request merged; the caller vouches for that.
     if (input.outcome !== "done" || input.pullRequest === undefined) return { close: false };
     const held = yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure));
-    return { close: Option.isSome(held) && (yield* closingSource(ref.sourceId)) !== undefined };
+    const closing = yield* closingSource(ref.sourceId);
+    if (Option.isNone(held) || closing === undefined) return { close: false };
+    // A named status replaces Done: Work moves the item itself, as it would a thread's.
+    if (workJiraMoveStatus(closing.config, "mergeStatus") !== undefined) {
+      yield* closeHeld(held.value, input.pullRequest.number);
+      return { close: false };
+    }
+    return { close: true };
   });
 
   const addComment: WorkService["Service"]["addComment"] = Effect.fn("WorkService.addComment")(
@@ -1978,10 +2218,69 @@ const make = Effect.gen(function* () {
       Effect.catchCause((cause) => Effect.logWarning("work launch reservation left", cause)),
     );
 
+  /**
+   * Records the Jira status read as work starts, which a later move must still find, and moves the
+   * issue to the status its source names for a start. Never back from a later moment's status: a
+   * delivery launches threads after its pull request opened.
+   */
+  const startJiraItem = Effect.fn("WorkService.startJiraItem")(
+    function* (source: ResolvedSource, ref: WorkItemRef) {
+      const { stored, adapter, runtime } = source;
+      if (
+        !WORK_JIRA_MOVE_MOMENTS.some(
+          (moment) => workJiraMoveStatus(stored.config, moment) !== undefined,
+        )
+      ) {
+        return false;
+      }
+      const item = yield* observed(ref.sourceId, adapter.get(runtime, ref.itemId));
+      const current = item.nativeStatus?.name ?? null;
+      yield* results
+        .putStatusMove({ sourceId: ref.sourceId, itemId: ref.itemId, statusName: current })
+        .pipe(Effect.mapError(storeFailure));
+      const target = workJiraMoveStatus(stored.config, "startStatus");
+      if (target === undefined || isClosed(item.status)) return false;
+      const later = [
+        workJiraMoveStatus(stored.config, "pullRequestStatus"),
+        workJiraMoveStatus(stored.config, "mergeStatus"),
+      ];
+      if (
+        current !== null &&
+        later.some((status) => status !== undefined && sameStatusName(status, current))
+      ) {
+        return false;
+      }
+      if (current !== null && sameStatusName(current, target)) return false;
+      const move = yield* moveToNamedStatus({
+        source,
+        ref,
+        target,
+        expected: current,
+        actor: STATUS_MOVE_ACTOR,
+        item,
+      });
+      return move.moved;
+    },
+    (effect) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("work item start status move skipped", cause).pipe(
+                Effect.as(false),
+              ),
+        ),
+      ),
+  );
+
   const autoStartItem: WorkService["Service"]["autoStartItem"] = Effect.fn(
     "WorkService.autoStartItem",
   )(function* ({ actor, source, ref, threadId, item, mode }) {
     const { stored, adapter, runtime } = source;
+    if (stored.config.kind === "jira") {
+      if (mode !== undefined && mode !== "implement") return false;
+      return yield* startJiraItem(source, ref);
+    }
     // Only Markdown moves on its own; remote trackers keep their workflow. The move is
     // conditional on the item the thread was started from, so an item someone finished,
     // cancelled or changed during the launch is left alone.
@@ -2322,6 +2621,7 @@ const make = Effect.gen(function* () {
     deliveryEnded,
     clearResult,
     closeMergedThread,
+    pullRequestOpened,
     sweepResults,
     refresh,
     subscribeRefreshes: SubscriptionRef.changes(epoch),

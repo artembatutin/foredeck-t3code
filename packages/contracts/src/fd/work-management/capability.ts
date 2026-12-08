@@ -19,6 +19,8 @@ export const WorkManagementFeature = Schema.Literals([
   "proposals",
   // Start offers the Break down thread mode.
   "threads.breakdown",
+  // A Jira source names the statuses its items move to; an older server drops the names.
+  "jira.status-moves",
 ]);
 export type WorkManagementFeature = typeof WorkManagementFeature.Type;
 
@@ -87,6 +89,7 @@ export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManageme
     "items.unknown-status",
     "proposals",
     "threads.breakdown",
+    "jira.status-moves",
   ],
   closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });
