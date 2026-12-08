@@ -316,17 +316,17 @@ does with several transitions to Done, the item stays open with **Mark done**.
 Agents in your threads, scheduled tasks and outside MCP clients reach Work
 through these tools:
 
-| Tool                 | What it does                                              |
-| -------------------- | --------------------------------------------------------- |
-| `work_list`          | Lists a project's items, newest first, or one's children. |
-| `work_read`          | Reads one item with comments, links and transitions.      |
-| `work_create`        | Creates an item; in Jira, of a named type.                |
-| `work_update`        | Changes title, body, priority, labels, assignee, parents. |
-| `work_set_status`    | Sets the status.                                          |
-| `work_comment`       | Adds a comment, signed with the agent's name.             |
-| `work_link_thread`   | Links or unlinks a thread.                                |
-| `work_start_thread`  | Starts a thread from an item in the agent's own modes.    |
-| `work_propose_items` | Proposes items for you to decide on, creating none.       |
+| Tool                 | What it does                                               |
+| -------------------- | ---------------------------------------------------------- |
+| `work_list`          | Lists a project's items, newest first, or one's children.  |
+| `work_read`          | Reads an item; `withParent` adds its parent's description. |
+| `work_create`        | Creates an item; in Jira, of a named type.                 |
+| `work_update`        | Changes title, body, priority, labels, assignee, parents.  |
+| `work_set_status`    | Sets the status.                                           |
+| `work_comment`       | Adds a comment, signed with the agent's name.              |
+| `work_link_thread`   | Links or unlinks a thread.                                 |
+| `work_start_thread`  | Starts a thread from an item in the agent's own modes.     |
+| `work_propose_items` | Proposes items for you to decide on, creating none.        |
 
 Agents deliver an item through Factory with `factory_deliver`; see
 [Factory](./factory.md#start-a-delivery).

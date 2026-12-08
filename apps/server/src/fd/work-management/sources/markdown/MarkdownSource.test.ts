@@ -413,7 +413,15 @@ describe("MarkdownSource", () => {
       assert.isTrue(alpha.blocked);
       assert.deepStrictEqual(alpha.blockedBy, [id("fd-bbbbbb"), id("fd-cccccc"), id("fd-zzzzzz")]);
       assert.strictEqual(alpha.parent, "fd-dddddd");
+      assert.deepStrictEqual(alpha.parentSummary, {
+        key: "fd-dddddd",
+        title: "Delta",
+        status: "todo",
+        url: null,
+        inSource: true,
+      });
       const delta = yield* adapter.get(runtime, id("fd-dddddd"));
+      assert.isFalse("parentSummary" in delta);
       assert.isFalse(delta.blocked);
       assert.deepStrictEqual(delta.children, [
         { itemId: id("fd-aaaaaa"), key: "fd-aaaaaa", title: "Alpha", status: "todo" },

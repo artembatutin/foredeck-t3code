@@ -102,11 +102,17 @@ export const WorkToolkit = Toolkit.make(
   Tool.make("work_read", {
     ...common,
     description:
-      "Read one Work item with its description, recent comments, linked threads and available status transitions. The revision it returns guards title and body edits.",
+      "Read one Work item with its description, recent comments, linked threads and available status transitions. The revision it returns guards title and body edits. parentSummary names its parent's key, title and status.",
     parameters: Schema.Struct({
       item: ItemReference,
       sourceId: Schema.optionalKey(SourceId),
       projectId: Schema.optionalKey(TargetProject),
+      withParent: Schema.optionalKey(
+        Schema.Boolean.annotate({
+          description:
+            "Also return the parent's description in parentSummary, even for a Jira parent in another project of the site.",
+        }),
+      ),
     }),
   }).annotate(Tool.Readonly, true),
   Tool.make("work_create", {

@@ -54,6 +54,15 @@ export type WorkSourceItemDetail = Omit<
   "links" | "capabilities" | "scopeFingerprint"
 > & { readonly scopeFingerprint: string };
 
+/** A parent's description, or why it could not be read; the item's `parentSummary` names it. */
+export type WorkSourceParentRead =
+  | {
+      readonly body: string;
+      readonly bodyTruncated: boolean;
+      readonly bodyFidelity: "exact" | "lossy";
+    }
+  | { readonly unreadable: string };
+
 export interface WorkSourceTestInput {
   /** The project the source is for; a SonarQube backlog reads its connection by it. */
   readonly projectId: ProjectId;
@@ -98,6 +107,15 @@ export interface WorkSourceAdapter {
     runtime: WorkSourceRuntime,
     itemId: WorkItemId,
   ) => Effect.Effect<WorkSourceItemDetail, WorkDomainError>;
+  /**
+   * The description of the parent the item's source names, read even when another project of
+   * the same site holds it; null when the item has none. Absent where the service reads the
+   * parent as an item of the same source.
+   */
+  readonly readParent?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+  ) => Effect.Effect<WorkSourceParentRead | null, WorkDomainError>;
   readonly people: (
     runtime: WorkSourceRuntime,
     query: WorkPeopleQuery,

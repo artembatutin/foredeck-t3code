@@ -72,7 +72,12 @@ export const renderWorkPrompt = (input: {
     field("Priority", item.priority),
     field("Labels", item.labels.join(", ")),
     field("Assignee", item.assignee?.label),
-    field("Parent", item.parent),
+    field(
+      "Parent",
+      item.parentSummary === undefined
+        ? item.parent
+        : `${item.parentSummary.key} ${item.parentSummary.title}`,
+    ),
     field("Blocked by", item.blockedBy.join(", ")),
   ].filter((line): line is string => line !== null);
 

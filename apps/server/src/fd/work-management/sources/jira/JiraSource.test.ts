@@ -925,6 +925,146 @@ describe("JiraSource", () => {
     }),
   );
 
+  describe("an issue's parent", () => {
+    const initiative = {
+      key: "INIT-1",
+      fields: {
+        summary: "Revenue initiative",
+        status: { name: "In Progress", statusCategory: { key: "indeterminate" } },
+        issuetype: { name: "Initiative" },
+      },
+    };
+    const parentJson = {
+      id: "20001",
+      key: "INIT-1",
+      fields: {
+        description: {
+          type: "doc",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Grow revenue" }] }],
+        },
+      },
+    };
+    const issuePaths = (fake: ReturnType<typeof fakeJira>) =>
+      fake.seen
+        .map((seen) => seen.path)
+        .filter((path) => path.startsWith("/rest/api/3/issue/") && !path.endsWith("/comment"));
+    const reading = (parent: (seen: Seen) => Answer) =>
+      fakeJira((seen) =>
+        seen.path === "/rest/api/3/issue/INIT-1"
+          ? parent(seen)
+          : seen.path.endsWith("/comment")
+            ? { body: { comments: [] } }
+            : seen.path === "/rest/api/3/search/jql"
+              ? { body: { issues: [] } }
+              : { body: issueJson("PROJ-5", { parent: initiative }) },
+      );
+
+    it.effect("is named by title, status and type from the issue's own JSON", () =>
+      Effect.gen(function* () {
+        const fake = reading(() => ({ status: 500 }));
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-5"));
+        assert.strictEqual(read.parent, "INIT-1");
+        assert.deepStrictEqual(read.parentSummary, {
+          key: "INIT-1",
+          title: "Revenue initiative",
+          status: "in_progress",
+          statusName: "In Progress",
+          typeName: "Initiative",
+          url: "https://acme.atlassian.net/browse/INIT-1",
+          inSource: false,
+        });
+        assert.deepStrictEqual(issuePaths(fake), ["/rest/api/3/issue/PROJ-5"]);
+      }),
+    );
+
+    it.effect("is in the source when it shares the project", () =>
+      Effect.gen(function* () {
+        const fake = fakeJira((seen) =>
+          seen.path.endsWith("/comment")
+            ? { body: { comments: [] } }
+            : seen.path === "/rest/api/3/search/jql"
+              ? { body: { issues: [] } }
+              : { body: issueJson("PROJ-5", { parent: { ...initiative, key: "PROJ-1" } }) },
+        );
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-5"));
+        assert.deepInclude(read.parentSummary!, { key: "PROJ-1", inSource: true });
+      }),
+    );
+
+    it.effect("reads the description of exactly the key Jira named, in another project", () =>
+      Effect.gen(function* () {
+        const fake = reading(() => ({ body: parentJson }));
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.readParent!(runtime(), WorkItemId.make("PROJ-5"));
+        assert.deepStrictEqual(read, {
+          body: "Grow revenue",
+          bodyTruncated: false,
+          bodyFidelity: "exact",
+        });
+        assert.deepStrictEqual(issuePaths(fake), [
+          "/rest/api/3/issue/PROJ-5",
+          "/rest/api/3/issue/INIT-1",
+        ]);
+        assert.isTrue(fake.seen.every((seen) => seen.method === "GET"));
+      }),
+    );
+
+    it.effect("answers null for an issue without a parent and reads nothing else", () =>
+      Effect.gen(function* () {
+        const fake = fakeJira(() => ({ body: issueJson("PROJ-5") }));
+        const adapter = yield* adapterWith(fake);
+        assert.isNull(yield* adapter.readParent!(runtime(), WorkItemId.make("PROJ-5")));
+        assert.deepStrictEqual(issuePaths(fake), ["/rest/api/3/issue/PROJ-5"]);
+      }),
+    );
+
+    it.effect("still refuses the parent's key, and any other, on every other path", () =>
+      Effect.gen(function* () {
+        const fake = reading(() => ({ body: parentJson }));
+        const adapter = yield* adapterWith(fake);
+        yield* adapter.readParent!(runtime(), WorkItemId.make("PROJ-5"));
+        fake.seen.length = 0;
+        for (const key of ["INIT-1", "OTHER-3"]) {
+          const elsewhere = WorkItemId.make(key);
+          const attempts: ReadonlyArray<Effect.Effect<object | null, WorkDomainError>> = [
+            adapter.get(runtime(), elsewhere),
+            adapter.readParent!(runtime(), elsewhere),
+            adapter.comment(runtime(), elsewhere, "hi", owner),
+            adapter.setStatus(
+              runtime(),
+              { ref: { sourceId, itemId: elsewhere }, status: "done" },
+              owner,
+            ),
+            adapter.update(runtime(), { ref: { sourceId, itemId: elsewhere }, title: "x" }, owner),
+            adapter.findComment(runtime(), elsewhere, "hi"),
+          ];
+          for (const attempt of attempts) {
+            assert.strictEqual((yield* Effect.flip(attempt))._tag, "WorkItemNotFound");
+          }
+        }
+        assert.deepStrictEqual(fake.seen, []);
+      }),
+    );
+
+    it.effect.each([
+      [404, "Jira found no issue INIT-1 this account can see; it may be deleted or hidden."],
+      [403, "Jira does not let this account read INIT-1."],
+    ] as const)(
+      "keeps the summary and says why a parent answering %d is unreadable",
+      ([status, reason]) =>
+        Effect.gen(function* () {
+          const fake = reading(() => ({ status, body: { errorMessages: ["No"] } }));
+          const adapter = yield* adapterWith(fake);
+          const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-5"));
+          assert.deepInclude(read.parentSummary!, { key: "INIT-1", title: "Revenue initiative" });
+          const parent = yield* adapter.readParent!(runtime(), WorkItemId.make("PROJ-5"));
+          assert.deepStrictEqual(parent, { unreadable: reason });
+        }),
+    );
+  });
+
   describe("a search that names an issue", () => {
     const textResults = [issueJson("PROJ-9"), issueJson("PROJ-42"), issueJson("PROJ-8")];
     const searchFor = (issue: (path: string) => Answer) =>

@@ -798,8 +798,20 @@ export const make: Effect.Effect<
       if (item === undefined) return yield* new WorkItemNotFound({ itemId });
       const { file } = item;
       const others = [...view.byId.values()].filter((other) => other !== item);
+      const parent = file.fields.parent === null ? undefined : view.byId.get(file.fields.parent);
       return {
         ...summarize(item, view, runtime.sourceId),
+        ...(parent === undefined
+          ? {}
+          : {
+              parentSummary: {
+                key: parent.key,
+                title: parent.file.title,
+                status: parent.file.status,
+                url: null,
+                inSource: true,
+              },
+            }),
         body: file.body,
         bodyTruncated: file.bodyTruncated,
         bodyFidelity: "exact" as const,

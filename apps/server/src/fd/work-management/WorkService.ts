@@ -100,6 +100,7 @@ import * as WorkSourceStore from "./persistence/WorkSourceStore.ts";
 import { directoriesOverlap } from "./sources/sourceRoot.ts";
 import {
   type WorkSourceAdapter,
+  type WorkSourceParentRead,
   WorkSourceAdapterRegistry,
   type WorkSourceItemDetail,
   type WorkSourceRuntime,
@@ -258,6 +259,15 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkItemGetInput,
     ) => Effect.Effect<WorkItemDetail, WorkDomainError>;
+    /**
+     * The description of the item's parent, or why it could not be read; null when the item has
+     * none. A Jira source reads the parent Jira names in any project of its site; other sources
+     * read it as an item of their own.
+     */
+    readonly getItemParent: (
+      actor: WorkActor,
+      input: WorkItemGetInput,
+    ) => Effect.Effect<WorkSourceParentRead | null, WorkDomainError>;
     readonly listPeople: (
       actor: WorkActor,
       query: WorkPeopleQuery,
@@ -1163,6 +1173,30 @@ const make = Effect.gen(function* () {
       };
     },
   );
+
+  const getItemParent: WorkService["Service"]["getItemParent"] = Effect.fn(
+    "WorkService.getItemParent",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkReadScope]);
+    const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
+    const ref = yield* canonicalRef(input.ref);
+    if (adapter.readParent !== undefined) {
+      return yield* observed(ref.sourceId, adapter.readParent(runtime, ref.itemId));
+    }
+    const item = yield* getItem(actor, { ref });
+    if (item.parent === null) return null;
+    return yield* getItem(actor, { ref: { sourceId: ref.sourceId, itemId: item.parent } }).pipe(
+      Effect.map((parent): WorkSourceParentRead => ({
+        body: parent.body,
+        bodyTruncated: parent.bodyTruncated,
+        bodyFidelity: parent.bodyFidelity,
+      })),
+      Effect.catchTags({
+        WorkItemNotFound: () =>
+          Effect.succeed({ unreadable: `This source holds no item ${item.parent}.` }),
+      }),
+    );
+  });
 
   const listPeople: WorkService["Service"]["listPeople"] = Effect.fn("WorkService.listPeople")(
     function* (actor, query) {
@@ -2173,6 +2207,7 @@ const make = Effect.gen(function* () {
     testSource,
     listItems,
     getItem,
+    getItemParent,
     listPeople,
     createItem,
     updateItem,
