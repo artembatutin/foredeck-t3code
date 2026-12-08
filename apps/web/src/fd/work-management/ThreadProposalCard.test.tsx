@@ -226,6 +226,18 @@ it("lists each entry on one line with its position, type and dependencies, witho
   expect(rowsOf(card)).toHaveLength(0);
 });
 
+it("shows a row's estimate after its type, also once created, and nothing without one", async () => {
+  mocks.proposal = proposal([
+    entry("a", { type: "Story", estimate: "1d 4h" }),
+    entry("b"),
+    entry("c", { estimate: "30m", outcome: createdOutcome("PLAT-3") }),
+  ]);
+  const rows = rowsOf(await render()).map(textOf);
+  expect(rows[0]).toBe("1.Title aStory1d 4h");
+  expect(rows[1]).toBe("2.Title b");
+  expect(rows[2]).toBe("3.Title c30mPLAT-3");
+});
+
 it("scrolls the list only past twelve rows", async () => {
   mocks.proposal = proposal(Array.from({ length: 13 }, (_, index) => entry(`e${index}`)));
   const card = await render();

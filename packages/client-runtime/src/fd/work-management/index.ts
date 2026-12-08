@@ -149,6 +149,8 @@ export {
   workProposalPositionLabel,
   workProposalRemovable,
   workProposalRowLine,
+  workProposalEstimateForm,
+  workProposalEstimateValid,
   workProposalRows,
   workProposalSave,
   workProposalShown,

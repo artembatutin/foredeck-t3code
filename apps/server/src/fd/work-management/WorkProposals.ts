@@ -25,6 +25,7 @@ import {
   type WorkProposalSaveInput,
   type WorkProposalWriteResult,
   type WorkSourceId,
+  workEstimateProblem,
 } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -41,7 +42,6 @@ import {
   WorkUnavailable,
   WorkUnsupported,
 } from "./errors.ts";
-import { estimateProblem } from "./model/estimate.ts";
 import { dependencyOrder, dependencyProblem, isItemTitle } from "./model/proposal.ts";
 import type * as WorkProposalStore from "./persistence/WorkProposalStore.ts";
 
@@ -241,7 +241,7 @@ export const makeWorkProposals = (deps: {
         const estimate =
           item.estimate === undefined
             ? null
-            : estimateProblem(item.estimate, `Item ${index + 1}'s`);
+            : workEstimateProblem(item.estimate, `Item ${index + 1}'s`);
         if (estimate !== null) return yield* new WorkInvalid({ detail: estimate });
       }
       const problem = dependencyProblem(input.items.map((item) => item.after ?? []));
@@ -376,9 +376,9 @@ export const makeWorkProposals = (deps: {
             const problem = titleProblem(entry.title, `Entry ${index + 1}`);
             if (problem !== null) return yield* new WorkInvalid({ detail: problem });
             const estimate =
-              entry.estimate === undefined
+              entry.estimate === undefined || entry.estimate === null
                 ? null
-                : estimateProblem(entry.estimate, `Entry ${index + 1}'s`);
+                : workEstimateProblem(entry.estimate, `Entry ${index + 1}'s`);
             if (estimate !== null) return yield* new WorkInvalid({ detail: estimate });
             const unknown = entry.after.find((id) => !position.has(id));
             if (unknown !== undefined) {
@@ -396,10 +396,11 @@ export const makeWorkProposals = (deps: {
           const entries = input.entries.map((edit): WorkProposalEntry => {
             const entry = stored.get(edit.id)!;
             if (hasItem(entry)) return entry;
-            // A client that does not know estimates saves without the key; that keeps it.
-            const estimate = edit.estimate ?? entry.estimate;
+            // A client that does not know estimates saves without the key; that keeps it. Null clears it.
+            const { estimate: edited, ...rest } = edit;
+            const estimate = edited === null ? undefined : (edited ?? entry.estimate);
             return {
-              ...edit,
+              ...rest,
               ...(estimate === undefined ? {} : { estimate }),
               ...(entry.outcome === undefined ? {} : { outcome: entry.outcome }),
             };

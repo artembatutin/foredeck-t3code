@@ -6240,7 +6240,13 @@
   "e568bbd79f42c76c": "Status ao abrir um pull request",
   "9849d2e75b9fe533": "Status ao fazer merge, em vez de Concluído",
   "96099db56bc0d421": "Dispensar",
+  "25ee45b53a3c5bff": "Use semanas, dias, horas e minutos, do maior para o menor, como 1d 4h.",
   "6f17607c4a3b9756": ["O item ", ["position"], " precisa de um título."],
+  "4ba4d6d69b7b10ac": [
+    "A estimativa do item ",
+    ["position"],
+    " deve usar semanas, dias, horas e minutos, do maior para o menor, como 1d 4h."
+  ],
   "139d2eb63f79a342": ["Itens propostos · ", ["count"]],
   "bf777708e2ff2922": ["depois de ", ["positions"]],
   "3a828f9fafea0ec8": "Nothing selected",

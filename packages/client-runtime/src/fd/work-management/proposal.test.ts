@@ -28,6 +28,7 @@ import {
   workProposalCreateReady,
   workProposalDraft,
   workProposalDraftState,
+  workProposalEstimateValid,
   workProposalHeading,
   workProposalItemTitle,
   workProposalNeighbors,
@@ -157,6 +158,33 @@ describe("the proposal draft", () => {
       ["d2", "Title d", "Body d2", true, []],
     ]);
     expect(workProposalDraftState(kept)).toBe("edited");
+  });
+
+  it("keeps an edited or cleared estimate over a new list, and takes the agent's otherwise", () => {
+    const base = proposal(1, [
+      entry("a", { estimate: "2h" }),
+      entry("b", { estimate: "4h" }),
+      entry("c", { estimate: "1d" }),
+    ]);
+    let mine = editWorkProposalEntry(workProposalDraft(base), id("a"), { estimate: "1d 4h" });
+    mine = editWorkProposalEntry(mine, id("b"), { estimate: "" });
+    const next = proposal(2, [
+      entry("a", { estimate: "3h" }),
+      entry("b", { estimate: "5h" }),
+      entry("c", { estimate: "2d" }),
+    ]);
+    const followed = followWorkProposal(mine, next)!;
+    const kept = keepWorkProposalEdits(followed);
+    expect(kept.entries.map((each) => [each.id, each.estimate])).toEqual([
+      ["a", "1d 4h"],
+      ["b", undefined],
+      ["c", "2d"],
+    ]);
+    expect(takeWorkProposal(followed).entries.map((each) => [each.id, each.estimate])).toEqual([
+      ["a", "3h"],
+      ["b", "5h"],
+      ["c", "2d"],
+    ]);
   });
 
   it("pairs reworded entries in order, but not when the agent split one", () => {
@@ -300,6 +328,43 @@ describe("the save input", () => {
     expect(toggleWorkProposalAfter(draft, id("a"), id("b"))).toStrictEqual(draft);
   });
 
+  it("sends an edited estimate trimmed, an emptied one as cleared, and an untouched one as is", () => {
+    const base = proposal(0, [
+      entry("a", { estimate: "2h" }),
+      entry("b", { estimate: "4h" }),
+      entry("c"),
+      entry("d", { estimate: "1w" }),
+    ]);
+    let draft = editWorkProposalEntry(workProposalDraft(base), id("a"), { estimate: " 1d 4h " });
+    draft = editWorkProposalEntry(draft, id("b"), { estimate: "  " });
+    expect("estimate" in draft.entries[1]!).toBe(false);
+    expect(workProposalDraftState(draft)).toBe("edited");
+    const save = workProposalSave(draft);
+    expect(save._tag === "Save" && save.input.entries.map((each) => each.estimate)).toEqual([
+      "1d 4h",
+      null,
+      undefined,
+      "1w",
+    ]);
+    expect(save._tag === "Save" && "estimate" in save.input.entries[2]!).toBe(false);
+  });
+
+  it("refuses an estimate not in the tracker's form", () => {
+    const draft = editWorkProposalEntry(
+      workProposalDraft(proposal(0, [entry("a"), entry("b")])),
+      id("b"),
+      { estimate: "4h 1d" },
+    );
+    expect(workProposalSave(draft)).toStrictEqual({
+      _tag: "Invalid",
+      message:
+        "Item 2's estimate must be weeks, days, hours and minutes, largest first, such as 1d 4h.",
+    });
+    expect(workProposalEstimateValid("4h 1d")).toBe(false);
+    expect(workProposalEstimateValid("1d 4h")).toBe(true);
+    expect(workProposalEstimateValid("")).toBe(true);
+  });
+
   it("clears a type set blank", () => {
     const typed = workProposalDraft(proposal(0, [entry("a", { type: "Story" })]));
     const cleared = editWorkProposalEntry(typed, id("a"), { type: "" });
@@ -355,11 +420,11 @@ describe("rows", () => {
     expect(workProposalCreateLabel(3)).toBe("Create 3");
   });
 
-  it("give each row one line: position, title, type, dependencies and the created key", () => {
+  it("give each row one line: position, title, type, estimate, dependencies and the created key", () => {
     const rows = workProposalRows(
       workProposalDraft(
         proposal(1, [
-          entry("a", { type: "Story", outcome: created("PROJ-4") }),
+          entry("a", { type: "Story", estimate: "1d 4h", outcome: created("PROJ-4") }),
           entry("b", { after: [id("a")] }),
         ]),
       ),
@@ -368,6 +433,7 @@ describe("rows", () => {
       position: 1,
       title: "Title a",
       type: "Story",
+      estimate: "1d 4h",
       after: null,
       key: "PROJ-4",
     });
@@ -375,6 +441,7 @@ describe("rows", () => {
       position: 2,
       title: "Title b",
       type: null,
+      estimate: null,
       after: "after 1",
       key: null,
     });

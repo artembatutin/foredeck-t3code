@@ -6185,7 +6185,13 @@
   "e568bbd79f42c76c": "Status när en pull request öppnas",
   "9849d2e75b9fe533": "Status vid sammanslagning, i stället för Klar",
   "96099db56bc0d421": "Stäng",
+  "25ee45b53a3c5bff": "Ange veckor, dagar, timmar och minuter, största först, till exempel 1d 4h.",
   "6f17607c4a3b9756": ["Objekt ", ["position"], " behöver en rubrik."],
+  "4ba4d6d69b7b10ac": [
+    "Uppskattningen för objekt ",
+    ["position"],
+    " måste anges i veckor, dagar, timmar och minuter, största först, till exempel 1d 4h."
+  ],
   "139d2eb63f79a342": ["Föreslagna objekt · ", ["count"]],
   "bf777708e2ff2922": ["efter ", ["positions"]],
   "3a828f9fafea0ec8": "Nothing selected",

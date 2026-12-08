@@ -448,6 +448,9 @@ function ProposalRow({
         </Tooltip>
       ) : null}
       {line.type !== null ? <Badge variant="outline">{line.type}</Badge> : null}
+      {line.estimate !== null ? (
+        <span className="shrink-0 text-muted-foreground">{line.estimate}</span>
+      ) : null}
       {line.after !== null ? (
         <span className="shrink-0 text-muted-foreground">{line.after}</span>
       ) : null}

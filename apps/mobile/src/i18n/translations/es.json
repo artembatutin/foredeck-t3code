@@ -6231,7 +6231,13 @@
   "e568bbd79f42c76c": "Estado al abrirse un pull request",
   "9849d2e75b9fe533": "Estado al fusionarse, en lugar de Hecho",
   "96099db56bc0d421": "Descartar",
+  "25ee45b53a3c5bff": "Usa semanas, días, horas y minutos, de mayor a menor, como 1d 4h.",
   "6f17607c4a3b9756": ["El elemento ", ["position"], " necesita un título."],
+  "4ba4d6d69b7b10ac": [
+    "La estimación del elemento ",
+    ["position"],
+    " debe usar semanas, días, horas y minutos, de mayor a menor, como 1d 4h."
+  ],
   "139d2eb63f79a342": ["Elementos propuestos · ", ["count"]],
   "bf777708e2ff2922": ["después de ", ["positions"]],
   "3a828f9fafea0ec8": "Nothing selected",
