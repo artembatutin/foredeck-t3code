@@ -40,8 +40,7 @@ import {
   workItemRefString,
   type WorkItemSummary,
   type WorkListResult,
-  WorkSourceId,
-  WorkSourceKind,
+  type WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -245,18 +244,28 @@ type FactorySubmitPlanError =
   | ProjectionStore.ProjectionStoreV2Error
   | FactoryStoreError;
 
-/**
- * A parent's planned tasks become child items in its Work source, which only a Markdown source
- * can create; nothing was written.
- */
-export class FactoryParentSourceUnsupportedError extends Schema.TaggedError<FactoryParentSourceUnsupportedError>()(
-  "FactoryParentSourceUnsupportedError",
-  { sourceId: WorkSourceId, sourceKind: WorkSourceKind },
+/** What a refused parent start says, wherever it is asked for. */
+const FACTORY_PARENT_RETIRED_TEXT =
+  "Factory no longer starts a parent delivery. Split the item with Break down in Work, then deliver the items you create.";
+
+/** Factory starts no new parent; one stored before keeps going. Nothing was written. */
+export class FactoryParentRetiredError extends Schema.TaggedError<FactoryParentRetiredError>()(
+  "FactoryParentRetiredError",
+  {},
 ) {
   override get message(): string {
-    return `Factory plans a parent only from a Markdown Work source; source ${this.sourceId} is ${this.sourceKind}.`;
+    return FACTORY_PARENT_RETIRED_TEXT;
   }
 }
+
+/**
+ * Off in the server. Tests that need a stored parent, planned and gated as before, turn it on
+ * until the planner itself is removed.
+ */
+export const ParentStartsForTests = Context.Reference<boolean>(
+  "t3/fd/factory/ParentStartsForTests",
+  { defaultValue: () => false },
+);
 
 /** No delivery id could be minted; nothing was written. */
 export class FactoryDeliveryIdError extends Schema.TaggedError<FactoryDeliveryIdError>()(
@@ -414,7 +423,7 @@ export class FactoryReplanNoteInvalidError extends Schema.TaggedError<FactoryRep
 /** Why a start was refused. Every refusal comes before the delivery's row is written. */
 export type FactoryStartError =
   | WorkDomainError
-  | FactoryParentSourceUnsupportedError
+  | FactoryParentRetiredError
   | FactorySettings.FactorySettingsStorageError
   | FactorySettings.FactoryVerifyCommandMissingError
   | ProjectStore.ProjectStoreV2Error
@@ -527,10 +536,10 @@ export class FactoryService extends Context.Service<
   FactoryService,
   {
     /**
-     * Starts a delivery of a Work item (a parent plans its children first) on a new worktree whose
-     * branch is the first free `freshBranchName`. No thread runs broader than `runtimeModeCeiling`.
-     * `deliveryId` makes the start idempotent; `reviewedExecution` pins it to the owner's review.
-     * Refused, writing nothing, for an unreadable item, a non-Markdown parent or an active delivery.
+     * Starts a delivery of a Work item on a new worktree whose branch is the first free
+     * `freshBranchName`. No thread runs broader than `runtimeModeCeiling`. `deliveryId` makes the
+     * start idempotent, a stored parent's included; `reviewedExecution` pins it to the review.
+     * Refused, writing nothing, for an unreadable item, a new parent or an active delivery.
      */
     readonly start: (input: {
       readonly itemRef: WorkItemRef;
@@ -1278,14 +1287,11 @@ const make = Effect.gen(function* () {
         const existing = yield* itemLocks.withLock(workItemRefString(itemRef), named);
         if (Option.isSome(existing)) return yield* started(existing.value);
       }
-      const source = (yield* work.resolveSource(itemRef.sourceId)).stored;
-      // Owner decision: a parent's tasks become child items only in a Markdown source.
-      if (kind === "parent" && source.kind !== "markdown") {
-        return yield* new FactoryParentSourceUnsupportedError({
-          sourceId: source.sourceId,
-          sourceKind: source.kind,
-        });
+      // Owner decision: Break down is the one way to split an item.
+      if (kind === "parent" && !(yield* ParentStartsForTests)) {
+        return yield* new FactoryParentRetiredError();
       }
+      const source = (yield* work.resolveSource(itemRef.sourceId)).stored;
       const { projectId } = source;
       // A review carries its limits and pipeline, whatever the settings say by now.
       // A reviewed delivery runs its review's pipeline (see `deliveryPipeline`).

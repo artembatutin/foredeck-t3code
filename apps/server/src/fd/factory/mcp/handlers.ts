@@ -86,7 +86,7 @@ const startCode = (error: DeliverError, reason: FactoryErrorReason): FactoryMcpF
       return "no_free_branch";
     case "FactoryRemoteMissingError":
       return "no_remote";
-    case "FactoryParentSourceUnsupportedError":
+    case "FactoryParentRetiredError":
       return "unsupported_source";
     default:
       return reason === "not_found" || reason === "invalid_request" ? reason : "unavailable";
@@ -723,14 +723,18 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
   // runtime mode becomes the delivery's ceiling, which Factory applies at each of its launches.
   factory_deliver: McpToolAccess.startsThreads(
     () => ({}),
-    ({ item, next, label, sourceId, projectId, kind }, started) =>
+    (params, started) =>
       Effect.gen(function* () {
+        const { item, next, label, sourceId, projectId } = params;
         if (!actorFromCaller(yield* loadCaller()).grants.includes(AuthOrchestrationOperateScope)) {
           return yield* new FactoryMcpFailure({
             code: "forbidden",
             message:
               "A Factory delivery starts threads, and a plan-mode thread or read-only client only reads.",
           });
+        }
+        if (params["kind"] === "parent") {
+          return yield* startFailure(new FactoryService.FactoryParentRetiredError());
         }
         const exactlyOne = "Pass exactly one of item and next: true.";
         const service = yield* FactoryService.FactoryService;
@@ -739,7 +743,7 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
           if (projectId === undefined) {
             return yield* invalidRequest("next needs projectId, the project to deliver from.");
           }
-          if (sourceId !== undefined || kind === "parent") {
+          if (sourceId !== undefined) {
             return yield* invalidRequest(
               "next delivers a single item from any of the project's sources; pass only projectId and label.",
             );
@@ -774,11 +778,7 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
           ...(projectId === undefined ? {} : { projectId }),
         });
         const delivery = yield* service
-          .start({
-            itemRef,
-            ...(kind === undefined ? {} : { kind }),
-            runtimeModeCeiling: started.runtimeMode,
-          })
+          .start({ itemRef, runtimeModeCeiling: started.runtimeMode })
           .pipe(Effect.mapError(startFailure));
         return { delivery: toFactoryDelivery(delivery) };
       }),

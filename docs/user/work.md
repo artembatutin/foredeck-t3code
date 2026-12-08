@@ -33,9 +33,7 @@ delivered, otherwise on Thread; a choice the server does not support is not offe
 tick **Plan first** to have the agent plan and ask before it changes files, and choose where it
 works and any extra instructions. Start names the model the thread runs on, the project's default;
 a project without one asks you to choose the model there, for that thread, and never picks one
-itself. On a Markdown task, tick **Plan child items first** under Deliver to have Factory plan it
-into child tasks first; see [Deliver a parent](./factory.md#deliver-a-parent). While a thread on the item is
-open, **Continue** returns to it, and a second attempt or a delivery still starts
+itself. While a thread on the item is open, **Continue** returns to it, and a second attempt or a delivery still starts
 from **Start**. While Factory is delivering the item, or the item is queued for it, the item's
 **Threads** section only lists its threads, which still open on click: **Continue**, **Start**,
 **Add to prompt** and **Link to a thread** come back when the delivery ends, and so does

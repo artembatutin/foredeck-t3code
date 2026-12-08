@@ -60,7 +60,7 @@ const startFailure = (error: FactoryService.FactoryStartError) => {
       return refused("start", "no_free_branch");
     case "FactoryRemoteMissingError":
       return refused("start", "no_remote");
-    case "FactoryParentSourceUnsupportedError":
+    case "FactoryParentRetiredError":
       return refused("start", "unsupported_source");
     case "FactoryReviewedExecutionInvalidError":
       return refused("start", "reviewed_invalid");

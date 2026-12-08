@@ -293,24 +293,23 @@ describe("factory_deliver callers that may not start threads", () => {
 });
 
 describe("factory_deliver kinds", () => {
-  it.live("delivers a Markdown item as a parent by launching its planner first", () =>
+  it.live("refuses a Markdown item asked for as a parent, launching nothing", () =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
-        const caller = threadIn(world.projectId, { runtimeMode: "auto-accept-edits" });
+        const result = yield* deliver(threadIn(world.projectId), {
+          item: world.itemKey,
+          kind: "parent",
+        });
 
-        const deliveryId = deliveredId(
-          yield* deliver(caller, { item: world.itemKey, kind: "parent" }),
-        );
-        const planner = yield* world.launched(deliveryId);
-
-        const state = yield* stateOf(deliveryId);
-        assert.strictEqual(state.kind, "parent");
-        assert.strictEqual(state.stage, "plan");
-        assert.strictEqual(state.threads.planner, planner.threadId);
-        assert.isUndefined(state.threads.author);
-        const turn = world.provider.started.find((started) => started.runId === planner.runId);
-        assert.strictEqual(turn?.runtimePolicy.interactionMode, "plan");
-        assert.strictEqual(turn?.runtimePolicy.runtimeMode, "auto-accept-edits");
+        assertFailure(result, {
+          _tag: "FactoryMcpFailure",
+          code: "unsupported_source",
+          message:
+            "Factory no longer starts a parent delivery. Split the item with Break down in Work, then deliver the items you create.",
+        });
+        yield* drainFactory;
+        assert.deepStrictEqual(yield* deliveriesOf(world), []);
+        assert.lengthOf(world.provider.started, 0);
       }),
     ),
   );
@@ -359,7 +358,6 @@ interface StartRefusal {
   readonly cause: string;
   readonly code: string;
   readonly message: string;
-  readonly kind?: "parent";
 }
 
 const decodeSettings = Schema.decodeUnknownSync(FactoryProjectSettings);
@@ -459,25 +457,6 @@ describe("factory_deliver start refusals", () => {
         "No model is chosen for Factory's author. Choose the author's model in the project's Factory settings, or set the project's default model, before starting a delivery.",
     },
     {
-      // Its children launch on the author's model after the plan, so a planner's alone is not enough.
-      name: "a parent of a project with a model for its planner only",
-      kind: "parent",
-      prepare: (world) =>
-        Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
-          settings.set(
-            world.projectId,
-            decodeSettings({
-              verifyCommand: verifyCommands.passes,
-              roles: { planner: { instanceId: "codex", model: "test-model" }, author: null },
-            }),
-          ),
-        ).pipe(Effect.orDie),
-      cause: "FactoryModelMissingError",
-      code: "not_configured",
-      message:
-        "No model is chosen for Factory's author. Choose the author's model in the project's Factory settings, or set the project's default model, before starting a delivery.",
-    },
-    {
       name: "an item that already has an active delivery",
       prepare: (world) => Effect.asVoid(world.start),
       cause: "FactoryDeliveryActive",
@@ -504,25 +483,20 @@ describe("factory_deliver start refusals", () => {
       code: "no_free_branch",
       message: "Factory found no free branch name for a new delivery of this item.",
     },
-  ])("refuses $name with Factory's fixed text", ({ prepare, cause, code, message, kind }) =>
+  ])("refuses $name with Factory's fixed text", ({ prepare, cause, code, message }) =>
     withProject(verifyCommands.passes, (world) =>
       Effect.gen(function* () {
         yield* prepare(world);
         const before = yield* deliveriesOf(world);
         const turns = world.provider.started.length;
 
-        const result = yield* deliver(threadIn(world.projectId), {
-          item: world.itemKey,
-          ...(kind === undefined ? {} : { kind }),
-        });
+        const result = yield* deliver(threadIn(world.projectId), { item: world.itemKey });
 
         const failure = assertFailure(result, { _tag: "FactoryMcpFailure", code, message });
         // The service's own text names the project, checkout, branch or delivery; none of it, nor
         // the item's title from the tracker, reaches the agent.
         const factory = yield* FactoryService.FactoryService;
-        const refused = yield* Effect.flip(
-          factory.start({ itemRef: world.itemRef, ...(kind === undefined ? {} : { kind }) }),
-        );
+        const refused = yield* Effect.flip(factory.start({ itemRef: world.itemRef }));
         assert.strictEqual(refused._tag, cause);
         assert.notInclude(failure.message, refused.message);
         for (const hidden of [world.projectId, world.root, world.itemTitle, itemBranch(world)])

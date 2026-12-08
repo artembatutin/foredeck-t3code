@@ -65,7 +65,7 @@ export const factoryStartRefusalText = (
 /**
  * The text a failed Factory command shows: fixed text naming the settings path for a missing
  * verify command, a Factory error's own fixed message otherwise (a newer server's unknown reasons
- * included, and the refusal to plan a parent outside a Markdown source), and the failure's message
+ * included, and the refusal to start a parent), and the failure's message
  * for anything else.
  */
 export function factoryErrorText(cause: Cause.Cause<unknown>): string {
@@ -213,13 +213,13 @@ export const factoryDeliverable = (input: FactoryDeliverInput): boolean => {
 };
 
 /**
- * Whether Deliver as parent is offered for an item: where Deliver is, on a destination that
- * advertises planning, for an item of a Markdown source, the only one the server plans children in.
+ * Whether Deliver as parent is offered for an item: never, since Factory starts no new parent and
+ * Break down is the one way to split an item. Entry points still ask until their parent code goes.
  */
 export const factoryParentDeliverable = (
-  input: FactoryDeliverInput,
-  kind: WorkSourceKind | undefined,
-): boolean => kind === "markdown" && input.planning === true && factoryDeliverable(input);
+  _input: FactoryDeliverInput,
+  _kind: WorkSourceKind | undefined,
+): boolean => false;
 
 /**
  * The start command a Deliver entry point sends for its item. A single start names no kind, as

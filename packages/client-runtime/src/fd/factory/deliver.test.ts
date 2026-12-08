@@ -3,6 +3,7 @@ import {
   type FactoryDelivery,
   FactoryDeliveryId,
   FactoryError,
+  FactoryPlan,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
@@ -22,6 +23,7 @@ import {
   recordStarted,
   setupRefusalOf,
 } from "./deliver.ts";
+import { factoryPlanGate } from "./planGate.ts";
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
@@ -47,6 +49,7 @@ const delivery = (id: string, overrides: Partial<FactoryDelivery> = {}): Factory
 });
 
 const decodeFactoryError = Schema.decodeUnknownSync(FactoryError);
+const decodePlan = Schema.decodeUnknownSync(FactoryPlan);
 
 const input = (overrides: Partial<FactoryDeliverInput> = {}): FactoryDeliverInput => ({
   environmentId: envA,
@@ -132,44 +135,62 @@ describe("Deliver as parent", () => {
   const planned = (overrides: Partial<FactoryDeliverInput> = {}) =>
     input({ planning: true, ...overrides });
 
-  it("is offered where Deliver is and the destination plans", () => {
-    expect(factoryParentDeliverable(planned(), "markdown")).toBe(true);
+  it("is not offered for a Markdown item on a server that plans, where Deliver is", () => {
+    expect(factoryDeliverable(planned())).toBe(true);
+    expect(factoryParentDeliverable(planned(), "markdown")).toBe(false);
     expect(
       factoryParentDeliverable(
         planned({ deliveries: [delivery("d1", { status: "done" })] }),
         "markdown",
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
-  it("is offered only for an item of a Markdown source, the one the server plans", () => {
-    expect(factoryParentDeliverable(planned(), "markdown")).toBe(true);
+  it("is not offered for an item of any other source either", () => {
     for (const kind of ["jira", "github", "sentry", undefined] as const) {
       expect(factoryParentDeliverable(planned(), kind)).toBe(false);
       expect(factoryDeliverable(planned())).toBe(true);
     }
   });
 
-  it("is not offered without planning, where Deliver alone still is", () => {
-    // A server from before planning, and a caller that does not say.
-    for (const destination of [planned({ planning: false }), input()]) {
-      expect(factoryParentDeliverable(destination, "markdown")).toBe(false);
-      expect(factoryDeliverable(destination)).toBe(true);
-    }
-  });
+  it("leaves a parent stored before at its plan gate, shown on a server that plans", () => {
+    const plan = decodePlan({
+      tasks: [
+        {
+          id: "export-csv",
+          title: "Export CSV",
+          kind: "feature",
+          summary: "Build the export.",
+          acceptance: ["The export works."],
+          testPlan: [{ criterion: 1, check: "The export is tested.", paths: ["src/x.test.ts"] }],
+          likelyPaths: ["src/x.ts"],
+          risk: "normal",
+        },
+      ],
+      note: "One task.",
+    });
+    const parent = delivery("d1", {
+      status: "waiting",
+      stage: { name: "approve_plan", kind: "gate" },
+      plan,
+    });
+    const all = { update: true, approve: true, reject: true, replan: true };
 
-  it.each<[string, Partial<FactoryDeliverInput>]>([
-    ["without Factory", { supported: false }],
-    ["without a live connection", { connected: false }],
-    ["without the start grant", { startPermitted: false }],
-    ["before the deliveries load", { deliveries: null }],
-    ["while the item has an open delivery", { deliveries: [delivery("d1")] }],
-    [
-      "while a start just returned a delivery",
-      { started: [{ environmentId: envA, delivery: delivery("d1") }] },
-    ],
-  ])("is not offered %s", (_name, overrides) => {
-    expect(factoryParentDeliverable(planned(overrides), "markdown")).toBe(false);
+    expect(factoryParentDeliverable(planned({ deliveries: [parent] }), "markdown")).toBe(false);
+    expect(
+      factoryPlanGate({
+        environmentId: envA,
+        itemRef,
+        planning: true,
+        connected: true,
+        deliveries: [parent],
+        permitted: all,
+      }),
+    ).toEqual({
+      destination: { environmentId: envA, deliveryId: parent.deliveryId },
+      plan,
+      offered: all,
+    });
   });
 
   it("starts the item as a parent, and a single start names no kind", () => {
@@ -265,14 +286,14 @@ describe("factoryErrorText", () => {
     expect(factoryErrorText(failure("refused", refused))).toBe(refused);
   });
 
-  it("shows the refusal to plan a parent outside a Markdown source as the server wrote it", () => {
-    const notMarkdown = decodeFactoryError({
+  it("shows the refusal to start a parent as the server wrote it", () => {
+    const retired = decodeFactoryError({
       _tag: "FactoryError",
       reason: "unsupported_source",
       message:
-        "Factory plans a parent item only from a Markdown Work source, which can hold its child items. Deliver it as a single item instead.",
+        "Factory no longer starts a parent delivery. Split the item with Break down in Work, then deliver the items you create.",
     });
-    expect(factoryErrorText(Cause.fail(notMarkdown))).toBe(notMarkdown.message);
+    expect(factoryErrorText(Cause.fail(retired))).toBe(retired.message);
   });
 
   it("shows the message of a reason this build does not know", () => {

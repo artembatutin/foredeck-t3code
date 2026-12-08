@@ -23,7 +23,7 @@ export type FactoryServiceError =
   | FactorySettings.FactoryUnknownPipelineError
   | FactorySettings.FactoryPipelineInvalidError
   | FactorySettings.FactoryVerifyCommandMissingError
-  | FactoryService.FactoryParentSourceUnsupportedError
+  | FactoryService.FactoryParentRetiredError
   | FactoryService.FactoryDeliveryIdError
   | FactoryService.FactoryDeliveryIdConflictError
   | FactoryReviewedExecutionInvalidError
@@ -176,11 +176,10 @@ export const toFactoryError = (error: FactoryServiceError): FactoryError => {
         message: `Write a note of at most ${FACTORY_REPLAN_NOTE_MAX_LENGTH} characters telling the planner what to change.`,
         deliveryId: error.deliveryId,
       });
-    case "FactoryParentSourceUnsupportedError":
+    case "FactoryParentRetiredError":
       return new FactoryError({
         reason: "unsupported_source",
-        message:
-          "Factory plans a parent item only from a Markdown Work source, which can hold its child items. Deliver it as a single item instead.",
+        message: error.message,
       });
     case "FactoryProjectMissingError":
       return new FactoryError({
