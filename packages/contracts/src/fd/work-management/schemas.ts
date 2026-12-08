@@ -561,6 +561,21 @@ export const WorkItemChild = Schema.Struct({
 });
 export type WorkItemChild = typeof WorkItemChild.Type;
 
+/**
+ * What an item's parent is, as the item's own read names it. `inSource` when the item's source
+ * holds the parent; a Jira parent in another project of the site is not, and opens by its URL.
+ */
+export const WorkItemParent = Schema.Struct({
+  key: Schema.String,
+  title: Schema.String,
+  status: WorkStatus,
+  statusName: Schema.optionalKey(Schema.String),
+  typeName: Schema.optionalKey(Schema.String),
+  url: Schema.NullOr(Schema.String),
+  inSource: Schema.Boolean,
+});
+export type WorkItemParent = typeof WorkItemParent.Type;
+
 export const WorkItemDetail = Schema.Struct({
   ...WorkItemSummary.fields,
   body: Schema.String.check(Schema.isMaxLength(65_536)),
@@ -571,6 +586,8 @@ export const WorkItemDetail = Schema.Struct({
   comments: ForwardCompatibleArray(WorkComment),
   commentsTruncated: Schema.Boolean,
   children: ForwardCompatibleArray(WorkItemChild),
+  /** Absent from older servers and from sources that cannot name the parent's title. */
+  parentSummary: ForwardCompatibleOptional(WorkItemParent),
   blocking: Schema.Array(WorkItemId),
   links: ForwardCompatibleArray(WorkThreadLink),
   transitions: ForwardCompatibleArray(WorkTransition),

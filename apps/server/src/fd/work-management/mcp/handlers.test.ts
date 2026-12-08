@@ -659,6 +659,125 @@ describe("work MCP tools", () => {
         });
       });
 
+    describe("an epic whose parent is in another project", () => {
+      const reading = () =>
+        Effect.gen(function* () {
+          const paths: Array<string> = [];
+          const client = HttpClient.make((request: HttpClientRequest.HttpClientRequest) =>
+            Effect.sync(() => {
+              const path = new URL(request.url).pathname;
+              paths.push(path);
+              const answer = (json: unknown) =>
+                HttpClientResponse.fromWeb(
+                  request,
+                  new Response(JSON.stringify(json), { status: 200 }),
+                );
+              if (path === "/rest/api/3/myself") return answer({ accountId: "acc-1" });
+              if (path === "/rest/api/3/serverInfo") return answer({ deploymentType: "Cloud" });
+              if (path === "/rest/api/3/project/PROJ") return answer({ key: "PROJ" });
+              if (path.endsWith("/comment")) return answer({ comments: [] });
+              if (path === "/rest/api/3/search/jql") return answer({ issues: [] });
+              if (path === "/rest/api/3/issue/INIT-1") {
+                return answer({
+                  id: "20001",
+                  key: "INIT-1",
+                  fields: {
+                    description: {
+                      type: "doc",
+                      content: [
+                        { type: "paragraph", content: [{ type: "text", text: "Grow revenue" }] },
+                      ],
+                    },
+                  },
+                });
+              }
+              return answer({
+                id: "10005",
+                key: "PROJ-5",
+                fields: {
+                  summary: "Checkout epic",
+                  status: { name: "To Do", statusCategory: { key: "new" } },
+                  updated: "2026-12-07T10:00:00.000+0000",
+                  parent: {
+                    key: "INIT-1",
+                    fields: {
+                      summary: "Revenue initiative",
+                      status: { name: "In Progress", statusCategory: { key: "indeterminate" } },
+                      issuetype: { name: "Initiative" },
+                    },
+                  },
+                },
+              });
+            }),
+          );
+          const adapter = yield* JiraSource.make({ readRetries: 0, issueWriteSpacingMs: 0 }).pipe(
+            Effect.provide(
+              Layer.merge(
+                Layer.succeed(HttpClient.HttpClient, client),
+                SourceControlRateLimit.layer,
+              ),
+            ),
+          );
+          const { call, provide } = yield* setup(
+            { runtimeMode: "full-access" },
+            undefined,
+            undefined,
+            [adapter],
+          );
+          const source = yield* Effect.gen(function* () {
+            const work = yield* WorkService.WorkService;
+            return yield* work.saveSource(owner, {
+              projectId,
+              label: "Jira",
+              config: jiraConfig("PROJ"),
+              apiToken: "token",
+            });
+          }).pipe(provide);
+          paths.length = 0;
+          return { call, sourceId: source.sourceId, paths };
+        });
+
+      it.effect("reads it without withParent by its title alone, with no extra request", () =>
+        Effect.gen(function* () {
+          const { call, sourceId, paths } = yield* reading();
+          const read = yield* call("work_read", { item: "PROJ-5", sourceId });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          const result = read.result as { readonly parentSummary?: Record<string, unknown> };
+          assert.deepStrictEqual(result.parentSummary, {
+            key: "INIT-1",
+            title: "Revenue initiative",
+            status: "in_progress",
+            statusName: "In Progress",
+            typeName: "Initiative",
+            url: "https://acme.atlassian.net/browse/INIT-1",
+            inSource: false,
+          });
+          assert.deepStrictEqual(
+            paths.filter(
+              (path) => path.startsWith("/rest/api/3/issue/") && !path.endsWith("/comment"),
+            ),
+            ["/rest/api/3/issue/PROJ-5"],
+          );
+        }).pipe(Effect.scoped),
+      );
+
+      it.effect("returns the parent's description with withParent", () =>
+        Effect.gen(function* () {
+          const { call, sourceId, paths } = yield* reading();
+          const read = yield* call("work_read", { item: "PROJ-5", sourceId, withParent: true });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          assert.deepInclude((read.result as { readonly parentSummary: object }).parentSummary, {
+            key: "INIT-1",
+            title: "Revenue initiative",
+            description: "Grow revenue",
+            descriptionTruncated: false,
+            descriptionFidelity: "exact",
+          });
+          assert.include(paths, "/rest/api/3/issue/INIT-1");
+        }).pipe(Effect.scoped),
+      );
+    });
+
     it.effect("creates an issue blocked by Blocks links, with no blockersNotSet", () =>
       Effect.gen(function* () {
         const created = yield* createBlocked();

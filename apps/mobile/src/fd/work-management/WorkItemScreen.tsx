@@ -94,6 +94,7 @@ import {
 } from "./state";
 import { useOpenWorkThread } from "./useOpenWorkThread";
 import type { WorkEditField } from "./WorkEditSheet";
+import { WorkParentRow } from "./WorkParentRow";
 
 export type { WorkItemParams };
 
@@ -871,18 +872,14 @@ function LoadedItem({
               ) : item.labels.length > 0 ? (
                 <ListRowLayout label={gt`Labels`} description={item.labels.join(", ")} />
               ) : null}
-              {can("parent") ? (
-                <ListRow
-                  label={gt({ context: "parent work item" })`Parent`}
-                  detail={item.parent ?? gt({ context: "no parent work item" })`None`}
-                  onPress={() => edit("parent")}
-                />
-              ) : item.parent ? (
-                <ListRowLayout
-                  label={gt({ context: "parent work item" })`Parent`}
-                  detail={item.parent}
-                />
-              ) : null}
+              <WorkParentRow
+                item={item}
+                editable={can("parent")}
+                onEdit={() => edit("parent")}
+                onOpenItem={(itemId) =>
+                  navigation.dispatch(StackActions.push("WorkItem", { ...params, itemId }))
+                }
+              />
               {can("blockedBy") ? (
                 <ListRow
                   label={gt`Blocked by`}

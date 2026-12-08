@@ -15,7 +15,7 @@ import type {
   WorkPriority,
 } from "@t3tools/contracts/fd/work-management";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -230,10 +230,13 @@ export function WorkRelationshipEditor({
   item,
   field,
   update,
+  display,
 }: {
   item: WorkItemDetail;
   field: WorkRelationshipField;
   update: (patch: FieldPatch) => Promise<WorkWriteOutcome<unknown>>;
+  /** Shown instead of the bare ids while not editing, such as the parent's key and title. */
+  display?: ReactNode;
 }) {
   const gt = useGT();
   const [draft, setDraft] = useState<WorkRelationshipDraft | null>(null);
@@ -262,7 +265,9 @@ export function WorkRelationshipEditor({
     return (
       <div className="flex min-w-0 items-center gap-2">
         <span className="w-20 shrink-0 text-muted-foreground text-xs">{label}</span>
-        {current.length === 0 ? (
+        {display !== undefined ? (
+          display
+        ) : current.length === 0 ? (
           <span className="text-muted-foreground text-xs">
             <T context="no related work items">None</T>
           </span>

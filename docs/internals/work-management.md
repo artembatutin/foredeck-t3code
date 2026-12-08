@@ -144,6 +144,14 @@ every comment fails instead: a Markdown file that does not decode as an item, or
 offsets moved under it. Jira pages by offset, and a comment deleted between pages would hide one,
 so each page after the first starts at the last comment read, and a walk that loses it starts over.
 
+## The one read outside a Jira project
+
+A Jira source refuses every key outside its project (`projectIssueKey`), because its token may
+reach every project of the site. `work_read` with `withParent` is the one exception: the adapter
+reads the item first and then reads exactly the key Jira returned as its parent, never a key the
+caller names, and only its description. Nothing writes through it, so an agent can read an epic's
+initiative in another project without gaining any other key there.
+
 ## Agent grants
 
 MCP callers get Work grants from what they may change, in `mcp/actor.ts`: a

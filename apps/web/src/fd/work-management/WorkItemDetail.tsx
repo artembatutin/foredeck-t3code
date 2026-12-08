@@ -1133,7 +1133,23 @@ function LoadedWorkItem({
             }
           >
             {relationshipsCollapsed ? null : can("parent") ? (
-              <WorkRelationshipEditor item={item} field="parent" update={update} />
+              <WorkRelationshipEditor
+                item={item}
+                field="parent"
+                update={update}
+                display={
+                  item.parentSummary ? (
+                    <WorkParentLink item={item} onOpenItem={onOpenItem} />
+                  ) : undefined
+                }
+              />
+            ) : item.parentSummary ? (
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="w-20 shrink-0 text-muted-foreground text-xs">
+                  {gt({ context: "parent work item field" })`Parent`}
+                </span>
+                <WorkParentLink item={item} onOpenItem={onOpenItem} />
+              </div>
             ) : item.parent ? (
               <p>
                 <T>
@@ -1359,5 +1375,41 @@ export function DraftConflict({
         </Button>
       </div>
     </div>
+  );
+}
+
+/** The parent's key and title: opened in Work when the item's source holds it, else by its URL. */
+function WorkParentLink({
+  item,
+  onOpenItem,
+}: {
+  item: WorkItemDetailValue;
+  onOpenItem: ((ref: WorkItemRef) => void) | undefined;
+}) {
+  const parent = item.parentSummary;
+  if (!parent) return null;
+  const text = `${parent.key} ${parent.title}`;
+  const linkClass =
+    "min-w-0 break-words rounded-sm text-left text-xs hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
+  const parentId = item.parent;
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {parent.inSource && parentId && onOpenItem ? (
+        <button
+          type="button"
+          className={linkClass}
+          onClick={() => onOpenItem({ sourceId: item.ref.sourceId, itemId: parentId })}
+        >
+          {text}
+        </button>
+      ) : parent.url ? (
+        <a href={parent.url} target="_blank" rel="noreferrer" className={linkClass}>
+          {text}
+        </a>
+      ) : (
+        <span className="min-w-0 break-words text-xs">{text}</span>
+      )}
+      <WorkStatusBadge status={parent.status} />
+    </span>
   );
 }

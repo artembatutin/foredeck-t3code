@@ -2,6 +2,7 @@ import {
   type WorkComment,
   type WorkItemChild,
   WorkItemId,
+  type WorkItemParent,
   type WorkItemSummary,
   type WorkPriority,
   type WorkSourceId,
@@ -48,7 +49,23 @@ export const IssueFieldsJson = Schema.Struct({
       Schema.Struct({ id: Schema.optional(Schema.String), name: Schema.optional(Schema.String) }),
     ),
   ),
-  parent: Schema.optional(Schema.NullOr(Schema.Struct({ key: Schema.String }))),
+  /** Jira names the parent's summary, status and type here, so no request reads them. */
+  parent: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        key: Schema.String,
+        fields: Schema.optional(
+          Schema.Struct({
+            summary: Schema.optional(Schema.NullOr(Schema.String)),
+            status: Schema.optional(Schema.NullOr(StatusJson)),
+            issuetype: Schema.optional(
+              Schema.NullOr(Schema.Struct({ name: Schema.optional(Schema.String) })),
+            ),
+          }),
+        ),
+      }),
+    ),
+  ),
   updated: Schema.optional(Schema.NullOr(Schema.String)),
   created: Schema.optional(Schema.NullOr(Schema.String)),
   labels: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
@@ -356,6 +373,38 @@ const childrenOf = (issue: IssueJson, found: ReadonlyArray<IssueJson>): Array<Wo
   return [...children.values()];
 };
 
+/** `PROJ` of `PROJ-12`. */
+const projectOfKey = (key: string) => key.slice(0, key.lastIndexOf("-"));
+
+/** The parent the issue's own `parent` field names; in the source when it shares the project. */
+const parentOf = (siteOrigin: string, issue: IssueJson): WorkItemParent | undefined => {
+  const parent = issue.fields.parent;
+  if (parent === null || parent === undefined) return undefined;
+  const key = normalizeIssueKey(parent.key);
+  const fields = parent.fields;
+  const title = (fields?.summary ?? "").replace(/[\r\n]+/g, " ").trim();
+  return {
+    key,
+    title: title.length === 0 ? key : title.slice(0, 512),
+    status: statusOf(fields?.status, undefined),
+    ...(fields?.status?.name === undefined ? {} : { statusName: fields.status.name }),
+    ...(fields?.issuetype?.name === undefined ? {} : { typeName: fields.issuetype.name }),
+    url: `${siteOrigin}/browse/${key}`,
+    inSource: projectOfKey(key) === projectOfKey(normalizeIssueKey(issue.key)),
+  };
+};
+
+/** An issue's description as a parent read returns it: Markdown, cut to the wire, marked when lossy. */
+export const toParentBody = (issue: IssueJson) => {
+  const body = adfToMarkdown(issue.fields.description ?? null);
+  const bounded = truncateText(body.markdown, BODY_MAX_CHARS);
+  return {
+    body: bounded.text,
+    bodyTruncated: bounded.truncated,
+    bodyFidelity: body.lossy ? ("lossy" as const) : ("exact" as const),
+  };
+};
+
 const encodeDocument = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 export const toDetail = (
@@ -371,6 +420,7 @@ export const toDetail = (
   const body = adfToMarkdown(description);
   const bounded = truncateText(body.markdown, BODY_MAX_CHARS);
   const summary = toSummary(sourceId, siteOrigin, issue);
+  const parent = parentOf(siteOrigin, issue);
   // Comments arrive newest first; the detail shows them oldest first like every other source.
   const shown: Array<WorkComment> = comments.comments
     .toReversed()
@@ -393,6 +443,7 @@ export const toDetail = (
     comments: shown,
     commentsTruncated: (comments.total ?? comments.comments.length) > shown.length,
     children: childrenOf(issue, found).slice(0, childrenMax),
+    ...(parent === undefined ? {} : { parentSummary: parent }),
     blocking: blockingOf(issue.fields),
     transitions: (issue.transitions ?? []).map(toTransition),
   };

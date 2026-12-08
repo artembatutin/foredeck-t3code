@@ -48,6 +48,7 @@ export {
   WorkThreadLink,
   workItemScopeChanged,
   WorkItemChild,
+  WorkItemParent,
   WorkItemDetail,
   WorkItemGetInput,
   WorkListQuery,

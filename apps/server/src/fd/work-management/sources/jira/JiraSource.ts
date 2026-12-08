@@ -37,6 +37,7 @@ import {
   commentText,
   toComment,
   toDetail,
+  toParentBody,
   toSummary,
   toTransition,
   TransitionsResponse,
@@ -264,6 +265,42 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       { concurrency: "unbounded" },
     );
     return toDetail(runtime.sourceId, originOf(config), issue, comments, found, CHILDREN_MAX);
+  });
+
+  /**
+   * The one read that leaves the source's project: exactly the key Jira returned as the item's
+   * parent, never a key the caller names. Nothing writes through it.
+   */
+  const readParent = Effect.fn("JiraSource.readParent")(function* (
+    runtime: WorkSourceRuntime,
+    itemId: string,
+  ) {
+    const key = yield* projectIssueKey(runtime, itemId);
+    const issue = yield* readIssue(runtime, key);
+    const parent = issue.fields.parent;
+    if (parent === null || parent === undefined) return null;
+    const parentKey = normalizeIssueKey(parent.key);
+    if (!JIRA_ISSUE_KEY.test(parentKey)) {
+      return { unreadable: `Jira named the parent ${parentKey}, which is not an issue key.` };
+    }
+    return yield* call(runtime, {
+      operation: "jira.issue",
+      kind: "read",
+      path: `/rest/api/3/issue/${encodeURIComponent(parentKey)}`,
+      query: { fields: "description" },
+      itemId: parentKey,
+    }).pipe(
+      Effect.flatMap((response) => decodeIssue(response.body).pipe(Effect.mapError(unexpected))),
+      Effect.map(toParentBody),
+      Effect.catchTags({
+        WorkItemNotFound: () =>
+          Effect.succeed({
+            unreadable: `Jira found no issue ${parentKey} this account can see; it may be deleted or hidden.`,
+          }),
+        WorkForbidden: () =>
+          Effect.succeed({ unreadable: `Jira does not let this account read ${parentKey}.` }),
+      }),
+    );
   });
 
   const summary = (runtime: WorkSourceRuntime, key: string) =>
@@ -642,6 +679,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       return { items, nextCursor, stale: false };
     }),
     get: detail,
+    readParent,
     people: (runtime, query) => people(runtime, query.query, query.itemId),
     create: Effect.fn("JiraSource.create")(function* (runtime, input) {
       const config = configOf(runtime);
@@ -893,6 +931,7 @@ const summaryOf = (detail: ReturnType<typeof toDetail>): WorkItemSummary => {
     comments: _comments,
     commentsTruncated: _commentsTruncated,
     children: _children,
+    parentSummary: _parentSummary,
     blocking: _blocking,
     transitions: _transitions,
     locator: _locator,

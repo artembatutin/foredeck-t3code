@@ -154,6 +154,27 @@ describe("renderWorkPrompt", () => {
     expect(prompt).not.toContain("Fixes ");
   });
 
+  it("writes the parent line as its key and title", () => {
+    const epic = item({
+      kind: "jira",
+      key: "PROJ-12",
+      ref: { sourceId, itemId: WorkItemId.make("PROJ-12") },
+      parent: WorkItemId.make("INIT-1"),
+      parentSummary: {
+        key: "INIT-1",
+        title: "Revenue initiative",
+        status: "in_progress",
+        url: "https://acme.atlassian.net/browse/INIT-1",
+        inSource: false,
+      },
+    });
+    const prompt = renderWorkPrompt({ item: epic, mode: "plan" });
+    expect(prompt).toContain("\nParent: INIT-1 Revenue initiative\n");
+    expect(
+      renderWorkPrompt({ item: item({ parent: WorkItemId.make("fd-aaaaaa") }), mode: "plan" }),
+    ).toContain("\nParent: fd-aaaaaa\n");
+  });
+
   it("names a tracker's own issue type in the header line", () => {
     const epic = item({
       kind: "jira",

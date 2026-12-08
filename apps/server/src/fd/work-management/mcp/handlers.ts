@@ -1,6 +1,8 @@
 import { OrchestratorMcpFailure, type ProjectId, type ThreadId } from "@t3tools/contracts";
 import {
   WorkItemId,
+  type WorkItemParent,
+  type WorkItemRef,
   workItemScopeChanged,
   workItemWaiting,
   type WorkLinkThreadState,
@@ -181,6 +183,25 @@ const sourceLinks = Effect.fn("WorkTools.sourceLinks")(
   Effect.orElseSucceed(() => undefined),
 );
 
+/** The parent as `work_read` names it, with its description cut to the agent's limit. */
+const parentWithDescription = Effect.fn("WorkTools.parentWithDescription")(function* (
+  actor: WorkActor,
+  ref: WorkItemRef,
+  summary: WorkItemParent | undefined,
+) {
+  const service = yield* WorkService.WorkService;
+  const read = yield* work(service.getItemParent(actor, { ref }));
+  if (read === null) return summary;
+  if ("unreadable" in read) return { ...summary, unreadable: read.unreadable };
+  const description = truncateText(read.body, AGENT_BODY_MAX_CHARS);
+  return {
+    ...summary,
+    description: description.text,
+    descriptionTruncated: description.truncated || read.bodyTruncated,
+    descriptionFidelity: read.bodyFidelity,
+  };
+});
+
 export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
   work_list: McpToolAccess.reads((params) =>
     Effect.gen(function* () {
@@ -252,9 +273,14 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         lastRun: link.run === null ? null : { status: link.run.status, at: link.run.at },
         changedSinceStart: workItemScopeChanged(link, detail),
       }));
+      const parentSummary =
+        params.withParent === true && detail.parent !== null
+          ? yield* parentWithDescription(actor, ref, detail.parentSummary)
+          : detail.parentSummary;
       const { links: _links, capabilities, scopeFingerprint: _scope, ...item } = detail;
       return {
         ...item,
+        ...(parentSummary === undefined ? {} : { parentSummary }),
         ref: `${ref.sourceId}:${ref.itemId}`,
         body: body.text,
         bodyTruncated: body.truncated || detail.bodyTruncated,
