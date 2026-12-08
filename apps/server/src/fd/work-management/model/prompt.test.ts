@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { namesAiTool } from "@t3tools/shared/fd/publishedNames";
 
+import { WORK_ITEM_SIZE_RULE } from "../index.ts";
 import {
   PROMPT_COMMENTS_MAX,
   renderWorkPrompt,
@@ -200,6 +201,19 @@ describe("renderWorkPrompt", () => {
       "Mode: implement. Implement the item, verify it, and open exactly one pull request with a short Conventional title, `<type>(<scope>): fd-7k3qa2 <summary>`, whose body references the item. Never open a second pull request for it.",
     ],
   ] as const;
+
+  it("gives a Break down thread the size rule, and no other mode", () => {
+    const prompt = renderWorkPrompt({ item: item(), mode: "breakdown" });
+    expect(prompt).toContain(
+      `parent\` \`fd-7k3qa2\`. ${WORK_ITEM_SIZE_RULE} Put each item's acceptance criteria in its body`,
+    );
+    expect(prompt).not.toContain("small enough for one pull request");
+    for (const [mode, text] of OTHER_MODES) {
+      const other = renderWorkPrompt({ item: item(), mode });
+      expect(other).toContain(text);
+      expect(other).not.toContain(WORK_ITEM_SIZE_RULE);
+    }
+  });
 
   it("spells each Break down call with its arguments, keeping the mode's rules", () => {
     const prompt = renderWorkPrompt({ item: item(), mode: "breakdown" });
