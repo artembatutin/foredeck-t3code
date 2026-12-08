@@ -237,6 +237,23 @@ describe("the proposed items sheet", () => {
     expect(button("Create 2")?.disabled).toBe(false);
   });
 
+  it("shows an entry's estimate beside its type, and nothing extra without one", () => {
+    world.proposal = proposalOf([
+      entry("a", { type: "Story", estimate: "1d 4h" }),
+      entry("b", { estimate: "2h", after: [entryId("a")] }),
+      entry("c", { estimate: "3d", outcome: created("PROJ-3") }),
+      entry("d"),
+    ]);
+    render();
+    const rows = [...container.querySelectorAll("ol > *")].map((row) => row.textContent);
+    expect(rows).toEqual([
+      "1.Title aStory · 1d 4h",
+      "2.Title b2h · after 1",
+      "3.Title cPROJ-33d",
+      "4.Title d",
+    ]);
+  });
+
   it("saves the ticks, then creates only the selected entries without an item", async () => {
     render();
     await press(button("Create item 2"));
