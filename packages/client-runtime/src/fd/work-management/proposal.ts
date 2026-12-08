@@ -87,29 +87,70 @@ export const takeWorkProposal = (draft: WorkProposalDraft): WorkProposalDraft =>
   draft.current === null ? draft : workProposalDraft(draft.current);
 
 /**
- * Moves the owner's edits onto the proposal that changed under them: an edited field keeps the
- * owner's value, the rest take the new one's. Entries the new proposal replaced lose their edits,
- * removed ones stay removed and new ones arrive unedited. The owner's reorder holds, with new
- * entries after it; otherwise the new order does.
+ * The base entry each new entry replaces. Proposing again renews every uncreated id, so past ids
+ * an entry pairs by title, as the agent first wrote it or as the owner edited it; the rest pair in
+ * order only when as many remain on both sides, since a split or merge leaves nothing to tie them.
+ */
+const pairWorkProposalEntries = (
+  base: WorkProposal,
+  mine: ReadonlyMap<WorkProposalEntryId, WorkProposalEntryEdit>,
+  next: WorkProposal,
+): ReadonlyMap<WorkProposalEntryId, WorkProposalEntry> => {
+  const byId = new Map(base.entries.map((entry) => [entry.id, entry]));
+  const pairs = new Map<WorkProposalEntryId, WorkProposalEntry>();
+  for (const entry of next.entries) {
+    const old = byId.get(entry.id);
+    if (old !== undefined) pairs.set(entry.id, old);
+  }
+  const used = new Set([...pairs.values()].map((old) => old.id));
+  const unpaired = () => next.entries.filter((entry) => !pairs.has(entry.id) && !hasItem(entry));
+  const titles = (old: WorkProposalEntry) =>
+    [old.title, mine.get(old.id)?.title ?? old.title].map((title) => title.trim());
+  for (const entry of unpaired()) {
+    const old = base.entries.find(
+      (each) => !used.has(each.id) && !hasItem(each) && titles(each).includes(entry.title.trim()),
+    );
+    if (old === undefined) continue;
+    pairs.set(entry.id, old);
+    used.add(old.id);
+  }
+  const left = base.entries.filter((each) => !used.has(each.id) && !hasItem(each));
+  const rest = unpaired();
+  if (left.length === rest.length) {
+    for (const [index, entry] of rest.entries()) pairs.set(entry.id, left[index]!);
+  }
+  return pairs;
+};
+
+/**
+ * Moves the owner's edits onto the proposal that changed under them, each onto the entry that
+ * replaced the edited one: an edited field keeps the owner's value, the rest take the new one's.
+ * Removed entries stay removed and unpaired ones arrive unedited. The owner's reorder holds, with
+ * new entries after it; otherwise the new order does.
  */
 export const keepWorkProposalEdits = (draft: WorkProposalDraft): WorkProposalDraft => {
   const next = draft.current;
   if (next === null) return draft;
-  const before = new Map(draft.base.entries.map((entry) => [entry.id, editOf(entry)]));
   const mine = new Map(draft.entries.map((entry) => [entry.id, entry]));
+  const pairs = pairWorkProposalEntries(draft.base, mine, next);
+  const renamed = new Map([...pairs].map(([id, old]) => [old.id, id]));
+  const nextById = new Map(next.entries.map((entry) => [entry.id, entry]));
   const keptOrder = draft.base.entries.filter((entry) => mine.has(entry.id));
   const reordered = draft.entries.some((entry, index) => entry.id !== keptOrder[index]?.id);
+  const placed = draft.entries.flatMap((entry) => {
+    const id = renamed.get(entry.id);
+    const replacement = id === undefined ? undefined : nextById.get(id);
+    return replacement === undefined ? [] : [replacement];
+  });
   const order = reordered
-    ? [
-        ...draft.entries.flatMap((entry) => next.entries.filter((other) => other.id === entry.id)),
-        ...next.entries.filter((entry) => !mine.has(entry.id)),
-      ]
+    ? [...placed, ...next.entries.filter((entry) => !placed.includes(entry))]
     : next.entries;
   const merged = order.flatMap((entry): ReadonlyArray<WorkProposalEntryEdit> => {
     const fresh = editOf(entry);
-    const old = before.get(entry.id);
-    if (old === undefined || hasItem(entry)) return [fresh];
-    const edited = mine.get(entry.id);
+    const paired = pairs.get(entry.id);
+    if (paired === undefined || hasItem(entry)) return [fresh];
+    const old = editOf(paired);
+    const edited = mine.get(paired.id);
     if (edited === undefined) return [];
     const pick = <K extends keyof WorkProposalEntryEdit>(key: K) =>
       edited[key] === old[key] ? fresh[key] : edited[key];
@@ -122,7 +163,9 @@ export const keepWorkProposalEdits = (draft: WorkProposalDraft): WorkProposalDra
         body: pick("body"),
         ...(type === undefined ? {} : { type }),
         selected: pick("selected"),
-        after: sameIds(edited.after, old.after) ? fresh.after : edited.after,
+        after: sameIds(edited.after, old.after)
+          ? fresh.after
+          : edited.after.flatMap((id) => renamed.get(id) ?? []),
       },
     ];
   });

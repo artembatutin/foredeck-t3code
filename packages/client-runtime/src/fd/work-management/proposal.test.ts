@@ -120,6 +120,87 @@ describe("the proposal draft", () => {
     expect(workProposalDraftState(kept)).toBe("edited");
   });
 
+  it("keeps the owner's edits over a proposal the agent made again, which renews every uncreated id", () => {
+    const base = proposal(1, [
+      entry("x", { outcome: created("PROJ-1") }),
+      entry("a"),
+      entry("b"),
+      entry("c"),
+    ]);
+    let mine = workProposalDraft(base);
+    mine = removeWorkProposalEntry(mine, id("a"));
+    mine = editWorkProposalEntry(mine, id("b"), { title: "Better b", body: "My body" });
+    mine = selectWorkProposalEntry(mine, id("c"), false);
+    mine = toggleWorkProposalAfter(mine, id("c"), id("b"));
+    mine = moveWorkProposalEntry(mine, id("c"), -1);
+    // Proposing again keeps the created entry and gives the rest new ids. The agent took the
+    // owner's new title for b, reworded nothing else, and added d.
+    const next = proposal(2, [
+      base.entries[0]!,
+      entry("a2", { title: "Title a" }),
+      entry("b2", { title: "Better b", body: "Agent body" }),
+      entry("c2", { title: "Title c", body: "Agent c body" }),
+      entry("d2", { title: "Title d" }),
+    ]);
+    const kept = keepWorkProposalEdits(followWorkProposal(mine, next)!);
+    expect(kept.base).toBe(next);
+    expect(
+      kept.entries.map((each) => [each.id, each.title, each.body, each.selected, each.after]),
+    ).toEqual([
+      ["x", "Title x", "Body x", true, []],
+      ["c2", "Title c", "Agent c body", false, [id("b2")]],
+      ["b2", "Better b", "My body", true, []],
+      ["d2", "Title d", "Body d2", true, []],
+    ]);
+    expect(workProposalDraftState(kept)).toBe("edited");
+  });
+
+  it("pairs reworded entries in order, but not when the agent split one", () => {
+    const base = proposal(1, [entry("a"), entry("b"), entry("c")]);
+    const mine = selectWorkProposalEntry(
+      editWorkProposalEntry(workProposalDraft(base), id("c"), { body: "My c body" }),
+      id("b"),
+      false,
+    );
+    const reworded = proposal(2, [
+      entry("a2", { title: "Schema first" }),
+      entry("b2", { title: "Then the API" }),
+      entry("c2", { title: "Then the UI" }),
+    ]);
+    expect(
+      keepWorkProposalEdits(followWorkProposal(mine, reworded)!).entries.map((each) => [
+        each.title,
+        each.body,
+        each.selected,
+      ]),
+    ).toEqual([
+      ["Schema first", "Body a2", true],
+      ["Then the API", "Body b2", false],
+      ["Then the UI", "My c body", true],
+    ]);
+
+    // c became two entries: the titles that still match carry their edits, and the parts of c,
+    // which nothing ties to the owner's c, arrive as the agent wrote them.
+    const split = proposal(2, [
+      entry("a2", { title: "Title a" }),
+      entry("b2", { title: "Title b" }),
+      entry("c2", { title: "C, part one" }),
+      entry("c3", { title: "C, part two" }),
+    ]);
+    expect(
+      keepWorkProposalEdits(followWorkProposal(mine, split)!).entries.map((each) => [
+        each.title,
+        each.body,
+        each.selected,
+      ]),
+    ).toEqual([
+      ["Title a", "Body a2", true],
+      ["Title b", "Body b2", false],
+      ["C, part one", "Body c2", true],
+      ["C, part two", "Body c3", true],
+    ]);
+  });
+
   it("keeps the owner's order and removals, with new entries after", () => {
     const moved = removeWorkProposalEntry(
       moveWorkProposalEntry(workProposalDraft(P0), id("c"), -1),
@@ -129,6 +210,15 @@ describe("the proposal draft", () => {
     const kept = keepWorkProposalEdits(followWorkProposal(moved, next)!);
     expect(kept.entries.map((each) => each.id)).toEqual(["c", "b", "d"]);
     expect(kept.entries[1]!.after).toEqual([]);
+  });
+
+  it("holds Create while edits are unsaved, though rows still wait to be created", () => {
+    const draft = workProposalDraft(P0);
+    expect(workProposalCreateReady(draft)).toBe(true);
+    const edited = editWorkProposalEntry(draft, id("a"), { title: "Renamed" });
+    expect(workProposalDraftState(edited)).toBe("edited");
+    expect(workProposalToCreate(edited)).toBe(3);
+    expect(workProposalCreateReady(edited)).toBe(false);
   });
 
   it("settles a write: success starts over from its answer, stale is flagged", () => {

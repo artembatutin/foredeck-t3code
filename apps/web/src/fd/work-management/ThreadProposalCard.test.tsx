@@ -225,13 +225,16 @@ it("disables Create with unsaved edits and creates only the selected rows withou
   const card = await render();
   expect(button(card, "Create 1").props.disabled).toBe(false);
 
-  const [checkboxB] = card.root.findAll(
-    (node) => node.type === "input" && node.props["aria-label"] === "Create item 2",
+  // A title edit leaves row 2 selected and without an item, so only the unsaved edit holds Create.
+  await act(async () => button(card, "Title b").props.onClick());
+  const [titleB] = rowsOf(card)[1]!.findAll(
+    (node) => node.type === "input" && node.props.value === "Title b",
   );
-  await act(async () => checkboxB!.props.onChange());
-  expect(button(card, "Create 0").props.disabled).toBe(true);
+  await act(async () => titleB!.props.onChange({ target: { value: "Renamed b" } }));
+  expect(button(card, "Create 1").props.disabled).toBe(true);
   expect(button(card, "Save").props.disabled).toBe(false);
-  await act(async () => checkboxB!.props.onChange());
+  await act(async () => titleB!.props.onChange({ target: { value: "Title b" } }));
+  expect(button(card, "Create 1").props.disabled).toBe(false);
 
   const created = proposal(
     [
