@@ -7,7 +7,9 @@ import {
   type WorkProposalEntry,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 
 import { WorkInvalid } from "./errors.ts";
 import type { WorkSourceAdapter } from "./sources/WorkSourceAdapter.ts";
@@ -28,12 +30,20 @@ const epic = WorkItemId.make("EPIC-1");
 
 /**
  * The fake source, recording every create it is asked for. A title in `refused` fails its create;
- * a created item carries the parent and blockers it was created with, as Jira's does.
+ * a created item carries the parent and blockers it was created with, as Jira's does. While
+ * `response` is set, a create makes its item at the source and then waits for it to be released
+ * before answering, as a response still in flight does.
  */
 const recordingSource = () => {
   const fake = fakeAdapter("markdown");
   const creates: Array<WorkItemCreateInput> = [];
   const refused = new Set<string>();
+  const gate: {
+    response: {
+      readonly entered: Deferred.Deferred<void>;
+      readonly release: Deferred.Deferred<void>;
+    } | null;
+  } = { response: null };
   const adapter: WorkSourceAdapter = {
     ...fake.adapter,
     types: true,
@@ -49,12 +59,20 @@ const recordingSource = () => {
             parent: input.parent ?? null,
             blockedBy: input.blockedBy ?? [],
           })),
+          Effect.tap(() => {
+            const response = gate.response;
+            return response === null
+              ? Effect.void
+              : Deferred.succeed(response.entered, undefined).pipe(
+                  Effect.andThen(Deferred.await(response.release)),
+                );
+          }),
         );
       }),
   };
   const harness = makeHarness([adapter]);
   harness.projects.set(alpha, projectRow(alpha, "/projects/alpha"));
-  return { fake, creates, refused, harness };
+  return { fake, creates, refused, gate, harness };
 };
 
 const item = (title: string, after?: ReadonlyArray<number>): WorkProposedItem => ({
@@ -418,6 +436,49 @@ describe("Work proposals", () => {
       );
       assert.strictEqual(fake.count("create"), 2);
       assert.deepStrictEqual(again.proposal.entries, current.entries);
+    }).pipe(Effect.provide(harness.layer));
+  });
+
+  it.effect("finishes an entry whose create reached the source when the client drops", () => {
+    const { creates, gate, harness } = recordingSource();
+    return Effect.gen(function* () {
+      const { work, sourceId } = yield* withSource;
+      const { proposal } = yield* work.proposeItems(owner, {
+        threadId,
+        sourceId,
+        items: [item("First"), item("Second")],
+      });
+      const response = {
+        entered: yield* Deferred.make<void>(),
+        release: yield* Deferred.make<void>(),
+      };
+      gate.response = response;
+      const running = yield* work
+        .createProposalItems(owner, { proposalId: proposal.id, expectedRevision: 0 })
+        .pipe(Effect.forkChild);
+      // The source made First; its answer is still on the way when the client goes.
+      yield* Deferred.await(response.entered);
+      const dropped = yield* Fiber.interrupt(running).pipe(Effect.forkChild);
+      // Lets the interrupt reach the create before its answer arrives.
+      yield* Effect.yieldNow;
+      gate.response = null;
+      yield* Deferred.succeed(response.release, undefined);
+      yield* Fiber.join(dropped);
+
+      const stored = (yield* work.readProposal(owner, { threadId })).proposal!;
+      assert.strictEqual(outcomeOf(stored, "First")?.type, "created");
+      // The batch stopped after First: Second was never tried.
+      assert.isUndefined(outcomeOf(stored, "Second"));
+      // The owner retries from another session, where no request replay is left.
+      const retried = yield* work.createProposalItems(
+        { ...owner, id: "session:retry" },
+        { proposalId: proposal.id, expectedRevision: stored.revision },
+      );
+      assert.deepStrictEqual(
+        creates.map((input) => input.title),
+        ["First", "Second"],
+      );
+      assert.strictEqual(retried.proposal.state, "closed");
     }).pipe(Effect.provide(harness.layer));
   });
 

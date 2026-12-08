@@ -372,25 +372,34 @@ export const makeWorkProposals = (deps: {
           const blockedBy = dependencies.flatMap((dependency) =>
             dependency.outcome?.type === "created" ? [dependency.outcome.ref.itemId] : [],
           );
-          const created = yield* deps
-            .createItem(actor, {
-              sourceId: current.sourceId,
-              title: entry.title,
-              ...(entry.body === "" ? {} : { body: entry.body }),
-              ...(entry.priority === undefined ? {} : { priority: entry.priority }),
-              ...(entry.labels === undefined ? {} : { labels: entry.labels }),
-              ...(current.parent === undefined ? {} : { parent: current.parent }),
-              ...(entry.type === undefined ? {} : { type: entry.type }),
-              ...(blockedBy.length === 0 ? {} : { blockedBy }),
-              clientRequestId: `proposal:${current.id}:${entry.id}`,
-            })
-            .pipe(Effect.result);
-          if (created._tag === "Failure") {
-            yield* record(id, { type: "failed", message: toWorkError(created.failure).message });
-            continue;
-          }
-          const item = created.success;
-          yield* record(id, { type: "created", ref: item.ref, key: item.key, url: item.url });
+          // A create and its stored outcome are one step: an interrupt (a dropped client) between
+          // them would leave an item the next create cannot see, and it would make a second one.
+          const item = yield* Effect.uninterruptible(
+            Effect.gen(function* () {
+              const created = yield* deps
+                .createItem(actor, {
+                  sourceId: current.sourceId,
+                  title: entry.title,
+                  ...(entry.body === "" ? {} : { body: entry.body }),
+                  ...(entry.priority === undefined ? {} : { priority: entry.priority }),
+                  ...(entry.labels === undefined ? {} : { labels: entry.labels }),
+                  ...(current.parent === undefined ? {} : { parent: current.parent }),
+                  ...(entry.type === undefined ? {} : { type: entry.type }),
+                  ...(blockedBy.length === 0 ? {} : { blockedBy }),
+                  clientRequestId: `proposal:${current.id}:${entry.id}`,
+                })
+                .pipe(Effect.result);
+              if (created._tag === "Failure") {
+                const message = toWorkError(created.failure).message;
+                yield* record(id, { type: "failed", message });
+                return undefined;
+              }
+              const made = created.success;
+              yield* record(id, { type: "created", ref: made.ref, key: made.key, url: made.url });
+              return made;
+            }),
+          );
+          if (item === undefined) continue;
           // A source that cannot create with blockers leaves them off; they are set right after.
           const set = new Set(item.blockedBy.map((itemId) => itemId.toUpperCase()));
           if (blockedBy.some((itemId) => !set.has(itemId.toUpperCase()))) {
