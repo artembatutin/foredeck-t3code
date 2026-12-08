@@ -407,6 +407,54 @@ describe("WorkSyncReactor", () => {
     }),
   );
 
+  it.effect("deletes a deleted thread's proposal, live and when the deletion was missed", () =>
+    Effect.gen(function* () {
+      const { domainEvents, tailSubscribed, harness, layer } = yield* setup;
+      yield* Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const reactor = yield* WorkSyncReactor.WorkSyncReactor;
+        const source = yield* work.saveSource(owner, {
+          projectId: alpha,
+          label: "Tasks",
+          config: markdownConfig("tasks"),
+        });
+        const [deleted, missed, kept] = ["t-deleted", "t-missed", "t-kept"].map((id) =>
+          ThreadId.make(id),
+        );
+        for (const threadId of [deleted!, missed!, kept!]) {
+          harness.threads.set(threadId, threadShell(threadId, alpha));
+          yield* work.proposeItems(owner, {
+            threadId,
+            sourceId: source.sourceId,
+            items: [{ title: "Ship", body: "" }],
+          });
+        }
+        const proposalOf = (threadId: ThreadId) =>
+          work.readProposal(owner, { threadId }).pipe(Effect.map((read) => read.proposal));
+        yield* reactor.start;
+        yield* Deferred.await(tailSubscribed);
+
+        const pull = yield* Stream.toPull(work.subscribeRefreshes);
+        yield* pull;
+        harness.threads.delete(deleted!);
+        yield* PubSub.publish(domainEvents, threadEvent("thread.deleted", deleted!));
+        while ((yield* proposalOf(deleted!)) !== null) yield* pull;
+        yield* reactor.drain;
+        assert.isNotNull(yield* proposalOf(missed!));
+
+        // Deleted while nothing listened: the sweep finds it.
+        harness.threads.set(missed!, {
+          ...threadShell(missed!, alpha),
+          deletedAt: DateTime.makeUnsafe(at),
+        });
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        assert.isNull(yield* proposalOf(missed!));
+        assert.isNotNull(yield* proposalOf(kept!));
+      }).pipe(Effect.scoped, Effect.provide(layer));
+    }),
+  );
+
   it.effect("keeps a link made on purpose after its thread settled", () =>
     Effect.gen(function* () {
       const { domainEvents, tailSubscribed, harness, layer } = yield* setup;

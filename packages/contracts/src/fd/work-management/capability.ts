@@ -15,6 +15,8 @@ export const WorkManagementFeature = Schema.Literals([
   "people",
   // A list's status filter takes `unknown`; an older server refuses a list that names it.
   "items.unknown-status",
+  // Agents propose items for a thread and the owner creates the ones they choose.
+  "proposals",
 ]);
 export type WorkManagementFeature = typeof WorkManagementFeature.Type;
 
@@ -81,6 +83,7 @@ export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManageme
     "threads.start",
     "people",
     "items.unknown-status",
+    "proposals",
   ],
   closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });

@@ -63,6 +63,8 @@ const setup = (
   source?: { readonly adapter: WorkSourceAdapter; readonly root: string },
   /** Adapters of other kinds, beside the Markdown one. */
   others: ReadonlyArray<WorkSourceAdapter> = [],
+  /** Who calls: the caller thread, or an outside MCP client approved with full access. */
+  callerKind: "thread" | "client" = "thread",
 ) =>
   Effect.gen(function* () {
     const markdown = fakeAdapter("markdown");
@@ -94,12 +96,18 @@ const setup = (
       Layer.succeed(McpInvocationContext.McpInvocationContext, {
         environmentId: EnvironmentId.make("environment"),
         requestNamespace: "session",
-        thread: {
-          threadId: callerId,
-          providerSessionId: "session",
-          providerInstanceId: ProviderInstanceId.make("codex"),
-        },
-        client: undefined,
+        thread:
+          callerKind === "client"
+            ? undefined
+            : {
+                threadId: callerId,
+                providerSessionId: "session",
+                providerInstanceId: ProviderInstanceId.make("codex"),
+              },
+        client:
+          callerKind === "client"
+            ? { sessionId: "client-session", label: "Outside client", access: "full-access" }
+            : undefined,
         issuedAt: 0,
         capabilities: new Set(["orchestration" as const]),
       }),
@@ -153,6 +161,7 @@ describe("work MCP tools", () => {
       "work_create",
       "work_link_thread",
       "work_list",
+      "work_propose_items",
       "work_read",
       "work_set_status",
       "work_start_thread",
@@ -175,6 +184,91 @@ describe("work MCP tools", () => {
       const update = yield* call("work_update", { item: refOf(item), priority: "high" });
       assert.isTrue(update.isFailure);
       assert.deepInclude(update.result as object, { _tag: "WorkMcpFailure", code: "forbidden" });
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("lets a plan-mode thread propose items and tells it to end its turn", () =>
+    Effect.gen(function* () {
+      const { call, item, markdown, provide } = yield* setup({
+        runtimeMode: "full-access",
+        interactionMode: "plan",
+      });
+      const creates = markdown.count("create");
+      const proposed = yield* call("work_propose_items", {
+        parent: item.ref.itemId,
+        note: "The epic's two steps.",
+        items: [
+          { title: "Schema", body: "Add the table." },
+          { title: "API", body: "Serve it.", priority: "high", after: [1] },
+        ],
+      });
+      assert.isFalse(proposed.isFailure, JSON.stringify(proposed.result));
+      const answer = proposed.result as { proposalId: string; proposed: number; message: string };
+      assert.strictEqual(answer.proposed, 2);
+      assert.include(answer.message, "waits for the owner");
+      assert.include(answer.message, "End your turn now");
+      assert.include(answer.message, "do not create these items yourself");
+      // Nothing reached the source.
+      assert.strictEqual(markdown.count("create"), creates);
+
+      const { proposal } = yield* Effect.flatMap(WorkService.WorkService, (work) =>
+        work.readProposal(owner, { threadId: callerId }),
+      ).pipe(provide);
+      assert.strictEqual(proposal?.id, answer.proposalId);
+      assert.strictEqual(proposal?.sourceId, item.ref.sourceId);
+      assert.strictEqual(proposal?.parent, item.ref.itemId);
+      assert.strictEqual(proposal?.note, "The epic's two steps.");
+      assert.deepStrictEqual(
+        proposal?.entries.map((entry) => [entry.title, entry.after.length]),
+        [
+          ["Schema", 0],
+          ["API", 1],
+        ],
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("refuses a proposal outside a thread, and one whose dependencies cannot stand", () =>
+    Effect.gen(function* () {
+      const outside = yield* setup(
+        { runtimeMode: "full-access" },
+        undefined,
+        undefined,
+        [],
+        "client",
+      );
+      const refused = yield* outside.call("work_propose_items", {
+        projectId,
+        items: [{ title: "A", body: "" }],
+      });
+      assert.isTrue(refused.isFailure);
+      assert.deepInclude(refused.result as object, { _tag: "OrchestratorMcpFailure" });
+
+      const { call } = yield* setup({ runtimeMode: "full-access" });
+      const cycle = yield* call("work_propose_items", {
+        items: [
+          { title: "A", body: "", after: [2] },
+          { title: "B", body: "", after: [1] },
+        ],
+      });
+      assert.isTrue(cycle.isFailure);
+      assert.deepInclude(cycle.result as object, {
+        _tag: "WorkMcpFailure",
+        code: "invalid_request",
+        message: "The dependencies form a cycle: item 1 comes after item 2 comes after item 1.",
+      });
+      const range = yield* call("work_propose_items", {
+        items: [{ title: "A", body: "", after: [4] }],
+      });
+      assert.deepInclude(range.result as object, {
+        code: "invalid_request",
+        message: "Item 1 comes after 4, but the list has 1 items.",
+      });
+      const unknown = yield* call("work_propose_items", {
+        sourceId: "11111111-1111-4111-8111-111111111111",
+        items: [{ title: "A", body: "" }],
+      });
+      assert.deepInclude(unknown.result as object, { _tag: "WorkMcpFailure", code: "not_found" });
     }).pipe(Effect.scoped),
   );
 

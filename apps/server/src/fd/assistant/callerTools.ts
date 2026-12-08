@@ -132,6 +132,8 @@ const ALLOWED: ReadonlySet<string> = new Set([
   "work_create",
   "work_link_thread",
   "work_list",
+  // Writes only a proposal for the owner to decide on; nothing reaches a source or starts a run.
+  "work_propose_items",
   "work_read",
   "work_set_status",
   "work_update",

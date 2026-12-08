@@ -6,7 +6,7 @@ import {
   WorkThreadMode,
 } from "@t3tools/contracts/fd/work-management";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as McpInvocationContext from "../../../mcp/McpInvocationContext.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -59,6 +59,26 @@ const common = {
     ThreadManagement.ThreadManagementService,
   ],
 };
+
+const ProposedItem = Schema.Struct({
+  title: Schema.String.check(Schema.isBetweenLength(1, 512)),
+  body: Schema.String.check(Schema.isMaxLength(16_000)).annotate({
+    description: "What the item asks for, with its acceptance criteria.",
+  }),
+  type: Schema.optionalKey(
+    Schema.String.check(Schema.isBetweenLength(1, 255)).annotate({
+      description: "Jira only: the issue type's name, such as Story or Bug.",
+    }),
+  ),
+  labels: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(32))),
+  priority: Schema.optionalKey(WorkPriority),
+  after: Schema.optionalKey(
+    Schema.Array(Schema.Int).check(Schema.isMaxLength(30)).annotate({
+      description:
+        "1-based positions in items of the items this one depends on; they become its blockers.",
+    }),
+  ),
+});
 
 export const WorkToolkit = Toolkit.make(
   Tool.make("work_list", {
@@ -171,6 +191,26 @@ export const WorkToolkit = Toolkit.make(
       action: Schema.Literals(["link", "unlink"]),
     }),
   }).annotate(Tool.Idempotent, true),
+  Tool.make("work_propose_items", {
+    ...common,
+    description:
+      "Propose Work items for the owner to review in this thread instead of creating them: they edit the list and create the ones they choose. Use it when planning several items, such as an epic's tickets. Creates nothing; a second call replaces the proposed items not created yet. After calling it, end your turn and do not create these items yourself.",
+    parameters: Schema.Struct({
+      items: Schema.Array(ProposedItem).check(Schema.isBetweenLength(1, 30)),
+      parent: Schema.optionalKey(
+        Schema.String.annotate({
+          description: "Id of the item every created item belongs under, such as an epic.",
+        }),
+      ),
+      sourceId: Schema.optionalKey(SourceId),
+      projectId: Schema.optionalKey(TargetProject),
+      note: Schema.optionalKey(
+        Schema.String.check(Schema.isMaxLength(4_000)).annotate({
+          description: "A short note to the owner about the list as a whole.",
+        }),
+      ),
+    }),
+  }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("work_start_thread", {
     ...common,
     description:

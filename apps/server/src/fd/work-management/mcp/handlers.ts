@@ -419,6 +419,38 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         return yield* work(service.setLink(actor, { ref, threadId, action: params.action }));
       }),
   ),
+  // Writes nothing to a source, so a plan-mode thread may propose; the list belongs to a thread.
+  work_propose_items: McpToolAccess.readsAsCaller((params) =>
+    Effect.gen(function* () {
+      const { caller, actor } = yield* context;
+      const service = yield* WorkService.WorkService;
+      const threadId = caller.scope.thread?.threadId;
+      if (threadId === undefined) {
+        return yield* new OrchestratorMcpFailure({
+          code: "target_required",
+          message: "Only an agent inside a T3 thread can propose Work items.",
+        });
+      }
+      const sourceId = yield* resolveSource(actor, caller, params);
+      const parent = yield* optionalItemId(params.parent);
+      const { proposal, kept } = yield* work(
+        service.proposeItems(actor, {
+          threadId,
+          sourceId,
+          parent,
+          note: params.note,
+          items: params.items,
+        }),
+      );
+      return {
+        proposalId: proposal.id,
+        proposed: proposal.entries.length - kept,
+        ...(kept === 0 ? {} : { alreadyCreated: kept }),
+        message:
+          "The list now waits for the owner, who edits it in this thread and creates the items they choose. End your turn now; do not create these items yourself with work_create.",
+      };
+    }),
+  ),
   work_start_thread: McpToolAccess.startsThreads(
     () => ({}),
     (params, started) =>

@@ -42,10 +42,10 @@ const LINK_SWEEP_INTERVAL = "5 minutes";
 const SNAPSHOT_BATCH = 50;
 
 /**
- * Keeps Work current without polling: watches Markdown sources, retires deleted projects' sources,
- * drops links of deleted/settled threads, records linked runs' outcomes, holds their items for
- * the person, has their results posted and merged items closed, and bumps the epoch. The thread
- * tail is live only, so a boot and periodic sweep reconciles what it missed.
+ * Keeps Work current without polling: watches sources, retires deleted projects' sources, drops
+ * links of deleted/settled threads and proposals of deleted ones, records and holds linked runs'
+ * outcomes, posts results, closes merged items and bumps the epoch. The thread tail is live only,
+ * so a boot and periodic sweep reconciles what it missed.
  */
 export class WorkSyncReactor extends Context.Service<
   WorkSyncReactor,
@@ -79,6 +79,7 @@ type Job =
   | { readonly retire: ProjectId }
   | { readonly unlinkThread: ThreadId; readonly linkedUpTo?: string }
   | { readonly restoreThread: ThreadId }
+  | { readonly dropProposals: ThreadId }
   | { readonly results: ThreadId }
   | {
       readonly runEnded: ThreadId;
@@ -319,6 +320,19 @@ const make = Effect.gen(function* () {
       Effect.catchCause(logSkipped("work thread unlink failed")),
     );
 
+  const dropProposalsOnce = (threadId: ThreadId) =>
+    work
+      .deleteThreadProposals(threadId)
+      .pipe(Effect.catchCause(logSkipped("work proposal removal failed")));
+
+  /** Drops the proposals of threads deleted while the tail was not listening. */
+  const sweepProposalsOnce = Effect.gen(function* () {
+    for (const threadId of yield* work.proposalThreads) {
+      const shell = yield* projections.getThreadShell(threadId);
+      if (shell === null || shell.deletedAt !== null) yield* work.deleteThreadProposals(threadId);
+    }
+  }).pipe(Effect.catchCause(logSkipped("work proposal sweep failed")));
+
   const restoreThreadOnce = (threadId: ThreadId) =>
     links.restoreThread(threadId).pipe(
       Effect.flatMap((restored) => (restored > 0 ? work.notifyChanged : Effect.void)),
@@ -468,7 +482,7 @@ const make = Effect.gen(function* () {
   const worker = yield* makeDrainableWorker((job: Job) => {
     if (job === "watchers") return reconcileWatchersOnce;
     if (job === "sweep") return sweepDeletedProjectsOnce;
-    if (job === "links") return sweepLinksOnce;
+    if (job === "links") return Effect.andThen(sweepLinksOnce, sweepProposalsOnce);
     if ("retire" in job) {
       return work
         .retireProject(job.retire)
@@ -476,6 +490,7 @@ const make = Effect.gen(function* () {
     }
     if ("unlinkThread" in job) return unlinkThreadOnce(job.unlinkThread, job.linkedUpTo);
     if ("restoreThread" in job) return restoreThreadOnce(job.restoreThread);
+    if ("dropProposals" in job) return dropProposalsOnce(job.dropProposals);
     if ("results" in job) {
       return work
         .closeMergedThread(job.results)
@@ -488,7 +503,9 @@ const make = Effect.gen(function* () {
   const onDomainEvent = (event: OrchestrationV2DomainEvent): Effect.Effect<void> => {
     switch (event.type) {
       case "thread.deleted":
-        return worker.enqueue({ unlinkThread: event.payload.id });
+        return worker
+          .enqueue({ unlinkThread: event.payload.id })
+          .pipe(Effect.andThen(worker.enqueue({ dropProposals: event.payload.id })));
       case "thread.settled":
         return worker.enqueue({
           unlinkThread: event.payload.id,

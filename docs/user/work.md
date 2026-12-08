@@ -316,16 +316,17 @@ does with several transitions to Done, the item stays open with **Mark done**.
 Agents in your threads, scheduled tasks and outside MCP clients reach Work
 through these tools:
 
-| Tool                | What it does                                              |
-| ------------------- | --------------------------------------------------------- |
-| `work_list`         | Lists a project's items, newest first, or one's children. |
-| `work_read`         | Reads one item with comments, links and transitions.      |
-| `work_create`       | Creates an item; in Jira, of a named type.                |
-| `work_update`       | Changes title, body, priority, labels, assignee, parents. |
-| `work_set_status`   | Sets the status.                                          |
-| `work_comment`      | Adds a comment, signed with the agent's name.             |
-| `work_link_thread`  | Links or unlinks a thread.                                |
-| `work_start_thread` | Starts a thread from an item in the agent's own modes.    |
+| Tool                 | What it does                                              |
+| -------------------- | --------------------------------------------------------- |
+| `work_list`          | Lists a project's items, newest first, or one's children. |
+| `work_read`          | Reads one item with comments, links and transitions.      |
+| `work_create`        | Creates an item; in Jira, of a named type.                |
+| `work_update`        | Changes title, body, priority, labels, assignee, parents. |
+| `work_set_status`    | Sets the status.                                          |
+| `work_comment`       | Adds a comment, signed with the agent's name.             |
+| `work_link_thread`   | Links or unlinks a thread.                                |
+| `work_start_thread`  | Starts a thread from an item in the agent's own modes.    |
+| `work_propose_items` | Proposes items for you to decide on, creating none.       |
 
 Agents deliver an item through Factory with `factory_deliver`; see
 [Factory](./factory.md#start-a-delivery).
@@ -339,6 +340,22 @@ permissions than their own, on the project's default model or else their own, an
 lists or reads items is told what each one waits on you for, by the same rule as
 the marks in the list. An agent sees at most 16,000 characters of a body, so it
 cannot replace a longer one; edit that item in its source.
+
+### Proposed items
+
+When an agent plans several items, such as the tickets of an epic, it can
+propose them with `work_propose_items` instead of creating them. The list waits
+in its thread: you edit titles, descriptions, types, order and dependencies,
+choose which ones to create, and create them in one go. Each is made in the
+order its dependencies need, under the parent the agent named, and blocked by
+the items it depends on. An item whose create fails says why, and the items
+that depend on it wait; creating again picks up where it stopped and never makes
+an item twice.
+
+A thread has one open list. When the agent proposes again, the items not created
+yet are replaced and the created ones stay. The list closes when you close it or
+once every item in it exists. Agents in plan mode can propose too, since nothing
+reaches your source until you create.
 
 To keep agents from editing task frontmatter by hand, you can add this to your
 project's `AGENTS.md` or `CLAUDE.md`:

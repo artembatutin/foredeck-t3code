@@ -162,6 +162,29 @@ const WorkThreadLinkSettled = Effect.gen(function* () {
   yield* sql`ALTER TABLE fd_work_thread_links ADD COLUMN settled_at TEXT`;
 });
 
+// Items an agent proposed for a thread. Entries are one JSON column: the proposal is read, edited
+// and written as a whole under its revision, never entry by entry.
+const WorkProposals = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE fd_work_proposals (
+    proposal_id TEXT PRIMARY KEY NOT NULL,
+    thread_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    parent_item_id TEXT,
+    note TEXT,
+    revision INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('open', 'closed')),
+    entries_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`;
+  yield* sql`CREATE UNIQUE INDEX fd_work_proposals_open
+    ON fd_work_proposals (thread_id)
+    WHERE state = 'open'`;
+  yield* sql`CREATE INDEX fd_work_proposals_thread ON fd_work_proposals (thread_id)`;
+});
+
 export const workMigrationEntries = [
   [1, "WorkSources", WorkSources],
   [2, "WorkThreadLinks", WorkThreadLinks],
@@ -170,6 +193,7 @@ export const workMigrationEntries = [
   [5, "WorkItemResults", WorkItemResults],
   [6, "WorkItemResultRelease", WorkItemResultRelease],
   [7, "WorkThreadLinkSettled", WorkThreadLinkSettled],
+  [8, "WorkProposals", WorkProposals],
 ] as const;
 
 const run = Migrator.make({});

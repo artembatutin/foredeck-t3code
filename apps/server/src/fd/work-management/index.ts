@@ -5,6 +5,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as WorkItemResultStore from "./persistence/WorkItemResultStore.ts";
 import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
 import * as WorkMigrations from "./persistence/WorkMigrations.ts";
+import * as WorkProposalStore from "./persistence/WorkProposalStore.ts";
 import * as WorkSourceStore from "./persistence/WorkSourceStore.ts";
 import * as PullRequestClosing from "./pullRequestClosing.ts";
 import * as CodeQualitySource from "./sources/code-quality/CodeQualitySource.ts";
@@ -41,6 +42,7 @@ export const layerPersistence = Layer.mergeAll(
   WorkSourceStore.layer,
   WorkLinkStore.layer,
   WorkItemResultStore.layer,
+  WorkProposalStore.layer,
 ).pipe(Layer.provide(WorkMigrations.layer));
 
 /**

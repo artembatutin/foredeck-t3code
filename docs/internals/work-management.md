@@ -110,6 +110,20 @@ cut, and a comment growing a Markdown task across the cap would flip its truncat
 and read as a change. Everything that judges an item reads this one value, so a
 capture and a delivery's opening see what a link does.
 
+## A proposal is its own row
+
+An agent's proposed items (`fd_work_proposals`) are neither a comment on the parent
+nor links: nothing about them exists in a source until the owner creates, and a
+Markdown or plan-mode caller may have no parent to comment on. The owner edits the
+list while the agent may propose again, so the whole list is one row guarded by a
+revision; a stale save is answered with the current list rather than merged. A
+create stores each entry's outcome as it happens and skips entries with an item,
+so a retry or a create cut short by a crash makes nothing twice; the client request
+id built from the proposal and entry ids also dedupes a retry that lands while the
+first attempt still runs. The proposal belongs to its thread, not to an item, so
+thread deletion removes it, and Factory's plan stays the separate, delivery-owned
+flow.
+
 ## Canonical checkout
 
 Markdown sources read and write only the project's primary checkout. A thread's
