@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
+  currentDelivery,
   FACTORY_CANCEL_TEXT,
   FACTORY_OUT_OF_QUEUE_TEXT,
   FACTORY_QUEUE_TEXT,
@@ -211,6 +212,13 @@ function ItemSection({
   const nowMs = useNowMinuteMs();
 
   const { deliveries, started } = destination;
+  // A listing carries no stage usage; the delivery's own read, which its roles need anyway, does.
+  const shown = deliveries === null ? undefined : currentDelivery(deliveries, item.ref);
+  const record = useEnvironmentQuery(
+    shown === undefined
+      ? null
+      : factoryEnvironment.delivery({ environmentId, input: { deliveryId: shown.deliveryId } }),
+  );
   const section = mobileFactoryItemSection(
     {
       environmentId,
@@ -218,6 +226,7 @@ function ItemSection({
       supported: destination.supported,
       connectionState,
       deliveries,
+      record: record.data,
       started,
       permitted,
       startPermitted: destination.startPermitted,
@@ -850,6 +859,7 @@ function DeliveryRecord({
                       detail={row.detail}
                       startedAt={row.startedAt}
                       duration={row.duration}
+                      usage={row.usage}
                     />
                     <AttemptEvidence receipts={row.receipts} reviews={row.reviews} />
                   </ThreadRow>
@@ -903,6 +913,16 @@ function DeliveryRecord({
           </View>
         </ListSection>
       )}
+      {view.usage === null ? null : (
+        <ListSection title={gt`Token usage`}>
+          <View className="gap-1.5 px-4 py-3">
+            <FactLine label={gt`Tokens used`} value={view.usage.line} />
+            {view.usage.peakContext === undefined ? null : (
+              <FactLine label={gt`Highest context`} value={view.usage.peakContext} />
+            )}
+          </View>
+        </ListSection>
+      )}
       <DeliveryRoles environmentId={environmentId} deliveryId={view.deliveryId} />
     </>
   );
@@ -941,7 +961,7 @@ function ThreadRow({
   );
 }
 
-/** One line of the stage history: what ran, how it went and how long it took. */
+/** One line of the stage history: what ran, how it went, how long it took and what it used. */
 function HistoryLineText({
   title,
   round,
@@ -950,6 +970,7 @@ function HistoryLineText({
   detail,
   startedAt,
   duration,
+  usage,
 }: {
   readonly title: string;
   readonly round: number | null;
@@ -958,6 +979,7 @@ function HistoryLineText({
   readonly detail: string | undefined;
   readonly startedAt: string | undefined;
   readonly duration: string | undefined;
+  readonly usage: string | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -985,6 +1007,9 @@ function HistoryLineText({
             {gt`· started ${{ time: relativeTime(startedAt, undefined, messages) }} ago`}
           </Text>
         ) : null}
+        {usage === undefined ? null : (
+          <Text className="font-sans text-foreground-tertiary"> · {usage}</Text>
+        )}
       </Text>
     </>
   );
@@ -1040,6 +1065,7 @@ function VerifyHistoryRow({
             detail={row.detail}
             startedAt={row.startedAt}
             duration={row.duration}
+            usage={row.usage}
           />
         </View>
         <SymbolView
@@ -1068,6 +1094,7 @@ function VerifyHistoryRow({
                   detail={undefined}
                   startedAt={attempt.startedAt}
                   duration={attempt.duration}
+                  usage={attempt.usage}
                 />
                 <AttemptEvidence receipts={attempt.receipts} reviews={attempt.reviews} />
               </ThreadRow>

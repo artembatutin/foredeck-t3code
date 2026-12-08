@@ -39,6 +39,7 @@ export {
   FactoryReviewSummary,
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
   FactoryStageRunSummary,
+  FactoryStageRunUsage,
   FactoryDelivery,
   FactoryDeliveryAllowance,
   FactoryDeliverySource,

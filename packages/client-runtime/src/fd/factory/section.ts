@@ -51,6 +51,12 @@ import {
   type FactoryTimelineEntry,
   shortCommit,
 } from "./model.ts";
+import {
+  factoryUsageLine,
+  factoryUsageTotal,
+  type FactoryUsageView,
+  factoryUsageView,
+} from "./usage.ts";
 
 /** Whether this session holds each control's grant where the destination serves Factory. */
 export interface FactoryControlPermissions {
@@ -107,6 +113,8 @@ export interface FactoryTimelineRow {
   readonly startedAt: string | undefined;
   /** How long the attempt took; undefined while it is active or its times do not give one. */
   readonly duration: string | undefined;
+  /** What its own run used, "6.0M in · 98% cached · 23k out"; undefined without usage. */
+  readonly usage: string | undefined;
   readonly receipts: ReadonlyArray<FactoryEvidenceLine>;
   readonly reviews: ReadonlyArray<FactoryReviewLine>;
   /** The attempt's thread; null when it has none. */
@@ -133,6 +141,8 @@ export interface FactoryHistoryRow {
   readonly startedAt: string | undefined;
   /** How long it took, all folded attempts together; undefined while it is under way. */
   readonly duration: string | undefined;
+  /** What its turns used, all folded attempts together; undefined when none has usage. */
+  readonly usage: string | undefined;
   readonly thread: FactoryThreadTarget | null;
   /** A `stage` line's evidence, as its attempt row holds it. */
   readonly receipts: ReadonlyArray<FactoryEvidenceLine>;
@@ -487,6 +497,8 @@ export interface FactoryDeliveryView {
   readonly facts: ReadonlyArray<FactoryItemFact>;
   /** Null when it used none of its counts. */
   readonly counters: FactoryCountersView | null;
+  /** What all its stages' turns used, for its Details; null when none reported usage. */
+  readonly usage: FactoryUsageView | null;
   /** Why no control is offered, or what stands in for one; one of `detailsNotes`. */
   readonly controlsNote: string | undefined;
   readonly needsYou: string | undefined;
@@ -873,6 +885,7 @@ export function factoryDeliveryView(
       resolve,
     ),
     counters: factoryCounters(current, resolve),
+    usage: factoryUsageView(current.stageRuns, resolve),
     controlsNote,
     needsYou: factoryNeedsYou(current),
     capacityNote: factoryCapacityNote(current),
@@ -971,6 +984,7 @@ const timelineRow = (
   outcomeTone: entry.outcome === null ? "active" : OUTCOME_TONES[entry.outcome],
   startedAt: entry.startedAt,
   duration: attemptDuration(entry),
+  usage: entry.usage === undefined ? undefined : factoryUsageLine(entry.usage, resolve),
   receipts: entry.receipts.map(receiptLine(resolve)),
   reviews: entry.reviews.map(reviewLine(resolve)),
   thread: entry.threadId === undefined ? null : { environmentId, threadId: entry.threadId },
@@ -988,6 +1002,7 @@ const plainLine = (row: FactoryTimelineRow) => ({
   detail: undefined,
   startedAt: row.startedAt,
   duration: row.duration,
+  usage: row.usage,
   thread: row.thread,
   receipts: [],
   reviews: [],
@@ -1118,6 +1133,7 @@ const verifyHistoryLine = (group: AttemptGroup, resolve: M): FactoryHistoryRow =
             outcome: resolve(OUTCOME_LABELS[last.entry.outcome]),
             outcomeTone: OUTCOME_TONES[last.entry.outcome],
           };
+  const usage = factoryUsageTotal(group.map(({ entry }) => entry));
   const spans = group.flatMap(({ entry }) => {
     const elapsed = attemptMs(entry);
     return elapsed === undefined ? [] : [elapsed];
@@ -1138,6 +1154,7 @@ const verifyHistoryLine = (group: AttemptGroup, resolve: M): FactoryHistoryRow =
       active || spans.length === 0
         ? undefined
         : formatDuration(spans.reduce((total, elapsed) => total + elapsed, 0)),
+    usage: usage === undefined ? undefined : factoryUsageLine(usage, resolve),
     thread: null,
     attempts: group.map(({ row }) => row),
   };

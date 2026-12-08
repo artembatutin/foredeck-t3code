@@ -1187,3 +1187,58 @@ describe("the card says each thing once", () => {
     expect(textOf(details())).toContain("Rounds used");
   });
 });
+
+describe("a delivery's token usage", () => {
+  const authorRun = {
+    stage: "author" as const,
+    attempt: 1,
+    outcome: "passed" as const,
+    startedAt: "2026-10-21T09:00:00.000Z",
+    finishedAt: "2026-10-21T09:02:00.000Z",
+  };
+  const reviewRun = {
+    stage: "review" as const,
+    attempt: 1,
+    outcome: "passed" as const,
+    startedAt: "2026-10-21T09:02:00.000Z",
+    finishedAt: "2026-10-21T09:03:00.000Z",
+  };
+  const usage = {
+    inputTokens: 6_000_000,
+    cachedInputTokens: 5_880_000,
+    outputTokens: 23_000,
+    peakContextTokens: 230_000,
+  };
+  const lines = () =>
+    root()
+      .find((node) => node.type === "ol" && node.props["aria-label"] === "Delivery timeline")
+      .findAll((node) => node.type === "li")
+      .map(textOf);
+  const totals = () =>
+    root().findAll((node) => node.type === "dl" && node.props["aria-label"] === "Token usage");
+
+  beforeEach(() => {
+    // The listing carries no usage; the delivery's own read does.
+    destination.box.current = {
+      ...destination.get(),
+      deliveries: keep<Destination["deliveries"] extends Atom.Writable<infer R> ? R : never>(
+        AsyncResult.success({
+          deliveries: [delivery("delivery-a", { stageRuns: [authorRun, reviewRun] })],
+        }),
+      ),
+    };
+  });
+
+  it("shows a stage's usage on its line, none on a stage without, and the total in Details", async () => {
+    host.record = delivery("delivery-a", {
+      stageRuns: [{ ...authorRun, usage }, reviewRun],
+    });
+    await mount();
+    const [author, review] = lines();
+    expect(author).toContain("6.0M in · 98% cached · 23k out");
+    expect(review).not.toContain(" in · ");
+    const [total] = totals();
+    if (total === undefined) throw new Error("No token usage in Details.");
+    expect(textOf(total)).toBe("Tokens used6.0M in · 98% cached · 23k outHighest context230k");
+  });
+});

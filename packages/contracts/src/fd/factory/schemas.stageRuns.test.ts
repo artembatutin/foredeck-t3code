@@ -124,6 +124,22 @@ describe("FactoryDelivery stage attempts", () => {
     ]);
   });
 
+  it("keeps an attempt's usage and reads one without usage as having none", () => {
+    const usage = {
+      inputTokens: 6_000_000,
+      cachedInputTokens: 5_880_000,
+      outputTokens: 23_000,
+      peakContextTokens: 120_000,
+    };
+    const decoded = decodeDelivery({
+      ...oldServerSnapshot,
+      stageRuns: [{ ...finished, usage }, active],
+    });
+    expect(decoded.stageRuns[0]?.usage).toEqual(usage);
+    expect(decoded.stageRuns[1]).not.toHaveProperty("usage");
+    expect(encodeDelivery(decoded).stageRuns?.[0]).toEqual({ ...finished, usage });
+  });
+
   it("drops fields of an attempt this build does not know, such as evidence", () => {
     const decoded = decodeSummary({
       ...finished,

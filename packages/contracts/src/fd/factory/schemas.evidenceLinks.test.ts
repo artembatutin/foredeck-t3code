@@ -96,6 +96,8 @@ const ATTEMPT_KEYS: Record<keyof FactoryStageRunSummary, true> = {
   finishedAt: true,
   receiptNumber: true,
   reviewNumber: true,
+  // Token counts only, summed from the attempt's provider turns.
+  usage: true,
 };
 
 describe("FactoryDelivery evidence links", () => {

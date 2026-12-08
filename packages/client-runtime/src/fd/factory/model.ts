@@ -13,6 +13,7 @@ import {
   type FactoryFindingSeverity,
   type FactoryReviewSummary,
   type FactoryStageRunSummary,
+  type FactoryStageRunUsage,
   type FactorySupport,
   type FactoryVerifyReceiptSummary,
   factorySupport,
@@ -694,6 +695,8 @@ export interface FactoryTimelineEntry {
   readonly receipts: ReadonlyArray<FactoryVerifyReceiptSummary>;
   /** The review the attempt accepted, as the server names it. */
   readonly reviews: ReadonlyArray<FactoryReviewSummary>;
+  /** What the attempt's own run used; absent without usage. */
+  readonly usage?: FactoryStageRunUsage;
 }
 
 export interface FactoryTimeline {
@@ -774,6 +777,7 @@ export const factoryTimeline = (
       finishedAt: run.finishedAt,
       receipts: receipts.claim(run.receiptNumber),
       reviews: reviews.claim(run.reviewNumber),
+      ...(run.usage === undefined ? {} : { usage: run.usage }),
     }));
   return { entries, receipts: receipts.unclaimed(), reviews: reviews.unclaimed() };
 };

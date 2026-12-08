@@ -6860,6 +6860,15 @@
       }
     ]
   ],
+  "ee6f4dc307cc2847": [["input"], " wejścia · ", ["output"], " wyjścia"],
+  "436ff402379c36ca": [
+    ["input"],
+    " wejścia · ",
+    ["percent"],
+    "% z pamięci podręcznej · ",
+    ["output"],
+    " wyjścia"
+  ],
   "f723c6b212d5dc26": "Zaktualizuj ten serwer przed uruchomieniem rozmowy obejmującej wiele repozytoriów.",
   "740d10052331b03c": "Wybrany dostawca nie może używać wielu repozytoriów w tym trybie uprawnień. Wybierz obsługiwanego dostawcę lub tryb.",
   "23d3a22ce6d57438": [
@@ -24776,6 +24785,7 @@
   "8d2a8bd11f25c050": "Uruchamianie…",
   "aa9bd35439d94b81": "Czego to dostarczenie potrzebuje dalej",
   "80bf071a846679dd": "Liczniki dostarczenia",
+  "2ca32e16a77907b8": "Użycie tokenów",
   "7432e8cf2bf1ca82": "Potwierdzenia i recenzje",
   "99f6def5e6d8778e": "Oś czasu dostarczenia",
   "67d8d81163c601bc": [
@@ -24815,6 +24825,8 @@
   "d2676480cdc88d77": "Szczegóły",
   "dfa95006a455f527": "Wykorzystane rundy",
   "6ad719120eba2be9": "Wykonane próby",
+  "7e15913025e8d6ea": "Użyte tokeny",
+  "6ffd34a4137e615d": "Największy kontekst",
   "8d2f2d71aef75160": "Potwierdzenia i recenzje",
   "db33a69663bfb3bf": [
     "Weryfikacja: ",

@@ -6803,6 +6803,15 @@
       }
     ]
   ],
+  "ee6f4dc307cc2847": [["input"], " wejścia · ", ["output"], " wyjścia"],
+  "436ff402379c36ca": [
+    ["input"],
+    " wejścia · ",
+    ["percent"],
+    "% z pamięci podręcznej · ",
+    ["output"],
+    " wyjścia"
+  ],
   "f723c6b212d5dc26": "Zaktualizuj ten serwer przed uruchomieniem rozmowy obejmującej wiele repozytoriów.",
   "740d10052331b03c": "Wybrany dostawca nie może używać wielu repozytoriów w tym trybie uprawnień. Wybierz obsługiwanego dostawcę lub tryb.",
   "23d3a22ce6d57438": [
@@ -8665,6 +8674,9 @@
   "b7d7a51110cc0ac3": "Gałąź",
   "64fe6c436be84ddb": "Wykorzystane rundy",
   "6bc86693a881aa12": "Wykonane próby",
+  "2ca32e16a77907b8": "Użycie tokenów",
+  "a80e8d7f1b036d9c": "Użyte tokeny",
+  "61c8a62ad694deab": "Największy kontekst",
   "8c5b3f983e1e073b": ["· Próba ", ["round"]],
   "7f0a16219d00069f": ["· rozpoczęto ", ["time"], " temu"],
   "701384fa284db72c": ["Otwórz wątek etapu ", ["stage"], ", próba ", ["round"], ", ", ["outcome"]],

@@ -156,6 +156,42 @@ describe("mobileFactorySection", () => {
   });
 });
 
+describe("stage usage on mobile", () => {
+  const authorRun = {
+    stage: "author" as const,
+    attempt: 1,
+    outcome: "passed" as const,
+    startedAt: "2026-10-21T09:00:00.000Z",
+    finishedAt: "2026-10-21T09:02:00.000Z",
+  };
+  const reviewRun = {
+    stage: "review" as const,
+    attempt: 1,
+    outcome: "passed" as const,
+    startedAt: "2026-10-21T09:02:00.000Z",
+    finishedAt: "2026-10-21T09:03:00.000Z",
+  };
+  const usage = {
+    inputTokens: 6_000_000,
+    cachedInputTokens: 5_880_000,
+    outputTokens: 23_000,
+    peakContextTokens: 230_000,
+  };
+
+  it("puts the usage the delivery's own read carries on its stage line and in Details", () => {
+    const view = section({
+      // The listing carries no usage; the delivery's own read does.
+      deliveries: [delivery("d1", { stageRuns: [authorRun, reviewRun] })],
+      record: delivery("d1", { stageRuns: [{ ...authorRun, usage }, reviewRun] }),
+    });
+    expect(view?.history.map(({ title, usage: line }) => [title, line])).toEqual([
+      ["Author", "6.0M in · 98% cached · 23k out"],
+      ["Review 1", undefined],
+    ]);
+    expect(view?.usage).toEqual({ line: "6.0M in · 98% cached · 23k out", peakContext: "230k" });
+  });
+});
+
 describe("the next action on mobile", () => {
   const opened = {
     number: 7,

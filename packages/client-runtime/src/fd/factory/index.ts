@@ -31,6 +31,7 @@ export {
   FACTORY_VERIFY_SETTINGS_TEXT,
   factoryVerifyBlockCard,
   type FactoryVerifyBlockCard,
+  currentDelivery,
   factoryItemFacts,
   factoryLinkableUrl,
   factoryNextAction,
@@ -268,3 +269,4 @@ export {
   type FactoryThreadGroups,
 } from "./threadGroups.ts";
 export { factoryScheduledStartNotice, factoryStartingScheduledTasks } from "./scheduledStart.ts";
+export { factoryWithStageUsage, type FactoryUsageView } from "./usage.ts";

@@ -5969,6 +5969,8 @@
       }
     ]
   ],
+  "ee6f4dc307cc2847": [["input"], " in · ", ["output"], " out"],
+  "436ff402379c36ca": [["input"], " in · ", ["percent"], "% cached · ", ["output"], " out"],
   "f723c6b212d5dc26": "Update this server before running a multi-repository conversation.",
   "740d10052331b03c": "The selected provider cannot use multiple repositories in this permission mode. Choose a supported provider or mode.",
   "23d3a22ce6d57438": [
@@ -22787,6 +22789,7 @@
   "8d2a8bd11f25c050": "Starting…",
   "aa9bd35439d94b81": "What this delivery needs next",
   "80bf071a846679dd": "Delivery counts",
+  "2ca32e16a77907b8": "Token usage",
   "7432e8cf2bf1ca82": "Receipts and reviews",
   "99f6def5e6d8778e": "Delivery timeline",
   "67d8d81163c601bc": [
@@ -22822,6 +22825,8 @@
   "d2676480cdc88d77": "Details",
   "dfa95006a455f527": "Rounds used",
   "6ad719120eba2be9": "Attempts run",
+  "7e15913025e8d6ea": "Tokens used",
+  "6ffd34a4137e615d": "Highest context",
   "8d2f2d71aef75160": "Receipts and reviews",
   "db33a69663bfb3bf": [
     "Verify: ",
