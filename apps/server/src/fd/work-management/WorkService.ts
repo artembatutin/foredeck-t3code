@@ -937,16 +937,25 @@ const make = Effect.gen(function* () {
               ),
             )
           : {};
-      const input = {
-        ...request,
-        config: {
-          ...request.config,
-          ...(keepsClose && previousConfig?.kind !== "code-quality"
-            ? { closeOnMerge: previousConfig?.closeOnMerge }
-            : {}),
-          ...keptMoves,
-        } as WorkSourceConfig,
-      };
+      const merged = {
+        ...request.config,
+        ...(keepsClose && previousConfig?.kind !== "code-quality"
+          ? { closeOnMerge: previousConfig?.closeOnMerge }
+          : {}),
+        ...keptMoves,
+        ...(previousConfig?.kind === "jira" &&
+        request.config.kind === "jira" &&
+        !("label" in request.config) &&
+        previousConfig.label !== undefined
+          ? { label: previousConfig.label }
+          : {}),
+      } as WorkSourceConfig;
+      // An empty label is how a save clears it.
+      const config: WorkSourceConfig =
+        merged.kind === "jira" && merged.label === ""
+          ? (({ label: _cleared, ...rest }) => rest)(merged)
+          : merged;
+      const input = { ...request, config };
       if (previous !== undefined && previous.kind !== input.config.kind) {
         return yield* new WorkInvalid({
           detail: `A ${previous.kind} source cannot become a ${input.config.kind} source; add a new source instead.`,

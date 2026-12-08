@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
-import { jqlString, keysJql, listJql, normalizeIssueKey } from "./jql.ts";
+import { childrenJql, jqlString, keysJql, listJql, normalizeIssueKey } from "./jql.ts";
 
 const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
 
@@ -44,6 +44,21 @@ describe("JQL", () => {
   it("narrows a search to one parent", () => {
     expect(listJql("PROJ", { sourceId, limit: 50, parent: WorkItemId.make("proj-10") })).toBe(
       'project = "PROJ" AND parent = "PROJ-10" ORDER BY updated DESC, key DESC',
+    );
+  });
+
+  it("narrows lists and children to the source's label, escaped", () => {
+    expect(listJql("PROJ", { sourceId, limit: 50, search: "x" }, 'repo "a"')).toBe(
+      'project = "PROJ" AND labels = "repo \\"a\\"" AND text ~ "x" ORDER BY updated DESC, key DESC',
+    );
+    expect(childrenJql("PROJ", "proj-10", "repo-a")).toBe(
+      'project = "PROJ" AND labels = "repo-a" AND parent = "PROJ-10" ORDER BY created ASC, key ASC',
+    );
+    expect(childrenJql("PROJ", "proj-10")).toBe(
+      'project = "PROJ" AND parent = "PROJ-10" ORDER BY created ASC, key ASC',
+    );
+    expect(listJql("PROJ", { sourceId, limit: 50 }, undefined)).toBe(
+      'project = "PROJ" ORDER BY updated DESC, key DESC',
     );
   });
 

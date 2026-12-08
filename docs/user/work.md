@@ -154,6 +154,10 @@ date you chose when creating them; when one does, use **Replace token** on the
 source. Work checks the new token before saving it for every source on that site
 and email, so nothing needs to be disconnected.
 
+When one Jira project holds tickets for several repositories, give each project's
+source a **Label**: it lists only the issues with that label, and issues created
+there get it. An issue opened by key, such as an epic without the label, still opens.
+
 Work shows Jira's own status name and maps its category to **To do**, **In
 progress** or **Done** (**Cancelled** for resolutions such as Won't Do or
 Duplicate). Changing the status applies the Jira transition that reaches it; when

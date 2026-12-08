@@ -40,6 +40,7 @@ import { Switch } from "../../components/ui/switch";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { jiraLabelConfig, jiraLabelDraft, jiraLabelSave } from "./jiraLabel";
 import { jiraStatusMoveDraft, jiraStatusMovesSave } from "./jiraStatusMoves";
 import { SOURCE_KIND_LABELS, WorkRepairNotice, workCommandError } from "./shared";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
@@ -223,6 +224,8 @@ function SourcesEditor({
           ? workCloseOnMerge({ kind: source.kind, kinds: closeOnMergeKinds, source }, resolve)
           : null;
         const moves = statusMoves && active && source.config.kind === "jira";
+        const labelled = active && source.config.kind === "jira";
+        const jiraLabel = jiraLabelDraft(source);
         return (
           <SettingsRow
             key={source.sourceId}
@@ -240,7 +243,12 @@ function SourcesEditor({
                 ) : null}
               </span>
             }
-            description={<span className="font-mono">{source.identity}</span>}
+            description={
+              <span className="font-mono">
+                {source.identity}
+                {jiraLabel ? ` · ${jiraLabel}` : null}
+              </span>
+            }
             status={
               active &&
               (source.health.message ||
@@ -326,6 +334,7 @@ function SourcesEditor({
           >
             {closing !== null ||
             moves ||
+            labelled ||
             (replacing === source.sourceId && permitted) ||
             messages[source.sourceId] ? (
               <div className="mt-3 max-w-2xl space-y-3 pb-3.5">
@@ -335,6 +344,15 @@ function SourcesEditor({
                     checked={workSourceClosesOnMerge(source.config)}
                     disabled={!permitted}
                     onChange={(checked) => void setCloseOnMerge(source, checked)}
+                  />
+                ) : null}
+                {labelled ? (
+                  <JiraLabelField
+                    key={source.version}
+                    environmentId={environmentId}
+                    source={source}
+                    disabled={!permitted}
+                    onMessage={(text, ok) => note(source.sourceId, text, ok)}
                   />
                 ) : null}
                 {moves ? (
@@ -456,6 +474,61 @@ function CloseOnMergeField({
         </label>
       ) : null}
       <p className="text-muted-foreground text-xs">{closing.text}</p>
+    </div>
+  );
+}
+
+/** The one label a stored Jira source lists and creates its issues with. */
+function JiraLabelField({
+  environmentId,
+  source,
+  disabled,
+  onMessage,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly source: WorkSource;
+  readonly disabled: boolean;
+  readonly onMessage: (text: string, ok: boolean) => void;
+}) {
+  const gt = useGT();
+  const save = useAtomCommand(workCommands.saveSource);
+  const [draft, setDraft] = useState(() => jiraLabelDraft(source));
+  const [saving, setSaving] = useState(false);
+  const input = jiraLabelSave(source, draft);
+
+  const submit = async () => {
+    if (input === null) return;
+    setSaving(true);
+    const result = await save({ environmentId, input });
+    setSaving(false);
+    if (result._tag === "Failure") onMessage(workCommandError(result), false);
+    else onMessage(gt`Saved.`, true);
+  };
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-end gap-2">
+        <Field label={gt`Label`}>
+          <Input
+            size="sm"
+            placeholder={gt({ context: "no Jira label chosen" })`None`}
+            value={draft}
+            disabled={disabled}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </Field>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={disabled || saving || input === null}
+          onClick={() => void submit()}
+        >
+          <T context="verb, saves the Jira label">Save</T>
+        </Button>
+      </div>
+      <p className="text-muted-foreground/80 text-xs">
+        {gt`Only issues with this label are listed here, and issues created here get it. A Jira project that spans several repositories uses one label per repository.`}
+      </p>
     </div>
   );
 }
@@ -602,6 +675,7 @@ function AddSourceForm({
   const [siteUrl, setSiteUrl] = useState("");
   const [projectKey, setProjectKey] = useState("");
   const [email, setEmail] = useState("");
+  const [jiraLabel, setJiraLabel] = useState("");
   const [sentryUrl, setSentryUrl] = useState(SENTRY_URL);
   const [organization, setOrganization] = useState("");
   const [sentryProjects, setSentryProjects] = useState("");
@@ -639,6 +713,7 @@ function AddSourceForm({
                 siteUrl: siteUrl.trim(),
                 projectKey: projectKey.trim().toUpperCase(),
                 email: email.trim(),
+                ...jiraLabelConfig(jiraLabel),
                 ...closes,
               }
             : null
@@ -797,6 +872,17 @@ function AddSourceForm({
               />
             </Field>
           </div>
+          <Field
+            label={gt`Label`}
+            hint={gt`Only issues with this label are listed here, and issues created here get it. A Jira project that spans several repositories uses one label per repository.`}
+          >
+            <Input
+              size="sm"
+              placeholder={gt({ context: "no Jira label chosen" })`None`}
+              value={jiraLabel}
+              onChange={(event) => setJiraLabel(event.target.value)}
+            />
+          </Field>
           <Field
             label={gt`API token`}
             hint={gt`An unscoped Atlassian API token. It stays on the server and is shared by every source on this site and account.`}

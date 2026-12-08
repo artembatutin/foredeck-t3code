@@ -113,6 +113,16 @@ const originOf = (config: JiraConfig) => {
 const jiraIdentity = (config: JiraConfig) =>
   `${new URL(originOf(config)).host.toLowerCase()}/${config.projectKey.trim().toUpperCase()}`;
 
+/** A new issue's labels: its own, then the source's label unless it already names it. */
+const labelsField = (
+  labels: ReadonlyArray<string> | undefined,
+  sourceLabel: string | undefined,
+): { readonly labels?: ReadonlyArray<string> } => {
+  if (!sourceLabel) return labels === undefined ? {} : { labels };
+  const own = labels ?? [];
+  return { labels: own.includes(sourceLabel) ? own : [...own, sourceLabel] };
+};
+
 /** Whether an upper-cased issue key belongs to the source's project. */
 const inProject = (config: JiraConfig, key: string) =>
   JIRA_ISSUE_KEY.test(key) && key.startsWith(`${config.projectKey.trim().toUpperCase()}-`);
@@ -273,7 +283,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         // An epic's stories are not in its `subtasks` field. The sub-tasks still show without it.
         search(
           runtime,
-          childrenJql(config.projectKey.toUpperCase(), key),
+          childrenJql(config.projectKey.toUpperCase(), key, config.label),
           CHILDREN_MAX,
           undefined,
         ).pipe(
@@ -887,7 +897,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         [
           search(
             runtime,
-            listJql(config.projectKey.toUpperCase(), query),
+            listJql(config.projectKey.toUpperCase(), query, config.label),
             Math.min(query.limit, 50),
             query.cursor,
           ),
@@ -900,7 +910,12 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       // Done and Cancelled share Jira's done category. Filter after normalization, keeping
       // the remote page's cursor even when all its issues were excluded.
       const statuses = query.statuses;
-      const first = Option.getOrUndefined(direct);
+      const found = Option.getOrUndefined(direct);
+      // A key typed in the search is read on its own; it still has to carry the source's label.
+      const first =
+        found === undefined || !config.label || found.labels.includes(config.label)
+          ? found
+          : undefined;
       const matches = result.issues
         .map((issue) => toSummary(runtime.sourceId, originOf(config), issue))
         .filter(
@@ -939,7 +954,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
             issuetype: { id: issueType },
             summary: input.title,
             ...(input.body === undefined ? {} : { description: markdownToAdf(input.body) }),
-            ...(input.labels === undefined ? {} : { labels: input.labels }),
+            ...labelsField(input.labels, config.label),
             ...(input.priority === undefined
               ? {}
               : { priority: { name: PRIORITY_NAMES[input.priority] } }),

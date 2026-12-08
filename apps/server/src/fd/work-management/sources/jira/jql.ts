@@ -40,9 +40,15 @@ const statusClause = (statuses: ReadonlyArray<WorkListStatus>): string | null =>
   return left.length === 0 ? null : `statusCategory not in (${left.join(", ")})`;
 };
 
+/** The project clause, narrowed to the source's label when it names one. */
+const scopeClauses = (projectKey: string, label: string | undefined) => [
+  `project = ${jqlString(projectKey)}`,
+  ...(label === undefined || label.length === 0 ? [] : [`labels = ${jqlString(label)}`]),
+];
+
 /** The search for one page of a project's issues, newest first with a stable tie break. */
-export const listJql = (projectKey: string, query: WorkListQuery): string => {
-  const clauses = [`project = ${jqlString(projectKey)}`];
+export const listJql = (projectKey: string, query: WorkListQuery, label?: string): string => {
+  const clauses = scopeClauses(projectKey, label);
   const status =
     query.statuses === undefined || query.statuses.length === 0
       ? null
@@ -60,8 +66,8 @@ export const listJql = (projectKey: string, query: WorkListQuery): string => {
 };
 
 /** An issue's children in its project, sub-tasks included, oldest first. */
-export const childrenJql = (projectKey: string, parentKey: string) =>
-  `project = ${jqlString(projectKey)} AND parent = ${jqlString(normalizeIssueKey(parentKey))} ORDER BY created ASC, key ASC`;
+export const childrenJql = (projectKey: string, parentKey: string, label?: string) =>
+  `${[...scopeClauses(projectKey, label), `parent = ${jqlString(normalizeIssueKey(parentKey))}`].join(" AND ")} ORDER BY created ASC, key ASC`;
 
 /** A search for specific issues, used to refresh linked items in one request. */
 export const keysJql = (keys: ReadonlyArray<string>) =>

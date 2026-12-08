@@ -660,6 +660,84 @@ describe("JiraSource", () => {
     );
   });
 
+  describe("a source limited to one label", () => {
+    const labelled = () =>
+      runtime({
+        config: { ...runtime().config, label: "repo-a" } as WorkSourceRuntime["config"],
+      });
+    const created = () => {
+      const fake = fakeJira((seen) => {
+        if (seen.path.endsWith("/issuetypes")) {
+          return { body: { issueTypes: [{ id: "3", name: "Task" }] } };
+        }
+        if (seen.method === "POST" && seen.path === "/rest/api/3/issue") {
+          return { body: { id: "10009", key: "PROJ-9" } };
+        }
+        return { body: issueJson("PROJ-9") };
+      });
+      const posted = () =>
+        fake.seen
+          .filter((seen) => seen.method === "POST" && seen.path === "/rest/api/3/issue")
+          .map((seen) => (seen.body as { fields: Record<string, unknown> }).fields.labels);
+      return { fake, posted };
+    };
+
+    it.effect("creates with the label beside the item's own, once", () =>
+      Effect.gen(function* () {
+        const { fake, posted } = created();
+        const adapter = yield* adapterWith(fake);
+        yield* adapter.create(labelled(), { sourceId, title: "Plain" }, owner);
+        yield* adapter.create(labelled(), { sourceId, title: "Own", labels: ["auth"] }, owner);
+        yield* adapter.create(
+          labelled(),
+          { sourceId, title: "Named", labels: ["repo-a", "auth"] },
+          owner,
+        );
+        yield* adapter.create(runtime(), { sourceId, title: "Unlabelled" }, owner);
+        assert.deepStrictEqual(posted(), [
+          ["repo-a"],
+          ["auth", "repo-a"],
+          ["repo-a", "auth"],
+          undefined,
+        ]);
+      }),
+    );
+
+    it.effect("reads an issue without the label by key and lists its children with it", () =>
+      Effect.gen(function* () {
+        const fake = fakeJira((seen) =>
+          seen.path === "/rest/api/3/search/jql"
+            ? { body: { issues: [] } }
+            : seen.path.endsWith("/comment")
+              ? { body: { comments: [] } }
+              : { body: issueJson("PROJ-10", { labels: ["other"] }) },
+        );
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(labelled(), WorkItemId.make("PROJ-10"));
+        assert.strictEqual(read.key, "PROJ-10");
+        const searched = fake.seen.find((seen) => seen.path === "/rest/api/3/search/jql");
+        assert.deepInclude(searched?.body as object, {
+          jql: 'project = "PROJ" AND labels = "repo-a" AND parent = "PROJ-10" ORDER BY created ASC, key ASC',
+        });
+      }),
+    );
+
+    it.effect("lists only labelled issues, a searched key included", () =>
+      Effect.gen(function* () {
+        const fake = fakeJira((seen) =>
+          seen.path === "/rest/api/3/search/jql"
+            ? { body: { issues: [] } }
+            : { body: issueJson("PROJ-42", { labels: ["other"] }) },
+        );
+        const adapter = yield* adapterWith(fake);
+        const listed = yield* adapter.list(labelled(), { sourceId, limit: 20, search: "PROJ-42" });
+        assert.deepStrictEqual(listed.items, []);
+        const searched = fake.seen.find((seen) => seen.path === "/rest/api/3/search/jql");
+        assert.include((searched!.body as { jql: string }).jql, 'labels = "repo-a"');
+      }),
+    );
+  });
+
   describe("a test of a source naming statuses to move to", () => {
     const site = (seen: Seen): Answer => {
       switch (seen.path) {
