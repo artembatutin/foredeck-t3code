@@ -199,6 +199,14 @@ export const IssueTypesResponse = Schema.fromJsonString(
     ),
   }),
 );
+const CreateField = Schema.Struct({ fieldId: Schema.optional(Schema.String) });
+/** `GET /issue/createmeta/{project}/issuetypes/{id}`: the fields a create of that type takes. */
+export const CreateFieldsResponse = Schema.fromJsonString(
+  Schema.Struct({
+    fields: Schema.optional(Schema.Array(CreateField)),
+    values: Schema.optional(Schema.Array(CreateField)),
+  }),
+);
 export const MyselfResponse = Schema.fromJsonString(Schema.Struct({ accountId: Schema.String }));
 export const ProjectResponse = Schema.fromJsonString(Schema.Struct({ key: Schema.String }));
 /** `GET /project/{key}/statuses`: each issue type with the statuses of its workflow. */

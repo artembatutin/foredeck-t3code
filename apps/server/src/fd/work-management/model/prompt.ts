@@ -58,6 +58,7 @@ const MODE_INSTRUCTIONS: Record<WorkThreadMode, string> = {
     `Propose the child items with work_propose_items, with \`sourceId\` \`<source-id>\` and \`parent\` \`<item-id>\`. ${WORK_ITEM_SIZE_RULE} Put each item's acceptance criteria in its body, and use \`after\` only for real dependencies.`,
     "Pass them as `items`, each with a `title`, a `body`, an optional `type` and an optional `after`, the 1-based positions in `items` of the items it depends on.",
     "When the tracker has several types (work_read lists them in `childTypes`) and its default is not the right one, give the item a `type`.",
+    "When work_read says `takesEstimate: true`, give each item an `estimate` of the work for one developer, a Jira duration such as `4h` or `1d 4h`.",
     "Never invent requirements: put open questions in your reply, not in an item.",
     "Create nothing, change no file, leave the item's status alone and post no comment. End your turn after proposing.",
   ].join(" "),

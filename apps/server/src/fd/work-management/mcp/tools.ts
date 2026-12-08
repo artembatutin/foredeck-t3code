@@ -61,6 +61,10 @@ const common = {
   ],
 };
 
+const Estimate = Schema.String.check(Schema.isBetweenLength(1, 64)).annotate({
+  description: "Jira only: the original estimate, a duration such as 4h, 1d 4h or 30m.",
+});
+
 const ProposedItem = Schema.Struct({
   title: Schema.String.check(Schema.isBetweenLength(1, 512)),
   body: Schema.String.check(Schema.isMaxLength(16_000)).annotate({
@@ -71,6 +75,7 @@ const ProposedItem = Schema.Struct({
       description: "Jira only: the issue type's name, such as Story or Bug.",
     }),
   ),
+  estimate: Schema.optionalKey(Estimate),
   labels: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(32))),
   priority: Schema.optionalKey(WorkPriority),
   after: Schema.optionalKey(
@@ -157,6 +162,7 @@ export const WorkToolkit = Toolkit.make(
             "Jira only: the issue type's name, such as Epic or Bug. A wrong name is answered with the names it accepts.",
         }),
       ),
+      estimate: Schema.optionalKey(Estimate),
       blockedBy: Schema.optionalKey(
         Schema.Array(Schema.String).check(Schema.isMaxLength(50)).annotate({
           description: "Ids of the items that must be done first, such as fd-7k3qa2.",

@@ -39,7 +39,9 @@ import {
   type WorkDomainError,
   WorkInvalid,
   WorkUnavailable,
+  WorkUnsupported,
 } from "./errors.ts";
+import { estimateProblem } from "./model/estimate.ts";
 import { dependencyOrder, dependencyProblem, isItemTitle } from "./model/proposal.ts";
 import type * as WorkProposalStore from "./persistence/WorkProposalStore.ts";
 
@@ -48,6 +50,8 @@ export interface WorkProposedItem {
   readonly title: string;
   readonly body: string;
   readonly type?: string | undefined;
+  /** A Jira duration such as `1d 4h`, the created item's original estimate. */
+  readonly estimate?: string | undefined;
   readonly labels?: ReadonlyArray<string> | undefined;
   readonly priority?: WorkPriority | undefined;
   readonly after?: ReadonlyArray<number> | undefined;
@@ -141,6 +145,15 @@ export const makeWorkProposals = (deps: {
     actor: WorkActor,
     input: { readonly ref: WorkItemRef },
   ) => Effect.Effect<WorkItemDetail, WorkDomainError>;
+  /** Whether an item of `type` takes an estimate; undefined where the source has none. */
+  readonly takesEstimate: (
+    actor: WorkActor,
+    input: {
+      readonly sourceId: WorkSourceId;
+      readonly type?: string | undefined;
+      readonly parent?: WorkItemId | undefined;
+    },
+  ) => Effect.Effect<boolean | undefined, WorkDomainError>;
   /** Labels no proposed item inherits: those features declare as theirs. */
   readonly ownedLabels: ReadonlyArray<string>;
   /** The source's repository labels, which pick the source an item lands in when it is created. */
@@ -225,10 +238,42 @@ export const makeWorkProposals = (deps: {
         if (item.body.length > MAX_BODY) {
           return yield* new WorkInvalid({ detail: `Item ${index + 1}'s body is too long.` });
         }
+        const estimate =
+          item.estimate === undefined
+            ? null
+            : estimateProblem(item.estimate, `Item ${index + 1}'s`);
+        if (estimate !== null) return yield* new WorkInvalid({ detail: estimate });
       }
       const problem = dependencyProblem(input.items.map((item) => item.after ?? []));
       if (problem !== null) return yield* new WorkInvalid({ detail: problem });
       const projectId = yield* deps.sourceProject(input.sourceId);
+      // Refused here, not on create, so the agent that proposed it sees why in its own turn.
+      const takes = new Map<string | undefined, boolean | undefined>();
+      for (const [index, item] of input.items.entries()) {
+        if (item.estimate === undefined) continue;
+        const type = item.type?.trim().toLowerCase();
+        if (!takes.has(type)) {
+          takes.set(
+            type,
+            yield* deps.takesEstimate(actor, {
+              sourceId: input.sourceId,
+              type: item.type,
+              parent: input.parent,
+            }),
+          );
+        }
+        const taken = takes.get(type);
+        if (taken === undefined) {
+          return yield* new WorkUnsupported({
+            detail: `Item ${index + 1} has an estimate, but this source takes no estimates.`,
+          });
+        }
+        if (!taken) {
+          return yield* new WorkUnsupported({
+            detail: `Item ${index + 1} has an estimate, but ${item.type === undefined ? "the default issue type" : `its type, ${item.type},`} takes none in this tracker.`,
+          });
+        }
+      }
 
       return yield* withThreadLock(input.threadId)(
         Effect.gen(function* () {
@@ -238,6 +283,7 @@ export const makeWorkProposals = (deps: {
             title: item.title,
             body: item.body,
             ...(item.type === undefined ? {} : { type: item.type }),
+            ...(item.estimate === undefined ? {} : { estimate: item.estimate.trim() }),
             ...(item.labels === undefined ? {} : { labels: item.labels }),
             ...(item.priority === undefined ? {} : { priority: item.priority }),
             after: [...new Set(item.after ?? [])].map((position) => ids[position - 1]!),
@@ -329,6 +375,11 @@ export const makeWorkProposals = (deps: {
           for (const [index, entry] of input.entries.entries()) {
             const problem = titleProblem(entry.title, `Entry ${index + 1}`);
             if (problem !== null) return yield* new WorkInvalid({ detail: problem });
+            const estimate =
+              entry.estimate === undefined
+                ? null
+                : estimateProblem(entry.estimate, `Entry ${index + 1}'s`);
+            if (estimate !== null) return yield* new WorkInvalid({ detail: estimate });
             const unknown = entry.after.find((id) => !position.has(id));
             if (unknown !== undefined) {
               return yield* new WorkInvalid({
@@ -345,7 +396,13 @@ export const makeWorkProposals = (deps: {
           const entries = input.entries.map((edit): WorkProposalEntry => {
             const entry = stored.get(edit.id)!;
             if (hasItem(entry)) return entry;
-            return { ...edit, ...(entry.outcome === undefined ? {} : { outcome: entry.outcome }) };
+            // A client that does not know estimates saves without the key; that keeps it.
+            const estimate = edit.estimate ?? entry.estimate;
+            return {
+              ...edit,
+              ...(estimate === undefined ? {} : { estimate }),
+              ...(entry.outcome === undefined ? {} : { outcome: entry.outcome }),
+            };
           });
           return { proposal: yield* write(current, { ...current, entries }), stale: false };
         }),
@@ -438,6 +495,7 @@ export const makeWorkProposals = (deps: {
                   ...labelsOf(inherited, entry.labels),
                   ...(current.parent === undefined ? {} : { parent: current.parent }),
                   ...(entry.type === undefined ? {} : { type: entry.type }),
+                  ...(entry.estimate === undefined ? {} : { estimate: entry.estimate }),
                   ...(blockedBy.length === 0 ? {} : { blockedBy }),
                   clientRequestId: `proposal:${current.id}:${entry.id}`,
                 })

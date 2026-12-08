@@ -40,7 +40,11 @@ const epic = WorkItemId.make("EPIC-1");
  * `response` is set, a create makes its item at the source and then waits for it to be released
  * before answering, as a response still in flight does.
  */
-const recordingSource = (kind: WorkSourceKind = "markdown") => {
+const recordingSource = (
+  kind: WorkSourceKind = "markdown",
+  /** Whether an item of the type takes an estimate; the source has none when absent. */
+  estimates?: (type: string | undefined) => boolean,
+) => {
   // Jira item ids are canonical in upper case, so its items get keys a read finds.
   const fake = fakeAdapter(kind, kind === "jira" ? { mintId: (n) => `ONE-${n}` } : {});
   const creates: Array<WorkItemCreateInput> = [];
@@ -54,6 +58,9 @@ const recordingSource = (kind: WorkSourceKind = "markdown") => {
   const adapter: WorkSourceAdapter = {
     ...fake.adapter,
     types: true,
+    ...(estimates === undefined
+      ? {}
+      : { estimates: (_runtime, input) => Effect.sync(() => estimates(input.type)) }),
     create: (runtime, input, actor) =>
       Effect.suspend(() => {
         creates.push(input);
@@ -222,6 +229,86 @@ describe("Work proposals", () => {
       }).pipe(Effect.provide(harness.layer));
     },
   );
+
+  describe("estimates", () => {
+    it.effect("carries an entry's estimate to its create, and a save without it keeps it", () => {
+      const { creates, harness } = recordingSource("markdown", () => true);
+      return Effect.gen(function* () {
+        const { work, sourceId } = yield* withSource;
+        const { proposal } = yield* work.proposeItems(owner, {
+          threadId,
+          sourceId,
+          items: [{ ...item("Sized"), estimate: "1d 4h" }, item("Unsized")],
+        });
+        assert.strictEqual(proposal.entries[0]?.estimate, "1d 4h");
+        assert.notProperty(proposal.entries[1], "estimate");
+        // A client built before estimates sends each entry without the key.
+        const saved = yield* work.saveProposal(owner, {
+          proposalId: proposal.id,
+          expectedRevision: proposal.revision,
+          entries: edits(proposal, (entry) => ({ title: `${entry.title} edited` })).map(
+            ({ estimate: _estimate, ...entry }) => entry,
+          ),
+        });
+        assert.strictEqual(saved.proposal.entries[0]?.estimate, "1d 4h");
+        assert.notProperty(saved.proposal.entries[1], "estimate");
+        yield* work.createProposalItems(owner, {
+          proposalId: proposal.id,
+          expectedRevision: saved.proposal.revision,
+        });
+        assert.deepStrictEqual(
+          creates.map((input) => [input.title, input.estimate]),
+          [
+            ["Sized edited", "1d 4h"],
+            ["Unsized edited", undefined],
+          ],
+        );
+      }).pipe(Effect.provide(harness.layer));
+    });
+
+    it.effect("refuses one proposed to a source without estimates, and keeps no list", () => {
+      const { harness } = recordingSource();
+      return Effect.gen(function* () {
+        const { work, sourceId } = yield* withSource;
+        const refused = yield* work
+          .proposeItems(owner, {
+            threadId,
+            sourceId,
+            items: [item("Plain"), { ...item("Sized"), estimate: "4h" }],
+          })
+          .pipe(Effect.flip);
+        assert.strictEqual(refused._tag, "WorkUnsupported");
+        assert.strictEqual(
+          refused.message,
+          "Item 2 has an estimate, but this source takes no estimates.",
+        );
+        assert.strictEqual((yield* work.readProposal(owner, { threadId })).proposal, null);
+      }).pipe(Effect.provide(harness.layer));
+    });
+
+    it.effect("refuses one on a type that takes none, and one not in the form", () => {
+      const { harness } = recordingSource("markdown", (type) => type !== "Epic");
+      return Effect.gen(function* () {
+        const { work, sourceId } = yield* withSource;
+        const refusal = (items: ReadonlyArray<WorkProposedItem>) =>
+          work.proposeItems(owner, { threadId, sourceId, items }).pipe(Effect.flip);
+        const typed = yield* refusal([{ ...item("Big"), type: "Epic", estimate: "2w" }]);
+        assert.strictEqual(
+          typed.message,
+          "Item 1 has an estimate, but its type, Epic, takes none in this tracker.",
+        );
+        const malformed = yield* refusal([{ ...item("Odd"), estimate: "4 hours" }]);
+        assert.strictEqual(malformed._tag, "WorkInvalid");
+        assert.include(malformed.message, "4h, 1d 4h or 30m");
+        const ok = yield* work.proposeItems(owner, {
+          threadId,
+          sourceId,
+          items: [{ ...item("Small"), type: "Story", estimate: "30m" }],
+        });
+        assert.strictEqual(ok.proposal.entries[0]?.estimate, "30m");
+      }).pipe(Effect.provide(harness.layer));
+    });
+  });
 
   it.effect("answers a stale save with the current proposal and writes nothing", () => {
     const { harness } = recordingSource();

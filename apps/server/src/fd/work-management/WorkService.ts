@@ -85,6 +85,7 @@ import {
 } from "./errors.ts";
 import { attributeComment } from "./model/attribution.ts";
 import { AGENT_COMMENT_MAX_CHARS, OPEN_LINKS_MAX } from "./model/bounds.ts";
+import { estimateProblem } from "./model/estimate.ts";
 import { canonicalItemId } from "./model/itemId.ts";
 import { workItemLinkScope } from "./model/scope.ts";
 import {
@@ -309,6 +310,18 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkItemGetInput & { readonly type: { readonly id: string; readonly name: string } },
     ) => Effect.Effect<ReadonlyArray<string> | undefined, WorkDomainError>;
+    /**
+     * Whether an item created in the source as `type` (its default when omitted) takes an
+     * estimate; undefined when the source has no estimates.
+     */
+    readonly takesEstimate: (
+      actor: WorkActor,
+      input: {
+        readonly sourceId: WorkSourceId;
+        readonly type?: string | undefined;
+        readonly parent?: WorkItemId | undefined;
+      },
+    ) => Effect.Effect<boolean | undefined, WorkDomainError>;
     /** One cut of a page `listItemDocuments` lists for the item at the time of the call. */
     readonly readItemDocument: (
       actor: WorkActor,
@@ -1347,6 +1360,18 @@ const make = Effect.gen(function* () {
     return yield* observed(input.ref.sourceId, adapter.childTypes(runtime, input.type));
   });
 
+  const takesEstimate: WorkService["Service"]["takesEstimate"] = Effect.fn(
+    "WorkService.takesEstimate",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkReadScope]);
+    const { adapter, runtime } = yield* resolveSource(input.sourceId, { interactive: true });
+    if (adapter.estimates === undefined) return undefined;
+    return yield* observed(
+      input.sourceId,
+      adapter.estimates(runtime, { type: input.type, parent: input.parent }),
+    );
+  });
+
   const readItemDocument: WorkService["Service"]["readItemDocument"] = Effect.fn(
     "WorkService.readItemDocument",
   )(function* (actor, input) {
@@ -1431,6 +1456,13 @@ const make = Effect.gen(function* () {
       const { adapter, runtime } = yield* resolveSource(input.sourceId, { interactive: true });
       if (input.type !== undefined && adapter.types !== true) {
         return yield* new WorkUnsupported({ detail: "This source has no issue types to choose." });
+      }
+      if (input.estimate !== undefined) {
+        const problem = estimateProblem(input.estimate, "The");
+        if (problem !== null) return yield* new WorkInvalid({ detail: problem });
+        if (adapter.estimates === undefined) {
+          return yield* new WorkUnsupported({ detail: "This source takes no estimates." });
+        }
       }
       const created = yield* replayed(
         actor,
@@ -2614,6 +2646,7 @@ const make = Effect.gen(function* () {
     createItem,
     updateItem,
     getItem,
+    takesEstimate,
     ownedLabels,
     sourceLabels: (sourceId) =>
       Effect.map(
@@ -2651,6 +2684,7 @@ const make = Effect.gen(function* () {
     getItemParent,
     listItemDocuments,
     listChildTypes,
+    takesEstimate,
     readItemDocument,
     listPeople,
     createItem,

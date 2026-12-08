@@ -565,6 +565,23 @@ describe("work MCP tools", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("refuses a malformed estimate with its form, then one a source cannot take", () =>
+    Effect.gen(function* () {
+      const { call, markdown } = yield* setup({ runtimeMode: "full-access" });
+      const before = markdown.count("create");
+      const malformed = yield* call("work_create", { title: "Sized", estimate: "4 hours" });
+      assert.isTrue(malformed.isFailure);
+      assert.include(
+        JSON.stringify(malformed.result),
+        'The estimate \\"4 hours\\" is not a Jira duration such as 4h, 1d 4h or 30m: weeks, days, hours and minutes, largest first.',
+      );
+      const untaken = yield* call("work_create", { title: "Sized", estimate: "4h" });
+      assert.isTrue(untaken.isFailure);
+      assert.include(JSON.stringify(untaken.result), "This source takes no estimates.");
+      assert.strictEqual(markdown.count("create"), before);
+    }).pipe(Effect.scoped),
+  );
+
   describe("on a Jira source", () => {
     const decoder = new TextDecoder();
     /** A Jira that keeps the "Blocks" links posted to it and lists them on the blocked issue. */
@@ -666,6 +683,8 @@ describe("work MCP tools", () => {
           /** PROJ-5 is an Epic, and the project's create metadata answers or fails. */
           readonly typed?: "metadata" | "metadata-fails";
           readonly pages?: boolean;
+          /** Whether each type's create fields list time tracking, or that read fails. */
+          readonly timeTracking?: boolean | "fails";
         } = {},
       ) =>
         Effect.gen(function* () {
@@ -690,6 +709,14 @@ describe("work MCP tools", () => {
                     { id: "10004", name: "Sub-task", subtask: true, hierarchyLevel: -1 },
                   ],
                 });
+              }
+              if (path.startsWith("/rest/api/3/issue/createmeta/PROJ/issuetypes/")) {
+                if (options.timeTracking === "fails") {
+                  return answer({ errorMessages: ["Bad request"] }, 400);
+                }
+                const fields =
+                  options.timeTracking === true ? ["summary", "timetracking"] : ["summary"];
+                return answer({ values: fields.map((fieldId) => ({ fieldId })) });
               }
               if (path === "/rest/api/3/serverInfo") return answer({ deploymentType: "Cloud" });
               if (path === "/rest/api/3/project/PROJ") return answer({ key: "PROJ" });
@@ -873,6 +900,58 @@ describe("work MCP tools", () => {
           assert.include(paths, "/rest/api/3/issue/createmeta/PROJ/issuetypes");
           assert.include(read.result as object, { key: "PROJ-5", title: "Checkout epic" });
           assert.notProperty(read.result as object, "childTypes");
+        }).pipe(Effect.scoped),
+      );
+
+      it.effect(
+        "says the tracker takes estimates when a child type's metadata lists time tracking",
+        () =>
+          Effect.gen(function* () {
+            const { call, sourceId, paths } = yield* reading({
+              typed: "metadata",
+              timeTracking: true,
+            });
+            const read = yield* call("work_read", { item: "PROJ-5", sourceId });
+            assert.isFalse(read.isFailure, JSON.stringify(read.result));
+            assert.strictEqual(
+              (read.result as { readonly takesEstimate: unknown }).takesEstimate,
+              true,
+            );
+            assert.include(paths, "/rest/api/3/issue/createmeta/PROJ/issuetypes/10001");
+          }).pipe(Effect.scoped),
+      );
+
+      it.effect("leaves takesEstimate out when no child type takes time tracking", () =>
+        Effect.gen(function* () {
+          const { call, sourceId, paths } = yield* reading({
+            typed: "metadata",
+            timeTracking: false,
+          });
+          const read = yield* call("work_read", { item: "PROJ-5", sourceId });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          assert.notProperty(read.result as object, "takesEstimate");
+          for (const id of ["10001", "10002", "10003"]) {
+            assert.include(paths, `/rest/api/3/issue/createmeta/PROJ/issuetypes/${id}`);
+          }
+        }).pipe(Effect.scoped),
+      );
+
+      it.effect("returns the item and its childTypes when the time tracking read fails", () =>
+        Effect.gen(function* () {
+          const { call, sourceId, paths } = yield* reading({
+            typed: "metadata",
+            timeTracking: "fails",
+          });
+          const read = yield* call("work_read", { item: "PROJ-5", sourceId });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          assert.include(paths, "/rest/api/3/issue/createmeta/PROJ/issuetypes/10001");
+          assert.include(read.result as object, { key: "PROJ-5", title: "Checkout epic" });
+          assert.deepStrictEqual((read.result as { readonly childTypes: unknown }).childTypes, [
+            "Story",
+            "Task",
+            "Bug",
+          ]);
+          assert.notProperty(read.result as object, "takesEstimate");
         }).pipe(Effect.scoped),
       );
 
