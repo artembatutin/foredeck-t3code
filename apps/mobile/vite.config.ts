@@ -77,6 +77,8 @@ const reactTests = [
   "src/features/voice-input/useVoiceInputController.test.tsx",
   "src/fd/work-management/WorkListScreen.test.tsx",
   "src/fd/work-management/LinkedWorkRow.test.tsx",
+  "src/fd/work-management/ThreadProposalRow.test.tsx",
+  "src/fd/work-management/WorkProposalSheet.test.tsx",
   "src/fd/work-management/WorkParentRow.test.tsx",
   "src/fd/factory/FactoryThreadGroup.test.tsx",
 ];
