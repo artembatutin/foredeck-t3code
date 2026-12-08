@@ -5,9 +5,11 @@ import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
   t3AcpPromptWithInstructions,
+  t3CodeOrchestrationSections,
   t3OrchestrationPrompt,
   t3OrchestrationSystemPrompt,
 } from "./orchestrationInstructions.ts";
+import { PLAN_WORK_ITEM_INSTRUCTION } from "../fd/work-planning/index.ts";
 
 describe("T3 device instructions", () => {
   it("route device work through device_open and give Claude the line that loads the tools", () => {
@@ -126,5 +128,35 @@ describe("T3 terminal bridge instructions", () => {
     assert.include(fallback, "read its arguments with `acp-mcp-call <tool> --help`");
     assert.include(fallback, `acp-mcp-call tool_search '{"query":"..."}'`);
     assert.isBelow(new TextEncoder().encode(fallback).length, 4000);
+  });
+});
+
+describe("T3 Work planning instructions", () => {
+  const planTools = ["`work_read`", "`work_read_document`", "`work_propose_items`"];
+
+  it("send a request to plan a Work item to the Work tools, within each section's size", () => {
+    for (const nativeSubagents of [true, false]) {
+      const sections = t3CodeOrchestrationSections(nativeSubagents);
+      const planning = sections.filter((section) => section.includes(PLAN_WORK_ITEM_INSTRUCTION));
+      assert.lengthOf(planning, 1);
+      for (const tool of [...planTools, "`withParent`", "`withDocuments`", "`factory_guide`"]) {
+        assert.include(planning[0], tool);
+      }
+      for (const section of sections) {
+        assert.isBelow(new TextEncoder().encode(section).length, 4000);
+      }
+    }
+    assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, PLAN_WORK_ITEM_INSTRUCTION);
+  });
+
+  it("reach prompt-carried agents only when the T3 tools are present", () => {
+    const state = { interactionMode: "default", hasT3Mcp: true, hasDeviceTools: false } as const;
+    const withTools = t3AcpPromptWithInstructions({ prompt: "plan PROJ-12", state });
+    for (const tool of planTools) assert.include(withTools, tool);
+    const withoutTools = t3AcpPromptWithInstructions({
+      prompt: "plan PROJ-12",
+      state: { ...state, hasT3Mcp: false },
+    });
+    for (const tool of planTools) assert.notInclude(withoutTools, tool);
   });
 });

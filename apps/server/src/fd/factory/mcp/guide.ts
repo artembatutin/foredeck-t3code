@@ -17,6 +17,11 @@ Write an item Factory can finish
 - Name code by path and symbol, and say what must stay as it is.
 - Look first with \`work_list\`, so you do not write an item that exists.
 
+Plan an item
+1. \`work_read\` it with withParent and withDocuments.
+2. Read the pages it lists with \`work_read_document\`.
+3. Hand the items to the owner with \`work_propose_items\`, not in your reply or in files. Only the owner creates items from a proposal.
+
 Work through it
 1. \`work_create\` each item, with priority and blockedBy.
 2. \`factory_queue\` with add to queue them, or \`factory_deliver\` for one item now.

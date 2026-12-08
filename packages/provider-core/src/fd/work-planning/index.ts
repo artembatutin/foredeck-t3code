@@ -1,0 +1,3 @@
+/** Orchestration bullet that sends a request to plan a Work item to the Work tools instead of a local breakdown. */
+export const PLAN_WORK_ITEM_INSTRUCTION =
+  "- Asked to plan, break down or write tickets for a Work item (a tracker key such as `PROJ-12`, `#123` or `fd-7k3qa2`): `work_read` it with `withParent` and `withDocuments`, read the pages it lists with `work_read_document`, then hand the items to the user with `work_propose_items`, not in your reply or in files. `factory_guide` says how Work and Factory fit. A project without Work sources says so on the first call; then go on as you would have.";

@@ -347,6 +347,10 @@ through these tools:
 Agents deliver an item through Factory with `factory_deliver`; see
 [Factory](./factory.md#start-a-delivery).
 
+A plain request such as "plan PROJ-12" is enough: the agent reads the item with its
+parent and linked pages and ends with a list of proposed items for you to create.
+It writes no items in its reply or in files.
+
 An agent names an item by the reference in its prompt
 (`<source id>:<item id>`), by a key such as `fd-7k3qa2`, or by its URL.
 
