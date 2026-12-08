@@ -334,6 +334,43 @@ describe("WorkService sources", () => {
   });
 
   it.effect(
+    "keeps a Jira source's label on a save without it and clears it on an empty one",
+    () => {
+      const jira = fakeAdapter("jira");
+      const harness = seeded(jira.adapter);
+      return Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const labelOf = (config: WorkSourceConfig) =>
+          config.kind === "jira" ? config.label : "not jira";
+        const saved = yield* work.saveSource(owner, {
+          projectId: alpha,
+          label: "Board",
+          config: { ...jiraConfig("ONE"), label: "repo-a" } as WorkSourceConfig,
+          apiToken: "token-1",
+        });
+        assert.strictEqual(labelOf(saved.config), "repo-a");
+        // A client built before the setting sends no key: the stored label stays.
+        const kept = yield* work.saveSource(owner, {
+          sourceId: saved.sourceId,
+          expectedVersion: saved.version,
+          projectId: alpha,
+          label: "Board",
+          config: jiraConfig("ONE"),
+        });
+        assert.strictEqual(labelOf(kept.config), "repo-a");
+        const cleared = yield* work.saveSource(owner, {
+          sourceId: saved.sourceId,
+          expectedVersion: kept.version,
+          projectId: alpha,
+          label: "Board",
+          config: { ...jiraConfig("ONE"), label: "" } as WorkSourceConfig,
+        });
+        assert.isFalse("label" in cleared.config);
+      }).pipe(Effect.provide(harness.layer));
+    },
+  );
+
+  it.effect(
     "shares one Jira token per site and account and releases it with the last source",
     () => {
       const jira = fakeAdapter("jira");

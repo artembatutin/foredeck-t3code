@@ -11,6 +11,7 @@ import {
   ProjectId,
   ThreadId,
   TrimmedNonEmptyString,
+  TrimmedString,
 } from "../../baseSchemas.ts";
 import { ModelSelection } from "../../modelSelection.ts";
 import { RuntimeMode } from "../../providerPolicy.ts";
@@ -148,6 +149,18 @@ export const WorkJiraSourceConfig = Schema.Struct({
   pullRequestStatus: jiraMoveStatus,
   /** Where close on merge moves an issue instead of Done. */
   mergeStatus: jiraMoveStatus,
+  /**
+   * The one label of this source's issues: lists ask for it and creates add it. Empty clears it;
+   * a missing key, from a client built before the setting, keeps what the server has stored.
+   */
+  label: Schema.optionalKey(
+    TrimmedString.check(
+      Schema.isMaxLength(255),
+      Schema.makeFilter(
+        (value: string) => !/\s/.test(value.trim()) || "Use one Jira label without spaces.",
+      ),
+    ),
+  ),
 });
 export type WorkJiraSourceConfig = typeof WorkJiraSourceConfig.Type;
 export const WorkSentrySourceConfig = Schema.Struct({
