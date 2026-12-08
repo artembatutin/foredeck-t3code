@@ -1510,6 +1510,56 @@ it("a new thread on a branch with changes opens them from thread details", async
   await expect.element(page.getByText("Loading changes...")).toBeVisible();
 });
 
+it("a new thread with its own worktree shows that worktree's changes, not the project's", async () => {
+  const style = document.createElement("style");
+  style.textContent = stylesheet;
+  document.head.append(style);
+  using _style = { [Symbol.dispose]: () => style.remove() };
+  using _environment = installFakeEnvironment([]);
+  const worktreePath = "/workspace/render-51207";
+  const status = (cwd: string) => ({
+    _tag: "snapshot" as const,
+    local: {
+      isRepo: true,
+      hasPrimaryRemote: false,
+      isDefaultRef: cwd !== worktreePath,
+      refName: cwd === worktreePath ? "feature" : "main",
+      hasWorkingTreeChanges: false,
+      workingTree: { files: [], insertions: 0, deletions: 0 },
+      ...(cwd === worktreePath
+        ? { branchChanges: { baseRef: "main", insertions: 31, deletions: 4 } }
+        : {}),
+    },
+    remote: null,
+  });
+  // Only the draft's worktree has changes; the project's own checkout is clean.
+  using _status = answerRpc(WS_METHODS.subscribeVcsStatus, (input: { readonly cwd: string }) =>
+    Stream.concat(Stream.make(status(input.cwd)), Stream.never),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const draftId = DraftId.make("draft-51207");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: ThreadId.make("thread-51207"),
+      worktreePath,
+    });
+
+  await page.viewport(1400, 900);
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect
+    .element(page.getByRole("button", { name: /^Changes\s*vs main\s*\+31/ }))
+    .toBeEnabled();
+});
+
 async function renderRunningThread(name: string) {
   const thread = threadWithHistory(name, 1);
   const environment = installFakeEnvironment([thread], { acceptCommands: true });

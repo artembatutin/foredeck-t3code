@@ -2117,7 +2117,12 @@ export default function ThreadGitActionsControl({
   const activeProject = useProject(
     activeEnvironmentId && projectId ? { environmentId: activeEnvironmentId, projectId } : null,
   );
-  const repositoryWorkspace = useRepositoryWorkspace(activeProject, activeServerThread);
+  // A draft has no server thread yet; its own worktree, when it has one, is its checkout.
+  const repositoryWorkspace = useRepositoryWorkspace(
+    activeProject,
+    activeServerThread,
+    activeDraftThread?.worktreePath,
+  );
   const repositoryTarget = repositoryWorkspace.repositoryTarget;
   const repositoryId = repositoryWorkspace.isMultiRepository
     ? repositoryWorkspace.selected?.id
