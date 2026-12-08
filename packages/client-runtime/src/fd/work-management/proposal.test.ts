@@ -29,7 +29,11 @@ import {
   workProposalDraft,
   workProposalDraftState,
   workProposalHeading,
+  workProposalItemTitle,
+  workProposalNeighbors,
   workProposalNotTriedLabel,
+  workProposalPositionLabel,
+  workProposalRowLine,
   workProposalRows,
   workProposalSave,
   workProposalShown,
@@ -344,6 +348,64 @@ describe("rows", () => {
     expect(workProposalCreatedLabel(1)).toBe("1 item created");
     expect(workProposalCreatedLabel(4)).toBe("4 items created");
     expect(workProposalNotTriedLabel(2)).toBe("Not tried: item 2 was not created.");
+  });
+
+  it("never offer Create 0: with nothing left to create the button says so", () => {
+    expect(workProposalCreateLabel(0)).toBe("Nothing selected");
+    expect(workProposalCreateLabel(3)).toBe("Create 3");
+  });
+
+  it("give each row one line: position, title, type, dependencies and the created key", () => {
+    const rows = workProposalRows(
+      workProposalDraft(
+        proposal(1, [
+          entry("a", { type: "Story", outcome: created("PROJ-4") }),
+          entry("b", { after: [id("a")] }),
+        ]),
+      ),
+    );
+    expect(workProposalRowLine(rows[0]!)).toEqual({
+      position: 1,
+      title: "Title a",
+      type: "Story",
+      after: null,
+      key: "PROJ-4",
+    });
+    expect(workProposalRowLine(rows[1]!)).toEqual({
+      position: 2,
+      title: "Title b",
+      type: null,
+      after: "after 1",
+      key: null,
+    });
+  });
+});
+
+describe("the item panel", () => {
+  const rows = workProposalRows(workProposalDraft(P0));
+
+  it("steps to the previous and next items and stops at the ends", () => {
+    expect(workProposalNeighbors(rows, id("a"))).toEqual({
+      position: 1,
+      count: 3,
+      previous: null,
+      next: id("b"),
+    });
+    expect(workProposalNeighbors(rows, id("b"))).toMatchObject({
+      previous: id("a"),
+      next: id("c"),
+    });
+    expect(workProposalNeighbors(rows, id("c"))).toMatchObject({
+      position: 3,
+      previous: id("b"),
+      next: null,
+    });
+    expect(workProposalNeighbors(rows, id("gone"))).toBeNull();
+  });
+
+  it("titles its tab and places the item", () => {
+    expect(workProposalItemTitle(4)).toBe("Proposed item 4");
+    expect(workProposalPositionLabel(2, 7)).toBe("2 of 7");
   });
 });
 

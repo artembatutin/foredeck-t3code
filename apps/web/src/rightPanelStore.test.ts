@@ -550,6 +550,32 @@ describe("rightPanelStore", () => {
     expect(selectThreadRightPanelState(migrated.byThreadKey, refA).maximized).toBe(true);
   });
 
+  it("shows a second proposed item in the one proposal tab it reuses", async () => {
+    const store = useRightPanelStore.getState();
+    const item = (entryId: string, position: number) =>
+      ({
+        id: "proposal-item",
+        kind: "proposal-item",
+        threadId: "thread-A",
+        proposalId: "p1",
+        entryId,
+        position,
+      }) as const;
+    store.openProposalItem(refA, item("a", 1));
+    store.open(refA, "diff");
+    store.openProposalItem(refA, item("c", 3));
+    const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(panel.surfaces).toEqual([item("c", 3), { id: "diff", kind: "diff" }]);
+    expect(panel.activeSurfaceId).toBe("proposal-item");
+    expect(panel.isOpen).toBe(true);
+
+    // A reload keeps the tab; whether its proposal still exists is for the panel to find.
+    await reloadRightPanelStore();
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces[0],
+    ).toEqual(item("c", 3));
+  });
+
   it("opens a linked thread once per thread and environment it is read through", () => {
     const store = useRightPanelStore.getState();
     const target = {

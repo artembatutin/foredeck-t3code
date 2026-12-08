@@ -6248,7 +6248,10 @@
   "6f17607c4a3b9756": ["L’élément ", ["position"], " a besoin d’un titre."],
   "139d2eb63f79a342": ["Éléments proposés · ", ["count"]],
   "bf777708e2ff2922": ["après ", ["positions"]],
+  "3a828f9fafea0ec8": "Nothing selected",
   "93a94fe4b1e9e74f": ["Créer ", ["count"]],
+  "18e877d5939c0462": ["Proposed item ", ["position"]],
+  "bbfee7d6375fc94b": [["position"], " of ", ["count"]],
   "69f973cc5991f685": [
     [
       "count",

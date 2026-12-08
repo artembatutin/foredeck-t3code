@@ -53,6 +53,11 @@ vi.mock("../../components/ui/checkbox", () => ({
     />
   ),
 }));
+vi.mock("../../components/ui/tooltip", () => ({
+  Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  TooltipTrigger: ({ render }: { render: ReactNode }) => render,
+  TooltipPopup: () => null,
+}));
 vi.mock("../../components/ui/input", () => ({ Input: (props: object) => <input {...props} /> }));
 vi.mock("../../components/ui/textarea", () => ({
   Textarea: (props: object) => <textarea {...props} />,
@@ -101,6 +106,9 @@ vi.mock("./state", () => ({
     sources: () => ({ kind: "sources" }),
   },
 }));
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { useRightPanelStore } from "../../rightPanelStore";
+import { dropWorkProposalDraft } from "./proposalDraft";
 import { ThreadProposalCard } from "./ThreadProposalCard";
 
 const ENVIRONMENT = EnvironmentId.make("env-1");
@@ -166,7 +174,12 @@ beforeEach(() => {
 afterEach(async () => {
   if (view !== null) await act(async () => view!.unmount());
   view = null;
+  dropWorkProposalDraft(ENVIRONMENT, WorkProposalId.make("p1"));
+  useRightPanelStore.setState({ byThreadKey: {} });
 });
+
+const panelSurfaces = () =>
+  useRightPanelStore.getState().byThreadKey[scopedThreadKey(threadRef)]?.surfaces ?? [];
 
 it("renders nothing without a proposal, for a closed one, or on a server without proposals", async () => {
   mocks.proposal = null;
@@ -184,7 +197,7 @@ it("renders nothing without a proposal, for a closed one, or on a server without
   expect((await render()).toJSON()).toBeNull();
 });
 
-it("lists each entry with its position, type and dependencies under a header", async () => {
+it("lists each entry on one line with its position, type and dependencies, without its description", async () => {
   mocks.proposal = proposal([
     entry("a", { type: "Story" }),
     entry("b"),
@@ -199,13 +212,10 @@ it("lists each entry with its position, type and dependencies under a header", a
   expect(rows[0]).toBe("1.Title aStory");
   expect(rows[1]).toBe("2.Title b");
   expect(rows[2]).toBe("3.Title cafter 1, 2");
-
-  // A row opens in place with its body; only one is open at a time.
-  await act(async () => button(card, "Title a").props.onClick());
-  expect(card.root.findAll((node) => node.props["data-markdown"] === true)).toHaveLength(1);
-  await act(async () => button(card, "Title b").props.onClick());
-  const open = card.root.findAll((node) => node.props["data-markdown"] === true);
-  expect(open.map(textOf)).toEqual(["Body b"]);
+  expect(textOf(card.root)).not.toContain("Body");
+  expect(card.root.findAll((node) => node.type === "textarea")).toEqual([]);
+  // Up to twelve rows the list takes the height it needs.
+  expect(card.root.findByType("ol").props.className).toBeUndefined();
 
   // Folded, the card is its header line.
   await act(async () =>
@@ -214,6 +224,69 @@ it("lists each entry with its position, type and dependencies under a header", a
       .props.onClick(),
   );
   expect(rowsOf(card)).toHaveLength(0);
+});
+
+it("scrolls the list only past twelve rows", async () => {
+  mocks.proposal = proposal(Array.from({ length: 13 }, (_, index) => entry(`e${index}`)));
+  const card = await render();
+  expect(card.root.findByType("ol").props.className).toContain("overflow-y-auto");
+});
+
+it("opens a chosen title in the right panel's one proposal tab and marks its row", async () => {
+  mocks.proposal = proposal([entry("a"), entry("b")]);
+  const card = await render();
+  await act(async () => button(card, "Title b").props.onClick());
+  expect(panelSurfaces()).toEqual([
+    {
+      id: "proposal-item",
+      kind: "proposal-item",
+      threadId: "thread-1",
+      proposalId: "p1",
+      entryId: "b",
+      position: 2,
+    },
+  ]);
+  expect(button(card, "Title b").props["aria-current"]).toBe("true");
+  expect(button(card, "Title a").props["aria-current"]).toBeUndefined();
+
+  await act(async () => button(card, "Title a").props.onClick());
+  expect(panelSurfaces()).toHaveLength(1);
+  expect(panelSurfaces()[0]).toMatchObject({ entryId: "a", position: 1 });
+  expect(button(card, "Title a").props["aria-current"]).toBe("true");
+  expect(button(card, "Title b").props["aria-current"]).toBeUndefined();
+});
+
+it("toggles a row's checkbox without opening anything", async () => {
+  mocks.proposal = proposal([entry("a"), entry("b")]);
+  const card = await render();
+  const [checkbox] = rowsOf(card)[0]!.findAll((node) => node.type === "input");
+  await act(async () => checkbox!.props.onChange());
+  expect(rowsOf(card)[0]!.findAll((node) => node.type === "input")[0]!.props.checked).toBe(false);
+  expect(panelSurfaces()).toEqual([]);
+});
+
+it("cuts a long note to one line until More shows it whole", async () => {
+  const note = "First line of the agent's note.\nSecond line with the rest.";
+  mocks.proposal = proposal([entry("a")], { note });
+  const card = await render();
+  const paragraph = () => card.root.find((node) => node.type === "p" && textOf(node) === note);
+  expect(paragraph().props.className).toContain("truncate");
+  await act(async () => button(card, "More").props.onClick());
+  expect(paragraph().props.className).not.toContain("truncate");
+  expect(paragraph().props.className).toContain("whitespace-pre-wrap");
+  await act(async () => button(card, "Less").props.onClick());
+  expect(paragraph().props.className).toContain("truncate");
+});
+
+it("disables Create reading Nothing selected when nothing is left to create", async () => {
+  mocks.proposal = proposal([
+    entry("a", { outcome: createdOutcome("PLAT-2") }),
+    entry("b", { selected: false }),
+  ]);
+  const card = await render();
+  const create = button(card, "Nothing selected");
+  expect(create.props.disabled).toBe(true);
+  expect(buttons(card).map(textOf)).not.toContain("Create 0");
 });
 
 it("disables Create with unsaved edits and creates only the selected rows without an item", async () => {
@@ -225,15 +298,12 @@ it("disables Create with unsaved edits and creates only the selected rows withou
   const card = await render();
   expect(button(card, "Create 1").props.disabled).toBe(false);
 
-  // A title edit leaves row 2 selected and without an item, so only the unsaved edit holds Create.
-  await act(async () => button(card, "Title b").props.onClick());
-  const [titleB] = rowsOf(card)[1]!.findAll(
-    (node) => node.type === "input" && node.props.value === "Title b",
-  );
-  await act(async () => titleB!.props.onChange({ target: { value: "Renamed b" } }));
-  expect(button(card, "Create 1").props.disabled).toBe(true);
+  // Selecting row 3 is an unsaved edit, which holds Create until it is saved or undone.
+  const selectC = () => rowsOf(card)[2]!.findAll((node) => node.type === "input")[0]!;
+  await act(async () => selectC().props.onChange());
+  expect(button(card, "Create 2").props.disabled).toBe(true);
   expect(button(card, "Save").props.disabled).toBe(false);
-  await act(async () => titleB!.props.onChange({ target: { value: "Title b" } }));
+  await act(async () => selectC().props.onChange());
   expect(button(card, "Create 1").props.disabled).toBe(false);
 
   const created = proposal(
@@ -255,7 +325,7 @@ it("disables Create with unsaved edits and creates only the selected rows withou
   });
 });
 
-it("links a created row to its item and shows a failed row's message", async () => {
+it("links a created row to its item and marks a failed row with its message", async () => {
   mocks.proposal = proposal([
     entry("a", { outcome: createdOutcome("PLAT-2") }),
     entry("b", { outcome: { type: "failed", message: "Jira refused: no such type." } }),
@@ -266,11 +336,13 @@ it("links a created row to its item and shows a failed row's message", async () 
   ]);
   const card = await render();
   const rows = rowsOf(card);
+  const problem = (row: ReactTestInstance) =>
+    row.find((node) => node.type === "span" && node.props.role === "img").props["aria-label"];
   // A created row has no checkbox, a failed one stays selected for another try.
   expect(rows[0]!.findAll((node) => node.type === "input")).toHaveLength(0);
   expect(rows[1]!.findAll((node) => node.type === "input")[0]!.props.checked).toBe(true);
-  expect(textOf(rows[1]!)).toContain("Jira refused: no such type.");
-  expect(textOf(rows[2]!)).toContain("Not tried: item 2 was not created.");
+  expect(problem(rows[1]!)).toBe("Jira refused: no such type.");
+  expect(problem(rows[2]!)).toBe("Not tried: item 2 was not created.");
 
   await act(async () => button(card, "PLAT-2").props.onClick());
   expect(mocks.navigate).toHaveBeenCalledWith(
@@ -282,12 +354,11 @@ it("links a created row to its item and shows a failed row's message", async () 
   );
 });
 
-it("shows a read-only connection the list without editors or buttons", async () => {
+it("shows a read-only connection the list without checkboxes or buttons", async () => {
   mocks.writable = false;
   mocks.proposal = proposal([entry("a", { type: "Story" }), entry("b")]);
   const card = await render();
   expect(rowsOf(card)).toHaveLength(2);
-  await act(async () => button(card, "Title a").props.onClick());
   expect(card.root.findAll((node) => node.type === "input" || node.type === "textarea")).toEqual(
     [],
   );
@@ -295,39 +366,4 @@ it("shows a read-only connection the list without editors or buttons", async () 
   for (const text of ["Create 2", "Save", "Ask for changes", "Close"]) {
     expect(labels).not.toContain(text);
   }
-});
-
-it("edits a row in place and saves the draft against its revision", async () => {
-  mocks.proposal = proposal([entry("a"), entry("b")]);
-  const card = await render();
-  await act(async () => button(card, "Title b").props.onClick());
-  const [title] = rowsOf(card)[1]!.findAll(
-    (node) => node.type === "input" && node.props.value === "Title b",
-  );
-  await act(async () => title!.props.onChange({ target: { value: "Renamed b" } }));
-  await act(async () =>
-    buttons(card)
-      .find((node) => node.props["aria-label"] === "Move item 2 up")!
-      .props.onClick(),
-  );
-  mocks.commands.save.mockResolvedValue({
-    _tag: "Success",
-    value: {
-      proposal: proposal([entry("b", { title: "Renamed b" }), entry("a")], { revision: 3 }),
-      stale: false,
-    },
-  });
-  await act(async () => button(card, "Save").props.onClick());
-  expect(mocks.commands.save).toHaveBeenCalledWith({
-    environmentId: ENVIRONMENT,
-    input: {
-      proposalId: "p1",
-      expectedRevision: 2,
-      entries: [
-        { id: "b", title: "Renamed b", body: "Body b", after: [], selected: true },
-        { id: "a", title: "Title a", body: "Body a", after: [], selected: true },
-      ],
-    },
-  });
-  expect(button(card, "Create 2").props.disabled).toBe(false);
 });

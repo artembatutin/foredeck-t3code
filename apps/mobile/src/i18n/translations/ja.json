@@ -5923,7 +5923,10 @@
   "6f17607c4a3b9756": ["項目 ", ["position"], " にはタイトルが必要です。"],
   "139d2eb63f79a342": ["提案された項目 · ", ["count"]],
   "bf777708e2ff2922": [["positions"], " の後"],
+  "3a828f9fafea0ec8": "Nothing selected",
   "93a94fe4b1e9e74f": [["count"], " 件を作成"],
+  "18e877d5939c0462": ["Proposed item ", ["position"]],
+  "bbfee7d6375fc94b": [["position"], " of ", ["count"]],
   "69f973cc5991f685": [
     [
       "count",

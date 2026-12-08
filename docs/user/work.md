@@ -372,9 +372,12 @@ the items it depends on. An item whose create fails says why, and the items
 that depend on it wait; creating again picks up where it stopped and never makes
 an item twice.
 
-The list shows as a card above the thread's composer. Open a row to read its
-description and edit it; tick the rows you want. **Save** keeps your edits, and
-**Create** makes the ticked rows that have no item yet (save first). A created
+The list shows as a card above the thread's composer, one line per item; tick
+the rows you want. Click a title to open that item beside the thread, in the
+right panel, where you read its description at full height, step through the
+list with **Previous** and **Next**, and **Edit** it. Edits there belong to the
+same list as the card. **Save** keeps your edits, and **Create** makes the
+ticked rows that have no item yet (save first). A created
 row shows its item's key, which opens it in Work. **Ask for changes** adds the
 list as you have it to the composer, without sending it, so you can tell the
 agent what to change. **Close** puts the list away, asking first if ticked rows
