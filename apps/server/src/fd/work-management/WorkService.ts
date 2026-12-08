@@ -52,6 +52,7 @@ import {
   workJiraMoveStatus,
   workRunOutcome,
   workSourceClosesOnMerge,
+  workEstimateProblem,
 } from "@t3tools/contracts/fd/work-management";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -85,7 +86,6 @@ import {
 } from "./errors.ts";
 import { attributeComment } from "./model/attribution.ts";
 import { AGENT_COMMENT_MAX_CHARS, OPEN_LINKS_MAX } from "./model/bounds.ts";
-import { estimateProblem } from "./model/estimate.ts";
 import { canonicalItemId } from "./model/itemId.ts";
 import { workItemLinkScope } from "./model/scope.ts";
 import {
@@ -1458,7 +1458,7 @@ const make = Effect.gen(function* () {
         return yield* new WorkUnsupported({ detail: "This source has no issue types to choose." });
       }
       if (input.estimate !== undefined) {
-        const problem = estimateProblem(input.estimate, "The");
+        const problem = workEstimateProblem(input.estimate, "The");
         if (problem !== null) return yield* new WorkInvalid({ detail: problem });
         if (adapter.estimates === undefined) {
           return yield* new WorkUnsupported({ detail: "This source takes no estimates." });

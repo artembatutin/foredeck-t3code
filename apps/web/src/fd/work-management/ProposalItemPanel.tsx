@@ -8,6 +8,8 @@ import {
   workProposalAfterChoices,
   workProposalAfterLabel,
   workProposalDraftState,
+  workProposalEstimateForm,
+  workProposalEstimateValid,
   workProposalItemTitle,
   workProposalNeighbors,
   workProposalNotTriedLabel,
@@ -134,6 +136,7 @@ function ProposalItem({
   const editable = canSave && !saving && created === null;
   const isEditing = editable && editing === id;
   const showsTypes = workProposalShowsTypes(source?.kind, proposal);
+  const estimateValid = workProposalEstimateValid(entry.estimate);
   const after = workProposalAfterLabel(row.after, messages);
   const choices = workProposalAfterChoices(draft, id);
   const save = workProposalSave(draft, messages);
@@ -236,6 +239,27 @@ function ProposalItem({
                     edit((current) => editWorkProposalEntry(current, id, { type }));
                   }}
                 />
+              </label>
+            ) : null}
+            {showsTypes ? (
+              <label className="block space-y-1">
+                <span className="text-muted-foreground">
+                  {gt({ context: "a proposed item's time estimate" })`Estimate`}
+                </span>
+                <Input
+                  size="sm"
+                  value={entry.estimate ?? ""}
+                  aria-invalid={estimateValid ? undefined : true}
+                  onChange={(event) => {
+                    const estimate = event.target.value;
+                    edit((current) => editWorkProposalEntry(current, id, { estimate }));
+                  }}
+                />
+                {estimateValid ? null : (
+                  <span className="block text-destructive">
+                    {workProposalEstimateForm(messages)}
+                  </span>
+                )}
               </label>
             ) : null}
             {rows.length > 1 ? (

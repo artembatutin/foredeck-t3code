@@ -6925,7 +6925,13 @@
   "e568bbd79f42c76c": "Status po otwarciu pull requesta",
   "9849d2e75b9fe533": "Status po scaleniu zamiast Gotowe",
   "96099db56bc0d421": "Zamknij",
+  "25ee45b53a3c5bff": "Użyj tygodni, dni, godzin i minut, od największych, np. 1d 4h.",
   "6f17607c4a3b9756": ["Element ", ["position"], " wymaga tytułu."],
+  "4ba4d6d69b7b10ac": [
+    "Szacunek elementu ",
+    ["position"],
+    " musi używać tygodni, dni, godzin i minut, od największych, np. 1d 4h."
+  ],
   "139d2eb63f79a342": ["Proponowane elementy · ", ["count"]],
   "bf777708e2ff2922": ["po ", ["positions"]],
   "3a828f9fafea0ec8": "Nothing selected",

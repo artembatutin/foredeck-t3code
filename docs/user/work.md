@@ -392,9 +392,10 @@ order its dependencies need, under the parent the agent named, and blocked by
 the items it depends on. Each also gets the parent's labels besides its own,
 except the label that queues an item for Factory and a Jira source's repository
 label. In a Jira project that tracks time, an item the agent estimated is
-created with that estimate as its Original estimate. An item whose create fails
-says why, and the items that depend on it wait; creating again picks up where it
-stopped and never makes an item twice.
+created with that estimate as its Original estimate. On web and desktop each row
+shows its estimate, and **Edit** changes or clears it, written like `1d 4h`. An
+item whose create fails says why, and the items that depend on it wait; creating
+again picks up where it stopped and never makes an item twice.
 
 When a Jira project is split across repositories by [label](#jira-cloud), Break down
 names each label and its project, and asks for each item to carry the label of

@@ -15,6 +15,7 @@ import {
 const mocks = vi.hoisted(() => ({
   proposal: null as unknown,
   writable: true,
+  sourceKind: "jira",
   features: new Set<string>(["proposals"]),
   navigate: vi.fn(),
   commands: {
@@ -103,7 +104,7 @@ vi.mock("../../state/query", () => ({
     data:
       atom?.kind === "proposal"
         ? { proposal: mocks.proposal }
-        : { sources: [{ sourceId: SOURCE, label: "Platform Jira", kind: "jira" }] },
+        : { sources: [{ sourceId: SOURCE, label: "Platform Jira", kind: mocks.sourceKind }] },
     error: null,
   }),
 }));
@@ -224,11 +225,21 @@ const editors = (view: ReactTestRenderer) =>
   panel(view).findAll(
     (node) => (node.type === "input" && node.props.role !== "switch") || node.type === "textarea",
   );
+/** The input under the panel field labelled `name`, or undefined when the field is not shown. */
+const field = (view: ReactTestRenderer, name: string) =>
+  panel(view)
+    .findAll(
+      (node) =>
+        node.type === "label" &&
+        node.findAll((child) => child.type === "span" && textOf(child) === name).length > 0,
+    )[0]
+    ?.findByType("input");
 const include = (view: ReactTestRenderer) =>
   panel(view).findAll((node) => node.props.role === "switch" && node.type === "input")[0];
 
 beforeEach(() => {
   mocks.writable = true;
+  mocks.sourceKind = "jira";
   mocks.features = new Set(["proposals"]);
   for (const command of Object.values(mocks.commands)) command.mockReset();
   mocks.navigate.mockReset();
@@ -328,6 +339,63 @@ it("edits in the panel go to the card's draft, and the panel's Save sends it", a
     },
   });
   expect(button(view, "Create 2").props.disabled).toBe(false);
+});
+
+it("shows the Estimate field where Type shows, holding the entry's estimate", async () => {
+  mocks.proposal = proposal([entry("a", { type: "Story", estimate: "1d 4h" }), entry("b")]);
+  let view = await render(1);
+  await act(async () => panelButton(view, "Edit").props.onClick());
+  expect(field(view, "Type")?.props.value).toBe("Story");
+  expect(field(view, "Estimate")?.props.value).toBe("1d 4h");
+  await act(async () => view.unmount());
+
+  mocks.sourceKind = "markdown";
+  mocks.proposal = proposal([entry("a"), entry("b")]);
+  view = await render(1);
+  await act(async () => panelButton(view, "Edit").props.onClick());
+  expect(field(view, "Title")).toBeDefined();
+  expect(field(view, "Type")).toBeUndefined();
+  expect(field(view, "Estimate")).toBeUndefined();
+});
+
+it("saves a valid estimate edit, and clears an emptied one", async () => {
+  mocks.proposal = proposal([entry("a", { estimate: "2h" }), entry("b", { estimate: "4h" })]);
+  const view = await render(1);
+  await act(async () => panelButton(view, "Edit").props.onClick());
+  await act(async () => field(view, "Estimate")!.props.onChange({ target: { value: "1d 4h" } }));
+  await act(async () => panelButton(view, "Next").props.onClick());
+  await act(async () => panelButton(view, "Edit").props.onClick());
+  await act(async () => field(view, "Estimate")!.props.onChange({ target: { value: "" } }));
+  mocks.commands.save.mockResolvedValue({
+    _tag: "Success",
+    value: { proposal: proposal([entry("a", { estimate: "1d 4h" }), entry("b")]), stale: false },
+  });
+  await act(async () => panelButton(view, "Save").props.onClick());
+  expect(mocks.commands.save).toHaveBeenCalledWith({
+    environmentId: ENVIRONMENT,
+    input: {
+      proposalId: "p1",
+      expectedRevision: 2,
+      entries: [
+        { id: "a", title: "Title a", body: "Body a", estimate: "1d 4h", after: [], selected: true },
+        { id: "b", title: "Title b", body: "Body b", estimate: null, after: [], selected: true },
+      ],
+    },
+  });
+});
+
+it("does not save an estimate that does not fit, and the field says the form", async () => {
+  mocks.proposal = proposal([entry("a", { estimate: "2h" })]);
+  const view = await render(1);
+  await act(async () => panelButton(view, "Edit").props.onClick());
+  const form = "Use weeks, days, hours and minutes, largest first, such as 1d 4h.";
+  expect(textOf(panel(view))).not.toContain(form);
+  await act(async () => field(view, "Estimate")!.props.onChange({ target: { value: "4 hours" } }));
+  expect(field(view, "Estimate")!.props["aria-invalid"]).toBe(true);
+  expect(textOf(panel(view))).toContain(form);
+  expect(panelButton(view, "Save").props.disabled).toBe(true);
+  await act(async () => panelButton(view, "Save").props.onClick());
+  expect(mocks.commands.save).not.toHaveBeenCalled();
 });
 
 it("shows a created item's key and a link to Work, with no editors", async () => {

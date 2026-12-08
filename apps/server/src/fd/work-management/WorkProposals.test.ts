@@ -7,6 +7,7 @@ import {
   type WorkSourceKind,
   type WorkProposal,
   type WorkProposalEntry,
+  type WorkProposalEntryEdit,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 import * as Deferred from "effect/Deferred";
@@ -116,7 +117,7 @@ const createdId = (proposal: WorkProposal, title: string) => {
 /** The proposal's entries as a save sends them back, with `edit` applied to each. */
 const edits = (
   proposal: WorkProposal,
-  edit: (entry: WorkProposalEntry) => Partial<WorkProposalEntry> = () => ({}),
+  edit: (entry: WorkProposalEntry) => Partial<WorkProposalEntryEdit> = () => ({}),
 ) => proposal.entries.map(({ outcome: _outcome, ...entry }) => ({ ...entry, ...edit(entry) }));
 
 describe("Work proposals", () => {
@@ -261,6 +262,41 @@ describe("Work proposals", () => {
           [
             ["Sized edited", "1d 4h"],
             ["Unsized edited", undefined],
+          ],
+        );
+      }).pipe(Effect.provide(harness.layer));
+    });
+
+    it.effect("stores an estimate a save clears as none, and creates the item without one", () => {
+      const { creates, harness } = recordingSource("markdown", () => true);
+      return Effect.gen(function* () {
+        const { work, sourceId } = yield* withSource;
+        const { proposal } = yield* work.proposeItems(owner, {
+          threadId,
+          sourceId,
+          items: [
+            { ...item("Cleared"), estimate: "1d 4h" },
+            { ...item("Changed"), estimate: "2h" },
+          ],
+        });
+        const saved = yield* work.saveProposal(owner, {
+          proposalId: proposal.id,
+          expectedRevision: proposal.revision,
+          entries: edits(proposal, (entry) => ({
+            estimate: entry.title === "Cleared" ? null : "3h",
+          })),
+        });
+        assert.notProperty(saved.proposal.entries[0], "estimate");
+        assert.strictEqual(saved.proposal.entries[1]?.estimate, "3h");
+        yield* work.createProposalItems(owner, {
+          proposalId: proposal.id,
+          expectedRevision: saved.proposal.revision,
+        });
+        assert.deepStrictEqual(
+          creates.map((input) => [input.title, input.estimate]),
+          [
+            ["Cleared", undefined],
+            ["Changed", "3h"],
           ],
         );
       }).pipe(Effect.provide(harness.layer));

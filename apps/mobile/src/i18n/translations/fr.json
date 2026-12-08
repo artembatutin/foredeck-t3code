@@ -6257,7 +6257,13 @@
   "e568bbd79f42c76c": "Statut à l’ouverture d’une pull request",
   "9849d2e75b9fe533": "Statut à la fusion, au lieu de Terminé",
   "96099db56bc0d421": "Ignorer",
+  "25ee45b53a3c5bff": "Utilisez semaines, jours, heures et minutes, du plus grand au plus petit, par exemple 1d 4h.",
   "6f17607c4a3b9756": ["L’élément ", ["position"], " a besoin d’un titre."],
+  "4ba4d6d69b7b10ac": [
+    "L’estimation de l’élément ",
+    ["position"],
+    " doit utiliser semaines, jours, heures et minutes, du plus grand au plus petit, par exemple 1d 4h."
+  ],
   "139d2eb63f79a342": ["Éléments proposés · ", ["count"]],
   "bf777708e2ff2922": ["après ", ["positions"]],
   "3a828f9fafea0ec8": "Nothing selected",

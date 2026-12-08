@@ -6082,7 +6082,13 @@
   "e568bbd79f42c76c": "Status when a pull request opens",
   "9849d2e75b9fe533": "Status when it merges, instead of Done",
   "96099db56bc0d421": "Dismiss",
+  "25ee45b53a3c5bff": "Use weeks, days, hours and minutes, largest first, such as 1d 4h.",
   "6f17607c4a3b9756": ["Item ", ["position"], " needs a title."],
+  "4ba4d6d69b7b10ac": [
+    "Item ",
+    ["position"],
+    "'s estimate must be weeks, days, hours and minutes, largest first, such as 1d 4h."
+  ],
   "139d2eb63f79a342": ["Proposed items · ", ["count"]],
   "bf777708e2ff2922": ["after ", ["positions"]],
   "3a828f9fafea0ec8": "Nothing selected",

@@ -6292,7 +6292,13 @@
   "e568bbd79f42c76c": "Status, wenn ein Pull Request geöffnet wird",
   "9849d2e75b9fe533": "Status beim Mergen, statt Erledigt",
   "96099db56bc0d421": "Verwerfen",
+  "25ee45b53a3c5bff": "Verwende Wochen, Tage, Stunden und Minuten, größte zuerst, etwa 1d 4h.",
   "6f17607c4a3b9756": ["Element ", ["position"], " braucht einen Titel."],
+  "4ba4d6d69b7b10ac": [
+    "Die Schätzung von Element ",
+    ["position"],
+    " muss aus Wochen, Tagen, Stunden und Minuten bestehen, größte zuerst, etwa 1d 4h."
+  ],
   "139d2eb63f79a342": ["Vorgeschlagene Elemente · ", ["count"]],
   "bf777708e2ff2922": ["nach ", ["positions"]],
   "3a828f9fafea0ec8": "Nothing selected",

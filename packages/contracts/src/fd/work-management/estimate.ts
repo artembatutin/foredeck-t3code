@@ -5,7 +5,7 @@ const ESTIMATE_FORM =
 const UNITS = ["w", "d", "h", "m"];
 
 /** `4h`, `1d 4h`, `2w 30m`: each unit once, largest first, and not all zero. */
-const isEstimate = (value: string): boolean => {
+export const isWorkEstimate = (value: string): boolean => {
   const parts = value.trim().split(/\s+/);
   let last = -1;
   let total = 0;
@@ -21,5 +21,5 @@ const isEstimate = (value: string): boolean => {
 };
 
 /** The one-line refusal of an estimate not in the form; `label` names it, such as `Item 2's`. */
-export const estimateProblem = (estimate: string, label: string): string | null =>
-  isEstimate(estimate) ? null : `${label} estimate "${estimate}" is not ${ESTIMATE_FORM}.`;
+export const workEstimateProblem = (estimate: string, label: string): string | null =>
+  isWorkEstimate(estimate) ? null : `${label} estimate "${estimate}" is not ${ESTIMATE_FORM}.`;

@@ -1,13 +1,14 @@
-import type {
-  WorkItemRef,
-  WorkProposal,
-  WorkProposalEntry,
-  WorkProposalEntryEdit,
-  WorkProposalEntryId,
-  WorkProposalId,
-  WorkProposalSaveInput,
-  WorkProposalWriteResult,
-  WorkSourceKind,
+import {
+  isWorkEstimate,
+  type WorkItemRef,
+  type WorkProposal,
+  type WorkProposalEntry,
+  type WorkProposalEntryEdit,
+  type WorkProposalEntryId,
+  type WorkProposalId,
+  type WorkProposalSaveInput,
+  type WorkProposalWriteResult,
+  type WorkSourceKind,
 } from "@t3tools/contracts/fd/work-management";
 import { mFallback, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -41,6 +42,7 @@ const sameEntry = (left: WorkProposalEntryEdit, right: WorkProposalEntryEdit) =>
   left.title === right.title &&
   left.body === right.body &&
   left.type === right.type &&
+  left.estimate === right.estimate &&
   left.selected === right.selected &&
   sameIds(left.after, right.after);
 
@@ -155,13 +157,15 @@ export const keepWorkProposalEdits = (draft: WorkProposalDraft): WorkProposalDra
     const pick = <K extends keyof WorkProposalEntryEdit>(key: K) =>
       edited[key] === old[key] ? fresh[key] : edited[key];
     const type = pick("type");
-    const { type: _type, ...rest } = fresh;
+    const estimate = pick("estimate");
+    const { type: _type, estimate: _estimate, ...rest } = fresh;
     return [
       {
         ...rest,
         title: pick("title"),
         body: pick("body"),
         ...(type === undefined ? {} : { type }),
+        ...(estimate === undefined || estimate === null ? {} : { estimate }),
         selected: pick("selected"),
         after: sameIds(edited.after, old.after)
           ? fresh.after
@@ -189,22 +193,41 @@ const updateEntry = (
   entries: draft.entries.map((entry) => (entry.id === id ? update(entry) : entry)),
 });
 
-/** Sets an entry's title, body or type; a blank type clears it. */
+/** Sets an entry's title, body, type or estimate; a blank type or estimate clears it. */
 export const editWorkProposalEntry = (
   draft: WorkProposalDraft,
   id: WorkProposalEntryId,
-  edit: { readonly title?: string; readonly body?: string; readonly type?: string },
+  edit: {
+    readonly title?: string;
+    readonly body?: string;
+    readonly type?: string;
+    readonly estimate?: string;
+  },
 ): WorkProposalDraft =>
   updateEntry(draft, id, (entry) => {
-    const { type: _type, ...rest } = entry;
+    const { type: _type, estimate: _estimate, ...rest } = entry;
     const type = edit.type ?? entry.type;
+    const estimate = edit.estimate ?? entry.estimate;
     return {
       ...rest,
       ...(edit.title === undefined ? {} : { title: edit.title }),
       ...(edit.body === undefined ? {} : { body: edit.body }),
       ...(type === undefined || type.length === 0 ? {} : { type }),
+      ...(estimate === undefined || estimate === null || estimate.trim().length === 0
+        ? {}
+        : { estimate }),
     };
   });
+
+/** Whether an estimate as typed can be saved: blank, or in the form a tracker accepts. */
+export const workProposalEstimateValid = (estimate: string | null | undefined): boolean =>
+  estimate === undefined ||
+  estimate === null ||
+  estimate.trim().length === 0 ||
+  isWorkEstimate(estimate);
+
+export const workProposalEstimateForm = (resolve: M = mFallback): string =>
+  resolve(msg`Use weeks, days, hours and minutes, largest first, such as 1d 4h.`);
 
 export const selectWorkProposalEntry = (
   draft: WorkProposalDraft,
@@ -276,7 +299,11 @@ export const removeWorkProposalEntry = (
           .map((entry) => ({ ...entry, after: entry.after.filter((other) => other !== id) })),
       };
 
-/** The save a draft sends, or why it cannot: every title must be one nonblank line. */
+/**
+ * The save a draft sends, or why it cannot: every title must be one nonblank line and every
+ * estimate in the tracker's form. An estimate the owner cleared is sent as null, since a save
+ * without the key keeps the stored one.
+ */
 export const workProposalSave = (
   draft: WorkProposalDraft,
   resolve: M = mFallback,
@@ -290,18 +317,35 @@ export const workProposalSave = (
       message: resolve(msg`Item ${{ position: blank + 1 }} needs a title.`),
     };
   }
+  const malformed = draft.entries.findIndex((entry) => !workProposalEstimateValid(entry.estimate));
+  if (malformed >= 0) {
+    return {
+      _tag: "Invalid",
+      message: resolve(
+        msg`Item ${{ position: malformed + 1 }}'s estimate must be weeks, days, hours and minutes, largest first, such as 1d 4h.`,
+      ),
+    };
+  }
+  const stored = new Map(draft.base.entries.map((entry) => [entry.id, entry]));
   return {
     _tag: "Save",
     input: {
       proposalId: draft.base.id,
       expectedRevision: draft.base.revision,
       entries: draft.entries.map((entry) => {
-        const { type: _type, ...rest } = entry;
+        const { type: _type, estimate: _estimate, ...rest } = entry;
         const type = entry.type?.trim();
+        const estimate = entry.estimate?.trim();
+        const hadEstimate = stored.get(entry.id)?.estimate !== undefined;
         return {
           ...rest,
           title: entry.title.trim(),
           ...(type === undefined || type.length === 0 ? {} : { type }),
+          ...(estimate !== undefined && estimate.length > 0
+            ? { estimate }
+            : hadEstimate
+              ? { estimate: null }
+              : {}),
         };
       }),
     },
@@ -412,6 +456,7 @@ export interface WorkProposalRowLine {
   readonly position: number;
   readonly title: string;
   readonly type: string | null;
+  readonly estimate: string | null;
   readonly after: string | null;
   readonly key: string | null;
 }
@@ -423,6 +468,7 @@ export const workProposalRowLine = (
   position: row.position,
   title: row.entry.title,
   type: row.entry.type ?? null,
+  estimate: row.entry.estimate ?? null,
   after: workProposalAfterLabel(row.after, resolve),
   key: row.state._tag === "created" ? row.state.key : null,
 });

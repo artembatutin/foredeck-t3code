@@ -45,8 +45,6 @@ const editableEntry = {
   body: Schema.String.check(Schema.isMaxLength(65_536)),
   /** The tracker's issue type by name; a source without types refuses it on create. */
   type: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(255))),
-  /** A Jira duration such as `1d 4h`; a save that leaves it out keeps the stored one. */
-  estimate: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
   labels: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(32))),
   priority: Schema.optionalKey(WorkPriority),
   /** The entries this one depends on; their items become its blockers. */
@@ -54,12 +52,20 @@ const editableEntry = {
   selected: Schema.Boolean,
 };
 
+const Estimate = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
+
 /** An entry as the owner edits it. Order is the entry's place in the list. */
-export const WorkProposalEntryEdit = Schema.Struct(editableEntry);
+export const WorkProposalEntryEdit = Schema.Struct({
+  ...editableEntry,
+  /** A Jira duration such as `1d 4h`. Null clears it; a save that leaves it out keeps the stored one. */
+  estimate: Schema.optionalKey(Schema.NullOr(Estimate)),
+});
 export type WorkProposalEntryEdit = typeof WorkProposalEntryEdit.Type;
 
 export const WorkProposalEntry = Schema.Struct({
   ...editableEntry,
+  /** A Jira duration such as `1d 4h`, the created item's original estimate. */
+  estimate: Schema.optionalKey(Estimate),
   /** Absent until a create tries the entry. An entry with an item is never tried again. */
   outcome: Schema.optionalKey(WorkProposalOutcome),
 });
