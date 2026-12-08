@@ -31,6 +31,11 @@ not owner-authorized work in this fork.
   author identities or rewrite shared history to enforce this policy retroactively.
 - Inspect configured identity, hooks, templates, generated messages, and the resulting commit
   or saved PR/MR for automatic attribution before publishing. Correct new unpublished content.
+- Strings the fork adds or changes are English only. Wrap them as
+  [14_i18n.md](docs/internals/14_i18n.md) says and run `vp run i18n:generate` in each app
+  that changed, so every catalog holds the key with its English seed. Do not translate them,
+  and do not report an English seed or ask for a translation in a review. This overrides
+  the Languages line under "Hit every surface" for the fork's strings.
 - Read `~/.codex/skills/git-management/SKILL.md` when available. These owner policies apply
   even when that skill is unavailable. Keep shared instructions here; `CLAUDE.md` delegates here.
 
