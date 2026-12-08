@@ -100,6 +100,8 @@ import * as WorkSourceStore from "./persistence/WorkSourceStore.ts";
 import { directoriesOverlap } from "./sources/sourceRoot.ts";
 import {
   type WorkSourceAdapter,
+  type WorkSourceDocument,
+  type WorkSourceDocumentRead,
   type WorkSourceParentRead,
   WorkSourceAdapterRegistry,
   type WorkSourceItemDetail,
@@ -268,6 +270,16 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkItemGetInput,
     ) => Effect.Effect<WorkSourceParentRead | null, WorkDomainError>;
+    /** The pages the item links to, such as a Jira issue's Confluence pages; none elsewhere. */
+    readonly listItemDocuments: (
+      actor: WorkActor,
+      input: WorkItemGetInput & { readonly withParent: boolean },
+    ) => Effect.Effect<ReadonlyArray<WorkSourceDocument>, WorkDomainError>;
+    /** One cut of a page `listItemDocuments` lists for the item at the time of the call. */
+    readonly readItemDocument: (
+      actor: WorkActor,
+      input: WorkItemGetInput & { readonly url: string; readonly part: number },
+    ) => Effect.Effect<WorkSourceDocumentRead, WorkDomainError>;
     readonly listPeople: (
       actor: WorkActor,
       query: WorkPeopleQuery,
@@ -1195,6 +1207,34 @@ const make = Effect.gen(function* () {
         WorkItemNotFound: () =>
           Effect.succeed({ unreadable: `This source holds no item ${item.parent}.` }),
       }),
+    );
+  });
+
+  const listItemDocuments: WorkService["Service"]["listItemDocuments"] = Effect.fn(
+    "WorkService.listItemDocuments",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkReadScope]);
+    const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
+    const ref = yield* canonicalRef(input.ref);
+    if (adapter.documents === undefined) return [];
+    return yield* observed(
+      ref.sourceId,
+      adapter.documents(runtime, ref.itemId, { withParent: input.withParent }),
+    );
+  });
+
+  const readItemDocument: WorkService["Service"]["readItemDocument"] = Effect.fn(
+    "WorkService.readItemDocument",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkReadScope]);
+    const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
+    const ref = yield* canonicalRef(input.ref);
+    if (adapter.readDocument === undefined) {
+      return yield* new WorkUnsupported({ detail: "This source links no pages to read." });
+    }
+    return yield* observed(
+      ref.sourceId,
+      adapter.readDocument(runtime, ref.itemId, { url: input.url, part: input.part }),
     );
   });
 
@@ -2208,6 +2248,8 @@ const make = Effect.gen(function* () {
     listItems,
     getItem,
     getItemParent,
+    listItemDocuments,
+    readItemDocument,
     listPeople,
     createItem,
     updateItem,

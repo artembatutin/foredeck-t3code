@@ -277,10 +277,17 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         params.withParent === true && detail.parent !== null
           ? yield* parentWithDescription(actor, ref, detail.parentSummary)
           : detail.parentSummary;
+      const documents =
+        params.withDocuments === true
+          ? yield* work(
+              service.listItemDocuments(actor, { ref, withParent: params.withParent === true }),
+            )
+          : undefined;
       const { links: _links, capabilities, scopeFingerprint: _scope, ...item } = detail;
       return {
         ...item,
         ...(parentSummary === undefined ? {} : { parentSummary }),
+        ...(documents === undefined ? {} : { documents }),
         ref: `${ref.sourceId}:${ref.itemId}`,
         body: body.text,
         bodyTruncated: body.truncated || detail.bodyTruncated,
@@ -293,6 +300,16 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         writableStatuses: capabilities.statuses,
         writableFields: capabilities.fields,
       };
+    }),
+  ),
+  work_read_document: McpToolAccess.reads((params) =>
+    Effect.gen(function* () {
+      const { caller, actor } = yield* context;
+      const service = yield* WorkService.WorkService;
+      const ref = yield* resolveItem(actor, caller, params);
+      return yield* work(
+        service.readItemDocument(actor, { ref, url: params.url, part: params.part ?? 1 }),
+      );
     }),
   ),
   work_create: McpToolAccess.writesWithCapability((params) =>

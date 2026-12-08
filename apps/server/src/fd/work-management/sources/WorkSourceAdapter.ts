@@ -63,6 +63,22 @@ export type WorkSourceParentRead =
     }
   | { readonly unreadable: string };
 
+/** A page an item links to; `of: "parent"` when the item's parent names it. */
+export interface WorkSourceDocument {
+  readonly title: string;
+  readonly url: string;
+  readonly of?: "parent";
+}
+
+/** One cut of a linked page, as Markdown; `truncated` when a later `part` holds more. */
+export interface WorkSourceDocumentRead {
+  readonly title: string;
+  readonly url: string;
+  readonly body: string;
+  readonly part: number;
+  readonly truncated: boolean;
+}
+
 export interface WorkSourceTestInput {
   /** The project the source is for; a SonarQube backlog reads its connection by it. */
   readonly projectId: ProjectId;
@@ -116,6 +132,21 @@ export interface WorkSourceAdapter {
     runtime: WorkSourceRuntime,
     itemId: WorkItemId,
   ) => Effect.Effect<WorkSourceParentRead | null, WorkDomainError>;
+  /**
+   * The documents the item links to, such as a Jira issue's Confluence pages, with its parent's
+   * when asked. Absent where a source links none.
+   */
+  readonly documents?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    options: { readonly withParent: boolean },
+  ) => Effect.Effect<ReadonlyArray<WorkSourceDocument>, WorkDomainError>;
+  /** Reads one of `documents`, refusing any URL not listed there at the time of the call. */
+  readonly readDocument?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    input: { readonly url: string; readonly part: number },
+  ) => Effect.Effect<WorkSourceDocumentRead, WorkDomainError>;
   readonly people: (
     runtime: WorkSourceRuntime,
     query: WorkPeopleQuery,

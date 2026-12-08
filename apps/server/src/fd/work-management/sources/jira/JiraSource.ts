@@ -8,6 +8,7 @@ import * as Semaphore from "effect/Semaphore";
 import {
   type WorkDomainError,
   WorkConflict,
+  WorkForbidden,
   WorkInvalid,
   WorkItemNotFound,
   WorkStale,
@@ -15,9 +16,18 @@ import {
   WorkUnavailable,
   WorkUnsupported,
 } from "../../errors.ts";
+import { AGENT_BODY_MAX_CHARS, truncateText } from "../../model/bounds.ts";
 import { JIRA_WRITABLE_STATUSES, jiraCategoryFor } from "../../model/status.ts";
 import type { WorkSourceAdapter, WorkSourceRuntime } from "../WorkSourceAdapter.ts";
-import { markdownToAdf } from "./adf.ts";
+import { adfToMarkdown, markdownToAdf } from "./adf.ts";
+import {
+  confluenceUrl,
+  documentsOf,
+  type IssueLinks,
+  PageResponse,
+  pageIdOf,
+  RemoteLinksResponse,
+} from "./confluence.ts";
 import * as JiraApi from "./JiraApi.ts";
 import {
   BLOCKS_LINK_TYPE,
@@ -76,6 +86,9 @@ const decodeIssueLinkTypes = Schema.decodeEffect(IssueLinkTypesResponse);
 const decodeMyself = Schema.decodeEffect(MyselfResponse);
 const decodeProject = Schema.decodeEffect(ProjectResponse);
 const decodeServerInfo = Schema.decodeEffect(ServerInfoResponse);
+const decodeRemoteLinks = Schema.decodeEffect(RemoteLinksResponse);
+const decodePage = Schema.decodeEffect(PageResponse);
+const decodeAdf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 const unexpected = () => new WorkUnavailable({ detail: "Jira answered in an unexpected shape." });
 
@@ -301,6 +314,162 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
           Effect.succeed({ unreadable: `Jira does not let this account read ${parentKey}.` }),
       }),
     );
+  });
+
+  const remoteLinks = (runtime: WorkSourceRuntime, key: string) =>
+    call(runtime, {
+      operation: "jira.remoteLinks",
+      kind: "read",
+      path: `/rest/api/3/issue/${encodeURIComponent(key)}/remotelink`,
+      itemId: key,
+    }).pipe(
+      Effect.flatMap((response) =>
+        decodeRemoteLinks(response.body).pipe(Effect.mapError(unexpected)),
+      ),
+    );
+
+  /** The item's description and remote links, and the key Jira names as its parent. */
+  const ownLinks = Effect.fn("JiraSource.ownLinks")(function* (
+    runtime: WorkSourceRuntime,
+    key: string,
+  ) {
+    const [issue, links] = yield* Effect.all([readIssue(runtime, key), remoteLinks(runtime, key)], {
+      concurrency: "unbounded",
+    });
+    const parent = issue.fields.parent?.key;
+    const own: IssueLinks = { description: issue.fields.description ?? null, remoteLinks: links };
+    return { links: own, parent: parent === undefined ? undefined : normalizeIssueKey(parent) };
+  });
+
+  /**
+   * The parent's links, read by exactly the key Jira named as `readParent` does; none when this
+   * account cannot read it.
+   */
+  const parentLinks = (
+    runtime: WorkSourceRuntime,
+    parentKey: string | undefined,
+  ): Effect.Effect<IssueLinks | undefined, WorkDomainError> =>
+    parentKey === undefined || !JIRA_ISSUE_KEY.test(parentKey)
+      ? Effect.undefined
+      : Effect.all(
+          [
+            call(runtime, {
+              operation: "jira.issue",
+              kind: "read",
+              path: `/rest/api/3/issue/${encodeURIComponent(parentKey)}`,
+              query: { fields: "description" },
+              itemId: parentKey,
+            }).pipe(
+              Effect.flatMap((response) =>
+                decodeIssue(response.body).pipe(Effect.mapError(unexpected)),
+              ),
+            ),
+            remoteLinks(runtime, parentKey),
+          ],
+          { concurrency: "unbounded" },
+        ).pipe(
+          Effect.map(([issue, links]) => ({
+            description: issue.fields.description ?? null,
+            remoteLinks: links,
+          })),
+          Effect.catchTags({
+            WorkItemNotFound: () => Effect.undefined,
+            WorkForbidden: () => Effect.undefined,
+          }),
+        );
+
+  const documents = Effect.fn("JiraSource.documents")(function* (
+    runtime: WorkSourceRuntime,
+    itemId: string,
+    options: { readonly withParent: boolean },
+  ) {
+    const key = yield* projectIssueKey(runtime, itemId);
+    const own = yield* ownLinks(runtime, key);
+    const parent = options.withParent ? yield* parentLinks(runtime, own.parent) : undefined;
+    return documentsOf(originOf(configOf(runtime)), own.links, parent);
+  });
+
+  /**
+   * One cut of a Confluence page the item lists now. The URL is checked before any request and
+   * only its page id is used; the page's own site path is never followed.
+   */
+  const readDocument = Effect.fn("JiraSource.readDocument")(function* (
+    runtime: WorkSourceRuntime,
+    itemId: string,
+    input: { readonly url: string; readonly part: number },
+  ) {
+    const key = yield* projectIssueKey(runtime, itemId);
+    const origin = originOf(configOf(runtime));
+    const target = confluenceUrl(origin, input.url);
+    if (target === undefined) {
+      return yield* new WorkInvalid({
+        detail: `Work reads only Confluence pages of ${origin}, under /wiki/.`,
+      });
+    }
+    const pageId = pageIdOf(target);
+    if (pageId === undefined) {
+      return yield* new WorkInvalid({
+        detail: "That link names no page id; pass the page's full URL, with /pages/<id> in it.",
+      });
+    }
+    if (!Number.isSafeInteger(input.part) || input.part < 1) {
+      return yield* new WorkInvalid({ detail: "A part is a whole number from 1." });
+    }
+    const named = (list: ReturnType<typeof documentsOf>) =>
+      list.find((document) => pageIdOf(new URL(document.url)) === pageId);
+    const own = yield* ownLinks(runtime, key);
+    const listed =
+      named(documentsOf(origin, own.links)) ??
+      named(documentsOf(origin, own.links, yield* parentLinks(runtime, own.parent)));
+    if (listed === undefined) {
+      return yield* new WorkInvalid({
+        detail: `${key} does not link to that page now; list its pages with work_read withDocuments.`,
+      });
+    }
+    const page = `Confluence page "${listed.title}" (${listed.url})`;
+    const cannotRead = () =>
+      Effect.fail(new WorkForbidden({ detail: `The Jira API token cannot read the ${page}.` }));
+    const response = yield* call(runtime, {
+      operation: "confluence.page",
+      kind: "read",
+      path: `/wiki/api/v2/pages/${pageId}`,
+      query: { "body-format": "atlas_doc_format" },
+    }).pipe(
+      // A refusal concerns this page only, never the source's credential as a whole.
+      Effect.catchTags({
+        WorkUnauthenticated: cannotRead,
+        WorkForbidden: cannotRead,
+        // Confluence answers 404 for a page the account may not view as for a missing one.
+        WorkInvalid: () =>
+          Effect.fail(
+            new WorkInvalid({
+              detail: `Confluence found no ${page} that the Jira API token can read.`,
+            }),
+          ),
+      }),
+    );
+    const read = yield* decodePage(response.body).pipe(Effect.mapError(unexpected));
+    const value = read.body?.atlas_doc_format?.value;
+    const document = value === undefined ? Option.some(null) : decodeAdf(value);
+    if (Option.isNone(document)) return yield* unexpected();
+    let rest = adfToMarkdown(document.value, { document: true }).markdown;
+    let cut = truncateText(rest, AGENT_BODY_MAX_CHARS);
+    for (let at = 1; at < input.part; at += 1) {
+      if (!cut.truncated) {
+        return yield* new WorkInvalid({
+          detail: `The page has ${at} part${at === 1 ? "" : "s"}.`,
+        });
+      }
+      rest = rest.slice(cut.text.length);
+      cut = truncateText(rest, AGENT_BODY_MAX_CHARS);
+    }
+    return {
+      title: read.title,
+      url: listed.url,
+      body: cut.text,
+      part: input.part,
+      truncated: cut.truncated,
+    };
   });
 
   const summary = (runtime: WorkSourceRuntime, key: string) =>
@@ -680,6 +849,8 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     }),
     get: detail,
     readParent,
+    documents,
+    readDocument,
     people: (runtime, query) => people(runtime, query.query, query.itemId),
     create: Effect.fn("JiraSource.create")(function* (runtime, input) {
       const config = configOf(runtime);

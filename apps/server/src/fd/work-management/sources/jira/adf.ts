@@ -1,8 +1,7 @@
 /**
- * Atlassian Document Format to Markdown and back, for the subset Work edits. A body is exact only
- * when its Markdown writes back to the same document (`adfToMarkdown` round-trips to check);
- * anything else (tables, media, mentions, colors, ...) marks it lossy, so Work never writes it
- * back. Content without a text form becomes a visible placeholder.
+ * ADF to Markdown and back, for the subset Work edits. A body is exact only when its Markdown
+ * writes back to the same document; anything else (tables, media, mentions, ...) marks it lossy,
+ * so Work never writes it back. Content without a text form becomes a visible placeholder.
  */
 
 export interface AdfMark {
@@ -69,8 +68,16 @@ const indentLines = (value: string, prefix: string) =>
     .map((line) => (line.length === 0 ? line : `${prefix}${line}`))
     .join("\n");
 
+export interface AdfReadOptions {
+  /**
+   * Renders tables as Markdown tables and reads layout, panel and expand containers as their
+   * content. Only for read-only text such as a Confluence page: the result is always lossy.
+   */
+  readonly document?: boolean;
+}
+
 /** Reads an ADF document (or a plain string, as old payloads send) as Markdown. */
-export const adfToMarkdown = (document: unknown): AdfMarkdown => {
+export const adfToMarkdown = (document: unknown, options: AdfReadOptions = {}): AdfMarkdown => {
   if (typeof document === "string") return { markdown: document, lossy: false };
   if (!isNode(document)) return { markdown: "", lossy: false };
   let lossy = false;
@@ -204,9 +211,47 @@ export const adfToMarkdown = (document: unknown): AdfMarkdown => {
           .join("\n");
       case "rule":
         return "---";
+      case "table":
+        return options.document === true ? table(node) : omitted(node.type);
+      case "layoutSection":
+      case "layoutColumn":
+      case "panel":
+      case "expand":
+      case "nestedExpand": {
+        if (options.document !== true) return omitted(node.type);
+        lossy = true;
+        const title = stringAttr(node, "title");
+        const body = blocks(node.content, () => "\n\n");
+        return title === undefined || title.length === 0
+          ? body
+          : `**${escapeText(title)}**${body.length === 0 ? "" : `\n\n${body}`}`;
+      }
       default:
         return omitted(node.type);
     }
+  };
+
+  /** One row per line; the first row is the header Markdown requires. */
+  const table = (node: AdfNode): string => {
+    lossy = true;
+    const rows = (node.content ?? []).map((row) =>
+      row.type === "tableRow"
+        ? (row.content ?? []).map((cell) =>
+            blocks(cell.content, () => "\n")
+              .replace(/\|/g, "\\|")
+              .split("\n")
+              .filter((line) => line.trim().length > 0)
+              .join("<br>"),
+          )
+        : [omitted(row.type)],
+    );
+    const width = Math.max(1, ...rows.map((cells) => cells.length));
+    const line = (cells: ReadonlyArray<string>) =>
+      `| ${Array.from({ length: width }, (_, index) => cells[index] ?? "").join(" | ")} |`;
+    const [head = [], ...body] = rows;
+    return [line(head), line(Array.from({ length: width }, () => "---")), ...body.map(line)].join(
+      "\n",
+    );
   };
 
   const markdown = blocks(document.content, () => "\n\n");

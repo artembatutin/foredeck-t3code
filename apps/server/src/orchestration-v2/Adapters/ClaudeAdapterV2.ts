@@ -2974,6 +2974,7 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__t3_submit_output",
   "mcp__t3-code__work_list",
   "mcp__t3-code__work_read",
+  "mcp__t3-code__work_read_document",
   "mcp__t3-code__factory_status",
   "mcp__t3-code__factory_wait",
   "mcp__t3-code__factory_guide",

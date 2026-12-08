@@ -285,4 +285,54 @@ describe("ADF and Markdown", () => {
     expect(adfToMarkdown("plain")).toEqual({ markdown: "plain", lossy: false });
     expect(adfToMarkdown(null)).toEqual({ markdown: "", lossy: false });
   });
+
+  describe("a table", () => {
+    const cell = (type: string, ...content: Array<AdfNode>): AdfNode => ({ type, content });
+    const row = (...content: Array<AdfNode>): AdfNode => ({ type: "tableRow", content });
+    const requirements = doc(paragraph(text("Scope")), {
+      type: "table",
+      attrs: { layout: "default" },
+      content: [
+        row(
+          cell("tableHeader", paragraph(text("Requirement", [{ type: "strong" }]))),
+          cell("tableHeader", paragraph(text("Priority"))),
+        ),
+        row(
+          cell("tableCell", paragraph(text("Sign in with SSO")), paragraph(text("SAML or OIDC"))),
+          cell("tableCell", paragraph(text("Must | high"))),
+        ),
+        row(cell("tableCell", paragraph(text("Audit log")))),
+      ],
+    });
+
+    it("renders as one row per line on the document path", () => {
+      expect(adfToMarkdown(requirements, { document: true })).toEqual({
+        markdown: [
+          "Scope",
+          "",
+          "| **Requirement** | Priority |",
+          "| --- | --- |",
+          "| Sign in with SSO<br>SAML or OIDC | Must \\| high |",
+          "| Audit log |  |",
+        ].join("\n"),
+        lossy: true,
+      });
+    });
+
+    it("stays a placeholder, still lossy, on the description path", () => {
+      expect(adfToMarkdown(requirements)).toEqual({
+        markdown: "Scope\n\n[table omitted]",
+        lossy: true,
+      });
+    });
+
+    it("reads a layout's content on the document path only", () => {
+      const laidOut = doc({
+        type: "layoutSection",
+        content: [{ type: "layoutColumn", content: [paragraph(text("In a column"))] }],
+      });
+      expect(adfToMarkdown(laidOut, { document: true }).markdown).toBe("In a column");
+      expect(adfToMarkdown(laidOut).markdown).toBe("[layoutSection omitted]");
+    });
+  });
 });
