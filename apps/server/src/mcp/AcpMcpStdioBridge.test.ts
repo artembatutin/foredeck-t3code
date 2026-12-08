@@ -40,6 +40,185 @@ function pendingFetch(started: Deferred.Deferred<AbortSignal | undefined>) {
   };
 }
 
+const workReadTool = {
+  name: "work_read",
+  description: "Read one Work item.",
+  inputSchema: {
+    type: "object",
+    properties: { item: { type: "string" }, projectId: { type: "string" } },
+    required: ["item"],
+  },
+};
+
+const toolSearchTool = {
+  name: "tool_search",
+  description: "Find T3 tools by purpose.",
+  inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+};
+
+const toolCallTool = {
+  name: "tool_call",
+  description: "Invoke any T3 Code MCP tool by exact name.",
+  inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+};
+
+/**
+ * Runs the terminal command against a stub endpoint that lists `work_read`, and like the server
+ * lists `tool_search` and `tool_call` only to a `deferred-proxy` caller, and answers each
+ * `tools/call` with `answer`, capturing stdout, stderr, exit code and the methods sent.
+ */
+async function runTerminal(
+  args: ReadonlyArray<string>,
+  answer: (params: unknown) => { readonly result?: unknown; readonly error?: unknown } = () => ({
+    result: { content: [] },
+  }),
+) {
+  const originalEnvironment = process.env;
+  const originalExitCode = process.exitCode;
+  using _environment = {
+    [Symbol.dispose]: () => {
+      process.env = originalEnvironment;
+      process.exitCode = originalExitCode;
+    },
+  };
+  process.env = {
+    ...originalEnvironment,
+    T3_ACP_MCP_ENDPOINT: "http://127.0.0.1:1/mcp",
+    T3_ACP_MCP_AUTHORIZATION: "Bearer bridge-test",
+  };
+  process.exitCode = undefined;
+  const methods: Array<string> = [];
+  using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method === "DELETE") return new Response(null, { status: 204 });
+    const message = JSON.parse(String(init?.body)) as {
+      id?: string;
+      method: string;
+      params?: unknown;
+    };
+    methods.push(message.method);
+    if (message.method === "notifications/initialized") return new Response(null, { status: 202 });
+    if (message.method === "initialize") {
+      return Response.json({
+        jsonrpc: "2.0",
+        id: message.id,
+        result: { protocolVersion: "2025-06-18" },
+      });
+    }
+    if (message.method === "tools/list") {
+      const proxied = new Headers(init?.headers).get("t3-tool-exposure") === "deferred-proxy";
+      const tools = proxied ? [toolCallTool, toolSearchTool] : [workReadTool];
+      return Response.json({ jsonrpc: "2.0", id: message.id, result: { tools } });
+    }
+    return Response.json({ jsonrpc: "2.0", id: message.id, ...answer(message.params) });
+  });
+  const stdout: Array<string> = [];
+  const stderr: Array<string> = [];
+  using _stdout = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+    stdout.push(String(chunk));
+    return true;
+  });
+  using _stderr = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+    stderr.push(String(chunk));
+    return true;
+  });
+  let thrown: unknown;
+  try {
+    await runAcpMcpCliFastPath("acp-mcp-call", args);
+  } catch (error) {
+    thrown = error;
+  }
+  return {
+    stdout: stdout.join(""),
+    stderr: stderr.join(""),
+    exitCode: process.exitCode,
+    methods,
+    thrown,
+  };
+}
+
+describe("AcpMcpStdioBridge terminal discovery", () => {
+  it("prints a tool's description and argument schema for <tool> --help without calling it", async () => {
+    const run = await runTerminal(["work_read", "--help"]);
+
+    expect(run.thrown).toBeUndefined();
+    expect(run.stdout).toBe(`${JSON.stringify(workReadTool)}\n`);
+    expect(run.exitCode).toBeUndefined();
+    expect(run.methods).toContain("tools/list");
+    expect(run.methods).not.toContain("tools/call");
+  });
+
+  it("prints --help for tool_search and tool_call, which the default tools/list hides", async () => {
+    for (const tool of [toolSearchTool, toolCallTool]) {
+      const run = await runTerminal([tool.name, "--help"]);
+
+      expect(run.thrown).toBeUndefined();
+      expect(run.stdout).toBe(`${JSON.stringify(tool)}\n`);
+      expect(run.exitCode).toBeUndefined();
+      expect(run.methods).not.toContain("tools/call");
+    }
+  });
+
+  it("answers an unknown tool's --help with one line and a non-zero exit", async () => {
+    const run = await runTerminal(["work_raed", "--help"]);
+
+    expect(run.thrown).toBeUndefined();
+    expect(run.stdout.trimEnd().split("\n")).toHaveLength(1);
+    expect(JSON.parse(run.stdout)).toEqual({
+      error: { message: expect.stringContaining('Unknown tool "work_raed"') },
+    });
+    expect(run.exitCode).toBe(1);
+    expect(run.methods).not.toContain("tools/call");
+  });
+
+  it("prints a refused call as one JSON line with the server's message and exit 1", async () => {
+    const message =
+      "Invalid parameters for tool 'work_read': Unknown argument \"itemId\". Accepted arguments: item, projectId.";
+    const run = await runTerminal(["work_read", '{"itemId":"fd-1"}'], () => ({
+      error: { code: -32602, message },
+    }));
+
+    expect(run.thrown).toBeUndefined();
+    expect(run.stdout).toBe(`${JSON.stringify({ error: { message } })}\n`);
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toBe("");
+  });
+
+  it("prints a failed request as one JSON line and exit 1", async () => {
+    const run = await runTerminal(["work_read", '{"item":"fd-1"}'], () => {
+      throw new Error("connection reset");
+    });
+
+    expect(run.thrown).toBeUndefined();
+    expect(run.stdout.trimEnd().split("\n")).toHaveLength(1);
+    expect(JSON.parse(run.stdout)).toEqual({
+      error: { message: expect.stringContaining("connection reset") },
+    });
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toBe("");
+  });
+
+  it("prints a successful call's result unchanged", async () => {
+    const result = { content: [{ type: "text", text: "Work item fd-1." }] };
+    const run = await runTerminal(["work_read", '{"item":"fd-1"}'], () => ({ result }));
+
+    expect(run.stdout).toBe(`${JSON.stringify(result)}\n`);
+    expect(run.exitCode).toBeUndefined();
+  });
+
+  it("names both ways to discover tools in --help and in the missing-arguments usage", async () => {
+    const help = await runTerminal(["--help"]);
+    const missing = await runTerminal(["work_read"]);
+
+    for (const usage of [help.stdout, missing.stderr]) {
+      expect(usage).toContain("<tool> --help");
+      expect(usage).toContain(`tool_search '{"query":"..."}'`);
+    }
+    expect(help.exitCode).toBeUndefined();
+    expect(missing.exitCode).toBe(2);
+    expect([...help.methods, ...missing.methods]).toEqual([]);
+  });
+});
+
 describe("AcpMcpStdioBridge", () => {
   it("prints structured results once in the terminal while retaining other content and errors", async () => {
     const originalEnvironment = process.env;
