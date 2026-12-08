@@ -185,20 +185,19 @@ export const FactoryToolkit = Toolkit.make(
   }).annotate(Tool.Readonly, true),
   Tool.make("factory_deliver", {
     description:
-      "Start a Factory delivery of a Work item: an author thread on a new worktree and branch, server-run verification, review and repair rounds, then a pull request. As a parent, a planner thread first plans the item's tasks for the owner to approve. Its threads never run in a broader runtime mode than yours. An item can have one delivery that is not done or cancelled; follow it with factory_status. Pass exactly one of item and next: true. With next, Factory delivers the project's next Ready item as a single item, optionally only among items with label; when nothing is Ready it starts nothing and answers nothingReady, with incomplete true when a Work source could not be listed whole. While the project already has its Deliveries at once in progress, next starts nothing and answers atLimit, with the active count and the limit. While the project's last main check failed, next starts nothing and answers paused with reason main_check_failed, the commit and the log path. New to this project's Factory? Read factory_guide once first.",
-    parameters: Schema.Struct({
-      item: Schema.optionalKey(ItemReference),
-      next: Schema.optionalKey(NextReady),
-      label: Schema.optionalKey(ReadyLabel),
-      sourceId: Schema.optionalKey(SourceId),
-      projectId: Schema.optionalKey(TargetProject),
-      kind: Schema.optionalKey(
-        Schema.Literals(["single", "parent"]).annotate({
-          description:
-            "single (the default) delivers the item itself. parent plans the item's tasks first, as child items once the owner approves; only an item in a Markdown Work source can be a parent.",
-        }),
-      ),
-    }),
+      "Start a Factory delivery of a Work item: an author thread on a new worktree and branch, server-run verification, review and repair rounds, then a pull request. Its threads never run in a broader runtime mode than yours. An item can have one delivery that is not done or cancelled; follow it with factory_status. Pass exactly one of item and next: true. With next, Factory delivers the project's next Ready item as a single item, optionally only among items with label; when nothing is Ready it starts nothing and answers nothingReady, with incomplete true when a Work source could not be listed whole. While the project already has its Deliveries at once in progress, next starts nothing and answers atLimit, with the active count and the limit. While the project's last main check failed, next starts nothing and answers paused with reason main_check_failed, the commit and the log path. New to this project's Factory? Read factory_guide once first.",
+    // Other keys are kept, not published: a caller that still passes the retired kind parent is
+    // refused rather than quietly given a single delivery.
+    parameters: Schema.StructWithRest(
+      Schema.Struct({
+        item: Schema.optionalKey(ItemReference),
+        next: Schema.optionalKey(NextReady),
+        label: Schema.optionalKey(ReadyLabel),
+        sourceId: Schema.optionalKey(SourceId),
+        projectId: Schema.optionalKey(TargetProject),
+      }),
+      [Schema.Record(Schema.String, Schema.Unknown)],
+    ),
     success: Schema.Unknown,
     failure: Schema.Union([FactoryMcpFailure, OrchestratorMcpFailure]),
     failureMode: "return",

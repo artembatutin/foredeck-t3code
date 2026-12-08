@@ -370,7 +370,7 @@ export class HandoffFactoryRefused extends Schema.TaggedError<HandoffFactoryRefu
       case "no_remote":
         return "The project's repository has no Git remote for a delivery's pull request. Add one, then try again.";
       case "unsupported_source":
-        return "Factory plans a parent only from a Markdown Work source.";
+        return "Factory no longer starts a parent delivery. Split the item with Break down in Work, then deliver the items you create.";
       case "item_unavailable":
         return "Work could not serve the item to Factory.";
       case "reviewed_invalid":

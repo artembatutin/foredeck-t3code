@@ -1,9 +1,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 import {
   FACTORY_WS_METHODS,
+  FactoryDeliveryId,
   FactoryError,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
@@ -13,6 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
+import { Tool } from "effect/ai";
 
 // Loaded before the MCP modules, as the core toolkit tests do, so their import cycle resolves.
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
@@ -38,6 +40,13 @@ import * as FactoryThreadEffects from "../FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "../FactoryWorkComments.ts";
 import * as FactoryWorker from "../FactoryWorker.ts";
 import * as Factory from "../index.ts";
+import * as FactoryDeliveryStore from "../persistence/FactoryDeliveryStore.ts";
+import { advance } from "../pipeline/engine.ts";
+import {
+  type FactoryDeliveryState,
+  type FactoryEvent,
+  queuedDeliveryState,
+} from "../pipeline/state.ts";
 import { wsHandlers } from "../rpc/handlers.ts";
 import { idleAutoStart } from "../testkit/autoStart.ts";
 import { unusedCommandSetup as commands } from "../testkit/commandSetup.ts";
@@ -59,16 +68,18 @@ const noBuildBehind = FactoryBuildBehind.FactoryBuildBehind.of({ get: () => Effe
 
 const projectId = ProjectId.make("project-alpha");
 const sourceId = WorkSourceId.make("7e2aa85e-9347-44ce-b019-cb8dfd365b20");
+const markdownSourceId = WorkSourceId.make("0c41a0d4-58f1-4a43-9d36-5d0a3a6c1b77");
 const itemRef = { sourceId, itemId: WorkItemId.make("12") };
+const markdownItemRef = { sourceId: markdownSourceId, itemId: WorkItemId.make("fd-aaaaaa") };
 const caller = ThreadId.make("thread-caller");
 
 const MESSAGE =
-  "Factory plans a parent item only from a Markdown Work source, which can hold its child items. Deliver it as a single item instead.";
+  "Factory no longer starts a parent delivery. Split the item with Break down in Work, then deliver the items you create.";
 
 /**
- * An item of a GitHub Issues source in a project this environment does not have. A parent start
- * stops at the source check, so the services past it are stubs; a single start passes the check
- * and stops at the project.
+ * An item of a GitHub Issues source and one of a Markdown source, in a project this environment
+ * does not have. A parent start is refused before the source is read, so the services past it are
+ * stubs; a single start reads the source and stops at the project.
  */
 const layer = FactoryService.layer.pipe(
   Layer.provideMerge(
@@ -93,9 +104,12 @@ const layer = FactoryService.layer.pipe(
   Layer.provideMerge(
     Layer.mock(WorkService.WorkService)({
       canonicalRef: Effect.succeed,
-      resolveSource: () =>
+      resolveSource: (id) =>
         Effect.succeed({
-          stored: { sourceId, projectId, kind: "github" },
+          stored:
+            id === markdownSourceId
+              ? { sourceId: markdownSourceId, projectId, kind: "markdown" }
+              : { sourceId, projectId, kind: "github" },
         } as unknown as WorkService.ResolvedSource),
     }),
   ),
@@ -115,7 +129,7 @@ const layer = FactoryService.layer.pipe(
 
 const decodeSettings = Schema.decodeUnknownSync(FactoryProjectSettings);
 const encodeError = Schema.encodeSync(FactoryError);
-/** A project ready to deliver from, so only the source can refuse a parent. */
+/** A project ready to deliver from, so nothing but the parent itself can refuse a start. */
 const configure = Effect.flatMap(FactorySettings.FactorySettings, (settings) =>
   settings.set(
     projectId,
@@ -131,8 +145,39 @@ const deliveryRows = Effect.gen(function* () {
   return row?.count;
 });
 
-/** `factory_deliver` as a live thread of the project calls it. */
-const deliver = (params: { readonly item: string; readonly kind?: "single" | "parent" }) =>
+/**
+ * A parent stored before parents were retired, as its planner launch left it: the plan stage
+ * awaiting the planner's run.
+ */
+const storedParentId = FactoryDeliveryId.make("delivery-parent");
+const seedStoredParent = Effect.gen(function* () {
+  const events: ReadonlyArray<FactoryEvent> = [
+    { type: "start" },
+    {
+      type: "thread.launched",
+      effectId: 1,
+      threadId: ThreadId.make("thread-planner"),
+      runId: RunId.make("run-plan"),
+      worktreePath: "/worktrees/fd-aaaaaa",
+      baseline: "b".repeat(40),
+    },
+  ];
+  const state = events.reduce<FactoryDeliveryState>(
+    (current, event) => advance(current, event).delivery,
+    queuedDeliveryState({ kind: "parent", branch: "work/fd-aaaaaa", baseRef: "HEAD" }),
+  );
+  yield* Effect.flatMap(FactoryDeliveryStore.FactoryDeliveryStore, (deliveries) =>
+    deliveries.insert({
+      deliveryId: storedParentId,
+      projectId,
+      itemRef: markdownItemRef,
+      state,
+    }),
+  );
+});
+
+/** `factory_deliver` as a live thread of the project calls it, with any parameters an agent sends. */
+const deliver = (params: Readonly<Record<string, string | boolean>>) =>
   Effect.gen(function* () {
     const toolkit = yield* FactoryToolkit;
     return yield* toolkit.handle("factory_deliver", params).pipe(
@@ -156,21 +201,44 @@ const deliver = (params: { readonly item: string; readonly kind?: "single" | "pa
     Effect.provide(McpToolAccess.HandlersLayer.layer(toolLayer)),
   );
 
-describe("a parent start of an item outside Markdown", () => {
-  it.effect("is refused by the service before anything is written", () =>
+describe("a parent start", () => {
+  it.effect("is refused by the service for every source, before anything is written", () =>
     Effect.gen(function* () {
       yield* configure;
       const factory = yield* FactoryService.FactoryService;
 
-      const refused = yield* Effect.flip(factory.start({ itemRef, kind: "parent" }));
-
-      assert.strictEqual(refused._tag, "FactoryParentSourceUnsupportedError");
-      assert.deepInclude(refused, { sourceId, sourceKind: "github" });
+      for (const ref of [itemRef, markdownItemRef]) {
+        const refused = yield* Effect.flip(factory.start({ itemRef: ref, kind: "parent" }));
+        assert.strictEqual(refused._tag, "FactoryParentRetiredError");
+        assert.strictEqual(refused.message, MESSAGE);
+      }
       assert.strictEqual(yield* deliveryRows, 0);
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect("fails the RPC start with its own reason and fixed text", () =>
+  it.effect("repeated under the id of a parent stored before still answers that parent", () =>
+    Effect.gen(function* () {
+      yield* configure;
+      yield* seedStoredParent;
+      const factory = yield* FactoryService.FactoryService;
+
+      const repeated = yield* factory.start({
+        itemRef: markdownItemRef,
+        kind: "parent",
+        deliveryId: storedParentId,
+      });
+
+      assert.strictEqual(repeated.deliveryId, storedParentId);
+      assert.strictEqual(repeated.state.kind, "parent");
+      assert.strictEqual(repeated.state.stage, "plan");
+      assert.strictEqual(yield* deliveryRows, 1);
+      // A new parent of the same item, under no id, is refused all the same.
+      const fresh = yield* Effect.flip(factory.start({ itemRef: markdownItemRef, kind: "parent" }));
+      assert.strictEqual(fresh._tag, "FactoryParentRetiredError");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("fails the RPC start with fixed text that names Break down", () =>
     Effect.gen(function* () {
       yield* configure;
       const handlers = wsHandlers({
@@ -187,42 +255,53 @@ describe("a parent start of an item outside Markdown", () => {
         }),
       });
 
-      const error = yield* Effect.flip(
-        handlers[FACTORY_WS_METHODS.factoryDeliveriesStart]({ itemRef, kind: "parent" }),
-      );
-
-      assert.deepStrictEqual(encodeError(error as FactoryError), {
-        _tag: "FactoryError",
-        reason: "unsupported_source",
-        message: MESSAGE,
-      });
+      for (const ref of [itemRef, markdownItemRef]) {
+        const error = yield* Effect.flip(
+          handlers[FACTORY_WS_METHODS.factoryDeliveriesStart]({ itemRef: ref, kind: "parent" }),
+        );
+        assert.deepStrictEqual(encodeError(error as FactoryError), {
+          _tag: "FactoryError",
+          reason: "unsupported_source",
+          message: MESSAGE,
+        });
+      }
       assert.strictEqual(yield* deliveryRows, 0);
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect("fails factory_deliver with its own code and fixed text", () =>
+  it.effect("fails factory_deliver with the fixed text, for a Markdown item too", () =>
     Effect.gen(function* () {
       yield* configure;
 
-      const result = yield* deliver({ item: `${sourceId}:${itemRef.itemId}`, kind: "parent" });
-
-      assert.isTrue(result.isFailure);
-      assert.deepStrictEqual(result.encodedResult, {
-        _tag: "FactoryMcpFailure",
-        code: "unsupported_source",
-        message: MESSAGE,
-      });
-      assert.notInclude(MESSAGE, sourceId);
+      for (const params of [
+        { item: `${sourceId}:${itemRef.itemId}`, kind: "parent" },
+        { item: `${markdownSourceId}:${markdownItemRef.itemId}`, kind: "parent" },
+        { next: true, projectId, kind: "parent" },
+      ]) {
+        const result = yield* deliver(params);
+        assert.isTrue(result.isFailure);
+        assert.deepStrictEqual(result.encodedResult, {
+          _tag: "FactoryMcpFailure",
+          code: "unsupported_source",
+          message: MESSAGE,
+        });
+      }
       assert.strictEqual(yield* deliveryRows, 0);
     }).pipe(Effect.provide(layer)),
   );
+
+  it("is no longer a parameter of factory_deliver", () => {
+    const schema = JSON.stringify(Tool.getJsonSchema(FactoryToolkit.tools.factory_deliver));
+    assert.notInclude(schema, '"kind"');
+    assert.notInclude(FactoryToolkit.tools.factory_deliver.description ?? "", "parent");
+  });
 
   it.effect("leaves a start without a kind to the single item's checks", () =>
     Effect.gen(function* () {
       yield* configure;
       const factory = yield* FactoryService.FactoryService;
 
-      // Past the source check, the next refusal is the project this environment lacks.
+      // The next refusal is the project this environment lacks.
       const refused = yield* Effect.flip(factory.start({ itemRef }));
       assert.strictEqual(refused._tag, "FactoryProjectMissingError");
       const single = yield* Effect.flip(factory.start({ itemRef, kind: "single" }));

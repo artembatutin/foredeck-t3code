@@ -2083,7 +2083,12 @@ export const withProject = <A, E>(
         endRun,
       });
     }).pipe(Effect.provideContext(server.context()));
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(NodeServices.layer),
+    // The server starts no new parent; these tests still store one as it was started before.
+    Effect.provideService(Factory.FactoryService.ParentStartsForTests, true),
+  );
 
 /** Commits `export.ts` with `text` in the worktree, as the author agent would during its turn. */
 export const authorCommits = (

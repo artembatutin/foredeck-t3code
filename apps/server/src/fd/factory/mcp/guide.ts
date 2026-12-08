@@ -31,5 +31,5 @@ Work through it
 4. Blocked: read needsYou. Change what you can, such as the item's text, then \`factory_control\` with resume. Otherwise tell the owner what it needs.
 5. Do not poll. Wait with \`factory_wait\` when you have it, or look again later with \`schedule_task\`.
 
-Only the owner approves a parent's plan, changes Factory settings, and merges when merge is not automatic.
+Only the owner changes Factory settings and merges when merge is not automatic.
 `;

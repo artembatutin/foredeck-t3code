@@ -195,7 +195,7 @@ lists the criteria the review judged, so check there that the item was understoo
 Factory finishes an item best when it changes one of server, web or mobile and asks for at most five
 behaviors; put a contract or shared client model the others need in its own item before them.
 
-Agents start deliveries with the `factory_deliver` tool, as a single item or a parent, or start
+Agents start deliveries with the `factory_deliver` tool, one item at a time, or start
 the project's next Ready item (see [Deliver on a schedule](#deliver-on-a-schedule)). The tool
 refuses a project with no verify command or no author model and says which; you set them. Agents follow
 them with `factory_status`, which reads one delivery or every delivery of an item. Called with
@@ -211,20 +211,11 @@ Before writing or queuing items for Factory, agents read `factory_guide` once: h
 
 ## Deliver a parent
 
-Deliver an item as a parent when it is too large for one change. A planner agent splits it into
-tasks, you approve the plan (unless the project's pipeline approves plans automatically), and
-Factory delivers each task in turn, all on one branch and one
-pull request.
+To split an item too large for one change, choose [**Break down**](./work.md#proposed-items) in its
+**Start** and deliver the items you create from its proposal. A parent delivery started earlier still
+finishes as described below.
 
-On web and desktop, tick **Plan child items first** before **Deliver** in the item's **Start** dialog, or
-**Deliver work item as parent** in the command palette. On mobile it is in the item's **Start**
-sheet. It is
-offered where Deliver is, when the environment can plan, and only for an item from a Markdown
-source, because its tasks become task files in that source. An item from any other source, such as
-a GitHub, Jira or Sentry issue, is refused as a parent and nothing starts; deliver it as a single
-item instead.
-
-The planner reads the project on the delivery's new branch and worktree without changing it, and
+A parent's planner reads the project on the delivery's new branch and worktree without changing it, and
 submits a plan: tasks in order, each with a title, a summary, acceptance criteria and how each
 criterion is tested. A planner that finds nothing to plan blocks the delivery, and shows its
 note saying why when it gave one. **Resume** asks it to plan again, or cancel the delivery.
@@ -264,19 +255,13 @@ requires changes blocks the parent with no repair round. Fix the branch if neede
 
 ## Migrate a Looper goal
 
-Factory replaces Looper's goal delivery with a parent Work item:
+1. Create a Work item and put the Looper goal text in its description, including its requirements,
+   constraints and acceptance criteria. Set the project's Factory verify command, and its setup
+   command if the authors need one.
+2. Open the item, choose **Start**, then **Break down**. Create the proposed items you want.
+3. Deliver or queue each item. Factory opens a pull request for each; you decide when to merge.
 
-1. Add a [Markdown source in Work](./work.md#open-work) to the project if it does not have one.
-2. Create a parent item in that source and put the Looper goal text in its description, including
-   its requirements, constraints and acceptance criteria. Set the project's Factory verify
-   command, and its setup command if the authors need one.
-3. Open the item, choose **Start**, tick **Plan child items first**, then **Deliver**. Factory starts a planner
-   on the parent's new branch and worktree.
-4. Review the proposed tasks, edit or replan as needed, then **Approve plan**. Factory creates
-   the child items and delivers them in order on one branch, then verifies and reviews the whole
-   branch and opens one pull request. You decide when to merge it.
-
-This starts a new Factory delivery; it does not import Looper's runtime state or approvals.
+This starts new Factory deliveries; it does not import Looper's runtime state or approvals.
 
 ## Deliver automatically
 

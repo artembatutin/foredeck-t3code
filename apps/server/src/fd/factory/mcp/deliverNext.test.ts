@@ -79,7 +79,6 @@ type DeliverParams = {
   readonly label?: string;
   readonly sourceId?: string;
   readonly projectId?: string;
-  readonly kind?: "single" | "parent";
 };
 
 /** `factory_deliver` as `caller` calls it, decoded from its parameters like over MCP. */
@@ -413,12 +412,6 @@ describe("factory_deliver requests that name no single target", () => {
         projectId: world.projectId,
         sourceId: world.itemRef.sourceId,
       }),
-      message:
-        "next delivers a single item from any of the project's sources; pass only projectId and label.",
-    },
-    {
-      name: "next as a parent",
-      params: (world) => ({ next: true, projectId: world.projectId, kind: "parent" }),
       message:
         "next delivers a single item from any of the project's sources; pass only projectId and label.",
     },
