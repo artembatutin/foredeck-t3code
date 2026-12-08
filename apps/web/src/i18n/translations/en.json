@@ -23574,6 +23574,17 @@
   "1187a20ebf40e815": "The Work request failed.",
   "453c33aa14b961d2": "This connection cannot read Work",
   "538646ce2615ad59": "It was paired before Work existed. Pair this device again from a session that has Work access to grant it.",
+  "6900d688a8e65c9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " item marked done"],
+        "other": [["count"], " items marked done"]
+      }
+    ]
+  ],
+  "4e6da978201031a3": "Undo last",
   "a74986df1028732c": ["Pick how to mark ", ["key"], " done in its panel."],
   "5ad8bc8fd1136429": ["Could not mark ", ["key"], " done"],
   "79183ccad52902e4": "Terminal input",

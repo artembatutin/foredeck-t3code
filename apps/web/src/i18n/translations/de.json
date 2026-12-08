@@ -24004,6 +24004,17 @@
   "1187a20ebf40e815": "Die Anfrage an „Arbeit“ ist fehlgeschlagen.",
   "453c33aa14b961d2": "Diese Verbindung kann „Arbeit“ nicht lesen",
   "538646ce2615ad59": "Es wurde gekoppelt, bevor es „Arbeit“ gab. Kopple dieses Gerät erneut aus einer Sitzung mit Zugriff auf „Arbeit“, um ihn zu gewähren.",
+  "6900d688a8e65c9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Element als erledigt markiert"],
+        "other": [["count"], " Elemente als erledigt markiert"]
+      }
+    ]
+  ],
+  "4e6da978201031a3": "Letzte rückgängig",
   "a74986df1028732c": ["Wähle im Panel, wie ", ["key"], " als erledigt markiert wird."],
   "5ad8bc8fd1136429": [["key"], " konnte nicht als erledigt markiert werden"],
   "79183ccad52902e4": "Terminal-Eingabe",

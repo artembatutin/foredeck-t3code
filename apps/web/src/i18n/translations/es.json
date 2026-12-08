@@ -23919,6 +23919,17 @@
   "1187a20ebf40e815": "La solicitud a Trabajo falló.",
   "453c33aa14b961d2": "Esta conexión no puede leer Trabajo",
   "538646ce2615ad59": "Se emparejó antes de que existiera Trabajo. Vuelve a emparejar este dispositivo desde una sesión con acceso a Trabajo para concedérselo.",
+  "6900d688a8e65c9d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " elemento marcado como terminado"],
+        "other": [["count"], " elementos marcados como terminados"]
+      }
+    ]
+  ],
+  "4e6da978201031a3": "Deshacer el último",
   "a74986df1028732c": ["Elige en su panel cómo marcar ", ["key"], " como hecho."],
   "5ad8bc8fd1136429": ["No se pudo marcar ", ["key"], " como hecho"],
   "79183ccad52902e4": "Entrada de la terminal",

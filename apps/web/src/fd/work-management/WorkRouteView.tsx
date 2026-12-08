@@ -635,7 +635,12 @@ export function WorkRouteView({
       })?.markDone === true;
     return { ...entry, signal, markDone };
   });
-  const markItemDone = useWorkRowMarkDone({ onStale: refreshQueries, openItem: selectItem });
+  const panelToastAnchor = useRef<HTMLDivElement>(null);
+  const markItemDone = useWorkRowMarkDone({
+    onStale: refreshQueries,
+    openItem: selectItem,
+    toastAnchor: panelToastAnchor,
+  });
   const isSelected = refMatches;
   const ownedLabels = rowSignal?.ownedLabels ?? NO_LABELS;
   const renderRow = (
@@ -1131,7 +1136,7 @@ export function WorkRouteView({
         </div>
         {selectedRef !== undefined && selectedProject !== undefined ? (
           <div className="contents" onKeyDown={onPanelKeyDown}>
-            <WorkItemPanel>
+            <WorkItemPanel toastAnchor={panelToastAnchor}>
               <WorkItemDetail
                 key={search.item}
                 environmentId={selectedProject.environmentId}
