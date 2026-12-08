@@ -265,7 +265,7 @@ export function WorkRelationshipEditor({
     return (
       <div className="flex min-w-0 items-center gap-2">
         <span className="w-20 shrink-0 text-muted-foreground text-xs">{label}</span>
-        {display !== undefined && display !== null ? (
+        {display !== undefined ? (
           display
         ) : current.length === 0 ? (
           <span className="text-muted-foreground text-xs">

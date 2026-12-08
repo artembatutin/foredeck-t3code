@@ -91,7 +91,11 @@ vi.mock("./state", () => ({
 vi.mock("./WorkItemFields", () => ({
   PRIORITY_LABELS: {},
   WorkItemFieldControls: () => null,
-  WorkRelationshipEditor: ({ field }: { field: string }) => <div data-editor={field} />,
+  WorkRelationshipEditor: ({ field, display }: { field: string; display?: ReactNode }) => (
+    <div data-editor={field} data-has-display={display !== undefined}>
+      {display}
+    </div>
+  ),
 }));
 vi.mock("./WorkMarkdown", () => ({ WorkMarkdown: () => null }));
 vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: vi.fn() }) }));
@@ -255,6 +259,63 @@ it("opens a child of the item from its row in Relationships", async () => {
     sourceId: ref.sourceId,
     itemId: WorkItemId.make("fd-bbbbbb"),
   });
+  await act(async () => view.unmount());
+});
+
+const initiative = {
+  key: "INIT-1",
+  title: "Revenue initiative",
+  status: "todo",
+  url: "https://acme.atlassian.net/browse/INIT-1",
+  inSource: false,
+} as const;
+const parentEditor = (view: ReactTestRenderer) =>
+  editors(view).find((node) => node.props["data-editor"] === "parent")!;
+
+it("leaves an editable parent without a summary to the editor's own text", async () => {
+  const view = await renderDetail(detailItem({ blockedBy: [WorkItemId.make("fd-aaaaaa")] }));
+  expect(parentEditor(view).props["data-has-display"]).toBe(false);
+  await act(async () => view.unmount());
+  const markdown = await renderDetail(detailItem({ parent: WorkItemId.make("fd-cccccc") }));
+  expect(parentEditor(markdown).props["data-has-display"]).toBe(false);
+  await act(async () => markdown.unmount());
+});
+
+it("shows an editable parent's key and title, opening one elsewhere by its URL", async () => {
+  const view = await renderDetail(
+    detailItem({ parent: WorkItemId.make("INIT-1"), parentSummary: initiative }),
+  );
+  const editor = parentEditor(view);
+  expect(editor.props["data-has-display"]).toBe(true);
+  const link = editor.find((node) => node.type === "a");
+  expect(link.props.href).toBe(initiative.url);
+  expect(textOf(link)).toBe("INIT-1 Revenue initiative");
+  await act(async () => view.unmount());
+});
+
+it("opens a read-only parent of the item's own source in Work", async () => {
+  const onOpenItem = vi.fn();
+  const parent = WorkItemId.make("fd-dddddd");
+  shownItem = detailItem({
+    parent,
+    parentSummary: { ...initiative, key: "fd-dddddd", url: null, inSource: true },
+    capabilities: { ...detailItem().capabilities, fields: ["title", "body"] },
+  });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemDetail
+        environmentId={EnvironmentId.make("env")}
+        projectId={ProjectId.make("project")}
+        itemRef={ref}
+        onOpenItem={onOpenItem}
+        onClose={vi.fn()}
+      />,
+    );
+  });
+  const [row] = buttonsNamed(section(view, "Relationships"), "fd-dddddd Revenue initiative");
+  await act(async () => row!.props.onClick());
+  expect(onOpenItem).toHaveBeenCalledWith({ sourceId: ref.sourceId, itemId: parent });
   await act(async () => view.unmount());
 });
 

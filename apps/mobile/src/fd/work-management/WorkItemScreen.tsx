@@ -94,6 +94,7 @@ import {
 } from "./state";
 import { useOpenWorkThread } from "./useOpenWorkThread";
 import type { WorkEditField } from "./WorkEditSheet";
+import { WorkParentRow } from "./WorkParentRow";
 
 export type { WorkItemParams };
 
@@ -510,23 +511,6 @@ function LoadedItem({
   const priority = PRIORITIES.find((entry) => entry.value === (item.priority ?? "none"));
   const priorityLabel = priority ? m(priority.label) : gt`No priority`;
   const url = item.url;
-  const parentSummary = item.parentSummary;
-  const parentId = item.parent;
-  const parentUrl = parentSummary?.url ?? null;
-  // A parent of the item's own source opens in Work; one in another Jira project, by its URL.
-  const openParent =
-    parentSummary?.inSource && parentId
-      ? () => navigation.dispatch(StackActions.push("WorkItem", { ...params, itemId: parentId }))
-      : parentUrl
-        ? () => void tryOpenExternalUrl(parentUrl, "markdown-link")
-        : undefined;
-  const parentStatusSymbol = parentSummary ? (
-    <SymbolView
-      name={STATUS_SYMBOLS[parentSummary.status].icon}
-      size={20}
-      tintColorClassName={STATUS_SYMBOLS[parentSummary.status].tint}
-    />
-  ) : null;
 
   const menuItems: ReadonlyArray<AppBarMenuItem> = [
     ...(held
@@ -888,34 +872,14 @@ function LoadedItem({
               ) : item.labels.length > 0 ? (
                 <ListRowLayout label={gt`Labels`} description={item.labels.join(", ")} />
               ) : null}
-              {can("parent") ? (
-                <ListRow
-                  label={gt({ context: "parent work item" })`Parent`}
-                  detail={item.parent ?? gt({ context: "no parent work item" })`None`}
-                  onPress={() => edit("parent")}
-                />
-              ) : null}
-              {parentSummary ? (
-                openParent ? (
-                  <ListRow
-                    leading={parentStatusSymbol}
-                    label={gt({ context: "parent work item" })`Parent`}
-                    description={`${parentSummary.key} ${parentSummary.title}`}
-                    onPress={openParent}
-                  />
-                ) : (
-                  <ListRowLayout
-                    leading={parentStatusSymbol}
-                    label={gt({ context: "parent work item" })`Parent`}
-                    description={`${parentSummary.key} ${parentSummary.title}`}
-                  />
-                )
-              ) : can("parent") ? null : item.parent ? (
-                <ListRowLayout
-                  label={gt({ context: "parent work item" })`Parent`}
-                  detail={item.parent}
-                />
-              ) : null}
+              <WorkParentRow
+                item={item}
+                editable={can("parent")}
+                onEdit={() => edit("parent")}
+                onOpenItem={(itemId) =>
+                  navigation.dispatch(StackActions.push("WorkItem", { ...params, itemId }))
+                }
+              />
               {can("blockedBy") ? (
                 <ListRow
                   label={gt`Blocked by`}

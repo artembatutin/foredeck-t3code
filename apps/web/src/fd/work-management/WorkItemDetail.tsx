@@ -1137,7 +1137,11 @@ function LoadedWorkItem({
                 item={item}
                 field="parent"
                 update={update}
-                display={<WorkParentLink item={item} onOpenItem={onOpenItem} />}
+                display={
+                  item.parentSummary ? (
+                    <WorkParentLink item={item} onOpenItem={onOpenItem} />
+                  ) : undefined
+                }
               />
             ) : item.parentSummary ? (
               <div className="flex min-w-0 items-center gap-2">

@@ -1,0 +1,87 @@
+import type { WorkItemDetail, WorkItemId } from "@t3tools/contracts/fd/work-management";
+import { useGT } from "gt-react-native";
+import { Pressable } from "react-native";
+
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { STATUS_SYMBOLS } from "./shared";
+
+/**
+ * The item's one Parent row. With a parent summary it shows key and title, and opens the parent:
+ * in Work when the item's source holds it, else by its URL. An editable row edits on press and
+ * opens from its trailing button.
+ */
+export function WorkParentRow({
+  item,
+  editable,
+  onEdit,
+  onOpenItem,
+}: {
+  item: Pick<WorkItemDetail, "parent" | "parentSummary">;
+  editable: boolean;
+  onEdit: () => void;
+  onOpenItem: (itemId: WorkItemId) => void;
+}) {
+  const gt = useGT();
+  const label = gt({ context: "parent work item" })`Parent`;
+  const summary = item.parentSummary;
+  const parentId = item.parent;
+  const url = summary?.url ?? null;
+  const open =
+    summary?.inSource && parentId
+      ? () => onOpenItem(parentId)
+      : url
+        ? () => void tryOpenExternalUrl(url, "markdown-link")
+        : undefined;
+
+  if (summary === undefined) {
+    if (editable) {
+      return (
+        <ListRow
+          label={label}
+          detail={parentId ?? gt({ context: "no parent work item" })`None`}
+          onPress={onEdit}
+        />
+      );
+    }
+    return parentId ? <ListRowLayout label={label} detail={parentId} /> : null;
+  }
+
+  const leading = (
+    <SymbolView
+      name={STATUS_SYMBOLS[summary.status].icon}
+      size={20}
+      tintColorClassName={STATUS_SYMBOLS[summary.status].tint}
+    />
+  );
+  const description = `${summary.key} ${summary.title}`;
+  if (editable) {
+    return (
+      <ListRow
+        leading={leading}
+        label={label}
+        description={description}
+        onPress={onEdit}
+        meta={
+          open ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={summary.inSource ? gt`Open in Work` : gt`Open link`}
+              hitSlop={8}
+              onPress={open}
+            >
+              <SymbolView name="arrow.up.right" size={18} tintColorClassName="text-foreground" />
+            </Pressable>
+          ) : undefined
+        }
+      />
+    );
+  }
+  return open ? (
+    <ListRow leading={leading} label={label} description={description} onPress={open} />
+  ) : (
+    <ListRowLayout leading={leading} label={label} description={description} />
+  );
+}
