@@ -2,23 +2,29 @@ import { usesSharedCheckouts } from "@t3tools/client-runtime/fd/multirepo";
 import {
   defaultWorkWorkspace,
   runStateOf,
+  WORK_START_CHOICE_TEXT,
   WORK_START_MODEL_TEXT,
   WORK_START_THREAD_TEXT,
   workBranchPreview,
+  type WorkStartChoice,
+  workStartChoices,
   workStartModelChoice,
   workStartModelChoices,
+  workStartModelLine,
   workStartModelMissing,
   workStartNeedsModel,
+  workStartOpensOn,
   workStartProjectDefault,
+  workStartThreadMode,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ModelSelection, ProjectId, ServerProvider } from "@t3tools/contracts";
-import type { WorkItemSummary, WorkThreadMode } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
-import { msg, useGT, useMessages, type Msg } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
-import { type ComponentType, useState } from "react";
+import { type ComponentType, type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -29,6 +35,7 @@ import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListSection } from "../../components/ui/ListSection";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import { Menu } from "../../components/ui/Menu";
 import { Notice } from "../../components/ui/Notice";
 import { useProject, useServerConfigs, useThreadShells } from "../../state/entities";
@@ -45,36 +52,13 @@ import {
 } from "./state";
 import { useOpenWorkThread } from "./useOpenWorkThread";
 
-const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string | Msg; help: string }> = [
-  {
-    value: "implement",
-    label: msg({ context: "work thread mode" })`Implement`,
-    help: msg("Do the work and open one pull request."),
-  },
-  {
-    value: "plan",
-    label: msg({ context: "work thread mode" })`Plan`,
-    help: msg("Write a plan, then stop and ask."),
-  },
-  {
-    value: "scope",
-    label: msg({ context: "work thread mode" })`Scope`,
-    help: msg("Investigate and reply with a plan; no file changes."),
-  },
-  {
-    value: "breakdown",
-    label: msg({ context: "work thread mode" })`Break down`,
-    help: msg("Propose child items to review; nothing is created until you choose."),
-  },
-];
-
 const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 
 /**
- * Another way to start the item, which a feature adds to the sheet's body below the thread path,
- * with its own heading and explanation. The app's Stack passes it in, so Work never imports the
- * feature. `run` runs it under the sheet's pending state: null closes the sheet, a text keeps it
- * open showing that text.
+ * Deliver, which a feature offers as one of the sheet's choices. The app's Stack passes it in, so
+ * Work never imports the feature. It lays the sheet out through `children`, with its own body, or
+ * null when it offers nothing. `run` runs it under the sheet's pending state: null closes the sheet,
+ * a text keeps it open showing that text.
  */
 export type WorkStartAction = ComponentType<{
   readonly environmentId: EnvironmentId;
@@ -82,11 +66,12 @@ export type WorkStartAction = ComponentType<{
   readonly item: Pick<WorkItemSummary, "ref" | "kind" | "key" | "title">;
   readonly disabled: boolean;
   readonly run: (action: () => Promise<string | null>) => Promise<void>;
+  readonly children: (body: ReactNode | null) => ReactNode;
 }>;
 
 /**
- * Starts work on a Work item, the one way in: a thread (how it works, where, and anything extra to
- * tell it), or whatever path the start action adds below it.
+ * Starts work on a Work item, the one way in: Break down, Deliver where the start action offers
+ * it, or a thread (Plan first or not, where it works, and anything extra to tell it).
  */
 export function WorkStartSheet({
   route,
@@ -126,24 +111,22 @@ export function WorkStartSheet({
     resolved === undefined || project == null
       ? undefined
       : { projectId: project.id, settings: resolved };
-  const needsModel = workStartNeedsModel(
-    startProject === undefined ? undefined : workStartProjectDefault(startProject),
-    startProject !== undefined,
-    modelRefused,
-  );
+  const projectDefault =
+    startProject === undefined ? undefined : workStartProjectDefault(startProject);
+  const needsModel = workStartNeedsModel(projectDefault, startProject !== undefined, modelRefused);
   const modelChoices = needsModel ? workStartModelChoices(providers, startProject) : [];
+  const modelLine =
+    needsModel || startProject === undefined || projectDefault == null
+      ? null
+      : workStartModelLine(providers, startProject, projectDefault);
   const modelChoice = workStartModelChoice(modelChoices, model);
   // A server that does not know Break down is not offered it.
   const breakdownOffered =
     useWorkSupport().get(environmentId)?.features.has("threads.breakdown") === true;
-  const modes = MODES.filter((entry) => entry.value !== "breakdown" || breakdownOffered);
-  const [chosenMode, setMode] = useState<WorkThreadMode>("implement");
-  const mode = modes.some((entry) => entry.value === chosenMode) ? chosenMode : "implement";
-  // A Break down thread changes no file, so it always works in the project checkout.
-  const offersWorkspace = mode !== "breakdown";
+  // Null until the person picks one, so the sheet opens on the choice that fits the item.
+  const [chosen, setChosen] = useState<WorkStartChoice | null>(null);
+  const [planFirst, setPlanFirst] = useState(false);
   const [workspaceChoice, setWorkspaceChoice] = useState<"root" | "worktree" | null>(null);
-  const workspace =
-    sharedCheckouts || !offersWorkspace ? "root" : (workspaceChoice ?? defaultWorkspace);
   const [prompt, setPrompt] = useState("");
   // Which start is running; either one holds every control so nothing starts twice.
   const [running, setRunning] = useState<"thread" | "action" | null>(null);
@@ -171,14 +154,17 @@ export function WorkStartSheet({
     return state === "working" || state === "needs-input" || state === "idle";
   });
 
-  const submit = async () => {
+  const submit = async (choice: Exclude<WorkStartChoice, "deliver">) => {
+    // A Break down thread changes no file, so it always works in the project checkout.
+    const workspace =
+      sharedCheckouts || choice !== "thread" ? "root" : (workspaceChoice ?? defaultWorkspace);
     setRunning("thread");
     setError(null);
     const result = await start({
       environmentId,
       input: mobileStartInput({
         ref: item.ref,
-        mode,
+        mode: workStartThreadMode(choice, planFirst),
         workspace,
         prompt,
         force: openLink !== undefined,
@@ -211,49 +197,27 @@ export function WorkStartSheet({
     else setError(failure);
   };
 
-  return (
-    <WorkSheet
-      title={gt({ context: "title of the sheet that starts work on an item" })`Start`}
-      subtitle={`${item.key} · ${item.title}`}
-      busy={pending}
-      footer={
-        <View className="gap-2">
-          <Button
-            fullWidth
-            tone="contrast"
-            label={
-              running === "thread"
-                ? gt`Starting…`
-                : openLink
-                  ? gt`Start another thread`
-                  : gt`Start thread`
-            }
-            loading={running === "thread"}
-            disabled={pending || !permitted || (needsModel && model === null)}
-            onPress={() => void submit()}
-          />
-        </View>
-      }
-    >
-      {openLink ? (
-        <Notice
-          message={gt`A thread for this item is still open. Starting another runs a second attempt beside it.`}
-        />
-      ) : null}
-      <ListSection title={m(WORK_START_THREAD_TEXT.title)} footer={m(WORK_START_THREAD_TEXT.body)}>
-        <Rows>
-          {modes.map((entry) => (
-            <ListChoiceRow
-              key={entry.value}
-              label={m(entry.label)}
-              description={m(entry.help)}
-              selected={entry.value === mode}
-              onPress={() => setMode(entry.value)}
+  const workspace = sharedCheckouts ? "root" : (workspaceChoice ?? defaultWorkspace);
+  // `help` where no choice row above carries the thread's line of help.
+  const threadBody = (choice: Exclude<WorkStartChoice, "deliver">, help: boolean) => (
+    <>
+      {choice === "thread" ? (
+        <ListSection
+          title={m(WORK_START_THREAD_TEXT.title)}
+          footer={help ? m(WORK_START_THREAD_TEXT.body) : undefined}
+        >
+          <Rows>
+            <ListToggleRow
+              label={m(WORK_START_CHOICE_TEXT.planFirst)}
+              description={m(WORK_START_CHOICE_TEXT.planFirstHelp)}
+              value={planFirst}
+              disabled={pending}
+              onValueChange={setPlanFirst}
             />
-          ))}
-        </Rows>
-      </ListSection>
-      {offersWorkspace ? (
+          </Rows>
+        </ListSection>
+      ) : null}
+      {choice === "thread" ? (
         <ListSection title={gt`Where it works`}>
           <Rows>
             <ListChoiceRow
@@ -290,6 +254,7 @@ export function WorkStartSheet({
           onChangeText={setPrompt}
         />
       </Field>
+      {modelLine === null ? null : <Notice message={m(modelLine)} />}
       {needsModel ? (
         <ListSection
           title={gt({ context: "the AI model a thread runs on" })`Model`}
@@ -328,16 +293,83 @@ export function WorkStartSheet({
           message={gt`This connection cannot start threads on this environment right now. Reconnect, or pair this device again with permission to start threads.`}
         />
       ) : null}
-      {error ? <ErrorBanner message={error} /> : null}
-      {StartAction ? (
-        <StartAction
-          environmentId={environmentId}
-          projectId={projectId}
-          item={item}
-          disabled={pending}
-          run={runAction}
-        />
-      ) : null}
-    </WorkSheet>
+    </>
+  );
+
+  const layout = (offered: ReactNode | null) => {
+    const choices = workStartChoices({ breakdown: breakdownOffered, deliver: offered !== null });
+    const choice =
+      chosen !== null && choices.includes(chosen) ? chosen : workStartOpensOn(choices, item);
+    return (
+      <WorkSheet
+        title={gt({ context: "title of the sheet that starts work on an item" })`Start`}
+        subtitle={`${item.key} · ${item.title}`}
+        busy={pending}
+        footer={
+          choice === "deliver" ? undefined : (
+            <View className="gap-2">
+              <Button
+                fullWidth
+                tone="contrast"
+                label={
+                  running === "thread"
+                    ? gt`Starting…`
+                    : openLink
+                      ? gt`Start another thread`
+                      : gt`Start thread`
+                }
+                loading={running === "thread"}
+                disabled={pending || !permitted || (needsModel && model === null)}
+                onPress={() => void submit(choice)}
+              />
+            </View>
+          )
+        }
+      >
+        {openLink && choice !== "deliver" ? (
+          <Notice
+            message={gt`A thread for this item is still open. Starting another runs a second attempt beside it.`}
+          />
+        ) : null}
+        {choices.length < 2 ? null : (
+          <ListSection
+            title={gt({ context: "how the Start sheet starts work on an item" })`Start with`}
+          >
+            <Rows>
+              {choices.map((entry) => (
+                <ListChoiceRow
+                  key={entry}
+                  label={m(WORK_START_CHOICE_TEXT[entry].label)}
+                  description={
+                    entry === choice && entry !== "deliver"
+                      ? m(WORK_START_CHOICE_TEXT[entry].help)
+                      : undefined
+                  }
+                  selected={entry === choice}
+                  disabled={pending}
+                  onPress={() => setChosen(entry)}
+                />
+              ))}
+            </Rows>
+          </ListSection>
+        )}
+        {choice === "deliver" ? offered : threadBody(choice, choices.length < 2)}
+        {error ? <ErrorBanner message={error} /> : null}
+      </WorkSheet>
+    );
+  };
+
+  return StartAction ? (
+    <StartAction
+      environmentId={environmentId}
+      projectId={projectId}
+      item={item}
+      disabled={pending}
+      run={runAction}
+    >
+      {layout}
+    </StartAction>
+  ) : (
+    layout(null)
   );
 }

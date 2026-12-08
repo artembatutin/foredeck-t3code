@@ -383,7 +383,7 @@ export function useFactorySetupStart(): (
 /** Reports the item the Work page's detail shows, for the palette, while the caller is mounted. */
 export function useReportOpenWorkItem(item: FactoryOpenItem) {
   const setOpenItem = useAtomSet(openItemAtom);
-  const { environmentId, projectId, itemRef, key, openStart, resume, stop, cancel } = item;
+  const { environmentId, projectId, itemRef, key, kind, openStart, resume, stop, cancel } = item;
   const { sourceId, itemId } = itemRef;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Holds this item's entry in the palette's open-item atom while mounted and withdraws it on unmount.
   useEffect(() => {
@@ -392,6 +392,7 @@ export function useReportOpenWorkItem(item: FactoryOpenItem) {
       projectId,
       itemRef: { sourceId, itemId },
       key,
+      kind,
       openStart,
       resume,
       stop,
@@ -405,6 +406,7 @@ export function useReportOpenWorkItem(item: FactoryOpenItem) {
     environmentId,
     itemId,
     key,
+    kind,
     openStart,
     projectId,
     resume,

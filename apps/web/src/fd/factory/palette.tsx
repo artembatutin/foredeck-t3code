@@ -1,4 +1,5 @@
 import { msg } from "gt-react";
+import type { WorkSourceKind } from "@t3tools/contracts/fd/work-management";
 import { FactoryIcon, PauseIcon, PlayIcon, XIcon } from "lucide-react";
 
 import type { CommandPaletteActionItem } from "../../components/CommandPalette.logic";
@@ -17,6 +18,8 @@ import {
 /** The item the Work page's detail shows, as its Factory section reports it. */
 export interface FactoryOpenItem extends FactoryDeliverTarget {
   readonly key: string;
+  /** The item's source; Deliver as parent is offered only for a Markdown one. */
+  readonly kind?: WorkSourceKind | undefined;
   /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
   readonly openStart?: (() => void) | undefined;
   /** Present only while the item's delivery offers the control; run like the section's buttons. */
@@ -131,7 +134,7 @@ export function factoryPaletteActions(
       icon: <FactoryIcon className={ITEM_ICON_CLASS} />,
       run: () => deliver("single"),
     },
-    ...(factoryParentDeliverable(destination)
+    ...(factoryParentDeliverable(destination, openItem.kind)
       ? [
           {
             kind: "action" as const,

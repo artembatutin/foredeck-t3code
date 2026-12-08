@@ -24,16 +24,17 @@ with a reference to the item in the composer. If an item changes while you edit
 its title or description, Work keeps your edit and shows the current version so
 you can reapply your edit or discard it.
 
-**Start** is the one place work on an item begins, and it offers two paths, one at a time:
-**Deliver with Factory**, which it opens on where the item can be delivered, and **Work in a
-thread**. In a thread an agent works on the item where you can follow and steer it; choose what
-the thread does, where it works and any extra instructions. The thread runs on the
-project's default model; a project without one asks you to choose the model there,
-for that thread, and never picks one itself. **Deliver** hands the
-item to [Factory](./factory.md), which writes, verifies and reviews the change on
-its own branch, then opens a pull request. Tick **Plan child items first** to have Factory plan a
-Markdown task into child tasks first; see
-[Deliver a parent](./factory.md#deliver-a-parent). While a thread on the item is
+**Start** is the one place work on an item begins, and it offers three choices: **Break down**
+[proposes child items](#proposed-items) to review, **Deliver** hands the item to
+[Factory](./factory.md), which writes, verifies and reviews the change on its own branch, then
+opens a pull request, and **Thread** starts an agent you follow and steer. Start opens on Break down
+for an epic or an item that already has children, otherwise on Deliver where the item can be
+delivered, otherwise on Thread; a choice the server does not support is not offered. For a thread,
+tick **Plan first** to have the agent plan and ask before it changes files, and choose where it
+works and any extra instructions. Start names the model the thread runs on, the project's default;
+a project without one asks you to choose the model there, for that thread, and never picks one
+itself. On a Markdown task, tick **Plan child items first** under Deliver to have Factory plan it
+into child tasks first; see [Deliver a parent](./factory.md#deliver-a-parent). While a thread on the item is
 open, **Continue** returns to it, and a second attempt or a delivery still starts
 from **Start**. While Factory is delivering the item, or the item is queued for it, the item's
 **Threads** section only lists its threads, which still open on click: **Continue**, **Start**,
@@ -66,8 +67,8 @@ there or in the command palette.
 
 On mobile, open **Work** from the **Foredeck** menu in the threads header (iOS) or
 toolbar (Android). The view and **Assigned to me** choices are remembered on the device. An item's **Details** rows change its status,
-priority, assignee, labels and relationships; **Start** offers the same two paths,
-a thread or, where the server has Factory, a delivery, and stays beside **Continue
+priority, assignee, labels and relationships; **Start** offers the same three choices
+and opens on the same one, and stays beside **Continue
 thread** while a thread on the item is open. While Factory is delivering the item or it is queued,
 neither shows and the item's threads offer no Unlink for those Factory started. Other actions are
 in the item's menu. Threads show their linked
@@ -226,15 +227,16 @@ can accept or reopen, not an agent. Comments are added to one of the item's issu
 ## Threads started from an item
 
 Starting a thread from an item opens a new thread in the item's project with the
-item, its recent comments and instructions in the first message. Choose a mode:
+item, its recent comments and instructions in the first message. It works in one of these modes:
 
-- **Scope** investigates and replies with a plan without changing files.
-- **Plan** writes a plan and stops to ask.
-- **Implement** does the work and opens one pull request for it.
+- **Implement**, a **Thread** without **Plan first**, does the work and opens one pull request for it.
+- **Plan**, a **Thread** with **Plan first**, writes a plan and stops to ask.
 - **Break down** reads the item and [proposes its child items](#proposed-items)
   for you to review; nothing is created until you choose. It always works in the
   project checkout and leaves the item's status alone. Servers that do not
   support it do not offer it.
+- **Scope** investigates and replies with a plan without changing files. Start no longer offers
+  it; an agent can still start it with `work_start_thread`.
 
 The thread is linked to the item. Starting again while that thread is still open
 returns the same thread; choose to start another one only when you want a second

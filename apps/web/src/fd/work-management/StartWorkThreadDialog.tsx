@@ -2,23 +2,29 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { usesSharedCheckouts } from "@t3tools/client-runtime/fd/multirepo";
 import {
   defaultWorkWorkspace,
+  WORK_START_CHOICE_TEXT,
   WORK_START_MODEL_TEXT,
-  WORK_START_THREAD_TEXT,
   workBranchPreview,
+  type WorkStartChoice,
+  workStartChoices,
   workStartModelChoice,
   workStartModelChoices,
+  workStartModelLine,
   workStartModelMissing,
   workStartNeedsModel,
+  workStartOpensOn,
   workStartProjectDefault,
+  workStartThreadMode,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ModelSelection, ProjectId, ThreadId } from "@t3tools/contracts";
-import type { WorkItemSummary, WorkThreadMode } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { type ComponentType, type ReactNode, useState } from "react";
 
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import {
   Dialog,
   DialogDescription,
@@ -45,33 +51,14 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { workCommandError } from "./shared";
 import { useWorkSupport, useWorkWritable, workCommands } from "./state";
 
-const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string | Msg; help: string }> = [
-  {
-    value: "scope",
-    label: msg({ context: "thread mode that investigates without changing files" })`Scope`,
-    help: msg("Investigate and reply with a plan; no file changes."),
-  },
-  {
-    value: "plan",
-    label: msg({ context: "thread mode that writes a plan and stops" })`Plan`,
-    help: msg("Write a plan, then stop and ask."),
-  },
-  {
-    value: "implement",
-    label: msg({ context: "thread mode that does the work" })`Implement`,
-    help: msg("Do the work and open one pull request."),
-  },
-  {
-    value: "breakdown",
-    label: msg({ context: "thread mode that proposes an item's child items" })`Break down`,
-    help: msg("Propose child items to review; nothing is created until you choose."),
-  },
-];
-
 export interface StartWorkThreadTarget {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
-  readonly item: Pick<WorkItemSummary, "ref" | "kind" | "key" | "title">;
+  readonly item: Pick<WorkItemSummary, "ref" | "kind" | "key" | "title"> &
+    Partial<Pick<WorkItemSummary, "nativeType">> & {
+      /** The item's children, where known; any makes Start open on Break down. */
+      readonly children?: ReadonlyArray<unknown>;
+    };
   /** An open thread already linked to the item, offered as Continue. */
   readonly openThreadId: ThreadId | null;
 }
@@ -83,7 +70,7 @@ export interface StartWorkThreadPath {
 }
 
 /**
- * Another way to start the item, which a feature offers as the dialog's second path. The route
+ * Deliver, which a feature offers as one of the dialog's choices. The route
  * passes it in, so Work never imports the feature. It keeps its own state and lays the dialog out
  * through `children`, with null when it offers nothing. `run` runs it under the dialog's pending
  * state: null closes the dialog, a text keeps it open showing that text.
@@ -140,16 +127,12 @@ export function StartWorkThreadDialog({
   const providers = useEnvironmentProviders();
   const support = useWorkSupport();
   // A server that does not know Break down is not offered it.
-  const modes = MODES.filter(
-    (entry) =>
-      entry.value !== "breakdown" ||
-      (target !== null &&
-        support.get(target.environmentId)?.features.has("threads.breakdown") === true),
-  );
-  const [chosenMode, setMode] = useState<WorkThreadMode>("implement");
-  const mode = modes.some((entry) => entry.value === chosenMode) ? chosenMode : "implement";
-  // A Break down thread changes no file, so it always works in the project checkout.
-  const offersWorkspace = mode !== "breakdown";
+  const breakdownOffered =
+    target !== null &&
+    support.get(target.environmentId)?.features.has("threads.breakdown") === true;
+  // Null until the person picks one, so the dialog opens on the choice that fits the item.
+  const [chosen, setChosen] = useState<WorkStartChoice | null>(null);
+  const [planFirst, setPlanFirst] = useState(false);
   const [workspace, setWorkspace] = useState<"root" | "worktree">(defaultWorkspace);
   const [prompt, setPrompt] = useState("");
   // Which start is running; either one holds every control so nothing starts twice.
@@ -159,20 +142,18 @@ export function StartWorkThreadDialog({
   const [model, setModel] = useState<ModelSelection | null>(null);
   // The server refused for want of a model this client's settings did not show as missing.
   const [modelRefused, setModelRefused] = useState(false);
-  // The action's path opens first whenever it offers one.
-  const [path, setPath] = useState<"action" | "thread">("action");
 
   const [formFor, setFormFor] = useState({ target, defaultWorkspace });
   if (formFor.target !== target || formFor.defaultWorkspace !== defaultWorkspace) {
     setFormFor({ target, defaultWorkspace });
     if (target !== null) {
-      setMode("implement");
+      setChosen(null);
+      setPlanFirst(false);
       setWorkspace(defaultWorkspace);
       setPrompt("");
       setError(null);
       setModel(null);
       setModelRefused(false);
-      setPath("action");
     }
   }
   // No model is chosen for the thread anywhere, so the dialog asks instead of the server guessing.
@@ -180,15 +161,15 @@ export function StartWorkThreadDialog({
     resolved === undefined || project == null
       ? undefined
       : { projectId: project.id, settings: resolved };
-  const needsModel = workStartNeedsModel(
-    startProject === undefined ? undefined : workStartProjectDefault(startProject),
-    startProject !== undefined,
-    modelRefused,
-  );
-  const modelChoices =
-    target === null || !needsModel
-      ? []
-      : workStartModelChoices(providers.get(target.environmentId) ?? [], startProject);
+  const projectDefault =
+    startProject === undefined ? undefined : workStartProjectDefault(startProject);
+  const needsModel = workStartNeedsModel(projectDefault, startProject !== undefined, modelRefused);
+  const environmentProviders = target === null ? [] : (providers.get(target.environmentId) ?? []);
+  const modelChoices = needsModel ? workStartModelChoices(environmentProviders, startProject) : [];
+  const modelLine =
+    needsModel || startProject === undefined || projectDefault == null
+      ? null
+      : workStartModelLine(environmentProviders, startProject, projectDefault);
   const modelChoice = workStartModelChoice(modelChoices, model);
 
   const openThread = (threadId: ThreadId) => {
@@ -200,8 +181,10 @@ export function StartWorkThreadDialog({
     });
   };
 
-  const submit = async (force: boolean) => {
+  const submit = async (choice: Exclude<WorkStartChoice, "deliver">, force: boolean) => {
     if (target === null) return;
+    // A Break down thread changes no file, so it always works in the project checkout.
+    const offersWorkspace = choice === "thread";
     setRunning("thread");
     setError(null);
     const result = await start({
@@ -210,7 +193,7 @@ export function StartWorkThreadDialog({
         ref: target.item.ref,
         threadId: newThreadId(),
         creationSource: "web",
-        mode,
+        mode: workStartThreadMode(choice, planFirst),
         workspaceStrategy:
           !offersWorkspace || workspace === "root" ? { type: "root" } : { type: "worktree" },
         ...(prompt.trim().length === 0 ? {} : { prompt: prompt.trim() }),
@@ -233,31 +216,29 @@ export function StartWorkThreadDialog({
     else setError(failure);
   };
 
-  const help = modes.find((entry) => entry.value === mode)?.help;
-  const threadFields = (
+  const threadFields = (choice: Exclude<WorkStartChoice, "deliver">) => (
     <>
-      <p className="text-muted-foreground text-xs">{messages(WORK_START_THREAD_TEXT.body)}</p>
-      <div className="space-y-1.5">
-        <ToggleGroup
-          aria-label={gt`Thread mode`}
-          className="w-full *:flex-1"
-          value={[mode]}
-          onValueChange={(next) => {
-            const value = modes.find((entry) => entry.value === next[0]);
-            if (value) setMode(value.value);
-          }}
-        >
-          {modes.map((entry) => (
-            <Toggle key={entry.value} value={entry.value}>
-              {messages(entry.label)}
-            </Toggle>
-          ))}
-        </ToggleGroup>
-        <p className="text-muted-foreground text-xs">
-          {help === undefined ? null : messages(help)}
-        </p>
-      </div>
-      {offersWorkspace ? (
+      <p className="text-muted-foreground text-xs">
+        {messages(WORK_START_CHOICE_TEXT[choice].help)}
+      </p>
+      {choice === "thread" ? (
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox
+            className="mt-0.5"
+            aria-label={messages(WORK_START_CHOICE_TEXT.planFirst)}
+            disabled={pending}
+            checked={planFirst}
+            onCheckedChange={(checked) => setPlanFirst(checked)}
+          />
+          <span className="space-y-0.5">
+            <span className="block">{messages(WORK_START_CHOICE_TEXT.planFirst)}</span>
+            <span className="block text-muted-foreground text-xs">
+              {messages(WORK_START_CHOICE_TEXT.planFirstHelp)}
+            </span>
+          </span>
+        </label>
+      ) : null}
+      {choice === "thread" ? (
         <div className="space-y-1.5">
           <ToggleGroup
             aria-label={gt({ context: "where the new thread works" })`Workspace`}
@@ -289,6 +270,11 @@ export function StartWorkThreadDialog({
         value={prompt}
         onChange={(event) => setPrompt(event.target.value)}
       />
+      {modelLine === null ? null : (
+        <p className="text-muted-foreground text-xs" data-testid="start-model-line">
+          {messages(modelLine)}
+        </p>
+      )}
       {needsModel ? (
         <label className="block space-y-1 text-xs">
           <span className="text-muted-foreground">{messages(WORK_START_MODEL_TEXT.help)}</span>
@@ -327,58 +313,66 @@ export function StartWorkThreadDialog({
       ) : null}
     </>
   );
-  const threadPrimary = target?.openThreadId ? (
-    <>
+  const threadPrimary = (choice: Exclude<WorkStartChoice, "deliver">) =>
+    target?.openThreadId ? (
+      <>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={pending || !permitted || (needsModel && model === null)}
+          onClick={() => void submit(choice, true)}
+        >
+          <T>Start another</T>
+        </Button>
+        <Button size="sm" disabled={pending} onClick={() => openThread(target.openThreadId!)}>
+          <T context="continue the open thread">Continue</T>
+        </Button>
+      </>
+    ) : (
       <Button
-        variant="outline"
         size="sm"
         disabled={pending || !permitted || (needsModel && model === null)}
-        onClick={() => void submit(true)}
+        onClick={() => void submit(choice, false)}
       >
-        <T>Start another</T>
+        {running === "thread"
+          ? gt({ context: "a start is in progress" })`Starting…`
+          : gt`Start thread`}
       </Button>
-      <Button size="sm" disabled={pending} onClick={() => openThread(target.openThreadId!)}>
-        <T context="continue the open thread">Continue</T>
-      </Button>
-    </>
-  ) : (
-    <Button
-      size="sm"
-      disabled={pending || !permitted || (needsModel && model === null)}
-      onClick={() => void submit(false)}
-    >
-      {running === "thread"
-        ? gt({ context: "a start is in progress" })`Starting…`
-        : gt`Start thread`}
-    </Button>
-  );
+    );
   const layout = (offered: StartWorkThreadPath | null) => {
-    const shown = offered === null || path === "thread" ? null : offered;
+    const choices = workStartChoices({ breakdown: breakdownOffered, deliver: offered !== null });
+    const choice =
+      chosen !== null && choices.includes(chosen)
+        ? chosen
+        : target === null
+          ? "thread"
+          : workStartOpensOn(choices, target.item);
+    const shown = choice === "deliver" ? offered : null;
     return (
       <>
         <DialogPanel>
           <div className="space-y-4">
-            {offered === null ? null : (
+            {choices.length < 2 ? null : (
               <ToggleGroup
                 aria-label={gt({
                   context: "how the Start dialog starts work on an item",
-                })`Start path`}
+                })`Start choice`}
                 className="w-full *:flex-1"
                 disabled={pending}
-                value={[shown === null ? "thread" : "action"]}
+                value={[choice]}
                 onValueChange={(next) => {
-                  if (next[0] === "action" || next[0] === "thread") setPath(next[0]);
+                  const picked = choices.find((entry) => entry === next[0]);
+                  if (picked !== undefined) setChosen(picked);
                 }}
               >
-                <Toggle value="action">
-                  <T>Deliver with Factory</T>
-                </Toggle>
-                <Toggle value="thread">
-                  <T>Work in a thread</T>
-                </Toggle>
+                {choices.map((entry) => (
+                  <Toggle key={entry} value={entry}>
+                    {messages(WORK_START_CHOICE_TEXT[entry].label)}
+                  </Toggle>
+                ))}
               </ToggleGroup>
             )}
-            {shown === null ? threadFields : shown.fields}
+            {shown !== null ? shown.fields : choice === "deliver" ? null : threadFields(choice)}
             {error ? <p className="text-destructive text-xs">{error}</p> : null}
           </div>
         </DialogPanel>
@@ -391,7 +385,7 @@ export function StartWorkThreadDialog({
           >
             <T>Cancel</T>
           </Button>
-          {shown === null ? threadPrimary : shown.primary}
+          {shown !== null ? shown.primary : choice === "deliver" ? null : threadPrimary(choice)}
         </DialogFooter>
       </>
     );

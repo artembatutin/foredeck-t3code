@@ -15,7 +15,7 @@ import {
   resolveProjectProviderInstanceEnabled,
 } from "@t3tools/contracts";
 import type { FactoryCommandDiscovery } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemRef, WorkSourceKind } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { T, useGT, useMessages } from "gt-react";
 import { FactoryIcon } from "lucide-react";
@@ -61,7 +61,7 @@ export function FactoryStartDialogAction({
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
-  readonly item: { readonly ref: WorkItemRef };
+  readonly item: { readonly ref: WorkItemRef; readonly kind: WorkSourceKind };
   readonly disabled: boolean;
   readonly run: (action: () => Promise<string | null>) => Promise<void>;
   readonly children: (
@@ -147,7 +147,7 @@ export function FactoryStartDialogAction({
   }, [discovering, discover, environmentId, projectId]);
 
   if (!deliverable) return children(null);
-  const parent = factoryParentDeliverable(input);
+  const parent = factoryParentDeliverable(input, item.kind);
   const kind: FactoryDeliveryKind = parent && asParent ? "parent" : "single";
   const body = messages(FACTORY_START_TEXT.body);
   const parentChoice = parent ? (

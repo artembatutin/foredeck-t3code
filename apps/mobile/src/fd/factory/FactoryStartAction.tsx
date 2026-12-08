@@ -22,11 +22,11 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import type { FactoryCommandDiscovery } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemRef, WorkSourceKind } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -52,11 +52,13 @@ const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 export interface FactoryStartActionProps {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
-  readonly item: { readonly ref: WorkItemRef };
+  readonly item: { readonly ref: WorkItemRef; readonly kind: WorkSourceKind };
   /** The sheet that offers it is busy. */
   readonly disabled: boolean;
   /** Runs a start under the sheet's pending state: null closes the sheet, a text is shown by it. */
   readonly run: (action: () => Promise<string | null>) => Promise<void>;
+  /** Lays the sheet out with this path's body, or null where it offers nothing. */
+  readonly children: (body: ReactNode | null) => ReactNode;
 }
 
 /**
@@ -71,6 +73,7 @@ export function FactoryStartAction({
   item,
   disabled,
   run,
+  children,
 }: FactoryStartActionProps) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -136,7 +139,7 @@ export function FactoryStartAction({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `discover` is a new function each render; the target and grant are what the read depends on
   }, [discovering, environmentId, projectId]);
 
-  if (!deliverable) return null;
+  if (!deliverable) return children(null);
 
   const deliver = (kind: FactoryDeliveryKind, fix?: FactoryStartSetupFix) => {
     setPending(kind);
@@ -149,7 +152,7 @@ export function FactoryStartAction({
     });
   };
   const busy = disabled || pending !== null;
-  const parent = factoryParentDeliverable(input);
+  const parent = factoryParentDeliverable(input, item.kind);
   const openSettings = (
     <Button
       label={messages(FACTORY_START_SETUP_TEXT.openSettings)}
@@ -168,7 +171,7 @@ export function FactoryStartAction({
     const sentence = factoryStartSetupText(missing);
     const text = sentence === null ? "" : messages(sentence);
     if (!writePermitted) {
-      return (
+      return children(
         <View className="gap-3">
           {heading}
           <Notice
@@ -176,7 +179,7 @@ export function FactoryStartAction({
             message={`${text} ${messages(FACTORY_START_SETUP_TEXT.readOnly)}`}
           />
           {openSettings}
-        </View>
+        </View>,
       );
     }
     const draft = factoryStartSetupDraft(
@@ -189,7 +192,7 @@ export function FactoryStartAction({
       setVerifyTouched(true);
     };
     const save = factoryStartSetupSave(missing, draft);
-    return (
+    return children(
       <View className="gap-3">
         {heading}
         <Text textRole="footnote" className="px-2 text-foreground-muted">
@@ -242,11 +245,11 @@ export function FactoryStartAction({
             onPress={() => (save._tag === "Save" ? void deliver("parent", save.fix) : undefined)}
           />
         ) : null}
-      </View>
+      </View>,
     );
   }
 
-  return (
+  return children(
     <View className="gap-3">
       <ListSection
         title={messages(FACTORY_START_TEXT.title)}
@@ -279,6 +282,6 @@ export function FactoryStartAction({
           {openSettings}
         </>
       ) : null}
-    </View>
+    </View>,
   );
 }
