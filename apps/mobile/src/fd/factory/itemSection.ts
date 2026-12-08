@@ -12,6 +12,7 @@ import {
   factoryPendingActionTarget,
   type FactoryPullRequestThread,
   type FactoryStartedDelivery,
+  factoryWithStageUsage,
 } from "@t3tools/client-runtime/fd/factory";
 import {
   type AtomCommandResult,
@@ -33,6 +34,11 @@ export interface MobileFactoryDestination {
   readonly connectionState: EnvironmentConnectionPhase | undefined;
   /** The project's deliveries; null until they load. */
   readonly deliveries: ReadonlyArray<FactoryDelivery> | null;
+  /**
+   * The current delivery's own read, which carries the stage usage a listing does not; null or
+   * absent until it answers.
+   */
+  readonly record?: FactoryDelivery | null;
   readonly permitted: FactoryControlPermissions;
   /** The shell of the thread the current delivery's pull request is linked to, when held. */
   readonly pullRequestThread?: FactoryPullRequestThread | null;
@@ -50,7 +56,14 @@ export const mobileFactorySection = (
   input: MobileFactoryDestination,
   resolve: MessageResolver = m,
 ): FactoryDeliveryView | null =>
-  factoryDeliveryView({ ...input, connected: input.connectionState === "connected" }, resolve);
+  factoryDeliveryView(
+    {
+      ...input,
+      deliveries: factoryWithStageUsage(input.deliveries, input.record),
+      connected: input.connectionState === "connected",
+    },
+    resolve,
+  );
 
 /**
  * What the section shows for the item, or null: its current delivery, and whether Deliver again
@@ -75,6 +88,7 @@ export const mobileFactoryItemSection = (
   factoryItemSection(
     {
       ...input,
+      deliveries: factoryWithStageUsage(input.deliveries, input.record),
       connected: input.connectionState === "connected",
       permitted: { ...input.permitted, start: input.startPermitted },
     },

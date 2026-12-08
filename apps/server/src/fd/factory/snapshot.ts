@@ -87,15 +87,17 @@ const numbersOf = (summaries: ReadonlyArray<{ readonly number?: number }>) =>
   new Set(summaries.flatMap(({ number }) => (number === undefined ? [] : [number])));
 
 /**
- * An attempt without its run id, evidence path or failure fingerprint. It names the receipt or
- * review its recorded evidence is, when the snapshot carries that one: a verify attempt records
- * its receipt's JSON and a review attempt the review it accepted, while a refused run's log, an
- * approval or no evidence at all names nothing.
+ * An attempt without its run id, evidence path or failure fingerprint, with what its own run used
+ * when `getForClient` read that. It names the receipt or review its recorded evidence is, when the
+ * snapshot carries that one: a verify attempt records its receipt's JSON and a review attempt the
+ * review it accepted, while a refused run's log, an approval or no evidence at all names nothing.
  */
 const stageRunSummary = (
   run: StoredFactoryStageRun,
   evidence: SnapshotEvidence,
+  stageUsage: FactoryDeliveryWithRuns["stageUsage"],
 ): FactoryStageRunSummary => {
+  const usage = run.runId === null ? undefined : stageUsage?.get(run.runId);
   const receiptNumber = evidenceNumber(run.evidencePath, RECEIPT_JSON);
   const reviewNumber = evidenceNumber(run.evidencePath, REVIEW_JSON);
   return {
@@ -109,6 +111,7 @@ const stageRunSummary = (
       ? { receiptNumber }
       : {}),
     ...(reviewNumber !== undefined && evidence.reviews.has(reviewNumber) ? { reviewNumber } : {}),
+    ...(usage === undefined ? {} : { usage }),
   };
 };
 
@@ -388,7 +391,7 @@ export const toFactoryDelivery = (delivery: FactoryDeliveryWithRuns): FactoryDel
     // Attempts are appended in start order, so the newest are the last.
     stageRuns: delivery.stageRuns
       .slice(-FACTORY_SNAPSHOT_STAGE_RUNS_MAX)
-      .map((run) => stageRunSummary(run, evidence)),
+      .map((run) => stageRunSummary(run, evidence, delivery.stageUsage)),
     ...(plan === undefined ? {} : { plan: planSnapshot(plan) }),
     ...(reason === undefined ? {} : { needsYou: reason }),
     ...(code === undefined ? {} : { blockReason: code }),

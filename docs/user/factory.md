@@ -521,7 +521,11 @@ repair after a blocking review shows one review follow-up and two review attempt
 delivery counts since its last resume, which Details says once it was resumed. The timeline lists each
 step in order (author, verify, review, repair, record, pull request) with its outcome, how long it
 took (or when it started, while it runs) and its attempt from the second on, the verify receipt or
-review it produced, and the findings a review raised. A record step that passed is
+review it produced, and the findings a review raised. A step that ran an agent also says the tokens
+its own turns used, such as "6.0M in · 98% cached · 23k out", where cached is the share of input read
+from the provider's prompt cache; a repair counts only its own turns, and a provider that reports no
+usage shows none. Details totals the tokens of all the delivery's steps and the highest context any
+of them reached. A record step that passed is
 left out, since it asks nothing of you; one that did not pass stays listed. **Open thread** opens the
 thread a step ran on. On mobile, the item's screen in Work shows the same next action, Details and
 controls, **Deliver** is in the item's **Start** sheet, and **Deliver again** is in its Factory

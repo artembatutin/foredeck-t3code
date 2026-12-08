@@ -6120,6 +6120,15 @@
       }
     ]
   ],
+  "ee6f4dc307cc2847": [["input"], " de entrada · ", ["output"], " de saída"],
+  "436ff402379c36ca": [
+    ["input"],
+    " de entrada · ",
+    ["percent"],
+    "% em cache · ",
+    ["output"],
+    " de saída"
+  ],
   "f723c6b212d5dc26": "Atualize este servidor antes de executar uma conversa com vários repositórios.",
   "740d10052331b03c": "O provedor selecionado não pode usar vários repositórios neste modo de permissão. Escolha um provedor ou modo suportado.",
   "23d3a22ce6d57438": [
@@ -7742,6 +7751,9 @@
   "b7d7a51110cc0ac3": "Branch",
   "64fe6c436be84ddb": "Rodadas usadas",
   "6bc86693a881aa12": "Tentativas executadas",
+  "2ca32e16a77907b8": "Uso de tokens",
+  "a80e8d7f1b036d9c": "Tokens usados",
+  "61c8a62ad694deab": "Contexto máximo",
   "8c5b3f983e1e073b": ["· Tentativa ", ["round"]],
   "7f0a16219d00069f": ["· iniciada há ", ["time"]],
   "701384fa284db72c": [

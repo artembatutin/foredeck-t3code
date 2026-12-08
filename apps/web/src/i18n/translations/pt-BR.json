@@ -6120,6 +6120,15 @@
       }
     ]
   ],
+  "ee6f4dc307cc2847": [["input"], " de entrada · ", ["output"], " de saída"],
+  "436ff402379c36ca": [
+    ["input"],
+    " de entrada · ",
+    ["percent"],
+    "% em cache · ",
+    ["output"],
+    " de saída"
+  ],
   "f723c6b212d5dc26": "Atualize este servidor antes de executar uma conversa com vários repositórios.",
   "740d10052331b03c": "O provedor selecionado não pode usar vários repositórios neste modo de permissão. Escolha um provedor ou modo suportado.",
   "23d3a22ce6d57438": [
@@ -23140,6 +23149,7 @@
   "8d2a8bd11f25c050": "Iniciando…",
   "aa9bd35439d94b81": "Do que esta entrega precisa a seguir",
   "80bf071a846679dd": "Contagens da entrega",
+  "2ca32e16a77907b8": "Uso de tokens",
   "7432e8cf2bf1ca82": "Recibos e revisões",
   "99f6def5e6d8778e": "Linha do tempo da entrega",
   "67d8d81163c601bc": [
@@ -23176,6 +23186,8 @@
   "d2676480cdc88d77": "Detalhes",
   "dfa95006a455f527": "Rodadas usadas",
   "6ad719120eba2be9": "Tentativas executadas",
+  "7e15913025e8d6ea": "Tokens usados",
+  "6ffd34a4137e615d": "Contexto máximo",
   "8d2f2d71aef75160": "Recibos e revisões",
   "db33a69663bfb3bf": [
     "Verificação: ",

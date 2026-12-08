@@ -629,6 +629,20 @@ const FactoryDeliveryStage = Schema.Struct({
   kind: literalsOr([...FACTORY_STAGE_KINDS, "unknown"], "unknown"),
 });
 
+/**
+ * What an attempt's provider turns used, summed over the turns of its own run: input tokens
+ * (cache reads included), the part read from the prompt cache, output tokens, and the highest
+ * context any of its turns reached. Absent from older servers and for a provider that reports none.
+ */
+export const FactoryStageRunUsage = Schema.Struct({
+  inputTokens: NonNegativeInt,
+  cachedInputTokens: NonNegativeInt,
+  outputTokens: NonNegativeInt,
+  /** Absent when no turn reported its context. */
+  peakContextTokens: Schema.optionalKey(NonNegativeInt),
+});
+export type FactoryStageRunUsage = typeof FactoryStageRunUsage.Type;
+
 /** A snapshot carries at most this many stage attempts: the delivery's newest. */
 export const FACTORY_SNAPSHOT_STAGE_RUNS_MAX = 50;
 
@@ -655,6 +669,7 @@ export const FactoryStageRunSummary = Schema.Struct({
    */
   receiptNumber: Schema.optionalKey(FactoryEvidenceNumber),
   reviewNumber: Schema.optionalKey(FactoryEvidenceNumber),
+  usage: Schema.optionalKey(FactoryStageRunUsage),
 });
 export type FactoryStageRunSummary = typeof FactoryStageRunSummary.Type;
 

@@ -6179,6 +6179,8 @@
       }
     ]
   ],
+  "ee6f4dc307cc2847": [["input"], " ein · ", ["output"], " aus"],
+  "436ff402379c36ca": [["input"], " ein · ", ["percent"], "% aus dem Cache · ", ["output"], " aus"],
   "f723c6b212d5dc26": "Aktualisiere diesen Server, bevor du ein Gespräch mit mehreren Repositorys ausführst.",
   "740d10052331b03c": "Der ausgewählte Anbieter kann in diesem Berechtigungsmodus nicht mehrere Repositorys verwenden. Wähle einen unterstützten Anbieter oder Modus.",
   "23d3a22ce6d57438": [
@@ -7809,6 +7811,9 @@
   "b7d7a51110cc0ac3": "Branch",
   "64fe6c436be84ddb": "Verbrauchte Runden",
   "6bc86693a881aa12": "Ausgeführte Versuche",
+  "2ca32e16a77907b8": "Token-Nutzung",
+  "a80e8d7f1b036d9c": "Verbrauchte Tokens",
+  "61c8a62ad694deab": "Höchster Kontext",
   "8c5b3f983e1e073b": ["· Versuch ", ["round"]],
   "7f0a16219d00069f": ["· vor ", ["time"], " gestartet"],
   "701384fa284db72c": ["Thread von ", ["stage"], " öffnen, Versuch ", ["round"], ", ", ["outcome"]],

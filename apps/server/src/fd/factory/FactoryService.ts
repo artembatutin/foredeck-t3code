@@ -3,6 +3,7 @@ import {
   type ProjectId,
   type RuntimeMode,
   type RuntimeRequestId,
+  type RunId,
   type TaskFolderError,
   ThreadId,
 } from "@t3tools/contracts";
@@ -26,6 +27,7 @@ import {
   FactoryReplanNote,
   type FactoryReviewedExecution,
   type FactoryStageName,
+  type FactoryStageRunUsage,
   FactoryTaskId,
   factoryNextPickOrder,
 } from "@t3tools/contracts/fd/factory";
@@ -453,6 +455,8 @@ export type FactoryDeliveryWithRuns = FactoryDeliveryStore.StoredFactoryDelivery
   readonly pendingActions?: FactoryPendingActions;
   /** What `getForClient` found its roles running on; absent elsewhere, or when it could not. */
   readonly execution?: FactoryDeliveryExecution;
+  /** What `getForClient` read of its stage attempts' own runs' usage, by run; absent elsewhere. */
+  readonly stageUsage?: ReadonlyMap<RunId, FactoryStageRunUsage>;
   /** What `getForClient` read of the failed verify log that blocked it; absent elsewhere. */
   readonly blockLog?: FactoryDeliveryBlockLog;
   /**
@@ -2157,9 +2161,13 @@ const make = Effect.gen(function* () {
                 ),
                 readBlockLog(delivery),
                 withSavedVerify([delivery]),
+                threads.stageUsage(delivery.stageRuns).pipe(
+                  Effect.map((stageUsage) => ({ stageUsage })),
+                  orNothing("factory read no stage usage"),
+                ),
               ]).pipe(
-                Effect.map(([execution, blockLog, [withSettings = delivery]]) =>
-                  Option.some({ ...withSettings, ...execution, ...blockLog }),
+                Effect.map(([execution, blockLog, [withSettings = delivery], stageUsage]) =>
+                  Option.some({ ...withSettings, ...execution, ...blockLog, ...stageUsage }),
                 ),
               ),
         ),

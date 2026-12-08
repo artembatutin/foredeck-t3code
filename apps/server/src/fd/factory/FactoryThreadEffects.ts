@@ -25,6 +25,7 @@ import {
   type FactoryReviewedExecution,
   FactoryRole,
   type FactoryRoleExecution,
+  type FactoryStageRunUsage,
 } from "@t3tools/contracts/fd/factory";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
@@ -78,6 +79,7 @@ import * as FactorySettings from "./FactorySettings.ts";
 import { resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
+import type { StoredFactoryStageRun } from "./persistence/FactoryStageRunStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import * as FactoryTurnSelectionStore from "./persistence/FactoryTurnSelectionStore.ts";
 import { escalateEffort, mechanicalEffort } from "./pipeline/effort.ts";
@@ -97,6 +99,7 @@ import {
   unrecordedPlannerLaunch,
 } from "./pipeline/state.ts";
 import { childItemFingerprint } from "./plan/childItem.ts";
+import { readStageUsage } from "./stageUsage.ts";
 import { authorThreadTitle, renderAuthorPrompt } from "./prompts/author.ts";
 import { renderFixCommitPrompt } from "./prompts/fixCommit.ts";
 import { otherBlockingReasons, renderFixReviewPrompt } from "./prompts/fixReview.ts";
@@ -473,6 +476,16 @@ export class FactoryThreadEffects extends Context.Service<
     readonly deliveryExecution: (
       delivery: StoredFactoryDelivery,
     ) => Effect.Effect<FactoryDeliveryExecution, FactoryThreadEffectFailure>;
+    /**
+     * What each stage attempt's own run used, summed over its provider turns, keyed by run; a run
+     * whose provider reports no usage has no entry. Writes nothing.
+     */
+    readonly stageUsage: (
+      runs: ReadonlyArray<Pick<StoredFactoryStageRun, "threadId" | "runId">>,
+    ) => Effect.Effect<
+      ReadonlyMap<RunId, FactoryStageRunUsage>,
+      ProjectionStore.ProjectionStoreV2Error
+    >;
     /**
      * Whether the review still says what `resolveReviewedExecution` would bind now, reading only the
      * database and files beside it, so a transaction can ask with nothing slower than a read held
@@ -3012,6 +3025,7 @@ const make = Effect.gen(function* () {
     previewReviewedExecution,
     requireRoleModel,
     deliveryExecution,
+    stageUsage: readStageUsage(projections),
     reviewedExecutionHolds,
     chargedTurnSent,
     checkThreadHostPolicy,

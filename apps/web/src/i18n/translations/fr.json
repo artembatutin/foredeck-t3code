@@ -6137,6 +6137,15 @@
       }
     ]
   ],
+  "ee6f4dc307cc2847": [["input"], " en entrée · ", ["output"], " en sortie"],
+  "436ff402379c36ca": [
+    ["input"],
+    " en entrée · ",
+    ["percent"],
+    " % en cache · ",
+    ["output"],
+    " en sortie"
+  ],
   "f723c6b212d5dc26": "Mettez à jour ce serveur avant de lancer une conversation multi-dépôts.",
   "740d10052331b03c": "Le fournisseur sélectionné ne peut pas utiliser plusieurs dépôts dans ce mode d’autorisation. Choisissez un fournisseur ou un mode pris en charge.",
   "23d3a22ce6d57438": [
@@ -23232,6 +23241,7 @@
   "8d2a8bd11f25c050": "Démarrage…",
   "aa9bd35439d94b81": "Ce dont cette livraison a besoin ensuite",
   "80bf071a846679dd": "Compteurs de la livraison",
+  "2ca32e16a77907b8": "Utilisation des jetons",
   "7432e8cf2bf1ca82": "Reçus et revues",
   "99f6def5e6d8778e": "Chronologie de la livraison",
   "67d8d81163c601bc": [
@@ -23268,6 +23278,8 @@
   "d2676480cdc88d77": "Détails",
   "dfa95006a455f527": "Tours utilisés",
   "6ad719120eba2be9": "Tentatives exécutées",
+  "7e15913025e8d6ea": "Jetons utilisés",
+  "6ffd34a4137e615d": "Contexte maximal",
   "8d2f2d71aef75160": "Reçus et revues",
   "db33a69663bfb3bf": [
     "Vérification : ",

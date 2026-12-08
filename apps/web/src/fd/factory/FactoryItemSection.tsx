@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
+  currentDelivery,
   FACTORY_CANCEL_TEXT,
   FACTORY_OUT_OF_QUEUE_TEXT,
   factoryBlockedAtVerify,
@@ -24,6 +25,7 @@ import {
   factoryStatusWord,
   type FactoryThreadTarget,
   factoryVerifyBlockCard,
+  factoryWithStageUsage,
 } from "@t3tools/client-runtime/fd/factory";
 import { type WorkItemHold, workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
@@ -208,12 +210,21 @@ function ItemSection({
   );
   const nowMinute = useNowMinute();
   const nowMs = Date.parse(`${nowMinute}:00.000Z`);
+  // A listing carries no stage usage; the delivery's own read, which Details makes anyway, does.
+  const shown =
+    destination.deliveries === null ? undefined : currentDelivery(destination.deliveries, item.ref);
+  const record = useEnvironmentQuery(
+    shown === undefined
+      ? null
+      : factoryEnvironment.delivery({ environmentId, input: { deliveryId: shown.deliveryId } }),
+  );
 
   const view = factoryItemSection(
     {
       environmentId,
       itemRef: item.ref,
       ...destination,
+      deliveries: factoryWithStageUsage(destination.deliveries, record.data),
       permitted,
       pullRequestThread,
       ...(item.status === undefined ||
@@ -707,6 +718,27 @@ function ItemSection({
               ) : null}
             </div>
           )}
+          {delivery.usage === null ? null : (
+            <dl
+              className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 wrap-anywhere text-xs"
+              aria-label={gt`Token usage`}
+            >
+              <div className="contents">
+                <dt className="text-muted-foreground">
+                  <T>Tokens used</T>
+                </dt>
+                <dd className="tabular-nums">{delivery.usage.line}</dd>
+              </div>
+              {delivery.usage.peakContext === undefined ? null : (
+                <div className="contents">
+                  <dt className="text-muted-foreground">
+                    <T>Highest context</T>
+                  </dt>
+                  <dd className="tabular-nums">{delivery.usage.peakContext}</dd>
+                </div>
+              )}
+            </dl>
+          )}
           {delivery.history.length > 0 ? (
             <StageHistory
               rows={delivery.history}
@@ -935,6 +967,7 @@ function StageHistory({
                     detail={row.detail}
                     startedAt={row.startedAt}
                     duration={row.duration}
+                    usage={row.usage}
                     thread={null}
                     timestampFormat={timestampFormat}
                     onOpenThread={onOpenThread}
@@ -951,6 +984,7 @@ function StageHistory({
                         detail={undefined}
                         startedAt={attempt.startedAt}
                         duration={attempt.duration}
+                        usage={attempt.usage}
                         thread={attempt.thread}
                         timestampFormat={timestampFormat}
                         onOpenThread={onOpenThread}
@@ -970,6 +1004,7 @@ function StageHistory({
                   detail={row.detail}
                   startedAt={row.startedAt}
                   duration={row.duration}
+                  usage={row.usage}
                   thread={row.thread}
                   timestampFormat={timestampFormat}
                   onOpenThread={onOpenThread}
@@ -994,6 +1029,7 @@ function HistoryLine({
   detail,
   startedAt,
   duration,
+  usage,
   thread,
   timestampFormat,
   onOpenThread,
@@ -1005,6 +1041,7 @@ function HistoryLine({
   readonly detail: string | undefined;
   readonly startedAt: string | undefined;
   readonly duration: string | undefined;
+  readonly usage: string | undefined;
   readonly thread: FactoryThreadTarget | null;
   readonly timestampFormat: TimestampFormat;
   readonly onOpenThread: (thread: FactoryThreadTarget) => void;
@@ -1047,6 +1084,11 @@ function HistoryLine({
               <FdRelativeTime at={startedAt} />
             </Var>
           </T>
+        </span>
+      )}
+      {usage === undefined ? null : (
+        <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
+          {usage}
         </span>
       )}
       {thread !== null ? (

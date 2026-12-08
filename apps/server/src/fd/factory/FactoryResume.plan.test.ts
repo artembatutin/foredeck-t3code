@@ -104,6 +104,7 @@ const scriptedThreads = (world: World) =>
       resolveReviewedExecution: () => Effect.die("reviewed execution not scripted"),
       previewReviewedExecution: () => Effect.die("reviewed execution not scripted"),
       deliveryExecution: () => Effect.die("reviewed execution not scripted"),
+      stageUsage: () => Effect.die("stage usage not scripted"),
       reviewedExecutionHolds: () => Effect.die("reviewed execution not scripted"),
       checkThreadHostPolicy: () => Effect.die("host policy not scripted"),
       checkReviewedThread: () => Effect.die("reviewed turn not scripted"),

@@ -15,6 +15,7 @@ import {
   MessageId,
   NodeId,
   type OrchestrationV2ProviderThread,
+  type OrchestrationV2ProviderTurn,
   type OrchestrationV2RunStatus,
   ProjectId,
   ProviderDriverKind,
@@ -351,6 +352,34 @@ export const makeFakeProvider = Effect.sync(() => {
       );
     });
 
+  /**
+   * Reports further native turns of the run's attempt, each completed with the usage given, as a
+   * provider whose one run spans several native turns does. Their ordinals sit far above the
+   * run's own turn, so they never collide with a later run's.
+   */
+  const reportTurns = (
+    turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+    usages: ReadonlyArray<Pick<OrchestrationV2ProviderTurn, "tokenUsage" | "turnTokenUsage">>,
+  ) =>
+    Effect.forEach(
+      usages,
+      (usage, index) =>
+        Effect.gen(function* () {
+          const now = yield* DateTime.now;
+          yield* emit(turn, {
+            type: "provider_turn.updated",
+            driver,
+            providerTurn: {
+              ...providerTurn(turn, "completed", now),
+              id: ProviderTurnId.make(`provider-turn:${turn.attemptId}:${index + 1}`),
+              ordinal: turn.providerTurnOrdinal * 1000 + index + 1,
+              ...usage,
+            },
+          });
+        }),
+      { discard: true },
+    );
+
   /** Posts the turn's final assistant message, as a provider does before the turn ends. */
   const say = (turn: ProviderAdapter.ProviderAdapterV2TurnInput, text: string) =>
     Effect.gen(function* () {
@@ -615,6 +644,7 @@ export const makeFakeProvider = Effect.sync(() => {
     responded,
     threadLoads,
     endTurn,
+    reportTurns,
     say,
     startCommand,
     reportSubagent,

@@ -6072,6 +6072,8 @@
       }
     ]
   ],
+  "ee6f4dc307cc2847": [["input"], " in · ", ["output"], " ut"],
+  "436ff402379c36ca": [["input"], " in · ", ["percent"], "% från cache · ", ["output"], " ut"],
   "f723c6b212d5dc26": "Uppdatera den här servern innan du kör en konversation med flera repon.",
   "740d10052331b03c": "Den valda leverantören kan inte använda flera repon i det här behörighetsläget. Välj en leverantör eller ett läge som stöds.",
   "23d3a22ce6d57438": [
@@ -22977,6 +22979,7 @@
   "8d2a8bd11f25c050": "Startar…",
   "aa9bd35439d94b81": "Vad leveransen behöver härnäst",
   "80bf071a846679dd": "Leveransräknare",
+  "2ca32e16a77907b8": "Tokenanvändning",
   "7432e8cf2bf1ca82": "Kvitton och granskningar",
   "99f6def5e6d8778e": "Leveransens tidslinje",
   "67d8d81163c601bc": [
@@ -23012,6 +23015,8 @@
   "d2676480cdc88d77": "Detaljer",
   "dfa95006a455f527": "Använda rundor",
   "6ad719120eba2be9": "Körda försök",
+  "7e15913025e8d6ea": "Använda token",
+  "6ffd34a4137e615d": "Största kontext",
   "8d2f2d71aef75160": "Kvitton och granskningar",
   "db33a69663bfb3bf": [
     "Verifiering: ",
