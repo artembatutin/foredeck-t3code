@@ -36,7 +36,13 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { mobileStartInput } from "./actions";
 import { Field, Rows, WorkSheet } from "./shared";
-import { useWorkItem, useWorkWritable, workCommands, type WorkItemParams } from "./state";
+import {
+  useWorkItem,
+  useWorkSupport,
+  useWorkWritable,
+  workCommands,
+  type WorkItemParams,
+} from "./state";
 import { useOpenWorkThread } from "./useOpenWorkThread";
 
 const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string | Msg; help: string }> = [
@@ -54,6 +60,11 @@ const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string | Msg; help: s
     value: "scope",
     label: msg({ context: "work thread mode" })`Scope`,
     help: msg("Investigate and reply with a plan; no file changes."),
+  },
+  {
+    value: "breakdown",
+    label: msg({ context: "work thread mode" })`Break down`,
+    help: msg("Propose child items to review; nothing is created until you choose."),
   },
 ];
 
@@ -122,9 +133,17 @@ export function WorkStartSheet({
   );
   const modelChoices = needsModel ? workStartModelChoices(providers, startProject) : [];
   const modelChoice = workStartModelChoice(modelChoices, model);
-  const [mode, setMode] = useState<WorkThreadMode>("implement");
+  // A server that does not know Break down is not offered it.
+  const breakdownOffered =
+    useWorkSupport().get(environmentId)?.features.has("threads.breakdown") === true;
+  const modes = MODES.filter((entry) => entry.value !== "breakdown" || breakdownOffered);
+  const [chosenMode, setMode] = useState<WorkThreadMode>("implement");
+  const mode = modes.some((entry) => entry.value === chosenMode) ? chosenMode : "implement";
+  // A Break down thread changes no file, so it always works in the project checkout.
+  const offersWorkspace = mode !== "breakdown";
   const [workspaceChoice, setWorkspaceChoice] = useState<"root" | "worktree" | null>(null);
-  const workspace = sharedCheckouts ? "root" : (workspaceChoice ?? defaultWorkspace);
+  const workspace =
+    sharedCheckouts || !offersWorkspace ? "root" : (workspaceChoice ?? defaultWorkspace);
   const [prompt, setPrompt] = useState("");
   // Which start is running; either one holds every control so nothing starts twice.
   const [running, setRunning] = useState<"thread" | "action" | null>(null);
@@ -223,7 +242,7 @@ export function WorkStartSheet({
       ) : null}
       <ListSection title={m(WORK_START_THREAD_TEXT.title)} footer={m(WORK_START_THREAD_TEXT.body)}>
         <Rows>
-          {MODES.map((entry) => (
+          {modes.map((entry) => (
             <ListChoiceRow
               key={entry.value}
               label={m(entry.label)}
@@ -234,31 +253,33 @@ export function WorkStartSheet({
           ))}
         </Rows>
       </ListSection>
-      <ListSection title={gt`Where it works`}>
-        <Rows>
-          <ListChoiceRow
-            label={gt`Project checkout`}
-            description={
-              sharedCheckouts
-                ? gt`This project's repositories use their shared checkouts.`
-                : gt`Works in the project's main checkout.`
-            }
-            selected={workspace === "root"}
-            onPress={() => setWorkspaceChoice("root")}
-          />
-          <ListChoiceRow
-            label={gt`New worktree`}
-            description={
-              sharedCheckouts
-                ? gt`Not available for projects with several repositories.`
-                : gt`Works on branch ${{ branch: workBranchPreview(item) }}.`
-            }
-            selected={workspace === "worktree"}
-            disabled={sharedCheckouts}
-            onPress={() => setWorkspaceChoice("worktree")}
-          />
-        </Rows>
-      </ListSection>
+      {offersWorkspace ? (
+        <ListSection title={gt`Where it works`}>
+          <Rows>
+            <ListChoiceRow
+              label={gt`Project checkout`}
+              description={
+                sharedCheckouts
+                  ? gt`This project's repositories use their shared checkouts.`
+                  : gt`Works in the project's main checkout.`
+              }
+              selected={workspace === "root"}
+              onPress={() => setWorkspaceChoice("root")}
+            />
+            <ListChoiceRow
+              label={gt`New worktree`}
+              description={
+                sharedCheckouts
+                  ? gt`Not available for projects with several repositories.`
+                  : gt`Works on branch ${{ branch: workBranchPreview(item) }}.`
+              }
+              selected={workspace === "worktree"}
+              disabled={sharedCheckouts}
+              onPress={() => setWorkspaceChoice("worktree")}
+            />
+          </Rows>
+        </ListSection>
+      ) : null}
       <Field label={gt`Extra instructions`} hint={gt`Optional. Added after the item's own text.`}>
         <AppTextInput
           accessibilityLabel={gt`Extra instructions`}

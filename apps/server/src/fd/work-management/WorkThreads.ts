@@ -194,11 +194,14 @@ const make = Effect.gen(function* () {
     ).settings;
 
     const requested = input.workspaceStrategy;
+    // A Break down thread changes no file, so it never needs a checkout of its own.
     const worktree =
-      requested !== undefined
-        ? requested.type === "worktree"
-        : !RepositorySet.isMultiRepo(project.repositories) &&
-          resolved.defaultThreadEnvMode === "worktree";
+      input.mode === "breakdown"
+        ? false
+        : requested !== undefined
+          ? requested.type === "worktree"
+          : !RepositorySet.isMultiRepo(project.repositories) &&
+            resolved.defaultThreadEnvMode === "worktree";
     const workspaceStrategy: ThreadLaunch.ThreadLaunchWorkspaceStrategy = worktree
       ? {
           type: "worktree",

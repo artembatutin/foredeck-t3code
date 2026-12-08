@@ -166,6 +166,7 @@ const toHeld = (row: WorkItemResultStore.StoredWorkItemResult): WorkHeldResult =
   outcome: row.outcome,
   at: row.at,
   ...(row.pullRequestNumber === null ? {} : { pullRequestNumber: row.pullRequestNumber }),
+  ...(row.ended === "proposal" && row.threadId !== null ? { threadId: row.threadId } : {}),
 });
 
 /**
@@ -355,6 +356,8 @@ export class WorkService extends Context.Service<
       readonly itemStatus?: string | undefined;
       /** When the run was asked for, or the link made if later; an earlier merge closes nothing. */
       readonly closeAfter?: string | undefined;
+      /** A Break down thread's run, whose result is its proposal: it never offers done. */
+      readonly proposal?: boolean | undefined;
     }) => Effect.Effect<void, WorkDomainError>;
     /**
      * Another module's delivery of the item ended, which holds the item like an ended thread.
@@ -1422,7 +1425,13 @@ const make = Effect.gen(function* () {
         const held = Option.getOrUndefined(
           yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure)),
         );
-        if (held?.ended === "thread" && held.threadId === options.startedThread) return;
+        if (
+          held !== undefined &&
+          held.ended !== "delivery" &&
+          held.threadId === options.startedThread
+        ) {
+          return;
+        }
       }
       yield* dropResult(ref);
     },
@@ -1446,7 +1455,7 @@ const make = Effect.gen(function* () {
 
   const holdResult = Effect.fn("WorkService.holdResult")(function* (input: {
     readonly ref: WorkItemRef;
-    readonly ended: "thread" | "delivery";
+    readonly ended: WorkItemResultStore.StoredWorkItemResult["ended"];
     readonly outcome: WorkHeldOutcome;
     readonly at: string;
     readonly threadId: ThreadId | null;
@@ -1482,7 +1491,7 @@ const make = Effect.gen(function* () {
   const holdThreadResult: WorkService["Service"]["holdThreadResult"] = (input) =>
     holdResult({
       ref: input.ref,
-      ended: "thread",
+      ended: input.proposal === true ? "proposal" : "thread",
       outcome: workRunOutcome(input.runStatus),
       at: input.at,
       threadId: input.threadId,
@@ -1527,7 +1536,8 @@ const make = Effect.gen(function* () {
    */
   const closeHeld = Effect.fn("WorkService.closeHeld")(
     function* (row: WorkItemResultStore.StoredWorkItemResult, _pullRequestNumber: number) {
-      if (row.closeRefused) return false;
+      // A proposal opens no pull request of its own, so no merge answers it.
+      if (row.closeRefused || row.ended === "proposal") return false;
       if (row.ended === "thread") {
         const linked = yield* links
           .listByItem(row.sourceId, row.itemId)
@@ -1947,8 +1957,7 @@ const make = Effect.gen(function* () {
       stored.config.kind !== "markdown" ||
       !stored.config.autoStart ||
       item.status !== "todo" ||
-      mode === "scope" ||
-      mode === "plan"
+      (mode !== undefined && mode !== "implement")
     ) {
       return false;
     }
@@ -2236,6 +2245,21 @@ const make = Effect.gen(function* () {
     updateItem,
     notifyChanged,
     uuid: crypto.uuidV4(),
+    // Closing a Break down thread's proposal answers the result it held its item with.
+    proposalClosed: (threadId) =>
+      results.listByThread(threadId).pipe(
+        Effect.mapError(storeFailure),
+        Effect.flatMap((rows) =>
+          Effect.forEach(
+            rows.filter((row) => row.ended === "proposal"),
+            (row) => releaseResult({ sourceId: row.sourceId, itemId: row.itemId }, undefined),
+            { discard: true },
+          ),
+        ),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("work could not release a proposal's held result", cause),
+        ),
+      ),
   });
 
   return WorkService.of({

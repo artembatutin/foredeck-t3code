@@ -48,6 +48,14 @@ const MODE_INSTRUCTIONS: Record<WorkThreadMode, string> = {
   plan: "Mode: plan. Write the implementation plan, then stop and ask before changing anything.",
   implement:
     "Mode: implement. Implement the item, verify it, and open exactly one pull request with a short Conventional title, `<type>(<scope>): <key> <summary>`, whose body references the item. Never open a second pull request for it.",
+  // Factory's planner states the same rules for a breakdown; Work cannot import it.
+  breakdown: [
+    "Mode: break down. Split the item into child items for the owner to review.",
+    "Read the item, and its parent and linked documents where work_read offers them. Look at the code only as far as the split needs.",
+    "Propose the child items with work_propose_items, with `sourceId` `<source-id>` and `parent` `<item-id>`. Make each small enough for one pull request, put its acceptance criteria in its body, and use `after` only for real dependencies.",
+    "Never invent requirements: put open questions in your reply, not in an item.",
+    "Create nothing, change no file, leave the item's status alone and post no comment. End your turn after proposing.",
+  ].join(" "),
 };
 
 const field = (label: string, value: string | null | undefined): string | null =>
@@ -102,7 +110,10 @@ export const renderWorkPrompt = (input: {
   sections.push(`work-item: ${workItemRefString(item.ref)}`);
   const closing = mode === "implement" ? workItemClosingLine(item) : null;
   sections.push(
-    `${MODE_INSTRUCTIONS[mode].replace("<key>", item.key)}${
+    `${MODE_INSTRUCTIONS[mode]
+      .replace("<key>", item.key)
+      .replace("<source-id>", item.ref.sourceId)
+      .replace("<item-id>", item.ref.itemId)}${
       closing === null
         ? ""
         : ` Put the line \`${closing}\` in the pull request's description, so the fix is linked to the issue.`
@@ -112,8 +123,13 @@ export const renderWorkPrompt = (input: {
     [
       "Work tools:",
       "- Read the item again with work_read only when told it changed.",
-      "- Report progress at milestones with work_comment.",
-      "- Change its status with work_set_status: in_progress when you start, done only after verification.",
+      // A Break down thread posts no comment, and only Implement moves the item.
+      ...(mode === "breakdown" ? [] : ["- Report progress at milestones with work_comment."]),
+      ...(mode === "implement"
+        ? [
+            "- Change its status with work_set_status: in_progress when you start, done only after verification.",
+          ]
+        : []),
       ...(input.directory === undefined
         ? []
         : [

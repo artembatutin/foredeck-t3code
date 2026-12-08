@@ -251,7 +251,30 @@ describe("WorkThreads.start", () => {
     }),
   );
 
-  it.effect.each(["scope", "plan"] as const)(
+  it.effect("starts a Break down thread in the project checkout without moving the item", () =>
+    Effect.gen(function* () {
+      const { control, layer } = yield* setup({ threadEnvMode: "worktree" });
+      yield* Effect.gen(function* () {
+        const threads = yield* WorkThreads.WorkThreads;
+        const work = yield* WorkService.WorkService;
+        const item = yield* createItem;
+        yield* threads.start(starter, {
+          ref: item.ref,
+          creationSource: "web",
+          mode: "breakdown",
+          workspaceStrategy: { type: "worktree" },
+          force: false,
+        });
+
+        const launch = control.launched[0]!;
+        assert.deepStrictEqual(launch.workspaceStrategy, { type: "root" });
+        assert.include(launch.initialMessage?.text ?? "", "Mode: break down.");
+        assert.strictEqual((yield* work.getItem(owner, { ref: item.ref })).status, "todo");
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect.each(["scope", "plan", "breakdown"] as const)(
     "leaves a todo Markdown item todo for a %s start",
     (mode) =>
       Effect.gen(function* () {

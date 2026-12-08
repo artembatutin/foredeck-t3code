@@ -399,10 +399,13 @@ export type WorkSentryFacts = typeof WorkSentryFacts.Type;
  * removes it. An outcome this build does not know reads as stopped, never as finished.
  */
 export const WorkHeldResult = Schema.Struct({
-  ended: literalsOr(["thread", "delivery"], "thread"),
+  /** `proposal`: a Break down thread's run, whose result is the items it proposed. */
+  ended: literalsOr(["thread", "delivery", "proposal"], "thread"),
   outcome: literalsOr(WORK_HELD_OUTCOMES, "stopped"),
   at: IsoDateTime,
   pullRequestNumber: Schema.optionalKey(Schema.Int),
+  /** The thread that holds a proposal, so the result can open it; absent for other results. */
+  threadId: Schema.optionalKey(ThreadId),
 });
 export type WorkHeldResult = typeof WorkHeldResult.Type;
 
@@ -467,7 +470,8 @@ export const WorkTransition = Schema.Struct({
 });
 export type WorkTransition = typeof WorkTransition.Type;
 
-export const WorkThreadMode = Schema.Literals(["scope", "plan", "implement"]);
+/** `breakdown` proposes child items and is offered only where the `threads.breakdown` feature is. */
+export const WorkThreadMode = Schema.Literals(["scope", "plan", "implement", "breakdown"]);
 export type WorkThreadMode = typeof WorkThreadMode.Type;
 
 export const WorkThreadLinkSource = Schema.Literals(["started", "manual", "agent"]);

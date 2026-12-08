@@ -37,6 +37,7 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     markDone: true,
     backToTodo: false,
     start: false,
+    proposed: false,
     dismiss: false,
     held: null,
   });
@@ -49,6 +50,7 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     markDone: false,
     backToTodo: true,
     start: false,
+    proposed: false,
     dismiss: false,
     held: null,
   });
@@ -61,6 +63,7 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     markDone: false,
     backToTodo: true,
     start: false,
+    proposed: false,
     dismiss: false,
     held: null,
   });
@@ -128,6 +131,7 @@ it("offers Dismiss for a held result no open thread carries, and done only where
     markDone: true,
     backToTodo: false,
     start: false,
+    proposed: false,
     dismiss: true,
     held: "thread",
   });
@@ -161,17 +165,81 @@ it("offers Dismiss for a held result no open thread carries, and done only where
   expect(panel("finished", finished, { status: "done" })).toBeNull();
   expect(panel("working", finished)).toBeNull();
 
-  expect(workWaitingLine({ kind: "failed", held: "delivery", markDone: false, start: false })).toBe(
-    "The delivery failed. Deliver again, or dismiss the result.",
-  );
+  expect(
+    workWaitingLine({
+      kind: "failed",
+      held: "delivery",
+      markDone: false,
+      start: false,
+      proposed: false,
+    }),
+  ).toBe("The delivery failed. Deliver again, or dismiss the result.");
   // A held run has no thread left to open, and its line never names an action it lacks.
-  expect(workWaitingLine({ kind: "failed", held: "thread", markDone: false, start: false })).toBe(
-    "The last run failed. Start again, or dismiss the result.",
-  );
-  expect(workWaitingLine({ kind: "finished", held: "thread", markDone: false, start: false })).toBe(
-    "The run finished. Review the result, then dismiss it.",
-  );
-  expect(workWaitingLine({ kind: "failed", held: null, markDone: false, start: false })).toBe(
-    "The last run failed. Open the thread to see why.",
-  );
+  expect(
+    workWaitingLine({
+      kind: "failed",
+      held: "thread",
+      markDone: false,
+      start: false,
+      proposed: false,
+    }),
+  ).toBe("The last run failed. Start again, or dismiss the result.");
+  expect(
+    workWaitingLine({
+      kind: "finished",
+      held: "thread",
+      markDone: false,
+      start: false,
+      proposed: false,
+    }),
+  ).toBe("The run finished. Review the result, then dismiss it.");
+  expect(
+    workWaitingLine({ kind: "failed", held: null, markDone: false, start: false, proposed: false }),
+  ).toBe("The last run failed. Open the thread to see why.");
+});
+
+it("reads Items proposed and opens the thread for a finished Break down run, with no done", () => {
+  const at = "2026-11-28T10:00:00.000Z";
+  const breakdown: Link = {
+    ...link("completed"),
+    snapshot: { ...link("completed").snapshot, mode: "breakdown" },
+  };
+  const panel = (
+    signal: Parameters<typeof workWaitingPanel>[0]["signal"],
+    waitingLink: Link | undefined,
+    held?: NonNullable<Parameters<typeof workWaitingPanel>[0]["item"]["held"]>,
+  ) =>
+    workWaitingPanel({
+      signal,
+      link: waitingLink,
+      item: { status: "todo", ...(held === undefined ? {} : { held }) },
+      writable: true,
+      statuses: ALL,
+    })!;
+
+  // The thread is still open.
+  const open = panel("finished", breakdown);
+  expect(open).toMatchObject({ threadId, proposed: true, markDone: false, start: false });
+  expect(workWaitingLine(open)).toBe("Items proposed");
+
+  // The thread settled: the held result still names it, and offers Dismiss, not done.
+  const held = panel("finished", undefined, {
+    ended: "proposal",
+    outcome: "finished",
+    at,
+    threadId,
+  });
+  expect(held).toMatchObject({
+    threadId,
+    proposed: true,
+    markDone: false,
+    dismiss: true,
+    held: "proposal",
+  });
+  expect(workWaitingLine(held)).toBe("Items proposed");
+
+  // A Break down run that failed says so, and never offers done either.
+  const failed = panel("failed", undefined, { ended: "proposal", outcome: "failed", at, threadId });
+  expect(failed).toMatchObject({ proposed: false, markDone: false });
+  expect(workWaitingLine(failed)).toBe("The last run failed. Start again, or dismiss the result.");
 });

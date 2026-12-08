@@ -302,6 +302,7 @@ const make = Effect.gen(function* () {
             Date.parse(link.linkedAt) > Date.parse(run.requestedAt)
               ? link.linkedAt
               : run.requestedAt,
+          ...(link.snapshot.mode === "breakdown" ? { proposal: true } : {}),
         })
         .pipe(
           Effect.as(true),

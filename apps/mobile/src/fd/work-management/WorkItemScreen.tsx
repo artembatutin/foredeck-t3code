@@ -753,6 +753,15 @@ function LoadedItem({
                   {workWaitingLine(waiting, m)}
                 </Text>
               </View>
+              {waiting.proposed &&
+              waiting.threadId !== null &&
+              waiting.threadId !== continueThreadId ? (
+                <Button
+                  size="compact"
+                  label={gt`Open thread`}
+                  onPress={() => openThread(environmentId, waiting.threadId!)}
+                />
+              ) : null}
               {waiting.markDone ? (
                 <Button
                   size="compact"

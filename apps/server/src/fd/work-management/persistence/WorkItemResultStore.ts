@@ -24,7 +24,8 @@ import { WorkStoreError } from "./WorkSourceStore.ts";
 export const StoredWorkItemResult = Schema.Struct({
   sourceId: WorkSourceId,
   itemId: WorkItemId,
-  ended: Schema.Literals(["thread", "delivery"]),
+  /** `proposal`: a Break down thread's run; the owner closing its proposal releases it. */
+  ended: Schema.Literals(["thread", "delivery", "proposal"]),
   outcome: Schema.Literals(WORK_HELD_OUTCOMES),
   at: IsoDateTime,
   /** The thread whose run ended, or the one that carries a delivery's pull request. */

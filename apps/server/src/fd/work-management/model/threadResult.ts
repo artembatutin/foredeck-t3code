@@ -35,6 +35,7 @@ type ResultShell = Pick<
 /** The link fields the rule reads; a stored link and a wire link both satisfy it. */
 interface ResultLink {
   readonly origin?: string | null | undefined;
+  readonly snapshot: { readonly mode?: string | undefined };
   readonly run: WorkThreadLink["run"];
 }
 
@@ -147,7 +148,7 @@ const threadAtRest = (shell: ResultShell): boolean =>
 
 /**
  * Whether a link still owes a comment: its result, or the one for a pull request that appeared
- * after a result that named none. Factory comments on its own deliveries, so its links owe nothing.
+ * after a result that named none. Factory and Break down links owe nothing.
  * A run with no result record owes one only to the caller that just saw it end (`runEnded`): a
  * link stored before results existed carries such a run, and its history is never posted.
  */
@@ -157,6 +158,8 @@ export const threadResultDue = (
   runEnded: boolean,
 ): boolean => {
   if (link.origin === "factory" || link.run === null || !threadAtRest(shell)) return false;
+  // A Break down thread's result is its proposal, which the owner reviews in the thread.
+  if (link.snapshot.mode === "breakdown") return false;
   const result = link.run.result;
   if (result === undefined) return runEnded;
   if (result.postedAt === undefined) return true;

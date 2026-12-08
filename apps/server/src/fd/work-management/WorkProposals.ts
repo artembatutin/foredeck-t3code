@@ -122,6 +122,8 @@ export const makeWorkProposals = (deps: {
   ) => Effect.Effect<WorkItemSummary, WorkDomainError>;
   readonly notifyChanged: Effect.Effect<void>;
   readonly uuid: Effect.Effect<string>;
+  /** Called once the thread's proposal closes; it never fails the close. */
+  readonly proposalClosed: (threadId: ThreadId) => Effect.Effect<void>;
 }): WorkProposalMethods => {
   const { store, notifyChanged } = deps;
   const now = Effect.map(DateTime.now, DateTime.formatIso);
@@ -415,6 +417,7 @@ export const makeWorkProposals = (deps: {
         }
         if (current.entries.every(hasItem)) {
           current = yield* write(current, { ...current, state: "closed" });
+          yield* deps.proposalClosed(current.threadId);
         }
         return { proposal: current, stale: false };
       }),
@@ -428,7 +431,9 @@ export const makeWorkProposals = (deps: {
     return yield* withProposal(input.proposalId, (current) =>
       current.state === "closed"
         ? Effect.succeed(current)
-        : write(current, { ...current, state: "closed" }),
+        : write(current, { ...current, state: "closed" }).pipe(
+            Effect.tap((closed) => deps.proposalClosed(closed.threadId)),
+          ),
     );
   });
 

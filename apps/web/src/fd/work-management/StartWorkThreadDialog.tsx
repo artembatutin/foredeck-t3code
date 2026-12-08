@@ -43,7 +43,7 @@ import { newThreadId } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { workCommandError } from "./shared";
-import { useWorkWritable, workCommands } from "./state";
+import { useWorkSupport, useWorkWritable, workCommands } from "./state";
 
 const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string | Msg; help: string }> = [
   {
@@ -60,6 +60,11 @@ const MODES: ReadonlyArray<{ value: WorkThreadMode; label: string | Msg; help: s
     value: "implement",
     label: msg({ context: "thread mode that does the work" })`Implement`,
     help: msg("Do the work and open one pull request."),
+  },
+  {
+    value: "breakdown",
+    label: msg({ context: "thread mode that proposes an item's child items" })`Break down`,
+    help: msg("Propose child items to review; nothing is created until you choose."),
   },
 ];
 
@@ -133,7 +138,18 @@ export function StartWorkThreadDialog({
           sharedCheckouts,
         });
   const providers = useEnvironmentProviders();
-  const [mode, setMode] = useState<WorkThreadMode>("implement");
+  const support = useWorkSupport();
+  // A server that does not know Break down is not offered it.
+  const modes = MODES.filter(
+    (entry) =>
+      entry.value !== "breakdown" ||
+      (target !== null &&
+        support.get(target.environmentId)?.features.has("threads.breakdown") === true),
+  );
+  const [chosenMode, setMode] = useState<WorkThreadMode>("implement");
+  const mode = modes.some((entry) => entry.value === chosenMode) ? chosenMode : "implement";
+  // A Break down thread changes no file, so it always works in the project checkout.
+  const offersWorkspace = mode !== "breakdown";
   const [workspace, setWorkspace] = useState<"root" | "worktree">(defaultWorkspace);
   const [prompt, setPrompt] = useState("");
   // Which start is running; either one holds every control so nothing starts twice.
@@ -195,7 +211,8 @@ export function StartWorkThreadDialog({
         threadId: newThreadId(),
         creationSource: "web",
         mode,
-        workspaceStrategy: workspace === "root" ? { type: "root" } : { type: "worktree" },
+        workspaceStrategy:
+          !offersWorkspace || workspace === "root" ? { type: "root" } : { type: "worktree" },
         ...(prompt.trim().length === 0 ? {} : { prompt: prompt.trim() }),
         ...(needsModel && model !== null ? { modelSelection: model } : {}),
         force,
@@ -216,7 +233,7 @@ export function StartWorkThreadDialog({
     else setError(failure);
   };
 
-  const help = MODES.find((entry) => entry.value === mode)?.help;
+  const help = modes.find((entry) => entry.value === mode)?.help;
   const threadFields = (
     <>
       <p className="text-muted-foreground text-xs">{messages(WORK_START_THREAD_TEXT.body)}</p>
@@ -226,11 +243,11 @@ export function StartWorkThreadDialog({
           className="w-full *:flex-1"
           value={[mode]}
           onValueChange={(next) => {
-            const value = MODES.find((entry) => entry.value === next[0]);
+            const value = modes.find((entry) => entry.value === next[0]);
             if (value) setMode(value.value);
           }}
         >
-          {MODES.map((entry) => (
+          {modes.map((entry) => (
             <Toggle key={entry.value} value={entry.value}>
               {messages(entry.label)}
             </Toggle>
@@ -240,30 +257,32 @@ export function StartWorkThreadDialog({
           {help === undefined ? null : messages(help)}
         </p>
       </div>
-      <div className="space-y-1.5">
-        <ToggleGroup
-          aria-label={gt({ context: "where the new thread works" })`Workspace`}
-          className="w-full *:flex-1"
-          value={[workspace]}
-          onValueChange={(next) => {
-            if (next[0] === "root" || next[0] === "worktree") setWorkspace(next[0]);
-          }}
-        >
-          <Toggle value="root">
-            <T>Project checkout</T>
-          </Toggle>
-          <Toggle value="worktree" disabled={sharedCheckouts}>
-            <T>New worktree</T>
-          </Toggle>
-        </ToggleGroup>
-        <p className="truncate text-muted-foreground text-xs">
-          {workspace === "worktree" && target !== null
-            ? gt`Branch ${{ branch: workBranchPreview(target.item) }}`
-            : sharedCheckouts
-              ? gt`This project's repositories use their shared checkouts.`
-              : gt`Works in the project's main checkout.`}
-        </p>
-      </div>
+      {offersWorkspace ? (
+        <div className="space-y-1.5">
+          <ToggleGroup
+            aria-label={gt({ context: "where the new thread works" })`Workspace`}
+            className="w-full *:flex-1"
+            value={[workspace]}
+            onValueChange={(next) => {
+              if (next[0] === "root" || next[0] === "worktree") setWorkspace(next[0]);
+            }}
+          >
+            <Toggle value="root">
+              <T>Project checkout</T>
+            </Toggle>
+            <Toggle value="worktree" disabled={sharedCheckouts}>
+              <T>New worktree</T>
+            </Toggle>
+          </ToggleGroup>
+          <p className="truncate text-muted-foreground text-xs">
+            {workspace === "worktree" && target !== null
+              ? gt`Branch ${{ branch: workBranchPreview(target.item) }}`
+              : sharedCheckouts
+                ? gt`This project's repositories use their shared checkouts.`
+                : gt`Works in the project's main checkout.`}
+          </p>
+        </div>
+      ) : null}
       <Textarea
         aria-label={gt`Extra instructions`}
         placeholder={gt`Extra instructions (optional)`}
