@@ -63,6 +63,7 @@ import { ProviderRegistry } from "./ProviderRegistry.ts";
 import * as Assistant from "../fd/assistant/index.ts";
 import * as Factory from "../fd/factory/index.ts";
 import * as WorkManagement from "../fd/work-management/index.ts";
+import * as TerminalBridge from "../fd/terminal-bridge/index.ts";
 import budget from "./agentContextBudget.json" with { type: "json" };
 
 // Registration only stores tool definitions, so the handlers' services are never called.
@@ -168,6 +169,21 @@ it.effect(
         ["send_to_user", { "anthropic/alwaysLoad": true }],
       ]);
     }).pipe(Effect.provide(layerAdvertisedTools)),
+);
+
+// Terminal agents read one tool's arguments with `acp-mcp-call <tool> --help`.
+it.effect("every tool's terminal --help line stays under 8 KB", () =>
+  Effect.gen(function* () {
+    const mcp = yield* McpServer.McpServer;
+    const tools = mcp.tools.map(({ tool }) => tool);
+    const sizes = yield* Effect.forEach(tools, (tool) =>
+      TerminalBridge.toolHelp(() => Effect.succeed({ tools }), tool.name).pipe(
+        Effect.map(({ ok, line }) => ({ name: tool.name, ok, bytes: utf8Bytes(line) })),
+      ),
+    );
+    expect(sizes.length).toBeGreaterThan(50);
+    expect(sizes.filter(({ ok, bytes }) => !ok || bytes >= 8 * 1024)).toEqual([]);
+  }).pipe(Effect.provide(layerAdvertisedTools)),
 );
 
 // CI rejects a PR that raises any value above main's agentContextBudget.json, so growth

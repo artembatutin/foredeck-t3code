@@ -50,8 +50,21 @@ const workReadTool = {
   },
 };
 
+const toolSearchTool = {
+  name: "tool_search",
+  description: "Find T3 tools by purpose.",
+  inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+};
+
+const toolCallTool = {
+  name: "tool_call",
+  description: "Invoke any T3 Code MCP tool by exact name.",
+  inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+};
+
 /**
- * Runs the terminal command against a stub endpoint that lists `work_read` and answers each
+ * Runs the terminal command against a stub endpoint that lists `work_read`, and like the server
+ * lists `tool_search` and `tool_call` only to a `deferred-proxy` caller, and answers each
  * `tools/call` with `answer`, capturing stdout, stderr, exit code and the methods sent.
  */
 async function runTerminal(
@@ -92,7 +105,9 @@ async function runTerminal(
       });
     }
     if (message.method === "tools/list") {
-      return Response.json({ jsonrpc: "2.0", id: message.id, result: { tools: [workReadTool] } });
+      const proxied = new Headers(init?.headers).get("t3-tool-exposure") === "deferred-proxy";
+      const tools = proxied ? [toolCallTool, toolSearchTool] : [workReadTool];
+      return Response.json({ jsonrpc: "2.0", id: message.id, result: { tools } });
     }
     return Response.json({ jsonrpc: "2.0", id: message.id, ...answer(message.params) });
   });
@@ -130,6 +145,17 @@ describe("AcpMcpStdioBridge terminal discovery", () => {
     expect(run.exitCode).toBeUndefined();
     expect(run.methods).toContain("tools/list");
     expect(run.methods).not.toContain("tools/call");
+  });
+
+  it("prints --help for tool_search and tool_call, which the default tools/list hides", async () => {
+    for (const tool of [toolSearchTool, toolCallTool]) {
+      const run = await runTerminal([tool.name, "--help"]);
+
+      expect(run.thrown).toBeUndefined();
+      expect(run.stdout).toBe(`${JSON.stringify(tool)}\n`);
+      expect(run.exitCode).toBeUndefined();
+      expect(run.methods).not.toContain("tools/call");
+    }
   });
 
   it("answers an unknown tool's --help with one line and a non-zero exit", async () => {

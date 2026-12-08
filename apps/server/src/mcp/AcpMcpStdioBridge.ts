@@ -85,6 +85,7 @@ export interface McpToolSessionOptions {
   readonly endpoint: string;
   readonly authorization: string;
   readonly clientName: string;
+  readonly toolExposure?: McpToolExposureMode | undefined;
   readonly fetchImplementation?: (url: string, init?: RequestInit) => Promise<Response>;
 }
 
@@ -112,6 +113,9 @@ const openMcpSession = (
   const headers = () => ({
     accept: "application/json, text/event-stream",
     authorization: options.authorization,
+    ...(options.toolExposure === undefined
+      ? {}
+      : { [MCP_TOOL_EXPOSURE_HEADER]: options.toolExposure }),
     ...(sessionId === null ? {} : { "mcp-session-id": sessionId }),
     ...(protocolVersion === null ? {} : { "mcp-protocol-version": protocolVersion }),
   });
@@ -211,7 +215,11 @@ export const mcpToolSession: (
  * agents continue to use the stdio bridge above.
  */
 function withAcpMcpSession<A>(
-  options: { readonly endpoint: string; readonly authorization: string },
+  options: {
+    readonly endpoint: string;
+    readonly authorization: string;
+    readonly toolExposure?: McpToolExposureMode | undefined;
+  },
   use: (session: McpRpcSession) => Effect.Effect<A, AcpMcpBridgeError>,
 ): Effect.Effect<A, AcpMcpBridgeError> {
   return openMcpSession({ ...options, clientName: "t3-code-acp-cli" }).pipe(
@@ -418,8 +426,17 @@ export async function runAcpMcpCliFastPath(
   }
   if (argumentsArg === "--help") {
     return TerminalBridge.printToolHelp(
-      withAcpMcpSession({ endpoint, authorization }, (session) =>
-        TerminalBridge.toolHelp(session.request, tool),
+      TerminalBridge.toolHelp(
+        (listing, params) =>
+          withAcpMcpSession(
+            {
+              endpoint,
+              authorization,
+              ...(listing === "default" ? {} : { toolExposure: listing }),
+            },
+            (session) => session.request("tools/list", params),
+          ),
+        tool,
       ),
     );
   }

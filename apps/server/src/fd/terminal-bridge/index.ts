@@ -23,26 +23,37 @@ interface ListedTool {
 const MAX_LIST_PAGES = 20;
 
 /**
+ * Which `tools/list` to read. A client without a tool-exposure mode is never listed `tool_search`
+ * or `tool_call`, though both stay callable; the `deferred-proxy` listing names them.
+ */
+export type ToolListing = "default" | "deferred-proxy";
+
+/**
  * Looks the tool up in `tools/list` and answers its description and argument schema as one
  * JSON line, without calling it. `ok` is false when the server lists no such tool.
  */
 export const toolHelp = Effect.fn("TerminalBridge.toolHelp")(function* <E>(
-  request: (method: string, params: unknown) => Effect.Effect<unknown, E>,
+  listTools: (
+    listing: ToolListing,
+    params: { readonly cursor?: string },
+  ) => Effect.Effect<unknown, E>,
   tool: string,
 ) {
-  let cursor: string | undefined;
-  for (let page = 0; page < MAX_LIST_PAGES; page++) {
-    const result = (yield* request("tools/list", cursor === undefined ? {} : { cursor })) as {
-      readonly tools?: ReadonlyArray<ListedTool>;
-      readonly nextCursor?: unknown;
-    } | null;
-    const found = result?.tools?.find((candidate) => candidate.name === tool);
-    if (found !== undefined) {
-      const { name, description, inputSchema } = found;
-      return { ok: true, line: `${JSON.stringify({ name, description, inputSchema })}\n` };
+  for (const listing of ["default", "deferred-proxy"] as const) {
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_LIST_PAGES; page++) {
+      const result = (yield* listTools(listing, cursor === undefined ? {} : { cursor })) as {
+        readonly tools?: ReadonlyArray<ListedTool>;
+        readonly nextCursor?: unknown;
+      } | null;
+      const found = result?.tools?.find((candidate) => candidate.name === tool);
+      if (found !== undefined) {
+        const { name, description, inputSchema } = found;
+        return { ok: true, line: `${JSON.stringify({ name, description, inputSchema })}\n` };
+      }
+      if (typeof result?.nextCursor !== "string") break;
+      cursor = result.nextCursor;
     }
-    if (typeof result?.nextCursor !== "string") break;
-    cursor = result.nextCursor;
   }
   return {
     ok: false,
