@@ -67,6 +67,7 @@ vi.mock("../../state/entities", () => ({
     { environmentId: "env-a", id: "assistant-thread", projectId: "item-project" },
   ],
 }));
+vi.mock("./ThreadProposalRow", () => ({ ThreadProposalRow: () => null }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => harness.setLink }));
 vi.mock("./shared", () => ({
   STATUS_LABELS: { todo: "To do" },

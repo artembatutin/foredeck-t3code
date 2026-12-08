@@ -227,7 +227,8 @@
       "837993cecee361ca": "\"Conversation\" is the French term upstream uses too.",
       "23b8e007bfbc9c79": "\"Plan\" is the French term upstream uses too.",
       "c0f7d347e8675153": "\"Plan\" is the French term upstream uses too.",
-      "43610c6c45f4584b": "\"Test\" is the French noun upstream uses too."
+      "43610c6c45f4584b": "\"Test\" is the French noun upstream uses too.",
+      "91f2f91faffca881": "\"Description\" is the French term upstream uses too."
     },
     "ja": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -262,7 +263,8 @@
       "7242c806018112d4": "\"Status\" is used as-is in Brazilian Portuguese.",
       "8f6dba89bf72fc44": "\"Thread\" is the Brazilian Portuguese term upstream uses too.",
       "6a3eb16b2c49b761": "\"Merge\" is used as-is in Brazilian Portuguese.",
-      "d95855c349d15cb6": "\"Thread\" is the Brazilian Portuguese term upstream uses too."
+      "d95855c349d15cb6": "\"Thread\" is the Brazilian Portuguese term upstream uses too.",
+      "d07134a12b49ea20": "\"Item {position}\" reads the same in Brazilian Portuguese."
     },
     "ru": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",

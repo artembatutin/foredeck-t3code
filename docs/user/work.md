@@ -71,7 +71,10 @@ a thread or, where the server has Factory, a delivery, and stays beside **Contin
 thread** while a thread on the item is open. While Factory is delivering the item or it is queued,
 neither shows and the item's threads offer no Unlink for those Factory started. Other actions are
 in the item's menu. Threads show their linked
-items above the conversation, where **Link Work item** adds one, and **Settings →
+items above the conversation, where **Link Work item** adds one. A thread with
+[proposed items](#proposed-items) shows **Proposed items** there too: tick the ones you want,
+tap one to read or edit it, and **Create** makes them; reorder them and change what they come
+after on web or desktop. **Settings →
 Projects & threads → Overview** manages a project's Work sources.
 
 If Work says the connection cannot read it, this device was paired before Work

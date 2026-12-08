@@ -19,6 +19,7 @@ import {
   WorkLinkItemSheet,
   WorkLinkThreadSheet,
   WorkListScreen,
+  WorkProposalSheet,
   type WorkStartAction,
   WorkStartSheet,
 } from "./fd/work-management";
@@ -729,6 +730,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     WorkEdit: createNativeStackScreen({
       screen: WorkEditSheet,
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    WorkProposal: createNativeStackScreen({
+      screen: WorkProposalSheet,
       options: sheetRoute({ detent: 0.75, androidFit: true }),
     }),
     WorkStart: createNativeStackScreen({

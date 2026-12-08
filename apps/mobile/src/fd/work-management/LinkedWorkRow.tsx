@@ -11,11 +11,12 @@ import { useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { STATUS_LABELS, STATUS_SYMBOLS, workCommandError } from "./shared";
+import { ThreadProposalRow } from "./ThreadProposalRow";
 import { useWorkReadable, useWorkWritable, workCommands, workEnvironment } from "./state";
 
 /**
  * The Work items linked to a thread, above its feed, with a way to link another where the
- * thread's project has a Work source; nothing without Work access.
+ * thread's project has a Work source, and the thread's open proposal; nothing without Work access.
  */
 export function LinkedWorkRow(props: {
   readonly environmentId: EnvironmentId;
@@ -23,7 +24,12 @@ export function LinkedWorkRow(props: {
 }) {
   const readable = useWorkReadable(props.environmentId);
   if (!readable) return null;
-  return <LinkedWorkItems {...props} />;
+  return (
+    <>
+      <LinkedWorkItems {...props} />
+      <ThreadProposalRow {...props} />
+    </>
+  );
 }
 
 function LinkedWorkItems(props: {
