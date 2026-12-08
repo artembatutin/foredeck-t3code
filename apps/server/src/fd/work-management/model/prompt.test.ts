@@ -310,6 +310,44 @@ describe("renderWorkPrompt", () => {
   });
 });
 
+describe("renderWorkPrompt for a Jira project split across repositories", () => {
+  const jiraItem = item({
+    kind: "jira",
+    ref: { sourceId, itemId: WorkItemId.make("PROJ-7") },
+    key: "PROJ-7",
+  });
+  const two = [
+    { label: "repo-web", projectTitle: "Web app" },
+    { label: "repo-api", projectTitle: "API server" },
+  ];
+  const REPOSITORIES =
+    "This Jira project is split across repositories, each named by a label (label: Foredeck project), this item's first:\n- repo-web: Web app\n- repo-api: API server\nGive each proposed item, in its `labels`, the label of the repository it changes, and split an item that changes two.";
+
+  it("lists every labelled source, this one first, and asks for one label per item", () => {
+    const prompt = renderWorkPrompt({ item: jiraItem, mode: "breakdown", repositories: two });
+    expect(prompt).toContain(REPOSITORIES);
+    expect(prompt.indexOf("Mode: break down.")).toBeLessThan(prompt.indexOf(REPOSITORIES));
+    expect(prompt.indexOf(REPOSITORIES)).toBeLessThan(prompt.indexOf("Work tools:"));
+  });
+
+  it("keeps today's text with one labelled source or none", () => {
+    const plain = renderWorkPrompt({ item: jiraItem, mode: "breakdown" });
+    expect(plain).not.toContain("split across repositories");
+    expect(
+      renderWorkPrompt({ item: jiraItem, mode: "breakdown", repositories: two.slice(0, 1) }),
+    ).toBe(plain);
+    expect(renderWorkPrompt({ item: jiraItem, mode: "breakdown", repositories: [] })).toBe(plain);
+  });
+
+  it("never lists them in another mode", () => {
+    for (const mode of ["scope", "plan", "implement"] as const) {
+      expect(renderWorkPrompt({ item: jiraItem, mode, repositories: two })).toBe(
+        renderWorkPrompt({ item: jiraItem, mode }),
+      );
+    }
+  });
+});
+
 describe("workThreadTitle", () => {
   it("prefixes the key and fits the title limit", () => {
     expect(workThreadTitle(item())).toBe("fd-7k3qa2: Add Jira sync");

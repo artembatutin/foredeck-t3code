@@ -703,6 +703,28 @@ describe("JiraSource", () => {
       }),
     );
 
+    it.effect("leaves its label off an item that names another repository's", () =>
+      Effect.gen(function* () {
+        const { fake, posted } = created();
+        const adapter = yield* adapterWith(fake);
+        const split = runtime({
+          config: { ...runtime().config, label: "repo-a" } as WorkSourceRuntime["config"],
+          repositories: [
+            { sourceId, projectId: ProjectId.make("p"), label: "repo-a" },
+            {
+              sourceId: WorkSourceId.make("7a0c2d3f-4e5b-4c6d-9e7f-8091a2b3c4d5"),
+              projectId: ProjectId.make("q"),
+              label: "repo-b",
+            },
+          ],
+        });
+        yield* adapter.create(split, { sourceId, title: "There", labels: ["repo-b"] }, owner);
+        yield* adapter.create(split, { sourceId, title: "Here" }, owner);
+        yield* adapter.create(split, { sourceId, title: "Unknown", labels: ["repo-z"] }, owner);
+        assert.deepStrictEqual(posted(), [["repo-b"], ["repo-a"], ["repo-z", "repo-a"]]);
+      }),
+    );
+
     it.effect("reads an issue without the label by key and lists its children with it", () =>
       Effect.gen(function* () {
         const fake = fakeJira((seen) =>

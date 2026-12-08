@@ -9,7 +9,11 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@t3tools/contracts";
-import { WorkItemId, workItemScopeChanged } from "@t3tools/contracts/fd/work-management";
+import {
+  WorkItemId,
+  workItemScopeChanged,
+  type WorkSourceConfig,
+} from "@t3tools/contracts/fd/work-management";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -26,6 +30,7 @@ import type { WorkActor } from "./authority.ts";
 import * as WorkLinkStore from "./persistence/WorkLinkStore.ts";
 import {
   fakeAdapter,
+  jiraConfig,
   makeHarness,
   markdownConfig,
   owner,
@@ -63,13 +68,16 @@ const setup = (
   options: {
     readonly threadEnvMode?: "worktree";
     readonly noProjectModel?: boolean;
-    readonly kind?: "markdown" | "github";
+    readonly kind?: "markdown" | "github" | "jira";
     readonly turnedOff?: ProviderInstanceId;
   } = {},
 ) =>
   Effect.sync(() => {
     const kind = options.kind ?? "markdown";
-    const markdown = fakeAdapter(kind, kind === "github" ? { mintId: String } : {});
+    const markdown = fakeAdapter(
+      kind,
+      kind === "github" ? { mintId: String } : kind === "jira" ? { mintId: (n) => `ONE-${n}` } : {},
+    );
     const harness = makeHarness([markdown.adapter]);
     harness.projects.set(projectId, {
       ...projectRow(projectId, "/projects/alpha"),
@@ -270,6 +278,43 @@ describe("WorkThreads.start", () => {
         assert.deepStrictEqual(launch.workspaceStrategy, { type: "root" });
         assert.include(launch.initialMessage?.text ?? "", "Mode: break down.");
         assert.strictEqual((yield* work.getItem(owner, { ref: item.ref })).status, "todo");
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("names the Jira project's repositories, with their project titles, to Break down", () =>
+    Effect.gen(function* () {
+      const { control, harness, layer } = yield* setup({ kind: "jira" });
+      const beta = ProjectId.make("project-beta");
+      const gone = ProjectId.make("project-gone");
+      harness.projects.set(projectId, { ...harness.projects.get(projectId)!, title: "Web app" });
+      harness.projects.set(beta, { ...projectRow(beta, "/projects/beta"), title: "API server" });
+      harness.projects.set(gone, projectRow(gone, "/projects/gone"));
+      yield* Effect.gen(function* () {
+        const threads = yield* WorkThreads.WorkThreads;
+        const work = yield* WorkService.WorkService;
+        const save = (project: ProjectId, label: string) =>
+          work.saveSource(owner, {
+            projectId: project,
+            label,
+            config: { ...jiraConfig("ONE"), label } as WorkSourceConfig,
+            apiToken: "token-1",
+          });
+        const web = yield* save(projectId, "repo-web");
+        yield* save(beta, "repo-api");
+        yield* save(gone, "repo-gone");
+        harness.projects.delete(gone);
+        const item = yield* work.createItem(owner, { sourceId: web.sourceId, title: "Epic" });
+        yield* threads.start(starter, {
+          ref: item.ref,
+          creationSource: "web",
+          mode: "breakdown",
+          force: false,
+        });
+        assert.include(
+          control.launched[0]?.initialMessage?.text ?? "",
+          "this item's first:\n- repo-web: Web app\n- repo-api: API server\nGive each proposed item",
+        );
       }).pipe(Effect.provide(layer));
     }),
   );

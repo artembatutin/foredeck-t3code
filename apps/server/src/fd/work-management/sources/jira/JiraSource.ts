@@ -113,14 +113,21 @@ const originOf = (config: JiraConfig) => {
 const jiraIdentity = (config: JiraConfig) =>
   `${new URL(originOf(config)).host.toLowerCase()}/${config.projectKey.trim().toUpperCase()}`;
 
-/** A new issue's labels: its own, then the source's label unless it already names it. */
+/**
+ * A new issue's labels: its own, then the source's label unless it already names it or names
+ * the label of another source of the same Jira project, whose repository the issue is then for.
+ */
 const labelsField = (
   labels: ReadonlyArray<string> | undefined,
   sourceLabel: string | undefined,
+  repositories: WorkSourceRuntime["repositories"],
 ): { readonly labels?: ReadonlyArray<string> } => {
   if (!sourceLabel) return labels === undefined ? {} : { labels };
   const own = labels ?? [];
-  return { labels: own.includes(sourceLabel) ? own : [...own, sourceLabel] };
+  const elsewhere = (repositories ?? []).some(
+    (repository) => repository.label !== sourceLabel && own.includes(repository.label),
+  );
+  return { labels: elsewhere || own.includes(sourceLabel) ? own : [...own, sourceLabel] };
 };
 
 /** Whether an upper-cased issue key belongs to the source's project. */
@@ -954,7 +961,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
             issuetype: { id: issueType },
             summary: input.title,
             ...(input.body === undefined ? {} : { description: markdownToAdf(input.body) }),
-            ...labelsField(input.labels, config.label),
+            ...labelsField(input.labels, config.label, runtime.repositories),
             ...(input.priority === undefined
               ? {}
               : { priority: { name: PRIORITY_NAMES[input.priority] } }),

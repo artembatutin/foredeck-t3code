@@ -371,6 +371,50 @@ describe("WorkService sources", () => {
   );
 
   it.effect(
+    "gives a labelled Jira source the labelled sources of its Jira project in every project",
+    () => {
+      const jira = fakeAdapter("jira");
+      const harness = seeded(jira.adapter);
+      harness.projects.set(beta, projectRow(beta, "/projects/beta"));
+      return Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const save = (projectId: ProjectId, key: string, label?: string) =>
+          work.saveSource(owner, {
+            projectId,
+            label: key,
+            config: (label === undefined
+              ? jiraConfig(key)
+              : { ...jiraConfig(key), label }) as WorkSourceConfig,
+            apiToken: "token-1",
+          });
+        const web = yield* save(alpha, "ONE", "repo-web");
+        const api = yield* save(beta, "ONE", "repo-api");
+        const lone = yield* save(alpha, "TWO", "repo-lone");
+        const plain = yield* save(beta, "TWO");
+        const repositoriesOf = (sourceId: WorkSourceId) =>
+          work
+            .resolveSource(sourceId, { interactive: true })
+            .pipe(Effect.map((resolved) => resolved.runtime.repositories));
+
+        assert.deepStrictEqual(yield* repositoriesOf(api.sourceId), [
+          { sourceId: api.sourceId, projectId: beta, label: "repo-api" },
+          { sourceId: web.sourceId, projectId: alpha, label: "repo-web" },
+        ]);
+        assert.deepStrictEqual(yield* repositoriesOf(lone.sourceId), [
+          { sourceId: lone.sourceId, projectId: alpha, label: "repo-lone" },
+        ]);
+        assert.isUndefined(yield* repositoriesOf(plain.sourceId));
+
+        // A disconnected sibling no longer names a repository.
+        yield* work.disconnectSource(owner, { sourceId: web.sourceId });
+        assert.deepStrictEqual(yield* repositoriesOf(api.sourceId), [
+          { sourceId: api.sourceId, projectId: beta, label: "repo-api" },
+        ]);
+      }).pipe(Effect.provide(harness.layer));
+    },
+  );
+
+  it.effect(
     "shares one Jira token per site and account and releases it with the last source",
     () => {
       const jira = fakeAdapter("jira");

@@ -107,6 +107,7 @@ import {
   type WorkSourceParentRead,
   WorkSourceAdapterRegistry,
   type WorkSourceItemDetail,
+  type WorkSourceRepository,
   type WorkSourceRuntime,
 } from "./sources/WorkSourceAdapter.ts";
 import { makeWorkProposals, type WorkProposalMethods } from "./WorkProposals.ts";
@@ -695,6 +696,7 @@ const make = Effect.gen(function* () {
     rootPath: string,
     secret: string | undefined,
     interactive: boolean,
+    repositories: ReadonlyArray<WorkSourceRepository> | undefined,
   ): WorkSourceRuntime => ({
     sourceId: stored.sourceId,
     projectId: stored.projectId,
@@ -704,7 +706,29 @@ const make = Effect.gen(function* () {
     rootPath,
     secret,
     interactive,
+    ...(repositories === undefined ? {} : { repositories }),
   });
+
+  /** A labelled Jira source's labelled siblings over the same Jira project, in any project. */
+  const repositoriesOf = (stored: WorkSourceStore.StoredWorkSource) => {
+    const own = stored.config.kind === "jira" ? stored.config.label : undefined;
+    if (!own) return Effect.undefined;
+    return sources.list().pipe(
+      Effect.mapError(unavailable("Work sources could not be read.")),
+      Effect.map((all) => [
+        { sourceId: stored.sourceId, projectId: stored.projectId, label: own },
+        ...all.flatMap((other) =>
+          other.sourceId !== stored.sourceId &&
+          other.kind === stored.kind &&
+          other.identity === stored.identity &&
+          other.config.kind === "jira" &&
+          other.config.label
+            ? [{ sourceId: other.sourceId, projectId: other.projectId, label: other.config.label }]
+            : [],
+        ),
+      ]),
+    );
+  };
 
   const resolveStored: (
     stored: WorkSourceStore.StoredWorkSource,
@@ -717,7 +741,12 @@ const make = Effect.gen(function* () {
       const adapter = yield* adapterFor(stored.kind);
       const rootPath = yield* projectRoot(stored.projectId);
       const secret = Option.getOrUndefined(yield* readSecret(stored.secretName));
-      return { stored, adapter, runtime: toRuntime(stored, rootPath, secret, interactive) };
+      const repositories = yield* repositoriesOf(stored);
+      return {
+        stored,
+        adapter,
+        runtime: toRuntime(stored, rootPath, secret, interactive, repositories),
+      };
     },
   );
 
@@ -1088,7 +1117,7 @@ const make = Effect.gen(function* () {
       else health.delete(stored.sourceId);
       // The row exists whether or not prepare succeeds, so subscribers hear about it either way.
       yield* adapter
-        .prepare(toRuntime(stored, rootPath, secret, true))
+        .prepare(toRuntime(stored, rootPath, secret, true, undefined))
         .pipe(Effect.ensuring(sourceChanged(stored.sourceId)));
       // A rotated account leaves its old token behind unless another source still uses it.
       if (
