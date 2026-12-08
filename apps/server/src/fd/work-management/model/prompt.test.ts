@@ -186,6 +186,54 @@ describe("renderWorkPrompt", () => {
     expect(prompt).not.toContain("pull request with a short Conventional title");
   });
 
+  const OTHER_MODES = [
+    [
+      "scope",
+      "Mode: scope. Investigate the item and reply with a plan, its risks and your confidence. Change no files. Post the plan once with work_comment.",
+    ],
+    [
+      "plan",
+      "Mode: plan. Write the implementation plan, then stop and ask before changing anything.",
+    ],
+    [
+      "implement",
+      "Mode: implement. Implement the item, verify it, and open exactly one pull request with a short Conventional title, `<type>(<scope>): fd-7k3qa2 <summary>`, whose body references the item. Never open a second pull request for it.",
+    ],
+  ] as const;
+
+  it("spells each Break down call with its arguments, keeping the mode's rules", () => {
+    const prompt = renderWorkPrompt({ item: item(), mode: "breakdown" });
+    const ref = `${sourceId}:fd-7k3qa2`;
+    expect(prompt).toContain(
+      `Call work_read with \`item\` \`${ref}\`, \`withParent: true\` and \`withDocuments: true\`.`,
+    );
+    expect(prompt).toContain(
+      `Read each page it lists in \`documents\` with work_read_document, with \`item\` \`${ref}\` and that page's \`url\`, and not with another tool.`,
+    );
+    expect(prompt).toContain(
+      `Propose the child items with work_propose_items, with \`sourceId\` \`${sourceId}\` and \`parent\` \`fd-7k3qa2\`.`,
+    );
+    expect(prompt).toContain(
+      "Pass them as `items`, each with a `title`, a `body`, an optional `type` and an optional `after`, the 1-based positions in `items` of the items it depends on.",
+    );
+    expect(prompt).toContain("its default is not the right one, give the item a `type`.");
+    expect(prompt).toContain(
+      "Read the item, and its parent and linked documents where work_read offers them. Look at the code only as far as the split needs.",
+    );
+    expect(prompt).toContain(
+      "Create nothing, change no file, leave the item's status alone and post no comment. End your turn after proposing.",
+    );
+    expect(prompt).not.toContain("<ref>");
+
+    for (const [mode, text] of OTHER_MODES) {
+      const other = renderWorkPrompt({ item: item(), mode });
+      expect(other).toContain(text);
+      expect(other).not.toContain("work_read_document");
+      expect(other).not.toContain("work_propose_items");
+      expect(other).not.toContain("withDocuments");
+    }
+  });
+
   it("writes the parent line as its key and title", () => {
     const epic = item({
       kind: "jira",

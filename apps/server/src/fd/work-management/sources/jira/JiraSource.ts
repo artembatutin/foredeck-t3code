@@ -73,6 +73,7 @@ const COMMENTS_PAGE = 100;
 const COMMENT_WALKS = 3;
 const PREFERRED_TYPES = ["task", "story"];
 const CHILDREN_MAX = 50;
+const CHILD_TYPES_MAX = 12;
 
 const decodeSearch = Schema.decodeEffect(SearchResponse);
 const decodeIssue = Schema.decodeEffect(IssueResponse);
@@ -544,6 +545,41 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     }));
   });
 
+  /** The issue types the source's project creates, from its create metadata. */
+  const creatableTypes = Effect.fn("JiraSource.creatableTypes")(function* (
+    runtime: WorkSourceRuntime,
+  ) {
+    const response = yield* call(runtime, {
+      operation: "jira.createmeta",
+      kind: "read",
+      path: `/rest/api/3/issue/createmeta/${encodeURIComponent(configOf(runtime).projectKey.toUpperCase())}/issuetypes`,
+    });
+    const types = yield* decodeIssueTypes(response.body).pipe(Effect.mapError(unexpected));
+    return types.issueTypes ?? types.values ?? [];
+  });
+
+  /**
+   * The creatable types one level below `type`: an epic's standard types, a standard issue's
+   * sub-task types. Undefined when the project does not create `type` itself.
+   */
+  const childTypes = Effect.fn("JiraSource.childTypes")(function* (
+    runtime: WorkSourceRuntime,
+    type: { readonly id: string; readonly name: string },
+  ) {
+    const creatable = yield* creatableTypes(runtime);
+    const level = (entry: (typeof creatable)[number]) =>
+      entry.hierarchyLevel ?? (entry.subtask === true ? -1 : 0);
+    const own =
+      creatable.find((entry) => entry.id === type.id) ??
+      creatable.find((entry) => entry.name.toLowerCase() === type.name.toLowerCase());
+    if (own === undefined) return undefined;
+    const below = level(own) - 1;
+    return creatable
+      .filter((entry) => level(entry) === below)
+      .map((entry) => entry.name)
+      .slice(0, CHILD_TYPES_MAX);
+  });
+
   /**
    * The type a create posts: the creatable type named, compared without case, else the project's
    * Task, else Story, else its first type that is not a sub-task. A sub-task type needs a parent.
@@ -552,13 +588,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     runtime: WorkSourceRuntime,
     input: { readonly type?: string | undefined; readonly parent?: string | undefined },
   ) {
-    const response = yield* call(runtime, {
-      operation: "jira.createmeta",
-      kind: "read",
-      path: `/rest/api/3/issue/createmeta/${encodeURIComponent(configOf(runtime).projectKey.toUpperCase())}/issuetypes`,
-    });
-    const types = yield* decodeIssueTypes(response.body).pipe(Effect.mapError(unexpected));
-    const creatable = types.issueTypes ?? types.values ?? [];
+    const creatable = yield* creatableTypes(runtime);
     if (input.type !== undefined) {
       const wanted = input.type.trim().toLowerCase();
       const named = creatable.find((type) => type.name.toLowerCase() === wanted);
@@ -851,6 +881,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     readParent,
     documents,
     readDocument,
+    childTypes,
     people: (runtime, query) => people(runtime, query.query, query.itemId),
     create: Effect.fn("JiraSource.create")(function* (runtime, input) {
       const config = configOf(runtime);
