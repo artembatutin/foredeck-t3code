@@ -934,4 +934,73 @@ describe("work MCP tools", () => {
       }).pipe(Effect.scoped),
     );
   });
+  it.effect("refuses a body naming a path in the local checkout and writes nothing", () =>
+    Effect.gen(function* () {
+      const { call, item, markdown, harness, provide } = yield* setup({
+        runtimeMode: "full-access",
+      });
+      harness.projects.set(projectId, {
+        ...projectRow(projectId, "/projects/mcp"),
+        repositories: [{ id: "api", name: "api", rootPath: "C:\\projects\\api" }],
+      });
+      const local =
+        "Change [handlers.ts](/projects/mcp/apps/server/handlers.ts) and `C:/projects/api/src/a.ts`.";
+      const relative = "Change [handlers.ts](apps/server/handlers.ts) and `src/a.ts`.";
+      const refusal = {
+        _tag: "WorkMcpFailure",
+        code: "invalid_request",
+        message:
+          "This text names a path on this machine: /projects/mcp/apps/server/handlers.ts. Write paths relative to the repository root, and drop links to local files.",
+      };
+      const before = markdown.calls.length;
+
+      const created = yield* call("work_create", { title: "New", body: local });
+      const updated = yield* call("work_update", {
+        item: refOf(item),
+        expectedRevision: item.revision,
+        body: local,
+      });
+      const commented = yield* call("work_comment", { item: refOf(item), body: local });
+      const proposed = yield* call("work_propose_items", {
+        items: [
+          { title: "A", body: relative },
+          { title: "B", body: "Edit `C:\\projects\\api\\src\\a.ts`." },
+        ],
+      });
+      for (const result of [created, updated, commented]) {
+        assert.isTrue(result.isFailure, JSON.stringify(result.result));
+        assert.deepInclude(result.result as object, refusal);
+      }
+      assert.isTrue(proposed.isFailure, JSON.stringify(proposed.result));
+      assert.deepInclude(proposed.result as object, {
+        code: "invalid_request",
+        message:
+          "This text names a path on this machine: C:\\projects\\api\\src\\a.ts. Write paths relative to the repository root, and drop links to local files.",
+      });
+      // Nothing was read back for writing, sent to the source or proposed.
+      assert.deepStrictEqual(markdown.calls.slice(before), []);
+      const { proposal } = yield* Effect.flatMap(WorkService.WorkService, (work) =>
+        work.readProposal(owner, { threadId: callerId }),
+      ).pipe(provide);
+      assert.isNull(proposal ?? null);
+
+      for (const result of [
+        yield* call("work_create", { title: "New", body: relative }),
+        yield* call("work_update", {
+          item: refOf(item),
+          expectedRevision: item.revision,
+          body: relative,
+        }),
+        yield* call("work_comment", { item: refOf(item), body: relative }),
+        yield* call("work_propose_items", { items: [{ title: "A", body: relative }] }),
+      ]) {
+        assert.isFalse(result.isFailure, JSON.stringify(result.result));
+      }
+      const sent = markdown.calls.slice(before);
+      assert.deepStrictEqual(
+        ["create", "update", "comment"].map((name) => sent.filter((call) => call === name).length),
+        [1, 1, 1],
+      );
+    }).pipe(Effect.scoped),
+  );
 });

@@ -434,6 +434,10 @@ export class WorkService extends Context.Service<
     readonly sourceChanged: (sourceId: WorkSourceId) => Effect.Effect<void>;
     /** Wakes subscribers for a change no cached read holds, such as a link or a run outcome. */
     readonly notifyChanged: Effect.Effect<void>;
+    /** The project's workspace root and repository roots; none for an unknown project. */
+    readonly checkoutRoots: (
+      projectId: ProjectId,
+    ) => Effect.Effect<ReadonlyArray<string>, WorkDomainError>;
     /** The spelling locks, caches and link rows key on; an unknown source keeps the input. */
     readonly canonicalRef: (ref: WorkItemRef) => Effect.Effect<WorkItemRef, WorkDomainError>;
     /**
@@ -625,6 +629,20 @@ const make = Effect.gen(function* () {
             ),
           onSome: (project) =>
             Effect.succeed(project.repositories?.[0]?.rootPath ?? project.workspaceRoot),
+        }),
+      ),
+    );
+
+  const checkoutRoots: WorkService["Service"]["checkoutRoots"] = (projectId) =>
+    projects.get(projectId).pipe(
+      Effect.mapError(unavailable("The project could not be read.")),
+      Effect.map(
+        Option.match({
+          onNone: () => [],
+          onSome: (project) => [
+            project.workspaceRoot,
+            ...(project.repositories ?? []).map((repository) => repository.rootPath),
+          ],
         }),
       ),
     );
@@ -2316,6 +2334,7 @@ const make = Effect.gen(function* () {
     sourceChanged,
     notifyChanged,
     canonicalRef,
+    checkoutRoots,
     reserveLaunch,
     isLaunching,
     autoStartItem,
