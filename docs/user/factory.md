@@ -139,8 +139,8 @@ thread, where that agent can read but change nothing, and its reply goes back to
 An agent can ask three questions per turn and waits at most ten minutes for each; with no answer it
 carries on. An agent that is busy, or has a turn waiting or queued, cannot be asked, and a question
 to the author ends without an answer when other work arrives for the author, such as pull-request
-feedback or a message from you. Questions are not available in a delivery the project assistant
-handed over.
+feedback or a message from you. Agents cannot ask each other questions in a delivery the project
+assistant handed over; a question an agent asks you still reaches you there.
 
 ## Customize prompts
 
@@ -407,8 +407,8 @@ step waits for you to ask:
 
 The assistant's **Assignments** list shows where each delivery is and why, with links to its Work
 item, thread and pull request. The assistant can also stop, resume, retry or cancel it with
-`assistant_control`, and answer a live question from Factory's own running agent with
-`assistant_answer`. On mobile, open **Assistant** from the **Foredeck** menu in the threads header
+`assistant_control`, and answer with `assistant_answer` a live question that Factory's own running
+agent asks you. On mobile, open **Assistant** from the **Foredeck** menu in the threads header
 (iOS) or toolbar (Android) for the same ideas, assignments, controls and review.
 
 ### Slot waits

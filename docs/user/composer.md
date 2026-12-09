@@ -17,7 +17,8 @@ another project's assistant for work there. Sign in at least one provider in
 the one you last picked, then the environment's default, then the first provider that is
 ready. Change it in the composer's model picker like any thread's; the assistant runs on
 Codex and Claude. It keeps a saved conversation you can return to. Opening
-it restores the discussion without sending a message or starting work. On mobile,
+it restores the discussion without sending a message or starting work. A saved conversation
+keeps the model it last ran on, not the one a new thread would take; change it in the model picker. On mobile,
 open **Assistant** from the **Foredeck** menu in the threads header (iOS) or toolbar (Android), then pick the
 project in the page's menu; the page opens that project's conversation and lists its ideas
 and assignments. It appears when a connected server offers Factory and this device may run
