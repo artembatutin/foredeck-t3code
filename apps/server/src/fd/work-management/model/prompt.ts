@@ -7,7 +7,7 @@ import {
 import { slugWithoutAiNames } from "@t3tools/shared/fd/publishedNames";
 
 import { truncateText } from "./bounds.ts";
-import { WORK_ITEM_SIZE_RULE } from "./itemSize.ts";
+import { WORK_BREAKDOWN_RULE } from "./itemSize.ts";
 
 /**
  * The first message of a thread started from a Work item, and the branch it works on. Both are
@@ -55,7 +55,7 @@ const MODE_INSTRUCTIONS: Record<WorkThreadMode, string> = {
     "Read the item, and its parent and linked documents where work_read offers them. Look at the code only as far as the split needs.",
     "Call work_read with `item` `<ref>`, `withParent: true` and `withDocuments: true`.",
     "Read each page it lists in `documents` with work_read_document, with `item` `<ref>` and that page's `url`, and not with another tool.",
-    `Propose the child items with work_propose_items, with \`sourceId\` \`<source-id>\` and \`parent\` \`<item-id>\`. ${WORK_ITEM_SIZE_RULE} Put each item's acceptance criteria in its body, and use \`after\` only for real dependencies.`,
+    `Propose the child items with work_propose_items, with \`sourceId\` \`<source-id>\` and \`parent\` \`<item-id>\`. ${WORK_BREAKDOWN_RULE} Put each item's acceptance criteria in its body, and use \`after\` only for real dependencies.`,
     "Pass them as `items`, each with a `title`, a `body`, an optional `type` and an optional `after`, the 1-based positions in `items` of the items it depends on.",
     "When the tracker has several types (work_read lists them in `childTypes`) and its default is not the right one, give the item a `type`.",
     "When work_read says `takesEstimate: true`, give each item an `estimate` of the work for one developer, a Jira duration such as `4h` or `1d 4h`.",
