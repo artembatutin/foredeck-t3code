@@ -255,7 +255,10 @@ describe("a parent, from its plan to its merge", () => {
             yield* tick;
             assert.strictEqual((yield* assignmentOf("big")).state, "needs-input");
             assert.isUndefined(yield* slotOf(root));
-            assert.include(yield* noticesOf("big"), `PR ${opened.url} open; review and merge.`);
+            assert.include(
+              yield* noticesOf("big"),
+              `No question is pending: pull request ${opened.url} waits for the owner's review and merge.`,
+            );
             const followed = secondAuthor.threadId;
             yield* syncPullRequest(followed, yield* linkOf(followed, opened.number), "merged");
             yield* drainFactory;

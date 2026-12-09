@@ -165,7 +165,10 @@ describe("a Factory assignment followed through its delivery", () => {
           const open = yield* assignmentOf("export");
           assert.strictEqual(open.state, "needs-input");
           const notes = yield* noticesOf("export");
-          assert.include(notes, `PR ${fakePullRequest.url} open; review and merge.`);
+          assert.include(
+            notes,
+            `No question is pending: pull request ${fakePullRequest.url} waits for the owner's review and merge.`,
+          );
           // Its slot went, and with it no retirement, since the delivery has not ended.
           assert.isUndefined(yield* slotOf(root));
           assert.deepStrictEqual(yield* managedRootOf(root), { state: "active", reason: null });
