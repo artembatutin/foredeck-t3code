@@ -83,6 +83,7 @@ const ALLOWED: ReadonlySet<string> = new Set([
   "preview_status",
   "preview_wait_for",
   "pull_request_list",
+  "pull_request_propose_review",
   "pull_request_read",
   "pull_request_respond",
   "pull_request_review",
