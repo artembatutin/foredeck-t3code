@@ -24,6 +24,7 @@ import type {
 import { isStalePullRequestReply } from "@t3tools/client-runtime/pull-request-reply";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
+import { matchesChangeRequestLink } from "~/fd/pull-request-search";
 import type { PullRequestListSort } from "./pullRequestListPreferences";
 
 export interface EnvironmentPullRequestEntry extends PullRequestListEntry {
@@ -290,6 +291,8 @@ function isAuthoredByViewer(entry: ScopedEntry, viewers: PullRequestViewers): bo
 }
 
 export function matchesPullRequestQuery(entry: PullRequestListEntry, query: string): boolean {
+  const linked = matchesChangeRequestLink(entry, query);
+  if (linked !== null) return linked;
   const normalizedQuery = foldPullRequestCompletionSearch(query.trim());
   if (normalizedQuery.length === 0) return true;
   const haystack = foldPullRequestCompletionSearch(

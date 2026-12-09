@@ -1433,6 +1433,60 @@ it.effect("asks the host with one Unicode form of the query", () =>
   }),
 );
 
+it.effect("reads a pasted change request link as its number, in its own listed repository", () =>
+  Effect.gen(function* () {
+    const asked: Array<string> = [];
+    const reader = (input: {
+      readonly repository: string;
+      readonly query?: string | undefined;
+    }) => {
+      asked.push(`${input.repository} ${input.query ?? ""}`);
+      return Effect.succeed({ items: [], truncated: false, continues: false });
+    };
+    const service = yield* makeService({
+      projects: [
+        project({ id: "p1", title: "t3code", workspaceRoot: "/a", repository: "pingdotgg/t3code" }),
+        project({
+          id: "p2",
+          title: "cms",
+          workspaceRoot: "/b",
+          repository: "acme/web/cms",
+          provider: "gitlab",
+        }),
+      ],
+      providers: [
+        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          listChangeRequests: reader,
+        }),
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
+          listChangeRequests: reader,
+        }),
+      ],
+    });
+    const searched = (query: string) =>
+      service.list({ state: "all", query }).pipe(Effect.map(() => asked.splice(0)));
+
+    assert.deepStrictEqual(
+      yield* searched("https://gitlab.com/acme/web/cms/-/merge_requests/2983"),
+      ["acme/web/cms 2983"],
+    );
+    assert.deepStrictEqual(yield* searched(" https://github.com/PingDotGG/T3Code/pull/41 "), [
+      "pingdotgg/t3code 41",
+    ]);
+    const unlisted = yield* service.list({
+      state: "all",
+      query: "https://gitlab.com/acme/other/-/merge_requests/2983",
+    });
+    assert.deepStrictEqual(asked, []);
+    assert.deepStrictEqual(unlisted.entries, []);
+    assert.deepStrictEqual(unlisted.errors, []);
+    assert.deepStrictEqual((yield* searched("login page")).toSorted(), [
+      "acme/web/cms login page",
+      "pingdotgg/t3code login page",
+    ]);
+  }),
+);
+
 it.effect("keeps healthy repositories when one of them cannot be read", () =>
   Effect.gen(function* () {
     const service = yield* makeService({
