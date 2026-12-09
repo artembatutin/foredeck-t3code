@@ -165,12 +165,24 @@ export function StartWorkThreadDialog({
     startProject === undefined ? undefined : workStartProjectDefault(startProject);
   const needsModel = workStartNeedsModel(projectDefault, startProject !== undefined, modelRefused);
   const environmentProviders = target === null ? [] : (providers.get(target.environmentId) ?? []);
-  const modelChoices = needsModel ? workStartModelChoices(environmentProviders, startProject) : [];
+  // The pick for this start alone; until one is made the thread runs on the project default.
+  const modelChoices =
+    needsModel || projectDefault != null
+      ? workStartModelChoices(environmentProviders, startProject)
+      : [];
   const modelLine =
     needsModel || startProject === undefined || projectDefault == null
       ? null
-      : workStartModelLine(environmentProviders, startProject, projectDefault);
-  const modelChoice = workStartModelChoice(modelChoices, model);
+      : workStartModelLine(
+          environmentProviders,
+          startProject,
+          model ?? projectDefault,
+          projectDefault,
+        );
+  const modelChoice = workStartModelChoice(
+    modelChoices,
+    needsModel ? model : (model ?? projectDefault ?? null),
+  );
 
   const openThread = (threadId: ThreadId) => {
     if (target === null) return;
@@ -197,7 +209,7 @@ export function StartWorkThreadDialog({
         workspaceStrategy:
           !offersWorkspace || workspace === "root" ? { type: "root" } : { type: "worktree" },
         ...(prompt.trim().length === 0 ? {} : { prompt: prompt.trim() }),
-        ...(needsModel && model !== null ? { modelSelection: model } : {}),
+        ...(model !== null ? { modelSelection: model } : {}),
         force,
       },
     });
@@ -270,14 +282,11 @@ export function StartWorkThreadDialog({
         value={prompt}
         onChange={(event) => setPrompt(event.target.value)}
       />
-      {modelLine === null ? null : (
-        <p className="text-muted-foreground text-xs" data-testid="start-model-line">
-          {messages(modelLine)}
-        </p>
-      )}
-      {needsModel ? (
+      {needsModel || modelLine !== null ? (
         <label className="block space-y-1 text-xs">
-          <span className="text-muted-foreground">{messages(WORK_START_MODEL_TEXT.help)}</span>
+          {needsModel ? (
+            <span className="text-muted-foreground">{messages(WORK_START_MODEL_TEXT.help)}</span>
+          ) : null}
           <Select
             value={modelChoice?.value ?? null}
             disabled={pending}
@@ -286,9 +295,17 @@ export function StartWorkThreadDialog({
               if (choice !== undefined) setModel(choice.selection);
             }}
           >
-            <SelectTrigger aria-label={messages(WORK_START_MODEL_TEXT.label)} size="sm">
+            <SelectTrigger
+              aria-label={messages(WORK_START_MODEL_TEXT.label)}
+              size={modelLine === null ? "sm" : "xs"}
+              variant={modelLine === null ? "default" : "ghost"}
+            >
               <SelectValue>
-                {modelChoice?.label ?? messages(WORK_START_MODEL_TEXT.placeholder)}
+                {modelLine !== null ? (
+                  <span data-testid="start-model-line">{messages(modelLine)}</span>
+                ) : (
+                  (modelChoice?.label ?? messages(WORK_START_MODEL_TEXT.placeholder))
+                )}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup>

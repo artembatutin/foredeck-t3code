@@ -49,7 +49,7 @@ vi.mock("../../components/ui/dialog", () => {
 vi.mock("../../components/ui/select", () => {
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
   return {
-    Select: passthrough,
+    Select: (props: { children?: ReactNode }) => createElement("fieldset", props),
     SelectItem: passthrough,
     SelectPopup: passthrough,
     SelectTrigger: passthrough,
@@ -292,37 +292,11 @@ describe("the three choices", () => {
     expect(mocks.start.mock.calls[1]?.[0].input).toMatchObject({ mode: "plan" });
   });
 
-  it("names the project's default model the thread runs on, with no model picker", async () => {
-    mocks.features.add("threads.breakdown");
-    mocks.settings = {
-      providerInstances: {},
-      projectSettingsOverrides: {
-        "project-a": { providerInstances: { "work-claude": { enabled: true } } },
-      },
-      defaultModelSelection: { instanceId: "work-claude", model: "claude-opus" },
-      defaultThreadEnvMode: "local",
-    };
-    mocks.providers = [
-      {
-        instanceId: "work-claude",
-        driver: "claudeAgent",
-        displayName: "Work Claude",
-        availability: "available",
-        enabled: true,
-        models: [{ slug: "claude-opus", name: "Opus" }],
-      },
-    ];
+  it("shows no model picker and no model line where the project is not known yet", async () => {
     const view = await render(Nothing);
-    const line = () => view.root.findAllByProps({ "data-testid": "start-model-line" });
 
-    expect(line().map(textOf)).toEqual([
-      "Runs on Work Claude · Opus, the project's default model.",
-    ]);
-    expect(view.root.findAllByProps({ "aria-label": "Thread model" })).toHaveLength(0);
-    await choosePath(view, "breakdown");
-    expect(line().map(textOf)).toEqual([
-      "Runs on Work Claude · Opus, the project's default model.",
-    ]);
+    expect(view.root.findAllByProps({ "data-testid": "start-model-line" })).toHaveLength(0);
+    expect(view.root.findAllByType("fieldset")).toHaveLength(0);
   });
 
   it("shows the model picker and no model line where the project has no default", async () => {
@@ -336,5 +310,146 @@ describe("the three choices", () => {
 
     expect(view.root.findAllByProps({ "data-testid": "start-model-line" })).toHaveLength(0);
     expect(view.root.findAllByProps({ "aria-label": "Thread model" }).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the model line", () => {
+  const defaultSettings = () => ({
+    providerInstances: {},
+    projectSettingsOverrides: {
+      "project-a": {
+        providerInstances: { "work-claude": { enabled: true }, "work-other": { enabled: false } },
+      },
+    },
+    defaultModelSelection: { instanceId: "work-claude", model: "claude-opus" },
+    defaultThreadEnvMode: "local",
+  });
+  const provider = (instanceId: string, displayName: string, models: Array<object>) => ({
+    instanceId,
+    driver: "claudeAgent",
+    displayName,
+    availability: "available",
+    enabled: true,
+    models,
+  });
+  const withDefault = () => {
+    mocks.settings = defaultSettings();
+    mocks.providers = [
+      provider("work-claude", "Work Claude", [
+        { slug: "claude-opus", name: "Opus" },
+        { slug: "claude-haiku", name: "Haiku" },
+      ]),
+      // The project turns this provider off, so its models are not offered.
+      provider("work-other", "Other", [{ slug: "other-model", name: "Other model" }]),
+    ];
+  };
+  const picker = (view: ReactTestRenderer) => view.root.findAllByType("fieldset");
+  const offered = (view: ReactTestRenderer) =>
+    picker(view)[0]!
+      .findAll((node) => typeof node.type === "function" && node.props.value !== undefined)
+      .map((node) => node.props.value as string);
+  const line = (view: ReactTestRenderer) =>
+    view.root.findAllByProps({ "data-testid": "start-model-line" }).map(textOf);
+  const pick = (view: ReactTestRenderer, model: string) =>
+    act(async () => {
+      picker(view)[0]!.props.onValueChange(JSON.stringify(["work-claude", model]));
+    });
+
+  it("holds the model picker, set to the project's default model", async () => {
+    withDefault();
+    const view = await render(Nothing);
+
+    expect(picker(view)).toHaveLength(1);
+    expect(picker(view)[0]!.props.value).toBe(JSON.stringify(["work-claude", "claude-opus"]));
+    expect(view.root.findAllByProps({ "aria-label": "Thread model" }).length).toBeGreaterThan(0);
+    expect(offered(view)).toEqual([
+      JSON.stringify(["work-claude", "claude-opus"]),
+      JSON.stringify(["work-claude", "claude-haiku"]),
+    ]);
+    expect(line(view)).toEqual(["Runs on Work Claude · Opus, the project's default model."]);
+  });
+
+  it("sends a picked model for this start alone and leaves the project settings alone", async () => {
+    withDefault();
+    const before = structuredClone(mocks.settings);
+    mocks.start.mockReturnValue(new Promise(() => {}));
+    const view = await render(Nothing);
+    await pick(view, "claude-haiku");
+
+    expect(picker(view)[0]!.props.value).toBe(JSON.stringify(["work-claude", "claude-haiku"]));
+    expect(line(view)).toEqual(["Runs on Work Claude · Haiku."]);
+    await click(button(view, "Start thread")!);
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+    expect(mocks.start.mock.calls[0]?.[0].input.modelSelection).toEqual({
+      instanceId: "work-claude",
+      model: "claude-haiku",
+    });
+    expect(mocks.settings).toEqual(before);
+  });
+
+  it("starts Break down and Plan first on the picked model too", async () => {
+    mocks.features.add("threads.breakdown");
+    withDefault();
+    mocks.start.mockReturnValue(new Promise(() => {}));
+    const view = await render(Nothing, { nativeType: { id: "10000", name: "Epic" } });
+    await pick(view, "claude-haiku");
+    await click(button(view, "Start thread")!);
+    expect(mocks.start.mock.calls[0]?.[0].input).toMatchObject({
+      mode: "breakdown",
+      modelSelection: { instanceId: "work-claude", model: "claude-haiku" },
+    });
+
+    const next = await render(Nothing);
+    await act(async () => {
+      planFirst(next)[0]!.props.onCheckedChange(true);
+    });
+    await pick(next, "claude-haiku");
+    await click(button(next, "Start thread")!);
+    expect(mocks.start.mock.calls[1]?.[0].input).toMatchObject({
+      mode: "plan",
+      modelSelection: { instanceId: "work-claude", model: "claude-haiku" },
+    });
+  });
+
+  it("sends no model when the line is left alone, as before", async () => {
+    withDefault();
+    mocks.start.mockReturnValue(new Promise(() => {}));
+    const view = await render(Nothing);
+    await click(button(view, "Start thread")!);
+
+    expect(mocks.start.mock.calls[0]?.[0].input).not.toHaveProperty("modelSelection");
+  });
+
+  it("shows the picker on Break down and Thread but not on Deliver", async () => {
+    mocks.features.add("threads.breakdown");
+    withDefault();
+    const view = await render(Deliver);
+    expect(pathControl(view)?.props.value).toEqual(["deliver"]);
+    expect(picker(view)).toHaveLength(0);
+
+    await choosePath(view, "breakdown");
+    expect(picker(view)).toHaveLength(1);
+    await choosePath(view, "thread");
+    expect(picker(view)).toHaveLength(1);
+    await choosePath(view, "deliver");
+    expect(picker(view)).toHaveLength(0);
+  });
+
+  it("resets the pick when the dialog opens for another item", async () => {
+    withDefault();
+    const view = await render(Nothing);
+    await pick(view, "claude-haiku");
+    await act(async () => {
+      view.update(
+        <StartWorkThreadDialog
+          target={{ ...target, item: { ...target.item, key: "fd-bbbbbb", title: "Another" } }}
+          action={Nothing}
+          onOpenChange={mocks.onOpenChange}
+        />,
+      );
+    });
+
+    expect(picker(view)[0]!.props.value).toBe(JSON.stringify(["work-claude", "claude-opus"]));
+    expect(line(view)).toEqual(["Runs on Work Claude · Opus, the project's default model."]);
   });
 });

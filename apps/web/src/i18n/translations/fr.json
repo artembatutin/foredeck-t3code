@@ -6294,6 +6294,7 @@
   "6016ce1171d38b2f": "Modèle du fil",
   "0bd010593ad7eac7": "Choisir un modèle",
   "36e6bef65aba6f5d": ["Utilise ", ["model"], ", le modèle par défaut du projet."],
+  "7043cb6480f5dd15": ["Utilise ", ["model"], "."],
   "347c3b0076353763": [
     ["key"],
     " a changé après cette action ; l’annulation n’a donc pas été appliquée. Vérifiez-le et modifiez-le à la main."
