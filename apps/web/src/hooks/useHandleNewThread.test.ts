@@ -107,7 +107,8 @@ const testState = vi.hoisted(() => {
     get openRoute() {
       return openServerRoute ?? openDraftRoute;
     },
-    openServerThread(options: { readonly factoryOwned: boolean }) {
+    openServerThread(options: { readonly factoryOwned: boolean; readonly threadId?: string }) {
+      openThreadShell.id = options.threadId ?? "thread-factory";
       openServerRoute = {
         kind: "server",
         threadRef: { environmentId: "environment-ssh", threadId: openThreadShell.id },
@@ -319,6 +320,7 @@ vi.mock("../fd/work-management", () => ({
   readFactoryOwnsThread: () => testState.factoryOwnsOpenThread,
 }));
 
+import { projectAssistantThreadId } from "@t3tools/shared/fd/assistant";
 import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { resolveDefaultProjectRef, useNewThreadHandler } from "./useHandleNewThread";
 
@@ -435,11 +437,17 @@ describe.each([
   });
 
   it.each([
-    ["carries the open thread's model and mode", false],
-    ["carries nothing from an open Factory thread", true],
-  ])("%s", async (_name, factoryOwned) => {
+    ["carries the open thread's model and mode", false, "thread-open", true],
+    ["carries nothing from an open Factory thread", true, "thread-factory", false],
+    [
+      "carries nothing from an open assistant thread",
+      false,
+      projectAssistantThreadId("project-remote"),
+      false,
+    ],
+  ])("%s", async (_name, factoryOwned, threadId, carries) => {
     testState.reset(draft);
-    testState.openServerThread({ factoryOwned });
+    testState.openServerThread({ factoryOwned, threadId });
     const opened = await useNewThreadHandler()({
       environmentId: "environment-ssh",
       projectId: "project-remote",
@@ -450,7 +458,7 @@ describe.each([
       ...testState.draftStore.setDraftThreadContext.mock.calls.map((call) => call[1]),
     ];
 
-    if (factoryOwned) {
+    if (!carries) {
       expect(testState.draftStore.setModelSelection).not.toHaveBeenCalled();
       for (const context of draftContexts) {
         expect(context).not.toHaveProperty("interactionMode");
