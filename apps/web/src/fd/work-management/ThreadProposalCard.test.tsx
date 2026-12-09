@@ -22,6 +22,11 @@ const mocks = vi.hoisted(() => ({
     create: vi.fn(),
     close: vi.fn(),
   },
+  startTurn: vi.fn(),
+  setPrompt: vi.fn(),
+  openSavedPromptSettings: vi.fn(),
+  savedPrompts: [] as Array<{ id: string; name: string; prompt: string }>,
+  thread: { status: "idle" as string },
 }));
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -79,7 +84,55 @@ vi.mock("../../components/ui/alert-dialog", () => {
     AlertDialogTitle: Pass,
   };
 });
-vi.mock("../../composerDraftStore", () => ({ useComposerDraftStore: { getState: () => ({}) } }));
+vi.mock("../../components/ui/toggle", () => ({
+  Toggle: ({
+    pressed,
+    onPressedChange,
+    children,
+    disabled,
+  }: {
+    pressed: boolean;
+    onPressedChange: (pressed: boolean) => void;
+    children?: ReactNode;
+    disabled?: boolean;
+  }) => (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={() => onPressedChange(!pressed)}
+    >
+      {children}
+    </button>
+  ),
+}));
+vi.mock("../../composerDraftStore", () => ({
+  useComposerDraftStore: {
+    getState: () => ({
+      getComposerDraft: () => ({ prompt: "My own draft" }),
+      setPrompt: mocks.setPrompt,
+    }),
+  },
+}));
+vi.mock("../../state/entities", () => ({
+  useProject: () => ({ id: "project-1", environmentId: "env-1" }),
+  useThreadShell: () => ({
+    runtime: { status: mocks.thread.status, activeRunId: null },
+    modelSelection: { instanceId: "claudeAgent", model: "sonnet" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+  }),
+}));
+vi.mock("../../state/threads", () => ({ threadEnvironment: { startTurn: "startTurn" } }));
+vi.mock("../../state/use-orchestration-command", () => ({
+  useOrchestrationCommand: () => mocks.startTurn,
+}));
+vi.mock("../saved-prompts", () => ({
+  useSavedPrompts: () => ({
+    prompts: mocks.savedPrompts,
+    openSettings: mocks.openSavedPromptSettings,
+  }),
+}));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (atom: { kind: string } | null) => ({
     data:
@@ -170,6 +223,11 @@ beforeEach(() => {
   mocks.features = new Set(["proposals"]);
   for (const command of Object.values(mocks.commands)) command.mockReset();
   mocks.navigate.mockReset();
+  mocks.startTurn.mockReset();
+  mocks.setPrompt.mockReset();
+  mocks.openSavedPromptSettings.mockReset();
+  mocks.savedPrompts = [];
+  mocks.thread.status = "idle";
 });
 afterEach(async () => {
   if (view !== null) await act(async () => view!.unmount());
@@ -378,4 +436,110 @@ it("shows a read-only connection the list without checkboxes or buttons", async 
   for (const text of ["Create 2", "Save", "Ask for changes", "Close"]) {
     expect(labels).not.toContain(text);
   }
+});
+
+const askPanel = (view: ReactTestRenderer) =>
+  view.root.find(
+    (node) => node.props.role === "group" && node.props["aria-label"] === "Ask for changes",
+  );
+const savedPrompts = [
+  { id: "migration", name: "Migration", prompt: "Add the database migration." },
+  { id: "style", name: "Code style", prompt: "Follow the code style guide." },
+  { id: "contract", name: "Contract", prompt: "Keep the contract we agreed on." },
+];
+const typeNote = async (view: ReactTestRenderer, text: string) =>
+  act(async () =>
+    askPanel(view)
+      .findByType("textarea")
+      .props.onChange({ target: { value: text } }),
+  );
+
+it("asks for changes with two saved prompts in pick order and a note, leaving the composer alone", async () => {
+  mocks.savedPrompts = savedPrompts;
+  mocks.proposal = proposal([entry("a"), entry("b")]);
+  mocks.startTurn.mockResolvedValue({ _tag: "Success", value: undefined });
+  const card = await render();
+  await act(async () => button(card, "Ask for changes").props.onClick());
+  const panel = askPanel(card);
+  expect(
+    panel
+      .findAll((node) => node.type === "button" && node.props["aria-pressed"] !== undefined)
+      .map(textOf),
+  ).toEqual(["Migration", "Code style", "Contract"]);
+  expect(button(card, "Send").props.disabled).toBe(true);
+
+  await act(async () => button(card, "Code style").props.onClick());
+  await act(async () => button(card, "Migration").props.onClick());
+  expect(button(card, "Code style").props["aria-pressed"]).toBe(true);
+  expect(button(card, "Contract").props["aria-pressed"]).toBe(false);
+  await typeNote(card, "Split item 2.");
+  await act(async () => button(card, "Send").props.onClick());
+
+  expect(mocks.startTurn).toHaveBeenCalledTimes(1);
+  const { environmentId, input } = mocks.startTurn.mock.calls[0]![0];
+  expect(environmentId).toBe(ENVIRONMENT);
+  expect(input).toMatchObject({
+    threadId: "thread-1",
+    modelSelection: { instanceId: "claudeAgent", model: "sonnet" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    message: { role: "user", attachments: [] },
+  });
+  const text: string = input.message.text;
+  expect(text.startsWith("Please revise the proposed items")).toBe(true);
+  expect(text).toContain("1. [x] Title a\n2. [x] Title b\nWhat to change:");
+  expect(
+    text.endsWith(
+      "What to change:\n\nFollow the code style guide.\n\nAdd the database migration.\n\nSplit item 2.",
+    ),
+  ).toBe(true);
+  expect(text).not.toContain("Keep the contract");
+  expect(mocks.setPrompt).not.toHaveBeenCalled();
+  // Sent, the panel closes.
+  expect(
+    card.root.findAll(
+      (node) => node.props.role === "group" && node.props["aria-label"] === "Ask for changes",
+    ),
+  ).toEqual([]);
+});
+
+it("holds Send while the thread is working, and Cancel closes the panel without sending", async () => {
+  mocks.savedPrompts = savedPrompts;
+  mocks.thread.status = "running";
+  mocks.proposal = proposal([entry("a")]);
+  const card = await render();
+  await act(async () => button(card, "Ask for changes").props.onClick());
+  await typeNote(card, "Merge them.");
+  expect(button(card, "Send").props.disabled).toBe(true);
+  expect(textOf(askPanel(card))).toContain("The agent is working. Send once it finishes.");
+
+  await act(async () => button(card, "Cancel").props.onClick());
+  expect(
+    card.root.findAll(
+      (node) => node.props.role === "group" && node.props["aria-label"] === "Ask for changes",
+    ),
+  ).toEqual([]);
+  expect(mocks.startTurn).not.toHaveBeenCalled();
+  expect(mocks.setPrompt).not.toHaveBeenCalled();
+  // Opened again, the panel keeps nothing from before.
+  await act(async () => button(card, "Ask for changes").props.onClick());
+  expect(askPanel(card).findByType("textarea").props.value).toBe("");
+});
+
+it("links a project without saved prompts to its settings and still sends a note", async () => {
+  mocks.proposal = proposal([entry("a")]);
+  mocks.startTurn.mockResolvedValue({ _tag: "Success", value: undefined });
+  const card = await render();
+  await act(async () => button(card, "Ask for changes").props.onClick());
+  expect(textOf(askPanel(card))).toContain("No saved prompts for this project yet.");
+  await act(async () => button(card, "Add them in project settings").props.onClick());
+  expect(mocks.openSavedPromptSettings).toHaveBeenCalledTimes(1);
+
+  await typeNote(card, "Use one item.");
+  await act(async () => button(card, "Send").props.onClick());
+  expect(
+    mocks.startTurn.mock.calls[0]![0].input.message.text.endsWith(
+      "What to change:\n\nUse one item.",
+    ),
+  ).toBe(true);
 });

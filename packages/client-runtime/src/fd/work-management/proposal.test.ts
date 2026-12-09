@@ -19,8 +19,10 @@ import {
   settleWorkProposalWrite,
   takeWorkProposal,
   toggleWorkProposalAfter,
+  toggleWorkProposalChangePick,
   workProposalAfterChoices,
   workProposalAfterLabel,
+  workProposalChangeMessage,
   workProposalChangeRequest,
   workProposalCloseNeedsConfirm,
   workProposalCreatedLabel,
@@ -499,5 +501,73 @@ describe("Ask for changes", () => {
         "What to change:",
       ].join("\n"),
     );
+  });
+
+  describe("with saved prompts and a note", () => {
+    const edited = () => {
+      let draft = workProposalDraft(proposal(1, [entry("a"), entry("b"), entry("c")]));
+      draft = editWorkProposalEntry(draft, id("a"), { title: "Better a" });
+      return removeWorkProposalEntry(draft, id("c"));
+    };
+    const list = [
+      "Please revise the proposed items and propose them again. My current list ([x] selected, [ ] left out, [KEY] already created):",
+      "1. [x] Better a · I changed: title",
+      "2. [x] Title b",
+      "I removed: Title c",
+      "What to change:",
+    ].join("\n");
+    const prompts: Record<string, string> = {
+      migration: "Add the database migration.",
+      style: "Follow the code style guide.",
+      contract: "Keep the contract we agreed on.",
+    };
+    const pick = (ids: ReadonlyArray<string>) =>
+      ids.reduce<ReadonlyArray<string>>(toggleWorkProposalChangePick, []);
+    const texts = (ids: ReadonlyArray<string>) => ids.map((each) => prompts[each]!);
+
+    it("stacks the picked prompts in pick order, each its own paragraph, then the note", () => {
+      const picked = pick(["style", "migration"]);
+      expect(picked).toEqual(["style", "migration"]);
+      expect(workProposalChangeMessage(edited(), texts(picked), "  Split item 2.  ")).toBe(
+        [list, "Follow the code style guide.", "Add the database migration.", "Split item 2."].join(
+          "\n\n",
+        ),
+      );
+    });
+
+    it("drops a prompt turned off and puts one turned on again at the end", () => {
+      const off = pick(["migration", "style", "contract", "migration"]);
+      expect(off).toEqual(["style", "contract"]);
+      const again = toggleWorkProposalChangePick(off, "migration");
+      expect(again).toEqual(["style", "contract", "migration"]);
+      expect(workProposalChangeMessage(edited(), texts(again), "")).toBe(
+        [
+          list,
+          "Follow the code style guide.",
+          "Keep the contract we agreed on.",
+          "Add the database migration.",
+        ].join("\n\n"),
+      );
+    });
+
+    it("sends the note alone or the prompts alone", () => {
+      expect(workProposalChangeMessage(edited(), [], "Merge items 1 and 2.")).toBe(
+        `${list}\n\nMerge items 1 and 2.`,
+      );
+      expect(workProposalChangeMessage(edited(), texts(pick(["contract"])), "   ")).toBe(
+        `${list}\n\nKeep the contract we agreed on.`,
+      );
+    });
+
+    it("refuses a request with no prompt and no text", () => {
+      expect(workProposalChangeMessage(edited(), [], "")).toBeNull();
+      expect(workProposalChangeMessage(edited(), [], " \n ")).toBeNull();
+    });
+
+    it("keeps the owner's card edits in the list part", () => {
+      const message = workProposalChangeMessage(edited(), [], "Note")!;
+      expect(message).toContain("I changed: title");
+      expect(message).toContain("I removed: Title c");
+    });
   });
 });

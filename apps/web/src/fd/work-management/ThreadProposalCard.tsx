@@ -1,11 +1,11 @@
 import {
   keepWorkProposalEdits,
-  mergeComposerText,
   selectWorkProposalEntry,
   takeWorkProposal,
+  toggleWorkProposalChangePick,
   workItemLinkTarget,
   workProposalAllCreated,
-  workProposalChangeRequest,
+  workProposalChangeMessage,
   workProposalCloseNeedsConfirm,
   workProposalCreatedLabel,
   workProposalCreateLabel,
@@ -20,7 +20,18 @@ import {
   workProposalShown,
   workProposalToCreate,
   workWriteOutcome,
+  type WorkProposalDraft,
 } from "@t3tools/client-runtime/fd/work-management";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import {
+  type EnvironmentProject,
+  threadRuntimeIsActive,
+} from "@t3tools/client-runtime/state/shell";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import type {
   WorkItemRef,
@@ -37,7 +48,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { useComposerDraftStore } from "../../composerDraftStore";
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
 import {
   AlertDialog,
@@ -51,9 +61,17 @@ import {
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
+import { Textarea } from "../../components/ui/textarea";
+import { Toggle } from "../../components/ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
+import { m } from "../../i18n/messages";
+import { newMessageId } from "../../lib/utils";
+import { useProject, useThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
+import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { useSavedPrompts } from "../saved-prompts";
 import {
   dropWorkProposalDraft,
   type EditWorkProposalDraft,
@@ -144,6 +162,8 @@ function ProposalCard({
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmingClose, setConfirmingClose] = useState(false);
+  const [askingForChanges, setAskingForChanges] = useState(false);
+  const project = useProject(scopeProjectRef(environmentId, proposal.projectId));
 
   const state = workProposalDraftState(draft);
   const save = workProposalSave(draft, messages);
@@ -193,11 +213,6 @@ function ProposalCard({
   const askClose = () => {
     if (workProposalCloseNeedsConfirm(proposal)) setConfirmingClose(true);
     else void close();
-  };
-  const askForChanges = () => {
-    const store = useComposerDraftStore.getState();
-    const existing = store.getComposerDraft(threadRef)?.prompt ?? "";
-    store.setPrompt(threadRef, mergeComposerText(existing, workProposalChangeRequest(draft)));
   };
   const openItem = (ref: WorkItemRef) =>
     void navigate(workItemLinkTarget({ environmentId, projectId: proposal.projectId, ref }));
@@ -335,8 +350,13 @@ function ProposalCard({
                   {pending === "save" ? gt`Saving…` : gt`Save`}
                 </Button>
               ) : null}
-              {canSave && !allCreated ? (
-                <Button size="xs" variant="ghost" onClick={askForChanges}>
+              {canSave && !allCreated && project !== null ? (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  aria-expanded={askingForChanges}
+                  onClick={() => setAskingForChanges(true)}
+                >
                   <T>Ask for changes</T>
                 </Button>
               ) : null}
@@ -353,6 +373,14 @@ function ProposalCard({
                 </span>
               ) : null}
             </div>
+          ) : null}
+          {askingForChanges && canSave && !allCreated && project !== null ? (
+            <ChangeRequestPanel
+              threadRef={threadRef}
+              project={project}
+              draft={draft}
+              onClose={() => setAskingForChanges(false)}
+            />
           ) : null}
         </>
       )}
@@ -380,6 +408,133 @@ function ProposalCard({
         </AlertDialogPopup>
       </AlertDialog>
     </section>
+  );
+}
+
+/**
+ * Where Ask for changes is put together: the project's saved prompts stacked in the order they are
+ * turned on, plus one note, sent to the thread as one message without touching its composer.
+ */
+function ChangeRequestPanel({
+  threadRef,
+  project,
+  draft,
+  onClose,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly project: EnvironmentProject;
+  readonly draft: WorkProposalDraft;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  const { prompts, openSettings } = useSavedPrompts(project);
+  const thread = useThreadShell(threadRef);
+  const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
+  const [picked, setPicked] = useState<ReadonlyArray<string>>([]);
+  const [note, setNote] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const pickedTexts = picked.flatMap((id) => {
+    const entry = prompts.find((each) => each.id === id);
+    return entry === undefined ? [] : [entry.prompt];
+  });
+  const message = workProposalChangeMessage(draft, pickedTexts, note);
+  const working = thread !== null && threadRuntimeIsActive(thread.runtime);
+
+  const send = async () => {
+    if (message === null || thread === null || working) return;
+    setSending(true);
+    setError(null);
+    const result = await startTurn({
+      environmentId: threadRef.environmentId,
+      input: {
+        threadId: threadRef.threadId,
+        message: { messageId: newMessageId(), role: "user", text: message, attachments: [] },
+        modelSelection: thread.modelSelection,
+        runtimeMode: thread.runtimeMode,
+        interactionMode: thread.interactionMode,
+        createdAt: new Date().toISOString(),
+      },
+    });
+    setSending(false);
+    if (result._tag === "Success") return onClose();
+    if (isAtomCommandInterrupted(result)) return;
+    setError(
+      thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+        gt`Could not send the change request.`,
+    );
+  };
+
+  return (
+    <div
+      className="space-y-2 rounded-md border border-border/60 p-2"
+      aria-label={gt`Ask for changes`}
+      role="group"
+    >
+      {prompts.length === 0 ? (
+        <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
+          <span>
+            <T>No saved prompts for this project yet.</T>
+          </span>
+          <Button size="xs" variant="link" onClick={openSettings}>
+            <T>Add them in project settings</T>
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-1.5" aria-label={gt`Saved prompts`} role="group">
+          {prompts.map((entry) => (
+            <Toggle
+              key={entry.id}
+              size="xs"
+              variant="outline"
+              title={entry.prompt}
+              pressed={picked.includes(entry.id)}
+              disabled={sending}
+              onPressedChange={() =>
+                setPicked((current) => toggleWorkProposalChangePick(current, entry.id))
+              }
+            >
+              {entry.name}
+            </Toggle>
+          ))}
+        </div>
+      )}
+      <Textarea
+        aria-label={gt`Anything else to change`}
+        placeholder={gt`Anything else to change`}
+        value={note}
+        disabled={sending}
+        onChange={(event) => setNote(event.target.value)}
+      />
+      {error !== null ? (
+        <Alert variant="error">
+          <CircleAlertIcon />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="xs"
+          disabled={message === null || thread === null || working || sending}
+          onClick={() => void send()}
+        >
+          {sending ? gt`Sending…` : gt`Send`}
+        </Button>
+        <Button size="xs" variant="ghost" disabled={sending} onClick={onClose}>
+          <T>Cancel</T>
+        </Button>
+        {working ? (
+          <span className="text-muted-foreground text-xs">
+            <T>The agent is working. Send once it finishes.</T>
+          </span>
+        ) : message === null ? (
+          <span className="text-muted-foreground text-xs">
+            <T>Pick a saved prompt or write what to change.</T>
+          </span>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
