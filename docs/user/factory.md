@@ -416,8 +416,9 @@ item, thread and pull request. The assistant can also stop, resume, retry or can
 The assistant runs two assignments at a time on an environment, in priority order, and an
 assignment that keeps being passed over goes first. A delivery holds its slot until it next rests:
 waiting at the plan gate, stopped, blocked, or with its pull request open and nothing left to do.
-When it has more to do and no slot is free, it shows **Waiting for a project assistant slot**. That
-asks nothing of you, and it starts by itself once a slot frees up.
+When it has more to do and no slot is free, its status says **Waiting for a slot** and it shows
+**Waiting for a project assistant slot**. That asks nothing of you, and it starts by itself once a
+slot frees up.
 
 Stopping a delivery before Factory has started it frees its slot and keeps the delivery. **Resume**
 waits for a slot and starts that same delivery; **Cancel** asks first, then ends it. **Retry** is for an assignment
