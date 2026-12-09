@@ -3428,3 +3428,98 @@ describe("legacy executors under the shared fair order", () => {
     );
   });
 });
+
+describe("what a Factory assignment's note says it waits on", () => {
+  const url = "https://github.com/acme/alpha/pull/7";
+  const latestNote = (id: string) =>
+    Effect.flatMap(service, (assistant) => assistant.inspect(alpha, id)).pipe(
+      Effect.map(({ assignments }) => assignments[0]?.progress.at(-1)?.text ?? ""),
+    );
+
+  it.effect("an open pull request awaiting the merge says no question is pending", () => {
+    const fakes = makeFakes();
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        yield* agreed(fakes, "idea");
+        yield* tick;
+        const root = (yield* linkOf("idea"))!.delivery_id!;
+        fakes.deliveries.set(root, "pr_open");
+        fakes.followed = { pullRequest: { url, outcome: null }, proceeding: false };
+        yield* tick;
+
+        assert.strictEqual(yield* stateOf("idea"), "needs-input");
+        const note = yield* latestNote("idea");
+        assert.include(note, "No question is pending");
+        assert.include(note, "waits for the owner's review and merge");
+        assert.include(note, url);
+      }),
+    );
+  });
+
+  it.effect("a running delivery names its stage, and a marked effect says it waits", () => {
+    const fakes = makeFakes();
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        yield* agreed(fakes, "idea");
+        yield* tick;
+        const root = (yield* linkOf("idea"))!.delivery_id!;
+        fakes.deliveries.set(root, "running");
+        fakes.followed = { stage: "author" };
+        yield* tick;
+        assert.strictEqual(
+          yield* latestNote("idea"),
+          `Factory delivery ${root} is running at its author stage.`,
+        );
+
+        fakes.followed = { stage: "verify", marked: [{ deliveryId: root, effectId: 1 }] };
+        yield* tick;
+        assert.strictEqual(yield* stateOf("idea"), "running");
+        const waiting = yield* latestNote("idea");
+        assert.include(waiting, "waits for a project assistant slot at its verify stage");
+        assert.include(waiting, "nothing runs until a slot is free");
+        assert.notInclude(waiting, "is running");
+
+        // Once the slot is granted, the newer note says so again.
+        fakes.followed = { stage: "verify" };
+        yield* tick;
+        assert.strictEqual(
+          yield* latestNote("idea"),
+          `Factory delivery ${root} is running at its verify stage.`,
+        );
+      }),
+    );
+  });
+
+  it.effect("a resume says running only when no effect waits for a slot", () => {
+    const fakes = makeFakes();
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        yield* agreed(fakes, "idea");
+        yield* tick;
+        const root = (yield* linkOf("idea"))!.delivery_id!;
+
+        yield* control("idea", "stop");
+        fakes.deliveries.set(root, "stopped");
+        fakes.followed = { stage: "verify", marked: [{ deliveryId: root, effectId: 1 }] };
+        const waiting = yield* control("idea", "resume");
+        assert.strictEqual(waiting.state, "running");
+        const waitingNote = yield* latestNote("idea");
+        assert.include(waitingNote, "Resumed");
+        assert.include(waitingNote, "waits for a project assistant slot at its verify stage");
+        assert.notInclude(waitingNote, "running");
+
+        yield* control("idea", "stop");
+        fakes.deliveries.set(root, "stopped");
+        fakes.followed = { stage: "verify" };
+        yield* control("idea", "resume");
+        assert.strictEqual(
+          yield* latestNote("idea"),
+          `Resumed Factory delivery ${root}; it is running at its verify stage.`,
+        );
+      }),
+    );
+  });
+});

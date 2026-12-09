@@ -396,7 +396,7 @@ describe("what a Factory assignment shows of its delivery", () => {
         pullRequest: { url, outcome: null },
       },
       shows: "needs-input",
-      says: `PR ${url} open; review and merge.`,
+      says: `No question is pending: pull request ${url} waits for the owner's review and merge.`,
     },
   ] as const)("shows $shows for a delivery $name", ({ delivery, shows, ...expected }) => {
     const fakes = makeFakes();

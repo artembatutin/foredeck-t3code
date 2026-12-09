@@ -152,6 +152,21 @@ const isResumable = (status: HandoffBackend.HandoffDelivery["status"]) =>
 const blockedNote = ({ reason }: Pick<HandoffBackend.HandoffFollow, "reason">) =>
   `${reason ?? "open it in Work to see why."} ${FACTORY_BLOCKED_NOTE_STEP}`;
 
+const atStage = (stage: HandoffBackend.HandoffFollow["stage"]) =>
+  stage === null ? "" : ` at its ${stage} stage`;
+
+/** What a running delivery is doing: a marked effect waits for a slot, so nothing of it runs. */
+const runningNote = (root: string, follow: HandoffBackend.HandoffFollow) =>
+  follow.marked.length > 0
+    ? `Factory delivery ${root} waits for a project assistant slot${atStage(follow.stage)}; nothing runs until a slot is free.`
+    : `Factory delivery ${root} is running${atStage(follow.stage)}.`;
+
+/** The notes a running mirror writes, so a newer one is written whatever notices came between. */
+const isRunningNote = (root: string, text: string) =>
+  [" is running", " waits for a project assistant slot", " is following up on PR"].some((rest) =>
+    text.startsWith(`Factory delivery ${root}${rest}`),
+  );
+
 /**
  * Where a delivery past queued puts its assignment (note 6.8), with the note saying so: Factory is
  * authoritative, so nothing here is decided but what it says. A parent waits as the child it awaits
@@ -188,10 +203,13 @@ const mirrorOf = (
     case "queued":
     case "running":
     case "approved":
-      return { to: "running", note: `Factory delivery ${root} is running.` };
+      return { to: "running", note: runningNote(root, follow) };
     case "pr_open":
       return follow.awaiting === null && follow.pullRequest !== null
-        ? { to: "needs-input", note: `PR ${follow.pullRequest.url} open; review and merge.` }
+        ? {
+            to: "needs-input",
+            note: `No question is pending: pull request ${follow.pullRequest.url} waits for the owner's review and merge.`,
+          }
         : {
             to: "running",
             note: `Factory delivery ${root} is following up on PR ${follow.pullRequest?.url ?? "its pull request"}.`,
@@ -525,6 +543,19 @@ export const make = Effect.gen(function* () {
     if (Option.isNone(current) || current.value.progress.some(({ text }) => text === note)) {
       return;
     }
+    yield* move(assignmentId, { type: "record-notice", note });
+  });
+
+  /** A running note is written when it differs from the last running note, unlike `noteOnce`. */
+  const noteRunning = Effect.fn("FactoryExecutor.noteRunning")(function* (
+    assignmentId: string,
+    root: string,
+    note: string,
+  ) {
+    const current = yield* store.getAssignment(assignmentId);
+    if (Option.isNone(current)) return;
+    const last = current.value.progress.findLast(({ text }) => isRunningNote(root, text));
+    if (last?.text === note) return;
     yield* move(assignmentId, { type: "record-notice", note });
   });
 
@@ -906,6 +937,7 @@ export const make = Effect.gen(function* () {
         yield* move(current.assignmentId, { type: "mirror", to, workerRefs: newRefs });
       }
       if (to !== "running") yield* noteOnce(current.assignmentId, note);
+      else yield* noteRunning(current.assignmentId, root, note);
     }
     const demands = yield* admission.demands(root);
     yield* reconcileEffects(assignment, root, follow, demands).pipe(deferred("demand check"));
@@ -1132,10 +1164,23 @@ export const make = Effect.gen(function* () {
     }
     yield* admission.setControl(assignment.assignmentId, "none");
     if (current.state === "running") return current;
+    const after = yield* factory
+      .follow(root)
+      .pipe(
+        Effect.map(Option.getOrUndefined),
+        Effect.catchTags({ HandoffFactoryError: () => Effect.undefined }),
+      );
+    const stage = atStage(after?.stage ?? null);
     return yield* move(assignment.assignmentId, {
       type: "mirror",
       to: "running",
-      note: `Resumed Factory delivery ${root}.`,
+      // A failed read shows neither, so the note claims neither.
+      note:
+        after === undefined
+          ? `Resumed Factory delivery ${root}.`
+          : after.marked.length > 0
+            ? `Resumed Factory delivery ${root}; it waits for a project assistant slot${stage}, and nothing runs until a slot is free.`
+            : `Resumed Factory delivery ${root}; it is running${stage}.`,
     });
   });
 
