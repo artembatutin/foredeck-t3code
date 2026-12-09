@@ -1,4 +1,6 @@
 import { isCopilotSettings } from "../fd/copilot-usage/index.ts";
+import { DEVIN_DRIVER_KIND } from "../fd/devin/index.ts";
+import { withDevinExecutionFailures } from "../fd/devin-execution-failure/index.ts";
 import {
   extractClaudeSubagentUpdate,
   extractClaudeSubagentSessionEvent,
@@ -427,7 +429,8 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
   };
   return yield* makeAcpAdapterV2({
     instanceId: options.instanceId,
-    flavor,
+    flavor:
+      isDevin || flavor.driver === DEVIN_DRIVER_KIND ? withDevinExecutionFailures(flavor) : flavor,
     selfInvocation: options.selfInvocation,
     ...(options.continuationRequests === undefined
       ? {}
