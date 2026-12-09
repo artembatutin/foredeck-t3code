@@ -288,7 +288,8 @@ finished, the plan is ready but the work is not done, so the line offers
 **Start** instead of **Mark done**. After a **Break down** run finished, the line
 reads **Items proposed** and opens the thread with the proposal, never offering
 **Mark done**; closing the proposal, or creating every item in it, ends the hold
-like **Dismiss**. While the run's thread is still open the line
+like **Dismiss**. A **Break down** run that ended without proposing anything
+says so instead and offers **Start**, to continue it or start another. While the run's thread is still open the line
 opens that thread; once the thread is settled, archived or deleted, or after a
 delivery ended, it offers **Dismiss** instead. A cancelled delivery shows no line
 here: its Factory section says the item is out of the queue and offers **Queue

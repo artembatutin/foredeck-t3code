@@ -6176,6 +6176,7 @@
   "9a4c20efee939bec": "Este elemento está en curso, pero ningún hilo abierto está trabajando en él.",
   "b3c84ca4bbe9f97f": "El plan está listo. Revísalo y luego empieza el trabajo.",
   "8fb4afc734f6db34": "Elementos propuestos",
+  "f8629746b10c9dd5": "La ejecución terminó sin proponer elementos. Continúala o inicia otra.",
   "5a21adc224e0653f": "La entrega terminó. Revisa el resultado y marca el elemento como terminado o descártalo.",
   "18050b68fff6d7df": "La entrega falló. Vuelve a entregar o descarta el resultado.",
   "2dfe8b7b0f764cce": "La ejecución terminó. Revisa el resultado y marca el elemento como terminado o descártalo.",

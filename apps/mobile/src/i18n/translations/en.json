@@ -6027,6 +6027,7 @@
   "9a4c20efee939bec": "This item is in progress, but no open thread is working on it.",
   "b3c84ca4bbe9f97f": "The plan is ready. Review it, then start the work.",
   "8fb4afc734f6db34": "Items proposed",
+  "f8629746b10c9dd5": "The run ended without proposing items. Continue it, or start another.",
   "5a21adc224e0653f": "The delivery finished. Review the result, then mark the item done or dismiss it.",
   "18050b68fff6d7df": "The delivery failed. Deliver again, or dismiss the result.",
   "2dfe8b7b0f764cce": "The run finished. Review the result, then mark the item done or dismiss it.",

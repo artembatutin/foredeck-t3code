@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   changedSinceLink,
   linkPrompts,
@@ -22,6 +23,8 @@ import {
   workStatusUndo,
   type WorkUndo,
   workUndoMessage,
+  workBreakdownProposalOf,
+  workBreakdownThread,
   workWaitingLine,
   workWaitingLink,
   workWaitingPanel,
@@ -90,6 +93,7 @@ import {
   useWorkShellsKnown,
   useWorkWritable,
   workCommands,
+  workEnvironment,
   type WorkItemParams,
 } from "./state";
 import { useOpenWorkThread } from "./useOpenWorkThread";
@@ -318,12 +322,20 @@ function LoadedItem({
   const shellOf = (threadId: ThreadId) => shellById.get(threadId);
   const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
   const waitingLink = workWaitingLink(signal, item.links, shellOf);
+  const breakdownThread = workBreakdownThread(signal, waitingLink, item);
+  const breakdownProposals = useAtomValue(
+    workEnvironment.breakdownProposals({
+      environmentId,
+      threadIds: breakdownThread === null ? [] : [breakdownThread],
+    }),
+  );
   const waiting = workWaitingPanel({
     signal,
     link: waitingLink,
     item,
     writable,
     statuses: item.capabilities.statuses,
+    breakdownProposal: workBreakdownProposalOf(breakdownProposals, breakdownThread),
   });
   const openLink =
     waitingLink ??
@@ -758,7 +770,7 @@ function LoadedItem({
                   {gt`Not moved in Jira: ${{ reason: item.held.statusMoveSkipped }}`}
                 </Text>
               ) : null}
-              {waiting.proposed &&
+              {(waiting.proposed || waiting.unproposed) &&
               waiting.threadId !== null &&
               waiting.threadId !== continueThreadId ? (
                 <Button

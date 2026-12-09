@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   beginWorkDraft,
@@ -24,6 +25,8 @@ import {
   type WorkUndo,
   workUndoMessage,
   WORK_DISMISS_LABEL,
+  workBreakdownProposalOf,
+  workBreakdownThread,
   workWaitingLink,
   workWaitingLine,
   workWaitingPanel,
@@ -330,12 +333,21 @@ function LoadedWorkItem({
   const statusOptions: ReadonlyArray<WorkNativeStatus> = item.capabilities.statuses;
   const shellOf = (threadId: ThreadId) => shellById.get(threadId);
   const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
+  const waitingLink = workWaitingLink(signal, item.links, shellOf);
+  const breakdownThread = workBreakdownThread(signal, waitingLink, item);
+  const breakdownProposals = useAtomValue(
+    workEnvironment.breakdownProposals({
+      environmentId,
+      threadIds: breakdownThread === null ? [] : [breakdownThread],
+    }),
+  );
   const waiting = workWaitingPanel({
     signal,
-    link: workWaitingLink(signal, item.links, shellOf),
+    link: waitingLink,
     item,
     writable,
     statuses: statusOptions,
+    breakdownProposal: workBreakdownProposalOf(breakdownProposals, breakdownThread),
   });
   const waitingThreadId = waiting?.threadId ?? null;
   const entry = workStartEntry({

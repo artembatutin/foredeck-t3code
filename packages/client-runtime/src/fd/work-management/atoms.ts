@@ -1,4 +1,9 @@
-import { type EnvironmentId, type ServerConfig, WS_METHODS } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type ServerConfig,
+  type ThreadId,
+  WS_METHODS,
+} from "@t3tools/contracts";
 import {
   type WorkManagementSupport,
   type WorkListStatus,
@@ -22,6 +27,7 @@ import {
 } from "../../state/runtime.ts";
 import { normalizeWorkLabels, workSupport } from "./model.ts";
 import { collectWorkPages, workPageLimit, type WorkSourcePages } from "./paging.ts";
+import { type WorkBreakdownProposal, workBreakdownProposal } from "./waitingPanel.ts";
 
 /** One list view: the sources it reads, its server-side filters and how many pages it wants. */
 export interface WorkPagedListInput {
@@ -123,9 +129,45 @@ export function createWorkEnvironmentAtoms<R, E>(
         pageCount: Math.max(1, input.pageCount),
       }),
     );
+  const proposal = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:work:proposal",
+    tag: WS_METHODS.workProposalsGet,
+    staleTimeMs: 15_000,
+    refreshTrigger,
+  });
+  const breakdownProposalsFamily = Atom.family((key: string) => {
+    const input = JSON.parse(key) as {
+      readonly environmentId: EnvironmentId;
+      readonly threadIds: ReadonlyArray<ThreadId>;
+    };
+    return Atom.readable(
+      (get): ReadonlyMap<ThreadId, WorkBreakdownProposal> =>
+        new Map(
+          input.threadIds.map((threadId) => {
+            const read = get(proposal({ environmentId: input.environmentId, input: { threadId } }));
+            return [
+              threadId,
+              workBreakdownProposal(Option.getOrUndefined(AsyncResult.value(read))?.proposal),
+            ] as const;
+          }),
+        ),
+    ).pipe(Atom.withLabel("work:breakdown-proposals"));
+  });
+  /** What each finished Break down thread proposed, for the item lines and rows that name them. */
+  const breakdownProposals = (input: {
+    readonly environmentId: EnvironmentId;
+    readonly threadIds: ReadonlyArray<ThreadId>;
+  }) =>
+    breakdownProposalsFamily(
+      JSON.stringify({
+        environmentId: input.environmentId,
+        threadIds: [...new Set(input.threadIds)].sort(),
+      }),
+    );
   return {
     refreshes,
     pagedList,
+    breakdownProposals,
     sources: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:work:sources",
       persistence: persistQuery(WorkSourceList),
@@ -141,12 +183,7 @@ export function createWorkEnvironmentAtoms<R, E>(
       staleTimeMs: 15_000,
       refreshTrigger,
     }),
-    proposal: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:work:proposal",
-      tag: WS_METHODS.workProposalsGet,
-      staleTimeMs: 15_000,
-      refreshTrigger,
-    }),
+    proposal,
     people: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:work:people",
       tag: WS_METHODS.workItemsPeople,
