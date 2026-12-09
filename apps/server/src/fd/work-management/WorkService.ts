@@ -992,12 +992,21 @@ const make = Effect.gen(function* () {
         previousConfig.label !== undefined
           ? { label: previousConfig.label }
           : {}),
+        ...(previousConfig !== undefined &&
+        "itemTemplate" in previousConfig &&
+        !("itemTemplate" in request.config)
+          ? { itemTemplate: previousConfig.itemTemplate }
+          : {}),
       } as WorkSourceConfig;
-      // An empty label is how a save clears it.
-      const config: WorkSourceConfig =
+      // An empty label or item template is how a save clears it.
+      const unlabelled: WorkSourceConfig =
         merged.kind === "jira" && merged.label === ""
           ? (({ label: _cleared, ...rest }) => rest)(merged)
           : merged;
+      const config: WorkSourceConfig =
+        "itemTemplate" in unlabelled && unlabelled.itemTemplate === ""
+          ? (({ itemTemplate: _cleared, ...rest }) => rest)(unlabelled)
+          : unlabelled;
       const input = { ...request, config };
       if (previous !== undefined && previous.kind !== input.config.kind) {
         return yield* new WorkInvalid({

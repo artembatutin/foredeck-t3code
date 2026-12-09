@@ -17,6 +17,8 @@ export {
   WORK_CODE_QUALITY_SOFTWARE_QUALITIES,
   WorkSourceConfig,
   workSourceClosesOnMerge,
+  WORK_ITEM_TEMPLATE_MAX_CHARS,
+  workSourceItemTemplate,
   WORK_JIRA_MOVE_MOMENTS,
   type WorkJiraMoveMoment,
   workJiraMoveStatus,

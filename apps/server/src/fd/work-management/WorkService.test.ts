@@ -14,6 +14,7 @@ import {
   workItemScopeChanged,
   workSourceClosesOnMerge,
   type WorkSourceConfig,
+  workSourceItemTemplate,
   WorkSourceId,
   type WorkThreadLink,
 } from "@t3tools/contracts/fd/work-management";
@@ -366,6 +367,41 @@ describe("WorkService sources", () => {
           config: { ...jiraConfig("ONE"), label: "" } as WorkSourceConfig,
         });
         assert.isFalse("label" in cleared.config);
+      }).pipe(Effect.provide(harness.layer));
+    },
+  );
+
+  it.effect(
+    "keeps a source's item template on a save without it and clears it on an empty one",
+    () => {
+      const markdown = fakeAdapter("markdown");
+      const harness = seeded(markdown.adapter);
+      return Effect.gen(function* () {
+        const work = yield* WorkService.WorkService;
+        const config = markdownConfig(".foredeck/work");
+        const saved = yield* work.saveSource(owner, {
+          projectId: alpha,
+          label: "Tasks",
+          config: { ...config, itemTemplate: "## Acceptance criteria" } as WorkSourceConfig,
+        });
+        assert.strictEqual(workSourceItemTemplate(saved.config), "## Acceptance criteria");
+        // A client built before the setting sends no key: the stored template stays.
+        const kept = yield* work.saveSource(owner, {
+          sourceId: saved.sourceId,
+          expectedVersion: saved.version,
+          projectId: alpha,
+          label: "Tasks",
+          config,
+        });
+        assert.strictEqual(workSourceItemTemplate(kept.config), "## Acceptance criteria");
+        const cleared = yield* work.saveSource(owner, {
+          sourceId: saved.sourceId,
+          expectedVersion: kept.version,
+          projectId: alpha,
+          label: "Tasks",
+          config: { ...config, itemTemplate: "" } as WorkSourceConfig,
+        });
+        assert.isFalse("itemTemplate" in cleared.config);
       }).pipe(Effect.provide(harness.layer));
     },
   );

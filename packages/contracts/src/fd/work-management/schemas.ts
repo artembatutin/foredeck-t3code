@@ -115,6 +115,15 @@ export const WorkSearchText = Schema.String.check(Schema.isMaxLength(2000));
  */
 const closeOnMerge = Schema.optionalKey(Schema.Boolean);
 
+export const WORK_ITEM_TEMPLATE_MAX_CHARS = 4000;
+/**
+ * The team's ticket format, which Break down and New item follow. Empty clears it; a missing key,
+ * from a client built before the setting, keeps what the server has stored.
+ */
+const itemTemplate = Schema.optionalKey(
+  Schema.String.check(Schema.isMaxLength(WORK_ITEM_TEMPLATE_MAX_CHARS)),
+);
+
 /** Per-source configuration. An API token travels separately and is never stored here. */
 export const WorkMarkdownSourceConfig = Schema.Struct({
   kind: Schema.Literal("markdown"),
@@ -122,6 +131,7 @@ export const WorkMarkdownSourceConfig = Schema.Struct({
   /** Mark a `todo` item `in_progress` when a thread is started from it. */
   autoStart: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   closeOnMerge,
+  itemTemplate,
 });
 export const WorkGitHubSourceConfig = Schema.Struct({
   kind: Schema.Literal("github"),
@@ -129,6 +139,7 @@ export const WorkGitHubSourceConfig = Schema.Struct({
   owner: TrimmedNonEmptyString,
   name: TrimmedNonEmptyString,
   closeOnMerge,
+  itemTemplate,
 });
 /**
  * A Jira status name Work moves an issue to at one moment. Null clears it; a missing key, from a
@@ -161,6 +172,7 @@ export const WorkJiraSourceConfig = Schema.Struct({
       ),
     ),
   ),
+  itemTemplate,
 });
 export type WorkJiraSourceConfig = typeof WorkJiraSourceConfig.Type;
 export const WorkSentrySourceConfig = Schema.Struct({
@@ -222,6 +234,14 @@ export const workJiraMoveStatus = (
   config: WorkSourceConfig,
   moment: WorkJiraMoveMoment,
 ): string | undefined => (config.kind === "jira" ? (config[moment] ?? undefined) : undefined);
+
+/** The item template a source carries; undefined for none, a blank one and kinds without it. */
+export const workSourceItemTemplate = (config: WorkSourceConfig): string | undefined =>
+  (config.kind === "markdown" || config.kind === "github" || config.kind === "jira") &&
+  config.itemTemplate !== undefined &&
+  config.itemTemplate.trim().length > 0
+    ? config.itemTemplate
+    : undefined;
 
 /** Whether a source is set to close its items on merge. Off unless saved on; never for SonarQube. */
 export const workSourceClosesOnMerge = (config: WorkSourceConfig): boolean =>

@@ -9233,8 +9233,13 @@
     " zamyka swoje elementy, gdy ich pull request zostanie scalony."
   ],
   "50ebd6c67a9f1852": [["source"], " nie zamyka już swoich elementów po scaleniu."],
+  "9bd836962df8fce4": "Zapisano.",
   "d2e9bafca63f098b": ["Zapisano ", ["source"], "."],
   "025d5fcc1a524acf": "Dodaj źródło",
+  "2d2b1ef7ced3f492": "Szablon elementu",
+  "d75ae67c210c7e52": "„Podziel” zapisuje każdy proponowany element w tym formacie, a „Nowy element” zaczyna od niego opis.",
+  "ff58f7b47f2574b0": "Brak",
+  "282d2571d34de766": "Zapisz",
   "4a5c2207f259592c": "Folder zadań",
   "b0667b9d0d316c60": "Folder w głównym checkoucie projektu. Zostanie utworzony, jeśli nie istnieje; commituj pliki zadań jak każdą inną zmianę.",
   "6bb73c0ca9b9dc7a": "Oznacz jako w toku przy rozpoczęciu",

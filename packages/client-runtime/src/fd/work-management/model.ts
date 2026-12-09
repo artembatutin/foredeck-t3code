@@ -23,6 +23,7 @@ import {
   workItemWaiting,
   workLinkWaiting,
   workManagementSupport,
+  workSourceItemTemplate,
   type WorkHeldOutcome,
   type WorkThreadLink,
   type WorkWaitingKind,
@@ -1012,6 +1013,44 @@ export const workCloseOnMerge = (
     ? { offered, text: resolve(CLOSE_ON_MERGE_TEXT[kind]) }
     : null;
 };
+
+/** What a source's item template field starts as; null for a kind without one. */
+export const workItemTemplateDraft = (source: Pick<WorkSource, "config">): string | null =>
+  source.config.kind === "markdown" ||
+  source.config.kind === "github" ||
+  source.config.kind === "jira"
+    ? (source.config.itemTemplate ?? "")
+    : null;
+
+/**
+ * The save for the item template typed on a stored source; an empty one clears it. Null for a
+ * kind without one or a template that did not change.
+ */
+export const workItemTemplateSave = (
+  source: Pick<WorkSource, "sourceId" | "projectId" | "label" | "config" | "version">,
+  typed: string,
+): WorkSourceSaveInput | null => {
+  const { config } = source;
+  if (config.kind !== "markdown" && config.kind !== "github" && config.kind !== "jira") return null;
+  const itemTemplate = typed.trim().length === 0 ? "" : typed;
+  if (itemTemplate === (config.itemTemplate ?? "")) return null;
+  return {
+    sourceId: source.sourceId,
+    projectId: source.projectId,
+    label: source.label,
+    config: { ...config, itemTemplate },
+    expectedVersion: source.version,
+  };
+};
+
+/**
+ * A new item's description: what the owner typed, or while untouched (null) the chosen source's
+ * item template, so switching source swaps only a template nobody edited.
+ */
+export const workNewItemBody = (
+  typed: string | null,
+  source: Pick<WorkSource, "config"> | null | undefined,
+): string => typed ?? (source ? (workSourceItemTemplate(source.config) ?? "") : "");
 
 /**
  * The save that turns closing on merge on or off for a source, keeping the rest of what it stores.

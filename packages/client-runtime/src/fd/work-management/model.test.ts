@@ -28,6 +28,9 @@ import {
   workBranchPreview,
   workCloseOnMerge,
   workCloseOnMergeSave,
+  workItemTemplateDraft,
+  workItemTemplateSave,
+  workNewItemBody,
   workCommentDisplayText,
   workCommentDeliveryReference,
   workCommentRuns,
@@ -982,6 +985,63 @@ describe("closing on merge", () => {
         true,
       ),
     ).toBeNull();
+  });
+});
+
+describe("item template", () => {
+  const source = {
+    sourceId,
+    projectId: ProjectId.make("p1"),
+    label: "Board",
+    version: 2,
+    config: {
+      kind: "jira",
+      siteUrl: "https://acme.atlassian.net",
+      projectKey: "ONE",
+      email: "me@acme.test",
+      label: "repo-a",
+    },
+  } as const;
+  const templated = { ...source, config: { ...source.config, itemTemplate: "## Steps" } };
+
+  it("saves a typed template, keeping the rest, and clears it with a blank one", () => {
+    expect(workItemTemplateDraft(source)).toBe("");
+    expect(workItemTemplateSave(source, "## Steps")).toEqual({
+      sourceId,
+      projectId: source.projectId,
+      label: "Board",
+      config: { ...source.config, itemTemplate: "## Steps" },
+      expectedVersion: 2,
+    });
+    expect(workItemTemplateSave(templated, "## Steps")).toBeNull();
+    expect(workItemTemplateSave(source, "  ")).toBeNull();
+    expect(workItemTemplateSave(templated, " \n")?.config).toEqual({
+      ...source.config,
+      itemTemplate: "",
+    });
+  });
+
+  it("has no template for a Sentry source", () => {
+    const sentry = {
+      ...source,
+      config: {
+        kind: "sentry",
+        baseUrl: "https://sentry.io",
+        organization: "a",
+        projects: ["w"],
+        query: "is:unresolved",
+      },
+    } as const;
+    expect(workItemTemplateDraft(sentry)).toBeNull();
+    expect(workItemTemplateSave(sentry, "## Steps")).toBeNull();
+  });
+
+  it("starts a new item's description as the template until the owner types", () => {
+    expect(workNewItemBody(null, templated)).toBe("## Steps");
+    expect(workNewItemBody(null, source)).toBe("");
+    expect(workNewItemBody(null, undefined)).toBe("");
+    expect(workNewItemBody("Mine", templated)).toBe("Mine");
+    expect(workNewItemBody("", templated)).toBe("");
   });
 });
 

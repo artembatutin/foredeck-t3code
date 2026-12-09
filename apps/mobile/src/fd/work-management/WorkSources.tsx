@@ -5,11 +5,14 @@ import {
   WORK_READ_SCOPE,
   workCloseOnMerge,
   workCloseOnMergeSave,
+  workItemTemplateDraft,
+  workItemTemplateSave,
   workSupport,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ServerConfig } from "@t3tools/contracts";
 import {
+  WORK_ITEM_TEMPLATE_MAX_CHARS,
   WORK_JIRA_MOVE_MOMENTS,
   type WorkSource,
   type WorkSourceConfig,
@@ -281,6 +284,16 @@ function Editor({
                 />
               ) : null}
               {source.state === "active" ? <JiraStatusMoves config={source.config} /> : null}
+              {source.state === "active" && workItemTemplateDraft(source) !== null ? (
+                <ItemTemplate
+                  key={source.version}
+                  source={source}
+                  disabled={!permitted}
+                  onSave={async (input) =>
+                    report(source.sourceId, await save({ environmentId, input }), gt`Saved.`)
+                  }
+                />
+              ) : null}
               {source.config.kind === "jira" && source.state === "active" ? (
                 <Text className="text-xs text-foreground-muted">
                   <T>
@@ -374,6 +387,55 @@ function JiraStatusMoves({ config }: { config: WorkSourceConfig }) {
           {m(WORK_JIRA_MOVE_LABELS[moment])}: <Text className="font-medium">{status}</Text>
         </Text>
       ))}
+    </View>
+  );
+}
+
+/** The ticket format a source's Break down and New item follow. */
+function ItemTemplate({
+  source,
+  disabled,
+  onSave,
+}: {
+  source: WorkSource;
+  disabled: boolean;
+  onSave: (input: NonNullable<ReturnType<typeof workItemTemplateSave>>) => Promise<void>;
+}) {
+  const gt = useGT();
+  const [draft, setDraft] = useState(() => workItemTemplateDraft(source) ?? "");
+  const [saving, setSaving] = useState(false);
+  const input = workItemTemplateSave(source, draft);
+  const submit = async () => {
+    if (input === null) return;
+    setSaving(true);
+    await onSave(input);
+    setSaving(false);
+  };
+  return (
+    <View className="gap-2">
+      <Field
+        label={gt`Item template`}
+        hint={gt`Break down writes each proposed item in this format, and New item starts its description with it.`}
+      >
+        <AppTextInput
+          accessibilityLabel={gt`Item template`}
+          className="min-h-24"
+          multiline
+          textAlignVertical="top"
+          maxLength={WORK_ITEM_TEMPLATE_MAX_CHARS}
+          placeholder={gt({ context: "no item template set" })`None`}
+          value={draft}
+          editable={!disabled}
+          onChangeText={setDraft}
+        />
+      </Field>
+      <View className="flex-row justify-end">
+        <Action
+          label={gt({ context: "verb, saves the item template" })`Save`}
+          disabled={disabled || saving || input === null}
+          onPress={() => void submit()}
+        />
+      </View>
     </View>
   );
 }

@@ -8,12 +8,13 @@ import {
   type RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
-import type {
-  WorkItemRef,
-  WorkStartThreadInput,
-  WorkStartThreadResult,
-  WorkThreadMode,
-  WorkWorkspaceStrategy,
+import {
+  type WorkItemRef,
+  type WorkStartThreadInput,
+  type WorkStartThreadResult,
+  type WorkThreadMode,
+  type WorkWorkspaceStrategy,
+  workSourceItemTemplate,
 } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
@@ -306,6 +307,7 @@ const make = Effect.gen(function* () {
             directory: stored.config.kind === "markdown" ? stored.config.directory : undefined,
             extra: input.prompt,
             repositories,
+            itemTemplate: workSourceItemTemplate(stored.config),
           }),
           attachments: [],
         },

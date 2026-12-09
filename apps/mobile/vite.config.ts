@@ -81,6 +81,7 @@ const reactTests = [
   "src/fd/work-management/WorkProposalSheet.test.tsx",
   "src/fd/work-management/WorkParentRow.test.tsx",
   "src/fd/work-management/WorkStartSheet.test.tsx",
+  "src/fd/work-management/WorkCreateSheet.test.tsx",
   "src/fd/factory/FactoryStartAction.test.tsx",
   "src/fd/factory/FactoryThreadGroup.test.tsx",
 ];
