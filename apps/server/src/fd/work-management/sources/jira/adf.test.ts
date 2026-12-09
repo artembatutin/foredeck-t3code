@@ -336,3 +336,119 @@ describe("ADF and Markdown", () => {
     });
   });
 });
+
+describe("Confluence and Jira inline nodes", () => {
+  const site = "https://acme.atlassian.net";
+
+  it("renders a date as its UTC ISO date, still lossy", () => {
+    // 2026-12-02T23:30:00Z, a late hour that a local-time reading would move a day.
+    const body = doc(
+      paragraph(text("start "), { type: "date", attrs: { timestamp: "1796254200000" } }),
+    );
+    expect(adfToMarkdown(body)).toEqual({ markdown: "start 2026-12-02", lossy: true });
+  });
+
+  it("renders a status as its coloured circle and text, still lossy", () => {
+    const colours = {
+      neutral: "⚪",
+      purple: "🟣",
+      blue: "🔵",
+      red: "🔴",
+      yellow: "🟡",
+      green: "🟢",
+      teal: "⚪",
+    };
+    for (const [color, circle] of Object.entries(colours)) {
+      const body = doc(paragraph({ type: "status", attrs: { text: "IN PROGRESS", color } }));
+      expect(adfToMarkdown(body), color).toEqual({
+        markdown: `${circle} IN PROGRESS`,
+        lossy: true,
+      });
+    }
+  });
+
+  it("names a macro by its title, else its key, still lossy", () => {
+    const titled = doc({
+      type: "extension",
+      attrs: {
+        extensionType: "com.atlassian.confluence.macro.core",
+        extensionKey: "jira",
+        parameters: { macroMetadata: { title: "Jira Issues" } },
+      },
+    });
+    expect(adfToMarkdown(titled, { document: true })).toEqual({
+      markdown: "[Jira Issues macro]",
+      lossy: true,
+    });
+    expect(adfToMarkdown(titled)).toEqual({ markdown: "[Jira Issues macro]", lossy: true });
+
+    const untitled = doc(
+      paragraph(text("see "), {
+        type: "inlineExtension",
+        attrs: { extensionType: "com.atlassian.confluence.macro.core", extensionKey: "toc" },
+      }),
+    );
+    expect(adfToMarkdown(untitled, { document: true })).toEqual({
+      markdown: "see [toc macro]",
+      lossy: true,
+    });
+  });
+
+  it("keeps a bodied macro's body below its name on the document path", () => {
+    const bodied = doc({
+      type: "bodiedExtension",
+      attrs: {
+        extensionKey: "details",
+        parameters: { macroMetadata: { title: "Page Properties" } },
+      },
+      content: [paragraph(text("Owner: Ann"))],
+    });
+    expect(adfToMarkdown(bodied, { document: true })).toEqual({
+      markdown: "[Page Properties macro]\n\nOwner: Ann",
+      lossy: true,
+    });
+    expect(adfToMarkdown(bodied)).toEqual({ markdown: "[Page Properties macro]", lossy: true });
+  });
+
+  describe("a link to an issue", () => {
+    const browse = `${site}/browse/ABC-123`;
+    const pageWith = (...content: Array<AdfNode>) => doc(paragraph(text("see "), ...content));
+    const linked = (value: string, href: string) =>
+      text(value, [{ type: "link", attrs: { href } }]);
+
+    it("reads as the bare key on the same site's document path", () => {
+      const options = { document: true, siteOrigin: site };
+      expect(
+        adfToMarkdown(pageWith({ type: "inlineCard", attrs: { url: browse } }), options).markdown,
+      ).toBe("see ABC-123");
+      expect(adfToMarkdown(pageWith(linked(browse, browse)), options).markdown).toBe("see ABC-123");
+      expect(adfToMarkdown(pageWith(linked("ABC-123", browse)), options).markdown).toBe(
+        "see ABC-123",
+      );
+    });
+
+    it("keeps another site's links and other paths as URLs", () => {
+      const options = { document: true, siteOrigin: site };
+      const other = "https://other.atlassian.net/browse/ABC-123";
+      expect(
+        adfToMarkdown(pageWith({ type: "inlineCard", attrs: { url: other } }), options).markdown,
+      ).toBe(`see <${other}>`);
+      expect(adfToMarkdown(pageWith(linked("ticket", other)), options).markdown).toBe(
+        `see [ticket](${other})`,
+      );
+      const page = `${site}/wiki/spaces/X/pages/1`;
+      expect(
+        adfToMarkdown(pageWith({ type: "inlineCard", attrs: { url: page } }), options).markdown,
+      ).toBe(`see <${page}>`);
+    });
+
+    it("keeps its URL on the description path, so it writes back the same", () => {
+      const card = pageWith({ type: "inlineCard", attrs: { url: browse } });
+      expect(adfToMarkdown(card)).toEqual({ markdown: `see <${browse}>`, lossy: false });
+      expect(adfToMarkdown(pageWith(linked("ticket", browse)))).toEqual({
+        markdown: `see [ticket](${browse})`,
+        lossy: false,
+      });
+    });
+  });
+});
