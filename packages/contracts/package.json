@@ -34,6 +34,10 @@
     "./fd/saved-prompts": {
       "types": "./src/fd/saved-prompts/index.ts",
       "import": "./src/fd/saved-prompts/index.ts"
+    },
+    "./fd/agent-review": {
+      "types": "./src/fd/agent-review/index.ts",
+      "import": "./src/fd/agent-review/index.ts"
     }
   },
   "scripts": {

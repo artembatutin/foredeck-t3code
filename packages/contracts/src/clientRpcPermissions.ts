@@ -17,6 +17,10 @@ import {
 import { WORK_CLIENT_GUARDED_RPC_SCOPES } from "./fd/work-management/index.ts";
 import { CODE_QUALITY_CLIENT_GUARDED_RPC_SCOPES } from "./fd/code-quality/index.ts";
 import { FACTORY_CLIENT_GUARDED_RPC_SCOPES } from "./fd/factory/index.ts";
+import {
+  AGENT_REVIEW_CLIENT_GUARDED_RPC_SCOPES,
+  AGENT_REVIEW_THREAD_STARTING_METHODS,
+} from "./fd/agent-review/index.ts";
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS } from "./rpc.ts";
@@ -106,6 +110,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   ...WORK_CLIENT_GUARDED_RPC_SCOPES,
   ...FACTORY_CLIENT_GUARDED_RPC_SCOPES,
   ...CODE_QUALITY_CLIENT_GUARDED_RPC_SCOPES,
+  ...AGENT_REVIEW_CLIENT_GUARDED_RPC_SCOPES,
   // Force stop kills agent processes, as Stop on a terminal does.
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   // A guest link hands thread access to someone outside, like a pairing link.
@@ -138,6 +143,8 @@ export function clientRpcRequiredScopes(
   // A reviewed start captures to Work and then executes, and neither grant implies the other.
   if (method === WS_METHODS.assistantReviewStart)
     return [AuthWorkWriteScope, AuthOrchestrationOperateScope];
+  if (AGENT_REVIEW_THREAD_STARTING_METHODS.has(method))
+    return [AuthSourceControlWriteScope, AuthOrchestrationOperateScope];
   if (method === WS_METHODS.gitPreparePullRequestThread && input !== undefined) {
     const payload = decodePrepareThread(input);
     if (payload.mode === "worktree" && payload.threadId !== undefined)
