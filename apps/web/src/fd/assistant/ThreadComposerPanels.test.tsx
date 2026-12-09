@@ -55,6 +55,7 @@ vi.mock("./ReviewStartCard", () => ({
     <div data-review-card={target.ideaId} />
   ),
 }));
+vi.mock("../pull-request-review", () => ({ ThreadReviewCard: () => null }));
 vi.mock("../work-management", () => ({
   // Shows the thread it mounted on, so a card kept across a thread change still shows the old one.
   ThreadProposalCard: ({ threadRef }: { threadRef: ScopedThreadRef }) => {

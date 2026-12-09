@@ -50,7 +50,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { trackPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { peekT3ProjectFile, readT3ProjectFile } from "../lib/t3ProjectFileDefaults";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { readFactoryOwnsThread } from "../fd/work-management";
+import { readFactoryOwnsThread } from "../fd/work-thread-links";
 import { isAssistantThread } from "@t3tools/shared/fd/assistant";
 import { environmentSummaries } from "../state/presentation";
 import { environmentServerConfigsAtom } from "../state/server";

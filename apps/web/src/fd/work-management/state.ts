@@ -1,30 +1,24 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   createWorkCommands,
-  createWorkEnvironmentAtoms,
-  createWorkSupportAtom,
   factoryOwnsThread,
-  linksByThread,
   WORK_READ_SCOPE,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type {
   WorkManagementFeature,
   WorkManagementSupport,
   WorkThreadLink,
 } from "@t3tools/contracts/fd/work-management";
-import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
-import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useConnectedEnvironmentIds } from "../../state/environments";
-import { environmentServerConfigsAtom } from "../../state/server";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
+import { threadLinksAtom, workEnvironment, workSupportAtom } from "../work-thread-links";
 
-export const workEnvironment = createWorkEnvironmentAtoms(connectionAtomRuntime);
+export { workEnvironment };
 export const workCommands = createWorkCommands(connectionAtomRuntime);
-const workSupportAtom = createWorkSupportAtom(environmentServerConfigsAtom);
 
 const EMPTY_LINKS: ReadonlyArray<WorkThreadLink> = [];
 
@@ -55,15 +49,6 @@ export function useWorkReadable(environmentId: EnvironmentId | null): boolean {
   return environmentId !== null && support.has(environmentId) && permitted;
 }
 
-/** Open links of one environment grouped by thread, from one request per environment. */
-const threadLinksAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make((get) => {
-    const result = get(workEnvironment.links({ environmentId, input: {} }));
-    const links = Option.getOrElse(AsyncResult.value(result), () => ({ links: EMPTY_LINKS }));
-    return linksByThread(links.links);
-  }).pipe(Atom.setIdleTTL(5 * 60_000), Atom.withLabel(`work:thread-links:${environmentId}`)),
-);
-
 const EMPTY_THREAD_LINKS_ATOM = Atom.make(
   new Map<ThreadId, ReadonlyArray<WorkThreadLink>>() as ReadonlyMap<
     ThreadId,
@@ -85,13 +70,6 @@ export function useThreadWorkLinks(
 export function useFactoryOwnsThread(environmentId: EnvironmentId, threadId: ThreadId): boolean {
   const readable = useWorkReadable(environmentId);
   return factoryOwnsThread(useThreadWorkLinks(environmentId, threadId, readable));
-}
-
-/** Whether Factory runs this thread, read once outside React; false until its links load. */
-export function readFactoryOwnsThread(threadRef: ScopedThreadRef): boolean {
-  if (!appAtomRegistry.get(workSupportAtom).has(threadRef.environmentId)) return false;
-  const grouped = appAtomRegistry.get(threadLinksAtom(threadRef.environmentId));
-  return factoryOwnsThread(grouped.get(threadRef.threadId) ?? EMPTY_LINKS);
 }
 
 const DENIED_ATOM = Atom.make(false);

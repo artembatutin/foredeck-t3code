@@ -27,7 +27,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { Select, msg, T, useGT, useMessages, select } from "gt-react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { m } from "~/i18n/messages";
@@ -81,6 +81,7 @@ export function PullRequestActionsMenu({
   attachesToComposer,
   askAboutPullRequest,
   explainPullRequest,
+  agentReviewItem,
   canFixFindings,
   startFixFindings,
   handoffLabels,
@@ -135,6 +136,8 @@ export function PullRequestActionsMenu({
   attachesToComposer: boolean;
   askAboutPullRequest: () => void;
   explainPullRequest: () => void;
+  /** fd pull-request-review: Review with agent. */
+  agentReviewItem?: ReactNode;
   canFixFindings: boolean;
   startFixFindings: () => void;
   handoffLabels: { readonly fixFindings: string };
@@ -327,6 +330,7 @@ export function PullRequestActionsMenu({
             </span>
           </span>
         </MenuItem>
+        {agentReviewItem}
         <MenuItem disabled={handoff !== null || !canFixFindings} onClick={startFixFindings}>
           <HammerIcon className="size-3.5" />
           {handoff === "findings" ? gt`Preparing...` : handoffLabels.fixFindings}

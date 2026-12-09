@@ -279,6 +279,7 @@ import { Checkbox } from "./ui/checkbox";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { useFactoryPaletteActions } from "../fd/factory";
+import { useAgentReviewPaletteActions } from "../fd/pull-request-review";
 import { settingsNavigationFor, workPaletteActions } from "../fd/work-management";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
@@ -545,6 +546,7 @@ function OpenCommandPaletteDialog(props: {
   const paletteRouteTarget = useThreadRouteTarget();
   const projects = useProjects();
   const factoryPaletteActions = useFactoryPaletteActions();
+  const agentReviewPaletteActions = useAgentReviewPaletteActions(messages);
   const referenceThreadRef =
     pathname === "/pull-requests"
       ? environments.some((environment) => environment.serverConfig !== null)
@@ -1849,6 +1851,7 @@ function OpenCommandPaletteDialog(props: {
     }),
   );
   actionItems.push(...factoryPaletteActions);
+  actionItems.push(...agentReviewPaletteActions);
 
   if (
     environments.some(

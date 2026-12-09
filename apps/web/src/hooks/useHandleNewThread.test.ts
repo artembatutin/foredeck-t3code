@@ -316,7 +316,7 @@ vi.mock("../uiStateStore", () => ({
   useUiStateStore: () => [],
 }));
 vi.mock("./useSettings", () => ({ getClientSettings: () => ({}) }));
-vi.mock("../fd/work-management", () => ({
+vi.mock("../fd/work-thread-links", () => ({
   readFactoryOwnsThread: () => testState.factoryOwnsOpenThread,
 }));
 

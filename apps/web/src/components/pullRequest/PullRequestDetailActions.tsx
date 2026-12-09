@@ -86,6 +86,7 @@ export function PullRequestCheckoutMenu({
   actingEnvironmentId,
   onActingEnvironmentChange,
   term,
+  agentReviewItem,
 }: {
   handoff: string | null;
   checkoutRoot: string | null;
@@ -98,6 +99,8 @@ export function PullRequestCheckoutMenu({
   actingEnvironmentId: EnvironmentId;
   onActingEnvironmentChange: (environmentId: EnvironmentId) => void;
   term: ChangeRequestTermKind;
+  /** fd pull-request-review: Review with agent. */
+  agentReviewItem?: ReactNode;
 }) {
   const gt = useGT();
   return (
@@ -159,6 +162,7 @@ export function PullRequestCheckoutMenu({
             </span>
           </span>
         </MenuItem>
+        {agentReviewItem}
         {pickableEnvironments.length > 0 ? (
           <ActOnEnvironmentPicker
             environments={pickableEnvironments}

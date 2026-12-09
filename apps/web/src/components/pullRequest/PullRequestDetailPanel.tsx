@@ -113,6 +113,11 @@ import {
 } from "./usePullRequestDetail";
 import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
 import {
+  ReviewWithAgentMenuItem,
+  useAgentReviewShortcut,
+  useAgentReviewStart,
+} from "~/fd/pull-request-review";
+import {
   PullRequestApproveWorkflowsButton,
   PullRequestCheckoutMenu,
   PullRequestPrimaryAction,
@@ -1060,6 +1065,18 @@ export function PullRequestDetailPanel({
   const attachTarget = composerDraftTarget ?? null;
   const canPrepareWorktree = prepareThread.isAllowed && canOperateThread && !multiRepository;
   const canFixFindings = attachTarget !== null || canPrepareWorktree;
+  const agentReview = useAgentReviewStart({
+    environmentId: actingEnvironmentId,
+    projectId: actingProject?.id ?? reference.projectId,
+    repository: reference.repository,
+    number: reference.number,
+    reference,
+    canCheckOut: canPrepareWorktree && checkoutRoot !== null,
+  });
+  useAgentReviewShortcut(agentReview, {
+    enabled: shortcutsEnabled && !backgroundThread,
+    getShortcutContext,
+  });
   const handoffLabels = pullRequestHandoffLabels(attachTarget !== null, resolve);
   const guideWriter = useReviewGuideWriter({
     environmentId,
@@ -1624,6 +1641,7 @@ export function PullRequestDetailPanel({
         pickableEnvironments={pickableEnvironments}
         actingEnvironmentId={actingEnvironmentId}
         onActingEnvironmentChange={selectActingEnvironment}
+        agentReviewItem={<ReviewWithAgentMenuItem review={agentReview} />}
       />
     ) : null;
 
@@ -1777,6 +1795,7 @@ export function PullRequestDetailPanel({
                 attachesToComposer={attachTarget !== null}
                 askAboutPullRequest={askAboutPullRequest}
                 explainPullRequest={explainPullRequest}
+                agentReviewItem={<ReviewWithAgentMenuItem review={agentReview} />}
                 canFixFindings={canFixFindings}
                 startFixFindings={startFixFindings}
                 handoffLabels={handoffLabels}
