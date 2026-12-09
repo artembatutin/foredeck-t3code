@@ -29,7 +29,9 @@
       "6b3481583a815ff6": "\"Repository\" is the German term upstream uses too.",
       "da54d92d55d5ca65": "\"Optional.\" is used as-is in German.",
       "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
-      "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in German."
+      "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in German.",
+      "acbaf419a38545cb": "An example check command, which is a shell command in every locale.",
+      "5e733943cbfa0903": "\"Text\" is the German word too."
     },
     "es": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -47,7 +49,8 @@
       "eb4bf13cf679da03": "\"Pipeline\" is used as-is in Spanish.",
       "48d4260b53c3516c": "\"Plan\" is the Spanish term upstream uses too.",
       "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
-      "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in Spanish."
+      "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in Spanish.",
+      "acbaf419a38545cb": "An example check command, which is a shell command in every locale."
     },
     "fr": {
       "003fc8c538dd13f7": "\"Restrictions\" is used as-is in French.",
@@ -75,7 +78,9 @@
       "7f1c1de6a74fa8d5": "\"Parent\" is used as-is in French.",
       "be8a5c175bcc4950": "\"Source\" is the French term upstream uses too.",
       "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
-      "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in French."
+      "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in French.",
+      "acbaf419a38545cb": "An example check command, which is a shell command in every locale.",
+      "72b4e0dcb665ec04": "\"Verdict\" is the French word too."
     },
     "ja": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -84,7 +89,8 @@
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable.",
       "ecb393d6f22a16a5": "Factory is a feature name kept in English in every locale.",
       "111affd64dacb04f": "Factory is a feature name kept in English in every locale.",
-      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
+      "acbaf419a38545cb": "An example check command, which is a shell command in every locale."
     },
     "ko": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -94,7 +100,8 @@
       "ada561ef9f57da03": "Only variables; nothing to translate.",
       "ecb393d6f22a16a5": "Factory is a feature name kept in English in every locale.",
       "111affd64dacb04f": "Factory is a feature name kept in English in every locale.",
-      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
+      "acbaf419a38545cb": "An example check command, which is a shell command in every locale."
     },
     "pl": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -110,7 +117,8 @@
       "2d80fc749bfd5cf7": "\"Model\" is the Polish term upstream uses too.",
       "48d4260b53c3516c": "\"Plan\" is the Polish term upstream uses too.",
       "576edba4188f95cf": "\"Workspace\" is the Polish term upstream uses too.",
-      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
+      "acbaf419a38545cb": "An example check command, which is a shell command in every locale."
     },
     "pt-BR": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -128,7 +136,8 @@
       "b589f35e5c9fa802": "\"Branch {branch}\" reads the same in Brazilian Portuguese.",
       "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
       "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in Brazilian Portuguese.",
-      "d95855c349d15cb6": "\"Thread\" is the Brazilian Portuguese term upstream uses too."
+      "d95855c349d15cb6": "\"Thread\" is the Brazilian Portuguese term upstream uses too.",
+      "acbaf419a38545cb": "An example check command, which is a shell command in every locale."
     },
     "ru": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -137,7 +146,8 @@
       "f26f5709f67f1c5f": "Factory is a feature name; the rest is a variable.",
       "ecb393d6f22a16a5": "Factory is a feature name kept in English in every locale.",
       "111affd64dacb04f": "Factory is a feature name kept in English in every locale.",
-      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
+      "acbaf419a38545cb": "An example check command, which is a shell command in every locale."
     },
     "sv": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -154,7 +164,9 @@
       "eb4bf13cf679da03": "\"Pipeline\" is used as-is in Swedish.",
       "48d4260b53c3516c": "\"Plan\" is the Swedish term upstream uses too.",
       "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
-      "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in Swedish."
+      "2379b305ed4cc424": "\"Pipeline\", the settings link, is used as-is in Swedish.",
+      "acbaf419a38545cb": "An example check command, which is a shell command in every locale.",
+      "5e733943cbfa0903": "\"Text\" is the Swedish word too."
     },
     "zh": {
       "3859db6da9308af9": "Factory is a feature name kept in English in every locale.",
@@ -164,7 +176,8 @@
       "ada561ef9f57da03": "Only variables; nothing to translate.",
       "ecb393d6f22a16a5": "Factory is a feature name kept in English in every locale.",
       "111affd64dacb04f": "Factory is a feature name kept in English in every locale.",
-      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too."
+      "d9d9a3d7a0cf8739": "\"PR #\" is the label mobile's upstream catalog keeps in this locale too.",
+      "acbaf419a38545cb": "An example check command, which is a shell command in every locale."
     }
   },
   "mobile": {

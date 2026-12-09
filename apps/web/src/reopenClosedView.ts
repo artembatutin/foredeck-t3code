@@ -169,6 +169,7 @@ export async function reopenClosedView(
       panels.openLinkedThread(ref, surface);
       break;
     case "proposal-item":
+    case "review-concern":
       panels.openProposalItem(ref, surface);
       break;
     case "workflow-run":

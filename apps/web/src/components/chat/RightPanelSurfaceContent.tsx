@@ -19,6 +19,7 @@ import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore"
 import type { ShortcutMatchContext } from "../../keybindings";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import { ProposalItemPanel } from "../../fd/work-management";
+import { ReviewConcernPanel } from "../../fd/pull-request-review";
 import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
 import {
   PersistentThreadTerminalPanel,
@@ -240,6 +241,8 @@ export function RightPanelSurfaceContent(props: {
       return <ThreadPullRequestsPanel threadRef={threadRef} />;
     case "proposal-item":
       return <ProposalItemPanel panelRef={threadRef} surface={surface} />;
+    case "review-concern":
+      return <ReviewConcernPanel panelRef={threadRef} surface={surface} />;
     case "thread":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (

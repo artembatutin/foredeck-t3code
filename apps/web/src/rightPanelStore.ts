@@ -39,6 +39,7 @@ const RIGHT_PANEL_KINDS = [
   "linked-thread",
   "workflow-run",
   "proposal-item",
+  "review-concern",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -134,6 +135,15 @@ export type RightPanelSurface =
       proposalId: string;
       entryId: string;
       position: number;
+    }
+  /** fd: a concern of a thread's Agent review; one tab, reused for whichever concern is chosen. */
+  | {
+      id: "review-concern";
+      kind: "review-concern";
+      threadId: string;
+      proposalId: string;
+      concernId: string;
+      position: number;
     };
 
 export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
@@ -228,6 +238,7 @@ interface RightPanelStoreState {
       | "linked-thread"
       | "workflow-run"
       | "proposal-item"
+      | "review-concern"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
@@ -276,10 +287,13 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     target: { environmentId: string; runId: string; title: string },
   ) => void;
-  /** Shows `surface`'s item in the proposal tab, adding the tab only if the panel has none. */
+  /**
+   * Shows `surface`'s item in its proposal tab (Break down's or Agent review's), adding the tab
+   * only if the panel has none.
+   */
   openProposalItem: (
     ref: ScopedThreadRef,
-    surface: Extract<RightPanelSurface, { kind: "proposal-item" }>,
+    surface: Extract<RightPanelSurface, { kind: "proposal-item" | "review-concern" }>,
   ) => void;
   setPullRequestDetailTab: (
     ref: ScopedThreadRef,
@@ -329,6 +343,7 @@ interface RightPanelStoreState {
       | "linked-thread"
       | "workflow-run"
       | "proposal-item"
+      | "review-concern"
     >,
   ) => void;
   setThreadPanelOpen: (
@@ -363,6 +378,7 @@ const singletonSurface = (
     | "linked-thread"
     | "workflow-run"
     | "proposal-item"
+    | "review-concern"
   >,
 ): RightPanelSurface => {
   switch (kind) {

@@ -247,6 +247,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   factory: ForwardCompatibleOptional(FactoryCapability),
   /** Keeps more than one account per standalone issue tracker; older servers keep one. */
   issueTrackerAccounts: Schema.optionalKey(Schema.Boolean),
+  /** Foredeck Agent review: starts a pull request review and serves its proposal. */
+  agentReview: Schema.optionalKey(Schema.Boolean),
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 

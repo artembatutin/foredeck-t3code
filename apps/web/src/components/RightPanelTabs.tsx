@@ -85,6 +85,7 @@ import { cn } from "~/lib/utils";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
 import { proposalItemTabTitle } from "~/fd/work-management";
+import { reviewConcernTabTitle } from "~/fd/pull-request-review";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import { readLocalApi } from "~/localApi";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -651,6 +652,8 @@ function surfaceTitle(
       return surface.title;
     case "proposal-item":
       return proposalItemTabTitle(surface, resolve);
+    case "review-concern":
+      return reviewConcernTabTitle(surface, resolve);
     case "linked-thread":
       return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
     case "preview": {
@@ -750,6 +753,7 @@ function SurfaceIcon({
     case "workflow-run":
       return <WorkflowIcon className="size-3 shrink-0" />;
     case "proposal-item":
+    case "review-concern":
       return <ListChecks className="size-3 shrink-0" />;
     case "device":
       return surface.target?.platform === "ios" ? (
