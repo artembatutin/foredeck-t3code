@@ -16,7 +16,7 @@ import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { readCaller } from "../../mcp/threadAccess.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Assistant from "./ProjectAssistant.ts";
-import { BriefPatch } from "./portfolio.ts";
+import { BriefPatch, type ExecutorKind } from "./portfolio.ts";
 import { assistantProject, assistantProjectRefusal } from "./projectScope.ts";
 import * as WorkCapture from "./WorkCapture.ts";
 
@@ -149,6 +149,20 @@ const result = <A, E extends { readonly message: string }, R>(effect: Effect.Eff
       (error) => new OrchestratorMcpFailure({ code: "invalid_request", message: error.message }),
     ),
   );
+/**
+ * The fixed note a queue, stop, resume or retry result carries, because the assistant replies only
+ * when the owner writes and so cannot keep a promise to report back.
+ */
+const replyNote = (executor: ExecutorKind): string =>
+  `You cannot report back later: you reply only when the owner writes, so never promise to notify, follow up or report back. Tell the owner where progress shows: ${
+    executor === "factory"
+      ? "the item's Factory section in Work, the Factory page and the Assignments list"
+      : "the Assignments list and the worker's thread"
+  }.`;
+const withReplyNote = <A extends { readonly executor: ExecutorKind }>(assignment: A) => ({
+  ...assignment,
+  replyNote: replyNote(assignment.executor),
+});
 const decodeSourceId = Schema.decodeUnknownOption(WorkSourceId);
 const decodeItemId = Schema.decodeUnknownOption(WorkItemId);
 /** An optional id parameter decoded, or the tool's refusal naming it. */
@@ -209,7 +223,7 @@ export const toolLayer = McpToolAccess.toLayer(AssistantToolkit, {
             modelSelection: caller.modelSelection,
             looperConfig: input.looperConfig ?? null,
           }),
-        );
+        ).pipe(Effect.map(withReplyNote));
       }),
     { refused: "assign work to this environment's assistant" },
   ),
@@ -218,9 +232,10 @@ export const toolLayer = McpToolAccess.toLayer(AssistantToolkit, {
     (input) =>
       Effect.gen(function* () {
         const caller = yield* manager;
-        return yield* result(
+        const assignment = yield* result(
           (yield* Assistant.ProjectAssistant).control({ ...input, managerThreadId: caller.id }),
         );
+        return input.action === "cancel" ? assignment : withReplyNote(assignment);
       }),
   ),
   assistant_answer: McpToolAccess.writesThreads(
