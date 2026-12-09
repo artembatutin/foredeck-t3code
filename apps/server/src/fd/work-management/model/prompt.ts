@@ -64,6 +64,9 @@ const MODE_INSTRUCTIONS: Record<WorkThreadMode, string> = {
   ].join(" "),
 };
 
+const ITEM_TEMPLATE_RULE =
+  "Write each proposed item's body in this format, filled in for that item. This format replaces any other ticket format you know of. Leave out a section that has nothing true to say rather than inventing it.";
+
 /** A labelled source of the item's Jira project: the label and its Foredeck project's title. */
 export interface WorkPromptRepository {
   readonly label: string;
@@ -94,6 +97,8 @@ export const renderWorkPrompt = (input: {
   readonly extra?: string | undefined;
   /** The labelled sources of the item's Jira project, its own first. */
   readonly repositories?: ReadonlyArray<WorkPromptRepository> | undefined;
+  /** The item template of the item's source, which a Break down writes each body in. */
+  readonly itemTemplate?: string | undefined;
 }): string => {
   const { item, mode } = input;
   const header = [
@@ -146,6 +151,9 @@ export const renderWorkPrompt = (input: {
   );
   const repositories = mode === "breakdown" ? repositoriesText(input.repositories ?? []) : null;
   if (repositories !== null) sections.push(repositories);
+  if (mode === "breakdown" && input.itemTemplate !== undefined) {
+    sections.push(`${ITEM_TEMPLATE_RULE}\n\n${input.itemTemplate}`);
+  }
   sections.push(
     [
       "Work tools:",

@@ -37,7 +37,7 @@
     "apps/mobile/src/components/BrandMark.tsx": "Composes the fd anchor and wordmark in the existing native full-brand slot.",
     "apps/mobile/src/components/CompactBrandTitle.tsx": "Composes the fd anchor and wordmark in the existing native header with platform scaling retained.",
     "apps/mobile/src/components/T3Wordmark.tsx": "Connects existing native icon-only brand slots to the shared fd anchor geometry.",
-    "apps/mobile/vite.config.ts": "Runs the fd Work screen, linked-row, proposed-items, Start sheet and Factory thread group tests in the jsdom project, where upstream lists its DOM tests.",
+    "apps/mobile/vite.config.ts": "Runs the fd Work screen, linked-row, proposed-items, Start sheet, New item sheet and Factory thread group tests in the jsdom project, where upstream lists its DOM tests.",
     "apps/mobile/src/components/brandAssets.ts": "Removed: the fd brand mark replaced its only importer, so nothing loads the upstream artwork module.",
     "apps/mobile/src/features/files/FileMarkdownPreview.tsx": "Carries the saved file repository into nested Markdown media and image authorization.",
     "apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx": "Resolves saved file routes through fd bindings and supplies explicit targets to existing native file reads, previews and inspector navigation.",

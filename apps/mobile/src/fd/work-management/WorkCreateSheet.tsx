@@ -1,6 +1,7 @@
 import {
   normalizeWorkLabels,
   parseWorkLabelFilter,
+  workNewItemBody,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
@@ -41,13 +42,15 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
   const create = useAtomCommand(workCommands.createItem);
   const [sourceId, setSourceId] = useState<string | null>(route.params.sourceId ?? null);
   const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  // Null until typed in, so the description shows the chosen source's item template.
+  const [typedBody, setTypedBody] = useState<string | null>(null);
   const [labelText, setLabelText] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Reused on retry so a lost response cannot create the item twice.
   const requestId = useRef(uuidv4());
   const source = sources.find((entry) => entry.sourceId === sourceId) ?? sources[0];
+  const body = workNewItemBody(typedBody, source);
   const takesLabels = source?.capabilities.fields.includes("labels") === true;
 
   const submit = async () => {
@@ -136,7 +139,7 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
               multiline
               textAlignVertical="top"
               value={body}
-              onChangeText={setBody}
+              onChangeText={setTypedBody}
             />
           </Field>
           {takesLabels ? (

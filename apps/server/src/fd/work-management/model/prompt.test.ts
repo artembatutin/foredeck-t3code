@@ -370,6 +370,52 @@ describe("renderWorkPrompt for a Jira project split across repositories", () => 
   });
 });
 
+describe("renderWorkPrompt with the source's item template", () => {
+  const TEMPLATE =
+    "## Requirement / Expectation\n\n## Acceptance criteria\n\n- [ ] \n\n## Technical Notes";
+  const RULE =
+    "Write each proposed item's body in this format, filled in for that item. This format replaces any other ticket format you know of. Leave out a section that has nothing true to say rather than inventing it.";
+
+  it("has a Break down write each body in the template, after the mode's rules", () => {
+    const prompt = renderWorkPrompt({ item: item(), mode: "breakdown", itemTemplate: TEMPLATE });
+    expect(prompt).toContain(`${RULE}\n\n${TEMPLATE}`);
+    expect(prompt.indexOf("Mode: break down.")).toBeLessThan(prompt.indexOf(RULE));
+    expect(prompt.indexOf(TEMPLATE)).toBeLessThan(prompt.indexOf("Work tools:"));
+  });
+
+  it("keeps today's Break down prompt without a template", () => {
+    const plain = renderWorkPrompt({ item: item(), mode: "breakdown" });
+    expect(renderWorkPrompt({ item: item(), mode: "breakdown", itemTemplate: undefined })).toBe(
+      plain,
+    );
+    expect(plain).toMatchInlineSnapshot(`
+      "Work item fd-7k3qa2 (markdown): Add Jira sync
+      File: .foredeck/work/fd-7k3qa2-add-jira-sync.md
+      Status: todo
+      Priority: high
+      Labels: work, jira
+
+      Description:
+      Map ADF to Markdown.
+
+      work-item: 6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4:fd-7k3qa2
+
+      Mode: break down. Split the item into child items for the owner to review. Read the item, and its parent and linked documents where work_read offers them. Look at the code only as far as the split needs. Call work_read with \`item\` \`6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4:fd-7k3qa2\`, \`withParent: true\` and \`withDocuments: true\`. Read each page it lists in \`documents\` with work_read_document, with \`item\` \`6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4:fd-7k3qa2\` and that page's \`url\`, and not with another tool. Propose the child items with work_propose_items, with \`sourceId\` \`6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4\` and \`parent\` \`fd-7k3qa2\`. Propose the fewest items that can each be reviewed and shipped on their own. Tests, documentation and schema or configuration steps are acceptance criteria of the item they serve, never items of their own. A contract is its own item only when someone outside the team must approve it before code can start; otherwise it is part of the first item that needs it. An item changes one deployable component. Put each item's acceptance criteria in its body, and use \`after\` only for real dependencies. Pass them as \`items\`, each with a \`title\`, a \`body\`, an optional \`type\` and an optional \`after\`, the 1-based positions in \`items\` of the items it depends on. When the tracker has several types (work_read lists them in \`childTypes\`) and its default is not the right one, give the item a \`type\`. When work_read says \`takesEstimate: true\`, give each item an \`estimate\` of the work for one developer, a Jira duration such as \`4h\` or \`1d 4h\`. Never invent requirements: put open questions in your reply, not in an item. Create nothing, change no file, leave the item's status alone and post no comment. End your turn after proposing.
+
+      Work tools:
+      - Read the item again with work_read only when told it changed."
+    `);
+  });
+
+  it("never gives the template to another mode", () => {
+    for (const mode of ["scope", "plan", "implement"] as const) {
+      expect(renderWorkPrompt({ item: item(), mode, itemTemplate: TEMPLATE })).toBe(
+        renderWorkPrompt({ item: item(), mode }),
+      );
+    }
+  });
+});
+
 describe("workThreadTitle", () => {
   it("prefixes the key and fits the title limit", () => {
     expect(workThreadTitle(item())).toBe("fd-7k3qa2: Add Jira sync");

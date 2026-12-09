@@ -5,6 +5,8 @@ import {
   WORK_READ_SCOPE,
   workCloseOnMerge,
   workCloseOnMergeSave,
+  workItemTemplateDraft,
+  workItemTemplateSave,
   workSupport,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -12,6 +14,7 @@ import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
 import {
   WORK_CODE_QUALITY_SEVERITIES,
   WORK_CODE_QUALITY_SOFTWARE_QUALITIES,
+  WORK_ITEM_TEMPLATE_MAX_CHARS,
   WORK_JIRA_MOVE_MOMENTS,
   type WorkSource,
   type WorkSourceConfig,
@@ -37,6 +40,7 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
+import { Textarea } from "../../components/ui/textarea";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -226,6 +230,7 @@ function SourcesEditor({
         const moves = statusMoves && active && source.config.kind === "jira";
         const labelled = active && source.config.kind === "jira";
         const jiraLabel = jiraLabelDraft(source);
+        const templated = active && workItemTemplateDraft(source) !== null;
         return (
           <SettingsRow
             key={source.sourceId}
@@ -335,6 +340,7 @@ function SourcesEditor({
             {closing !== null ||
             moves ||
             labelled ||
+            templated ||
             (replacing === source.sourceId && permitted) ||
             messages[source.sourceId] ? (
               <div className="mt-3 max-w-2xl space-y-3 pb-3.5">
@@ -357,6 +363,15 @@ function SourcesEditor({
                 ) : null}
                 {moves ? (
                   <JiraStatusMovesField
+                    key={source.version}
+                    environmentId={environmentId}
+                    source={source}
+                    disabled={!permitted}
+                    onMessage={(text, ok) => note(source.sourceId, text, ok)}
+                  />
+                ) : null}
+                {templated ? (
+                  <ItemTemplateField
                     key={source.version}
                     environmentId={environmentId}
                     source={source}
@@ -529,6 +544,63 @@ function JiraLabelField({
       <p className="text-muted-foreground/80 text-xs">
         {gt`Only issues with this label are listed here, and issues created here get it. A Jira project that spans several repositories uses one label per repository.`}
       </p>
+    </div>
+  );
+}
+
+/** The ticket format a source's Break down and New item follow. */
+function ItemTemplateField({
+  environmentId,
+  source,
+  disabled,
+  onMessage,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly source: WorkSource;
+  readonly disabled: boolean;
+  readonly onMessage: (text: string, ok: boolean) => void;
+}) {
+  const gt = useGT();
+  const save = useAtomCommand(workCommands.saveSource);
+  const [draft, setDraft] = useState(() => workItemTemplateDraft(source) ?? "");
+  const [saving, setSaving] = useState(false);
+  const input = workItemTemplateSave(source, draft);
+
+  const submit = async () => {
+    if (input === null) return;
+    setSaving(true);
+    const result = await save({ environmentId, input });
+    setSaving(false);
+    if (result._tag === "Failure") onMessage(workCommandError(result), false);
+    else onMessage(gt`Saved.`, true);
+  };
+
+  return (
+    <div className="space-y-1">
+      <Field
+        label={gt`Item template`}
+        hint={gt`Break down writes each proposed item in this format, and New item starts its description with it.`}
+      >
+        <Textarea
+          size="sm"
+          rows={4}
+          maxLength={WORK_ITEM_TEMPLATE_MAX_CHARS}
+          placeholder={gt({ context: "no item template set" })`None`}
+          value={draft}
+          disabled={disabled}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+      </Field>
+      <div className="flex justify-end">
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={disabled || saving || input === null}
+          onClick={() => void submit()}
+        >
+          <T context="verb, saves the item template">Save</T>
+        </Button>
+      </div>
     </div>
   );
 }

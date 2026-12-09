@@ -282,6 +282,35 @@ describe("WorkThreads.start", () => {
     }),
   );
 
+  it.effect("gives a Break down the item template of the item's source", () =>
+    Effect.gen(function* () {
+      const { control, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        const threads = yield* WorkThreads.WorkThreads;
+        const work = yield* WorkService.WorkService;
+        const source = yield* work.saveSource(owner, {
+          projectId,
+          label: "Tasks",
+          config: {
+            ...markdownConfig("tasks"),
+            itemTemplate: "## Testing Notes",
+          } as WorkSourceConfig,
+        });
+        const item = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Epic" });
+        yield* threads.start(starter, {
+          ref: item.ref,
+          creationSource: "web",
+          mode: "breakdown",
+          force: false,
+        });
+        assert.include(
+          control.launched[0]?.initialMessage?.text ?? "",
+          "rather than inventing it.\n\n## Testing Notes",
+        );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("names the Jira project's repositories, with their project titles, to Break down", () =>
     Effect.gen(function* () {
       const { control, harness, layer } = yield* setup({ kind: "jira" });

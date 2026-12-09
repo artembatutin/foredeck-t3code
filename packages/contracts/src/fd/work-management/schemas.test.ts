@@ -22,6 +22,8 @@ import {
   WorkSetStatusInput,
   WorkSourceConfig,
   workSourceClosesOnMerge,
+  workSourceItemTemplate,
+  WORK_ITEM_TEMPLATE_MAX_CHARS,
   WorkSourceId,
   WorkSourceSaveInput,
   WorkSourceList,
@@ -195,6 +197,42 @@ describe("WorkSourceConfig", () => {
     expect(workSourceClosesOnMerge(absent)).toBe(false);
     expect(workSourceClosesOnMerge(decode({ ...config, closeOnMerge: false }))).toBe(false);
     expect(workSourceClosesOnMerge(decode({ ...config, closeOnMerge: true }))).toBe(true);
+  });
+
+  it.each([
+    { kind: "markdown", directory: ".foredeck/work" },
+    { kind: "github", host: "github.com", owner: "o", name: "r" },
+    {
+      kind: "jira",
+      siteUrl: "https://x.atlassian.net",
+      projectKey: "PROJ",
+      email: "me@example.com",
+    },
+  ])("carries an item template on a $kind source, up to its limit", (config) => {
+    const template = "## Acceptance criteria\n\n- ";
+    expect(workSourceItemTemplate(decode({ ...config, itemTemplate: template }))).toBe(template);
+    const absent = decode(config);
+    expect("itemTemplate" in absent).toBe(false);
+    expect(workSourceItemTemplate(absent)).toBeUndefined();
+    // An empty value is how a save clears it, so it decodes.
+    expect(decode({ ...config, itemTemplate: "" })).toMatchObject({ itemTemplate: "" });
+    expect(workSourceItemTemplate(decode({ ...config, itemTemplate: " \n" }))).toBeUndefined();
+    const longest = "x".repeat(WORK_ITEM_TEMPLATE_MAX_CHARS);
+    expect(workSourceItemTemplate(decode({ ...config, itemTemplate: longest }))).toBe(longest);
+    expect(() => decode({ ...config, itemTemplate: `${longest}x` })).toThrow();
+  });
+
+  it("has no item template for a Sentry source or a SonarQube backlog", () => {
+    const sentry = decode({
+      kind: "sentry",
+      organization: "acme",
+      projects: ["web"],
+      itemTemplate: "## Steps",
+    });
+    expect(workSourceItemTemplate(sentry)).toBeUndefined();
+    expect(workSourceItemTemplate(decode({ kind: "code-quality", itemTemplate: "x" }))).toBe(
+      undefined,
+    );
   });
 
   it("has no closing on merge for a SonarQube backlog", () => {

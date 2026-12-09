@@ -8313,8 +8313,13 @@
     " fecha os itens dela quando o pull request deles tem merge."
   ],
   "50ebd6c67a9f1852": ["A fonte ", ["source"], " não fecha mais os itens dela no merge."],
+  "9bd836962df8fce4": "Salvo.",
   "d2e9bafca63f098b": ["A fonte ", ["source"], " foi salva."],
   "025d5fcc1a524acf": "Adicionar fonte",
+  "2d2b1ef7ced3f492": "Modelo de item",
+  "d75ae67c210c7e52": "“Dividir” escreve cada item proposto neste formato, e “Novo item” começa a descrição com ele.",
+  "ff58f7b47f2574b0": "Nenhum",
+  "282d2571d34de766": "Salvar",
   "4a5c2207f259592c": "Pasta de tarefas",
   "b0667b9d0d316c60": "Uma pasta do checkout principal do projeto. Ela é criada se não existir; faça commit dos arquivos de tarefa como de qualquer outra alteração.",
   "6bb73c0ca9b9dc7a": "Marcar como em andamento ao iniciar",

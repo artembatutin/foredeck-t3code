@@ -1,3 +1,4 @@
+import { workNewItemBody } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type {
   WorkItemSummary,
@@ -76,7 +77,8 @@ export function CreateWorkItemDialog({
   const fieldId = useId();
   const create = useAtomCommand(workCommands.createItem);
   const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  // Null until typed in, so the description shows the source's item template.
+  const [typedBody, setTypedBody] = useState<string | null>(null);
   const [labels, setLabels] = useState("");
   const [priority, setPriority] = useState<WorkPriority | "none">("none");
   const [requestId, setRequestId] = useState(() => randomUUID());
@@ -87,9 +89,10 @@ export function CreateWorkItemDialog({
   const [formSource, setFormSource] = useState(source);
   if (source !== formSource) {
     setFormSource(source);
+    // A switch to another source keeps a typed description; a fresh open starts from the template.
+    if (formSource === null) setTypedBody(null);
     if (source !== null) {
       setTitle("");
-      setBody("");
       setLabels("");
       setPriority("none");
       setError(null);
@@ -97,6 +100,7 @@ export function CreateWorkItemDialog({
     }
   }
 
+  const body = workNewItemBody(typedBody, source);
   const canLabel = source?.capabilities.fields.includes("labels") ?? false;
   const canPrioritize = source?.capabilities.fields.includes("priority") ?? false;
 
@@ -191,7 +195,7 @@ export function CreateWorkItemDialog({
                 rows={6}
                 style={{ height: DESCRIPTION_HEIGHT }}
                 value={body}
-                onChange={(event) => setBody(event.target.value)}
+                onChange={(event) => setTypedBody(event.target.value)}
               />
             </div>
             {canLabel || canPrioritize ? (
