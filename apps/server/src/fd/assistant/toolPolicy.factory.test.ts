@@ -60,3 +60,20 @@ it("keeps factory_deliver and work_start_thread refused beside the capture tools
     assert.isUndefined(assistantToolRefusal("fd-assistant-owner", call(name)));
   }
 });
+
+it("tells every assistant to name the idea it is on and say what it added when it captures", () => {
+  for (const threadId of ["fd-assistant-project-alpha", "fd-assistant-owner"]) {
+    const role = assistantInstructionsForThread(threadId) ?? "";
+    // A reply to "the slow list first" must show which idea it was taken for.
+    assert.include(role, "open your reply by naming the idea by its short title");
+    assert.include(role, "Keep the symptoms and examples the owner named in the owner's own words");
+    const capture = role
+      .split("\n\n")
+      .find((paragraph) => paragraph.includes("assistant_capture_work creates"));
+    assert.isDefined(capture);
+    // Criteria the owner never stated must be visible in the reply that reports the capture.
+    assert.include(capture, "marking each one the owner did not state as added by you");
+    assert.include(capture, "one line for each assumption you made without asking the owner");
+    assert.include(capture, "criteria only and not the whole item");
+  }
+});
