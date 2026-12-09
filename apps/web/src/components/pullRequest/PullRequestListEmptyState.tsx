@@ -126,10 +126,14 @@ export function PullRequestListEmptyState({
             </T>
           </EmptyTitle>
           <EmptyDescription>
-            <T>
-              The hosts were searched for it. Try fewer words, or search by number, author or
-              branch.
-            </T>
+            {filtered ? (
+              gt`Widen the state, involvement or project filter to see more.`
+            ) : (
+              <T>
+                The hosts were searched for it. Try fewer words, or search by number, author or
+                branch.
+              </T>
+            )}
           </EmptyDescription>
         </EmptyHeader>
         <div className="flex flex-wrap justify-center gap-2">

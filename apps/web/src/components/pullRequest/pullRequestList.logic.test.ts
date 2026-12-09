@@ -302,6 +302,26 @@ describe("ranking what a search found", () => {
     expect(matchesPullRequestQuery(pr, "commit   octo")).toBe(true);
     expect(matchesPullRequestQuery(pr, "bitbucket missing")).toBe(false);
   });
+
+  it("matches a pasted link to the pull request or merge request it names", () => {
+    const github = row({ number: 41, title: "Unrelated title" });
+    const gitlab = row({
+      number: 2983,
+      host: "gitlab.com",
+      repository: "acme/web/cms",
+      provider: SourceControlProviderKind.make("gitlab"),
+    });
+    const link = "https://gitlab.com/acme/web/cms/-/merge_requests/2983";
+
+    expect(matchesPullRequestQuery(github, " https://github.com/PingDotGG/T3Code/pull/41 ")).toBe(
+      true,
+    );
+    expect(matchesPullRequestQuery(gitlab, link)).toBe(true);
+    expect(matchesPullRequestQuery(github, link)).toBe(false);
+    expect(
+      matchesPullRequestQuery(gitlab, "https://gitlab.com/acme/other/-/merge_requests/2983"),
+    ).toBe(false);
+  });
 });
 
 describe("default merge-readiness ranking", () => {

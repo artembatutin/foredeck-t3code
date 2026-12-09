@@ -900,6 +900,8 @@ function graphqlListQuery(input: {
   readonly involvement: PullRequestInvolvement;
   readonly viewer: string;
   readonly query?: string | undefined;
+  /** Reads the merge request with this iid instead of searching. */
+  readonly iid?: string | undefined;
   readonly filters?: PullRequestListFilters | undefined;
   readonly first: number;
   readonly after: string | undefined;
@@ -919,7 +921,11 @@ function graphqlListQuery(input: {
     ...(input.involvement === "reviewing"
       ? [["reviewerUsername", "String", input.viewer] as const]
       : []),
-    ...(search.length === 0 ? [] : [["search", "String", search] as const]),
+    ...(input.iid !== undefined
+      ? [["iids", "[String!]", [input.iid]] as const]
+      : search.length === 0
+        ? []
+        : [["search", "String", search] as const]),
     ...(required.length === 0 ? [] : [["labels", "[String!]", required] as const]),
     ...(filters.draft === undefined
       ? []
@@ -969,6 +975,11 @@ const RESUME_AFTER_PATTERN = /^[\w.:~+-]{1,128}$/u;
 
 function diffCursorPage(cursor: string): number | null {
   return /^[1-9][0-9]{0,6}$/.test(cursor) ? Number(cursor) : null;
+}
+
+/** The iid a list search names, as `2983` or `!2983`. */
+function mergeRequestIidSearch(search: string | undefined): string | null {
+  return /^!?([1-9]\d{0,9})$/u.exec(search?.trim() ?? "")?.[1] ?? null;
 }
 
 function searchParams(search: string | undefined): ReadonlyArray<readonly [string, string]> {
@@ -1125,6 +1136,7 @@ export const make = Effect.gen(function* () {
     readonly query?: string | undefined;
     readonly cursor?: ProviderListCursor | undefined;
     readonly filters?: PullRequestListFilters | undefined;
+    readonly iid?: string | undefined;
     readonly page: number;
     readonly collected: ReadonlyArray<GitLabMergeRequestListItem>;
     readonly cursorAdvance: number;
@@ -1142,7 +1154,7 @@ export const make = Effect.gen(function* () {
       path: `projects/${projectPath(input.repository)}/merge_requests?${query([
         ["state", stateParam(input.state)],
         ...involvementParams(input),
-        ...searchParams(input.query),
+        ...(input.iid === undefined ? searchParams(input.query) : [["iids[]", input.iid] as const]),
         ...filterParams(input),
         ["order_by", "updated_at"],
         ["sort", "desc"],
@@ -2007,6 +2019,7 @@ export const make = Effect.gen(function* () {
     readonly viewer: string;
     readonly limit: number;
     readonly query?: string | undefined;
+    readonly iid?: string | undefined;
     readonly filters?: PullRequestListFilters | undefined;
     readonly after: string | undefined;
     readonly collected: ReadonlyArray<GitLabMergeRequestListItem>;
@@ -2057,6 +2070,45 @@ export const make = Effect.gen(function* () {
         });
       }),
     );
+
+  const listMergeRequests = (
+    input: Parameters<GitLabPullRequestCli["Service"]["listMergeRequests"]>[0] & {
+      readonly iid?: string | undefined;
+    },
+  ): Effect.Effect<GitLabMergeRequestListBatch, GitLabPullRequestCliError> => {
+    const perPage = Math.min(input.limit + 1, MAX_PAGE_SIZE);
+    const page = Math.floor((input.cursor?.delivered ?? 0) / perPage) + 1;
+    const rest = Effect.suspend(() =>
+      listPage({ ...input, page, collected: [], cursorAdvance: 0 }),
+    );
+    // A cursor's offset means something only to the API that handed it out.
+    const viaGraphql =
+      input.cursor === undefined ? input.graphql === true : input.cursor.resumeAfter !== undefined;
+    if (!viaGraphql) return rest;
+    const graphql = graphqlListPage({
+      ...input,
+      after: input.cursor?.resumeAfter,
+      collected: [],
+      states: new Map(),
+      cursorAdvance: 0,
+      reads: Math.ceil(input.limit / MAX_PAGE_SIZE) + 1,
+    });
+    // GraphQL counts only filtered rows, so its `delivered` is no REST offset once resumed.
+    if (input.cursor !== undefined) return graphql;
+    return graphql.pipe(
+      Effect.catchIf(
+        (cause) =>
+          cause._tag !== "GitLabCliUnavailableError" &&
+          cause._tag !== "GitLabCliAuthenticationError" &&
+          cause._tag !== "GitLabCliRateLimitError",
+        (cause) =>
+          Effect.logWarning("GitLab GraphQL merge request list failed; reading REST instead", {
+            repository: input.repository,
+            reason: cause._tag,
+          }).pipe(Effect.andThen(rest)),
+      ),
+    );
+  };
 
   const labelPermission = (input: {
     readonly cwd: string;
@@ -2405,39 +2457,32 @@ export const make = Effect.gen(function* () {
     }),
 
     listMergeRequests: Effect.fn("GitLabPullRequestCli.listMergeRequests")(function (input) {
-      const perPage = Math.min(input.limit + 1, MAX_PAGE_SIZE);
-      const page = Math.floor((input.cursor?.delivered ?? 0) / perPage) + 1;
-      const rest = Effect.suspend(() =>
-        listPage({ ...input, page, collected: [], cursorAdvance: 0 }),
-      );
-      // A cursor's offset means something only to the API that handed it out.
-      const viaGraphql =
-        input.cursor === undefined
-          ? input.graphql === true
-          : input.cursor.resumeAfter !== undefined;
-      if (!viaGraphql) return rest;
-      const graphql = graphqlListPage({
-        ...input,
-        after: input.cursor?.resumeAfter,
-        collected: [],
-        states: new Map(),
-        cursorAdvance: 0,
-        reads: Math.ceil(input.limit / MAX_PAGE_SIZE) + 1,
-      });
-      // GraphQL counts only filtered rows, so its `delivered` is no REST offset once resumed.
-      if (input.cursor !== undefined) return graphql;
-      return graphql.pipe(
-        Effect.catchIf(
-          (cause) =>
-            cause._tag !== "GitLabCliUnavailableError" &&
-            cause._tag !== "GitLabCliAuthenticationError" &&
-            cause._tag !== "GitLabCliRateLimitError",
-          (cause) =>
-            Effect.logWarning("GitLab GraphQL merge request list failed; reading REST instead", {
-              repository: input.repository,
-              reason: cause._tag,
-            }).pipe(Effect.andThen(rest)),
-        ),
+      const iid = mergeRequestIidSearch(input.query);
+      if (iid === null || input.cursor !== undefined) return listMergeRequests(input);
+      // GitLab's search matches titles and descriptions, never an iid, so a first page also
+      // reads that iid under the same filters and leads with it.
+      return Effect.all(
+        [
+          listMergeRequests({ ...input, query: undefined, iid, limit: 1 }),
+          listMergeRequests(input),
+        ],
+        { concurrency: 2 },
+      ).pipe(
+        Effect.map(([exact, { listStates: searchedStates, ...searched }]) => {
+          const found = exact.items.filter((item) => String(item.number) === iid);
+          // Without states for every row, the provider reads them all.
+          const listStates =
+            found.length === 0
+              ? searchedStates
+              : exact.listStates === undefined || searchedStates === undefined
+                ? undefined
+                : new Map([...searchedStates, ...exact.listStates]);
+          return {
+            ...searched,
+            items: [...found, ...searched.items.filter((item) => String(item.number) !== iid)],
+            ...(listStates === undefined ? {} : { listStates }),
+          };
+        }),
       );
     }),
 

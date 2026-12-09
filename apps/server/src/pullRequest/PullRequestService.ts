@@ -1,5 +1,6 @@
 import { projectCheckouts } from "../fd/multirepo/index.ts";
 import { PullRequestCheckSources } from "../fd/pull-request-checks/index.ts";
+import { changeRequestLinkSearch } from "../fd/pull-request-search/index.ts";
 import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
 import { parseDiffFilePaths } from "@t3tools/source-control-core/server/diffFileRevisions";
 import * as Cache from "effect/Cache";
@@ -1497,10 +1498,13 @@ export const make = Effect.gen(function* () {
       })),
     ];
 
+    const linked = changeRequestLinkSearch(input.query, projects);
+    const query = linked?.query ?? input.query;
+    const searched = linked?.repositories ?? projects;
     const selected =
       continuation === null
-        ? projects
-        : projects.filter(({ cursorKey }) => continuation.has(cursorKey));
+        ? searched
+        : searched.filter(({ cursorKey }) => continuation.has(cursorKey));
     const readable = selected.filter(({ host }) => viewers[host] !== undefined);
     const unreadable = selected
       .filter(({ host }) => viewers[host] === undefined)
@@ -1554,7 +1558,7 @@ export const make = Effect.gen(function* () {
             involvement,
             viewer,
             limit,
-            query: input.query,
+            query,
             filters: input.filters,
             ...(cursor === undefined
               ? {}
@@ -1668,7 +1672,7 @@ export const make = Effect.gen(function* () {
         involvement,
         viewer,
         limit,
-        query: input.query,
+        query,
         filters: input.filters,
         ...(cursor === undefined
           ? {}

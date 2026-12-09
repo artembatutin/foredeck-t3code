@@ -551,6 +551,114 @@ layer("GitLabPullRequestCli.layer", (it) => {
     }),
   );
 
+  it.effect.each(["2983", " !2983 "])(
+    "also reads merge request !2983 for the list search %j, under the same filters",
+    (search) =>
+      Effect.gen(function* () {
+        mockedExecute.mockImplementation(({ args }) =>
+          Effect.succeed(
+            output(
+              (args[1] ?? "").includes("iids[]=2983")
+                ? mergeRequests(1, 2983)
+                : mergeRequests(2, 5),
+            ),
+          ),
+        );
+        const cli = yield* GitLabPullRequestCli.GitLabPullRequestCli;
+
+        const batch = yield* cli.listMergeRequests({
+          cwd: "/w",
+          repository: "acme/web",
+          state: "open",
+          involvement: "authored",
+          viewer: "bilal",
+          limit: 10,
+          query: search,
+          filters: { draft: "hide" },
+        });
+
+        expect(batch.items.map((item) => item.number)).toEqual([2983, 5, 6]);
+        const sent = [0, 1].map(
+          (call) => new URLSearchParams((argsOfCall(call)[1] ?? "").split("?")[1]),
+        );
+        const exact = sent.find((params) => params.has("iids[]"));
+        const titled = sent.find((params) => !params.has("iids[]"));
+        expect(exact?.get("iids[]")).toBe("2983");
+        expect(exact?.has("search")).toBe(false);
+        expect([exact?.get("state"), exact?.get("author_username"), exact?.get("wip")]).toEqual([
+          "opened",
+          "bilal",
+          "no",
+        ]);
+        expect(titled?.get("search")).toBe(search.trim());
+      }),
+  );
+
+  it.effect("asks GraphQL for the iid a list search names, beside the title search", () =>
+    Effect.gen(function* () {
+      mockedExecute.mockImplementation(({ stdin }) => {
+        const { variables } = JSON.parse(stdin ?? "{}");
+        return Effect.succeed(
+          output(
+            graphqlListPage(variables.iids === undefined ? [5, 2983] : [2983], {
+              hasNextPage: false,
+              endCursor: null,
+            }),
+          ),
+        );
+      });
+      const cli = yield* GitLabPullRequestCli.GitLabPullRequestCli;
+
+      const batch = yield* cli.listMergeRequests({
+        cwd: "/w",
+        repository: "acme/web",
+        state: "all",
+        involvement: "all",
+        viewer: "bilal",
+        limit: 10,
+        query: "!2983",
+        graphql: true,
+      });
+
+      expect(batch.items.map((item) => item.number)).toEqual([2983, 5]);
+      expect(batch.listStates?.has(2983)).toBe(true);
+      const variables = [0, 1].map((call) => graphqlRequestOf(call).variables);
+      expect(variables).toContainEqual(
+        expect.objectContaining({ iids: ["2983"], first: 1, state: "all" }),
+      );
+      expect(variables.find((sent) => "iids" in sent)).not.toHaveProperty("search");
+      expect(variables).toContainEqual(expect.objectContaining({ search: "!2983" }));
+    }),
+  );
+
+  it.effect("reads only the title search for text, and for a number on a later page", () =>
+    Effect.gen(function* () {
+      mockedExecute.mockReturnValue(Effect.succeed(output(mergeRequests(1, 5))));
+      const cli = yield* GitLabPullRequestCli.GitLabPullRequestCli;
+      const list = (query: string, cursor?: { updatedBefore: string; delivered: number }) =>
+        cli.listMergeRequests({
+          cwd: "/w",
+          repository: "acme/web",
+          state: "open",
+          involvement: "all",
+          viewer: "bilal",
+          limit: 10,
+          query,
+          ...(cursor === undefined ? {} : { cursor }),
+        });
+
+      yield* list("login page");
+      yield* list("2983 crash");
+      yield* list("2983", { updatedBefore: "2026-07-03T00:00:00Z", delivered: 10 });
+
+      expect(mockedExecute).toHaveBeenCalledTimes(3);
+      expect([0, 1, 2].map((call) => argsOfCall(call)[1])).not.toContainEqual(
+        expect.stringContaining("iids"),
+      );
+      expect(argsOfCall(0)[1]).toContain("search=login%20page");
+    }),
+  );
+
   it.effect("URL-encodes a search, so it cannot add a parameter of its own", () =>
     Effect.gen(function* () {
       mockedExecute.mockReturnValueOnce(Effect.succeed(output("[]")));
