@@ -18,8 +18,11 @@ const world = vi.hoisted(() => ({
   save: vi.fn(),
   create: vi.fn(),
   close: vi.fn(),
+  send: vi.fn(),
   writable: true,
   proposal: null as unknown,
+  thread: null as unknown,
+  savedPrompts: [] as ReadonlyArray<{ id: string; name: string; prompt: string }>,
 }));
 
 vi.mock("react-native", () => ({
@@ -103,11 +106,22 @@ vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: vi.fn() }));
 vi.mock("../../native/SelectableMarkdownText", () => ({
   SelectableMarkdownText: ({ markdown }: { markdown: string }) => <article>{markdown}</article>,
 }));
+vi.mock("@t3tools/shared/projectSettings", () => ({
+  resolveProjectSettings: (settings: object) => ({ settings }),
+}));
+vi.mock("../../lib/uuid", () => ({ uuidv4: () => "message-a" }));
+vi.mock("../../state/entities", () => ({
+  useThreadShell: () => world.thread,
+  useProject: () => ({ id: "project-a" }),
+  useServerConfigs: () =>
+    new Map([[environmentId, { settings: { savedPrompts: world.savedPrompts } }]]),
+}));
+vi.mock("../../state/threads", () => ({ threadEnvironment: { startTurn: "send" } }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: () => ({ data: { proposal: world.proposal }, error: null }),
 }));
 vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: (command: "save" | "create" | "close") => world[command],
+  useAtomCommand: (command: "save" | "create" | "close" | "send") => world[command],
 }));
 vi.mock("./shared", () => ({
   Field: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -185,6 +199,15 @@ const success = (proposal: WorkProposal, stale = false) => ({
   value: { proposal, stale },
 });
 
+const modelSelection = { instanceId: "replay", model: "replay-1" };
+const idleThread = {
+  id: threadId,
+  runtime: null,
+  modelSelection,
+  runtimeMode: "full-access",
+  interactionMode: "default",
+};
+
 let root: Root;
 let container: HTMLElement;
 
@@ -214,6 +237,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   world.writable = true;
   world.proposal = proposed;
+  world.thread = idleThread;
+  world.savedPrompts = [];
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -413,5 +438,92 @@ describe("the proposed items sheet", () => {
       input: { proposalId: "proposal-a" },
     });
     expect(world.goBack).toHaveBeenCalled();
+  });
+});
+
+describe("asking for changes from the proposed items sheet", () => {
+  const note = () =>
+    container.querySelector<HTMLInputElement>("input[aria-label='Anything else to change']")!;
+  const type = (text: string) =>
+    act(async () => {
+      note().value = text;
+      note().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const sent = () => world.send.mock.lastCall?.[0].input.message.text as string;
+
+  it("sends one message with the list and the note to the thread, then closes", async () => {
+    world.send.mockResolvedValue({ _tag: "Success", value: {} });
+    render();
+    await press(button("Create item 2"));
+    await press(button("Ask for changes"));
+    await type("Split item 1 in two.");
+    await press(button("Send"));
+
+    expect(world.send).toHaveBeenCalledTimes(1);
+    expect(world.send.mock.lastCall?.[0]).toMatchObject({
+      environmentId,
+      input: {
+        creationSource: "mobile",
+        threadId,
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        message: { messageId: "message-a", role: "user", attachments: [] },
+      },
+    });
+    expect(sent()).toContain("1. [x] Title a · type Story");
+    expect(sent()).toContain("2. [ ] Title b · after 1");
+    expect(sent()).toContain("3. [PROJ-3] Title c");
+    expect(sent().endsWith("What to change:\n\nSplit item 1 in two.")).toBe(true);
+    expect(world.save).not.toHaveBeenCalled();
+    expect(world.goBack).toHaveBeenCalled();
+  });
+
+  it("keeps Send disabled until the note has some text", async () => {
+    render();
+    await press(button("Ask for changes"));
+    expect(button("Send")?.disabled).toBe(true);
+    await type("   ");
+    expect(button("Send")?.disabled).toBe(true);
+    await press(button("Send"));
+    expect(world.send).not.toHaveBeenCalled();
+    await type("Shorter titles.");
+    expect(button("Send")?.disabled).toBe(false);
+  });
+
+  it("disables Send while the thread is working, saying why", async () => {
+    world.thread = { ...idleThread, runtime: { status: "running" } };
+    render();
+    await press(button("Ask for changes"));
+    await type("Shorter titles.");
+    expect(button("Send")?.disabled).toBe(true);
+    expect(container.textContent).toContain("The agent is working. Send once it finishes.");
+  });
+
+  it("stacks two saved prompts in the order they were turned on, then the note", async () => {
+    world.send.mockResolvedValue({ _tag: "Success", value: {} });
+    world.savedPrompts = [
+      { id: "tests", name: "Tests", prompt: "Add a test item." },
+      { id: "small", name: "Smaller", prompt: "Make the items smaller." },
+      { id: "unused", name: "Unused", prompt: "Not picked." },
+    ];
+    render();
+    await press(button("Ask for changes"));
+    await press(button("Smaller"));
+    await press(button("Tests"));
+    await type("And drop item 2.");
+    await press(button("Send"));
+    expect(
+      sent().endsWith(
+        "What to change:\n\nMake the items smaller.\n\nAdd a test item.\n\nAnd drop item 2.",
+      ),
+    ).toBe(true);
+    expect(sent()).not.toContain("Not picked.");
+  });
+
+  it("offers no Ask for changes to a read-only connection", () => {
+    world.writable = false;
+    render();
+    expect(button("Ask for changes")).toBeNull();
   });
 });

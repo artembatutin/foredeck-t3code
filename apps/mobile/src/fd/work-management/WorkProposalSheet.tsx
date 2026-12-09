@@ -5,8 +5,10 @@ import {
   selectWorkProposalEntry,
   settleWorkProposalWrite,
   takeWorkProposal,
+  toggleWorkProposalChangePick,
   workProposalAfterLabel,
   workProposalAllCreated,
+  workProposalChangeMessage,
   workProposalCloseNeedsConfirm,
   workProposalCreatedLabel,
   workProposalCreateLabel,
@@ -23,7 +25,9 @@ import {
   workProposalToCreate,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
+import { type EnvironmentId, MessageId, type ThreadId } from "@t3tools/contracts";
 import type {
   WorkItemRef,
   WorkProposal,
@@ -31,6 +35,7 @@ import type {
   WorkProposalId,
   WorkProposalWriteResult,
 } from "@t3tools/contracts/fd/work-management";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -45,8 +50,11 @@ import { ListSection } from "../../components/ui/ListSection";
 import { Notice } from "../../components/ui/Notice";
 import { useMarkdownPreviewStyles } from "../../features/files/FileMarkdownPreview";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { uuidv4 } from "../../lib/uuid";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
+import { useProject, useServerConfigs, useThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
+import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Field, Rows, WorkSheet } from "./shared";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
@@ -124,6 +132,7 @@ function ProposalSheet({
     draft: workProposalDraft(proposal),
   }));
   const [openEntry, setOpenEntry] = useState<WorkProposalEntryId | null>(null);
+  const [askingForChanges, setAskingForChanges] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (proposal !== held.followed) {
@@ -218,6 +227,19 @@ function ProposalSheet({
       itemId: ref.itemId,
     });
   };
+
+  const canAsk = canSave && !allCreated && proposal.state === "open";
+  if (askingForChanges && canAsk) {
+    return (
+      <ChangeRequestView
+        environmentId={environmentId}
+        proposal={proposal}
+        draft={draft}
+        onBack={() => setAskingForChanges(false)}
+        onSent={() => navigation.goBack()}
+      />
+    );
+  }
 
   const opened = rows.find((row) => row.entry.id === openEntry);
   if (opened !== undefined) {
@@ -326,6 +348,159 @@ function ProposalSheet({
           ))}
         </Rows>
       </ListSection>
+      {canAsk ? (
+        <Button
+          size="compact"
+          icon="text.bubble"
+          label={gt`Ask for changes`}
+          disabled={pending !== null}
+          onPress={() => setAskingForChanges(true)}
+        />
+      ) : null}
+    </WorkSheet>
+  );
+}
+
+/**
+ * Ask for changes: the project's saved prompts stacked in the order they are turned on, plus one
+ * note, sent to the proposal's thread as one message with the thread's current model.
+ */
+function ChangeRequestView({
+  environmentId,
+  proposal,
+  draft,
+  onBack,
+  onSent,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly proposal: WorkProposal;
+  readonly draft: WorkProposalDraft;
+  readonly onBack: () => void;
+  readonly onSent: () => void;
+}) {
+  const gt = useGT();
+  const thread = useThreadShell({ environmentId, threadId: proposal.threadId });
+  const project = useProject({ environmentId, projectId: proposal.projectId });
+  const settings = useServerConfigs().get(environmentId)?.settings;
+  const prompts =
+    settings === undefined || project === null
+      ? []
+      : (resolveProjectSettings(settings, project.id, project).settings.savedPrompts ?? []);
+  const startTurn = useAtomCommand(threadEnvironment.startTurn, { reportFailure: false });
+  const [picked, setPicked] = useState<ReadonlyArray<string>>([]);
+  const [note, setNote] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const pickedTexts = picked.flatMap((id) => {
+    const entry = prompts.find((each) => each.id === id);
+    return entry === undefined ? [] : [entry.prompt];
+  });
+  const message = workProposalChangeMessage(draft, pickedTexts, note);
+  const working = thread !== null && threadRuntimeIsActive(thread.runtime);
+  const noteLabel = gt`Anything else to change`;
+
+  const send = async () => {
+    if (message === null || thread === null || working) return;
+    setSending(true);
+    setError(null);
+    const result = await startTurn({
+      environmentId,
+      input: {
+        creationSource: "mobile",
+        threadId: thread.id,
+        message: {
+          messageId: MessageId.make(uuidv4()),
+          role: "user",
+          text: message,
+          attachments: [],
+        },
+        ...(thread.modelSelection ? { modelSelection: thread.modelSelection } : {}),
+        runtimeMode: thread.runtimeMode,
+        interactionMode: thread.interactionMode,
+      },
+    });
+    setSending(false);
+    if (result._tag === "Success") return onSent();
+    if (!isAtomCommandInterrupted(result)) setError(gt`Could not send the change request.`);
+  };
+
+  return (
+    <WorkSheet
+      title={gt`Ask for changes`}
+      subtitle={proposal.parent}
+      busy={sending}
+      footer={
+        <View className="gap-2">
+          {working ? (
+            <Text className="px-1 text-xs text-foreground-muted">
+              <T>The agent is working. Send once it finishes.</T>
+            </Text>
+          ) : null}
+          <Button
+            fullWidth
+            tone="contrast"
+            label={sending ? gt`Sending…` : gt`Send`}
+            loading={sending}
+            disabled={message === null || thread === null || working || sending}
+            onPress={() => void send()}
+          />
+        </View>
+      }
+    >
+      <Button
+        size="compact"
+        tone="text"
+        icon="chevron.left"
+        label={gt`All proposed items`}
+        disabled={sending}
+        onPress={onBack}
+      />
+      {prompts.length > 0 ? (
+        <Field label={gt`Saved prompts`}>
+          <ListSection>
+            <Rows>
+              {prompts.map((entry) => {
+                const on = picked.includes(entry.id);
+                return (
+                  <Pressable
+                    key={entry.id}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={entry.name}
+                    accessibilityState={{ checked: on, disabled: sending }}
+                    disabled={sending}
+                    className="flex-row items-center gap-3 bg-grouped-card px-4 py-3 active:opacity-70"
+                    onPress={() =>
+                      setPicked((current) => toggleWorkProposalChangePick(current, entry.id))
+                    }
+                  >
+                    <SymbolView
+                      name={on ? "checkmark.circle.fill" : "circle"}
+                      size={22}
+                      tintColorClassName={on ? "accent-primary-text" : "accent-icon-muted"}
+                    />
+                    <Text className="min-w-0 flex-1 text-base text-foreground" numberOfLines={1}>
+                      {entry.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </Rows>
+          </ListSection>
+        </Field>
+      ) : null}
+      <Field label={noteLabel}>
+        <AppTextInput
+          accessibilityLabel={noteLabel}
+          className="min-h-32"
+          multiline
+          textAlignVertical="top"
+          editable={!sending}
+          value={note}
+          onChangeText={setNote}
+        />
+      </Field>
+      {error !== null ? <ErrorBanner message={error} /> : null}
     </WorkSheet>
   );
 }
