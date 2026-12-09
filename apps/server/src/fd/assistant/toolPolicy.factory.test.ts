@@ -33,6 +33,22 @@ it("tells every assistant to read factory_status and never promise a later repor
   }
 });
 
+it("tells every assistant to check a delivery from its pull request and report it in four parts", () => {
+  for (const threadId of ["fd-assistant-project-alpha", "fd-assistant-owner"]) {
+    const role = assistantInstructionsForThread(threadId) ?? "";
+    const factory = role.split("\n\n").find((paragraph) => paragraph.includes("executor factory"));
+    assert.isDefined(factory);
+    assert.include(factory, "pull_request_read");
+    // The checkout's local main can be behind the remote, so it shows defects the PR does not have.
+    assert.include(factory, "never judge a delivery from the project checkout's local branches");
+    assert.include(factory, "always all four: implemented, tested, integrated, deployed");
+    // Merging deploys nothing.
+    assert.include(factory, "deployment was not checked");
+    // Non-Factory assignments still verify with assistant_verify.
+    assert.include(role, "then use assistant_verify to record evidence");
+  }
+});
+
 it("keeps factory_deliver and work_start_thread refused beside the capture tools, which point at capture", () => {
   for (const name of ["factory_deliver", "work_start_thread"]) {
     assert.include(
