@@ -36,7 +36,7 @@ import { providerInstanceEntriesFor } from "~/providerInstances";
 import { useEnvironmentProviders } from "~/state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "~/state/server";
 
-import { SEVERITIES, useSeverityLabel } from "./severity";
+import { SEVERITIES, useSeverityLabel } from "../pull-request-review";
 
 const AGENT_REVIEW_MANAGED_PATHS = ["agentReview"] as const;
 

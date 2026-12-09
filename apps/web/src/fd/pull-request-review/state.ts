@@ -72,6 +72,13 @@ export function useAgentReviewSupported(environmentId: EnvironmentId | null): bo
   return environmentId !== null && config?.environment.capabilities.agentReview === true;
 }
 
+/** Whether the environment serves Agent review and is connected; permission is the caller's. */
+export function useAgentReviewAvailable(environmentId: EnvironmentId | null): boolean {
+  const supported = useAgentReviewSupported(environmentId);
+  const connected = useConnectedEnvironmentIds();
+  return supported && environmentId !== null && connected.includes(environmentId);
+}
+
 const DENIED_ATOM = Atom.make(false);
 
 /** Whether an Agent review write can run now; the server stays authoritative. */
@@ -79,12 +86,11 @@ export function useAgentReviewWritable(
   environmentId: EnvironmentId | null,
   write: { readonly permissionAtom: (environmentId: EnvironmentId) => Atom.Atom<boolean> },
 ): boolean {
-  const supported = useAgentReviewSupported(environmentId);
-  const connected = useConnectedEnvironmentIds();
+  const available = useAgentReviewAvailable(environmentId);
   const permitted = useAtomValue(
     environmentId === null ? DENIED_ATOM : write.permissionAtom(environmentId),
   );
-  return supported && permitted && environmentId !== null && connected.includes(environmentId);
+  return available && permitted;
 }
 
 type PullRequestTarget = Parameters<typeof pullRequestEnvironment.activity>[0];

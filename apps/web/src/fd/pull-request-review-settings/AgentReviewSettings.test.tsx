@@ -98,6 +98,11 @@ vi.mock("~/modelSelection", () => ({ getCustomModelOptionsByInstance: () => new 
 vi.mock("~/providerInstances", () => ({ providerInstanceEntriesFor: () => [] }));
 vi.mock("~/state/environments", () => ({ useEnvironmentProviders: () => new Map() }));
 vi.mock("~/state/server", () => ({ EMPTY_SERVER_PROVIDERS: [] }));
+vi.mock("../pull-request-review", () => ({
+  SEVERITIES: ["blocking", "should-fix", "nit"],
+  useSeverityLabel: () => (severity: string) =>
+    ({ blocking: "Blocking", "should-fix": "Should fix", nit: "Nit" })[severity],
+}));
 
 import { AgentReviewSettings } from "./AgentReviewSettings";
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 
 const mocks = vi.hoisted(() => ({
-  writable: true,
+  available: true,
   start: vi.fn(),
   navigate: vi.fn(),
   toast: vi.fn(),
@@ -27,7 +27,7 @@ vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.sta
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("./state", () => ({
   agentReviewCommands: { start: "start" },
-  useAgentReviewWritable: () => mocks.writable,
+  useAgentReviewAvailable: () => mocks.available,
 }));
 
 import {
@@ -85,7 +85,7 @@ const render = async (canCheckOut: boolean, page = true) => {
 };
 
 beforeEach(() => {
-  mocks.writable = true;
+  mocks.available = true;
   mocks.start.mockReset();
   mocks.start.mockResolvedValue({
     _tag: "Success",
@@ -133,7 +133,7 @@ it("offers neither where the user may not check out or the server cannot review"
   expect(paletteItems(page)).toEqual([]);
   await act(async () => view!.unmount());
 
-  mocks.writable = false;
+  mocks.available = false;
   page = await render(true);
   expect(menuItems(page)).toEqual([]);
   expect(paletteItems(page)).toEqual([]);

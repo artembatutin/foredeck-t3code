@@ -68,7 +68,7 @@ import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { CodeQualitySettings } from "../../fd/code-quality";
 import { FactorySettings } from "../../fd/factory";
 import { SavedPromptsSettings } from "../../fd/saved-prompts";
-import { AgentReviewSettings } from "../../fd/pull-request-review";
+import { AgentReviewSettings } from "../../fd/pull-request-review-settings";
 import { RepositorySettings } from "../../fd/multirepo";
 import { WorkSourcesSettings } from "../../fd/work-management";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";

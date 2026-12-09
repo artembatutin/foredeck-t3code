@@ -22,7 +22,7 @@ import { resolveShortcutCommand, type ShortcutMatchContext } from "../../keybind
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { agentReviewCommands, useAgentReviewWritable } from "./state";
+import { agentReviewCommands, useAgentReviewAvailable } from "./state";
 
 export interface AgentReviewTarget {
   readonly environmentId: EnvironmentId;
@@ -77,7 +77,8 @@ export function useStartReview() {
 
 /**
  * Review with agent for the pull request a page shows. Offered only where the server serves
- * Agent review, this session may start one, and the user may check the pull request out.
+ * Agent review and the page lets the user check the pull request out; `canCheckOut` carries the
+ * page's source-control permission, which is the scope a start needs.
  */
 export function useAgentReviewStart(
   input: Omit<AgentReviewTarget, "host"> & {
@@ -85,9 +86,9 @@ export function useAgentReviewStart(
     readonly canCheckOut: boolean;
   },
 ): AgentReviewStart {
-  const writable = useAgentReviewWritable(input.environmentId, agentReviewCommands.start);
+  const available = useAgentReviewAvailable(input.environmentId);
   const { starting, start } = useStartReview();
-  const offered = writable && input.canCheckOut;
+  const offered = available && input.canCheckOut;
   const { environmentId, projectId, repository, number } = input;
   const host = input.reference.host;
   const target: AgentReviewTarget = { environmentId, projectId, host, repository, number };
