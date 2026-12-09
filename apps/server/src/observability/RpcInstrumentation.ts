@@ -1,5 +1,6 @@
 import { ORCHESTRATION_V2_WS_METHODS, WS_METHODS, type WsRpcGroup } from "@t3tools/contracts";
 import { CODE_QUALITY_RPC_INSTRUMENTATION } from "@t3tools/contracts/fd/code-quality";
+import { AGENT_REVIEW_RPC_INSTRUMENTATION } from "@t3tools/contracts/fd/agent-review";
 import { FACTORY_RPC_INSTRUMENTATION } from "@t3tools/contracts/fd/factory";
 import { WORK_RPC_INSTRUMENTATION } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
@@ -293,6 +294,7 @@ const RPC_AGGREGATES = {
   ...WORK_RPC_INSTRUMENTATION,
   ...FACTORY_RPC_INSTRUMENTATION,
   ...CODE_QUALITY_RPC_INSTRUMENTATION,
+  ...AGENT_REVIEW_RPC_INSTRUMENTATION,
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

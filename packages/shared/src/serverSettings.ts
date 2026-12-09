@@ -614,6 +614,8 @@ export function applyServerSettingsPatch(
     ...(patch.defaultProjectScripts !== undefined
       ? { defaultProjectScripts: patch.defaultProjectScripts }
       : {}),
+    // Replaced whole: deepMerge would keep a stored model's options under a newly chosen model.
+    ...(patch.agentReview !== undefined ? { agentReview: patch.agentReview } : {}),
     ...(usageLimitSourcesPatch !== undefined
       ? {
           usageLimitSources: mergeSettingsEntries(
