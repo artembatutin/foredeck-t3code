@@ -114,12 +114,17 @@ export function WorkStartSheet({
   const projectDefault =
     startProject === undefined ? undefined : workStartProjectDefault(startProject);
   const needsModel = workStartNeedsModel(projectDefault, startProject !== undefined, modelRefused);
-  const modelChoices = needsModel ? workStartModelChoices(providers, startProject) : [];
+  // The pick for this start alone; until one is made the thread runs on the project default.
+  const modelChoices =
+    needsModel || projectDefault != null ? workStartModelChoices(providers, startProject) : [];
   const modelLine =
     needsModel || startProject === undefined || projectDefault == null
       ? null
-      : workStartModelLine(providers, startProject, projectDefault);
-  const modelChoice = workStartModelChoice(modelChoices, model);
+      : workStartModelLine(providers, startProject, model ?? projectDefault, projectDefault);
+  const modelChoice = workStartModelChoice(
+    modelChoices,
+    needsModel ? model : (model ?? projectDefault ?? null),
+  );
   // A server that does not know Break down is not offered it.
   const breakdownOffered =
     useWorkSupport().get(environmentId)?.features.has("threads.breakdown") === true;
@@ -168,7 +173,7 @@ export function WorkStartSheet({
         workspace,
         prompt,
         force: openLink !== undefined,
-        modelSelection: needsModel ? model : null,
+        modelSelection: model,
       }),
     });
     const outcome = workWriteOutcome(result);
@@ -254,11 +259,10 @@ export function WorkStartSheet({
           onChangeText={setPrompt}
         />
       </Field>
-      {modelLine === null ? null : <Notice message={m(modelLine)} />}
-      {needsModel ? (
+      {needsModel || modelLine !== null ? (
         <ListSection
           title={gt({ context: "the AI model a thread runs on" })`Model`}
-          footer={m(WORK_START_MODEL_TEXT.help)}
+          footer={modelLine === null ? m(WORK_START_MODEL_TEXT.help) : m(modelLine)}
         >
           <Menu
             title={gt({ context: "the AI model a thread runs on" })`Model`}

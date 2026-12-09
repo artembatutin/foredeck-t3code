@@ -6268,6 +6268,7 @@
   "6016ce1171d38b2f": "Modelo del hilo",
   "0bd010593ad7eac7": "Elige un modelo",
   "36e6bef65aba6f5d": ["Usa ", ["model"], ", el modelo predeterminado del proyecto."],
+  "7043cb6480f5dd15": ["Usa ", ["model"], "."],
   "347c3b0076353763": [
     ["key"],
     " cambió después de esa acción, así que no se aplicó Deshacer. Revísalo y cámbialo a mano."

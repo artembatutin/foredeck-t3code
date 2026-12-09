@@ -221,16 +221,22 @@ export const workStartModelChoices = (
       }),
     );
 
-/** The line naming the model a thread runs on, the project's default, by its offered label. */
+/**
+ * The line naming the model a thread runs on, by its offered label, saying so where it is the
+ * project's default.
+ */
 export const workStartModelLine = (
   providers: ReadonlyArray<ServerProvider>,
   project: WorkStartProject,
   selection: ModelSelection,
+  projectDefault: ModelSelection,
 ) => {
   const label =
     workStartModelChoice(workStartModelChoices(providers, project), selection)?.label ??
     selection.model;
-  return msg`Runs on ${{ model: label }}, the project's default model.`;
+  return modelValue(selection) === modelValue(projectDefault)
+    ? msg`Runs on ${{ model: label }}, the project's default model.`
+    : msg`Runs on ${{ model: label }}.`;
 };
 
 /** Whether a start was refused because nothing names a model for the thread. */

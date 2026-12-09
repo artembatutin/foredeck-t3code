@@ -6277,6 +6277,7 @@
   "6016ce1171d38b2f": "Modelo da thread",
   "0bd010593ad7eac7": "Escolha um modelo",
   "36e6bef65aba6f5d": ["Usa ", ["model"], ", o modelo padrão do projeto."],
+  "7043cb6480f5dd15": ["Usa ", ["model"], "."],
   "347c3b0076353763": [
     ["key"],
     " mudou depois dessa ação, então Desfazer não foi aplicado. Revise-o e altere-o manualmente."

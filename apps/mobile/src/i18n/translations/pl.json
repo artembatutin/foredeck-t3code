@@ -6964,6 +6964,7 @@
   "6016ce1171d38b2f": "Model wątku",
   "0bd010593ad7eac7": "Wybierz model",
   "36e6bef65aba6f5d": ["Działa na ", ["model"], ", domyślnym modelu projektu."],
+  "7043cb6480f5dd15": ["Działa na ", ["model"], "."],
   "347c3b0076353763": [
     ["key"],
     " zmienił się po tej akcji, więc nie zastosowano cofnięcia. Przejrzyj go i zmień ręcznie."

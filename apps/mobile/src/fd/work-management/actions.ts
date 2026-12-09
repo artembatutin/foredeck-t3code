@@ -36,7 +36,7 @@ export const mobileStartInput = (input: {
   readonly workspace: "root" | "worktree";
   readonly prompt?: string | undefined;
   readonly force: boolean;
-  /** The model the sheet asked for, where the project names none. */
+  /** The model picked for this start, where one was. */
   readonly modelSelection?: WorkStartThreadInput["modelSelection"] | null;
 }): WorkStartThreadInput => ({
   ref: input.ref,

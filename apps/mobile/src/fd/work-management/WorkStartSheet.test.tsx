@@ -83,12 +83,44 @@ vi.mock("../../components/ui/ListToggleRow", () => ({
   ),
 }));
 vi.mock("../../components/ui/ListSection", () => ({
-  ListSection: ({ title, children }: { title?: string; children?: ReactNode }) => (
-    <section aria-label={title}>{children}</section>
+  ListSection: ({
+    title,
+    footer,
+    children,
+  }: {
+    title?: string;
+    footer?: string;
+    children?: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {children}
+      {footer === undefined ? null : <small>{footer}</small>}
+    </section>
   ),
 }));
 vi.mock("../../components/ui/Menu", () => ({
-  Menu: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  Menu: ({
+    actions,
+    onPressAction,
+    children,
+  }: {
+    actions: ReadonlyArray<{ id: string; title: string; state: "on" | "off" }>;
+    onPressAction: (event: { nativeEvent: { event: string } }) => void;
+    children?: ReactNode;
+  }) => (
+    <div>
+      {children}
+      {actions.map((action) => (
+        <button
+          key={action.id}
+          role="menuitemradio"
+          aria-label={action.title}
+          aria-checked={action.state === "on"}
+          onClick={() => onPressAction({ nativeEvent: { event: action.id } })}
+        />
+      ))}
+    </div>
+  ),
 }));
 vi.mock("../../components/ui/Notice", () => ({
   Notice: ({ message }: { message: string }) => <p role="status">{message}</p>,
@@ -264,31 +296,113 @@ describe("the Start sheet's choices", () => {
     await press("Start thread");
     expect(world.start.mock.calls[0]?.[0].input).toMatchObject({ mode: "plan" });
   });
+});
 
-  it("names the project's default model the thread runs on", () => {
+describe("the Start sheet's model line", () => {
+  const provider = (instanceId: string, displayName: string, models: Array<object>) => ({
+    instanceId,
+    driver: "claudeAgent",
+    displayName,
+    availability: "available",
+    enabled: true,
+    models,
+  });
+  const withDefault = () => {
     world.settings = {
       providerInstances: {},
       projectSettingsOverrides: {
-        "project-a": { providerInstances: { "work-claude": { enabled: true } } },
+        "project-a": {
+          providerInstances: { "work-claude": { enabled: true }, "work-other": { enabled: false } },
+        },
       },
       defaultModelSelection: { instanceId: "work-claude", model: "claude-opus" },
       defaultThreadEnvMode: "local",
     };
     world.providers = [
-      {
-        instanceId: "work-claude",
-        driver: "claudeAgent",
-        displayName: "Work Claude",
-        availability: "available",
-        enabled: true,
-        models: [{ slug: "claude-opus", name: "Opus" }],
-      },
+      provider("work-claude", "Work Claude", [
+        { slug: "claude-opus", name: "Opus" },
+        { slug: "claude-haiku", name: "Haiku" },
+      ]),
+      // The project turns this provider off, so its models are not offered.
+      provider("work-other", "Other", [{ slug: "other-model", name: "Other model" }]),
     ];
+  };
+  const modelSection = () => container.querySelector("section[aria-label='Model']");
+  const modelChoices = () =>
+    [...container.querySelectorAll<HTMLButtonElement>("button[role='menuitemradio']")].map(
+      (row) => [row.getAttribute("aria-label"), row.getAttribute("aria-checked")],
+    );
+  const line = () => modelSection()?.querySelector("small")?.textContent;
+
+  it("holds the model picker, set to the project's default model", () => {
+    withDefault();
     render();
 
-    expect([...container.querySelectorAll("p[role='status']")].map((p) => p.textContent)).toEqual([
-      "Runs on Work Claude · Opus, the project's default model.",
+    expect(modelSection()).not.toBeNull();
+    expect(modelChoices()).toEqual([
+      ["Work Claude · Opus", "true"],
+      ["Work Claude · Haiku", "false"],
     ]);
-    expect(container.querySelector("section[aria-label='Model']")).toBeNull();
+    expect(line()).toBe("Runs on Work Claude · Opus, the project's default model.");
+  });
+
+  it("sends a picked model for this start alone and leaves the project settings alone", async () => {
+    withDefault();
+    const before = structuredClone(world.settings);
+    world.start.mockReturnValue(new Promise(() => {}));
+    render();
+    await press("Work Claude · Haiku");
+
+    expect(modelChoices()).toEqual([
+      ["Work Claude · Opus", "false"],
+      ["Work Claude · Haiku", "true"],
+    ]);
+    expect(line()).toBe("Runs on Work Claude · Haiku.");
+    await press("Start thread");
+    expect(world.start).toHaveBeenCalledTimes(1);
+    expect(world.start.mock.calls[0]?.[0].input.modelSelection).toEqual({
+      instanceId: "work-claude",
+      model: "claude-haiku",
+    });
+    expect(world.settings).toEqual(before);
+  });
+
+  it("starts Break down on the picked model too", async () => {
+    world.features.add("threads.breakdown");
+    world.item = { nativeType: { id: "10000", name: "Epic" } };
+    withDefault();
+    world.start.mockReturnValue(new Promise(() => {}));
+    render(Deliver);
+    await press("Work Claude · Haiku");
+    await press("Start thread");
+
+    expect(world.start.mock.calls[0]?.[0].input).toMatchObject({
+      mode: "breakdown",
+      modelSelection: { instanceId: "work-claude", model: "claude-haiku" },
+    });
+  });
+
+  it("sends no model when the line is left alone, as before", async () => {
+    withDefault();
+    world.start.mockReturnValue(new Promise(() => {}));
+    render();
+    await press("Start thread");
+
+    expect(world.start.mock.calls[0]?.[0].input).not.toHaveProperty("modelSelection");
+  });
+
+  it("shows the picker on Break down and Thread but not on Deliver", async () => {
+    world.features.add("threads.breakdown");
+    withDefault();
+    render(Deliver);
+    expect(chosen()).toBe("Deliver");
+    expect(modelSection()).toBeNull();
+
+    await press("Break down");
+    expect(modelSection()).not.toBeNull();
+    await press("Thread");
+    expect(modelSection()).not.toBeNull();
+    await press("Deliver");
+    expect(modelSection()).toBeNull();
   });
 });
