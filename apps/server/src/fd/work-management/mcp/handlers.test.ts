@@ -188,6 +188,15 @@ describe("work MCP tools", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("keeps the empty transitions of a source without them", () =>
+    Effect.gen(function* () {
+      const { call, item } = yield* setup({ runtimeMode: "full-access" });
+      const read = yield* call("work_read", { item: refOf(item) });
+      assert.isFalse(read.isFailure, JSON.stringify(read.result));
+      assert.deepStrictEqual((read.result as { readonly transitions: unknown }).transitions, []);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("lets a plan-mode thread propose items and tells it to end its turn", () =>
     Effect.gen(function* () {
       const { call, item, markdown, provide } = yield* setup({
@@ -678,6 +687,10 @@ describe("work MCP tools", () => {
       });
 
     describe("an epic whose parent is in another project", () => {
+      const doneTransitions = [
+        { id: "31", name: "Ship", to: { name: "Done", statusCategory: { key: "done" } } },
+        { id: "41", name: "Close", to: { name: "Closed", statusCategory: { key: "done" } } },
+      ];
       const reading = (
         options: {
           /** PROJ-5 is an Epic, and the project's create metadata answers or fails. */
@@ -763,9 +776,13 @@ describe("work MCP tools", () => {
                   },
                 });
               }
+              if (path === "/rest/api/3/issue/PROJ-5/transitions") {
+                return answer({ transitions: doneTransitions });
+              }
               return answer({
                 id: "10005",
                 key: "PROJ-5",
+                transitions: doneTransitions,
                 fields: {
                   summary: "Checkout epic",
                   status: { name: "To Do", statusCategory: { key: "new" } },
@@ -832,6 +849,44 @@ describe("work MCP tools", () => {
               (path) => path.startsWith("/rest/api/3/issue/") && !path.endsWith("/comment"),
             ),
             ["/rest/api/3/issue/PROJ-5"],
+          );
+        }).pipe(Effect.scoped),
+      );
+
+      it.effect("returns the transitions only with withTransitions", () =>
+        Effect.gen(function* () {
+          const { call, sourceId } = yield* reading();
+          const plain = yield* call("work_read", { item: "PROJ-5", sourceId });
+          assert.isFalse(plain.isFailure, JSON.stringify(plain.result));
+          assert.notProperty(plain.result as object, "transitions");
+          const read = yield* call("work_read", {
+            item: "PROJ-5",
+            sourceId,
+            withTransitions: true,
+          });
+          assert.isFalse(read.isFailure, JSON.stringify(read.result));
+          assert.deepStrictEqual(
+            (
+              read.result as { readonly transitions: ReadonlyArray<{ readonly id: string }> }
+            ).transitions.map((transition) => transition.id),
+            ["31", "41"],
+          );
+        }).pipe(Effect.scoped),
+      );
+
+      it.effect("answers a status several transitions reach with the candidates", () =>
+        Effect.gen(function* () {
+          const { call, sourceId } = yield* reading();
+          const set = yield* call("work_set_status", { item: "PROJ-5", sourceId, status: "done" });
+          assert.isFalse(set.isFailure, JSON.stringify(set.result));
+          const result = set.result as {
+            readonly applied: boolean;
+            readonly candidates: ReadonlyArray<{ readonly id: string }>;
+          };
+          assert.isFalse(result.applied);
+          assert.deepStrictEqual(
+            result.candidates.map((candidate) => candidate.id),
+            ["31", "41"],
           );
         }).pipe(Effect.scoped),
       );
