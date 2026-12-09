@@ -322,9 +322,17 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         if (takes === true) takesEstimate = true;
         if (takes !== false) break;
       }
-      const { links: _links, capabilities, scopeFingerprint: _scope, ...item } = detail;
+      const {
+        links: _links,
+        capabilities,
+        scopeFingerprint: _scope,
+        transitions,
+        ...item
+      } = detail;
       return {
         ...item,
+        // Transitions cost an agent many tokens and serve only a pick by id, so they come on request.
+        ...(capabilities.transitions && params.withTransitions !== true ? {} : { transitions }),
         ...(parentSummary === undefined ? {} : { parentSummary }),
         ...(documents === undefined ? {} : { documents }),
         // An agent on the terminal bridge never sees tool descriptions, so the result names the call.

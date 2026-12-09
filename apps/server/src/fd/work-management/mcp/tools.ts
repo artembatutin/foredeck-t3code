@@ -108,7 +108,7 @@ export const WorkToolkit = Toolkit.make(
   Tool.make("work_read", {
     ...common,
     description:
-      "Read one Work item with its description, recent comments, linked threads and available status transitions. The revision it returns guards title and body edits. parentSummary names its parent's key, title and status.",
+      "Read one Work item with its description, recent comments and linked threads. The revision it returns guards title and body edits. parentSummary names its parent's key, title and status.",
     parameters: Schema.Struct({
       item: ItemReference,
       sourceId: Schema.optionalKey(SourceId),
@@ -123,6 +123,12 @@ export const WorkToolkit = Toolkit.make(
         Schema.Boolean.annotate({
           description:
             "Jira: also return documents, the Confluence pages the issue links to (with withParent, its parent's too). Read one with work_read_document.",
+        }),
+      ),
+      withTransitions: Schema.optionalKey(
+        Schema.Boolean.annotate({
+          description:
+            "Also return the item's status transitions. Pass it only when about to pick a Jira transition by id.",
         }),
       ),
     }),
