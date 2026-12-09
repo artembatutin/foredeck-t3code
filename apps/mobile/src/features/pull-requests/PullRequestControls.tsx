@@ -24,6 +24,7 @@ import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { usePullRequestAgentActions } from "./usePullRequestAgentActions";
+import { useReviewWithAgent } from "../../fd/pull-request-review";
 
 export function PullRequestCardGroup(props: { readonly children: ReactNode }) {
   return (
@@ -134,6 +135,7 @@ export function PullRequestActionToolbar(props: {
   const verticalControls = usePullRequestVerticalControls();
   const permissions = usePullRequestPermissions(props.params, props.pr);
   const agent = usePullRequestAgentActions(props.params, props.pr, props.filePath);
+  const review = useReviewWithAgent(props.params);
   const canReview = permissions.verdicts.length > 0;
   const pendingReview = canReview && draft.comments.length > 0;
   const showAgentControls = agent.canAsk || !permissions.connected;
@@ -187,8 +189,24 @@ export function PullRequestActionToolbar(props: {
             {showAgentControls ? (
               <Menu
                 title={gt`AI helpers`}
-                actions={agentActions.map((action) => agent.menuAction(action.task))}
-                onPressAction={({ nativeEvent }) => agent.select(nativeEvent.event)}
+                actions={[
+                  ...agentActions.map((action) => agent.menuAction(action.task)),
+                  ...(review
+                    ? [
+                        {
+                          id: review.id,
+                          title: review.title,
+                          image: review.icon,
+                          attributes: { disabled: review.disabled },
+                        },
+                      ]
+                    : []),
+                ]}
+                onPressAction={({ nativeEvent }) =>
+                  review && nativeEvent.event === review.id
+                    ? review.start()
+                    : agent.select(nativeEvent.event)
+                }
               >
                 <View pointerEvents="none">
                   <IconButton
@@ -289,6 +307,11 @@ export function PullRequestActionToolbar(props: {
           </Toolbar.MenuAction>
         ),
       )}
+      {review ? (
+        <Toolbar.MenuAction icon={review.icon} disabled={review.disabled} onPress={review.start}>
+          <Toolbar.Label>{review.title}</Toolbar.Label>
+        </Toolbar.MenuAction>
+      ) : null}
     </Toolbar.Menu>
   ) : null;
   const filesControl = (
@@ -340,6 +363,17 @@ export function PullRequestActionToolbar(props: {
                             onPress: () => agent.start(action.task),
                           },
                     ),
+                  },
+                ]
+              : []),
+            ...(review
+              ? [
+                  {
+                    id: review.id,
+                    title: review.title,
+                    icon: review.icon,
+                    disabled: review.disabled,
+                    onPress: review.start,
                   },
                 ]
               : []),

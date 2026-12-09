@@ -84,6 +84,9 @@ const reactTests = [
   "src/fd/work-management/WorkCreateSheet.test.tsx",
   "src/fd/factory/FactoryStartAction.test.tsx",
   "src/fd/factory/FactoryThreadGroup.test.tsx",
+  "src/fd/pull-request-review/AgentReviewSheet.test.tsx",
+  "src/fd/pull-request-review/ThreadReviewRow.test.tsx",
+  "src/fd/pull-request-review/useReviewWithAgent.test.tsx",
 ];
 
 const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", import.meta.url)))}/`;

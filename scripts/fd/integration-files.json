@@ -37,7 +37,7 @@
     "apps/mobile/src/components/BrandMark.tsx": "Composes the fd anchor and wordmark in the existing native full-brand slot.",
     "apps/mobile/src/components/CompactBrandTitle.tsx": "Composes the fd anchor and wordmark in the existing native header with platform scaling retained.",
     "apps/mobile/src/components/T3Wordmark.tsx": "Connects existing native icon-only brand slots to the shared fd anchor geometry.",
-    "apps/mobile/vite.config.ts": "Runs the fd Work screen, linked-row, proposed-items, Start sheet, New item sheet and Factory thread group tests in the jsdom project, where upstream lists its DOM tests.",
+    "apps/mobile/vite.config.ts": "Runs the fd Work screen, linked-row, proposed-items, Start sheet, New item sheet and Factory thread group tests in the jsdom project, where upstream lists its DOM tests; also the fd Agent review sheet, thread row and Review with agent tests.",
     "apps/mobile/src/components/brandAssets.ts": "Removed: the fd brand mark replaced its only importer, so nothing loads the upstream artwork module.",
     "apps/mobile/src/features/files/FileMarkdownPreview.tsx": "Carries the saved file repository into nested Markdown media and image authorization.",
     "apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx": "Resolves saved file routes through fd bindings and supplies explicit targets to existing native file reads, previews and inspector navigation.",
@@ -62,7 +62,7 @@
     "apps/mobile/src/features/threads/ThreadComposer.tsx": "Provides the current fd repository scope to existing file mention autocomplete while preserving provider default cwd. Stops a send in a mode the provider's host refuses, leaving the mode to the owner.",
     "apps/mobile/src/features/threads/ThreadFeed.tsx": "Uses Foredeck in the existing product-attribution message label.",
     "apps/mobile/src/features/threads/ThreadMarkdownImage.tsx": "Accepts repository-scoped image resources and retains their target in image identity.",
-    "apps/mobile/src/features/threads/ThreadRouteScreen.tsx": "Targets header Git status and file inspector navigation at the selected repository while keeping transcript paths anchored to the saved default cwd. Runs project scripts in the selected repository using separate terminals for multi-repository conversations. Mounts the fd linked Work row above the thread pane. Mounts the fd Assistant row above the assistant thread's feed.",
+    "apps/mobile/src/features/threads/ThreadRouteScreen.tsx": "Targets header Git status and file inspector navigation at the selected repository while keeping transcript paths anchored to the saved default cwd. Runs project scripts in the selected repository using separate terminals for multi-repository conversations. Mounts the fd linked Work row above the thread pane. Mounts the fd Assistant row above the assistant thread's feed. Mounts the fd Agent review row above a review thread's feed.",
     "apps/mobile/src/features/threads/git/GitBranchesSheet.test.tsx": "Keeps the single-checkout branch-sheet fixture explicit after adding repository selection.",
     "apps/mobile/src/features/threads/git/GitBranchesSheet.tsx": "Targets branch status at the selected checkout and explains and disables worktree creation for multiple repositories.",
     "apps/mobile/src/features/threads/git/GitCommitSheet.tsx": "Loads commit file status from the explicitly selected repository.",
@@ -374,7 +374,7 @@
     "packages/shared/src/keybindings.ts": "Binds mod+shift+u to work.open outside terminal focus.",
     "packages/shared/src/shell.ts": "Adds an optional cwd to the shared command lookup, spawn resolution and their cache key, so Factory judges a relative PATH directory from the directory a command starts in. Must stay in core: this is the lookup Factory's verify runner and validation share. Callers that pass no cwd are unchanged.",
     "packages/shared/src/shell.test.ts": "Verifies a relative PATH directory is read from the given cwd, that two directories never share a cached answer, and that lookups without a cwd are unchanged.",
-    "apps/mobile/src/Stack.tsx": "Registers the fd Work list and item routes and its comment, create, edit, proposed-items, start and link sheets and the fd Factory list and settings routes. Passes the fd Factory item section into the Work item screen, its row marker into the Work list and its Deliver action into the Work start sheet, so Work never imports Factory. Registers the fd Assistant overview, idea, assignment and review routes.",
+    "apps/mobile/src/Stack.tsx": "Registers the fd Work list and item routes and its comment, create, edit, proposed-items, start and link sheets and the fd Factory list and settings routes. Passes the fd Factory item section into the Work item screen, its row marker into the Work list and its Deliver action into the Work start sheet, so Work never imports Factory. Registers the fd Assistant overview, idea, assignment and review routes. Registers the fd Agent review sheet route.",
     "apps/mobile/src/features/layout/workspace/WorkspaceListHeader.android.tsx": "Uses Foredeck as the Android app bar title. Offers the fd Foredeck destinations menu (Assistant, Work, Factory) beside the thread filter when an environment advertises them.",
     "apps/mobile/src/components/ui/AppBar.android.tsx": "Passes a second menu to the workspace bar's destinations slot, so the fd Foredeck menu shows on Android phones and in the sidebar.",
     "apps/mobile/src/components/ui/WorkspaceAppBar.android.tsx": "Adds a fixed destinations-menu slot before the filter for the fd Foredeck menu; the workspace bar had no slot for header actions.",
@@ -525,6 +525,7 @@
     "packages/source-control-gitlab/src/server/GitLabPullRequestCli.ts": "GitLab's merge request search matches titles and descriptions, never an iid, so a first list page searching a number or `!` and a number also reads that iid under the same filters and leads with it. Provider-specific, so it stays in the GitLab adapter.",
     "packages/source-control-gitlab/src/server/GitLabPullRequestCli.test.ts": "Verifies the GitLab list asks REST and GraphQL for the iid a numeric search names under the same filters, and leaves text and later-page searches unchanged.",
     "apps/web/src/components/pullRequest/PullRequestListEmptyState.tsx": "Shows the existing widen-the-filters hint instead of the search hint when a search under a state, involvement, project or menu filter finds nothing, so a number or link search whose match those filters exclude says why.",
-    "apps/web/src/components/pullRequest/PullRequestListEmptyState.test.tsx": "Verifies an empty search under filters asks to widen them and an unfiltered one keeps the search hint."
+    "apps/web/src/components/pullRequest/PullRequestListEmptyState.test.tsx": "Verifies an empty search under filters asks to widen them and an unfiltered one keeps the search hint.",
+    "apps/mobile/src/features/pull-requests/PullRequestControls.tsx": "Adds the fd Review with agent action to the pull request toolbar's AI helpers menu, next to Work on PR, in its Android, iOS and vertical-bar layouts."
   }
 }
