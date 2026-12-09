@@ -367,9 +367,10 @@ Agents deliver an item through Factory with `factory_deliver`; see
 
 A plain request such as "plan PROJ-12" is enough: the agent reads the item with its
 parent and linked pages and ends with a list of proposed items for you to create.
-It writes no items in its reply or in files. Agents size each item to change one of
-server, web or mobile and ask for at most five behaviors, with a contract or shared
-client model the others need as its own item before them.
+It writes no items in its reply or in files. Agents propose the fewest items that
+can each be reviewed and shipped on their own, each changing one deployable
+component, with its tests, docs and schema or configuration steps in its acceptance
+criteria rather than in items of their own.
 
 An agent names an item by the reference in its prompt
 (`<source id>:<item id>`), by a key such as `fd-7k3qa2`, or by its URL.

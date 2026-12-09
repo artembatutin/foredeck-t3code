@@ -16,7 +16,11 @@ import * as McpToolAccess from "../../../mcp/McpToolAccess.ts";
 import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import { OrchestratorToolkit } from "../../../mcp/toolkits/orchestrator/tools.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
-import { WORK_ITEM_SIZE_RULE, WorkToolkit } from "../../work-management/index.ts";
+import {
+  WORK_BREAKDOWN_RULE,
+  WORK_ITEM_SIZE_RULE,
+  WorkToolkit,
+} from "../../work-management/index.ts";
 import * as FactorySettings from "../FactorySettings.ts";
 import { verifyCommands, withProject } from "../testkit/deliveryHarness.ts";
 import { toolLayer } from "./handlers.ts";
@@ -161,6 +165,12 @@ describe("factory_guide", () => {
           guide.indexOf("Plan an item"),
         );
         assert.include(write, `\n- ${WORK_ITEM_SIZE_RULE} Order the parts with blockedBy.\n`);
+        // Factory sizes deliveries for this repository; the Break down's planning rule is not its.
+        assert.strictEqual(
+          WORK_ITEM_SIZE_RULE,
+          "An item changes one of server, web or mobile and asks for at most five behaviors; a contract or shared client model the others need is its own item, which they come after. Anything larger is split into items and ordered.",
+        );
+        assert.notInclude(guide, WORK_BREAKDOWN_RULE);
         assert.notInclude(guide, "one sitting");
         assert.isBelow(guide.length, 3_500);
       }),

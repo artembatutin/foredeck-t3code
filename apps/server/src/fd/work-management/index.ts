@@ -22,7 +22,7 @@ import * as WorkThreads from "./WorkThreads.ts";
 export type { WorkActor } from "./authority.ts";
 export { toWorkError, type WorkDomainError } from "./errors.ts";
 export { canWriteMarkdownItem } from "./documents/taskDocument.ts";
-export { WORK_ITEM_SIZE_RULE } from "./model/itemSize.ts";
+export { WORK_BREAKDOWN_RULE, WORK_ITEM_SIZE_RULE } from "./model/itemSize.ts";
 export { workBranchName } from "./model/prompt.ts";
 export { workItemNotes, workItemScopeFingerprint } from "./model/scope.ts";
 export { actorFromSession, layerWsRpc, WS_METHOD_TAGS } from "./rpc/handlers.ts";

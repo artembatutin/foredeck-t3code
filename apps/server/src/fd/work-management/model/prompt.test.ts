@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { namesAiTool } from "@t3tools/shared/fd/publishedNames";
 
-import { WORK_ITEM_SIZE_RULE } from "../index.ts";
+import { WORK_BREAKDOWN_RULE, WORK_ITEM_SIZE_RULE } from "../index.ts";
 import {
   PROMPT_COMMENTS_MAX,
   renderWorkPrompt,
@@ -202,17 +202,27 @@ describe("renderWorkPrompt", () => {
     ],
   ] as const;
 
-  it("gives a Break down thread the size rule, and no other mode", () => {
+  it("gives a Break down thread the planning rule, and no other mode", () => {
     const prompt = renderWorkPrompt({ item: item(), mode: "breakdown" });
     expect(prompt).toContain(
-      `parent\` \`fd-7k3qa2\`. ${WORK_ITEM_SIZE_RULE} Put each item's acceptance criteria in its body`,
+      `parent\` \`fd-7k3qa2\`. ${WORK_BREAKDOWN_RULE} Put each item's acceptance criteria in its body`,
     );
     expect(prompt).not.toContain("small enough for one pull request");
     for (const [mode, text] of OTHER_MODES) {
       const other = renderWorkPrompt({ item: item(), mode });
       expect(other).toContain(text);
-      expect(other).not.toContain(WORK_ITEM_SIZE_RULE);
+      expect(other).not.toContain(WORK_BREAKDOWN_RULE);
     }
+  });
+
+  it("asks a Break down for the fewest shippable items, with tests and docs inside them", () => {
+    const prompt = renderWorkPrompt({ item: item(), mode: "breakdown" });
+    expect(prompt).toContain(
+      "Propose the fewest items that can each be reviewed and shipped on their own. Tests, documentation and schema or configuration steps are acceptance criteria of the item they serve, never items of their own. A contract is its own item only when someone outside the team must approve it before code can start; otherwise it is part of the first item that needs it. An item changes one deployable component.",
+    );
+    expect(prompt).not.toContain("server, web or mobile");
+    expect(prompt).not.toContain("is its own item, which they come after");
+    expect(prompt).not.toContain(WORK_ITEM_SIZE_RULE);
   });
 
   it("asks a Break down thread for an estimate when work_read says it is taken, and no other mode", () => {
