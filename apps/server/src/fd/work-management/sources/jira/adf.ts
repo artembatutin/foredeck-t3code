@@ -4,6 +4,9 @@
  * so Work never writes it back. Content without a text form becomes a visible placeholder.
  */
 
+import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
+
 export interface AdfMark {
   readonly type: string;
   readonly attrs?: Readonly<Record<string, unknown>>;
@@ -74,7 +77,48 @@ export interface AdfReadOptions {
    * content. Only for read-only text such as a Confluence page: the result is always lossy.
    */
   readonly document?: boolean;
+  /** On the document path, links to this site's `/browse/<KEY>` read as the bare key. */
+  readonly siteOrigin?: string;
 }
+
+const STATUS_CIRCLES: Readonly<Record<string, string>> = {
+  neutral: "⚪",
+  purple: "🟣",
+  blue: "🔵",
+  red: "🔴",
+  yellow: "🟡",
+  green: "🟢",
+};
+
+const isoDate = (node: AdfNode): string | undefined => {
+  const timestamp = Number(stringAttr(node, "timestamp") ?? node.attrs?.timestamp);
+  if (!Number.isFinite(timestamp)) return undefined;
+  return Option.getOrUndefined(Option.map(DateTime.make(timestamp), DateTime.formatIsoDateUtc));
+};
+
+/** A macro's title as Confluence shows it, else its extension key. */
+const macroName = (node: AdfNode): string | undefined => {
+  const parameters = node.attrs?.parameters;
+  const metadata =
+    typeof parameters === "object" && parameters !== null
+      ? (parameters as { macroMetadata?: unknown }).macroMetadata
+      : undefined;
+  const title =
+    typeof metadata === "object" && metadata !== null
+      ? (metadata as { title?: unknown }).title
+      : undefined;
+  const name = typeof title === "string" && title.trim().length > 0 ? title : undefined;
+  return name ?? stringAttr(node, "extensionTitle") ?? stringAttr(node, "extensionKey");
+};
+
+const issueKeyOf = (href: string | undefined, siteOrigin: string): string | undefined => {
+  if (href === undefined || !URL.canParse(href) || !URL.canParse(siteOrigin)) return undefined;
+  const url = new URL(href);
+  if (url.origin !== new URL(siteOrigin).origin || url.search !== "" || url.hash !== "") {
+    return undefined;
+  }
+  return /^\/browse\/([A-Z][A-Z0-9_]*-\d+)\/?$/.exec(url.pathname)?.[1];
+};
 
 /** Reads an ADF document (or a plain string, as old payloads send) as Markdown. */
 export const adfToMarkdown = (document: unknown, options: AdfReadOptions = {}): AdfMarkdown => {
@@ -84,6 +128,35 @@ export const adfToMarkdown = (document: unknown, options: AdfReadOptions = {}): 
   const omitted = (type: string) => {
     lossy = true;
     return `[${type} omitted]`;
+  };
+  const siteOrigin = options.document === true ? options.siteOrigin : undefined;
+  const issueKey = (href: string | undefined) =>
+    siteOrigin === undefined ? undefined : issueKeyOf(href, siteOrigin);
+  const macro = (node: AdfNode) => {
+    lossy = true;
+    const name = macroName(node);
+    return name === undefined ? `[${node.type} omitted]` : `[${escapeText(name)} macro]`;
+  };
+
+  /** A run of text linked to an issue on this site becomes the issue key alone. */
+  const withIssueKeys = (nodes: ReadonlyArray<AdfNode>): ReadonlyArray<AdfNode> => {
+    if (siteOrigin === undefined) return nodes;
+    const out: Array<AdfNode> = [];
+    let previousHref: string | undefined;
+    for (const node of nodes) {
+      const link =
+        node.type === "text" ? node.marks?.find((mark) => mark.type === "link") : undefined;
+      const href = link === undefined ? undefined : stringAttr(link, "href");
+      const key = issueKey(href);
+      if (key === undefined) {
+        previousHref = undefined;
+        out.push(node);
+      } else if (href !== previousHref) {
+        previousHref = href;
+        out.push({ type: "text", text: key });
+      }
+    }
+    return out;
   };
 
   const inline = (nodes: ReadonlyArray<AdfNode> | undefined): string => {
@@ -96,7 +169,7 @@ export const adfToMarkdown = (document: unknown, options: AdfReadOptions = {}): 
         else out += mark.type === "strong" ? "**" : mark.type === "em" ? "_" : "~~";
       }
     };
-    for (const node of nodes ?? []) {
+    for (const node of withIssueKeys(nodes ?? [])) {
       const marks = node.type === "text" ? (node.marks ?? []) : [];
       const spans = MARK_ORDER.flatMap((type) => marks.filter((mark) => mark.type === type));
       let keep = 0;
@@ -125,9 +198,27 @@ export const adfToMarkdown = (document: unknown, options: AdfReadOptions = {}): 
           break;
         case "inlineCard": {
           const url = stringAttr(node, "url");
-          out += url === undefined ? omitted("card") : `<${url}>`;
+          out += url === undefined ? omitted("card") : (issueKey(url) ?? `<${url}>`);
           break;
         }
+        case "date": {
+          const date = isoDate(node);
+          if (date === undefined) out += omitted(node.type);
+          else {
+            lossy = true;
+            out += date;
+          }
+          break;
+        }
+        case "status": {
+          lossy = true;
+          const circle = STATUS_CIRCLES[stringAttr(node, "color") ?? ""] ?? STATUS_CIRCLES.neutral;
+          out += escapeText(`${circle} ${stringAttr(node, "text") ?? ""}`.trimEnd());
+          break;
+        }
+        case "inlineExtension":
+          out += macro(node);
+          break;
         // These read as text; the round-trip check below reports them lossy.
         case "mention":
           out += escapeText(`@${(stringAttr(node, "text") ?? "someone").replace(/^@/, "")}`);
@@ -225,6 +316,13 @@ export const adfToMarkdown = (document: unknown, options: AdfReadOptions = {}): 
         return title === undefined || title.length === 0
           ? body
           : `**${escapeText(title)}**${body.length === 0 ? "" : `\n\n${body}`}`;
+      }
+      case "extension":
+        return macro(node);
+      case "bodiedExtension": {
+        const name = macro(node);
+        const body = options.document === true ? blocks(node.content, () => "\n\n") : "";
+        return body.length === 0 ? name : `${name}\n\n${body}`;
       }
       default:
         return omitted(node.type);

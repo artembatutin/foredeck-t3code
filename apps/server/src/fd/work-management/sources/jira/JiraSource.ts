@@ -481,7 +481,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     const value = read.body?.atlas_doc_format?.value;
     const document = value === undefined ? Option.some(null) : decodeAdf(value);
     if (Option.isNone(document)) return yield* unexpected();
-    let rest = adfToMarkdown(document.value, { document: true }).markdown;
+    let rest = adfToMarkdown(document.value, { document: true, siteOrigin: origin }).markdown;
     let cut = truncateText(rest, AGENT_BODY_MAX_CHARS);
     for (let at = 1; at < input.part; at += 1) {
       if (!cut.truncated) {

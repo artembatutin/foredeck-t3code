@@ -201,6 +201,21 @@ describe("JiraSource documents", () => {
     }),
   );
 
+  it.effect("reads links to this site's issues as their keys", () =>
+    Effect.gen(function* () {
+      const card = (url: string) => ({ type: "inlineCard", attrs: { url } });
+      const other = "https://other.atlassian.net/browse/PROJ-8";
+      const site = fakeSite(() => ({
+        body: requirementsPage([
+          paragraph(text("See "), card(`${SITE}/browse/PROJ-7`), text(" and "), card(other)),
+        ]),
+      }));
+      const adapter = yield* site.adapter;
+      const read = yield* adapter.readDocument!(runtime, epic, { url: REQUIREMENTS, part: 1 });
+      assert.strictEqual(read.body, `See PROJ-7 and <${other}>`);
+    }),
+  );
+
   it.effect("reads a page only the parent links to", () =>
     Effect.gen(function* () {
       const site = fakeSite();
