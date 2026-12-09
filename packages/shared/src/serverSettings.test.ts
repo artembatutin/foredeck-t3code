@@ -77,6 +77,36 @@ describe("fallbackTextGenerationModelSelection", () => {
       applyServerSettingsPatch(settings, { fallbackModelSelection: null }).fallbackModelSelection,
     ).toBeNull();
   });
+  it("sets the environment's Agent review whole and keeps it when a patch leaves it out", () => {
+    const stored = decodeServerSettings({
+      agentReview: {
+        modelSelection: {
+          instanceId: "codex",
+          model: "old",
+          options: [{ id: "effort", value: "high" }],
+        },
+        instructions: "Rank findings.",
+      },
+    });
+    const patch = decodeServerSettingsPatch({
+      agentReview: {
+        modelSelection: { instanceId: "codex", model: "new" },
+        checkCommands: "vp run typecheck",
+      },
+    });
+    const settings = applyServerSettingsPatch(stored, patch);
+    expect(settings.agentReview).toEqual({
+      modelSelection: { instanceId: "codex", model: "new" },
+      instructions: "",
+      checkCommands: "vp run typecheck",
+      blockingSeverities: ["blocking"],
+    });
+    expect(
+      applyServerSettingsPatch(settings, decodeServerSettingsPatch({ savedPrompts: [] }))
+        .agentReview,
+    ).toEqual(settings.agentReview);
+  });
+
   it.each(["claude_work", "opencode"])("uses the configured driver's text model for %s", (id) => {
     const configured = ProviderInstanceId.make(id);
     const providerInstances = {

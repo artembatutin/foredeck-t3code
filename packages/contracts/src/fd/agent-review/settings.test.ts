@@ -68,6 +68,19 @@ describe("Agent review project settings", () => {
     expect(patch.projectSettingsOverrides?.[project]?.agentReview).toEqual(stored);
   });
 
+  it("are saved for the environment by a top-level patch", () => {
+    expect(decodeServerSettingsPatch({ agentReview: stored }).agentReview).toEqual(stored);
+    expect(decodeServerSettingsPatch({ agentReview: {} }).agentReview).toEqual({
+      modelSelection: null,
+      instructions: "",
+      checkCommands: "",
+      blockingSeverities: ["blocking"],
+    });
+    expect(() =>
+      decodeServerSettingsPatch({ agentReview: { ...stored, checkCommands: "c".repeat(4_001) } }),
+    ).toThrow();
+  });
+
   it("refuse an oversized value in a project patch", () => {
     expect(() =>
       decodeServerSettingsPatch({
