@@ -33,6 +33,8 @@ const CaptureRow = Schema.Struct({
   contentHash: Schema.String,
   scopeHash: Schema.String,
   briefRevision: Schema.Int,
+  /** The item stands as the owner kept it from their edit in Work, not as the brief renders. */
+  itemKept: Schema.BooleanFromBit,
   updatedAt: IsoDateTime,
   sequence: Schema.Int,
 });
@@ -116,6 +118,7 @@ const make = Effect.gen(function* () {
         c.content_hash AS "contentHash",
         c.scope_hash AS "scopeHash",
         c.brief_revision AS "briefRevision",
+        c.item_kept AS "itemKept",
         c.updated_at AS "updatedAt",
         COALESCE(
           (SELECT MAX(e.sequence) FROM fd_assistant_capture_events e WHERE e.capture_id = c.capture_id),
@@ -159,12 +162,12 @@ const make = Effect.gen(function* () {
         yield* sql`
           INSERT INTO fd_assistant_work_captures (
             project_id, idea_id, capture_id, source_id, kind, state, writer_instance_id, item_id,
-            item_key, item_url, item_fingerprint, content_hash, scope_hash, brief_revision, updated_at
+            item_key, item_url, item_fingerprint, content_hash, scope_hash, brief_revision, item_kept, updated_at
           ) VALUES (
             ${next.projectId}, ${next.ideaId}, ${next.captureId}, ${next.sourceId}, ${next.kind},
             ${next.state}, ${next.writerInstanceId}, ${next.itemId}, ${next.itemKey},
             ${next.itemUrl}, ${next.itemFingerprint}, ${next.contentHash}, ${next.scopeHash},
-            ${next.briefRevision}, ${at}
+            ${next.briefRevision}, ${next.itemKept ? 1 : 0}, ${at}
           )
         `;
       } else {
@@ -181,6 +184,7 @@ const make = Effect.gen(function* () {
             content_hash = ${next.contentHash},
             scope_hash = ${next.scopeHash},
             brief_revision = ${next.briefRevision},
+            item_kept = ${next.itemKept ? 1 : 0},
             updated_at = ${at}
           WHERE project_id = ${next.projectId} AND idea_id = ${next.ideaId}
             AND capture_id = ${next.captureId}

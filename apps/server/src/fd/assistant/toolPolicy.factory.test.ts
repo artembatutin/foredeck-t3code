@@ -77,3 +77,17 @@ it("tells every assistant to name the idea it is on and say what it added when i
     assert.include(capture, "criteria only and not the whole item");
   }
 });
+
+it("tells every assistant when keeping the owner's own edit may carry their go-ahead", () => {
+  for (const threadId of ["fd-assistant-project-alpha", "fd-assistant-owner"]) {
+    const role = assistantInstructionsForThread(threadId) ?? "";
+    const capture = role
+      .split("\n\n")
+      .find((paragraph) => paragraph.includes("assistant_capture_work creates"));
+    assert.isDefined(capture);
+    assert.include(capture, "keepItem only if they said to keep it as it stands");
+    // Nothing new was written, so their go-ahead in that same message stands; otherwise ask.
+    assert.include(capture, "a go-ahead the owner gave in that same message may then be saved");
+    assert.include(capture, "without one in that message, ask for it");
+  }
+});

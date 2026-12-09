@@ -25,6 +25,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import { v2PullRequestThread } from "../../orchestration-v2/testkit/pullRequestFixtures.ts";
+import type { Caller } from "../../mcp/threadAccess.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as Projects from "../../project/ProjectService.ts";
 import * as Git from "../../vcs/GitVcsDriver.ts";
@@ -33,6 +34,7 @@ import * as HandoffBackend from "./handoffBackend.ts";
 import * as Looper from "./Looper.ts";
 import { type Assignment, briefScopeHash } from "./portfolio.ts";
 import * as Assistant from "./ProjectAssistant.ts";
+import * as WorkCapture from "./WorkCapture.ts";
 
 /**
  * The assistant's Factory executor over a fake Factory and Work: what its enqueue writes, what its
@@ -126,6 +128,8 @@ const makeFakes = () => {
     /** Every item whose latest delivery was read, and whether that read fails. */
     latestReads: [] as Array<string>,
     latestFails: false,
+    /** The assistant thread's running run, which a capture's hold names. */
+    run: null as string | null,
   };
   return fakes;
 };
@@ -314,7 +318,20 @@ const factoryPort = (fakes: Fakes): typeof HandoffBackend.HandoffFactory.Service
   };
 };
 
+/** What the fake source fingerprints an item's content as. */
+const fingerprintOf = ({ title, body }: { readonly title: string; readonly body: string }) =>
+  JSON.stringify([title, body]);
+
 const workPort = (fakes: Fakes): Partial<typeof HandoffBackend.HandoffBackend.Service> => ({
+  sources: () =>
+    Effect.succeed([{ sourceId, kind: "markdown", label: "Tasks", identity: "tasks", version: 1 }]),
+  writer: () => Effect.succeed({ id: `thread:${managerId}`, grants: [], label: "the assistant" }),
+  fingerprint: fingerprintOf,
+  update: (_writer, { ref, title, body }) =>
+    Effect.sync(() => {
+      const item = fakes.items.get(ref.itemId);
+      if (item !== undefined) item.fingerprint = fingerprintOf({ title, body });
+    }),
   summaries: (refs) =>
     Effect.sync(() => {
       fakes.summaryReads.push(refs.map(({ itemId }) => itemId));
@@ -403,6 +420,10 @@ const layerOf = (fakes: Fakes, probe?: typeof HandoffAdmission.HandoffAdmissionP
   const core = Layer.mergeAll(
     Layer.mock(Threads.ThreadManagementService)({
       isProviderInstanceEnabledForProject: () => Effect.succeed(true),
+      getThreadRecords: () =>
+        Effect.sync(() => ({
+          runs: fakes.run === null ? [] : [{ id: fakes.run, ordinal: 1, status: "running" }],
+        })) as never,
       // An ordinary worker's thread is unknown here, so its launch stays unconfirmed.
       getThreadShell: (id) =>
         Effect.suspend(() => Effect.succeed(id === managerId ? fakes.manager : null)),
@@ -474,7 +495,10 @@ const layerOf = (fakes: Fakes, probe?: typeof HandoffAdmission.HandoffAdmissionP
       ...workPort(fakes),
     }),
   );
-  return Assistant.layer.pipe(Layer.provideMerge(admission), Layer.provide(core));
+  return Layer.mergeAll(
+    Assistant.layer,
+    WorkCapture.layer.pipe(Layer.provide(Assistant.layerPersistence)),
+  ).pipe(Layer.provideMerge(admission), Layer.provide(core));
 };
 
 const service = Assistant.ProjectAssistant;
@@ -3519,6 +3543,96 @@ describe("what a Factory assignment's note says it waits on", () => {
           yield* latestNote("idea"),
           `Resumed Factory delivery ${root}; it is running at its verify stage.`,
         );
+      }),
+    );
+  });
+});
+
+describe("the owner keeping their own edit of a captured item", () => {
+  const caller = (fakes: Fakes): Caller => ({
+    scope: {
+      environmentId: "environment" as never,
+      capabilities: new Set(["orchestration"]),
+      issuedAt: 0,
+      requestNamespace: "test",
+      thread: {
+        threadId: managerId,
+        providerSessionId: "session",
+        providerInstanceId: modelSelection.instanceId,
+      },
+      client: undefined,
+    },
+    threads: {
+      getThreadRecords: () =>
+        Effect.sync(() => ({
+          runs: fakes.run === null ? [] : [{ id: fakes.run, ordinal: 1, status: "running" }],
+        })),
+    } as unknown as Caller["threads"],
+    caller: undefined,
+    limits: { runtimeMode: "full-access", interactionMode: "default" },
+  });
+  /** In the owner's next turn, after they edited the captured item in Work. */
+  const editedInRun = (fakes: Fakes) =>
+    Effect.gen(function* () {
+      const itemId = yield* agree(fakes, "idea");
+      fakes.items.get(itemId)!.fingerprint = "the owner's own text";
+      fakes.run = "run-2";
+    });
+  const captureAs = (fakes: Fakes, flags: Partial<WorkCapture.CaptureInput>) =>
+    Effect.flatMap(WorkCapture.WorkCapture, (captures) =>
+      captures.capture({
+        caller: caller(fakes),
+        projectId: alpha,
+        ideaId: "idea",
+        kind: "single",
+        ...flags,
+      }),
+    );
+  const authorize = Effect.flatMap(service, (assistant) =>
+    assistant.revise({
+      projectId: alpha,
+      ideaId: "idea",
+      patch: { executionAuthorized: true },
+      managerThreadId: managerId,
+    }),
+  );
+
+  it.effect("keeps it, saves the go-ahead and queues one assignment in the same turn", () => {
+    const fakes = makeFakes();
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        yield* editedInRun(fakes);
+        const kept = yield* captureAs(fakes, { keepItem: true });
+        assert.strictEqual(kept.outcome, "kept");
+        assert.isFalse(kept.executionAuthorized);
+        assert.strictEqual(fakes.items.get("item-idea")!.fingerprint, "the owner's own text");
+
+        assert.isTrue((yield* authorize).executionAuthorized);
+        const assignment = yield* assign("idea");
+        assert.strictEqual(assignment.state, "queued");
+        assert.strictEqual((yield* enqueueRows)["fd_assistant_assignments"], 1);
+        assert.strictEqual((yield* enqueueRows)["fd_assistant_factory_links"], 1);
+      }),
+    );
+  });
+
+  it.effect("overwriting it instead still holds the go-ahead until the owner's next turn", () => {
+    const fakes = makeFakes();
+    return withFakes(
+      fakes,
+      Effect.gen(function* () {
+        yield* editedInRun(fakes);
+        const overwritten = yield* captureAs(fakes, { overwrite: true });
+        assert.strictEqual(overwritten.outcome, "updated");
+
+        const refused = yield* Effect.flip(authorize);
+        assert.include(refused.message, "Ask the owner to review the item in Work");
+        assert.include(
+          (yield* Effect.flip(assign("idea"))).message,
+          "explicit execution authorization",
+        );
+        assert.strictEqual((yield* enqueueRows)["fd_assistant_assignments"], 0);
       }),
     );
   });

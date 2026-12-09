@@ -254,6 +254,7 @@ describe("runAssistantMigrations", () => {
         [4, "AssistantOwnerReview"],
         [5, "AssistantReviewResumeTarget"],
         [6, "AssistantAuthorizationHolds"],
+        [7, "AssistantKeptItems"],
       ]);
       assert.deepStrictEqual(yield* assistantLedger, assistantManifest);
       assert.deepStrictEqual(yield* coreLedger, core);
@@ -362,6 +363,7 @@ describe("the review receipts migration", () => {
         [4, "AssistantOwnerReview"],
         [5, "AssistantReviewResumeTarget"],
         [6, "AssistantAuthorizationHolds"],
+        [7, "AssistantKeptItems"],
       ]);
       const [link] = yield* sql<{
         readonly delivery_id: string;

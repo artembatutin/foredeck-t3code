@@ -384,6 +384,14 @@ const AssistantAuthorizationHolds = Effect.gen(function* () {
   ) WITHOUT ROWID`;
 });
 
+const AssistantKeptItems = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  // The item says what the owner kept from their own edit in Work, not what the brief renders, so
+  // a later capture from the brief must not write over it without `overwrite`.
+  yield* sql`ALTER TABLE fd_assistant_work_captures
+    ADD COLUMN item_kept INTEGER NOT NULL DEFAULT 0 CHECK (item_kept IN (0, 1))`;
+});
+
 export const assistantMigrationEntries = [
   [1, "AssistantWorkCaptures", AssistantWorkCaptures],
   [2, "AssistantFactoryHandoff", AssistantFactoryHandoff],
@@ -391,6 +399,7 @@ export const assistantMigrationEntries = [
   [4, "AssistantOwnerReview", AssistantOwnerReview],
   [5, "AssistantReviewResumeTarget", AssistantReviewResumeTarget],
   [6, "AssistantAuthorizationHolds", AssistantAuthorizationHolds],
+  [7, "AssistantKeptItems", AssistantKeptItems],
 ] as const;
 
 const run = Migrator.make({});

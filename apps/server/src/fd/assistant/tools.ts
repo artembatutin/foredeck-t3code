@@ -108,13 +108,14 @@ export const AssistantToolkit = Toolkit.make(
   Tool.make("assistant_capture_work", {
     ...capturing,
     description:
-      "Only when the owner explicitly asks, create or update the one Work item that records an idea's saved brief: with the goal, numbered acceptance criteria, constraints, decisions and open questions, never its conversation notes. A new item takes the brief's short title or one of at most 80 characters from its goal, and an existing item keeps its title unless the brief names a new one. Pass sourceId when the project has several Work sources (ask the owner which); kind parent, for a goal Factory should plan into tasks, needs a Markdown source. It never starts, queues or authorizes work, and a capture that changes the item clears execution authorization until the owner has reviewed it in Work. An item edited in Work since its capture is refused unless overwrite is true. For an uncertain capture, recoverItem adopts the item id the owner found.",
+      "Only when the owner explicitly asks, create or update the one Work item that records an idea's saved brief: with the goal, numbered acceptance criteria, constraints, decisions and open questions, never its conversation notes. A new item takes the brief's short title or one of at most 80 characters from its goal, and an existing item keeps its title unless the brief names a new one. Pass sourceId when the project has several Work sources (ask the owner which); kind parent, for a goal Factory should plan into tasks, needs a Markdown source. It never starts, queues or authorizes work, and a capture that changes the item clears execution authorization until the owner has reviewed it in Work. An item edited in Work since its capture is refused unless overwrite is true, which writes the brief over it, or keepItem is true, which writes nothing and records the item as it stands; pass keepItem only after showing the owner what the item says now and the owner said to keep it, then a go-ahead in that same owner message may be saved, otherwise ask for one. Never pass both. For an uncertain capture, recoverItem adopts the item id the owner found.",
     parameters: Schema.Struct({
       projectId: ProjectId,
       ideaId: TrimmedNonEmptyString,
       kind: Schema.Literals(["single", "parent"]),
       sourceId: Schema.optionalKey(TrimmedNonEmptyString),
       overwrite: Schema.optionalKey(Schema.Boolean),
+      keepItem: Schema.optionalKey(Schema.Boolean),
       recoverItem: Schema.optionalKey(TrimmedNonEmptyString),
     }),
   }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
@@ -279,6 +280,7 @@ export const toolLayer = McpToolAccess.toLayer(AssistantToolkit, {
           kind: input.kind,
           sourceId,
           overwrite: input.overwrite,
+          keepItem: input.keepItem,
           recoverItem,
         }),
       );
