@@ -2,6 +2,7 @@ import { HandoffAdmission, ProjectAssistant } from "./fd/assistant/index.ts";
 import * as AssistantHandoff from "./fd/assistant-handoff/index.ts";
 import * as WorkManagement from "./fd/work-management/index.ts";
 import * as CodeQuality from "./fd/code-quality/index.ts";
+import * as PullRequestReview from "./fd/pull-request-review/index.ts";
 import * as Factory from "./fd/factory/index.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
@@ -821,6 +822,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ProjectAssistant.workerLayer,
   WorkManagement.workerLayer,
   Factory.workerLayer,
+  PullRequestReview.workerLayer,
   layerProviderInstallationRefresh,
   ProviderInstallation.layer,
   ReplayMarkers.layer,
@@ -839,6 +841,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         Layer.provide(CodeQuality.layerReviewEvidence.pipe(Layer.provide(layerCodeQuality))),
       ),
     ),
+    // Agent reviews of pull requests: thread starts, proposals and posting through the host.
+    Layer.provideMerge(PullRequestReview.layerLive.pipe(Layer.provide(layerPullRequestService))),
     // Beneath the assistant, which captures through its Work port, and Factory, which asks its
     // admission port before a managed root's work runs.
     Layer.provideMerge(layerAssistantHandoff),

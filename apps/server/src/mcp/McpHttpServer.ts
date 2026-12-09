@@ -7,6 +7,10 @@ import { WorkToolkit, workToolLayer } from "../fd/work-management/index.ts";
 import { FactoryToolkit, factoryToolLayer } from "../fd/factory/index.ts";
 import * as Cache from "effect/Cache";
 import { CodeQualityToolkit, codeQualityToolLayer } from "../fd/code-quality/index.ts";
+import {
+  PullRequestReviewToolkit,
+  pullRequestReviewToolLayer,
+} from "../fd/pull-request-review/index.ts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -1705,6 +1709,7 @@ export const layerTools = Layer.mergeAll(
   toolkitRegistration(WorkToolkit, workToolLayer),
   toolkitRegistration(FactoryToolkit, factoryToolLayer),
   toolkitRegistration(CodeQualityToolkit, codeQualityToolLayer),
+  toolkitRegistration(PullRequestReviewToolkit, pullRequestReviewToolLayer),
   layerFeedbackToolkit,
   layerEnvironmentToolkit,
   layerThemeToolkit,
