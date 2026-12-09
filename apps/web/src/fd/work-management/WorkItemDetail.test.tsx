@@ -83,11 +83,15 @@ vi.mock("./shared", () => ({
   WorkStatusBadge: () => null,
 }));
 vi.mock("./StartWorkThreadDialog", () => ({ StartWorkThreadDialog: () => null }));
-vi.mock("./state", () => ({
-  useWorkWritable: () => true,
-  workCommands: {},
-  workEnvironment: { detail: () => null },
-}));
+vi.mock("./state", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const noProposals = Atom.make(new Map());
+  return {
+    useWorkWritable: () => true,
+    workCommands: {},
+    workEnvironment: { detail: () => null, breakdownProposals: () => noProposals },
+  };
+});
 vi.mock("./WorkItemFields", () => ({
   PRIORITY_LABELS: {},
   WorkItemFieldControls: () => null,

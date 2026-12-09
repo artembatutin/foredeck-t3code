@@ -1,8 +1,15 @@
 import { ThreadId } from "@t3tools/contracts";
-import type { WorkNativeStatus } from "@t3tools/contracts/fd/work-management";
+import type { WorkNativeStatus, WorkProposal } from "@t3tools/contracts/fd/work-management";
 import { expect, it } from "vite-plus/test";
 
-import { workWaitingLine, workWaitingPanel } from "./waitingPanel.ts";
+import {
+  type WorkBreakdownProposal,
+  workBreakdownProposal,
+  workBreakdownThread,
+  workRowSignal,
+  workWaitingLine,
+  workWaitingPanel,
+} from "./waitingPanel.ts";
 
 const threadId = ThreadId.make("thread-1");
 type Link = NonNullable<Parameters<typeof workWaitingPanel>[0]["link"]>;
@@ -38,6 +45,7 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     backToTodo: false,
     start: false,
     proposed: false,
+    unproposed: false,
     dismiss: false,
     held: null,
   });
@@ -51,6 +59,7 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     backToTodo: true,
     start: false,
     proposed: false,
+    unproposed: false,
     dismiss: false,
     held: null,
   });
@@ -64,6 +73,7 @@ it("offers what the waiting link's own prompts offer, and nothing a read-only it
     backToTodo: true,
     start: false,
     proposed: false,
+    unproposed: false,
     dismiss: false,
     held: null,
   });
@@ -132,6 +142,7 @@ it("offers Dismiss for a held result no open thread carries, and done only where
     backToTodo: false,
     start: false,
     proposed: false,
+    unproposed: false,
     dismiss: true,
     held: "thread",
   });
@@ -172,6 +183,7 @@ it("offers Dismiss for a held result no open thread carries, and done only where
       markDone: false,
       start: false,
       proposed: false,
+      unproposed: false,
     }),
   ).toBe("The delivery failed. Deliver again, or dismiss the result.");
   // A held run has no thread left to open, and its line never names an action it lacks.
@@ -182,6 +194,7 @@ it("offers Dismiss for a held result no open thread carries, and done only where
       markDone: false,
       start: false,
       proposed: false,
+      unproposed: false,
     }),
   ).toBe("The last run failed. Start again, or dismiss the result.");
   expect(
@@ -191,10 +204,18 @@ it("offers Dismiss for a held result no open thread carries, and done only where
       markDone: false,
       start: false,
       proposed: false,
+      unproposed: false,
     }),
   ).toBe("The run finished. Review the result, then dismiss it.");
   expect(
-    workWaitingLine({ kind: "failed", held: null, markDone: false, start: false, proposed: false }),
+    workWaitingLine({
+      kind: "failed",
+      held: null,
+      markDone: false,
+      start: false,
+      proposed: false,
+      unproposed: false,
+    }),
   ).toBe("The last run failed. Open the thread to see why.");
 });
 
@@ -242,4 +263,110 @@ it("reads Items proposed and opens the thread for a finished Break down run, wit
   const failed = panel("failed", undefined, { ended: "proposal", outcome: "failed", at, threadId });
   expect(failed).toMatchObject({ proposed: false, markDone: false });
   expect(workWaitingLine(failed)).toBe("The last run failed. Start again, or dismiss the result.");
+});
+
+it("reads Items proposed only while the Break down thread's proposal waits", () => {
+  const at = "2026-12-08T10:00:00.000Z";
+  type Input = Parameters<typeof workWaitingPanel>[0];
+  const moded = (mode: "breakdown" | "scope" | "plan"): Link => ({
+    ...link("completed"),
+    snapshot: { ...link("completed").snapshot, mode },
+  });
+  const panel = (
+    waitingLink: Link | undefined,
+    breakdownProposal: WorkBreakdownProposal,
+    held?: NonNullable<Input["item"]["held"]>,
+  ) =>
+    workWaitingPanel({
+      signal: "finished",
+      link: waitingLink,
+      item: { status: "in_progress", ...(held === undefined ? {} : { held }) },
+      writable: true,
+      statuses: ALL,
+      breakdownProposal,
+    })!;
+  const unproposedLine = "The run ended without proposing items. Continue it, or start another.";
+
+  // A linked Break down thread that proposed nothing offers Continue and Start another, not done.
+  const none = panel(moded("breakdown"), "none");
+  expect(none).toMatchObject({
+    threadId,
+    proposed: false,
+    unproposed: true,
+    start: true,
+    markDone: false,
+  });
+  expect(workWaitingLine(none)).toBe(unproposedLine);
+
+  const open = panel(moded("breakdown"), "proposed");
+  expect(open).toMatchObject({ proposed: true, unproposed: false, start: false, markDone: false });
+  expect(workWaitingLine(open)).toBe("Items proposed");
+
+  // A held proposal result whose thread holds no open proposal reads the same, and keeps Dismiss.
+  const heldNone = panel(undefined, "none", {
+    ended: "proposal",
+    outcome: "finished",
+    at,
+    threadId,
+  });
+  expect(heldNone).toMatchObject({
+    threadId,
+    proposed: false,
+    unproposed: true,
+    markDone: false,
+    dismiss: true,
+  });
+  expect(workWaitingLine(heldNone)).toBe(unproposedLine);
+  expect(
+    panel(undefined, "proposed", { ended: "proposal", outcome: "finished", at, threadId }),
+  ).toMatchObject({ proposed: true, unproposed: false });
+
+  // Scope and Plan runs read as before, whatever is said of a proposal.
+  for (const mode of ["scope", "plan"] as const) {
+    const ready = panel(moded(mode), "none");
+    expect(ready).toMatchObject({ start: false, proposed: false, unproposed: false });
+    expect(workWaitingLine(ready)).toBe(
+      "The run finished. Review the result, then mark the item done.",
+    );
+  }
+});
+
+it("names a finished Break down thread's proposal state and drops the row's review signal", () => {
+  const proposal = (state: WorkProposal["state"], created: ReadonlyArray<boolean>): WorkProposal =>
+    ({
+      state,
+      entries: created.map((made, index) => ({
+        id: `entry-${index}`,
+        title: `Entry ${index}`,
+        selected: true,
+        after: [],
+        ...(made ? { outcome: { type: "created", ref: {}, key: `K-${index}`, url: null } } : {}),
+      })),
+    }) as unknown as WorkProposal;
+
+  expect(workBreakdownProposal(undefined)).toBe("unknown");
+  expect(workBreakdownProposal(null)).toBe("none");
+  expect(workBreakdownProposal(proposal("open", [false, true]))).toBe("proposed");
+  // Every item made reads as today, open or closed.
+  expect(workBreakdownProposal(proposal("closed", [true, true]))).toBe("proposed");
+  expect(workBreakdownProposal(proposal("closed", [false]))).toBe("none");
+  expect(workBreakdownProposal(proposal("open", []))).toBe("none");
+
+  const breakdown: Link = {
+    ...link("completed"),
+    snapshot: { ...link("completed").snapshot, mode: "breakdown" },
+  };
+  expect(workBreakdownThread("finished", breakdown, {})).toBe(threadId);
+  expect(workBreakdownThread("failed", breakdown, {})).toBeNull();
+  expect(workBreakdownThread("finished", link("completed"), {})).toBeNull();
+  expect(
+    workBreakdownThread("finished", undefined, {
+      held: { ended: "proposal", outcome: "finished", at: "2026-12-08T10:00:00.000Z", threadId },
+    }),
+  ).toBe(threadId);
+
+  expect(workRowSignal("finished", "none")).toBeNull();
+  expect(workRowSignal("finished", "proposed")).toBe("finished");
+  expect(workRowSignal("finished", "unknown")).toBe("finished");
+  expect(workRowSignal("failed", "none")).toBe("failed");
 });

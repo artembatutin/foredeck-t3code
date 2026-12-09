@@ -25,6 +25,11 @@ import {
   workShownLabels,
   workListsUnknownStatus,
   workViewStatuses,
+  type WorkBreakdownProposal,
+  workBreakdownProposalOf,
+  workBreakdownThread,
+  workRowSignal,
+  workWaitingLink,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -106,6 +111,9 @@ const sameRow = (left: Row, right: Row) =>
   left.showSource === right.showSource;
 
 const EMPTY_LISTS = Atom.make([] as ReadonlyArray<WorkPagedSource>);
+const EMPTY_BREAKDOWN_PROPOSALS = Atom.make(
+  new Map() as ReadonlyMap<ThreadId, WorkBreakdownProposal>,
+);
 const OTHER_LABEL = "\u0000other";
 const CLEAR_LABELS = "\u0000clear";
 const ALL_SOURCES = "\u0000all";
@@ -228,7 +236,9 @@ export function WorkListScreen({
   const shells = useThreadShells();
   const shellsKnown = useWorkShellsKnown(project?.environmentId);
 
-  const rows = useMemo((): ReadonlyArray<Row> => {
+  const signalRows = useMemo((): ReadonlyArray<
+    Row & { readonly breakdownThread: ThreadId | null }
+  > => {
     if (project === undefined) return [];
     const byThread = new Map(
       shells
@@ -257,15 +267,43 @@ export function WorkListScreen({
       .sort((left, right) => compareWorkItems("updated")(left.item, right.item))
       .map(({ source, item }) => {
         const key = workItemRefString(item.ref);
+        const links = signalLinks === null ? null : signalLinks.get(key);
+        const signal = workItemSignal(item, links, shellOf);
         return {
           key,
           source,
           showSource: sources.length > 1,
           item,
-          signal: workItemSignal(item, signalLinks === null ? null : signalLinks.get(key), shellOf),
+          signal,
+          breakdownThread: workBreakdownThread(
+            signal,
+            workWaitingLink(signal, links ?? [], shellOf),
+            item,
+          ),
         };
       });
   }, [linksQuery.data, lists, project, shells, shellsKnown, sources, view]);
+  const breakdownProposals = useAtomValue(
+    project === undefined
+      ? EMPTY_BREAKDOWN_PROPOSALS
+      : workEnvironment.breakdownProposals({
+          environmentId: project.environmentId,
+          threadIds: signalRows.flatMap(({ breakdownThread }) =>
+            breakdownThread === null ? [] : [breakdownThread],
+          ),
+        }),
+  );
+  const rows = useMemo(
+    (): ReadonlyArray<Row> =>
+      signalRows.map(({ breakdownThread, ...row }) => ({
+        ...row,
+        signal: workRowSignal(
+          row.signal,
+          workBreakdownProposalOf(breakdownProposals, breakdownThread),
+        ),
+      })),
+    [breakdownProposals, signalRows],
+  );
   const pending = lists.some(({ pages }) => pages.waiting);
   const hasMore = lists.some(({ pages }) => pages.nextCursor !== null);
   const failures = lists.flatMap(({ sourceId, pages }) =>

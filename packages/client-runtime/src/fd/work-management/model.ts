@@ -533,6 +533,11 @@ export const WORK_WAITING_PROPOSED = msg({
   context: "a thread proposed child items for the owner to review",
 })`Items proposed`;
 
+/** The top line for a finished Break down run that proposed nothing, so nothing waits for review. */
+export const WORK_WAITING_UNPROPOSED = msg(
+  "The run ended without proposing items. Continue it, or start another.",
+);
+
 /**
  * The top line for an ended delivery, whose result is held with no thread left to open. A
  * cancelled one has none: its Factory section says the item is out of the queue.

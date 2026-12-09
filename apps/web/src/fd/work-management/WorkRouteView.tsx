@@ -33,6 +33,10 @@ import {
   workRowMeta,
   workRowShowsStatus,
   workQueuePlaceLabel,
+  type WorkBreakdownProposal,
+  workBreakdownProposalOf,
+  workBreakdownThread,
+  workRowSignal,
   workWaitingLink,
   workWaitingPanel,
   type WorkItemSignal,
@@ -620,21 +624,40 @@ export function WorkRouteView({
   const dialogSource = creating ?? (search.new === true ? createSource : null);
   const selectItem = (item: WorkItemSummary) =>
     setSearch({ item: workItemRefString(item.ref), assignedToMe });
-  const rowEntries = items.map((entry) => {
+  const signalEntries = items.map((entry) => {
     const links = itemLinks.get(workItemRefString(entry.item.ref));
     const signal = workItemSignal(entry.item, linksKnown ? links : null, shellOf);
-    // The panel's own rule, so the row offers Mark done exactly where the panel would.
-    const markDone =
-      signal === "finished" &&
-      workWaitingPanel({
-        signal,
-        link: workWaitingLink(signal, links ?? [], shellOf),
-        item: entry.item,
-        writable: canSetStatus && entry.item.invalid === null,
-        statuses: entry.source.capabilities.statuses,
-      })?.markDone === true;
-    return { ...entry, signal, markDone };
+    const link = workWaitingLink(signal, links ?? [], shellOf);
+    return { entry, signal, link, breakdownThread: workBreakdownThread(signal, link, entry.item) };
   });
+  const breakdownProposals = useAtomValue(
+    selectedProject === undefined
+      ? EMPTY_BREAKDOWN_PROPOSALS
+      : workEnvironment.breakdownProposals({
+          environmentId: selectedProject.environmentId,
+          threadIds: signalEntries.flatMap(({ breakdownThread }) =>
+            breakdownThread === null ? [] : [breakdownThread],
+          ),
+        }),
+  );
+  const rowEntries = signalEntries.map(
+    ({ entry, signal: waitingSignal, link, breakdownThread }) => {
+      const breakdownProposal = workBreakdownProposalOf(breakdownProposals, breakdownThread);
+      const signal = workRowSignal(waitingSignal, breakdownProposal);
+      // The panel's own rule, so the row offers Mark done exactly where the panel would.
+      const markDone =
+        signal === "finished" &&
+        workWaitingPanel({
+          signal,
+          link,
+          item: entry.item,
+          writable: canSetStatus && entry.item.invalid === null,
+          statuses: entry.source.capabilities.statuses,
+          breakdownProposal,
+        })?.markDone === true;
+      return { ...entry, signal, markDone };
+    },
+  );
   const panelToastAnchor = useRef<HTMLDivElement>(null);
   const markItemDone = useWorkRowMarkDone({
     onStale: refreshQueries,
@@ -1277,6 +1300,9 @@ const workItemOpen = (item: WorkItemSummary) =>
   item.status !== "done" && item.status !== "cancelled";
 
 const EMPTY_LISTS_ATOM = Atom.make([] as ReadonlyArray<WorkPagedSource>);
+const EMPTY_BREAKDOWN_PROPOSALS = Atom.make(
+  new Map() as ReadonlyMap<ThreadId, WorkBreakdownProposal>,
+);
 
 function ListSkeleton() {
   const gt = useGT();

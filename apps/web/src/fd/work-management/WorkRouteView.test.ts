@@ -74,7 +74,7 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => world.navigate }))
 vi.mock("./useEscapeToGoBack", () => ({ useEscapeToGoBack: () => undefined }));
 vi.mock("@effect/atom-react", () => ({
   useAtomRefresh: () => () => undefined,
-  useAtomValue: (atom: unknown) => (Array.isArray(atom) ? atom : []),
+  useAtomValue: (atom: unknown) => (Array.isArray(atom) || atom instanceof Map ? atom : []),
 }));
 vi.mock("../../components/WorkspaceBreadcrumb", () => ({
   WorkspaceBreadcrumb: world.passthrough,
@@ -170,6 +170,7 @@ vi.mock("./state", () => ({
     pagedList: world.pagedList,
     detail: world.detail,
     links: () => ({ links: world.links }),
+    breakdownProposals: () => new Map(),
   },
 }));
 

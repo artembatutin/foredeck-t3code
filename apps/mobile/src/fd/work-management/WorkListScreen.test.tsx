@@ -59,7 +59,7 @@ vi.mock("react-native", () => ({
   useWindowDimensions: () => ({ width: 390 }),
 }));
 vi.mock("@effect/atom-react", () => ({
-  useAtomValue: (value: unknown) => (Array.isArray(value) ? value : []),
+  useAtomValue: (value: unknown) => (Array.isArray(value) || value instanceof Map ? value : []),
   useAtomRefresh: () => () => undefined,
 }));
 vi.mock("@react-navigation/native", () => ({
@@ -187,6 +187,7 @@ vi.mock("./state", () => ({
     sources: () => ({ sources: world.sources }),
     links: () => ({ links: [] }),
     pagedList: world.pagedList,
+    breakdownProposals: () => new Map(),
   },
 }));
 import { WorkListScreen } from "./WorkListScreen";

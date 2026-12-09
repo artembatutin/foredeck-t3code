@@ -162,7 +162,15 @@ export {
   type WorkProposalRowLine,
   type WorkProposalRowState,
 } from "./proposal.ts";
-export { workWaitingLine, workWaitingPanel, type WorkWaitingPanel } from "./waitingPanel.ts";
+export {
+  type WorkBreakdownProposal,
+  workBreakdownProposalOf,
+  workBreakdownThread,
+  workRowSignal,
+  workWaitingLine,
+  workWaitingPanel,
+  type WorkWaitingPanel,
+} from "./waitingPanel.ts";
 export {
   WORK_START_CHOICE_TEXT,
   WORK_START_MODEL_TEXT,
