@@ -25,6 +25,10 @@ const controlsWorker = (name: string, args: unknown) => {
   }
 };
 
+// The assistant's conversation spans every idea, so a pull request stays linked to its delivery.
+const linksPullRequest = (name: string) =>
+  name === "link_pull_request" || name === "link_pull_requests";
+
 const ownTools: ReadonlySet<string> = new Set(Object.keys(AssistantToolkit.tools));
 
 /**
@@ -33,7 +37,13 @@ const ownTools: ReadonlySet<string> = new Set(Object.keys(AssistantToolkit.tools
  * yet classified, is refused.
  */
 const assistantMayCall = (name: string, args?: unknown) =>
-  ownTools.has(name) || (callerToolClass(name, args) === "allow" && !controlsWorker(name, args));
+  ownTools.has(name) ||
+  (callerToolClass(name, args) === "allow" &&
+    !controlsWorker(name, args) &&
+    !linksPullRequest(name));
+
+const pullRequestLinkRefusalText =
+  "Do not link this conversation to a pull request: a pull request belongs to its delivery's thread, which links it. Read it with pull_request_read instead.";
 
 const assistantRefusalText =
   "Use assistant_assign, assistant_control or assistant_answer. Project assistant work must pass through the durable queue and its permission checks. Work items are started by the owner from Work; record an agreed idea as one with assistant_capture_work, and read and update items with the work_* tools.";
@@ -47,7 +57,7 @@ export function assistantToolRefusal(
   calls: ReadonlyArray<{ readonly tool: string; readonly arguments?: unknown }>,
 ) {
   if (!threadId || !isAssistantThread(threadId)) return undefined;
-  return calls.every((call) => assistantMayCall(call.tool, call.arguments))
-    ? undefined
-    : assistantRefusalText;
+  const refused = calls.find((call) => !assistantMayCall(call.tool, call.arguments));
+  if (!refused) return undefined;
+  return linksPullRequest(refused.tool) ? pullRequestLinkRefusalText : assistantRefusalText;
 }

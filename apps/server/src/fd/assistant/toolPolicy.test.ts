@@ -140,3 +140,28 @@ it("keeps a project's assistant in its own project and leaves the earlier assist
   assert.notInclude(scoped, "t3_project_list");
   assert.include(assistantInstructionsForThread(everyProject.id) ?? "", "t3_project_list");
 });
+
+it("refuses an assistant linking its own conversation to a pull request, and says to read it instead", () => {
+  const present = assistantToolRefusal("fd-assistant-owner", [{ tool: "factory_deliver" }]);
+  for (const threadId of ["fd-assistant-project-alpha", "fd-assistant-owner"]) {
+    for (const tool of ["link_pull_request", "link_pull_requests"]) {
+      const refusal = assistantToolRefusal(threadId, [{ tool }]);
+      assert.include(refusal ?? "", "pull_request_read", `${threadId} ${tool}`);
+      assert.notStrictEqual(refusal, present);
+      // A batch with a link in it is refused whole.
+      assert.isDefined(assistantToolRefusal(threadId, [{ tool: "pull_request_read" }, { tool }]));
+      assert.isUndefined(assistantToolRefusal("ordinary-worker", [{ tool }]));
+    }
+    for (const tool of [
+      "unlink_pull_request",
+      "unlink_pull_requests",
+      "pull_request_read",
+      "list_thread_pull_requests",
+    ]) {
+      assert.isUndefined(assistantToolRefusal(threadId, [{ tool }]), `${threadId} ${tool}`);
+    }
+  }
+  // Every other refusal keeps the present text.
+  assert.include(present ?? "", "Use assistant_assign, assistant_control or assistant_answer.");
+  assert.notInclude(present ?? "", "pull_request_read");
+});
