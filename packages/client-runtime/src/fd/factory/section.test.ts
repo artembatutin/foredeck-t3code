@@ -137,13 +137,21 @@ describe("factoryDeliveryView", () => {
   });
 
   it("shows a slot wait beside the status, which is not a reason it needs you", () => {
-    const waiting = view({ deliveries: [delivery("d1", { capacityWait: true })] });
+    const waiting = view({
+      deliveries: [
+        delivery("d1", { capacityWait: true, stage: { name: "verify", kind: "command" } }),
+      ],
+    });
     expect(waiting).toMatchObject({
-      label: "Running",
+      label: "Waiting for a slot",
+      presentation: { word: "Waiting for a slot", tone: "idle", yours: false },
       capacityNote: "Waiting for a project assistant slot",
       needsYou: undefined,
       controls: { stop: true, resume: false, cancel: true },
     });
+    expect(waiting?.facts.find((fact) => fact.key === "delivery")?.value).toBe(
+      "Waiting for a slot · Verify",
+    );
     expect(view({ deliveries: [delivery("d1")] })?.capacityNote).toBeUndefined();
   });
 

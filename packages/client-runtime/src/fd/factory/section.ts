@@ -830,6 +830,7 @@ export function factoryDeliveryView(
       child: current.parentId !== undefined,
       pullRequest: current.pullRequest,
       proceeding: current.proceeding,
+      capacityWait: current.capacityWait,
     },
     resolve,
   );
@@ -880,7 +881,11 @@ export function factoryDeliveryView(
                 assignee: item.assignee?.label ?? null,
               },
         queuePriority: current.queuePriority,
-        delivery: { status: current.status, stage: current.stage?.name },
+        delivery: {
+          status: current.status,
+          stage: current.stage?.name,
+          capacityWait: current.capacityWait,
+        },
       },
       resolve,
     ),

@@ -65,6 +65,18 @@ const FACTORY_STATUS_WORDS: Record<FactoryStatus, string | Msg> = {
 export const factoryStatusWord = (status: FactoryStatus, resolve: M) =>
   resolve(FACTORY_STATUS_WORDS[status]);
 
+/**
+ * A delivery's status word, where a running one whose next step waits for a project assistant slot
+ * says so; every other status keeps its own word. An older server sends no `capacityWait`.
+ */
+const factoryDeliveryWord = (
+  delivery: { readonly status: FactoryStatus; readonly capacityWait?: boolean | undefined },
+  resolve: M,
+) =>
+  delivery.status === "running" && delivery.capacityWait === true
+    ? resolve(msg({ context: "delivery status" })`Waiting for a slot`)
+    : factoryStatusWord(delivery.status, resolve);
+
 export type FactoryStage = FactoryStageRunSummary["stage"];
 
 export const FACTORY_STAGE_LABELS: Record<FactoryStage, string> = {
@@ -488,7 +500,9 @@ export interface FactoryStatusPresentation {
 }
 
 export const factoryStatusPresentation = (
-  delivery: Parameters<typeof factoryNextAction>[0],
+  delivery: Parameters<typeof factoryNextAction>[0] & {
+    readonly capacityWait?: boolean | undefined;
+  },
   resolve: M = mFallback,
 ): FactoryStatusPresentation => {
   const { status } = delivery;
@@ -499,10 +513,11 @@ export const factoryStatusPresentation = (
       ? "finished"
       : status === "cancelled" ||
           status === "unknown" ||
+          (status === "running" && delivery.capacityWait === true) ||
           (status === "approved" && delivery.child === true)
         ? "idle"
         : "working";
-  return { word: factoryStatusWord(status, resolve), tone, yours };
+  return { word: factoryDeliveryWord(delivery, resolve), tone, yours };
 };
 
 /** Whether a delivery is over: done or cancelled, the two statuses nothing leaves. */
@@ -567,7 +582,11 @@ export const factoryItemFacts = (
     readonly queuePriority: number | null | undefined;
     /** Null until a delivery row exists. */
     readonly delivery:
-      | { readonly status: FactoryStatus; readonly stage?: FactoryStage | null | undefined }
+      | {
+          readonly status: FactoryStatus;
+          readonly stage?: FactoryStage | null | undefined;
+          readonly capacityWait?: boolean | undefined;
+        }
       | null
       | undefined;
   },
@@ -611,7 +630,7 @@ export const factoryItemFacts = (
       value:
         delivery === null || delivery === undefined
           ? resolve(msg({ context: "Factory delivery" })`Not started`)
-          : `${factoryStatusWord(delivery.status, resolve)}${stage === undefined ? "" : ` · ${FACTORY_STAGE_LABELS[stage]}`}`,
+          : `${factoryDeliveryWord(delivery, resolve)}${stage === undefined ? "" : ` · ${FACTORY_STAGE_LABELS[stage]}`}`,
     },
   ];
 };

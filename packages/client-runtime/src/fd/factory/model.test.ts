@@ -13,6 +13,7 @@ import {
   factoryCapacityNote,
   factoryControls,
   factoryEnded,
+  factoryItemFacts,
   factoryNeedsYou,
   factoryBlockedNextStep,
   factoryBlockedOnVerifyText,
@@ -150,6 +151,42 @@ describe("status label and needs-you", () => {
     const presentation = factoryStatusPresentation(input);
     expect(presentation).toEqual({ word: expectedWord, tone, yours });
     expect(presentation.yours).toBe(factoryNextAction(input).forYou);
+  });
+
+  it("presents a running delivery waiting for a slot as such, at rest and not yours", () => {
+    expect(factoryStatusPresentation({ status: "running", capacityWait: true })).toEqual({
+      word: "Waiting for a slot",
+      tone: "idle",
+      yours: false,
+    });
+    // An older server sends no flag, and the delivery reads as it did.
+    expect(factoryStatusPresentation({ status: "running" })).toEqual({
+      word: "Running",
+      tone: "working",
+      yours: false,
+    });
+  });
+
+  it.each([
+    ["blocked", "Blocked"],
+    ["waiting", "Waiting for you"],
+    ["stopping", "Stopping"],
+    ["stopped", "Stopped"],
+  ] as const)("keeps %s's own word while it also waits for a slot", (status, expectedWord) => {
+    const plain = factoryStatusPresentation({ status });
+    expect(factoryStatusPresentation({ status, capacityWait: true })).toEqual(plain);
+    expect(plain.word).toBe(expectedWord);
+  });
+
+  it("words the Factory delivery fact of a slot wait with its stage", () => {
+    const fact = (capacityWait?: boolean) =>
+      factoryItemFacts({
+        source: null,
+        queuePriority: null,
+        delivery: { status: "running", stage: "verify", capacityWait },
+      }).find((entry) => entry.key === "delivery")?.value;
+    expect(fact(true)).toBe("Waiting for a slot · Verify");
+    expect(fact(undefined)).toBe("Running · Verify");
   });
 
   it("resolves the status word through the caller's messages", () => {

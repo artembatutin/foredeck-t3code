@@ -5504,6 +5504,7 @@
   "de76305c84bc36e1": "Done",
   "ba7e1a5aeba6a483": "Cancelled",
   "2d74d407cd2fd25a": "Unknown",
+  "99391faa81375b01": "Waiting for a slot",
   "a3d961dec91e9e67": "Following up on the pull request",
   "f53497a730f44493": "Factory is working on its feedback, and pushes only what passes verify and review. Nothing is needed from you.",
   "b589f59031fb46de": "Resume once that is fixed (a new review resumes it for you), or cancel it.",

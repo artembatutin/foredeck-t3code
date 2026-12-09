@@ -282,7 +282,7 @@ export function factoryAssignmentRow(
       {
         source: item.source,
         queuePriority: item.priority,
-        delivery: status === null ? null : { status, stage },
+        delivery: status === null ? null : { status, stage, capacityWait: factory?.capacityWait },
       },
       resolve,
     ),

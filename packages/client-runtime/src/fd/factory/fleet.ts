@@ -100,6 +100,7 @@ const deliveryState = (delivery: FactoryDelivery) => ({
   child: delivery.parentId !== undefined,
   pullRequest: delivery.pullRequest,
   proceeding: delivery.proceeding,
+  capacityWait: delivery.capacityWait,
 });
 
 const readOnly = (delivery: Pick<FactoryDelivery, "status" | "stage">) =>
@@ -167,7 +168,11 @@ const row =
         {
           source: delivery.source,
           queuePriority: delivery.queuePriority,
-          delivery: { status: delivery.status, stage: delivery.stage?.name },
+          delivery: {
+            status: delivery.status,
+            stage: delivery.stage?.name,
+            capacityWait: delivery.capacityWait,
+          },
         },
         resolve,
       ),

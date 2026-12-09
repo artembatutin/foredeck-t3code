@@ -237,7 +237,13 @@ describe("factoryFleet", () => {
     expect(rows[2]).toMatchObject({
       capacityNote: "Waiting for a project assistant slot",
       needsYou: undefined,
+      status: "Waiting for a slot",
+      presentation: { word: "Waiting for a slot", tone: "idle", yours: false },
     });
+    expect(rows[2]?.facts.find((fact) => fact.key === "delivery")?.value).toBe(
+      "Waiting for a slot",
+    );
+    expect(factoryNeedsYouCount(rows)).toBe(1);
     expect(rows.filter((row) => row.capacityNote !== undefined)).toHaveLength(1);
     // The same fleet without the wait lists the same rows in the same order.
     const without = deliveries.map((entry) => ({ ...entry, capacityWait: false }));

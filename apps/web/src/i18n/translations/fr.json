@@ -5632,6 +5632,7 @@
   "de76305c84bc36e1": "Terminée",
   "ba7e1a5aeba6a483": "Annulée",
   "2d74d407cd2fd25a": "Inconnu",
+  "99391faa81375b01": "En attente d’un créneau",
   "a3d961dec91e9e67": "Suivi de la pull request",
   "f53497a730f44493": "Factory traite ses retours et ne pousse que ce qui passe la vérification et la revue. Vous n’avez rien à faire.",
   "b589f59031fb46de": "Reprenez une fois le problème corrigé (une nouvelle revue la reprend pour vous), ou annulez-la.",
