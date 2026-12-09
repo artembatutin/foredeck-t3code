@@ -100,7 +100,13 @@ export class ReviewPorts extends Context.Service<
     /** The commit a worktree is on, or null when it cannot be read. */
     readonly headCommit: (worktreePath: string) => Effect.Effect<string | null>;
     /** Whether a thread exists and is neither settled, archived nor deleted. */
-    readonly threadOpen: (threadId: ThreadId) => Effect.Effect<boolean>;
+    /**
+     * The threads, of any feature, still open (not settled, archived or deleted) in this worktree,
+     * or null when the projections cannot be read.
+     */
+    readonly openThreadsOnWorktree: (
+      worktreePath: string,
+    ) => Effect.Effect<ReadonlyArray<ThreadId> | null>;
     readonly settle: (threadId: ThreadId) => Effect.Effect<void>;
     readonly removeWorktree: (input: {
       readonly workspaceRoot: string;
@@ -258,17 +264,17 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => null),
         ),
     ),
-    threadOpen: Effect.fn("ReviewPorts.threadOpen")((threadId) =>
-      projections.getThreadShell(threadId).pipe(
-        Effect.map(
-          (shell) =>
-            shell !== null &&
-            shell.deletedAt === null &&
-            shell.settledAt === null &&
-            shell.archivedAt === null,
+    openThreadsOnWorktree: Effect.fn("ReviewPorts.openThreadsOnWorktree")((worktreePath) =>
+      projections.getShellSnapshot({ location: "active", worktreePath }).pipe(
+        Effect.map((snapshot) =>
+          snapshot.threads
+            .filter(
+              (shell) =>
+                shell.deletedAt === null && shell.settledAt === null && shell.archivedAt === null,
+            )
+            .map((shell) => shell.id),
         ),
-        // Unknown counts as open, so a worktree is never removed under a thread on a guess.
-        Effect.orElseSucceed(() => true),
+        Effect.orElseSucceed(() => null),
       ),
     ),
     settle: Effect.fn("ReviewPorts.settle")((threadId) =>

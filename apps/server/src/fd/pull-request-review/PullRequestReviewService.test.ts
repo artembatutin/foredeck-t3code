@@ -49,6 +49,8 @@ const makeWorld = (options?: { readonly settings?: Partial<AgentReviewSettings> 
     prPatch: PR_PATCH,
     worktreeHead: "c0ffee" as string | null,
     openThreads: new Set<string>(),
+    /** The worktree each thread works in, as the thread projections record it. */
+    threadWorktrees: new Map<string, string>(),
     launches: [] as Array<ReviewLaunch>,
     reviews: [] as Array<PullRequestSubmitReviewInput>,
     settled: [] as Array<ThreadId>,
@@ -109,10 +111,16 @@ const makeWorld = (options?: { readonly settings?: Partial<AgentReviewSettings> 
       Effect.sync(() => {
         world.launches.push(input);
         world.openThreads.add(input.threadId);
+        world.threadWorktrees.set(input.threadId, input.worktreePath);
         return input.threadId;
       }),
     headCommit: () => Effect.sync(() => world.worktreeHead),
-    threadOpen: (threadId) => Effect.sync(() => world.openThreads.has(threadId)),
+    openThreadsOnWorktree: (path) =>
+      Effect.sync(() =>
+        [...world.openThreads]
+          .filter((threadId) => world.threadWorktrees.get(threadId) === path)
+          .map((threadId) => ThreadId.make(threadId)),
+      ),
     settle: (threadId) =>
       Effect.sync(() => {
         world.settled.push(threadId);
@@ -516,6 +524,23 @@ describe("PullRequestReviewService", () => {
       assert.deepStrictEqual(world.removed, []);
 
       world.openThreads.delete(later.threadId);
+      yield* service.close({ proposalId: proposal.id });
+      assert.deepStrictEqual(world.removed, [worktreePath]);
+    }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("close keeps a reused worktree that an unrelated open thread works in", () => {
+    const { world, layer } = makeWorld();
+    return Effect.gen(function* () {
+      // The owner checked the pull request out in a worktree of its own before the review, and
+      // the review's checkout reused it.
+      world.openThreads.add("owner-checkout-thread");
+      world.threadWorktrees.set("owner-checkout-thread", worktreePath);
+      const { service, proposal } = yield* startAndPropose([concern()]);
+      yield* service.close({ proposalId: proposal.id });
+      assert.deepStrictEqual(world.removed, []);
+
+      world.openThreads.delete("owner-checkout-thread");
       yield* service.close({ proposalId: proposal.id });
       assert.deepStrictEqual(world.removed, [worktreePath]);
     }).pipe(Effect.provide(layer));

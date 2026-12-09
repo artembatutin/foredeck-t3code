@@ -66,18 +66,11 @@ export class ReviewStore extends Context.Service<
       proposal: AgentReviewProposal,
       expectedRevision: number | null,
     ) => Effect.Effect<boolean, AgentReviewError>;
-    /** The review threads checked out in this worktree. */
-    readonly reviewsOnWorktree: (
-      worktreePath: string,
-    ) => Effect.Effect<ReadonlyArray<ThreadId>, AgentReviewError>;
     readonly insertFix: (fix: StoredFix) => Effect.Effect<void, AgentReviewError>;
     readonly deleteFix: (threadId: ThreadId) => Effect.Effect<void, AgentReviewError>;
     readonly getFix: (
       threadId: ThreadId,
     ) => Effect.Effect<Option.Option<StoredFix>, AgentReviewError>;
-    readonly fixesOf: (
-      reviewThreadId: ThreadId,
-    ) => Effect.Effect<ReadonlyArray<StoredFix>, AgentReviewError>;
   }
 >()("t3/fd/pull-request-review/persistence/ReviewStore") {}
 
@@ -179,14 +172,6 @@ const make = Effect.gen(function* () {
       RETURNING thread_id AS "threadId"
     `,
   });
-  const selectOnWorktree = SqlSchema.findAll({
-    Request: Schema.String,
-    Result: Schema.Struct({ threadId: ThreadId }),
-    execute: (worktreePath) => sql`
-      SELECT thread_id AS "threadId" FROM fd_pull_request_reviews
-      WHERE worktree_path = ${worktreePath}
-    `,
-  });
   const insertFixRow = SqlSchema.void({
     Request: StoredFix,
     execute: (row) => sql`
@@ -199,14 +184,6 @@ const make = Effect.gen(function* () {
     Result: StoredFix,
     execute: (threadId) =>
       sql`SELECT ${fixColumns} FROM fd_pull_request_review_fixes WHERE thread_id = ${threadId}`,
-  });
-  const selectFixes = SqlSchema.findAll({
-    Request: ThreadId,
-    Result: StoredFix,
-    execute: (threadId) => sql`
-      SELECT ${fixColumns} FROM fd_pull_request_review_fixes
-      WHERE review_thread_id = ${threadId} ORDER BY created_at, rowid
-    `,
   });
 
   const first = <A>(rows: ReadonlyArray<A>) => Option.fromNullishOr(rows[0]);
@@ -242,12 +219,6 @@ const make = Effect.gen(function* () {
         storage("writeProposal"),
       ),
     ),
-    reviewsOnWorktree: Effect.fn("ReviewStore.reviewsOnWorktree")((worktreePath) =>
-      selectOnWorktree(worktreePath).pipe(
-        Effect.map((rows) => rows.map((row) => row.threadId)),
-        storage("reviewsOnWorktree"),
-      ),
-    ),
     insertFix: Effect.fn("ReviewStore.insertFix")((fix) =>
       insertFixRow(fix).pipe(storage("insertFix")),
     ),
@@ -259,9 +230,6 @@ const make = Effect.gen(function* () {
     ),
     getFix: Effect.fn("ReviewStore.getFix")((threadId) =>
       selectFix(threadId).pipe(Effect.map(first), storage("getFix")),
-    ),
-    fixesOf: Effect.fn("ReviewStore.fixesOf")((reviewThreadId) =>
-      selectFixes(reviewThreadId).pipe(storage("fixesOf")),
     ),
   });
 });

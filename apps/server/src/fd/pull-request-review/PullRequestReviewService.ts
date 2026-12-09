@@ -640,15 +640,11 @@ const make = Effect.gen(function* () {
         proposal.state === "closed" ? null : { ...proposal, state: "closed" },
       );
       yield* ports.settle(review.threadId);
-      // A fix thread works in this worktree, and a later review of the pull request reuses it.
-      const fixes = yield* store.fixesOf(review.threadId);
-      const others = yield* store.reviewsOnWorktree(review.worktreePath);
-      const sharing = [
-        ...fixes.map((entry) => entry.threadId),
-        ...others.filter((threadId) => threadId !== review.threadId),
-      ];
-      const open = yield* Effect.forEach(sharing, (threadId) => ports.threadOpen(threadId));
-      if (!open.some(Boolean)) {
+      // The checkout may have reused a worktree another thread works in: the owner's own checkout
+      // of the branch, a delivery on it, a fix thread or a later review. The review thread itself
+      // may settle only once its turn ends. Unreadable projections keep the worktree.
+      const open = yield* ports.openThreadsOnWorktree(review.worktreePath);
+      if (open !== null && open.every((threadId) => threadId === review.threadId)) {
         const project = yield* ports.project(review.projectId);
         yield* ports.removeWorktree({
           workspaceRoot: project.workspaceRoot,
