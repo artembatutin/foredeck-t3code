@@ -1681,6 +1681,7 @@ The owner's own note.`;
               contentHash: "what was written",
               scopeHash: "scope",
               briefRevision: 1,
+              itemKept: false,
             },
             event: "created",
           }),
@@ -1700,6 +1701,145 @@ The owner's own note.`;
         work.items.pop();
         assert.strictEqual(reasonOf(yield* Effect.flip(service.capture(input()))), "item_missing");
         assert.strictEqual(work.calls.create, 1);
+      }),
+    ),
+  );
+});
+
+describe("keeping an item edited in Work", () => {
+  const reasonOf = (error: WorkCapture.WorkCaptureError) =>
+    error._tag === "WorkCaptureRefused" ? error.reason : error._tag;
+  const holdsOf = () =>
+    Effect.flatMap(
+      SqlClient.SqlClient,
+      (sql) => sql<{ readonly run_id: string }>`
+        SELECT run_id FROM fd_assistant_authorization_holds
+        WHERE project_id = ${alpha} AND idea_id = 'export'
+      `,
+    ).pipe(Effect.map((rows) => rows.map((row) => row.run_id)));
+  const inRun = (run: string, overrides: Partial<WorkCapture.CaptureInput> = {}) =>
+    input({ caller: callerFor("fd-assistant-owner", { run }), ...overrides });
+  /** Captured and authorized, then the owner adds a criterion to the item in Work. */
+  const editedByOwner = (
+    work: ReturnType<typeof makeWork>,
+    service: WorkCapture.WorkCapture["Service"],
+  ) =>
+    Effect.gen(function* () {
+      yield* revise(agreed);
+      yield* service.capture(input());
+      yield* revise({ executionAuthorized: true });
+      const item = work.items[0]!;
+      item.body = item.body.replace("2. Has a test", "2. Has a test\n3. Shows a toast");
+      item.revision += 1;
+      return item;
+    });
+
+  it.effect("writes nothing, records what the item says and withdraws authorization unheld", () =>
+    withDatabase(
+      Effect.gen(function* () {
+        const work = makeWork([tasks]);
+        const { service } = yield* instance(fakeBackend(work));
+        const item = yield* editedByOwner(work, service);
+        const edited = { title: item.title, body: item.body };
+
+        const kept = yield* service.capture(inRun("run-1", { keepItem: true }));
+        assert.strictEqual(kept.outcome, "kept");
+        assert.isTrue(kept.verified);
+        assert.isFalse(kept.executionAuthorized);
+        assert.deepStrictEqual(work.calls.update, []);
+        assert.deepStrictEqual({ title: item.title, body: item.body }, edited);
+
+        const stored = yield* captureOf();
+        assert.strictEqual(
+          stored?.itemFingerprint,
+          work.backend.fingerprint({ kind: "markdown", ...edited }),
+        );
+        assert.strictEqual(stored?.scopeHash, briefScopeHash(yield* briefOf()));
+        assert.isTrue(stored?.itemKept);
+        // The go-ahead given before the edit was for other text; nothing holds the run from a new one.
+        assert.isFalse((yield* briefOf()).executionAuthorized);
+        assert.deepStrictEqual(yield* holdsOf(), []);
+      }),
+    ),
+  );
+
+  it.effect("stands until the owner chooses overwrite", () =>
+    withDatabase(
+      Effect.gen(function* () {
+        const work = makeWork([tasks]);
+        const { service } = yield* instance(fakeBackend(work));
+        const item = yield* editedByOwner(work, service);
+        const edited = { title: item.title, body: item.body };
+        yield* service.capture(input({ keepItem: true }));
+        yield* revise({ executionAuthorized: true });
+
+        const unchanged = yield* service.capture(input());
+        assert.strictEqual(unchanged.outcome, "unchanged");
+        assert.isTrue(unchanged.executionAuthorized);
+
+        yield* revise({ constraints: ["No new dependencies", "Keep it small"] });
+        assert.strictEqual(reasonOf(yield* Effect.flip(service.capture(input()))), "external_edit");
+        assert.deepStrictEqual(work.calls.update, []);
+        assert.deepStrictEqual({ title: item.title, body: item.body }, edited);
+
+        const overwritten = yield* service.capture(input({ overwrite: true }));
+        assert.strictEqual(overwritten.outcome, "updated");
+        assert.include(item.body, "- Keep it small");
+        assert.notInclude(item.body, "Shows a toast");
+        assert.isFalse((yield* captureOf())?.itemKept);
+        assert.strictEqual((yield* service.capture(input())).outcome, "unchanged");
+      }),
+    ),
+  );
+
+  it.effect("is refused together with overwrite, and is no different for an unedited item", () =>
+    withDatabase(
+      Effect.gen(function* () {
+        const work = makeWork([tasks]);
+        const { service } = yield* instance(fakeBackend(work));
+        yield* revise(agreed);
+        yield* service.capture(input());
+        yield* revise({ decisions: ["Use the menu"] });
+
+        assert.strictEqual(
+          reasonOf(yield* Effect.flip(service.capture(input({ keepItem: true, overwrite: true })))),
+          "keep_and_overwrite",
+        );
+        assert.deepStrictEqual(work.calls.update, []);
+
+        const updated = yield* service.capture(input({ keepItem: true }));
+        assert.strictEqual(updated.outcome, "updated");
+        assert.include(work.items[0]!.body, "- Use the menu");
+        assert.isFalse((yield* captureOf())?.itemKept);
+      }),
+    ),
+  );
+
+  it.effect("refuses a closed item as before", () =>
+    withDatabase(
+      Effect.gen(function* () {
+        const work = makeWork([tasks]);
+        const { service } = yield* instance(fakeBackend(work));
+        const item = yield* editedByOwner(work, service);
+        item.status = "done";
+        assert.strictEqual(
+          reasonOf(yield* Effect.flip(service.capture(input({ keepItem: true })))),
+          "item_closed",
+        );
+        assert.isFalse((yield* captureOf())?.itemKept);
+      }),
+    ),
+  );
+
+  it.effect("leaves the hold on a capture that overwrites the edit", () =>
+    withDatabase(
+      Effect.gen(function* () {
+        const work = makeWork([tasks]);
+        const { service } = yield* instance(fakeBackend(work));
+        yield* editedByOwner(work, service);
+        const overwritten = yield* service.capture(inRun("run-1", { overwrite: true }));
+        assert.strictEqual(overwritten.outcome, "updated");
+        assert.deepStrictEqual(yield* holdsOf(), ["run-1"]);
       }),
     ),
   );

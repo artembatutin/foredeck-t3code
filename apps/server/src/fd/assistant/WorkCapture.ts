@@ -60,6 +60,7 @@ export class WorkCaptureRefused extends Schema.TaggedError<WorkCaptureRefused>()
       "no_capture",
       "in_use",
       "in_flight",
+      "keep_and_overwrite",
     ]),
     /** The sources the refusal names: the project's, or its Markdown ones for a parent. */
     sources: Schema.optionalKey(Schema.Array(ListedSource)),
@@ -93,7 +94,7 @@ export class WorkCaptureRefused extends Schema.TaggedError<WorkCaptureRefused>()
       case "item_invalid":
         return "Work cannot read the captured item cleanly, so it was not changed. Fix it in its source and capture again.";
       case "external_edit":
-        return "The captured Work item was changed outside the assistant since it was captured, so nothing was written. Show the owner the item in Work, and capture again with overwrite only if they want the brief to replace those changes.";
+        return "The captured Work item was changed outside the assistant since it was captured, or it says what the owner kept from such a change, so nothing was written. Show the owner what the item says now in Work. Capture again with keepItem only if they want to keep it as it stands, or with overwrite only if they want the brief to replace it.";
       case "item_unconfirmed":
         return "No read has confirmed what the captured Work item says since the assistant wrote it, and it now says neither what was written nor what the brief says, so nothing was written. Show the owner the item in Work, and capture again with overwrite only if they want the brief to replace what it says.";
       case "recover_mismatch":
@@ -106,6 +107,8 @@ export class WorkCaptureRefused extends Schema.TaggedError<WorkCaptureRefused>()
         return "A Factory assignment that has not ended uses this capture. Cancel the assignment before abandoning the capture.";
       case "in_flight":
         return "This idea's capture is being written now. Try again once it finishes.";
+      case "keep_and_overwrite":
+        return "keepItem keeps the item as it was edited in Work and overwrite replaces it with the brief, so pass only one of them. Nothing was captured.";
     }
   }
 }
@@ -192,6 +195,8 @@ export interface CaptureInput {
   readonly sourceId?: WorkSourceId | undefined;
   /** Replace an item someone edited since its capture. */
   readonly overwrite?: boolean | undefined;
+  /** Adopt an item someone edited since its capture as it stands, writing nothing. */
+  readonly keepItem?: boolean | undefined;
   /** The item of an uncertain capture, to adopt when its description opens with the marker. */
   readonly recoverItem?: WorkItemId | undefined;
 }
@@ -211,9 +216,10 @@ export interface CaptureResult {
   /**
    * `unchanged` wrote nothing: the item already says what the brief does. `verified` confirmed an
    * item no read had confirmed since it was written, which said exactly what was written or what
-   * the brief says; `recovered` adopted an item an earlier write left.
+   * the brief says; `recovered` adopted an item an earlier write left. `kept` wrote nothing and
+   * recorded the item as it was edited in Work.
    */
-  readonly outcome: "created" | "updated" | "unchanged" | "recovered" | "verified";
+  readonly outcome: "created" | "updated" | "unchanged" | "recovered" | "verified" | "kept";
   readonly kind: CaptureKind;
   readonly item: CapturedItem;
   /** Whether a read after the write recorded the item's fingerprint, which execution needs. */
@@ -223,10 +229,10 @@ export interface CaptureResult {
 }
 
 /**
- * Writes an idea's agreed brief to one Work item on the owner's request. Never launches or grants
- * execution; a content change clears the brief's authorization in the same transaction. Items
- * carry a capture-id marker for recovery, and an item not confirmed as ours by fingerprint is
- * never rewritten without `overwrite`. GitHub/Jira items are created at most once.
+ * Writes an idea's agreed brief to one Work item on the owner's request; never grants execution,
+ * and a content change clears authorization in the same transaction. Items carry a marker for
+ * recovery; one not confirmed ours by fingerprint is rewritten only with `overwrite`, or adopted
+ * as it stands with `keepItem`. GitHub/Jira items are created at most once.
  */
 export class WorkCapture extends Context.Service<
   WorkCapture,
@@ -457,12 +463,18 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const clearAuthorization = (capture: WorkCaptureStore.CaptureFields, key: string | null) =>
+  const clearAuthorization = (
+    capture: WorkCaptureStore.CaptureFields,
+    key: string | null,
+    kept: boolean,
+  ) =>
     portfolio.reviseBrief({
       projectId: capture.projectId,
       ideaId: capture.ideaId,
       patch: { executionAuthorized: false },
-      reason: `Captured as Work item ${key ?? capture.captureId}. The owner reviews it in Work before execution is authorized again.`,
+      reason: kept
+        ? `Kept Work item ${key ?? capture.captureId} as edited in Work. An authorization given for other text no longer applies.`
+        : `Captured as Work item ${key ?? capture.captureId}. The owner reviews it in Work before execution is authorized again.`,
     });
 
   /**
@@ -474,7 +486,13 @@ const make = Effect.gen(function* () {
     capture: WorkCaptureStore.StoredCapture,
     next: WorkCaptureStore.CaptureFields,
     event: WorkCaptureStore.CaptureEvent,
-    options: { readonly detail?: string; readonly clear: boolean; readonly authorized: boolean },
+    options: {
+      readonly detail?: string;
+      readonly clear: boolean;
+      /** False when nothing was written: the owner has seen it all, so the turn is not held. */
+      readonly hold?: boolean;
+      readonly authorized: boolean;
+    },
   ) =>
     sql
       .withTransaction(
@@ -491,10 +509,11 @@ const make = Effect.gen(function* () {
           });
           if (Option.isNone(saved)) return Option.none();
           const authorized = options.clear
-            ? (yield* clearAuthorization(next, next.itemKey)).executionAuthorized
+            ? (yield* clearAuthorization(next, next.itemKey, options.hold === false))
+                .executionAuthorized
             : options.authorized;
           const run = yield* CapturingRun;
-          if (options.clear && run !== null)
+          if (options.clear && options.hold !== false && run !== null)
             yield* sql`INSERT INTO fd_assistant_authorization_holds (project_id, idea_id, run_id, held_at)
               VALUES (${next.projectId}, ${next.ideaId}, ${run}, ${saved.value.updatedAt})
               ON CONFLICT (project_id, idea_id) DO UPDATE
@@ -660,6 +679,7 @@ const make = Effect.gen(function* () {
           contentHash: fingerprintOf(source, content),
           scopeHash: Portfolio.briefScopeHash(brief),
           briefRevision: brief.revision,
+          itemKept: false,
         },
         event: "claimed",
       })
@@ -817,6 +837,7 @@ const make = Effect.gen(function* () {
                   contentHash: intended,
                   scopeHash: Portfolio.briefScopeHash(brief),
                   briefRevision: brief.revision,
+                  itemKept: false,
                 }
               : {}),
           },
@@ -829,8 +850,44 @@ const make = Effect.gen(function* () {
     }
     const sameContent = intended === capture.contentHash;
     const sameKind = input.kind === capture.kind;
-    if (capture.itemFingerprint !== null && !edited && sameContent) {
-      const scopeHash = Portfolio.briefScopeHash(brief);
+    const scopeHash = Portfolio.briefScopeHash(brief);
+    // A kept item says what the owner kept, not what the brief renders: it stands while the brief
+    // it was kept for does, and only `overwrite` writes the brief over it.
+    const kept = capture.itemFingerprint !== null && capture.itemKept && !edited;
+    const keptScope = kept && scopeHash === capture.scopeHash;
+    if (
+      input.keepItem === true &&
+      capture.itemFingerprint !== null &&
+      (edited || (kept && !keptScope))
+    ) {
+      // Adopts the item as it stands: nothing is written, so there is nothing new for the owner to
+      // review and no hold, but an authorization given for other text is withdrawn.
+      const recorded = yield* commit(
+        capture,
+        {
+          ...fieldsOf(capture),
+          kind: input.kind,
+          itemKey: item.key,
+          itemUrl: item.url,
+          itemFingerprint: item.fingerprint,
+          contentHash: item.fingerprint,
+          scopeHash,
+          briefRevision: brief.revision,
+          itemKept: true,
+        },
+        "updated",
+        { detail: "kept", clear: true, hold: false, authorized: false },
+      );
+      return Option.match(recorded, {
+        onNone: () => again(),
+        onSome: ({ saved, authorized }) => done(resultOf(saved, current, "kept", authorized)),
+      });
+    }
+    if (
+      capture.itemFingerprint !== null &&
+      !edited &&
+      (kept ? keptScope && input.overwrite !== true : sameContent)
+    ) {
       if (sameKind && scopeHash === capture.scopeHash) {
         return done(resultOf(capture, current, "unchanged", brief.executionAuthorized));
       }
@@ -853,7 +910,7 @@ const make = Effect.gen(function* () {
           done(resultOf(saved, current, sameKind ? "unchanged" : "updated", authorized)),
       });
     }
-    if (edited && input.overwrite !== true) return yield* refused("external_edit");
+    if ((edited || kept) && input.overwrite !== true) return yield* refused("external_edit");
     const written = yield* Effect.uninterruptible(
       backend
         .update(writer, {
@@ -875,8 +932,9 @@ const make = Effect.gen(function* () {
           itemUrl: item.url,
           itemFingerprint: written.success,
           contentHash: intended,
-          scopeHash: Portfolio.briefScopeHash(brief),
+          scopeHash,
           briefRevision: brief.revision,
+          itemKept: false,
         },
         "updated",
         { clear: true, authorized: brief.executionAuthorized },
@@ -962,6 +1020,9 @@ const make = Effect.gen(function* () {
   ) {
     // What an earlier step found, reported when nothing more had to be written.
     let found: "recovered" | "verified" | undefined;
+    if (input.keepItem === true && input.overwrite === true) {
+      return yield* refused("keep_and_overwrite");
+    }
     let recoverItem = input.recoverItem;
     for (let step = 0; step < MAX_STEPS; step++) {
       const next = yield* decide(input, writer, recoverItem);

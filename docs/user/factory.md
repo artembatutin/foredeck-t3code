@@ -400,7 +400,9 @@ step waits for you to ask:
 2. **Review.** Read the item in Work. If you edit it or the idea changes, ask for a new capture:
    a capture that changes the item withdraws your go-ahead, which the assistant cannot save again
    until your next message, and an item edited since its capture
-   is not queued until you have decided which version stands.
+   is not queued until you have decided which version stands. If you keep your own edit, the
+   assistant records the item as you left it and writes nothing, so there is nothing new to
+   review: say "keep my edit, go ahead" in one message and it queues the delivery right away.
 3. **Authorize.** Tell the assistant to go ahead. It saves your go-ahead with
    `assistant_revise_brief` and queues the delivery with `assistant_assign`. The project needs a
    verify command; open the project's settings and use **Factory**.
