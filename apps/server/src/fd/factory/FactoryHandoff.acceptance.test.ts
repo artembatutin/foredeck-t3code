@@ -231,7 +231,7 @@ describe("a single item, from a discussion to its merge", () => {
             assert.strictEqual(open.state, "needs-input");
             assert.include(
               yield* noticesOf("export"),
-              `PR ${fakePullRequest.url} open; review and merge.`,
+              `No question is pending: pull request ${fakePullRequest.url} waits for the owner's review and merge.`,
             );
             assert.isUndefined(yield* slotOf(root));
             assert.deepStrictEqual(yield* managedRootOf(root), { state: "active", reason: null });
