@@ -8991,6 +8991,86 @@
   "866d7ca7134f4a72": "Status repozytorium jest niedostępny.",
   "d75c8ec1f139fcc5": "Odśwież migawkę checkoutu",
   "5c980d63e0165a33": "Odczytywanie repozytoriów…",
+  "7f9e1854489c123d": "Przegląd agenta",
+  "4d52b7a234a791e6": ["Nie udało się wczytać przeglądu: ", ["error"]],
+  "d1513f157c1e6194": "Przegląd zmienił się, zanim dotarła Twoja zmiana. Sprawdź nowy przegląd i spróbuj ponownie.",
+  "469347edbcdfa377": "Żądanie przeglądu nie powiodło się.",
+  "ece1c68574e0e8ec": [
+    "Opublikować zaznaczone uwagi w ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "żądanie zmiany",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    "?"
+  ],
+  "4e9a785a66464ba2": "Zostaną opublikowane jako jeden przegląd z werdyktem i podsumowaniem. Opublikowane komentarze można usunąć tylko na hoście.",
+  "40929e8c086d5e8d": "Opublikuj",
+  "ec12d0884be8e990": "Naprawić na cudzej gałęzi?",
+  "6765a253515466fa": [
+    ["author"],
+    " otworzył(a) ten ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "żądanie zmiany",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    ". Wypchnięcie poprawki trafi na jego/jej gałąź."
+  ],
+  "95fbdbf9b3554f99": "Napraw mimo to",
+  "8a76e5a5de4940fd": ["Przegląd agenta · ", ["count"]],
+  "0b7ab8d78771a596": [["verdict"], " · na ", ["head"]],
+  "32b9a8aee18479fd": "Wysyłanie…",
+  "7593513664a28e5f": [
+    "Opublikuj ",
+    ["count"],
+    " w ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "żądanie zmiany",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "fa272c9fe14caa99": ["Napraw ", ["count"], " w wątku"],
+  "70f740cd2b46819c": "Od tego przeglądu wypchnięto nowe commity.",
+  "74d54c8731768cec": "Rozpoczynanie przeglądu…",
+  "6ff5f9c02b1af3e8": "Przejrzyj ponownie",
+  "b12887bb4ec5c660": "Uwagi",
+  "400332c710cab6ac": "Sprawdzenia",
+  "8065abb23705ed5e": "Niezweryfikowane",
+  "a7a7e63c9b7e2b6a": ["Uwzględnij ", ["location"]],
+  "8cb629732936502f": ["Przywróć ", ["location"]],
+  "4eefd94ac5e88c2e": ["Odrzuć ", ["location"]],
+  "339b1b1718add49e": ["Otwórz opublikowany komentarz do ", ["location"]],
+  "7b7374a7218acc7f": ["Naprawiono w ", ["commit"]],
+  "d0edbe8bf10a0933": [["name"], " zaliczone"],
+  "f051542b6fdfc6f6": [["name"], " nieudane"],
+  "d5d418ec2bbec60e": [["name"], " nieuruchomione"],
+  "24c218a76fec8359": "Agent nie zaproponował jeszcze przeglądu w tym wątku.",
+  "6b018467f046651e": "Brak uwag.",
+  "3e754699db875072": "Odrzucona",
+  "4c3c3a4562c69291": "Opublikowana",
+  "a0969644abfaaabf": "W naprawie",
+  "0f1c784a1bec3c54": "Zatwierdź",
+  "ff87ad7e54050633": "Zażądaj zmian",
+  "70c73b6ac0ff8fa7": "Komentarz",
+  "032e9c7a9c176905": "Blokujące",
+  "6765b390882ba7d9": "Do poprawy",
+  "16de23a63c6fabf6": "Drobiazg",
+  "2b28f45376f05f99": "Nie udało się rozpocząć przeglądu",
+  "5e967ff6a8a89887": "Przejrzyj z agentem",
   "dd0da2838ba51720": ["Usunąć powiązanie z ", ["key"], "?"],
   "6238835f9a65ba3d": "Element i wątek pozostają; usuwane jest tylko powiązanie między nimi.",
   "b8570f41bcbc1a02": "Zachowaj powiązanie",
@@ -9004,7 +9084,6 @@
   "f5c79935a7b0e4da": "Powiąż",
   "f6128310f69fd6a8": ["Utworzono ", ["created"], " z ", ["count"]],
   "07a774f89818bc8f": "Dodaj komentarz",
-  "32b9a8aee18479fd": "Wysyłanie…",
   "eecfd4350888a86f": "Wyślij komentarz",
   "53eb6955dc861b4b": "Skomentuj",
   "aeb88e2294b662b5": "Obsługiwany jest Markdown. Komentarzy nie można później edytować.",

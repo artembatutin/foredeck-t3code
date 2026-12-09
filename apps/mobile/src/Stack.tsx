@@ -23,6 +23,7 @@ import {
   type WorkStartAction,
   WorkStartSheet,
 } from "./fd/work-management";
+import { AgentReviewSheet } from "./fd/pull-request-review";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -734,6 +735,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     WorkProposal: createNativeStackScreen({
       screen: WorkProposalSheet,
+      options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    AgentReview: createNativeStackScreen({
+      screen: AgentReviewSheet,
       options: sheetRoute({ detent: 0.75, androidFit: true }),
     }),
     WorkStart: createNativeStackScreen({

@@ -8122,6 +8122,86 @@
   "866d7ca7134f4a72": "Der Repository-Status ist nicht verfügbar.",
   "d75c8ec1f139fcc5": "Checkout-Snapshot aktualisieren",
   "5c980d63e0165a33": "Repositorys werden gelesen…",
+  "7f9e1854489c123d": "Agent-Review",
+  "4d52b7a234a791e6": ["Das Review konnte nicht geladen werden: ", ["error"]],
+  "d1513f157c1e6194": "Das Review hat sich geändert, bevor deine Änderung ankam. Prüfe das neue Review und versuche es erneut.",
+  "469347edbcdfa377": "Die Review-Anfrage ist fehlgeschlagen.",
+  "ece1c68574e0e8ec": [
+    "Ausgewählte Anmerkungen an ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change Request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " posten?"
+  ],
+  "4e9a785a66464ba2": "Sie werden als ein Review mit Urteil und Zusammenfassung gepostet. Gepostete Kommentare lassen sich nur auf dem Host entfernen.",
+  "40929e8c086d5e8d": "Posten",
+  "ec12d0884be8e990": "Auf fremdem Branch beheben?",
+  "6765a253515466fa": [
+    ["author"],
+    " hat diesen ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change Request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " eröffnet. Der Push der Korrektur würde auf seinem Branch landen."
+  ],
+  "95fbdbf9b3554f99": "Trotzdem beheben",
+  "8a76e5a5de4940fd": ["Agent-Review · ", ["count"]],
+  "0b7ab8d78771a596": [["verdict"], " · bei ", ["head"]],
+  "32b9a8aee18479fd": "Wird gepostet…",
+  "7593513664a28e5f": [
+    ["count"],
+    " an ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change Request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " posten"
+  ],
+  "fa272c9fe14caa99": [["count"], " in einem Thread beheben"],
+  "70f740cd2b46819c": "Seit diesem Review wurden neue Commits gepusht.",
+  "74d54c8731768cec": "Review wird gestartet…",
+  "6ff5f9c02b1af3e8": "Erneut prüfen",
+  "b12887bb4ec5c660": "Anmerkungen",
+  "400332c710cab6ac": "Prüfungen",
+  "8065abb23705ed5e": "Nicht überprüft",
+  "a7a7e63c9b7e2b6a": [["location"], " einbeziehen"],
+  "8cb629732936502f": [["location"], " wiederherstellen"],
+  "4eefd94ac5e88c2e": [["location"], " verwerfen"],
+  "339b1b1718add49e": ["Geposteten Kommentar zu ", ["location"], " öffnen"],
+  "7b7374a7218acc7f": ["Behoben in ", ["commit"]],
+  "d0edbe8bf10a0933": [["name"], " bestanden"],
+  "f051542b6fdfc6f6": [["name"], " fehlgeschlagen"],
+  "d5d418ec2bbec60e": [["name"], " nicht ausgeführt"],
+  "24c218a76fec8359": "Der Agent hat in diesem Thread noch kein Review vorgeschlagen.",
+  "6b018467f046651e": "Keine Anmerkungen.",
+  "3e754699db875072": "Verworfen",
+  "4c3c3a4562c69291": "Gepostet",
+  "a0969644abfaaabf": "Wird behoben",
+  "0f1c784a1bec3c54": "Genehmigen",
+  "ff87ad7e54050633": "Änderungen anfordern",
+  "70c73b6ac0ff8fa7": "Kommentieren",
+  "032e9c7a9c176905": "Blockierend",
+  "6765b390882ba7d9": "Sollte behoben werden",
+  "16de23a63c6fabf6": "Kleinigkeit",
+  "2b28f45376f05f99": "Das Review konnte nicht gestartet werden",
+  "5e967ff6a8a89887": "Mit Agent prüfen",
   "dd0da2838ba51720": ["Verknüpfung mit ", ["key"], " aufheben?"],
   "6238835f9a65ba3d": "Element und Thread bleiben beide erhalten; nur die Verknüpfung zwischen ihnen wird entfernt.",
   "b8570f41bcbc1a02": "Verknüpfung behalten",
@@ -8135,7 +8215,6 @@
   "f5c79935a7b0e4da": "Verknüpfen",
   "f6128310f69fd6a8": [["created"], " von ", ["count"], " erstellt"],
   "07a774f89818bc8f": "Kommentar hinzufügen",
-  "32b9a8aee18479fd": "Wird gepostet…",
   "eecfd4350888a86f": "Kommentar posten",
   "53eb6955dc861b4b": "Kommentieren",
   "aeb88e2294b662b5": "Markdown wird unterstützt. Kommentare können danach nicht bearbeitet werden.",

@@ -4,6 +4,7 @@ import { useRememberThreadProject } from "./useRememberThreadProject";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { AssistantThreadRow } from "../../fd/assistant";
 import { LinkedWorkRow } from "../../fd/work-management";
+import { ThreadReviewRow } from "../../fd/pull-request-review";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTurn";
 import { useWorktreeSetup } from "./use-worktree-setup";
@@ -1359,6 +1360,10 @@ function ThreadRouteContent(
               />
             )}
             <LinkedWorkRow
+              environmentId={selectedThread.environmentId}
+              threadId={selectedThread.id}
+            />
+            <ThreadReviewRow
               environmentId={selectedThread.environmentId}
               threadId={selectedThread.id}
             />

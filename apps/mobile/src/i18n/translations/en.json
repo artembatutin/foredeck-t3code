@@ -7886,6 +7886,86 @@
   "866d7ca7134f4a72": "Repository status is unavailable.",
   "d75c8ec1f139fcc5": "Refresh checkout snapshot",
   "5c980d63e0165a33": "Reading repositories…",
+  "7f9e1854489c123d": "Agent review",
+  "4d52b7a234a791e6": ["Couldn't load the review: ", ["error"]],
+  "d1513f157c1e6194": "The review changed before your change reached it. Check the new review and try again.",
+  "469347edbcdfa377": "The review request failed.",
+  "ece1c68574e0e8ec": [
+    "Post the ticked concerns to the ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    "?"
+  ],
+  "4e9a785a66464ba2": "They are posted as one review with its verdict and summary. Posted comments can only be removed on the host.",
+  "40929e8c086d5e8d": "Post",
+  "ec12d0884be8e990": "Fix on someone else's branch?",
+  "6765a253515466fa": [
+    ["author"],
+    " opened this ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    ". Pushing the fix would land on their branch."
+  ],
+  "95fbdbf9b3554f99": "Fix anyway",
+  "8a76e5a5de4940fd": ["Agent review · ", ["count"]],
+  "0b7ab8d78771a596": [["verdict"], " · at ", ["head"]],
+  "32b9a8aee18479fd": "Posting…",
+  "7593513664a28e5f": [
+    "Post ",
+    ["count"],
+    " to ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "fa272c9fe14caa99": ["Fix ", ["count"], " in a thread"],
+  "70f740cd2b46819c": "New commits were pushed since this review.",
+  "74d54c8731768cec": "Starting review…",
+  "6ff5f9c02b1af3e8": "Review again",
+  "b12887bb4ec5c660": "Concerns",
+  "400332c710cab6ac": "Checks",
+  "8065abb23705ed5e": "Not verified",
+  "a7a7e63c9b7e2b6a": ["Include ", ["location"]],
+  "8cb629732936502f": ["Restore ", ["location"]],
+  "4eefd94ac5e88c2e": ["Discard ", ["location"]],
+  "339b1b1718add49e": ["Open the posted comment on ", ["location"]],
+  "7b7374a7218acc7f": ["Fixed in ", ["commit"]],
+  "d0edbe8bf10a0933": [["name"], " passed"],
+  "f051542b6fdfc6f6": [["name"], " failed"],
+  "d5d418ec2bbec60e": [["name"], " not run"],
+  "24c218a76fec8359": "The agent has not proposed a review in this thread yet.",
+  "6b018467f046651e": "No concerns.",
+  "3e754699db875072": "Discarded",
+  "4c3c3a4562c69291": "Posted",
+  "a0969644abfaaabf": "Fixing",
+  "0f1c784a1bec3c54": "Approve",
+  "ff87ad7e54050633": "Request changes",
+  "70c73b6ac0ff8fa7": "Comment",
+  "032e9c7a9c176905": "Blocking",
+  "6765b390882ba7d9": "Should fix",
+  "16de23a63c6fabf6": "Nit",
+  "2b28f45376f05f99": "Could not start the review",
+  "5e967ff6a8a89887": "Review with agent",
   "dd0da2838ba51720": ["Unlink ", ["key"], "?"],
   "6238835f9a65ba3d": "The item and the thread both stay; only the link between them is removed.",
   "b8570f41bcbc1a02": "Keep link",
@@ -7899,7 +7979,6 @@
   "f5c79935a7b0e4da": "Link",
   "f6128310f69fd6a8": [["created"], " of ", ["count"], " created"],
   "07a774f89818bc8f": "Add comment",
-  "32b9a8aee18479fd": "Posting…",
   "eecfd4350888a86f": "Post comment",
   "53eb6955dc861b4b": "Comment",
   "aeb88e2294b662b5": "Markdown is supported. Comments cannot be edited afterwards.",

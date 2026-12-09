@@ -8108,6 +8108,86 @@
   "866d7ca7134f4a72": "L’état du dépôt est indisponible.",
   "d75c8ec1f139fcc5": "Actualiser l’instantané du checkout",
   "5c980d63e0165a33": "Lecture des dépôts…",
+  "7f9e1854489c123d": "Revue par l'agent",
+  "4d52b7a234a791e6": ["Impossible de charger la revue : ", ["error"]],
+  "d1513f157c1e6194": "La revue a changé avant que votre modification n'arrive. Consultez la nouvelle revue et réessayez.",
+  "469347edbcdfa377": "La requête de revue a échoué.",
+  "ece1c68574e0e8ec": [
+    "Publier les remarques cochées dans ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "demande de modification",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    " ?"
+  ],
+  "4e9a785a66464ba2": "Elles sont publiées en une seule revue avec son verdict et son résumé. Les commentaires publiés ne peuvent être supprimés que sur l'hébergeur.",
+  "40929e8c086d5e8d": "Publier",
+  "ec12d0884be8e990": "Corriger sur la branche de quelqu'un d'autre ?",
+  "6765a253515466fa": [
+    ["author"],
+    " a ouvert cette ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "demande de modification",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    ". Pousser la correction l'enverrait sur sa branche."
+  ],
+  "95fbdbf9b3554f99": "Corriger quand même",
+  "8a76e5a5de4940fd": ["Revue par l'agent · ", ["count"]],
+  "0b7ab8d78771a596": [["verdict"], " · à ", ["head"]],
+  "32b9a8aee18479fd": "Publication…",
+  "7593513664a28e5f": [
+    "Publier ",
+    ["count"],
+    " dans ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "demande de modification",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "fa272c9fe14caa99": ["Corriger ", ["count"], " dans un fil"],
+  "70f740cd2b46819c": "De nouveaux commits ont été poussés depuis cette revue.",
+  "74d54c8731768cec": "Lancement de la revue…",
+  "6ff5f9c02b1af3e8": "Relire à nouveau",
+  "b12887bb4ec5c660": "Remarques",
+  "400332c710cab6ac": "Vérifications",
+  "8065abb23705ed5e": "Non vérifié",
+  "a7a7e63c9b7e2b6a": ["Inclure ", ["location"]],
+  "8cb629732936502f": ["Restaurer ", ["location"]],
+  "4eefd94ac5e88c2e": ["Écarter ", ["location"]],
+  "339b1b1718add49e": ["Ouvrir le commentaire publié sur ", ["location"]],
+  "7b7374a7218acc7f": ["Corrigé dans ", ["commit"]],
+  "d0edbe8bf10a0933": [["name"], " réussie"],
+  "f051542b6fdfc6f6": [["name"], " en échec"],
+  "d5d418ec2bbec60e": [["name"], " non exécutée"],
+  "24c218a76fec8359": "L'agent n'a pas encore proposé de revue dans ce fil.",
+  "6b018467f046651e": "Aucune remarque.",
+  "3e754699db875072": "Écartée",
+  "4c3c3a4562c69291": "Publiée",
+  "a0969644abfaaabf": "En correction",
+  "0f1c784a1bec3c54": "Approuver",
+  "ff87ad7e54050633": "Demander des modifications",
+  "70c73b6ac0ff8fa7": "Commenter",
+  "032e9c7a9c176905": "Bloquant",
+  "6765b390882ba7d9": "À corriger",
+  "16de23a63c6fabf6": "Détail",
+  "2b28f45376f05f99": "Impossible de lancer la revue",
+  "5e967ff6a8a89887": "Relire avec l'agent",
   "dd0da2838ba51720": ["Dissocier ", ["key"], " ?"],
   "6238835f9a65ba3d": "L’élément et le fil sont tous deux conservés ; seul le lien entre eux est retiré.",
   "b8570f41bcbc1a02": "Conserver le lien",
@@ -8121,7 +8201,6 @@
   "f5c79935a7b0e4da": "Associer",
   "f6128310f69fd6a8": [["created"], " sur ", ["count"], " créés"],
   "07a774f89818bc8f": "Ajouter un commentaire",
-  "32b9a8aee18479fd": "Publication…",
   "eecfd4350888a86f": "Publier le commentaire",
   "53eb6955dc861b4b": "Commenter",
   "aeb88e2294b662b5": "Markdown est pris en charge. Les commentaires ne peuvent plus être modifiés ensuite.",

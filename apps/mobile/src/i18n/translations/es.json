@@ -8065,6 +8065,86 @@
   "866d7ca7134f4a72": "El estado del repositorio no está disponible.",
   "d75c8ec1f139fcc5": "Actualizar la instantánea del checkout",
   "5c980d63e0165a33": "Leyendo repositorios…",
+  "7f9e1854489c123d": "Revisión del agente",
+  "4d52b7a234a791e6": ["No se pudo cargar la revisión: ", ["error"]],
+  "d1513f157c1e6194": "La revisión cambió antes de que llegara tu cambio. Revisa la nueva revisión e inténtalo de nuevo.",
+  "469347edbcdfa377": "La solicitud de revisión falló.",
+  "ece1c68574e0e8ec": [
+    "¿Publicar las observaciones marcadas en ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambio",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    "?"
+  ],
+  "4e9a785a66464ba2": "Se publican como una sola revisión con su veredicto y resumen. Los comentarios publicados solo se pueden eliminar en el host.",
+  "40929e8c086d5e8d": "Publicar",
+  "ec12d0884be8e990": "¿Corregir en la rama de otra persona?",
+  "6765a253515466fa": [
+    ["author"],
+    " abrió este ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambio",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    ". Subir la corrección iría a su rama."
+  ],
+  "95fbdbf9b3554f99": "Corregir de todos modos",
+  "8a76e5a5de4940fd": ["Revisión del agente · ", ["count"]],
+  "0b7ab8d78771a596": [["verdict"], " · en ", ["head"]],
+  "32b9a8aee18479fd": "Publicando…",
+  "7593513664a28e5f": [
+    "Publicar ",
+    ["count"],
+    " en ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitud de cambio",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "fa272c9fe14caa99": ["Corregir ", ["count"], " en un hilo"],
+  "70f740cd2b46819c": "Se han subido commits nuevos desde esta revisión.",
+  "74d54c8731768cec": "Iniciando la revisión…",
+  "6ff5f9c02b1af3e8": "Revisar de nuevo",
+  "b12887bb4ec5c660": "Observaciones",
+  "400332c710cab6ac": "Comprobaciones",
+  "8065abb23705ed5e": "No verificado",
+  "a7a7e63c9b7e2b6a": ["Incluir ", ["location"]],
+  "8cb629732936502f": ["Restaurar ", ["location"]],
+  "4eefd94ac5e88c2e": ["Descartar ", ["location"]],
+  "339b1b1718add49e": ["Abrir el comentario publicado en ", ["location"]],
+  "7b7374a7218acc7f": ["Corregido en ", ["commit"]],
+  "d0edbe8bf10a0933": [["name"], " superada"],
+  "f051542b6fdfc6f6": [["name"], " fallida"],
+  "d5d418ec2bbec60e": [["name"], " sin ejecutar"],
+  "24c218a76fec8359": "El agente aún no ha propuesto una revisión en este hilo.",
+  "6b018467f046651e": "Sin observaciones.",
+  "3e754699db875072": "Descartada",
+  "4c3c3a4562c69291": "Publicada",
+  "a0969644abfaaabf": "En corrección",
+  "0f1c784a1bec3c54": "Aprobar",
+  "ff87ad7e54050633": "Solicitar cambios",
+  "70c73b6ac0ff8fa7": "Comentar",
+  "032e9c7a9c176905": "Bloqueante",
+  "6765b390882ba7d9": "Conviene corregir",
+  "16de23a63c6fabf6": "Detalle menor",
+  "2b28f45376f05f99": "No se pudo iniciar la revisión",
+  "5e967ff6a8a89887": "Revisar con agente",
   "dd0da2838ba51720": ["¿Desvincular ", ["key"], "?"],
   "6238835f9a65ba3d": "El elemento y el hilo se conservan; solo se quita el vínculo entre ellos.",
   "b8570f41bcbc1a02": "Conservar vínculo",
@@ -8078,7 +8158,6 @@
   "f5c79935a7b0e4da": "Vincular",
   "f6128310f69fd6a8": [["created"], " de ", ["count"], " creados"],
   "07a774f89818bc8f": "Añadir comentario",
-  "32b9a8aee18479fd": "Publicando…",
   "eecfd4350888a86f": "Publicar comentario",
   "53eb6955dc861b4b": "Comentar",
   "aeb88e2294b662b5": "Se admite Markdown. Los comentarios no se pueden editar después.",

@@ -8069,6 +8069,86 @@
   "866d7ca7134f4a72": "O status do repositório está indisponível.",
   "d75c8ec1f139fcc5": "Atualizar o snapshot do checkout",
   "5c980d63e0165a33": "Lendo repositórios…",
+  "7f9e1854489c123d": "Revisão do agente",
+  "4d52b7a234a791e6": ["Não foi possível carregar a revisão: ", ["error"]],
+  "d1513f157c1e6194": "A revisão mudou antes que sua alteração chegasse. Confira a nova revisão e tente novamente.",
+  "469347edbcdfa377": "A solicitação de revisão falhou.",
+  "ece1c68574e0e8ec": [
+    "Publicar os apontamentos marcados em ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitação de mudança",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    "?"
+  ],
+  "4e9a785a66464ba2": "Eles são publicados como uma única revisão com veredito e resumo. Comentários publicados só podem ser removidos no host.",
+  "40929e8c086d5e8d": "Publicar",
+  "ec12d0884be8e990": "Corrigir no branch de outra pessoa?",
+  "6765a253515466fa": [
+    ["author"],
+    " abriu este ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitação de mudança",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
+    ". Enviar a correção a colocaria no branch dessa pessoa."
+  ],
+  "95fbdbf9b3554f99": "Corrigir mesmo assim",
+  "8a76e5a5de4940fd": ["Revisão do agente · ", ["count"]],
+  "0b7ab8d78771a596": [["verdict"], " · em ", ["head"]],
+  "32b9a8aee18479fd": "Publicando…",
+  "7593513664a28e5f": [
+    "Publicar ",
+    ["count"],
+    " em ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "solicitação de mudança",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
+  ],
+  "fa272c9fe14caa99": ["Corrigir ", ["count"], " em um thread"],
+  "70f740cd2b46819c": "Novos commits foram enviados desde esta revisão.",
+  "74d54c8731768cec": "Iniciando a revisão…",
+  "6ff5f9c02b1af3e8": "Revisar novamente",
+  "b12887bb4ec5c660": "Apontamentos",
+  "400332c710cab6ac": "Verificações",
+  "8065abb23705ed5e": "Não verificado",
+  "a7a7e63c9b7e2b6a": ["Incluir ", ["location"]],
+  "8cb629732936502f": ["Restaurar ", ["location"]],
+  "4eefd94ac5e88c2e": ["Descartar ", ["location"]],
+  "339b1b1718add49e": ["Abrir o comentário publicado em ", ["location"]],
+  "7b7374a7218acc7f": ["Corrigido em ", ["commit"]],
+  "d0edbe8bf10a0933": [["name"], " passou"],
+  "f051542b6fdfc6f6": [["name"], " falhou"],
+  "d5d418ec2bbec60e": [["name"], " não executada"],
+  "24c218a76fec8359": "O agente ainda não propôs uma revisão nesta conversa.",
+  "6b018467f046651e": "Nenhuma observação.",
+  "3e754699db875072": "Descartado",
+  "4c3c3a4562c69291": "Publicado",
+  "a0969644abfaaabf": "Em correção",
+  "0f1c784a1bec3c54": "Aprovar",
+  "ff87ad7e54050633": "Solicitar alterações",
+  "70c73b6ac0ff8fa7": "Comentar",
+  "032e9c7a9c176905": "Bloqueante",
+  "6765b390882ba7d9": "Deve corrigir",
+  "16de23a63c6fabf6": "Detalhe",
+  "2b28f45376f05f99": "Não foi possível iniciar a revisão",
+  "5e967ff6a8a89887": "Revisar com agente",
   "dd0da2838ba51720": ["Desvincular ", ["key"], "?"],
   "6238835f9a65ba3d": "O item e a thread permanecem; só o vínculo entre eles é removido.",
   "b8570f41bcbc1a02": "Manter vínculo",
@@ -8082,7 +8162,6 @@
   "f5c79935a7b0e4da": "Vincular",
   "f6128310f69fd6a8": [["created"], " de ", ["count"], " criados"],
   "07a774f89818bc8f": "Adicionar comentário",
-  "32b9a8aee18479fd": "Publicando…",
   "eecfd4350888a86f": "Publicar comentário",
   "53eb6955dc861b4b": "Comentar",
   "aeb88e2294b662b5": "Markdown é suportado. Comentários não podem ser editados depois.",
