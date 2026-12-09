@@ -549,3 +549,25 @@ export const workProposalChangeRequest = (draft: WorkProposalDraft): string => {
     "What to change:",
   ].join("\n");
 };
+
+/** Turns one saved prompt on or off; turned on, it goes after the ones already picked. */
+export const toggleWorkProposalChangePick = (
+  picked: ReadonlyArray<string>,
+  id: string,
+): ReadonlyArray<string> =>
+  picked.includes(id) ? picked.filter((each) => each !== id) : [...picked, id];
+
+/**
+ * The message Ask for changes sends: the list as the owner has it, then under "What to change:"
+ * each picked saved prompt as its own paragraph in pick order, then the owner's note. Null when
+ * there is nothing to ask for.
+ */
+export const workProposalChangeMessage = (
+  draft: WorkProposalDraft,
+  prompts: ReadonlyArray<string>,
+  note: string,
+): string | null => {
+  const asks = [...prompts, note].map((text) => text.trim()).filter((text) => text.length > 0);
+  if (asks.length === 0) return null;
+  return [workProposalChangeRequest(draft), ...asks].join("\n\n");
+};
