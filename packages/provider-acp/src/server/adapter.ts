@@ -1556,11 +1556,32 @@ function commandExitCode(value: unknown): number | undefined {
 function acpProjectedCommandExitCode(
   status: "pending" | "running" | "waiting" | "completed" | "failed" | "interrupted",
   rawOutput: unknown,
+  output: string | undefined,
 ): number | undefined {
   if (status !== "completed" && status !== "failed") {
     return undefined;
   }
-  return commandExitCode(rawOutput);
+  return commandExitCode(rawOutput) ?? commandExitCodeTrailer(output);
+}
+
+// Some flavors report the exit code only as a trailer ending the command output.
+const COMMAND_EXIT_CODE_TRAILER = /<shellId: [^<>\s]+ completed with exit code (-?\d+)>\s*$/;
+
+function commandExitCodeTrailer(output: string | undefined): number | undefined {
+  const match = output === undefined ? null : COMMAND_EXIT_CODE_TRAILER.exec(output);
+  return match === null ? undefined : Number(match[1]);
+}
+
+export function acpCommandOutputFields(
+  status: ProjectedToolStatus,
+  rawOutput: unknown,
+): { readonly output?: string; readonly exitCode?: number } {
+  const output = textFromUnknown(rawOutput);
+  const exitCode = acpProjectedCommandExitCode(status, rawOutput, output);
+  return {
+    ...(output === undefined ? {} : { output }),
+    ...(exitCode === undefined ? {} : { exitCode }),
+  };
 }
 
 function structuredFileChanges(toolCall: AcpToolCallState) {
@@ -1863,11 +1884,11 @@ function selectPermissionOptionId(
 ): string | undefined {
   const optionIdOfKind = (kind: EffectAcpSchema.PermissionOption["kind"]) =>
     request.options.find((option) => option.kind === kind)?.optionId;
-  if (decision === "acceptForSession") {
-    // Agents may offer only allow_once, and answering "cancelled" would stop the turn the user approved.
-    return optionIdOfKind("allow_always") ?? optionIdOfKind("allow_once");
+  // An allow_once answer would record a session grant the agent never gave. A card that never
+  // offered a session choice answers it as accept instead, so the approved turn goes on.
+  if (decision === "acceptForSession" || decision === "acceptAlways") {
+    return optionIdOfKind("allow_always");
   }
-  if (decision === "acceptAlways") return optionIdOfKind("allow_always");
   return optionIdOfKind(decision === "accept" ? "allow_once" : "reject_once");
 }
 
@@ -2483,13 +2504,11 @@ function buildAcpStandardToolTurnItem(input: {
       };
     }
     case "execute": {
-      const exitCode = acpProjectedCommandExitCode(status, rawOutput);
       return {
         ...base,
         type: "command_execution",
         input: toolCall.command ?? monitorCommand ?? "",
-        ...(textFromUnknown(rawOutput) === undefined ? {} : { output: textFromUnknown(rawOutput) }),
-        ...(exitCode === undefined ? {} : { exitCode }),
+        ...acpCommandOutputFields(status, rawOutput),
       };
     }
     case "edit":
@@ -2525,15 +2544,11 @@ function buildAcpStandardToolTurnItem(input: {
     }
     default:
       if (projectAsCommandExecution) {
-        const exitCode = acpProjectedCommandExitCode(status, rawOutput);
         return {
           ...base,
           type: "command_execution",
           input: toolCall.command ?? monitorCommand ?? "",
-          ...(textFromUnknown(rawOutput) === undefined
-            ? {}
-            : { output: textFromUnknown(rawOutput) }),
-          ...(exitCode === undefined ? {} : { exitCode }),
+          ...acpCommandOutputFields(status, rawOutput),
           ...(inputVariant === "monitor" ? { monitor: true } : {}),
         };
       }
