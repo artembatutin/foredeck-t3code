@@ -257,7 +257,7 @@
     "apps/web/src/hooks/FileMetadataThreadProvider.tsx": "Invalidates checkpoint file metadata against each saved scope checkout.",
     "apps/web/src/hooks/useActiveProjectTarget.ts": "Supplies the shared repository selection and saved file scope to existing project file and content search surfaces.",
     "apps/web/src/hooks/useHandleNewThread.test.ts": "Verifies multi-repository draft creation overrides only the worktree default while existing explicit choices and single-checkout behavior remain intact. Verifies a new draft carries no model or interaction mode from an open Factory or assistant thread while an ordinary thread still carries both.",
-    "apps/web/src/hooks/useHandleNewThread.ts": "Defaults newly created multi-repository drafts to existing checkouts before consulting worktree defaults. Supplies project repository authority when resolving checked-in new-thread defaults. Skips the model and interaction-mode carry from an open thread that Factory runs or that is an assistant thread.",
+    "apps/web/src/hooks/useHandleNewThread.ts": "Defaults newly created multi-repository drafts to existing checkouts before consulting worktree defaults. Supplies project repository authority when resolving checked-in new-thread defaults. Skips the model and interaction-mode carry from an open thread that Factory runs or that is an assistant thread, reading Factory ownership from the fd Work thread-links entry point, which loads no Work views; the Work views import this hook, so the full Work entry point would close an import cycle.",
     "apps/web/src/hooks/useT3ProjectFileScripts.ts": "Reads checked-in scripts with repository authority while preserving a project default subdirectory.",
     "apps/web/src/hooks/useTheme.ts": "Chooses Foredeck only for the ordinary unconfigured path while preserving stored appearance keys and choices.",
     "apps/web/src/index.css": "Imports fd presentation tokens and connects existing geometry, floating-surface utilities and diff roles to them; no component override selectors.",
@@ -519,6 +519,6 @@
     "packages/shared/src/serverSettings.ts": "Replaces the environment's Agent review setting whole on a patch, so a newly chosen review model never keeps the stored model's options.",
     "packages/shared/src/serverSettings.test.ts": "Checks that a patch replaces the environment's Agent review setting whole and that a patch without it keeps the stored value.",
     "apps/web/src/components/pullRequest/PullRequestActionsMenu.tsx": "Takes an optional extra menu item, where the fd Review with agent item renders.",
-    "apps/web/src/components/settings/KeybindingsSettings.logic.ts": "Labels the fd pullRequest.reviewWithAgent command in keybinding settings."
+    "apps/web/src/components/settings/KeybindingsSettings.logic.ts": "Labels the fd pullRequest.reviewWithAgent, work.open and factory.open commands in keybinding settings."
   }
 }
