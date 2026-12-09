@@ -1884,11 +1884,11 @@ function selectPermissionOptionId(
 ): string | undefined {
   const optionIdOfKind = (kind: EffectAcpSchema.PermissionOption["kind"]) =>
     request.options.find((option) => option.kind === kind)?.optionId;
-  if (decision === "acceptForSession") {
-    // Agents may offer only allow_once, and answering "cancelled" would stop the turn the user approved.
-    return optionIdOfKind("allow_always") ?? optionIdOfKind("allow_once");
+  // An allow_once answer would record a session grant the agent never gave. A card that never
+  // offered a session choice answers it as accept instead, so the approved turn goes on.
+  if (decision === "acceptForSession" || decision === "acceptAlways") {
+    return optionIdOfKind("allow_always");
   }
-  if (decision === "acceptAlways") return optionIdOfKind("allow_always");
   return optionIdOfKind(decision === "accept" ? "allow_once" : "reject_once");
 }
 
