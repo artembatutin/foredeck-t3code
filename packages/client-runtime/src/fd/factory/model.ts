@@ -933,21 +933,20 @@ const pendingActionRow = (
 });
 
 /**
- * The first decision asked on one of a delivery's own threads, which holds it until its owner
- * answers; undefined when none is, or once it ended. Its plan gate and what an awaited child asks
- * are not, since the status or the child already counts them.
+ * The first decision asked on one of a delivery's own threads (its planner, author, reviewer or
+ * pull request thread), which holds it until its owner answers; undefined when none is, or once it
+ * ended. A parent also lists what its children's threads ask, but each child counts its own, and
+ * its plan gate is counted by its status.
  */
 export const factoryThreadWait = (
-  delivery: Pick<FactoryDelivery, "status" | "itemRef" | "pendingActions">,
+  delivery: Pick<FactoryDelivery, "status" | "threads" | "pullRequest" | "pendingActions">,
 ): FactoryPendingActionRow | undefined => {
   if (factoryEnded(delivery.status)) return undefined;
-  const { itemRef } = delivery;
+  const { planner, author, reviewer } = delivery.threads;
+  const own = [planner, author, reviewer, delivery.pullRequest?.threadId];
   const items = delivery.pendingActions?.items ?? [];
   const index = items.findIndex(
-    (action) =>
-      action.threadId !== null &&
-      (action.item === undefined ||
-        (action.item.sourceId === itemRef.sourceId && action.item.itemId === itemRef.itemId)),
+    (action) => action.threadId !== null && own.includes(action.threadId),
   );
   return index === -1 ? undefined : pendingActionRow(items[index]!, index);
 };

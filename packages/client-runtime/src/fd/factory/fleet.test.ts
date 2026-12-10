@@ -792,10 +792,34 @@ describe("a delivery whose thread waits on its owner", () => {
     const row = rowOf(
       running([
         approval({ kind: "plan_gate", threadId: null, item: child }),
-        approval({ kind: "host_policy", item: child }),
+        approval({
+          kind: "host_policy",
+          threadId: ThreadId.make("thread-child-author"),
+          item: child,
+        }),
       ]),
     );
     expect(row.presentation.yours).toBe(false);
+  });
+
+  it("leaves a request on a child's thread, listed on its parent too, to the child alone", () => {
+    const childThread = ThreadId.make("thread-child-author");
+    const request = approval({ threadId: childThread });
+    const parent = running([request], { childIds: [FactoryDeliveryId.make("child")] });
+    const child = delivery("child", "2026-10-25T10:00:00.000Z", {
+      parentId: FactoryDeliveryId.make("asking"),
+      status: "running",
+      threads: { author: childThread },
+      pendingActions: { items: [request], omitted: 0, complete: true },
+    });
+    const rows = factoryFleet([env(envA, [parent, child])]);
+    expect(rows.map((row) => [row.key, row.presentation.yours, row.action])).toEqual([
+      [`${envA}:child`, true, "decide"],
+      [`${envA}:asking`, false, null],
+    ]);
+    expect(factoryNeedsYouCount(rows)).toBe(1);
+    const parentRef = { sourceId, itemId: WorkItemId.make("item-asking") };
+    expect(factoryWorkListGroupHint(rows, { environmentId: envA, ref: parentRef })).toBe("working");
   });
 
   it("sits under Needs you in Work, saying what it waits for", () => {
