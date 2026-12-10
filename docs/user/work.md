@@ -410,11 +410,11 @@ The list shows as a card above the thread's composer, one line per item; tick
 the rows you want. Click a title to open that item beside the thread, in the
 right panel, where you read its description at full height, step through the
 list with **Previous** and **Next**, and **Edit** it. Edits there belong to the
-same list as the card. **Save** keeps your edits, and **Create** makes the
-ticked rows that have no item yet (save first). A created
-row shows its item's key, which opens it in Work. **Ask for changes** adds the
-list as you have it to the composer, without sending it, so you can tell the
-agent what to change. **Close** puts the list away, asking first if ticked rows
+same list as the card. **Save** keeps your edits, and **Create** saves them and
+makes the ticked rows that have no item yet. A created row shows its item's key,
+which opens it in Work. **Ask for changes** sends the agent the list as you have
+it, with the saved prompts you pick and a note on what to change, without
+touching your composer. **Close** puts the list away, asking first if ticked rows
 were not created. If the agent proposes again while you are editing, the card
 lets you keep your edits or take the new list.
 

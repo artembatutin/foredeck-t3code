@@ -408,9 +408,15 @@ export const workProposalToCreate = (draft: WorkProposalDraft): number =>
   workProposalRows(draft).filter((row) => row.entry.selected && row.state._tag !== "created")
     .length;
 
-/** Whether Create can run: something to create and nothing unsaved or changed underneath. */
-export const workProposalCreateReady = (draft: WorkProposalDraft): boolean =>
-  workProposalDraftState(draft) === "unedited" && workProposalToCreate(draft) > 0;
+/**
+ * Whether Create can run: something to create, nothing changed underneath, and edits that save,
+ * since a create saves them first.
+ */
+export const workProposalCreateReady = (draft: WorkProposalDraft): boolean => {
+  const state = workProposalDraftState(draft);
+  if (state === "changed" || workProposalToCreate(draft) === 0) return false;
+  return state === "unedited" || workProposalSave(draft)._tag === "Save";
+};
 
 export const workProposalAllCreated = (proposal: WorkProposal): boolean =>
   proposal.entries.length > 0 && proposal.entries.every(hasItem);

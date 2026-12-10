@@ -3,6 +3,7 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from "rea
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import {
   WorkItemId,
   type WorkProposal,
@@ -359,40 +360,120 @@ it("disables Create reading Nothing selected when nothing is left to create", as
   expect(buttons(card).map(textOf)).not.toContain("Create 0");
 });
 
-it("disables Create with unsaved edits and creates only the selected rows without an item", async () => {
+it("creates only the selected rows without an item", async () => {
   mocks.proposal = proposal([
     entry("a", { outcome: createdOutcome("PLAT-2") }),
     entry("b"),
     entry("c", { selected: false }),
   ]);
-  const card = await render();
-  expect(button(card, "Create 1").props.disabled).toBe(false);
-
-  // Selecting row 3 is an unsaved edit, which holds Create until it is saved or undone.
-  const selectC = () => rowsOf(card)[2]!.findAll((node) => node.type === "input")[0]!;
-  await act(async () => selectC().props.onChange());
-  expect(button(card, "Create 2").props.disabled).toBe(true);
-  expect(button(card, "Save").props.disabled).toBe(false);
-  await act(async () => selectC().props.onChange());
-  expect(button(card, "Create 1").props.disabled).toBe(false);
-
-  const created = proposal(
-    [
-      entry("a", { outcome: createdOutcome("PLAT-2") }),
-      entry("b", { outcome: createdOutcome("PLAT-3") }),
-      entry("c", { selected: false }),
-    ],
-    { revision: 3 },
-  );
   mocks.commands.create.mockResolvedValue({
     _tag: "Success",
-    value: { proposal: created, stale: false },
+    value: { proposal: mocks.proposal, stale: false },
   });
+  const card = await render();
   await act(async () => button(card, "Create 1").props.onClick());
+  expect(mocks.commands.save).not.toHaveBeenCalled();
   expect(mocks.commands.create).toHaveBeenCalledWith({
     environmentId: ENVIRONMENT,
     input: { proposalId: "p1", expectedRevision: 2 },
   });
+});
+
+const untick = async (view: ReactTestRenderer, position: number) =>
+  act(async () =>
+    rowsOf(view)
+      [position - 1]!.findAll((node) => node.type === "input")[0]!
+      .props.onChange(),
+  );
+
+it("saves an unticked row before creating, then creates the ticked rows from the saved revision", async () => {
+  mocks.proposal = proposal([entry("a"), entry("b"), entry("c")]);
+  const saved = proposal([entry("a"), entry("b", { selected: false }), entry("c")], {
+    revision: 3,
+  });
+  mocks.commands.save.mockResolvedValue({
+    _tag: "Success",
+    value: { proposal: saved, stale: false },
+  });
+  mocks.commands.create.mockResolvedValue({
+    _tag: "Success",
+    value: {
+      proposal: proposal(
+        [
+          entry("a", { outcome: createdOutcome("PLAT-2") }),
+          entry("b", { selected: false }),
+          entry("c", { outcome: createdOutcome("PLAT-3") }),
+        ],
+        { revision: 4 },
+      ),
+      stale: false,
+    },
+  });
+  const card = await render();
+  await untick(card, 2);
+  const create = button(card, "Create 2");
+  expect(create.props.disabled).toBe(false);
+  expect(button(card, "Save").props.disabled).toBe(false);
+  expect(textOf(card.root)).not.toContain("Save your edits to create.");
+
+  await act(async () => create.props.onClick());
+  expect(mocks.commands.save).toHaveBeenCalledWith({
+    environmentId: ENVIRONMENT,
+    input: {
+      proposalId: "p1",
+      expectedRevision: 2,
+      entries: [
+        { id: "a", title: "Title a", body: "Body a", after: [], selected: true },
+        { id: "b", title: "Title b", body: "Body b", after: [], selected: false },
+        { id: "c", title: "Title c", body: "Body c", after: [], selected: true },
+      ],
+    },
+  });
+  expect(mocks.commands.create).toHaveBeenCalledTimes(1);
+  expect(mocks.commands.create).toHaveBeenCalledWith({
+    environmentId: ENVIRONMENT,
+    input: { proposalId: "p1", expectedRevision: 3 },
+  });
+  expect(mocks.commands.save.mock.invocationCallOrder[0]!).toBeLessThan(
+    mocks.commands.create.mock.invocationCallOrder[0]!,
+  );
+  expect(rowsOf(card).map(textOf)).toEqual(["1.Title aPLAT-2", "2.Title b", "3.Title cPLAT-3"]);
+});
+
+it("creates nothing when the save before a create fails, and shows why", async () => {
+  mocks.proposal = proposal([entry("a"), entry("b")]);
+  mocks.commands.save.mockResolvedValue({
+    _tag: "Failure",
+    cause: Cause.fail(new Error("Jira is down.")),
+  });
+  const card = await render();
+  await untick(card, 2);
+  await act(async () => button(card, "Create 1").props.onClick());
+  expect(mocks.commands.save).toHaveBeenCalledTimes(1);
+  expect(mocks.commands.create).not.toHaveBeenCalled();
+  expect(textOf(card.root)).toContain("Jira is down.");
+  // The edit is kept for another try.
+  expect(rowsOf(card)[1]!.findAll((node) => node.type === "input")[0]!.props.checked).toBe(false);
+});
+
+it("creates nothing when the list changed underneath, and offers to keep the edits or take it", async () => {
+  mocks.proposal = proposal([entry("a"), entry("b")]);
+  mocks.commands.save.mockResolvedValue({
+    _tag: "Success",
+    value: {
+      proposal: proposal([entry("a"), entry("b"), entry("c")], { revision: 3 }),
+      stale: true,
+    },
+  });
+  const card = await render();
+  await untick(card, 2);
+  await act(async () => button(card, "Create 1").props.onClick());
+  expect(mocks.commands.save).toHaveBeenCalledTimes(1);
+  expect(mocks.commands.create).not.toHaveBeenCalled();
+  expect(textOf(card.root)).toContain(
+    "The proposed items changed while you were editing them. Keep your edits over the new list, or take the new list as it is.",
+  );
+  expect(button(card, "Create 1").props.disabled).toBe(true);
 });
 
 it("links a created row to its item and marks a failed row with its message", async () => {
