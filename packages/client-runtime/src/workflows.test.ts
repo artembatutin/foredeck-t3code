@@ -28,7 +28,6 @@ import {
   workflowRunLists,
   workflowRunNow,
   workflowRunRefreshKey,
-  workflowReferenceIssue,
   workflowReferenceLabel,
   workflowReferencePullRequest,
   workflowReferenceThreadId,
@@ -669,6 +668,7 @@ describe("workflow references", () => {
     reference({
       key,
       address: { projectId: "p1", tracker: "github", scope: "me/app", key },
+      title: `Issue ${key}`,
       steps: ["triage"],
     });
   const pullRequest = reference({
@@ -680,17 +680,19 @@ describe("workflow references", () => {
   const machine = reference({ kind: "machine", address: { id: 1 }, title: "box-1" });
 
   it("names each by what its kind calls it, and a kind it does not know by its title", () => {
-    expect(
-      [issue("412"), issue("ENG-12"), pullRequest, machine].map(workflowReferenceLabel),
-    ).toEqual(["#412", "ENG-12", "#418", "box-1"]);
+    expect([issue("412"), pullRequest, machine].map(workflowReferenceLabel)).toEqual([
+      "Issue 412",
+      "#418",
+      "box-1",
+    ]);
     expect(workflowReferenceLabel(reference({ kind: "machine" }))).toBe("machine");
   });
 
-  it("opens an issue or pull request only when its address reads as one", () => {
+  it("opens a pull request only when its address reads as one", () => {
     expect(workflowReferencePullRequest(pullRequest)?.number).toBe(418);
-    expect(workflowReferenceIssue(pullRequest)).toBeNull();
-    expect(workflowReferenceIssue(reference({ address: { key: 1 } }))).toBeNull();
-    expect(workflowReferenceIssue(machine)).toBeNull();
+    expect(workflowReferencePullRequest(issue("412"))).toBeNull();
+    expect(workflowReferencePullRequest(reference({ kind: "pullRequest" }))).toBeNull();
+    expect(workflowReferencePullRequest(machine)).toBeNull();
   });
 
   it("opens a thread subject as its thread, and names a web address by its host even where URL.canParse is missing", () => {

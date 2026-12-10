@@ -165,12 +165,12 @@ const question: WorkflowQuestion = {
   thread: { threadId: "thread-9", environmentId: null },
 };
 
-const issue101: WorkflowRunReference = {
-  kind: "issue",
-  key: "i101",
-  address: { projectId: "p1", tracker: "github", scope: "me/app", key: "101" },
+const pr101: WorkflowRunReference = {
+  kind: "pullRequest",
+  key: "pr101",
+  address: { projectId: "p1", host: "github.com", repository: "me/app", number: 101 },
   title: "Wrong minutes",
-  url: "https://github.com/me/app/issues/101",
+  url: "https://github.com/me/app/pull/101",
   state: "open",
   steps: ["triage"],
   origin: "trigger",
@@ -347,7 +347,7 @@ describe("WorkflowRunsView", () => {
         .element(screen.getByRole("article", { name: "Nightly sync" }))
         .not.toBeInTheDocument();
     }
-    // Another page's link to the run, as a thread's "Open run" or an issue's run list makes.
+    // Another page's link to the run, as a thread's "Open run" or a pull request's run list makes.
     await using screen = await render(page("ship"));
     await expect.element(screen.getByRole("article", { name: "Release 1.2" })).toBeVisible();
   });
@@ -407,7 +407,7 @@ describe("WorkflowRunsView", () => {
   });
 
   it("shows what a run is about in its row, and opens it from there", async () => {
-    const { steps: _steps, origin: _origin, state: _state, ...subject } = issue101;
+    const { steps: _steps, origin: _origin, state: _state, ...subject } = pr101;
     setup({ runs: [run({ runId: "fix", title: "Fix the minutes", subject })], questions: [] });
     const reference = vi.fn();
     await using _desktop = await desktop();
@@ -549,7 +549,7 @@ describe("WorkflowRunsView", () => {
           }),
         ],
       },
-      { fix: [issue101] },
+      { fix: [pr101] },
     );
     const thread = vi.fn();
     const reference = vi.fn();
@@ -577,7 +577,7 @@ describe("WorkflowRunsView", () => {
     const onRun = touched.getByRole("button", { name: "#101 Wrong minutes" });
     await expect.element(onRun).toMatchTextContent(/^#101$/);
     await onRun.click();
-    expect(reference).toHaveBeenCalledWith("fix", issue101, onRun.element());
+    expect(reference).toHaveBeenCalledWith("fix", pr101, onRun.element());
     // This client is not connected to the linked environment, so there is nothing to open.
     await flow.getByRole("button", { name: /implement/ }).click();
     await expect

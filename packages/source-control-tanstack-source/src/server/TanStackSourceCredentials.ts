@@ -49,7 +49,7 @@ export class TanStackSourceNotSignedInError extends Schema.TaggedError<TanStackS
   override get message(): string {
     return this.account === undefined
       ? `No TanStack Source credential for ${this.host}: run \`src auth login --web --hostname ${this.host}\`.`
-      : `No TanStack Source credential for ${this.account} on ${this.host}: run \`src auth login --web --hostname ${this.host}\` for that account or pick another in Settings → Source control & issues.`;
+      : `No TanStack Source credential for ${this.account} on ${this.host}: run \`src auth login --web --hostname ${this.host}\` for that account or pick another in Settings → Source control.`;
   }
 }
 
@@ -58,7 +58,7 @@ export class TanStackSourceHostDisabledError extends Schema.TaggedError<TanStack
   { host: Schema.String },
 ) {
   override get message(): string {
-    return `TanStack Source host ${this.host} is turned off in Settings → Source control & issues.`;
+    return `TanStack Source host ${this.host} is turned off in Settings → Source control.`;
   }
 }
 

@@ -520,7 +520,7 @@ export const runs = (filter?: {
     const about =
       filter?.subject === undefined ? undefined : subjectReference("runs' subject", filter.subject);
     return all.list({
-      // A web address also names an issue or pull request, which are kept under their own kind.
+      // A web address also names a pull request, which is kept under its own kind.
       subject:
         about === undefined
           ? undefined

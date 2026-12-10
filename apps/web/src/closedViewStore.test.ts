@@ -123,6 +123,20 @@ describe("closedViewStore", () => {
           {},
           { kind: "browser" },
           { kind: "browser", snapshot: null },
+          {
+            id: "issue-tab",
+            kind: "panel-tab",
+            threadRef: refA,
+            // Saved by a build that still had issue tabs.
+            surface: {
+              id: "issue:project-a:github:pingdotgg/t3code:41",
+              kind: "issue",
+              projectId: "project-a",
+              tracker: "github",
+              scope: "pingdotgg/t3code",
+              key: "41",
+            },
+          },
           ...useClosedViewStore.getState().entries,
         ] as ClosedViewEntry[],
       },

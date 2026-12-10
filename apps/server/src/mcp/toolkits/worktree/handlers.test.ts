@@ -93,7 +93,7 @@ const handoffFrom = <A, E>(
       providerInstanceId: ProviderInstanceId.make("codex"),
     },
     client: undefined,
-    capabilities: new Set(["orchestration", "worktree", "pull-requests", "issues"]),
+    capabilities: new Set(["orchestration", "worktree", "pull-requests"]),
     issuedAt: 0,
   };
   const shell = () => ({ ...McpToolAccessTestkit.liveThreadShell(threadId, modes), projectId });

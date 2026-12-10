@@ -66,12 +66,7 @@ describe("workspace root navigation", () => {
   });
 
   it("keeps the registered defaults while customization is unavailable", () => {
-    expect(resolveWorkspaceTabOrder(undefined)).toEqual([
-      "threads",
-      "pullRequests",
-      "issues",
-      "usage",
-    ]);
+    expect(resolveWorkspaceTabOrder(undefined)).toEqual(["threads", "pullRequests", "usage"]);
     expect(resolveWorkspaceTabOrder(["home", "usage", "issues", "threads"])).toEqual(
       resolveWorkspaceTabOrder(undefined),
     );
@@ -200,7 +195,7 @@ describe("workspace root navigation", () => {
     const base = Atom.make(initialWorkspaceTabsState());
     const threadsSlot = pinnedWorkspaceTabsAtom(base, "threads");
     using _mount = { [Symbol.dispose]: registry.mount(threadsSlot) };
-    let state = workspaceTabsReducer(registry.get(base), { type: "select", tab: "issues" });
+    let state = workspaceTabsReducer(registry.get(base), { type: "select", tab: "pullRequests" });
     state = workspaceTabsReducer(state, { type: "query", query: "crash", tab: "threads" });
     registry.set(base, state);
     expect(registry.get(threadsSlot).selectedTab).toBe("threads");
@@ -284,7 +279,6 @@ vi.mock("../../pull-requests/PullRequestFilterMenuContext", () => ({
     createElement("div", null, children),
 }));
 vi.mock("../../pull-requests/PullRequestsScreen", () => ({ PullRequestsScreen: () => null }));
-vi.mock("../../issues/IssuesScreen", () => ({ IssuesScreen: () => null }));
 vi.mock("./ListSearchToolbar.android", () => ({ ListSearchToolbar: () => null }));
 vi.mock("./AndroidWorkspaceNavigation", () => ({
   AndroidWorkspaceNavigation: () => null,

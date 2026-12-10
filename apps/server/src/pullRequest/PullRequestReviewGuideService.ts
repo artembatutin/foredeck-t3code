@@ -454,7 +454,7 @@ const make = Effect.gen(function* () {
     if (!settings.reviewGuidesEnabled) {
       return yield* new PullRequestOperationError({
         operation: "generateReviewGuide",
-        detail: "Review guides are off. Turn them on in Settings → Source control & issues.",
+        detail: "Review guides are off. Turn them on in Settings → Source control.",
       });
     }
     const { key, workspaceRoot, identity } = yield* keyFor(input);

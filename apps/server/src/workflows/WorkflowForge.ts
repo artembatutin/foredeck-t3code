@@ -1,12 +1,7 @@
-// Issues and pull requests for workflows: the same trackers and hosts the app's own Issues and
-// Pull requests pages read, through the project's credentials. A step names a project the way
-// an agent step does, by id or by folder.
+// Pull requests for workflows: the same hosts the app's own Pull requests page reads, through
+// the project's credentials. A step names a project the way an agent step does, by id or by
+// folder.
 import {
-  IssueDetail,
-  IssueListEntry,
-  type IssueCreateResult,
-  type IssueListState,
-  IssueRef,
   type PullRequestAction,
   type PullRequestDetail,
   type PullRequestListCursors,
@@ -25,7 +20,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import * as IssueService from "../issue/IssueService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
@@ -33,7 +27,7 @@ import {
   normalizeThreadPullRequestKey,
   threadPullRequestsOf,
 } from "../sourceControl/threadPullRequests.ts";
-import { issueReference, noteReference, pullRequestReference } from "./runReferences.ts";
+import { noteReference, pullRequestReference } from "./runReferences.ts";
 import { isProjectPath } from "./WorkflowAgents.ts";
 import type { ReferenceInput } from "./WorkflowStore.ts";
 
@@ -46,18 +40,10 @@ export class WorkflowForgeError extends Schema.TaggedError<WorkflowForgeError>()
   }
 }
 
-/** What an issue trigger gives its run, and what `issues.list` returns rows of. */
-export const Issue = IssueListEntry;
-export type Issue = typeof Issue.Type;
 /** What a pull request trigger gives its run, and what `pullRequests.list` returns rows of. */
 export const PullRequest = PullRequestListEntry;
 export type PullRequest = typeof PullRequest.Type;
-export { IssueDetail };
 
-/** An issue by its web address, or as a trigger or a listing gave it. */
-export type IssueAddress =
-  | { readonly project: string; readonly url: string }
-  | Pick<Issue, "projectId" | "tracker" | "host" | "scope" | "key">;
 /** A pull request by its web address, or as a trigger or a listing gave it. */
 export type PullRequestAddress =
   | { readonly project: string; readonly url: string }
@@ -127,18 +113,6 @@ export const isSettled = (
   return standing.checks !== "pending";
 };
 
-export interface IssueQuery {
-  readonly project: string;
-  /** Defaults to open. */
-  readonly state?: IssueListState | undefined;
-  /** Label names an issue must carry, every one of them. */
-  readonly labels?: ReadonlyArray<string> | undefined;
-  /** Free text the tracker matches itself. */
-  readonly query?: string | undefined;
-  readonly assignee?: string | undefined;
-  readonly sort?: "updated" | "created" | undefined;
-  readonly limit?: number | undefined;
-}
 export interface PullRequestQuery {
   readonly project: string;
   /** Defaults to open. */
@@ -198,27 +172,19 @@ export const linkedPullRequestReferences = (
     );
 
 /**
- * What `subject` and `runs({ subject })` take: an issue or a pull request as a trigger or a
- * listing gave it, `{ threadId }`, or a web address.
+ * What `subject` and `runs({ subject })` take: a pull request as a trigger or a listing gave
+ * it, `{ threadId }`, or a web address.
  */
 export type SubjectInput =
   | string
-  | (Pick<Issue, "projectId" | "tracker" | "host" | "scope" | "key"> & {
-      readonly title?: string;
-      readonly url?: string;
-    })
   | (Pick<PullRequest, "projectId" | "host" | "repository" | "number"> & {
       readonly title?: string;
       readonly url?: string;
     })
   | { readonly threadId: string };
 
-const SUBJECT_EXAMPLE =
-  "an issue or pull request a trigger or listing gave, { threadId }, or a web address";
+const SUBJECT_EXAMPLE = "a pull request a trigger or listing gave, { threadId }, or a web address";
 
-const decodeSubjectIssue = Schema.decodeUnknownOption(
-  Schema.Struct({ ...IssueRef.fields, host: TrimmedNonEmptyString }),
-);
 const decodeSubjectPullRequest = Schema.decodeUnknownOption(
   Schema.Struct({
     projectId: ProjectId,
@@ -266,15 +232,6 @@ export const subjectReference = (what: string, subject: SubjectInput) => {
     }
     return pullRequestReferenceOf(pullRequest, seen);
   }
-  if ("tracker" in subject && "key" in subject) {
-    const issue = Option.getOrUndefined(decodeSubjectIssue(subject));
-    if (issue === undefined) {
-      throw new Error(
-        `${what} takes ${SUBJECT_EXAMPLE}; an issue needs its projectId, tracker, host, scope and key.`,
-      );
-    }
-    return { ...issueReference(issue), ...seen } satisfies ReferenceInput;
-  }
   if ("threadId" in subject && nonEmpty(subject.threadId)) {
     return {
       kind: WorkflowReferenceKind.thread,
@@ -289,25 +246,6 @@ export const subjectReference = (what: string, subject: SubjectInput) => {
 export class WorkflowForge extends Context.Service<
   WorkflowForge,
   {
-    readonly issues: {
-      readonly list: (query: IssueQuery) => Effect.Effect<ReadonlyArray<Issue>, WorkflowForgeError>;
-      readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
-      readonly comment: (
-        issue: IssueAddress,
-        body: string,
-      ) => Effect.Effect<void, WorkflowForgeError>;
-      readonly setState: (
-        issue: IssueAddress,
-        state: string,
-      ) => Effect.Effect<void, WorkflowForgeError>;
-      readonly create: (input: {
-        readonly project: string;
-        readonly title: string;
-        readonly body?: string | undefined;
-        readonly labels?: ReadonlyArray<string> | undefined;
-        readonly assignees?: ReadonlyArray<string> | undefined;
-      }) => Effect.Effect<IssueCreateResult, WorkflowForgeError>;
-    };
     readonly pullRequests: {
       readonly list: (
         query: PullRequestQuery,
@@ -346,13 +284,6 @@ const missing = (what: string) => () =>
   );
 /** For an engine with no trackers behind it: every call says so. */
 export const unavailable = WorkflowForge.of({
-  issues: {
-    list: missing("Issues"),
-    read: missing("Issues"),
-    comment: missing("Issues"),
-    setState: missing("Issues"),
-    create: missing("Issues"),
-  },
   pullRequests: {
     list: missing("Pull requests"),
     listPage: missing("Pull requests"),
@@ -365,7 +296,6 @@ export const unavailable = WorkflowForge.of({
 export const layer = Layer.effect(
   WorkflowForge,
   Effect.gen(function* () {
-    const issues = yield* IssueService.IssueService;
     const pullRequests = yield* PullRequestService.PullRequestService;
     const projects = yield* ProjectService.ProjectService;
 
@@ -378,28 +308,6 @@ export const layer = Layer.effect(
         return yield* new WorkflowForgeError({ reason: `No project is registered at ${project}.` });
       }
       return found.value.id;
-    });
-
-    const issueRef = Effect.fn("WorkflowForge.issueRef")(function* (issue: IssueAddress) {
-      if (!("project" in issue)) {
-        return {
-          projectId: issue.projectId,
-          tracker: issue.tracker,
-          host: issue.host,
-          scope: issue.scope,
-          key: issue.key,
-        } satisfies IssueRef;
-      }
-      const resolved = yield* issues
-        .resolveUrl(issue.url, yield* projectIdOf(issue.project))
-        .pipe(Effect.mapError(failed(`Could not find the issue at ${issue.url}`)));
-      return {
-        projectId: resolved.projectId,
-        tracker: resolved.tracker,
-        host: resolved.host,
-        scope: resolved.scope,
-        key: resolved.key,
-      } satisfies IssueRef;
     });
 
     const pullRequestRef = Effect.fn("WorkflowForge.pullRequestRef")(function* (
@@ -433,8 +341,6 @@ export const layer = Layer.effect(
       ...("title" in address && typeof address.title === "string" ? { title: address.title } : {}),
       ...("url" in address && typeof address.url === "string" ? { url: address.url } : {}),
     });
-    const issueTouched = (ref: IssueRef, address: IssueAddress) =>
-      noteReference({ ...issueReference(ref), ...seenOf(address) });
     const pullRequestTouched = (ref: PullRequestRef, seen: PullRequestSeen) =>
       noteReference(pullRequestReferenceOf(ref, seen));
 
@@ -463,75 +369,6 @@ export const layer = Layer.effect(
     });
 
     return WorkflowForge.of({
-      issues: {
-        list: Effect.fn("WorkflowForge.issues.list")(function* (query) {
-          const result = yield* issues
-            .list({
-              projectId: yield* projectIdOf(query.project),
-              state: query.state ?? "open",
-              ...(query.labels === undefined ? {} : { labels: [...query.labels] }),
-              ...(query.query === undefined ? {} : { query: query.query }),
-              ...(query.assignee === undefined ? {} : { assignee: query.assignee }),
-              ...(query.sort === undefined ? {} : { sort: query.sort }),
-              ...(query.limit === undefined ? {} : { limit: query.limit }),
-            })
-            .pipe(Effect.mapError(failed("Could not list issues")));
-          // A listing answers with what it could read. One that read nothing is a failure.
-          const problem = result.errors[0];
-          if (result.entries.length === 0 && problem !== undefined) {
-            return yield* new WorkflowForgeError({
-              reason: `Could not list issues: ${problem.message}`,
-            });
-          }
-          return result.entries;
-        }),
-        read: Effect.fn("WorkflowForge.issues.read")(function* (issue) {
-          const ref = yield* issueRef(issue);
-          const detail = yield* issues
-            .detail(ref)
-            .pipe(Effect.mapError(failed("Could not read the issue")));
-          yield* noteReference(issueReference(ref, detail));
-          return detail;
-        }),
-        comment: Effect.fn("WorkflowForge.issues.comment")(function* (issue, body) {
-          const ref = yield* issueRef(issue);
-          yield* issues
-            .comment({ ...ref, body })
-            .pipe(Effect.mapError(failed("Could not comment on the issue")));
-          yield* issueTouched(ref, issue);
-        }),
-        setState: Effect.fn("WorkflowForge.issues.setState")(function* (issue, state) {
-          const ref = yield* issueRef(issue);
-          yield* issues
-            .setState({ ...ref, state })
-            .pipe(Effect.mapError(failed("Could not change the issue's state")));
-          yield* issueTouched(ref, issue);
-        }),
-        create: Effect.fn("WorkflowForge.issues.create")(function* (input) {
-          const scope = yield* issues
-            .projectScope(yield* projectIdOf(input.project))
-            .pipe(Effect.mapError(failed("Could not find the project's issue tracker")));
-          const created = yield* issues
-            .create({
-              projectId: scope.projectId,
-              tracker: scope.tracker,
-              host: scope.host,
-              scope: scope.scope,
-              title: input.title,
-              body: input.body ?? "",
-              labels: [...(input.labels ?? [])],
-              assignees: [...(input.assignees ?? [])],
-            })
-            .pipe(Effect.mapError(failed("Could not file the issue")));
-          yield* noteReference({
-            ...issueReference({ ...scope, key: created.key }),
-            title: input.title,
-            url: created.url,
-            state: "open",
-          });
-          return created;
-        }),
-      },
       pullRequests: {
         list: (query) => Effect.map(listPullRequestPage(query), (page) => page.entries),
         listPage: listPullRequestPage,

@@ -122,22 +122,6 @@ const findNode = Effect.fn("metrics.findNode")(function* (
   return yield* new CaseFailure({ message: `No ${description} on screen.` });
 });
 
-/** Taps the shared PR/issues list switcher by the centre of its labelled view. */
-const pressSwitcher = Effect.fn("metrics.pressSwitcher")(function* (
-  ctx: CaseContext,
-  label: string,
-) {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const node = (yield* ctx.device.nodes).find((entry) => entry.label === label && entry.rect);
-    if (node) {
-      const { x, y } = ctx.device.center(node);
-      return yield* ctx.device.pressAt(x, y);
-    }
-    yield* Effect.sleep("500 millis");
-  }
-  return yield* new CaseFailure({ message: `No "${label}" on screen.` });
-});
-
 /** A Home row's label is its title and status, e.g. "Bench short, Done". */
 const isRow = (label: string | undefined, title: string) =>
   label === title || label?.startsWith(`${title}, `) === true;
@@ -385,27 +369,6 @@ export const CASES = {
     yield* Effect.sleep("800 millis");
     yield* ctx.device.press('role=button label="Chats"');
     return steps;
-  }),
-
-  /** The issues list, which shares the pull requests' tab slot through the list switcher. */
-  issues: Effect.fn("metrics.issues")(function* (ctx: CaseContext) {
-    yield* toHome(ctx);
-    yield* ctx.device.press('role=button label="PRs"');
-    // The header title (SharedSlotTitle) is a menu trigger whose whole area belongs to its child
-    // views, so agent-device will not tap it by ref; tap its centre instead.
-    yield* pressSwitcher(ctx, "Pull requests, switch list");
-    const target = yield* findNode(ctx, "Issues menu item", (label) => label === "Issues");
-    const step = yield* measure(
-      ctx,
-      { case: "issues", step: "list", visit: "step" },
-      ctx.device.press(target),
-    );
-    // Hand the slot back, so the pull request case finds its tab.
-    yield* pressSwitcher(ctx, "Issues, switch list");
-    yield* ctx.device.press(
-      yield* findNode(ctx, "Pull requests menu item", (label) => label === "Pull requests"),
-    );
-    return [step];
   }),
 
   /** The thread on the 40-file branch: its git menu, then Review changes. */

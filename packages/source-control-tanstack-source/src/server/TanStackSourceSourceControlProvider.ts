@@ -146,7 +146,7 @@ export const makeDiscovery = Effect.gen(function* () {
         auth: providerAuth({
           status: "unauthenticated",
           host: HOST,
-          detail: `${HOST} is turned off in Settings → Source control & issues.`,
+          detail: `${HOST} is turned off in Settings → Source control.`,
         }),
       });
 
@@ -183,7 +183,7 @@ export const makeDiscovery = Effect.gen(function* () {
                 status: "unauthenticated",
                 host: HOST,
                 detail: savedToken
-                  ? "TanStack Source refused the token saved in Settings. Replace or remove it in Settings → Source control & issues."
+                  ? "TanStack Source refused the token saved in Settings. Replace or remove it in Settings → Source control."
                   : "TanStack Source refused the token in SRC_TOKEN. Replace it, or unset it to use `src auth login`.",
               })
             : providerAuth({

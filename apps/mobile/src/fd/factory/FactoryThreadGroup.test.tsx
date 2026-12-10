@@ -208,7 +208,6 @@ describe("the mobile thread list's Factory group", () => {
           presented: true,
           selectedThreadKey: `${ENV}:${REVIEWER}`,
           selectedPullRequestKey: null,
-          selectedIssueKey: null,
         }}
       >
         <FactoryThreadGroupRows environmentId={ENV} threadId={AUTHOR} onSelect={vi.fn()} />

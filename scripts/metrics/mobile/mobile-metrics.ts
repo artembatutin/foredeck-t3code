@@ -786,7 +786,6 @@ Cases (real taps, swipes and typing through agent-device):
   switch-working   A thread streaming a reply, opened twice; each round starts and stops its own.
   tabs             PRs, Usage, then Chats in the tab bar.
   pull-request     The PR list, then the branch PR (40 files, long body, comments; fake GitHub).
-  issues           The issues list, which shares the PR tab's slot.
   diff             A thread's git menu, then Review changes on the 40-file branch.
   side-chat        A thread's side chat chip.
   type             Keys typed into a composer, each to its next JS frame.

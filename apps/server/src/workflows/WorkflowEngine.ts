@@ -52,12 +52,11 @@ import {
   type Woke,
   type WorkflowDefinition,
 } from "./workflow.ts";
-import { issueReference, noteFor, stepReferences, subjectSet } from "./runReferences.ts";
+import { noteFor, stepReferences, subjectSet } from "./runReferences.ts";
 import { forStep, KeyValues, layerKeyValues, EngineLink, layerEngineLink } from "./stepServices.ts";
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import { answerProblem, settleTurn, TurnEnd, TurnWatch } from "./workflowAgent.ts";
 import {
-  type Issue,
   isSettled,
   type PullRequest,
   type PullRequestAddress,
@@ -136,13 +135,6 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     (...args: Args) =>
       call(...args).pipe(Effect.provideService(SqlClient.SafeIntegers, false));
   const forge = WorkflowForge.of({
-    issues: {
-      list: plain(trackers.issues.list),
-      read: plain(trackers.issues.read),
-      comment: plain(trackers.issues.comment),
-      setState: plain(trackers.issues.setState),
-      create: plain(trackers.issues.create),
-    },
     pullRequests: {
       list: plain(trackers.pullRequests.list),
       listPage: plain(trackers.pullRequests.listPage),
@@ -464,7 +456,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     }
   }).pipe(Effect.withSpan("Workflows.fireSchedules"));
 
-  // Trackers and hosts count requests, and nothing here is in that much of a hurry.
+  // Hosts count requests, and nothing here is in that much of a hurry.
   const lookedAt = new Map<string, number>();
   // Said once per engine: the same item is in every look until newer ones push it out.
   const turnedDown = new Set<string>();
@@ -500,14 +492,14 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   });
 
   /**
-   * Start a run for each issue or pull request opened since the trigger last looked. The first
+   * Start a run for each pull request opened since the trigger last looked. The first
    * look only notes the time, so a workflow never starts on everything that was already there.
    */
   const fireOpened = Effect.gen(function* () {
     const now = yield* DateTime.now;
     for (const definition of latestDefinitions) {
       for (const trigger of definition.triggers) {
-        if (trigger.kind !== "issues" && trigger.kind !== "pullRequests") continue;
+        if (trigger.kind !== "pullRequests") continue;
         const id = stateId(definition, trigger);
         const since = yield* store.triggerNext(id);
         if (since === undefined) {
@@ -519,21 +511,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         if (last !== undefined && at - last < Duration.toMillis(LOOK_EVERY)) continue;
         lookedAt.set(id, at);
         const sinceMillis = millisOf(since) ?? at;
-        const found =
-          trigger.kind === "issues"
-            ? forge.issues.list({
-                project: trigger.project,
-                // Closed ones too: an item can open and close between two looks.
-                state: "all",
-                sort: "created",
-                limit: LOOK_AT_MOST,
-                labels: trigger.labels,
-                query: trigger.query,
-              })
-            : pullRequestsUpdatedSince(trigger, sinceMillis);
-        yield* found.pipe(
+        yield* pullRequestsUpdatedSince(trigger, sinceMillis).pipe(
           Effect.flatMap(
-            Effect.fnUntraced(function* (entries: ReadonlyArray<Issue | PullRequest>) {
+            Effect.fnUntraced(function* (entries: ReadonlyArray<PullRequest>) {
               // From the mark on, not after it: two items can share a moment. As times, since a
               // host writes them in its own format and the mark is ours.
               const fresh = entries
@@ -542,32 +522,15 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
                   return created === undefined || created < sinceMillis ? [] : [{ entry, created }];
                 })
                 .toSorted((a, b) => a.created - b.created);
-              if (
-                trigger.kind === "issues" &&
-                entries.length >= LOOK_AT_MOST &&
-                fresh.length === entries.length
-              ) {
-                yield* Effect.logWarning(
-                  "More new items than one look reads; older ones among them start no run",
-                  { trigger: id, read: entries.length },
-                );
-              }
               for (const { entry, created } of fresh) {
-                // The key is the address, so an issue seen twice is still one run. One the
+                // The key is the address, so an item seen twice is still one run. One the
                 // workflow turns down is passed over, so it does not hold back the ones after it.
                 const key = `trigger:${id}:${entry.url}`;
                 if (!turnedDown.has(key) && !(yield* store.runSeen(definition.name, key))) {
                   yield* start(definition.name, entry, { idempotencyKey: key }).pipe(
                     // What started the run is the first thing it touched.
                     Effect.flatMap(({ runId }) =>
-                      noteFor(
-                        store,
-                        runId,
-                        null,
-                        "tracker" in entry
-                          ? issueReference(entry, entry)
-                          : pullRequestReferenceOf(entry, entry),
-                      ),
+                      noteFor(store, runId, null, pullRequestReferenceOf(entry, entry)),
                     ),
                     Effect.catchTags({
                       WorkflowInputError: (error) =>
@@ -939,7 +902,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const triggerText = (trigger: WorkflowDefinition["triggers"][number]) => {
     if (trigger.kind === "webhook") return `webhook ${trigger.name}`;
     if (trigger.kind !== "schedule") {
-      return `new ${trigger.kind === "issues" ? "issues" : "pull requests"} in ${trigger.project}`;
+      return `new pull requests in ${trigger.project}`;
     }
     if (trigger.schedule.type === "interval") {
       return `every ${Duration.format(Duration.millis(trigger.schedule.everyMs))}`;
@@ -1427,11 +1390,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     about: Effect.fn("Workflows.about")(function* (item) {
       // Keyed as the subject was kept, so an item named without its address is found too.
       const identity =
-        item.issue !== undefined
-          ? issueReference(item.issue)
-          : item.pullRequest !== undefined
-            ? pullRequestReferenceOf(item.pullRequest, { url: item.subject })
-            : undefined;
+        item.pullRequest !== undefined
+          ? pullRequestReferenceOf(item.pullRequest, { url: item.subject })
+          : undefined;
       // Each partition is capped on its own, as in `list`, so skipped runs cannot push out the rest.
       const newestFirst = (left: { started_at: string }, right: { started_at: string }) =>
         right.started_at.localeCompare(left.started_at);

@@ -147,8 +147,8 @@ export class Workflows extends Context.Service<
       readonly subject?: string;
     }) => Effect.Effect<ReadonlyArray<WorkflowStore.WorkflowRun>, WorkflowInputError>;
     /**
-     * The runs about an item, by its web address (as `list` reads `subject`) or by the issue or
-     * pull request it is, and the questions they have open, for the item's own view: the runs
+     * The runs about an item, by its web address (as `list` reads `subject`) or by the pull
+     * request it is, and the questions they have open, for the item's own view: the runs
      * list is the newest runs of every subject.
      */
     readonly about: (item: WorkflowRunsAboutInput) => Effect.Effect<

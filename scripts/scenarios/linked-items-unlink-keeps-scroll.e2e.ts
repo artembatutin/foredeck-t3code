@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { CommandId, IssueTrackerKind, ProjectId, ThreadId } from "@t3tools/contracts";
+import { CommandId, ThreadId } from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -13,24 +13,7 @@ const uuid = Effect.flatMap(SecureRandom.SecureRandom, (random) => random.uuidV4
 const linkItems = Effect.fn("scenario.linkItems")(
   function* (origin: string, threadId: ThreadId) {
     const client = yield* rpcClient(T3_HOME, origin);
-    const { thread } = yield* client["orchestration.getThreadProjection"]({ threadId });
-    for (let index = 1; index <= 30; index++) {
-      yield* client["orchestration.dispatchCommand"]({
-        type: "thread.issue.link",
-        commandId: CommandId.make(yield* uuid),
-        threadId,
-        tracker: IssueTrackerKind.make("github"),
-        host: "github.com",
-        scope: "example/demo",
-        key: String(index),
-        projectId: ProjectId.make(thread.projectId),
-        url: `https://github.com/example/demo/issues/${index}`,
-        displayKey: `#${index}`,
-        title: `Linked issue ${index}`,
-        source: "manual",
-      });
-    }
-    for (let number = 101; number <= 108; number++) {
+    for (let number = 61; number <= 108; number++) {
       const key = { threadId, host: "github.com", repository: "example/demo", number };
       yield* client["orchestration.dispatchCommand"]({
         type: "thread.pull-request.link",
@@ -67,20 +50,20 @@ test(
     const project = await t3.project("demo");
     const thread = await t3.thread({ project, title: "Linked work", messages: ["first"] });
     await runPromise(linkItems(app.baseUrl ?? "", ThreadId.make(thread.threadId)));
-    // Tall enough that the panel's first issue is far above the pull requests.
+    // Tall enough that the panel's first pull request is far above the ones unlinked.
     await browser.setViewport({ width: 1440, height: 1180 });
     await t3.open(thread);
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
     await screen.getByRole("button", "Linked items L", { exact: true }).tap();
     await screen.getByText("Pull requests", { exact: true }).waitFor();
-    await screen.getByText("Linked issue 5", { exact: true }).hover();
+    await screen.getByText("Pull request 65", { exact: true }).hover();
     for (let step = 0; step < 30; step++) await browser.mouse.wheel(0, 120);
     const listScrollTop = () =>
       browser.evaluate(() => {
-        const issue = [...document.querySelectorAll("a")].find(
-          (link) => link.textContent?.includes("Linked issue 1") === true,
+        const first = [...document.querySelectorAll("a")].find(
+          (link) => link.textContent?.includes("Pull request 61") === true,
         );
-        let list = issue?.parentElement ?? null;
+        let list = first?.parentElement ?? null;
         while (list && list.scrollHeight <= list.clientHeight + 1) list = list.parentElement;
         return list?.scrollTop ?? -1;
       });
