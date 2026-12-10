@@ -176,9 +176,9 @@ export interface WorkSearch {
 
 const readStoredPreferences = () => {
   try {
-    return readWorkListPreferences(window.localStorage.getItem(PREFERENCES_KEY));
+    return readWorkListPreferences(window.localStorage.getItem(PREFERENCES_KEY), "all");
   } catch {
-    return readWorkListPreferences(null);
+    return readWorkListPreferences(null, "all");
   }
 };
 

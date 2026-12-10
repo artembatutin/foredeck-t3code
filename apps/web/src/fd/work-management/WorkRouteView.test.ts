@@ -1268,6 +1268,36 @@ describe("grouping the list by whose move it is", () => {
     ]);
   });
 
+  it("opens on All, Needs you first, with no stored view", async () => {
+    stored = new Map();
+    const view = await open({ project: "env-a:project-a" });
+    expect(groups(view).map((group) => group.name)).toEqual([
+      "Needs you",
+      "In progress",
+      "Not started",
+      "Done",
+    ]);
+  });
+
+  it("keeps a stored Ready view", async () => {
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "ready", assignedToMe: false })]]);
+    const view = await open({ project: "env-a:project-a" });
+    expect(groups(view)).toEqual([]);
+    expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-new", "fd-later"]);
+  });
+
+  it("lists an in-progress item with no open thread under Needs you", async () => {
+    world.items = [
+      item("fd-alone", { status: "in_progress", updatedAt: "2026-10-31T10:00:00.000Z" }),
+      ...world.items,
+    ];
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    expect(groups(view)[0]).toMatchObject({
+      name: "Needs you",
+      rows: ["fd-alone", "fd-asks"],
+    });
+  });
+
   it.each(["ready", "done"] as const)("keeps %s one flat list", async (view) => {
     const shown = await open({ project: "env-a:project-a", view });
     expect(groups(shown)).toEqual([]);
