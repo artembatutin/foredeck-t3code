@@ -204,9 +204,9 @@ on the server and is shared by every source of that site and organization; **Rep
 token** and **Remove token** apply to all of them.
 
 **Issue search** is a Sentry search and starts as `is:unresolved`; **Environment**
-narrows the list and the event shown to one environment. To change these later,
-disconnect the source and add it again with the same organization and projects: it
-comes back as the same source, with its linked threads.
+narrows the list and the event shown to one environment. Change these and the stack
+frame path prefix later on the source's row in **Work sources**, in the web client:
+**Save filters** applies them, and items and their linked threads stay as they are.
 
 Each issue shows its short ID, level, event and user counts and culprit. Its
 description is built from the latest event: the exception, the frames in your own
@@ -233,8 +233,8 @@ the project first; the source itself has no address or token. Add it from the we
 
 Filter by **Severities** (`BLOCKER`, `HIGH`, `MEDIUM`, `LOW`, `INFO`), **Software qualities**
 (`SECURITY`, `RELIABILITY`, `MAINTAINABILITY`), **Rule keys** and a **Path filter**: a folder, or
-a glob such as `src/**/*.ts`. An empty filter matches everything. To change a filter, disconnect
-the source and add another.
+a glob such as `src/**/*.ts`. An empty filter matches everything. Change a filter later on the
+source's row, with **Save filters**; a project keeps one backlog per set of filters.
 
 Each item is one rule in one file, however many times the rule fires there, and lists every
 issue's line and message with the rule's guidance. Work reads at most 2,000 issues per list; a

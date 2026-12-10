@@ -957,17 +957,15 @@ export const workBranchPreview = (
 
 const CLOSE_ON_MERGE_TEXT: Record<WorkSourceKind, string> = {
   markdown: msg(
-    "Sets the item's status to done in its task file when a pull request of its thread or delivery merges while that thread is still open.",
+    "Sets the item's status to done in its task file when a pull request of its thread or delivery merges.",
   ),
   github: msg(
-    "Closes the issue as completed when a pull request of its thread or delivery merges while that thread is still open.",
+    "Closes the issue as completed when a pull request of its thread or delivery merges.",
   ),
   jira: msg(
-    "Moves the issue to Done when a pull request of its thread or delivery merges while that thread is still open, and only when exactly one transition leads to Done.",
+    "Moves the issue to Done when a pull request of its thread or delivery merges, and only when exactly one transition leads to Done.",
   ),
-  sentry: msg(
-    "Resolves the issue when a pull request of its thread or delivery merges while that thread is still open.",
-  ),
+  sentry: msg("Resolves the issue when a pull request of its thread or delivery merges."),
   "code-quality": msg(
     "SonarQube closes an issue on its next analysis, so nothing is closed from here.",
   ),
