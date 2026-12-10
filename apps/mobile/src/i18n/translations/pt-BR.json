@@ -5626,7 +5626,7 @@
   "bb8fb10ee2c146de": "Retomar executa a verificação de novo na branch como ela está agora com o comando de verificação salvo agora. Confira o último recibo de verificação para ver o que falhou ou cancele-a.",
   "d214d16d112f4268": "Retomar esquece a repetição e recomeça a partir da verificação na branch como ela está agora com o comando de verificação salvo agora. Ela mantém os revisores e os limites de rodadas com que começou; para usar os alterados, cancele-a e entregue o item de novo.",
   "20ffa7b1694cc0c4": "Faça commit ou descarte o que não foi commitado no worktree e não mexa nele enquanto a verificação é executada. Retomar então verifica de novo; com alterações ainda não commitadas, primeiro pede à thread para fazer commit delas, se restar um turno para isso. Ou cancele-a.",
-  "2c403c385b22bea2": "Retomar recomeça a partir da verificação e depois revisa a branch como ela está agora. Leia primeiro os apontamentos da revisão. Ela mantém os revisores e os limites de rodadas com que começou; para usar os alterados, cancele-a e entregue o item de novo.",
+  "d0e0839549f18f1f": "Retomar recomeça a partir da verificação e depois revisa a branch como ela está agora. Ela mantém os revisores e os limites de rodadas com que começou; para usar os alterados, cancele-a e entregue o item de novo.",
   "fbbd8cc95514edb9": "Faça commit ou descarte o que não foi commitado no worktree e não mexa nele enquanto é revisado. Retomar então verifica e revisa de novo; com alterações ainda não commitadas, primeiro pede à thread para fazer commit delas, se restar um turno para isso. Ou cancele-a.",
   "aecffd31da23e58a": "Retomar pede uma nova, verificando a branch de novo quando necessário; ou cancele-a.",
   "c7250921952f5239": "Retomar pede um plano ao planejador novamente; cancele-a se o item não precisar de trabalho.",
@@ -7782,8 +7782,6 @@
       }
     ]
   ],
-  "3603526957d7e3f4": "Obrigatório",
-  "2f9c9d5f2862f783": "Bloqueante",
   "d5ae7e6bfb193215": "Em que cada função é executada",
   "4e2f6827455a6adc": "Ocultar",
   "0c40e51336c84b1f": "Mostrar",
@@ -7803,7 +7801,6 @@
       "v": "v"
     }
   ],
-  "74c16bf49674bb64": "mais",
   "8700463ce147b077": "Atualizar entregas",
   "5094ac1f457029c8": "O Factory está offline",
   "50944ae711670297": "O Factory não está disponível",
@@ -7922,6 +7919,22 @@
   "9b9821869a1432e6": "Aceitação",
   "a23adc330fb9a3a3": "Mostrar menos",
   "c269e209043238c5": "Mostrar mais",
+  "833b222fdf25ca0c": "Notas do revisor",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "many": ["O revisor deixou ", ["count"], " notas para você."],
+        "one": ["O revisor deixou ", ["count"], " nota para você."],
+        "other": ["O revisor deixou ", ["count"], " notas para você."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " a mais em Detalhes"],
+  "3603526957d7e3f4": "Obrigatório",
+  "2f9c9d5f2862f783": "Bloqueante",
+  "74c16bf49674bb64": "mais",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Configurações do Factory",
   "e536aa89f5e6154c": "Comando de verificação, modelos por função, pipeline, limites e política de revisão.",

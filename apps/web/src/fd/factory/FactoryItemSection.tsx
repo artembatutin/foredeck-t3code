@@ -5,6 +5,7 @@ import {
   FACTORY_CANCEL_TEXT,
   FACTORY_OUT_OF_QUEUE_TEXT,
   factoryBlockedAtVerify,
+  factoryBlockedByReview,
   factoryCancelOffered,
   type FactoryChangePart,
   factoryDeliveryTook,
@@ -429,7 +430,10 @@ function ItemSection({
       ? []
       : factoryStageStrip(pipeline === undefined ? listed : { ...listed, pipeline }, messages);
   const took = listed === undefined ? undefined : factoryDeliveryTook(listed, messages);
-  const lastReview = delivery.nextAction.readyForReview ? listed?.reviews.at(-1) : undefined;
+  const lastReview =
+    delivery.nextAction.readyForReview || (listed !== undefined && factoryBlockedByReview(listed))
+      ? listed?.reviews.at(-1)
+      : undefined;
   const reviewerNotes =
     lastReview === undefined ? [] : factoryReviewNotes(lastReview, messages).notes;
   const { title, detail } = delivery.nextAction;
@@ -1212,7 +1216,10 @@ function ReviewNoteDetail({ detail }: { readonly detail: string }) {
 
 const CARD_REVIEW_NOTES = 3;
 
-/** The last review's notes on a card that waits on the owner, so a merge does not skip them. */
+/**
+ * The last review's notes on a card that waits on the owner, so a merge does not skip them and a
+ * delivery its review blocked says what to fix.
+ */
 function ReviewerNotesForYou({ notes }: { readonly notes: ReadonlyArray<FactoryReviewNote> }) {
   const gt = useGT();
   if (notes.length === 0) return null;

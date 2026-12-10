@@ -15,6 +15,7 @@ import {
   factoryEnded,
   factoryItemFacts,
   factoryNeedsYou,
+  factoryBlockedByReview,
   factoryBlockedNextStep,
   factoryBlockedOnVerifyText,
   factoryNextAction,
@@ -240,7 +241,7 @@ describe("a blocked delivery's next step", () => {
     unsupported_stage:
       "Resume reaches that stage and blocks again. Cancel it; delivering the item again needs a server that runs this stage.",
     review_changes_required:
-      "Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
+      "Resume starts again from verify, then reviews the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
     code_changed:
       "Commit or discard anything uncommitted in the worktree and leave it alone while it is reviewed. Resume then verifies and reviews again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
     invalid_submission:
@@ -271,6 +272,15 @@ describe("a blocked delivery's next step", () => {
     },
   );
 
+  it.each(["review_changes_required", "repeated_failure"] as const)(
+    "does not send the reader to find a review's findings for %s, which its card shows",
+    (blockReason) => {
+      const next = factoryNextAction({ status: "blocked", needsYou, blockReason });
+      expect(next.detail).not.toContain("Read the findings");
+      expect(factoryBlockedNextStep(blockReason)).not.toContain("Read the findings");
+    },
+  );
+
   it("keeps the general step for a server that names no reason", () => {
     expect(factoryNextAction({ status: "blocked", needsYou }).detail).toBe(
       `${needsYou} ${GENERAL}`,
@@ -279,6 +289,35 @@ describe("a blocked delivery's next step", () => {
       detail: `Factory blocked this delivery. ${GENERAL}`,
       step: GENERAL,
     });
+  });
+});
+
+describe("factoryBlockedByReview", () => {
+  it("holds for a review that required changes and a repeated failure at review", () => {
+    expect(
+      factoryBlockedByReview({ status: "blocked", blockReason: "review_changes_required" }),
+    ).toBe(true);
+    expect(
+      factoryBlockedByReview({
+        status: "blocked",
+        blockReason: "repeated_failure",
+        stage: { name: "review", kind: "agent" },
+      }),
+    ).toBe(true);
+  });
+
+  it("does not hold for other blocks or a delivery no longer blocked", () => {
+    expect(factoryBlockedByReview({ status: "blocked", blockReason: "verify_failed" })).toBe(false);
+    expect(
+      factoryBlockedByReview({
+        status: "blocked",
+        blockReason: "repeated_failure",
+        stage: { name: "verify", kind: "command" },
+      }),
+    ).toBe(false);
+    expect(
+      factoryBlockedByReview({ status: "running", blockReason: "review_changes_required" }),
+    ).toBe(false);
   });
 });
 

@@ -5681,7 +5681,7 @@
   "bb8fb10ee2c146de": "Fortsetzen führt die Verifizierung erneut auf dem aktuellen Stand des Branches mit dem jetzt gespeicherten Verifizierungsbefehl aus. Sieh im letzten Verifizierungsbeleg nach, was fehlgeschlagen ist, oder brich sie ab.",
   "d214d16d112f4268": "Fortsetzen vergisst die Wiederholung und beginnt erneut mit der Verifizierung auf dem aktuellen Stand des Branches mit dem jetzt gespeicherten Verifizierungsbefehl. Sie behält die Reviewer und Rundenlimits, mit denen sie begonnen hat; um geänderte zu verwenden, brich sie ab und liefere das Element erneut.",
   "20ffa7b1694cc0c4": "Committe oder verwirf alles Nicht-Committete im Worktree und lass ihn in Ruhe, während die Verifizierung läuft. Fortsetzen verifiziert dann erneut; sind noch Änderungen nicht committet, bittet es zuerst seinen Thread, sie zu committen, sofern dafür noch eine Runde übrig ist. Oder brich sie ab.",
-  "2c403c385b22bea2": "Fortsetzen beginnt erneut mit der Verifizierung und reviewt dann den aktuellen Stand des Branches. Lies zuerst die Befunde in seinem Review. Sie behält die Reviewer und Rundenlimits, mit denen sie begonnen hat; um geänderte zu verwenden, brich sie ab und liefere das Element erneut.",
+  "d0e0839549f18f1f": "Fortsetzen beginnt erneut mit der Verifizierung und reviewt dann den aktuellen Stand des Branches. Sie behält die Reviewer und Rundenlimits, mit denen sie begonnen hat; um geänderte zu verwenden, brich sie ab und liefere das Element erneut.",
   "fbbd8cc95514edb9": "Committe oder verwirf alles Nicht-Committete im Worktree und lass ihn in Ruhe, während er reviewt wird. Fortsetzen verifiziert und reviewt dann erneut; sind noch Änderungen nicht committet, bittet es zuerst seinen Thread, sie zu committen, sofern dafür noch eine Runde übrig ist. Oder brich sie ab.",
   "aecffd31da23e58a": "Fortsetzen fordert ein neues an, nachdem der Branch wo nötig erneut verifiziert wurde, oder brich sie ab.",
   "c7250921952f5239": "Fortsetzen bittet den Planer erneut um einen Plan; brich sie ab, wenn das Element keine Arbeit braucht.",
@@ -7839,8 +7839,6 @@
       }
     ]
   ],
-  "3603526957d7e3f4": "Erforderlich",
-  "2f9c9d5f2862f783": "Blockierend",
   "d5ae7e6bfb193215": "Womit jede Rolle läuft",
   "4e2f6827455a6adc": "Ausblenden",
   "0c40e51336c84b1f": "Anzeigen",
@@ -7860,7 +7858,6 @@
       "v": "v"
     }
   ],
-  "74c16bf49674bb64": "mehr",
   "8700463ce147b077": "Lieferungen aktualisieren",
   "5094ac1f457029c8": "Factory ist offline",
   "50944ae711670297": "Factory ist nicht verfügbar",
@@ -7979,6 +7976,21 @@
   "9b9821869a1432e6": "Akzeptanz",
   "a23adc330fb9a3a3": "Weniger anzeigen",
   "c269e209043238c5": "Mehr anzeigen",
+  "833b222fdf25ca0c": "Notizen des Reviewers",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Der Reviewer hat dir ", ["count"], " Notiz hinterlassen."],
+        "other": ["Der Reviewer hat dir ", ["count"], " Notizen hinterlassen."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " weitere unter Details"],
+  "3603526957d7e3f4": "Erforderlich",
+  "2f9c9d5f2862f783": "Blockierend",
+  "74c16bf49674bb64": "mehr",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Factory-Einstellungen",
   "e536aa89f5e6154c": "Verifizierungsbefehl, Rollenmodelle, Pipeline, Limits und Review-Richtlinie.",

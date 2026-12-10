@@ -5617,7 +5617,7 @@
   "bb8fb10ee2c146de": "Al reanudar se vuelve a ejecutar la verificación sobre la rama tal como está ahora con el comando de verificación guardado ahora. Consulta su último recibo de verificación para ver qué falló o cancélala.",
   "d214d16d112f4268": "Al reanudar se olvida la repetición y se empieza de nuevo desde la verificación sobre la rama tal como está ahora con el comando de verificación guardado ahora. Conserva los revisores y los límites de rondas con los que empezó; para usar otros, cancélala y vuelve a entregar el elemento.",
   "20ffa7b1694cc0c4": "Haz commit o descarta todo lo que no tenga commit en el worktree y no lo toques mientras se ejecuta la verificación. Al reanudar se vuelve a verificar; si aún hay cambios sin commit, primero pide a su hilo que haga commit de ellos, si queda un turno para ello. O cancélala.",
-  "2c403c385b22bea2": "Al reanudar se empieza de nuevo desde la verificación y luego se revisa la rama tal como está ahora. Lee primero los hallazgos de su revisión. Conserva los revisores y los límites de rondas con los que empezó; para usar otros, cancélala y vuelve a entregar el elemento.",
+  "d0e0839549f18f1f": "Al reanudar se empieza de nuevo desde la verificación y luego se revisa la rama tal como está ahora. Conserva los revisores y los límites de rondas con los que empezó; para usar otros, cancélala y vuelve a entregar el elemento.",
   "fbbd8cc95514edb9": "Haz commit o descarta todo lo que no tenga commit en el worktree y no lo toques mientras se revisa. Al reanudar se vuelve a verificar y revisar; si aún hay cambios sin commit, primero pide a su hilo que haga commit de ellos, si queda un turno para ello. O cancélala.",
   "aecffd31da23e58a": "Al reanudar se pide una nueva, tras volver a verificar la rama si es necesario; o cancélala.",
   "c7250921952f5239": "Al reanudar se vuelve a pedir un plan al planificador; cancélala si el elemento no necesita trabajo.",
@@ -7782,8 +7782,6 @@
       }
     ]
   ],
-  "3603526957d7e3f4": "Obligatorio",
-  "2f9c9d5f2862f783": "Bloqueante",
   "d5ae7e6bfb193215": "Con qué se ejecuta cada rol",
   "4e2f6827455a6adc": "Ocultar",
   "0c40e51336c84b1f": "Mostrar",
@@ -7803,7 +7801,6 @@
       "v": "v"
     }
   ],
-  "74c16bf49674bb64": "más",
   "8700463ce147b077": "Actualizar entregas",
   "5094ac1f457029c8": "Factory no tiene conexión",
   "50944ae711670297": "Factory no está disponible",
@@ -7922,6 +7919,22 @@
   "9b9821869a1432e6": "Aceptación",
   "a23adc330fb9a3a3": "Mostrar menos",
   "c269e209043238c5": "Mostrar más",
+  "833b222fdf25ca0c": "Notas del revisor",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "many": ["El revisor te dejó ", ["count"], " notas."],
+        "one": ["El revisor te dejó ", ["count"], " nota."],
+        "other": ["El revisor te dejó ", ["count"], " notas."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " más en Detalles"],
+  "3603526957d7e3f4": "Obligatorio",
+  "2f9c9d5f2862f783": "Bloqueante",
+  "74c16bf49674bb64": "más",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Ajustes de Factory",
   "e536aa89f5e6154c": "Comando de verificación, modelos de rol, pipeline, límites y política de revisión.",
