@@ -695,6 +695,12 @@ const layerIdleCompactionWorker = Layer.effectDiscard(
   IdleCompactionService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(ProjectionStoreV2.layer));
 
+// One instance for every consumer: a second one would read each pull request twice.
+const layerPullRequestSync = PullRequestSyncReactor.layer.pipe(
+  Layer.provide(layerPullRequestService),
+  Layer.provide(ProjectionStoreV2.layer),
+);
+
 const layerThreadPullRequestWorker = Layer.effectDiscard(
   ThreadPullRequestService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(layerPullRequestService));
@@ -776,11 +782,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       const service = yield* PullRequestSyncReactor.PullRequestSyncReactor;
       yield* service.start();
     }),
-  ).pipe(
-    Layer.provideMerge(PullRequestSyncReactor.layer),
-    Layer.provide(layerPullRequestService),
-    Layer.provide(ProjectionStoreV2.layer),
-  ),
+  ).pipe(Layer.provideMerge(layerPullRequestSync)),
   Layer.effectDiscard(
     Effect.gen(function* () {
       const service = yield* PullRequestWatchReactor.PullRequestWatchReactor;
@@ -804,7 +806,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer)),
   ProviderUsageLimitsIngestion.layer,
   ProjectAssistant.workerLayer,
-  WorkManagement.workerLayer,
+  // The one sync reactor, which Work asks to read a settled thread's pull request again.
+  WorkManagement.workerLayer.pipe(Layer.provide(layerPullRequestSync)),
   Factory.workerLayer,
   PullRequestReview.workerLayer,
   layerProviderInstallationRefresh,

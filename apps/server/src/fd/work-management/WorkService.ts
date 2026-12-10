@@ -8,6 +8,7 @@ import {
   type OrchestrationV2ThreadShell,
   type ProjectId,
   type ThreadId,
+  type ThreadPullRequestKey,
 } from "@t3tools/contracts";
 import {
   type WorkComment,
@@ -230,6 +231,24 @@ const mergedPullRequest = (
   return merged.find((link) => link === named);
 };
 
+/**
+ * The open pull requests of a settled thread whose merge would close a held item. Core stops
+ * reading a settled thread's pull requests, so these are the ones Work has to ask for.
+ */
+const awaitedPullRequests = (
+  row: WorkItemResultStore.StoredWorkItemResult,
+  shell: OrchestrationV2ThreadShell,
+) =>
+  shell.settledAt === null && shell.settledOverride !== "settled"
+    ? []
+    : (shell.pullRequests ?? []).filter(
+        (link) =>
+          link.snapshot?.state === "open" &&
+          (row.ended === "delivery"
+            ? link.number === row.pullRequestNumber
+            : link.source !== "stack" && link.source !== "stack-dismissed"),
+      );
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -446,9 +465,10 @@ export class WorkService extends Context.Service<
     readonly pullRequestOpened: (threadId: ThreadId) => Effect.Effect<void>;
     /**
      * Drops held results whose item reads done or cancelled now (an item never read keeps its
-     * result), then tries the closes still owed. Never fails.
+     * result), then tries the closes still owed. Answers the open pull requests of settled
+     * threads that a close still waits on, for the caller to have read again. Never fails.
      */
-    readonly sweepResults: Effect.Effect<void>;
+    readonly sweepResults: Effect.Effect<ReadonlyArray<ThreadPullRequestKey>>;
     readonly refresh: (
       actor: WorkActor,
       input: WorkRefreshInput,
@@ -2577,6 +2597,16 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const awaitedBy = Effect.fn("WorkService.awaitedBy")(
+    function* (row: WorkItemResultStore.StoredWorkItemResult) {
+      if (row.threadId === null || row.closeRefused || row.ended === "proposal") return [];
+      if ((yield* closingSource(row.sourceId)) === undefined) return [];
+      const shell = yield* projections.getThreadShell(row.threadId);
+      return shell === null ? [] : awaitedPullRequests(row, shell);
+    },
+    Effect.orElseSucceed(() => []),
+  );
+
   let sweepOffset = 0;
   const sweepResults: WorkService["Service"]["sweepResults"] = Effect.gen(function* () {
     yield* results.purgeReleased(
@@ -2591,6 +2621,7 @@ const make = Effect.gen(function* () {
       bySource.set(row.sourceId, group);
     }
     let dropped = 0;
+    const awaited = new Map<string, ThreadPullRequestKey>();
     for (const [sourceId, group] of bySource) {
       for (let index = 0; index < group.length; index += HELD_SNAPSHOT_BATCH) {
         const batch = group.slice(index, index + HELD_SNAPSHOT_BATCH);
@@ -2604,18 +2635,21 @@ const make = Effect.gen(function* () {
           const status = statuses.get(row.itemId);
           if (status !== undefined && isClosed(status)) {
             if (yield* results.remove(row.sourceId, row.itemId)) dropped += 1;
-          } else {
-            yield* closeIfMerged(row);
+          } else if (!(yield* closeIfMerged(row))) {
+            for (const { host, repository, number } of yield* awaitedBy(row)) {
+              awaited.set(`${host}/${repository}#${number}`, { host, repository, number });
+            }
           }
         }
       }
     }
     if (dropped > 0) yield* notifyChanged;
+    return [...awaited.values()];
   }).pipe(
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
         ? Effect.interrupt
-        : Effect.logWarning("work held result sweep failed", cause),
+        : Effect.logWarning("work held result sweep failed", cause).pipe(Effect.as([])),
     ),
     Effect.withSpan("WorkService.sweepResults"),
   );

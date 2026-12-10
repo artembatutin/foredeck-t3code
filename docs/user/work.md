@@ -341,9 +341,9 @@ result still waits on you: once the item's status changed, here or in its
 source, or you dismissed the result or started again on the item, the merge
 changes nothing. A pull request that merged before the run began closes
 nothing either. Turning the setting on applies to merges from then on: items
-already waiting stay as they are. And it sees the merge only while the
-thread is still open: a pull request merged after you settled its thread closes
-nothing, and the item keeps **Mark done**. When the source refuses, as Jira
+already waiting stay as they are. Settling the thread first changes nothing:
+a pull request merged afterwards still closes its item, within a few minutes.
+When the source refuses, as Jira
 does with several transitions to Done, the item stays open with **Mark done**.
 
 ## Agents

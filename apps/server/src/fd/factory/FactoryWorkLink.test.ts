@@ -31,6 +31,7 @@ import * as ServerConfig from "../../config.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import * as PullRequestSyncReactor from "../../orchestration-v2/PullRequestSyncReactor.ts";
 import * as ThreadLaunch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as OrchestrationEventStore from "../../persistence/OrchestrationEventStore.ts";
@@ -184,6 +185,9 @@ const workLayer = WorkManagement.WorkService.layer.pipe(
 const reactorLayer = WorkManagement.WorkSyncReactor.layer.pipe(
   Layer.provide(Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({})),
   Layer.provide(Layer.mock(Orchestrator.OrchestratorV2)({})),
+  Layer.provide(
+    Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({ requestSync: () => Effect.void }),
+  ),
 );
 
 const makeLayer = (world: World) =>

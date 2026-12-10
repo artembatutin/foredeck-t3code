@@ -1646,6 +1646,66 @@ describe("WorkSyncReactor close on merge", () => {
     }),
   );
 
+  it.effect("closes on a merge made after the thread settled", () =>
+    Effect.gen(function* () {
+      const world = yield* setup;
+      yield* Effect.gen(function* () {
+        const { reactor, thread, listed } = yield* endedRun(world, closing(githubConfig));
+        const settled = (state: "open" | "merged") =>
+          world.harness.threads.set(
+            thread,
+            threadShell(thread, alpha, {
+              pullRequests: [pullRequestIn(state)],
+              settledAt: DateTime.makeUnsafe(at),
+            }),
+          );
+        // Core reads no settled thread's pull request unasked, so each sweep asks for this one.
+        settled("open");
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        assert.deepStrictEqual(world.harness.pullRequestRereads, [
+          {
+            host: pullRequest.host,
+            repository: pullRequest.repository,
+            number: pullRequest.number,
+          },
+        ]);
+        assert.strictEqual((yield* listed).status, "todo");
+
+        // The read it asked for reports the merge as a link update.
+        settled("merged");
+        yield* PubSub.publish(world.domainEvents, pullRequestLinked(thread));
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        assert.strictEqual((yield* listed).status, "done");
+        assert.strictEqual(world.harness.pullRequestRereads.length, 1);
+      }).pipe(Effect.scoped, Effect.provide(world.layer));
+    }),
+  );
+
+  it.effect.each([
+    // Core already reads the pull request of a thread still open.
+    { name: "a thread still open", config: closing(githubConfig), settled: false },
+    { name: "a source that does not close on merge", config: githubConfig, settled: true },
+  ])("asks for no pull request of $name", ({ config, settled }) =>
+    Effect.gen(function* () {
+      const world = yield* setup;
+      yield* Effect.gen(function* () {
+        const { reactor, thread } = yield* endedRun(world, config);
+        world.harness.threads.set(
+          thread,
+          threadShell(thread, alpha, {
+            pullRequests: [pullRequestIn("open")],
+            ...(settled ? { settledAt: DateTime.makeUnsafe(at) } : {}),
+          }),
+        );
+        yield* reactor.sweepLinks;
+        yield* reactor.drain;
+        assert.deepStrictEqual(world.harness.pullRequestRereads, []);
+      }).pipe(Effect.scoped, Effect.provide(world.layer));
+    }),
+  );
+
   it.effect("keeps the result when the source fails the close, and stops asking a refusal", () =>
     Effect.gen(function* () {
       const world = yield* setup;

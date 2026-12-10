@@ -6,6 +6,7 @@ import {
   AuthWorkWriteScope,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
+  type ThreadPullRequestKey,
   type ProjectId,
   ProviderInstanceId,
   type ThreadId,
@@ -29,6 +30,7 @@ import * as Stream from "effect/Stream";
 import * as ServerSecretStore from "../../../auth/ServerSecretStore.ts";
 import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
+import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
 import { v2PullRequestThread } from "../../../orchestration-v2/testkit/pullRequestFixtures.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import type { WorkActor } from "../authority.ts";
@@ -596,6 +598,8 @@ export const makeHarness = (adapters: ReadonlyArray<WorkSourceAdapter>) => {
     ReadonlyArray<Pick<OrchestrationV2Run, "id" | "status" | "completedAt" | "requestedAt">>
   >();
   const secrets = new Map<string, string>();
+  /** The pull requests the reactor asked core to read again, in order. */
+  const pullRequestRereads: Array<ThreadPullRequestKey> = [];
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
 
@@ -632,6 +636,12 @@ export const makeHarness = (adapters: ReadonlyArray<WorkSourceAdapter>) => {
             }) as never,
         ),
     }),
+    Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({
+      requestSync: (key) =>
+        Effect.sync(() => {
+          pullRequestRereads.push(key);
+        }),
+    }),
     Layer.mock(ServerSecretStore.ServerSecretStore)({
       get: (name) =>
         Effect.sync(() => {
@@ -655,7 +665,7 @@ export const makeHarness = (adapters: ReadonlyArray<WorkSourceAdapter>) => {
     Layer.provide(NodeServices.layer),
     Layer.provide(NodeCrypto.layer),
   );
-  return { layer, projects, threads, runs, secrets };
+  return { layer, projects, threads, runs, secrets, pullRequestRereads };
 };
 
 export type Harness = ReturnType<typeof makeHarness>;

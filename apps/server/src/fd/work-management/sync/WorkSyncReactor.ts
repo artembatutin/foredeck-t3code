@@ -22,6 +22,7 @@ import * as Stream from "effect/Stream";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
+import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
 import { isTerminalRunStatus } from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as OrchestrationEventStore from "../../../persistence/OrchestrationEventStore.ts";
 import { forkParked } from "../../../serverActivation.ts";
@@ -59,7 +60,8 @@ export class WorkSyncReactor extends Context.Service<
     readonly sweepDeletedProjects: Effect.Effect<void>;
     /**
      * Drops links whose thread is gone or settled, records run outcomes the live tail missed, has
-     * results still owed posted, refreshes the rest's snapshots and sweeps the held results.
+     * results still owed posted, refreshes the rest's snapshots, sweeps the held results and has
+     * the pull requests of settled threads that a close waits on read again.
      */
     readonly sweepLinks: Effect.Effect<void>;
   }
@@ -111,6 +113,7 @@ const make = Effect.gen(function* () {
   const links = yield* WorkLinkStore.WorkLinkStore;
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
   const scope = yield* Effect.scope;
 
   const watchers = new Map<WorkSourceId, Watcher>();
@@ -477,7 +480,9 @@ const make = Effect.gen(function* () {
     }
     changed += (yield* refreshSnapshots(kept)).changed;
     if (changed > 0) yield* work.notifyChanged;
-    yield* work.sweepResults;
+    // A settled thread's pull request is read only on request; its merge then closes the item
+    // through the link update the read reports.
+    for (const key of yield* work.sweepResults) yield* pullRequestSync.requestSync(key);
   }).pipe(Effect.catchCause(logSkipped("work link sweep failed")));
 
   const worker = yield* makeDrainableWorker((job: Job) => {
