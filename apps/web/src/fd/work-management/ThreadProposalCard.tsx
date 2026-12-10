@@ -174,24 +174,32 @@ function ProposalCard({
   const note = proposal.note;
   const longNote = note !== undefined && (note.includes("\n") || note.length > SHORT_NOTE);
 
-  const submit = async () => {
-    if (save._tag !== "Save") return;
-    setPending("save");
+  /** Writes the draft: the saved proposal, or null when it failed or changed underneath. */
+  const submit = async (as: Pending): Promise<WorkProposal | null> => {
+    if (save._tag !== "Save") return null;
+    setPending(as);
     setError(null);
     const outcome = workWriteOutcome(await saveProposal({ environmentId, input: save.input }));
     setPending(null);
-    if (outcome._tag === "success") settle(outcome.value);
-    else if (outcome._tag !== "candidates") setError(outcome.message);
+    if (outcome._tag !== "success") {
+      if (outcome._tag !== "candidates") setError(outcome.message);
+      return null;
+    }
+    settle(outcome.value);
+    return outcome.value.stale ? null : outcome.value.proposal;
   };
+  // The ticks are part of the draft, so a create first saves them, then creates from that revision.
   const create = async () => {
     if (!workProposalCreateReady(draft)) return;
-    onCreating(proposal.id);
+    const base = state === "edited" ? await submit("create") : draft.base;
+    if (base === null) return;
+    onCreating(base.id);
     setPending("create");
     setError(null);
     const outcome = workWriteOutcome(
       await createItems({
         environmentId,
-        input: { proposalId: draft.base.id, expectedRevision: draft.base.revision },
+        input: { proposalId: base.id, expectedRevision: base.revision },
       }),
     );
     setPending(null);
@@ -345,7 +353,7 @@ function ProposalCard({
                   size="xs"
                   variant="outline"
                   disabled={pending !== null || state !== "edited" || save._tag !== "Save"}
-                  onClick={() => void submit()}
+                  onClick={() => void submit("save")}
                 >
                   {pending === "save" ? gt`Saving…` : gt`Save`}
                 </Button>
@@ -367,10 +375,6 @@ function ProposalCard({
               ) : null}
               {save._tag === "Invalid" ? (
                 <span className="text-destructive text-xs">{save.message}</span>
-              ) : state !== "unedited" && canCreate && !allCreated ? (
-                <span className="text-muted-foreground text-xs">
-                  <T>Save your edits to create.</T>
-                </span>
               ) : null}
             </div>
           ) : null}

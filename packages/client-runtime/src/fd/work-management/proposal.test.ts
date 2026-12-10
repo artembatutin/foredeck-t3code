@@ -246,13 +246,16 @@ describe("the proposal draft", () => {
     expect(kept.entries[1]!.after).toEqual([]);
   });
 
-  it("holds Create while edits are unsaved, though rows still wait to be created", () => {
+  it("lets Create run over edits that save, and holds it over edits that do not", () => {
     const draft = workProposalDraft(P0);
     expect(workProposalCreateReady(draft)).toBe(true);
     const edited = editWorkProposalEntry(draft, id("a"), { title: "Renamed" });
     expect(workProposalDraftState(edited)).toBe("edited");
     expect(workProposalToCreate(edited)).toBe(3);
-    expect(workProposalCreateReady(edited)).toBe(false);
+    expect(workProposalCreateReady(edited)).toBe(true);
+    expect(workProposalCreateReady(editWorkProposalEntry(draft, id("a"), { title: " " }))).toBe(
+      false,
+    );
   });
 
   it("settles a write: success starts over from its answer, stale is flagged", () => {

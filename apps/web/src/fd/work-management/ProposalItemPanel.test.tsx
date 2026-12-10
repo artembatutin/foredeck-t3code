@@ -286,7 +286,7 @@ it("Include is the row's checkbox: both change the one shared draft", async () =
   await act(async () => include(view)!.props.onChange());
   expect(include(view)!.props.checked).toBe(false);
   expect(rowBox().props.checked).toBe(false);
-  expect(button(view, "Create 1").props.disabled).toBe(true);
+  expect(button(view, "Create 1").props.disabled).toBe(false);
 
   await act(async () => rowBox().props.onChange());
   expect(include(view)!.props.checked).toBe(true);
@@ -316,8 +316,9 @@ it("edits in the panel go to the card's draft, and the panel's Save sends it", a
   await act(async () => title.props.onChange({ target: { value: "Renamed b" } }));
   // The card's row and its unsaved state follow.
   expect(textOf(rowsOf(view)[1]!)).toContain("Renamed b");
-  expect(button(view, "Create 2").props.disabled).toBe(true);
-  expect(textOf(view.root)).toContain("Save your edits to create.");
+  // Create saves the edits first, so it stays open, and no hint asks for a save.
+  expect(button(view, "Create 2").props.disabled).toBe(false);
+  expect(textOf(view.root)).not.toContain("Save your edits to create.");
 
   mocks.commands.save.mockResolvedValue({
     _tag: "Success",
