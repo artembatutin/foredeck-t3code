@@ -40,12 +40,13 @@ export const countRunningDeliveries = Effect.fn("factoryIdle.countRunningDeliver
           )
           .get();
         if (Number(tables?.n) < 2) return 0;
-        // A run is active until it has an outcome; an ended delivery's leftover run is not.
+        // A run is active until it has an outcome, but an ended delivery's leftover run is not,
+        // nor the attempt the worker keeps open while a `waiting` plan awaits its owner.
         const row = db
           .prepare(
             `SELECT COUNT(DISTINCT r.delivery_id) AS n FROM fd_factory_stage_runs r
                JOIN fd_factory_deliveries d ON d.delivery_id = r.delivery_id
-               WHERE r.finished_at IS NULL AND d.status NOT IN ('done', 'cancelled')`,
+               WHERE r.finished_at IS NULL AND d.status NOT IN ('done', 'cancelled', 'waiting')`,
           )
           .get();
         return Number(row?.n ?? 0);

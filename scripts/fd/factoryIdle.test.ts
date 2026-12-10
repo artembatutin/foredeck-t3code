@@ -133,6 +133,20 @@ describe("countRunningDeliveries", () => {
     ),
   );
 
+  it.effect("counts nothing running while a delivery waits for its plan's approval", () =>
+    withState(
+      (db) => {
+        factoryTables(db);
+        // The worker keeps the attempt open at the approve_plan gate, though no run is in flight.
+        db.exec(`INSERT INTO fd_factory_deliveries VALUES ('w', 'waiting')`);
+        db.exec(`INSERT INTO fd_factory_stage_runs VALUES
+          ('w', 'plan', 1, 'succeeded', '2026-12-10'),
+          ('w', 'approve_plan', 1, NULL, NULL)`);
+      },
+      (statePath) => countRunningDeliveries(statePath),
+    ).pipe(Effect.map((running) => expect(running).toBe(0))),
+  );
+
   it.effect("counts each delivery with an unfinished stage run once, from a copy", () =>
     withState(
       (db) => {
