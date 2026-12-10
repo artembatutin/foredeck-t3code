@@ -857,12 +857,18 @@ export const workFilterSources = <Source extends Pick<WorkSource, "capabilities"
 ): ReadonlyArray<Source> =>
   assignedToMe ? sources.filter((source) => source.capabilities.people) : sources;
 
+/** How the Work page lays a project's items out. */
+export const WORK_LAYOUTS = ["list", "board"] as const;
+export type WorkLayout = (typeof WORK_LAYOUTS)[number];
+
 /** List controls a client remembers between visits. */
 export const WorkListPreferences = Schema.Struct({
   view: Schema.Literals(["ready", "active", "all", "done"]),
   assignedToMe: Schema.Boolean,
   /** The scoped key of the project last picked, `<environmentId>:<projectId>`. */
   project: Schema.optionalKey(Schema.String),
+  /** List or board; absent where none was picked, which shows the list. */
+  layout: Schema.optionalKey(Schema.Literals(WORK_LAYOUTS)),
 });
 export type WorkListPreferences = typeof WorkListPreferences.Type;
 

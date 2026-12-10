@@ -55,6 +55,25 @@ assignees and do not support that filter. These filters are also available on mo
 Sort the list by last update, creation or priority. It keeps its order while you edit items,
 until you refresh or change a filter.
 
+### Board
+
+**List** and **Board** beside the search field switch how Work lays out the project. The choice is
+remembered on the device and kept in the page's link, so a shared link opens the same layout. The
+board has one column per status of the project's sources, in the order of their workflow: a Jira
+project's own statuses, or To do, In progress, Done and Cancelled for sources without names of their
+own. A status two sources share, by name and meaning, is one column. Done and cancelled columns start
+folded and read their items when you open them. Search, labels and **Assigned to me** filter the
+board as they filter the list; the board shows every status, so it has no views.
+
+Drag a card to another column to change its status, or use the card's **Move to** menu. From the
+keyboard, focus a card's handle, press Space, move between columns with the arrow keys and press
+Space again. A Jira card moves by the transition that leads to that status; when none does, or that
+transition needs fields Work cannot fill, the card goes back and Work says why. When several
+transitions lead there, you pick one. While you drag, columns the card's source does not have are
+dimmed. Every move offers **Undo**, as a status change in the item's panel does. A connection
+without Work write access sees the board but cannot move cards. A server from before the board
+shows one column per Work status.
+
 A change made outside the app shows up by itself: a Markdown file as soon as it is saved, a
 GitHub, Jira, Sentry or SonarQube item within about two minutes. That covers an item queued for
 Factory by labelling it on the host.

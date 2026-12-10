@@ -30,7 +30,7 @@ export type WorkWriteOutcome<A> =
 const FALLBACK_MESSAGE = "The Work request failed.";
 
 /** A settled command result, as `workWriteOutcome` reads it. */
-type WorkCommandResult<A> =
+export type WorkCommandResult<A> =
   | { readonly _tag: "Success"; readonly value: A }
   | { readonly _tag: "Failure"; readonly cause: Cause.Cause<unknown> };
 

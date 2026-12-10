@@ -39,6 +39,7 @@ const world = vi.hoisted(() => ({
   sources: vi.fn(),
   pagedList: vi.fn(),
   detail: vi.fn(),
+  workflows: vi.fn(),
   projects: [] as Array<{ environmentId: string; id: string; title: string; isScratch: boolean }>,
   readable: [] as Array<string>,
   items: [] as Array<TestItem>,
@@ -74,7 +75,12 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => world.navigate }))
 vi.mock("./useEscapeToGoBack", () => ({ useEscapeToGoBack: () => undefined }));
 vi.mock("@effect/atom-react", () => ({
   useAtomRefresh: () => () => undefined,
-  useAtomValue: (atom: unknown) => (Array.isArray(atom) || atom instanceof Map ? atom : []),
+  useAtomValue: (atom: unknown) =>
+    Array.isArray(atom) ||
+    atom instanceof Map ||
+    (typeof atom === "object" && atom !== null && "statuses" in atom)
+      ? atom
+      : [],
 }));
 vi.mock("../../components/WorkspaceBreadcrumb", () => ({
   WorkspaceBreadcrumb: world.passthrough,
@@ -148,6 +154,9 @@ vi.mock("./CreateWorkItemDialog", () => ({
   CreateWorkItemDialog: (props: object) =>
     createElement("aside", { ...props, "data-create": true }),
 }));
+vi.mock("./WorkBoard", () => ({
+  WorkBoard: (props: object) => createElement("aside", { ...props, "data-board": true }),
+}));
 vi.mock("./WorkItemDetail", () => ({
   WorkItemDetail: (props: object) => createElement("section", { ...props, "data-detail": true }),
 }));
@@ -171,6 +180,7 @@ vi.mock("./state", () => ({
     detail: world.detail,
     links: () => ({ links: world.links }),
     breakdownProposals: () => new Map(),
+    workflows: world.workflows,
   },
 }));
 
@@ -292,10 +302,16 @@ beforeEach(() => {
         kind: "markdown",
         label: "Tasks",
         health: { status: "ok" },
-        capabilities: { create: false, people: false },
+        capabilities: {
+          create: false,
+          people: false,
+          transitions: false,
+          statuses: ["todo", "in_progress", "done", "cancelled"],
+        },
       },
     ],
   }));
+  world.workflows.mockImplementation(() => ({ statuses: new Map(), waiting: false }));
   world.detail.mockImplementation(
     ({ input }: { input: { ref: { sourceId: string; itemId: string } } }) =>
       world.items.find((entry) => entry.ref.itemId === input.ref.itemId) ?? null,
@@ -488,7 +504,9 @@ describe("following a Work item link under a saved Ready filter", () => {
 
   it("saves the filter when the owner picks a view, keeping the other preferences", async () => {
     const view = await open(linkTo("fd-done"));
-    const toggle = view.root.findAll((node) => node.props["data-views"] === true)[0]!;
+    const toggle = view.root.findAll(
+      (node) => node.props["data-views"] === true && node.props["aria-label"] === "View",
+    )[0]!;
     await act(async () => toggle.props.onValueChange(["done"]));
 
     expect(setItem).toHaveBeenCalledTimes(1);
@@ -953,6 +971,7 @@ describe("the Work filter toolbar", () => {
     expect(controlsOf(plain)).toEqual(controlsOf(filtered));
     expect(controlsOf(plain)).toEqual([
       "input:Search work",
+      "div:Layout",
       "div:View",
       "input:Filter by labels",
       "button:Filter",
@@ -1358,5 +1377,82 @@ describe("workListKeyStep", () => {
     for (const key of ["Enter", " ", "Escape", "ArrowLeft", "ArrowRight", "Tab", "j"]) {
       expect(workListKeyStep(key, 1, 4)).toBeNull();
     }
+  });
+});
+
+describe("the board layout", () => {
+  const board = (view: ReactTestRenderer) =>
+    view.root.findAllByType("aside").find((node) => node.props["data-board"]);
+  const viewTabs = (view: ReactTestRenderer) =>
+    view.root.findAll(
+      (node) => node.props["data-views"] === true && node.props["aria-label"] === "View",
+    );
+  const layoutSwitch = (view: ReactTestRenderer) =>
+    view.root.findAll(
+      (node) => node.props["data-views"] === true && node.props["aria-label"] === "Layout",
+    )[0]!;
+
+  it("opens the layout a link names, whatever this device keeps", async () => {
+    world.items = [item("fd-aaaaaa")];
+    const view = await open({ project: "env-a:project-a", layout: "board" });
+    expect(board(view)).toBeDefined();
+    expect(rows(view)).toEqual([]);
+    expect(viewTabs(view)).toEqual([]);
+    expect(layoutSwitch(view).props.value).toEqual(["board"]);
+  });
+
+  it("opens the layout this device kept when the link names none", async () => {
+    world.items = [item("fd-aaaaaa")];
+    stored.set(
+      PREFERENCES_KEY,
+      JSON.stringify({ view: "all", assignedToMe: false, layout: "board" }),
+    );
+    const view = await open({ project: "env-a:project-a" });
+    expect(board(view)).toBeDefined();
+
+    const linked = await open({ project: "env-a:project-a", layout: "list" });
+    expect(board(linked)).toBeUndefined();
+    expect(rows(linked)).toHaveLength(1);
+  });
+
+  it("keeps the layout picked on the device and in the link", async () => {
+    const view = await open({ project: "env-a:project-a" });
+    expect(board(view)).toBeUndefined();
+    await act(async () => layoutSwitch(view).props.onValueChange(["board"]));
+    expect(JSON.parse(stored.get(PREFERENCES_KEY)!)).toMatchObject({ layout: "board" });
+    expect(world.navigate).toHaveBeenLastCalledWith({
+      to: "/work",
+      search: { project: "env-a:project-a", layout: "board" },
+      replace: true,
+    });
+    expect(validateWorkSearch({ layout: "board" })).toEqual({ layout: "board" });
+    expect(validateWorkSearch({ layout: "grid" })).toEqual({});
+  });
+
+  it("shows four Work status columns when the server lists no workflows", async () => {
+    world.items = [item("fd-aaaaaa")];
+    const view = await open({ project: "env-a:project-a", layout: "board" });
+    expect(world.workflows).toHaveBeenCalledWith(expect.objectContaining({ supported: false }));
+    expect(
+      (board(view)!.props.columns as ReadonlyArray<{ status: string }>).map(
+        (column) => column.status,
+      ),
+    ).toEqual(["todo", "in_progress", "done", "cancelled"]);
+  });
+
+  it("reads done items only once a done column is opened, with the list's filters", async () => {
+    world.items = [item("fd-aaaaaa"), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board", q: "fd" });
+    expect(lastClosedRead()).toBeUndefined();
+    expect(lastListRead()).toMatchObject({
+      statuses: ["todo", "in_progress", "unknown"],
+      search: "fd",
+    });
+    const done = (
+      board(view)!.props.columns as ReadonlyArray<{ key: string; status: string }>
+    ).find((column) => column.status === "done")!;
+    await act(async () => board(view)!.props.onToggleColumn(done));
+    expect(board(view)!.props.openColumns).toEqual(new Set([done.key]));
+    expect(lastClosedRead()).toMatchObject({ statuses: ["done", "cancelled"], search: "fd" });
   });
 });
