@@ -371,6 +371,21 @@ const APPROVED_TITLE = msg({ context: "delivery status" })`Approved`;
  * from before they were reported, and nothing here claims more than that server said.
  */
 export const factoryNextAction = (
+  delivery: Parameters<typeof statusNextAction>[0] & {
+    /** A decision asked on one of its threads; see `factoryThreadWait`. */
+    readonly waitsOn?: Pick<FactoryPendingActionRow, "label" | "reason"> | undefined;
+  },
+  resolve: M = mFallback,
+): FactoryNextAction => {
+  const next = statusNextAction(delivery, resolve);
+  const { waitsOn } = delivery;
+  // A thread stopped on an approval or a question holds the delivery until its owner answers.
+  return next.forYou || waitsOn === undefined || factoryEnded(delivery.status)
+    ? next
+    : fromYou(waitsOn.label, waitsOn.reason);
+};
+
+const statusNextAction = (
   delivery: {
     readonly status: FactoryStatus;
     readonly needsYou?: string | null | undefined;
@@ -916,6 +931,25 @@ const pendingActionRow = (
   threadId: action.threadId,
   item: action.item ?? null,
 });
+
+/**
+ * The first decision asked on one of a delivery's own threads (its planner, author, reviewer or
+ * pull request thread), which holds it until its owner answers; undefined when none is, or once it
+ * ended. A parent also lists what its children's threads ask, but each child counts its own, and
+ * its plan gate is counted by its status.
+ */
+export const factoryThreadWait = (
+  delivery: Pick<FactoryDelivery, "status" | "threads" | "pullRequest" | "pendingActions">,
+): FactoryPendingActionRow | undefined => {
+  if (factoryEnded(delivery.status)) return undefined;
+  const { planner, author, reviewer } = delivery.threads;
+  const own = [planner, author, reviewer, delivery.pullRequest?.threadId];
+  const items = delivery.pendingActions?.items ?? [];
+  const index = items.findIndex(
+    (action) => action.threadId !== null && own.includes(action.threadId),
+  );
+  return index === -1 ? undefined : pendingActionRow(items[index]!, index);
+};
 
 /**
  * Where a row is decided, from the item a surface already shows, if any: its thread, a delivery's

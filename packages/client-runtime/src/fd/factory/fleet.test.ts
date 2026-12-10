@@ -3,6 +3,7 @@ import {
   FACTORY_AUTOPILOT_LABEL,
   type FactoryDelivery,
   FactoryDeliveryId,
+  type FactoryPendingAction,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
@@ -743,5 +744,107 @@ describe("factoryWorkRowLine", () => {
         needsYou: "x",
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("a delivery whose thread waits on its owner", () => {
+  const at = "2026-10-26T10:00:00.000Z";
+  const threadId = ThreadId.make("thread-author");
+  const approval = (overrides: Partial<FactoryPendingAction> = {}): FactoryPendingAction => ({
+    kind: "command",
+    runClass: "factory",
+    runtimeMode: "approval-required",
+    threadId,
+    projectId: projectA,
+    requestId: "request-1",
+    capability: "live",
+    ...overrides,
+  });
+  const running = (items: ReadonlyArray<FactoryPendingAction>, overrides = {}) =>
+    delivery("asking", at, {
+      status: "running",
+      stage: { name: "author", kind: "agent" },
+      threads: { author: threadId },
+      ...(items.length === 0 ? {} : { pendingActions: { items, omitted: 0, complete: true } }),
+      ...overrides,
+    });
+  const rowOf = (subject: FactoryDelivery) => factoryFleet([env(envA, [subject])])[0]!;
+
+  it("is the owner's move, counted and listed first, with one pending approval", () => {
+    const row = rowOf(running([approval()]));
+    expect(row.presentation).toMatchObject({ yours: true, tone: "yours" });
+    expect(factoryNeedsYouCount([row])).toBe(1);
+    expect(
+      keys([env(envA, [delivery("other", "2026-10-27T10:00:00.000Z"), running([approval()])])]),
+    ).toEqual([`${envA}:asking`, `${envA}:other`]);
+  });
+
+  it("is presented as running, and not counted, with none", () => {
+    const row = rowOf(running([]));
+    expect(row.presentation).toMatchObject({ yours: false, tone: "working" });
+    expect(factoryNeedsYouCount([row])).toBe(0);
+    expect(row.action).toBeNull();
+    expect(row.waitsOnThreadId).toBeUndefined();
+  });
+
+  it("does not count what its plan gate or an awaited child asks, decided elsewhere", () => {
+    const child = { sourceId, itemId: WorkItemId.make("item-child") };
+    const row = rowOf(
+      running([
+        approval({ kind: "plan_gate", threadId: null, item: child }),
+        approval({
+          kind: "host_policy",
+          threadId: ThreadId.make("thread-child-author"),
+          item: child,
+        }),
+      ]),
+    );
+    expect(row.presentation.yours).toBe(false);
+  });
+
+  it("leaves a request on a child's thread, listed on its parent too, to the child alone", () => {
+    const childThread = ThreadId.make("thread-child-author");
+    const request = approval({ threadId: childThread });
+    const parent = running([request], { childIds: [FactoryDeliveryId.make("child")] });
+    const child = delivery("child", "2026-10-25T10:00:00.000Z", {
+      parentId: FactoryDeliveryId.make("asking"),
+      status: "running",
+      threads: { author: childThread },
+      pendingActions: { items: [request], omitted: 0, complete: true },
+    });
+    const rows = factoryFleet([env(envA, [parent, child])]);
+    expect(rows.map((row) => [row.key, row.presentation.yours, row.action])).toEqual([
+      [`${envA}:child`, true, "decide"],
+      [`${envA}:asking`, false, null],
+    ]);
+    expect(factoryNeedsYouCount(rows)).toBe(1);
+    const parentRef = { sourceId, itemId: WorkItemId.make("item-asking") };
+    expect(factoryWorkListGroupHint(rows, { environmentId: envA, ref: parentRef })).toBe("working");
+  });
+
+  it("sits under Needs you in Work, saying what it waits for", () => {
+    const row = rowOf(running([approval()]));
+    const ref = { sourceId, itemId: WorkItemId.make("item-asking") };
+    expect(factoryWorkListGroupHint([row], { environmentId: envA, ref })).toBe("yours");
+    expect(factoryWorkRowLine(row)).toBe("Provider or session permission");
+    expect(row.needsYou).toBe("Provider or session permission");
+    expect(factoryWorkListGroupHint([rowOf(running([]))], { environmentId: envA, ref })).toBe(
+      "working",
+    );
+  });
+
+  it("offers to open the thread where it is decided", () => {
+    const row = rowOf(running([approval()]));
+    expect(row.action).toBe("decide");
+    expect(row.waitsOnThreadId).toBe(threadId);
+    expect(factoryFleetRowAction(running([approval({ kind: "user_input" })]))).toBe("decide");
+  });
+
+  it("keeps the move it already offers when one is pending too", () => {
+    expect(
+      factoryFleetRowAction(
+        running([approval()], { status: "blocked", blockReason: "repeated_failure" }),
+      ),
+    ).toBe("resume");
   });
 });

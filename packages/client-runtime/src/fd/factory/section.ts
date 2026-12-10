@@ -44,6 +44,7 @@ import {
   type FactoryReviewNote,
   factoryReviewNotes,
   factoryStatusPresentation,
+  factoryThreadWait,
   type FactoryStatusPresentation,
   factoryTimeline,
   factoryTitleRestatesStatus,
@@ -831,6 +832,7 @@ export function factoryDeliveryView(
       pullRequest: current.pullRequest,
       proceeding: current.proceeding,
       capacityWait: current.capacityWait,
+      waitsOn: factoryThreadWait(current),
     },
     resolve,
   );

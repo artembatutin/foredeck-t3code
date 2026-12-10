@@ -1,7 +1,7 @@
 import * as NodeFS from "node:fs";
 
 import type { FactoryFleetEnvironment } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
@@ -70,6 +70,40 @@ describe("mobileFleetRows", () => {
       LABELS,
     );
     expect(row?.needsYou).toBe("PR #7");
+  });
+
+  it("lists a running delivery whose thread asks for an approval first, saying so", () => {
+    const threadId = ThreadId.make("thread-author");
+    const rows = mobileFleetRows(
+      [
+        env(envA, [
+          delivery("plain", "2026-10-27T08:00:00.000Z"),
+          delivery("asking", "2026-10-26T08:00:00.000Z", {
+            threads: { author: threadId },
+            pendingActions: {
+              items: [
+                {
+                  kind: "command",
+                  runClass: "factory",
+                  runtimeMode: "approval-required",
+                  threadId,
+                  projectId: projectA,
+                  requestId: "request-1",
+                  capability: "live",
+                },
+              ],
+              omitted: 0,
+              complete: true,
+            },
+          }),
+        ]),
+      ],
+      LABELS,
+    );
+    expect(rows.map((row) => [row.key, row.needsYou])).toEqual([
+      [`${envA}:asking`, "Provider or session permission"],
+      [`${envA}:plain`, undefined],
+    ]);
   });
 
   it("names an item by its source's title, and says what its delivery comes to", () => {
