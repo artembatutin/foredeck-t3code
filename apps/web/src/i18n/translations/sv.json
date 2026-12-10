@@ -23073,6 +23073,7 @@
     }
   ],
   "74c16bf49674bb64": "mer",
+  "39c0bc4b0e137bc0": [["key"], " markeras inte som klar vid sammanfogning"],
   "75085049da5ef929": ["Merga pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Mergar #",
@@ -23094,8 +23095,6 @@
     " som klar när mergen har gått igenom."
   ],
   "6918728f87efdcf5": "Mergar…",
-  "b6d8748e67ba7638": "Bara merga",
-  "214803a81373f944": "Merga och markera som klar",
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [

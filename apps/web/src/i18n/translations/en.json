@@ -22883,6 +22883,7 @@
     }
   ],
   "74c16bf49674bb64": "more",
+  "39c0bc4b0e137bc0": [["key"], " will not be marked done on merge"],
   "75085049da5ef929": ["Merge pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Merges #",
@@ -22904,8 +22905,6 @@
     " done when the merge lands."
   ],
   "6918728f87efdcf5": "Merging…",
-  "b6d8748e67ba7638": "Merge only",
-  "214803a81373f944": "Merge and mark done",
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [

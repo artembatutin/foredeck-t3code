@@ -16,7 +16,6 @@ import {
   type WorkItemSummary,
   type WorkSource,
   type WorkSourceId,
-  workSourceClosesOnMerge,
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import * as Equal from "effect/Equal";
@@ -187,11 +186,10 @@ export function useRefreshFactoryFleet() {
 }
 
 /**
- * Whether marking an item done on merge is a second step its Work source takes: the source can mark
- * items done and does not close them on merge itself. Null while unknown, where this session may
- * not read Work, and for a null `sourceId`, which reads nothing.
+ * Whether an item's Work source can mark items done. Null while unknown, where this session may not
+ * read Work, and for a null `sourceId`, which reads nothing.
  */
-export function useWorkSourceMarksDoneOnMerge(
+export function useWorkSourceTakesDone(
   environmentId: EnvironmentId,
   projectId: ProjectId,
   sourceId: WorkSourceId | null,
@@ -206,9 +204,7 @@ export function useWorkSourceMarksDoneOnMerge(
       : null,
   );
   const source = error === null ? data?.sources.find((found) => found.sourceId === sourceId) : null;
-  return source == null
-    ? null
-    : source.capabilities.statuses.includes("done") && !workSourceClosesOnMerge(source.config);
+  return source == null ? null : source.capabilities.statuses.includes("done");
 }
 
 /** A project's queued items in the order Factory starts them, each with its Work source. */

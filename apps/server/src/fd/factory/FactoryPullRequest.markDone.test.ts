@@ -22,9 +22,9 @@ import {
 } from "./testkit/followThrough.ts";
 
 /**
- * The owner's Merge and mark done on the server's real stack: a delivery told to close its item on
+ * The owner's Merge in T3 Code on the server's real stack: a delivery told to close its item on
  * merge sets it done through Work when its pull request merges, with nothing held for the owner.
- * Every source here is left not closing on merge, which is when the item's card offers it.
+ * Every source here is left not closing on merge, so only that ask marks the item done.
  */
 
 const service = Factory.FactoryService.FactoryService;

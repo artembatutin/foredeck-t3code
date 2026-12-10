@@ -66,8 +66,9 @@ const host = vi.hoisted(() => ({
   record: undefined as unknown,
   /** What the queue block tells the card's header. */
   queueHeader: { queued: false, settingsLink: false },
-  /** Whether the item's Work source marks items done as a second step; null while unknown. */
-  sourceMarksDone: null as boolean | null,
+  /** Whether the item's Work source can mark items done; null while unknown. */
+  sourceTakesDone: null as boolean | null,
+  toasts: [] as Array<unknown>,
   /** Whether asking for the item done on merge fails. */
   closeItemFails: false,
   /** The project's Factory settings; unread while undefined. */
@@ -175,11 +176,11 @@ vi.mock("../work-management/projectSettingsLink", () => ({
 }));
 vi.mock("./hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hooks")>()),
-  useWorkSourceMarksDoneOnMerge: (
-    _environmentId: unknown,
-    _projectId: unknown,
-    sourceId: unknown,
-  ) => (sourceId === null ? null : host.sourceMarksDone),
+  useWorkSourceTakesDone: (_environmentId: unknown, _projectId: unknown, sourceId: unknown) =>
+    sourceId === null ? null : host.sourceTakesDone,
+}));
+vi.mock("../../components/ui/toast", () => ({
+  toastManager: { add: (toast: unknown) => host.toasts.push(toast) },
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => undefined }));
 vi.mock("./FactoryQueueBlock", () => ({
@@ -279,7 +280,8 @@ afterEach(async () => {
   host.startNeedsSetup = false;
   host.pendingAction = null;
   host.record = undefined;
-  host.sourceMarksDone = null;
+  host.sourceTakesDone = null;
+  host.toasts = [];
   host.closeItemFails = false;
   host.settings = undefined;
 });
@@ -850,15 +852,16 @@ describe("merge", () => {
 
     it("asks for the item done on merge, then sends the same merge", async () => {
       host.detail = mergeable();
-      host.sourceMarksDone = true;
+      host.sourceTakesDone = true;
       await mount("in_progress", settable);
       await press(buttons(root(), "Merge")[0]);
       expect(textOf(dialog()!)).toContain(
         "Merges #42 using squash and marks FD-12 done when the merge lands.",
       );
-      expect(buttons(dialog()!, "Merge")).toEqual([]);
-      expect(buttons(dialog()!, "Merge only")[0]?.props.variant).toBe("outline");
-      await press(buttons(dialog()!, "Merge and mark done")[0]);
+      expect(buttons(dialog()!, "Merge")).toHaveLength(1);
+      expect(buttons(dialog()!, "Merge only")).toEqual([]);
+      expect(buttons(dialog()!, "Merge and mark done")).toEqual([]);
+      await press(buttons(dialog()!, "Merge")[0]);
       expect(destination.get().sent).toEqual([
         ["closeItemOnMerge", { environmentId, input: { deliveryId: "delivery-a" } }],
       ]);
@@ -866,40 +869,37 @@ describe("merge", () => {
       expect(dialog()).toBeUndefined();
     });
 
-    it("merges only, asking for nothing, from Merge only", async () => {
+    it("still merges when the item cannot be asked done, and shows why", async () => {
       host.detail = mergeable();
-      host.sourceMarksDone = true;
-      await mount("in_progress", settable);
-      await press(buttons(root(), "Merge")[0]);
-      await press(buttons(dialog()!, "Merge only")[0]);
-      expect(destination.get().sent).toEqual([]);
-      expect(host.ran).toEqual([{ action: "merge", method: "squash", headSha: HEAD }]);
-    });
-
-    it("shows the failure and does not merge when the item cannot be asked done", async () => {
-      host.detail = mergeable();
-      host.sourceMarksDone = true;
+      host.sourceTakesDone = true;
       host.closeItemFails = true;
       await mount("in_progress", settable);
       await press(buttons(root(), "Merge")[0]);
-      await press(buttons(dialog()!, "Merge and mark done")[0]);
-      expect(host.ran).toEqual([]);
-      const alerts = dialog()!.findAll((node) => node.props.role === "alert");
-      expect(alerts.map(textOf)).toEqual(["Refused here."]);
+      await press(buttons(dialog()!, "Merge")[0]);
+      expect(host.ran).toEqual([{ action: "merge", method: "squash", headSha: HEAD }]);
+      expect(host.toasts).toEqual([
+        {
+          type: "error",
+          title: "FD-12 will not be marked done on merge",
+          description: "Refused here.",
+        },
+      ]);
     });
 
     it.each([
-      ["its source closes items on merge or takes no done", false, settable],
+      ["its source takes no done", false, settable],
       ["its source is not known", null, settable],
       ["the item cannot be read", true, { ...settable, invalid: { code: "x", message: "Bad." } }],
-    ] as const)("offers the one Merge when %s", async (_name, marksDone, item) => {
+    ] as const)("only merges when %s", async (_name, takesDone, item) => {
       host.detail = mergeable();
-      host.sourceMarksDone = marksDone;
+      host.sourceTakesDone = takesDone;
       await mount("in_progress", item);
       await press(buttons(root(), "Merge")[0]);
       expect(textOf(dialog()!)).toContain("This merges #42 using squash.");
       expect(buttons(dialog()!, "Merge")).toHaveLength(1);
-      expect(buttons(dialog()!, "Merge and mark done")).toEqual([]);
+      await press(buttons(dialog()!, "Merge")[0]);
+      expect(destination.get().sent).toEqual([]);
+      expect(host.ran).toEqual([{ action: "merge", method: "squash", headSha: HEAD }]);
     });
   });
 

@@ -553,7 +553,7 @@ export type FactoryEvent =
   | { readonly type: "resume"; readonly check: FactoryResumeCheck | null }
   /** The owner's cancel: the delivery ends, whatever it awaits. */
   | { readonly type: "cancel" }
-  /** The owner's merge and mark done: the close-out sets the item done (`closeItemOnMerge`). */
+  /** The owner's merge from T3 Code: the close-out sets the item done (`closeItemOnMerge`). */
   | { readonly type: "item.close_on_merge" }
   /**
    * The owner's edit of the plan the delivery waits on at the plan gate, judged before it is
