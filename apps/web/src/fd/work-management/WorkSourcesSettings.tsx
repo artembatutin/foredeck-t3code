@@ -46,28 +46,21 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { jiraLabelConfig, jiraLabelDraft, jiraLabelSave } from "./jiraLabel";
 import { jiraStatusMoveDraft, jiraStatusMovesSave } from "./jiraStatusMoves";
+import {
+  NEW_CODE_QUALITY_FILTERS,
+  NEW_SENTRY_FILTERS,
+  SENTRY_QUERY,
+  codeQualityFiltersConfig,
+  sentryFiltersConfig,
+  sourceFiltersDraft,
+  sourceFiltersSave,
+  type CodeQualityFiltersDraft,
+  type SentryFiltersDraft,
+} from "./sourceFilters";
 import { SOURCE_KIND_LABELS, WorkRepairNotice, workCommandError } from "./shared";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
 
-const listOf = (text: string) => [
-  ...new Set(
-    text
-      .split(/[\s,]+/)
-      .map((entry) => entry.trim())
-      .filter((entry) => entry.length > 0),
-  ),
-];
-
-/** The entries of a comma-separated list that are among `known`, whatever their case. */
-const knownOf = <const Known extends ReadonlyArray<string>>(
-  known: Known,
-  text: string,
-): Array<Known[number]> => {
-  const entered = new Set(listOf(text).map((entry) => entry.toUpperCase()));
-  return known.filter((entry) => entered.has(entry));
-};
 const SENTRY_URL = "https://sentry.io";
-const SENTRY_QUERY = "is:unresolved";
 
 /** Work sources of one project member on one environment: add, test, disconnect and restore. */
 export function WorkSourcesSettings({
@@ -231,6 +224,7 @@ function SourcesEditor({
         const labelled = active && source.config.kind === "jira";
         const jiraLabel = jiraLabelDraft(source);
         const templated = active && workItemTemplateDraft(source) !== null;
+        const filtered = active && sourceFiltersDraft(source) !== null;
         return (
           <SettingsRow
             key={source.sourceId}
@@ -340,6 +334,7 @@ function SourcesEditor({
             {closing !== null ||
             moves ||
             labelled ||
+            filtered ||
             templated ||
             (replacing === source.sourceId && permitted) ||
             messages[source.sourceId] ? (
@@ -363,6 +358,15 @@ function SourcesEditor({
                 ) : null}
                 {moves ? (
                   <JiraStatusMovesField
+                    key={source.version}
+                    environmentId={environmentId}
+                    source={source}
+                    disabled={!permitted}
+                    onMessage={(text, ok) => note(source.sourceId, text, ok)}
+                  />
+                ) : null}
+                {filtered ? (
+                  <SourceFiltersField
                     key={source.version}
                     environmentId={environmentId}
                     source={source}
@@ -544,6 +548,178 @@ function JiraLabelField({
       <p className="text-muted-foreground/80 text-xs">
         {gt`Only issues with this label are listed here, and issues created here get it. A Jira project that spans several repositories uses one label per repository.`}
       </p>
+    </div>
+  );
+}
+
+/** The filters of a Sentry source, for a new source and for a stored one. */
+function SentryFilterInputs({
+  draft,
+  disabled = false,
+  onChange,
+}: {
+  readonly draft: SentryFiltersDraft;
+  readonly disabled?: boolean;
+  readonly onChange: (draft: SentryFiltersDraft) => void;
+}) {
+  const gt = useGT();
+  return (
+    <>
+      <div className="flex flex-wrap gap-3">
+        <Field label={gt`Issue search`}>
+          <Input
+            size="sm"
+            font="mono"
+            placeholder={SENTRY_QUERY}
+            value={draft.query}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...draft, query: event.target.value })}
+          />
+        </Field>
+        <Field
+          label={gt({ context: "Sentry environment filter" })`Environment`}
+          hint={gt`Optional.`}
+        >
+          <Input
+            size="sm"
+            placeholder="production"
+            value={draft.environment}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...draft, environment: event.target.value })}
+          />
+        </Field>
+      </div>
+      <Field
+        label={gt`Stack frame path prefix`}
+        hint={gt`Optional. Removed from the front of stack frame paths, so they name files of this repository.`}
+      >
+        <Input
+          size="sm"
+          font="mono"
+          placeholder="/app/"
+          value={draft.stripPathPrefix}
+          disabled={disabled}
+          onChange={(event) => onChange({ ...draft, stripPathPrefix: event.target.value })}
+        />
+      </Field>
+    </>
+  );
+}
+
+/** The filters of a SonarQube backlog, for a new source and for a stored one. */
+function CodeQualityFilterInputs({
+  draft,
+  disabled = false,
+  onChange,
+}: {
+  readonly draft: CodeQualityFiltersDraft;
+  readonly disabled?: boolean;
+  readonly onChange: (draft: CodeQualityFiltersDraft) => void;
+}) {
+  const gt = useGT();
+  return (
+    <>
+      <div className="flex flex-wrap gap-3">
+        <Field
+          label={gt`Severities`}
+          hint={gt`Any of ${{ values: WORK_CODE_QUALITY_SEVERITIES.join(", ") }}. Empty lists every severity.`}
+        >
+          <Input
+            size="sm"
+            font="mono"
+            // oxlint-disable-next-line t3code/no-untranslated-copy -- SonarQube's own severity names
+            placeholder="BLOCKER, HIGH"
+            value={draft.severities}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...draft, severities: event.target.value })}
+          />
+        </Field>
+        <Field
+          label={gt`Software qualities`}
+          hint={gt`Any of ${{ values: WORK_CODE_QUALITY_SOFTWARE_QUALITIES.join(", ") }}. Empty lists every quality.`}
+        >
+          <Input
+            size="sm"
+            font="mono"
+            placeholder="SECURITY"
+            value={draft.qualities}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...draft, qualities: event.target.value })}
+          />
+        </Field>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Field label={gt`Rule keys`} hint={gt`Optional. Only these rules, separated by commas.`}>
+          <Input
+            size="sm"
+            font="mono"
+            placeholder="java:S2068"
+            value={draft.ruleKeys}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...draft, ruleKeys: event.target.value })}
+          />
+        </Field>
+        <Field
+          label={gt`Path filter`}
+          hint={gt`Optional. A folder, or a glob such as ${{ example: "src/**/*.ts" }}.`}
+        >
+          <Input
+            size="sm"
+            font="mono"
+            placeholder="src/"
+            value={draft.pathFilter}
+            disabled={disabled}
+            onChange={(event) => onChange({ ...draft, pathFilter: event.target.value })}
+          />
+        </Field>
+      </div>
+    </>
+  );
+}
+
+/** A stored Sentry or SonarQube source's filters, saved in place. */
+function SourceFiltersField({
+  environmentId,
+  source,
+  disabled,
+  onMessage,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly source: WorkSource;
+  readonly disabled: boolean;
+  readonly onMessage: (text: string, ok: boolean) => void;
+}) {
+  const gt = useGT();
+  const save = useAtomCommand(workCommands.saveSource);
+  const [draft, setDraft] = useState(() => sourceFiltersDraft(source));
+  const [saving, setSaving] = useState(false);
+  if (draft === null) return null;
+  const input = sourceFiltersSave(source, draft);
+
+  const submit = async () => {
+    if (input === null) return;
+    setSaving(true);
+    const result = await save({ environmentId, input });
+    setSaving(false);
+    if (result._tag === "Failure") onMessage(workCommandError(result), false);
+    else onMessage(gt`Saved.`, true);
+  };
+
+  return (
+    <div className="space-y-3">
+      {draft.kind === "sentry" ? (
+        <SentryFilterInputs draft={draft} disabled={disabled} onChange={setDraft} />
+      ) : (
+        <CodeQualityFilterInputs draft={draft} disabled={disabled} onChange={setDraft} />
+      )}
+      <Button
+        size="xs"
+        variant="outline"
+        disabled={disabled || saving || input === null}
+        onClick={() => void submit()}
+      >
+        <T context="verb, saves a work source's filters">Save filters</T>
+      </Button>
     </div>
   );
 }
@@ -751,13 +927,8 @@ function AddSourceForm({
   const [sentryUrl, setSentryUrl] = useState(SENTRY_URL);
   const [organization, setOrganization] = useState("");
   const [sentryProjects, setSentryProjects] = useState("");
-  const [sentryQuery, setSentryQuery] = useState(SENTRY_QUERY);
-  const [environment, setEnvironment] = useState("");
-  const [stripPathPrefix, setStripPathPrefix] = useState("");
-  const [severities, setSeverities] = useState("BLOCKER, HIGH");
-  const [qualities, setQualities] = useState("SECURITY");
-  const [ruleKeys, setRuleKeys] = useState("");
-  const [pathFilter, setPathFilter] = useState("");
+  const [sentryFilters, setSentryFilters] = useState(NEW_SENTRY_FILTERS);
+  const [codeQualityFilters, setCodeQualityFilters] = useState(NEW_CODE_QUALITY_FILTERS);
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -790,22 +961,14 @@ function AddSourceForm({
               }
             : null
           : kind === "code-quality"
-            ? {
-                kind,
-                severities: knownOf(WORK_CODE_QUALITY_SEVERITIES, severities),
-                softwareQualities: knownOf(WORK_CODE_QUALITY_SOFTWARE_QUALITIES, qualities),
-                ruleKeys: listOf(ruleKeys),
-                ...(pathFilter.trim() ? { pathFilter: pathFilter.trim() } : {}),
-              }
+            ? { kind, ...codeQualityFiltersConfig(codeQualityFilters) }
             : sentryUrl.trim() && organization.trim() && projects.length > 0
               ? {
                   kind,
                   baseUrl: sentryUrl.trim(),
                   organization: organization.trim().toLowerCase(),
                   projects,
-                  query: sentryQuery.trim(),
-                  ...(environment.trim() ? { environment: environment.trim() } : {}),
-                  ...(stripPathPrefix.trim() ? { stripPathPrefix: stripPathPrefix.trim() } : {}),
+                  ...sentryFiltersConfig(sentryFilters),
                   ...closes,
                 }
               : null;
@@ -1000,40 +1163,7 @@ function AddSourceForm({
               />
             </Field>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Field label={gt`Issue search`}>
-              <Input
-                size="sm"
-                font="mono"
-                placeholder={SENTRY_QUERY}
-                value={sentryQuery}
-                onChange={(event) => setSentryQuery(event.target.value)}
-              />
-            </Field>
-            <Field
-              label={gt({ context: "Sentry environment filter" })`Environment`}
-              hint={gt`Optional.`}
-            >
-              <Input
-                size="sm"
-                placeholder="production"
-                value={environment}
-                onChange={(event) => setEnvironment(event.target.value)}
-              />
-            </Field>
-          </div>
-          <Field
-            label={gt`Stack frame path prefix`}
-            hint={gt`Optional. Removed from the front of stack frame paths, so they name files of this repository.`}
-          >
-            <Input
-              size="sm"
-              font="mono"
-              placeholder="/app/"
-              value={stripPathPrefix}
-              onChange={(event) => setStripPathPrefix(event.target.value)}
-            />
-          </Field>
+          <SentryFilterInputs draft={sentryFilters} onChange={setSentryFilters} />
           <Field
             label={gt`Auth token`}
             hint={gt`A personal token with org:read, project:read and event:read, plus event:write to resolve issues and add notes. It stays on the server and is shared by every source on this site and organization.`}
@@ -1048,59 +1178,7 @@ function AddSourceForm({
       ) : null}
       {kind === "code-quality" ? (
         <>
-          <div className="flex flex-wrap gap-3">
-            <Field
-              label={gt`Severities`}
-              hint={gt`Any of ${{ values: WORK_CODE_QUALITY_SEVERITIES.join(", ") }}. Empty lists every severity.`}
-            >
-              <Input
-                size="sm"
-                font="mono"
-                // oxlint-disable-next-line t3code/no-untranslated-copy -- SonarQube's own severity names
-                placeholder="BLOCKER, HIGH"
-                value={severities}
-                onChange={(event) => setSeverities(event.target.value)}
-              />
-            </Field>
-            <Field
-              label={gt`Software qualities`}
-              hint={gt`Any of ${{ values: WORK_CODE_QUALITY_SOFTWARE_QUALITIES.join(", ") }}. Empty lists every quality.`}
-            >
-              <Input
-                size="sm"
-                font="mono"
-                placeholder="SECURITY"
-                value={qualities}
-                onChange={(event) => setQualities(event.target.value)}
-              />
-            </Field>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Field
-              label={gt`Rule keys`}
-              hint={gt`Optional. Only these rules, separated by commas.`}
-            >
-              <Input
-                size="sm"
-                font="mono"
-                placeholder="java:S2068"
-                value={ruleKeys}
-                onChange={(event) => setRuleKeys(event.target.value)}
-              />
-            </Field>
-            <Field
-              label={gt`Path filter`}
-              hint={gt`Optional. A folder, or a glob such as ${{ example: "src/**/*.ts" }}.`}
-            >
-              <Input
-                size="sm"
-                font="mono"
-                placeholder="src/"
-                value={pathFilter}
-                onChange={(event) => setPathFilter(event.target.value)}
-              />
-            </Field>
-          </div>
+          <CodeQualityFilterInputs draft={codeQualityFilters} onChange={setCodeQualityFilters} />
           <p className="text-muted-foreground text-xs">
             <T>
               Lists the main branch's issues, one item per rule and file, through the SonarQube

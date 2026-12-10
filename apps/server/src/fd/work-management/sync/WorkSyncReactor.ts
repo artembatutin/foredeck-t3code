@@ -22,6 +22,7 @@ import * as Stream from "effect/Stream";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
+import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
 import { isTerminalRunStatus } from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as OrchestrationEventStore from "../../../persistence/OrchestrationEventStore.ts";
 import { forkParked } from "../../../serverActivation.ts";
@@ -38,6 +39,12 @@ const WATCHER_RESTART_DELAY_MS = 5_000;
 const WATCHER_RESTART_DELAY_MAX_MS = 5 * 60_000;
 /** How often open links are reconciled with their threads and items. */
 const LINK_SWEEP_INTERVAL = "5 minutes";
+/**
+ * How often sources that cannot watch themselves (every remote one) are read for changes made
+ * outside this server. One list read per source per interval, whether or not a client is open:
+ * Factory starts queued items off these changes.
+ */
+const SOURCE_POLL_INTERVAL = "2 minutes";
 /** Items per snapshot read, so one source call stays small. */
 const SNAPSHOT_BATCH = 50;
 
@@ -59,7 +66,8 @@ export class WorkSyncReactor extends Context.Service<
     readonly sweepDeletedProjects: Effect.Effect<void>;
     /**
      * Drops links whose thread is gone or settled, records run outcomes the live tail missed, has
-     * results still owed posted, refreshes the rest's snapshots and sweeps the held results.
+     * results still owed posted, refreshes the rest's snapshots, sweeps the held results and has
+     * the pull requests of settled threads that a close waits on read again.
      */
     readonly sweepLinks: Effect.Effect<void>;
   }
@@ -111,6 +119,7 @@ const make = Effect.gen(function* () {
   const links = yield* WorkLinkStore.WorkLinkStore;
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
   const scope = yield* Effect.scope;
 
   const watchers = new Map<WorkSourceId, Watcher>();
@@ -477,7 +486,9 @@ const make = Effect.gen(function* () {
     }
     changed += (yield* refreshSnapshots(kept)).changed;
     if (changed > 0) yield* work.notifyChanged;
-    yield* work.sweepResults;
+    // A settled thread's pull request is read only on request; its merge then closes the item
+    // through the link update the read reports.
+    for (const key of yield* work.sweepResults) yield* pullRequestSync.requestSync(key);
   }).pipe(Effect.catchCause(logSkipped("work link sweep failed")));
 
   const worker = yield* makeDrainableWorker((job: Job) => {
@@ -556,6 +567,10 @@ const make = Effect.gen(function* () {
       Stream.runForEach(work.subscribeRefreshes, () => reconcileWatchers).pipe(
         Effect.catchCause(logSkipped("work refresh stream failed")),
       ),
+    );
+    // Beside the worker, so a slow host never delays thread lifecycle jobs.
+    yield* forkParked(
+      work.pollSources.pipe(Effect.repeat(Schedule.spaced(SOURCE_POLL_INTERVAL)), Effect.asVoid),
     );
     // Live project deletions only: deletions missed while down are caught by the boot sweep.
     yield* forkParked(
