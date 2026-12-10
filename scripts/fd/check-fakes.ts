@@ -1,6 +1,7 @@
 // `vp run fd:check [check:changed arguments]`: check:changed, then the server tests whose
 // `Layer.mock` fake of a changed service misses a member the service gained. Such a fake
 // typechecks and dies only when a test calls the missing member, far from check:changed's tests.
+// A killed test step gets its files run alone under a short limit, naming the ones that hang.
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
@@ -9,10 +10,12 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { decide, readWorkspace } from "../../.github/scripts/ci-changes.cjs";
 import { vitePlusCommand } from "../check-changed-command.ts";
-import { comparisonBase, git, gitLines } from "../check-changed.ts";
+import { comparisonBase, docReaderTests, git, gitLines, splitTests } from "../check-changed.ts";
 
 const SERVER = "apps/server/";
 const SERVER_SRC = "apps/server/src/";
@@ -165,10 +168,112 @@ export const refFromArgs = (args: ReadonlyArray<string>): Option.Option<string> 
   return Option.none();
 };
 
+// check:changed prints this header when it kills its test step; the step's output is lost.
+const KILLED_TEST_STEP = /^> vp test \((\d+) files?\)\s+TIMEOUT\s+killed after (\d+)s\s*$/m;
+const ANSI = /\u001b\[[0-9;]*m/g;
+
+export const killedTestStep = (output: string) =>
+  Option.fromNullishOr(output.replace(ANSI, "").match(KILLED_TEST_STEP)).pipe(
+    Option.map(([, files, seconds]) => ({ files: Number(files), seconds: Number(seconds) })),
+  );
+
+export interface HangSearch {
+  // Files that ran alone past the per-file limit.
+  readonly unfinished: ReadonlyArray<string>;
+  // Files that finished alone, passing or failing.
+  readonly cleared: ReadonlyArray<string>;
+  // Files the search never finished running before its own limit.
+  readonly unreached: ReadonlyArray<string>;
+}
+
+// Runs each file alone, `concurrency` at a time. A file still running at `budgetSeconds` is
+// interrupted with the rest and counts as unreached, so the search ends inside its budget.
+export const searchHangingTests = Effect.fn("fdCheck.searchHangingTests")(function* <R>(
+  files: ReadonlyArray<string>,
+  runFile: (file: string) => Effect.Effect<unknown, never, R>,
+  options: {
+    readonly fileTimeoutSeconds: number;
+    readonly budgetSeconds: number;
+    readonly concurrency: number;
+  },
+) {
+  const finished = new Map<string, boolean>();
+  if (options.budgetSeconds > 0) {
+    yield* Effect.forEach(
+      files,
+      (file) =>
+        Effect.timeoutOption(runFile(file), `${options.fileTimeoutSeconds} seconds`).pipe(
+          Effect.tap((result) => Effect.sync(() => finished.set(file, Option.isSome(result)))),
+        ),
+      { concurrency: options.concurrency, discard: true },
+    ).pipe(Effect.timeoutOption(`${options.budgetSeconds} seconds`));
+  }
+  return {
+    unfinished: files.filter((file) => finished.get(file) === false),
+    cleared: files.filter((file) => finished.get(file) === true),
+    unreached: files.filter((file) => !finished.has(file)),
+  } satisfies HangSearch;
+});
+
+export const HANG_CAUSE =
+  "fd:check: a test file usually hangs when it mocks a module with importOriginal while that " +
+  "module is on an import cycle; the import deadlocks, so no per-test timeout fires.";
+
+export const hangSearchReport = (
+  search: HangSearch,
+  options: { readonly fileTimeoutSeconds: number; readonly budgetSeconds: number },
+) => {
+  const lines = search.unfinished.map(
+    (file) => `fd:check: ${file} did not finish within ${options.fileTimeoutSeconds}s`,
+  );
+  if (lines.length > 0) lines.push(HANG_CAUSE);
+  if (search.unreached.length > 0) {
+    lines.push(
+      `fd:check: the search for hanging test files ran out of its ${options.budgetSeconds}s; ` +
+        `${search.cleared.length} finished alone, ${search.unreached.length} not run to the end`,
+      ...search.cleared.map((file) => `  cleared  ${file}`),
+      ...search.unreached.map((file) => `  not reached  ${file}`),
+    );
+  } else if (search.unfinished.length === 0) {
+    lines.push(
+      `fd:check: each of the ${search.cleared.length} test files finished alone within ` +
+        `${options.fileTimeoutSeconds}s; together they ran past check:changed's limit.`,
+    );
+  }
+  return lines;
+};
+
+// After check:changed: when it killed its test step, the lines naming the files that hang.
+// Lists the step's files and runs any only then. A killed step always fails the run.
+export const diagnoseKilledTests = Effect.fn("fdCheck.diagnoseKilledTests")(function* <R1, R2>(
+  checkChanged: { readonly ok: boolean; readonly output: string },
+  options: {
+    readonly testFiles: Effect.Effect<ReadonlyArray<string>, string, R1>;
+    readonly runFile: (file: string) => Effect.Effect<unknown, never, R2>;
+    readonly fileTimeoutSeconds: number;
+    readonly budgetSeconds: number;
+    readonly concurrency: number;
+  },
+) {
+  if (Option.isNone(killedTestStep(checkChanged.output))) {
+    return { ok: checkChanged.ok, lines: [] as Array<string> };
+  }
+  const files = yield* options.testFiles.pipe(Effect.result);
+  if (files._tag === "Failure") {
+    return {
+      ok: false,
+      lines: [`fd:check: could not list the killed test step's files: ${files.failure}`],
+    };
+  }
+  const search = yield* searchHangingTests(files.success, options.runFile, options);
+  return { ok: false, lines: ["", ...hangSearchReport(search, options)] };
+});
+
 const run = Effect.fn("fdCheck.run")(function* (
   command: string,
   args: ReadonlyArray<string>,
   cwd: string,
+  output: "inherit" | "ignore" = "inherit",
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   return yield* Effect.scoped(
@@ -176,8 +281,8 @@ const run = Effect.fn("fdCheck.run")(function* (
       const handle = yield* spawner.spawn(
         ChildProcess.make(command, [...args], {
           cwd,
-          stdout: "inherit",
-          stderr: "inherit",
+          stdout: output,
+          stderr: output,
           forceKillAfter: "5 seconds",
         }),
       );
@@ -188,13 +293,83 @@ const run = Effect.fn("fdCheck.run")(function* (
   );
 });
 
-const select = Effect.fn("fdCheck.select")(function* (root: string, args: ReadonlyArray<string>) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
+// Like `run`, but also returns stdout, passed through as it arrives.
+const runTee = Effect.fn("fdCheck.runTee")(function* (
+  command: string,
+  args: ReadonlyArray<string>,
+  cwd: string,
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  let output = "";
+  const decoder = new TextDecoder();
+  return yield* Effect.scoped(
+    Effect.gen(function* () {
+      const handle = yield* spawner.spawn(
+        ChildProcess.make(command, [...args], {
+          cwd,
+          stderr: "inherit",
+          // A pipe would turn off the colors check:changed passes on to a terminal.
+          env: process.stdout.isTTY ? { FORCE_COLOR: "1" } : {},
+          extendEnv: true,
+          forceKillAfter: "5 seconds",
+        }),
+      );
+      yield* Stream.runForEach(handle.stdout, (chunk) =>
+        Effect.sync(() => {
+          process.stdout.write(chunk);
+          output += decoder.decode(chunk, { stream: true });
+        }),
+      );
+      return { ok: Number(yield* handle.exitCode) === 0, output };
+    }),
+  ).pipe(
+    Effect.catch((error) =>
+      Console.error(`fd:check: ${error.message}`).pipe(Effect.as({ ok: false, output })),
+    ),
+  );
+});
+
+const changedSince = Effect.fn("fdCheck.changedSince")(function* (
+  root: string,
+  args: ReadonlyArray<string>,
+) {
   const { ref, base } = yield* comparisonBase(root, refFromArgs(args));
   const changed = yield* gitLines(root, ["diff", "--name-only", "--no-renames", base, "--"]);
   const untracked = yield* gitLines(root, ["ls-files", "--others", "--exclude-standard"]);
-  const changedFiles = [...new Set([...changed, ...untracked])].sort();
+  return { ref, base, changedFiles: [...new Set([...changed, ...untracked])].sort() };
+});
+
+// The vitest files of check:changed's test step, chosen as check:changed chooses them.
+const testStepFiles = Effect.fn("fdCheck.testStepFiles")(function* (
+  root: string,
+  args: ReadonlyArray<string>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { changedFiles } = yield* changedSince(root, args);
+  const code = yield* Effect.filter(
+    changedFiles.filter((file) => CODE.test(file)),
+    (file) => fs.exists(path.join(root, file)),
+  );
+  const candidates: Array<string> = [];
+  for (const dir of new Set(code.map(dirname))) {
+    const entries = yield* fs
+      .readDirectory(path.join(root, dir))
+      .pipe(Effect.orElseSucceed(() => []));
+    candidates.push(...entries.map((entry) => `${dir}/${entry}`));
+  }
+  const tests = checkChangedTests(code, candidates);
+  for (const test of docReaderTests(changedFiles)) tests.add(test);
+  if (decide(changedFiles, readWorkspace(), false).affected.includes("t3")) {
+    tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
+  }
+  return splitTests(tests).vitestTests;
+});
+
+const select = Effect.fn("fdCheck.select")(function* (root: string, args: ReadonlyArray<string>) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { ref, base, changedFiles } = yield* changedSince(root, args);
   const read = (file: string) =>
     fs.readFileString(path.join(root, file)).pipe(Effect.option, Effect.map(Option.getOrUndefined));
   const sources = new Map<string, string>();
@@ -220,15 +395,41 @@ const select = Effect.fn("fdCheck.select")(function* (root: string, args: Readon
   };
 });
 
+// A hung file was found by hand running each one alone for about 150s. The search stops so that
+// fd:check ends inside Factory's default 30-minute verify limit.
+const HANG_FILE_TIMEOUT_SECONDS = 150;
+const HANG_SEARCH_CONCURRENCY = 4;
+const HANG_SEARCH_BUDGET_SECONDS = 600;
+const FD_CHECK_DEADLINE_SECONDS = 26 * 60;
+
 const fdCheck = Effect.fn("fdCheck")(function* (args: ReadonlyArray<string>) {
   const path = yield* Path.Path;
   const root = yield* path.fromFileUrl(new URL("../..", import.meta.url));
 
-  const checkChanged = yield* run(
+  const started = yield* Clock.currentTimeMillis;
+  const checkChangedRun = yield* runTee(
     process.execPath,
     [path.join(root, "scripts/check-changed.ts"), ...args],
     root,
   );
+  const elapsedSeconds = ((yield* Clock.currentTimeMillis) - started) / 1000;
+  const diagnosis = yield* diagnoseKilledTests(checkChangedRun, {
+    testFiles: testStepFiles(root, args).pipe(
+      Effect.mapError((error) => (typeof error === "string" ? error : error.message)),
+    ),
+    runFile: (file) => {
+      const [command, commandArgs] = vitePlusCommand(["test", "run", "--passWithNoTests", file]);
+      return run(command, commandArgs, root, "ignore");
+    },
+    fileTimeoutSeconds: HANG_FILE_TIMEOUT_SECONDS,
+    budgetSeconds: Math.min(
+      HANG_SEARCH_BUDGET_SECONDS,
+      Math.floor(FD_CHECK_DEADLINE_SECONDS - elapsedSeconds),
+    ),
+    concurrency: HANG_SEARCH_CONCURRENCY,
+  });
+  for (const line of diagnosis.lines) yield* Console.log(line);
+  const checkChanged = diagnosis.ok;
 
   const selected = yield* select(root, args).pipe(
     Effect.catch((message) => Console.error(String(message)).pipe(Effect.as(undefined))),
@@ -251,9 +452,9 @@ const fdCheck = Effect.fn("fdCheck")(function* (args: ReadonlyArray<string>) {
     "run",
     ...tests.map((test) => test.slice(SERVER.length)),
   ]);
-  const started = yield* Clock.currentTimeMillis;
+  const fakesStarted = yield* Clock.currentTimeMillis;
   const fakes = yield* run(command, commandArgs, path.join(root, SERVER));
-  const seconds = ((yield* Clock.currentTimeMillis) - started) / 1000;
+  const seconds = ((yield* Clock.currentTimeMillis) - fakesStarted) / 1000;
   yield* Console.log(
     `\nfd:check: check:changed ${checkChanged ? "pass" : "FAIL"}, ` +
       `service fakes ${fakes ? "pass" : "FAIL"} (${tests.length} files, ${seconds.toFixed(1)}s)`,
