@@ -66,6 +66,7 @@ import {
   truncateText,
 } from "../../model/bounds.ts";
 import { workItemContentFingerprint } from "../../model/scope.ts";
+import { MARKDOWN_WRITABLE_STATUSES, workStatusWorkflow } from "../../model/status.ts";
 import {
   parseSourceDirectory,
   resolveSourceRoute,
@@ -1037,6 +1038,7 @@ export const make: Effect.Effect<
     listsByParent: true,
     identity,
     test,
+    workflow: () => Effect.succeed(workStatusWorkflow(MARKDOWN_WRITABLE_STATUSES)),
     prepare,
     list,
     get,

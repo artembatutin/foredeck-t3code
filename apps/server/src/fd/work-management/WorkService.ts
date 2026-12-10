@@ -45,6 +45,8 @@ import {
   type WorkSourcesListInput,
   type WorkSourceTestInput,
   type WorkSourceTestResult,
+  type WorkSourceWorkflow,
+  type WorkSourceWorkflowInput,
   type WorkThreadLink,
   type WorkThreadLinkOrigin,
   type WorkThreadLinkResult,
@@ -247,6 +249,9 @@ const SummariesCacheKey = Schema.fromJsonString(
 );
 const encodeSummariesKey = Schema.encodeSync(SummariesCacheKey);
 const decodeSummariesKey = Schema.decodeSync(SummariesCacheKey);
+const WorkflowCacheKey = Schema.fromJsonString(Schema.Tuple([WorkSourceId, Schema.Number]));
+const encodeWorkflowKey = Schema.encodeSync(WorkflowCacheKey);
+const decodeWorkflowKey = Schema.decodeSync(WorkflowCacheKey);
 
 /** A source as the service hands it to an adapter, plus its stored record. */
 export interface ResolvedSource {
@@ -332,6 +337,11 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       query: WorkPeopleQuery,
     ) => Effect.Effect<WorkPeopleResult, WorkDomainError>;
+    /** A source's statuses in board order, cached like a list until the source changes. */
+    readonly workflow: (
+      actor: WorkActor,
+      input: WorkSourceWorkflowInput,
+    ) => Effect.Effect<WorkSourceWorkflow, WorkDomainError>;
     readonly createItem: (
       actor: WorkActor,
       input: WorkItemCreateInput,
@@ -1261,6 +1271,25 @@ const make = Effect.gen(function* () {
       );
     },
     { capacity: CACHE_CAPACITY, timeToLive: liveFor(ITEM_TTL) },
+  );
+
+  // A workflow is no answer the person waits on, so reading it never spends a host's reserve.
+  const workflowCache = yield* Cache.makeWith(
+    (key: string): Effect.Effect<WorkSourceWorkflow, WorkDomainError> => {
+      const [sourceId] = decodeWorkflowKey(key);
+      return resolveSource(sourceId, { interactive: false }).pipe(
+        Effect.flatMap(({ adapter, runtime }) => observed(sourceId, adapter.workflow(runtime))),
+        Effect.map((statuses) => ({ statuses })),
+      );
+    },
+    { capacity: CACHE_CAPACITY, timeToLive: liveFor(LIST_TTL) },
+  );
+  const workflow: WorkService["Service"]["workflow"] = Effect.fn("WorkService.workflow")(
+    function* (actor, input) {
+      yield* requireGrants(actor, [AuthWorkReadScope]);
+      const at = yield* cacheGeneration(input.sourceId);
+      return yield* Cache.get(workflowCache, encodeWorkflowKey([input.sourceId, at]));
+    },
   );
 
   const listItems: WorkService["Service"]["listItems"] = Effect.fn("WorkService.listItems")(
@@ -2575,6 +2604,7 @@ const make = Effect.gen(function* () {
     takesEstimate,
     readItemDocument,
     listPeople,
+    workflow,
     createItem,
     updateItem,
     setStatus,

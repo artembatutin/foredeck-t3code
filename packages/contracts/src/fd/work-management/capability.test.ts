@@ -106,6 +106,7 @@ describe("workManagementSupport", () => {
         "proposals",
         "threads.breakdown",
         "jira.status-moves",
+        "sources.workflow",
       ]),
     );
     expect(support?.closeOnMergeKinds).toEqual(new Set(["markdown", "github", "jira", "sentry"]));

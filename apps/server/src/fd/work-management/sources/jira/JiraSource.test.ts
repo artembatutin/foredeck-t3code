@@ -819,6 +819,56 @@ describe("JiraSource", () => {
     );
   });
 
+  it.effect("answers the project's workflow: each status once, in category order", () =>
+    Effect.gen(function* () {
+      const status = (id: string, name: string, key: string) => ({
+        id,
+        name,
+        statusCategory: { key },
+      });
+      const fake = fakeJira((seen) =>
+        seen.path === "/rest/api/3/project/PROJ/statuses"
+          ? {
+              body: [
+                {
+                  name: "Task",
+                  statuses: [
+                    status("1", "Backlog", "new"),
+                    status("3", "In Progress", "indeterminate"),
+                    status("10", "Done", "done"),
+                    status("2", "Selected", "new"),
+                  ],
+                },
+                {
+                  name: "Bug",
+                  statuses: [
+                    status("1", "Backlog", "new"),
+                    status("4", "In Review", "indeterminate"),
+                    status("10", "Done", "done"),
+                    status("3", "In Progress", "indeterminate"),
+                    status("5", "Triage", "new"),
+                  ],
+                },
+              ],
+            }
+          : { status: 404 },
+      );
+      const adapter = yield* adapterWith(fake);
+      assert.deepStrictEqual(yield* adapter.workflow(runtime()), [
+        { id: "1", name: "Backlog", status: "todo" },
+        { id: "2", name: "Selected", status: "todo" },
+        { id: "5", name: "Triage", status: "todo" },
+        { id: "3", name: "In Progress", status: "in_progress" },
+        { id: "4", name: "In Review", status: "in_progress" },
+        { id: "10", name: "Done", status: "done" },
+      ]);
+      assert.deepStrictEqual(
+        fake.seen.map((seen) => seen.path),
+        ["/rest/api/3/project/PROJ/statuses"],
+      );
+    }),
+  );
+
   describe("a test of a source naming statuses to move to", () => {
     const site = (seen: Seen): Answer => {
       switch (seen.path) {

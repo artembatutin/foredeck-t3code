@@ -2,6 +2,7 @@ import {
   WORK_JIRA_MOVE_MOMENTS,
   type WorkItemSummary,
   type WorkSourceConfig,
+  type WorkWorkflowStatus,
   workJiraMoveStatus,
 } from "@t3tools/contracts/fd/work-management";
 import * as Clock from "effect/Clock";
@@ -22,7 +23,12 @@ import {
   WorkUnsupported,
 } from "../../errors.ts";
 import { AGENT_BODY_MAX_CHARS, truncateText } from "../../model/bounds.ts";
-import { JIRA_WRITABLE_STATUSES, jiraCategoryFor } from "../../model/status.ts";
+import {
+  fromJiraStatusCategory,
+  JIRA_WRITABLE_STATUSES,
+  jiraCategoryFor,
+  workflowOrder,
+} from "../../model/status.ts";
 import type { WorkSourceAdapter, WorkSourceRuntime } from "../WorkSourceAdapter.ts";
 import { adfToMarkdown, markdownToAdf } from "./adf.ts";
 import {
@@ -915,6 +921,29 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         identity: jiraIdentity(config),
         ...(statusNames === undefined ? {} : { statusNames }),
       };
+    }),
+    workflow: Effect.fn("JiraSource.workflow")(function* (runtime) {
+      const types = yield* call(runtime, {
+        operation: "jira.projectStatuses",
+        kind: "read",
+        path: `/rest/api/3/project/${encodeURIComponent(configOf(runtime).projectKey.trim().toUpperCase())}/statuses`,
+      }).pipe(
+        Effect.flatMap((response) =>
+          decodeProjectStatuses(response.body).pipe(Effect.mapError(unexpected)),
+        ),
+      );
+      // Issue types share statuses; each is listed once, where it first appears.
+      const statuses = new Map<string, WorkWorkflowStatus>();
+      for (const status of types.flatMap((type) => type.statuses ?? [])) {
+        const id = status.id ?? status.name;
+        if (statuses.has(id)) continue;
+        statuses.set(id, {
+          id,
+          name: status.name,
+          status: fromJiraStatusCategory(status.statusCategory?.key ?? "", null),
+        });
+      }
+      return workflowOrder([...statuses.values()]);
     }),
     prepare: () => Effect.void,
     list: Effect.fn("JiraSource.list")(function* (runtime, query) {

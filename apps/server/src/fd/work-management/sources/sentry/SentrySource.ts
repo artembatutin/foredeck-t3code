@@ -21,6 +21,7 @@ import {
   SENTRY_WRITABLE_STATUSES,
   type SentryStatusWrite,
   toSentryStatus,
+  workStatusWorkflow,
 } from "../../model/status.ts";
 import type { WorkSourceAdapter, WorkSourceRuntime } from "../WorkSourceAdapter.ts";
 import { EventJson } from "./eventBody.ts";
@@ -415,6 +416,7 @@ export const make = Effect.fn("SentrySource.make")(function* (options: SentrySou
           : {}),
       };
     }),
+    workflow: () => Effect.succeed(workStatusWorkflow(["todo", "done", "cancelled"])),
     prepare: () => Effect.void,
     list: Effect.fn("SentrySource.list")(function* (runtime, query) {
       const config = configOf(runtime);

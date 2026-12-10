@@ -53,6 +53,8 @@ const setup = Effect.gen(function* () {
   return {
     handlers: handlersFor([AuthWorkReadScope, AuthWorkWriteScope]),
     reader: handlersFor([AuthWorkReadScope]),
+    handlersFor,
+    sourceId: source.sourceId,
     proposal,
   };
 });
@@ -151,6 +153,27 @@ describe("Work proposal RPC handlers", () => {
         proposalId: proposal.id,
       }).pipe(Effect.flip);
       assert.strictEqual(denied.reason, "forbidden");
+    }).pipe(Effect.provide(harness.layer));
+  });
+});
+
+describe("Work workflow RPC handler", () => {
+  it.effect("answers a read-only session and refuses one without the read scope", () => {
+    const { markdown, harness } = harnessed();
+    return Effect.gen(function* () {
+      const { reader, handlersFor, sourceId } = yield* setup;
+      const read = yield* reader[WORK_WS_METHODS.workSourcesWorkflow]({ sourceId });
+      assert.deepStrictEqual(
+        read.statuses.map((status) => status.status),
+        ["todo", "in_progress", "done", "cancelled"],
+      );
+      const writer = handlersFor([AuthWorkWriteScope]);
+      const denied = yield* writer[WORK_WS_METHODS.workSourcesWorkflow]({ sourceId }).pipe(
+        Effect.flip,
+      );
+      assert.instanceOf(denied, WorkError);
+      assert.strictEqual(denied.reason, "forbidden");
+      assert.strictEqual(markdown.count("workflow"), 1);
     }).pipe(Effect.provide(harness.layer));
   });
 });

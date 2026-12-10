@@ -441,6 +441,21 @@ export const WorkSourceTestResult = Schema.Struct({
 });
 export type WorkSourceTestResult = typeof WorkSourceTestResult.Type;
 
+export const WorkSourceWorkflowInput = Schema.Struct({ sourceId: WorkSourceId });
+export type WorkSourceWorkflowInput = typeof WorkSourceWorkflowInput.Type;
+
+/** One status of a source's workflow: the tracker's id and name, and the Work status it counts as. */
+export const WorkWorkflowStatus = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  status: WorkStatus,
+});
+export type WorkWorkflowStatus = typeof WorkWorkflowStatus.Type;
+
+/** Every status a source's items can be in, in the order its board shows them. */
+export const WorkSourceWorkflow = Schema.Struct({ statuses: Schema.Array(WorkWorkflowStatus) });
+export type WorkSourceWorkflow = typeof WorkSourceWorkflow.Type;
+
 /** What Sentry counts for an issue. The item's `updatedAt` is when it was last seen. */
 export const WorkSentryFacts = Schema.Struct({
   culprit: Schema.NullOr(Schema.String),

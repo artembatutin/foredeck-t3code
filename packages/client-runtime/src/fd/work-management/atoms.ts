@@ -13,6 +13,7 @@ import {
   WorkLinksResult,
   WorkListResult,
   WorkSourceList,
+  WorkSourceWorkflow,
 } from "@t3tools/contracts/fd/work-management";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -184,6 +185,14 @@ export function createWorkEnvironmentAtoms<R, E>(
       refreshTrigger,
     }),
     proposal,
+    /** Ask only with `workWorkflowQuery`'s input: an older server refuses this read. */
+    workflow: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:work:workflow",
+      persistence: persistQuery(WorkSourceWorkflow),
+      tag: WS_METHODS.workSourcesWorkflow,
+      staleTimeMs: 60_000,
+      refreshTrigger,
+    }),
     people: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:work:people",
       tag: WS_METHODS.workItemsPeople,
