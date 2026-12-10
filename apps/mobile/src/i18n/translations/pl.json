@@ -6761,6 +6761,8 @@
   "cc9b8da8f26cb298": "To połączenie nie może zmieniać ustawień Factory.",
   "06669f3e10e8ad3e": "Otwórz ustawienia Factory",
   "44faca1620404c24": "Uruchamiane w worktree dostarczenia po każdej zmianie.",
+  "036dd66cc5001142": "Wymagane przed dostarczaniem.",
+  "668fc69e1c299549": ["Pozostaw puste, aby uruchomić ", ["command"], ", własny skrypt projektu."],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -8865,7 +8867,6 @@
   "32ae0908b8b11750": "Wczytywanie ustawień Factory",
   "d0e7ed40571fb8cc": "Tylko do odczytu. Zmiana ustawień Factory wymaga aktywnego połączenia z uprawnieniem do ustawień.",
   "49f06b31f1f162ae": "Weryfikacja",
-  "036dd66cc5001142": "Wymagane przed dostarczaniem.",
   "3f548c2636dc96c5": "Konfiguracja",
   "0a9e46396d34a8db": "Modele pochodzą od dostawców tego środowiska. Domyślny używa modelu projektu; domyślnym modelem recenzenta jest model autora. Opcja jest żądaniem: dostawca decyduje, co uruchamia i jak nalicza opłaty.",
   "2d12a15afec51251": "Ustalenia o tych poziomach wagi wymagają poprawki, nawet gdy werdykt recenzji jest pozytywny.",

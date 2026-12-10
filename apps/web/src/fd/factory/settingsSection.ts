@@ -13,6 +13,7 @@ export {
   factorySettingsSave,
   factorySetupHelp,
   factorySetupPlaceholder,
+  factoryVerifyHelp,
   type FactorySettingsAccess,
   type FactorySettingsForm,
   type FactorySettingsTarget,

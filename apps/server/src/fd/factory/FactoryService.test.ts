@@ -18,6 +18,7 @@ import {
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -95,6 +96,8 @@ interface World {
   /** The directory and pattern of each ref lookup. */
   readonly refReads: Array<{ readonly cwd: string; readonly pattern: string }>;
   projectExists: boolean;
+  /** The project's checkout, where the settings look for its own verify script. */
+  checkoutRoot: string;
   itemReadable: boolean;
   baseRefused: boolean;
   /** Whether the repository has a commit at HEAD. */
@@ -186,7 +189,7 @@ const fakes = (world: World) =>
             ? Option.some({
                 projectId: id,
                 title: "Alpha",
-                workspaceRoot,
+                workspaceRoot: world.checkoutRoot,
               } as unknown as ProjectStore.ProjectRow)
             : Option.none(),
         ),
@@ -301,7 +304,8 @@ const makeLayer = (world: World) =>
     // Transition comments are posted in FactoryWorkComments.test.ts; none is posted here.
     Layer.provide(Layer.mock(FactoryWorkComments.FactoryWorkComments)({ post: () => Effect.void })),
     Layer.provide(fakes(world)),
-    Layer.provideMerge(FactorySettings.layer),
+    // The settings read the project's checkout for its own verify script.
+    Layer.provideMerge(FactorySettings.layer.pipe(Layer.provide(fakes(world)))),
     Layer.provideMerge(Factory.layerPersistence),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(NodeCrypto.layer),
@@ -316,6 +320,7 @@ const withWorld = <A, E, R>(body: (world: World) => Effect.Effect<A, E, R>) => {
     refs: new Set(),
     refReads: [],
     projectExists: true,
+    checkoutRoot: workspaceRoot,
     itemReadable: true,
     baseRefused: false,
     committed: true,
@@ -678,6 +683,41 @@ describe("FactoryService.start", () => {
         assert.strictEqual(error._tag, "FactoryVerifyCommandMissingError");
         assert.match(error.message, /^Set a verify command/);
         assert.deepStrictEqual(world.checks, []);
+        yield* assertNothingStarted(world);
+      }),
+    ),
+  );
+
+  it.effect("starts with the project's own check script when no verify command is saved", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-service-" });
+        yield* fileSystem.writeFileString(
+          `${root}/package.json`,
+          JSON.stringify({ scripts: { lint: "oxlint", check: "vp check" } }),
+        );
+        world.checkoutRoot = root;
+        const started = yield* start(canonicalRef);
+        assert.strictEqual(started.state.status, "running");
+        assert.deepStrictEqual(world.checks.length, 1);
+      }),
+    ),
+  );
+
+  it.effect("refuses a project with none saved whose package.json has no such script", () =>
+    withWorld((world) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "fd-factory-service-" });
+        yield* fileSystem.writeFileString(
+          `${root}/package.json`,
+          JSON.stringify({ scripts: { lint: "oxlint", build: "vp build" } }),
+        );
+        world.checkoutRoot = root;
+        const error = yield* Effect.flip(start(canonicalRef));
+        assert.strictEqual(error._tag, "FactoryVerifyCommandMissingError");
+        assert.match(error.message, /^Set a verify command/);
         yield* assertNothingStarted(world);
       }),
     ),

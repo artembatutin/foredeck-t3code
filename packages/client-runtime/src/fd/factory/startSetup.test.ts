@@ -12,6 +12,7 @@ import {
   factoryStartSetupMissing,
   factoryStartSetupSave,
   factoryStartSetupSettings,
+  factoryVerifyHelp,
   factoryVerifyPreselection,
 } from "./startSetup.ts";
 
@@ -77,6 +78,45 @@ describe("factoryStartSetupMissing", () => {
       true,
     );
     expect(factoryStartSetupMissing(decode({}), model, off).model).toBe(true);
+  });
+});
+
+describe("factoryStartSetupMissing with a discovery", () => {
+  it("reports no missing verify command when the project has its own check script", () => {
+    const discovery = discoveryOf([
+      ["script:lint", "script"],
+      ["script:check", "script"],
+    ]);
+    expect(factoryStartSetupMissing(decode({}), model, undefined, discovery)).toEqual({
+      verifyCommand: false,
+      model: false,
+    });
+  });
+
+  it("still reports it missing with only another script or a preset", () => {
+    const discovery = discoveryOf([
+      ["script:lint", "script"],
+      ["preset:cargo-test", "preset"],
+    ]);
+    expect(factoryStartSetupMissing(decode({}), model, undefined, discovery).verifyCommand).toBe(
+      true,
+    );
+  });
+});
+
+describe("factoryVerifyHelp", () => {
+  it("names the script an empty verify field runs", () => {
+    const discovery = discoveryOf([["script:test", "script"]]);
+    expect(factoryVerifyHelp(discovery)).toBe(
+      "Leave it empty to run pnpm run test, the project's own script.",
+    );
+  });
+
+  it("says a command is required when discovery found none", () => {
+    expect(factoryVerifyHelp(discoveryOf([["script:lint", "script"]]))).toBe(
+      "Required before delivering.",
+    );
+    expect(factoryVerifyHelp(null)).toBe("Required before delivering.");
   });
 });
 

@@ -79,6 +79,7 @@ import {
   factorySettingsSave,
   factorySetupHelp,
   factorySetupPlaceholder,
+  factoryVerifyHelp,
 } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
@@ -506,7 +507,7 @@ function SettingsEditor({
         {commandEditor(
           "verifyCommand",
           gt({ context: "Factory verify command" })`Verify`,
-          verifyEmpty ? gt`Required before delivering.` : undefined,
+          verifyEmpty ? factoryVerifyHelp(discovery, messages) : undefined,
         )}
         {commandEditor(
           "setupCommand",

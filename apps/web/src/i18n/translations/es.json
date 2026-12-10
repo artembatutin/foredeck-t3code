@@ -6073,6 +6073,12 @@
   "cc9b8da8f26cb298": "Esta conexión no puede cambiar los ajustes de Factory.",
   "06669f3e10e8ad3e": "Abrir ajustes de Factory",
   "44faca1620404c24": "Se ejecuta en el worktree de la entrega después de cada cambio.",
+  "036dd66cc5001142": "Obligatorio antes de entregar.",
+  "668fc69e1c299549": [
+    "Déjalo vacío para ejecutar ",
+    ["command"],
+    ", el script propio del proyecto."
+  ],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -23382,7 +23388,6 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Ajustes de Factory",
   "49f06b31f1f162ae": "Verificación",
-  "036dd66cc5001142": "Obligatorio antes de entregar.",
   "3f548c2636dc96c5": "Preparación",
   "428c610aa6c254a6": ["Sin guardar: ", ["settings"]],
   "5b5582adcd183dad": ["Guardado: ", ["settings"], "."],

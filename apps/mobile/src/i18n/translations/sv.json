@@ -6034,6 +6034,8 @@
   "cc9b8da8f26cb298": "Den här anslutningen kan inte ändra Factory-inställningar.",
   "06669f3e10e8ad3e": "Öppna Factory-inställningar",
   "44faca1620404c24": "Körs i leveransens worktree efter varje ändring.",
+  "036dd66cc5001142": "Krävs innan leverans.",
+  "668fc69e1c299549": ["Lämna tomt för att köra ", ["command"], ", projektets eget skript."],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -7873,7 +7875,6 @@
   "32ae0908b8b11750": "Läser in Factory-inställningarna",
   "d0e7ed40571fb8cc": "Skrivskyddad. För att ändra Factory-inställningarna krävs en aktiv anslutning med behörighet för inställningar.",
   "49f06b31f1f162ae": "Verifiering",
-  "036dd66cc5001142": "Krävs innan leverans.",
   "3f548c2636dc96c5": "Konfiguration",
   "0a9e46396d34a8db": "Modellerna kommer från den här miljöns leverantörer. Standard använder projektets modell; granskarens standard är författarens. Ett alternativ är en begäran: leverantören bestämmer vad den kör och hur den debiterar.",
   "2d12a15afec51251": "Fynd med de här allvarlighetsgraderna kräver en åtgärd även när granskningens utlåtande är godkänt.",

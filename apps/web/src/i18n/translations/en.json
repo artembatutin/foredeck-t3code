@@ -5931,6 +5931,8 @@
   "cc9b8da8f26cb298": "This connection cannot change Factory settings.",
   "06669f3e10e8ad3e": "Open Factory settings",
   "44faca1620404c24": "Runs in the delivery's worktree after each change.",
+  "036dd66cc5001142": "Required before delivering.",
+  "668fc69e1c299549": ["Leave it empty to run ", ["command"], ", the project's own script."],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -23045,7 +23047,6 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Factory settings",
   "49f06b31f1f162ae": "Verify",
-  "036dd66cc5001142": "Required before delivering.",
   "3f548c2636dc96c5": "Setup",
   "428c610aa6c254a6": ["Unsaved: ", ["settings"]],
   "5b5582adcd183dad": ["Saved: ", ["settings"], "."],

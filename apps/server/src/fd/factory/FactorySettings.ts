@@ -2,15 +2,19 @@ import { ProjectId } from "@t3tools/contracts";
 import { FactoryCommand, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as FactoryChanges from "./FactoryChanges.ts";
 import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import * as FactorySettingsStore from "./persistence/FactorySettingsStore.ts";
 import type { StoredMainCheck } from "./persistence/FactorySettingsStore.ts";
 import { pipelines } from "./pipeline/definitions.ts";
+import { resolveVerifyCommand } from "./verifyScript.ts";
 
 /** Reading or writing a project's settings failed; the store's failure stays in `cause`. */
 export class FactorySettingsStorageError extends Schema.TaggedError<FactorySettingsStorageError>()(
@@ -52,7 +56,7 @@ export class FactoryPipelineInvalidError extends Schema.TaggedError<FactoryPipel
   }
 }
 
-/** A delivery cannot start until the project has a verify command. */
+/** A delivery cannot start until the project has a verify command, saved or its own script. */
 export class FactoryVerifyCommandMissingError extends Schema.TaggedError<FactoryVerifyCommandMissingError>()(
   "FactoryVerifyCommandMissingError",
   { projectId: ProjectId },
@@ -105,9 +109,14 @@ export class FactorySettings extends Context.Service<
       void,
       FactorySettingsStorageError | FactoryUnknownPipelineError | FactoryPipelineInvalidError
     >;
-    /** The settings a delivery starts with; refuses a project without a verify command. */
+    /**
+     * The settings a delivery runs with. With no verify command saved, the project's own script
+     * named verify, check or test, read from `root` (a delivery's worktree) or else the project's
+     * checkout, each time this is asked. Refuses a project with neither.
+     */
     readonly requireDeliverySettings: (
       projectId: ProjectId,
+      root?: string,
     ) => Effect.Effect<
       FactoryDeliverySettings,
       FactorySettingsStorageError | FactoryVerifyCommandMissingError
@@ -133,6 +142,31 @@ const make = Effect.gen(function* () {
   const store = yield* FactorySettingsStore.FactorySettingsStore;
   const changes = yield* FactoryChanges.FactoryChanges;
   const signals = yield* FactoryStartSignals.FactoryStartSignals;
+  // The server always provides these; without them only a saved verify command counts.
+  const projects = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
+  const fileSystem = yield* Effect.serviceOption(FileSystem.FileSystem);
+  const path = yield* Effect.serviceOption(Path.Path);
+
+  const verifyCommandOf = Effect.fn("FactorySettings.verifyCommandOf")(function* (
+    projectId: ProjectId,
+    saved: FactoryCommand | null,
+    root: string | undefined,
+  ) {
+    if (saved !== null || Option.isNone(fileSystem) || Option.isNone(path)) return saved;
+    const checkout =
+      root ??
+      (Option.isNone(projects)
+        ? undefined
+        : yield* projects.value.get(projectId).pipe(
+            Effect.map((project) => Option.getOrUndefined(project)?.workspaceRoot),
+            Effect.orElseSucceed(() => undefined),
+          ));
+    if (checkout === undefined) return null;
+    return yield* resolveVerifyCommand(null, checkout).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem.value),
+      Effect.provideService(Path.Path, path.value),
+    );
+  });
 
   const get: FactorySettings["Service"]["get"] = (projectId) =>
     store.get(projectId).pipe(
@@ -191,14 +225,15 @@ const make = Effect.gen(function* () {
         yield* signals.signal(projectId);
       }
     }),
-    requireDeliverySettings: Effect.fn("FactorySettings.requireDeliverySettings")((projectId) =>
-      get(projectId).pipe(
-        Effect.flatMap(({ verifyCommand, ...settings }) =>
-          verifyCommand === null
-            ? Effect.fail(new FactoryVerifyCommandMissingError({ projectId }))
-            : Effect.succeed({ ...settings, verifyCommand }),
-        ),
-      ),
+    requireDeliverySettings: Effect.fn("FactorySettings.requireDeliverySettings")(
+      function* (projectId, root) {
+        const settings = yield* get(projectId);
+        const verifyCommand = yield* verifyCommandOf(projectId, settings.verifyCommand, root);
+        if (verifyCommand === null) {
+          return yield* new FactoryVerifyCommandMissingError({ projectId });
+        }
+        return { ...settings, verifyCommand };
+      },
     ),
     mainCheck: Effect.fn("FactorySettings.mainCheck")((projectId) =>
       store.getMainCheck(projectId).pipe(

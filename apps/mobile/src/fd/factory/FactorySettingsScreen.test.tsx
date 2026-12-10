@@ -5,6 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const SETTINGS = vi.hoisted(() => ({ value: null as unknown }));
+/** Whether this connection may run command discovery, and what it answers. */
+const DISCOVER = vi.hoisted(() => ({ permitted: false, run: (() => undefined) as () => unknown }));
 
 /** Renders a mocked control's own text, then its children. */
 // A declaration, so the hoisted mocks below can name it.
@@ -40,7 +42,7 @@ vi.mock("react-native-safe-area-context", () => ({
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: unknown) =>
-    atom === "providers" ? [] : atom !== "discoverCommands:permission",
+    atom === "providers" ? [] : atom === "discoverCommands:permission" ? DISCOVER.permitted : true,
   useAtomSet: () => vi.fn(),
 }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: echo }));
@@ -80,7 +82,12 @@ vi.mock("../../state/server", () => ({
     scheduledTasksLive: () => "scheduledTasks",
   },
 }));
-vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command?: { permissionAtom?: () => string }) =>
+    command?.permissionAtom?.() === "discoverCommands:permission"
+      ? () => Promise.resolve(DISCOVER.run())
+      : vi.fn(),
+}));
 vi.mock("../../state/workspace", () => ({
   useWorkspaceEnvironments: () => [{ environmentId: "env-a", connectionState: "connected" }],
 }));
@@ -100,11 +107,41 @@ vi.mock("./state", () => ({
 
 import { FactorySettingsScreen } from "./FactorySettingsScreen";
 
-SETTINGS.value = Schema.decodeSync(FactoryProjectSettings)({
+const SAVED = Schema.decodeSync(FactoryProjectSettings)({
   verifyCommand: { executable: "vp", args: ["test"] },
   roles: { planner: { instanceId: "claudeAgent", model: "planner-model" } },
   pipeline: { planApproval: "automatic" },
 });
+SETTINGS.value = SAVED;
+
+const DISCOVERY = {
+  scripts: "found",
+  packageManager: "pnpm",
+  lockfiles: ["pnpm-lock.yaml"],
+  defaultSetup: null,
+  omittedScripts: 0,
+  proposals: [
+    {
+      id: "script:test",
+      label: "pnpm run test",
+      source: "script",
+      purpose: "any",
+      command: { executable: "pnpm", args: ["run", "test"] },
+    },
+  ],
+};
+
+const screen = (
+  <FactorySettingsScreen
+    route={
+      {
+        key: "factory",
+        name: "FactorySettings",
+        params: { environmentId: "env-a", projectId: "project-a" },
+      } as never
+    }
+  />
+);
 
 let root: Root;
 let container: HTMLElement;
@@ -146,5 +183,27 @@ describe("FactorySettingsScreen", () => {
     expect(text).toContain("the reviewer's default is the author's");
     expect(text).not.toMatch(/planner/i);
     expect(text).not.toMatch(/approve plan/i);
+  });
+
+  it("names the project's own script an empty Verify field runs, else says it is required", async () => {
+    SETTINGS.value = { ...SAVED, verifyCommand: null };
+    DISCOVER.permitted = true;
+    try {
+      DISCOVER.run = () => ({ _tag: "Success", value: DISCOVERY });
+      await act(async () => root.render(screen));
+      expect(container.textContent).toContain(
+        "Leave it empty to run pnpm run test, the project's own script.",
+      );
+      expect(container.textContent).not.toContain("Required before delivering.");
+
+      act(() => root.unmount());
+      root = createRoot(container);
+      DISCOVER.run = () => ({ _tag: "Success", value: { ...DISCOVERY, proposals: [] } });
+      await act(async () => root.render(screen));
+      expect(container.textContent).toContain("Required before delivering.");
+    } finally {
+      SETTINGS.value = SAVED;
+      DISCOVER.permitted = false;
+    }
   });
 });

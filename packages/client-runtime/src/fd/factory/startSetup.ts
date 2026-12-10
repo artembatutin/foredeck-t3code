@@ -5,8 +5,10 @@ import type {
   FactoryCommandProposal,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
-import { msg } from "gt-i18n";
+import { mFallback, msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
+import { factoryCommandLine } from "./commandLine.ts";
 import {
   chooseFactoryCommandProposal,
   type FactorySettingsDraft,
@@ -18,8 +20,9 @@ import { factoryFieldProposals } from "./settingsSection.ts";
 
 /**
  * What a project still lacks before its first delivery can start, read from its Factory settings
- * and its default model. The verify command is the server's only settings precondition; the model
- * is the author's, which a planner and a reviewer without one of their own run on too.
+ * and its default model. The verify command is the server's only settings precondition, met too
+ * by the project's own verify, check or test script; the model is the author's, which a planner
+ * and a reviewer without one of their own run on too.
  */
 export interface FactoryStartSetupMissing {
   readonly verifyCommand: boolean;
@@ -31,10 +34,13 @@ export const factoryStartSetupMissing = (
   projectDefaultModel: ModelSelection | null | undefined,
   /** Whether the project allows a provider; a model it turns off is no model for the author. */
   allows: (instanceId: ProviderInstanceId) => boolean = () => true,
+  /** What discovery read of the checkout; without it an unsaved verify command is missing. */
+  discovery: FactoryCommandDiscovery | null = null,
 ): FactoryStartSetupMissing => {
   const author = settings.roles.author ?? projectDefaultModel ?? null;
   return {
-    verifyCommand: settings.verifyCommand === null,
+    verifyCommand:
+      settings.verifyCommand === null && factoryVerifyPreselection(discovery) === undefined,
     model: author === null || !allows(author.instanceId),
   };
 };
@@ -65,8 +71,9 @@ export const FACTORY_START_SETUP_TEXT = {
 const PRESELECTED_SCRIPTS = ["verify", "check", "test"];
 
 /**
- * The command the verify field starts on: the project's own script named verify, check or test,
- * in that order. A preset is offered but never chosen for the owner, and nothing saves it.
+ * The command the verify field starts on, and the one a delivery runs with none saved: the
+ * project's own script named verify, check or test, in that order, as the server resolves it. A
+ * preset is offered but never chosen for the owner, and nothing saves it.
  */
 export const factoryVerifyPreselection = (
   discovery: FactoryCommandDiscovery | null,
@@ -147,3 +154,17 @@ export const factoryStartSetupSettings = (
   ...(fix.verifyCommand === undefined ? {} : { verifyCommand: fix.verifyCommand }),
   ...(fix.authorModel === undefined ? {} : { roles: { ...fresh.roles, author: fix.authorModel } }),
 });
+
+/**
+ * The help of an empty verify field: the project's own script a delivery runs instead, or that one
+ * is needed when discovery found none.
+ */
+export const factoryVerifyHelp = (
+  discovery: FactoryCommandDiscovery | null,
+  resolve: M = mFallback,
+): string => {
+  const found = factoryVerifyPreselection(discovery);
+  if (found === undefined) return resolve(msg("Required before delivering."));
+  const command = factoryCommandLine(found.command);
+  return resolve(msg`Leave it empty to run ${{ command }}, the project's own script.`);
+};
