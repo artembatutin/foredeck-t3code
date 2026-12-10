@@ -225,3 +225,6 @@ export const CODE_QUALITY_WRITABLE_STATUSES: ReadonlyArray<WorkNativeStatus> = [
  */
 export const isOpenStatus = (status: WorkStatus): boolean =>
   status !== "done" && status !== "cancelled";
+
+/** Whether a status ends an item: nothing more is owed on it. */
+export const isClosed = (status: string) => status === "done" || status === "cancelled";
