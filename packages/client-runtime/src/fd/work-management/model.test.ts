@@ -306,7 +306,7 @@ describe("workListGroup", () => {
     ["Factory queued it", todo, null, "queued", "queued"],
     ["a cancelled delivery's held result", heldCancelled, "stopped", null, "not-started"],
     ["a todo with nothing running", todo, null, null, "not-started"],
-    ["an in-progress item no thread is on", inProgress, "unattended", undefined, "not-started"],
+    ["an in-progress item no thread is on", inProgress, "unattended", undefined, "needs-you"],
     ["a done item Factory still lists", done, null, "yours", "done"],
     ["a done item with a working hint", done, "working", "working", "done"],
     ["a cancelled item", cancelled, null, "queued", "done"],
@@ -867,6 +867,17 @@ describe("helpers", () => {
     });
     expect(readWorkListPreferences("{bad")).toEqual({ view: "ready", assignedToMe: false });
     expect(readWorkListPreferences(null).view).toBe("ready");
+  });
+
+  it("opens on the view a client asks for until one is stored", () => {
+    expect(readWorkListPreferences(null, "all")).toEqual({ view: "all", assignedToMe: false });
+    expect(readWorkListPreferences("{bad", "all").view).toBe("all");
+    expect(
+      readWorkListPreferences(
+        writeWorkListPreferences({ view: "ready", assignedToMe: false }),
+        "all",
+      ).view,
+    ).toBe("ready");
   });
 
   it("remembers the picked project and still reads preferences stored without one", () => {

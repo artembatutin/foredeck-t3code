@@ -423,8 +423,9 @@ export const workSearchMention = (
 
 /**
  * Whose move an item is, for its header: a finished or cancelled item is Done whatever drives it;
- * else a result waiting on its owner, then a running thread or delivery, then Factory's queue. A
- * cancelled delivery's held result asks nothing new of its owner, so it is not theirs.
+ * else a result waiting on its owner or an item in progress with no open thread, then a running
+ * thread or delivery, then Factory's queue. A cancelled delivery's held result asks nothing new of
+ * its owner, so it is not theirs.
  */
 export const workListGroup = (
   item: Pick<WorkItemSummary, "status" | "held">,
@@ -437,6 +438,7 @@ export const workListGroup = (
     signal === "needs-input" ||
     signal === "failed" ||
     signal === "finished" ||
+    signal === "unattended" ||
     (signal === "stopped" && !workItemSignalCancelled(signal, item))
   ) {
     return "needs-you";
@@ -864,17 +866,15 @@ export const WorkListPreferences = Schema.Struct({
 });
 export type WorkListPreferences = typeof WorkListPreferences.Type;
 
-const DEFAULT_WORK_LIST_PREFERENCES: WorkListPreferences = {
-  view: "ready",
-  assignedToMe: false,
-};
-
 const decodePreferences = Schema.decodeUnknownOption(Schema.fromJsonString(WorkListPreferences));
 
-export const readWorkListPreferences = (stored: string | null): WorkListPreferences => {
-  if (stored === null) return DEFAULT_WORK_LIST_PREFERENCES;
-  const decoded = decodePreferences(stored);
-  return decoded._tag === "Some" ? decoded.value : DEFAULT_WORK_LIST_PREFERENCES;
+/** Stored preferences, else `view` with no assignee filter. */
+export const readWorkListPreferences = (
+  stored: string | null,
+  view: WorkListPreferences["view"] = "ready",
+): WorkListPreferences => {
+  const decoded = stored === null ? undefined : decodePreferences(stored);
+  return decoded?._tag === "Some" ? decoded.value : { view, assignedToMe: false };
 };
 
 export const writeWorkListPreferences = (preferences: WorkListPreferences): string =>
