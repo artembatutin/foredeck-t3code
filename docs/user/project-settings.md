@@ -65,7 +65,7 @@ one instead of creating a second.
 ## Factory
 
 Open the project's settings and use **Factory** to set the verify command a
-[Factory](./factory.md) delivery checks its work with, the optional setup command, the planner,
+[Factory](./factory.md) delivery checks its work with, the optional setup command, the
 author and reviewer models, the fix and review round limits, the verify timeout, blocking review
 severities and high-risk effort. Setup runs in the prepared delivery worktree before the first
 author turn of a single item or each child of a parent; a failure blocks before that turn and

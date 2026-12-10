@@ -57,18 +57,19 @@ of those differs from its default or needs fixing:
   it is running, on which commit and since when. **Check main now** starts a check and does not wait
   for it; it starts nothing while one already runs. Changing the main check command clears the last
   result.
-- **Role models** pick the model for the **Planner**, the **Author** and the **Reviewer** from that
-  environment's providers. **Default** uses the project's model, and the planner and the reviewer
-  default to the author's. With no author model and no project default model, a delivery does not
-  start: Factory never picks a model or a provider for you. The planner plans an item delivered as a parent. Each model has the
+- **Role models** pick the model for the **Author** and the **Reviewer** from that environment's
+  providers. **Default** uses the project's model, and the reviewer defaults to the author's. With
+  no author model and no project default model, a delivery does not start: Factory never picks a
+  model or a provider for you. Each model has the
   options it describes, such as reasoning effort and service tier, and none where it
   describes none. An option is a request: the provider decides what it runs and how it bills.
-- **Pipeline** shows, in run order, the stages this project decides; plan, author, verify, pull
-  request and follow-through always run by themselves in between. Start, Approve plan and Merge each choose between **You** and **Automatic**; on mobile, Start
+- **Pipeline** shows, in run order, the stages this project decides; author, verify, pull request
+  and follow-through always run by themselves in between. Start and Merge each choose between
+  **You** and **Automatic**; on mobile, Start
   and Merge show the same choice as a switch named **Start automatically** and **Merge automatically**.
   **Start** set to **Automatic** has Factory start the project's Ready items labeled `autopilot` by
-  itself (see [Deliver automatically](#deliver-automatically)). **Approve plan** set to **Automatic** starts a parent's tasks as soon as its plan is ready,
-  with no chance to edit, reject or replan it first. **Code review** turns the built-in review off.
+  itself (see [Deliver automatically](#deliver-automatically)). **Code review** turns the built-in
+  review off.
   **Add reviewer** adds up to five reviewers of your own, each with a name, instructions saying what
   it checks, such as security or test quality, and optionally its own model. Reviewers run one
   after another after verify, each on a new thread, under the built-in review rules plus their
@@ -213,7 +214,7 @@ Before writing or queuing items for Factory, agents read `factory_guide` once: h
 
 To split an item too large for one change, choose [**Break down**](./work.md#proposed-items) in its
 **Start** and deliver the items you create from its proposal. A parent delivery started earlier still
-finishes as described below.
+finishes as described below, with the planner model and plan approval it was saved with.
 
 A parent's planner reads the project on the delivery's new branch and worktree without changing it, and
 submits a plan: tasks in order, each with a title, a summary, acceptance criteria and how each

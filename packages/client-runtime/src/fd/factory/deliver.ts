@@ -1,7 +1,7 @@
 import { currentDelivery } from "./model.ts";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type { FactoryDelivery, FactoryDeliveryStartInput } from "@t3tools/contracts/fd/factory";
-import type { WorkItemRef, WorkSourceKind } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { msg } from "gt-i18n";
@@ -12,7 +12,6 @@ export const FACTORY_START_TEXT = {
   body: msg(
     "Factory writes, verifies and reviews the change on its own branch, then opens a pull request.",
   ),
-  parent: msg("Factory plans child items first."),
 };
 
 /** Shown when a start is refused because the project has no verify command. */
@@ -94,9 +93,6 @@ export interface FactoryStartedDelivery {
   readonly environmentId: EnvironmentId;
   readonly delivery: FactoryDelivery;
 }
-
-/** How a Deliver entry point delivers its item: on its own, or as a parent planned first. */
-export type FactoryDeliveryKind = "single" | "parent";
 
 /** What the Deliver rule reads of one item's destination. */
 export interface FactoryDeliverInput {
@@ -213,22 +209,12 @@ export const factoryDeliverable = (input: FactoryDeliverInput): boolean => {
 };
 
 /**
- * Whether Deliver as parent is offered for an item: never, since Factory starts no new parent and
- * Break down is the one way to split an item. Entry points still ask until their parent code goes.
- */
-export const factoryParentDeliverable = (
-  _input: FactoryDeliverInput,
-  _kind: WorkSourceKind | undefined,
-): boolean => false;
-
-/**
- * The start command a Deliver entry point sends for its item. A single start names no kind, as
- * servers from before planning take it.
+ * The start command a Deliver entry point sends for its item. It names no kind: Factory starts no
+ * new parent, and Break down is the one way to split an item.
  */
 export const factoryStartRequest = (
   target: FactoryDeliverTarget,
-  kind: FactoryDeliveryKind = "single",
 ): { readonly environmentId: EnvironmentId; readonly input: FactoryDeliveryStartInput } => ({
   environmentId: target.environmentId,
-  input: kind === "parent" ? { itemRef: target.itemRef, kind } : { itemRef: target.itemRef },
+  input: { itemRef: target.itemRef },
 });

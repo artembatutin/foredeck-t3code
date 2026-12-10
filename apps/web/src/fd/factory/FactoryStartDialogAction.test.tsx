@@ -13,8 +13,9 @@ vi.mock("gt-react", async (importOriginal) => {
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: unknown) => (atom === "providers" ? [] : true),
 }));
-vi.mock("../../components/ui/button", () => ({ Button: () => null }));
-vi.mock("../../components/ui/checkbox", () => ({ Checkbox: () => null }));
+vi.mock("../../components/ui/button", () => ({
+  Button: (props: { children?: ReactNode; onClick?: () => void }) => <button {...props} />,
+}));
 vi.mock("../../components/ui/spinner", () => ({ Spinner: () => null }));
 vi.mock("../../state/entities", () => ({
   useProjects: () => [],
@@ -31,6 +32,7 @@ vi.mock("./FactorySettings", () => ({
   CommandRule: () => null,
   RoleEditor: () => null,
 }));
+const start = vi.hoisted(() => vi.fn(async (..._args: ReadonlyArray<unknown>) => null));
 vi.mock("./hooks", () => ({
   useFactoryDeliverState: () => ({
     destination: {
@@ -44,7 +46,7 @@ vi.mock("./hooks", () => ({
   }),
   useFactorySetupRefusal: () => null,
   useFactorySetupStart: () => vi.fn(),
-  useFactoryStart: () => vi.fn(),
+  useFactoryStart: () => start,
 }));
 vi.mock("./settingsSection", () => ({ factoryFieldProposals: () => [] }));
 vi.mock("./state", () => ({
@@ -72,32 +74,46 @@ const render = async (kind: "markdown" | "jira") => {
         projectId={ProjectId.make("project-a")}
         item={{ ref, kind }}
         disabled={false}
-        run={async () => undefined}
+        run={async (action) => void (await action())}
       >
-        {(path) => (path === null ? null : (path.fields as ReactNode))}
+        {(path) =>
+          path === null ? null : (
+            <>
+              {path.fields}
+              {path.primary}
+            </>
+          )
+        }
       </FactoryStartDialogAction>,
     );
   });
   views.push(view);
   return view;
 };
-const offersParent = (view: ReactTestRenderer) =>
-  view.root.findAll((node) => node.children.includes("Plan child items first (deliver as parent)"))
-    .length > 0;
-
 afterEach(async () => {
   await act(async () => {
     for (const view of views) view.unmount();
   });
   views = [];
+  start.mockClear();
 });
 
-describe("Deliver's Plan child items first", () => {
-  it("is offered for an item of a Markdown source", async () => {
-    expect(offersParent(await render("markdown"))).toBe(true);
-  });
+describe("Factory's Deliver in the Start dialog", () => {
+  it.each(["markdown", "jira"] as const)(
+    "offers Deliver alone for a %s item, with no parent choice",
+    async (kind) => {
+      const view = await render(kind);
+      expect(view.root.findAllByType("button")).toHaveLength(1);
+      expect(view.root.findAllByProps({ type: "checkbox" })).toEqual([]);
+      expect(JSON.stringify(view.toJSON())).not.toMatch(/parent|child items/i);
+    },
+  );
 
-  it("is absent for a Jira item, which the server cannot plan children in", async () => {
-    expect(offersParent(await render("jira"))).toBe(false);
+  it("starts the item on its own, naming no kind", async () => {
+    const view = await render("markdown");
+    await act(async () => view.root.findByType("button").props.onClick());
+    expect(start.mock.calls).toEqual([
+      [{ environmentId: "env-a", projectId: "project-a", itemRef: ref }],
+    ]);
   });
 });

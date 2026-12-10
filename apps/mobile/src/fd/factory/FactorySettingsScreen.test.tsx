@@ -1,0 +1,150 @@
+import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import * as Schema from "effect/Schema";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+const SETTINGS = vi.hoisted(() => ({ value: null as unknown }));
+
+/** Renders a mocked control's own text, then its children. */
+// A declaration, so the hoisted mocks below can name it.
+function echo({
+  children,
+  ...props
+}: {
+  children?: ReactNode;
+  label?: unknown;
+  title?: unknown;
+  description?: unknown;
+  footer?: unknown;
+  message?: unknown;
+}) {
+  return (
+    <div>
+      {[props.label, props.title, props.description, props.footer, props.message]
+        .filter((text) => typeof text === "string")
+        .join("\n")}
+      {children}
+    </div>
+  );
+}
+
+vi.mock("react-native", () => ({
+  View: echo,
+  Pressable: echo,
+  Platform: { OS: "ios" },
+}));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: unknown) =>
+    atom === "providers" ? [] : atom !== "discoverCommands:permission",
+  useAtomSet: () => vi.fn(),
+}));
+vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: echo }));
+vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
+vi.mock("../../components/ui/AppText", () => ({ AppText: echo, AppTextInput: () => null }));
+vi.mock("../../components/ui/Button", () => ({ Button: echo }));
+vi.mock("../../components/ui/EmptyState", () => ({ EmptyState: echo }));
+vi.mock("../../components/ui/ErrorBanner", () => ({ ErrorBanner: echo }));
+vi.mock("../../components/ui/IconButton", () => ({ IconButton: () => null }));
+vi.mock("../../components/ui/ListActionRow", () => ({ ListActionRow: echo }));
+vi.mock("../../components/ui/ListRowLayout", () => ({ ListRowLayout: echo }));
+vi.mock("../../components/ui/ListSection", () => ({ ListSection: echo }));
+vi.mock("../../components/ui/ListToggleRow", () => ({ ListToggleRow: echo }));
+vi.mock("../../components/ui/Menu", () => ({ Menu: echo }));
+vi.mock("../../components/ui/Notice", () => ({ Notice: echo }));
+vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: echo }));
+vi.mock("../../features/settings/components/SettingsScreen", () => ({ SettingsScreen: echo }));
+vi.mock("../../features/settings/scheduledTaskPresentation", () => ({
+  formatScheduledTaskInterval: () => "every 10 min",
+}));
+vi.mock("../../features/settings/settings-navigation", () => ({ openSettings: vi.fn() }));
+vi.mock("../../lib/time", () => ({ relativeTime: () => "now" }));
+vi.mock("../../state/entities", () => ({
+  useProject: () => null,
+  useServerConfigs: () => new Map(),
+}));
+vi.mock("../../state/query", () => ({
+  useEnvironmentQuery: (query: unknown) => ({
+    data: query === "settings" ? SETTINGS.value : null,
+    error: null,
+    refresh: () => undefined,
+  }),
+}));
+vi.mock("../../state/server", () => ({
+  serverEnvironment: {
+    providersValueAtom: () => "providers",
+    scheduledTasksLive: () => "scheduledTasks",
+  },
+}));
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
+vi.mock("../../state/workspace", () => ({
+  useWorkspaceEnvironments: () => [{ environmentId: "env-a", connectionState: "connected" }],
+}));
+vi.mock("./state", () => ({
+  factorySetupRefusalAtom: "setupRefusal",
+  // Each read is a tag naming it; each command's grant is that name with `:permission`.
+  factoryEnvironment: new Proxy(
+    {},
+    {
+      get: (_target, name) =>
+        Object.assign(() => String(name), {
+          permissionAtom: () => `${String(name)}:permission`,
+        }),
+    },
+  ),
+}));
+
+import { FactorySettingsScreen } from "./FactorySettingsScreen";
+
+SETTINGS.value = Schema.decodeSync(FactoryProjectSettings)({
+  verifyCommand: { executable: "vp", args: ["test"] },
+  roles: { planner: { instanceId: "claudeAgent", model: "planner-model" } },
+  pipeline: { planApproval: "automatic" },
+});
+
+let root: Root;
+let container: HTMLElement;
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe("FactorySettingsScreen", () => {
+  it("shows no Planner model and no Approve plan row; the models help names author and reviewer", () => {
+    act(() =>
+      root.render(
+        <FactorySettingsScreen
+          route={
+            {
+              key: "factory",
+              name: "FactorySettings",
+              params: {
+                environmentId: "env-a",
+                projectId: "project-a",
+              },
+            } as never
+          }
+        />,
+      ),
+    );
+    const text = container.textContent ?? "";
+    expect(text).toContain("Author model");
+    expect(text).toContain("Reviewer model");
+    expect(text).toContain("Merge");
+    expect(text).toContain("the reviewer's default is the author's");
+    expect(text).not.toMatch(/planner/i);
+    expect(text).not.toMatch(/approve plan/i);
+  });
+});

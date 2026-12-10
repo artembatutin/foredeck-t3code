@@ -22,19 +22,13 @@ import { FactoryIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
-import { Checkbox } from "../../components/ui/checkbox";
 import { Spinner } from "../../components/ui/spinner";
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenProjectSettings } from "../work-management";
-import {
-  FACTORY_START_TEXT,
-  type FactoryDeliveryKind,
-  factoryDeliverable,
-  factoryParentDeliverable,
-} from "./deliver";
+import { FACTORY_START_TEXT, factoryDeliverable } from "./deliver";
 import { CommandEditor, CommandRule, RoleEditor } from "./FactorySettings";
 import {
   useFactoryDeliverState,
@@ -46,10 +40,10 @@ import { factoryFieldProposals } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
 /**
- * Factory's path in the Work start dialog: Deliver, as parent where the checkbox asks and it plans. A
- * missing verify command or author model gets its fields here with "Save and deliver", or a settings
- * link without the grant; after a server refusal for that it reads the settings again and, where they
- * still look complete, shows the server's words. Work's route passes it in.
+ * Factory's path in the Work start dialog: Deliver. A missing verify command or author model gets
+ * its fields here with "Save and deliver", or a settings link without the grant; after a server
+ * refusal for that it reads the settings again and, where they still look complete, shows the
+ * server's words. Work's route passes it in.
  */
 export function FactoryStartDialogAction({
   environmentId,
@@ -105,7 +99,6 @@ export function FactoryStartDialogAction({
   const [verifyTouched, setVerifyTouched] = useState(false);
   // The dialog shows the text of a refusal of its own run; only one from elsewhere is shown here.
   const [ranHere, setRanHere] = useState(false);
-  const [asParent, setAsParent] = useState(false);
   // The dialog holds every control while a start runs; only the pressed button says so.
   const [starting, setStarting] = useState(false);
   const runStart = async (action: () => Promise<string | null>) => {
@@ -147,27 +140,7 @@ export function FactoryStartDialogAction({
   }, [discovering, discover, environmentId, projectId]);
 
   if (!deliverable) return children(null);
-  const parent = factoryParentDeliverable(input, item.kind);
-  const kind: FactoryDeliveryKind = parent && asParent ? "parent" : "single";
   const body = messages(FACTORY_START_TEXT.body);
-  const parentChoice = parent ? (
-    <label className="flex items-start gap-2 text-sm">
-      <Checkbox
-        className="mt-0.5"
-        disabled={disabled}
-        checked={asParent}
-        onCheckedChange={(checked) => setAsParent(checked)}
-      />
-      <span className="space-y-0.5">
-        <span className="block">
-          <T>Plan child items first (deliver as parent)</T>
-        </span>
-        <span className="block text-muted-foreground text-xs">
-          {messages(FACTORY_START_TEXT.parent)}
-        </span>
-      </span>
-    </label>
-  ) : null;
   const openSettings =
     project === undefined ? null : (
       <Button
@@ -210,7 +183,7 @@ export function FactoryStartDialogAction({
     const proposals = factoryFieldProposals(discovery, "verifyCommand");
     const saveAndDeliver = () => {
       if (save._tag !== "Save") return undefined;
-      return runStart(async () => (await setupStart(target, save.fix, kind))?.message ?? null);
+      return runStart(async () => (await setupStart(target, save.fix))?.message ?? null);
     };
     return children({
       fields: (
@@ -245,7 +218,6 @@ export function FactoryStartDialogAction({
               onDraft={setEdited}
             />
           ) : null}
-          {parentChoice}
         </div>
       ),
       primary: (
@@ -278,14 +250,13 @@ export function FactoryStartDialogAction({
             {openSettings}
           </div>
         ) : null}
-        {parentChoice}
       </div>
     ),
     primary: (
       <Button
         size="sm"
         disabled={disabled}
-        onClick={() => void runStart(async () => (await start(target, kind))?.message ?? null)}
+        onClick={() => void runStart(async () => (await start(target))?.message ?? null)}
       >
         {starting ? (
           startingLabel

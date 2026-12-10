@@ -83,7 +83,6 @@ import {
 import { factoryEnvironment } from "./state";
 
 const ROLES: ReadonlyArray<{ readonly role: FactoryRoleName; readonly label: string | Msg }> = [
-  { role: "planner", label: msg({ context: "Factory agent role" })`Planner` },
   { role: "author", label: msg({ context: "Factory agent role" })`Author` },
   { role: "reviewer", label: msg({ context: "Factory agent role" })`Reviewer` },
 ];
@@ -531,8 +530,7 @@ function SettingsEditor({
         <p className="text-muted-foreground text-xs">
           <T>
             Models from this environment's providers. Default uses the project's model; the
-            planner's and reviewer's default is the author's. Each model's options are under
-            Advanced.
+            reviewer's default is the author's. Each model's options are under Advanced.
           </T>
         </p>
         <div className="grid gap-4 sm:grid-cols-3">

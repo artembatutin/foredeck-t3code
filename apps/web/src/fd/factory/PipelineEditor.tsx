@@ -36,11 +36,6 @@ const STEP_RUNNERS: ReadonlyArray<{ readonly value: StepRunner; readonly label: 
   { value: "automatic", label: msg({ context: "who does a delivery pipeline step" })`Automatic` },
 ];
 
-const PLAN_APPROVAL_DETAIL: Record<FactoryPipelineDraft["planApproval"], string> = {
-  owner: msg("Waits for you to approve the plan."),
-  automatic: msg("Starts the tasks as soon as the plan is ready."),
-};
-
 /** The delivery stages a project decides, in run order; the ones that always run are one line. */
 export function PipelineEditor({
   draft,
@@ -61,7 +56,6 @@ export function PipelineEditor({
   onDraft: (draft: FactorySettingsDraft) => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
   const { pipeline } = draft;
   const setPipeline = (change: Partial<FactoryPipelineDraft>) =>
     onDraft({ ...draft, pipeline: { ...pipeline, ...change } });
@@ -103,18 +97,6 @@ export function PipelineEditor({
                 </Button>
               </div>
             ) : undefined
-          }
-        />
-        <Stage
-          label={gt`Approve plan`}
-          detail={messages(PLAN_APPROVAL_DETAIL[pipeline.planApproval])}
-          control={
-            <StepRunnerChoice
-              label={gt`Approve plan`}
-              value={pipeline.planApproval}
-              disabled={disabled}
-              onChange={(planApproval) => setPipeline({ planApproval })}
-            />
           }
         />
         <Stage
@@ -184,7 +166,7 @@ export function PipelineEditor({
         />
       </ol>
       <p className="text-muted-foreground text-xs">
-        <T>Plan, author, verify, pull request and follow-through run by themselves in between.</T>
+        <T>Author, verify, pull request and follow-through run by themselves in between.</T>
       </p>
       {errors["pipeline.review"] ? (
         <p className="text-destructive text-xs">{errors["pipeline.review"]}</p>

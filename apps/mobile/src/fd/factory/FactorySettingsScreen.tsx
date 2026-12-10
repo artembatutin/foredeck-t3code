@@ -88,7 +88,6 @@ export type FactorySettingsParams = {
 };
 
 const ROLES: ReadonlyArray<{ readonly role: FactoryRoleName; readonly label: string | Msg }> = [
-  { role: "planner", label: msg({ context: "Factory agent role" })`Planner` },
   { role: "author", label: msg({ context: "Factory agent role" })`Author` },
   { role: "reviewer", label: msg({ context: "Factory agent role" })`Reviewer` },
 ];
@@ -110,23 +109,6 @@ const SEVERITIES = [
   { severity: "medium", label: msg({ context: "review finding severity" })`Medium` },
   { severity: "low", label: msg({ context: "review finding severity" })`Low` },
 ] as const;
-
-const PLAN_APPROVAL: ReadonlyArray<{
-  readonly value: FactoryPipelineDraft["planApproval"];
-  readonly label: string | Msg;
-  readonly detail: string;
-}> = [
-  {
-    value: "owner",
-    label: msg({ context: "who approves a Factory plan" })`Owner`,
-    detail: msg("Waits for you to approve the plan."),
-  },
-  {
-    value: "automatic",
-    label: msg({ context: "who approves a Factory plan" })`Automatic`,
-    detail: msg("Starts the tasks as soon as the plan is ready."),
-  },
-];
 
 const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
 
@@ -549,7 +531,7 @@ function SettingsEditor({
           onDraft={setDraft}
           footer={
             index === ROLES.length - 1
-              ? gt`Models come from this environment's providers. Default uses the project's model; the planner's and reviewer's default is the author's. An option is a request: the provider decides what it runs and how it bills.`
+              ? gt`Models come from this environment's providers. Default uses the project's model; the reviewer's default is the author's. An option is a request: the provider decides what it runs and how it bills.`
               : undefined
           }
         />
@@ -818,11 +800,9 @@ function PipelineSection({
   readonly onDraft: (draft: FactorySettingsDraft) => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
   const { pipeline } = draft;
   const setPipeline = (change: Partial<FactoryPipelineDraft>) =>
     onDraft({ ...draft, pipeline: { ...pipeline, ...change } });
-  const approval = PLAN_APPROVAL.find(({ value }) => value === pipeline.planApproval);
   const addBlocked = factoryAddReviewerBlocked(draft);
   const reviewError = errors["pipeline.review"];
   const last = pipeline.reviewers.length - 1;
@@ -853,29 +833,6 @@ function PipelineSection({
             />
           </View>
         ) : null}
-        <View className="border-t border-border-subtle">
-          <ListRowLayout
-            label={gt({ context: "Factory pipeline stage" })`Plan`}
-            description={gt`Splits a larger delivery into tasks.`}
-          />
-        </View>
-        <View className="border-t border-border-subtle">
-          <ChoiceRow
-            label={gt({ context: "Factory pipeline stage" })`Approve plan`}
-            value={approval === undefined ? pipeline.planApproval : messages(approval.label)}
-            description={approval === undefined ? undefined : messages(approval.detail)}
-            disabled={disabled}
-            choices={PLAN_APPROVAL.map((entry) => ({
-              id: entry.value,
-              title: messages(entry.label),
-              selected: entry.value === pipeline.planApproval,
-            }))}
-            onChoose={(value) => {
-              const next = PLAN_APPROVAL.find((entry) => entry.value === value);
-              if (next !== undefined) setPipeline({ planApproval: next.value });
-            }}
-          />
-        </View>
         <View className="border-t border-border-subtle">
           <ListRowLayout
             label={gt({ context: "Factory pipeline stage" })`Author`}
