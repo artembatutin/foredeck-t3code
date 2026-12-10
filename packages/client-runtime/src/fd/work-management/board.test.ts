@@ -1,0 +1,315 @@
+import { describe, expect, it, vi } from "@effect/vitest";
+import {
+  WorkError,
+  WorkItemId,
+  type WorkItemSummary,
+  type WorkSetStatusInput,
+  type WorkSource,
+  WorkSourceId,
+  type WorkTransition,
+  type WorkWorkflowStatus,
+} from "@t3tools/contracts/fd/work-management";
+import * as Cause from "effect/Cause";
+
+import {
+  runWorkBoardMove,
+  workBoardColumnOf,
+  workBoardColumns,
+  workBoardLayout,
+  workBoardWorkflow,
+} from "./board.ts";
+import { readWorkListPreferences, writeWorkListPreferences } from "./model.ts";
+
+const jira = WorkSourceId.make("11111111-1111-4111-8111-111111111111");
+const tasks = WorkSourceId.make("22222222-2222-4222-8222-222222222222");
+
+const jiraWorkflow: ReadonlyArray<WorkWorkflowStatus> = [
+  { id: "1", name: "To Do", status: "todo" },
+  { id: "3", name: "In Progress", status: "in_progress" },
+  { id: "4", name: "In Review", status: "in_progress" },
+  { id: "5", name: "Done", status: "done" },
+];
+const markdownWorkflow: ReadonlyArray<WorkWorkflowStatus> = [
+  { id: "todo", name: "To do", status: "todo" },
+  { id: "in_progress", name: "In progress", status: "in_progress" },
+  { id: "done", name: "Done", status: "done" },
+  { id: "cancelled", name: "Cancelled", status: "cancelled" },
+];
+
+const capabilities = (transitions: boolean): WorkSource["capabilities"] => ({
+  create: true,
+  statuses: transitions ? [] : ["todo", "in_progress", "done", "cancelled"],
+  fields: [],
+  comments: "add",
+  transitions,
+  people: transitions,
+});
+
+const item = (
+  sourceId: WorkSourceId,
+  itemId: string,
+  patch: Partial<WorkItemSummary> = {},
+): WorkItemSummary => ({
+  ref: { sourceId, itemId: WorkItemId.make(itemId) },
+  kind: sourceId === jira ? "jira" : "markdown",
+  key: itemId,
+  title: itemId,
+  status: "todo",
+  nativeStatus: null,
+  blocked: false,
+  priority: null,
+  labels: [],
+  assignee: null,
+  parent: null,
+  blockedBy: [],
+  url: null,
+  updatedAt: null,
+  revision: "r1",
+  invalid: null,
+  ...patch,
+});
+
+const transition = (
+  id: string,
+  toName: string,
+  patch: Partial<WorkTransition> = {},
+): WorkTransition => ({
+  id,
+  name: `Move to ${toName}`,
+  to: "in_progress",
+  toName,
+  requiresFields: false,
+  ...patch,
+});
+
+const success = <A>(value: A) => ({ _tag: "Success" as const, value });
+const columns = workBoardColumns([
+  { sourceId: jira, statuses: jiraWorkflow },
+  { sourceId: tasks, statuses: markdownWorkflow },
+]);
+const columnNamed = (name: string) => columns.find((column) => column.name === name)!;
+
+describe("workBoardColumns", () => {
+  it("draws a status two sources share once, in workflow order", () => {
+    expect(columns.map((column) => column.name)).toEqual([
+      "To Do",
+      "In Progress",
+      "In Review",
+      "Done",
+      "Cancelled",
+    ]);
+    expect([...columnNamed("To Do").statuses.keys()]).toEqual([jira, tasks]);
+    expect([...columnNamed("In Review").statuses.keys()]).toEqual([jira]);
+    expect(columns.map((column) => column.closed)).toEqual([false, false, false, true, true]);
+  });
+
+  it("puts a status only a later source has after the one it follows there", () => {
+    const later = workBoardColumns([
+      { sourceId: tasks, statuses: markdownWorkflow },
+      { sourceId: jira, statuses: jiraWorkflow },
+    ]);
+    expect(later.map((column) => column.name)).toEqual([
+      "To do",
+      "In progress",
+      "In Review",
+      "Done",
+      "Cancelled",
+    ]);
+  });
+
+  it("keeps two statuses of one name apart when they count as different Work statuses", () => {
+    const split = workBoardColumns([
+      { sourceId: jira, statuses: [{ id: "9", name: "Closed", status: "done" }] },
+      { sourceId: tasks, statuses: [{ id: "8", name: "Closed", status: "cancelled" }] },
+    ]);
+    expect(split.map((column) => column.status)).toEqual(["done", "cancelled"]);
+  });
+
+  it("shows four columns, one per Work status, for a server without workflows", () => {
+    const github: WorkSource["capabilities"] = {
+      ...capabilities(false),
+      statuses: ["todo", "done", "cancelled"],
+    };
+    const fallback = workBoardColumns(
+      [{ sourceId: tasks, statuses: workBoardWorkflow({ capabilities: github }, null) }],
+      { workStatusColumns: true },
+    );
+    expect(fallback.map((column) => column.status)).toEqual([
+      "todo",
+      "in_progress",
+      "done",
+      "cancelled",
+    ]);
+    // GitHub has no in-progress status, so its cards cannot go there.
+    expect(fallback[1]!.statuses.has(tasks)).toBe(false);
+    expect(fallback[0]!.statuses.has(tasks)).toBe(true);
+  });
+});
+
+describe("workBoardColumnOf", () => {
+  it("places a tracker item by its own status and other items by their Work status", () => {
+    const review = item(jira, "PROJ-1", {
+      status: "in_progress",
+      nativeStatus: { id: "4", name: "In Review" },
+    });
+    expect(workBoardColumnOf(columns, review)?.name).toBe("In Review");
+    expect(workBoardColumnOf(columns, item(tasks, "fd-1", { status: "done" }))?.name).toBe("Done");
+  });
+});
+
+describe("workBoardLayout", () => {
+  const card = item(tasks, "fd-1");
+  const layout = (pending: Parameters<typeof workBoardLayout>[3], shown = card) =>
+    workBoardLayout(columns, [shown], (entry) => entry, pending)
+      .filter(({ entries }) => entries.length > 0)
+      .map(({ column }) => column.name);
+
+  it("shows a card being moved in the column it was dropped on", () => {
+    const pending = new Map([
+      [
+        "22222222-2222-4222-8222-222222222222:fd-1",
+        { columnKey: columnNamed("Done").key, revision: "r1" },
+      ],
+    ]);
+    expect(layout(pending)).toEqual(["Done"]);
+  });
+
+  it("puts the card back once its move is dropped, and follows a newer read", () => {
+    expect(layout(new Map())).toEqual(["To Do"]);
+    const pending = new Map([
+      [
+        "22222222-2222-4222-8222-222222222222:fd-1",
+        { columnKey: columnNamed("Done").key, revision: "r1" },
+      ],
+    ]);
+    expect(layout(pending, { ...card, status: "in_progress", revision: "r2" })).toEqual([
+      "In Progress",
+    ]);
+  });
+
+  it("gives an item no column has a column of its own", () => {
+    expect(layout(new Map(), { ...card, status: "unknown" })).toEqual(["Unknown"]);
+  });
+});
+
+describe("runWorkBoardMove", () => {
+  const jiraCard = item(jira, "PROJ-1", { nativeStatus: { id: "1", name: "To Do" } });
+  const move = (input: {
+    readonly card: WorkItemSummary;
+    readonly to: string;
+    readonly transitions?: ReadonlyArray<WorkTransition>;
+    readonly write?: () => Promise<
+      { _tag: "Success"; value: WorkItemSummary } | { _tag: "Failure"; cause: Cause.Cause<unknown> }
+    >;
+  }) => {
+    const setStatus = vi.fn(
+      (_: WorkSetStatusInput) => input.write?.() ?? Promise.resolve(success(input.card)),
+    );
+    const loadTransitions = vi.fn(() => Promise.resolve(success(input.transitions ?? [])));
+    const result = runWorkBoardMove({
+      item: input.card,
+      source: { capabilities: capabilities(input.card.ref.sourceId === jira) },
+      from: workBoardColumnOf(columns, input.card),
+      column: columnNamed(input.to),
+      releaseId: "release-1",
+      loadTransitions,
+      setStatus,
+    });
+    return { result, setStatus, loadTransitions };
+  };
+
+  it("sends the transition that leads to a tracker's column", async () => {
+    const { result, setStatus } = move({
+      card: jiraCard,
+      to: "In Review",
+      transitions: [transition("21", "In Progress"), transition("31", "In Review")],
+    });
+    expect((await result)._tag).toBe("written");
+    expect(setStatus).toHaveBeenCalledWith({
+      ref: jiraCard.ref,
+      transitionId: "31",
+      expectedRevision: "r1",
+      releaseId: "release-1",
+    });
+  });
+
+  it("sends the Work status for a source without transitions", async () => {
+    const card = item(tasks, "fd-1");
+    const { result, setStatus, loadTransitions } = move({ card, to: "Done" });
+    expect((await result)._tag).toBe("written");
+    expect(loadTransitions).not.toHaveBeenCalled();
+    expect(setStatus).toHaveBeenCalledWith({
+      ref: card.ref,
+      status: "done",
+      expectedRevision: "r1",
+      releaseId: "release-1",
+    });
+  });
+
+  it("refuses a column no transition leads to, writing nothing", async () => {
+    const { result, setStatus } = move({
+      card: jiraCard,
+      to: "Done",
+      transitions: [transition("21", "In Progress")],
+    });
+    expect(await result).toEqual({ _tag: "refused", reason: "no-transition" });
+    expect(setStatus).not.toHaveBeenCalled();
+  });
+
+  it("refuses a transition that needs fields, writing nothing", async () => {
+    const needsFields = transition("41", "Done", { to: "done", requiresFields: true });
+    const { result, setStatus } = move({ card: jiraCard, to: "Done", transitions: [needsFields] });
+    expect(await result).toEqual({
+      _tag: "refused",
+      reason: "needs-fields",
+      transition: needsFields,
+    });
+    expect(setStatus).not.toHaveBeenCalled();
+  });
+
+  it("leaves the choice to the owner when several transitions lead there", async () => {
+    const both = [transition("31", "In Review"), transition("32", "in review")];
+    const { result, setStatus } = move({ card: jiraCard, to: "In Review", transitions: both });
+    expect(await result).toEqual({ _tag: "choose", candidates: both });
+    expect(setStatus).not.toHaveBeenCalled();
+  });
+
+  it("refuses a column the card's source does not have", async () => {
+    const { result, setStatus } = move({ card: item(tasks, "fd-1"), to: "In Review" });
+    expect(await result).toEqual({ _tag: "refused", reason: "not-in-workflow" });
+    expect(setStatus).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed write", async () => {
+    const { result } = move({
+      card: item(tasks, "fd-1"),
+      to: "Done",
+      write: () =>
+        Promise.resolve({
+          _tag: "Failure",
+          cause: Cause.fail(new WorkError({ reason: "unavailable", message: "Disk is full." })),
+        }),
+    });
+    expect(await result).toMatchObject({
+      _tag: "written",
+      outcome: { _tag: "failed", message: "Disk is full." },
+    });
+  });
+
+  it("does nothing for a drop on the card's own column", async () => {
+    const { result, setStatus } = move({ card: item(tasks, "fd-1"), to: "To Do" });
+    expect(await result).toEqual({ _tag: "stay" });
+    expect(setStatus).not.toHaveBeenCalled();
+  });
+});
+
+describe("the layout preference", () => {
+  it("round-trips, and reads as unset from preferences stored before it", () => {
+    const stored = writeWorkListPreferences({ view: "all", assignedToMe: false, layout: "board" });
+    expect(readWorkListPreferences(stored).layout).toBe("board");
+    expect(readWorkListPreferences(JSON.stringify({ view: "all", assignedToMe: true }))).toEqual({
+      view: "all",
+      assignedToMe: true,
+    });
+  });
+});

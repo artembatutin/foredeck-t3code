@@ -1,0 +1,416 @@
+import { cloneElement, type ReactElement, type ReactNode } from "react";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { type WorkBoardColumn, workBoardColumns } from "@t3tools/client-runtime/fd/work-management";
+import { EnvironmentId } from "@t3tools/contracts";
+import {
+  WorkError,
+  WorkItemId,
+  type WorkItemSummary,
+  type WorkSource,
+  WorkSourceId,
+  type WorkTransition,
+} from "@t3tools/contracts/fd/work-management";
+import * as Cause from "effect/Cause";
+
+type Settled =
+  | { _tag: "Success"; value: unknown }
+  | { _tag: "Failure"; cause: Cause.Cause<unknown> };
+
+const world = vi.hoisted(() => ({
+  dnd: null as null | {
+    onDragEnd: (event: { active: { id: string }; over: { id: string } | null }) => void;
+  },
+  setStatus: vi.fn<(call: { input: Record<string, unknown> }) => Promise<Settled>>(),
+  restoreResult: vi.fn(),
+  readDetail: vi.fn<(call: { input: { ref: unknown } }) => Promise<Settled>>(),
+  toasts: [] as Array<{
+    type: string;
+    title: string;
+    description?: string;
+    actionProps?: { children: string; onClick: () => void };
+  }>,
+}));
+
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const sourceGT = await (await import("gt-react/testing")).getGT();
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback, T: passthrough };
+});
+vi.mock("@dnd-kit/core", () => ({
+  DndContext: (props: { children: ReactNode; onDragEnd: never }) => {
+    world.dnd = props;
+    return props.children;
+  },
+  DragOverlay: () => null,
+  KeyboardSensor: {},
+  PointerSensor: {},
+  pointerWithin: () => [],
+  rectIntersection: () => [],
+  useDraggable: ({ disabled }: { disabled: boolean }) => ({
+    attributes: { "data-drag-disabled": disabled },
+    listeners: {},
+    setNodeRef: () => undefined,
+    setActivatorNodeRef: () => undefined,
+  }),
+  useDroppable: () => ({ setNodeRef: () => undefined, isOver: false }),
+  useSensor: () => ({}),
+  useSensors: () => [],
+}));
+vi.mock("../../components/ui/badge", () => ({
+  Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+}));
+vi.mock("../../components/ui/button", () => ({
+  Button: (props: object) => <button {...props} />,
+}));
+vi.mock("../../components/ui/dialog", () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    Dialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
+      open ? <div data-chooser>{children}</div> : null,
+    DialogDescription: Pass,
+    DialogHeader: Pass,
+    DialogPanel: Pass,
+    DialogPopup: Pass,
+    DialogTitle: Pass,
+  };
+});
+vi.mock("../../components/ui/menu", () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    Menu: Pass,
+    MenuGroup: Pass,
+    MenuGroupLabel: () => null,
+    MenuPopup: Pass,
+    MenuItem: ({ onClick, children }: { onClick: () => void; children?: ReactNode }) => (
+      <button data-move-to onClick={onClick}>
+        {children}
+      </button>
+    ),
+    MenuTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+      cloneElement(render, {}, children),
+  };
+});
+vi.mock("../../lib/utils", () => ({
+  cn: (...names: unknown[]) => names.filter(Boolean).join(" "),
+  randomUUID: () => "release-1",
+}));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: string) =>
+    command === "setStatus" ? world.setStatus : world.restoreResult,
+}));
+vi.mock("../../state/use-atom-query-runner", () => ({
+  useAtomQueryRunner: () => world.readDetail,
+}));
+vi.mock("./state", () => ({
+  workCommands: { setStatus: "setStatus", restoreResult: "restoreResult" },
+  workEnvironment: { detail: "detail" },
+}));
+vi.mock("./useWorkToasts", () => ({
+  useWorkToasts: () => ({
+    add: (toast: (typeof world.toasts)[number]) => world.toasts.push(toast),
+  }),
+}));
+vi.mock("./shared", async () => {
+  const { WORK_STATUS_LABELS } = await import("@t3tools/client-runtime/fd/work-management");
+  return {
+    SOURCE_KIND_LABELS: { markdown: "Markdown", jira: "Jira" },
+    STATUS_LABELS: WORK_STATUS_LABELS,
+    WorkStatusDot: () => null,
+  };
+});
+vi.mock("./WorkItemFields", () => ({
+  PRIORITY_LABELS: { high: "High", medium: "Medium", low: "Low" },
+}));
+
+import { WorkBoard, type WorkBoardEntry } from "./WorkBoard";
+
+const environmentId = EnvironmentId.make("env-a");
+const jira = WorkSourceId.make("11111111-1111-4111-8111-111111111111");
+const tasks = WorkSourceId.make("22222222-2222-4222-8222-222222222222");
+
+const source = (sourceId: WorkSourceId, kind: "jira" | "markdown"): WorkSource =>
+  ({
+    sourceId,
+    kind,
+    label: kind,
+    capabilities: {
+      create: true,
+      statuses: kind === "jira" ? [] : ["todo", "in_progress", "done", "cancelled"],
+      fields: [],
+      comments: "add",
+      transitions: kind === "jira",
+      people: false,
+    },
+  }) as unknown as WorkSource;
+
+const item = (sourceId: WorkSourceId, itemId: string, patch: Partial<WorkItemSummary> = {}) =>
+  ({
+    ref: { sourceId, itemId: WorkItemId.make(itemId) },
+    kind: sourceId === jira ? "jira" : "markdown",
+    key: itemId,
+    title: `Title of ${itemId}`,
+    status: "todo",
+    nativeStatus: sourceId === jira ? { id: "1", name: "To Do" } : null,
+    blocked: false,
+    priority: null,
+    labels: [],
+    assignee: null,
+    parent: null,
+    blockedBy: [],
+    url: null,
+    updatedAt: null,
+    revision: "r1",
+    invalid: null,
+    ...patch,
+  }) as WorkItemSummary;
+
+const columns: ReadonlyArray<WorkBoardColumn> = workBoardColumns([
+  {
+    sourceId: jira,
+    statuses: [
+      { id: "1", name: "To Do", status: "todo" },
+      { id: "4", name: "In Review", status: "in_progress" },
+      { id: "5", name: "Done", status: "done" },
+    ],
+  },
+  {
+    sourceId: tasks,
+    statuses: [
+      { id: "todo", name: "To do", status: "todo" },
+      { id: "in_progress", name: "In progress", status: "in_progress" },
+      { id: "done", name: "Done", status: "done" },
+    ],
+  },
+]);
+const keyOf = (name: string) => columns.find((column) => column.name === name)!.key;
+
+const jiraCard: WorkBoardEntry = { source: source(jira, "jira"), item: item(jira, "PROJ-1") };
+const taskCard: WorkBoardEntry = { source: source(tasks, "markdown"), item: item(tasks, "fd-1") };
+const refKey = (entry: WorkBoardEntry) => `${entry.item.ref.sourceId}:${entry.item.ref.itemId}`;
+
+const transition = (id: string, toName: string, patch: Partial<WorkTransition> = {}) => ({
+  id,
+  name: `Move ${id}`,
+  to: "in_progress" as const,
+  toName,
+  requiresFields: false,
+  ...patch,
+});
+const transitionsAre = (transitions: ReadonlyArray<WorkTransition>) =>
+  world.readDetail.mockResolvedValue({ _tag: "Success", value: { transitions } });
+const written = (entry: WorkBoardEntry, patch: Partial<WorkItemSummary>) =>
+  world.setStatus.mockResolvedValue({
+    _tag: "Success",
+    value: { ...entry.item, revision: "r2", ...patch },
+  });
+
+let views: Array<ReactTestRenderer> = [];
+const render = async (canMove = true) => {
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkBoard
+        environmentId={environmentId}
+        columns={columns}
+        entries={[jiraCard, taskCard]}
+        canMove={canMove}
+        openColumns={new Set(columns.filter((column) => column.closed).map((c) => c.key))}
+        onToggleColumn={() => undefined}
+        counts={{ openMore: false, closedLoaded: true, closedMore: false }}
+        isSelected={() => false}
+        onSelect={() => undefined}
+        renderSignal={() => null}
+        onStale={() => undefined}
+        toastAnchor={{ current: null }}
+      />,
+    );
+  });
+  views.push(view);
+  return view;
+};
+const flush = () =>
+  act(async () => {
+    for (let tick = 0; tick < 20; tick += 1) await Promise.resolve();
+  });
+const drop = async (entry: WorkBoardEntry, column: string) => {
+  await act(async () =>
+    world.dnd!.onDragEnd({ active: { id: refKey(entry) }, over: { id: keyOf(column) } }),
+  );
+  await flush();
+};
+const textOf = (node: ReactTestInstance): string =>
+  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+/** Which column each card sits in, by column name. */
+const placement = (view: ReactTestRenderer) =>
+  Object.fromEntries(
+    view.root
+      .findAll((node) => node.type === "div" && typeof node.props["data-work-item"] === "string")
+      .map((card) => {
+        let parent = card.parent;
+        while (parent !== null && parent.props["data-board-column"] === undefined)
+          parent = parent.parent;
+        return [card.props["data-work-item"], parent?.props["aria-label"]];
+      }),
+  );
+const moveTo = async (view: ReactTestRenderer, entry: WorkBoardEntry, column: string) => {
+  const card = view.root.find((node) => node.props["data-work-item"] === refKey(entry));
+  const target = card
+    .findAll((node) => node.type === "button" && node.props["data-move-to"] === true)
+    .find((node) => textOf(node) === column)!;
+  await act(async () => target.props.onClick());
+  await flush();
+};
+
+beforeEach(() => {
+  world.toasts = [];
+  world.dnd = null;
+});
+
+afterEach(async () => {
+  await act(async () => {
+    for (const view of views) view.unmount();
+  });
+  views = [];
+  vi.resetAllMocks();
+});
+
+describe("dropping a card", () => {
+  it("sends the transition that leads to a tracker's column, with an Undo", async () => {
+    transitionsAre([transition("21", "Done", { to: "done" }), transition("31", "In Review")]);
+    written(jiraCard, { status: "in_progress", nativeStatus: { id: "4", name: "In Review" } });
+    await render();
+    await drop(jiraCard, "In Review");
+    expect(world.setStatus).toHaveBeenCalledWith({
+      environmentId,
+      input: {
+        ref: jiraCard.item.ref,
+        transitionId: "31",
+        expectedRevision: "r1",
+        releaseId: "release-1",
+      },
+    });
+    expect(world.toasts).toEqual([
+      expect.objectContaining({
+        type: "success",
+        title: "PROJ-1: In Review",
+        actionProps: expect.objectContaining({ children: "Undo" }),
+      }),
+    ]);
+  });
+
+  it("sends the Work status for a Markdown card", async () => {
+    written(taskCard, { status: "done" });
+    await render();
+    await drop(taskCard, "Done");
+    expect(world.readDetail).not.toHaveBeenCalled();
+    expect(world.setStatus).toHaveBeenCalledWith({
+      environmentId,
+      input: {
+        ref: taskCard.item.ref,
+        status: "done",
+        expectedRevision: "r1",
+        releaseId: "release-1",
+      },
+    });
+  });
+
+  it("puts a card back and says why when no transition leads there", async () => {
+    transitionsAre([transition("31", "In Review")]);
+    const view = await render();
+    await drop(jiraCard, "Done");
+    expect(world.setStatus).not.toHaveBeenCalled();
+    expect(placement(view)[refKey(jiraCard)]).toBe("To Do");
+    expect(world.toasts).toEqual([
+      expect.objectContaining({
+        type: "error",
+        description: "No Jira transition reaches Done from here.",
+      }),
+    ]);
+  });
+
+  it("puts a card back and says why when its transition needs fields", async () => {
+    transitionsAre([transition("41", "Done", { to: "done", name: "Close", requiresFields: true })]);
+    const view = await render();
+    await drop(jiraCard, "Done");
+    expect(world.setStatus).not.toHaveBeenCalled();
+    expect(placement(view)[refKey(jiraCard)]).toBe("To Do");
+    expect(world.toasts).toEqual([
+      expect.objectContaining({
+        type: "error",
+        description: "The Close transition needs fields Work cannot fill; use Jira.",
+      }),
+    ]);
+  });
+
+  it("shows the card where it was dropped while the write runs, and puts it back when it fails", async () => {
+    let fail!: (result: Settled) => void;
+    world.setStatus.mockReturnValue(new Promise((resolve) => (fail = resolve)));
+    const view = await render();
+    await drop(taskCard, "Done");
+    expect(placement(view)[refKey(taskCard)]).toBe("Done");
+    await act(async () =>
+      fail({
+        _tag: "Failure",
+        cause: Cause.fail(new WorkError({ reason: "unavailable", message: "Disk is full." })),
+      }),
+    );
+    await flush();
+    expect(placement(view)[refKey(taskCard)]).toBe("To Do");
+    expect(world.toasts).toEqual([
+      expect.objectContaining({ type: "error", description: "Disk is full." }),
+    ]);
+  });
+
+  it("offers the panel's chooser when several transitions lead there", async () => {
+    transitionsAre([transition("31", "In Review"), transition("32", "In Review")]);
+    written(jiraCard, { status: "in_progress" });
+    const view = await render();
+    await drop(jiraCard, "In Review");
+    expect(world.setStatus).not.toHaveBeenCalled();
+    const chooser = view.root.find((node) => node.props["data-chooser"] === true);
+    const second = chooser.findAllByType("button").find((node) => textOf(node) === "Move 32")!;
+    await act(async () => second.props.onClick());
+    await flush();
+    expect(world.setStatus).toHaveBeenCalledWith({
+      environmentId,
+      input: expect.objectContaining({ ref: jiraCard.item.ref, transitionId: "32" }),
+    });
+  });
+});
+
+describe("Move to", () => {
+  it("does what a drop on the same column does", async () => {
+    written(taskCard, { status: "done" });
+    const view = await render();
+    await moveTo(view, taskCard, "Done");
+    const fromMenu = world.setStatus.mock.calls[0];
+    world.setStatus.mockClear();
+    // A fresh board: on the first, the card already sits in Done until a read moves it.
+    await render();
+    await drop(taskCard, "Done");
+    expect(world.setStatus.mock.calls[0]).toEqual(fromMenu);
+    expect(fromMenu?.[0].input).toMatchObject({ status: "done" });
+  });
+
+  it("offers only the columns the card's source has", async () => {
+    const view = await render();
+    const card = view.root.find((node) => node.props["data-work-item"] === refKey(taskCard));
+    expect(
+      card
+        .findAll((node) => node.type === "button" && node.props["data-move-to"] === true)
+        .map(textOf),
+    ).toEqual(["In progress", "Done"]);
+  });
+
+  it("is not offered, and nothing drags, without Work write access", async () => {
+    const view = await render(false);
+    expect(view.root.findAll((node) => node.props["data-move-to"] === true)).toEqual([]);
+    expect(
+      view.root.findAll(
+        (node) => node.props["data-drag-disabled"] === false && node.type === "button",
+      ),
+    ).toEqual([]);
+  });
+});

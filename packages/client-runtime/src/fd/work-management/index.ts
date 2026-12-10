@@ -10,11 +10,22 @@ export {
   createWorkCommands,
   createWorkEnvironmentAtoms,
   createWorkSupportAtom,
+  type WorkBoardWorkflows,
+  type WorkBoardWorkflowsInput,
   type WorkPagedListInput,
   type WorkPagedSource,
 } from "./atoms.ts";
-/** @public The board that reads a source's workflow comes next. */
 export { workWorkflowQuery } from "./workflow.ts";
+export {
+  runWorkBoardMove,
+  workBoardAccepts,
+  workBoardColumns,
+  workBoardLayout,
+  workBoardWorkflow,
+  type WorkBoardColumn,
+  type WorkBoardMoveOutcome,
+  type WorkBoardPendingMove,
+} from "./board.ts";
 export {
   refreshWork,
   shouldAutoLoadOpenWorkPage,
@@ -86,6 +97,7 @@ export {
   WORK_DEFAULT_MARKDOWN_SOURCE,
   WORK_READ_SCOPE,
   WORK_SORTS,
+  WORK_LAYOUTS,
   WORK_VIEWS,
   workEmptyState,
   workListGroup,
@@ -125,6 +137,7 @@ export {
   type WorkRunState,
   type WorkThreadShell,
   type WorkSort,
+  type WorkLayout,
   type WorkView,
 } from "./model.ts";
 export {

@@ -9,6 +9,7 @@ import {
   type WorkListStatus,
   type WorkSourceId,
   type WorkSourceKind,
+  type WorkWorkflowStatus,
   WorkItemDetail,
   WorkLinksResult,
   WorkListResult,
@@ -42,6 +43,18 @@ export interface WorkPagedListInput {
   readonly assignee?: "me" | undefined;
   readonly statuses?: ReadonlyArray<WorkListStatus> | undefined;
   readonly pageCount: number;
+}
+
+export interface WorkBoardWorkflowsInput {
+  readonly environmentId: EnvironmentId;
+  readonly sourceIds: ReadonlyArray<WorkSourceId>;
+  /** From `workWorkflowQuery`: whether the server serves workflows at all. */
+  readonly supported: boolean;
+}
+
+export interface WorkBoardWorkflows {
+  readonly statuses: ReadonlyMap<WorkSourceId, ReadonlyArray<WorkWorkflowStatus> | null>;
+  readonly waiting: boolean;
 }
 
 export interface WorkPagedSource {
@@ -165,9 +178,47 @@ export function createWorkEnvironmentAtoms<R, E>(
         threadIds: [...new Set(input.threadIds)].sort(),
       }),
     );
+  const workflow = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:work:workflow",
+    persistence: persistQuery(WorkSourceWorkflow),
+    tag: WS_METHODS.workSourcesWorkflow,
+    staleTimeMs: 60_000,
+    refreshTrigger,
+  });
+  const workflowsFamily = Atom.family((key: string) => {
+    const input = JSON.parse(key) as WorkBoardWorkflowsInput;
+    return Atom.readable((get): WorkBoardWorkflows => {
+      const statuses = new Map<WorkSourceId, ReadonlyArray<WorkWorkflowStatus> | null>();
+      let waiting = false;
+      for (const sourceId of input.sourceIds) {
+        if (!input.supported) {
+          statuses.set(sourceId, null);
+          continue;
+        }
+        const read = get(workflow({ environmentId: input.environmentId, input: { sourceId } }));
+        const value = Option.getOrUndefined(AsyncResult.value(read));
+        if (value === undefined && read._tag !== "Failure") waiting = true;
+        statuses.set(sourceId, value?.statuses ?? null);
+      }
+      return { statuses, waiting };
+    }).pipe(Atom.withLabel("work:board-workflows"));
+  });
+  /**
+   * Each source's workflow for the board, null where it has none to read: a server without the
+   * feature (`supported` false) or a read that failed. `waiting` until every read has answered.
+   */
+  const workflows = (input: WorkBoardWorkflowsInput) =>
+    workflowsFamily(
+      JSON.stringify({
+        environmentId: input.environmentId,
+        sourceIds: [...input.sourceIds],
+        supported: input.supported,
+      }),
+    );
   return {
     refreshes,
     pagedList,
+    workflows,
     breakdownProposals,
     sources: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:work:sources",
@@ -186,13 +237,7 @@ export function createWorkEnvironmentAtoms<R, E>(
     }),
     proposal,
     /** Ask only with `workWorkflowQuery`'s input: an older server refuses this read. */
-    workflow: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:work:workflow",
-      persistence: persistQuery(WorkSourceWorkflow),
-      tag: WS_METHODS.workSourcesWorkflow,
-      staleTimeMs: 60_000,
-      refreshTrigger,
-    }),
+    workflow,
     people: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:work:people",
       tag: WS_METHODS.workItemsPeople,

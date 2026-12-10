@@ -21,6 +21,19 @@ const STATUS_VARIANTS: Record<
   unknown: "warning",
 };
 
+/** A dot in the colour `WorkStatusBadge` gives each Work status. */
+const STATUS_DOTS: Record<WorkStatus, string> = {
+  todo: "border border-muted-foreground/60",
+  in_progress: "bg-info",
+  done: "bg-success",
+  cancelled: "bg-muted-foreground/50",
+  unknown: "bg-warning",
+};
+
+export function WorkStatusDot({ status }: { status: WorkStatus }) {
+  return <span aria-hidden className={`size-2 shrink-0 rounded-full ${STATUS_DOTS[status]}`} />;
+}
+
 export function WorkStatusBadge({ status, label }: { status: WorkStatus; label?: string }) {
   const messages = useMessages();
   return (

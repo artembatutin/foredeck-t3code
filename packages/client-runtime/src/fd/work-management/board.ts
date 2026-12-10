@@ -1,0 +1,313 @@
+import {
+  isWorkNativeStatus,
+  type WorkItemSummary,
+  type WorkNativeStatus,
+  type WorkSetStatusInput,
+  type WorkSource,
+  type WorkSourceId,
+  type WorkStatus,
+  type WorkTransition,
+  type WorkWorkflowStatus,
+  workItemRefString,
+} from "@t3tools/contracts/fd/work-management";
+
+import {
+  type WorkCommandResult,
+  workStatusInput,
+  type WorkWriteOutcome,
+  workWriteOutcome,
+} from "./writes.ts";
+
+/**
+ * The Work board, shared by web and mobile: one column per workflow status of a project's
+ * sources, where each card sits, and what dropping a card on a column does.
+ */
+
+const WORK_STATUS_RANK: Readonly<Record<WorkStatus, number>> = {
+  todo: 0,
+  in_progress: 1,
+  done: 2,
+  cancelled: 3,
+  unknown: 4,
+};
+
+/** Work's own statuses as a source without names of its own lists them; the server names them so. */
+const WORK_OWN_WORKFLOW: ReadonlyArray<WorkWorkflowStatus> = [
+  { id: "todo", name: "To do", status: "todo" },
+  { id: "in_progress", name: "In progress", status: "in_progress" },
+  { id: "done", name: "Done", status: "done" },
+  { id: "cancelled", name: "Cancelled", status: "cancelled" },
+];
+
+/** Whether a workflow status is one of Work's own rather than a tracker's named status. */
+const workOwnWorkflowStatus = (status: WorkWorkflowStatus): boolean => status.id === status.status;
+
+const sameStatusName = (left: string, right: string) =>
+  left.trim().toLowerCase() === right.trim().toLowerCase();
+
+export interface WorkBoardColumn {
+  readonly key: string;
+  readonly name: string;
+  readonly status: WorkStatus;
+  /** Work's own status, which a surface names in its own words. */
+  readonly own: boolean;
+  /** How each source that has this column names it. A source missing here refuses the drop. */
+  readonly statuses: ReadonlyMap<WorkSourceId, WorkWorkflowStatus>;
+  /** Done and cancelled columns start folded and read their items only once opened. */
+  readonly closed: boolean;
+}
+
+const columnKey = (status: WorkWorkflowStatus) =>
+  `${status.status}:${status.name.trim().toLowerCase()}`;
+
+/**
+ * A source's statuses: those its server read, else Work's own that it can hold (all four for a
+ * source with transitions), for a server without workflows or a read that failed.
+ */
+export const workBoardWorkflow = (
+  source: Pick<WorkSource, "capabilities">,
+  read: ReadonlyArray<WorkWorkflowStatus> | null,
+): ReadonlyArray<WorkWorkflowStatus> =>
+  read ??
+  WORK_OWN_WORKFLOW.filter(
+    (status) =>
+      source.capabilities.transitions ||
+      (isWorkNativeStatus(status.status) && source.capabilities.statuses.includes(status.status)),
+  );
+
+/**
+ * The board's columns in workflow order. Statuses of two sources with the same name and Work
+ * status share a column; a status only a later source has goes after the one it follows there.
+ * `workStatusColumns` keeps all four of Work's own statuses, as a server without workflows shows.
+ */
+export const workBoardColumns = (
+  workflows: ReadonlyArray<{
+    readonly sourceId: WorkSourceId;
+    readonly statuses: ReadonlyArray<WorkWorkflowStatus>;
+  }>,
+  options: { readonly workStatusColumns?: boolean } = {},
+): ReadonlyArray<WorkBoardColumn> => {
+  const keys: Array<string> = [];
+  const columns = new Map<
+    string,
+    {
+      name: string;
+      status: WorkStatus;
+      own: boolean;
+      statuses: Map<WorkSourceId, WorkWorkflowStatus>;
+    }
+  >();
+  const place = (sourceId: WorkSourceId | null, statuses: ReadonlyArray<WorkWorkflowStatus>) => {
+    let after = -1;
+    for (const status of [...statuses].sort(
+      (left, right) => WORK_STATUS_RANK[left.status] - WORK_STATUS_RANK[right.status],
+    )) {
+      const key = columnKey(status);
+      const existing = columns.get(key);
+      if (existing !== undefined) {
+        if (sourceId !== null && !existing.statuses.has(sourceId)) {
+          existing.statuses.set(sourceId, status);
+        }
+        after = keys.indexOf(key);
+        continue;
+      }
+      columns.set(key, {
+        name: status.name,
+        status: status.status,
+        own: workOwnWorkflowStatus(status),
+        statuses: new Map(sourceId === null ? [] : [[sourceId, status]]),
+      });
+      // After the status it follows in this workflow, else after the last of a lower rank.
+      const rank = WORK_STATUS_RANK[status.status];
+      const at =
+        after >= 0 && WORK_STATUS_RANK[columns.get(keys[after]!)!.status] === rank
+          ? after + 1
+          : keys.filter((other) => WORK_STATUS_RANK[columns.get(other)!.status] <= rank).length;
+      keys.splice(at, 0, key);
+      after = at;
+    }
+  };
+  for (const workflow of workflows) place(workflow.sourceId, workflow.statuses);
+  if (options.workStatusColumns === true) place(null, WORK_OWN_WORKFLOW);
+  return keys.map((key) => {
+    const column = columns.get(key)!;
+    return {
+      key,
+      ...column,
+      closed: column.status === "done" || column.status === "cancelled",
+    };
+  });
+};
+
+/**
+ * The column an item sits in: its tracker status where the source names one, else its source's
+ * column of its Work status, else any column of that status. Null where no column has it.
+ */
+export const workBoardColumnOf = (
+  columns: ReadonlyArray<WorkBoardColumn>,
+  item: Pick<WorkItemSummary, "ref" | "status" | "nativeStatus">,
+): WorkBoardColumn | null => {
+  const sourceId = item.ref.sourceId;
+  const native = item.nativeStatus;
+  return (
+    (native === null
+      ? undefined
+      : columns.find((column) => {
+          const status = column.statuses.get(sourceId);
+          return (
+            status !== undefined &&
+            !workOwnWorkflowStatus(status) &&
+            (status.id === native.id || sameStatusName(status.name, native.name))
+          );
+        })) ??
+    columns.find((column) => column.statuses.get(sourceId)?.status === item.status) ??
+    columns.find((column) => column.status === item.status) ??
+    null
+  );
+};
+
+/** A move the board shows before its write has come back: the card stays put until it fails. */
+export interface WorkBoardPendingMove {
+  readonly columnKey: string;
+  /** The item's revision when it was dropped; once a read brings another, the read wins. */
+  readonly revision: string;
+}
+
+/**
+ * The columns with their cards, each column keeping `entries`' order. A card being moved sits in
+ * the column it was dropped on. An item no column has gets a column of its Work status, which
+ * refuses every drop.
+ */
+export const workBoardLayout = <Entry>(
+  columns: ReadonlyArray<WorkBoardColumn>,
+  entries: ReadonlyArray<Entry>,
+  itemOf: (entry: Entry) => WorkItemSummary,
+  pending: ReadonlyMap<string, WorkBoardPendingMove> = new Map(),
+): ReadonlyArray<{ readonly column: WorkBoardColumn; readonly entries: ReadonlyArray<Entry> }> => {
+  const shown = [...columns];
+  const byKey = new Map<string, Array<Entry>>(columns.map((column) => [column.key, []]));
+  for (const entry of entries) {
+    const item = itemOf(entry);
+    const move = pending.get(workItemRefString(item.ref));
+    const moved =
+      move !== undefined && move.revision === item.revision
+        ? shown.find((column) => column.key === move.columnKey)
+        : undefined;
+    let column = moved ?? workBoardColumnOf(shown, item);
+    if (column === null) {
+      const own = WORK_OWN_WORKFLOW.find((status) => status.status === item.status);
+      column = {
+        key: `${item.status}:`,
+        name: own?.name ?? "Unknown",
+        status: item.status,
+        own: true,
+        statuses: new Map(),
+        closed: item.status === "done" || item.status === "cancelled",
+      };
+      const rank = WORK_STATUS_RANK[item.status];
+      shown.splice(
+        shown.filter((other) => WORK_STATUS_RANK[other.status] <= rank).length,
+        0,
+        column,
+      );
+      byKey.set(column.key, []);
+    }
+    byKey.get(column.key)!.push(entry);
+  }
+  return shown.map((column) => ({ column, entries: byKey.get(column.key) ?? [] }));
+};
+
+/** Whether a card of `sourceId` may be dropped on `column`: its source has that status. */
+export const workBoardAccepts = (column: WorkBoardColumn, sourceId: WorkSourceId): boolean =>
+  column.statuses.has(sourceId);
+
+/** What a transition list offers for a move to `target`. */
+type WorkBoardTransitionChoice =
+  | { readonly _tag: "transition"; readonly transition: WorkTransition }
+  | { readonly _tag: "choose"; readonly candidates: ReadonlyArray<WorkTransition> }
+  | { readonly _tag: "no-transition" }
+  | { readonly _tag: "needs-fields"; readonly transition: WorkTransition };
+
+/**
+ * The item's transition that leads to `target`: by name for a tracker's status, by Work status for
+ * one of Work's own. Several are left to the owner; one that needs fields Work cannot fill is
+ * refused, as the panel's menu refuses it.
+ */
+const workBoardTransition = (
+  target: WorkWorkflowStatus,
+  transitions: ReadonlyArray<WorkTransition>,
+): WorkBoardTransitionChoice => {
+  const leading = transitions.filter((transition) =>
+    workOwnWorkflowStatus(target)
+      ? transition.to === target.status
+      : sameStatusName(transition.toName, target.name),
+  );
+  const [only] = leading;
+  if (only === undefined) return { _tag: "no-transition" };
+  if (leading.length > 1) return { _tag: "choose", candidates: leading };
+  return only.requiresFields
+    ? { _tag: "needs-fields", transition: only }
+    : { _tag: "transition", transition: only };
+};
+
+/** What a drop did, for the board to show: nothing, why not, a choice, or the write's outcome. */
+export type WorkBoardMoveOutcome<A> =
+  | { readonly _tag: "stay" }
+  | { readonly _tag: "refused"; readonly reason: "not-in-workflow" | "no-transition" }
+  | {
+      readonly _tag: "refused";
+      readonly reason: "needs-fields";
+      readonly transition: WorkTransition;
+    }
+  | { readonly _tag: "choose"; readonly candidates: ReadonlyArray<WorkTransition> }
+  /** The item's transitions could not be read; `message` is the read's own, where it had one. */
+  | { readonly _tag: "unread"; readonly message: string | null }
+  | {
+      readonly _tag: "written";
+      readonly change: { readonly status: WorkNativeStatus } | { readonly transitionId: string };
+      readonly outcome: WorkWriteOutcome<A>;
+    };
+
+/**
+ * Runs a drop of `item` on `column`. A source with transitions moves by the item's transition
+ * that leads there, read when the card is dropped; other sources take the column's Work status.
+ * Nothing is written unless exactly one usable way leads there.
+ */
+export const runWorkBoardMove = async <A>(input: {
+  readonly item: Pick<WorkItemSummary, "ref" | "revision" | "status" | "nativeStatus">;
+  readonly source: Pick<WorkSource, "capabilities">;
+  readonly from: WorkBoardColumn | null;
+  readonly column: WorkBoardColumn;
+  readonly releaseId: string;
+  readonly loadTransitions: () => Promise<WorkCommandResult<ReadonlyArray<WorkTransition>>>;
+  readonly setStatus: (input: WorkSetStatusInput) => Promise<WorkCommandResult<A>>;
+}): Promise<WorkBoardMoveOutcome<A>> => {
+  if (input.from?.key === input.column.key) return { _tag: "stay" };
+  const target = input.column.statuses.get(input.item.ref.sourceId);
+  if (target === undefined) return { _tag: "refused", reason: "not-in-workflow" };
+  let change: { readonly status: WorkNativeStatus } | { readonly transitionId: string };
+  if (input.source.capabilities.transitions) {
+    const loaded = workWriteOutcome(await input.loadTransitions());
+    if (loaded._tag !== "success") {
+      return { _tag: "unread", message: loaded._tag === "failed" ? loaded.message : null };
+    }
+    const choice = workBoardTransition(target, loaded.value);
+    switch (choice._tag) {
+      case "no-transition":
+        return { _tag: "refused", reason: "no-transition" };
+      case "needs-fields":
+        return { _tag: "refused", reason: "needs-fields", transition: choice.transition };
+      case "choose":
+        return { _tag: "choose", candidates: choice.candidates };
+      case "transition":
+        change = { transitionId: choice.transition.id };
+    }
+  } else {
+    if (!isWorkNativeStatus(target.status)) return { _tag: "refused", reason: "not-in-workflow" };
+    change = { status: target.status };
+  }
+  const outcome = workWriteOutcome(
+    await input.setStatus(workStatusInput(input.item, change, { releaseId: input.releaseId })),
+  );
+  return { _tag: "written", change, outcome };
+};

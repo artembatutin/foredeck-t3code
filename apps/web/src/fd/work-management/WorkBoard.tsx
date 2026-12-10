@@ -1,0 +1,674 @@
+import {
+  DndContext,
+  type DragEndEvent,
+  DragOverlay,
+  type DragStartEvent,
+  KeyboardSensor,
+  type CollisionDetection,
+  type KeyboardCoordinateGetter,
+  PointerSensor,
+  pointerWithin,
+  rectIntersection,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  runWorkBoardMove,
+  runWorkUndo,
+  workBoardAccepts,
+  workBoardLayout,
+  type WorkBoardColumn,
+  type WorkBoardMoveOutcome,
+  type WorkBoardPendingMove,
+  workItemKeyLabel,
+  workStatusInput,
+  workStatusUndo,
+  type WorkUndo,
+  workUndoMessage,
+  workWriteOutcome,
+  type WorkWriteOutcome,
+} from "@t3tools/client-runtime/fd/work-management";
+import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  type WorkItemSummary,
+  type WorkSource,
+  type WorkTransition,
+  workItemRefString,
+} from "@t3tools/contracts/fd/work-management";
+import { T, useGT, useMessages } from "gt-react";
+import {
+  ArrowRightLeftIcon,
+  ChevronRightIcon,
+  GripVerticalIcon,
+  SignalHighIcon,
+  SignalLowIcon,
+  SignalMediumIcon,
+} from "lucide-react";
+import {
+  type KeyboardEventHandler,
+  type PointerEventHandler,
+  type ReactNode,
+  type RefObject,
+  useState,
+} from "react";
+
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import {
+  Dialog,
+  DialogDescription,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import {
+  Menu,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuPopup,
+  MenuTrigger,
+} from "../../components/ui/menu";
+import { cn, randomUUID } from "../../lib/utils";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusDot } from "./shared";
+import { workCommands, workEnvironment } from "./state";
+import { useWorkToasts } from "./useWorkToasts";
+import { PRIORITY_LABELS } from "./WorkItemFields";
+import { WorkTransitionChoices } from "./WorkTransitionChoices";
+
+export interface WorkBoardEntry {
+  readonly source: WorkSource;
+  readonly item: WorkItemSummary;
+}
+
+const PRIORITY_GLYPHS = {
+  high: SignalHighIcon,
+  medium: SignalMediumIcon,
+  low: SignalLowIcon,
+} as const;
+
+/** Pointer drops land on the column under the pointer; keyboard drops on the column reached. */
+const boardCollision: CollisionDetection = (args) => {
+  const within = pointerWithin(args);
+  return within.length > 0 ? within : rectIntersection(args);
+};
+
+/** Left and right move a card held from the keyboard to the next column that takes it. */
+const columnCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
+  if (event.code !== "ArrowLeft" && event.code !== "ArrowRight") return undefined;
+  event.preventDefault();
+  const { collisionRect, droppableRects, droppableContainers, over } = context;
+  if (collisionRect === null) return undefined;
+  const from = (over === null ? undefined : droppableRects.get(over.id)) ?? collisionRect;
+  const next = droppableContainers
+    .getEnabled()
+    .flatMap((container) => {
+      const rect = droppableRects.get(container.id);
+      return rect === undefined ? [] : [rect];
+    })
+    .filter((rect) => (event.code === "ArrowRight" ? rect.left > from.left : rect.left < from.left))
+    .toSorted(
+      (left, right) => Math.abs(left.left - from.left) - Math.abs(right.left - from.left),
+    )[0];
+  return next === undefined
+    ? undefined
+    : { x: next.left + (next.width - collisionRect.width) / 2, y: next.top + 8 };
+};
+
+/**
+ * The Work board: one column per workflow status, a card per item. A card moves by dragging, from
+ * the keyboard or through its Move to menu, all the same move: the status write the panel makes,
+ * with its Undo. A column the card's source does not have refuses it.
+ */
+export function WorkBoard<Entry extends WorkBoardEntry>({
+  environmentId,
+  columns,
+  entries,
+  canMove,
+  openColumns,
+  onToggleColumn,
+  counts,
+  isSelected,
+  onSelect,
+  renderSignal,
+  onStale,
+  toastAnchor,
+}: {
+  environmentId: EnvironmentId;
+  columns: ReadonlyArray<WorkBoardColumn>;
+  entries: ReadonlyArray<Entry>;
+  /** Whether this connection may write Work; without it the board only shows. */
+  canMove: boolean;
+  /** Keys of the done and cancelled columns the owner unfolded. */
+  openColumns: ReadonlySet<string>;
+  onToggleColumn: (column: WorkBoardColumn) => void;
+  counts: {
+    /** More open items exist than are loaded, so open counts are of those loaded so far. */
+    readonly openMore: boolean;
+    /** Done and cancelled items have been read, so their columns can count them. */
+    readonly closedLoaded: boolean;
+    readonly closedMore: boolean;
+  };
+  isSelected: (item: WorkItemSummary) => boolean;
+  onSelect: (item: WorkItemSummary) => void;
+  /** The waiting mark the item's list row shows. */
+  renderSignal: (entry: Entry) => ReactNode;
+  onStale: () => void;
+  toastAnchor: RefObject<HTMLElement | null>;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const toasts = useWorkToasts(toastAnchor);
+  const setStatus = useAtomCommand(workCommands.setStatus);
+  const restoreResult = useAtomCommand(workCommands.restoreResult);
+  const readDetail = useAtomQueryRunner(workEnvironment.detail, {
+    refresh: true,
+    reportFailure: false,
+  });
+  const [pending, setPending] = useState<ReadonlyMap<string, WorkBoardPendingMove>>(new Map());
+  const [dragging, setDragging] = useState<string | null>(null);
+  // Several transitions lead where the card went: the owner picks one, as in the panel.
+  const [choice, setChoice] = useState<{
+    readonly entry: Entry;
+    readonly column: WorkBoardColumn | null;
+    readonly candidates: ReadonlyArray<WorkTransition>;
+    readonly undo?: { readonly restoreRelease: string; readonly expectedRevision?: string };
+  } | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: columnCoordinates }),
+  );
+
+  const layout = workBoardLayout(columns, entries, (entry) => entry.item, pending);
+  const keyOf = (entry: Entry) => workItemRefString(entry.item.ref);
+  const placed = new Map(
+    layout.flatMap(({ column, entries: shown }) => shown.map((entry) => [keyOf(entry), column])),
+  );
+  const entryByKey = new Map(entries.map((entry) => [keyOf(entry), entry]));
+  const columnByKey = new Map(layout.map(({ column }) => [column.key, column]));
+  const columnName = (column: WorkBoardColumn) =>
+    column.own ? messages(STATUS_LABELS[column.status]) : column.name;
+  const draggedSource = dragging === null ? null : (entryByKey.get(dragging)?.source ?? null);
+
+  const settlePending = (key: string) =>
+    setPending((current) => {
+      if (!current.has(key)) return current;
+      const next = new Map(current);
+      next.delete(key);
+      return next;
+    });
+
+  const runUndo = async (entry: Entry, undo: WorkUndo) => {
+    const outcome = await runWorkUndo(undo, {
+      setStatus: (input) => setStatus({ environmentId, input }),
+      restoreResult: (input) => restoreResult({ environmentId, input }),
+    });
+    if (outcome._tag === "candidates") {
+      setChoice({
+        entry,
+        column: null,
+        candidates: outcome.candidates,
+        undo: {
+          restoreRelease: undo.releaseId,
+          ...(undo.status?.expectedRevision === undefined
+            ? {}
+            : { expectedRevision: undo.status.expectedRevision }),
+        },
+      });
+      return;
+    }
+    const message = workUndoMessage(entry.item.key, outcome, messages);
+    if (message !== null) {
+      toasts.add({ type: "error", title: gt`Undo not applied`, description: message });
+    }
+  };
+
+  /** Says how a status write ended, offering the panel's Undo; a card that did not move goes back. */
+  const settle = (
+    entry: Entry,
+    column: WorkBoardColumn | null,
+    releaseId: string,
+    outcome: WorkWriteOutcome<WorkItemSummary>,
+    undoing?: { readonly restoreRelease: string; readonly expectedRevision?: string },
+  ) => {
+    const { item } = entry;
+    if (outcome._tag !== "success") settlePending(keyOf(entry));
+    switch (outcome._tag) {
+      case "success": {
+        const undo = workStatusUndo(item, outcome.value, releaseId);
+        toasts.add({
+          type: "success",
+          title: `${item.key}: ${outcome.value.nativeStatus?.name ?? messages(STATUS_LABELS[outcome.value.status])}`,
+          ...(undo === null
+            ? {}
+            : { actionProps: { children: gt`Undo`, onClick: () => void runUndo(entry, undo) } }),
+        });
+        return;
+      }
+      case "candidates":
+        setChoice({
+          entry,
+          column,
+          candidates: outcome.candidates,
+          ...(undoing === undefined ? {} : { undo: undoing }),
+        });
+        return;
+      case "stale":
+        toasts.add({
+          type: "error",
+          title: gt`${{ key: item.key }} changed since it was loaded. It has been reloaded; try again.`,
+        });
+        onStale();
+        return;
+      case "failed":
+        toasts.add({
+          type: "error",
+          title: gt`Could not move ${{ key: item.key }}`,
+          description: outcome.message,
+        });
+    }
+  };
+
+  const refusal = (
+    entry: Entry,
+    outcome: WorkBoardMoveOutcome<WorkItemSummary>,
+    column: WorkBoardColumn,
+  ) => {
+    const kind = SOURCE_KIND_LABELS[entry.source.kind];
+    if (outcome._tag === "unread") return outcome.message ?? gt`The Work request failed.`;
+    if (outcome._tag !== "refused") return null;
+    switch (outcome.reason) {
+      case "no-transition":
+        return gt`No ${{ kind }} transition reaches ${{ status: columnName(column) }} from here.`;
+      case "needs-fields":
+        return gt`The ${{ transition: outcome.transition.name }} transition needs fields Work cannot fill; use ${{ kind }}.`;
+      case "not-in-workflow":
+        return null;
+    }
+  };
+
+  const move = async (entry: Entry, column: WorkBoardColumn) => {
+    const key = keyOf(entry);
+    const from = placed.get(key) ?? null;
+    if (from?.key === column.key || !workBoardAccepts(column, entry.item.ref.sourceId)) return;
+    setPending((current) =>
+      new Map(current).set(key, { columnKey: column.key, revision: entry.item.revision }),
+    );
+    const releaseId = randomUUID();
+    const outcome = await runWorkBoardMove({
+      item: entry.item,
+      source: entry.source,
+      from,
+      column,
+      releaseId,
+      loadTransitions: async () => {
+        const read = await readDetail({ environmentId, input: { ref: entry.item.ref } });
+        return read._tag === "Success" ? { _tag: "Success", value: read.value.transitions } : read;
+      },
+      setStatus: (input) => setStatus({ environmentId, input }),
+    });
+    if (outcome._tag === "written") return settle(entry, column, releaseId, outcome.outcome);
+    settlePending(key);
+    if (outcome._tag === "choose") {
+      setChoice({ entry, column, candidates: outcome.candidates });
+      return;
+    }
+    const reason = refusal(entry, outcome, column);
+    if (reason !== null) {
+      toasts.add({
+        type: "error",
+        title: gt`Could not move ${{ key: entry.item.key }}`,
+        description: reason,
+      });
+    }
+  };
+
+  const pick = async (transition: WorkTransition) => {
+    if (choice === null) return;
+    const { entry, column, undo } = choice;
+    setChoice(null);
+    const key = keyOf(entry);
+    if (column !== null) {
+      setPending((current) =>
+        new Map(current).set(key, { columnKey: column.key, revision: entry.item.revision }),
+      );
+    }
+    const releaseId = randomUUID();
+    const outcome = workWriteOutcome(
+      await setStatus({
+        environmentId,
+        input: workStatusInput(
+          { ref: entry.item.ref, revision: undo?.expectedRevision ?? entry.item.revision },
+          { transitionId: transition.id },
+          { releaseId, ...(undo === undefined ? {} : { restoreRelease: undo.restoreRelease }) },
+        ),
+      }),
+    );
+    settle(entry, column, releaseId, outcome, undo);
+  };
+
+  const onDragStart = ({ active }: DragStartEvent) => setDragging(String(active.id));
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    setDragging(null);
+    const entry = entryByKey.get(String(active.id));
+    const column = over === null ? undefined : columnByKey.get(String(over.id));
+    if (entry !== undefined && column !== undefined) void move(entry, column);
+  };
+  const labelOf = (id: string | number) => entryByKey.get(String(id))?.item.key ?? String(id);
+  const overName = (id: string | number) => {
+    const column = columnByKey.get(String(id));
+    return column === undefined ? String(id) : columnName(column);
+  };
+  const draggedEntry = dragging === null ? undefined : entryByKey.get(dragging);
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={boardCollision}
+      onDragStart={onDragStart}
+      onDragCancel={() => setDragging(null)}
+      onDragEnd={onDragEnd}
+      accessibility={{
+        screenReaderInstructions: {
+          draggable: gt`To move a card, press Space or Enter. Use the left and right arrow keys to choose a column, then press Space or Enter to drop it there, or Escape to cancel.`,
+        },
+        announcements: {
+          onDragStart: ({ active }) => gt`Picked up ${{ key: labelOf(active.id) }}.`,
+          onDragOver: ({ active, over }) =>
+            over === null
+              ? undefined
+              : gt`${{ key: labelOf(active.id) }} is over ${{ status: overName(over.id) }}.`,
+          onDragEnd: ({ active, over }) =>
+            over === null
+              ? gt`${{ key: labelOf(active.id) }} was put back.`
+              : gt`${{ key: labelOf(active.id) }} was dropped on ${{ status: overName(over.id) }}.`,
+          onDragCancel: ({ active }) => gt`${{ key: labelOf(active.id) }} was put back.`,
+        },
+      }}
+    >
+      <div
+        className="-mx-1 flex min-h-64 items-start gap-3 overflow-x-auto px-1 pb-2"
+        role="list"
+        aria-label={gt`Work board`}
+      >
+        {layout.map(({ column, entries: shown }) => {
+          const folded = column.closed && !openColumns.has(column.key);
+          const accepts =
+            draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
+          const count = column.closed
+            ? counts.closedLoaded
+              ? `${shown.length}${counts.closedMore ? "+" : ""}`
+              : null
+            : `${shown.length}${counts.openMore ? "+" : ""}`;
+          return (
+            <WorkBoardColumnView
+              key={column.key}
+              column={column}
+              name={columnName(column)}
+              count={count}
+              folded={folded}
+              accepts={accepts}
+              onToggle={() => onToggleColumn(column)}
+            >
+              {folded
+                ? null
+                : shown.map((entry) => (
+                    <WorkBoardCard
+                      key={keyOf(entry)}
+                      id={keyOf(entry)}
+                      item={entry.item}
+                      movable={canMove && entry.item.invalid === null}
+                      dragging={dragging === keyOf(entry)}
+                      selected={isSelected(entry.item)}
+                      signal={renderSignal(entry)}
+                      targets={layout
+                        .map((target) => target.column)
+                        .filter(
+                          (target) =>
+                            target.key !== column.key &&
+                            workBoardAccepts(target, entry.item.ref.sourceId),
+                        )
+                        .map((target) => ({ key: target.key, name: columnName(target) }))}
+                      onMove={(targetKey) => {
+                        const target = columnByKey.get(targetKey);
+                        if (target !== undefined) void move(entry, target);
+                      }}
+                      onSelect={() => onSelect(entry.item)}
+                    />
+                  ))}
+            </WorkBoardColumnView>
+          );
+        })}
+      </div>
+      <DragOverlay dropAnimation={null}>
+        {draggedEntry === undefined ? null : (
+          <WorkBoardCardFace
+            item={draggedEntry.item}
+            signal={renderSignal(draggedEntry)}
+            controls
+          />
+        )}
+      </DragOverlay>
+      <Dialog open={choice !== null} onOpenChange={(open) => (open ? undefined : setChoice(null))}>
+        <DialogPopup className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              <T>Choose a transition</T>
+            </DialogTitle>
+            <DialogDescription>{choice?.entry.item.key}</DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            {choice === null ? null : (
+              <WorkTransitionChoices
+                candidates={choice.candidates}
+                onPick={(transition) => void pick(transition)}
+              />
+            )}
+          </DialogPanel>
+        </DialogPopup>
+      </Dialog>
+    </DndContext>
+  );
+}
+
+function WorkBoardColumnView({
+  column,
+  name,
+  count,
+  folded,
+  accepts,
+  onToggle,
+  children,
+}: {
+  column: WorkBoardColumn;
+  name: string;
+  /** Null until the column's items have been read. */
+  count: string | null;
+  folded: boolean;
+  /** False while a card its source cannot take is held. */
+  accepts: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.key, disabled: !accepts });
+  const header = (
+    <>
+      <WorkStatusDot status={column.status} />
+      <span className="min-w-0 truncate">{name}</span>
+      {count === null ? null : <span className="tabular-nums text-muted-foreground">{count}</span>}
+    </>
+  );
+  return (
+    <section
+      ref={setNodeRef}
+      role="listitem"
+      aria-label={name}
+      data-board-column={column.key}
+      aria-disabled={accepts ? undefined : true}
+      className={cn(
+        "flex shrink-0 flex-col rounded-lg bg-muted/40 transition-opacity",
+        folded ? "w-48" : "w-72",
+        !accepts && "opacity-40",
+        isOver && accepts && "ring-1 ring-ring",
+      )}
+    >
+      {column.closed ? (
+        <button
+          type="button"
+          aria-expanded={!folded}
+          onClick={onToggle}
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <ChevronRightIcon
+            aria-hidden
+            className={cn("size-3.5 shrink-0 text-muted-foreground", !folded && "rotate-90")}
+          />
+          {header}
+        </button>
+      ) : (
+        <h3 className="flex items-center gap-2 px-3 py-2 text-xs font-medium">{header}</h3>
+      )}
+      {folded ? null : <div className="flex min-h-16 flex-col gap-2 px-2 pb-2">{children}</div>}
+    </section>
+  );
+}
+
+function WorkBoardCardFace({
+  item,
+  signal,
+  controls,
+}: {
+  item: WorkItemSummary;
+  signal: ReactNode;
+  /** Leaves room on the key's line for Move to and the drag handle. */
+  controls: boolean;
+}) {
+  const messages = useMessages();
+  const Glyph = item.priority === null ? null : PRIORITY_GLYPHS[item.priority];
+  return (
+    <span className="flex min-w-0 flex-col gap-1 rounded-md border bg-card px-3 py-2 text-left shadow-xs/5">
+      <span
+        className={cn(
+          "truncate font-mono text-xs tabular-nums text-muted-foreground",
+          controls && "pe-14",
+        )}
+      >
+        {workItemKeyLabel(item)}
+      </span>
+      <span className="line-clamp-3 text-sm">{item.title}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+        {item.priority !== null && Glyph !== null ? (
+          <span className="flex shrink-0 items-center gap-1">
+            <Glyph aria-hidden className="size-3" />
+            {messages(PRIORITY_LABELS[item.priority])}
+          </span>
+        ) : null}
+        {item.assignee === null ? null : (
+          <span className="min-w-0 truncate">{item.assignee.label}</span>
+        )}
+        {item.blocked ? (
+          <Badge variant="warning">
+            <T context="work item is blocked by another item">Blocked</T>
+          </Badge>
+        ) : null}
+        {signal}
+      </span>
+    </span>
+  );
+}
+
+function WorkBoardCard({
+  id,
+  item,
+  movable,
+  dragging,
+  selected,
+  signal,
+  targets,
+  onMove,
+  onSelect,
+}: {
+  id: string;
+  item: WorkItemSummary;
+  movable: boolean;
+  dragging: boolean;
+  selected: boolean;
+  signal: ReactNode;
+  /** The columns this card can move to, for Move to. */
+  targets: ReadonlyArray<{ readonly key: string; readonly name: string }>;
+  onMove: (columnKey: string) => void;
+  onSelect: () => void;
+}) {
+  const gt = useGT();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
+    id,
+    disabled: !movable,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      data-work-item={id}
+      onPointerDown={
+        movable ? (listeners?.onPointerDown as PointerEventHandler | undefined) : undefined
+      }
+      className={cn("group/card relative rounded-md", dragging && "opacity-40")}
+    >
+      <button
+        type="button"
+        aria-current={selected ? "true" : undefined}
+        onClick={onSelect}
+        className={cn(
+          "block w-full cursor-pointer rounded-md text-left focus-visible:outline-none focus-visible:[&>span]:border-ring",
+          selected ? "[&>span]:bg-accent" : "hover:[&>span]:bg-accent/60",
+        )}
+      >
+        <WorkBoardCardFace item={item} signal={signal} controls={movable} />
+      </button>
+      {movable ? (
+        <div className="absolute end-1.5 top-1.5 flex items-center">
+          <Menu>
+            <MenuTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={gt`Move ${{ key: item.key }} to`}
+                  disabled={targets.length === 0}
+                />
+              }
+            >
+              <ArrowRightLeftIcon />
+            </MenuTrigger>
+            <MenuPopup align="end">
+              <MenuGroup>
+                <MenuGroupLabel>
+                  <T>Move to</T>
+                </MenuGroupLabel>
+                {targets.map((target) => (
+                  <MenuItem key={target.key} onClick={() => onMove(target.key)}>
+                    {target.name}
+                  </MenuItem>
+                ))}
+              </MenuGroup>
+            </MenuPopup>
+          </Menu>
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            onKeyDown={listeners?.onKeyDown as KeyboardEventHandler | undefined}
+            aria-label={gt`Drag ${{ key: item.key }}`}
+            className="flex size-6 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <GripVerticalIcon aria-hidden className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

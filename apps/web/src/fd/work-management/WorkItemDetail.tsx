@@ -106,6 +106,7 @@ import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "
 import { WorkMarkdown } from "./WorkMarkdown";
 import { removeWorkLabel } from "./removeWorkLabel";
 import { WorkPanelSection } from "./WorkPanelSection";
+import { WorkTransitionChoices } from "./WorkTransitionChoices";
 import { useWorkToasts } from "./useWorkToasts";
 
 /**
@@ -1021,26 +1022,12 @@ function LoadedWorkItem({
         </div>
 
         {candidates !== null ? (
-          <div className="space-y-1">
-            <p className="text-muted-foreground text-xs">
-              <T>Several transitions reach that status:</T>
-            </p>
-            <div className="flex flex-wrap gap-1">
-              {candidates.list.map((candidate) => (
-                <Button
-                  key={candidate.id}
-                  size="xs"
-                  variant="outline"
-                  disabled={candidate.requiresFields}
-                  onClick={() =>
-                    void changeStatus({ transitionId: candidate.id }, undefined, candidates.undo)
-                  }
-                >
-                  {candidate.name}
-                </Button>
-              ))}
-            </div>
-          </div>
+          <WorkTransitionChoices
+            candidates={candidates.list}
+            onPick={(candidate) =>
+              void changeStatus({ transitionId: candidate.id }, undefined, candidates.undo)
+            }
+          />
         ) : null}
 
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
