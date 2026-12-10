@@ -60,7 +60,7 @@ describe("FactorySettings", () => {
         highRiskEffort: "xhigh",
         pipelineId: "standard",
         pipeline: {
-          start: "owner",
+          start: "automatic",
           codeReview: true,
           planApproval: "owner",
           merge: "owner",
@@ -130,7 +130,7 @@ describe("FactorySettings", () => {
     }).pipe(Effect.provide(live)),
   );
 
-  it.effect("reads a row saved before the start choice as starting by the owner", () =>
+  it.effect("reads a row saved before the start choice as starting automatically", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const older = {
@@ -148,12 +148,18 @@ describe("FactorySettings", () => {
       `;
       const settings = yield* FactorySettings.FactorySettings;
       assert.deepStrictEqual((yield* settings.get(alpha)).pipeline, {
-        start: "owner",
+        start: "automatic",
         codeReview: true,
         planApproval: "automatic",
         merge: "automatic",
         reviewers: [],
       });
+      const stored = { ...older, pipeline: { ...older.pipeline, start: "owner" } };
+      yield* sql`
+        UPDATE fd_factory_settings SET settings_json = ${JSON.stringify(stored)}
+        WHERE project_id = ${alpha}
+      `;
+      assert.strictEqual((yield* settings.get(alpha)).pipeline.start, "owner");
     }).pipe(Effect.provide(live)),
   );
 
@@ -263,10 +269,14 @@ describe("FactorySettings", () => {
       const signals = yield* FactoryStartSignals.FactoryStartSignals;
       const attempts: Array<ProjectId> = [];
       yield* signals.install((projectId) => Effect.sync(() => attempts.push(projectId)));
-      const withCommand = { ...verifiable, mainCheckCommand: { executable: "vp", args: ["test"] } };
+      const byOwner = {
+        ...verifiable,
+        pipeline: { ...verifiable.pipeline, start: "owner" as const },
+      };
+      const withCommand = { ...byOwner, mainCheckCommand: { executable: "vp", args: ["test"] } };
 
-      yield* settings.set(alpha, verifiable);
-      yield* settings.set(alpha, verifiable);
+      yield* settings.set(alpha, byOwner);
+      yield* settings.set(alpha, byOwner);
       yield* signals.drain;
       assert.deepStrictEqual(attempts, []);
 

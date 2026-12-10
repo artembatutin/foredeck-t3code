@@ -139,13 +139,20 @@ describe("FactoryProjectSettings", () => {
       highRiskEffort: "xhigh",
       pipelineId: "standard",
       pipeline: {
-        start: "owner",
+        start: "automatic",
         codeReview: true,
         planApproval: "owner",
         reviewers: [],
         merge: "owner",
       },
     });
+  });
+
+  it("starts queued items automatically unless a stored start says otherwise", () => {
+    expect(decode({}).pipeline.start).toBe("automatic");
+    expect(decode({ pipeline: {} }).pipeline.start).toBe("automatic");
+    expect(decode({ pipeline: { start: "owner" } }).pipeline.start).toBe("owner");
+    expect(decode({ pipeline: { start: "automatic" } }).pipeline.start).toBe("automatic");
   });
 
   it("leaves the verify command unset until the owner sets one", () => {

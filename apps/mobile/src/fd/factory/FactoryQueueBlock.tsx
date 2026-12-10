@@ -1,5 +1,7 @@
+import { useNavigation } from "@react-navigation/native";
 import {
   FACTORY_QUEUE_TEXT,
+  FACTORY_START_SETUP_TEXT,
   factoryDeliveryInProgress,
   factoryDeliveriesInProgress,
   factoryOwnersMoveInProgress,
@@ -16,6 +18,7 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
@@ -35,8 +38,9 @@ export type FactoryQueueItem = Pick<WorkItemSummary, "ref"> &
 
 /**
  * Queues the item for Factory's automatic start, or takes it out, by its autopilot label, and says
- * what a queued item waits for. Renders nothing unless the project starts deliveries by itself;
- * `standalone` gives it the Factory title of an item never delivered.
+ * what a queued item waits for. While the project does not start deliveries by itself it offers no
+ * queue, and a queued item says it will not start and opens the Factory settings; `standalone`
+ * gives it the Factory title of an item never delivered.
  */
 export function FactoryQueueBlock({
   environmentId,
@@ -56,6 +60,7 @@ export function FactoryQueueBlock({
   readonly openThread?: boolean;
 }) {
   const messages = useMessages();
+  const navigation = useNavigation();
   const project = { environmentId, input: { projectId } };
   const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
   const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
@@ -73,7 +78,7 @@ export function FactoryQueueBlock({
           settings: settings.data,
           deliveryInProgress: inProgress,
         });
-  if (state === "none" || state === "off") return null;
+  if (state === "none") return null;
 
   const labelsAllowed = item.capabilities?.fields.includes("labels") === true;
   const queued = state === "queued";
@@ -107,36 +112,48 @@ export function FactoryQueueBlock({
         : messages(FACTORY_QUEUE_TEXT.queueNote);
   const line = queued ? factoryQueuedItemLine({ openThread, waiting }, messages) : (waiting ?? "");
 
-  const block = (
-    <View className="gap-2">
-      {labelsAllowed ? (
-        <ListSection>
-          <ListActionRow
-            icon={queued ? "xmark" : "tray.and.arrow.down"}
-            label={
-              queued
-                ? messages(pending ? FACTORY_QUEUE_TEXT.removing : FACTORY_QUEUE_TEXT.remove)
-                : messages(pending ? FACTORY_QUEUE_TEXT.queuing : FACTORY_QUEUE_TEXT.queue)
-            }
-            description={line}
-            loading={pending}
-            disabled={!writable || (item.invalid ?? null) !== null}
-            onPress={() => void changeLabel()}
-          />
-        </ListSection>
-      ) : (
-        <>
-          <Text selectable className="text-xs text-foreground-muted">
-            {line}
-          </Text>
-          <Text className="text-xs text-foreground-muted">
-            {messages(FACTORY_QUEUE_TEXT.labelsUnsupported)}
-          </Text>
-        </>
-      )}
-      {error !== null ? <ErrorBanner message={error} /> : null}
-    </View>
-  );
+  const block =
+    state === "off" ? (
+      <View className="gap-2">
+        <Text selectable className="text-xs text-foreground-muted">
+          {messages(FACTORY_QUEUE_TEXT.queuedOff)}
+        </Text>
+        <Button
+          label={messages(FACTORY_START_SETUP_TEXT.openSettings)}
+          icon="gearshape"
+          onPress={() => navigation.navigate("FactorySettings", { environmentId, projectId })}
+        />
+      </View>
+    ) : (
+      <View className="gap-2">
+        {labelsAllowed ? (
+          <ListSection>
+            <ListActionRow
+              icon={queued ? "xmark" : "tray.and.arrow.down"}
+              label={
+                queued
+                  ? messages(pending ? FACTORY_QUEUE_TEXT.removing : FACTORY_QUEUE_TEXT.remove)
+                  : messages(pending ? FACTORY_QUEUE_TEXT.queuing : FACTORY_QUEUE_TEXT.queue)
+              }
+              description={line}
+              loading={pending}
+              disabled={!writable || (item.invalid ?? null) !== null}
+              onPress={() => void changeLabel()}
+            />
+          </ListSection>
+        ) : (
+          <>
+            <Text selectable className="text-xs text-foreground-muted">
+              {line}
+            </Text>
+            <Text className="text-xs text-foreground-muted">
+              {messages(FACTORY_QUEUE_TEXT.labelsUnsupported)}
+            </Text>
+          </>
+        )}
+        {error !== null ? <ErrorBanner message={error} /> : null}
+      </View>
+    );
   if (!standalone) return block;
   return (
     // oxlint-disable-next-line t3code/no-untranslated-copy -- Factory is a product name

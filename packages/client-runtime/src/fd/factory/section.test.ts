@@ -1854,7 +1854,7 @@ describe("what each role runs on", () => {
 describe("factoryQueueState", () => {
   const settings = Schema.decodeUnknownSync(FactoryProjectSettings);
   const automatic = settings({ pipeline: { start: "automatic" } });
-  const byOwner = settings({});
+  const byOwner = settings({ pipeline: { start: "owner" } });
   const todo = { status: "todo" as const, labels: ["backend"] };
   const queued = { ...todo, labels: ["backend", FACTORY_AUTOPILOT_LABEL] };
   const state = (
@@ -1867,9 +1867,17 @@ describe("factoryQueueState", () => {
     expect(state(queued)).toBe("queued");
   });
 
-  it("says automatic start is off while the owner starts the project's deliveries", () => {
-    expect(state(todo, { settings: byOwner })).toBe("off");
+  it("offers to queue a todo item in a project with no stored settings", () => {
+    expect(state(todo, { settings: settings({}) })).toBe("can_queue");
+    expect(state(queued, { settings: settings({}) })).toBe("queued");
+  });
+
+  it("says a queued item will not start while the owner starts the project's deliveries", () => {
     expect(state(queued, { settings: byOwner })).toBe("off");
+  });
+
+  it("offers no queue while the owner starts the project's deliveries", () => {
+    expect(state(todo, { settings: byOwner })).toBe("none");
   });
 
   it("shows nothing before settings load", () => {

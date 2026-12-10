@@ -1530,8 +1530,8 @@ export const cancelConfirmationTarget = (
 /**
  * Whether an item can wait for Factory's automatic start: `none` before the settings load, or
  * unless the item is `todo` with no delivery in progress and no result waiting on its owner;
- * `off` when the project's pipeline does not start automatically; otherwise `queued` when it
- * carries `FACTORY_AUTOPILOT_LABEL`, `can_queue` when not.
+ * otherwise `queued` when it carries `FACTORY_AUTOPILOT_LABEL`, `can_queue` when not. While the
+ * project's pipeline does not start automatically, a queued item is `off` and any other `none`.
  */
 export type FactoryQueueState = "none" | "off" | "can_queue" | "queued";
 
@@ -1545,8 +1545,9 @@ export const factoryQueueState = (input: {
   const { item, settings } = input;
   if (settings === null || settings === undefined) return "none";
   if (item.status !== "todo" || input.deliveryInProgress || workItemHeld(item)) return "none";
-  if (settings.pipeline.start !== "automatic") return "off";
-  return item.labels.includes(FACTORY_AUTOPILOT_LABEL) ? "queued" : "can_queue";
+  const queued = item.labels.includes(FACTORY_AUTOPILOT_LABEL);
+  if (settings.pipeline.start !== "automatic") return queued ? "off" : "none";
+  return queued ? "queued" : "can_queue";
 };
 
 /** Whether the item's current delivery is neither done nor cancelled; unknown until they load. */
@@ -1570,7 +1571,6 @@ export const FACTORY_QUEUE_TEXT = {
   removing: msg("Removing…"),
   blocked: msg("It starts after the items it is blocked by are done."),
   labelsUnsupported: msg("This source does not let Foredeck change labels."),
-  off: msg("Items can be queued once automatic start is on."),
   queuedOff: msg("Queued for Factory, but automatic start is off, so it does not start."),
 };
 

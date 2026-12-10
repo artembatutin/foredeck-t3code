@@ -29,7 +29,7 @@ const beta = ProjectId.make("project-beta");
 
 const decode = Schema.decodeUnknownSync(FactoryProjectSettings);
 const automatic = decode({ pipeline: { start: "automatic" } });
-const byOwner = decode({});
+const byOwner = decode({ pipeline: { start: "owner" } });
 
 type Result = FactoryService.FactoryStartNextResult;
 
