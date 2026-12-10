@@ -50,6 +50,7 @@ import {
   JIRA_WRITABLE_STATUSES,
   MARKDOWN_WRITABLE_STATUSES,
   SENTRY_WRITABLE_STATUSES,
+  workStatusWorkflow,
 } from "../model/status.ts";
 import * as WorkItemResultStore from "../persistence/WorkItemResultStore.ts";
 import * as WorkLinkStore from "../persistence/WorkLinkStore.ts";
@@ -383,6 +384,11 @@ export const fakeAdapter = (
         }
         return Effect.succeed({ identity });
       }),
+    // Recorded with how it was read, so a test can tell a read that spends a host's reserve.
+    workflow: (runtime) =>
+      call(runtime.interactive ? "workflow:interactive" : "workflow", () =>
+        Effect.succeed(workStatusWorkflow(FAKE_STATUSES[kind])),
+      ),
     prepare: (runtime) =>
       Effect.sync(() => {
         prepared.push(runtime.identity);

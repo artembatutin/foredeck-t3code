@@ -13,6 +13,8 @@ export {
   type WorkPagedListInput,
   type WorkPagedSource,
 } from "./atoms.ts";
+/** @public The board that reads a source's workflow comes next. */
+export { workWorkflowQuery } from "./workflow.ts";
 export {
   refreshWork,
   shouldAutoLoadOpenWorkPage,

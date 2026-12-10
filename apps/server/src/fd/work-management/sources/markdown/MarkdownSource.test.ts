@@ -101,6 +101,18 @@ const watching = (adapter: WorkSourceAdapter, runtime: WorkSourceRuntime) => {
 };
 
 describe("MarkdownSource", () => {
+  it.effect("answers its workflow with Work's four statuses, in order", () =>
+    Effect.gen(function* () {
+      const { adapter, runtime } = yield* setup;
+      assert.deepStrictEqual(yield* adapter.workflow(runtime), [
+        { id: "todo", name: "To do", status: "todo" },
+        { id: "in_progress", name: "In progress", status: "in_progress" },
+        { id: "done", name: "Done", status: "done" },
+        { id: "cancelled", name: "Cancelled", status: "cancelled" },
+      ]);
+    }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
   it.effect("lists an item's created time as createdAt, and none for a file without one", () =>
     Effect.gen(function* () {
       const { adapter, runtime, writeTask } = yield* setup;

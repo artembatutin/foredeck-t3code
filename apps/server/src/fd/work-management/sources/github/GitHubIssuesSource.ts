@@ -25,7 +25,7 @@ import {
   WorkUnsupported,
   type WorkDomainError,
 } from "../../errors.ts";
-import { GITHUB_WRITABLE_STATUSES, toGitHubState } from "../../model/status.ts";
+import { GITHUB_WRITABLE_STATUSES, toGitHubState, workStatusWorkflow } from "../../model/status.ts";
 import type { WorkSourceAdapter, WorkSourceRuntime } from "../WorkSourceAdapter.ts";
 import {
   AssignableUsersResponse,
@@ -458,6 +458,8 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
       }
       return { identity: `${config.host}/${config.owner}/${config.name}`.toLowerCase() };
     }),
+    // An issue is open or closed as done or not planned; GitHub has no in-progress state.
+    workflow: () => Effect.succeed(workStatusWorkflow(["todo", "done", "cancelled"])),
     prepare: () => Effect.void,
     list,
     get: detail,

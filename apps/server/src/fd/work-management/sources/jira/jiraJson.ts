@@ -213,7 +213,15 @@ export const ProjectResponse = Schema.fromJsonString(Schema.Struct({ key: Schema
 export const ProjectStatusesResponse = Schema.fromJsonString(
   Schema.Array(
     Schema.Struct({
-      statuses: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String }))),
+      statuses: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            id: Schema.optional(Schema.String),
+            name: Schema.String,
+            statusCategory: Schema.optional(Schema.Struct({ key: Schema.optional(Schema.String) })),
+          }),
+        ),
+      ),
     }),
   ),
 );

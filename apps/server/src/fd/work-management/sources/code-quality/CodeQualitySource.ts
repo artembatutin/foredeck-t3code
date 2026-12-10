@@ -26,6 +26,7 @@ import {
   type CodeQualityIssueState,
   codeQualityStatesFor,
   toCodeQualityWrite,
+  workStatusWorkflow,
 } from "../../model/status.ts";
 import type { WorkSourceAdapter, WorkSourceRuntime } from "../WorkSourceAdapter.ts";
 import {
@@ -156,6 +157,7 @@ export const makeAdapter = (backlog: CodeQualityBacklog): WorkSourceAdapter => {
         message: `Reads ${browse.projectKey} on ${browse.host}.`,
       };
     }),
+    workflow: () => Effect.succeed(workStatusWorkflow(["todo", "done", "cancelled"])),
     prepare: () => Effect.void,
     list: Effect.fn("CodeQualitySource.list")(function* (runtime, query) {
       const config = configOf(runtime);

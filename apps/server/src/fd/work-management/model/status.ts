@@ -2,6 +2,7 @@ import type {
   WorkListStatus,
   WorkNativeStatus,
   WorkStatus,
+  WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 
 /**
@@ -228,3 +229,35 @@ export const isOpenStatus = (status: WorkStatus): boolean =>
 
 /** Whether a status ends an item: nothing more is owed on it. */
 export const isClosed = (status: string) => status === "done" || status === "cancelled";
+
+/** Work's statuses in board order, each with the name a source without names of its own shows. */
+const WORK_STATUS_NAMES: ReadonlyArray<readonly [WorkNativeStatus, string]> = [
+  ["todo", "To do"],
+  ["in_progress", "In progress"],
+  ["done", "Done"],
+  ["cancelled", "Cancelled"],
+];
+
+/** The workflow of a source whose items hold Work's own statuses: those it can hold, in order. */
+export const workStatusWorkflow = (
+  held: ReadonlyArray<WorkNativeStatus>,
+): ReadonlyArray<WorkWorkflowStatus> =>
+  WORK_STATUS_NAMES.filter(([status]) => held.includes(status)).map(([status, name]) => ({
+    id: status,
+    name,
+    status,
+  }));
+
+const WORKFLOW_RANK: Readonly<Record<WorkStatus, number>> = {
+  todo: 0,
+  in_progress: 1,
+  done: 2,
+  cancelled: 3,
+  unknown: 4,
+};
+
+/** Orders statuses by the Work status they count as, keeping their own order within each. */
+export const workflowOrder = (
+  statuses: ReadonlyArray<WorkWorkflowStatus>,
+): ReadonlyArray<WorkWorkflowStatus> =>
+  statuses.toSorted((left, right) => WORKFLOW_RANK[left.status] - WORKFLOW_RANK[right.status]);

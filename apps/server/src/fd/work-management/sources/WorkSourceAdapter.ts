@@ -16,6 +16,7 @@ import type {
   WorkSourceConfig,
   WorkSourceId,
   WorkSourceKind,
+  WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
@@ -132,6 +133,13 @@ export interface WorkSourceAdapter {
     },
     WorkDomainError
   >;
+  /**
+   * Every status the source's items can be in, in board order: to do first, then in progress,
+   * done and cancelled, keeping the tracker's own order within each.
+   */
+  readonly workflow: (
+    runtime: WorkSourceRuntime,
+  ) => Effect.Effect<ReadonlyArray<WorkWorkflowStatus>, WorkDomainError>;
   /** Prepares a newly saved source, such as creating a Markdown directory. */
   readonly prepare: (runtime: WorkSourceRuntime) => Effect.Effect<void, WorkDomainError>;
   readonly list: (
