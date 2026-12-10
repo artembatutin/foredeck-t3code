@@ -5515,7 +5515,7 @@
   "bb8fb10ee2c146de": "Resume runs verify again on the branch as it is now with the verify command saved now. Check its last verify receipt for what failed, or cancel it.",
   "d214d16d112f4268": "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
   "20ffa7b1694cc0c4": "Commit or discard anything uncommitted in the worktree and leave it alone while verify runs. Resume then verifies again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
-  "2c403c385b22bea2": "Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
+  "d0e0839549f18f1f": "Resume starts again from verify, then reviews the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
   "fbbd8cc95514edb9": "Commit or discard anything uncommitted in the worktree and leave it alone while it is reviewed. Resume then verifies and reviews again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
   "aecffd31da23e58a": "Resume asks for a new one, after verifying the branch again where it must, or cancel it.",
   "c7250921952f5239": "Resume asks the planner for a plan again; cancel it if the item needs no work.",

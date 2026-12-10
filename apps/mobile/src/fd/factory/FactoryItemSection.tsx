@@ -12,7 +12,6 @@ import {
   factoryExecutionView,
   type FactoryHistoryRow,
   factoryItemHold,
-  factoryNoteFolds,
   type FactoryOutcomeTone,
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
@@ -54,6 +53,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { SectionTitle } from "./Control";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { FactoryQueueBlock, type FactoryQueueItem } from "./FactoryQueueBlock";
+import { FactoryReviewBlockNotes, FactoryReviewNotesList } from "./FactoryReviewNotes";
 import {
   factoryCommandError,
   type MobileCancelConfirmation,
@@ -419,6 +419,7 @@ function ItemSection({
           view={view}
           cancelOffered={factoryCancelOffered(view.controls, gate)}
           verifyCard={verifyCard}
+          delivery={listed}
           onOpenSettings={openSettings}
           pending={pending}
           onResume={() => void run("resume", () => resume(control(view.deliveryId)))}
@@ -552,6 +553,7 @@ function NextAction({
   view,
   cancelOffered,
   verifyCard,
+  delivery,
   onOpenSettings,
   pending,
   onResume,
@@ -564,6 +566,8 @@ function NextAction({
   readonly cancelOffered: boolean;
   /** Set while it is blocked at verify and the server said whether Resume can change anything. */
   readonly verifyCard: FactoryVerifyBlockCard | null;
+  /** Its row in the project's deliveries, which holds its reviews; undefined until listed. */
+  readonly delivery: FactoryDelivery | undefined;
   readonly onOpenSettings: () => void;
   readonly pending: Action | null;
   readonly onResume: () => void;
@@ -667,6 +671,7 @@ function NextAction({
               )}
             </>
           )}
+          <FactoryReviewBlockNotes delivery={delivery} />
           <DeliverySummary line={view.summary} className={detailClassName} />
           {view.capacityNote !== undefined ? (
             <Text className={detailClassName}>{view.capacityNote}</Text>
@@ -1134,7 +1139,7 @@ function HistoryReviewNotes({ row }: { readonly row: FactoryHistoryRow }) {
       </Pressable>
       {open ? (
         <View className="gap-1 px-4">
-          <ReviewNotesList notes={row.notes} />
+          <FactoryReviewNotesList notes={row.notes} />
           {omitted}
         </View>
       ) : null}
@@ -1151,51 +1156,11 @@ function ReviewEvidence({ review }: { readonly review: FactoryReviewLine }) {
           Review: <Var>{review.text}</Var>
         </T>
       </Text>
-      <ReviewNotesList notes={review.notes} />
+      <FactoryReviewNotesList notes={review.notes} />
       {review.omitted !== undefined ? (
         <Text className="ps-3 text-xs text-foreground-muted">{review.omitted}</Text>
       ) : null}
     </View>
-  );
-}
-
-function ReviewNotesList({ notes }: { readonly notes: FactoryReviewLine["notes"] }) {
-  const gt = useGT();
-  return notes.map((note) => (
-    <View key={note.key} className="ps-3">
-      <Text className="text-xs font-t3-medium text-foreground">
-        {note.label}
-        {note.required ? ` · ${gt({ context: "review note severity" })`Required`}` : ""}
-        {note.blocking ? ` · ${gt({ context: "review note severity" })`Blocking`}` : ""}
-        {note.location !== undefined ? ` ${note.location}` : ""}
-      </Text>
-      <ReviewNoteDetail detail={note.detail} />
-    </View>
-  ));
-}
-
-/** A note's words, cut to three lines with "more" when long; "more" opens it in place. */
-function ReviewNoteDetail({ detail }: { readonly detail: string }) {
-  const [shown, setShown] = useState(false);
-  const folded = !shown && factoryNoteFolds(detail);
-  return (
-    <>
-      <Text selectable className="text-xs text-foreground" numberOfLines={folded ? 3 : undefined}>
-        {detail}
-      </Text>
-      {folded ? (
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          className="self-start active:opacity-70"
-          onPress={() => setShown(true)}
-        >
-          <Text className="text-xs font-t3-medium text-primary-text">
-            <T context="opens the rest of a cut review note">more</T>
-          </Text>
-        </Pressable>
-      ) : null}
-    </>
   );
 }
 

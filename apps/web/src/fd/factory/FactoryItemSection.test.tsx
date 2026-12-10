@@ -1052,23 +1052,20 @@ describe("reviewer notes on a card ready for review", () => {
     },
     ...overrides,
   });
-  const mountReady = async (
+  const ready: Partial<FactoryDelivery> = {
+    status: "pr_open",
+    proceeding: false,
+    pullRequest: { number: 42, url: "https://github.com/acme/app/pull/42" },
+  };
+  const mountCard = async (
     reviews: ReadonlyArray<FactoryReviewSummary>,
-    overrides: Partial<FactoryDelivery> = {},
+    fields: Partial<FactoryDelivery>,
   ) => {
     destination.box.current = {
       ...destination.get(),
       deliveries: keep<Destination["deliveries"] extends Atom.Writable<infer R> ? R : never>(
         AsyncResult.success({
-          deliveries: [
-            delivery("delivery-a", {
-              status: "pr_open",
-              proceeding: false,
-              pullRequest: { number: 42, url: "https://github.com/acme/app/pull/42" },
-              reviews: [...reviews],
-              ...overrides,
-            }),
-          ],
+          deliveries: [delivery("delivery-a", { ...fields, reviews: [...reviews] })],
         }),
       ),
     };
@@ -1081,6 +1078,10 @@ describe("reviewer notes on a card ready for review", () => {
       .map((node) => textOf(node));
     return { card: textOf(card), notes };
   };
+  const mountReady = (
+    reviews: ReadonlyArray<FactoryReviewSummary>,
+    overrides: Partial<FactoryDelivery> = {},
+  ) => mountCard(reviews, { ...ready, ...overrides });
 
   it("shows the last review's one note, with severity and location, above the summary line", async () => {
     const { card, notes } = await mountReady([passed(1)]);
@@ -1119,6 +1120,44 @@ describe("reviewer notes on a card ready for review", () => {
   it("shows no notes while the delivery is not ready for the owner's review", async () => {
     const { notes } = await mountReady([passed(1)], { proceeding: true });
     expect(notes).toEqual([]);
+  });
+
+  const blockedBy = (overrides: Partial<FactoryDelivery>): Partial<FactoryDelivery> => ({
+    status: "blocked",
+    needsYou: "The review required changes.",
+    ...overrides,
+  });
+
+  it.each<[string, Partial<FactoryDelivery>]>([
+    ["a review that required changes", { blockReason: "review_changes_required" }],
+    [
+      "a repeated failure at review",
+      { blockReason: "repeated_failure", stage: { name: "review", kind: "agent" } },
+    ],
+  ])(
+    "shows the last review's notes under the reason of a delivery blocked by %s",
+    async (_name, overrides) => {
+      const { card, notes } = await mountCard([passed(2)], blockedBy(overrides));
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toContain("The reviewer left 2 notes for you.");
+      expect(notes[0]).toContain("Reviewer note 1.");
+      expect(card.indexOf("The review required changes.")).toBeLessThan(
+        card.indexOf("Reviewer note 1."),
+      );
+      expect(card).not.toContain("Read the findings");
+    },
+  );
+
+  it.each<[string, Partial<FactoryDelivery>]>([
+    ["a failed verify", { blockReason: "verify_failed" }],
+    [
+      "a repeated failure at verify",
+      { blockReason: "repeated_failure", stage: { name: "verify", kind: "command" } },
+    ],
+  ])("shows no review notes on a delivery blocked by %s", async (_name, overrides) => {
+    const { card, notes } = await mountCard([passed(2)], blockedBy(overrides));
+    expect(notes).toEqual([]);
+    expect(card).not.toContain("Reviewer note 1.");
   });
 });
 

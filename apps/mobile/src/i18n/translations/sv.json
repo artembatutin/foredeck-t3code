@@ -5588,7 +5588,7 @@
   "bb8fb10ee2c146de": "Återuppta kör verifieringen igen på grenen som den ser ut nu med verifieringskommandot som är sparat nu. Se det senaste verifieringskvittot för vad som misslyckades, eller avbryt den.",
   "d214d16d112f4268": "Återuppta glömmer upprepningen och börjar om från verifiering på grenen som den ser ut nu med verifieringskommandot som är sparat nu. Den behåller de granskare och rundgränser den startade med; för att använda ändrade, avbryt den och leverera objektet igen.",
   "20ffa7b1694cc0c4": "Committa eller förkasta allt som inte är committat i worktree:n och låt den vara medan verifieringen körs. Återuppta verifierar sedan igen; om ändringar fortfarande inte är committade ber den först sin tråd att committa dem, om det finns en omgång kvar för det. Eller avbryt den.",
-  "2c403c385b22bea2": "Återuppta börjar om från verifiering och granskar sedan grenen som den ser ut nu. Läs fynden i granskningen först. Den behåller de granskare och rundgränser den startade med; för att använda ändrade, avbryt den och leverera objektet igen.",
+  "d0e0839549f18f1f": "Återuppta börjar om från verifiering och granskar sedan grenen som den ser ut nu. Den behåller de granskare och rundgränser den startade med; för att använda ändrade, avbryt den och leverera objektet igen.",
   "fbbd8cc95514edb9": "Committa eller förkasta allt som inte är committat i worktree:n och låt den vara medan den granskas. Återuppta verifierar och granskar sedan igen; om ändringar fortfarande inte är committade ber den först sin tråd att committa dem, om det finns en omgång kvar för det. Eller avbryt den.",
   "aecffd31da23e58a": "Återuppta ber om en ny, efter att ha verifierat grenen igen där det behövs, eller avbryt den.",
   "c7250921952f5239": "Återuppta ber planeraren om en ny plan; avbryt den om objektet inte behöver något arbete.",
@@ -7712,8 +7712,6 @@
       }
     ]
   ],
-  "3603526957d7e3f4": "Krävs",
-  "2f9c9d5f2862f783": "Blockerande",
   "d5ae7e6bfb193215": "Vad varje roll körs på",
   "4e2f6827455a6adc": "Dölj",
   "0c40e51336c84b1f": "Visa",
@@ -7733,7 +7731,6 @@
       "v": "v"
     }
   ],
-  "74c16bf49674bb64": "mer",
   "8700463ce147b077": "Uppdatera leveranser",
   "5094ac1f457029c8": "Factory är offline",
   "50944ae711670297": "Factory är inte tillgänglig",
@@ -7852,6 +7849,21 @@
   "9b9821869a1432e6": "Acceptans",
   "a23adc330fb9a3a3": "Visa mindre",
   "c269e209043238c5": "Visa mer",
+  "833b222fdf25ca0c": "Granskarens anteckningar",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Granskaren lämnade ", ["count"], " anteckning till dig."],
+        "other": ["Granskaren lämnade ", ["count"], " anteckningar till dig."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " till under Detaljer"],
+  "3603526957d7e3f4": "Krävs",
+  "2f9c9d5f2862f783": "Blockerande",
+  "74c16bf49674bb64": "mer",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Factory-inställningar",
   "e536aa89f5e6154c": "Verifieringskommando, rollmodeller, pipeline, gränser och granskningspolicy.",

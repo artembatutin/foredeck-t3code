@@ -231,7 +231,7 @@ export const factoryBlockedNextStep = (
     case "review_changes_required":
       return resolve(
         msg(
-          "Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
+          "Resume starts again from verify, then reviews the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
         ),
       );
     case "code_changed":
@@ -273,6 +273,15 @@ const generalStep = (resolve: M) =>
   resolve(msg("Fix what it names if needed, then resume or cancel it."));
 
 type FactoryVerifyBlockDelivery = Pick<FactoryDelivery, "status" | "blockReason" | "stage">;
+
+/**
+ * Whether a delivery is blocked by its review: one that required changes, or one that failed at
+ * review as before. Its card shows that review's notes.
+ */
+export const factoryBlockedByReview = (delivery: FactoryVerifyBlockDelivery): boolean =>
+  delivery.status === "blocked" &&
+  (delivery.blockReason === "review_changes_required" ||
+    (delivery.blockReason === "repeated_failure" && delivery.stage?.name === "review"));
 
 /** Whether a delivery is blocked at its verify stage: a failed verify, or one that failed as before. */
 export const factoryBlockedAtVerify = (delivery: FactoryVerifyBlockDelivery): boolean =>

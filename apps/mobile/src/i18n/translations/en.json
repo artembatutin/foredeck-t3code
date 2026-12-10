@@ -5515,7 +5515,7 @@
   "bb8fb10ee2c146de": "Resume runs verify again on the branch as it is now with the verify command saved now. Check its last verify receipt for what failed, or cancel it.",
   "d214d16d112f4268": "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
   "20ffa7b1694cc0c4": "Commit or discard anything uncommitted in the worktree and leave it alone while verify runs. Resume then verifies again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
-  "2c403c385b22bea2": "Resume starts again from verify, then reviews the branch as it is now. Read the findings in its review first. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
+  "d0e0839549f18f1f": "Resume starts again from verify, then reviews the branch as it is now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
   "fbbd8cc95514edb9": "Commit or discard anything uncommitted in the worktree and leave it alone while it is reviewed. Resume then verifies and reviews again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
   "aecffd31da23e58a": "Resume asks for a new one, after verifying the branch again where it must, or cancel it.",
   "c7250921952f5239": "Resume asks the planner for a plan again; cancel it if the item needs no work.",
@@ -7603,8 +7603,6 @@
       }
     ]
   ],
-  "3603526957d7e3f4": "Required",
-  "2f9c9d5f2862f783": "Blocking",
   "d5ae7e6bfb193215": "What each role runs on",
   "4e2f6827455a6adc": "Hide",
   "0c40e51336c84b1f": "Show",
@@ -7624,7 +7622,6 @@
       "v": "v"
     }
   ],
-  "74c16bf49674bb64": "more",
   "8700463ce147b077": "Refresh deliveries",
   "5094ac1f457029c8": "Factory is offline",
   "50944ae711670297": "Factory isn't available",
@@ -7743,6 +7740,21 @@
   "9b9821869a1432e6": "Acceptance",
   "a23adc330fb9a3a3": "Show less",
   "c269e209043238c5": "Show more",
+  "833b222fdf25ca0c": "Reviewer notes",
+  "92a3f5b9f07b7d82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["The reviewer left ", ["count"], " note for you."],
+        "other": ["The reviewer left ", ["count"], " notes for you."]
+      }
+    ]
+  ],
+  "c1b0b1132276bd38": [["more"], " more under Details"],
+  "3603526957d7e3f4": "Required",
+  "2f9c9d5f2862f783": "Blocking",
+  "74c16bf49674bb64": "more",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Factory settings",
   "e536aa89f5e6154c": "Verify command, role models, pipeline, limits and review policy.",
