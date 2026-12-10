@@ -485,3 +485,23 @@ it("keeps Start outline where the feature's card offers its own start", async ()
   expect(buttonsNamed(section(alone, "Threads"), "Start")[0]!.props.variant).toBe("default");
   await act(async () => alone.unmount());
 });
+
+it("says why a merged item waiting on Mark done could not be marked done on merge", async () => {
+  const view = await renderDetail(
+    detailItem({
+      status: "in_progress",
+      held: {
+        ended: "delivery",
+        outcome: "finished",
+        at: "2026-12-10T10:00:00.000Z",
+        pullRequestNumber: 42,
+        markDoneFailed: "The task file could not be written.",
+      },
+    }),
+  );
+  expect(buttonsNamed(view.root, "Mark done")).toHaveLength(1);
+  expect(textOf(view.root)).toContain(
+    "Merged, but could not be marked done: The task file could not be written.",
+  );
+  await act(async () => view.unmount());
+});

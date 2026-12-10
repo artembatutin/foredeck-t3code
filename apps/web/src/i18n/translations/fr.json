@@ -23884,6 +23884,7 @@
   "6cf2f95db0ac7fd8": "Actualiser l’élément",
   "9404a4c69078a7fd": ["Ouvrir dans ", ["source"]],
   "7a7c7a9db94dbeda": ["Non déplacé dans Jira : ", ["reason"]],
+  "609247215b298007": ["Fusionné, mais impossible de le marquer comme terminé : ", ["reason"]],
   "4667eb75abe6288e": "Raison de l’acceptation de ces problèmes",
   "ca8fdc74c01fbe82": "Raison, enregistrée dans SonarQube",
   "23acdb49fab652e5": "Ajouter un libellé",

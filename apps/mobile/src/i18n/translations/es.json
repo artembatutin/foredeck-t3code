@@ -8250,6 +8250,7 @@
   "f3fdf385d1f68ced": ["Este elemento es de solo lectura: ", ["reason"]],
   "c9d86f68f5e2e61f": "Deshacer",
   "7a7c7a9db94dbeda": ["No se movió en Jira: ", ["reason"]],
+  "609247215b298007": ["Fusionado, pero no se pudo marcar como hecho: ", ["reason"]],
   "42b633fa314d2bfd": "Continuar hilo",
   "9604c916d0aa9b1d": "Iniciar",
   "7242c806018112d4": "Estado",

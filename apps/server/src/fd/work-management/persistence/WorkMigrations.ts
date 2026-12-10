@@ -199,6 +199,12 @@ const WorkStatusMoves = Effect.gen(function* () {
   yield* sql`ALTER TABLE fd_work_item_results ADD COLUMN status_move_skipped TEXT`;
 });
 
+// Why Factory could not mark a merged item done that its owner merged from T3 Code.
+const WorkItemResultMarkDoneFailed = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE fd_work_item_results ADD COLUMN mark_done_failed TEXT`;
+});
+
 export const workMigrationEntries = [
   [1, "WorkSources", WorkSources],
   [2, "WorkThreadLinks", WorkThreadLinks],
@@ -209,6 +215,7 @@ export const workMigrationEntries = [
   [7, "WorkThreadLinkSettled", WorkThreadLinkSettled],
   [8, "WorkProposals", WorkProposals],
   [9, "WorkStatusMoves", WorkStatusMoves],
+  [10, "WorkItemResultMarkDoneFailed", WorkItemResultMarkDoneFailed],
 ] as const;
 
 const run = Migrator.make({});

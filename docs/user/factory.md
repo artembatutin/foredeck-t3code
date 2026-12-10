@@ -535,8 +535,8 @@ Factory's threads are linked to the item but do not offer **Mark done** or **Mov
 while the delivery runs. The item's status changes on its own only three times: to in progress
 when the delivery starts, for a To do item of a Markdown source with **Mark as in progress on
 start** on; back to To do when that delivery is cancelled while the item is still in progress; and
-to done once its pull request merges, where the item's source is set to close on merge or the
-delivery merged it by itself. Once a
+to done once its pull request merges, as described under
+[When the pull request merges or closes](#when-the-pull-request-merges-or-closes). Once a
 delivery is done, the item itself says so and offers **Mark done**, where its source takes it, and
 **Dismiss**; the Factory section offers no **Deliver again**. A cancelled delivery's item says it is
 out of the queue in its Factory section instead, with **Queue again** and **Deliver now** when
@@ -590,7 +590,8 @@ settings. A merge made on the pull request's host follows the Work source's **Cl
 its pull request merges** setting, which is off by default: on, Factory marks the item done; off,
 it leaves the item's status alone. Where the item is not marked done, because of that setting or
 because marking it failed, it waits on you as **Merged** with **Mark done** and **Dismiss**, and is
-held from scheduled delivery until you act. A source that cannot mark items done closes them itself. A parent's
+held from scheduled delivery until you act; where marking it failed, the item says why. A source
+that cannot mark items done closes them itself. A parent's
 child items are treated the same way, each by its own source's setting, and items already done or
 cancelled are left as they are; with the setting off you mark each child item done yourself, and
 until then each still blocks the next. Then Factory removes the delivery's worktree,

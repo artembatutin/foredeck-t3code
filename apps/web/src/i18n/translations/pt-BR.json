@@ -23795,6 +23795,7 @@
   "6cf2f95db0ac7fd8": "Atualizar item",
   "9404a4c69078a7fd": ["Abrir no ", ["source"]],
   "7a7c7a9db94dbeda": ["Não movido no Jira: ", ["reason"]],
+  "609247215b298007": ["Mesclado, mas não foi possível marcar como concluído: ", ["reason"]],
   "4667eb75abe6288e": "Motivo para aceitar estas issues",
   "ca8fdc74c01fbe82": "Motivo, registrado no SonarQube",
   "23acdb49fab652e5": "Adicionar rótulo",

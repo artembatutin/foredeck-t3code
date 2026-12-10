@@ -466,6 +466,8 @@ export const WorkHeldResult = Schema.Struct({
   threadId: Schema.optionalKey(ThreadId),
   /** Why Work did not move the item to the status its source names, when it did not. */
   statusMoveSkipped: Schema.optionalKey(Schema.String),
+  /** Why the item was not marked done when the merge its owner asked done for landed. */
+  markDoneFailed: Schema.optionalKey(Schema.String),
 });
 export type WorkHeldResult = typeof WorkHeldResult.Type;
 

@@ -535,6 +535,17 @@ const itemWriter = (deliveryId: FactoryDeliveryId): WorkActor => ({
 });
 
 /** The pull request a stacked action's result reports, when it has one Factory can record. */
+// Work's errors carry their reason as `detail`.
+const markDoneFailureText = (error: unknown): string => {
+  if (typeof error === "object" && error !== null) {
+    if ("detail" in error && typeof error.detail === "string") return error.detail;
+    if ("message" in error && typeof error.message === "string" && error.message.length > 0) {
+      return error.message;
+    }
+  }
+  return "The request failed.";
+};
+
 const openedPullRequest = ({ pr }: GitRunStackedActionResult) =>
   (pr.status === "created" || pr.status === "opened_existing") &&
   pr.number !== undefined &&
@@ -1612,14 +1623,15 @@ const make = Effect.gen(function* () {
     return yield* new FactoryCloseOutAwaitingSourceError({ deliveryId, itemId: ref.itemId });
   });
 
-  const markedDone = (writer: WorkActor, ref: WorkItemRef) =>
+  /** Null once the item is set done; otherwise why it could not be, for its owner to see. */
+  const markDoneFailure = (writer: WorkActor, ref: WorkItemRef) =>
     work.setStatus(writer, { ref, status: "done" }).pipe(
-      Effect.as(true),
+      Effect.as(null),
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)
           ? Effect.interrupt
           : Effect.logWarning("factory could not mark a merged delivery's item done", cause).pipe(
-              Effect.as(false),
+              Effect.as(markDoneFailureText(Cause.squash(cause))),
             ),
       ),
     );
@@ -1648,14 +1660,13 @@ const make = Effect.gen(function* () {
         continue;
       }
       // The owner merged from the item and asked for it done, so nothing is held for them to
-      // mark; a set that fails holds the item as below.
-      if (
+      // mark; a set that fails holds the item as below, saying why.
+      const markDoneFailed =
         delivery.state.closeItemOnMerge === true &&
-        workItemRefString(ref) === workItemRefString(delivery.itemRef) &&
-        (yield* markedDone(writer, ref))
-      ) {
-        continue;
-      }
+        workItemRefString(ref) === workItemRefString(delivery.itemRef)
+          ? yield* markDoneFailure(writer, ref)
+          : undefined;
+      if (markDoneFailed === null) continue;
       // Work decides per item, a child's included: the item is held for the owner to mark done
       // or dismiss, and set done here only where its source is set to close on merge; done drops
       // the hold. Not conditional on a revision: the delivery's own comments move a Markdown
@@ -1664,6 +1675,7 @@ const make = Effect.gen(function* () {
         ref,
         outcome: "done",
         itemStatus: item.invalid === null ? item.status : "unknown",
+        markDoneFailed,
         ...(pullRequest === null ? {} : { pullRequest: { number: pullRequest.number, threadId } }),
       });
       if (close) {

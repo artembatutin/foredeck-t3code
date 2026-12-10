@@ -770,6 +770,11 @@ function LoadedItem({
                   {gt`Not moved in Jira: ${{ reason: item.held.statusMoveSkipped }}`}
                 </Text>
               ) : null}
+              {item.held?.markDoneFailed !== undefined ? (
+                <Text className="text-xs text-foreground">
+                  {gt`Merged, but could not be marked done: ${{ reason: item.held.markDoneFailed }}`}
+                </Text>
+              ) : null}
               {(waiting.proposed || waiting.unproposed) &&
               waiting.threadId !== null &&
               waiting.threadId !== continueThreadId ? (

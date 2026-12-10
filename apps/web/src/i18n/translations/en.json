@@ -23427,6 +23427,7 @@
   "6cf2f95db0ac7fd8": "Refresh item",
   "9404a4c69078a7fd": ["Open in ", ["source"]],
   "7a7c7a9db94dbeda": ["Not moved in Jira: ", ["reason"]],
+  "609247215b298007": ["Merged, but could not be marked done: ", ["reason"]],
   "4667eb75abe6288e": "Reason for accepting these issues",
   "ca8fdc74c01fbe82": "Reason, recorded on SonarQube",
   "23acdb49fab652e5": "Add label",

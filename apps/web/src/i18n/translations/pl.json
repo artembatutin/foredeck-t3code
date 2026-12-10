@@ -25436,6 +25436,7 @@
   "6cf2f95db0ac7fd8": "Odśwież element",
   "9404a4c69078a7fd": ["Otwórz w ", ["source"]],
   "7a7c7a9db94dbeda": ["Nie przeniesiono w Jira: ", ["reason"]],
+  "609247215b298007": ["Scalono, ale nie udało się oznaczyć jako ukończone: ", ["reason"]],
   "4667eb75abe6288e": "Powód akceptacji tych problemów",
   "ca8fdc74c01fbe82": "Powód, zapisywany w SonarQube",
   "23acdb49fab652e5": "Dodaj etykietę",

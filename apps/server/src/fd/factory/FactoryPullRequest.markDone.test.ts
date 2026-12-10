@@ -40,6 +40,13 @@ const heldOf = (ref: WorkItemRef) =>
     Effect.orDie,
   );
 
+/** Why the held item was not marked done on merge; undefined when nothing says so. */
+const markDoneFailedOf = (ref: WorkItemRef) =>
+  Effect.flatMap(WorkService.WorkService, (work) => work.getItem(reader, { ref })).pipe(
+    Effect.map(({ held }) => held?.markDoneFailed),
+    Effect.orDie,
+  );
+
 const closeItemOnMerge = (
   deliveryId: Parameters<Factory.FactoryService.FactoryService["Service"]["closeItemOnMerge"]>[0],
 ) =>
@@ -91,6 +98,7 @@ describe("Factory's merge and mark done", () => {
             "finished",
             fakePullRequest.number,
           ]);
+          assert.isUndefined(yield* markDoneFailedOf(world.itemRef));
         }),
       { work: writes.work, closeOnMerge: false },
     );
@@ -115,7 +123,7 @@ describe("Factory's merge and mark done", () => {
     );
   });
 
-  it.live("holds the item as before when it cannot be set done", () => {
+  it.live("holds the item as before when it cannot be set done, saying why", () => {
     const writes = statusWrites();
     writes.fault.fails = () => true;
     return withProject(
@@ -135,6 +143,10 @@ describe("Factory's merge and mark done", () => {
             "finished",
             fakePullRequest.number,
           ]);
+          assert.strictEqual(
+            yield* markDoneFailedOf(world.itemRef),
+            "The task file could not be written.",
+          );
         }),
       { work: writes.work, closeOnMerge: false },
     );

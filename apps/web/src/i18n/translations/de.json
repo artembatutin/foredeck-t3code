@@ -23858,6 +23858,7 @@
   "6cf2f95db0ac7fd8": "Element aktualisieren",
   "9404a4c69078a7fd": ["In ", ["source"], " öffnen"],
   "7a7c7a9db94dbeda": ["Nicht in Jira verschoben: ", ["reason"]],
+  "609247215b298007": ["Gemergt, konnte aber nicht als erledigt markiert werden: ", ["reason"]],
   "4667eb75abe6288e": "Grund für das Akzeptieren dieser Issues",
   "ca8fdc74c01fbe82": "Grund, in SonarQube festgehalten",
   "23acdb49fab652e5": "Label hinzufügen",

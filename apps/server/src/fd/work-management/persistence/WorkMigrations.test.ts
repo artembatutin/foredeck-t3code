@@ -175,6 +175,7 @@ describe("WorkThreadLinkOrigin migration", () => {
         [7, "WorkThreadLinkSettled"],
         [8, "WorkProposals"],
         [9, "WorkStatusMoves"],
+        [10, "WorkItemResultMarkDoneFailed"],
       ]);
       // An open item whose run had already ended is held; no merge seen before now closes it.
       assert.deepStrictEqual(
@@ -280,6 +281,7 @@ describe("WorkThreadLinkSettled migration", () => {
         [7, "WorkThreadLinkSettled"],
         [8, "WorkProposals"],
         [9, "WorkStatusMoves"],
+        [10, "WorkItemResultMarkDoneFailed"],
       ]);
       const columns = yield* sql<{ readonly name: string }>`
         SELECT name FROM pragma_table_info('fd_work_thread_links') WHERE name = 'settled_at'

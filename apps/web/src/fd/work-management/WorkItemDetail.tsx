@@ -859,6 +859,11 @@ function LoadedWorkItem({
                 {gt`Not moved in Jira: ${{ reason: item.held.statusMoveSkipped }}`}
               </span>
             ) : null}
+            {item.held?.markDoneFailed !== undefined ? (
+              <span className="basis-full text-warning-foreground text-xs">
+                {gt`Merged, but could not be marked done: ${{ reason: item.held.markDoneFailed }}`}
+              </span>
+            ) : null}
           </div>
         ) : null}
 
