@@ -95,7 +95,6 @@ const choose = (stage: string, value: ReadonlyArray<string>) => {
 describe("PipelineEditor", () => {
   it.each([
     ["Start", "start"],
-    ["Approve plan", "planApproval"],
     ["Merge", "merge"],
   ] as const)(
     "sets %s to who the owner chooses, leaving the other stages alone",
@@ -110,13 +109,28 @@ describe("PipelineEditor", () => {
     },
   );
 
-  it.each(["Start", "Approve plan", "Merge"])(
-    "ignores an empty or unknown selection for %s",
-    (stage) => {
-      expect(choose(stage, []).mock.calls).toStrictEqual([]);
-      expect(choose(stage, ["someone"]).mock.calls).toStrictEqual([]);
-    },
-  );
+  it.each(["Start", "Merge"])("ignores an empty or unknown selection for %s", (stage) => {
+    expect(choose(stage, []).mock.calls).toStrictEqual([]);
+    expect(choose(stage, ["someone"]).mock.calls).toStrictEqual([]);
+  });
+
+  it("shows no Approve plan row and keeps the stored plan approval in the draft", () => {
+    const stored = {
+      ...DRAFT,
+      pipeline: { ...DRAFT.pipeline, planApproval: "automatic" as const },
+    };
+    const { root, onDraft } = render(stored);
+    const labels = root
+      .findAll((node) => typeof node.props.label === "string")
+      .map((node) => node.props.label);
+    expect([...new Set(labels)]).toEqual(["Start", "Code review", "Merge"]);
+    act(() =>
+      root
+        .find((node) => typeof node.type !== "string" && node.props["aria-label"] === "Merge")
+        .props.onValueChange(["automatic"]),
+    );
+    expect(onDraft.mock.calls[0]?.[0].pipeline.planApproval).toBe("automatic");
+  });
 
   it("renders no select when there are no reviewers", () => {
     expect(DRAFT.pipeline.reviewers).toStrictEqual([]);

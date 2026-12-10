@@ -1,7 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import {
   type FactoryDeliverTarget,
-  type FactoryDeliveryKind,
   factoryErrorText,
   factoryStartFailure,
   type FactoryStartFailure,
@@ -51,18 +50,17 @@ export function useFactorySetupRefusal(target: FactoryDeliverTarget): string | n
 }
 
 /**
- * The one start path of every Deliver entry point, single or parent. Resolves to null once the
+ * The one start path of every Deliver entry point. Resolves to null once the
  * delivery started, counted as open until the deliveries list holds it.
  */
 export function useFactoryStart(): (
   target: FactoryDeliverTarget,
-  kind?: FactoryDeliveryKind,
 ) => Promise<FactoryStartFailure | null> {
   const start = useAtomCommand(factoryEnvironment.start, { reportFailure: false });
   const setStarted = useAtomSet(factoryStartedAtom);
   const setRefusal = useAtomSet(factorySetupRefusalAtom);
-  return async (target, kind) => {
-    const result = await start(factoryStartRequest(target, kind));
+  return async (target) => {
+    const result = await start(factoryStartRequest(target));
     const failure = result._tag === "Failure" ? factoryStartFailure(result.cause) : null;
     setRefusal((current) => recordSetupRefusal(current, target, failure));
     if (result._tag === "Failure") return failure;
@@ -79,12 +77,11 @@ export function useFactoryStart(): (
 export function useFactorySetupStart(): (
   target: FactoryDeliverTarget,
   fix: FactoryStartSetupFix,
-  kind?: FactoryDeliveryKind,
 ) => Promise<FactoryStartFailure | null> {
   const read = useAtomCommand(factoryEnvironment.readSettings, { reportFailure: false });
   const save = useAtomCommand(factoryEnvironment.setSettings, { reportFailure: false });
   const start = useFactoryStart();
-  return async (target, fix, kind) => {
+  return async (target, fix) => {
     const { environmentId, projectId } = target;
     const fresh = await read({ environmentId, input: { projectId } });
     if (fresh._tag === "Failure") {
@@ -97,6 +94,6 @@ export function useFactorySetupStart(): (
     if (stored._tag === "Failure") {
       return { message: factoryErrorText(stored.cause), needsSetup: false };
     }
-    return start(target, kind);
+    return start(target);
   };
 }

@@ -3,9 +3,7 @@ import {
   FACTORY_START_SETUP_TEXT,
   FACTORY_START_TEXT,
   factoryDeliverable,
-  type FactoryDeliveryKind,
   factoryFieldProposals,
-  factoryParentDeliverable,
   factoryProjectProviders,
   type FactorySettingsDraft,
   factoryStartSetupDraft,
@@ -62,10 +60,10 @@ export interface FactoryStartActionProps {
 }
 
 /**
- * Factory's path in the Work start sheet: Deliver, and Deliver as parent where it plans. A missing
- * verify command or author model gets its fields here with "Save and deliver", or Factory settings
- * without the grant; after a server refusal for that it reads the settings again and, where they
- * still look complete, shows the server's words. The app's Stack passes it in.
+ * Factory's path in the Work start sheet: Deliver. A missing verify command or author model gets its
+ * fields here with "Save and deliver", or Factory settings without the grant; after a server refusal
+ * for that it reads the settings again and, where they still look complete, shows the server's
+ * words. The app's Stack passes it in.
  */
 export function FactoryStartAction({
   environmentId,
@@ -82,7 +80,7 @@ export function FactoryStartAction({
   const { destination } = useFactoryDeliverState(target);
   const start = useFactoryStart();
   const setupStart = useFactorySetupStart();
-  const [pending, setPending] = useState<FactoryDeliveryKind | null>(null);
+  const [pending, setPending] = useState(false);
   // The sheet shows the text of a refusal of its own run; only one from elsewhere is shown here.
   const [ranHere, setRanHere] = useState(false);
   const refused = useFactorySetupRefusal(target);
@@ -141,18 +139,16 @@ export function FactoryStartAction({
 
   if (!deliverable) return children(null);
 
-  const deliver = (kind: FactoryDeliveryKind, fix?: FactoryStartSetupFix) => {
-    setPending(kind);
+  const deliver = (fix?: FactoryStartSetupFix) => {
+    setPending(true);
     setRanHere(true);
     return run(async () => {
-      const failure =
-        fix === undefined ? await start(target, kind) : await setupStart(target, fix, kind);
-      setPending(null);
+      const failure = fix === undefined ? await start(target) : await setupStart(target, fix);
+      setPending(false);
       return failure?.message ?? null;
     });
   };
-  const busy = disabled || pending !== null;
-  const parent = factoryParentDeliverable(input, item.kind);
+  const busy = disabled || pending;
   const openSettings = (
     <Button
       label={messages(FACTORY_START_SETUP_TEXT.openSettings)}
@@ -231,20 +227,10 @@ export function FactoryStartAction({
           tone="primary"
           icon="hammer"
           label={messages(FACTORY_START_SETUP_TEXT.save)}
-          loading={pending === "single"}
+          loading={pending}
           disabled={busy || save._tag !== "Save"}
-          onPress={() => (save._tag === "Save" ? void deliver("single", save.fix) : undefined)}
+          onPress={() => (save._tag === "Save" ? void deliver(save.fix) : undefined)}
         />
-        {parent ? (
-          <Button
-            fullWidth
-            tone="secondary"
-            label={messages(FACTORY_START_SETUP_TEXT.saveParent)}
-            loading={pending === "parent"}
-            disabled={busy || save._tag !== "Save"}
-            onPress={() => (save._tag === "Save" ? void deliver("parent", save.fix) : undefined)}
-          />
-        ) : null}
       </View>,
     );
   }
@@ -258,22 +244,10 @@ export function FactoryStartAction({
         <ListActionRow
           icon="hammer"
           label={gt({ context: "verb, start a Factory delivery of this item" })`Deliver`}
-          loading={pending === "single"}
+          loading={pending}
           disabled={busy}
-          onPress={() => void deliver("single")}
+          onPress={() => void deliver()}
         />
-        {parent ? (
-          <View className="border-t border-border-subtle">
-            <ListActionRow
-              icon="flowchart"
-              label={gt`Deliver as parent`}
-              description={messages(FACTORY_START_TEXT.parent)}
-              loading={pending === "parent"}
-              disabled={busy}
-              onPress={() => void deliver("parent")}
-            />
-          </View>
-        ) : null}
       </ListSection>
       {refused !== null ? (
         // The server refused although these settings look complete: its words, and where to fix it.

@@ -17,7 +17,6 @@ import {
   factoryDeliverable,
   factoryErrorText,
   factoryStartFailure,
-  factoryParentDeliverable,
   factoryStartRequest,
   recordSetupRefusal,
   recordStarted,
@@ -131,27 +130,9 @@ describe("factoryDeliverable", () => {
   });
 });
 
-describe("Deliver as parent", () => {
+describe("A parent stored before", () => {
   const planned = (overrides: Partial<FactoryDeliverInput> = {}) =>
     input({ planning: true, ...overrides });
-
-  it("is not offered for a Markdown item on a server that plans, where Deliver is", () => {
-    expect(factoryDeliverable(planned())).toBe(true);
-    expect(factoryParentDeliverable(planned(), "markdown")).toBe(false);
-    expect(
-      factoryParentDeliverable(
-        planned({ deliveries: [delivery("d1", { status: "done" })] }),
-        "markdown",
-      ),
-    ).toBe(false);
-  });
-
-  it("is not offered for an item of any other source either", () => {
-    for (const kind of ["jira", "github", "sentry", undefined] as const) {
-      expect(factoryParentDeliverable(planned(), kind)).toBe(false);
-      expect(factoryDeliverable(planned())).toBe(true);
-    }
-  });
 
   it("leaves a parent stored before at its plan gate, shown on a server that plans", () => {
     const plan = decodePlan({
@@ -176,7 +157,7 @@ describe("Deliver as parent", () => {
     });
     const all = { update: true, approve: true, reject: true, replan: true };
 
-    expect(factoryParentDeliverable(planned({ deliveries: [parent] }), "markdown")).toBe(false);
+    expect(factoryDeliverable(planned({ deliveries: [parent] }))).toBe(false);
     expect(
       factoryPlanGate({
         environmentId: envA,
@@ -190,19 +171,6 @@ describe("Deliver as parent", () => {
       destination: { environmentId: envA, deliveryId: parent.deliveryId },
       plan,
       offered: all,
-    });
-  });
-
-  it("starts the item as a parent, and a single start names no kind", () => {
-    const target = { environmentId: envA, projectId, itemRef };
-    expect(factoryStartRequest(target, "parent")).toEqual({
-      environmentId: envA,
-      input: { itemRef, kind: "parent" },
-    });
-    expect(factoryStartRequest(target)).toEqual({ environmentId: envA, input: { itemRef } });
-    expect(factoryStartRequest(target, "single")).toEqual({
-      environmentId: envA,
-      input: { itemRef },
     });
   });
 });
@@ -225,7 +193,7 @@ describe("recordStarted", () => {
 });
 
 describe("factoryStartRequest", () => {
-  it("starts the target's item on the target's environment", () => {
+  it("starts the target's item on the target's environment, naming no kind", () => {
     expect(factoryStartRequest({ environmentId: envB, projectId, itemRef })).toEqual({
       environmentId: envB,
       input: { itemRef },

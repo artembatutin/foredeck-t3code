@@ -55,7 +55,6 @@ export const factoryStartSetupText = (missing: FactoryStartSetupMissing) =>
 /** The in-place setup's own copy in the start dialog and sheet, the same on each client. */
 export const FACTORY_START_SETUP_TEXT = {
   save: msg("Save and deliver"),
-  saveParent: msg("Save and deliver as parent"),
   readOnly: msg("This connection cannot change Factory settings."),
   openSettings: msg("Open Factory settings"),
   verifyTitle: msg("Verify command"),

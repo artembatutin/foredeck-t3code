@@ -35,7 +35,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useReadableWorkEnvironments, useWorkReadable, workEnvironment } from "../work-management";
 import {
   type FactoryDeliverTarget,
-  type FactoryDeliveryKind,
   factoryErrorText,
   type FactoryStartedDelivery,
   factoryStartFailure,
@@ -331,18 +330,17 @@ export function useFactoryDeliverState(target: FactoryDeliverTarget | null) {
 }
 
 /**
- * The one start path of every Deliver entry point, single or parent. Resolves to null once the
+ * The one start path of every Deliver entry point. Resolves to null once the
  * delivery started, counted as open until the deliveries list holds it, or to the refusal.
  */
 export function useFactoryStart(): (
   target: FactoryDeliverTarget,
-  kind?: FactoryDeliveryKind,
 ) => Promise<FactoryStartFailure | null> {
   const start = useAtomCommand(factoryEnvironment.start);
   const setStarted = useAtomSet(startedAtom);
   const setRefusal = useAtomSet(setupRefusalAtom);
-  return async (target: FactoryDeliverTarget, kind?: FactoryDeliveryKind) => {
-    const result = await start(factoryStartRequest(target, kind));
+  return async (target: FactoryDeliverTarget) => {
+    const result = await start(factoryStartRequest(target));
     const failure = result._tag === "Failure" ? factoryStartFailure(result.cause) : null;
     setRefusal((current) => recordSetupRefusal(current, target, failure));
     if (result._tag === "Failure") return failure;
@@ -359,12 +357,11 @@ export function useFactoryStart(): (
 export function useFactorySetupStart(): (
   target: FactoryDeliverTarget,
   fix: FactoryStartSetupFix,
-  kind?: FactoryDeliveryKind,
 ) => Promise<FactoryStartFailure | null> {
   const read = useAtomCommand(factoryEnvironment.readSettings, { reportFailure: false });
   const save = useAtomCommand(factoryEnvironment.setSettings, { reportFailure: false });
   const start = useFactoryStart();
-  return async (target, fix, kind) => {
+  return async (target, fix) => {
     const { environmentId, projectId } = target;
     const fresh = await read({ environmentId, input: { projectId } });
     if (fresh._tag === "Failure")
@@ -376,14 +373,14 @@ export function useFactorySetupStart(): (
     if (stored._tag === "Failure") {
       return { message: factoryErrorText(stored.cause), needsSetup: false };
     }
-    return start(target, kind);
+    return start(target);
   };
 }
 
 /** Reports the item the Work page's detail shows, for the palette, while the caller is mounted. */
 export function useReportOpenWorkItem(item: FactoryOpenItem) {
   const setOpenItem = useAtomSet(openItemAtom);
-  const { environmentId, projectId, itemRef, key, kind, openStart, resume, stop, cancel } = item;
+  const { environmentId, projectId, itemRef, key, openStart, resume, stop, cancel } = item;
   const { sourceId, itemId } = itemRef;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Holds this item's entry in the palette's open-item atom while mounted and withdraws it on unmount.
   useEffect(() => {
@@ -392,7 +389,6 @@ export function useReportOpenWorkItem(item: FactoryOpenItem) {
       projectId,
       itemRef: { sourceId, itemId },
       key,
-      kind,
       openStart,
       resume,
       stop,
@@ -406,7 +402,6 @@ export function useReportOpenWorkItem(item: FactoryOpenItem) {
     environmentId,
     itemId,
     key,
-    kind,
     openStart,
     projectId,
     resume,

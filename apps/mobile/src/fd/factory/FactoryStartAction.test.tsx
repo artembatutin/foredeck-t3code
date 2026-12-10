@@ -18,7 +18,9 @@ vi.mock("../../components/ui/Button", () => ({
   Button: ({ label }: { label: string }) => <button aria-label={label} />,
 }));
 vi.mock("../../components/ui/ListActionRow", () => ({
-  ListActionRow: ({ label }: { label: string }) => <button aria-label={label} />,
+  ListActionRow: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button aria-label={label} onClick={onPress} />
+  ),
 }));
 vi.mock("../../components/ui/ListSection", () => ({
   ListSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
@@ -47,6 +49,7 @@ vi.mock("./state", () => ({
     discoverCommands: { permissionAtom: () => "discover" },
   },
 }));
+const start = vi.hoisted(() => vi.fn(async (..._args: ReadonlyArray<unknown>) => null));
 vi.mock("./useFactoryDeliver", () => ({
   useFactoryDeliverState: () => ({
     destination: {
@@ -60,7 +63,7 @@ vi.mock("./useFactoryDeliver", () => ({
   }),
   useFactorySetupRefusal: () => null,
   useFactorySetupStart: () => vi.fn(),
-  useFactoryStart: () => vi.fn(),
+  useFactoryStart: () => start,
 }));
 
 import { FactoryStartAction } from "./FactoryStartAction";
@@ -81,20 +84,21 @@ const render = (kind: "markdown" | "jira") =>
         projectId={ProjectId.make("project-a")}
         item={{ ref, kind }}
         disabled={false}
-        run={async () => undefined}
+        run={async (action) => void (await action())}
       >
         {(body) => body}
       </FactoryStartAction>,
     ),
   );
-const offersParent = () =>
-  container.querySelector("button[aria-label='Deliver as parent']") !== null;
+const buttons = () =>
+  [...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  start.mockClear();
 });
 
 afterEach(() => {
@@ -103,15 +107,19 @@ afterEach(() => {
 });
 
 describe("Factory's Deliver in the Start sheet", () => {
-  it("offers Deliver as parent for an item of a Markdown source", () => {
-    render("markdown");
-    expect(container.querySelector("button[aria-label='Deliver']")).not.toBeNull();
-    expect(offersParent()).toBe(true);
-  });
+  it.each(["markdown", "jira"] as const)(
+    "offers Deliver alone for a %s item, with no parent choice",
+    (kind) => {
+      render(kind);
+      expect(buttons()).toEqual(["Deliver"]);
+    },
+  );
 
-  it("offers no Deliver as parent for a Jira item, which the server cannot plan children in", () => {
-    render("jira");
-    expect(container.querySelector("button[aria-label='Deliver']")).not.toBeNull();
-    expect(offersParent()).toBe(false);
+  it("starts the item on its own, naming no kind", async () => {
+    render("markdown");
+    await act(async () => container.querySelector("button")?.click());
+    expect(start.mock.calls).toEqual([
+      [{ environmentId: "env-a", projectId: "project-a", itemRef: ref }],
+    ]);
   });
 });

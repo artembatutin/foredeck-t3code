@@ -1,5 +1,4 @@
 import { msg } from "gt-react";
-import type { WorkSourceKind } from "@t3tools/contracts/fd/work-management";
 import { FactoryIcon, PauseIcon, PlayIcon, XIcon } from "lucide-react";
 
 import type { CommandPaletteActionItem } from "../../components/CommandPalette.logic";
@@ -8,9 +7,7 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import {
   type FactoryDeliverInput,
   type FactoryDeliverTarget,
-  type FactoryDeliveryKind,
   factoryDeliverable,
-  factoryParentDeliverable,
   type FactoryStartFailure,
   factoryStartRefusalText,
 } from "./deliver";
@@ -18,8 +15,6 @@ import {
 /** The item the Work page's detail shows, as its Factory section reports it. */
 export interface FactoryOpenItem extends FactoryDeliverTarget {
   readonly key: string;
-  /** The item's source; Deliver as parent is offered only for a Markdown one. */
-  readonly kind?: WorkSourceKind | undefined;
   /** Opens Work's Start dialog for the item, whose Factory block sets up a refused start. */
   readonly openStart?: (() => void) | undefined;
   /** Present only while the item's delivery offers the control; run like the section's buttons. */
@@ -96,8 +91,8 @@ export function factoryDeliveryPaletteActions(
 }
 
 /**
- * The palette's Factory actions: Deliver, and Deliver as parent where it plans, for the item open
- * in the Work page's detail when the shared Deliver rule allows it. A start refused for a missing
+ * The palette's Factory action: Deliver, for the item open in the Work page's detail when the
+ * shared Deliver rule allows it. A start refused for a missing
  * verify command or model opens the Start dialog to set it up; any other refusal is reported.
  */
 export function factoryPaletteActions(
@@ -105,10 +100,7 @@ export function factoryPaletteActions(
     readonly openItem: FactoryOpenItem | null;
     /** What the Deliver rule reads of the open item's environment and project. */
     readonly destination: Omit<FactoryDeliverInput, "environmentId" | "itemRef">;
-    readonly deliver: (
-      target: FactoryDeliverTarget,
-      kind: FactoryDeliveryKind,
-    ) => Promise<FactoryStartFailure | null>;
+    readonly deliver: (target: FactoryDeliverTarget) => Promise<FactoryStartFailure | null>;
     readonly report: (message: string) => void;
   },
   resolve: MessageResolver = m,
@@ -119,8 +111,8 @@ export function factoryPaletteActions(
   const destination = { ...input.destination, environmentId, itemRef };
   if (!factoryDeliverable(destination)) return [];
   const target = { environmentId, projectId, itemRef };
-  const deliver = async (kind: FactoryDeliveryKind) => {
-    const text = factoryStartRefusalText(await input.deliver(target, kind), openItem.openStart);
+  const deliver = async () => {
+    const text = factoryStartRefusalText(await input.deliver(target), openItem.openStart);
     if (text !== null) input.report(text);
   };
 
@@ -132,20 +124,7 @@ export function factoryPaletteActions(
       title: resolve(msg("Deliver work item")),
       description: key,
       icon: <FactoryIcon className={ITEM_ICON_CLASS} />,
-      run: () => deliver("single"),
+      run: deliver,
     },
-    ...(factoryParentDeliverable(destination, openItem.kind)
-      ? [
-          {
-            kind: "action" as const,
-            value: "action:factory-deliver-parent",
-            searchTerms: ["deliver", "factory", "parent", "plan", "children", "work", "item", key],
-            title: resolve(msg("Deliver work item as parent")),
-            description: key,
-            icon: <FactoryIcon className={ITEM_ICON_CLASS} />,
-            run: () => deliver("parent"),
-          },
-        ]
-      : []),
   ];
 }
