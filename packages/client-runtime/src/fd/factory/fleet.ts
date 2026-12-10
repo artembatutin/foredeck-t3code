@@ -23,6 +23,7 @@ import {
   factoryStatusPresentation,
   type FactoryStatusPresentation,
   factoryStatusWord,
+  factoryThreadWait,
 } from "./model.ts";
 import type { WorkListGroupHint } from "../work-management/index.ts";
 import { factoryPullRequestLine, factoryQueueState } from "./section.ts";
@@ -66,8 +67,13 @@ export interface FactoryFleetRow {
   readonly deliveryStatus: FactoryDelivery["status"];
   /** The current stage; undefined before the first stage starts. */
   readonly stage: string | undefined;
-  /** Why it is blocked or waiting, the server's reason when it sent one; undefined otherwise. */
+  /**
+   * Why it is blocked or waiting, the server's reason when it sent one, or what a decision asked on
+   * one of its threads is; undefined otherwise.
+   */
   readonly needsYou: string | undefined;
+  /** The thread where a decision asked on it is made, while one holds it; see `factoryThreadWait`. */
+  readonly waitsOnThreadId: ThreadId | undefined;
   /** That it waits for a project assistant slot, which asks nothing of its owner. */
   readonly capacityNote: string | undefined;
   /** A pull request waiting for its owner, as its item's card says it; see `factoryPullRequestLine`. */
@@ -90,8 +96,11 @@ export interface FactoryFleetRow {
   readonly action: FactoryFleetRowAction | null;
 }
 
-/** The owner's move a fleet row carries: resume it, review its plan, or merge its pull request. */
-export type FactoryFleetRowAction = "resume" | "review_plan" | "merge";
+/**
+ * The owner's move a fleet row carries: resume it, review its plan, merge its pull request, or
+ * decide what one of its threads asks.
+ */
+export type FactoryFleetRowAction = "resume" | "review_plan" | "merge" | "decide";
 
 const deliveryState = (delivery: FactoryDelivery) => ({
   status: delivery.status,
@@ -101,6 +110,7 @@ const deliveryState = (delivery: FactoryDelivery) => ({
   pullRequest: delivery.pullRequest,
   proceeding: delivery.proceeding,
   capacityWait: delivery.capacityWait,
+  waitsOn: factoryThreadWait(delivery),
 });
 
 const readOnly = (delivery: Pick<FactoryDelivery, "status" | "stage">) =>
@@ -111,7 +121,8 @@ const readOnly = (delivery: Pick<FactoryDelivery, "status" | "stage">) =>
 /**
  * The action a fleet row offers for its delivery, only when the next move is its owner's and this
  * build can read it: resume a blocked or stopped one, review the plan of one waiting at its gate,
- * merge a pull request ready for review. Null otherwise, a stopping delivery included.
+ * merge a pull request ready for review, open the thread where a decision asked on it is made.
+ * Null otherwise, a stopping delivery included.
  */
 export const factoryFleetRowAction = (
   delivery: FactoryDelivery,
@@ -128,6 +139,7 @@ export const factoryFleetRowAction = (
   }
   if (delivery.status === "waiting") return "review_plan";
   if (nextAction.readyForReview) return "merge";
+  if (factoryThreadWait(delivery) !== undefined) return "decide";
   return null;
 };
 
@@ -180,7 +192,8 @@ const row =
       presentation,
       deliveryStatus: delivery.status,
       stage: delivery.stage === undefined ? undefined : FACTORY_STAGE_LABELS[delivery.stage.name],
-      needsYou: factoryNeedsYou(delivery),
+      needsYou: factoryNeedsYou(delivery) ?? state.waitsOn?.label,
+      waitsOnThreadId: state.waitsOn?.threadId ?? undefined,
       capacityNote: factoryCapacityNote(delivery),
       pullRequestLine: factoryPullRequestLine(delivery, resolve),
       branch: delivery.branch,

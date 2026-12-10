@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
-import { useGT } from "gt-react";
+import { useNavigate } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
 import { type ComponentProps, useState } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -16,7 +17,8 @@ import { factoryEnvironment } from "./state";
 
 /**
  * A Factory view row with the one move its delivery needs from its owner beside it: Resume, Review
- * plan (which opens the item, where the plan is decided) or Merge. Stop and Cancel stay on the item.
+ * plan (which opens the item, where the plan is decided), Merge, or opening the thread where what it
+ * asks is decided. Stop and Cancel stay on the item.
  */
 export function FactoryFleetListRow({
   row,
@@ -27,7 +29,8 @@ export function FactoryFleetListRow({
   onOpen: () => void;
 }) {
   const gt = useGT();
-  const { environmentId } = row;
+  const navigate = useNavigate();
+  const { environmentId, waitsOnThreadId } = row;
   const connected = useConnectedEnvironmentIds().includes(environmentId);
   const resumePermitted = useAtomValue(factoryEnvironment.resume.permissionAtom(environmentId));
   const resume = useAtomCommand(factoryEnvironment.resume);
@@ -69,6 +72,18 @@ export function FactoryFleetListRow({
     ) : row.action === "review_plan" ? (
       <Button size="xs" onClick={onOpen}>
         {gt`Review plan`}
+      </Button>
+    ) : row.action === "decide" && waitsOnThreadId !== undefined ? (
+      <Button
+        size="xs"
+        onClick={() =>
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: { environmentId, threadId: waitsOnThreadId },
+          })
+        }
+      >
+        <T>Open thread to decide</T>
       </Button>
     ) : row.action === "merge" && merge.offered ? (
       <FactoryMergeButton
