@@ -309,10 +309,11 @@ export type FactoryReviewerSpec = typeof FactoryReviewerSpec.Type;
 export const FactoryPipelineSettings = Schema.Struct({
   /**
    * `automatic` starts the project's Ready items labeled `FACTORY_AUTOPILOT_LABEL` by itself, one
-   * at a time, whenever a start may have become possible.
+   * at a time, whenever a start may have become possible. A project with no stored value reads
+   * `automatic`, so queueing an item is all it takes; `owner` pauses the queue.
    */
   start: Schema.Literals(["owner", "automatic"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("owner" as const)),
+    Schema.withDecodingDefault(Effect.succeed("automatic" as const)),
   ),
   codeReview: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** `automatic` approves a parent's plan with tasks as it arrives, without waiting at the gate. */

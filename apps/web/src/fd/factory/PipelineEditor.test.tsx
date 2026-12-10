@@ -53,6 +53,7 @@ const SETTINGS = Schema.decodeSync(FactoryProjectSettings)({
   verifyCommand: { executable: "vp", args: ["test"] },
   blockingSeverities: ["medium"],
   highRiskEffort: "max",
+  pipeline: { start: "owner" },
 });
 const DRAFT = factorySettingsDraft(SETTINGS);
 

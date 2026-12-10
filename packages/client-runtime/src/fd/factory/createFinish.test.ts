@@ -6,7 +6,7 @@ import { factoryCreateFinish } from "./createFinish.ts";
 
 const settings = Schema.decodeUnknownSync(FactoryProjectSettings);
 const automatic = settings({ pipeline: { start: "automatic" } });
-const byOwner = settings({});
+const byOwner = settings({ pipeline: { start: "owner" } });
 const ready = {
   supported: true,
   connected: true,

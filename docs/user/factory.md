@@ -69,8 +69,9 @@ of those differs from its default or needs fixing:
   and follow-through always run by themselves in between. Start and Merge each choose between
   **You** and **Automatic**; on mobile, Start
   and Merge show the same choice as a switch named **Start automatically** and **Merge automatically**.
-  **Start** set to **Automatic** has Factory start the project's Ready items labeled `autopilot` by
-  itself (see [Deliver automatically](#deliver-automatically)). **Code review** turns the built-in
+  **Start** set to **Automatic**, the default, has Factory start the project's Ready items labeled
+  `autopilot` by itself (see [Deliver automatically](#deliver-automatically)); **You** pauses that
+  queue. **Code review** turns the built-in
   review off.
   **Add reviewer** adds up to five reviewers of your own, each with a name, instructions saying what
   it checks, such as security or test quality, and optionally its own model. Reviewers run one
@@ -268,9 +269,11 @@ This starts new Factory deliveries; it does not import Looper's runtime state or
 
 ## Deliver automatically
 
-Factory can deliver your Ready items one after another by itself. In the project's Factory
-settings, set **Start**, the first stage of the **Pipeline**, to **Automatic** and add the label
-`autopilot` to each item it may start. The label is fixed; items without it wait for you.
+Factory can deliver your Ready items one after another by itself: queueing an item is all it
+takes. Queueing adds the label `autopilot` to the item; the label is fixed, and items without it
+wait for you. **Start**, the first stage of the **Pipeline** in the project's Factory settings, is
+**Automatic** unless you change it. Set it to **You** to pause the queue: queued items keep their
+label but nothing starts by itself until you set it back.
 
 To queue an item, use **Queue for Factory** in its Factory section, on web, desktop and mobile:
 it adds the `autopilot` label, and **Remove from queue** takes it off. Adding or removing the
@@ -284,9 +287,9 @@ as **Deliver** does; if Factory refuses, for example because the project has no 
 the new item opens with the reason shown.
 
 On web and desktop, a `todo` item with no delivery always has a Factory section with **Deliver**,
-which starts its first delivery. While **Start** is set to **You**, the section says that items
-can be queued once it is set to **Automatic**, or that a queued item does not start, and **Open Factory settings**
-takes you to that setting.
+which starts its first delivery. While **Start** is set to **You**, the section offers no queue;
+a queued item says it does not start, and **Open Factory settings** takes you to that setting. On
+mobile, the section shows the same line and button for a queued item.
 
 Factory then starts the next Ready item labeled `autopilot` as soon as one can start: when you
 set **Start** to **Automatic**, when a delivery is done, cancelled or blocked, when a main check finishes, when

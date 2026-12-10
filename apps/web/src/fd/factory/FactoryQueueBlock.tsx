@@ -99,8 +99,9 @@ export function useFactoryQueueHeader(props: FactoryQueueProps, enabled: boolean
 
 /**
  * Queues the item for Factory's automatic start, or takes it out, by its autopilot label, and says
- * what a queued item waits for. While the project does not start deliveries by itself it says so
- * and opens the Factory settings instead; it sits inside the item's Factory section.
+ * what a queued item waits for. While the project does not start deliveries by itself it offers no
+ * queue, and a queued item says it will not start and opens the Factory settings; it sits inside
+ * the item's Factory section.
  */
 export function FactoryQueueBlock(props: FactoryQueueProps) {
   const { environmentId, projectId, item } = props;
@@ -113,11 +114,10 @@ export function FactoryQueueBlock(props: FactoryQueueProps) {
 
   if (state === "none") return null;
   if (state === "off") {
-    const carriesLabel = item.labels?.includes(FACTORY_AUTOPILOT_LABEL) === true;
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <p className="min-w-0 flex-1 text-muted-foreground text-xs">
-          {messages(carriesLabel ? FACTORY_QUEUE_TEXT.queuedOff : FACTORY_QUEUE_TEXT.off)}
+          {messages(FACTORY_QUEUE_TEXT.queuedOff)}
         </p>
         <FactorySettingsLink
           environmentId={environmentId}

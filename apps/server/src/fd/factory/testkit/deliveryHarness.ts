@@ -1923,7 +1923,8 @@ export const withProject = <A, E>(
           verifyCommand,
           roles: { author: modelSelection },
           limits: options.limits ?? {},
-          pipeline: { merge: options.merge ?? "owner" },
+          // Tests opt in to automatic start, so queued items wait unless one turns it on.
+          pipeline: { start: "owner", merge: options.merge ?? "owner" },
         }),
       );
 
