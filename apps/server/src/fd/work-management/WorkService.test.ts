@@ -860,6 +860,51 @@ describe("WorkService items", () => {
     }).pipe(Effect.scoped, Effect.provide(harness.layer));
   });
 
+  it.effect("polls a source that cannot watch itself and reports only a changed page", () => {
+    const github = fakeAdapter("github");
+    const harness = seeded(github.adapter);
+    return Effect.gen(function* () {
+      const work = yield* WorkService.WorkService;
+      const issues = yield* work.saveSource(owner, {
+        projectId: alpha,
+        label: "Issues",
+        config: { kind: "github", host: "github.com", owner: "acme", name: "app" },
+      });
+      const issue = yield* work.createItem(owner, { sourceId: issues.sourceId, title: "Issue" });
+      const epoch = work.subscribeRefreshes.pipe(
+        Stream.take(1),
+        Stream.runCollect,
+        Effect.map(([value]) => value!),
+      );
+
+      // The first read records the page; an unchanged one after it wakes nobody.
+      const before = yield* epoch;
+      yield* work.pollSources;
+      yield* work.pollSources;
+      assert.strictEqual(github.count("list"), 2);
+      assert.strictEqual(yield* epoch, before);
+
+      // Someone relabels the issue on the host: the next poll sees it, the one after is quiet.
+      github.edit(issue.ref.itemId, { labels: ["autopilot"] });
+      yield* work.pollSources;
+      const after = yield* epoch;
+      assert.isAbove(after, before);
+      const listed = yield* work.listItems(owner, { sourceId: issues.sourceId, limit: 50 });
+      assert.deepStrictEqual(listed.items[0]?.labels, ["autopilot"]);
+      yield* work.pollSources;
+      assert.strictEqual(yield* epoch, after);
+
+      // A host that cannot be read fails no poll, and its return is not read as a change.
+      github.fail = new WorkUnauthenticated({ detail: "signed out" });
+      yield* work.pollSources;
+      github.fail = null;
+      yield* work.pollSources;
+      const recovered = yield* epoch;
+      yield* work.pollSources;
+      assert.strictEqual(yield* epoch, recovered);
+    }).pipe(Effect.provide(harness.layer));
+  });
+
   it.effect(
     "drops only the changed source's cached reads, while every change wakes clients",
     () => {

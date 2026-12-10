@@ -55,6 +55,10 @@ assignees and do not support that filter. These filters are also available on mo
 Sort the list by last update, creation or priority. It keeps its order while you edit items,
 until you refresh or change a filter.
 
+A change made outside the app shows up by itself: a Markdown file as soon as it is saved, a
+GitHub, Jira, Sentry or SonarQube item within about two minutes. That covers an item queued for
+Factory by labelling it on the host.
+
 A project without sources starts with **Use .foredeck/work**, which adds a
 Markdown source on the `.foredeck/work` folder of its repository in one press;
 **New item** then writes the first task there. **Other sources** (on mobile,

@@ -39,6 +39,12 @@ const WATCHER_RESTART_DELAY_MS = 5_000;
 const WATCHER_RESTART_DELAY_MAX_MS = 5 * 60_000;
 /** How often open links are reconciled with their threads and items. */
 const LINK_SWEEP_INTERVAL = "5 minutes";
+/**
+ * How often sources that cannot watch themselves (every remote one) are read for changes made
+ * outside this server. One list read per source per interval, whether or not a client is open:
+ * Factory starts queued items off these changes.
+ */
+const SOURCE_POLL_INTERVAL = "2 minutes";
 /** Items per snapshot read, so one source call stays small. */
 const SNAPSHOT_BATCH = 50;
 
@@ -561,6 +567,10 @@ const make = Effect.gen(function* () {
       Stream.runForEach(work.subscribeRefreshes, () => reconcileWatchers).pipe(
         Effect.catchCause(logSkipped("work refresh stream failed")),
       ),
+    );
+    // Beside the worker, so a slow host never delays thread lifecycle jobs.
+    yield* forkParked(
+      work.pollSources.pipe(Effect.repeat(Schedule.spaced(SOURCE_POLL_INTERVAL)), Effect.asVoid),
     );
     // Live project deletions only: deletions missed while down are caught by the boot sweep.
     yield* forkParked(

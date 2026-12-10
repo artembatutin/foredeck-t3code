@@ -115,6 +115,8 @@ import {
 import { makeWorkProposals, type WorkProposalMethods, WorkOwnedLabels } from "./WorkProposals.ts";
 
 const LIST_TTL = "30 seconds";
+/** One source's poll read gives up after this, so a hung host never holds up the others. */
+const SOURCE_POLL_DEADLINE = "30 seconds";
 const ITEM_TTL = "15 seconds";
 const CACHE_CAPACITY = 256;
 /** How long a `clientRequestId` replays its stored result for create and comment. */
@@ -248,6 +250,9 @@ const awaitedPullRequests = (
             ? link.number === row.pullRequestNumber
             : link.source !== "stack" && link.source !== "stack-dismissed"),
       );
+
+/** What a poll compares: the page as listed, so any change a list would show counts. */
+const pageFingerprint = (page: WorkListResult) => JSON.stringify(page.items);
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -483,6 +488,12 @@ export class WorkService extends Context.Service<
     ) => Effect.Effect<ResolvedSource, WorkDomainError>;
     /** Every active source whose adapter can report changes, resolved when possible. */
     readonly watchableSources: Effect.Effect<ReadonlyArray<WatchableSource>, WorkDomainError>;
+    /**
+     * Reads the first page of every active source that cannot watch itself and marks the source
+     * changed when the page differs from the last one read. Never fails: a source that could not
+     * be read is tried again on the next call.
+     */
+    readonly pollSources: Effect.Effect<void>;
     /** Current summaries for linked items of one source, read without interactive reserve. */
     readonly snapshots: (
       sourceId: WorkSourceId,
@@ -2590,6 +2601,47 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  const polledPages = new Map<WorkSourceId, string>();
+  const pollSource = Effect.fn("WorkService.pollSource")(
+    function* (stored: WorkSourceStore.StoredWorkSource) {
+      const { sourceId } = stored;
+      const { adapter, runtime } = yield* resolveStored(stored, false);
+      const page = yield* observed(sourceId, adapter.list(runtime, { sourceId, limit: 100 }));
+      const next = pageFingerprint(page);
+      const previous = polledPages.get(sourceId);
+      polledPages.set(sourceId, next);
+      // The first read only records the page: nothing is known to have changed yet.
+      if (previous !== undefined && previous !== next) yield* sourceChanged(sourceId);
+    },
+    (effect, stored) =>
+      effect.pipe(
+        Effect.timeout(SOURCE_POLL_DEADLINE),
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logDebug("work could not poll a source", cause),
+        ),
+        Effect.annotateLogs({ sourceId: stored.sourceId }),
+      ),
+  );
+  const pollSources: WorkService["Service"]["pollSources"] = sources.list().pipe(
+    Effect.flatMap((rows) => {
+      const polled = rows.filter(
+        (stored) => stored.state === "active" && registry.get(stored.kind)?.watch === undefined,
+      );
+      const ids = new Set(polled.map((stored) => stored.sourceId));
+      for (const sourceId of polledPages.keys())
+        if (!ids.has(sourceId)) polledPages.delete(sourceId);
+      return Effect.forEach(polled, pollSource, { discard: true, concurrency: 4 });
+    }),
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning("work source poll failed", cause),
+    ),
+    Effect.withSpan("WorkService.pollSources"),
+  );
+
   const snapshots: WorkService["Service"]["snapshots"] = (sourceId, itemIds) =>
     resolveSource(sourceId, { interactive: false }).pipe(
       Effect.flatMap(({ adapter, runtime }) =>
@@ -2759,6 +2811,7 @@ const make = Effect.gen(function* () {
     subscribeRefreshes: SubscriptionRef.changes(epoch),
     resolveSource,
     watchableSources,
+    pollSources,
     snapshots,
     currentSummaries,
     retireProject,
