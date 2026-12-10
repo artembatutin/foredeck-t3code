@@ -243,6 +243,7 @@ export {
   factoryStartSetupSave,
   factoryStartSetupSettings,
   factoryStartSetupText,
+  factoryVerifyHelp,
   type FactoryStartSetupFix,
   type FactoryStartSetupMissing,
   type FactoryStartSetupSave,

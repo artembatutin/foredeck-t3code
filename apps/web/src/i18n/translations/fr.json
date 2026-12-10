@@ -6099,6 +6099,8 @@
   "cc9b8da8f26cb298": "Cette connexion ne peut pas modifier les paramètres de Factory.",
   "06669f3e10e8ad3e": "Ouvrir les paramètres de Factory",
   "44faca1620404c24": "S’exécute dans le worktree de la livraison après chaque modification.",
+  "036dd66cc5001142": "Requise avant de livrer.",
+  "668fc69e1c299549": ["Laissez vide pour exécuter ", ["command"], ", le script propre au projet."],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -23498,7 +23500,6 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Paramètres de Factory",
   "49f06b31f1f162ae": "Vérification",
-  "036dd66cc5001142": "Requise avant de livrer.",
   "3f548c2636dc96c5": "Préparation",
   "428c610aa6c254a6": ["Non enregistré : ", ["settings"]],
   "5b5582adcd183dad": ["Enregistré : ", ["settings"], "."],

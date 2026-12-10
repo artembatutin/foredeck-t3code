@@ -12,15 +12,13 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import { FactoryProjectMissingError } from "./FactoryThreadEffects.ts";
 import { lockfileSetup, lockfilesIn, PACKAGE_MANAGERS, presentIn } from "./lockfileSetup.ts";
 import { resolveFactoryCommand } from "./verify/FactoryVerifyRunner.ts";
+import { decodePackageJson, readPackageJson } from "./verifyScript.ts";
 
-/** The most `package.json` Factory reads, far past any real one. */
-const PACKAGE_JSON_BYTES_MAX = 1024 * 1024;
 /** The scripts one answer proposes, in the file's order; the rest are counted. */
 const SCRIPTS_MAX = 50;
 const SCRIPT_NAME_MAX = 256;
@@ -49,12 +47,6 @@ const VERIFY_PRESETS: ReadonlyArray<{
   },
   { name: "make-test", markers: ["Makefile"], command: { executable: "make", args: ["test"] } },
 ];
-
-const decodePackageJson = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({ scripts: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)) }),
-  ),
-);
 
 const commandText = ({ executable, args }: FactoryCommand) => [executable, ...args].join(" ");
 
@@ -127,7 +119,6 @@ export class FactoryCommandSetup extends Context.Service<
 const make = Effect.gen(function* () {
   const projects = yield* ProjectStore.ProjectStoreV2;
   const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
 
   const workspaceRootOf = Effect.fn("FactoryCommandSetup.workspaceRootOf")(function* (
@@ -137,31 +128,6 @@ const make = Effect.gen(function* () {
     if (project === undefined) return yield* new FactoryProjectMissingError({ projectId });
     return project.workspaceRoot;
   });
-
-  /**
-   * `package.json` as text: absent, or not a regular bounded file inside the checkout. A symlink out
-   * of the checkout is someone else's file, and nothing here should read it.
-   */
-  const readPackageJson = Effect.fn("FactoryCommandSetup.readPackageJson")(
-    function* (root: string) {
-      const file = path.join(root, "package.json");
-      if (!(yield* fileSystem.exists(file))) return { type: "absent" } as const;
-      const [real, realRoot] = yield* Effect.all([
-        fileSystem.realPath(file),
-        fileSystem.realPath(root),
-      ]);
-      const info = yield* fileSystem.stat(real);
-      if (
-        !real.startsWith(`${realRoot}${path.sep}`) ||
-        info.type !== "File" ||
-        info.size > BigInt(PACKAGE_JSON_BYTES_MAX)
-      ) {
-        return { type: "unreadable" } as const;
-      }
-      return { type: "text", text: yield* fileSystem.readFileString(real) } as const;
-    },
-    Effect.orElseSucceed(() => ({ type: "unreadable" }) as const),
-  );
 
   /** An executable's interpreter, if its script names one this environment does not have. */
   const missingRuntime = Effect.fn("FactoryCommandSetup.missingRuntime")(
@@ -257,7 +223,7 @@ const make = Effect.gen(function* () {
               args: [...manager.install],
             }),
           ];
-    const read = yield* readPackageJson(root);
+    const read = yield* readPackageJson(root).pipe(Effect.provideContext(context));
     const answer = (
       scripts: FactoryCommandDiscovery["scripts"],
       proposals: ReadonlyArray<FactoryCommandProposal>,

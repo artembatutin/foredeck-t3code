@@ -6141,6 +6141,12 @@
   "cc9b8da8f26cb298": "Diese Verbindung kann die Factory-Einstellungen nicht ändern.",
   "06669f3e10e8ad3e": "Factory-Einstellungen öffnen",
   "44faca1620404c24": "Läuft nach jeder Änderung im Worktree der Lieferung.",
+  "036dd66cc5001142": "Vor dem Liefern erforderlich.",
+  "668fc69e1c299549": [
+    "Leer lassen, um ",
+    ["command"],
+    " auszuführen, das eigene Skript des Projekts."
+  ],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -7996,7 +8002,6 @@
   "32ae0908b8b11750": "Factory-Einstellungen werden geladen",
   "d0e7ed40571fb8cc": "Schreibgeschützt. Zum Ändern der Factory-Einstellungen braucht es eine aktive Verbindung mit der Berechtigung für Einstellungen.",
   "49f06b31f1f162ae": "Verifizierung",
-  "036dd66cc5001142": "Vor dem Liefern erforderlich.",
   "3f548c2636dc96c5": "Setup",
   "0a9e46396d34a8db": "Modelle kommen von den Anbietern dieser Umgebung. Standard verwendet das Modell des Projekts; für den Reviewer ist der Standard das Modell des Autors. Eine Option ist eine Anfrage: Der Anbieter entscheidet, was er ausführt und wie er abrechnet.",
   "2d12a15afec51251": "Befunde mit diesen Schweregraden erfordern eine Korrektur, auch wenn das Review-Urteil bestanden lautet.",

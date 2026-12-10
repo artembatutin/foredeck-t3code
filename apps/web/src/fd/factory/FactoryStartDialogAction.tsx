@@ -95,6 +95,7 @@ export function FactoryStartDialogAction({
   );
   const discover = useAtomCommand(factoryEnvironment.discoverCommands, { reportFailure: false });
   const [discovery, setDiscovery] = useState<FactoryCommandDiscovery | null>(null);
+  const [discovered, setDiscovered] = useState(false);
   const [edited, setEdited] = useState<FactorySettingsDraft | null>(null);
   const [verifyTouched, setVerifyTouched] = useState(false);
   // The dialog shows the text of a refusal of its own run; only one from elsewhere is shown here.
@@ -115,24 +116,33 @@ export function FactoryStartDialogAction({
   );
 
   const settings = settingsQuery.data;
+  // With none saved, the project's own verify script stands in; discovery says whether it has one.
+  const discovering =
+    deliverable && settings !== null && settings.verifyCommand === null && discoverPermitted;
   // Until both are read nothing is called missing: the server refuses a start that lacks one.
-  const missing =
+  const read =
     settings === null || serverSettings === undefined || project === undefined
-      ? { verifyCommand: false, model: false }
+      ? null
       : factoryStartSetupMissing(
           settings,
           resolveProjectSettings(serverSettings, project.id, project).settings
             .defaultModelSelection,
           (instanceId) =>
             resolveProjectProviderInstanceEnabled(serverSettings, project.id, instanceId),
+          discovery,
         );
-  const discovering = deliverable && missing.verifyCommand && writePermitted && discoverPermitted;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the permission-guarded discovery RPC once the open dialog shows the verify field, and drops a reply that lands after the target changes or the dialog closes
+  const missing =
+    read === null
+      ? { verifyCommand: false, model: false }
+      : { ...read, verifyCommand: read.verifyCommand && (!discovering || discovered) };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the permission-guarded discovery RPC once the open dialog finds no saved verify command, and drops a reply that lands after the target changes or the dialog closes
   useEffect(() => {
     if (!discovering) return;
     let current = true;
     void discover({ environmentId, input: { projectId } }).then((result) => {
-      if (current && result._tag === "Success") setDiscovery(result.value);
+      if (!current) return;
+      if (result._tag === "Success") setDiscovery(result.value);
+      setDiscovered(true);
     });
     return () => {
       current = false;

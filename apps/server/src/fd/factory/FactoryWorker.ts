@@ -599,10 +599,11 @@ const make = Effect.gen(function* () {
       return yield* new FactoryStageCommandError({ stage });
     }
     // Read when the command runs, not when the delivery started: a verify command removed
-    // since then fails the effect before anything runs. A reviewed delivery runs what its owner
-    // reviewed, whatever the settings say now.
+    // since then fails the effect before anything runs, and with none saved the worktree's own
+    // script decides. A reviewed delivery runs what its owner reviewed, whatever the settings say now.
     const { reviewedExecution: reviewed } = delivery.state;
-    const runSettings = reviewed ?? (yield* settings.requireDeliverySettings(delivery.projectId));
+    const runSettings =
+      reviewed ?? (yield* settings.requireDeliverySettings(delivery.projectId, worktreePath));
     return yield* verifyRunner.run({
       deliveryId: delivery.deliveryId,
       worktreePath,

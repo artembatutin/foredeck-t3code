@@ -278,6 +278,19 @@ const makeRepository = Effect.gen(function* () {
   return { cwd, baselineSha };
 });
 
+/** Commits a `package.json` whose `check` script exits with `code`. */
+const commitCheckScript = (cwd: string, code: number) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fileSystem.writeFileString(
+      path.join(cwd, "package.json"),
+      JSON.stringify({ scripts: { check: `node -e "process.exitCode = ${code}"` } }),
+    );
+    yield* git(cwd, ["add", "package.json"]);
+    yield* commit(cwd, "chore: add the check script");
+  });
+
 /**
  * Starts the delivery with its author thread launched into a fresh repository, standing in for
  * the delivery worktree, and leaves it waiting for the author's first run.
@@ -738,6 +751,55 @@ describe("FactoryWorker verify", () => {
             { stage: "verify", outcome: "failed", evidencePath: `${directory}/verify-1.json` },
           ],
         );
+      }),
+    ),
+  );
+
+  it.effect("with no verify command saved, verifies with the worktree's own check script", () =>
+    withWorker((script) =>
+      Effect.gen(function* () {
+        const { cwd } = yield* startOnRepository(
+          script,
+          queuedDeliveryState({
+            branch,
+            baseRef: "main",
+            limits: { maxFixRounds: 0, maxReviewRounds: 0 },
+          }),
+        );
+        yield* commitCheckScript(cwd, 7);
+
+        yield* step(authorFinished(firstRun));
+        yield* drain;
+
+        const { state } = yield* stored;
+        assert.deepStrictEqual(state.block, { reason: "verify_failed" });
+        assert.strictEqual(state.receipts.length, 1);
+        // The script's own exit code: nothing but `npm run check` reports it.
+        assert.strictEqual(state.receipts[0]?.code, 7);
+      }),
+    ),
+  );
+
+  it.effect("runs the saved verify command when the worktree also has a check script", () =>
+    withWorker((script) =>
+      Effect.gen(function* () {
+        yield* useVerify(passingVerify);
+        const { cwd } = yield* startOnRepository(
+          script,
+          queuedDeliveryState({
+            branch,
+            baseRef: "main",
+            limits: { maxFixRounds: 0, maxReviewRounds: 0 },
+          }),
+        );
+        yield* commitCheckScript(cwd, 7);
+
+        yield* step(authorFinished(firstRun));
+        yield* drain;
+
+        const { state } = yield* stored;
+        assert.strictEqual(state.receipts.length, 1);
+        assert.strictEqual(state.receipts[0]?.code, 0);
       }),
     ),
   );

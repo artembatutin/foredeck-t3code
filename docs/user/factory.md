@@ -18,10 +18,11 @@ settled ones; older ones keep a row per thread.
 
 ## Before you start
 
-A delivery cannot start until the project has a verify command and a model for its author. A
-project that lacks either is asked for it where you start: **Start** on an item shows the missing
-fields under its **Deliver** choice, with the project's own `verify`, `check` or `test` script
-filled in when it has one, and **Save and deliver** saves them and starts the delivery. Nothing is
+A delivery cannot start until the project has a verify command and a model for its author. With
+no verify command saved, a delivery verifies with the project's own `verify`, `check` or `test`
+script, in that order, read each time verify runs; a saved command always wins. A project that
+lacks either is asked for it where you start: **Start** on an item shows the missing fields under
+its **Deliver** choice, and **Save and deliver** saves them and starts the delivery. Nothing is
 saved until you choose it. A connection that may not change settings sees what is missing and a
 link to the settings instead. Everything else is in the project's settings, under **Factory**;
 **Open Factory settings** on the Factory view goes straight there, and so does the one an item's
@@ -32,7 +33,8 @@ of those differs from its default or needs fixing:
 
 - **Verify command** runs in the delivery's worktree after each change, on the environment that
   owns the project. It decides whether the work passes, so use the command that runs your checks,
-  such as your test script. It must leave the checkout as it found it: a run that commits or
+  such as your test script. Left empty, the field names the project's own script it runs, if
+  any. It must leave the checkout as it found it: a run that commits or
   changes files is refused and the delivery blocks.
 - **Setup command** runs in the prepared delivery worktree before the first author turn of a
   single item or each child of a parent. Use it for what the author needs first, such as

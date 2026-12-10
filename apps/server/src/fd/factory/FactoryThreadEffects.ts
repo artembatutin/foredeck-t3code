@@ -77,6 +77,7 @@ import {
 import { FactoryBranchStartError, readBranchCreation } from "./git/branchStart.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import { resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
+import { resolveVerifyCommand } from "./verifyScript.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredFactoryDelivery } from "./persistence/FactoryDeliveryStore.ts";
 import type { StoredFactoryStageRun } from "./persistence/FactoryStageRunStore.ts";
@@ -812,6 +813,12 @@ const make = Effect.gen(function* () {
   const setupCommandIn = (saved: FactoryCommand | null, root: string) =>
     resolveSetupCommandAtCommit(saved, root, "HEAD").pipe(
       Effect.provideService(GitVcsDriver.GitVcsDriver, git),
+    );
+  /** What a delivery verifies with: the saved command, or the checkout's own verify script. */
+  const verifyCommandIn = (saved: FactoryCommand | null, root: string) =>
+    resolveVerifyCommand(saved, root).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
     );
   const exists = (path: string) => fileSystem.exists(path).pipe(Effect.orElseSucceed(() => false));
   const realPath = (path: string) =>
@@ -1799,10 +1806,15 @@ const make = Effect.gen(function* () {
             }),
           };
     // What the verify stage will run: a reviewed delivery's command, else the project's.
-    const { verifyCommand } =
-      role === "author"
-        ? (state.reviewedExecution ?? (yield* factorySettings.get(projectId)))
-        : { verifyCommand: null };
+    const verifyCommand =
+      role !== "author"
+        ? null
+        : state.reviewedExecution !== undefined
+          ? state.reviewedExecution.verifyCommand
+          : yield* verifyCommandIn(
+              (yield* factorySettings.get(projectId)).verifyCommand,
+              project.workspaceRoot,
+            );
     // Planners and reviewers work in plan mode: they read and judge, and never change the
     // worktree.
     const opening =
@@ -2890,7 +2902,7 @@ const make = Effect.gen(function* () {
           })),
         };
       };
-      const { verifyCommand } = settings;
+      const verifyCommand = yield* verifyCommandIn(settings.verifyCommand, project.workspaceRoot);
       const resolved = yield* Effect.result(
         Effect.gen(function* () {
           if (verifyCommand === null) {
@@ -2910,7 +2922,7 @@ const make = Effect.gen(function* () {
           author: describe("author"),
           reviewer: describe("reviewer"),
         },
-        verifyCommand: settings.verifyCommand,
+        verifyCommand,
         setupCommand: yield* setupCommandIn(settings.setupCommand, project.workspaceRoot),
         limits: settings.limits,
         blockingSeverities: settings.blockingSeverities,
@@ -2987,7 +2999,7 @@ const make = Effect.gen(function* () {
         const project = Option.getOrUndefined(yield* projects.get(projectId));
         if (project === undefined) return false;
         const settings = yield* factorySettings.get(projectId);
-        const { verifyCommand } = settings;
+        const verifyCommand = yield* verifyCommandIn(settings.verifyCommand, project.workspaceRoot);
         if (verifyCommand === null) return false;
         const values = yield* reviewedValues(
           project,

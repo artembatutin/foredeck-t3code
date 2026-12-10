@@ -6141,6 +6141,12 @@
   "cc9b8da8f26cb298": "Diese Verbindung kann die Factory-Einstellungen nicht ändern.",
   "06669f3e10e8ad3e": "Factory-Einstellungen öffnen",
   "44faca1620404c24": "Läuft nach jeder Änderung im Worktree der Lieferung.",
+  "036dd66cc5001142": "Vor dem Liefern erforderlich.",
+  "668fc69e1c299549": [
+    "Leer lassen, um ",
+    ["command"],
+    " auszuführen, das eigene Skript des Projekts."
+  ],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -23465,7 +23471,6 @@
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
   "59a83eee6c220ad7": "Factory-Einstellungen",
   "49f06b31f1f162ae": "Verifizierung",
-  "036dd66cc5001142": "Vor dem Liefern erforderlich.",
   "3f548c2636dc96c5": "Setup",
   "428c610aa6c254a6": ["Nicht gespeichert: ", ["settings"]],
   "5b5582adcd183dad": ["Gespeichert: ", ["settings"], "."],

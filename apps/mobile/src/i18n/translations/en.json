@@ -5931,6 +5931,8 @@
   "cc9b8da8f26cb298": "This connection cannot change Factory settings.",
   "06669f3e10e8ad3e": "Open Factory settings",
   "44faca1620404c24": "Runs in the delivery's worktree after each change.",
+  "036dd66cc5001142": "Required before delivering.",
+  "668fc69e1c299549": ["Leave it empty to run ", ["command"], ", the project's own script."],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -7764,7 +7766,6 @@
   "32ae0908b8b11750": "Loading Factory settings",
   "d0e7ed40571fb8cc": "Read-only. Changing Factory settings needs a live connection with the settings permission.",
   "49f06b31f1f162ae": "Verify",
-  "036dd66cc5001142": "Required before delivering.",
   "3f548c2636dc96c5": "Setup",
   "0a9e46396d34a8db": "Models come from this environment's providers. Default uses the project's model; the reviewer's default is the author's. An option is a request: the provider decides what it runs and how it bills.",
   "2d12a15afec51251": "Findings at these severities require a fix even when the review verdict passes.",

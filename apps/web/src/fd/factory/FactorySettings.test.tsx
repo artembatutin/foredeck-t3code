@@ -30,6 +30,28 @@ const SETTINGS = Schema.decodeSync(FactoryProjectSettings)({
   pipeline: { planApproval: "automatic" },
 });
 
+/** What the form reads: the settings, and whether this connection may run command discovery. */
+const world = { settings: SETTINGS, discover: false };
+
+const DISCOVERY = {
+  scripts: "found",
+  packageManager: "pnpm",
+  lockfiles: ["pnpm-lock.yaml"],
+  defaultSetup: null,
+  omittedScripts: 0,
+  proposals: [
+    {
+      id: "script:check",
+      label: "pnpm run check",
+      source: "script",
+      purpose: "any",
+      command: { executable: "pnpm", args: ["run", "check"] },
+    },
+  ],
+};
+
+const discover = vi.hoisted(() => vi.fn());
+
 const save = vi.hoisted(() =>
   vi.fn(async (request: { input: { settings: unknown } }) => ({
     _tag: "Success" as const,
@@ -38,8 +60,9 @@ const save = vi.hoisted(() =>
 );
 
 vi.mock("@effect/atom-react", () => ({
-  // Every grant and feature on, except command discovery, which this form would run on open.
-  useAtomValue: (atom: unknown) => (atom === "providers" ? [] : atom !== "discover"),
+  // Every grant and feature on; command discovery only where a test turns it on.
+  useAtomValue: (atom: unknown) =>
+    atom === "providers" ? [] : atom === "discover" ? world.discover : true,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("../../state/entities", () => ({ useServerConfigs: () => new Map() }));
@@ -48,7 +71,7 @@ vi.mock("../../state/environments", () => ({
 }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (query: unknown) => ({
-    data: query === "settings" ? SETTINGS : null,
+    data: query === "settings" ? world.settings : null,
     error: null,
     refresh: () => undefined,
   }),
@@ -59,7 +82,11 @@ vi.mock("../../state/server", () => ({
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command?: { name?: string }) =>
-    command?.name === "setSettings" ? save : vi.fn(),
+    command?.name === "setSettings"
+      ? save
+      : command?.name === "discoverCommands"
+        ? discover
+        : vi.fn(),
 }));
 vi.mock("../../hooks/useSettings", () => ({ useClientSettings: () => "locale" }));
 vi.mock("../../components/settings/settingsLayout", () => ({
@@ -155,5 +182,30 @@ describe("FactorySettings", () => {
     expect(saved.highRiskEffort).toBe("high");
     expect(saved.roles.planner).toEqual(SETTINGS.roles.planner);
     expect(saved.pipeline.planApproval).toBe("automatic");
+  });
+
+  it("names the project's own script an empty Verify field runs, else says it is required", async () => {
+    world.settings = { ...SETTINGS, verifyCommand: null };
+    world.discover = true;
+    try {
+      discover.mockResolvedValue({ _tag: "Success", value: DISCOVERY });
+      let renderer: ReactTestRenderer | undefined;
+      await act(async () => {
+        renderer = create(<FactorySettings project={project} environmentLabel="Local" />);
+      });
+      expect(textOf(renderer!)).toContain(
+        "Leave it empty to run pnpm run check, the project's own script.",
+      );
+      expect(textOf(renderer!)).not.toContain("Required before delivering.");
+
+      discover.mockResolvedValue({ _tag: "Success", value: { ...DISCOVERY, proposals: [] } });
+      await act(async () => {
+        renderer = create(<FactorySettings project={project} environmentLabel="Local" />);
+      });
+      expect(textOf(renderer!)).toContain("Required before delivering.");
+    } finally {
+      world.settings = SETTINGS;
+      world.discover = false;
+    }
   });
 });

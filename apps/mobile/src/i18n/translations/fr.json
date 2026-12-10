@@ -6099,6 +6099,8 @@
   "cc9b8da8f26cb298": "Cette connexion ne peut pas modifier les paramètres de Factory.",
   "06669f3e10e8ad3e": "Ouvrir les paramètres de Factory",
   "44faca1620404c24": "S’exécute dans le worktree de la livraison après chaque modification.",
+  "036dd66cc5001142": "Requise avant de livrer.",
+  "668fc69e1c299549": ["Laissez vide pour exécuter ", ["command"], ", le script propre au projet."],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -7982,7 +7984,6 @@
   "32ae0908b8b11750": "Chargement des paramètres de Factory",
   "d0e7ed40571fb8cc": "Lecture seule. Modifier les paramètres de Factory nécessite une connexion active avec l’autorisation des paramètres.",
   "49f06b31f1f162ae": "Vérification",
-  "036dd66cc5001142": "Requise avant de livrer.",
   "3f548c2636dc96c5": "Préparation",
   "0a9e46396d34a8db": "Les modèles proviennent des fournisseurs de cet environnement. Par défaut utilise le modèle du projet ; par défaut, le relecteur utilise celui de l’auteur. Une option est une demande : le fournisseur décide de ce qu’il exécute et de sa facturation.",
   "2d12a15afec51251": "Les constats de ces gravités exigent une correction même lorsque le verdict de la revue est validé.",

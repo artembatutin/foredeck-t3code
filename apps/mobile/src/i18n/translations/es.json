@@ -6073,6 +6073,12 @@
   "cc9b8da8f26cb298": "Esta conexión no puede cambiar los ajustes de Factory.",
   "06669f3e10e8ad3e": "Abrir ajustes de Factory",
   "44faca1620404c24": "Se ejecuta en el worktree de la entrega después de cada cambio.",
+  "036dd66cc5001142": "Obligatorio antes de entregar.",
+  "668fc69e1c299549": [
+    "Déjalo vacío para ejecutar ",
+    ["command"],
+    ", el script propio del proyecto."
+  ],
   "328b154197a7bc42": [
     ["reviewer"],
     " ",
@@ -7939,7 +7945,6 @@
   "32ae0908b8b11750": "Cargando los ajustes de Factory",
   "d0e7ed40571fb8cc": "Solo lectura. Cambiar los ajustes de Factory necesita una conexión activa con el permiso de ajustes.",
   "49f06b31f1f162ae": "Verificación",
-  "036dd66cc5001142": "Obligatorio antes de entregar.",
   "3f548c2636dc96c5": "Preparación",
   "0a9e46396d34a8db": "Los modelos vienen de los proveedores de este entorno. Predeterminado usa el modelo del proyecto; el predeterminado del revisor es el del autor. Una opción es una solicitud: el proveedor decide qué ejecuta y cómo lo factura.",
   "2d12a15afec51251": "Los hallazgos con estas gravedades requieren una corrección aunque el veredicto de la revisión sea aprobado.",
