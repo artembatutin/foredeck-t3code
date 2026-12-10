@@ -20,7 +20,6 @@ import {
   waitAs,
   wakeOf,
 } from "./workflow.ts";
-import type { IssueAddress } from "./WorkflowForge.ts";
 import {
   type AgentLaunch,
   type AgentModel,
@@ -48,11 +47,6 @@ export interface AgentOptions<A, I> extends AgentLaunch {
   readonly project?: string;
   readonly environment?: string;
   readonly thread?: AgentThread;
-  /**
-   * The issue this job is about. Its thread shows the issue, and the issue's page lists the
-   * thread. Only for a thread on this server, not one in a linked `environment`.
-   */
-  readonly issue?: IssueAddress;
   /** How long the agent has. Past it the thread is stopped and the step has failed. */
   readonly timeout?: Duration.Input;
   /**
@@ -75,7 +69,6 @@ const AGENT_OPTIONS = [
   "project",
   "environment",
   "thread",
-  "issue",
   "timeout",
   "quiet",
   "title",
@@ -239,7 +232,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
           runtimeMode: options.runtimeMode,
           interactionMode: options.interactionMode,
         };
-  // What the agent's thread touches, its issue and the pull requests it links, is this step's.
+  // What the agent's thread touches, the pull requests it links, is this step's.
   const touches = stepReferences(run.store, run.runId, name);
   const start = (key: string, prompt: string, thread: AgentThread | undefined) =>
     agents
@@ -255,7 +248,6 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         project: options.project,
         environment: thread === undefined ? options.environment : thread.environment,
         thread: thread?.threadId,
-        issue: options.issue,
       })
       .pipe(
         Effect.provideContext(touches),

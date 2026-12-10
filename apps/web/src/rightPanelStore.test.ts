@@ -825,6 +825,7 @@ describe("rightPanelStore", () => {
 
   it.each([
     { kind: "plan", isOpen: true },
+    { kind: "issue", isOpen: true },
     { kind: "agents", isOpen: true },
     { kind: "agents", isOpen: false },
   ])("drops $kind with isOpen=$isOpen and falls back", ({ kind, isOpen }) => {

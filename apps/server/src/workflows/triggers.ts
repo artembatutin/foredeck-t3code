@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 
 import { parseTimeOfDay } from "../scheduledTasks/Schedule.ts";
 import { checkOptions, durationOf } from "./options.ts";
-import type { Issue, PullRequest } from "./WorkflowForge.ts";
+import type { PullRequest } from "./WorkflowForge.ts";
 
 /** The time a scheduled run was due, which is not the time it started. */
 export const Tick = Schema.Struct({ scheduledAt: Schema.String });
@@ -37,13 +37,12 @@ export interface WebhookTrigger {
   readonly name: string;
   readonly key: ((request: WebhookRequest) => string | undefined) | undefined;
 }
-/** New issues or pull requests of a project, which the engine looks for by itself. */
+/** New pull requests of a project, which the engine looks for by itself. */
 export interface OpenedTrigger {
-  readonly kind: "issues" | "pullRequests";
+  readonly kind: "pullRequests";
   /** Stable across restarts: where this trigger keeps how far it has looked. */
   readonly id: string;
   readonly project: string;
-  readonly labels?: ReadonlyArray<string> | undefined;
   readonly query?: string | undefined;
 }
 /** `Fires` is what the trigger gives the run it starts. */
@@ -137,13 +136,7 @@ export const checkTriggers = (
 ) => {
   const seen = new Set<string>();
   for (const trigger of triggers) {
-    // Labels are all-of, so repeats match the same issues; saved ids keep them to keep cursors.
-    const id =
-      trigger.kind === "webhook"
-        ? `webhook:${trigger.name}`
-        : trigger.kind === "issues"
-          ? openedId("issues", { ...trigger, labels: [...new Set(trigger.labels)] })
-          : trigger.id;
+    const id = trigger.kind === "webhook" ? `webhook:${trigger.name}` : trigger.id;
     if (seen.has(id)) {
       throw new Error(
         trigger.kind === "webhook"
@@ -155,27 +148,9 @@ export const checkTriggers = (
   }
 };
 
-const openedId = (
-  kind: OpenedTrigger["kind"],
-  options: Pick<OpenedTrigger, "project" | "labels" | "query">,
-) =>
-  // A tuple, so no label or query can be read as part of another.
-  JSON.stringify([kind, options.project, options.labels?.toSorted() ?? [], options.query ?? ""]);
-
-/**
- * A run for each issue opened in the project's tracker from now on, with the issue as its
- * payload (`Issue`). Issues that were already there when the workflow was first loaded start
- * nothing. `labels` are ones the issue must carry, all of them; `query` is free text for the
- * tracker. The tracker is asked about once a minute.
- */
-export const issuesOpened = (options: {
-  readonly project: string;
-  readonly labels?: ReadonlyArray<string>;
-  readonly query?: string;
-}): Trigger<Issue> => {
-  checkOptions("issues.opened", options, ["project", "labels", "query"]);
-  return { kind: "issues", id: openedId("issues", options), ...options };
-};
+const openedId = (kind: OpenedTrigger["kind"], options: Pick<OpenedTrigger, "project" | "query">) =>
+  // The empty list is where labels were: saved cursors are kept under ids of this shape.
+  JSON.stringify([kind, options.project, [], options.query ?? ""]);
 
 /**
  * A run for each pull request opened against the project's repository from now on, with the pull

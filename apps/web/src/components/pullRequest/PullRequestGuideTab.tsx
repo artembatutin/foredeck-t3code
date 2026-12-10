@@ -186,7 +186,7 @@ export function PullRequestGuideTab({
   );
 }
 
-const FAILURE_HINT = msg("Check the review guide model in Settings → Source control & issues.");
+const FAILURE_HINT = msg("Check the review guide model in Settings → Source control.");
 
 function FailureDetails({ detail }: { detail: string }) {
   return (

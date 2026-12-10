@@ -1,16 +1,10 @@
-// What a run touched, for a person reading the run: the issue that started it, the pull request a
+// What a run touched, for a person reading the run: the pull request that started it or that a
 // step merged. Anything that touches something calls `noteReference`; a new kind of thing is a
 // new caller, and nothing else changes.
-import {
-  type IssueRef,
-  type IssueState,
-  type PullRequestRef,
-  WorkflowReferenceKind,
-} from "@t3tools/contracts";
+import { type PullRequestRef, WorkflowReferenceKind } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import type * as Schema from "effect/Schema";
 
 import type { ReferenceInput, WorkflowStore } from "./WorkflowStore.ts";
 
@@ -59,25 +53,6 @@ export const stepReferences = (
   step: string,
 ): Context.Context<StepReferences> =>
   Context.make(StepReferences, { note: (reference) => noteFor(store, runId, step, reference) });
-
-/** An issue, with its title and where it stands when the toucher read them. */
-export const issueReference = (
-  ref: IssueRef,
-  seen?: { readonly title: string; readonly url: string; readonly state: IssueState },
-): ReferenceInput => ({
-  kind: WorkflowReferenceKind.issue,
-  key: JSON.stringify([ref.tracker, ref.host ?? "", ref.scope.toLowerCase(), ref.key]),
-  address: {
-    projectId: ref.projectId,
-    tracker: ref.tracker,
-    ...(ref.host === undefined ? {} : { host: ref.host }),
-    scope: ref.scope,
-    key: ref.key,
-  } satisfies Schema.Json,
-  title: seen?.title ?? "",
-  url: seen?.url,
-  state: seen?.state.category,
-});
 
 /** A pull request by its normalized host and repository, so every way of naming it is one. */
 export const pullRequestReference = (

@@ -285,11 +285,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
           gt`Projects`,
           selectedProjectKey !== null ? { value: projectLabel } : undefined,
         ),
-        serverPage(
-          "SettingsEnvironmentSourceControl",
-          "arrow.triangle.branch",
-          gt`Source control & issues`,
-        ),
+        serverPage("SettingsEnvironmentSourceControl", "arrow.triangle.branch", gt`Source control`),
         serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
       ],
     },

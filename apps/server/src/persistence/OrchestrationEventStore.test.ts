@@ -392,6 +392,92 @@ layer("OrchestrationEventStore", (it) => {
       );
     }),
   );
+  it.effect("reads a stored thread.issue-synced event, dropping its removed issues field", () =>
+    Effect.gen(function* () {
+      const eventStore = yield* OrchestrationEventStore.OrchestrationEventStore;
+      const sql = yield* SqlClient.SqlClient;
+      const threadId = ThreadId.make("thread-stored-issue-sync");
+      const providerInstanceId = ProviderInstanceId.make("codex");
+      const occurredAt = DateTime.makeUnsafe("2026-01-02T00:00:00.000Z");
+      yield* eventStore.appendAgentEvents({
+        events: [
+          {
+            id: EventId.make("event-stored-issue-sync-created"),
+            type: "thread.created",
+            threadId,
+            providerInstanceId,
+            occurredAt,
+            payload: {
+              id: threadId,
+              projectId: ProjectId.make("project-stored-issue-sync"),
+              title: "Thread",
+              providerInstanceId,
+              modelSelection: { instanceId: providerInstanceId, model: "gpt-5.4" },
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              branch: null,
+              worktreePath: null,
+              activeProviderThreadId: null,
+              lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
+              forkedFrom: null,
+              createdBy: "user",
+              creationSource: "web",
+              createdAt: occurredAt,
+              updatedAt: occurredAt,
+              archivedAt: null,
+              settledOverride: null,
+              settledAt: null,
+              lastVisitedAt: null,
+              deletedAt: null,
+            },
+          },
+        ],
+      });
+      const issue = {
+        tracker: "github",
+        host: "github.com",
+        scope: "acme/web",
+        key: "42",
+        url: "https://github.com/acme/web/issues/42",
+        displayKey: "#42",
+        title: "Old issue",
+        source: "manual",
+        linkedAt: "2026-01-02T00:00:00.000Z",
+      };
+      yield* sql`
+        INSERT INTO orchestration_events (
+          event_id, aggregate_kind, stream_id, stream_version, event_type,
+          occurred_at, actor_kind, payload_json, metadata_json, application_event_version
+        )
+        SELECT
+          'event-stored-issue-sync', aggregate_kind, stream_id, stream_version + 1,
+          'thread.issue-synced', occurred_at, actor_kind,
+          json_set(payload_json, '$.issues', json(${JSON.stringify([issue])})),
+          metadata_json, application_event_version
+        FROM orchestration_events
+        WHERE event_id = 'event-stored-issue-sync-created'
+      `;
+      const raw = yield* sql<{ readonly key: string | null }>`
+        SELECT json_extract(payload_json, '$.issues[0].key') AS key
+        FROM orchestration_events
+        WHERE event_id = 'event-stored-issue-sync'
+      `;
+      assert.deepEqual(raw, [{ key: "42" }]);
+
+      const stored = yield* eventStore.readAgentEvents({ threadId }).pipe(
+        Stream.runCollect,
+        Effect.map((chunk) => Array.from(chunk)),
+      );
+      assert.deepEqual(
+        stored.map(({ event }) => event.type),
+        ["thread.created", "thread.issue-synced"],
+      );
+      const synced = stored[1]!.event;
+      assert.isTrue(synced.type === "thread.issue-synced" && synced.payload.title === "Thread");
+      assert.notProperty(synced.payload, "issues");
+    }),
+  );
+
   it.effect("measures only a bounded thread replay before decoding its payloads", () =>
     Effect.gen(function* () {
       const store = yield* OrchestrationEventStore.OrchestrationEventStore;

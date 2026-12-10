@@ -1,43 +1,50 @@
-import { ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { pullRequestCandidateForIssueLink } from "./pullRequestNavigation";
+import { pullRequestCandidateForReferenceLink } from "./pullRequestNavigation";
 
-const ref = { projectId: ProjectId.make("project-1"), host: "github.com", scope: "acme/app" };
+const context = { environmentId: "environment-1", projectId: "project-1" };
+const project = (id: string, host: string, provider: string) => ({
+  id: ProjectId.make(id),
+  environmentId: EnvironmentId.make(context.environmentId),
+  repositoryIdentity: {
+    canonicalKey: `${host}/acme/app`,
+    locator: {
+      source: "git-remote" as const,
+      remoteName: "origin",
+      remoteUrl: `git@${host}:acme/app.git`,
+    },
+    displayName: "acme/app",
+    provider: SourceControlProviderKind.make(provider),
+  },
+});
+const projects = [
+  project("project-1", "github.com", "github"),
+  project("gitlab", "gitlab.com", "gitlab"),
+];
+const candidate = (url: string, linkContext: typeof context | null = context) =>
+  pullRequestCandidateForReferenceLink(url, linkContext, projects, () => true);
 
-describe("pullRequestCandidateForIssueLink", () => {
+describe("pullRequestCandidateForReferenceLink", () => {
   it("offers a pull request only where the host numbers issues and pull requests together", () => {
-    expect(
-      pullRequestCandidateForIssueLink("https://github.com/acme/app/issues/12", {
-        ...ref,
-        key: "12",
-      }),
-    ).toEqual({
-      target: { projectId: "project-1", host: "github.com", repository: "acme/app", number: 12 },
-      navigationUrl: undefined,
+    expect(candidate("https://github.com/acme/app/issues/12")).toEqual({
+      ...context,
+      host: "github.com",
+      repository: "acme/app",
+      number: 12,
     });
-    expect(
-      pullRequestCandidateForIssueLink("https://gitlab.com/acme/app/-/issues/12", {
-        ...ref,
-        host: "gitlab.com",
-        key: "12",
-      }),
-    ).toBeNull();
-    expect(
-      pullRequestCandidateForIssueLink("https://dev.azure.com/acme/app/_workitems/edit/12", {
-        ...ref,
-        host: "dev.azure.com",
-        key: "12",
-      }),
-    ).toBeNull();
+    expect(candidate("https://gitlab.com/acme/app/-/issues/12")).toBeNull();
+    expect(candidate("https://dev.azure.com/acme/app/_workitems/edit/12")).toBeNull();
   });
 
   it("keeps a comment anchor for the pull request screen to scroll to", () => {
-    expect(
-      pullRequestCandidateForIssueLink("https://github.com/acme/app/issues/12#issuecomment-345", {
-        ...ref,
-        key: "12",
-      })?.navigationUrl,
-    ).toBe("https://github.com/acme/app/pull/12#issuecomment-345");
+    expect(candidate("https://github.com/acme/app/issues/12#issuecomment-345")?.navigationUrl).toBe(
+      "https://github.com/acme/app/pull/12#issuecomment-345",
+    );
+  });
+
+  it("offers nothing for a link no project of the environment can read", () => {
+    expect(candidate("https://github.com/acme/app/issues/12", null)).toBeNull();
+    expect(candidate("https://github.example/acme/app/issues/12")).toBeNull();
   });
 });

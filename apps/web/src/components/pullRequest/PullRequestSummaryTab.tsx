@@ -400,7 +400,7 @@ function CollapsedComment({
   );
 }
 
-export function PullRequestMetaRow({
+function PullRequestMetaRow({
   icon,
   label,
   children,
@@ -420,7 +420,7 @@ export function PullRequestMetaRow({
   );
 }
 
-export function PullRequestSection({
+function PullRequestSection({
   title,
   name,
   defaultOpen = true,

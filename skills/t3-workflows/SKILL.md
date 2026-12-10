@@ -1,6 +1,6 @@
 ---
 name: t3-workflows
-description: Author, edit, run, and debug durable T3 Code workflows (`~/.t3/workflows/*.ts`). Use when asked to build or change a multi-step T3 Code automation tying together agent threads, code steps, schedules, webhooks, issue/PR trackers, or human approvals, or to inspect, resume, signal, or cancel workflow runs.
+description: Author, edit, run, and debug durable T3 Code workflows (`~/.t3/workflows/*.ts`). Use when asked to build or change a multi-step T3 Code automation tying together agent threads, code steps, schedules, webhooks, pull requests, or human approvals, or to inspect, resume, signal, or cancel workflow runs.
 ---
 
 # T3 Code workflows
@@ -62,9 +62,9 @@ property of `T3`: take what you use at the top of the file, as the quick start d
 
 - **Definitions & body**: `workflow`, `step`, `agent`, `ask`, `wait`, `sleep`, `title`, `stop`, `skip`, `invoke`, `within`
 - **Inside `step` / `onEnd` only**: `store`, `signal`, `signalAll`, `start`, `runs`, `cancel`
-- **Trackers & hosts**: `issues`, `pullRequests` (triggers, step calls, and `pullRequests.wait` in the body)
+- **Git hosts**: `pullRequests` (triggers, step calls, and `pullRequests.wait` in the body)
 - **Triggers**: `every`, `daily`, `webhook`
-- **Schemas**: `Tick`, `WebhookRequest`, `Issue`, `IssueDetail`, `PullRequest`, `PullRequestStanding`
+- **Schemas**: `Tick`, `WebhookRequest`, `PullRequest`, `PullRequestStanding`
 
 ### Effect v4 `Schema` cheatsheet
 
@@ -100,25 +100,25 @@ The body is `Effect.fn(function* (payload, run) { … })`, where `run.id` is the
 
 ### Cleanup with `onEnd`
 
-`onEnd` runs once when a run completes, stops, is skipped, or is cancelled—not when it pauses. It runs with step services (`store`, `signal`, `issues`, etc.), receives `(payload, { id, outcome, reason })`, and cannot see local variables from the body. Name external resources after `run.id`, and make `onEnd` safe if the run was cancelled before acquiring anything.
+`onEnd` runs once when a run completes, stops, is skipped, or is cancelled—not when it pauses. It runs with step services (`store`, `signal`, `pullRequests`, etc.), receives `(payload, { id, outcome, reason })`, and cannot see local variables from the body. Name external resources after `run.id`, and make `onEnd` safe if the run was cancelled before acquiring anything.
 
 ```ts
-const { workflow, step, agent, Issue } = T3;
+const { workflow, step, agent, PullRequest } = T3;
 
 workflow(
   "fix",
   {
     version: 1,
-    payload: Issue,
-    onEnd: (issue, end) => exec("machines.sh", ["delete", `fix-${end.id}`]),
+    payload: PullRequest,
+    onEnd: (pr, end) => exec("machines.sh", ["delete", `fix-${end.id}`]),
   },
-  Effect.fn(function* (issue, run) {
+  Effect.fn(function* (pr, run) {
     const environment = yield* step(
       "machine",
       { returns: Schema.String },
       exec("machines.sh", ["create-and-link", `fix-${run.id}`]),
     );
-    yield* agent("fix", { environment, project: "/home/user/app", brief: issue.title });
+    yield* agent("fix", { environment, project: "/home/user/app", brief: pr.title });
   }),
 );
 ```
@@ -129,22 +129,22 @@ workflow(
 
 Call these directly in the workflow body with `yield*`. Every named primitive stores its result under `name`, which must be unique across all primitives in the run (an `ask("fix", …)` and `agent("fix", …)` collide).
 
-| Call                                                           | Behavior                                                                                                                                                                                                                                                                                            | Returns                                                                                           |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `step(name, { returns, retry? }, effect)`                      | Runs code once per run and journals the result. Failure pauses the run.                                                                                                                                                                                                                             | `A`                                                                                               |
-| `step.try(name, { returns, retry? }, effect)`                  | Same as `step`, but returns failure as data instead of pausing.                                                                                                                                                                                                                                     | `{ outcome: "done", value }` or `{ outcome: "failed", reason }`                                   |
-| `agent(name, { brief, project? \| thread?, returns?, … })`     | Runs an agent in a thread. Failure pauses the run for a person.                                                                                                                                                                                                                                     | `{ value, thread }` (`value` matches `returns`, or last reply string)                             |
-| `agent.try(name, { brief, project? \| thread?, returns?, … })` | Same as `agent`, but returns failure as data instead of pausing.                                                                                                                                                                                                                                    | `{ outcome: "done", value, thread }` or `{ outcome: "failed", reason, thread? }`                  |
-| `ask(name, { title, choices, kind?, data?, timeout? })`        | Puts a multiple-choice question to a person. `kind` is one of the workflow's `asks`, which people filter their questions by.                                                                                                                                                                        | `Option<{ choice, reason? }>` (`None` on timeout)                                                 |
-| `wait(name, { returns, timeout?, channel? })`                  | Sleeps until signalled by `{ runId, wait }` or `{ workflow, channel }`.                                                                                                                                                                                                                             | `Option<A>` (`None` on timeout)                                                                   |
-| `pullRequests.wait(name, pr, { until, timeout? })`             | Sleeps until PR checks settle, or the PR merges or closes.                                                                                                                                                                                                                                          | `Option<PullRequestStanding>` (`None` on timeout)                                                 |
-| `sleep(name, duration)`                                        | Durable sleep across restarts (e.g. `"1 hour"`, `"2 days"`).                                                                                                                                                                                                                                        | `void`                                                                                            |
-| `invoke(name, workflow, payload, { key? })`                    | Runs another workflow as a child run and waits for it to end.                                                                                                                                                                                                                                       | `{ outcome: "completed", value }` or `{ outcome: "stopped" \| "skipped" \| "cancelled", reason }` |
-| `title(text)`                                                  | Sets the run's display title in lists (cut to 200 characters). Takes no step name.                                                                                                                                                                                                                  | `void`                                                                                            |
-| `tags(["pr", "backlog"])`                                      | Tags the run, replacing earlier tags, for `t3 workflow list --tag` and `runs({ tag })`. Takes no step name.                                                                                                                                                                                         | `void`                                                                                            |
-| `subject(issue)`                                               | Names the one thing the run is about, replacing an earlier subject: an `Issue` or `PullRequest` row (with its `projectId` and `host`), `{ threadId }`, or a web address; not a project. Lists link it; `runs({ subject })` and `t3 workflow list --subject` find the run by it. Takes no step name. | `void`                                                                                            |
-| `stop(reason)`                                                 | Ends the run on purpose as `stopped` (not a failure). Body only: inside a `step` it fails the step and pauses the run, and so does `skip`.                                                                                                                                                          | `never`                                                                                           |
-| `skip(reason)`                                                 | Ends the run as `skipped`, which run lists leave out unless asked (`runs()` includes them).                                                                                                                                                                                                         | `never`                                                                                           |
+| Call                                                           | Behavior                                                                                                                                                                                                                                                                                | Returns                                                                                           |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `step(name, { returns, retry? }, effect)`                      | Runs code once per run and journals the result. Failure pauses the run.                                                                                                                                                                                                                 | `A`                                                                                               |
+| `step.try(name, { returns, retry? }, effect)`                  | Same as `step`, but returns failure as data instead of pausing.                                                                                                                                                                                                                         | `{ outcome: "done", value }` or `{ outcome: "failed", reason }`                                   |
+| `agent(name, { brief, project? \| thread?, returns?, … })`     | Runs an agent in a thread. Failure pauses the run for a person.                                                                                                                                                                                                                         | `{ value, thread }` (`value` matches `returns`, or last reply string)                             |
+| `agent.try(name, { brief, project? \| thread?, returns?, … })` | Same as `agent`, but returns failure as data instead of pausing.                                                                                                                                                                                                                        | `{ outcome: "done", value, thread }` or `{ outcome: "failed", reason, thread? }`                  |
+| `ask(name, { title, choices, kind?, data?, timeout? })`        | Puts a multiple-choice question to a person. `kind` is one of the workflow's `asks`, which people filter their questions by.                                                                                                                                                            | `Option<{ choice, reason? }>` (`None` on timeout)                                                 |
+| `wait(name, { returns, timeout?, channel? })`                  | Sleeps until signalled by `{ runId, wait }` or `{ workflow, channel }`.                                                                                                                                                                                                                 | `Option<A>` (`None` on timeout)                                                                   |
+| `pullRequests.wait(name, pr, { until, timeout? })`             | Sleeps until PR checks settle, or the PR merges or closes.                                                                                                                                                                                                                              | `Option<PullRequestStanding>` (`None` on timeout)                                                 |
+| `sleep(name, duration)`                                        | Durable sleep across restarts (e.g. `"1 hour"`, `"2 days"`).                                                                                                                                                                                                                            | `void`                                                                                            |
+| `invoke(name, workflow, payload, { key? })`                    | Runs another workflow as a child run and waits for it to end.                                                                                                                                                                                                                           | `{ outcome: "completed", value }` or `{ outcome: "stopped" \| "skipped" \| "cancelled", reason }` |
+| `title(text)`                                                  | Sets the run's display title in lists (cut to 200 characters). Takes no step name.                                                                                                                                                                                                      | `void`                                                                                            |
+| `tags(["pr", "backlog"])`                                      | Tags the run, replacing earlier tags, for `t3 workflow list --tag` and `runs({ tag })`. Takes no step name.                                                                                                                                                                             | `void`                                                                                            |
+| `subject(pr)`                                                  | Names the one thing the run is about, replacing an earlier subject: a `PullRequest` row (with its `projectId` and `host`), `{ threadId }`, or a web address; not a project. Lists link it; `runs({ subject })` and `t3 workflow list --subject` find the run by it. Takes no step name. | `void`                                                                                            |
+| `stop(reason)`                                                 | Ends the run on purpose as `stopped` (not a failure). Body only: inside a `step` it fails the step and pauses the run, and so does `skip`.                                                                                                                                              | `never`                                                                                           |
+| `skip(reason)`                                                 | Ends the run as `skipped`, which run lists leave out unless asked (`runs()` includes them).                                                                                                                                                                                             | `never`                                                                                           |
 
 - **Retries and failures:** A `step` runs once by default. For idempotent work, pass `retry: { times: 3, schedule: Schedule.exponential("2 seconds") }`. Nothing in the body can catch a failed `step` or `agent` because the engine pauses the run—use `step.try` or `agent.try` whenever the workflow should branch on failure.
 - **Timeouts are checked about every 15 seconds:** a `wait` or `ask` timeout can end up to 15 seconds late, and a signal that arrives before the check still wins.
@@ -166,7 +166,6 @@ Call these directly in the workflow body with `yield*`. Every named primitive st
 | `interactionMode` | New thread | `"default" \| "plan"`.                                                                                                                              |
 | `title`           | New thread | Thread title. Defaults to `<workflow>: <step>`.                                                                                                     |
 | `environment`     | New thread | Linked environment id (`t3 environment list`). Folder paths not yet registered there are registered automatically.                                  |
-| `issue`           | Local only | `Issue` or `{ project, url }`. Links the thread to that issue (not applied in linked environments).                                                 |
 | `timeout`         | All        | Time limit for each attempt (e.g. `"2 hours"`); an automatic retry or a resume starts a new one. Past it, the turn is stopped and the step fails.   |
 | `quiet`           | All        | Idle grace period (e.g. `"45 minutes"`) for agents that wait across turns before submitting `returns`.                                              |
 
@@ -198,9 +197,9 @@ const review = workflow("review", { version: 1, payload: Change, returns: Verdic
 
 workflow(
   "fix",
-  { version: 1, payload: Issue },
-  Effect.fn(function* (issue) {
-    const ended = yield* invoke("review", review, { branch: `fix/${issue.key}` });
+  { version: 1, payload: PullRequest },
+  Effect.fn(function* (pr) {
+    const ended = yield* invoke("review", review, { branch: `fix/${pr.number}` });
     if (ended.outcome !== "completed") {
       return yield* stop(`review ${ended.outcome}: ${ended.reason}`);
     }
@@ -216,7 +215,7 @@ workflow(
 | `runs({ workflow?, status?, keyPrefix?, kind?, tag?, subject? })` | `step` / `onEnd` | Lists up to 500 matching runs (skipped runs included), newest first: `{ id, workflow, key, title, status, detail, tags, subject, startedAt, endedAt }`. `workflow` is a definition or its name; `tag` is one of the run's `tags`; `subject` takes what `subject(…)` does; `kind` matches runs with an open question of that kind. |
 | `cancel(runId, reason)`                                           | `step` / `onEnd` | Cancels another run (stops agents, withdraws questions, cancels invoked children, runs `onEnd`). Cannot cancel self—use `stop`.                                                                                                                                                                                                   |
 
-To find the runs about an issue or pull request, give them a `subject` and use `runs({ subject: issue })`. When matching on keys instead, end them with a separator (e.g. `issue/412/`), so `runs({ workflow: fix, keyPrefix: "issue/412/" })` does not match `issue/4120`.
+To find the runs about a pull request, give them a `subject` and use `runs({ subject: pr })`. When matching on keys instead, end them with a separator (e.g. `pr/412/`), so `runs({ workflow: fix, keyPrefix: "pr/412/" })` does not match `pr/4120`.
 
 ## Pools and limits
 
@@ -267,16 +266,16 @@ A paused or cancelled run gives its place back at once, so anything of it still 
 | `signalAll({ channel, workflow? }, value)` | Wakes every run currently waiting on `channel` (one workflow or all). Returns count woken. Buffers nothing.                                                                                                                                                                                                                                                       |
 
 ```ts
-const { step, store, Issue } = T3;
-const seen = store.entry("issues/seen", Schema.String);
+const { step, store } = T3;
+const seen = store.entry("tickets/seen", Schema.String);
 
 Effect.fn(function* () {
   const fresh = yield* step(
     "fetch",
-    { returns: Schema.Array(Issue) },
+    { returns: Schema.Array(Ticket) },
     Effect.gen(function* () {
       const since = yield* seen.get;
-      const batch = yield* fetchIssuesAfter(Option.getOrUndefined(since));
+      const batch = yield* fetchTicketsAfter(Option.getOrUndefined(since));
       if (batch[0]) yield* seen.set(batch[0].createdAt);
       return batch;
     }),
@@ -288,40 +287,38 @@ Effect.fn(function* () {
 - **Transactions:** Use `entry.update` or `store.transaction` whenever a write depends on a read, or when a step might fail after writing.
 - **CLI access:** Inspect or flip keys with `t3 workflow store list [prefix]`, `store set <key> '<json>'`, and `store delete <key>`.
 
-## Issues and pull requests
+## Pull requests
 
-Reads and writes the project's configured tracker (GitHub, GitLab, Linear, etc.) and git host using the project's credentials. Pass an issue/PR object from a trigger or `list`, or `{ project, url }` (useful when an agent returns a URL).
+Reads and writes the project's git host using the project's credentials. Pass a PR object from a trigger or `list`, or `{ project, url }` (useful when an agent returns a URL).
 
-| Call                                                                          | Where            | Returns                                                                |
-| ----------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------- |
-| `issues.list({ project, state?, labels?, query?, assignee?, sort?, limit? })` | `step` / `onEnd` | `Issue[]` (`state` defaults to `"open"`)                               |
-| `issues.read(issue)`                                                          | `step` / `onEnd` | `IssueDetail` (body, comments, valid `states`)                         |
-| `issues.comment(issue, body)`                                                 | `step` / `onEnd` | `void`                                                                 |
-| `issues.setState(issue, name)`                                                | `step` / `onEnd` | `void` (`name` from `issues.read(issue).states`)                       |
-| `issues.create({ project, title, body?, labels?, assignees? })`               | `step` / `onEnd` | `{ key, displayKey, url }`                                             |
-| `pullRequests.list({ project, state?, query?, limit? })`                      | `step` / `onEnd` | `PullRequest[]` (`state` defaults to `"open"`)                         |
-| `pullRequests.read(pr)`                                                       | `step` / `onEnd` | State, checks, reviews, mergeability                                   |
-| `pullRequests.comment(pr, body)`                                              | `step` / `onEnd` | `void`                                                                 |
-| `pullRequests.act(pr, action, { mergeMethod? })`                              | `step` / `onEnd` | `void` (`merge`, `close`, `ready`, `update-branch`, etc.)              |
-| `pullRequests.wait(name, pr, { until, timeout? })`                            | **Body**         | `Option<PullRequestStanding>` (`{ state, checks, mergeability, url }`) |
+| Call                                                     | Where            | Returns                                                                |
+| -------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------- |
+| `pullRequests.list({ project, state?, query?, limit? })` | `step` / `onEnd` | `PullRequest[]` (`state` defaults to `"open"`)                         |
+| `pullRequests.read(pr)`                                  | `step` / `onEnd` | State, checks, reviews, mergeability                                   |
+| `pullRequests.comment(pr, body)`                         | `step` / `onEnd` | `void`                                                                 |
+| `pullRequests.act(pr, action, { mergeMethod? })`         | `step` / `onEnd` | `void` (`merge`, `close`, `ready`, `update-branch`, etc.)              |
+| `pullRequests.wait(name, pr, { until, timeout? })`       | **Body**         | `Option<PullRequestStanding>` (`{ state, checks, mergeability, url }`) |
 
 Keep one comment or mutation per `step` so a retry does not post twice.
 
 ```ts
-const { workflow, title, agent, step, issues, Issue } = T3;
+const { workflow, title, agent, step, pullRequests, PullRequest } = T3;
 
 workflow(
-  "triage",
-  { version: 1, payload: Issue, triggers: [issues.opened({ project: "/home/me/app" })] },
-  Effect.fn(function* (issue) {
-    yield* title(`${issue.displayKey} ${issue.title}`);
-    const found = yield* agent("reproduce", {
+  "first-look",
+  {
+    version: 1,
+    payload: PullRequest,
+    triggers: [pullRequests.opened({ project: "/home/me/app" })],
+  },
+  Effect.fn(function* (pr) {
+    yield* title(`#${pr.number} ${pr.title}`);
+    const found = yield* agent("read", {
       project: "/home/me/app",
-      issue,
-      brief: `Reproduce this on main. Change nothing.\n\n${issue.url}`,
-      returns: Schema.Struct({ reproduced: Schema.Boolean, summary: Schema.String }),
+      brief: `Read this pull request. Change nothing.\n\n${pr.url}`,
+      returns: Schema.Struct({ risky: Schema.Boolean, summary: Schema.String }),
     });
-    yield* step("report", { returns: Schema.Void }, issues.comment(issue, found.value.summary));
+    yield* step("report", { returns: Schema.Void }, pullRequests.comment(pr, found.value.summary));
   }),
 );
 ```
@@ -351,7 +348,6 @@ A workflow's `payload` schema must match what its `triggers` emit.
 | `every("1 hour")`                                | `Tick`           | `{ scheduledAt }`. Minimum 1 minute. The first run comes one interval after the file loads, not at load. Downtime collapses into one run, not one per missed interval.                                                                                                                                                                                                                                                                                                                     |
 | `daily("09:00", { weekdays?: [1, 2, 3, 4, 5] })` | `Tick`           | Server local time; `0` is Sunday. Missed by more than 10 minutes is skipped.                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `webhook("name", { key? })`                      | `WebhookRequest` | `{ method, headers, query, body }` (lowercase header names, text `query`/`body`). Set `payload: WebhookRequest`, taken from `T3`; never write its shape out yourself. `t3 workflow hooks` prints URL paths (includes secret). A retry that repeats a delivery header (`X-GitHub-Delivery`, `Idempotency-Key`, `webhook-id`, and the Gitea, GitLab and Linear ones) starts no second run; for other senders, `key: (r) => …` names the run from the request. Bodies over 1 MiB are refused. |
-| `issues.opened({ project, labels?, query? })`    | `Issue`          | Polls ~once a minute. Only issues opened after the workflow first loaded. Issue must carry all `labels`.                                                                                                                                                                                                                                                                                                                                                                                   |
 | `pullRequests.opened({ project, query? })`       | `PullRequest`    | Polls ~once a minute. Only pull requests opened after the workflow first loaded.                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 Filter unwanted deliveries in the body with `skip("not a push to main")` so they stay out of run lists. Verify webhook signatures inside a `step`.

@@ -331,7 +331,6 @@ export function PullRequestsScreen(
                 <SavedViewsMenu
                   read={(preferences) => preferences.pullRequestSavedViews}
                   write={(pullRequestSavedViews) => ({ pullRequestSavedViews })}
-                  list="pullRequest"
                   suggestedName={
                     controls.involvement === "reviewing" ? gt`PRs Requesting My Review` : ""
                   }

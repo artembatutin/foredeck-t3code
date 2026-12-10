@@ -390,6 +390,30 @@ workflow("sorter", { version: 1, payload: Schema.Struct({})${asks} }, () =>
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a file that still names the issues API is refused, and later files still load", () =>
+  Effect.gen(function* () {
+    const { at, fileSystem } = yield* setup();
+    yield* fileSystem.writeFileString(
+      at("triage.ts"),
+      `const { workflow, issues } = T3;
+workflow(
+  "triage",
+  { version: 1, payload: Schema.Struct({}), triggers: [issues.opened({ project: "/home/me/app" })] },
+  () => Effect.void,
+);
+`,
+    );
+    yield* fileSystem.writeFileString(at("greet.ts"), greet("hi"));
+    const refused = yield* WorkflowRuntime.loadDefinitions(at("triage.ts")).pipe(Effect.flip);
+    assert.match(String(refused.cause), /TypeError.*opened/);
+    const loaded = yield* WorkflowRuntime.loadDefinitions(at("greet.ts"));
+    assert.deepStrictEqual(
+      loaded.map((definition) => definition.name),
+      ["greet"],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a file given up on registers nothing into the file that loads after it", () =>
   Effect.gen(function* () {
     const { at, fileSystem } = yield* setup();

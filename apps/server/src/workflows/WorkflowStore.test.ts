@@ -263,7 +263,7 @@ it.effect("a run's subject learns its title and address from whatever touches it
   ),
 );
 
-it.effect("a run is found by the issues and pull requests it touched, not only its subject", () =>
+it.effect("a run is found by the pull requests it touched, not only its subject", () =>
   withStore(
     Effect.gen(function* () {
       const store = yield* WorkflowStore.WorkflowStore;

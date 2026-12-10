@@ -1,15 +1,14 @@
-// Issues and pull requests as a workflow file sees them: triggers, calls for inside a step, and a
+// Pull requests as a workflow file sees them: triggers, calls for inside a step, and a
 // wait on a pull request for the body.
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 
 import { checkOptions } from "./options.ts";
-import { issuesOpened, pullRequestsOpened } from "./triggers.ts";
+import { pullRequestsOpened } from "./triggers.ts";
 import type { InRun } from "./workflow.ts";
 import { waitAs } from "./workflow.ts";
 import {
-  type IssueAddress,
   type PullRequestAddress,
   PullRequestStanding,
   type PullRequestUntil,
@@ -19,36 +18,6 @@ import {
 
 const forge = <A, E>(use: (forge: WorkflowForge["Service"]) => Effect.Effect<A, E>) =>
   Effect.flatMap(WorkflowForge, use);
-
-/**
- * The project's issues, in whichever tracker it uses. `opened` is a trigger; the rest are for
- * inside `step` or `onEnd`. An issue is named by what a trigger or `list` gave, or by
- * `{ project, url }`.
- */
-export const issues = {
-  opened: issuesOpened,
-  list: (query: Parameters<WorkflowForge["Service"]["issues"]["list"]>[0]) => {
-    checkOptions("issues.list", query, [
-      "project",
-      "state",
-      "labels",
-      "query",
-      "assignee",
-      "sort",
-      "limit",
-    ]);
-    return forge((all) => all.issues.list(query));
-  },
-  read: (issue: IssueAddress) => forge((all) => all.issues.read(issue)),
-  comment: (issue: IssueAddress, body: string) => forge((all) => all.issues.comment(issue, body)),
-  /** Move the issue to one of its `states`, as `read` lists them. */
-  setState: (issue: IssueAddress, state: string) =>
-    forge((all) => all.issues.setState(issue, state)),
-  create: (input: Parameters<WorkflowForge["Service"]["issues"]["create"]>[0]) => {
-    checkOptions("issues.create", input, ["project", "title", "body", "labels", "assignees"]);
-    return forge((all) => all.issues.create(input));
-  },
-};
 
 /**
  * The project's pull requests on its git host. `opened` is a trigger; the rest are for inside

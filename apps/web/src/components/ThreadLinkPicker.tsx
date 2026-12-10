@@ -11,7 +11,7 @@ import { Command, CommandInput, CommandItem, CommandList } from "./ui/command";
 
 type ThreadShell = ReturnType<typeof useVisibleThreadShells>[number];
 
-/** Search over an environment's unarchived threads, to link one to a pull request or an issue. */
+/** Search over an environment's unarchived threads, to link one to a pull request. */
 export function ThreadLinkPicker({
   environmentId,
   pending,

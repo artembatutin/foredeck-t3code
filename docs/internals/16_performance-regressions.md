@@ -140,8 +140,8 @@ thread's rows, composer keys, and JS and UI frames.
 - `compare` gates like the web one: each app launch's median is one sample, so gate only with `--ab-rounds 2` or more, on one
   simulator model. `noise` calibrates floors from A/A runs.
 - Latency counts from the touch's end as JS sees it, so a JS thread too busy to take the touch
-  hides part of the delay. A tap on a native menu item (the Git controls' Review changes, the
-  list switcher's Issues) never reaches JS as a touch, so it counts from the item's JS handler,
+  hides part of the delay. A tap on a native menu item (the Git controls' Review changes)
+  never reaches JS as a touch, so it counts from the item's JS handler,
   which the shared `Menu` and native header menu report to the probe: later than the finger.
 - iOS XCTest can snapshot the accessibility tree around coordinate gestures. Those snapshots run on
   the app's main thread and can delay UI frame callbacks even before touch-down. Disabling

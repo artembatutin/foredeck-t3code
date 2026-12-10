@@ -152,23 +152,13 @@ describe("mobile connection storage", () => {
     expect(fallback.updatedAt).toEqual(expect.any(Number));
   });
 
-  it("discards malformed saved PR and issue views without discarding other preferences", async () => {
+  it("discards malformed saved PR views without discarding other preferences", async () => {
     const validView = {
       id: "reviewing",
       name: "Review queue",
       environmentId: null,
       query: "bug",
       controls: { state: "open", involvement: "reviewing", filters: {}, sort: "updated" },
-    } as const;
-    const validIssueView = {
-      id: "assigned",
-      name: "Assigned",
-      query: "",
-      state: "open",
-      involvement: "assigned",
-      sort: "updated",
-      labels: ["bug"],
-      assignee: { login: "octocat", name: null },
     } as const;
     mocks.setPreferencesJson(
       JSON.stringify({
@@ -182,15 +172,44 @@ describe("mobile connection storage", () => {
             controls: { ...validView.controls, sort: "unknown" },
           },
         ],
-        issueSavedViews: [validIssueView, { ...validIssueView, id: "invalid", involvement: "x" }],
       }),
       10,
     );
     expect(await loadPreferences()).toEqual({
       baseFontSize: 17,
       pullRequestSavedViews: [validView],
-      issueSavedViews: [validIssueView],
     });
+  });
+
+  it("loads preferences an older build saved for the removed Issues tab", async () => {
+    const threads = { environmentId: "environment-1", threadId: "thread-1" };
+    mocks.setPreferencesJson(
+      JSON.stringify({
+        baseFontSize: 17,
+        navigationTabOrder: ["issues", "threads"],
+        sharedSlotTab: "issues",
+        issueSavedViews: [{ id: "assigned", name: "Assigned" }],
+        workspaceSelections: {
+          threads,
+          issues: {
+            environmentId: "environment-1",
+            projectId: "project-1",
+            tracker: "github",
+            scope: "acme/app",
+            issueKey: "12",
+          },
+        },
+      }),
+      10,
+    );
+    const preferences = await loadPreferences();
+    expect(preferences).toMatchObject({
+      baseFontSize: 17,
+      navigationTabOrder: ["issues", "threads"],
+      workspaceSelections: { threads },
+    });
+    expect(preferences).not.toHaveProperty("sharedSlotTab");
+    expect(preferences).not.toHaveProperty("issueSavedViews");
   });
 
   it("reconciles fallback preferences after SQLite recovers", async () => {

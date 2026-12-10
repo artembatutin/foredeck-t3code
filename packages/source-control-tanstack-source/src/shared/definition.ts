@@ -8,7 +8,6 @@ import {
   isChangeRequestOnProjectHost,
   parseChangeRequestPath,
   parseCommitPath,
-  parseIssuePath,
   projectChangeRequestHost,
   repositoryUrlFromPagePath,
   type SourceControlMediaUrl,
@@ -20,7 +19,6 @@ export const TANSTACK_SOURCE_HOST = "source.tanstack.com";
 
 /** Web pages name the owner with a leading `@`, as `/@TanStack/router`; clone URLs may omit it. */
 const CHANGE_REQUEST_PATH = /^\/(?:@|%40)?([^/@%]+\/[^/]+)\/pull\/(\d+)(?:\/|$)/u;
-const ISSUE_PATH = /^\/(?:@|%40)?([^/@%]+\/[^/]+)\/issues\/(\d+)(?:\/|$)/u;
 const COMMIT_PATH = /^\/(?:@|%40)?([^/@%]+\/[^/]+)\/commit\/([0-9a-f]+)\/?$/iu;
 const REPOSITORY_PAGE_PATH = /^\/(@[^/@]+\/[^/]+)\/(?:tree|blob)\/[^/]/u;
 /** `https://<host>/<owner>/<repo>/assets/<path>`; the web also spells the owner `@owner`. */
@@ -134,8 +132,6 @@ export const definition = defineSourceControl({
         : { ...input, webUrl: `https://${input.host}/@${withoutOwnerMark(input.repository)}` },
       "commit",
     ),
-  parseIssueUrl: (url) =>
-    isTanStackSourceHost(url.hostname) ? parseIssuePath(url, ISSUE_PATH) : null,
   parseCommitUrl: (url) =>
     isTanStackSourceHost(url.hostname) ? parseCommitPath(url, COMMIT_PATH) : null,
   repositoryUrlFromPage: (url) => {

@@ -22,7 +22,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { expect } from "vite-plus/test";
 
 import { checkTriggers, daily, every, Tick, webhook, WebhookRequest } from "./triggers.ts";
-import { issues, pullRequests } from "./forgeApi.ts";
+import { pullRequests } from "./forgeApi.ts";
 import { cancel, runs, signalAll, start, withdraw } from "./stepServices.ts";
 import {
   type InRun,
@@ -52,7 +52,6 @@ import WorkflowOpenedRunReceiptsMigration from "../persistence/Migrations/122_Wo
 import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_WorkflowRunTagIndex.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import {
-  Issue,
   PullRequest,
   pullRequestReferenceOf,
   type SubjectInput,
@@ -60,7 +59,7 @@ import {
   WorkflowForge,
   WorkflowForgeError,
 } from "./WorkflowForge.ts";
-import { issueReference, noteReference } from "./runReferences.ts";
+import { noteReference } from "./runReferences.ts";
 import { agent, ask, settleTurn } from "./workflowAgent.ts";
 import * as Workflows from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
@@ -373,8 +372,6 @@ const fix = workflow(
       environment: Schema.optional(Schema.String),
       // Lands with a model of its own, which a continued thread cannot take.
       reshape: Schema.optional(Schema.Boolean),
-      /** The address of the issue the fix is for. */
-      issue: Schema.optional(Schema.String),
     }),
     returns: Schema.String,
   },
@@ -384,9 +381,6 @@ const fix = workflow(
         brief: "Write the fix.",
         project: payload.project,
         ...(payload.environment === undefined ? {} : { environment: payload.environment }),
-        ...(payload.issue === undefined
-          ? {}
-          : { issue: { project: payload.project, url: payload.issue } }),
         returns: Schema.Struct({
           branch: Schema.String,
           commits: Schema.optional(Schema.Number.check(Schema.isGreaterThan(0))),
@@ -658,15 +652,6 @@ const fakeAgents = () => {
             return yield* new WorkflowAgentError({ reason: "No project is registered there." });
           }
           yield* Deferred.succeed(turn(input.key).started, input);
-          // As the threads do: the issue a thread is linked to is what its step touched.
-          if (input.issue !== undefined && "url" in input.issue) {
-            yield* noteReference({
-              kind: "issue",
-              key: input.issue.url,
-              address: { url: input.issue.url },
-              title: "",
-            });
-          }
           return {
             threadId: input.thread ?? `thread-${++threads}`,
             turnId: input.key,
@@ -882,7 +867,7 @@ const aboutFinder = workflow(
         );
         const found = [
           ...(yield* runs({ workflow: about, subject: { threadId: payload.threadId } })),
-          // An issue's web address finds the run about that issue, as the CLI's does.
+          // A pull request's web address finds the run about it, as the CLI's does.
           ...(yield* runs({ workflow: about, subject: payload.url })),
         ];
         return found.map((run) => `${run.key} ${run.subject?.kind}`);
@@ -895,20 +880,19 @@ const triage = workflow(
   "triage",
   {
     version: 1,
-    payload: Issue,
-    returns: Schema.String,
-    triggers: [issues.opened({ project: PROJECT, labels: ["bug"] })],
+    payload: PullRequest,
+    returns: Schema.Number,
+    triggers: [pullRequests.opened({ project: PROJECT, query: "bug" })],
   },
-  Effect.fn(function* (issue) {
+  Effect.fn(function* (pullRequest) {
     yield* step(
       "thank",
       { returns: Schema.Void },
-      issues.comment(issue, `Looking at ${issue.title}.`),
+      pullRequests.comment(pullRequest, `Looking at ${pullRequest.title}.`),
     );
-    return issue.displayKey;
+    return pullRequest.number;
   }),
 );
-const decodeIssue = Schema.decodeSync(Issue);
 const land = workflow(
   "land",
   { version: 1, payload: Schema.Struct({ url: Schema.String }), returns: Schema.String },
@@ -921,26 +905,6 @@ const land = workflow(
     return Option.match(standing, { onNone: () => "gave up", onSome: (at) => at.checks });
   }),
 );
-const issueAt = (key: string, createdAt: string) =>
-  decodeIssue({
-    projectId: "project-1",
-    projectTitle: "app",
-    tracker: "github",
-    host: "github.com",
-    scope: "me/app",
-    key,
-    displayKey: `#${key}`,
-    title: `Issue ${key}`,
-    url: `https://github.com/me/app/issues/${key}`,
-    author: null,
-    state: { name: "open", category: "open" },
-    createdAt,
-    updatedAt: createdAt,
-    closedAt: null,
-    assignees: [],
-    labels: [],
-    commentCount: 0,
-  });
 const decodePullRequest = Schema.decodeSync(PullRequest);
 const pullRequestAt = (number: number, createdAt: string, updatedAt: string) =>
   decodePullRequest({
@@ -975,9 +939,7 @@ const asTheServerReads = <A>(answer: () => A) =>
   );
 
 const fakeForge = () => {
-  const open: Array<Issue> = [];
   const openPullRequests: Array<PullRequest> = [];
-  const asked: Array<Parameters<WorkflowForge["Service"]["issues"]["list"]>[0]> = [];
   const comments: Array<string> = [];
   const pullRequest = {
     state: "open",
@@ -986,9 +948,7 @@ const fakeForge = () => {
     checks: [{ name: "test", status: "pending", description: null, url: null }],
   };
   return {
-    open,
     openPullRequests,
-    asked,
     comments,
     pullRequest,
     service: WorkflowForge.of({
@@ -1026,19 +986,18 @@ const fakeForge = () => {
             ),
             Effect.map((read) => read as never),
           ),
-      },
-      issues: {
-        ...unavailable.issues,
-        list: (query) =>
-          asTheServerReads(() => {
-            asked.push(query);
-            return open;
-          }),
-        comment: (issue, body) =>
+        comment: (pullRequest, body) =>
           asTheServerReads(
-            () => void comments.push(`${"key" in issue ? issue.key : issue.url}: ${body}`),
+            () =>
+              void comments.push(
+                `${"number" in pullRequest ? pullRequest.number : pullRequest.url}: ${body}`,
+              ),
           ).pipe(
-            Effect.andThen("key" in issue ? noteReference(issueReference(issue)) : Effect.void),
+            Effect.andThen(
+              "number" in pullRequest
+                ? noteReference(pullRequestReferenceOf(pullRequest))
+                : Effect.void,
+            ),
           ),
       },
     }),
@@ -1633,7 +1592,7 @@ it.effect(
           const workflows = yield* Workflows.Workflows;
           const { runId } = yield* workflows.start(
             "fix",
-            { project: "p1", issue: "https://github.com/me/app/issues/9" },
+            { project: "p1" },
             { idempotencyKey: "f1" },
           );
 
@@ -1670,11 +1629,6 @@ it.effect(
           assert.deepStrictEqual(
             [written?.result, written?.said],
             [{ branch: "fix/1" }, "Pushed fix/1."],
-          );
-          // Asked three times on its issue's thread, the step touched the issue once.
-          assert.deepStrictEqual(
-            detail.references.map(({ key, steps, origin }) => ({ key, steps, origin })),
-            [{ key: "https://github.com/me/app/issues/9", steps: ["write"], origin: "step" }],
           );
           const [question] = yield* workflows.questions;
           // The agent whose work raised the question is one click from it.
@@ -2445,68 +2399,77 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("an issue opened after the workflow loaded starts one run, which can comment on it", () =>
-  Effect.gen(function* () {
-    const starts: Array<string> = [];
-    const store = Layer.effect(
-      WorkflowStore.WorkflowStore,
-      Effect.map(WorkflowStore.make, (real) =>
-        WorkflowStore.WorkflowStore.of({
-          ...real,
-          runStarted: (run) =>
-            Effect.andThen(
-              Effect.sync(() => starts.push(run.idempotencyKey)),
-              real.runStarted(run),
+it.effect(
+  "a pull request opened after the workflow loaded starts one run, which can comment on it",
+  () =>
+    Effect.gen(function* () {
+      const starts: Array<string> = [];
+      const store = Layer.effect(
+        WorkflowStore.WorkflowStore,
+        Effect.map(WorkflowStore.make, (real) =>
+          WorkflowStore.WorkflowStore.of({
+            ...real,
+            runStarted: (run) =>
+              Effect.andThen(
+                Effect.sync(() => starts.push(run.idempotencyKey)),
+                real.runStarted(run),
+              ),
+          }),
+        ),
+      );
+      const { boot, forge } = yield* harness(store);
+      const triaged = (workflows: Workflows.Workflows["Service"]) =>
+        Effect.map(workflows.list(), (runs) => runs.filter((run) => run.workflow === "triage"));
+      forge.openPullRequests.push(
+        pullRequestAt(1, "1969-12-31T23:00:00.000Z", "1969-12-31T23:00:00.000Z"),
+        // Before the mark too, written the way some hosts write a time.
+        pullRequestAt(3, "1970-01-01T00:30:00+01:00", "1970-01-01T00:30:00+01:00"),
+      );
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          // The first look only notes the time: what was there already starts nothing.
+          yield* workflows.sweep;
+          yield* TestClock.adjust("2 minutes");
+          // One the workflow turns down comes first, and does not hold back the one after it.
+          forge.openPullRequests.push({
+            ...pullRequestAt(4, "1970-01-01T00:00:30.000Z", "1970-01-01T00:00:30.000Z"),
+            title: 5,
+          } as never);
+          forge.openPullRequests.push(
+            pullRequestAt(2, "1970-01-01T00:01:00.000Z", "1970-01-01T00:01:00.000Z"),
+          );
+          yield* workflows.sweep;
+          yield* TestClock.adjust("2 minutes");
+          yield* workflows.sweep;
+          const [run, ...others] = yield* triaged(workflows);
+          assert.deepStrictEqual(others, []);
+          const done = yield* workflows.waitFor(run!.runId, status("completed"));
+          assert.equal(done.result, 2);
+          assert.deepStrictEqual(forge.comments, ["2: Looking at Pull request 2."]);
+          // The pull request that started the run is the one its step commented on.
+          assert.deepStrictEqual(
+            (yield* workflows.get(run!.runId)).references.map(
+              ({ kind, title, state, steps, origin }) => ({ kind, title, state, steps, origin }),
             ),
+            [
+              {
+                kind: "pullRequest",
+                title: "Pull request 2",
+                state: "open",
+                steps: ["thank"],
+                origin: "trigger",
+              },
+            ],
+          );
+          // A later look still lists it, and leaves the run it has alone.
+          const before = starts.length;
+          yield* TestClock.adjust("2 minutes");
+          yield* workflows.sweep;
+          assert.deepStrictEqual(starts.slice(before), []);
         }),
-      ),
-    );
-    const { boot, forge } = yield* harness(store);
-    const triaged = (workflows: Workflows.Workflows["Service"]) =>
-      Effect.map(workflows.list(), (runs) => runs.filter((run) => run.workflow === "triage"));
-    forge.open.push(issueAt("1", "1969-12-31T23:00:00.000Z"));
-    // Before the mark too, written the way some hosts write a time.
-    forge.open.push(issueAt("3", "1970-01-01T00:30:00+01:00"));
-    yield* boot(
-      Effect.gen(function* () {
-        const workflows = yield* Workflows.Workflows;
-        // The first look only notes the time: what was there already starts nothing.
-        yield* workflows.sweep;
-        yield* TestClock.adjust("2 minutes");
-        // One the workflow turns down comes first, and does not hold back the one after it.
-        forge.open.push({ ...issueAt("bad", "1970-01-01T00:00:30.000Z"), title: 5 } as never);
-        forge.open.push(issueAt("2", "1970-01-01T00:01:00.000Z"));
-        yield* workflows.sweep;
-        yield* TestClock.adjust("2 minutes");
-        yield* workflows.sweep;
-        const [run, ...others] = yield* triaged(workflows);
-        assert.deepStrictEqual(others, []);
-        const done = yield* workflows.waitFor(run!.runId, status("completed"));
-        assert.equal(done.result, "#2");
-        assert.deepStrictEqual(forge.comments, ["2: Looking at Issue 2."]);
-        // The issue that started the run is the one its step commented on.
-        assert.deepStrictEqual(
-          (yield* workflows.get(run!.runId)).references.map(
-            ({ kind, title, state, steps, origin }) => ({ kind, title, state, steps, origin }),
-          ),
-          [{ kind: "issue", title: "Issue 2", state: "open", steps: ["thank"], origin: "trigger" }],
-        );
-        // A later look still lists it, and leaves the run it has alone.
-        const before = starts.length;
-        yield* TestClock.adjust("2 minutes");
-        yield* workflows.sweep;
-        assert.deepStrictEqual(starts.slice(before), []);
-        assert.deepStrictEqual(forge.asked.at(-1), {
-          project: PROJECT,
-          state: "all",
-          sort: "created",
-          limit: 100,
-          labels: ["bug"],
-          query: undefined,
-        });
-      }),
-    );
-  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("a pull request opened behind hundreds of recently updated ones still starts a run", () =>
@@ -2692,19 +2655,22 @@ it.effect("a daily workflow summary lists weekdays only when restricted", () =>
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it("a workflow refuses two issue triggers whose labels differ only by repetition", () => {
+it("a workflow refuses the same pull request trigger twice", () => {
   assert.throws(
     () =>
       checkTriggers("triage", [
-        issues.opened({ project: "p", labels: ["bug"] }),
-        issues.opened({ project: "p", labels: ["bug", "bug"] }),
+        pullRequests.opened({ project: "p" }),
+        pullRequests.opened({ project: "p" }),
       ]),
     /^workflow\("triage"\) lists the same trigger twice\. List it once\.$/,
   );
   checkTriggers("triage", [
-    issues.opened({ project: "p", labels: ["bug"] }),
-    issues.opened({ project: "p", labels: ["bug", "ui"] }),
+    pullRequests.opened({ project: "p" }),
+    pullRequests.opened({ project: "p", query: "bug" }),
   ]);
+  // Saved cursors and run keys carry this id.
+  const opened = pullRequests.opened({ project: "p" });
+  assert.equal("id" in opened && opened.id, '["pullRequests","p",[],""]');
 });
 
 it.effect("a daily schedule written another way after a restart keeps its next time and runs", () =>
@@ -2799,14 +2765,18 @@ it.effect("the sweep deletes skipped runs past the number the settings keep", ()
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("does not run an issue trigger again after its skipped run is pruned", () =>
+it.effect("does not run a pull request trigger again after its skipped run is pruned", () =>
   Effect.gen(function* () {
     const definition = workflow(
-      "skip-issue",
-      { version: 1, payload: Issue, triggers: [issues.opened({ project: PROJECT })] },
-      (issue) =>
+      "skip-pull-request",
+      { version: 1, payload: PullRequest, triggers: [pullRequests.opened({ project: PROJECT })] },
+      (pullRequest) =>
         Effect.gen(function* () {
-          yield* step("comment", { returns: Schema.Void }, issues.comment(issue, "Checking."));
+          yield* step(
+            "comment",
+            { returns: Schema.Void },
+            pullRequests.comment(pullRequest, "Checking."),
+          );
           return yield* skip("does not need work");
         }),
     );
@@ -2816,20 +2786,25 @@ it.effect("does not run an issue trigger again after its skipped run is pruned",
         Effect.gen(function* () {
           const workflows = yield* Workflows.Workflows;
           yield* workflows.sweep;
-          forge.open.push(issueAt("1", "1970-01-01T00:01:00Z"));
+          forge.openPullRequests.push(
+            pullRequestAt(1, "1970-01-01T00:01:00Z", "1970-01-01T00:01:00Z"),
+          );
           yield* TestClock.adjust("2 minutes");
           yield* workflows.sweep;
           const [run] = yield* workflows.list();
           yield* workflows.waitFor(run!.runId, status("skipped"));
           // An empty poll leaves the cursor behind the run, and the sweep prunes it.
-          forge.open.length = 0;
+          forge.openPullRequests.length = 0;
           yield* TestClock.adjust("2 hours");
           yield* workflows.sweep;
           assert.lengthOf(yield* workflows.list(), 0);
         }),
         [definition],
       );
-      forge.open.push(issueAt("1", "1970-01-01T00:01:00Z"), issueAt("2", "1970-01-01T00:01:00Z"));
+      forge.openPullRequests.push(
+        pullRequestAt(1, "1970-01-01T00:01:00Z", "1970-01-01T00:01:00Z"),
+        pullRequestAt(2, "1970-01-01T00:01:00Z", "1970-01-01T00:01:00Z"),
+      );
       yield* boot(
         Effect.gen(function* () {
           const workflows = yield* Workflows.Workflows;
@@ -3171,22 +3146,21 @@ it.effect("about keeps the waiting run when 500 newer skipped runs are about the
     yield* boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
-        const issue = {
+        const pullRequest = {
           projectId: "p1",
-          tracker: "github",
           host: "github.com",
-          scope: "acme/app",
-          key: "412",
+          repository: "acme/app",
+          number: 412,
           title: "Crash on save",
-          url: "https://github.com/acme/app/issues/412",
+          url: "https://github.com/acme/app/pull/412",
         };
         const target = yield* workflows.start(
           "about",
-          { subjects: [issue] },
+          { subjects: [pullRequest] },
           { idempotencyKey: "t" },
         );
         yield* workflows.waitFor(target.runId, status("waiting"));
-        // Skipped runs about the same issue, all newer than the waiting one.
+        // Skipped runs about the same pull request, all newer than the waiting one.
         yield* Effect.flatMap(
           SqlClient.SqlClient,
           (sql) => sql`
@@ -3201,7 +3175,7 @@ it.effect("about keeps the waiting run when 500 newer skipped runs are about the
             FROM n, workflow_runs WHERE run_id = ${target.runId}
           `,
         ).pipe(Effect.provide(database));
-        const about = yield* workflows.about({ subject: issue.url });
+        const about = yield* workflows.about({ subject: pullRequest.url });
         assert.include(
           about.runs.map((run) => run.runId),
           target.runId,
@@ -3648,55 +3622,53 @@ it.effect("a run says what it is about, and is found by it", () =>
     yield* boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
-        const issue = {
+        const pullRequest = {
           projectId: "p1",
-          tracker: "github",
           host: "github.com",
-          scope: "acme/app",
-          key: "412",
+          repository: "acme/app",
+          number: 412,
           title: "Crash on save",
-          url: "https://github.com/acme/app/issues/412",
+          url: "https://github.com/acme/app/pull/412",
         };
-        const [onIssue, moved, plain] = yield* Effect.all([
-          workflows.start("about", { subjects: [issue] }, { idempotencyKey: "a" }),
+        const [onPullRequest, moved, plain] = yield* Effect.all([
+          workflows.start("about", { subjects: [pullRequest] }, { idempotencyKey: "a" }),
           // A later subject replaces the earlier one.
           workflows.start(
             "about",
-            { subjects: [issue, { threadId: "thread-1" }] },
+            { subjects: [pullRequest, { threadId: "thread-1" }] },
             { idempotencyKey: "b" },
           ),
           workflows.start("about", { subjects: [] }, { idempotencyKey: "c" }),
         ]);
-        for (const run of [onIssue, moved, plain]) {
+        for (const run of [onPullRequest, moved, plain]) {
           yield* workflows.waitFor(run.runId, status("waiting"));
         }
         const snapshot = Option.getOrThrow(yield* Stream.runHead(workflows.watch));
         const subjectOf = (runId: string) =>
           snapshot.runs.find((listed) => listed.runId === runId)?.subject;
-        assert.deepStrictEqual(subjectOf(onIssue.runId), {
-          kind: "issue",
-          key: JSON.stringify(["github", "github.com", "acme/app", "412"]),
+        assert.deepStrictEqual(subjectOf(onPullRequest.runId), {
+          kind: "pullRequest",
+          key: JSON.stringify(["github.com", "acme/app", 412]),
           address: {
             projectId: "p1",
-            tracker: "github",
             host: "github.com",
-            scope: "acme/app",
-            key: "412",
+            repository: "acme/app",
+            number: 412,
           },
           title: "Crash on save",
-          url: "https://github.com/acme/app/issues/412",
+          url: "https://github.com/acme/app/pull/412",
         });
         assert.deepStrictEqual(subjectOf(moved.runId)?.kind, "thread");
         assert.equal(subjectOf(plain.runId), undefined);
         // It is among what the run touched, so it opens beside the run as those do.
         assert.deepStrictEqual(
-          (yield* workflows.get(onIssue.runId)).references.map((reference) => reference.kind),
-          ["issue"],
+          (yield* workflows.get(onPullRequest.runId)).references.map((reference) => reference.kind),
+          ["pullRequest"],
         );
-        // The run that moved on from the issue still touched it, so the issue finds it too.
+        // The run that moved on from the pull request still touched it, so it finds it too.
         assert.deepStrictEqual(
-          (yield* workflows.list({ subject: issue.url })).map((run) => run.runId),
-          [moved.runId, onIssue.runId],
+          (yield* workflows.list({ subject: pullRequest.url })).map((run) => run.runId),
+          [moved.runId, onPullRequest.runId],
         );
         assert.deepStrictEqual(
           (yield* workflows.list({ subject: "thread-1" })).map((run) => run.runId),
@@ -3705,24 +3677,25 @@ it.effect("a run says what it is about, and is found by it", () =>
 
         const finder = yield* workflows.start(
           "aboutFinder",
-          { threadId: "thread-1", url: issue.url },
+          { threadId: "thread-1", url: pullRequest.url },
           { idempotencyKey: "f" },
         );
         const found = yield* workflows.waitFor(finder.runId, status("completed", "paused"));
-        assert.deepStrictEqual(found.result, ["started thread", "b thread", "b thread", "a issue"]);
+        assert.deepStrictEqual(found.result, [
+          "started thread",
+          "b thread",
+          "b thread",
+          "a pullRequest",
+        ]);
         assert.throws(() => subject("not an address"), /is not a web address/);
         assert.throws(() => subject({ project: "/x", url: "https://x" } as never), /subject takes/);
         // Nothing can open a bare project, so it is no subject.
         assert.throws(() => subject({ projectId: "p1" } as never), /subject takes/);
         // An item's own view knows its project and host, and could not match one kept without.
-        const { projectId: _projectId, ...unowned } = issue;
-        const { host: _host, ...unhosted } = issue;
-        assert.throws(() => subject(unowned as never), /projectId, tracker, host, scope and key/);
-        assert.throws(() => subject(unhosted as never), /projectId, tracker, host, scope and key/);
-        assert.throws(
-          () => subject({ projectId: "p1", repository: "acme/app", number: 7 } as never),
-          /projectId, host, repository and number/,
-        );
+        const { projectId: _projectId, ...unowned } = pullRequest;
+        const { host: _host, ...unhosted } = pullRequest;
+        assert.throws(() => subject(unowned as never), /projectId, host, repository and number/);
+        assert.throws(() => subject(unhosted as never), /projectId, host, repository and number/);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
@@ -3736,13 +3709,12 @@ it.effect("an item finds its runs past the newest 500 runs of every subject", ()
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
         const store = yield* exposed.store;
-        const url = "https://github.com/acme/app/issues/412";
-        const issue = {
+        const url = "https://github.com/acme/app/pull/412";
+        const pullRequest = {
           projectId: "p1",
-          tracker: "github",
           host: "github.com",
-          scope: "acme/app",
-          key: "412",
+          repository: "acme/app",
+          number: 412,
           url,
         };
         // Time stands still, so every run starts in the same instant as the target: only the
@@ -3750,7 +3722,7 @@ it.effect("an item finds its runs past the newest 500 runs of every subject", ()
         yield* clock.close;
         const target = yield* workflows.start(
           "about",
-          { subjects: [issue] },
+          { subjects: [pullRequest] },
           { idempotencyKey: "target" },
         );
         yield* workflows.waitFor(target.runId, status("waiting"));
@@ -3777,8 +3749,8 @@ it.effect("an item finds its runs past the newest 500 runs of every subject", ()
         );
         assert.deepStrictEqual(about.questions, []);
 
-        // Named without its address, the issue is found by what it is, as its own view knows it.
-        const { url: _url, ...unaddressed } = { ...issue, key: "413" };
+        // Named without its address, it is found by what it is, as its own view knows it.
+        const { url: _url, ...unaddressed } = { ...pullRequest, number: 413 };
         const quiet = yield* workflows.start(
           "about",
           { subjects: [unaddressed] },
@@ -3786,18 +3758,63 @@ it.effect("an item finds its runs past the newest 500 runs of every subject", ()
         );
         yield* workflows.waitFor(quiet.runId, status("waiting"));
         const byItem = yield* workflows.about({
-          subject: "https://github.com/acme/app/issues/413/",
-          issue: {
+          subject: "https://github.com/acme/app/pull/413/",
+          pullRequest: {
             projectId: ProjectId.make("p1"),
-            tracker: "github" as never,
             host: "github.com",
-            scope: "acme/app",
-            key: "413",
+            repository: "acme/app",
+            number: 413,
           },
         });
         assert.deepStrictEqual(
           byItem.runs.map((run) => run.runId),
           [quiet.runId],
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a run kept from when issues were subjects still reads and is found by its address", () =>
+  Effect.gen(function* () {
+    const exposed = exposedStore();
+    const { boot } = yield* harness(exposed.layer);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const store = yield* exposed.store;
+        const kept = {
+          kind: "issue",
+          key: JSON.stringify(["github", "github.com", "acme/app", "412"]),
+          address: {
+            projectId: "p1",
+            tracker: "github",
+            host: "github.com",
+            scope: "acme/app",
+            key: "412",
+          },
+          title: "Crash on save",
+          url: "https://github.com/acme/app/issues/412",
+        };
+        const { runId } = yield* workflows.start(
+          "about",
+          { subjects: [] },
+          { idempotencyKey: "kept" },
+        );
+        yield* workflows.waitFor(runId, status("waiting"));
+        yield* store.runSubject(runId, kept);
+        yield* store.referenceNoted(runId, null, { ...kept, state: "open" });
+        const detail = yield* workflows.get(runId);
+        assert.deepStrictEqual(detail.run.subject, kept);
+        assert.deepStrictEqual(
+          detail.references.map(({ kind, key, address, state }) => ({ kind, key, address, state })),
+          [{ kind: kept.kind, key: kept.key, address: kept.address, state: "open" }],
+        );
+        const snapshot = Option.getOrThrow(yield* Stream.runHead(workflows.watch));
+        assert.deepStrictEqual(snapshot.runs.find((run) => run.runId === runId)?.subject, kept);
+        assert.deepStrictEqual(
+          (yield* workflows.about({ subject: kept.url })).runs.map((run) => run.runId),
+          [runId],
         );
       }),
     );

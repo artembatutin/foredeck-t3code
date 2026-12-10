@@ -449,7 +449,7 @@ export class WorkflowStore extends Context.Service<
       readonly kind?: string | undefined;
       /** Runs tagged with this. */
       readonly tag?: string | undefined;
-      /** Runs about this or that touched it as an issue or pull request: its kind and key, or text that is its web address or key. */
+      /** Runs about this or that touched it as a pull request: its kind and key, or text that is its web address or key. */
       readonly subject?: { readonly kind: string; readonly key: string } | string | undefined;
       /** Only skipped runs no other run invoked (true), or only the rest (false). */
       readonly skippedTopLevel?: boolean | undefined;
@@ -518,8 +518,8 @@ export const make = Effect.gen(function* () {
   const write = <A, E>(runId: string, effect: Effect.Effect<A, E>) =>
     effect.pipe(Effect.orDie, Effect.andThen(PubSub.publish(changes, runId)), Effect.asVoid);
   const waitColumns = sql`run_id, name, token, schema_json, request_json, watch_json, deadline, opened_at, woke_json`;
-  // A run is also about each issue and pull request it touched, such as one it opened.
-  const touchedKinds = [WorkflowReferenceKind.issue, WorkflowReferenceKind.pullRequest];
+  // A run is also about each pull request it touched, such as one it opened.
+  const touchedKinds = [WorkflowReferenceKind.pullRequest];
   const subjectMatch = (subject: { readonly kind: string; readonly key: string } | string) =>
     typeof subject === "string"
       ? sql`(subject_url = ${subject} OR subject_key = ${subject} OR run_id IN (

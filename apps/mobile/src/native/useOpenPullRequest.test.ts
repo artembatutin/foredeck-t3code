@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vite-plus/test";
+import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
   dispatch: vi.fn(),
@@ -11,28 +11,24 @@ vi.mock("@react-navigation/native", () => ({
   StackActions: { push: (name: string, params: unknown) => ({ name, params }) },
 }));
 vi.mock("../state/entities", () => ({ useProjects: () => [], useThreadShell: () => null }));
-vi.mock("../state/atom-registry", () => ({
-  appAtomRegistry: {
-    get: () => new Map([["env", { environment: { capabilities: { issues: true } } }]]),
-  },
-}));
+vi.mock("../state/atom-registry", () => ({ appAtomRegistry: { get: () => new Map() } }));
 vi.mock("../state/server", () => ({ environmentServerConfigsAtom: {} }));
-vi.mock("../state/issueTrackers", () => ({ issueTrackerEnvironment: {} }));
 vi.mock("../state/pull-requests", () => ({ composerPullRequests: {} }));
 vi.mock("../state/use-thread-pr", () => ({
   withKnownPullRequestSummary: (params: unknown) => params,
 }));
 vi.mock("../lib/openExternalUrl", () => ({ tryOpenWebLink: vi.fn() }));
-vi.mock("@t3tools/client-runtime/state/runtime", () => ({ isAtomCommandInterrupted: () => false }));
-vi.mock("@t3tools/client-runtime/issue-links", () => ({
-  isStandaloneIssueLink: () => false,
-  resolveIssueLinkTarget: () => ({ ref: { projectId: "project" } }),
-}));
 vi.mock("../lib/pullRequestNavigation", () => ({
   nativePullRequestDestination: () => null,
-  pullRequestCandidateForIssueLink: (url: string) => ({
-    target: { repository: "o/r", number: Number(url.split("/").pop()) },
-  }),
+  pullRequestCandidateForReferenceLink: (url: string) =>
+    url.includes("/issues/")
+      ? {
+          environmentId: "env",
+          projectId: "project",
+          repository: "o/r",
+          number: Number(url.split("/").pop()),
+        }
+      : null,
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   useAtomQueryRunner:
@@ -44,11 +40,48 @@ vi.mock("../state/use-atom-query-runner", () => ({
     },
 }));
 
+import { tryOpenWebLink } from "../lib/openExternalUrl";
 import { useNavigateToPullRequest } from "./useOpenPullRequest";
+
+const context = { environmentId: "env", projectId: "project" };
+
+beforeEach(() => {
+  state.dispatch.mockClear();
+  state.lookups.clear();
+  vi.mocked(tryOpenWebLink).mockClear();
+});
+
+it("opens a reference in the app when it names a pull request", async () => {
+  const opened = useNavigateToPullRequest()("https://github.com/o/r/issues/7", context);
+  state.lookups.get(7)!.resolve({ _tag: "Success", value: {} });
+  await opened;
+  expect(state.dispatch.mock.calls.map(([action]) => action)).toEqual([
+    {
+      name: "PullRequest",
+      params: { environmentId: "env", projectId: "project", repository: "o/r", number: 7 },
+    },
+  ]);
+  expect(tryOpenWebLink).not.toHaveBeenCalled();
+});
+
+it("leaves a reference that names an issue to the browser", async () => {
+  const url = "https://github.com/o/r/issues/8";
+  const opened = useNavigateToPullRequest()(url, context);
+  state.lookups.get(8)!.resolve({ _tag: "Failure" });
+  await opened;
+  expect(state.dispatch).not.toHaveBeenCalled();
+  expect(tryOpenWebLink).toHaveBeenCalledWith(url, "pull-request");
+});
+
+it("leaves any other link to the browser without a lookup", async () => {
+  const url = "https://example.com/o/r/9";
+  await useNavigateToPullRequest()(url, context);
+  expect(state.lookups.size).toBe(0);
+  expect(tryOpenWebLink).toHaveBeenCalledWith(url, "pull-request");
+});
 
 it("keeps the newer reference when an older one's lookup finishes last", async () => {
   const open = useNavigateToPullRequest();
-  const context = { environmentId: "env", projectId: "project" };
   const first = open("https://github.com/o/r/issues/41", context);
   const second = open("https://github.com/o/r/issues/42", context);
   state.lookups.get(42)!.resolve({ _tag: "Success", value: {} });

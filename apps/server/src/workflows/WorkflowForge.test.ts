@@ -1,10 +1,9 @@
 import { assert, it } from "@effect/vitest";
-import { IssueTrackerKind, ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import * as IssueService from "../issue/IssueService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { StepReferences } from "./runReferences.ts";
@@ -15,7 +14,6 @@ const projectId = ProjectId.make("project-1");
 const forge = WorkflowForge.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
-      Layer.mock(IssueService.IssueService)({ comment: () => Effect.void }),
       Layer.mock(PullRequestService.PullRequestService)({
         runAction: () => Effect.void as never,
         detail: () =>
@@ -37,18 +35,11 @@ const forge = WorkflowForge.layer.pipe(
 
 it.effect("what a step does through the forge is kept against it, one key per thing", () =>
   Effect.gen(function* () {
-    const { issues, pullRequests } = yield* WorkflowForge.WorkflowForge;
+    const { pullRequests } = yield* WorkflowForge.WorkflowForge;
     const noted: Array<ReferenceInput> = [];
     const inStep = Context.make(StepReferences, {
       note: (reference) => Effect.sync(() => void noted.push(reference)),
     });
-    const issue = {
-      projectId,
-      tracker: IssueTrackerKind.make("github"),
-      host: "github.com",
-      scope: "me/app",
-      key: "3",
-    };
     yield* Effect.provideContext(
       Effect.all([
         // By its address, then as a listing names it: the same pull request either way.
@@ -57,12 +48,11 @@ it.effect("what a step does through the forge is kept against it, one key per th
           "merge",
         ),
         pullRequests.read({ projectId, host: "github.com", repository: "me/app", number: 7 }),
-        issues.comment(issue, "Looking at it."),
       ]),
       inStep,
     );
     // Outside a step nothing is kept.
-    yield* issues.comment(issue, "Again.");
+    yield* pullRequests.read({ projectId, host: "github.com", repository: "me/app", number: 7 });
     assert.deepStrictEqual(
       noted.map(({ kind, key, title, state }) => ({ kind, key, title, state })),
       [
@@ -73,7 +63,6 @@ it.effect("what a step does through the forge is kept against it, one key per th
           title: "Minutes wrap at the hour",
           state: "merged",
         },
-        { kind: "issue", key: '["github","github.com","me/app","3"]', title: "", state: undefined },
       ],
     );
     assert.deepStrictEqual(noted[1]!.address, {
