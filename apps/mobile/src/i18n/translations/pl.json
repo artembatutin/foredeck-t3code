@@ -9172,6 +9172,7 @@
   "f3fdf385d1f68ced": ["Ten element jest tylko do odczytu: ", ["reason"]],
   "c9d86f68f5e2e61f": "Cofnij",
   "7a7c7a9db94dbeda": ["Nie przeniesiono w Jira: ", ["reason"]],
+  "609247215b298007": ["Scalono, ale nie udało się oznaczyć jako ukończone: ", ["reason"]],
   "42b633fa314d2bfd": "Kontynuuj wątek",
   "9604c916d0aa9b1d": "Rozpocznij",
   "7242c806018112d4": "Status",

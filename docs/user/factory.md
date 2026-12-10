@@ -477,11 +477,9 @@ how many fixes it needed when it needed any, and the review gives its findings b
 the project merges pull requests automatically, the strip's last step reads **Merge · automatic**
 and the one line says it merges by itself once the host allows it. When the host allows the merge (no checks failing or still running, no conflicts, not a draft, and you may
 merge), **Merge** comes first; it asks you to confirm and names the merge method. The item's Work row
-and its Factory view row offer the same **Merge** with the same confirmation.
-Where the item's source does not close items on merge and can mark them done, the confirmation
-offers **Merge and mark done** beside **Merge only**: the item is marked done when the merge lands,
-with no **Mark done** left to press afterwards. If it cannot be marked done then, it waits on you as
-after any merge. An open pull request is not done: only a merge you make finishes it. A message in a thread from earlier in the delivery stays as it was
+and its Factory view row offer the same **Merge** with the same confirmation; what happens to the
+item then is under [When the pull request merges or closes](#when-the-pull-request-merges-or-closes).
+An open pull request is not done: only a merge you make finishes it. A message in a thread from earlier in the delivery stays as it was
 written, so where it says Factory is still running, this section and the assistant's
 **Assignments** list say what is true now.
 
@@ -537,8 +535,8 @@ Factory's threads are linked to the item but do not offer **Mark done** or **Mov
 while the delivery runs. The item's status changes on its own only three times: to in progress
 when the delivery starts, for a To do item of a Markdown source with **Mark as in progress on
 start** on; back to To do when that delivery is cancelled while the item is still in progress; and
-to done once its pull request merges, where the item's source is set to close on merge or the
-delivery merged it by itself. Once a
+to done once its pull request merges, as described under
+[When the pull request merges or closes](#when-the-pull-request-merges-or-closes). Once a
 delivery is done, the item itself says so and offers **Mark done**, where its source takes it, and
 **Dismiss**; the Factory section offers no **Deliver again**. A cancelled delivery's item says it is
 out of the queue in its Factory section instead, with **Queue again** and **Deliver now** when
@@ -586,13 +584,14 @@ turns it woke the thread for, but not a watch or a turn you started yourself.
 ## When the pull request merges or closes
 
 Factory follows the pull request on the thread it is linked to: the author's thread, or for a
-parent the last child's author's. When you merge it, what happens to the item depends on its Work
-source's **Close the item when its pull request merges** setting, which is off by default. Off,
-Factory leaves the item's status alone: the item waits on you with **Mark done** and **Dismiss**,
-and is held from scheduled delivery until you act. On, Factory marks the item done. A delivery that
-started with **Merge** set to **Automatic** marks its item done when its pull request merges, with
-the setting off too, so nothing waits on you. If the item cannot be marked done, it waits on you
-as with the setting off. A parent's
+parent the last child's author's. A merge you make with **Merge** in T3 Code, or one Factory makes
+because **Merge** was set to **Automatic**, marks the item done when it lands, whatever its source's
+settings. A merge made on the pull request's host follows the Work source's **Close the item when
+its pull request merges** setting, which is off by default: on, Factory marks the item done; off,
+it leaves the item's status alone. Where the item is not marked done, because of that setting or
+because marking it failed, it waits on you as **Merged** with **Mark done** and **Dismiss**, and is
+held from scheduled delivery until you act; where marking it failed, the item says why. A source
+that cannot mark items done closes them itself. A parent's
 child items are treated the same way, each by its own source's setting, and items already done or
 cancelled are left as they are; with the setting off you mark each child item done yourself, and
 until then each still blocks the next. Then Factory removes the delivery's worktree,

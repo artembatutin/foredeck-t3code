@@ -23336,6 +23336,7 @@
     }
   ],
   "74c16bf49674bb64": "plus",
+  "39c0bc4b0e137bc0": [["key"], " ne sera pas marqué comme terminé à la fusion"],
   "75085049da5ef929": ["Fusionner la pull request #", ["number"], " ?"],
   "aa311678e6f4be9a": [
     "Fusionne #",
@@ -23357,8 +23358,6 @@
     " comme terminé une fois la fusion effectuée."
   ],
   "6918728f87efdcf5": "Fusion…",
-  "b6d8748e67ba7638": "Fusionner seulement",
-  "214803a81373f944": "Fusionner et marquer comme terminé",
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [
@@ -23885,6 +23884,7 @@
   "6cf2f95db0ac7fd8": "Actualiser l’élément",
   "9404a4c69078a7fd": ["Ouvrir dans ", ["source"]],
   "7a7c7a9db94dbeda": ["Non déplacé dans Jira : ", ["reason"]],
+  "609247215b298007": ["Fusionné, mais impossible de le marquer comme terminé : ", ["reason"]],
   "4667eb75abe6288e": "Raison de l’acceptation de ces problèmes",
   "ca8fdc74c01fbe82": "Raison, enregistrée dans SonarQube",
   "23acdb49fab652e5": "Ajouter un libellé",

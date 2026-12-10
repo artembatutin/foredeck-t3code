@@ -196,6 +196,7 @@ const toHeld = (row: WorkItemResultStore.StoredWorkItemResult): WorkHeldResult =
   ...(row.pullRequestNumber === null ? {} : { pullRequestNumber: row.pullRequestNumber }),
   ...(row.ended === "proposal" && row.threadId !== null ? { threadId: row.threadId } : {}),
   ...(row.statusMoveSkipped === null ? {} : { statusMoveSkipped: row.statusMoveSkipped }),
+  ...(row.markDoneFailed === null ? {} : { markDoneFailed: row.markDoneFailed }),
 });
 
 /**
@@ -419,6 +420,8 @@ export class WorkService extends Context.Service<
         | { readonly number: number; readonly threadId?: ThreadId | undefined }
         | undefined;
       readonly itemStatus?: string | undefined;
+      /** Why the item could not be set done, when its owner asked for it done on merge. */
+      readonly markDoneFailed?: string | undefined;
     }) => Effect.Effect<{ readonly close: boolean }, WorkDomainError>;
     /**
      * A new thread or delivery started on the item: whatever waited on the person is acted on.
@@ -1994,6 +1997,12 @@ const make = Effect.gen(function* () {
       // off this merge is already seen, so turning the setting on later never acts on it.
       closeAfter: (yield* closingSource(ref.sourceId)) === undefined ? at : null,
     });
+    if (input.markDoneFailed !== undefined) {
+      yield* results
+        .noteMarkDoneFailed(ref.sourceId, ref.itemId, input.markDoneFailed)
+        .pipe(Effect.mapError(storeFailure));
+      yield* notifyChanged;
+    }
     // A delivery ends done only once its own pull request merged; the caller vouches for that.
     if (input.outcome !== "done" || input.pullRequest === undefined) return { close: false };
     const held = yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure));

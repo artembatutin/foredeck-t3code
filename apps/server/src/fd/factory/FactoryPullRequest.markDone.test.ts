@@ -22,9 +22,9 @@ import {
 } from "./testkit/followThrough.ts";
 
 /**
- * The owner's Merge and mark done on the server's real stack: a delivery told to close its item on
+ * The owner's Merge in T3 Code on the server's real stack: a delivery told to close its item on
  * merge sets it done through Work when its pull request merges, with nothing held for the owner.
- * Every source here is left not closing on merge, which is when the item's card offers it.
+ * Every source here is left not closing on merge, so only that ask marks the item done.
  */
 
 const service = Factory.FactoryService.FactoryService;
@@ -37,6 +37,13 @@ const heldOf = (ref: WorkItemRef) =>
     Effect.map(({ held }) =>
       held === undefined ? undefined : [held.ended, held.outcome, held.pullRequestNumber ?? null],
     ),
+    Effect.orDie,
+  );
+
+/** Why the held item was not marked done on merge; undefined when nothing says so. */
+const markDoneFailedOf = (ref: WorkItemRef) =>
+  Effect.flatMap(WorkService.WorkService, (work) => work.getItem(reader, { ref })).pipe(
+    Effect.map(({ held }) => held?.markDoneFailed),
     Effect.orDie,
   );
 
@@ -91,6 +98,7 @@ describe("Factory's merge and mark done", () => {
             "finished",
             fakePullRequest.number,
           ]);
+          assert.isUndefined(yield* markDoneFailedOf(world.itemRef));
         }),
       { work: writes.work, closeOnMerge: false },
     );
@@ -115,7 +123,7 @@ describe("Factory's merge and mark done", () => {
     );
   });
 
-  it.live("holds the item as before when it cannot be set done", () => {
+  it.live("holds the item as before when it cannot be set done, saying why", () => {
     const writes = statusWrites();
     writes.fault.fails = () => true;
     return withProject(
@@ -135,6 +143,10 @@ describe("Factory's merge and mark done", () => {
             "finished",
             fakePullRequest.number,
           ]);
+          assert.strictEqual(
+            yield* markDoneFailedOf(world.itemRef),
+            "The task file could not be written.",
+          );
         }),
       { work: writes.work, closeOnMerge: false },
     );

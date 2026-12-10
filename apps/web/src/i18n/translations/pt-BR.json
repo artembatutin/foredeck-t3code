@@ -23244,6 +23244,7 @@
     }
   ],
   "74c16bf49674bb64": "mais",
+  "39c0bc4b0e137bc0": [["key"], " não será marcado como concluído ao mesclar"],
   "75085049da5ef929": ["Mesclar o pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Mescla o #",
@@ -23265,8 +23266,6 @@
     " como concluído quando a mesclagem for concluída."
   ],
   "6918728f87efdcf5": "Mesclando…",
-  "b6d8748e67ba7638": "Só mesclar",
-  "214803a81373f944": "Mesclar e marcar como concluído",
   "07029c0f784b466b": "Plano",
   "6b7bb4a9cfce9ea4": [
     [
@@ -23796,6 +23795,7 @@
   "6cf2f95db0ac7fd8": "Atualizar item",
   "9404a4c69078a7fd": ["Abrir no ", ["source"]],
   "7a7c7a9db94dbeda": ["Não movido no Jira: ", ["reason"]],
+  "609247215b298007": ["Mesclado, mas não foi possível marcar como concluído: ", ["reason"]],
   "4667eb75abe6288e": "Motivo para aceitar estas issues",
   "ca8fdc74c01fbe82": "Motivo, registrado no SonarQube",
   "23acdb49fab652e5": "Adicionar rótulo",

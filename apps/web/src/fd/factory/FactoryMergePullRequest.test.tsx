@@ -20,9 +20,12 @@ vi.mock("gt-react", async (importOriginal) => {
 const host = vi.hoisted(() => ({
   detail: undefined as unknown,
   fleetRows: [] as Array<unknown>,
-  /** Whether the item's source marks items done as a second step; null while unknown. */
-  marksDone: null as boolean | null,
+  /** Whether the item's source can mark items done; null while unknown. */
+  takesDone: null as boolean | null,
   closePermitted: true,
+  /** The refusal the ask to mark the item done on merge meets; null when it is accepted. */
+  closeRefusal: null as string | null,
+  toasts: [] as Array<unknown>,
   ran: [] as Array<{ action: string; method: unknown }>,
   sent: [] as Array<readonly [string, unknown]>,
   /** Settles the merge in flight; merges hang until it is called. */
@@ -44,21 +47,36 @@ vi.mock("./state", async () => {
   };
 });
 vi.mock("./hooks", () => ({
-  useWorkSourceMarksDoneOnMerge: (
-    _environmentId: unknown,
-    _projectId: unknown,
-    sourceId: unknown,
-  ) => (sourceId === null ? null : host.marksDone),
+  useWorkSourceTakesDone: (_environmentId: unknown, _projectId: unknown, sourceId: unknown) =>
+    sourceId === null ? null : host.takesDone,
   useFactoryFleet: () => ({ rows: host.fleetRows, environments: [] }),
 }));
 vi.mock("../../state/environments", () => ({
   useConnectedEnvironmentIds: () => [environmentId],
 }));
-vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: (command: { readonly label: string }) => (input: unknown) => {
-    host.sent.push([command.label, input]);
-    return Promise.resolve({ _tag: "Success", value: undefined });
-  },
+vi.mock("../../state/use-atom-command", async () => {
+  const { Cause } = await import("effect");
+  const { FactoryError } = await import("@t3tools/contracts/fd/factory");
+  return {
+    useAtomCommand: (command: { readonly label: string }) => (input: unknown) => {
+      host.sent.push([command.label, input]);
+      // The ask is sent before the merge, so the server marks the item done when the merge lands.
+      host.ran.push({ action: command.label, method: undefined });
+      return Promise.resolve(
+        command.label === "closeItemOnMerge" && host.closeRefusal !== null
+          ? {
+              _tag: "Failure",
+              cause: Cause.fail(
+                new FactoryError({ reason: "refused", message: host.closeRefusal }),
+              ),
+            }
+          : { _tag: "Success", value: undefined },
+      );
+    },
+  };
+});
+vi.mock("../../components/ui/toast", () => ({
+  toastManager: { add: (toast: unknown) => host.toasts.push(toast) },
 }));
 vi.mock("../../state/pullRequests", async () => {
   const { AsyncResult, Atom } = await import("effect/reactivity");
@@ -100,7 +118,7 @@ vi.mock("../../components/ui/alert-dialog", () => {
     AlertDialogFooter: Part,
     AlertDialogTitle: Part,
     AlertDialogDescription: Part,
-    AlertDialogClose: Part,
+    AlertDialogClose: ({ children }: { children: ReactNode }) => <button>{children}</button>,
   };
 });
 
@@ -160,8 +178,10 @@ afterEach(async () => {
   await act(() => renderer?.unmount());
   renderer = undefined;
   handed = undefined;
-  host.marksDone = null;
+  host.takesDone = null;
   host.closePermitted = true;
+  host.closeRefusal = null;
+  host.toasts = [];
   host.ran = [];
   host.sent = [];
   host.settle = [];
@@ -223,32 +243,53 @@ describe.each([
   ["a Factory view row", fleetRow],
   ["a Work row", workRow],
 ])("Merge from %s", (_name, surfaceOf) => {
-  it("offers Merge and mark done where the card would", async () => {
-    host.marksDone = true;
+  it("confirms with Cancel and Merge, which asks the item done on merge, then merges", async () => {
+    host.takesDone = true;
     await mount(surfaceOf);
     await press(buttons(root(), "Merge")[0]);
     expect(textOf(dialog()!)).toContain(
       "Merges #42 using squash and marks FD-12 done when the merge lands.",
     );
-    expect(buttons(dialog()!, "Merge only")).toHaveLength(1);
-    await press(buttons(dialog()!, "Merge and mark done")[0]);
+    expect(dialog()!.findAllByType("button").map(textOf)).toEqual(["Cancel", "Merge"]);
+    await press(buttons(dialog()!, "Merge")[0]);
     expect(host.sent).toEqual([
       ["closeItemOnMerge", { environmentId, input: { deliveryId: "delivery-a" } }],
     ]);
-    expect(host.ran).toEqual([{ action: "merge", method: "squash" }]);
+    expect(host.ran).toEqual([
+      { action: "closeItemOnMerge", method: undefined },
+      { action: "merge", method: "squash" },
+    ]);
+    expect(host.toasts).toEqual([]);
+  });
+
+  it("still merges when the item cannot be asked done, and shows why", async () => {
+    host.takesDone = true;
+    host.closeRefusal = "Refused here.";
+    await mount(surfaceOf);
+    await press(buttons(root(), "Merge")[0]);
+    await press(buttons(dialog()!, "Merge")[0]);
+    expect(host.ran.at(-1)).toEqual({ action: "merge", method: "squash" });
+    expect(dialog()).toBeUndefined();
+    expect(host.toasts).toEqual([
+      {
+        type: "error",
+        title: "FD-12 will not be marked done on merge",
+        description: "Refused here.",
+      },
+    ]);
   });
 
   it.each([
-    ["its source closes items on merge or takes no done", false, true],
+    ["its source takes no done", false, true],
     ["its source is not known", null, true],
     ["the connection may not ask for it", true, false],
-  ] as const)("offers the one Merge when %s", async (_case, marksDone, permitted) => {
-    host.marksDone = marksDone;
+  ] as const)("only merges when %s", async (_case, takesDone, permitted) => {
+    host.takesDone = takesDone;
     host.closePermitted = permitted;
     await mount(surfaceOf);
     await press(buttons(root(), "Merge")[0]);
     expect(textOf(dialog()!)).toContain("This merges #42 using squash.");
-    expect(buttons(dialog()!, "Merge and mark done")).toEqual([]);
+    expect(dialog()!.findAllByType("button").map(textOf)).toEqual(["Cancel", "Merge"]);
     await press(buttons(dialog()!, "Merge")[0]);
     expect(host.sent).toEqual([]);
     expect(host.ran).toEqual([{ action: "merge", method: "squash" }]);

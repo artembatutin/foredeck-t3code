@@ -23224,6 +23224,7 @@
     }
   ],
   "74c16bf49674bb64": "más",
+  "39c0bc4b0e137bc0": [["key"], " no se marcará como hecho al fusionar"],
   "75085049da5ef929": ["¿Fusionar la pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Fusiona #",
@@ -23245,8 +23246,6 @@
     " como terminado cuando la fusión se complete."
   ],
   "6918728f87efdcf5": "Fusionando…",
-  "b6d8748e67ba7638": "Solo fusionar",
-  "214803a81373f944": "Fusionar y marcar como terminado",
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [
@@ -23776,6 +23775,7 @@
   "6cf2f95db0ac7fd8": "Actualizar elemento",
   "9404a4c69078a7fd": ["Abrir en ", ["source"]],
   "7a7c7a9db94dbeda": ["No se movió en Jira: ", ["reason"]],
+  "609247215b298007": ["Fusionado, pero no se pudo marcar como hecho: ", ["reason"]],
   "4667eb75abe6288e": "Motivo para aceptar estas issues",
   "ca8fdc74c01fbe82": "Motivo, registrado en SonarQube",
   "23acdb49fab652e5": "Añadir etiqueta",

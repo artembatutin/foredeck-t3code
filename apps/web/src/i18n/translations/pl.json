@@ -24883,6 +24883,7 @@
     }
   ],
   "74c16bf49674bb64": "więcej",
+  "39c0bc4b0e137bc0": [["key"], " nie zostanie oznaczony jako ukończony po scaleniu"],
   "75085049da5ef929": ["Scalić pull request #", ["number"], "?"],
   "aa311678e6f4be9a": [
     "Scala #",
@@ -24904,8 +24905,6 @@
     " jako gotowe, gdy scalenie dotrze."
   ],
   "6918728f87efdcf5": "Scalanie…",
-  "b6d8748e67ba7638": "Tylko scal",
-  "214803a81373f944": "Scal i oznacz jako gotowe",
   "07029c0f784b466b": "Plan",
   "6b7bb4a9cfce9ea4": [
     [
@@ -25437,6 +25436,7 @@
   "6cf2f95db0ac7fd8": "Odśwież element",
   "9404a4c69078a7fd": ["Otwórz w ", ["source"]],
   "7a7c7a9db94dbeda": ["Nie przeniesiono w Jira: ", ["reason"]],
+  "609247215b298007": ["Scalono, ale nie udało się oznaczyć jako ukończone: ", ["reason"]],
   "4667eb75abe6288e": "Powód akceptacji tych problemów",
   "ca8fdc74c01fbe82": "Powód, zapisywany w SonarQube",
   "23acdb49fab652e5": "Dodaj etykietę",

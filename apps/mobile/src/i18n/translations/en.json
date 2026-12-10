@@ -8064,6 +8064,7 @@
   "f3fdf385d1f68ced": ["This item is read-only: ", ["reason"]],
   "c9d86f68f5e2e61f": "Undo",
   "7a7c7a9db94dbeda": ["Not moved in Jira: ", ["reason"]],
+  "609247215b298007": ["Merged, but could not be marked done: ", ["reason"]],
   "42b633fa314d2bfd": "Continue thread",
   "9604c916d0aa9b1d": "Start",
   "7242c806018112d4": "Status",

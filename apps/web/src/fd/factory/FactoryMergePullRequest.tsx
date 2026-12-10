@@ -26,12 +26,13 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
+import { toastManager } from "../../components/ui/toast";
 import { pullRequestEnvironment } from "../../state/pullRequests";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useUiStateStore } from "../../uiStateStore";
 import { factoryErrorText } from "./deliver";
-import { useWorkSourceMarksDoneOnMerge } from "./hooks";
+import { useWorkSourceTakesDone } from "./hooks";
 import { factoryEnvironment } from "./state";
 
 // `<environmentId>:<deliveryId>` of each merge under way, so every surface showing that delivery's
@@ -50,9 +51,9 @@ export interface FactoryMergeDelivery {
 
 /**
  * Merging a delivery's pull request from any surface: offered only while the host allows it,
- * confirmed first, pinned to the head the confirmation opened on. Where the item's source marks
- * items done as a second step and this connection may ask for it, the confirmation also offers to
- * mark the item done on merge, merging only once that request is accepted.
+ * confirmed first, pinned to the head the confirmation opened on. Where the item's source can mark
+ * items done and this connection may ask for it, Merge first asks Factory to mark the item done when
+ * the merge lands, whatever the source's close-on-merge setting; a refused ask still merges.
  */
 export function useFactoryMerge(input: {
   readonly environmentId: EnvironmentId;
@@ -66,7 +67,7 @@ export function useFactoryMerge(input: {
   const closeItemPermitted = useAtomValue(
     factoryEnvironment.closeItemOnMerge.permissionAtom(environmentId),
   );
-  const marksDone = useWorkSourceMarksDoneOnMerge(
+  const takesDone = useWorkSourceTakesDone(
     environmentId,
     projectId,
     reference === null || delivery === null || delivery.itemKey === undefined
@@ -78,7 +79,7 @@ export function useFactoryMerge(input: {
     delivery.itemKey !== undefined &&
     delivery.invalid !== true &&
     closeItemPermitted &&
-    marksDone === true
+    takesDone === true
       ? {
           itemKey: delivery.itemKey,
           request: async () => {
@@ -105,7 +106,6 @@ export function useFactoryMerge(input: {
   // The head the open confirmation was opened on; null while it is closed.
   const [armed, setArmed] = useState<{ readonly head: string | undefined } | null>(null);
   const [marking, setMarking] = useState(false);
-  const [markFailure, setMarkFailure] = useState<string | null>(null);
   const { pendingAction, perform } = usePullRequestActionRunner({
     environmentId,
     reference,
@@ -129,10 +129,7 @@ export function useFactoryMerge(input: {
   );
   const methodKey = method === "fast-forward" ? "fastForward" : method;
   const number = reference?.number ?? 0;
-  const close = () => {
-    setArmed(null);
-    setMarkFailure(null);
-  };
+  const close = () => setArmed(null);
   const mergeNow = async () => {
     close();
     if (mergingKey === null) return perform("merge", method);
@@ -143,14 +140,17 @@ export function useFactoryMerge(input: {
       Object.fromEntries(Object.entries(keys).filter(([key]) => key !== mergingKey)),
     );
   };
-  const mergeAndMarkDone = async (request: () => Promise<string | null>) => {
+  const mergeAndMarkDone = async (itemKey: string, request: () => Promise<string | null>) => {
     setMarking(true);
-    setMarkFailure(null);
     const failure = await request();
     setMarking(false);
+    // The merge is what was asked for; the item then waits on its owner with Mark done.
     if (failure !== null) {
-      setMarkFailure(failure);
-      return;
+      toastManager.add({
+        type: "error",
+        title: gt`${{ key: itemKey }} will not be marked done on merge`,
+        description: failure,
+      });
     }
     void mergeNow();
   };
@@ -188,37 +188,21 @@ export function useFactoryMerge(input: {
                   },
                 )} and marks ${{ key: markDone.itemKey }} done when the merge lands.`}
           </AlertDialogDescription>
-          {markFailure === null ? null : (
-            <p className="text-destructive text-sm" role="alert">
-              {markFailure}
-            </p>
-          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" />}>
             <T>Cancel</T>
           </AlertDialogClose>
-          {markDone === undefined ? (
-            <Button disabled={merging} onClick={() => void mergeNow()}>
-              <T context="verb, merges a pull request">Merge</T>
-            </Button>
-          ) : (
-            <>
-              <Button
-                variant="outline"
-                disabled={merging || marking}
-                onClick={() => void mergeNow()}
-              >
-                <T>Merge only</T>
-              </Button>
-              <Button
-                disabled={merging || marking}
-                onClick={() => void mergeAndMarkDone(markDone.request)}
-              >
-                <T>Merge and mark done</T>
-              </Button>
-            </>
-          )}
+          <Button
+            disabled={merging || marking}
+            onClick={() =>
+              void (markDone === undefined
+                ? mergeNow()
+                : mergeAndMarkDone(markDone.itemKey, markDone.request))
+            }
+          >
+            <T context="verb, merges a pull request">Merge</T>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>
     </AlertDialog>

@@ -39,6 +39,8 @@ export const StoredWorkItemResult = Schema.Struct({
   closeRefused: Schema.Boolean,
   /** Why Work did not move the item to the status its source names. */
   statusMoveSkipped: Schema.NullOr(Schema.String),
+  /** Why the item could not be marked done when the merge its owner asked done for landed. */
+  markDoneFailed: Schema.NullOr(Schema.String),
 });
 export type StoredWorkItemResult = typeof StoredWorkItemResult.Type;
 
@@ -67,7 +69,7 @@ export class WorkItemResultStore extends Context.Service<
   {
     /** Writes the item's result, replacing an earlier one. */
     readonly put: (
-      result: Omit<StoredWorkItemResult, "closeRefused" | "statusMoveSkipped">,
+      result: Omit<StoredWorkItemResult, "closeRefused" | "statusMoveSkipped" | "markDoneFailed">,
     ) => Effect.Effect<void, WorkStoreError>;
     readonly get: (
       sourceId: WorkSourceId,
@@ -130,6 +132,12 @@ export class WorkItemResultStore extends Context.Service<
       itemId: WorkItemId,
       reason: string,
     ) => Effect.Effect<void, WorkStoreError>;
+    /** Records on the item's held result why it could not be marked done on merge. */
+    readonly noteMarkDoneFailed: (
+      sourceId: WorkSourceId,
+      itemId: WorkItemId,
+      reason: string,
+    ) => Effect.Effect<void, WorkStoreError>;
     readonly getStatusMove: (
       sourceId: WorkSourceId,
       itemId: WorkItemId,
@@ -172,7 +180,8 @@ const make = Effect.gen(function* () {
         item_status AS "itemStatus",
         close_after AS "closeAfter",
         close_refused AS "closeRefused",
-        status_move_skipped AS "statusMoveSkipped"
+        status_move_skipped AS "statusMoveSkipped",
+        mark_done_failed AS "markDoneFailed"
       FROM fd_work_item_results
       WHERE ${sql.and([
         sql`released_at IS NULL`,
@@ -186,15 +195,19 @@ const make = Effect.gen(function* () {
   });
 
   const upsert = SqlSchema.void({
-    Request: Schema.Struct({ ...ResultDbRow.fields, statusMoveSkipped: Schema.Null }),
+    Request: Schema.Struct({
+      ...ResultDbRow.fields,
+      statusMoveSkipped: Schema.Null,
+      markDoneFailed: Schema.Null,
+    }),
     execute: (row) => sql`
       INSERT INTO fd_work_item_results (
         source_id, item_id, ended, outcome, at, thread_id, pull_request_number, item_status,
-        close_after, close_refused, released_at, release_id, status_move_skipped
+        close_after, close_refused, released_at, release_id, status_move_skipped, mark_done_failed
       )
       VALUES (
         ${row.sourceId}, ${row.itemId}, ${row.ended}, ${row.outcome}, ${row.at}, ${row.threadId},
-        ${row.pullRequestNumber}, ${row.itemStatus}, ${row.closeAfter}, ${row.closeRefused}, NULL, NULL, NULL
+        ${row.pullRequestNumber}, ${row.itemStatus}, ${row.closeAfter}, ${row.closeRefused}, NULL, NULL, NULL, NULL
       )
       ON CONFLICT (source_id, item_id) DO UPDATE SET
         ended = excluded.ended,
@@ -207,7 +220,8 @@ const make = Effect.gen(function* () {
         close_refused = excluded.close_refused,
         released_at = NULL,
         release_id = NULL,
-        status_move_skipped = NULL
+        status_move_skipped = NULL,
+        mark_done_failed = NULL
     `,
   });
 
@@ -286,6 +300,13 @@ const make = Effect.gen(function* () {
       WHERE source_id = ${sourceId} AND item_id = ${itemId} AND released_at IS NULL
     `,
   });
+  const noteMarkDone = SqlSchema.void({
+    Request: Schema.Struct({ ...ItemKey.fields, reason: Schema.String }),
+    execute: ({ sourceId, itemId, reason }) => sql`
+      UPDATE fd_work_item_results SET mark_done_failed = ${reason}
+      WHERE source_id = ${sourceId} AND item_id = ${itemId} AND released_at IS NULL
+    `,
+  });
   const selectMove = SqlSchema.findAll({
     Request: ItemKey,
     Result: StoredWorkStatusMove,
@@ -323,7 +344,7 @@ const make = Effect.gen(function* () {
 
   return WorkItemResultStore.of({
     put: Effect.fn("WorkItemResultStore.put")((result) =>
-      upsert({ ...result, closeRefused: 0, statusMoveSkipped: null }).pipe(
+      upsert({ ...result, closeRefused: 0, statusMoveSkipped: null, markDoneFailed: null }).pipe(
         Effect.catchTags(storageFailure("put")),
       ),
     ),
@@ -395,6 +416,12 @@ const make = Effect.gen(function* () {
       (sourceId, itemId, reason) =>
         noteSkipped({ sourceId, itemId, reason }).pipe(
           Effect.catchTags(storageFailure("noteStatusMoveSkipped")),
+        ),
+    ),
+    noteMarkDoneFailed: Effect.fn("WorkItemResultStore.noteMarkDoneFailed")(
+      (sourceId, itemId, reason) =>
+        noteMarkDone({ sourceId, itemId, reason }).pipe(
+          Effect.catchTags(storageFailure("noteMarkDoneFailed")),
         ),
     ),
     getStatusMove: Effect.fn("WorkItemResultStore.getStatusMove")((sourceId, itemId) =>

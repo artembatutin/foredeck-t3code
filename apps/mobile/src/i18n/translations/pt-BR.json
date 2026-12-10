@@ -8250,6 +8250,7 @@
   "f3fdf385d1f68ced": ["Este item é somente leitura: ", ["reason"]],
   "c9d86f68f5e2e61f": "Desfazer",
   "7a7c7a9db94dbeda": ["Não movido no Jira: ", ["reason"]],
+  "609247215b298007": ["Mesclado, mas não foi possível marcar como concluído: ", ["reason"]],
   "42b633fa314d2bfd": "Continuar thread",
   "9604c916d0aa9b1d": "Iniciar",
   "7242c806018112d4": "Status",

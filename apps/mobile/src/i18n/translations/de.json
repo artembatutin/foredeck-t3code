@@ -8311,6 +8311,7 @@
   "f3fdf385d1f68ced": ["Dieses Element ist schreibgeschützt: ", ["reason"]],
   "c9d86f68f5e2e61f": "Rückgängig",
   "7a7c7a9db94dbeda": ["Nicht in Jira verschoben: ", ["reason"]],
+  "609247215b298007": ["Gemergt, konnte aber nicht als erledigt markiert werden: ", ["reason"]],
   "42b633fa314d2bfd": "Thread fortsetzen",
   "9604c916d0aa9b1d": "Starten",
   "7242c806018112d4": "Status",
