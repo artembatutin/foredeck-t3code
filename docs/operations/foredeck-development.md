@@ -553,6 +553,12 @@ without an icon. Only the newest
 `release/desktop-*` build is kept. Copying into `/Applications` needs a process outside the agent
 sandbox.
 
+`--restart` reinstalls in one run while Foredeck is open: it builds (or takes the zip), waits until
+no Factory stage runs in any project, quits Foredeck with its own quit, installs and opens the new
+app. Quitting would interrupt a running stage. The wait reads a copy of `statev2.sqlite`, never the
+live file, and gives up after 30 minutes (`--wait <minutes>`): the app keeps running, the build is
+kept and the script prints the command that installs it later.
+
 ## Local development build
 
 A local development build is a macOS build of this checkout installed as
