@@ -47,6 +47,8 @@ import {
   type WorkSourceTestResult,
   type WorkSourceWorkflow,
   type WorkSourceWorkflowInput,
+  type WorkOpenItems,
+  type WorkOpenItemsInput,
   type WorkThreadLink,
   type WorkThreadLinkOrigin,
   type WorkThreadLinkResult,
@@ -123,6 +125,9 @@ const LIST_TTL = "30 seconds";
 const SOURCE_POLL_DEADLINE = "30 seconds";
 const ITEM_TTL = "15 seconds";
 const CACHE_CAPACITY = 256;
+/** Open statuses a count reads, and the pages it reads of them: the list's own automatic budget. */
+const OPEN_STATUSES = ["todo", "in_progress", "unknown"] as const;
+const OPEN_PAGE_BUDGET = 5;
 /** How long a `clientRequestId` replays its stored result for create and comment. */
 const REQUEST_REPLAY_MS = 24 * 60 * 60 * 1000;
 const REQUEST_REPLAY_CAPACITY = 1000;
@@ -293,6 +298,14 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       query: WorkListQuery,
     ) => Effect.Effect<WorkListResult, WorkDomainError>;
+    /**
+     * A source's open items as far as a list reads them by itself, for counts. Read in the
+     * background, at most once per cache generation of the source.
+     */
+    readonly openItems: (
+      actor: WorkActor,
+      input: WorkOpenItemsInput,
+    ) => Effect.Effect<WorkOpenItems, WorkDomainError>;
     readonly getItem: (
       actor: WorkActor,
       input: WorkItemGetInput,
@@ -1292,22 +1305,84 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /** Merged after a cache, so a result recorded or dismissed shows on the next read. */
+  const withHeld = <Item extends Pick<WorkItemSummary, "ref" | "status" | "held">>(
+    sourceId: WorkSourceId,
+    items: ReadonlyArray<Item>,
+  ) =>
+    results.listBySource(sourceId).pipe(
+      Effect.mapError(storeFailure),
+      Effect.map((rows) => {
+        if (rows.length === 0) return items;
+        const held = new Map(rows.map((row) => [row.itemId, row]));
+        return items.map((item) => {
+          const row = held.get(item.ref.itemId);
+          return row === undefined || isClosed(item.status) ? item : { ...item, held: toHeld(row) };
+        });
+      }),
+    );
+
   const listItems: WorkService["Service"]["listItems"] = Effect.fn("WorkService.listItems")(
     function* (actor, query) {
       yield* requireGrants(actor, [AuthWorkReadScope]);
       const at = yield* cacheGeneration(query.sourceId);
       const listed = yield* Cache.get(listCache, encodeListKey([query.sourceId, query, at]));
-      // Merged after the cache, so a result recorded or dismissed shows on the next read.
-      const rows = yield* results.listBySource(query.sourceId).pipe(Effect.mapError(storeFailure));
-      if (rows.length === 0) return listed;
-      const held = new Map(rows.map((row) => [row.itemId, row]));
-      return {
-        ...listed,
-        items: listed.items.map((item) => {
-          const row = held.get(item.ref.itemId);
-          return row === undefined || isClosed(item.status) ? item : { ...item, held: toHeld(row) };
-        }),
-      };
+      const items = yield* withHeld(query.sourceId, listed.items);
+      return items === listed.items ? listed : { ...listed, items };
+    },
+  );
+
+  // Counts are no answer the person waits on, so they never spend a host's reserve, and they are
+  // kept until the source changes: a page of projects opened again asks no tracker.
+  const openCache = yield* Cache.makeWith(
+    (key: string): Effect.Effect<WorkOpenItems, WorkDomainError> => {
+      const [sourceId] = decodeWorkflowKey(key);
+      return resolveSource(sourceId, { interactive: false }).pipe(
+        Effect.flatMap(({ adapter, runtime }) =>
+          observed(
+            sourceId,
+            Effect.gen(function* () {
+              const items: Array<WorkItemSummary> = [];
+              const seen = new Set<string>();
+              let cursor: string | undefined;
+              for (let page = 0; page < OPEN_PAGE_BUDGET; page += 1) {
+                const listed = yield* adapter.list(runtime, {
+                  sourceId,
+                  statuses: OPEN_STATUSES,
+                  limit: runtime.kind === "markdown" ? 100 : 50,
+                  ...(cursor === undefined ? {} : { cursor }),
+                });
+                for (const item of listed.items) {
+                  if (seen.has(item.ref.itemId)) continue;
+                  seen.add(item.ref.itemId);
+                  items.push(item);
+                }
+                if (listed.nextCursor === null) return { items, more: false };
+                cursor = listed.nextCursor;
+              }
+              return { items, more: true };
+            }),
+          ),
+        ),
+        Effect.map(({ items, more }) => ({
+          items: items.map((item) => ({
+            ref: item.ref,
+            status: item.status,
+            labels: item.labels,
+            ...(item.held === undefined ? {} : { held: item.held }),
+          })),
+          more,
+        })),
+      );
+    },
+    { capacity: CACHE_CAPACITY, timeToLive: liveFor(Duration.infinity) },
+  );
+  const openItems: WorkService["Service"]["openItems"] = Effect.fn("WorkService.openItems")(
+    function* (actor, input) {
+      yield* requireGrants(actor, [AuthWorkReadScope]);
+      const at = yield* cacheGeneration(input.sourceId);
+      const open = yield* Cache.get(openCache, encodeWorkflowKey([input.sourceId, at]));
+      return { ...open, items: yield* withHeld(input.sourceId, open.items) };
     },
   );
 
@@ -2605,6 +2680,7 @@ const make = Effect.gen(function* () {
     readItemDocument,
     listPeople,
     workflow,
+    openItems,
     createItem,
     updateItem,
     setStatus,

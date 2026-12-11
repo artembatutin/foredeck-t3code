@@ -23563,10 +23563,19 @@
   "7549c08c7c7a1ec2": "Filtres de libellés",
   "a1a9b5f825e8ab56": ["Retirer le filtre de libellé ", ["label"]],
   "09e409a914e00842": "Filtrer",
+  "28a68977176234c3": "Fil d’Ariane de Travail",
+  "879ee89a91d4ecbf": "Travail",
+  "8a7c410410603e66": "Aucune source de Travail",
+  "882d52a269915273": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " a besoin d’un jeton"
+  ],
   "8bf6e089fb51b05d": "Éléments de Travail",
   "7396d44bd1e6a2d7": "Effacer la recherche",
   "edbf20fd9c940163": "Effacer les filtres",
-  "28a68977176234c3": "Fil d’Ariane de Travail",
   "25ba554fbc8a2732": "Actualiser le Travail",
   "305c6d9be41b94f6": ["Actualisé ", ["time"]],
   "e0cd72282aadea88": "Rechercher dans le Travail",
@@ -23601,12 +23610,10 @@
   ],
   "78ecbaa429a6444e": "Afficher tous les éléments",
   "0b1034cba43f1eb3": "Charger plus d’éléments",
-  "879ee89a91d4ecbf": "Travail",
   "484ae57d4c6f76e8": "Nouvel élément",
   "5caaa9815067ed10": "Toutes les sources",
   "95b3315d03ef3288": "Qui me sont assignés",
   "3fe9728594a7340c": "Effacer les filtres",
-  "8a7c410410603e66": "Aucune source de Travail",
   "9dc61c4d451ce179": "Ajoutez à ce projet un dossier de tâches Markdown, un dépôt GitHub, un projet Jira ou des problèmes Sentry.",
   "0a2023551d0bcec5": "Ajouter une source",
   "2253352adc39d2b0": "Suivre le travail de ce projet",

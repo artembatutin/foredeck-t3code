@@ -40,6 +40,9 @@ const world = vi.hoisted(() => ({
   pagedList: vi.fn(),
   detail: vi.fn(),
   workflows: vi.fn(),
+  openItems: vi.fn(),
+  /** What Escape does on the page last rendered, as `useEscapeToGoBack` was handed it. */
+  escape: undefined as (() => void) | undefined,
   projects: [] as Array<{ environmentId: string; id: string; title: string; isScratch: boolean }>,
   readable: [] as Array<string>,
   items: [] as Array<TestItem>,
@@ -71,20 +74,41 @@ vi.mock("gt-react", async (importOriginal) => {
   };
 });
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => world.navigate }));
-// Escape navigation is covered by its own hook; this file tests the list and filters.
-vi.mock("./useEscapeToGoBack", () => ({ useEscapeToGoBack: () => undefined }));
-vi.mock("@effect/atom-react", () => ({
-  useAtomRefresh: () => () => undefined,
-  useAtomValue: (atom: unknown) =>
-    Array.isArray(atom) ||
-    atom instanceof Map ||
-    (typeof atom === "object" && atom !== null && "statuses" in atom)
-      ? atom
-      : [],
+// Escape navigation is covered by its own hook; this file checks what each page hands it.
+vi.mock("./useEscapeToGoBack", () => ({
+  useEscapeToGoBack: (onEscape?: () => void) => {
+    world.escape = onEscape;
+  },
 }));
+vi.mock("@effect/atom-react", async () => {
+  // The page's own empty atoms read as they would; the mocked reads hand back their values.
+  const { AtomRegistry } = await import("effect/reactivity");
+  const registry = AtomRegistry.make();
+  return {
+    useAtomRefresh: () => () => undefined,
+    useAtomValue: (atom: unknown) =>
+      typeof atom === "object" && atom !== null && "keepAlive" in atom
+        ? registry.get(atom as Parameters<typeof registry.get>[0])
+        : Array.isArray(atom) ||
+            atom instanceof Map ||
+            (typeof atom === "object" && atom !== null && ("statuses" in atom || "more" in atom))
+          ? atom
+          : [],
+  };
+});
 vi.mock("../../components/WorkspaceBreadcrumb", () => ({
   WorkspaceBreadcrumb: world.passthrough,
   WorkspaceBreadcrumbItem: world.passthrough,
+  WorkspaceBreadcrumbSeparator: () => null,
+  WorkspaceBreadcrumbText: world.passthrough,
+}));
+vi.mock("../../state/environments", () => ({
+  useEnvironments: () => ({
+    environments: [
+      { environmentId: "env-a", label: "This Mac" },
+      { environmentId: "env-b", label: "Build server" },
+    ],
+  }),
 }));
 vi.mock("../../components/WorkspacePageContainer", () => ({
   WorkspacePageContainer: world.passthrough,
@@ -181,6 +205,7 @@ vi.mock("./state", () => ({
     links: () => ({ links: world.links }),
     breakdownProposals: () => new Map(),
     workflows: world.workflows,
+    projectOpenItems: world.openItems,
   },
 }));
 
@@ -1454,5 +1479,202 @@ describe("the board layout", () => {
     await act(async () => board(view)!.props.onToggleColumn(done));
     expect(board(view)!.props.openColumns).toEqual(new Set([done.key]));
     expect(lastClosedRead()).toMatchObject({ statuses: ["done", "cancelled"], search: "fd" });
+  });
+});
+
+describe("the page of projects", () => {
+  const alpha = ProjectId.make("project-alpha");
+  const beta = ProjectId.make("project-beta");
+  const alphaSource = WorkSourceId.make("0b3d6a3e-1c55-4b71-9a1e-5d6c7e8f9a01");
+  const betaSource = WorkSourceId.make("0b3d6a3e-1c55-4b71-9a1e-5d6c7e8f9a02");
+  const sourceOf = (id: WorkSourceId, patch: object = {}) => ({
+    sourceId: id,
+    kind: "markdown",
+    label: "Tasks",
+    health: { status: "ok" },
+    capabilities: { create: true, people: false, statuses: ["todo", "in_progress", "done"] },
+    ...patch,
+  });
+  const openItem = (source: WorkSourceId, itemId: string, status: string) => ({
+    ref: { sourceId: source, itemId: WorkItemId.make(itemId) },
+    status,
+    labels: [],
+  });
+  const projectRows = (view: ReactTestRenderer) =>
+    view.root
+      .findAll((node) => node.type === "div" && node.props["data-work-project"] !== undefined)
+      .map((row) => ({
+        key: row.props["data-work-project"] as string,
+        text: textOf(row),
+        counts: row.findAll((node) => node.props["data-work-counts"] === true).map(textOf)[0],
+        open: () => row.findByType("button").props.onClick(),
+      }));
+  const textOf = (node: ReactTestInstance): string =>
+    node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+
+  beforeEach(() => {
+    world.features = new Set(["sources", "items.unknown-status", "items.open"]);
+    world.projects = [
+      { environmentId: envA, id: beta, title: "Beta", isScratch: false },
+      { environmentId: envA, id: alpha, title: "Alpha", isScratch: false },
+      { environmentId: envA, id: ProjectId.make("scratch"), title: "Scratch", isScratch: true },
+    ];
+    world.sources.mockImplementation(({ input }: { input: { projectId?: string } }) => ({
+      sources:
+        input.projectId === alpha
+          ? [sourceOf(alphaSource)]
+          : input.projectId === beta
+            ? [
+                sourceOf(betaSource, {
+                  kind: "jira",
+                  label: "PROJ",
+                  health: { status: "auth_required" },
+                }),
+              ]
+            : [],
+    }));
+    world.links = [
+      { ref: { sourceId: alphaSource, itemId: WorkItemId.make("fd-runs") }, threadId: "runs" },
+    ];
+    world.shells = [
+      {
+        id: ThreadId.make("runs"),
+        title: "runs",
+        environmentId: envA,
+        latestRun: { status: "running" },
+        hasPendingApprovals: false,
+        hasPendingUserInput: false,
+        settledAt: null,
+        archivedAt: null,
+      },
+    ];
+    world.openItems.mockImplementation(({ sourceIds }: { sourceIds: ReadonlyArray<string> }) =>
+      sourceIds[0] === alphaSource
+        ? {
+            items: [
+              openItem(alphaSource, "fd-new", "todo"),
+              openItem(alphaSource, "fd-later", "todo"),
+              // In progress with no open thread is the owner's move, as the list groups it.
+              openItem(alphaSource, "fd-alone", "in_progress"),
+              openItem(alphaSource, "fd-runs", "in_progress"),
+            ],
+            more: false,
+            waiting: false,
+          }
+        : { items: [openItem(betaSource, "PROJ-1", "todo")], more: true, waiting: false },
+    );
+  });
+
+  it("lists every readable project with its counts when the link names none", async () => {
+    const view = await open({});
+    expect(projectRows(view).map(({ key, counts }) => ({ key, counts }))).toEqual([
+      { key: `env-a:${alpha}`, counts: "Needs you1In progress1To do2" },
+      // A count past what was read says so.
+      { key: `env-a:${beta}`, counts: "Needs you0+In progress0+To do1+" },
+    ]);
+    expect(projectRows(view)[1]!.text).toContain("PROJ needs a token");
+    // One environment: no row names it.
+    expect(projectRows(view)[0]!.text).not.toContain("This Mac");
+    expect(world.openItems).toHaveBeenCalledWith({ environmentId: envA, sourceIds: [alphaSource] });
+    expect(world.pagedList).not.toHaveBeenCalled();
+    expect(rows(view).filter((row) => row.text.includes("fd-"))).toEqual([]);
+  });
+
+  it("names each project's environment when they come from several", async () => {
+    world.projects = [
+      { environmentId: envA, id: alpha, title: "Alpha", isScratch: false },
+      { environmentId: envB, id: beta, title: "Beta", isScratch: false },
+    ];
+    const view = await open({});
+    expect(projectRows(view).map(({ text }) => text)).toEqual([
+      expect.stringContaining("This Mac"),
+      expect.stringContaining("Build server"),
+    ]);
+  });
+
+  it("shows a project without sources, which opens on the usual empty state", async () => {
+    world.projects = [
+      { environmentId: envA, id: alpha, title: "Alpha", isScratch: false },
+      { environmentId: envA, id: ProjectId.make("empty"), title: "Empty", isScratch: false },
+    ];
+    const view = await open({});
+    expect(projectRows(view)[1]).toMatchObject({ text: "EmptyNo Work sources", counts: undefined });
+    const project = await open({ project: "env-a:empty" });
+    expect(JSON.stringify(project.toJSON())).toContain("No Work sources");
+  });
+
+  it("counts nothing on a server that cannot answer them", async () => {
+    world.features = new Set(["sources", "items.unknown-status"]);
+    const view = await open({});
+    expect(projectRows(view).map(({ counts }) => counts)).toEqual([undefined, undefined]);
+    expect(world.openItems).not.toHaveBeenCalled();
+  });
+
+  it("opens the only project without a page", async () => {
+    world.projects = [{ environmentId: envA, id: alpha, title: "Alpha", isScratch: false }];
+    world.sources.mockImplementation(() => ({ sources: [sourceOf(alphaSource)] }));
+    const view = await open({});
+    expect(projectRows(view)).toEqual([]);
+    expect(lastListRead()).toBeDefined();
+    expect(buttonLabelled(view, "Projects")).toBeUndefined();
+  });
+
+  it("opens the project a link names without the page", async () => {
+    const view = await open({ project: `env-a:${beta}` });
+    expect(projectRows(view)).toEqual([]);
+    expect(world.sources).toHaveBeenLastCalledWith({
+      environmentId: envA,
+      input: { projectId: beta, includeDisconnected: false },
+    });
+  });
+
+  it("opens a chosen project in the layout last used, and Projects comes back", async () => {
+    stored.set(
+      PREFERENCES_KEY,
+      JSON.stringify({ view: "all", assignedToMe: false, layout: "board" }),
+    );
+    const page = await open({});
+    await act(async () => projectRows(page)[0]!.open());
+    expect(world.navigate).toHaveBeenLastCalledWith({
+      to: "/work",
+      search: { project: `env-a:${alpha}` },
+    });
+    expect(JSON.parse(stored.get(PREFERENCES_KEY)!)).toMatchObject({
+      project: `env-a:${alpha}`,
+      layout: "board",
+    });
+
+    const project = await open({ project: `env-a:${alpha}` });
+    expect(
+      project.root.findAllByType("aside").find((node) => node.props["data-board"]),
+    ).toBeDefined();
+    await act(async () => buttonLabelled(project, "Projects")!.props.onClick());
+    expect(world.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
+    world.navigate.mockClear();
+    // Escape with no item open goes the same way.
+    await act(async () => world.escape?.());
+    expect(world.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
+  });
+
+  it("closes an open item on Escape before it leaves the project", async () => {
+    await open({ project: `env-a:${alpha}`, item: `${alphaSource}:fd-new` });
+    await act(async () => world.escape?.());
+    expect(world.navigate).toHaveBeenLastCalledWith({
+      to: "/work",
+      search: { project: `env-a:${alpha}` },
+      replace: true,
+    });
+  });
+
+  it("keeps New work item on the project last used", async () => {
+    world.writable = true;
+    stored.set(
+      PREFERENCES_KEY,
+      JSON.stringify({ view: "all", assignedToMe: false, project: `env-a:${beta}` }),
+    );
+    const view = await open({ new: true });
+    expect(projectRows(view)).toEqual([]);
+    const dialog = view.root.findAllByType("aside").find((node) => node.props["data-create"]);
+    expect(dialog?.props).toMatchObject({ projectId: beta, source: { sourceId: betaSource } });
   });
 });

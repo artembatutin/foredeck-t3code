@@ -177,3 +177,18 @@ describe("Work workflow RPC handler", () => {
     }).pipe(Effect.provide(harness.layer));
   });
 });
+
+describe("Work open items RPC handler", () => {
+  it.effect("answers a read-only session and refuses one without the read scope", () => {
+    const { harness } = harnessed();
+    return Effect.gen(function* () {
+      const { reader, handlersFor, sourceId } = yield* setup;
+      const read = yield* reader[WORK_WS_METHODS.workItemsOpen]({ sourceId });
+      assert.strictEqual(read.more, false);
+      const writer = handlersFor([AuthWorkWriteScope]);
+      const denied = yield* writer[WORK_WS_METHODS.workItemsOpen]({ sourceId }).pipe(Effect.flip);
+      assert.instanceOf(denied, WorkError);
+      assert.strictEqual(denied.reason, "forbidden");
+    }).pipe(Effect.provide(harness.layer));
+  });
+});

@@ -16,4 +16,8 @@ describe("Work RPC scope maps", () => {
   it("lets a read-only client read a source's workflow", () => {
     expect(WORK_RPC_READ_SCOPES[WORK_WS_METHODS.workSourcesWorkflow]).toBe(AuthWorkReadScope);
   });
+
+  it("lets a read-only client read a source's open items", () => {
+    expect(WORK_RPC_READ_SCOPES[WORK_WS_METHODS.workItemsOpen]).toBe(AuthWorkReadScope);
+  });
 });

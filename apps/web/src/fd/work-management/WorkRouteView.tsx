@@ -66,6 +66,7 @@ import {
   parseWorkItemRefString,
   type WorkItemRef,
   type WorkItemSummary,
+  type WorkOpenItem,
   type WorkPriority,
   type WorkSource,
   workItemRefString,
@@ -97,7 +98,12 @@ import {
   useState,
 } from "react";
 
-import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";
+import {
+  WorkspaceBreadcrumb,
+  WorkspaceBreadcrumbItem,
+  WorkspaceBreadcrumbSeparator,
+  WorkspaceBreadcrumbText,
+} from "../../components/WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
@@ -161,6 +167,7 @@ import {
 import { WorkItemPanel } from "./WorkItemPanel";
 import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 import { WorkBoard } from "./WorkBoard";
+import { WorkProjectsPage } from "./WorkProjectsPage";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
 
@@ -263,8 +270,8 @@ export type WorkRowActionSlot = ComponentType<{
 export type WorkRowGroupHints = ComponentType<{
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
-  readonly items: ReadonlyArray<WorkItemSummary>;
-  readonly children: (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => ReactNode;
+  readonly items: ReadonlyArray<WorkOpenItem>;
+  readonly children: (hintOf: (item: WorkOpenItem) => WorkListGroupHint | null) => ReactNode;
 }>;
 
 /** The row a list key moves focus to, or null when the key moves nothing (including at either end). */
@@ -288,21 +295,7 @@ const rowButton = (listItem: Element | null | undefined) =>
 const NO_GROUP_HINT = () => null;
 const NO_LABELS: ReadonlyArray<string> = [];
 
-/**
- * The Work page: one project's items from all of its sources, with an inline detail. The route may
- * pass `itemSection` for the detail, `startAction` for the start dialog, `createAction` for the New
- * item dialog, `rowSignal` for each row, `threadSignal` for each linked thread of the detail, and
- * `threadDeliveries` to group them.
- */
-export function WorkRouteView({
-  search,
-  itemSection,
-  startAction,
-  createAction,
-  rowSignal,
-  threadSignal,
-  threadDeliveries,
-}: {
+interface WorkRouteViewProps {
   search: WorkSearch;
   itemSection?: WorkItemSection;
   startAction?: StartWorkThreadAction;
@@ -310,6 +303,78 @@ export function WorkRouteView({
   rowSignal?: WorkRowSignal;
   threadSignal?: WorkThreadSignal;
   threadDeliveries?: WorkThreadDeliveries;
+}
+
+/** The projects Work can read and offers, by title: readable environments, no scratch projects. */
+function useWorkProjects() {
+  const readableEnvironments = useReadableWorkEnvironments();
+  return useProjects()
+    .filter((project) => readableEnvironments.includes(project.environmentId) && !project.isScratch)
+    .toSorted((left, right) => left.title.localeCompare(right.title));
+}
+
+const rememberWorkProject = (key: string) => {
+  try {
+    window.localStorage.setItem(
+      PREFERENCES_KEY,
+      writeWorkListPreferences({ ...readStoredPreferences(), project: key }),
+    );
+  } catch {
+    // The URL still carries the project when storage is unavailable.
+  }
+};
+
+/**
+ * Work: the page of projects while its link names none, else one project's items. A link naming
+ * an item or asking for New item opens a project directly, as does a client with one project.
+ * The route passes the features that render inside the project's list and detail.
+ */
+export function WorkRouteView(props: WorkRouteViewProps) {
+  const { search } = props;
+  const navigate = useNavigate();
+  const projects = useWorkProjects();
+  const projectsKnown = useAllEnvironmentShellsBootstrapped();
+  const several = projects.length > 1;
+  if (
+    projectsKnown &&
+    several &&
+    search.project === undefined &&
+    search.item === undefined &&
+    search.new !== true
+  ) {
+    return (
+      <WorkProjectsPage
+        projects={projects}
+        rowSignal={props.rowSignal}
+        onOpen={(project) => {
+          const key = scopedProjectKey(scopeProjectRef(project.environmentId, project.id));
+          rememberWorkProject(key);
+          void navigate({ to: "/work", search: { project: key } });
+        }}
+      />
+    );
+  }
+  return (
+    <WorkProjectView
+      {...props}
+      onProjects={several ? () => void navigate({ to: "/work", search: {} }) : undefined}
+    />
+  );
+}
+
+/** One project's items from all of its sources, with an inline detail. */
+function WorkProjectView({
+  search,
+  itemSection,
+  startAction,
+  createAction,
+  rowSignal,
+  threadSignal,
+  threadDeliveries,
+  onProjects,
+}: WorkRouteViewProps & {
+  /** Back to the page of projects; absent with a single project, which has no page. */
+  onProjects: (() => void) | undefined;
 }) {
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -323,15 +388,12 @@ export function WorkRouteView({
     for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
     void navigate({ to: "/work", search: next as WorkSearch, replace: true });
   };
-  useEscapeToGoBack(search.item === undefined ? undefined : () => setSearch({ item: undefined }));
+  useEscapeToGoBack(search.item === undefined ? onProjects : () => setSearch({ item: undefined }));
 
   const support = useWorkSupport();
   const readableEnvironments = useReadableWorkEnvironments();
   const projectsKnown = useAllEnvironmentShellsBootstrapped();
-  const allProjects = useProjects();
-  const projects = allProjects
-    .filter((project) => readableEnvironments.includes(project.environmentId) && !project.isScratch)
-    .toSorted((left, right) => left.title.localeCompare(right.title));
+  const projects = useWorkProjects();
   const { project: selectedProject, unavailable: projectUnavailable } = selectWorkProject(
     projects,
     search.project,
@@ -1071,11 +1133,31 @@ export function WorkRouteView({
         >
           <WorkspacePageHeader electron={isElectron} className="bg-background">
             <WorkspaceBreadcrumb ariaLabel={gt`Work breadcrumb`}>
-              <WorkspaceBreadcrumbItem current>
-                <h1 className="truncate">
-                  <T context="title of the work items page">Work</T>
-                </h1>
-              </WorkspaceBreadcrumbItem>
+              {onProjects === undefined ? (
+                <WorkspaceBreadcrumbItem current={selectedProject === undefined}>
+                  <h1 className="truncate">
+                    <T context="title of the work items page">Work</T>
+                  </h1>
+                </WorkspaceBreadcrumbItem>
+              ) : (
+                <WorkspaceBreadcrumbItem>
+                  <Button size="sm" variant="ghost" className="-ms-2" onClick={onProjects}>
+                    <T>Projects</T>
+                  </Button>
+                </WorkspaceBreadcrumbItem>
+              )}
+              {selectedProject === undefined ? null : (
+                <>
+                  <WorkspaceBreadcrumbSeparator />
+                  <WorkspaceBreadcrumbItem current>
+                    {onProjects === undefined ? (
+                      <WorkspaceBreadcrumbText>{selectedProject.title}</WorkspaceBreadcrumbText>
+                    ) : (
+                      <h1 className="truncate">{selectedProject.title}</h1>
+                    )}
+                  </WorkspaceBreadcrumbItem>
+                </>
+              )}
             </WorkspaceBreadcrumb>
             <div className="min-w-0 flex-1" />
             {/* In the header so it holds its place whatever the filters below it show. */}
@@ -1132,41 +1214,6 @@ export function WorkRouteView({
                       <KanbanIcon />
                     </Toggle>
                   </ToggleGroup>
-                  <Select
-                    value={scopedProjectKey(
-                      scopeProjectRef(selectedProject.environmentId, selectedProject.id),
-                    )}
-                    onValueChange={(value) => {
-                      try {
-                        window.localStorage.setItem(
-                          PREFERENCES_KEY,
-                          writeWorkListPreferences({
-                            ...readStoredPreferences(),
-                            project: value as string,
-                          }),
-                        );
-                      } catch {
-                        // The URL still carries the project when storage is unavailable.
-                      }
-                      setSearch({ project: value as string, source: undefined, item: undefined });
-                    }}
-                  >
-                    <SelectTrigger aria-label={gt`Project`} className="w-48" size="sm">
-                      <SelectValue>{selectedProject.title}</SelectValue>
-                    </SelectTrigger>
-                    <SelectPopup>
-                      {projects.map((project) => {
-                        const key = scopedProjectKey(
-                          scopeProjectRef(project.environmentId, project.id),
-                        );
-                        return (
-                          <SelectItem key={key} value={key}>
-                            {project.title}
-                          </SelectItem>
-                        );
-                      })}
-                    </SelectPopup>
-                  </Select>
                   {sources.length > 1 ? (
                     <Select
                       value={search.source ?? "all"}

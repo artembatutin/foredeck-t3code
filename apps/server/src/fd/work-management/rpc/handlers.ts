@@ -60,6 +60,7 @@ export const wsHandlers = (input: {
     [WORK_WS_METHODS.workSourcesRestore]: (payload) => wire(work.restoreSource(actor, payload)),
     [WORK_WS_METHODS.workSourcesTest]: (payload) => wire(work.testSource(actor, payload)),
     [WORK_WS_METHODS.workSourcesWorkflow]: (payload) => wire(work.workflow(actor, payload)),
+    [WORK_WS_METHODS.workItemsOpen]: (payload) => wire(work.openItems(actor, payload)),
     [WORK_WS_METHODS.workItemsList]: (query) =>
       Effect.annotateCurrentSpan({ "work.source_id": query.sourceId }).pipe(
         Effect.andThen(wire(work.listItems(actor, query))),

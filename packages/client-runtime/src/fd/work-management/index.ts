@@ -14,7 +14,10 @@ export {
   type WorkBoardWorkflowsInput,
   type WorkPagedListInput,
   type WorkPagedSource,
+  type WorkProjectOpenItems,
+  type WorkProjectOpenItemsInput,
 } from "./atoms.ts";
+export { workOpenItemsSupported, workProjectCounts, type WorkProjectCounts } from "./projects.ts";
 export { workWorkflowQuery } from "./workflow.ts";
 export {
   runWorkBoardMove,

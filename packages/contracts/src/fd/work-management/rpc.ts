@@ -39,6 +39,8 @@ import {
   WorkSourceTestResult,
   WorkSourceWorkflow,
   WorkSourceWorkflowInput,
+  WorkOpenItems,
+  WorkOpenItemsInput,
   WorkStartThreadInput,
   WorkStartThreadResult,
 } from "./schemas.ts";
@@ -65,6 +67,7 @@ export const WORK_WS_METHODS = {
   workSourcesTest: "work.sources.test",
   workSourcesWorkflow: "work.sources.workflow",
   workItemsList: "work.items.list",
+  workItemsOpen: "work.items.open",
   workItemsGet: "work.items.get",
   workItemsPeople: "work.items.people",
   workItemsCreate: "work.items.create",
@@ -114,6 +117,11 @@ const WsWorkSourcesTestRpc = Rpc.make(WORK_WS_METHODS.workSourcesTest, {
 const WsWorkSourcesWorkflowRpc = Rpc.make(WORK_WS_METHODS.workSourcesWorkflow, {
   payload: WorkSourceWorkflowInput,
   success: WorkSourceWorkflow,
+  error: WorkRpcError,
+});
+const WsWorkItemsOpenRpc = Rpc.make(WORK_WS_METHODS.workItemsOpen, {
+  payload: WorkOpenItemsInput,
+  success: WorkOpenItems,
   error: WorkRpcError,
 });
 const WsWorkItemsListRpc = Rpc.make(WORK_WS_METHODS.workItemsList, {
@@ -218,6 +226,7 @@ export const WorkRpcs = [
   WsWorkSourcesTestRpc,
   WsWorkSourcesWorkflowRpc,
   WsWorkItemsListRpc,
+  WsWorkItemsOpenRpc,
   WsWorkItemsGetRpc,
   WsWorkItemsPeopleRpc,
   WsWorkItemsCreateRpc,
@@ -245,6 +254,7 @@ export const WORK_RPC_READ_SCOPES = {
   [WORK_WS_METHODS.workSourcesList]: AuthWorkReadScope,
   [WORK_WS_METHODS.workSourcesWorkflow]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsList]: AuthWorkReadScope,
+  [WORK_WS_METHODS.workItemsOpen]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsGet]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsPeople]: AuthWorkReadScope,
   [WORK_WS_METHODS.workLinksList]: AuthWorkReadScope,

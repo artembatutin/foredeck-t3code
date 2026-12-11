@@ -23,6 +23,8 @@ export const WorkManagementFeature = Schema.Literals([
   "jira.status-moves",
   // `work.sources.workflow` answers a source's statuses in board order.
   "sources.workflow",
+  // `work.items.open` answers a source's open items for the projects page's counts.
+  "items.open",
 ]);
 export type WorkManagementFeature = typeof WorkManagementFeature.Type;
 
@@ -93,6 +95,7 @@ export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManageme
     "threads.breakdown",
     "jira.status-moves",
     "sources.workflow",
+    "items.open",
   ],
   closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });

@@ -10,7 +10,9 @@ import {
   type WorkSourceId,
   type WorkSourceKind,
   type WorkWorkflowStatus,
+  type WorkOpenItem,
   WorkItemDetail,
+  WorkOpenItems,
   WorkLinksResult,
   WorkListResult,
   WorkSourceList,
@@ -54,6 +56,19 @@ export interface WorkBoardWorkflowsInput {
 
 export interface WorkBoardWorkflows {
   readonly statuses: ReadonlyMap<WorkSourceId, ReadonlyArray<WorkWorkflowStatus> | null>;
+  readonly waiting: boolean;
+}
+
+export interface WorkProjectOpenItemsInput {
+  readonly environmentId: EnvironmentId;
+  readonly sourceIds: ReadonlyArray<WorkSourceId>;
+}
+
+/** A project's open items across its sources; `more` when a source's read stopped short. */
+export interface WorkProjectOpenItems {
+  readonly items: ReadonlyArray<WorkOpenItem>;
+  readonly more: boolean;
+  /** Until every source has answered; a failed source counts nothing. */
   readonly waiting: boolean;
 }
 
@@ -215,10 +230,45 @@ export function createWorkEnvironmentAtoms<R, E>(
         supported: input.supported,
       }),
     );
+  const open = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:work:open",
+    persistence: persistQuery(WorkOpenItems),
+    tag: WS_METHODS.workItemsOpen,
+    staleTimeMs: 60_000,
+    refreshTrigger,
+  });
+  const openItemsFamily = Atom.family((key: string) => {
+    const input = JSON.parse(key) as WorkProjectOpenItemsInput;
+    return Atom.readable((get): WorkProjectOpenItems => {
+      const items: Array<WorkOpenItem> = [];
+      let more = false;
+      let waiting = false;
+      for (const sourceId of input.sourceIds) {
+        const read = get(open({ environmentId: input.environmentId, input: { sourceId } }));
+        const value = Option.getOrUndefined(AsyncResult.value(read));
+        if (value === undefined) {
+          if (read._tag !== "Failure") waiting = true;
+          continue;
+        }
+        items.push(...value.items);
+        more = more || value.more;
+      }
+      return { items, more, waiting };
+    }).pipe(Atom.withLabel("work:project-open-items"));
+  });
+  /**
+   * A project's open items for its counts on the projects page. Ask only where the server lists
+   * `items.open`; it reads each source at most once until the source changes.
+   */
+  const projectOpenItems = (input: WorkProjectOpenItemsInput) =>
+    openItemsFamily(
+      JSON.stringify({ environmentId: input.environmentId, sourceIds: [...input.sourceIds] }),
+    );
   return {
     refreshes,
     pagedList,
     workflows,
+    projectOpenItems,
     breakdownProposals,
     sources: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:work:sources",

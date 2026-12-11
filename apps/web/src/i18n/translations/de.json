@@ -23541,10 +23541,19 @@
   "7549c08c7c7a1ec2": "Label-Filter",
   "a1a9b5f825e8ab56": ["Label-Filter ", ["label"], " entfernen"],
   "09e409a914e00842": "Filtern",
+  "28a68977176234c3": "Brotkrümelnavigation für „Arbeit“",
+  "879ee89a91d4ecbf": "Arbeit",
+  "8a7c410410603e66": "Keine Arbeitsquellen",
+  "882d52a269915273": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " braucht ein Token"
+  ],
   "8bf6e089fb51b05d": "Arbeitselemente",
   "7396d44bd1e6a2d7": "Suche leeren",
   "edbf20fd9c940163": "Filter zurücksetzen",
-  "28a68977176234c3": "Brotkrümelnavigation für „Arbeit“",
   "25ba554fbc8a2732": "Arbeit aktualisieren",
   "305c6d9be41b94f6": ["Aktualisiert ", ["time"]],
   "e0cd72282aadea88": "Arbeit durchsuchen",
@@ -23578,12 +23587,10 @@
   ],
   "78ecbaa429a6444e": "Alle Elemente anzeigen",
   "0b1034cba43f1eb3": "Weitere Elemente laden",
-  "879ee89a91d4ecbf": "Arbeit",
   "484ae57d4c6f76e8": "Neues Element",
   "5caaa9815067ed10": "Alle Quellen",
   "95b3315d03ef3288": "Mir zugewiesen",
   "3fe9728594a7340c": "Filter zurücksetzen",
-  "8a7c410410603e66": "Keine Arbeitsquellen",
   "9dc61c4d451ce179": "Füge diesem Projekt einen Ordner mit Markdown-Aufgaben, ein GitHub-Repository, ein Jira-Projekt oder Sentry-Issues hinzu.",
   "0a2023551d0bcec5": "Quelle hinzufügen",
   "2253352adc39d2b0": "Die Arbeit dieses Projekts verfolgen",

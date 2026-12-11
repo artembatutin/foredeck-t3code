@@ -11,7 +11,15 @@ issues, Sentry issues, or a SonarQube backlog. Agents read and update the same i
 Choose **Work** in the sidebar, **Open Work** in the command palette, or press
 `mod+shift+u`. Inside Work and Factory the sidebar keeps Work, Factory and
 Settings beside **Back**. **New work item** in the command palette opens Work
-with its **New item** dialog. Pick a project; the list shows its items from every source.
+with its **New item** dialog on the project you used last.
+
+On web and desktop, Work opens on your projects. Each shows its sources and how many of its open
+items need you, are in progress and are still to do, counted as its list groups them; a count
+ending in `+` has more items than Work reads by itself. A source that needs a token says so there.
+Choose a project to see its items from every source, in the layout you used last. **Projects** at
+the top, or Escape when no item is open, takes you back. With only one project, Work opens it
+directly, and a link to a project or an item opens that project. The mobile app picks the project
+from a menu instead.
 On web and desktop, Work opens on **All**, with what waits on you first, until you pick another
 view; it then keeps the view you picked.
 **Ready** shows unblocked `todo` items nobody is working on and that have no
