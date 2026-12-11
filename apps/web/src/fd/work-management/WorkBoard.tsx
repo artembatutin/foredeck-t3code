@@ -144,6 +144,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   columns,
   entries,
   canMove,
+  compact = false,
   openColumns,
   onToggleColumn,
   counts,
@@ -158,6 +159,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   entries: ReadonlyArray<Entry>;
   /** Whether this connection may write Work; without it the board only shows. */
   canMove: boolean;
+  /** An item is open beside the board: columns narrow so more of them show. */
+  compact?: boolean;
   /** Keys of the done and cancelled columns the owner unfolded. */
   openColumns: ReadonlySet<string>;
   onToggleColumn: (column: WorkBoardColumn) => void;
@@ -516,7 +519,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     >
       <div
         ref={boardRef}
-        className="-mx-1 flex min-h-64 items-start gap-3 overflow-x-auto px-1 pb-2"
+        className={cn(
+          // Columns stretch to the board's height, so a drop anywhere under a column lands in it.
+          "-mx-1 flex min-h-64 flex-1 overflow-x-auto px-1 pb-2",
+          compact ? "gap-2" : "gap-3",
+        )}
         role="list"
         aria-label={gt`Work board`}
       >
@@ -536,6 +543,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
               name={columnName(column)}
               count={count}
               folded={folded}
+              compact={compact}
               accepts={accepts}
               onToggle={() => onToggleColumn(column)}
             >
@@ -547,6 +555,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                       id={keyOf(entry)}
                       item={entry.item}
                       movable={canMove && entry.item.invalid === null}
+                      compact={compact}
                       dragging={dragging === keyOf(entry)}
                       selected={isSelected(entry.item)}
                       signal={renderSignal(entry)}
@@ -615,6 +624,7 @@ function WorkBoardColumnView({
   name,
   count,
   folded,
+  compact,
   accepts,
   onToggle,
   children,
@@ -624,6 +634,7 @@ function WorkBoardColumnView({
   /** Null until the column's items have been read. */
   count: string | null;
   folded: boolean;
+  compact: boolean;
   /** False while a card its source cannot take is held. */
   accepts: boolean;
   onToggle: () => void;
@@ -645,8 +656,12 @@ function WorkBoardColumnView({
       data-board-column={column.key}
       aria-disabled={accepts ? undefined : true}
       className={cn(
-        "flex shrink-0 flex-col rounded-lg bg-muted/40 transition-opacity",
-        folded ? "w-48" : "w-72",
+        "flex min-h-0 flex-col rounded-lg bg-muted/40 transition-opacity",
+        folded
+          ? cn("shrink-0", compact ? "w-32" : "w-48")
+          : compact
+            ? "max-w-72 min-w-32 flex-1 basis-0"
+            : "w-72 shrink-0",
         !accepts && "opacity-40",
         isOver && accepts && "ring-1 ring-ring",
       )}
@@ -667,7 +682,11 @@ function WorkBoardColumnView({
       ) : (
         <h3 className="flex items-center gap-2 px-3 py-2 text-xs font-medium">{header}</h3>
       )}
-      {folded ? null : <div className="flex min-h-16 flex-col gap-2 px-2 pb-2">{children}</div>}
+      {folded ? null : (
+        <div className="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-0.5 pb-2">
+          {children}
+        </div>
+      )}
     </section>
   );
 }
@@ -679,8 +698,11 @@ function WorkBoardCardFace({
 }: {
   item: WorkItemSummary;
   signal: ReactNode;
-  /** Leaves room on the key's line for Move to and the drag handle. */
-  controls: boolean;
+  /**
+   * Leaves room on the key's line for Move to and the drag handle; `hover` only while a fine
+   * pointer hovers or the card has focus, so a narrow card keeps its key whole otherwise.
+   */
+  controls: boolean | "hover";
 }) {
   const messages = useMessages();
   const Glyph = item.priority === null ? null : PRIORITY_GLYPHS[item.priority];
@@ -689,7 +711,9 @@ function WorkBoardCardFace({
       <span
         className={cn(
           "truncate font-mono text-xs tabular-nums text-muted-foreground",
-          controls && "pe-14",
+          controls === true && "pe-14",
+          controls === "hover" &&
+            "pointer-coarse:pe-14 group-focus-within/card:pe-14 group-hover/card:pe-14",
         )}
       >
         {workItemKeyLabel(item)}
@@ -723,6 +747,7 @@ function WorkBoardCard({
   id,
   item,
   movable,
+  compact,
   dragging,
   selected,
   signal,
@@ -735,6 +760,7 @@ function WorkBoardCard({
   id: string;
   item: WorkItemSummary;
   movable: boolean;
+  compact: boolean;
   dragging: boolean;
   selected: boolean;
   signal: ReactNode;
@@ -776,10 +802,21 @@ function WorkBoardCard({
           selected ? "[&>span]:bg-accent" : "hover:[&>span]:bg-accent/60",
         )}
       >
-        <WorkBoardCardFace item={item} signal={signal} controls={movable} />
+        <WorkBoardCardFace
+          item={item}
+          signal={signal}
+          controls={movable && (compact ? "hover" : true)}
+        />
       </button>
       {movable ? (
-        <div className="absolute end-1.5 top-1.5 flex items-center">
+        <div
+          className={cn(
+            "absolute end-1.5 top-1.5 flex items-center",
+            compact &&
+              // Kept shown while Move to is open: its menu takes focus out of the card.
+              "pointer-fine:opacity-0 pointer-fine:group-focus-within/card:opacity-100 pointer-fine:group-hover/card:opacity-100 pointer-fine:has-[[data-popup-open]]:opacity-100",
+          )}
+        >
           <Menu onOpenChange={(open) => (open ? onMenuOpen() : undefined)}>
             <MenuTrigger
               render={

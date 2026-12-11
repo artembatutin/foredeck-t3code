@@ -1259,6 +1259,7 @@ function WorkProjectView({
             columns={boardColumns}
             entries={rowEntries}
             canMove={canSetStatus}
+            compact={selectedRef !== undefined}
             openColumns={openColumns}
             onToggleColumn={(column) => {
               const next = new Set(openColumns);
@@ -1363,8 +1364,12 @@ function WorkProjectView({
               <RefreshIcon size="md" refreshing={pending} />
             </Button>
           </WorkspacePageHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <WorkspacePageContainer width="expanded" className="gap-4">
+          {/* The board takes the height under the controls, so its scroll bar sits at the bottom. */}
+          <div className={cn("min-h-0 flex-1 overflow-y-auto", board && "flex flex-col")}>
+            <WorkspacePageContainer
+              width="expanded"
+              className={cn("gap-4", board && "min-h-0 flex-1")}
+            >
               {readable && selectedProject !== undefined ? (
                 <div className="flex flex-wrap items-center gap-2" data-work-controls>
                   <InputGroup className="min-w-40 basis-full sm:basis-0 sm:flex-1">
