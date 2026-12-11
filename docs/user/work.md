@@ -298,12 +298,15 @@ deleting of your own logs; set the estimate on desktop or web.
 
 A Jira item's panel has a **Fix versions** row, and list rows and board cards show
 the versions after the item's labels. **Add version** lists the project's unreleased
-versions and narrows them as you type; when no version has the name you typed, the
-list ends with **Create** and that name, which creates the version in the project and
-adds it to the item. Remove a version with its **×**; the toast offers **Undo**, which
+versions, those with a release date first and nearest date first, and narrows them as you
+type. When no version has the name you typed, the list ends with **Create** and that name,
+which opens a short form: check the name, give it a release date if you like, then press
+**Create** to create the version in the project and add it to the item, or **Cancel** to go
+back to the list. The new version shows dimmed on the item until it is added. Remove a version with its **×**; the toast offers **Undo**, which
 adds back just that version. Agents add and remove an item's versions by name, but
 only versions the project already has, and never create one. On mobile, the item's
-**Fix versions** row opens a sheet to add, remove and create versions.
+**Fix versions** row opens a sheet to add, remove and create versions; there **Create**
+makes the version at once, without a release date.
 
 #### Releasing a version
 

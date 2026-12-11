@@ -38,6 +38,20 @@ describe("workVersionChoices", () => {
     expect(typed.create).toBe("2.0");
   });
 
+  it("lists dated versions first, nearest date first, then undated ones in project order", () => {
+    const { choices } = workVersionChoices(
+      [
+        version("1.4"),
+        version("2.0", { releaseDate: "2027-03-01" }),
+        version("1.6"),
+        version("1.5", { releaseDate: "2027-01-15" }),
+      ],
+      [],
+      "",
+    );
+    expect(choices.map((entry) => entry.name)).toEqual(["1.5", "2.0", "1.4", "1.6"]);
+  });
+
   it("offers no create for a name a version has, released or archived included", () => {
     expect(workVersionChoices(versions, [], "1.3").create).toBeNull();
     expect(workVersionChoices(versions, [], "0.9").create).toBeNull();

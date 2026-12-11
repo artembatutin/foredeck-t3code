@@ -23,7 +23,8 @@ type VersionsPatch = NonNullable<WorkItemPatch["fixVersions"]>;
 
 /**
  * The item's Fix versions row: its versions as chips, each removable with an Undo, and a picker
- * of the project's unreleased versions that creates the typed one when none has its name.
+ * of the project's unreleased versions. A name none has opens a form to check it and date it
+ * before it is created, since a created version is shared with the whole project.
  */
 export function WorkFixVersionsRow({
   environmentId,
@@ -42,7 +43,8 @@ export function WorkFixVersionsRow({
   const canCreate = useWorkWritable(environmentId, workCommands.createVersion, "items.write");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [pending, setPending] = useState(false);
+  const [draft, setDraft] = useState<{ name: string; releaseDate: string } | null>(null);
+  const [creating, setCreating] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The project's versions are asked for only while the picker is open.
   const versions = useEnvironmentQuery(
@@ -62,18 +64,35 @@ export function WorkFixVersionsRow({
     await change({ add: [name], remove: [] });
   };
 
-  const createAndAdd = async (name: string) => {
-    setPending(true);
+  const startCreate = (name: string) => setDraft({ name, releaseDate: "" });
+
+  const closePicker = () => {
+    setOpen(false);
+    setSearch("");
+    setDraft(null);
+  };
+
+  const createAndAdd = async ({ name, releaseDate }: { name: string; releaseDate: string }) => {
+    closePicker();
+    setCreating(name);
     const outcome = workWriteOutcome(
-      await createVersion({ environmentId, input: { sourceId: item.ref.sourceId, name } }),
+      await createVersion({
+        environmentId,
+        input: {
+          sourceId: item.ref.sourceId,
+          name,
+          ...(releaseDate === "" ? {} : { releaseDate }),
+        },
+      }),
     );
-    setPending(false);
     if (outcome._tag !== "success") {
+      setCreating(null);
       setError(outcome._tag === "failed" ? outcome.message : null);
       return;
     }
     setError(null);
     await add(outcome.value.name);
+    setCreating(null);
   };
 
   const remove = (name: string) =>
@@ -118,12 +137,17 @@ export function WorkFixVersionsRow({
             </Badge>
           ),
         )}
+        {creating !== null && !current.includes(creating) ? (
+          <span className="opacity-60" aria-busy="true">
+            <Badge variant="secondary">{creating}</Badge>
+          </span>
+        ) : null}
         {writable ? (
           <Popover
             open={open}
             onOpenChange={(next) => {
-              setOpen(next);
-              if (!next) setSearch("");
+              if (next) setOpen(true);
+              else closePicker();
             }}
           >
             <PopoverTrigger render={<Button size="sm" variant="ghost" />}>
@@ -131,42 +155,83 @@ export function WorkFixVersionsRow({
               {gt`Add version`}
             </PopoverTrigger>
             <PopoverPopup width="sm" align="start" padding="compact">
-              <div className="space-y-2">
-                <Input
-                  aria-label={gt`Find a version`}
-                  placeholder={gt`Find a version`}
-                  value={search}
-                  size="sm"
-                  autoFocus
-                  onChange={(event) => setSearch(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter" || pending) return;
-                    const first = choices[0];
-                    if (first !== undefined) void add(first.name);
-                    else if (creatable !== null) void createAndAdd(creatable);
+              {draft !== null ? (
+                <form
+                  className="space-y-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const name = draft.name.trim();
+                    if (name !== "") void createAndAdd({ ...draft, name });
                   }}
-                />
-                <div className="max-h-56 overflow-y-auto">
-                  {choices.map((version) => (
-                    <VersionRow
-                      key={version.id}
-                      label={version.name}
-                      detail={version.releaseDate ?? undefined}
-                      onSelect={() => void add(version.name)}
+                >
+                  <label className="block space-y-1">
+                    <span className="text-muted-foreground text-xs">{gt`Name`}</span>
+                    <Input
+                      aria-label={gt`Version name`}
+                      value={draft.name}
+                      size="sm"
+                      autoFocus
+                      onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                     />
-                  ))}
-                  {creatable !== null ? (
-                    <VersionRow
-                      label={gt`Create ${{ version: creatable }}`}
-                      disabled={pending}
-                      onSelect={() => void createAndAdd(creatable)}
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-muted-foreground text-xs">
+                      {gt`Release date (optional)`}
+                    </span>
+                    <Input
+                      aria-label={gt`Release date`}
+                      type="date"
+                      value={draft.releaseDate}
+                      size="sm"
+                      onChange={(event) => setDraft({ ...draft, releaseDate: event.target.value })}
                     />
-                  ) : null}
-                  {versions.error ? (
-                    <p className="px-2 text-destructive text-xs">{versions.error}</p>
-                  ) : null}
+                  </label>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>
+                      {gt`Cancel`}
+                    </Button>
+                    <Button type="submit" size="sm" disabled={draft.name.trim() === ""}>
+                      {gt({ context: "create a fix version" })`Create`}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="space-y-2">
+                  <Input
+                    aria-label={gt`Find a version`}
+                    placeholder={gt`Find a version`}
+                    value={search}
+                    size="sm"
+                    autoFocus
+                    onChange={(event) => setSearch(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      const first = choices[0];
+                      if (first !== undefined) void add(first.name);
+                      else if (creatable !== null) startCreate(creatable);
+                    }}
+                  />
+                  <div className="max-h-56 overflow-y-auto">
+                    {choices.map((version) => (
+                      <VersionRow
+                        key={version.id}
+                        label={version.name}
+                        detail={version.releaseDate ?? undefined}
+                        onSelect={() => void add(version.name)}
+                      />
+                    ))}
+                    {creatable !== null ? (
+                      <VersionRow
+                        label={gt`Create ${{ version: creatable }}`}
+                        onSelect={() => startCreate(creatable)}
+                      />
+                    ) : null}
+                    {versions.error ? (
+                      <p className="px-2 text-destructive text-xs">{versions.error}</p>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
+              )}
             </PopoverPopup>
           </Popover>
         ) : null}
@@ -179,19 +244,16 @@ export function WorkFixVersionsRow({
 function VersionRow({
   label,
   detail,
-  disabled = false,
   onSelect,
 }: {
   label: string;
   detail?: string | undefined;
-  disabled?: boolean;
   onSelect: () => void;
 }) {
   return (
     <button
       type="button"
-      disabled={disabled}
-      className="flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60"
+      className="flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       onClick={onSelect}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
