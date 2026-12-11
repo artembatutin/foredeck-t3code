@@ -331,6 +331,30 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
   const summaryAfterWrite = (runtime: WorkSourceRuntime, itemId: string) =>
     detail(runtime, itemId).pipe(Effect.map(summaryOfDetail));
 
+  const snapshots = Effect.fn("GitHubIssuesSource.snapshots")(function* (
+    runtime: WorkSourceRuntime,
+    itemIds: ReadonlyArray<string>,
+  ) {
+    const numbers = itemIds
+      .map(Number)
+      .filter((number) => Number.isSafeInteger(number) && number > 0);
+    const summaries: Array<WorkItemSummary> = [];
+    for (let index = 0; index < numbers.length; index += SNAPSHOT_BATCH) {
+      const batch = numbers.slice(index, index + SNAPSHOT_BATCH);
+      const response = yield* graphql(
+        runtime,
+        "work.issues.snapshots",
+        (fields) => issueSnapshotsQuery(fields, batch),
+        {},
+        IssueSnapshotsResponse,
+      );
+      for (const issue of Object.values(response.data.repository ?? {})) {
+        if (issue !== null) summaries.push(toSummary(runtime.sourceId, issue));
+      }
+    }
+    return summaries;
+  });
+
   const list = Effect.fn("GitHubIssuesSource.list")(function* (
     runtime: WorkSourceRuntime,
     query: WorkListQuery,
@@ -348,7 +372,13 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
     const wantsOpen = statuses === undefined || statuses.includes("todo");
     const wantsClosed =
       statuses === undefined || statuses.includes("done") || statuses.includes("cancelled");
-    const assignee = query.assignee === "me" ? yield* viewer(runtime) : undefined;
+    const assignee =
+      typeof query.assignedTo === "string"
+        ? query.assignedTo
+        : query.assignee === "me"
+          ? yield* viewer(runtime)
+          : undefined;
+    const unassigned = query.assignedTo === null;
     const first = Math.min(query.limit, 50);
     const search = query.search?.trim();
     let page: {
@@ -356,7 +386,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
       readonly endCursor: string | null;
       readonly hasNext: boolean;
     };
-    if (search !== undefined && search.length > 0) {
+    if ((search !== undefined && search.length > 0) || unassigned) {
       const qualifiers = [
         `repo:${config.owner}/${config.name}`,
         "is:issue",
@@ -364,7 +394,8 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
         wantsOpen && !wantsClosed ? "is:open" : !wantsOpen && wantsClosed ? "is:closed" : "",
         ...(query.labels ?? []).map((label) => `label:"${label.replaceAll('"', "")}"`),
         assignee === undefined ? "" : `assignee:${assignee}`,
-        searchTerm(search),
+        unassigned ? "no:assignee" : "",
+        search === undefined ? "" : searchTerm(search),
       ].filter((part) => part.length > 0);
       const response = yield* graphql(
         runtime,
@@ -412,7 +443,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
       };
     }
     // Done and cancelled are both closed on GitHub; their reason tells them apart.
-    const items =
+    const matches =
       statuses === undefined
         ? page.items
         : page.items.filter(
@@ -420,6 +451,17 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
               item.status === "unknown" ||
               (statuses as ReadonlyArray<string>).includes(item.status),
           );
+    // Search never matches an issue's number, so the issue a first page's search names by it is
+    // read on its own and leads, whatever the filters; a missing or unreadable one adds nothing.
+    const named = query.cursor === undefined ? /^#?(\d+)$/.exec(search ?? "")?.[1] : undefined;
+    const found: ReadonlyArray<WorkItemSummary> =
+      named === undefined
+        ? []
+        : yield* snapshots(runtime, [named]).pipe(Effect.orElseSucceed(() => []));
+    const items = [
+      ...found,
+      ...matches.filter((item) => !found.some((lead) => lead.key === item.key)),
+    ];
     return { items, nextCursor: page.hasNext ? page.endCursor : null, stale: false };
   });
 
@@ -434,6 +476,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
       transitions: false,
       people: true,
       closeOnMerge: true,
+      filters: ["assignee"],
     },
     identity: (config) =>
       config.kind === "github" ? `${config.host}/${config.owner}/${config.name}`.toLowerCase() : "",
@@ -622,26 +665,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
         before = pageInfo.startCursor;
       }
     }),
-    snapshots: Effect.fn("GitHubIssuesSource.snapshots")(function* (runtime, itemIds) {
-      const numbers = itemIds
-        .map(Number)
-        .filter((number) => Number.isSafeInteger(number) && number > 0);
-      const summaries: Array<WorkItemSummary> = [];
-      for (let index = 0; index < numbers.length; index += SNAPSHOT_BATCH) {
-        const batch = numbers.slice(index, index + SNAPSHOT_BATCH);
-        const response = yield* graphql(
-          runtime,
-          "work.issues.snapshots",
-          (fields) => issueSnapshotsQuery(fields, batch),
-          {},
-          IssueSnapshotsResponse,
-        );
-        for (const issue of Object.values(response.data.repository ?? {})) {
-          if (issue !== null) summaries.push(toSummary(runtime.sourceId, issue));
-        }
-      }
-      return summaries;
-    }),
+    snapshots,
   };
 
   /** Labels change through their add and remove endpoints so a concurrent edit survives. */

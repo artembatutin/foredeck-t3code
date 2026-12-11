@@ -7,6 +7,7 @@ import {
   linksByItem,
   normalizeWorkLabels,
   workFilterSources,
+  workSourceListFilters,
   readWorkListPreferences,
   refreshWork,
   runStateOf,
@@ -66,6 +67,7 @@ import {
   parseWorkItemRefString,
   type WorkItemRef,
   type WorkItemSummary,
+  type WorkListFilter,
   type WorkOpenItem,
   type WorkPriority,
   type WorkSource,
@@ -154,7 +156,13 @@ import {
   workEnvironment,
 } from "./state";
 import { PRIORITY_LABELS } from "./WorkItemFields";
-import { WorkLabelChips, WorkLabelFilter } from "./WorkLabelFilter";
+import {
+  type WorkAssigneeFilter,
+  type WorkFilterOffers,
+  WorkFilterChips,
+  WorkFilterMenu,
+  type WorkListFilters,
+} from "./WorkFilterMenu";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
 import { useOpenProjectSettings } from "./projectSettingsLink";
@@ -181,6 +189,11 @@ export interface WorkSearch {
   readonly q?: string;
   readonly labels?: ReadonlyArray<string>;
   readonly assignedToMe?: boolean;
+  /** One person's items or nobody's; Me stays `assignedToMe`, which this device also keeps. */
+  readonly assignee?: "unassigned" | { readonly id: string; readonly label: string };
+  /** The tracker's own issue type and status names the list is narrowed to. */
+  readonly types?: ReadonlyArray<string>;
+  readonly statusNames?: ReadonlyArray<string>;
   /**
    * How the list is ordered; absent for the default, Updated. Not `sort`: the pull request
    * list's link spreads every route's search into its own, whose `sort` takes other values.
@@ -207,6 +220,21 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
   const layout = WORK_LAYOUTS.find((entry) => entry === raw.layout);
   const sort = WORK_SORTS.find((entry) => entry.value === raw.sortBy && entry.value !== "updated")
     ?.value as Exclude<WorkSort, "updated"> | undefined;
+  const names = (value: unknown) =>
+    Array.isArray(value) && value.length > 0 && value.every((entry) => typeof entry === "string")
+      ? [...new Set(value.map((entry: string) => entry.slice(0, 200)))].slice(0, 20)
+      : undefined;
+  const person = raw.assignee as { id?: unknown; label?: unknown } | null | undefined;
+  const assignee =
+    raw.assignee === "unassigned"
+      ? ("unassigned" as const)
+      : typeof person === "object" &&
+          person !== null &&
+          typeof person.id === "string" &&
+          person.id.length > 0 &&
+          typeof person.label === "string"
+        ? { id: person.id.slice(0, 200), label: person.label.slice(0, 200) }
+        : undefined;
   return {
     ...(text(raw.project, 400) === undefined ? {} : { project: text(raw.project, 400)! }),
     ...(text(raw.source) === undefined ? {} : { source: text(raw.source)! }),
@@ -217,6 +245,9 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
       ? { labels: normalizeWorkLabels(raw.labels) }
       : {}),
     ...(typeof raw.assignedToMe === "boolean" ? { assignedToMe: raw.assignedToMe } : {}),
+    ...(assignee === undefined ? {} : { assignee }),
+    ...(names(raw.types) === undefined ? {} : { types: names(raw.types)! }),
+    ...(names(raw.statusNames) === undefined ? {} : { statusNames: names(raw.statusNames)! }),
     ...(sort === undefined ? {} : { sortBy: sort }),
     ...(text(raw.item, 300) === undefined ? {} : { item: text(raw.item, 300)! }),
     ...(raw.new === true ? { new: true as const } : {}),
@@ -449,30 +480,67 @@ function WorkProjectView({
     (source) => search.source === undefined || source.sourceId === search.source,
   );
   const canFilterAssignee = selectedSources.some((source) => source.capabilities.people);
-  const assignedToMe =
-    canFilterAssignee &&
-    (search.assignedToMe ?? (search.item === undefined && readStoredPreferences().assignedToMe)) ===
-      true;
-  const shownSources = workFilterSources(selectedSources, assignedToMe);
+  const environmentSupport = environmentId === null ? undefined : support.get(environmentId);
+  const filtersOf = (source: WorkSource) => workSourceListFilters(environmentSupport, source);
+  const filterSources = (filter: WorkListFilter) =>
+    selectedSources.filter((source) => filtersOf(source).includes(filter));
+  // A person or nobody replaces Me; Me is still read from the stored choice, as it always was.
+  const assigneeFilter: WorkAssigneeFilter | null =
+    search.assignee !== undefined && filterSources("assignee").length > 0
+      ? search.assignee === "unassigned"
+        ? { kind: "unassigned" }
+        : { kind: "person", ...search.assignee }
+      : canFilterAssignee &&
+          (search.assignedToMe ??
+            (search.item === undefined && readStoredPreferences().assignedToMe)) === true
+        ? { kind: "me" }
+        : null;
+  const assignedToMe = assigneeFilter?.kind === "me";
+  const types = filterSources("type").length > 0 ? [...(search.types ?? [])] : [];
+  // The board's columns are its statuses, so it shows no status filter.
+  const statusNames =
+    !board && filterSources("status").length > 0 ? [...(search.statusNames ?? [])] : [];
   const labels = [...(search.labels ?? [])];
-  const setAssignedToMe = (next: boolean) => {
-    try {
-      window.localStorage.setItem(
-        PREFERENCES_KEY,
-        writeWorkListPreferences({ ...readStoredPreferences(), assignedToMe: next }),
-      );
-    } catch {
-      // The URL still carries the choice when storage is unavailable.
+  const appliedFilters: ReadonlyArray<WorkListFilter> = [
+    ...(assigneeFilter === null || assigneeFilter.kind === "me" ? [] : (["assignee"] as const)),
+    ...(types.length === 0 ? [] : (["type"] as const)),
+    ...(statusNames.length === 0 ? [] : (["status"] as const)),
+  ];
+  const shownSources = workFilterSources(selectedSources, assignedToMe, appliedFilters);
+  const listFilters: WorkListFilters = { assignee: assigneeFilter, types, statusNames, labels };
+  const setListFilters = (next: WorkListFilters) => {
+    const me = next.assignee?.kind === "me";
+    if (me !== assignedToMe) {
+      try {
+        window.localStorage.setItem(
+          PREFERENCES_KEY,
+          writeWorkListPreferences({ ...readStoredPreferences(), assignedToMe: me }),
+        );
+      } catch {
+        // The URL still carries the choice when storage is unavailable.
+      }
     }
-    setSearch({ assignedToMe: next });
+    setSearch({
+      assignedToMe: me,
+      assignee:
+        next.assignee === null || next.assignee.kind === "me"
+          ? undefined
+          : next.assignee.kind === "unassigned"
+            ? "unassigned"
+            : { id: next.assignee.id, label: next.assignee.label },
+      types: next.types.length === 0 ? undefined : next.types,
+      statusNames: next.statusNames.length === 0 ? undefined : next.statusNames,
+      labels: next.labels.length === 0 ? undefined : next.labels,
+    });
   };
 
   const term = search.q?.trim() || undefined;
-  const filtering = labels.length > 0 || assignedToMe || term !== undefined;
+  const narrowed = appliedFilters.length > 0;
+  const filtering = labels.length > 0 || assignedToMe || narrowed || term !== undefined;
   // Filtered, every view is one flat list, so nothing found sits in a folded group.
   const grouped = board || workViewGrouped(view, filtering);
   // Pages loaded so far; any change to what the list shows starts again from the first page.
-  const listKey = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${view}|${layout}|${term ?? ""}|${JSON.stringify(labels)}|${assignedToMe}`;
+  const listKey = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${view}|${layout}|${term ?? ""}|${JSON.stringify([labels, assigneeFilter, types, statusNames])}`;
   const [paging, setPaging] = useState({ key: listKey, pageCount: 1, closedPageCount: 1 });
   const pageCount = paging.key === listKey ? paging.pageCount : 1;
   const closedPageCount = paging.key === listKey ? paging.closedPageCount : 1;
@@ -491,6 +559,14 @@ function WorkProjectView({
           search: term,
           labels,
           assignee: assignedToMe ? ("me" as const) : undefined,
+          assignedTo:
+            assigneeFilter?.kind === "person"
+              ? assigneeFilter.id
+              : assigneeFilter?.kind === "unassigned"
+                ? null
+                : undefined,
+          types,
+          statusNames,
         };
   const listsUnknown = environmentId !== null && workListsUnknownStatus(support.get(environmentId));
   // Grouped views read their open items first and to their end; done ones wait for Done to open.
@@ -519,7 +595,8 @@ function WorkProjectView({
     view === "all" &&
     term === undefined &&
     labels.length === 0 &&
-    !assignedToMe &&
+    assigneeFilter === null &&
+    !narrowed &&
     selectedRef !== undefined &&
     (search.source === undefined || search.source === selectedRef.sourceId);
   const selectedDetail = useEnvironmentQuery(
@@ -723,7 +800,7 @@ function WorkProjectView({
   const supported = support.size > 0;
   const readable = readableEnvironments.length > 0;
 
-  const empty = workEmptyState({ view, term, labels, assignedToMe }, messages);
+  const empty = workEmptyState({ view, term, labels, assignedToMe, narrowed }, messages);
   const phase = workListPhase({
     sourcesRead: sourcesQuery.data !== null,
     sourcesFailed: sourcesQuery.error !== null,
@@ -733,11 +810,49 @@ function WorkProjectView({
     // its columns.
     itemCount: items.length + ((doneUnread && !openPending) || board ? 1 : 0),
   });
-  const applyLabels = (next: ReadonlyArray<string>) =>
-    setSearch({ labels: next.length === 0 ? undefined : next });
   const clearFilters = () => {
     setQuery("");
-    setSearch({ q: undefined, labels: undefined, assignedToMe: false });
+    setSearch({
+      q: undefined,
+      labels: undefined,
+      assignedToMe: false,
+      assignee: undefined,
+      types: undefined,
+      statusNames: undefined,
+    });
+  };
+  const personSources = filterSources("assignee").filter((source) => source.capabilities.people);
+  const statusSources = filterSources("status");
+  const filterOffers: WorkFilterOffers = {
+    me: canFilterAssignee,
+    assignee: filterSources("assignee").length > 0,
+    // A person's id is their source's own, so a person is found in one source only.
+    people:
+      environmentId !== null && personSources.length === 1
+        ? { environmentId, sourceId: personSources[0]!.sourceId }
+        : null,
+    types:
+      filterSources("type").length === 0
+        ? null
+        : [
+            ...new Set([
+              ...lists.flatMap(({ pages }) =>
+                pages.items.flatMap((entry) =>
+                  entry.nativeType === undefined ? [] : [entry.nativeType.name],
+                ),
+              ),
+              ...types,
+            ]),
+          ].toSorted((left, right) => left.localeCompare(right)),
+    statuses:
+      board || environmentId === null || statusSources.length === 0
+        ? null
+        : {
+            environmentId,
+            sourceIds: statusSources.map((source) => source.sourceId),
+            supported:
+              workWorkflowQuery(environmentSupport, statusSources[0]!.sourceId) !== undefined,
+          },
   };
   const createSource =
     readable && selectedProject !== undefined && canCreate
@@ -1283,21 +1398,12 @@ function WorkProjectView({
                       ))}
                     </SelectPopup>
                   </Select>
-                  <WorkLabelFilter
-                    key={JSON.stringify([search.project, search.source, labels])}
-                    labels={labels}
-                    onApply={applyLabels}
+                  <WorkFilterMenu
+                    key={JSON.stringify([search.project, search.source])}
+                    filters={listFilters}
+                    offers={filterOffers}
+                    onChange={setListFilters}
                   />
-                  {canFilterAssignee ? (
-                    <Button
-                      size="sm"
-                      variant={assignedToMe ? "secondary" : "outline"}
-                      aria-pressed={assignedToMe}
-                      onClick={() => setAssignedToMe(!assignedToMe)}
-                    >
-                      <T>Assigned to me</T>
-                    </Button>
-                  ) : null}
                   {/* Always laid out, so applying or clearing a filter moves no control. */}
                   <div
                     className={cn(!filtering && "invisible")}
@@ -1309,8 +1415,8 @@ function WorkProjectView({
                   </div>
                 </div>
               ) : null}
-              {readable && selectedProject !== undefined && labels.length > 0 ? (
-                <WorkLabelChips labels={labels} onApply={applyLabels} />
+              {readable && selectedProject !== undefined ? (
+                <WorkFilterChips filters={listFilters} onChange={setListFilters} />
               ) : null}
               {body}
             </WorkspacePageContainer>

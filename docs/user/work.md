@@ -55,10 +55,23 @@ offers **Queue for Factory** on a `todo` item and says what a queued item is wai
 All and Active list queued items under **Queued** in the order Factory will start them, the
 first marked **Next**; an item another item blocks comes last, after that item.
 
-Filter by labels to show items carrying every selected label; each applied label can be removed
-on its own. **Assigned to me**
-uses the signed-in GitHub or Jira account, or the Sentry token's; Markdown sources have free-text
-assignees and do not support that filter. These filters are also available on mobile.
+Search by title, label or key. Typing an item's key, such as `PROJ-12` or `12` in a Jira project,
+`#123` or `123` in a GitHub repository, or a task's id in a Markdown folder, lists that item first,
+whatever its status and whatever filters are on.
+
+**Filter** narrows the list by:
+
+- **Assignee**: **Me**, a person you find by name, or **Unassigned**. **Me** uses the signed-in
+  GitHub or Jira account, or the Sentry token's; Markdown sources have free-text assignees, so they
+  offer only **Unassigned**. A person is found in one source, so with several sources pick the one
+  to search first.
+- **Type**: a Jira project's issue types, as the listed items carry them.
+- **Status**: a Jira project's own statuses, such as In Review.
+- **Labels**: items carrying every label you add.
+
+Each applied filter shows as a chip under the toolbar and can be removed on its own. A source that
+cannot apply a filter is left out of the list while that filter is on, and Filter offers only what
+the project's sources can apply. Mobile keeps its label and **Assigned to me** filters.
 
 Sort the list by last update, creation or priority. It keeps its order while you edit items,
 until you refresh or change a filter.
@@ -70,8 +83,9 @@ remembered on the device and kept in the page's link, so a shared link opens the
 board has one column per status of the project's sources, in the order of their workflow: a Jira
 project's own statuses, or To do, In progress, Done and Cancelled for sources without names of their
 own. A status two sources share, by name and meaning, is one column. Done and cancelled columns start
-folded and read their items when you open them. Search, labels and **Assigned to me** filter the
-board as they filter the list; the board shows every status, so it has no views.
+folded and read their items when you open them. Search and **Filter** narrow the board as they
+narrow the list, except by status: the board shows every status, so it has no views and no status
+filter.
 
 Drag a card to another column to change its status, or use the card's **Move to** menu. From the
 keyboard, focus a card's handle, press Space, move between columns with the arrow keys and press
@@ -408,7 +422,7 @@ through these tools:
 
 | Tool                 | What it does                                                                                                                                                 |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `work_list`          | Lists a project's items, newest first, or one's children.                                                                                                    |
+| `work_list`          | Lists a project's items, newest first, or one's children; narrows by assignee, issue type and status where the source can; a key lists its item first.       |
 | `work_read`          | Reads an item; `withParent` adds its parent's description, `withDocuments` its linked pages and the tool that reads them; a Jira item lists its child types. |
 | `work_read_document` | Reads a Confluence page an item links to, as Markdown.                                                                                                       |
 | `work_create`        | Creates an item; in Jira, of a named type and with an original estimate such as `1d 4h`.                                                                     |

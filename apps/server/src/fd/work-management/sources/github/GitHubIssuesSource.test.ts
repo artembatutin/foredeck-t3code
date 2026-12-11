@@ -214,6 +214,127 @@ describe("GitHubIssuesSource", () => {
     }),
   );
 
+  describe("a search that names an issue by its number", () => {
+    const searching = () =>
+      stubApi((call) =>
+        Effect.succeed(
+          JSON.stringify({
+            data:
+              call.operation === "work.issues.snapshots"
+                ? { repository: { i12: issue(12, { state: "CLOSED", stateReason: "COMPLETED" }) } }
+                : {
+                    search: {
+                      pageInfo: { hasNextPage: true, endCursor: "CUR2" },
+                      nodes: [issue(3), issue(12, { state: "CLOSED" }), issue(5)].map((node) => ({
+                        ...node,
+                        repository: { nameWithOwner: "acme/app" },
+                      })),
+                    },
+                  },
+          }),
+        ),
+      );
+
+    it.effect.each(["#12", " 12 "])(
+      "lists the closed issue %j names first on an open list, listed once",
+      (search) =>
+        Effect.gen(function* () {
+          const api = searching();
+          const adapter = yield* adapterWith(api);
+          const result = yield* adapter.list(runtime, {
+            sourceId,
+            limit: 20,
+            search,
+            statuses: ["todo", "in_progress"],
+            assignedTo: "someone",
+          });
+          assert.deepStrictEqual(
+            result.items.map((item) => [item.key, item.status]),
+            [
+              ["#12", "done"],
+              ["#3", "todo"],
+              ["#5", "todo"],
+            ],
+          );
+          assert.strictEqual(result.nextCursor, "CUR2");
+          const later = yield* adapter.list(runtime, {
+            sourceId,
+            limit: 20,
+            search,
+            cursor: "CUR2",
+          });
+          assert.deepStrictEqual(
+            later.items.map((item) => item.key),
+            ["#3", "#12", "#5"],
+          );
+          assert.strictEqual(
+            api.calls.filter((call) => call.operation === "work.issues.snapshots").length,
+            1,
+          );
+        }),
+    );
+
+    it.effect("lists the search results alone when no such issue exists", () =>
+      Effect.gen(function* () {
+        const api = stubApi((call) =>
+          call.operation === "work.issues.snapshots"
+            ? Effect.succeed(JSON.stringify({ data: { repository: { i404: null } } }))
+            : Effect.succeed(
+                JSON.stringify({
+                  data: {
+                    search: {
+                      pageInfo: { hasNextPage: false, endCursor: null },
+                      nodes: [{ ...issue(3), repository: { nameWithOwner: "acme/app" } }],
+                    },
+                  },
+                }),
+              ),
+        );
+        const adapter = yield* adapterWith(api);
+        const result = yield* adapter.list(runtime, { sourceId, limit: 20, search: "404" });
+        assert.deepStrictEqual(
+          result.items.map((item) => item.key),
+          ["#3"],
+        );
+      }),
+    );
+  });
+
+  it.effect.each([
+    ["a person", { assignedTo: "hubot" }, "work.issues.list", { assignee: "hubot" }],
+    ["unassigned items", { assignedTo: null }, "work.issues.search", undefined],
+  ] as const)("narrows a list to %s", ([, filter, operation, variables]) =>
+    Effect.gen(function* () {
+      const api = stubApi((call) =>
+        Effect.succeed(
+          JSON.stringify({
+            data:
+              call.operation === "work.issues.search"
+                ? { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } }
+                : {
+                    repository: {
+                      issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+                    },
+                  },
+          }),
+        ),
+      );
+      const adapter = yield* adapterWith(api);
+      yield* adapter.list(runtime, { sourceId, limit: 20, ...filter });
+      const [call] = api.calls;
+      assert.strictEqual(call?.operation, operation);
+      if (variables === undefined) {
+        assert.strictEqual(
+          call?.variables?.query,
+          "repo:acme/app is:issue sort:updated-desc no:assignee",
+        );
+      } else {
+        assert.deepInclude(call?.variables ?? {}, variables);
+      }
+      assert.deepStrictEqual(adapter.capabilities.filters, ["assignee"]);
+    }),
+  );
+
   it.effect("reads a status only asking for in-progress as empty without a request", () =>
     Effect.gen(function* () {
       const api = stubApi(() => Effect.die("no request expected"));

@@ -6,6 +6,7 @@ import {
   WorkItemId,
   WorkSourceId,
   WorkSourceSaveInput,
+  type WorkListFilter,
   type WorkThreadLink,
 } from "@t3tools/contracts/fd/work-management";
 import * as Schema from "effect/Schema";
@@ -35,6 +36,8 @@ import {
   workCommentDeliveryReference,
   workCommentRuns,
   workEmptyState,
+  workFilterSources,
+  workSourceListFilters,
   workListPhase,
   workItemLinkTarget,
   workItemOwningProject,
@@ -1084,7 +1087,52 @@ describe("workListPhase", () => {
   });
 });
 
+describe("workFilterSources", () => {
+  const source = (label: string, people: boolean, filters?: ReadonlyArray<WorkListFilter>) => ({
+    label,
+    capabilities: { people, ...(filters === undefined ? {} : { filters }) } as never,
+  });
+  const jira = source("jira", true, ["assignee", "type", "status"]);
+  const github = source("github", true, ["assignee"]);
+  const markdown = source("markdown", false, ["assignee"]);
+  const sentry = source("sentry", true);
+  const all = [jira, github, markdown, sentry];
+  const labels = (sources: ReadonlyArray<{ readonly label: string }>) =>
+    sources.map((entry) => entry.label);
+
+  it("keeps only the sources that apply every filter asked for", () => {
+    expect(labels(workFilterSources(all, false))).toEqual(["jira", "github", "markdown", "sentry"]);
+    expect(labels(workFilterSources(all, true))).toEqual(["jira", "github", "sentry"]);
+    expect(labels(workFilterSources(all, false, ["assignee"]))).toEqual([
+      "jira",
+      "github",
+      "markdown",
+    ]);
+    expect(labels(workFilterSources(all, false, ["assignee", "type"]))).toEqual(["jira"]);
+  });
+
+  it("offers a source's filters only on a server that serves them", () => {
+    expect(workSourceListFilters({ features: new Set(["items.filters"]) }, jira)).toEqual([
+      "assignee",
+      "type",
+      "status",
+    ]);
+    expect(workSourceListFilters({ features: new Set() }, jira)).toEqual([]);
+    expect(workSourceListFilters({ features: new Set(["items.filters"]) }, sentry)).toEqual([]);
+  });
+});
+
 describe("workEmptyState", () => {
+  it("names no clause for a person, type or status filter, whose chips say what is applied", () => {
+    expect(
+      workEmptyState({ view: "ready", labels: [], assignedToMe: false, narrowed: true }),
+    ).toEqual({
+      title: "No items match these filters",
+      detail: "Nothing the applied filters match is in Ready.",
+      action: "clear-filters",
+    });
+  });
+
   const none = { labels: [], assignedToMe: false };
 
   it("names a label or assignee filter before the view, and offers to clear it", () => {

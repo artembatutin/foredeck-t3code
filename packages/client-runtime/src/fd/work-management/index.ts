@@ -80,6 +80,7 @@ export {
   normalizeWorkLabels,
   parseWorkLabelFilter,
   workFilterSources,
+  workSourceListFilters,
   WORK_CLOSE_ON_MERGE_LABEL,
   WORK_DISMISS_LABEL,
   WORK_ITEM_SIGNAL_LABELS,

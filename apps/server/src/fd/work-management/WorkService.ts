@@ -29,6 +29,8 @@ import {
   type WorkLinksQuery,
   type WorkLinksResult,
   WorkListQuery,
+  type WorkListFilter,
+  workListQueryFilters,
   type WorkListResult,
   type WorkPeopleQuery,
   type WorkPeopleResult,
@@ -134,6 +136,12 @@ const LIST_TTL = "30 seconds";
 const SOURCE_POLL_DEADLINE = "30 seconds";
 const ITEM_TTL = "15 seconds";
 const CACHE_CAPACITY = 256;
+const LIST_FILTER_NAMES: Record<WorkListFilter, string> = {
+  assignee: "assignee",
+  type: "issue type",
+  status: "status",
+};
+
 /** Open statuses a count reads, and the pages it reads of them: the list's own automatic budget. */
 const OPEN_STATUSES = ["todo", "in_progress", "unknown"] as const;
 const OPEN_PAGE_BUDGET = 5;
@@ -1300,13 +1308,23 @@ const make = Effect.gen(function* () {
     (key: string): Effect.Effect<WorkListResult, WorkDomainError> => {
       const [sourceId, query] = decodeListKey(key);
       return resolveSource(sourceId, { interactive: true }).pipe(
-        Effect.flatMap(({ adapter, runtime }) =>
-          query.parent !== undefined && adapter.listsByParent !== true
+        Effect.flatMap(({ adapter, runtime }) => {
+          if (query.parent !== undefined && adapter.listsByParent !== true) {
+            return Effect.fail(
+              new WorkUnsupported({ detail: "This source cannot list items by parent." }),
+            );
+          }
+          const refused = workListQueryFilters(query).filter(
+            (filter) => !(adapter.capabilities.filters ?? []).includes(filter),
+          );
+          return refused.length > 0
             ? Effect.fail(
-                new WorkUnsupported({ detail: "This source cannot list items by parent." }),
+                new WorkUnsupported({
+                  detail: `This source cannot narrow a list by ${refused.map((filter) => LIST_FILTER_NAMES[filter]).join(" or ")}.`,
+                }),
               )
-            : observed(sourceId, adapter.list(runtime, query)),
-        ),
+            : observed(sourceId, adapter.list(runtime, query));
+        }),
       );
     },
     { capacity: CACHE_CAPACITY, timeToLive: liveFor(LIST_TTL) },

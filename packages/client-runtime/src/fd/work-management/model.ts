@@ -11,6 +11,7 @@ import {
   type WorkItemRef,
   type WorkItemSummary,
   type WorkJiraMoveMoment,
+  type WorkListFilter,
   type WorkManagementSupport,
   type WorkPerson,
   type WorkSource,
@@ -818,12 +819,21 @@ export const workEmptyState = (
     readonly term?: string | undefined;
     readonly labels: ReadonlyArray<string>;
     readonly assignedToMe: boolean;
+    /** A person, unassigned, type or status filter is applied; each shows as its own chip. */
+    readonly narrowed?: boolean | undefined;
   },
   resolve: M = mFallback,
 ): WorkEmptyState => {
   const term = input.term?.trim() ?? "";
   const viewEntry = WORK_VIEWS.find((entry) => entry.value === input.view);
   const viewLabel = viewEntry === undefined ? input.view : resolve(viewEntry.label);
+  if (input.narrowed === true) {
+    return {
+      title: resolve(msg("No items match these filters")),
+      detail: resolve(msg`Nothing the applied filters match is in ${{ view: viewLabel }}.`),
+      action: "clear-filters",
+    };
+  }
   if (input.labels.length > 0 || input.assignedToMe) {
     const narrowed = [
       ...(term === ""
@@ -864,12 +874,30 @@ export const workEmptyState = (
       };
 };
 
-/** Free-text Markdown assignees have no authenticated "me" identity. */
+/**
+ * The sources a filtered list reads: free-text Markdown assignees have no authenticated "me"
+ * identity, and a source that cannot apply a filter would refuse the list.
+ */
 export const workFilterSources = <Source extends Pick<WorkSource, "capabilities">>(
   sources: ReadonlyArray<Source>,
   assignedToMe: boolean,
+  filters: ReadonlyArray<WorkListFilter> = [],
 ): ReadonlyArray<Source> =>
-  assignedToMe ? sources.filter((source) => source.capabilities.people) : sources;
+  sources.filter(
+    (source) =>
+      (!assignedToMe || source.capabilities.people) &&
+      filters.every((filter) => source.capabilities.filters?.includes(filter) === true),
+  );
+
+/**
+ * The list filters a source applies, as its capabilities name them; none on a server without the
+ * feature, which would ignore them rather than refuse.
+ */
+export const workSourceListFilters = (
+  support: Pick<WorkManagementSupport, "features"> | undefined,
+  source: Pick<WorkSource, "capabilities">,
+): ReadonlyArray<WorkListFilter> =>
+  support?.features.has("items.filters") === true ? (source.capabilities.filters ?? []) : [];
 
 /** How the Work page lays a project's items out. */
 export const WORK_LAYOUTS = ["list", "board"] as const;

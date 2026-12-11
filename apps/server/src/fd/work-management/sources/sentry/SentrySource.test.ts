@@ -230,6 +230,13 @@ const link = (cursor: string, results: boolean) =>
   `<https://elsewhere.example/?cursor=${cursor}>; rel="next"; results="${results}"; cursor="${cursor}"`;
 
 describe("SentrySource", () => {
+  it.effect("names no list filter, so a list narrowed by type is refused before it is read", () =>
+    Effect.gen(function* () {
+      const adapter = yield* adapterWith(fakeSentry(() => ({ status: 500 })));
+      assert.notInclude(adapter.capabilities.filters ?? [], "type");
+    }),
+  );
+
   it.effect("lists issues page by page with the Link header's cursor", () =>
     Effect.gen(function* () {
       const fake = fakeSentry((seen) => {

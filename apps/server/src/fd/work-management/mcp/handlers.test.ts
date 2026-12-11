@@ -11,7 +11,7 @@ import {
   type RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
-import type { WorkItemCreateInput } from "@t3tools/contracts/fd/work-management";
+import type { WorkItemCreateInput, WorkListQuery } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -529,6 +529,36 @@ describe("work MCP tools", () => {
       const blocked = listed.items.find((entry) => entry.title === "Ship it next");
       assert.deepInclude(blocked, { blocked: true, blockedBy: [item.ref.itemId] });
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)), Effect.scoped),
+  );
+
+  it.effect("hands work_list's assignee, type and status narrowing to the source", () =>
+    Effect.gen(function* () {
+      const fake = fakeAdapter("markdown");
+      const seen: Array<WorkListQuery> = [];
+      const adapter: WorkSourceAdapter = {
+        ...fake.adapter,
+        capabilities: { ...fake.adapter.capabilities, filters: ["assignee", "type", "status"] },
+        list: (runtime, query) => {
+          seen.push(query);
+          return fake.adapter.list(runtime, query);
+        },
+      };
+      const { call } = yield* setup({ runtimeMode: "full-access" }, undefined, {
+        adapter,
+        root: "/projects/mcp",
+      });
+      const listed = yield* call("work_list", {
+        assignedTo: null,
+        types: ["Bug"],
+        statusNames: ["In Review"],
+      });
+      assert.isFalse(listed.isFailure, JSON.stringify(listed.result));
+      assert.deepInclude(seen.at(-1), {
+        assignedTo: null,
+        types: ["Bug"],
+        statusNames: ["In Review"],
+      });
+    }).pipe(Effect.scoped),
   );
 
   it.effect("creates nothing when a blocker is not a Work item id", () =>

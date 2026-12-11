@@ -5900,10 +5900,15 @@
   "98a6342ccd11fecd": "Actif affiche les éléments en cours, avec un fil lié ouvert ou avec un résultat qui vous attend.",
   "c8867cd476564ff2": "Terminé affiche les éléments terminés et annulés.",
   "e0f1b1d2cb702801": "Les éléments des sources de Travail de ce projet apparaissent ici.",
+  "b2614b923815c984": "Aucun élément ne correspond à ces filtres",
+  "71aaf52395ac73c0": [
+    "Rien de ce qui correspond aux filtres appliqués n’est dans ",
+    ["view"],
+    "."
+  ],
   "8a4d89cf4dbd0c3e": ["correspondant à « ", ["term"], " »"],
   "fac84facec2a3c0b": ["avec le libellé ", ["labels"]],
   "eff39ce3fbcdaef6": "qui vous est assigné",
-  "b2614b923815c984": "Aucun élément ne correspond à ces filtres",
   "49e62d94c2524370": ["Rien ", ["filters"], " dans ", ["view"], "."],
   "9658a65fd40f75c6": ["Rien ne correspond à « ", ["term"], " »"],
   "9a83191ebe2889ea": "Essayez avec moins de mots, ou recherchez par clé ou libellé.",

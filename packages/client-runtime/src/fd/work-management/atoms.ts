@@ -43,9 +43,23 @@ export interface WorkPagedListInput {
   readonly search?: string | undefined;
   readonly labels?: ReadonlyArray<string> | undefined;
   readonly assignee?: "me" | undefined;
+  /** One person's id, or null for unassigned items; only where the sources take the filter. */
+  readonly assignedTo?: string | null | undefined;
+  readonly types?: ReadonlyArray<string> | undefined;
+  readonly statusNames?: ReadonlyArray<string> | undefined;
   readonly statuses?: ReadonlyArray<WorkListStatus> | undefined;
   readonly pageCount: number;
 }
+
+/** The narrowing a paged list adds to each page it asks for, with empty lists left out. */
+const listFilters = (input: WorkPagedListInput) => ({
+  ...(input.assignee === undefined ? {} : { assignee: input.assignee }),
+  ...(input.assignedTo === undefined ? {} : { assignedTo: input.assignedTo }),
+  ...(input.types === undefined || input.types.length === 0 ? {} : { types: [...input.types] }),
+  ...(input.statusNames === undefined || input.statusNames.length === 0
+    ? {}
+    : { statusNames: [...input.statusNames] }),
+});
 
 export interface WorkBoardWorkflowsInput {
   readonly environmentId: EnvironmentId;
@@ -126,7 +140,7 @@ export function createWorkEnvironmentAtoms<R, E>(
                 ...(input.search === undefined ? {} : { search: input.search }),
                 ...(input.statuses === undefined ? {} : { statuses: [...input.statuses] }),
                 ...(input.labels === undefined ? {} : { labels: [...input.labels] }),
-                ...(input.assignee === undefined ? {} : { assignee: input.assignee }),
+                ...listFilters(input),
                 ...(cursor === undefined ? {} : { cursor }),
               },
             });
@@ -154,7 +168,7 @@ export function createWorkEnvironmentAtoms<R, E>(
         ...(input.labels === undefined || input.labels.length === 0
           ? {}
           : { labels: normalizeWorkLabels(input.labels) }),
-        ...(input.assignee === undefined ? {} : { assignee: input.assignee }),
+        ...listFilters(input),
         pageCount: Math.max(1, input.pageCount),
       }),
     );

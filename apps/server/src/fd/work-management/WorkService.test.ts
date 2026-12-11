@@ -860,6 +860,53 @@ describe("WorkService items", () => {
     }).pipe(Effect.scoped, Effect.provide(harness.layer));
   });
 
+  it.effect("refuses a list narrowed by a filter its source's capabilities do not name", () => {
+    const jira = fakeAdapter("jira");
+    const sentry = fakeAdapter("sentry");
+    const harness = seeded(
+      {
+        ...jira.adapter,
+        capabilities: { ...jira.adapter.capabilities, filters: ["assignee", "type", "status"] },
+      },
+      sentry.adapter,
+    );
+    return Effect.gen(function* () {
+      const work = yield* WorkService.WorkService;
+      const issues = yield* work.saveSource(owner, {
+        projectId: alpha,
+        label: "Issues",
+        config: jiraConfig("PROJ"),
+        apiToken: "token-1",
+      });
+      const errors = yield* work.saveSource(owner, {
+        projectId: alpha,
+        label: "Errors",
+        config: {
+          kind: "sentry",
+          baseUrl: "https://sentry.io",
+          organization: "acme",
+          projects: ["web"],
+          query: "is:unresolved",
+        },
+        apiToken: "token-2",
+      });
+      const refused = yield* Effect.flip(
+        work.listItems(owner, { sourceId: errors.sourceId, limit: 50, types: ["Bug"] }),
+      );
+      assert.strictEqual(refused._tag, "WorkUnsupported");
+      assert.include(refused.message, "issue type");
+      assert.strictEqual(sentry.count("list"), 0);
+      yield* work.listItems(owner, {
+        sourceId: issues.sourceId,
+        limit: 50,
+        assignedTo: null,
+        types: ["Bug"],
+        statusNames: ["In Review"],
+      });
+      assert.strictEqual(jira.count("list"), 1);
+    }).pipe(Effect.scoped, Effect.provide(harness.layer));
+  });
+
   it.effect("polls a source that cannot watch itself and reports only a changed page", () => {
     const github = fakeAdapter("github");
     const harness = seeded(github.adapter);
