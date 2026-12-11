@@ -111,7 +111,8 @@ project's own statuses, a Markdown source's [own statuses](#statuses-of-your-own
 To do, In progress, Done and Cancelled for sources without names of their own. A status two sources share, by name and meaning, is one column. Done and cancelled columns start
 folded and read their items when you open them. Search and **Filter** narrow the board as they
 narrow the list, except by status: the board shows every status, so it has no views and no status
-filter.
+filter. While a search or filter is on, a done or cancelled column that holds a match opens by
+itself, and folds again when you clear it unless you had opened it.
 
 Drag a card to another column to change its status, or use the card's **Move to** menu. From the
 keyboard, focus a card's handle, press Space, move between columns with the arrow keys and press

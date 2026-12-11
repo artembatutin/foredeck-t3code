@@ -688,7 +688,8 @@ function WorkProjectView({
         ? boardColumns.filter((column) => column.closed).map((column) => column.key)
         : [],
     );
-  const doneOpen = board ? openColumns.size > 0 : (groupOpen.done ?? selectedDone);
+  // A board search reads done items too, so a match in a folded column still shows.
+  const doneOpen = board ? openColumns.size > 0 || filtering : (groupOpen.done ?? selectedDone);
   const closedRead = groupedReads(doneOpen ? closedPageCount : 0)?.closed ?? null;
   const closedAtom = !grouped || closedRead === null ? null : workEnvironment.pagedList(closedRead);
   const closedLists = useAtomValue(closedAtom ?? EMPTY_LISTS_ATOM);
@@ -889,10 +890,11 @@ function WorkProjectView({
     sourcesRead: sourcesQuery.data !== null,
     sourcesFailed: sourcesQuery.error !== null,
     sourceCount: sources.length,
-    listsWaiting: openPending,
+    // A board search is empty only once its done items are read too.
+    listsWaiting: openPending || (board && filtering && !closedLoaded),
     // Done unread still has a header to unfold once the open items are in; the board always has
-    // its columns.
-    itemCount: items.length + ((doneUnread && !openPending) || board ? 1 : 0),
+    // its columns, unless a search or filter matches nothing.
+    itemCount: items.length + ((doneUnread && !openPending) || (board && !filtering) ? 1 : 0),
   });
   const clearFilters = () => {
     setQuery("");
@@ -1329,6 +1331,7 @@ function WorkProjectView({
               if (!next.delete(column.key)) next.add(column.key);
               setBoardOpen(next);
             }}
+            matchKey={filtering ? listKey : undefined}
             counts={{ openMore: hasMore, closedLoaded, closedMore }}
             isSelected={isSelected}
             onSelect={selectItem}
