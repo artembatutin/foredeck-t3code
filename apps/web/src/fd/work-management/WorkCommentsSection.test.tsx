@@ -37,6 +37,7 @@ vi.mock("../../components/ui/alert-dialog", () => {
 });
 vi.mock("../../lib/utils", () => ({
   cn: (...names: unknown[]) => names.filter(Boolean).join(" "),
+  isMacPlatform: () => true,
   randomUUID: () => "uuid",
 }));
 const command = vi.hoisted(() => vi.fn());
@@ -69,6 +70,7 @@ const WorkMarkdownMock = vi.hoisted(
     },
 );
 vi.mock("./WorkMarkdown", () => ({ WorkMarkdown: WorkMarkdownMock }));
+import { useWorkCommentDrafts } from "./commentDraft";
 import { WorkCommentsSection } from "./WorkCommentsSection";
 
 const ref = {
@@ -158,6 +160,7 @@ beforeEach(() => {
   textarea.focus.mockClear();
   scroller.scrollTop = 0;
   rows.clear();
+  useWorkCommentDrafts.setState({ byKey: {} });
 });
 afterEach(async () => {
   await act(async () => view.unmount());
@@ -461,4 +464,93 @@ it("shows a quote of no shown comment as an ordinary quote", async () => {
   await render(item({ comments: [comment("c1", "Login fails."), comment("c2", body)] }));
   expect(quotedLine()).toEqual([]);
   expect(markdownTexts("c2")).toEqual([body]);
+});
+
+const key = (name: string, extra: { metaKey?: boolean; ctrlKey?: boolean } = {}) => ({
+  key: name,
+  metaKey: false,
+  ctrlKey: false,
+  ...extra,
+  nativeEvent: { isComposing: false },
+  preventDefault: vi.fn(),
+  stopPropagation: vi.fn(),
+});
+
+it("posts the comment with Cmd+Enter, and does nothing with an empty box", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: { commentId: "c9" } });
+  await render(item());
+  await act(async () => box().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(command).not.toHaveBeenCalled();
+
+  await act(async () => box().props.onChange({ target: { value: "Looks good" } }));
+  expect(textOf(view.root)).toContain("⌘ Enter to send");
+  await act(async () => box().props.onKeyDown(key("Enter")));
+  expect(command).not.toHaveBeenCalled();
+  await act(async () => box().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(command).toHaveBeenCalledWith({
+    environmentId: "env",
+    input: { ref, body: "Looks good", clientRequestId: "uuid" },
+  });
+  expect(box().props.value).toBe("");
+  expect(textOf(view.root)).not.toContain("to send");
+});
+
+it("saves an edit with Cmd+Enter, and Escape leaves the edit with the comment's text", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: undefined });
+  const mine = { author: { id: "me", label: "Me" }, mine: true };
+  await render(item({ comments: [comment("c1", "Shipped.", mine)] }));
+  const editor = () =>
+    view.root.find(
+      (node) => node.type === "textarea" && node.props["aria-label"] === "Edit comment",
+    );
+  await act(async () => buttons(rowOf("c1"), "Edit")[0]!.props.onClick());
+  await act(async () => editor().props.onChange({ target: { value: "Shipped today." } }));
+  const escape = key("Escape");
+  await act(async () => editor().props.onKeyDown(escape));
+  expect(escape.preventDefault).toHaveBeenCalled();
+  expect(view.root.findAll((node) => node.props["aria-label"] === "Edit comment")).toHaveLength(0);
+  expect(textOf(rowOf("c1"))).toContain("Shipped.");
+  expect(command).not.toHaveBeenCalled();
+
+  await act(async () => buttons(rowOf("c1"), "Edit")[0]!.props.onClick());
+  expect(editor().props.value).toBe("Shipped.");
+  await act(async () => editor().props.onChange({ target: { value: "Shipped today." } }));
+  await act(async () => editor().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(command).toHaveBeenCalledWith({
+    environmentId: "env",
+    input: { ref, commentId: "c1", body: "Shipped today." },
+  });
+});
+
+it("keeps an unsent comment per item when the item is closed and opened again", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: { commentId: "c9" } });
+  await render(item());
+  await act(async () => box().props.onChange({ target: { value: "Half a thou" } }));
+  await act(async () => view.unmount());
+
+  const other = { ...ref, itemId: WorkItemId.make("PROJ-5") };
+  await render(item({ ref: other }));
+  expect(box().props.value).toBe("");
+  await act(async () => view.unmount());
+
+  await render(item());
+  expect(box().props.value).toBe("Half a thou");
+  await act(async () => box().props.onKeyDown(key("Enter", { metaKey: true })));
+  expect(command).toHaveBeenCalledTimes(1);
+  await act(async () => view.unmount());
+
+  await render(item());
+  expect(box().props.value).toBe("");
+});
+
+it("forgets an unsent comment once its box is cleared", async () => {
+  await render(item());
+  await act(async () => box().props.onChange({ target: { value: "Never mind" } }));
+  await act(async () => view.unmount());
+  await render(item());
+  expect(box().props.value).toBe("Never mind");
+  await act(async () => box().props.onChange({ target: { value: "" } }));
+  await act(async () => view.unmount());
+  await render(item());
+  expect(box().props.value).toBe("");
 });
