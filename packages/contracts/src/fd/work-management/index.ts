@@ -160,4 +160,9 @@ export {
   type WorkWaitingItem,
   type WorkWaitingLink,
 } from "./waiting.ts";
-export { isWorkEstimate, workDurationProblem, workEstimateProblem } from "./estimate.ts";
+export {
+  isWorkEstimate,
+  workDurationProblem,
+  workEstimateProblem,
+  workRemainingProblem,
+} from "./estimate.ts";

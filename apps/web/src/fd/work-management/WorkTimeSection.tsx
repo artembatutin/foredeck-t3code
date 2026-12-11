@@ -11,6 +11,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import {
   workDurationProblem,
   workEstimateProblem,
+  workRemainingProblem,
   type WorkItemRef,
   type WorkTimeLog,
   type WorkTimeTracking,
@@ -175,7 +176,7 @@ export function WorkTimeSection({
     // Left as it was, the remaining estimate is Jira's to move with the original.
     const remainingChanged = remainingText !== (time.remaining ?? "");
     if (remainingChanged && remainingText.length > 0) {
-      const problem = workEstimateProblem(remainingText, "The remaining");
+      const problem = workRemainingProblem(remainingText);
       if (problem !== null) return setError(problem);
     }
     const before = { estimate: time.originalEstimate, remaining: time.remaining };

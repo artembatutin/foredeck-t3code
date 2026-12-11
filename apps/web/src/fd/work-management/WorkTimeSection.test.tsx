@@ -69,13 +69,26 @@ const time = {
 } as unknown as WorkTimeTracking;
 
 let view!: ReactTestRenderer;
-const render = async () => {
+const render = async (tracking: WorkTimeTracking = time) => {
   await act(async () => {
     view = create(
-      <WorkTimeSection environmentId={environmentId} itemKey="PROJ-4" itemRef={ref} time={time} />,
+      <WorkTimeSection
+        environmentId={environmentId}
+        itemKey="PROJ-4"
+        itemRef={ref}
+        time={tracking}
+      />,
     );
   });
 };
+/** An item whose time is all logged, as Jira reports it. */
+const fullyLogged = {
+  ...time,
+  timeSpent: "1d",
+  timeSpentSeconds: 28_800,
+  remaining: "0m",
+  remainingSeconds: 0,
+} as WorkTimeTracking;
 const textOf = (node: ReactTestInstance): string =>
   node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
 const button = (name: string) =>
@@ -163,6 +176,36 @@ it("refuses a remaining estimate not in Jira's form without writing", async () =
   expect(textOf(view.root.find((node) => node.props.role === "alert"))).toContain(
     'The remaining estimate "2 hours"',
   );
+});
+
+it("re-plans a fully logged item and undoes back to no time remaining", async () => {
+  await render(fullyLogged);
+  await act(async () => button("Change").props.onClick());
+  expect(input("Remaining estimate").props.value).toBe("0m");
+  await type("Original estimate", "2d");
+  await type("Remaining estimate", "1d");
+  await act(async () => button("Save").props.onClick());
+  expect(mocks.setEstimate).toHaveBeenCalledWith({
+    environmentId,
+    input: { ref, estimate: "2d", remaining: "1d" },
+  });
+  await act(async () => lastToast().actionProps.onClick());
+  expect(mocks.setEstimate).toHaveBeenLastCalledWith({
+    environmentId,
+    input: { ref, estimate: "1d", remaining: "0m" },
+  });
+});
+
+it("sets the remaining estimate to zero", async () => {
+  await render();
+  await act(async () => button("Change").props.onClick());
+  await type("Remaining estimate", "0m");
+  await act(async () => button("Save").props.onClick());
+  expect(mocks.setEstimate).toHaveBeenCalledWith({
+    environmentId,
+    input: { ref, estimate: "1d", remaining: "0m" },
+  });
+  expect(view.root.findAll((node) => node.props.role === "alert")).toHaveLength(0);
 });
 
 it("raises no toast when the write fails", async () => {

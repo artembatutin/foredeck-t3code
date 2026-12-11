@@ -170,6 +170,22 @@ describe("WorkService time", () => {
     }).pipe(Effect.provide(withJira([jira.adapter]).layer));
   });
 
+  it.effect("takes a zero remaining estimate, as an undo on a fully logged item sends", () => {
+    const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
+    return Effect.gen(function* () {
+      const { work, ref } = yield* jiraItem;
+      yield* work.setEstimate(owner, { ref, estimate: "2d", remaining: "1d" });
+      const totals = yield* work.setEstimate(owner, { ref, estimate: "1d", remaining: "0m" });
+      assert.strictEqual(jira.estimates.get(ref.itemId), "1d");
+      assert.strictEqual(jira.remainingEstimates.get(ref.itemId), "0m");
+      assert.strictEqual(totals.remaining, "0m");
+      const refused = yield* Effect.flip(
+        work.setEstimate(owner, { ref, estimate: "1d", remaining: "0" }),
+      );
+      assert.strictEqual(refused._tag, "WorkInvalid");
+    }).pipe(Effect.provide(withJira([jira.adapter]).layer));
+  });
+
   it.effect("needs the Work write grant", () => {
     const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
     return Effect.gen(function* () {

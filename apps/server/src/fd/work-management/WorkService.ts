@@ -74,6 +74,7 @@ import {
   workSourceClosesOnMerge,
   workDurationProblem,
   workEstimateProblem,
+  workRemainingProblem,
   type WorkDeleteTimeLogInput,
   type WorkUpdateTimeLogInput,
   type WorkTimeTotals,
@@ -2407,7 +2408,7 @@ const make = Effect.gen(function* () {
         if (problem !== null) return yield* new WorkInvalid({ detail: problem });
       }
       if (input.remaining !== undefined && input.remaining !== null) {
-        const problem = workEstimateProblem(input.remaining, "The remaining");
+        const problem = workRemainingProblem(input.remaining);
         if (problem !== null) return yield* new WorkInvalid({ detail: problem });
       }
       const source = yield* timeSource(actor, input.ref);
