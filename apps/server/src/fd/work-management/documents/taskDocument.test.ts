@@ -93,6 +93,7 @@ describe("decodeTaskDocument", () => {
       id,
       title: TITLE,
       status: "todo",
+      statusId: "todo",
       body: BODY,
       revision: document.revision,
     });
@@ -527,6 +528,7 @@ describe("editTaskDocument fields", () => {
       id,
       title: "Keep source",
       status: "in_progress",
+      statusId: "in_progress",
       body: BODY,
       revision: document.revision,
     });
@@ -584,6 +586,7 @@ describe("editTaskDocument fields", () => {
       id,
       title: TITLE,
       status: "todo",
+      statusId: "todo",
       body: "\r\nBody line\r\n",
       revision: document.revision,
     });
@@ -1014,6 +1017,7 @@ describe("renderTaskDocument", () => {
       id,
       title: TITLE,
       status: "todo",
+      statusId: "todo",
       body: "",
       revision: document.revision,
     });
@@ -1089,7 +1093,7 @@ describe("renderTaskDocument", () => {
         assert.deepStrictEqual(document.diagnostics, [], title);
         assert.deepStrictEqual(
           document.item,
-          { id: itemId, title, status, body: "", revision: document.revision },
+          { id: itemId, title, status, statusId: status, body: "", revision: document.revision },
           title,
         );
       }

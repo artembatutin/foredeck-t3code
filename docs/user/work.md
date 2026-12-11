@@ -90,15 +90,15 @@ until you refresh or change a filter.
 **List** and **Board** beside the search field switch how Work lays out the project. The choice is
 remembered on the device and kept in the page's link, so a shared link opens the same layout. The
 board has one column per status of the project's sources, in the order of their workflow: a Jira
-project's own statuses, or To do, In progress, Done and Cancelled for sources without names of their
-own. A status two sources share, by name and meaning, is one column. Done and cancelled columns start
+project's own statuses, a Markdown source's [own statuses](#statuses-of-your-own) beside Work's, or
+To do, In progress, Done and Cancelled for sources without names of their own. A status two sources share, by name and meaning, is one column. Done and cancelled columns start
 folded and read their items when you open them. Search and **Filter** narrow the board as they
 narrow the list, except by status: the board shows every status, so it has no views and no status
 filter.
 
 Drag a card to another column to change its status, or use the card's **Move to** menu. From the
 keyboard, focus a card's handle, press Space, move between columns with the arrow keys and press
-Space again. A Jira card moves by the transition that leads to that status; when none does, or that
+Space again. A Jira card, or a Markdown card of a source with statuses of its own, moves by the transition that leads to that status; when none does, or that
 transition needs fields Work cannot fill, the card goes back and Work says why. When several
 transitions lead there, you pick one. While you drag, columns the card's source does not have are
 dimmed. Every move offers **Undo**, as a status change in the item's panel does. A connection
@@ -164,7 +164,8 @@ Free Markdown. Checkboxes are just Markdown.
 ```
 
 - `id`, `title` and `status` are required. `status` is one of `todo`,
-  `in_progress`, `done` or `cancelled`.
+  `in_progress`, `done` or `cancelled`, or the id of one of the source's
+  [own statuses](#statuses-of-your-own).
 - Every field is a single line. Lists (`labels`, `blocked_by`) are
   comma-separated.
 - A task is **blocked** while any task in `blocked_by` is not done or cancelled.
@@ -178,6 +179,31 @@ Free Markdown. Checkboxes are just Markdown.
 
 There is no delete. Set a task to `cancelled`, or remove the file yourself.
 Task files are ordinary repository files: commit them like any other change.
+
+### Statuses of your own
+
+A Markdown source can name up to 12 statuses beside Work's four, such as In review. Edit them under
+**Statuses** on the source's row in **Work sources** (web and desktop): give each a name, an id of
+lowercase letters, digits and underscores (taken from the name when left blank) and the Work status
+it counts as, and order the list as the board should show it. Work's four always stay, under their
+own names.
+
+A task file carries the id as its `status`:
+
+```markdown
+---
+id: fd-7k3qa2
+title: Add Jira sync for the Work module
+status: in_review
+---
+```
+
+It reads as an item of the Work status the status counts as, shown under its own name. The item's
+status menu, the board's columns and agents' `work_set_status` offer every status of the source. A
+status the source does not name leaves the file read-only. **Save** refuses to remove a status task
+files still carry and says how many; move them first. What Work does by itself still uses its own
+four: a thread started on a `todo` item marks it `in_progress`, and a merge or **Mark done** sets
+`done`. A client or server from before this shows such an item under the Work status it counts as.
 
 ## GitHub Issues
 

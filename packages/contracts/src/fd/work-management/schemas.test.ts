@@ -160,6 +160,51 @@ describe("WorkSourceConfig", () => {
     });
   });
 
+  describe("a Markdown source's statuses", () => {
+    const builtIn = [
+      { id: "todo", name: "To do", status: "todo" },
+      { id: "in_progress", name: "In progress", status: "in_progress" },
+      { id: "done", name: "Done", status: "done" },
+      { id: "cancelled", name: "Cancelled", status: "cancelled" },
+    ];
+    const withStatuses = (statuses: ReadonlyArray<unknown>) => ({
+      kind: "markdown",
+      directory: "work",
+      statuses,
+    });
+    const review = { id: "in_review", name: "In review", status: "in_progress" };
+
+    it("keeps the owner's statuses in their order beside the built-in ones", () => {
+      const statuses = [builtIn[0], builtIn[1], review, builtIn[2], builtIn[3]];
+      expect(decode(withStatuses(statuses))).toEqual({
+        kind: "markdown",
+        directory: "work",
+        autoStart: true,
+        statuses,
+      });
+    });
+
+    it("refuses a missing built-in status, a reused id and an id that is not a word", () => {
+      expect(() => decode(withStatuses(builtIn.slice(1)))).toThrow(/cannot be removed/);
+      expect(() => decode(withStatuses([...builtIn, review, review]))).toThrow(/own id/);
+      expect(() => decode(withStatuses([...builtIn, { ...review, id: "In review" }]))).toThrow();
+      expect(() =>
+        decode(withStatuses([...builtIn.slice(1), { id: "todo", name: "To do", status: "done" }])),
+      ).toThrow(/counts as itself/);
+    });
+
+    it("takes at most twelve statuses of the owner's own", () => {
+      const own = (count: number) =>
+        Array.from({ length: count }, (_, index) => ({
+          id: `step_${index}`,
+          name: `Step ${index}`,
+          status: "in_progress",
+        }));
+      expect(decode(withStatuses([...builtIn, ...own(12)]))).toHaveProperty("statuses");
+      expect(() => decode(withStatuses([...builtIn, ...own(13)]))).toThrow(/at most 12/);
+    });
+  });
+
   it("keeps GitHub and Jira identities whole", () => {
     const github = { kind: "github", host: "github.com", owner: "o", name: "r" };
     const jira = {

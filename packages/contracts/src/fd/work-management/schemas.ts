@@ -124,6 +124,53 @@ const itemTemplate = Schema.optionalKey(
   Schema.String.check(Schema.isMaxLength(WORK_ITEM_TEMPLATE_MAX_CHARS)),
 );
 
+const WORK_NATIVE_STATUSES = ["todo", "in_progress", "done", "cancelled"] as const;
+
+/** Statuses Work can write. `blocked` is derived from open blockers, never stored. */
+export const WorkNativeStatus = Schema.Literals(WORK_NATIVE_STATUSES);
+export type WorkNativeStatus = typeof WorkNativeStatus.Type;
+export const isWorkNativeStatus = Schema.is(WorkNativeStatus);
+
+export const WORK_MARKDOWN_EXTRA_STATUSES_MAX = 12;
+const WORK_MARKDOWN_STATUS_ID_PATTERN = /^[a-z0-9_]{1,64}$/;
+
+/**
+ * One status a Markdown source's task files may carry: the `status` value, the name the board shows
+ * and the Work status it counts as. Work's own four keep their id as their Work status.
+ */
+export const WorkMarkdownStatus = Schema.Struct({
+  id: Schema.String.check(
+    Schema.isPattern(WORK_MARKDOWN_STATUS_ID_PATTERN, {
+      message: "Use lowercase letters, digits and underscores.",
+    }),
+  ),
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+  status: WorkNativeStatus,
+});
+export type WorkMarkdownStatus = typeof WorkMarkdownStatus.Type;
+
+/**
+ * Every status of a Markdown source in board order: Work's own four, which cannot be removed, and
+ * at most `WORK_MARKDOWN_EXTRA_STATUSES_MAX` of the owner's.
+ */
+export const WorkMarkdownStatuses = Schema.Array(WorkMarkdownStatus).check(
+  Schema.makeFilter((statuses: ReadonlyArray<WorkMarkdownStatus>) => {
+    const ids = statuses.map((status) => status.id);
+    if (new Set(ids).size !== ids.length) return "Each status needs its own id.";
+    const builtIn = statuses.filter((status) => isWorkNativeStatus(status.id));
+    if (builtIn.some((status) => status.status !== status.id)) {
+      return "A built-in status counts as itself.";
+    }
+    if (builtIn.length !== WORK_NATIVE_STATUSES.length) {
+      return "The built-in statuses cannot be removed.";
+    }
+    if (statuses.length - builtIn.length > WORK_MARKDOWN_EXTRA_STATUSES_MAX) {
+      return `A source can have at most ${WORK_MARKDOWN_EXTRA_STATUSES_MAX} statuses of its own.`;
+    }
+    return true;
+  }),
+);
+
 /** Per-source configuration. An API token travels separately and is never stored here. */
 export const WorkMarkdownSourceConfig = Schema.Struct({
   kind: Schema.Literal("markdown"),
@@ -132,6 +179,11 @@ export const WorkMarkdownSourceConfig = Schema.Struct({
   autoStart: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   closeOnMerge,
   itemTemplate,
+  /**
+   * The statuses task files may carry, in board order. Absent means Work's own four; a missing
+   * key, from a client built before the setting, keeps what the server has stored.
+   */
+  statuses: Schema.optionalKey(WorkMarkdownStatuses),
 });
 export const WorkGitHubSourceConfig = Schema.Struct({
   kind: Schema.Literal("github"),
@@ -296,7 +348,6 @@ export const WorkSourceHealth = Schema.Struct({
 });
 export type WorkSourceHealth = typeof WorkSourceHealth.Type;
 
-const WORK_NATIVE_STATUSES = ["todo", "in_progress", "done", "cancelled"] as const;
 const WORK_ITEM_FIELDS = [
   "title",
   "body",
@@ -308,11 +359,6 @@ const WORK_ITEM_FIELDS = [
   "fixVersions",
 ] as const;
 const WORK_LIST_FILTERS = ["assignee", "type", "status"] as const;
-
-/** Statuses Work can write. `blocked` is derived from open blockers, never stored. */
-export const WorkNativeStatus = Schema.Literals(WORK_NATIVE_STATUSES);
-export type WorkNativeStatus = typeof WorkNativeStatus.Type;
-export const isWorkNativeStatus = Schema.is(WorkNativeStatus);
 
 /**
  * An item's observed status. A value this build does not know decodes as read-only

@@ -141,7 +141,8 @@ export const workBoardColumns = (
 
 /**
  * The column an item sits in: its tracker status where the source names one, else its source's
- * column of its Work status, else any column of that status. Null where no column has it.
+ * own column of its Work status, else its source's first column of that Work status, else any
+ * column of that status. Null where no column has it.
  */
 export const workBoardColumnOf = (
   columns: ReadonlyArray<WorkBoardColumn>,
@@ -160,6 +161,11 @@ export const workBoardColumnOf = (
             (status.id === native.id || sameStatusName(status.name, native.name))
           );
         })) ??
+    // Work's own status before another of the source's that counts as the same, whatever its order.
+    columns.find((column) => {
+      const status = column.statuses.get(sourceId);
+      return status !== undefined && workOwnWorkflowStatus(status) && status.id === item.status;
+    }) ??
     columns.find((column) => column.statuses.get(sourceId)?.status === item.status) ??
     columns.find((column) => column.status === item.status) ??
     null
@@ -237,11 +243,14 @@ const workBoardTransition = (
   target: WorkWorkflowStatus,
   transitions: ReadonlyArray<WorkTransition>,
 ): WorkBoardTransitionChoice => {
-  const leading = transitions.filter((transition) =>
-    workOwnWorkflowStatus(target)
-      ? transition.to === target.status
-      : sameStatusName(transition.toName, target.name),
-  );
+  const named = transitions.filter((transition) => sameStatusName(transition.toName, target.name));
+  let leading = named;
+  if (workOwnWorkflowStatus(target)) {
+    const reaching = transitions.filter((transition) => transition.to === target.status);
+    // A source with statuses of its own beside Work's names Work's own too; the name picks it.
+    const exact = reaching.filter((transition) => named.includes(transition));
+    leading = exact.length > 0 ? exact : reaching;
+  }
   const [only] = leading;
   if (only === undefined) return { _tag: "no-transition" };
   if (leading.length > 1) return { _tag: "choose", candidates: leading };

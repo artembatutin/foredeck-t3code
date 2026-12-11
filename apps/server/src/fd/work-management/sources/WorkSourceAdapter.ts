@@ -112,6 +112,8 @@ export interface WorkSourceAdapter {
    * here when its pull request merges; the service never infers it from the writable statuses.
    */
   readonly capabilities: WorkSourceCapabilities;
+  /** What one source of the kind can do where its config changes that; `capabilities` otherwise. */
+  readonly capabilitiesFor?: (config: WorkSourceConfig) => WorkSourceCapabilities;
   /**
    * Whether Work posts a linked thread's result on this kind's items by itself. Off where a
    * comment cannot be tied to the item, as on a group of SonarQube issues.
@@ -142,6 +144,14 @@ export interface WorkSourceAdapter {
   readonly workflow: (
     runtime: WorkSourceRuntime,
   ) => Effect.Effect<ReadonlyArray<WorkWorkflowStatus>, WorkDomainError>;
+  /**
+   * Refuses a save that would change `runtime`'s source to `next` while its items still need what
+   * the save takes away, such as a status task files carry. Absent where nothing can be.
+   */
+  readonly checkSave?: (
+    runtime: WorkSourceRuntime,
+    next: WorkSourceConfig,
+  ) => Effect.Effect<void, WorkDomainError>;
   /** Prepares a newly saved source, such as creating a Markdown directory. */
   readonly prepare: (runtime: WorkSourceRuntime) => Effect.Effect<void, WorkDomainError>;
   readonly list: (

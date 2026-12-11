@@ -179,12 +179,25 @@ const refusal = (
   );
 };
 
+/**
+ * The statuses a source names beyond Work's own, by the `status` value a file carries, each with
+ * the Work status it counts as.
+ */
+export type TaskExtraStatuses = ReadonlyMap<string, WorkNativeStatus>;
+
+const NO_EXTRA_STATUSES: TaskExtraStatuses = new Map();
+
 export interface TaskItem {
   /** Frontmatter `id`, lowercased: the identity. The filename is a mutable locator. */
   readonly id: WorkItemId;
   readonly title: string;
-  /** `unknown` for a status this version does not know, which leaves the item read-only. */
+  /**
+   * The Work status the file's `status` counts as. `unknown` for a status neither this version
+   * nor the source knows, which leaves the item read-only.
+   */
   readonly status: WorkStatus;
+  /** The `status` value as written; one of the source's own statuses when it differs. */
+  readonly statusId: string;
   /** Every byte after the closing delimiter line. Checkboxes in it never imply a status. */
   readonly body: string;
   readonly revision: string;
@@ -472,7 +485,7 @@ const byLine = (diagnostics: Array<TaskDocumentDiagnostic>) =>
  * Decodes one file. Pure and total: every problem becomes a diagnostic, and nothing here
  * depends on any other document.
  */
-const parse = (bytes: Uint8Array): Parsed => {
+const parse = (bytes: Uint8Array, extraStatuses: TaskExtraStatuses): Parsed => {
   const revision = revisionOf(bytes);
   let fields: ReadonlyMap<string, string> = EMPTY_FIELDS;
   let newline: TaskDocument["newline"] = "\n";
@@ -644,6 +657,8 @@ const parse = (bytes: Uint8Array): Parsed => {
       return undefined;
     }
     if (isWorkNativeStatus(value)) return value;
+    const extra = extraStatuses.get(value);
+    if (extra !== undefined) return extra;
     diagnostics.push(diagnostic("unknown_status", lineOf(offset), "status"));
     return "unknown";
   });
@@ -651,7 +666,15 @@ const parse = (bytes: Uint8Array): Parsed => {
   if (id === undefined || title === undefined || status === undefined) {
     return unreadable(diagnostics);
   }
-  const item: TaskItem = { id, title, status, body: text.slice(frame.bodyStart), revision };
+  const statusId = entries.get("status")?.value;
+  const item: TaskItem = {
+    id,
+    title,
+    status,
+    statusId: typeof statusId === "string" ? statusId : status,
+    body: text.slice(frame.bodyStart),
+    revision,
+  };
   if (diagnostics.length > 0) {
     return {
       document: {
@@ -684,7 +707,10 @@ const parse = (bytes: Uint8Array): Parsed => {
  * throws, and interprets only the three required fields: other keys are exposed as written,
  * and comments and aliases are not expanded.
  */
-export const decodeTaskDocument = (bytes: Uint8Array): TaskDocument => parse(bytes).document;
+export const decodeTaskDocument = (
+  bytes: Uint8Array,
+  extraStatuses: TaskExtraStatuses = NO_EXTRA_STATUSES,
+): TaskDocument => parse(bytes, extraStatuses).document;
 
 const encoder = new TextEncoder();
 
@@ -745,6 +771,7 @@ const applyEdit = (
   parsed: Extract<Parsed, { layout: Layout }>,
   fields: ReadonlyArray<FieldPatch>,
   body: string | undefined,
+  extraStatuses: TaskExtraStatuses,
 ): Result.Result<TaskDocument, TaskDocumentWriteRefused> => {
   const { document, layout } = parsed;
   const patches: Array<{ readonly start: number; readonly end: number; readonly text: string }> =
@@ -779,7 +806,7 @@ const applyEdit = (
     text = `${text.slice(0, patch.start)}${patch.text}${text.slice(patch.end)}`;
   }
 
-  const next = parse(encoder.encode(text));
+  const next = parse(encoder.encode(text), extraStatuses);
   if (next.layout === undefined) {
     const [problem] = next.document.diagnostics;
     return refusal("invalid_value", {
@@ -818,7 +845,8 @@ export interface TaskEdit {
   /** The id the editor loaded. It must still match; an edit never changes identity. */
   readonly id?: string;
   readonly title?: string;
-  readonly status?: WorkNativeStatus;
+  /** One of Work's own statuses, or one of the source's that the edit is given. */
+  readonly status?: string;
   /** Replaces every byte after the closing delimiter line, exactly as given. */
   readonly body?: string;
   /**
@@ -835,8 +863,9 @@ export interface TaskEdit {
 export const editTaskDocument = (
   bytes: Uint8Array,
   edit: TaskEdit,
+  extraStatuses: TaskExtraStatuses = NO_EXTRA_STATUSES,
 ): Result.Result<TaskDocument, TaskDocumentWriteRefused> => {
-  const parsed = parse(bytes);
+  const parsed = parse(bytes, extraStatuses);
   if (parsed.layout === undefined) return refuseReadOnly(parsed.document);
   if (edit.id !== undefined && parseTaskId(edit.id) !== parsed.document.item.id) {
     return refusal("identity_change", { field: "id" });
@@ -844,7 +873,11 @@ export const editTaskDocument = (
   if (edit.title !== undefined && !isTaskTitle(edit.title)) {
     return refusal("invalid_value", { field: "title" });
   }
-  if (edit.status !== undefined && !isWorkNativeStatus(edit.status)) {
+  if (
+    edit.status !== undefined &&
+    !isWorkNativeStatus(edit.status) &&
+    !extraStatuses.has(edit.status)
+  ) {
     return refusal("invalid_value", { field: "status" });
   }
   const fields: Array<FieldPatch> = [];
@@ -857,7 +890,7 @@ export const editTaskDocument = (
     }
     fields.push([name, value]);
   }
-  return applyEdit(parsed, fields, edit.body);
+  return applyEdit(parsed, fields, edit.body, extraStatuses);
 };
 
 export interface NewTaskDocument {
