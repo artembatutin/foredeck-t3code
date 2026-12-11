@@ -493,7 +493,6 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         ? {}
         : {
             data: {
-              actionLayout: "stacked-end",
               additionalActions: instead.map((other) => ({
                 id: other.key,
                 props: {
