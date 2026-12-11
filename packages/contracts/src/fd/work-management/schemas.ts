@@ -747,6 +747,8 @@ export const WorkTransition = Schema.Struct({
   toName: Schema.String,
   /** Needs fields beyond a resolution; listed but refused in this build. */
   requiresFields: Schema.Boolean,
+  /** The only field it needs is a comment, which a status write can carry. */
+  needsComment: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkTransition = typeof WorkTransition.Type;
 
@@ -1019,6 +1021,8 @@ export const WorkSetStatusInput = Schema.Struct({
   expectedRevision: Schema.optionalKey(Schema.String),
   /** Why, where the source asks: SonarQube records it on the issues it accepts. */
   reason: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000))),
+  /** A comment the transition carries, for a workflow that asks for one; Jira only. */
+  comment: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(1, 16_000))),
   /** Names the waiting result this change releases, so its Undo can name it back. */
   releaseId: Schema.optionalKey(WorkClientRequestId),
   /** This change is an Undo: it holds the item again on the result that release let go. */

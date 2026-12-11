@@ -86,12 +86,16 @@ vi.mock("../../components/ui/dialog", () => {
     Dialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
       open ? <div data-chooser>{children}</div> : null,
     DialogDescription: Pass,
+    DialogFooter: Pass,
     DialogHeader: Pass,
     DialogPanel: Pass,
     DialogPopup: Pass,
     DialogTitle: Pass,
   };
 });
+vi.mock("../../components/ui/textarea", () => ({
+  Textarea: (props: object) => <textarea {...props} />,
+}));
 vi.mock("../../components/ui/menu", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
@@ -490,6 +494,129 @@ describe("dropping a card", () => {
       environmentId,
       input: expect.objectContaining({ ref: jiraCard.item.ref, transitionId: "32" }),
     });
+  });
+});
+
+describe("a move the workflow wants a comment for", () => {
+  const refusedFor = (message: string) =>
+    world.setStatus.mockResolvedValueOnce({
+      _tag: "Failure",
+      cause: Cause.fail(new WorkError({ reason: "invalid_request", message })),
+    });
+  const commentBox = (view: ReactTestRenderer) =>
+    view.root.findAll((node) => node.type === "textarea");
+  const type = async (view: ReactTestRenderer, text: string) => {
+    await act(async () => commentBox(view)[0]!.props.onChange({ target: { value: text } }));
+  };
+  const press = async (view: ReactTestRenderer, label: string) => {
+    const button = view.root
+      .findAll((node) => node.type === "button" && textOf(node) === label)
+      .at(-1)!;
+    await act(async () => button.props.onClick());
+    await flush();
+  };
+  const ON_HOLD_REFUSAL = "Blocked or On Hold Reason is Required in the Comments.";
+
+  it("offers Move with a comment when Jira's refusal asks for one", async () => {
+    transitionsAre([transition("61", "In Review")]);
+    refusedFor(ON_HOLD_REFUSAL);
+    const view = await render();
+    await drop(jiraCard, "In Review");
+    expect(placement(view)[refKey(jiraCard)]).toBe("To Do");
+    const [refused] = world.toasts;
+    expect(refused?.description).toBe(ON_HOLD_REFUSAL);
+    expect(refused?.actionProps?.children).toBe("Move with a comment");
+    expect(commentBox(view)).toHaveLength(0);
+    await act(async () => refused?.actionProps?.onClick());
+    expect(commentBox(view)).toHaveLength(1);
+  });
+
+  it("is not offered for any other refusal", async () => {
+    transitionsAre([transition("61", "In Review")]);
+    refusedFor("Fix Version is required.");
+    const linked = { ...jiraCard, item: { ...jiraCard.item, url: "https://jira.test/PROJ-1" } };
+    await render(true, [linked, taskCard]);
+    await drop(linked, "In Review");
+    const [refused] = world.toasts;
+    expect(refused?.description).toBe("Fix Version is required.");
+    expect(refused?.actionProps?.children).toBe("Open in Jira");
+    expect(refused?.data?.secondaryActionProps).toBeUndefined();
+  });
+
+  it("is offered where a comment is the only field the transition needs", async () => {
+    transitionsAre([
+      transition("62", "Done", {
+        to: "done",
+        name: "Hold",
+        requiresFields: true,
+        needsComment: true,
+      }),
+    ]);
+    await render();
+    await drop(jiraCard, "Done");
+    expect(world.setStatus).not.toHaveBeenCalled();
+    expect(world.toasts[0]?.actionProps?.children).toBe("Move with a comment");
+  });
+
+  it("sends the transition and the comment in one write, and the card moves with an Undo", async () => {
+    transitionsAre([transition("61", "In Review")]);
+    refusedFor(ON_HOLD_REFUSAL);
+    const view = await render();
+    await drop(jiraCard, "In Review");
+    await act(async () => world.toasts[0]?.actionProps?.onClick());
+    world.toasts = [];
+    written(jiraCard, { status: "in_progress", nativeStatus: { id: "4", name: "In Review" } });
+    await type(view, "  Waiting on the vendor.  ");
+    await press(view, "Move");
+    expect(world.setStatus).toHaveBeenLastCalledWith({
+      environmentId,
+      input: {
+        ref: jiraCard.item.ref,
+        transitionId: "61",
+        expectedRevision: "r1",
+        releaseId: "release-1",
+        comment: "Waiting on the vendor.",
+      },
+    });
+    expect(commentBox(view)).toHaveLength(0);
+    expect(world.toasts).toEqual([
+      expect.objectContaining({
+        type: "success",
+        title: "PROJ-1: In Review",
+        actionProps: expect.objectContaining({ children: "Undo" }),
+      }),
+    ]);
+  });
+
+  it("shows a second refusal in the dialog and keeps the typed text", async () => {
+    transitionsAre([transition("61", "In Review")]);
+    refusedFor(ON_HOLD_REFUSAL);
+    const view = await render();
+    await drop(jiraCard, "In Review");
+    await act(async () => world.toasts[0]?.actionProps?.onClick());
+    world.toasts = [];
+    refusedFor("Reason must name a ticket.");
+    await type(view, "Waiting.");
+    await press(view, "Move");
+    expect(world.setStatus).toHaveBeenCalledTimes(2);
+    expect(commentBox(view)[0]?.props.value).toBe("Waiting.");
+    expect(
+      view.root.find((node) => node.type === "p" && node.props.role === "alert").children,
+    ).toEqual(["Reason must name a ticket."]);
+    expect(placement(view)[refKey(jiraCard)]).toBe("To Do");
+    expect(world.toasts).toEqual([]);
+  });
+
+  it("does nothing on Cancel", async () => {
+    transitionsAre([transition("61", "In Review")]);
+    refusedFor(ON_HOLD_REFUSAL);
+    const view = await render();
+    await drop(jiraCard, "In Review");
+    await act(async () => world.toasts[0]?.actionProps?.onClick());
+    await type(view, "Waiting.");
+    await press(view, "Cancel");
+    expect(commentBox(view)).toHaveLength(0);
+    expect(world.setStatus).toHaveBeenCalledTimes(1);
   });
 });
 

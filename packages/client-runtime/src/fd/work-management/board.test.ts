@@ -18,6 +18,7 @@ import {
   workBoardLayout,
   workBoardReachable,
   workBoardWorkflow,
+  workMoveWantsComment,
 } from "./board.ts";
 import { readWorkListPreferences, writeWorkListPreferences } from "./model.ts";
 
@@ -459,5 +460,42 @@ describe("the layout preference", () => {
       view: "all",
       assignedToMe: true,
     });
+  });
+});
+
+describe("workMoveWantsComment", () => {
+  const transition = {
+    id: "61",
+    name: "Hold",
+    to: "in_progress" as const,
+    toName: "On Hold",
+    requiresFields: true,
+  };
+
+  it("offers a comment when Jira's refusal asks for one", () => {
+    expect(
+      workMoveWantsComment({
+        _tag: "failed",
+        message: "Blocked or On Hold Reason is Required in the Comments.",
+      }),
+    ).toBe(true);
+    expect(workMoveWantsComment({ _tag: "failed", message: "Add a comment first." })).toBe(true);
+  });
+
+  it("does not offer one for any other refusal", () => {
+    expect(workMoveWantsComment({ _tag: "failed", message: "Fix Version is required." })).toBe(
+      false,
+    );
+    expect(workMoveWantsComment({ _tag: "failed", message: "Commentary is closed." })).toBe(false);
+  });
+
+  it("offers one where a comment is the transition's only required field, and not otherwise", () => {
+    expect(
+      workMoveWantsComment({
+        _tag: "needs-fields",
+        transition: { ...transition, needsComment: true },
+      }),
+    ).toBe(true);
+    expect(workMoveWantsComment({ _tag: "needs-fields", transition })).toBe(false);
   });
 });

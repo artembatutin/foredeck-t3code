@@ -344,3 +344,17 @@ export const runWorkBoardMove = async <A>(input: {
   );
   return { _tag: "written", change, outcome };
 };
+
+/**
+ * Whether a refused move can be sent again with a comment: its transition's only required field is
+ * a comment, or the tracker's refusal asks for one, as a workflow validator does ("Reason is
+ * Required in the Comments").
+ */
+export const workMoveWantsComment = (
+  refusal:
+    | { readonly _tag: "needs-fields"; readonly transition: WorkTransition }
+    | { readonly _tag: "failed"; readonly message: string },
+): boolean =>
+  refusal._tag === "needs-fields"
+    ? refusal.transition.needsComment === true
+    : /\bcomments?\b/i.test(refusal.message);

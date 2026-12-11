@@ -791,6 +791,13 @@ describe("WorkService items", () => {
 
       const pull = yield* Stream.toPull(work.subscribeRefreshes);
       const [initial] = yield* pull;
+      // Only a Jira transition carries a comment; elsewhere it would be dropped unseen.
+      assert.strictEqual(
+        yield* failureOf(
+          work.setStatus(owner, { ref: created.ref, status: "in_progress", comment: "Why." }),
+        ),
+        "WorkInvalid",
+      );
       const moved = yield* work.setStatus(owner, { ref: created.ref, status: "in_progress" });
       assert.strictEqual(moved.status, "in_progress");
       const bumped = yield* pull;

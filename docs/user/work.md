@@ -116,7 +116,9 @@ filter.
 Drag a card to another column to change its status, or use the card's **Move to** menu. From the
 keyboard, focus a card's handle, press Space, move between columns with the arrow keys and press
 Space again. A Jira card, or a Markdown card of a source with statuses of its own, moves by the transition that leads to that status; when none does, or that
-transition needs fields Work cannot fill, the card goes back and Work says why. When several
+transition needs fields Work cannot fill, the card goes back and Work says why. A move can carry a
+comment when the workflow asks for one: when Jira refuses a move for a missing comment, choose
+**Move with a comment**, type it and choose **Move**; the comment is added with the transition. When several
 transitions lead there, you pick one. While you drag, columns the card's source does not have are
 dimmed. Every move offers **Undo**, as a status change in the item's panel does; it puts the card
 back in the exact status it left, and asks you to pick only when several transitions lead there. A connection
