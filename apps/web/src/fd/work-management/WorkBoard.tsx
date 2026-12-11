@@ -20,6 +20,7 @@ import {
   workBoardAccepts,
   workBoardColumnOf,
   workBoardLayout,
+  workBoardReachable,
   type WorkBoardColumn,
   type WorkBoardMoveOutcome,
   type WorkBoardPendingMove,
@@ -72,9 +73,11 @@ import {
   MenuGroupLabel,
   MenuItem,
   MenuPopup,
+  MenuSeparator,
   MenuTrigger,
 } from "../../components/ui/menu";
 import { cn, randomUUID } from "../../lib/utils";
+import { readLocalApi } from "../../localApi";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusDot } from "./shared";
@@ -93,6 +96,9 @@ const PRIORITY_GLYPHS = {
   medium: SignalMediumIcon,
   low: SignalLowIcon,
 } as const;
+
+/** How many statuses a refused move offers to go to instead. */
+const REACHABLE_OFFERED = 4;
 
 /** The one-time mark on a card the board brought into view. */
 const REVEAL_KEYFRAMES = [
@@ -187,6 +193,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     readonly candidates: ReadonlyArray<WorkTransition>;
     readonly undo?: WorkUndoing;
   } | null>(null);
+  // The transitions last read for each card, at the revision they were read for.
+  const [read, setRead] = useState<
+    ReadonlyMap<
+      string,
+      { readonly revision: string; readonly transitions: ReadonlyArray<WorkTransition> }
+    >
+  >(new Map());
   const boardRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -231,10 +244,37 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     });
 
   const loadTransitions = async (entry: Entry) => {
-    const read = await readDetail({ environmentId, input: { ref: entry.item.ref } });
-    return read._tag === "Success"
-      ? { _tag: "Success" as const, value: read.value.transitions }
-      : read;
+    const detail = await readDetail({ environmentId, input: { ref: entry.item.ref } });
+    if (detail._tag !== "Success") return detail;
+    const { transitions } = detail.value;
+    setRead((current) =>
+      new Map(current).set(keyOf(entry), { revision: entry.item.revision, transitions }),
+    );
+    return { _tag: "Success" as const, value: transitions };
+  };
+
+  /** The columns a card reaches from where it is, once its transitions have been read. */
+  const reachableFrom = (entry: Entry, from: WorkBoardColumn | null) => {
+    const known = read.get(keyOf(entry));
+    if (!entry.source.capabilities.transitions || known?.revision !== entry.item.revision) {
+      return null;
+    }
+    return workBoardReachable(columns, entry.item.ref.sourceId, known.transitions, from);
+  };
+
+  const openInTracker = (entry: Entry) => {
+    const { url } = entry.item;
+    return url === null
+      ? {}
+      : {
+          actionProps: {
+            children: gt`Open in ${{ source: SOURCE_KIND_LABELS[entry.item.kind] }}`,
+            onClick: () =>
+              void readLocalApi()
+                ?.shell.openExternal(url)
+                .catch(() => undefined),
+          },
+        };
   };
 
   const runUndo = async (entry: Entry, undo: WorkUndo) => {
@@ -328,6 +368,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
           type: "error",
           title: gt`Could not move ${{ key: item.key }}`,
           description: outcome.message,
+          ...openInTracker(entry),
         });
     }
   };
@@ -378,13 +419,34 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       return;
     }
     const reason = refusal(entry, outcome, column);
-    if (reason !== null) {
-      toasts.add({
-        type: "error",
-        title: gt`Could not move ${{ key: entry.item.key }}`,
-        description: reason,
-      });
-    }
+    if (reason === null) return;
+    const tracked = outcome._tag === "refused" && outcome.reason !== "not-in-workflow";
+    const instead =
+      outcome._tag === "refused" && outcome.reason === "no-transition"
+        ? workBoardReachable(columns, entry.item.ref.sourceId, outcome.transitions, from)
+            .filter((other) => other.key !== column.key)
+            .slice(0, REACHABLE_OFFERED)
+        : [];
+    toasts.add({
+      type: "error",
+      title: gt`Could not move ${{ key: entry.item.key }}`,
+      description: reason,
+      ...(tracked ? openInTracker(entry) : {}),
+      ...(instead.length === 0
+        ? {}
+        : {
+            data: {
+              actionLayout: "stacked-end",
+              additionalActions: instead.map((other) => ({
+                id: other.key,
+                props: {
+                  children: columnName(other),
+                  onClick: () => void move(entry, other, true),
+                },
+              })),
+            },
+          }),
+    });
   };
 
   const pick = async (transition: WorkTransition) => {
@@ -496,6 +558,15 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                             workBoardAccepts(target, entry.item.ref.sourceId),
                         )
                         .map((target) => ({ key: target.key, name: columnName(target) }))}
+                      reachable={reachableFrom(entry, column)?.map((target) => target.key) ?? null}
+                      onMenuOpen={() => {
+                        if (
+                          reachableFrom(entry, column) === null &&
+                          entry.source.capabilities.transitions
+                        ) {
+                          void loadTransitions(entry);
+                        }
+                      }}
                       onMove={(targetKey) => {
                         const target = columnByKey.get(targetKey);
                         if (target !== undefined) void move(entry, target, true);
@@ -656,6 +727,8 @@ function WorkBoardCard({
   selected,
   signal,
   targets,
+  reachable,
+  onMenuOpen,
   onMove,
   onSelect,
 }: {
@@ -667,6 +740,9 @@ function WorkBoardCard({
   signal: ReactNode;
   /** The columns this card can move to, for Move to. */
   targets: ReadonlyArray<{ readonly key: string; readonly name: string }>;
+  /** Keys of the columns the card's transitions reach from here, once they are known. */
+  reachable: ReadonlyArray<string> | null;
+  onMenuOpen: () => void;
   onMove: (columnKey: string) => void;
   onSelect: () => void;
 }) {
@@ -675,6 +751,13 @@ function WorkBoardCard({
     id,
     disabled: !movable,
   });
+  const here = targets.filter((target) => reachable?.includes(target.key) === true);
+  const rest = targets.filter((target) => !here.includes(target));
+  const menuItem = (target: (typeof targets)[number]) => (
+    <MenuItem key={target.key} onClick={() => onMove(target.key)}>
+      {target.name}
+    </MenuItem>
+  );
   return (
     <div
       ref={setNodeRef}
@@ -697,7 +780,7 @@ function WorkBoardCard({
       </button>
       {movable ? (
         <div className="absolute end-1.5 top-1.5 flex items-center">
-          <Menu>
+          <Menu onOpenChange={(open) => (open ? onMenuOpen() : undefined)}>
             <MenuTrigger
               render={
                 <Button
@@ -711,16 +794,27 @@ function WorkBoardCard({
               <ArrowRightLeftIcon />
             </MenuTrigger>
             <MenuPopup align="end">
-              <MenuGroup>
-                <MenuGroupLabel>
-                  <T>Move to</T>
-                </MenuGroupLabel>
-                {targets.map((target) => (
-                  <MenuItem key={target.key} onClick={() => onMove(target.key)}>
-                    {target.name}
-                  </MenuItem>
-                ))}
-              </MenuGroup>
+              {here.length === 0 ? null : (
+                <>
+                  <MenuGroup>
+                    <MenuGroupLabel>
+                      <T context="statuses a work item can move to from its current status">
+                        From here
+                      </T>
+                    </MenuGroupLabel>
+                    {here.map(menuItem)}
+                  </MenuGroup>
+                  {rest.length === 0 ? null : <MenuSeparator />}
+                </>
+              )}
+              {here.length > 0 && rest.length === 0 ? null : (
+                <MenuGroup>
+                  <MenuGroupLabel>
+                    {here.length === 0 ? <T>Move to</T> : <T>Other statuses</T>}
+                  </MenuGroupLabel>
+                  {rest.map(menuItem)}
+                </MenuGroup>
+              )}
             </MenuPopup>
           </Menu>
           <button

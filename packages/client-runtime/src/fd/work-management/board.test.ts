@@ -16,6 +16,7 @@ import {
   workBoardColumnOf,
   workBoardColumns,
   workBoardLayout,
+  workBoardReachable,
   workBoardWorkflow,
 } from "./board.ts";
 import { readWorkListPreferences, writeWorkListPreferences } from "./model.ts";
@@ -192,6 +193,39 @@ describe("workBoardLayout", () => {
   });
 });
 
+describe("workBoardReachable", () => {
+  const names = (reached: ReadonlyArray<{ readonly name: string }>) =>
+    reached.map((column) => column.name);
+
+  it("lists, in board order, the source's columns a usable transition leads to", () => {
+    const reached = workBoardReachable(
+      columns,
+      jira,
+      [
+        transition("51", "Done", { to: "done" }),
+        transition("41", "In Review"),
+        transition("61", "Elsewhere"),
+      ],
+      columnNamed("To Do"),
+    );
+    expect(names(reached)).toEqual(["In Review", "Done"]);
+  });
+
+  it("leaves out the column the item is in and those only a transition with fields reaches", () => {
+    const reached = workBoardReachable(
+      columns,
+      jira,
+      [
+        transition("11", "To Do", { to: "todo" }),
+        transition("51", "Done", { to: "done", requiresFields: true }),
+        transition("31", "In Progress"),
+      ],
+      columnNamed("To Do"),
+    );
+    expect(names(reached)).toEqual(["In Progress"]);
+  });
+});
+
 describe("runWorkBoardMove", () => {
   const jiraCard = item(jira, "PROJ-1", { nativeStatus: { id: "1", name: "To Do" } });
   const move = (input: {
@@ -246,13 +280,10 @@ describe("runWorkBoardMove", () => {
     });
   });
 
-  it("refuses a column no transition leads to, writing nothing", async () => {
-    const { result, setStatus } = move({
-      card: jiraCard,
-      to: "Done",
-      transitions: [transition("21", "In Progress")],
-    });
-    expect(await result).toEqual({ _tag: "refused", reason: "no-transition" });
+  it("refuses a column no transition leads to, writing nothing, with the transitions read", async () => {
+    const transitions = [transition("21", "In Progress")];
+    const { result, setStatus } = move({ card: jiraCard, to: "Done", transitions });
+    expect(await result).toEqual({ _tag: "refused", reason: "no-transition", transitions });
     expect(setStatus).not.toHaveBeenCalled();
   });
 
