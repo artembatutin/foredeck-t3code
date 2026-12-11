@@ -162,6 +162,51 @@ const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 const moved = { type: "success", title: "PROJ-1: In Review" } as const;
 const undoable = { ...moved, undoable: true, actionProps: { children: "Undo" } } as const;
 
+/** The toast's size, where each of its buttons sits in it, and its right edge on screen. */
+const layoutOf = (toast: HTMLElement) => {
+  const box = toast.getBoundingClientRect();
+  const buttons = toast.querySelectorAll("button:not([data-slot=toast-close])");
+  return {
+    right: box.right,
+    size: { width: box.width, height: box.height },
+    buttons: Object.fromEntries(
+      [...buttons].map((button) => {
+        const { left, top, width, height } = button.getBoundingClientRect();
+        return [button.textContent, { left: left - box.left, top: top - box.top, width, height }];
+      }),
+    ),
+  };
+};
+
+describe.each([
+  { where: "in the corner", panel: false },
+  { where: "above the item panel", panel: true },
+])("a status toast $where", ({ panel }) => {
+  it("paints its title, Undo and Show where they stay from its first frame", async () => {
+    using _styles = appStyles();
+    await using raiser = await renderRaiser(panel);
+    // Read when the toast first reaches the page, before the browser paints it; an entrance
+    // transition is then at its first frame.
+    let first: ReturnType<typeof layoutOf> | null = null;
+    const observer = new MutationObserver(() => {
+      const toast = openToast(moved.title);
+      if (toast !== undefined && first === null) first = layoutOf(toast);
+    });
+    observer.observe(document.body, { subtree: true, childList: true });
+    await raiser.add({ ...undoable, data: { secondaryActionProps: { children: "Show" } } });
+    observer.disconnect();
+
+    const painted = first!;
+    expect(Object.keys(painted.buttons)).toEqual(expect.arrayContaining(["Undo", "Show"]));
+    expect(painted.right).toBeLessThanOrEqual(window.innerWidth);
+    const toast = openToast(moved.title)!;
+    await Promise.all(document.getAnimations().map((animation) => animation.finished));
+    const settled = layoutOf(toast);
+    expect(painted.size).toEqual(settled.size);
+    expect(painted.buttons).toEqual(settled.buttons);
+  });
+});
+
 describe.each([
   { where: "in the corner", panel: false },
   { where: "above the item panel", panel: true },

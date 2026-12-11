@@ -90,6 +90,7 @@ it("raises toasts above the item panel's anchor when one is mounted", async () =
   expect(anchored.add).toHaveBeenCalledWith({
     type: "success",
     title: "fd-7k3qa2 marked done",
+    data: { fadeIn: true },
     onClose: expect.any(Function),
     positionerProps: { anchor, side: "top", align: "center" },
   });
@@ -104,8 +105,22 @@ it("falls back to the app-wide toasts when no panel anchor is mounted", async ()
 
   expect(anchored.add).not.toHaveBeenCalled();
   expect(appWide.add.mock.calls).toEqual([
-    [{ type: "success", title: "without a panel", onClose: expect.any(Function) }],
-    [{ type: "success", title: "before the anchor mounts", onClose: expect.any(Function) }],
+    [
+      {
+        type: "success",
+        title: "without a panel",
+        data: { fadeIn: true },
+        onClose: expect.any(Function),
+      },
+    ],
+    [
+      {
+        type: "success",
+        title: "before the anchor mounts",
+        data: { fadeIn: true },
+        onClose: expect.any(Function),
+      },
+    ],
   ]);
 });
 
