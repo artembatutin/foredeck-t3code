@@ -219,6 +219,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       { readonly revision: string; readonly transitions: ReadonlyArray<WorkTransition> }
     >
   >(new Map());
+  // Cards whose transitions are being read: their open Move to waits rather than regroup later.
+  const [reading, setReading] = useState<ReadonlySet<string>>(new Set());
   const boardRef = useRef<HTMLDivElement>(null);
   // The board's scroll to a column while it runs: a toast raised meanwhile starts its timer after.
   const scrolling = useRef<{ readonly done: Promise<void>; readonly end: () => void } | null>(null);
@@ -286,13 +288,33 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     });
 
   const loadTransitions = async (entry: Entry) => {
-    const detail = await readDetail({ environmentId, input: { ref: entry.item.ref } });
-    if (detail._tag !== "Success") return detail;
-    const { transitions } = detail.value;
-    setRead((current) =>
-      new Map(current).set(keyOf(entry), { revision: entry.item.revision, transitions }),
+    const key = keyOf(entry);
+    setReading((current) => new Set(current).add(key));
+    const doneReading = () =>
+      setReading((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
+    // Settled in the same render as the transitions, so no open menu sees neither.
+    const detail = await readDetail({ environmentId, input: { ref: entry.item.ref } }).then(
+      (settled) => {
+        if (settled._tag === "Success") {
+          const { transitions } = settled.value;
+          setRead((current) =>
+            new Map(current).set(key, { revision: entry.item.revision, transitions }),
+          );
+        }
+        doneReading();
+        return settled;
+      },
+      (cause: unknown) => {
+        doneReading();
+        throw cause;
+      },
     );
-    return { _tag: "Success" as const, value: transitions };
+    if (detail._tag !== "Success") return detail;
+    return { _tag: "Success" as const, value: detail.value.transitions };
   };
 
   /** The columns a card reaches from where it is, once its transitions have been read. */
@@ -689,6 +711,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                         )
                         .map((target) => ({ key: target.key, name: columnName(target) }))}
                       reachable={reachableFrom(entry, column)?.map((target) => target.key) ?? null}
+                      reading={reading.has(keyOf(entry))}
                       onMenuOpen={() => {
                         if (
                           reachableFrom(entry, column) === null &&
@@ -923,6 +946,7 @@ function WorkBoardCard({
   signal,
   targets,
   reachable,
+  reading,
   onMenuOpen,
   onMove,
   onSelect,
@@ -938,6 +962,8 @@ function WorkBoardCard({
   targets: ReadonlyArray<{ readonly key: string; readonly name: string }>;
   /** Keys of the columns the card's transitions reach from here, once they are known. */
   reachable: ReadonlyArray<string> | null;
+  /** Its transitions are being read. */
+  reading: boolean;
   onMenuOpen: () => void;
   onMove: (columnKey: string) => void;
   onSelect: () => void;
@@ -947,8 +973,27 @@ function WorkBoardCard({
     id,
     disabled: !movable,
   });
-  const here = targets.filter((target) => reachable?.includes(target.key) === true);
-  const rest = targets.filter((target) => !here.includes(target));
+  const [open, setOpen] = useState(false);
+  // The rows an open menu has drawn keep their places until it closes, whatever a read returns.
+  const [drawn, setDrawn] = useState<{
+    readonly here: ReadonlyArray<string>;
+    readonly rest: ReadonlyArray<string>;
+  } | null>(null);
+  const waiting = reachable === null && reading;
+  const fresh = {
+    here: targets.filter((target) => reachable?.includes(target.key) === true).map((t) => t.key),
+    rest: targets.filter((target) => reachable?.includes(target.key) !== true).map((t) => t.key),
+  };
+  if (open && drawn === null && !waiting) setDrawn(fresh);
+  const grouping = drawn ?? fresh;
+  const targetOf = (key: string) => targets.filter((target) => target.key === key);
+  const here = grouping.here.flatMap(targetOf);
+  const rest = [
+    ...grouping.rest.flatMap(targetOf),
+    ...targets.filter(
+      (target) => !grouping.here.includes(target.key) && !grouping.rest.includes(target.key),
+    ),
+  ];
   const menuItem = (target: (typeof targets)[number]) => (
     <MenuItem key={target.key} onClick={() => onMove(target.key)}>
       {target.name}
@@ -987,7 +1032,14 @@ function WorkBoardCard({
               "pointer-fine:opacity-0 pointer-fine:group-focus-within/card:opacity-100 pointer-fine:group-hover/card:opacity-100 pointer-fine:has-[[data-popup-open]]:opacity-100",
           )}
         >
-          <Menu onOpenChange={(open) => (open ? onMenuOpen() : undefined)}>
+          <Menu
+            onOpenChange={(opened) => {
+              setOpen(opened);
+              if (!opened) return;
+              setDrawn(null);
+              onMenuOpen();
+            }}
+          >
             <MenuTrigger
               render={
                 <Button
@@ -1001,26 +1053,36 @@ function WorkBoardCard({
               <ArrowRightLeftIcon />
             </MenuTrigger>
             <MenuPopup align="end">
-              {here.length === 0 ? null : (
+              {waiting && drawn === null ? (
+                <MenuItem disabled>
+                  <T context="shown in a menu while the statuses a work item can move to load">
+                    Loading statuses…
+                  </T>
+                </MenuItem>
+              ) : (
                 <>
-                  <MenuGroup>
-                    <MenuGroupLabel>
-                      <T context="statuses a work item can move to from its current status">
-                        From here
-                      </T>
-                    </MenuGroupLabel>
-                    {here.map(menuItem)}
-                  </MenuGroup>
-                  {rest.length === 0 ? null : <MenuSeparator />}
+                  {here.length === 0 ? null : (
+                    <>
+                      <MenuGroup>
+                        <MenuGroupLabel>
+                          <T context="statuses a work item can move to from its current status">
+                            From here
+                          </T>
+                        </MenuGroupLabel>
+                        {here.map(menuItem)}
+                      </MenuGroup>
+                      {rest.length === 0 ? null : <MenuSeparator />}
+                    </>
+                  )}
+                  {here.length > 0 && rest.length === 0 ? null : (
+                    <MenuGroup>
+                      <MenuGroupLabel>
+                        {here.length === 0 ? <T>Move to</T> : <T>Other statuses</T>}
+                      </MenuGroupLabel>
+                      {rest.map(menuItem)}
+                    </MenuGroup>
+                  )}
                 </>
-              )}
-              {here.length > 0 && rest.length === 0 ? null : (
-                <MenuGroup>
-                  <MenuGroupLabel>
-                    {here.length === 0 ? <T>Move to</T> : <T>Other statuses</T>}
-                  </MenuGroupLabel>
-                  {rest.map(menuItem)}
-                </MenuGroup>
               )}
             </MenuPopup>
           </Menu>
