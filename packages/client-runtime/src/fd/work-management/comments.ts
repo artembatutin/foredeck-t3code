@@ -22,6 +22,52 @@ export const workReplyQuote = (comment: Pick<WorkComment, "body">, header: strin
   return [header, ...shown].map((line) => `> ${line}`).join("\n") + "\n\n";
 };
 
+/** Text compared across a tracker's round trip: Markdown escapes and line breaks may differ. */
+const comparable = (text: string): string =>
+  text
+    .replace(/\\([\\`*_~[\]<>()#+\-.!|{}])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const quoteContent = (lines: ReadonlyArray<string>): string =>
+  comparable(lines.map((line) => line.replace(/^\s*>\s?/, "")).join(" "));
+
+/** A reply's leading quote of an earlier comment, and the words written under it. */
+export interface WorkReplyQuoted<C> {
+  readonly quoted: C;
+  readonly quote: string;
+  readonly rest: string;
+}
+
+/**
+ * The comment `body` opens by quoting, as Reply writes it: a quote whose header names the author
+ * and whose lines are that comment's first lines. The latest of `earlier` that fits wins; a quote
+ * of no comment in `earlier` is left as an ordinary quote.
+ */
+export const workReplyQuoted = <C extends Pick<WorkComment, "body" | "author">>(
+  body: string,
+  earlier: ReadonlyArray<C>,
+): WorkReplyQuoted<C> | undefined => {
+  const lines = workCommentDisplayText(body).split(/\r?\n/);
+  const end = lines.findIndex((line) => !/^\s*>/.test(line));
+  const quoteLines = end === -1 ? lines : lines.slice(0, end);
+  if (quoteLines.length === 0) return undefined;
+  const quoted = quoteContent(quoteLines);
+  for (const comment of [...earlier].reverse()) {
+    const expected = quoteContent(workReplyQuote(comment, "").split("\n").slice(1));
+    if (expected.length === 0 || !quoted.endsWith(expected)) continue;
+    const header = quoted.slice(0, quoted.length - expected.length).trim();
+    const author = comment.author === null ? "" : comparable(comment.author.label);
+    if (header.length === 0 || !header.includes(author)) continue;
+    return {
+      quoted: comment,
+      quote: quoteLines.join("\n"),
+      rest: (end === -1 ? [] : lines.slice(end)).join("\n").trim(),
+    };
+  }
+  return undefined;
+};
+
 /** The comment box after a reply: what was typed stays, and the quote follows it. */
 export const workReplyDraft = (typed: string, quote: string): string =>
   typed.trim().length === 0 ? quote : `${typed.trimEnd()}\n\n${quote}`;

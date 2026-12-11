@@ -6,6 +6,8 @@ import {
   workMentionsIn,
   workReplyDraft,
   workReplyQuote,
+  workReplyQuoted,
+  type WorkReplyQuoted,
   type WorkWriteOutcome,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -77,6 +79,7 @@ export function WorkCommentsSection({
     readonly mentions: ReadonlyArray<WorkPerson>;
   } | null>(null);
   const [deleting, setDeleting] = useState<WorkComment | null>(null);
+  const [openQuotes, setOpenQuotes] = useState<ReadonlySet<string>>(() => new Set());
   const [pending, setPending] = useState(false);
   /** Comments posted and not yet read back; `id` is the source's once the write answers. */
   const [sending, setSending] = useState<
@@ -112,6 +115,9 @@ export function WorkCommentsSection({
   const shownIds = new Set(shown.map((entry) => entry.id));
   const unsent = sending.filter((entry) => entry.id === undefined || !shownIds.has(entry.id));
   const notified = workMentionsIn(draft, draftMentions);
+  const replies = new Map(
+    shown.map((entry, index) => [entry.id, workReplyQuoted(entry.body, shown.slice(0, index))]),
+  );
 
   const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>) => {
     setPending(true);
@@ -246,6 +252,53 @@ export function WorkCommentsSection({
     changeOlder((comments) => comments.filter((each) => each.id !== id));
   };
 
+  /** Opens or closes a reply's quote; opening it brings the comment it quotes into view. */
+  const toggleQuote = (key: string, quotedId: string) => {
+    const opening = !openQuotes.has(key);
+    setOpenQuotes((current) => {
+      const next = new Set(current);
+      if (opening) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+    if (!opening) return;
+    const target = [
+      ...(listRef.current?.querySelectorAll<HTMLElement>("[data-comment-id]") ?? []),
+    ].find((element) => element.dataset.commentId === quotedId);
+    target?.scrollIntoView({ block: "nearest" });
+  };
+
+  /** A comment's text; a reply's quote of a comment shown here folds to one line. */
+  const renderBody = (
+    key: string,
+    body: string,
+    mentions: WorkComment["mentions"],
+    replied: WorkReplyQuoted<WorkComment> | undefined,
+  ) => {
+    const markdown = (text: string) => (
+      <WorkMarkdown text={text} environmentId={environmentId} mentions={mentions} fold />
+    );
+    if (replied === undefined) return markdown(workCommentDisplayText(body));
+    const open = openQuotes.has(key);
+    const author =
+      replied.quoted.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
+    const firstLine = workReplyQuote(replied.quoted, "").split("\n")[1]?.replace(/^> /, "") ?? "";
+    return (
+      <>
+        <button
+          type="button"
+          aria-expanded={open}
+          className="block w-full cursor-pointer truncate text-left text-muted-foreground text-xs hover:text-foreground"
+          onClick={() => toggleQuote(key, replied.quoted.id)}
+        >
+          {author}: {firstLine}
+        </button>
+        {open ? markdown(replied.quote) : null}
+        {replied.rest.length === 0 ? null : markdown(replied.rest)}
+      </>
+    );
+  };
+
   const renderComment = (entry: WorkComment) => {
     const actions = workCommentActions(entry, { commentEdits, writable: canChange });
     const editingThis = editing?.id === entry.id;
@@ -329,12 +382,7 @@ export function WorkCommentsSection({
             </div>
           </div>
         ) : (
-          <WorkMarkdown
-            text={workCommentDisplayText(entry.body)}
-            environmentId={environmentId}
-            mentions={entry.mentions}
-            fold
-          />
+          renderBody(entry.id, entry.body, entry.mentions, replies.get(entry.id))
         )}
       </div>
     );
@@ -387,12 +435,7 @@ export function WorkCommentsSection({
               {gt({ context: "the author of a comment being posted" })`You`} ·{" "}
               {gt({ context: "a comment being posted" })`Sending…`}
             </p>
-            <WorkMarkdown
-              text={workCommentDisplayText(entry.body)}
-              environmentId={environmentId}
-              mentions={entry.mentions}
-              fold
-            />
+            {renderBody(entry.key, entry.body, entry.mentions, workReplyQuoted(entry.body, shown))}
           </div>
         ))}
       </div>

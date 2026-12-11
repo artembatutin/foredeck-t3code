@@ -424,3 +424,41 @@ it("says under the box who a draft notifies, until their name leaves the text", 
   await act(async () => box().props.onChange({ target: { value: "Over to " } }));
   expect(notifies()).toEqual([]);
 });
+
+const quotedLine = () =>
+  view.root.findAll((node) => node.type === "button" && node.props["aria-expanded"] !== undefined);
+const markdownTexts = (id: string) =>
+  rowOf(id)
+    .findAll((node) => node.props["data-markdown"] === true)
+    .map(textOf);
+
+it("folds a reply's quote of a shown comment to one line that opens it and goes to the comment", async () => {
+  const question = comment("c1", "Login fails on Safari.\nSteps below.");
+  const answer = comment(
+    "c2",
+    "> Ann wrote:\n> Login fails on Safari.\n> Steps below.\n\nFixed in 2.1.",
+    { author: { id: "bob", label: "Bob" } },
+  );
+  await render(item({ comments: [question, answer] }));
+  const [line] = quotedLine();
+  expect(line && textOf(line)).toBe("Ann: Login fails on Safari.");
+  expect(line?.props["aria-expanded"]).toBe(false);
+  expect(markdownTexts("c2")).toEqual(["Fixed in 2.1."]);
+  const target = rowMock("c1") as { scrollIntoView?: unknown };
+  target.scrollIntoView = vi.fn();
+  await act(async () => line!.props.onClick());
+  expect(quotedLine()[0]?.props["aria-expanded"]).toBe(true);
+  expect(markdownTexts("c2")).toEqual([
+    "> Ann wrote:\n> Login fails on Safari.\n> Steps below.",
+    "Fixed in 2.1.",
+  ]);
+  expect(target.scrollIntoView).toHaveBeenCalled();
+  expect(rowIds()).toEqual(["c1", "c2"]);
+});
+
+it("shows a quote of no shown comment as an ordinary quote", async () => {
+  const body = "> Ann wrote:\n> Something no one here said.\n\nFixed in 2.1.";
+  await render(item({ comments: [comment("c1", "Login fails."), comment("c2", body)] }));
+  expect(quotedLine()).toEqual([]);
+  expect(markdownTexts("c2")).toEqual([body]);
+});
