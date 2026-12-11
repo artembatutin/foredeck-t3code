@@ -32,7 +32,13 @@ describe("workItemWaiting", () => {
     readonly [name: string, status: string, rows: ReadonlyArray<Row>, WorkWaitingKind | null]
   > = [
     ["a todo nobody started", "todo", [], null],
-    ["an item in progress with no thread", "in_progress", [], "unattended"],
+    ["an item in progress no thread or delivery ever worked on", "in_progress", [], null],
+    [
+      "an item in progress whose thread settled",
+      "in_progress",
+      [["settled", "completed"]],
+      "unattended",
+    ],
     ["an item of a status this build cannot read", "unknown", [], null],
     ["a thread that never ran", "in_progress", [["idle", null]], null],
     ["a thread waiting on an answer", "in_progress", [["needs-input", "failed"]], "needs-input"],
@@ -143,7 +149,7 @@ describe("workItemWaiting", () => {
   });
 
   it("reads an item with no link list as one with no links", () => {
-    expect(workItemWaiting({ status: "in_progress" }, undefined, () => "idle")).toBe("unattended");
+    expect(workItemWaiting({ status: "in_progress" }, undefined, () => "idle")).toBeNull();
     expect(workItemWaiting({ status: "todo" }, undefined, () => "idle")).toBeNull();
   });
 });

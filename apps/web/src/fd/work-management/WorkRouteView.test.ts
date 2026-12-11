@@ -1822,16 +1822,23 @@ describe("grouping the list by whose move it is", () => {
     expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-new", "fd-later"]);
   });
 
-  it("lists an in-progress item with no open thread under Needs you", async () => {
+  it("lists an in-progress item whose thread settled under Needs you", async () => {
     world.items = [
       item("fd-alone", { status: "in_progress", updatedAt: "2026-10-31T10:00:00.000Z" }),
+      item("fd-by-hand", { status: "in_progress", updatedAt: "2026-10-31T09:00:00.000Z" }),
       ...world.items,
     ];
+    world.links = [...world.links, { ref: refOf("fd-alone"), threadId: "alone" }];
+    world.shells = [...world.shells, shellOf("alone", { settledAt: "2026-10-31T10:00:00.000Z" })];
     const view = await open({ project: "env-a:project-a", view: "all" });
     expect(groups(view)[0]).toMatchObject({
       name: "Needs you",
       rows: ["fd-alone", "fd-asks"],
     });
+    // Moved to in progress by hand, with no thread ever on it, it waits on nobody.
+    expect(groups(view).find((group) => group.name === "Not started")?.rows).toContain(
+      "fd-by-hand",
+    );
   });
 
   it.each(["ready", "done"] as const)("keeps %s one flat list", async (view) => {
@@ -2157,6 +2164,8 @@ describe("the page of projects", () => {
     }));
     world.links = [
       { ref: { sourceId: alphaSource, itemId: WorkItemId.make("fd-runs") }, threadId: "runs" },
+      // A thread since removed still marks the item as one a thread worked on.
+      { ref: { sourceId: alphaSource, itemId: WorkItemId.make("fd-alone") }, threadId: "gone" },
     ];
     world.shells = [
       {
@@ -2176,7 +2185,7 @@ describe("the page of projects", () => {
             items: [
               openItem(alphaSource, "fd-new", "todo"),
               openItem(alphaSource, "fd-later", "todo"),
-              // In progress with no open thread is the owner's move, as the list groups it.
+              // In progress with no open thread left is the owner's move, as the list groups it.
               openItem(alphaSource, "fd-alone", "in_progress"),
               openItem(alphaSource, "fd-runs", "in_progress"),
             ],
