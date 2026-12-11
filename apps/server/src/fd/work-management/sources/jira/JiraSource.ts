@@ -72,6 +72,7 @@ import {
   toDetail,
   toParentBody,
   toSummary,
+  toTimeTotals,
   toTimeTracking,
   toTransition,
   toVersion,
@@ -1511,6 +1512,34 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
             }),
           ),
           Effect.asVoid,
+        ),
+      );
+    },
+    updateTimeLog: (runtime, itemId, logId, input) => {
+      const key = normalizeIssueKey(itemId);
+      return issueWrite(
+        runtime,
+        key,
+        projectIssueKey(runtime, key).pipe(
+          Effect.andThen(estimateAdjustment(runtime, key)),
+          Effect.flatMap((query) =>
+            call(runtime, {
+              operation: "jira.worklog.update",
+              kind: "write",
+              method: "PUT",
+              path: `/rest/api/3/issue/${encodeURIComponent(key)}/worklog/${encodeURIComponent(logId)}`,
+              query,
+              body: {
+                timeSpent: input.duration.trim(),
+                started: jiraStarted(input.startedAt),
+                // An empty document clears the note, which leaving the field out would keep.
+                comment: markdownToAdf(input.note.trim()),
+              },
+              itemId: key,
+            }),
+          ),
+          Effect.andThen(readIssue(runtime, key, undefined, ",timetracking")),
+          Effect.map((issue) => toTimeTotals(issue.fields.timetracking)),
         ),
       );
     },

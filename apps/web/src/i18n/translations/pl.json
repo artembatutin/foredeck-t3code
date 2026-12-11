@@ -25344,6 +25344,7 @@
   "67745c9d462b4b87": ["Zalogowano ", ["spent"], ", pozostało ", ["remaining"]],
   "608618cd36e1bf36": ["Zalogowano ", ["spent"]],
   "e82c6d36c1be00ef": ["Zalogowano ", ["duration"], " w ", ["key"]],
+  "e6fbb604d1e905f0": ["Wpis pracy zmieniony na ", ["duration"], " w ", ["key"]],
   "9af30506fb3e6f7c": "Czas",
   "2b3a9cc471cab582": ["Zaloguj ", ["duration"], " na dziś"],
   "c8b22b121609b702": "Zalogowany czas",
@@ -25354,6 +25355,7 @@
   "8bac4d5e7934ce47": "Co zostało zrobione (opcjonalnie)",
   "70ed64672fa8c140": "Wpisy pracy",
   "e74296a8fb2785b1": "Nieznany",
+  "a30bcf7211c51dec": ["Edytuj wpis pracy ", ["duration"]],
   "b9882f22a24d0292": ["Usuń wpis pracy ", ["duration"]],
   "cb665894d6e12505": "Zaloguj czas",
   "834d8a7a9736c552": "Brak oszacowania",
@@ -25362,6 +25364,7 @@
   "6346ed62e1e6e9b4": "Zapisz",
   "aa33273b1d18f56d": "Wyczyść",
   "e5db0789d159823b": "Zaloguj",
+  "6c5f15315ee79554": "Zapisz",
   "4b180ca8bb829e74": "Starsze wpisy pracy nie są wyświetlane.",
   "fe4e36f770912d86": [
     "Usunąć wpis pracy ",

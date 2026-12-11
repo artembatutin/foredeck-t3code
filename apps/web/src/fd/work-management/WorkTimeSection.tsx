@@ -15,7 +15,7 @@ import {
   type WorkTimeLog,
   type WorkTimeTracking,
 } from "@t3tools/contracts/fd/work-management";
-import { Trash2Icon } from "lucide-react";
+import { PencilIcon, Trash2Icon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
@@ -41,6 +41,13 @@ import { WorkPanelSection } from "./WorkPanelSection";
 /** What one click beside Log time logs for today. */
 const QUICK_DURATIONS = ["15m", "30m", "1h", "2h"] as const;
 
+/** A log's values as the form holds them; its own label stands in for the tracker's text. */
+const logValues = (log: WorkTimeLog) => ({
+  duration: workDurationLabel(log.seconds),
+  day: workLocalDay(new Date(log.startedAt)),
+  note: log.note,
+});
+
 /** The item panel's Time: its totals, a bar of what is logged, and its latest logs. */
 export function WorkTimeSection({
   environmentId,
@@ -57,6 +64,7 @@ export function WorkTimeSection({
   const toasts = useWorkToasts();
   const logTime = useAtomCommand(workCommands.logTime);
   const deleteTimeLog = useAtomCommand(workCommands.deleteTimeLog);
+  const updateTimeLog = useAtomCommand(workCommands.updateTimeLog);
   const setEstimate = useAtomCommand(workCommands.setEstimate);
   const writable = useWorkWritable(environmentId, workCommands.logTime, "items.time");
   const [logging, setLogging] = useState(false);
@@ -65,6 +73,12 @@ export function WorkTimeSection({
   const [note, setNote] = useState("");
   const [estimateDraft, setEstimateDraft] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<WorkTimeLog | null>(null);
+  const [editing, setEditing] = useState<{
+    readonly log: WorkTimeLog;
+    readonly duration: string;
+    readonly day: string;
+    readonly note: string;
+  } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -150,6 +164,46 @@ export function WorkTimeSection({
       ),
     );
     if (outcome._tag === "success") setEstimateDraft(null);
+  };
+
+  const writeLog = (
+    logId: string,
+    values: { readonly duration: string; readonly startedAt: string; readonly note: string },
+  ) =>
+    run(async () =>
+      workWriteOutcome(
+        await updateTimeLog({ environmentId, input: { ref: itemRef, logId, ...values } }),
+      ),
+    );
+
+  const saveEdit = async () => {
+    if (editing === null) return;
+    const { log } = editing;
+    const duration = editing.duration.trim();
+    const problem = workDurationProblem(duration, "The duration");
+    if (problem !== null) return setError(problem);
+    const before = logValues(log);
+    // An unchanged day keeps the log's own start; a new one keeps its time of day.
+    const startedAt =
+      editing.day === before.day
+        ? log.startedAt
+        : workTimeStartedAt(editing.day, new Date(log.startedAt));
+    const outcome = await writeLog(log.id, { duration, startedAt, note: editing.note });
+    if (outcome._tag !== "success") return;
+    setEditing(null);
+    toasts.add({
+      type: "success",
+      title: gt`Work log changed to ${{ duration }} on ${{ key: itemKey }}`,
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () =>
+          void writeLog(log.id, {
+            duration: before.duration,
+            startedAt: log.startedAt,
+            note: log.note,
+          }),
+      },
+    });
   };
 
   const deletingDuration = deleting === null ? null : workDurationLabel(deleting.seconds);
@@ -310,32 +364,98 @@ export function WorkTimeSection({
       )}
       {time.logs.length === 0 ? null : (
         <ul className="space-y-1.5" aria-label={gt`Work logs`}>
-          {time.logs.map((log) => (
-            <li key={log.id} className="group flex items-start gap-2 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="text-muted-foreground text-xs">
-                  <span className="font-medium text-foreground">
-                    {workDurationLabel(log.seconds)}
-                  </span>{" "}
-                  · {log.author?.label ?? gt({ context: "unknown work log author" })`Unknown`} ·{" "}
-                  <FdRelativeTime at={log.startedAt} />
-                </p>
-                {log.note.length === 0 ? null : (
-                  <p className="whitespace-pre-wrap break-words">{log.note}</p>
-                )}
-              </div>
-              {writable && log.mine ? (
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label={gt`Delete ${{ duration: workDurationLabel(log.seconds) }} work log`}
-                  onClick={() => setDeleting(log)}
-                >
-                  <Trash2Icon />
-                </Button>
-              ) : null}
-            </li>
-          ))}
+          {time.logs.map((log) =>
+            editing?.log.id === log.id ? (
+              <li key={log.id} className="space-y-2 rounded-md border p-2">
+                <div className="flex flex-wrap gap-2">
+                  <Input
+                    className="w-32"
+                    size="sm"
+                    aria-label={gt`Time spent`}
+                    placeholder="1h 30m"
+                    value={editing.duration}
+                    onChange={(event) => setEditing({ ...editing, duration: event.target.value })}
+                  />
+                  <Input
+                    className="w-40"
+                    size="sm"
+                    type="date"
+                    aria-label={gt`Day worked`}
+                    value={editing.day}
+                    onChange={(event) =>
+                      setEditing({
+                        ...editing,
+                        day: event.target.value || logValues(log).day,
+                      })
+                    }
+                  />
+                </div>
+                <Textarea
+                  aria-label={gt`Work log note`}
+                  placeholder={gt`What was done (optional)`}
+                  value={editing.note}
+                  onChange={(event) => setEditing({ ...editing, note: event.target.value })}
+                />
+                <div className="flex justify-end gap-2">
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => {
+                      setEditing(null);
+                      setError(null);
+                    }}
+                  >
+                    <T>Cancel</T>
+                  </Button>
+                  <Button
+                    size="xs"
+                    disabled={pending || editing.duration.trim().length === 0}
+                    onClick={() => void saveEdit()}
+                  >
+                    <T context="verb, saves the work log">Save</T>
+                  </Button>
+                </div>
+              </li>
+            ) : (
+              <li key={log.id} className="group flex items-start gap-2 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="text-muted-foreground text-xs">
+                    <span className="font-medium text-foreground">
+                      {workDurationLabel(log.seconds)}
+                    </span>{" "}
+                    · {log.author?.label ?? gt({ context: "unknown work log author" })`Unknown`} ·{" "}
+                    <FdRelativeTime at={log.startedAt} />
+                  </p>
+                  {log.note.length === 0 ? null : (
+                    <p className="whitespace-pre-wrap break-words">{log.note}</p>
+                  )}
+                </div>
+                {writable && log.mine ? (
+                  <>
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      aria-label={gt`Edit ${{ duration: workDurationLabel(log.seconds) }} work log`}
+                      onClick={() => {
+                        setEditing({ log, ...logValues(log) });
+                        setError(null);
+                      }}
+                    >
+                      <PencilIcon />
+                    </Button>
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      aria-label={gt`Delete ${{ duration: workDurationLabel(log.seconds) }} work log`}
+                      onClick={() => setDeleting(log)}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  </>
+                ) : null}
+              </li>
+            ),
+          )}
         </ul>
       )}
       {time.logsTruncated ? (

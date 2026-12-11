@@ -23565,6 +23565,7 @@
   "67745c9d462b4b87": [["spent"], " loggat, ", ["remaining"], " kvar"],
   "608618cd36e1bf36": [["spent"], " loggat"],
   "e82c6d36c1be00ef": [["duration"], " loggat på ", ["key"]],
+  "e6fbb604d1e905f0": ["Arbetsloggen ändrad till ", ["duration"], " på ", ["key"]],
   "9af30506fb3e6f7c": "Tid",
   "2b3a9cc471cab582": ["Logga ", ["duration"], " för i dag"],
   "c8b22b121609b702": "Loggad tid",
@@ -23575,6 +23576,7 @@
   "8bac4d5e7934ce47": "Vad som gjordes (valfritt)",
   "70ed64672fa8c140": "Arbetsloggar",
   "e74296a8fb2785b1": "Okänd",
+  "a30bcf7211c51dec": ["Redigera arbetsloggen på ", ["duration"]],
   "b9882f22a24d0292": ["Ta bort arbetsloggen på ", ["duration"]],
   "cb665894d6e12505": "Logga tid",
   "834d8a7a9736c552": "Ingen uppskattning",
@@ -23583,6 +23585,7 @@
   "6346ed62e1e6e9b4": "Spara",
   "aa33273b1d18f56d": "Rensa",
   "e5db0789d159823b": "Logga",
+  "6c5f15315ee79554": "Spara",
   "4b180ca8bb829e74": "Äldre arbetsloggar visas inte.",
   "fe4e36f770912d86": [
     "Ta bort arbetsloggen på ",

@@ -17,6 +17,7 @@ import type {
   WorkSourceConfig,
   WorkSourceId,
   WorkSourceKind,
+  WorkTimeTotals,
   WorkVersion,
   WorkVersionProgress,
   WorkWorkflowStatus,
@@ -273,7 +274,7 @@ export interface WorkSourceAdapter {
   ) => Effect.Effect<void, WorkDomainError>;
   /**
    * Logs time on the item against its remaining estimate. `duration` is already in the form
-   * `isWorkEstimate` takes. Absent, with `deleteTimeLog` and `setEstimate`, where a source keeps
+   * `isWorkEstimate` takes. Absent, with the other time methods, where a source keeps
    * no time.
    */
   readonly logTime?: (
@@ -291,6 +292,16 @@ export interface WorkSourceAdapter {
     logId: string,
     restoreRemaining?: string | null,
   ) => Effect.Effect<void, WorkDomainError>;
+  /**
+   * Replaces one of the item's logs' time, start and note, moving the remaining estimate by the
+   * difference, and returns the item's totals after it.
+   */
+  readonly updateTimeLog?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    logId: string,
+    input: { readonly duration: string; readonly startedAt: string; readonly note: string },
+  ) => Effect.Effect<WorkTimeTotals, WorkDomainError>;
   /** Sets the item's original estimate, or clears it with null. */
   readonly setEstimate?: (
     runtime: WorkSourceRuntime,

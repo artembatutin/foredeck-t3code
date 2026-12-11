@@ -17,6 +17,8 @@ import {
   WorkCommentsPage,
   WorkCommentsPageInput,
   WorkDeleteTimeLogInput,
+  WorkUpdateTimeLogInput,
+  WorkTimeTotals,
   WorkLogTimeInput,
   WorkLogTimeResult,
   WorkSetEstimateInput,
@@ -101,6 +103,7 @@ export const WORK_WS_METHODS = {
   workItemsDeleteComment: "work.items.deleteComment",
   workItemsLogTime: "work.items.logTime",
   workItemsDeleteTimeLog: "work.items.deleteTimeLog",
+  workItemsUpdateTimeLog: "work.items.updateTimeLog",
   workItemsSetEstimate: "work.items.setEstimate",
   workItemsDismissResult: "work.items.dismissResult",
   workItemsRestoreResult: "work.items.restoreResult",
@@ -237,6 +240,11 @@ const WsWorkItemsDeleteTimeLogRpc = Rpc.make(WORK_WS_METHODS.workItemsDeleteTime
   success: Schema.Void,
   error: WorkRpcError,
 });
+const WsWorkItemsUpdateTimeLogRpc = Rpc.make(WORK_WS_METHODS.workItemsUpdateTimeLog, {
+  payload: WorkUpdateTimeLogInput,
+  success: WorkTimeTotals,
+  error: WorkRpcError,
+});
 const WsWorkItemsSetEstimateRpc = Rpc.make(WORK_WS_METHODS.workItemsSetEstimate, {
   payload: WorkSetEstimateInput,
   success: Schema.Void,
@@ -326,6 +334,7 @@ export const WorkRpcs = [
   WsWorkItemsDeleteCommentRpc,
   WsWorkItemsLogTimeRpc,
   WsWorkItemsDeleteTimeLogRpc,
+  WsWorkItemsUpdateTimeLogRpc,
   WsWorkItemsSetEstimateRpc,
   WsWorkItemsDismissResultRpc,
   WsWorkItemsRestoreResultRpc,
@@ -377,6 +386,7 @@ export const WORK_CLIENT_GUARDED_RPC_SCOPES = {
   [WORK_WS_METHODS.workItemsDeleteComment]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsLogTime]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsDeleteTimeLog]: AuthWorkWriteScope,
+  [WORK_WS_METHODS.workItemsUpdateTimeLog]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsSetEstimate]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsDismissResult]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsRestoreResult]: AuthWorkWriteScope,

@@ -572,12 +572,14 @@ it("shows a Time section for a Jira item that tracks time and none for a Markdow
   expect(textOf(time)).toContain("3h logged of 8h, 5h left");
   expect(time.findAll((node) => node.props.role === "meter")[0]!.props["aria-valuenow"]).toBe(38);
   expect(textOf(time)).toContain("Pairing");
-  // Only the log the signed-in account wrote can be deleted.
-  expect(
-    time.findAll(
-      (node) => node.type === "button" && node.props["aria-label"]?.startsWith("Delete"),
-    ),
-  ).toHaveLength(1);
+  // Only the log the signed-in account wrote can be edited or deleted.
+  for (const action of ["Edit", "Delete"]) {
+    expect(
+      time
+        .findAll((node) => node.type === "button" && node.props["aria-label"]?.startsWith(action))
+        .map((node) => node.props["aria-label"]),
+    ).toEqual([`${action} 2h work log`]);
+  }
   await act(async () => jira.unmount());
 
   const markdown = await renderDetail(detailItem());
@@ -749,6 +751,87 @@ it("deletes a log of the account's own only after a confirmation naming its dura
   expect(deleted.input).toMatchObject({ ref, logId: "101" });
   // A deliberate delete gives the log's time back to the remaining estimate.
   expect(deleted.input).not.toHaveProperty("restoreRemaining");
+  await act(async () => view.unmount());
+});
+
+it("edits a log of the account's own in place and offers an Undo that puts it back", async () => {
+  atomCommand.mockReset();
+  atomCommand.mockResolvedValue({ _tag: "Success", value: untrackedTime });
+  toastsAdded.mockReset();
+  const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  const time = () => section(view, "Time");
+  const field = (label: string) =>
+    time().find((node) => node.props["aria-label"] === label && node.props.onChange);
+  await act(async () =>
+    time()
+      .find((node) => node.type === "button" && node.props["aria-label"] === "Edit 2h work log")
+      .props.onClick(),
+  );
+  expect(field("Time spent").props.value).toBe("2h");
+  expect(field("Day worked").props.value).toBe(workLocalDay(new Date("2026-12-09T09:00:00.000Z")));
+  expect(field("Work log note").props.value).toBe("Pairing");
+  await act(async () => field("Time spent").props.onChange({ target: { value: "2h 15m" } }));
+  await act(async () =>
+    field("Work log note").props.onChange({ target: { value: "Pairing on login" } }),
+  );
+  await act(async () => buttonsNamed(time(), "Save")[0]!.props.onClick());
+  expect(atomCommand).toHaveBeenCalledTimes(1);
+  expect(atomCommand.mock.calls[0]![0]).toMatchObject({
+    input: {
+      ref,
+      logId: "101",
+      duration: "2h 15m",
+      startedAt: "2026-12-09T09:00:00.000Z",
+      note: "Pairing on login",
+    },
+  });
+  // Saved, the row reads as a log again.
+  expect(time().findAll((node) => node.props["aria-label"] === "Time spent")).toHaveLength(0);
+  const toast = toastsAdded.mock.calls.at(-1)![0] as {
+    readonly title: string;
+    readonly actionProps: { readonly onClick: () => void };
+  };
+  expect(toast.title).toBe("Work log changed to 2h 15m on fd-7k3qa2");
+  await act(async () => toast.actionProps.onClick());
+  expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({
+    input: {
+      ref,
+      logId: "101",
+      duration: "2h",
+      startedAt: "2026-12-09T09:00:00.000Z",
+      note: "Pairing",
+    },
+  });
+  await act(async () => view.unmount());
+});
+
+it("moves an edited log to a new day at its own time of day, and Cancel sends nothing", async () => {
+  atomCommand.mockReset();
+  atomCommand.mockResolvedValue({ _tag: "Success", value: untrackedTime });
+  const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  const time = () => section(view, "Time");
+  const field = (label: string) =>
+    time().find((node) => node.props["aria-label"] === label && node.props.onChange);
+  const edit = () =>
+    time()
+      .find((node) => node.type === "button" && node.props["aria-label"] === "Edit 2h work log")
+      .props.onClick();
+  await act(async () => edit());
+  await act(async () => field("Time spent").props.onChange({ target: { value: "3h" } }));
+  await act(async () => buttonsNamed(time(), "Cancel").at(-1)!.props.onClick());
+  expect(atomCommand).not.toHaveBeenCalled();
+  expect(textOf(time())).toContain("2h");
+
+  await act(async () => edit());
+  await act(async () => field("Day worked").props.onChange({ target: { value: "2026-12-07" } }));
+  await act(async () => buttonsNamed(time(), "Save")[0]!.props.onClick());
+  expect(atomCommand.mock.calls[0]![0]).toMatchObject({
+    input: {
+      logId: "101",
+      duration: "2h",
+      startedAt: workTimeStartedAt("2026-12-07", new Date("2026-12-09T09:00:00.000Z")),
+    },
+  });
   await act(async () => view.unmount());
 });
 

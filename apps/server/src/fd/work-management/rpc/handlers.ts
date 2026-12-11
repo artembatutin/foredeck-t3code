@@ -88,6 +88,7 @@ export const wsHandlers = (input: {
     [WORK_WS_METHODS.workItemsDeleteComment]: (payload) => wire(work.deleteComment(actor, payload)),
     [WORK_WS_METHODS.workItemsLogTime]: (payload) => wire(work.logTime(actor, payload)),
     [WORK_WS_METHODS.workItemsDeleteTimeLog]: (payload) => wire(work.deleteTimeLog(actor, payload)),
+    [WORK_WS_METHODS.workItemsUpdateTimeLog]: (payload) => wire(work.updateTimeLog(actor, payload)),
     [WORK_WS_METHODS.workItemsSetEstimate]: (payload) => wire(work.setEstimate(actor, payload)),
     [WORK_WS_METHODS.workItemsDismissResult]: (payload) => wire(work.dismissResult(actor, payload)),
     [WORK_WS_METHODS.workItemsRestoreResult]: (payload) => wire(work.restoreResult(actor, payload)),

@@ -290,13 +290,16 @@ was logged against the original estimate and what is left, such as `3h logged of
 records a duration written like `1h 30m` for a day, today unless you pick another,
 with an optional note, and Jira takes it off the remaining estimate; an item with
 no estimate stays without one. Its toast offers **Undo**, which deletes that log and
-puts the remaining estimate back as it was. A log your account wrote can be deleted
-from the list after you confirm, giving its time back to the remaining estimate. **Add estimate** or **Change** sets the original
+puts the remaining estimate back as it was. A log your account wrote has **Edit** and
+**Delete** in the list. Edit turns the row into its time, day and note; on **Save** Jira
+moves the remaining estimate by the difference, and the toast's **Undo** puts the old values
+back. Delete asks first, then gives the log's time back to the remaining estimate. Logs by
+other people are read-only. **Add estimate** or **Change** sets the original
 estimate in the same form, and **Clear** removes it. Agents see the three totals
 when they read an item but never log time: work logs are your own record. On
 mobile, the item's **Time** row shows the three totals and opens a sheet with the work logs,
 where you log time for today or one of the six days before it, with the same **Undo** and
-deleting of your own logs; set the estimate on desktop or web.
+deleting of your own logs; edit a log or set the estimate on desktop or web.
 
 ### Fix versions
 

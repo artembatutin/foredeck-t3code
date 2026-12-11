@@ -75,6 +75,8 @@ import {
   workDurationProblem,
   workEstimateProblem,
   type WorkDeleteTimeLogInput,
+  type WorkUpdateTimeLogInput,
+  type WorkTimeTotals,
   type WorkLogTimeInput,
   type WorkLogTimeResult,
   type WorkSetEstimateInput,
@@ -458,6 +460,11 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkDeleteTimeLogInput,
     ) => Effect.Effect<void, WorkDomainError>;
+    /** Replaces one of the account's own logs' time, start and note; returns the new totals. */
+    readonly updateTimeLog: (
+      actor: WorkActor,
+      input: WorkUpdateTimeLogInput,
+    ) => Effect.Effect<WorkTimeTotals, WorkDomainError>;
     readonly setEstimate: (
       actor: WorkActor,
       input: WorkSetEstimateInput,
@@ -2318,8 +2325,13 @@ const make = Effect.gen(function* () {
   ) {
     yield* requireGrants(actor, [AuthWorkWriteScope]);
     const { adapter, runtime } = yield* resolveSource(ref.sourceId, { interactive: true });
-    const { logTime, deleteTimeLog, setEstimate } = adapter;
-    if (logTime === undefined || deleteTimeLog === undefined || setEstimate === undefined) {
+    const { logTime, deleteTimeLog, updateTimeLog, setEstimate } = adapter;
+    if (
+      logTime === undefined ||
+      deleteTimeLog === undefined ||
+      updateTimeLog === undefined ||
+      setEstimate === undefined
+    ) {
       return yield* new WorkUnsupported({ detail: "This source keeps no time." });
     }
     return {
@@ -2327,6 +2339,7 @@ const make = Effect.gen(function* () {
       ref: yield* canonicalRef(ref),
       logTime,
       deleteTimeLog,
+      updateTimeLog,
       setEstimate,
     };
   });
@@ -2364,6 +2377,25 @@ const make = Effect.gen(function* () {
       source.deleteTimeLog(source.runtime, source.ref.itemId, input.logId, input.restoreRemaining),
     );
     yield* sourceChanged(source.ref.sourceId);
+  });
+
+  const updateTimeLog: WorkService["Service"]["updateTimeLog"] = Effect.fn(
+    "WorkService.updateTimeLog",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkWriteScope]);
+    const problem = workDurationProblem(input.duration, "The duration");
+    if (problem !== null) return yield* new WorkInvalid({ detail: problem });
+    const source = yield* timeSource(actor, input.ref);
+    const totals = yield* observed(
+      source.ref.sourceId,
+      source.updateTimeLog(source.runtime, source.ref.itemId, input.logId, {
+        duration: input.duration,
+        startedAt: input.startedAt,
+        note: input.note,
+      }),
+    );
+    yield* sourceChanged(source.ref.sourceId);
+    return totals;
   });
 
   const setEstimate: WorkService["Service"]["setEstimate"] = Effect.fn("WorkService.setEstimate")(
@@ -3061,6 +3093,7 @@ const make = Effect.gen(function* () {
     deleteComment,
     logTime,
     deleteTimeLog,
+    updateTimeLog,
     setEstimate,
     findComment,
     postThreadResults,

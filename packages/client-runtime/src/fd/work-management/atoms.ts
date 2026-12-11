@@ -370,6 +370,7 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
       | typeof WS_METHODS.workItemsDeleteComment
       | typeof WS_METHODS.workItemsLogTime
       | typeof WS_METHODS.workItemsDeleteTimeLog
+      | typeof WS_METHODS.workItemsUpdateTimeLog
       | typeof WS_METHODS.workItemsSetEstimate
       | typeof WS_METHODS.workItemsDismissResult
       | typeof WS_METHODS.workItemsRestoreResult
@@ -406,6 +407,7 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
     deleteComment: command("delete-comment", WS_METHODS.workItemsDeleteComment),
     logTime: command("log-time", WS_METHODS.workItemsLogTime),
     deleteTimeLog: command("delete-time-log", WS_METHODS.workItemsDeleteTimeLog),
+    updateTimeLog: command("update-time-log", WS_METHODS.workItemsUpdateTimeLog),
     setEstimate: command("set-estimate", WS_METHODS.workItemsSetEstimate),
     dismissResult: command("dismiss-result", WS_METHODS.workItemsDismissResult),
     restoreResult: command("restore-result", WS_METHODS.workItemsRestoreResult),
