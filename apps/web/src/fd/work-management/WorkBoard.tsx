@@ -54,6 +54,7 @@ import {
   type PointerEventHandler,
   type ReactNode,
   type RefObject,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -102,6 +103,9 @@ const PRIORITY_GLYPHS = {
 
 /** How many statuses a refused move offers to go to instead. */
 const REACHABLE_OFFERED = 4;
+
+/** The longest a toast waits for the board's scroll to a card to report its end. */
+const REVEAL_SCROLL_LIMIT_MS = 10_000;
 
 /** The one-time mark on a card the board brought into view. */
 const REVEAL_KEYFRAMES = [
@@ -216,6 +220,10 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     >
   >(new Map());
   const boardRef = useRef<HTMLDivElement>(null);
+  // The board's scroll to a column while it runs: a toast raised meanwhile starts its timer after.
+  const scrolling = useRef<{ readonly done: Promise<void>; readonly end: () => void } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cleanup only: a toast held for the board's scroll must not wait on a board that left
+  useEffect(() => () => scrolling.current?.end(), []);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: columnCoordinates }),
@@ -242,12 +250,31 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       const rect = node.getBoundingClientRect();
       if (rect.left < shown.left || rect.right > shown.right) {
         node.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+        followScroll(board);
       }
     }
     if (cardKey === undefined) return;
     board
       .querySelector(`[data-work-item="${CSS.escape(cardKey)}"]`)
       ?.animate(REVEAL_KEYFRAMES, { duration: 1600, easing: "ease-out" });
+  };
+
+  /** Notes when the board's smooth scroll ends; without `scrollend`, toasts do not wait for it. */
+  const followScroll = (board: HTMLElement) => {
+    if (scrolling.current !== null || !("onscrollend" in board)) return;
+    let resolve = () => {};
+    const done = new Promise<void>((settled) => {
+      resolve = settled;
+    });
+    const end = () => {
+      clearTimeout(limit);
+      board.removeEventListener("scrollend", end, true);
+      if (scrolling.current?.done === done) scrolling.current = null;
+      resolve();
+    };
+    const limit = setTimeout(end, REVEAL_SCROLL_LIMIT_MS);
+    board.addEventListener("scrollend", end, true);
+    scrolling.current = { done, end };
   };
 
   const settlePending = (key: string) =>
@@ -368,9 +395,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         toasts.add({
           type: "success",
           title: `${item.key}: ${outcome.value.nativeStatus?.name ?? messages(STATUS_LABELS[outcome.value.status])}`,
+          ...(scrolling.current === null ? {} : { holdUntil: scrolling.current.done }),
           ...(undo === null
             ? {}
-            : { actionProps: { children: gt`Undo`, onClick: () => void runUndo(entry, undo) } }),
+            : {
+                undoable: true,
+                actionProps: { children: gt`Undo`, onClick: () => void runUndo(entry, undo) },
+              }),
           ...(landed === null
             ? {}
             : {

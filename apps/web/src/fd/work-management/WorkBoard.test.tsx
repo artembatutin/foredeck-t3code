@@ -28,6 +28,8 @@ const world = vi.hoisted(() => ({
   /** How far the board is scrolled sideways; it shows 600px, each column takes 300px. */
   boardScroll: 0,
   scrolledTo: [] as Array<string>,
+  /** What listens for the board's scroll to end. */
+  scrollEnd: new Set<() => void>(),
   marked: [] as Array<string>,
   setStatus: vi.fn<(call: { input: Record<string, unknown> }) => Promise<Settled>>(),
   restoreResult: vi.fn(),
@@ -37,6 +39,8 @@ const world = vi.hoisted(() => ({
     type: string;
     title: string;
     description?: string;
+    undoable?: boolean;
+    holdUntil?: Promise<unknown>;
     actionProps?: { children: string; onClick: () => void };
     data?: {
       secondaryActionProps?: { children: string; onClick: () => void };
@@ -242,6 +246,13 @@ const columnNode = (columnKey: string) => {
   };
 };
 const boardNode = {
+  onscrollend: null,
+  addEventListener: (type: string, listener: () => void) => {
+    if (type === "scrollend") world.scrollEnd.add(listener);
+  },
+  removeEventListener: (type: string, listener: () => void) => {
+    if (type === "scrollend") world.scrollEnd.delete(listener);
+  },
   getBoundingClientRect: () => ({ left: 0, right: 600 }),
   querySelector: (selector: string) => {
     const [, attribute, key] = /^\[([\w-]+)="(.*)"\]$/.exec(selector)!;
@@ -324,6 +335,7 @@ beforeEach(() => {
   world.dnd = null;
   world.boardScroll = 0;
   world.scrolledTo = [];
+  world.scrollEnd.clear();
   world.marked = [];
 });
 
@@ -762,6 +774,37 @@ describe("a move away from the pointer", () => {
     expect(world.setStatus).toHaveBeenCalled();
     expect(world.scrolledTo).toEqual([]);
     expect(world.marked).toEqual([refKey(jiraCard)]);
+  });
+
+  it("starts its Undo toast's time only once the board has stopped scrolling", async () => {
+    inReview();
+    const view = await render();
+    await moveTo(view, jiraCard, "In Review");
+    const toast = world.toasts.at(-1)!;
+    expect(toast.actionProps?.children).toBe("Undo");
+    expect(toast.undoable).toBe(true);
+    let started = false;
+    void toast.holdUntil?.then(() => {
+      started = true;
+    });
+    await flush();
+    expect(started).toBe(false);
+
+    await act(async () => {
+      for (const listener of world.scrollEnd) listener();
+    });
+    await flush();
+    expect(started).toBe(true);
+    expect(world.scrollEnd.size).toBe(0);
+  });
+
+  it("does not hold a toast when the board did not scroll", async () => {
+    transitionsAre([transition("21", "Backlog", { to: "todo" })]);
+    written(jiraCard, { nativeStatus: { id: "2", name: "Backlog" } });
+    const view = await render();
+    await moveTo(view, jiraCard, "Backlog");
+    expect(world.toasts.at(-1)).toMatchObject({ undoable: true });
+    expect(world.toasts.at(-1)?.holdUntil).toBeUndefined();
   });
 
   it("scrolls for a keyboard drop, but not for a pointer drop", async () => {

@@ -74,7 +74,9 @@ export function useWorkRowMarkDone(input: {
           {
             type: "success",
             title: gt`${{ key: item.key }} marked done`,
-            ...(runUndo === null ? {} : { actionProps: { children: gt`Undo`, onClick: runUndo } }),
+            ...(runUndo === null
+              ? {}
+              : { undoable: true, actionProps: { children: gt`Undo`, onClick: runUndo } }),
           },
           {
             kind: "work-marked-done",
@@ -82,7 +84,7 @@ export function useWorkRowMarkDone(input: {
               title: gt`${plural({ count }, { one: part`${{ count }} item marked done`, other: part`${{ count }} items marked done` })}`,
               ...(runUndo === null
                 ? {}
-                : { actionProps: { children: gt`Undo last`, onClick: runUndo } }),
+                : { undoable: true, actionProps: { children: gt`Undo last`, onClick: runUndo } }),
             }),
           },
         );

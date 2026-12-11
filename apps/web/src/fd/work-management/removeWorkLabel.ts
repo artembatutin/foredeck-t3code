@@ -21,6 +21,7 @@ export async function removeWorkLabel<A>(options: {
   options.toasts.add({
     type: "success",
     title: options.title,
+    undoable: true,
     actionProps: {
       children: options.undoLabel,
       onClick: () => void changeLabels({ add: [label], remove: [] }),

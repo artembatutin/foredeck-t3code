@@ -463,7 +463,10 @@ function LoadedWorkItem({
         `${item.key}: ${outcome.value.nativeStatus?.name ?? messages(STATUS_LABELS[outcome.value.status])}`,
       ...(undo === null
         ? {}
-        : { actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) } }),
+        : {
+            undoable: true,
+            actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) },
+          }),
     });
   };
 
@@ -556,6 +559,7 @@ function LoadedWorkItem({
     toasts.add({
       type: "success",
       title: title ?? gt`${{ key: item.key }}: result dismissed`,
+      undoable: true,
       actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) },
     });
   };

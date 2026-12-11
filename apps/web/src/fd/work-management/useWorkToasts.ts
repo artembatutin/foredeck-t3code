@@ -2,7 +2,17 @@ import { createContext, type RefObject, useContext, useEffect, useRef } from "re
 
 import { anchoredToastManager, toastManager } from "../../components/ui/toast";
 
-type WorkToast = Parameters<typeof toastManager.add>[0];
+type BaseToast = Parameters<typeof toastManager.add>[0];
+
+/** The least time a toast offering Undo stays open, so the owner can read it before deciding. */
+const WORK_UNDO_TOAST_MS = 10_000;
+
+type WorkToast = BaseToast & {
+  /** It offers Undo: it stays at least `WORK_UNDO_TOAST_MS`. */
+  readonly undoable?: boolean;
+  /** Its timer starts once this settles, such as when the board has stopped scrolling to the card. */
+  readonly holdUntil?: Promise<unknown>;
+};
 
 /** A toast that a later one of the same `kind` replaces while it is open, restyled by `counted`. */
 export interface WorkToastRepeat {
@@ -35,7 +45,7 @@ const closeToast = (id: string) => {
  * Puts a toast's buttons on lines under its text, which then takes the toast's full width; beside
  * the text, a few buttons squeeze it to a word per line and push the rest past the toast's edge.
  */
-const stackActions = (toast: WorkToast): WorkToast =>
+const stackActions = (toast: BaseToast): BaseToast =>
   toast.actionProps === undefined || toast.data?.actionLayout !== undefined
     ? toast
     : { ...toast, data: { ...toast.data, actionLayout: "stacked-end" } };
@@ -71,9 +81,16 @@ export function useWorkToasts(anchorRef?: RefObject<HTMLElement | null>) {
         : [...openToasts].find(([, open]) => open.kind === repeat.kind);
     const count = (previous?.[1].count ?? 0) + 1;
     if (previous !== undefined) closeToast(previous[0]);
-    const shown = {
-      ...stackActions(toast),
+    const { undoable, holdUntil, ...rest } = {
+      ...toast,
       ...(repeat !== undefined && count > 1 ? repeat.counted(count) : {}),
+    };
+    const timeout =
+      undoable === true && rest.timeout === undefined ? WORK_UNDO_TOAST_MS : rest.timeout;
+    const shown = {
+      ...stackActions(rest),
+      ...(timeout === undefined ? {} : { timeout }),
+      ...(holdUntil === undefined ? {} : { timeout: 0 }),
       onClose: () => {
         openToasts.delete(id);
         toast.onClose?.();
@@ -89,6 +106,11 @@ export function useWorkToasts(anchorRef?: RefObject<HTMLElement | null>) {
           });
     openToasts.set(id, { manager, anchor, kind: repeat?.kind, count });
     if (anchor !== null) added.current.add(id);
+    // `update` with `timeout` starts a fresh timer; undefined takes the provider's default.
+    const start = () => {
+      if (openToasts.has(id)) manager.update(id, { timeout });
+    };
+    void holdUntil?.then(start, start);
     return id;
   };
 
