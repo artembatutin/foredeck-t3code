@@ -86,3 +86,19 @@ export const childrenJql = (projectKey: string, parentKey: string, label?: strin
 /** A search for specific issues, used to refresh linked items in one request. */
 export const keysJql = (keys: ReadonlyArray<string>) =>
   `key in (${keys.map((key) => jqlString(normalizeIssueKey(key))).join(", ")})`;
+
+/**
+ * The search for a version's issues in the source's scope, by id since names can repeat, and
+ * when asked only those in the done status category, as the list marks them.
+ */
+export const versionJql = (
+  projectKey: string,
+  versionId: string,
+  label: string | undefined,
+  done: boolean,
+) =>
+  [
+    ...scopeClauses(projectKey, label),
+    `fixVersion = ${versionId}`,
+    ...(done ? [`statusCategory = ${CATEGORY_IDS.done}`] : []),
+  ].join(" AND ");

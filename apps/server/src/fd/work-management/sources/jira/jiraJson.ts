@@ -272,10 +272,8 @@ const VersionJson = Schema.Struct({
 /** `GET /project/{key}/versions`: every version of the project, in its own order. */
 export const VersionsResponse = Schema.fromJsonString(Schema.Array(VersionJson));
 export const VersionResponse = Schema.fromJsonString(VersionJson);
-/** `GET /version/{id}/unresolvedIssueCount`: the version's issues, and those still unresolved. */
-export const VersionCountsResponse = Schema.fromJsonString(
-  Schema.Struct({ issuesCount: Schema.Number, issuesUnresolvedCount: Schema.Number }),
-);
+/** `POST /search/approximate-count`: how many issues a search matches. */
+export const IssueCountResponse = Schema.fromJsonString(Schema.Struct({ count: Schema.Number }));
 
 export const toVersion = (version: typeof VersionJson.Type): WorkVersion => ({
   id: version.id,
