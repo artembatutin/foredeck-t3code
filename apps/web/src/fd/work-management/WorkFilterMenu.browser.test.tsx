@@ -227,3 +227,54 @@ it("clears the find field on Escape and keeps the menu open, then closes on the 
   await expect.element(findField()).not.toBeInTheDocument();
   expect(reachedPage).toHaveLength(0);
 });
+
+it("names only the sections the menu has in the find field", async () => {
+  const markdownOffers = offers({ types: null });
+  await using screen = await render(
+    <WorkFilterMenu filters={noFilters} offers={markdownOffers} onChange={() => undefined} />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await expect.element(findField()).toHaveAttribute("placeholder", "Find a label…");
+
+  await screen.rerender(
+    <WorkFilterMenu
+      filters={noFilters}
+      offers={{ ...jiraOffers, types: ["Bug"] }}
+      onChange={() => undefined}
+    />,
+  );
+  await expect
+    .element(findField())
+    .toHaveAttribute("placeholder", "Find a status, type or version…");
+});
+
+it("says nothing matches the typed text, and Escape clears it", async () => {
+  using _styles = appStyles();
+  await using screen = await render(
+    <WorkFilterMenu filters={noFilters} offers={jiraOffers} onChange={() => undefined} />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  const empty = page.getByText("Nothing matches “zzqx”");
+
+  await userEvent.fill(findField(), "2025");
+  await expect.element(page.getByRole("button", { name: "2025.6" })).toBeVisible();
+  expect(
+    page
+      .getByText(/Nothing matches/)
+      .elements()
+      .every((el) => !el.checkVisibility()),
+  ).toBe(true);
+
+  await userEvent.fill(findField(), "zzqx");
+  await expect.element(empty).toBeVisible();
+  expect(
+    page
+      .getByRole("button")
+      .elements()
+      .filter((el) => el.hasAttribute("data-filter-option")),
+  ).toHaveLength(0);
+
+  await userEvent.keyboard("{Escape}");
+  await expect.element(findField()).toHaveValue("");
+  await expect.element(empty).not.toBeInTheDocument();
+});
