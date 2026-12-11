@@ -1,0 +1,448 @@
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import {
+  type WorkComment,
+  type WorkItemDetail,
+  WorkItemId,
+  WorkSourceId,
+} from "@t3tools/contracts/fd/work-management";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+const world = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  alert: vi.fn(),
+  item: null as unknown,
+  /** The Work features env-a advertises; a write needs its feature. */
+  features: new Set<string>(),
+  older: null as unknown,
+  setOlder: vi.fn(),
+  commands: {} as Record<string, ReturnType<typeof vi.fn>>,
+}));
+const { Button } = vi.hoisted(() => ({
+  Button: ({
+    children,
+    accessibilityLabel,
+    label,
+    description,
+    onPress,
+  }: {
+    children?: ReactNode;
+    accessibilityLabel?: string;
+    label?: string;
+    description?: string;
+    onPress?: () => void;
+  }) => (
+    <button
+      aria-label={accessibilityLabel ?? label}
+      data-description={description}
+      onClick={onPress}
+    >
+      {children}
+    </button>
+  ),
+}));
+vi.mock("react-native", () => ({
+  Alert: { alert: world.alert },
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  ScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  Pressable: Button,
+}));
+vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: () => new Map(),
+  useAtom: () => [world.older, world.setOlder],
+}));
+vi.mock("@react-navigation/native", () => ({
+  StackActions: { push: vi.fn() },
+  useNavigation: () => ({ navigate: world.navigate, goBack: vi.fn(), dispatch: vi.fn() }),
+  useFocusEffect: () => undefined,
+}));
+vi.mock("../../components/StatusPill", () => ({ StatusPill: () => null }));
+vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
+vi.mock("../../components/ui/AppBar", () => ({ AppBar: () => null }));
+vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
+vi.mock("../../components/ui/AppText", () => ({
+  AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+}));
+vi.mock("../../components/ui/Button", () => ({ Button }));
+vi.mock("../../components/ui/EmptyState", () => ({ EmptyState: () => null }));
+vi.mock("../../components/ui/ErrorBanner", () => ({
+  ErrorBanner: ({ message }: { message: string }) => <p role="alert">{message}</p>,
+}));
+vi.mock("../../components/ui/ListActionRow", () => ({ ListActionRow: Button }));
+vi.mock("../../components/ui/ListRow", () => ({ ListRow: Button }));
+vi.mock("../../components/ui/ListRowLayout", () => ({
+  ListRowLayout: ({ label, description }: { label: string; description?: string }) => (
+    <div role="row" aria-label={label} data-description={description} />
+  ),
+}));
+vi.mock("../../components/ui/ListSection", () => ({
+  ListSection: ({ title, children }: { title?: string; children?: ReactNode }) => (
+    <section aria-label={title}>{children}</section>
+  ),
+}));
+vi.mock("../../components/ui/Menu", () => ({
+  Menu: ({
+    title,
+    actions,
+    onPressAction,
+  }: {
+    title: string;
+    actions: ReadonlyArray<{ id: string; title: string }>;
+    onPressAction: (event: { nativeEvent: { event: string } }) => void;
+  }) => (
+    <div role="menu" aria-label={title}>
+      {actions.map((action) => (
+        <button
+          key={action.id}
+          role="menuitem"
+          aria-label={action.title}
+          onClick={() => onPressAction({ nativeEvent: { event: action.id } })}
+        />
+      ))}
+    </div>
+  ),
+}));
+vi.mock("../../components/ui/Notice", () => ({ Notice: () => null }));
+vi.mock("../../components/ui/RefreshControl", () => ({ RefreshControl: () => null }));
+vi.mock("../../components/ui/RowPressable", () => ({ RowPressable: Button }));
+vi.mock("../../components/ui/ScreenContent", () => ({
+  ScreenContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("../../features/files/FileMarkdownPreview", () => ({
+  useMarkdownPreviewStyles: () => ({ nativeTextStyle: {} }),
+}));
+vi.mock("../../features/layout/useOpenWorkspaceDetail", () => ({
+  useOpenWorkspaceDetail: () => vi.fn(),
+}));
+vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: vi.fn() }));
+vi.mock("../../lib/scopedEntities", () => ({ scopedThreadKey: () => "key" }));
+vi.mock("../../lib/time", () => ({ relativeTime: () => "1m" }));
+vi.mock("../../lib/uuid", () => ({ uuidv4: () => "uuid" }));
+vi.mock("../../native/SelectableMarkdownText", () => ({
+  SelectableMarkdownText: ({ markdown }: { markdown: string }) => <p>{markdown}</p>,
+}));
+vi.mock("../../state/entities", () => ({ useThreadShells: () => [] }));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: string) => (world.commands[command] ??= vi.fn()),
+}));
+vi.mock("../../state/use-composer-drafts", () => ({}));
+vi.mock("./shared", () => ({
+  MenuRow: ({ label }: { label: string }) => <div role="row" aria-label={label} />,
+  Rows: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  Field: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  WorkSheet: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  STATUS_LABELS: { todo: "To do" },
+  STATUS_SYMBOLS: { todo: { icon: "circle", tint: "" } },
+}));
+vi.mock("./state", () => ({
+  useWorkItem: () => ({
+    ref: (world.item as WorkItemDetail).ref,
+    query: { error: null, isPending: false, refresh: vi.fn() },
+    item: world.item,
+  }),
+  useWorkShellsKnown: () => true,
+  useWorkWritable: (_: unknown, __: unknown, feature: string) => world.features.has(feature),
+  workCommands: {
+    refresh: "refresh",
+    setStatus: "setStatus",
+    updateItem: "updateItem",
+    setLink: "setLink",
+    dismissResult: "dismissResult",
+    restoreResult: "restoreResult",
+    comment: "comment",
+    commentsPage: "commentsPage",
+    editComment: "editComment",
+    deleteComment: "deleteComment",
+    logTime: "logTime",
+    deleteTimeLog: "deleteTimeLog",
+    startThread: "startThread",
+  },
+  workEnvironment: { breakdownProposals: () => "breakdown-proposals" },
+  workOlderCommentsAtom: () => "older-comments",
+  workOlderCommentsKey: () => "key",
+}));
+vi.mock("./useOpenWorkThread", () => ({ useOpenWorkThread: () => vi.fn() }));
+vi.mock("./WorkParentRow", () => ({ WorkParentRow: () => null }));
+
+import { WorkItemScreen } from "./WorkItemScreen";
+
+const environmentId = EnvironmentId.make("env-a");
+const projectId = ProjectId.make("project-a");
+const ref = {
+  sourceId: WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"),
+  itemId: WorkItemId.make("10001"),
+};
+
+const comment = (overrides: Partial<WorkComment> = {}): WorkComment => ({
+  id: "c1",
+  author: { id: "ann", label: "Ann" },
+  body: "Can we ship this today?\nIt blocks the release.",
+  createdAt: "2026-12-10T10:00:00.000Z",
+  updatedAt: null,
+  ...overrides,
+});
+
+const jira = (overrides: Partial<WorkItemDetail> = {}) =>
+  ({
+    ref,
+    kind: "jira",
+    key: "PROJ-1",
+    title: "Ship",
+    status: "todo",
+    nativeStatus: null,
+    blocked: false,
+    priority: null,
+    labels: [],
+    assignee: null,
+    parent: null,
+    blockedBy: [],
+    url: "https://jira.example/browse/PROJ-1",
+    updatedAt: null,
+    revision: "r1",
+    invalid: null,
+    body: "",
+    bodyTruncated: false,
+    bodyFidelity: "exact",
+    comments: [],
+    commentsTruncated: false,
+    children: [],
+    blocking: [],
+    links: [],
+    transitions: [],
+    fixVersions: ["1.2"],
+    time: {
+      originalEstimate: "1d",
+      originalEstimateSeconds: 28_800,
+      timeSpent: "2h",
+      timeSpentSeconds: 7_200,
+      remaining: "6h",
+      remainingSeconds: 21_600,
+      logs: [],
+      logsTruncated: false,
+    },
+    capabilities: {
+      create: true,
+      statuses: ["todo", "in_progress", "done"],
+      fields: ["title", "body", "labels", "fixVersions"],
+      comments: "add",
+      commentEdits: true,
+      transitions: false,
+      people: true,
+    },
+    ...overrides,
+  }) as WorkItemDetail;
+
+const github = () =>
+  jira({
+    kind: "github",
+    key: "#12",
+    time: undefined,
+    fixVersions: undefined,
+    capabilities: {
+      create: true,
+      statuses: ["todo", "done"],
+      fields: ["title", "body", "labels"],
+      comments: "add",
+      commentEdits: true,
+      transitions: false,
+      people: true,
+    },
+  } as Partial<WorkItemDetail>);
+
+let root: Root;
+let container: HTMLElement;
+
+const render = (item: WorkItemDetail) => {
+  world.item = item;
+  act(() =>
+    root.render(
+      <WorkItemScreen
+        {...({
+          route: {
+            params: { environmentId, projectId, sourceId: ref.sourceId, itemId: ref.itemId },
+          },
+        } as Parameters<typeof WorkItemScreen>[0])}
+      />,
+    ),
+  );
+};
+const details = () => container.querySelector("section[aria-label='Details']")!;
+const byLabel = (scope: Element, label: string) =>
+  scope.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+const menuItems = () =>
+  [...container.querySelectorAll("button[role='menuitem']")].map((item) =>
+    item.getAttribute("aria-label"),
+  );
+const press = (label: string) =>
+  act(async () => {
+    byLabel(container, label)!.click();
+  });
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.clearAllMocks();
+  world.features = new Set(["items.write", "comments", "items.time"]);
+  world.older = null;
+  world.commands = {};
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe("the item's Time row", () => {
+  it("shows a Jira item's three totals and opens the Time sheet", async () => {
+    render(jira());
+    const row = byLabel(details(), "Time");
+
+    expect(row?.tagName).toBe("BUTTON");
+    expect(row?.dataset.description).toBe("2h logged of 1d, 6h left");
+    await press("Time");
+    expect(world.navigate).toHaveBeenCalledWith(
+      "WorkEdit",
+      expect.objectContaining({ field: "time", itemId: ref.itemId }),
+    );
+  });
+
+  it("is absent from a GitHub item", () => {
+    render(github());
+
+    expect(byLabel(details(), "Time")).toBeNull();
+  });
+
+  it("only shows the totals where the server does not log time", () => {
+    world.features.delete("items.time");
+    render(jira());
+    const row = byLabel(details(), "Time");
+
+    expect(row?.getAttribute("role")).toBe("row");
+    expect(row?.dataset.description).toBe("2h logged of 1d, 6h left");
+  });
+});
+
+describe("the item's Fix versions row", () => {
+  it("opens the versions sheet where the source has versions", async () => {
+    render(jira());
+
+    expect(byLabel(details(), "Fix versions")?.dataset.description).toBe("1.2");
+    await press("Fix versions");
+    expect(world.navigate).toHaveBeenCalledWith(
+      "WorkEdit",
+      expect.objectContaining({ field: "fixVersions" }),
+    );
+  });
+
+  it("is read-only without Work write access and absent from a source without versions", () => {
+    world.features.delete("items.write");
+    render(jira());
+    expect(byLabel(details(), "Fix versions")?.getAttribute("role")).toBe("row");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    render(github());
+    expect(byLabel(details(), "Fix versions")).toBeNull();
+  });
+});
+
+describe("a comment's menu", () => {
+  it("replies by opening the comment sheet with the comment quoted", async () => {
+    render(jira({ comments: [comment()] }));
+
+    expect(menuItems()).toEqual(["Reply"]);
+    await press("Reply");
+    expect(world.navigate).toHaveBeenCalledWith("WorkComment", {
+      environmentId,
+      projectId,
+      sourceId: ref.sourceId,
+      itemId: ref.itemId,
+      reply: "> Ann wrote:\n> Can we ship this today?\n> It blocks the release.\n\n",
+    });
+  });
+
+  it("edits and deletes one's own comment, after a confirmation", async () => {
+    const mine = comment({ mine: true, mentions: [{ id: "bo", label: "Bo" }] });
+    world.commands.deleteComment = vi.fn().mockResolvedValue({ _tag: "Success", value: undefined });
+    render(jira({ comments: [mine] }));
+
+    expect(menuItems()).toEqual(["Reply", "Edit", "Delete comment"]);
+    await press("Edit");
+    expect(world.navigate).toHaveBeenCalledWith(
+      "WorkComment",
+      expect.objectContaining({
+        edit: { commentId: "c1", body: mine.body, mentions: [{ id: "bo", label: "Bo" }] },
+      }),
+    );
+
+    await press("Delete comment");
+    expect(world.commands.deleteComment).not.toHaveBeenCalled();
+    const [, , buttons] = world.alert.mock.calls[0] as [
+      string,
+      string,
+      Array<{ text: string; onPress?: () => Promise<void> }>,
+    ];
+    await act(async () => buttons.find((button) => button.text === "Delete")!.onPress!());
+    expect(world.commands.deleteComment).toHaveBeenCalledWith({
+      environmentId,
+      input: { ref, commentId: "c1" },
+    });
+  });
+
+  it("offers no Edit or Delete for a comment Work posted, nor any entry without write access", () => {
+    render(jira({ comments: [comment({ mine: true, postedByWork: true })] }));
+    expect(menuItems()).toEqual(["Reply"]);
+
+    world.features.clear();
+    act(() => root.unmount());
+    root = createRoot(container);
+    render(jira({ comments: [comment({ mine: true })] }));
+    expect(menuItems()).toEqual([]);
+  });
+
+  it("offers no Edit or Delete where the source keeps comments add-only", () => {
+    render(
+      jira({
+        comments: [comment({ mine: true })],
+        capabilities: { ...jira().capabilities, commentEdits: false },
+      }),
+    );
+    expect(menuItems()).toEqual(["Reply"]);
+  });
+});
+
+describe("older comments", () => {
+  it("load from the top of the list, kept with the ones shown", async () => {
+    const latest = comment({ id: "c2", body: "Latest" });
+    const earlier = comment({ id: "c0", body: "Earlier" });
+    world.commands.commentsPage = vi
+      .fn()
+      .mockResolvedValue({ _tag: "Success", value: { comments: [earlier] } });
+    render(jira({ comments: [latest], commentsTruncated: true, commentsCursor: "page-2" }));
+
+    await press("Show older comments");
+    expect(world.commands.commentsPage).toHaveBeenCalledWith({
+      environmentId,
+      input: { ref, cursor: "page-2" },
+    });
+    expect(world.setOlder).toHaveBeenCalledWith({
+      comments: [earlier, latest],
+      cursor: undefined,
+    });
+  });
+
+  it("show what was loaded above the item's own, with no more to load", () => {
+    world.older = { comments: [comment({ id: "c0", body: "Earlier" })], cursor: undefined };
+    render(jira({ comments: [comment({ id: "c2", body: "Latest" })], commentsTruncated: true }));
+    const shown = [...container.querySelectorAll("section[aria-label='Comments'] p")].map(
+      (node) => node.textContent,
+    );
+
+    expect(shown).toEqual(["Earlier", "Latest"]);
+    expect(byLabel(container, "Show older comments")).toBeNull();
+  });
+});

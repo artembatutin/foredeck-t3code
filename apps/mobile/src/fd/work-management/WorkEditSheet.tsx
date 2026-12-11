@@ -12,6 +12,7 @@ import {
   type WorkRelationshipField,
   workRelationshipPatch,
   workRelationshipText,
+  workVersionChoices,
   type WorkWriteOutcome,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -27,6 +28,7 @@ import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
+import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { Notice } from "../../components/ui/Notice";
@@ -34,9 +36,23 @@ import { useDebouncedValue } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Field, Rows, WorkSheet } from "./shared";
-import { useWorkItem, workCommands, workEnvironment, type WorkItemParams } from "./state";
+import {
+  useWorkItem,
+  useWorkWritable,
+  workCommands,
+  workEnvironment,
+  type WorkItemParams,
+} from "./state";
+import { WorkTimeSheet } from "./WorkTimeSheet";
 
-export type WorkEditField = "title" | "body" | "assignee" | "labels" | WorkRelationshipField;
+export type WorkEditField =
+  | "title"
+  | "body"
+  | "assignee"
+  | "labels"
+  | "fixVersions"
+  | "time"
+  | WorkRelationshipField;
 
 export type WorkEditParams = WorkItemParams & { readonly field: WorkEditField };
 
@@ -45,6 +61,8 @@ const TITLES: Record<WorkEditField, string> = {
   body: msg("Edit description"),
   assignee: msg("Change assignee"),
   labels: msg("Edit labels"),
+  fixVersions: msg("Fix versions"),
+  time: msg("Time"),
   parent: msg("Change parent"),
   blockedBy: msg("Change blockers"),
 };
@@ -77,6 +95,10 @@ export function WorkEditSheet({ route }: StaticScreenProps<WorkEditParams>) {
       return <AssigneeSheet {...props} />;
     case "labels":
       return <LabelsSheet {...props} />;
+    case "fixVersions":
+      return <FixVersionsSheet {...props} />;
+    case "time":
+      return <WorkTimeSheet environmentId={environmentId} item={item} />;
     case "parent":
     case "blockedBy":
       return <RelationshipSheet {...props} field={field} />;
@@ -361,6 +383,117 @@ function LabelsSheet(props: SheetProps) {
           </View>
         </Field>
       )}
+      {error ? <ErrorBanner message={error} /> : null}
+    </WorkSheet>
+  );
+}
+
+/**
+ * Fix versions change by add and remove, as labels do. The project's unreleased versions are
+ * offered as the owner types, and the typed name is created when no version has it.
+ */
+function FixVersionsSheet(props: SheetProps) {
+  const { environmentId, item } = props;
+  const gt = useGT();
+  const m = useMessages();
+  const { update, pending, error } = useItemUpdate(props);
+  const createVersion = useAtomCommand(workCommands.createVersion);
+  const canCreate = useWorkWritable(environmentId, workCommands.createVersion, "items.write");
+  const [search, setSearch] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const versions = useEnvironmentQuery(
+    workEnvironment.versions({ environmentId, input: { sourceId: item.ref.sourceId } }),
+  );
+  const current = item.fixVersions ?? [];
+  const { choices, create } = workVersionChoices(versions.data?.versions ?? [], current, search);
+  // Only once the versions are read, so a name the project has is never created again.
+  const creatable = canCreate && versions.data ? create : null;
+
+  const add = async (name: string) => {
+    const outcome = await update({ fixVersions: { add: [name], remove: [] } });
+    if (outcome._tag === "success") setSearch("");
+  };
+
+  const createAndAdd = async (name: string) => {
+    setCreating(true);
+    const outcome = workWriteOutcome(
+      await createVersion({ environmentId, input: { sourceId: item.ref.sourceId, name } }),
+    );
+    setCreating(false);
+    if (outcome._tag !== "success") {
+      setCreateError(outcome._tag === "failed" ? outcome.message : null);
+      return;
+    }
+    setCreateError(null);
+    await add(outcome.value.name);
+  };
+
+  return (
+    <WorkSheet title={m(TITLES.fixVersions)} subtitle={item.key} busy={pending || creating}>
+      {current.length === 0 ? (
+        <Text className="px-1 text-sm text-foreground-muted">
+          <T>This item has no fix versions.</T>
+        </Text>
+      ) : (
+        <Field label={gt`Fix versions`} hint={gt`Tap a version to remove it.`}>
+          <View className="flex-row flex-wrap gap-2">
+            {current.map((name) => (
+              <Chip
+                key={name}
+                label={name}
+                trailingIcon="xmark"
+                accessibilityLabel={gt`Remove fix version ${{ version: name }}`}
+                onPress={() => void update({ fixVersions: { add: [], remove: [name] } })}
+              />
+            ))}
+          </View>
+        </Field>
+      )}
+      <Field label={gt`Find a version`}>
+        <AppTextInput
+          accessibilityLabel={gt`Find a version`}
+          placeholder={gt`Version name`}
+          value={search}
+          autoCapitalize="none"
+          autoCorrect={false}
+          onChangeText={setSearch}
+        />
+      </Field>
+      {versions.error !== null ? (
+        <ErrorBanner message={versions.error} />
+      ) : versions.data === null ? (
+        <View className="items-center py-4">
+          <AppActivityIndicator colorClassName="accent-icon" />
+        </View>
+      ) : choices.length > 0 || creatable !== null ? (
+        <ListSection>
+          <Rows>
+            {choices.map((version) => (
+              <ListActionRow
+                key={version.id}
+                icon="plus"
+                label={version.name}
+                {...(version.releaseDate === null ? {} : { description: version.releaseDate })}
+                onPress={() => void add(version.name)}
+              />
+            ))}
+            {creatable !== null ? (
+              <ListActionRow
+                icon="plus"
+                label={gt`Create ${{ version: creatable }}`}
+                loading={creating}
+                onPress={() => void createAndAdd(creatable)}
+              />
+            ) : null}
+          </Rows>
+        </ListSection>
+      ) : (
+        <Text className="px-1 text-sm text-foreground-muted">
+          <T>No unreleased version matches.</T>
+        </Text>
+      )}
+      {createError ? <ErrorBanner message={createError} /> : null}
       {error ? <ErrorBanner message={error} /> : null}
     </WorkSheet>
   );

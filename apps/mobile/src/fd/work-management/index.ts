@@ -1,6 +1,6 @@
 export { WorkListScreen, type WorkListParams, type WorkRowSignal } from "./WorkListScreen";
 export { WorkItemScreen, type WorkItemParams } from "./WorkItemScreen";
-export { WorkCommentSheet } from "./WorkCommentSheet";
+export { WorkCommentSheet, type WorkCommentParams } from "./WorkCommentSheet";
 export { WorkCreateSheet, type WorkCreateParams } from "./WorkCreateSheet";
 export { WorkEditSheet, type WorkEditParams } from "./WorkEditSheet";
 export { WorkProposalSheet, type WorkProposalParams } from "./WorkProposalSheet";

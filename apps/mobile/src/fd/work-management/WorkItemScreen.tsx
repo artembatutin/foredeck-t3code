@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtom, useAtomValue } from "@effect/atom-react";
 import {
   changedSinceLink,
   linkPrompts,
@@ -30,11 +30,15 @@ import {
   workWaitingPanel,
   type WorkWriteOutcome,
   workWriteOutcome,
+  workCommentActions,
   workCommentDisplayText,
+  workCommentsShown,
   workItemKeyLabel,
+  workReplyQuote,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import type {
+  WorkComment,
   WorkItemDetail,
   WorkNativeStatus,
   WorkPriority,
@@ -95,9 +99,12 @@ import {
   workCommands,
   workEnvironment,
   type WorkItemParams,
+  workOlderCommentsAtom,
+  workOlderCommentsKey,
 } from "./state";
 import { useOpenWorkThread } from "./useOpenWorkThread";
 import type { WorkEditField } from "./WorkEditSheet";
+import { workTimeSummary } from "./WorkTimeSheet";
 import { WorkParentRow } from "./WorkParentRow";
 
 export type { WorkItemParams };
@@ -298,6 +305,11 @@ function LoadedItem({
   const canLink = useWorkWritable(environmentId, workCommands.setLink, "links");
   const canDismiss = useWorkWritable(environmentId, workCommands.dismissResult, "items.write");
   const canStart = useWorkWritable(environmentId, workCommands.startThread, "threads.start");
+  const canLogTime =
+    useWorkWritable(environmentId, workCommands.logTime, "items.time") && item.invalid === null;
+  const canChangeComments = useWorkWritable(environmentId, workCommands.editComment, "comments");
+  const commentsPage = useAtomCommand(workCommands.commentsPage);
+  const deleteComment = useAtomCommand(workCommands.deleteComment);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<StatusNotice | null>(null);
   const [settledOpen, setSettledOpen] = useState(false);
@@ -312,6 +324,8 @@ function LoadedItem({
     itemId: item.ref.itemId,
   };
   const edit = (field: WorkEditField) => navigation.navigate("WorkEdit", { ...params, field });
+  const [older, setOlder] = useAtom(workOlderCommentsAtom(workOlderCommentsKey(params)));
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const openStart = () => navigation.navigate("WorkStart", params);
 
   const shellById = new Map(
@@ -526,6 +540,10 @@ function LoadedItem({
   const priority = PRIORITIES.find((entry) => entry.value === (item.priority ?? "none"));
   const priorityLabel = priority ? m(priority.label) : gt`No priority`;
   const url = item.url;
+  const fixVersionsText =
+    (item.fixVersions ?? []).length === 0
+      ? gt({ context: "no fix versions" })`None`
+      : (item.fixVersions ?? []).join(", ");
 
   const menuItems: ReadonlyArray<AppBarMenuItem> = [
     ...(held
@@ -568,6 +586,101 @@ function LoadedItem({
   ];
 
   const bodyEditable = can("body") && item.bodyFidelity === "exact" && !item.bodyTruncated;
+
+  const commentEdits = item.capabilities.commentEdits === true && item.invalid === null;
+  const comments = workCommentsShown(older?.comments ?? [], item.comments);
+  const commentsCursor = older === null ? item.commentsCursor : older.cursor;
+  const olderLeft = older === null ? item.commentsTruncated : older.cursor !== undefined;
+  const authorOf = (comment: WorkComment) =>
+    comment.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
+
+  /** Loads the page before the oldest comment shown, keeping every comment shown with it. */
+  const loadOlder = async () => {
+    if (commentsCursor === undefined || loadingOlder) return;
+    setLoadingOlder(true);
+    const outcome = workWriteOutcome(
+      await commentsPage({ environmentId, input: { ref: item.ref, cursor: commentsCursor } }),
+    );
+    setLoadingOlder(false);
+    if (outcome._tag !== "success") {
+      if (outcome._tag === "failed") setError(outcome.message);
+      return;
+    }
+    setError(null);
+    setOlder({ comments: [...outcome.value.comments, ...comments], cursor: outcome.value.cursor });
+  };
+
+  const confirmDeleteComment = (comment: WorkComment) =>
+    Alert.alert(
+      gt`Delete this comment?`,
+      gt`It is deleted in ${{ source: m(SOURCE_NAMES[item.kind]) }} too. This cannot be undone.`,
+      [
+        { text: gt`Keep it`, style: "cancel" },
+        {
+          text: gt({ context: "verb, deletes the comment" })`Delete`,
+          style: "destructive",
+          onPress: async () => {
+            const outcome = report(
+              workWriteOutcome(
+                await deleteComment({
+                  environmentId,
+                  input: { ref: item.ref, commentId: comment.id },
+                }),
+              ),
+            );
+            if (outcome._tag !== "success") return;
+            setOlder((current) =>
+              current === null
+                ? null
+                : {
+                    ...current,
+                    comments: current.comments.filter((each) => each.id !== comment.id),
+                  },
+            );
+          },
+        },
+      ],
+    );
+
+  const commentMenu = (comment: WorkComment) => {
+    const actions = workCommentActions(comment, { commentEdits, writable: canChangeComments });
+    return [
+      ...(canComment
+        ? [{ id: "reply", title: gt({ context: "verb, quotes the comment in a new one" })`Reply` }]
+        : []),
+      ...(actions.edit === "here"
+        ? [{ id: "edit", title: gt({ context: "verb, changes the comment" })`Edit` }]
+        : []),
+      ...(actions.edit === "source" && url
+        ? [{ id: "edit-source", title: gt`Edit in ${{ source: m(SOURCE_NAMES[item.kind]) }}` }]
+        : []),
+      ...(actions.delete
+        ? [{ id: "delete", title: gt`Delete comment`, attributes: { destructive: true } }]
+        : []),
+    ];
+  };
+
+  const onCommentAction = (comment: WorkComment, action: string) => {
+    if (action === "reply") {
+      const author = authorOf(comment);
+      navigation.navigate("WorkComment", {
+        ...params,
+        reply: workReplyQuote(comment, gt`${{ author }} wrote:`),
+      });
+    }
+    if (action === "edit") {
+      navigation.navigate("WorkComment", {
+        ...params,
+        edit: {
+          commentId: comment.id,
+          body: comment.body,
+          ...(comment.mentions === undefined ? {} : { mentions: comment.mentions }),
+        },
+      });
+    }
+    if (action === "edit-source" && url) void tryOpenExternalUrl(url, "markdown-link");
+    if (action === "delete") confirmDeleteComment(comment);
+  };
 
   const settledSummary = (roles: string, ended: WorkDeliveryEnd | null) => {
     if (ended === null) {
@@ -906,6 +1019,29 @@ function LoadedItem({
               ) : item.labels.length > 0 ? (
                 <ListRowLayout label={gt`Labels`} description={item.labels.join(", ")} />
               ) : null}
+              {item.capabilities.fields.includes("fixVersions") ? (
+                can("fixVersions") ? (
+                  <ListRow
+                    label={gt`Fix versions`}
+                    description={fixVersionsText}
+                    onPress={() => edit("fixVersions")}
+                  />
+                ) : (
+                  <ListRowLayout label={gt`Fix versions`} description={fixVersionsText} />
+                )
+              ) : null}
+              {item.time === undefined ? null : canLogTime ? (
+                <ListRow
+                  label={gt({ context: "work item field, logged time" })`Time`}
+                  description={workTimeSummary(item.time, gt)}
+                  onPress={() => edit("time")}
+                />
+              ) : (
+                <ListRowLayout
+                  label={gt({ context: "work item field, logged time" })`Time`}
+                  description={workTimeSummary(item.time, gt)}
+                />
+              )}
               <WorkParentRow
                 item={item}
                 editable={can("parent")}
@@ -1021,32 +1157,73 @@ function LoadedItem({
 
           <ListSection
             title={gt`Comments`}
-            {...(item.commentsTruncated ? { footer: gt`Older comments are not shown.` } : {})}
+            {...(olderLeft && commentsCursor === undefined
+              ? { footer: gt`Older comments are not shown.` }
+              : {})}
           >
             <Rows>
-              {item.comments.length === 0 ? (
+              {olderLeft && commentsCursor !== undefined ? (
+                <ListActionRow
+                  icon="arrow.up"
+                  label={gt`Show older comments`}
+                  loading={loadingOlder}
+                  onPress={() => void loadOlder()}
+                />
+              ) : null}
+              {comments.length === 0 ? (
                 <View className="px-4 py-3">
                   <Text className="text-sm text-foreground-muted">
                     <T>No comments yet.</T>
                   </Text>
                 </View>
               ) : null}
-              {item.comments.map((comment) => (
-                <View key={comment.id} className="gap-1 px-4 py-3">
-                  <Text className="text-xs font-t3-medium text-foreground-muted">
-                    {comment.author?.label ?? gt({ context: "unknown comment author" })`Unknown`}
-                    <Text className="font-sans text-foreground-tertiary">
-                      {" · "}
-                      {gt`${{ time: relativeTime(comment.createdAt, undefined, m) }} ago`}
-                    </Text>
-                  </Text>
-                  <SelectableMarkdownText
-                    markdown={workCommentDisplayText(comment.body)}
-                    textStyle={markdownStyles.nativeTextStyle}
-                    onLinkPress={(href) => void tryOpenExternalUrl(href, "markdown-link")}
-                  />
-                </View>
-              ))}
+              {comments.map((comment) => {
+                const actions = commentMenu(comment);
+                const author = authorOf(comment);
+                return (
+                  <View key={comment.id} className="gap-1 px-4 py-3">
+                    <View className="flex-row items-center gap-2">
+                      <Text className="min-w-0 flex-1 text-xs font-t3-medium text-foreground-muted">
+                        {author}
+                        <Text className="font-sans text-foreground-tertiary">
+                          {" · "}
+                          {gt`${{ time: relativeTime(comment.createdAt, undefined, m) }} ago`}
+                          {comment.edited === true
+                            ? ` · ${gt({ context: "a comment changed after it was posted" })`edited`}`
+                            : null}
+                        </Text>
+                      </Text>
+                      {actions.length > 0 ? (
+                        <Menu
+                          title={gt`Actions for ${{ author }}'s comment`}
+                          actions={actions}
+                          onPressAction={({ nativeEvent }) =>
+                            onCommentAction(comment, nativeEvent.event)
+                          }
+                        >
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={gt`Actions for ${{ author }}'s comment`}
+                            hitSlop={10}
+                            className="active:opacity-60"
+                          >
+                            <SymbolView
+                              name="ellipsis"
+                              size={16}
+                              tintColorClassName="accent-icon-muted"
+                            />
+                          </Pressable>
+                        </Menu>
+                      ) : null}
+                    </View>
+                    <SelectableMarkdownText
+                      markdown={workCommentDisplayText(comment.body)}
+                      textStyle={markdownStyles.nativeTextStyle}
+                      onLinkPress={(href) => void tryOpenExternalUrl(href, "markdown-link")}
+                    />
+                  </View>
+                );
+              })}
               {canComment ? (
                 <ListActionRow
                   icon="plus"

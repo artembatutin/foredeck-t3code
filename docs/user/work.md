@@ -128,7 +128,10 @@ there or in the command palette.
 
 On mobile, open **Work** from the **Foredeck** menu in the threads header (iOS) or
 toolbar (Android). The view and **Assigned to me** choices are remembered on the device. An item's **Details** rows change its status,
-priority, assignee, labels and relationships; **Start** offers the same three choices
+priority, assignee, labels, fix versions and relationships, and a Jira item that tracks time has
+a **Time** row (see [Time](#time)). A comment's **⋯** menu has **Reply**, which opens the comment
+box with the comment quoted, and **Edit** and **Delete** for your own, by the same rules as on
+desktop, and **Show older comments** at the top of the list loads earlier ones. **Start** offers the same three choices
 and opens on the same one, and stays beside **Continue
 thread** while a thread on the item is open. While Factory is delivering the item or it is queued,
 neither shows and the item's threads offer no Unlink for those Factory started. Other actions are
@@ -284,8 +287,10 @@ with an optional note, and Jira takes it off the remaining estimate. Its toast
 offers **Undo**, which deletes that log. A log your account wrote can be deleted
 from the list after you confirm. **Add estimate** or **Change** sets the original
 estimate in the same form, and **Clear** removes it. Agents see the three totals
-when they read an item but never log time: work logs are your own record. The
-mobile app does not show time yet.
+when they read an item but never log time: work logs are your own record. On
+mobile, the item's **Time** row shows the three totals and opens a sheet with the work logs,
+where you log time for today or one of the six days before it, with the same **Undo** and
+deleting of your own logs; set the estimate on desktop or web.
 
 ### Fix versions
 
@@ -295,8 +300,8 @@ versions and narrows them as you type; when no version has the name you typed, t
 list ends with **Create** and that name, which creates the version in the project and
 adds it to the item. Remove a version with its **×**; the toast offers **Undo**, which
 adds back just that version. Agents add and remove an item's versions by name, but
-only versions the project already has, and never create one. The mobile app does not
-show fix versions yet.
+only versions the project already has, and never create one. On mobile, the item's
+**Fix versions** row opens a sheet to add, remove and create versions.
 
 #### Releasing a version
 

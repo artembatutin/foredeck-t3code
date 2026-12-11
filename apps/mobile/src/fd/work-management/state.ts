@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type {
+  WorkComment,
   WorkManagementFeature,
   WorkManagementSupport,
 } from "@t3tools/contracts/fd/work-management";
@@ -115,3 +116,20 @@ export function useWorkItem(params: WorkItemParams) {
   );
   return { ref, query, item: query.data };
 }
+
+/** The older comments an item's screen loaded, oldest first, and where the next page starts. */
+export interface WorkOlderComments {
+  readonly comments: ReadonlyArray<WorkComment>;
+  readonly cursor: string | undefined;
+}
+
+/**
+ * An item's loaded older comments, shared by its screen and the comment sheet that edits one, since
+ * no refresh reads them again. Dropped once neither is open, so another visit starts at the latest.
+ */
+export const workOlderCommentsAtom = Atom.family((_key: string) =>
+  Atom.make<WorkOlderComments | null>(null),
+);
+
+export const workOlderCommentsKey = (params: WorkItemParams): string =>
+  `${params.environmentId}\u0000${params.sourceId}\u0000${params.itemId}`;
