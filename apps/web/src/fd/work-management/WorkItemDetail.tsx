@@ -396,7 +396,7 @@ function LoadedWorkItem({
       workWriteOutcome(await updateItem({ environmentId, input: { ref: item.ref, ...patch } })),
     );
 
-  const runUndo = async (undo: WorkUndo) => {
+  const runUndo = async (undo: WorkUndo): Promise<boolean> => {
     const outcome = await runWorkUndo(undo, {
       setStatus: (input) => setStatus({ environmentId, input }),
       restoreResult: (input) => restoreResult({ environmentId, input }),
@@ -407,8 +407,9 @@ function LoadedWorkItem({
           : read;
       },
     });
+    if (outcome._tag === "success") return true;
     if (outcome._tag === "candidates") {
-      return setCandidates({
+      setCandidates({
         list: outcome.candidates,
         undo: {
           restoreRelease: undo.releaseId,
@@ -418,11 +419,13 @@ function LoadedWorkItem({
             : { expectedRevision: undo.status.expectedRevision }),
         },
       });
+      return false;
     }
     const message = workUndoMessage(item.key, outcome, messages);
     if (message !== null) {
       toasts.add({ type: "error", title: gt`Undo not applied`, description: message });
     }
+    return false;
   };
 
   /**
@@ -464,8 +467,11 @@ function LoadedWorkItem({
       ...(undo === null
         ? {}
         : {
-            undoable: true,
-            actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) },
+            undo: {
+              label: gt`Undo`,
+              undone: gt`Undone. ${{ key: before.key }} is back in ${{ status: before.nativeStatus?.name ?? messages(STATUS_LABELS[before.status]) }}`,
+              run: () => runUndo(undo),
+            },
           }),
     });
   };
@@ -499,6 +505,7 @@ function LoadedWorkItem({
       label,
       title: gt`${{ key: item.key }}: label ${{ label }} removed`,
       undoLabel: gt`Undo`,
+      undone: gt`Undone. ${{ key: item.key }} has label ${{ label }} again`,
       changeLabels,
       toasts,
     });
@@ -559,8 +566,11 @@ function LoadedWorkItem({
     toasts.add({
       type: "success",
       title: title ?? gt`${{ key: item.key }}: result dismissed`,
-      undoable: true,
-      actionProps: { children: gt`Undo`, onClick: () => void runUndo(undo) },
+      undo: {
+        label: gt`Undo`,
+        undone: gt`Undone. The result of ${{ key: item.key }} is back`,
+        run: () => runUndo(undo),
+      },
     });
   };
   const releaseResult = (title: string) => void dismiss(title);

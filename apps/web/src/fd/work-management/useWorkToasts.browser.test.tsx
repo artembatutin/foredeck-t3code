@@ -160,7 +160,10 @@ const openToast = (name: string) =>
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
 const moved = { type: "success", title: "PROJ-1: In Review" } as const;
-const undoable = { ...moved, undoable: true, actionProps: { children: "Undo" } } as const;
+const undoable = {
+  ...moved,
+  undo: { label: "Undo", undone: "Undone. PROJ-1 is back in To Do", run: async () => true },
+} as const;
 
 /** The toast's size, where each of its buttons sits in it, and its right edge on screen. */
 const layoutOf = (toast: HTMLElement) => {
@@ -277,5 +280,31 @@ describe.each([
     expect(openToast(moved.title)).toBeDefined();
     await wait(1_500);
     expect(openToast(moved.title)).toBeUndefined();
+  });
+});
+
+describe.each([
+  { where: "in the corner", panel: false },
+  { where: "above the item panel", panel: true },
+])("Undo on a Work toast $where", ({ panel }) => {
+  it("turns the toast into one Undone line without a button, gone in about two seconds", async () => {
+    await using raiser = await renderRaiser(panel);
+    using _timers = fakeTimers();
+    await raiser.add(undoable);
+    const undo = openToast(moved.title)!.querySelector<HTMLButtonElement>(
+      "button:not([data-slot=toast-close])",
+    )!;
+    expect(undo.textContent).toBe("Undo");
+
+    await act(async () => undo.click());
+
+    expect(openToast(moved.title)).toBeUndefined();
+    const undone = openToast(undoable.undo.undone)!;
+    expect(undone).toBeDefined();
+    expect(undone.querySelectorAll("button:not([data-slot=toast-close])")).toHaveLength(0);
+    await wait(1_500);
+    expect(openToast(undoable.undo.undone)).toBeDefined();
+    await wait(1_000);
+    expect(openToast(undoable.undo.undone)).toBeUndefined();
   });
 });

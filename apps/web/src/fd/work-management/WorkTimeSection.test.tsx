@@ -100,7 +100,7 @@ const type = (label: string, value: string) =>
 const lastToast = () =>
   mocks.toast.mock.calls.at(-1)![0] as {
     title: string;
-    actionProps: { children: string; onClick: () => void };
+    undo: { label: string; run: () => Promise<boolean> };
   };
 
 beforeEach(() => {
@@ -130,8 +130,10 @@ it("raises a toast on a saved estimate whose Undo sends the earlier estimate and
   });
   const toast = lastToast();
   expect(toast.title).toBe("Estimate saved on PROJ-4");
-  expect(toast.actionProps.children).toBe("Undo");
-  await act(async () => toast.actionProps.onClick());
+  expect(toast.undo.label).toBe("Undo");
+  await act(async () => {
+    await toast.undo.run();
+  });
   expect(mocks.setEstimate).toHaveBeenLastCalledWith({
     environmentId,
     input: { ref, estimate: "1d", remaining: "4h" },
@@ -148,7 +150,9 @@ it("raises a toast on a cleared estimate whose Undo restores it", async () => {
   });
   const toast = lastToast();
   expect(toast.title).toBe("Estimate cleared on PROJ-4");
-  await act(async () => toast.actionProps.onClick());
+  await act(async () => {
+    await toast.undo.run();
+  });
   expect(mocks.setEstimate).toHaveBeenLastCalledWith({
     environmentId,
     input: { ref, estimate: "1d", remaining: "4h" },
@@ -189,7 +193,9 @@ it("re-plans a fully logged item and undoes back to no time remaining", async ()
     environmentId,
     input: { ref, estimate: "2d", remaining: "1d" },
   });
-  await act(async () => lastToast().actionProps.onClick());
+  await act(async () => {
+    await lastToast().undo.run();
+  });
   expect(mocks.setEstimate).toHaveBeenLastCalledWith({
     environmentId,
     input: { ref, estimate: "1d", remaining: "0m" },

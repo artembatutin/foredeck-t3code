@@ -234,16 +234,18 @@ it("counts afresh once the counted toast closes, and leaves other kinds alone", 
   expect(anchored.close).toHaveBeenCalledTimes(1);
 });
 
+const undo = { label: "Undo", undone: "Undone.", run: async () => true };
+
 it("gives a toast with Undo ten seconds, and leaves others to the toaster's time", async () => {
   reset();
   await render({ current: {} as HTMLElement });
 
-  toasts.add({ type: "success", title: "label removed", undoable: true, actionProps: {} });
+  toasts.add({ type: "success", title: "label removed", undo });
   toasts.add({ type: "error", title: "Could not move", actionProps: {} });
 
   const [withUndo, without] = raised(anchored) as Array<Record<string, unknown>>;
   expect(withUndo).toMatchObject({ timeout: 10_000 });
-  expect(withUndo).not.toHaveProperty("undoable");
+  expect(withUndo).not.toHaveProperty("undo");
   expect(without).not.toHaveProperty("timeout");
 });
 
@@ -265,7 +267,7 @@ it("starts a held toast's time once its hold ends, unless it closed first", asyn
   const hold = new Promise<void>((resolve) => {
     end = resolve;
   });
-  const id = toasts.add({ type: "success", title: "moved", undoable: true, holdUntil: hold });
+  const id = toasts.add({ type: "success", title: "moved", undo, holdUntil: hold });
   const closed = toasts.add({ type: "success", title: "closed", holdUntil: hold });
   raised(anchored).at(-1)!.onClose?.();
 
@@ -295,4 +297,84 @@ it("closes the toasts raised above a panel once it leaves, and no other", async 
   closeWorkToastsAbove(panel);
 
   expect(anchored.close.mock.calls).toEqual([[above]]);
+});
+
+/** An Undo whose write the test finishes, with the toast it was raised on. */
+const pendingUndo = async () => {
+  reset();
+  await render({ current: {} as HTMLElement });
+  let finish!: (applied: boolean) => void;
+  const run = vi.fn(
+    () =>
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const id = toasts.add({
+    type: "success",
+    title: "fd-kbb0y6: Cancelled",
+    undo: { label: "Undo", undone: "Undone. fd-kbb0y6 is back in Backlog", run },
+  });
+  const original = raised(anchored)[0]!;
+  expect(original.actionProps?.children).toBe("Undo");
+  return { id, original, run, finish: (applied: boolean) => act(async () => finish(applied)) };
+};
+
+it("closes a toast once its Undo is pressed, before the write returns, so it cannot be pressed twice", async () => {
+  const { id, original, run } = await pendingUndo();
+
+  await act(async () => {
+    original.actionProps?.onClick?.();
+  });
+
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(anchored.close.mock.calls).toEqual([[id]]);
+  expect(anchored.add).toHaveBeenCalledTimes(1);
+});
+
+it("replaces an applied Undo's toast with one line saying what was undone, for two seconds", async () => {
+  const { id, original, finish } = await pendingUndo();
+  await act(async () => {
+    original.actionProps?.onClick?.();
+  });
+  await finish(true);
+
+  expect(anchored.close.mock.calls).toEqual([[id]]);
+  const shown = raised(anchored) as Array<Record<string, unknown>>;
+  expect(shown).toHaveLength(2);
+  expect(shown[1]).toMatchObject({
+    type: "success",
+    title: "Undone. fd-kbb0y6 is back in Backlog",
+    timeout: 2_000,
+  });
+  expect(shown[1]).not.toHaveProperty("actionProps");
+});
+
+it("raises no Undone line when the Undo was not applied", async () => {
+  const { id, original, finish } = await pendingUndo();
+  await act(async () => {
+    original.actionProps?.onClick?.();
+  });
+  await finish(false);
+
+  expect(anchored.close.mock.calls).toEqual([[id]]);
+  expect(anchored.add).toHaveBeenCalledTimes(1);
+});
+
+it("replaces a row's Mark done toast, once Undo puts the item back, with an Undone line", async () => {
+  reset();
+  await renderRows({ current: {} as HTMLElement });
+  await act(() => markDone(environmentId, rowItem("fd-1")));
+  const [doneId] = anchored.add.mock.results.map(({ value }) => value as string);
+
+  await act(async () => {
+    raised(anchored)[0]!.actionProps?.onClick?.();
+  });
+
+  expect(anchored.close.mock.calls).toEqual([[doneId]]);
+  expect(raised(anchored).map((toast) => toast.title)).toEqual([
+    "fd-1 marked done",
+    "Undone. fd-1 is back in To do",
+  ]);
+  expect(raised(anchored)[1]).not.toHaveProperty("actionProps");
 });

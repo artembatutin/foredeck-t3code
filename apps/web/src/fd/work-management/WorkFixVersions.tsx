@@ -102,6 +102,7 @@ export function WorkFixVersionsRow({
       label: name,
       title: gt`${{ key: item.key }}: fix version ${{ version: name }} removed`,
       undoLabel: gt`Undo`,
+      undone: gt`Undone. ${{ key: item.key }} has fix version ${{ version: name }} again`,
       changeLabels: change,
       toasts,
     });

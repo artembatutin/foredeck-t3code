@@ -339,7 +339,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     };
   };
 
-  const runUndo = async (entry: Entry, undo: WorkUndo) => {
+  const runUndo = async (entry: Entry, undo: WorkUndo): Promise<boolean> => {
     const outcome = await runWorkUndo(undo, {
       setStatus: (input) => setStatus({ environmentId, input }),
       restoreResult: (input) => restoreResult({ environmentId, input }),
@@ -348,7 +348,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     if (outcome._tag === "success") {
       const back = workBoardColumnOf(columns, entry.item);
       if (back !== null) reveal(back.key, keyOf(entry));
-      return;
+      return true;
     }
     if (outcome._tag === "candidates") {
       setChoice({
@@ -363,12 +363,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
             : { expectedRevision: undo.status.expectedRevision }),
         },
       });
-      return;
+      return false;
     }
     const message = workUndoMessage(entry.item.key, outcome, messages);
     if (message !== null) {
       toasts.add({ type: "error", title: gt`Undo not applied`, description: message });
     }
+    return false;
   };
 
   /**
@@ -399,8 +400,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
           ...(undo === null
             ? {}
             : {
-                undoable: true,
-                actionProps: { children: gt`Undo`, onClick: () => void runUndo(entry, undo) },
+                undo: {
+                  label: gt`Undo`,
+                  undone: gt`Undone. ${{ key: item.key }} is back in ${{ status: item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status]) }}`,
+                  run: () => runUndo(entry, undo),
+                },
               }),
           ...(landed === null
             ? {}

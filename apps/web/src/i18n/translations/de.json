@@ -23396,6 +23396,7 @@
   "9404a4c69078a7fd": ["In ", ["source"], " öffnen"],
   "a243f51213b9d777": "Mit Kommentar verschieben",
   "ee00e34b5e48cc06": "Rückgängig nicht angewendet",
+  "a6a1278510c46f76": ["Rückgängig gemacht. ", ["key"], " ist wieder bei ", ["status"]],
   "ed0e83be5c4c238b": "Anzeigen",
   "953d1eee5a67f79b": [
     ["key"],
@@ -23508,6 +23509,12 @@
   "c298f16f40f8eff0": ["Filter entfernen: ", ["filter"]],
   "09e409a914e00842": "Filtern",
   "fd5eddd00ef5ee0c": [["key"], ": Lösungsversion ", ["version"], " entfernt"],
+  "fb65d7ca5bae35af": [
+    "Rückgängig gemacht. ",
+    ["key"],
+    " hat wieder die Lösungsversion ",
+    ["version"]
+  ],
   "15261b8971f453d4": "Keine",
   "00172b255bb9bfc8": "Version hinzufügen",
   "532b10b58936adb0": "Versionsname",
@@ -23518,9 +23525,11 @@
   "fefe5bd600e764f5": [["version"], " erstellen"],
   "886cfb00dc1d677a": "Element schließen",
   "780d89c2a0537a7b": [["key"], ": Label ", ["label"], " entfernt"],
+  "1757370ee123c14c": ["Rückgängig gemacht. ", ["key"], " hat wieder das Label ", ["label"]],
   "c326e521506cc126": [["key"], " ist wieder bei „Zu erledigen“"],
   "050c432ae2938f6a": [["key"], " als erledigt markiert"],
   "881c988160be0cba": [["key"], ": Ergebnis verworfen"],
+  "dd3028169e8c189e": ["Rückgängig gemacht. Das Ergebnis von ", ["key"], " ist zurück"],
   "08ba96589368cf87": "Starten",
   "50d3203aa7b9d6fb": ["Frühere Lieferungen (", ["count"], ")"],
   "34bcf7f14b4ea5a8": ["Details zu ", ["key"]],
@@ -23823,9 +23832,23 @@
   "67745c9d462b4b87": [["spent"], " erfasst, ", ["remaining"], " übrig"],
   "608618cd36e1bf36": [["spent"], " erfasst"],
   "e82c6d36c1be00ef": [["duration"], " auf ", ["key"], " erfasst"],
+  "4d68511101620485": [
+    "Rückgängig gemacht. ",
+    ["duration"],
+    " auf ",
+    ["key"],
+    " ist nicht mehr erfasst"
+  ],
   "e5f28a1d43b8bfe8": ["Schätzung auf ", ["key"], " entfernt"],
   "7328a93d011fe790": ["Schätzung auf ", ["key"], " gespeichert"],
+  "37bdcd50e62680e0": ["Rückgängig gemacht. Die Schätzung auf ", ["key"], " ist zurück"],
   "e6fbb604d1e905f0": ["Arbeitsprotokoll auf ", ["duration"], " geändert bei ", ["key"]],
+  "c5fd241e2f903e5d": [
+    "Rückgängig gemacht. Das Arbeitsprotokoll auf ",
+    ["key"],
+    " ist wieder bei ",
+    ["duration"]
+  ],
   "9af30506fb3e6f7c": "Zeit",
   "2b3a9cc471cab582": ["Heute ", ["duration"], " erfassen"],
   "c8b22b121609b702": "Erfasste Zeit",
