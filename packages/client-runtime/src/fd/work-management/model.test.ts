@@ -1257,6 +1257,19 @@ describe("workRowMeta", () => {
       ),
     ).toEqual(["priority:high", "mentions fd-abc123"]);
   });
+
+  it("shows an item's fix versions after its labels", () => {
+    expect(
+      text(
+        workRowMeta({
+          item: { ...item, fixVersions: ["1.4", "1.5"], assignee: { id: "a", label: "Ann" } },
+          sourceLabel: "PROJ",
+          sourceCount: 1,
+          ownedLabels: ["autopilot"],
+        }),
+      ),
+    ).toEqual(["priority:high", "Tasks, ui", "1.4, 1.5", "Ann"]);
+  });
 });
 
 const decodeSaveInput = Schema.decodeSync(WorkSourceSaveInput);

@@ -1,6 +1,7 @@
 import {
   WORK_JIRA_MOVE_MOMENTS,
   type WorkItemSummary,
+  type WorkLabelsPatch,
   type WorkSourceConfig,
   type WorkWorkflowStatus,
   WORK_TIME_LOGS_MAX,
@@ -70,8 +71,11 @@ import {
   toSummary,
   toTimeTracking,
   toTransition,
+  toVersion,
   TransitionsResponse,
   UsersResponse,
+  VersionResponse,
+  VersionsResponse,
   WorklogCreatedResponse,
   type WorklogPageJson,
   WorklogsResponse,
@@ -118,6 +122,10 @@ const decodeRemoteLinks = Schema.decodeEffect(RemoteLinksResponse);
 const decodePage = Schema.decodeEffect(PageResponse);
 const decodeWorklogs = Schema.decodeEffect(WorklogsResponse);
 const decodeWorklogCreated = Schema.decodeEffect(WorklogCreatedResponse);
+const decodeVersions = Schema.decodeEffect(VersionsResponse);
+const decodeVersion = Schema.decodeEffect(VersionResponse);
+/** Version names a refusal lists, so an agent can pick one without another call. */
+const VERSION_NAMES_SHOWN = 50;
 const decodeAdf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /** `2026-12-10T14:03:00.000Z` as Jira takes a work log's start: `2026-12-10T14:03:00.000+0000`. */
@@ -906,6 +914,50 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     return { add, remove };
   });
 
+  const projectPath = (runtime: WorkSourceRuntime) =>
+    `/rest/api/3/project/${encodeURIComponent(configOf(runtime).projectKey.trim().toUpperCase())}`;
+
+  const versions = (runtime: WorkSourceRuntime) =>
+    call(runtime, {
+      operation: "jira.versions",
+      kind: "read",
+      path: `${projectPath(runtime)}/versions`,
+    }).pipe(
+      Effect.flatMap((response) => decodeVersions(response.body).pipe(Effect.mapError(unexpected))),
+      Effect.map((read) => read.map(toVersion)),
+    );
+
+  /**
+   * The issue's `fixVersions` update for a patch by name: each name as the project spells it, or
+   * a refusal naming the versions it has.
+   */
+  const planFixVersions = Effect.fn("JiraSource.planFixVersions")(function* (
+    runtime: WorkSourceRuntime,
+    patch: WorkLabelsPatch,
+  ) {
+    if (patch.add.length === 0 && patch.remove.length === 0) return [];
+    const known = yield* versions(runtime);
+    const named = (name: string) =>
+      known.find((version) => version.name === name.trim()) ??
+      known.find((version) => version.name.toLowerCase() === name.trim().toLowerCase());
+    const unknown = [...patch.add, ...patch.remove].filter((name) => named(name) === undefined);
+    if (unknown.length > 0) {
+      const names = known.filter((version) => !version.archived).map((version) => version.name);
+      const project = configOf(runtime).projectKey.trim().toUpperCase();
+      const shown = names.slice(0, VERSION_NAMES_SHOWN).join(", ");
+      return yield* new WorkInvalid({
+        detail:
+          names.length === 0
+            ? `The ${project} project has no versions, so it has none named ${unknown.join(", ")}.`
+            : `The ${project} project has no version named ${unknown.join(", ")}. Its versions: ${shown}${names.length > VERSION_NAMES_SHOWN ? ", …" : ""}.`,
+      });
+    }
+    return [
+      ...patch.add.map((name) => ({ add: { name: named(name)!.name } })),
+      ...patch.remove.map((name) => ({ remove: { name: named(name)!.name } })),
+    ];
+  });
+
   const after = (runtime: WorkSourceRuntime, key: string) =>
     summary(runtime, key).pipe(Effect.tap((item) => remember(runtime, item.nativeId ?? "")));
 
@@ -917,7 +969,16 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     capabilities: {
       create: true,
       statuses: JIRA_WRITABLE_STATUSES,
-      fields: ["title", "body", "priority", "labels", "assignee", "parent", "blockedBy"],
+      fields: [
+        "title",
+        "body",
+        "priority",
+        "labels",
+        "assignee",
+        "parent",
+        "blockedBy",
+        "fixVersions",
+      ],
       comments: "add",
       transitions: true,
       people: true,
@@ -1181,7 +1242,15 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
                   ...patch.labels.add.map((label) => ({ add: label })),
                   ...patch.labels.remove.map((label) => ({ remove: label })),
                 ];
-          if (Object.keys(fields).length > 0 || labels.length > 0) {
+          const fixVersions =
+            patch.fixVersions === undefined
+              ? []
+              : yield* planFixVersions(runtime, patch.fixVersions);
+          const update = {
+            ...(labels.length === 0 ? {} : { labels }),
+            ...(fixVersions.length === 0 ? {} : { fixVersions }),
+          };
+          if (Object.keys(fields).length > 0 || Object.keys(update).length > 0) {
             yield* call(runtime, {
               operation: "jira.update",
               kind: "write",
@@ -1189,7 +1258,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
               path: `/rest/api/3/issue/${encodeURIComponent(key)}`,
               body: {
                 ...(Object.keys(fields).length === 0 ? {} : { fields }),
-                ...(labels.length === 0 ? {} : { update: { labels } }),
+                ...(Object.keys(update).length === 0 ? {} : { update }),
               },
               itemId: key,
             });
@@ -1322,6 +1391,31 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         ),
       );
     },
+    versions,
+    createVersion: Effect.fn("JiraSource.createVersion")(function* (runtime, input) {
+      const project = yield* call(runtime, {
+        operation: "jira.project",
+        kind: "read",
+        path: projectPath(runtime),
+      }).pipe(
+        Effect.flatMap((response) =>
+          decodeProject(response.body).pipe(Effect.mapError(unexpected)),
+        ),
+      );
+      if (project.id === undefined) return yield* unexpected();
+      const response = yield* call(runtime, {
+        operation: "jira.version.create",
+        kind: "write",
+        method: "POST",
+        path: "/rest/api/3/version",
+        body: {
+          name: input.name.trim(),
+          projectId: Number(project.id),
+          ...(input.releaseDate === undefined ? {} : { releaseDate: input.releaseDate }),
+        },
+      });
+      return toVersion(yield* decodeVersion(response.body).pipe(Effect.mapError(unexpected)));
+    }),
     findComment: Effect.fn("JiraSource.findComment")(function* (runtime, itemId, text) {
       const key = yield* projectIssueKey(runtime, itemId);
       const page = (startAt: number) =>

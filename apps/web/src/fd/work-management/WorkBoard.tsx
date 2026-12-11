@@ -571,6 +571,9 @@ function WorkBoardCardFace({
         {item.assignee === null ? null : (
           <span className="min-w-0 truncate">{item.assignee.label}</span>
         )}
+        {item.fixVersions === undefined || item.fixVersions.length === 0 ? null : (
+          <span className="min-w-0 truncate">{item.fixVersions.join(", ")}</span>
+        )}
         {item.blocked ? (
           <Badge variant="warning">
             <T context="work item is blocked by another item">Blocked</T>

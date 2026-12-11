@@ -321,7 +321,15 @@ export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallbac
 /** One part of a Work row's meta line, in the order shown. */
 export type WorkRowMetaPart =
   | {
-      readonly kind: "place" | "line" | "source" | "mention" | "labels" | "assignee" | "sentry";
+      readonly kind:
+        | "place"
+        | "line"
+        | "source"
+        | "mention"
+        | "labels"
+        | "versions"
+        | "assignee"
+        | "sentry";
       readonly text: string;
     }
   | { readonly kind: "priority"; readonly priority: NonNullable<WorkItemSummary["priority"]> };
@@ -329,11 +337,14 @@ export type WorkRowMetaPart =
 /**
  * A Work row's meta line: its queue place, the line its delivery shows while it waits on the
  * owner, its source when the project lists more than one, its priority, the search it was found
- * by or else its labels without the owned ones, its assignee and Sentry's counts.
+ * by or else its labels without the owned ones, its fix versions, its assignee and Sentry's counts.
  */
 export const workRowMeta = (
   input: {
-    readonly item: Pick<WorkItemSummary, "priority" | "labels" | "assignee" | "sentry">;
+    readonly item: Pick<
+      WorkItemSummary,
+      "priority" | "labels" | "fixVersions" | "assignee" | "sentry"
+    >;
     readonly sourceLabel: string;
     readonly sourceCount: number;
     readonly ownedLabels: ReadonlyArray<string>;
@@ -358,6 +369,9 @@ export const workRowMeta = (
     });
   } else if (labels.length > 0) {
     parts.push({ kind: "labels", text: labels.join(", ") });
+  }
+  if (item.fixVersions !== undefined && item.fixVersions.length > 0) {
+    parts.push({ kind: "versions", text: item.fixVersions.join(", ") });
   }
   if (item.assignee) parts.push({ kind: "assignee", text: item.assignee.label });
   const sentry = workSentryFactsText(item, {}, resolve);

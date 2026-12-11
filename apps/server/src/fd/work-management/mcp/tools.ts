@@ -48,6 +48,15 @@ const LabelsPatchInput = Schema.Union([
     description: "Compatibility-only JSON encoding of the labels object.",
   }),
 ]).annotate({ description: "Labels to add and remove: {add: [...], remove: [...]}." });
+const FixVersionsPatchInput = Schema.Union([
+  LabelsPatch,
+  Schema.fromJsonString(LabelsPatch).annotate({
+    description: "Compatibility-only JSON encoding of the fixVersions object.",
+  }),
+]).annotate({
+  description:
+    "Jira: fix versions to add and remove by name, {add: [...], remove: [...]}; only versions the project has, an unknown name is answered with them.",
+});
 
 const common = {
   success: Schema.Unknown,
@@ -180,7 +189,7 @@ export const WorkToolkit = Toolkit.make(
   Tool.make("work_update", {
     ...common,
     description:
-      "Change a Work item's title, body, priority, labels, assignee, parent or blockers. Title and body edits need expectedRevision; a stale one fails with the current item.",
+      "Change a Work item's title, body, priority, labels, fix versions, assignee, parent or blockers. Title and body edits need expectedRevision; a stale one fails with the current item.",
     parameters: Schema.Struct({
       item: ItemReference,
       sourceId: Schema.optionalKey(SourceId),
@@ -190,6 +199,7 @@ export const WorkToolkit = Toolkit.make(
       body: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(16_000))),
       priority: Schema.optionalKey(Schema.NullOr(WorkPriority)),
       labels: Schema.optionalKey(LabelsPatchInput),
+      fixVersions: Schema.optionalKey(FixVersionsPatchInput),
       assignee: Schema.optionalKey(Schema.NullOr(Schema.String)),
       parent: Schema.optionalKey(Schema.NullOr(Schema.String)),
       blockedBy: Schema.optionalKey(Schema.Array(Schema.String)),

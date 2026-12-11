@@ -116,6 +116,11 @@ vi.mock("./WorkItemFields", () => ({
   ),
 }));
 vi.mock("./WorkMarkdown", () => ({ WorkMarkdown: () => null }));
+vi.mock("./WorkFixVersions", () => ({
+  WorkFixVersionsRow: ({ writable }: { writable: boolean }) => (
+    <div data-fix-versions={writable ? "writable" : "read-only"} />
+  ),
+}));
 const toastsAdded = vi.hoisted(() => vi.fn());
 vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: toastsAdded }) }));
 vi.mock("./removeWorkLabel", () => ({ removeWorkLabel: vi.fn() }));
@@ -627,4 +632,24 @@ it("deletes a log of the account's own only after a confirmation naming its dura
   await act(async () => buttonsNamed(dialog, "Delete")[0]!.props.onClick());
   expect(atomCommand.mock.calls[0]![0]).toMatchObject({ input: { ref, logId: "101" } });
   await act(async () => view.unmount());
+});
+
+it("shows a Fix versions row for a Jira item and none for a GitHub item", async () => {
+  const fixVersions = (view: ReactTestRenderer) =>
+    view.root
+      .findAll((node) => node.type === "div" && node.props["data-fix-versions"] !== undefined)
+      .map((node) => node.props["data-fix-versions"]);
+  const capabilities = detailItem().capabilities;
+  const jira = await renderDetail(
+    detailItem({
+      kind: "jira",
+      fixVersions: ["1.4"],
+      capabilities: { ...capabilities, fields: [...capabilities.fields, "fixVersions"] },
+    }),
+  );
+  expect(fixVersions(jira)).toEqual(["writable"]);
+  await act(async () => jira.unmount());
+  const github = await renderDetail(detailItem({ kind: "github" }));
+  expect(fixVersions(github)).toEqual([]);
+  await act(async () => github.unmount());
 });

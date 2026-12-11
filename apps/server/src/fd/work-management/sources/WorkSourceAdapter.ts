@@ -16,6 +16,7 @@ import type {
   WorkSourceConfig,
   WorkSourceId,
   WorkSourceKind,
+  WorkVersion,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";
@@ -238,6 +239,18 @@ export interface WorkSourceAdapter {
     itemId: WorkItemId,
     estimate: string | null,
   ) => Effect.Effect<void, WorkDomainError>;
+  /**
+   * The versions of the source's project an item can be fixed in. Absent, with `createVersion`,
+   * where a source has none; such a source does not name `fixVersions` among its fields.
+   */
+  readonly versions?: (
+    runtime: WorkSourceRuntime,
+  ) => Effect.Effect<ReadonlyArray<WorkVersion>, WorkDomainError>;
+  /** Creates a version in the source's project. */
+  readonly createVersion?: (
+    runtime: WorkSourceRuntime,
+    input: { readonly name: string; readonly releaseDate?: string | undefined },
+  ) => Effect.Effect<WorkVersion, WorkDomainError>;
   /**
    * A comment of the item whose text contains `text`, looked for through the item's whole
    * comment history; none when no comment does. `get` returns a bounded list that can leave the

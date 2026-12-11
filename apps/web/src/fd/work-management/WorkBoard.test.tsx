@@ -207,14 +207,17 @@ const written = (entry: WorkBoardEntry, patch: Partial<WorkItemSummary>) =>
   });
 
 let views: Array<ReactTestRenderer> = [];
-const render = async (canMove = true) => {
+const render = async (
+  canMove = true,
+  entries: ReadonlyArray<WorkBoardEntry> = [jiraCard, taskCard],
+) => {
   let view!: ReactTestRenderer;
   await act(async () => {
     view = create(
       <WorkBoard
         environmentId={environmentId}
         columns={columns}
-        entries={[jiraCard, taskCard]}
+        entries={entries}
         canMove={canMove}
         openColumns={new Set(columns.filter((column) => column.closed).map((c) => c.key))}
         onToggleColumn={() => undefined}
@@ -274,6 +277,15 @@ afterEach(async () => {
   });
   views = [];
   vi.resetAllMocks();
+});
+
+describe("a card", () => {
+  it("shows the item's fix versions", async () => {
+    const versioned = { ...jiraCard, item: { ...jiraCard.item, fixVersions: ["1.4", "1.5"] } };
+    const view = await render(true, [versioned, taskCard]);
+    const card = view.root.find((node) => node.props["data-work-item"] === refKey(versioned));
+    expect(textOf(card)).toContain("1.4, 1.5");
+  });
 });
 
 describe("dropping a card", () => {
