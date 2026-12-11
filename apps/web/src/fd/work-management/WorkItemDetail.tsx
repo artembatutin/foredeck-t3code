@@ -106,6 +106,7 @@ import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "
 import { WorkMarkdown } from "./WorkMarkdown";
 import { removeWorkLabel } from "./removeWorkLabel";
 import { WorkPanelSection } from "./WorkPanelSection";
+import { WorkTimeSection } from "./WorkTimeSection";
 import { WorkTransitionChoices } from "./WorkTransitionChoices";
 import { useWorkToasts } from "./useWorkToasts";
 
@@ -1204,6 +1205,15 @@ function LoadedWorkItem({
             ))}
           </WorkPanelSection>
         ) : null}
+
+        {item.time === undefined ? null : (
+          <WorkTimeSection
+            environmentId={environmentId}
+            itemKey={item.key}
+            itemRef={item.ref}
+            time={item.time}
+          />
+        )}
 
         <WorkPanelSection title={<T>Comments</T>} label={gt`Comments`}>
           {item.comments.length === 0 ? (

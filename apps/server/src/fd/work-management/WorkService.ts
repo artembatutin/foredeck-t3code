@@ -57,7 +57,12 @@ import {
   workJiraMoveStatus,
   workRunOutcome,
   workSourceClosesOnMerge,
+  workDurationProblem,
   workEstimateProblem,
+  type WorkDeleteTimeLogInput,
+  type WorkLogTimeInput,
+  type WorkLogTimeResult,
+  type WorkSetEstimateInput,
 } from "@t3tools/contracts/fd/work-management";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -371,6 +376,22 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkCommentInput,
     ) => Effect.Effect<WorkCommentResult, WorkDomainError>;
+    /**
+     * Logs the person's own time on the item. No agent tool calls it: logged time is the
+     * person's record.
+     */
+    readonly logTime: (
+      actor: WorkActor,
+      input: WorkLogTimeInput,
+    ) => Effect.Effect<WorkLogTimeResult, WorkDomainError>;
+    readonly deleteTimeLog: (
+      actor: WorkActor,
+      input: WorkDeleteTimeLogInput,
+    ) => Effect.Effect<void, WorkDomainError>;
+    readonly setEstimate: (
+      actor: WorkActor,
+      input: WorkSetEstimateInput,
+    ) => Effect.Effect<void, WorkDomainError>;
     /**
      * A comment of the item whose text contains `text`, looked for through its whole comment
      * history rather than the bounded list `getItem` returns; none when no comment does. For a
@@ -2016,6 +2037,77 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /** The source's time methods, refused before any call where the source keeps no time. */
+  const timeSource = Effect.fn("WorkService.timeSource")(function* (
+    actor: WorkActor,
+    ref: WorkItemRef,
+  ) {
+    yield* requireGrants(actor, [AuthWorkWriteScope]);
+    const { adapter, runtime } = yield* resolveSource(ref.sourceId, { interactive: true });
+    const { logTime, deleteTimeLog, setEstimate } = adapter;
+    if (logTime === undefined || deleteTimeLog === undefined || setEstimate === undefined) {
+      return yield* new WorkUnsupported({ detail: "This source keeps no time." });
+    }
+    return {
+      runtime,
+      ref: yield* canonicalRef(ref),
+      logTime,
+      deleteTimeLog,
+      setEstimate,
+    };
+  });
+
+  const logTime: WorkService["Service"]["logTime"] = Effect.fn("WorkService.logTime")(
+    function* (actor, input) {
+      yield* requireGrants(actor, [AuthWorkWriteScope]);
+      const problem = workDurationProblem(input.duration, "The duration");
+      if (problem !== null) return yield* new WorkInvalid({ detail: problem });
+      const source = yield* timeSource(actor, input.ref);
+      const result = yield* replayed(
+        actor,
+        "logTime",
+        input.clientRequestId,
+        observed(
+          source.ref.sourceId,
+          source.logTime(source.runtime, source.ref.itemId, {
+            duration: input.duration,
+            startedAt: input.startedAt,
+            note: input.note ?? "",
+          }),
+        ),
+      );
+      yield* sourceChanged(source.ref.sourceId);
+      return result;
+    },
+  );
+
+  const deleteTimeLog: WorkService["Service"]["deleteTimeLog"] = Effect.fn(
+    "WorkService.deleteTimeLog",
+  )(function* (actor, input) {
+    const source = yield* timeSource(actor, input.ref);
+    yield* observed(
+      source.ref.sourceId,
+      source.deleteTimeLog(source.runtime, source.ref.itemId, input.logId),
+    );
+    yield* sourceChanged(source.ref.sourceId);
+  });
+
+  const setEstimate: WorkService["Service"]["setEstimate"] = Effect.fn("WorkService.setEstimate")(
+    function* (actor, input) {
+      yield* requireGrants(actor, [AuthWorkWriteScope]);
+      if (input.estimate !== null) {
+        const problem = workEstimateProblem(input.estimate, "The");
+        if (problem !== null) return yield* new WorkInvalid({ detail: problem });
+      }
+      const source = yield* timeSource(actor, input.ref);
+      yield* observed(
+        source.ref.sourceId,
+        source.setEstimate(source.runtime, source.ref.itemId, input.estimate),
+      );
+      yield* sourceChanged(source.ref.sourceId);
+    },
+  );
+
   const findComment: WorkService["Service"]["findComment"] = Effect.fn("WorkService.findComment")(
     function* (actor, input) {
       yield* requireGrants(actor, [AuthWorkReadScope]);
@@ -2685,6 +2777,9 @@ const make = Effect.gen(function* () {
     updateItem,
     setStatus,
     addComment,
+    logTime,
+    deleteTimeLog,
+    setEstimate,
     findComment,
     postThreadResults,
     listLinks,

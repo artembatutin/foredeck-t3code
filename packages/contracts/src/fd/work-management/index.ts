@@ -74,6 +74,13 @@ export {
   WorkRestoreResultInput,
   WorkCommentInput,
   WorkCommentResult,
+  WorkLogTimeInput,
+  WorkLogTimeResult,
+  WorkDeleteTimeLogInput,
+  WorkSetEstimateInput,
+  WorkTimeLog,
+  WorkTimeTracking,
+  WORK_TIME_LOGS_MAX,
   WorkLinksQuery,
   WorkLinksResult,
   WorkLinkSetInput,
@@ -131,4 +138,4 @@ export {
   type WorkWaitingItem,
   type WorkWaitingLink,
 } from "./waiting.ts";
-export { isWorkEstimate, workEstimateProblem } from "./estimate.ts";
+export { isWorkEstimate, workDurationProblem, workEstimateProblem } from "./estimate.ts";

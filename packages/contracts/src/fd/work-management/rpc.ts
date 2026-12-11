@@ -12,6 +12,10 @@ import { NonNegativeInt } from "../../baseSchemas.ts";
 import {
   WorkCommentInput,
   WorkCommentResult,
+  WorkDeleteTimeLogInput,
+  WorkLogTimeInput,
+  WorkLogTimeResult,
+  WorkSetEstimateInput,
   WorkDismissResultInput,
   WorkRestoreResultInput,
   WorkError,
@@ -74,6 +78,9 @@ export const WORK_WS_METHODS = {
   workItemsUpdate: "work.items.update",
   workItemsSetStatus: "work.items.setStatus",
   workItemsComment: "work.items.comment",
+  workItemsLogTime: "work.items.logTime",
+  workItemsDeleteTimeLog: "work.items.deleteTimeLog",
+  workItemsSetEstimate: "work.items.setEstimate",
   workItemsDismissResult: "work.items.dismissResult",
   workItemsRestoreResult: "work.items.restoreResult",
   workLinksList: "work.links.list",
@@ -159,6 +166,21 @@ const WsWorkItemsCommentRpc = Rpc.make(WORK_WS_METHODS.workItemsComment, {
   success: WorkCommentResult,
   error: WorkRpcError,
 });
+const WsWorkItemsLogTimeRpc = Rpc.make(WORK_WS_METHODS.workItemsLogTime, {
+  payload: WorkLogTimeInput,
+  success: WorkLogTimeResult,
+  error: WorkRpcError,
+});
+const WsWorkItemsDeleteTimeLogRpc = Rpc.make(WORK_WS_METHODS.workItemsDeleteTimeLog, {
+  payload: WorkDeleteTimeLogInput,
+  success: Schema.Void,
+  error: WorkRpcError,
+});
+const WsWorkItemsSetEstimateRpc = Rpc.make(WORK_WS_METHODS.workItemsSetEstimate, {
+  payload: WorkSetEstimateInput,
+  success: Schema.Void,
+  error: WorkRpcError,
+});
 const WsWorkItemsDismissResultRpc = Rpc.make(WORK_WS_METHODS.workItemsDismissResult, {
   payload: WorkDismissResultInput,
   success: Schema.Void,
@@ -233,6 +255,9 @@ export const WorkRpcs = [
   WsWorkItemsUpdateRpc,
   WsWorkItemsSetStatusRpc,
   WsWorkItemsCommentRpc,
+  WsWorkItemsLogTimeRpc,
+  WsWorkItemsDeleteTimeLogRpc,
+  WsWorkItemsSetEstimateRpc,
   WsWorkItemsDismissResultRpc,
   WsWorkItemsRestoreResultRpc,
   WsWorkLinksListRpc,
@@ -273,6 +298,9 @@ export const WORK_CLIENT_GUARDED_RPC_SCOPES = {
   [WORK_WS_METHODS.workItemsUpdate]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsSetStatus]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsComment]: AuthWorkWriteScope,
+  [WORK_WS_METHODS.workItemsLogTime]: AuthWorkWriteScope,
+  [WORK_WS_METHODS.workItemsDeleteTimeLog]: AuthWorkWriteScope,
+  [WORK_WS_METHODS.workItemsSetEstimate]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsDismissResult]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsRestoreResult]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workLinksSet]: AuthWorkWriteScope,

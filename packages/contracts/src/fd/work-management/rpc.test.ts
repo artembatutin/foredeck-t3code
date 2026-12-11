@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { AuthWorkReadScope } from "../../auth.ts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "../../auth.ts";
 import { WORK_CLIENT_GUARDED_RPC_SCOPES, WORK_RPC_READ_SCOPES, WORK_WS_METHODS } from "./index.ts";
 
 describe("Work RPC scope maps", () => {
@@ -19,5 +19,15 @@ describe("Work RPC scope maps", () => {
 
   it("lets a read-only client read a source's open items", () => {
     expect(WORK_RPC_READ_SCOPES[WORK_WS_METHODS.workItemsOpen]).toBe(AuthWorkReadScope);
+  });
+
+  it("guards logging time, deleting a log and setting an estimate as Work writes", () => {
+    for (const method of [
+      WORK_WS_METHODS.workItemsLogTime,
+      WORK_WS_METHODS.workItemsDeleteTimeLog,
+      WORK_WS_METHODS.workItemsSetEstimate,
+    ]) {
+      expect(WORK_CLIENT_GUARDED_RPC_SCOPES[method]).toBe(AuthWorkWriteScope);
+    }
   });
 });

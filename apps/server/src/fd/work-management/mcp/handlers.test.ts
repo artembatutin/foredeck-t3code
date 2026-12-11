@@ -197,6 +197,42 @@ describe("work MCP tools", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("tells an agent an item's three time totals and none of its logs", () =>
+    Effect.gen(function* () {
+      const { call, item, markdown } = yield* setup({ runtimeMode: "full-access" });
+      markdown.edit(item.ref.itemId, {
+        time: {
+          originalEstimate: "1d",
+          originalEstimateSeconds: 28_800,
+          timeSpent: "3h",
+          timeSpentSeconds: 10_800,
+          remaining: "5h",
+          remainingSeconds: 18_000,
+          logs: [
+            {
+              id: "1",
+              author: { id: "acc-1", label: "Ann" },
+              timeSpent: "3h",
+              seconds: 10_800,
+              startedAt: at,
+              note: "Private note",
+              mine: true,
+            },
+          ],
+          logsTruncated: false,
+        },
+      });
+      const read = yield* call("work_read", { item: refOf(item) });
+      assert.isFalse(read.isFailure, JSON.stringify(read.result));
+      assert.deepStrictEqual((read.result as { readonly time: unknown }).time, {
+        originalEstimate: "1d",
+        timeSpent: "3h",
+        remaining: "5h",
+      });
+      assert.notInclude(JSON.stringify(read.result), "Private note");
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("lets a plan-mode thread propose items and tells it to end its turn", () =>
     Effect.gen(function* () {
       const { call, item, markdown, provide } = yield* setup({

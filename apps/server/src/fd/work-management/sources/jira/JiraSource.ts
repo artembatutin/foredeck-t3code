@@ -3,9 +3,11 @@ import {
   type WorkItemSummary,
   type WorkSourceConfig,
   type WorkWorkflowStatus,
+  WORK_TIME_LOGS_MAX,
   workJiraMoveStatus,
 } from "@t3tools/contracts/fd/work-management";
 import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -29,7 +31,11 @@ import {
   jiraCategoryFor,
   workflowOrder,
 } from "../../model/status.ts";
-import type { WorkSourceAdapter, WorkSourceRuntime } from "../WorkSourceAdapter.ts";
+import type {
+  WorkSourceAdapter,
+  WorkSourceItemDetail,
+  WorkSourceRuntime,
+} from "../WorkSourceAdapter.ts";
 import { adfToMarkdown, markdownToAdf } from "./adf.ts";
 import {
   confluenceUrl,
@@ -62,9 +68,13 @@ import {
   toDetail,
   toParentBody,
   toSummary,
+  toTimeTracking,
   toTransition,
   TransitionsResponse,
   UsersResponse,
+  WorklogCreatedResponse,
+  type WorklogPageJson,
+  WorklogsResponse,
 } from "./jiraJson.ts";
 import {
   childrenJql,
@@ -106,7 +116,13 @@ const decodeProjectStatuses = Schema.decodeEffect(ProjectStatusesResponse);
 const decodeServerInfo = Schema.decodeEffect(ServerInfoResponse);
 const decodeRemoteLinks = Schema.decodeEffect(RemoteLinksResponse);
 const decodePage = Schema.decodeEffect(PageResponse);
+const decodeWorklogs = Schema.decodeEffect(WorklogsResponse);
+const decodeWorklogCreated = Schema.decodeEffect(WorklogCreatedResponse);
 const decodeAdf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+
+/** `2026-12-10T14:03:00.000Z` as Jira takes a work log's start: `2026-12-10T14:03:00.000+0000`. */
+const jiraStarted = (iso: string) =>
+  DateTime.formatIso(DateTime.makeUnsafe(iso)).replace("Z", "+0000");
 
 const unexpected = () => new WorkUnavailable({ detail: "Jira answered in an unexpected shape." });
 
@@ -257,12 +273,15 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       return lock.withPermits(1)(effect);
     });
 
-  const readIssue = (runtime: WorkSourceRuntime, key: string, expand?: string) =>
+  const readIssue = (runtime: WorkSourceRuntime, key: string, expand?: string, fields = "") =>
     call(runtime, {
       operation: "jira.issue",
       kind: "read",
       path: `/rest/api/3/issue/${encodeURIComponent(key)}`,
-      query: { fields: "*navigable,-comment", ...(expand === undefined ? {} : { expand }) },
+      query: {
+        fields: `*navigable,-comment${fields}`,
+        ...(expand === undefined ? {} : { expand }),
+      },
       itemId: key,
     }).pipe(
       Effect.flatMap((response) => decodeIssue(response.body).pipe(Effect.mapError(unexpected))),
@@ -282,9 +301,11 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     itemId: string,
   ) {
     const key = yield* projectIssueKey(runtime, itemId);
-    const issue = yield* readIssue(runtime, key, "transitions");
+    // Jira leaves `timetracking` out of an issue whose project does not track time.
+    const issue = yield* readIssue(runtime, key, "transitions", ",timetracking,worklog");
     const config = configOf(runtime);
-    const [comments, found] = yield* Effect.all(
+    const tracking = issue.fields.timetracking;
+    const [comments, found, time] = yield* Effect.all(
       [
         call(runtime, {
           operation: "jira.comments",
@@ -309,11 +330,73 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
           ),
           Effect.orElseSucceed(() => []),
         ),
+        tracking === null || tracking === undefined
+          ? Effect.undefined
+          : latestWorklogs(runtime, key, issue.fields.worklog).pipe(
+              Effect.flatMap((page) =>
+                (page.worklogs.length === 0
+                  ? Effect.undefined
+                  : myAccountId(runtime).pipe(Effect.orElseSucceed(() => undefined))
+                ).pipe(Effect.map((me) => toTimeTracking(tracking, page, me))),
+              ),
+            ),
       ],
       { concurrency: "unbounded" },
     );
-    return toDetail(runtime.sourceId, originOf(config), issue, comments, found, CHILDREN_MAX);
+    const read = toDetail(runtime.sourceId, originOf(config), issue, comments, found, CHILDREN_MAX);
+    return time === undefined ? read : { ...read, time };
   });
+
+  const readWorklogs = (runtime: WorkSourceRuntime, key: string, startAt: number) =>
+    call(runtime, {
+      operation: "jira.worklogs",
+      kind: "read",
+      path: `/rest/api/3/issue/${encodeURIComponent(key)}/worklog`,
+      query: { startAt: String(startAt), maxResults: String(WORK_TIME_LOGS_MAX) },
+      itemId: key,
+    }).pipe(
+      Effect.flatMap((response) => decodeWorklogs(response.body).pipe(Effect.mapError(unexpected))),
+    );
+
+  /**
+   * The issue's latest logs: the issue's own field when it holds them all, otherwise the last page
+   * of the work log endpoint, which lists them oldest first.
+   */
+  const latestWorklogs = Effect.fn("JiraSource.latestWorklogs")(function* (
+    runtime: WorkSourceRuntime,
+    key: string,
+    field: WorklogPageJson | null | undefined,
+  ) {
+    const lastPage = (total: number) =>
+      readWorklogs(runtime, key, Math.max(0, total - WORK_TIME_LOGS_MAX));
+    if (field !== null && field !== undefined) {
+      const total = field.total ?? field.worklogs.length;
+      return total <= field.worklogs.length ? field : yield* lastPage(total);
+    }
+    const first = yield* readWorklogs(runtime, key, 0);
+    const total = first.total ?? first.worklogs.length;
+    return total <= first.worklogs.length ? first : yield* lastPage(total);
+  });
+
+  /** The account a source signs in as, read once per site and email. */
+  const accounts = new Map<string, string>();
+  const myAccountId = (runtime: WorkSourceRuntime) => {
+    const config = configOf(runtime);
+    const cacheKey = `${originOf(config)}\0${config.email}`;
+    const known = accounts.get(cacheKey);
+    if (known !== undefined) return Effect.succeed(known);
+    return call(runtime, {
+      operation: "jira.myself",
+      kind: "read",
+      path: "/rest/api/3/myself",
+    }).pipe(
+      Effect.flatMap((response) => decodeMyself(response.body).pipe(Effect.mapError(unexpected))),
+      Effect.map((myself) => {
+        accounts.set(cacheKey, myself.accountId);
+        return myself.accountId;
+      }),
+    );
+  };
 
   /**
    * The one read that leaves the source's project: exactly the key Jira returned as the item's
@@ -1167,6 +1250,78 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         ),
       );
     },
+    logTime: (runtime, itemId, input) => {
+      const key = normalizeIssueKey(itemId);
+      const note = input.note.trim();
+      return issueWrite(
+        runtime,
+        key,
+        projectIssueKey(runtime, key).pipe(
+          Effect.andThen(
+            call(runtime, {
+              operation: "jira.worklog",
+              kind: "write",
+              method: "POST",
+              path: `/rest/api/3/issue/${encodeURIComponent(key)}/worklog`,
+              body: {
+                timeSpent: input.duration.trim(),
+                started: jiraStarted(input.startedAt),
+                ...(note.length === 0 ? {} : { comment: markdownToAdf(note) }),
+              },
+              itemId: key,
+            }),
+          ),
+          Effect.flatMap((response) =>
+            decodeWorklogCreated(response.body).pipe(Effect.mapError(unexpected)),
+          ),
+          Effect.map((created) => ({ logId: created.id })),
+        ),
+      );
+    },
+    deleteTimeLog: (runtime, itemId, logId) => {
+      const key = normalizeIssueKey(itemId);
+      return issueWrite(
+        runtime,
+        key,
+        projectIssueKey(runtime, key).pipe(
+          Effect.andThen(
+            call(runtime, {
+              operation: "jira.worklog.delete",
+              kind: "write",
+              method: "DELETE",
+              path: `/rest/api/3/issue/${encodeURIComponent(key)}/worklog/${encodeURIComponent(logId)}`,
+              itemId: key,
+            }),
+          ),
+          Effect.asVoid,
+        ),
+      );
+    },
+    setEstimate: (runtime, itemId, estimate) => {
+      const key = normalizeIssueKey(itemId);
+      return issueWrite(
+        runtime,
+        key,
+        projectIssueKey(runtime, key).pipe(
+          Effect.andThen(
+            call(runtime, {
+              operation: "jira.estimate",
+              kind: "write",
+              method: "PUT",
+              path: `/rest/api/3/issue/${encodeURIComponent(key)}`,
+              // An edit keeps the remaining estimate, which a set of the field would drop.
+              body: {
+                update: {
+                  timetracking: [{ edit: { originalEstimate: estimate?.trim() ?? "" } }],
+                },
+              },
+              itemId: key,
+            }),
+          ),
+          Effect.asVoid,
+        ),
+      );
+    },
     findComment: Effect.fn("JiraSource.findComment")(function* (runtime, itemId, text) {
       const key = yield* projectIssueKey(runtime, itemId);
       const page = (startAt: number) =>
@@ -1240,7 +1395,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
   return adapter;
 });
 
-const summaryOf = (detail: ReturnType<typeof toDetail>): WorkItemSummary => {
+const summaryOf = (detail: WorkSourceItemDetail): WorkItemSummary => {
   const {
     body: _body,
     bodyTruncated: _bodyTruncated,
@@ -1253,6 +1408,7 @@ const summaryOf = (detail: ReturnType<typeof toDetail>): WorkItemSummary => {
     blocking: _blocking,
     transitions: _transitions,
     locator: _locator,
+    time: _time,
     ...summary
   } = detail;
   return summary;

@@ -218,6 +218,19 @@ Agents can read the Confluence pages of the same site that an issue links to, th
 the same token and read-only; tables on those pages come through as rows. The token
 needs permission to view the page, and a page it cannot read is reported by name.
 
+### Time
+
+In a Jira project that tracks time, an item's panel has a **Time** section: what
+was logged against the original estimate and what is left, such as `3h logged of
+1d, 5h left`, with a bar and the latest 20 work logs, newest first. **Log time**
+records a duration written like `1h 30m` for a day, today unless you pick another,
+with an optional note, and Jira takes it off the remaining estimate. Its toast
+offers **Undo**, which deletes that log. A log your account wrote can be deleted
+from the list after you confirm. **Add estimate** or **Change** sets the original
+estimate in the same form, and **Clear** removes it. Agents see the three totals
+when they read an item but never log time: work logs are your own record. The
+mobile app does not show time yet.
+
 ## Sentry
 
 A Sentry source lists the issues of one or more projects of a Sentry organization, so an

@@ -217,6 +217,28 @@ export interface WorkSourceAdapter {
     actor: WorkActor,
   ) => Effect.Effect<WorkCommentResult, WorkDomainError>;
   /**
+   * Logs time on the item against its remaining estimate. `duration` is already in the form
+   * `isWorkEstimate` takes. Absent, with `deleteTimeLog` and `setEstimate`, where a source keeps
+   * no time.
+   */
+  readonly logTime?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    input: { readonly duration: string; readonly startedAt: string; readonly note: string },
+  ) => Effect.Effect<{ readonly logId: string }, WorkDomainError>;
+  /** Deletes one of the item's logs, giving its time back to the remaining estimate. */
+  readonly deleteTimeLog?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    logId: string,
+  ) => Effect.Effect<void, WorkDomainError>;
+  /** Sets the item's original estimate, or clears it with null. */
+  readonly setEstimate?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    estimate: string | null,
+  ) => Effect.Effect<void, WorkDomainError>;
+  /**
    * A comment of the item whose text contains `text`, looked for through the item's whole
    * comment history; none when no comment does. `get` returns a bounded list that can leave the
    * comment out, so only this answer tells that it is not there.

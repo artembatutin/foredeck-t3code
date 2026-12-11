@@ -6,7 +6,10 @@ import {
   type WorkItemSummary,
   type WorkPriority,
   type WorkSourceId,
+  type WorkTimeLog,
+  type WorkTimeTracking,
   type WorkTransition,
+  WORK_TIME_LOGS_MAX,
 } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -31,6 +34,38 @@ const LinkedIssueJson = Schema.Struct({
   key: Schema.String,
   fields: Schema.optional(Schema.Struct({ status: Schema.optional(StatusJson) })),
 });
+
+const PersonJson = Schema.Struct({
+  accountId: Schema.optional(Schema.String),
+  displayName: Schema.optional(Schema.String),
+});
+
+/** Present on an issue only where its project tracks time; empty while it has none. */
+const TimeTrackingJson = Schema.Struct({
+  originalEstimate: Schema.optional(Schema.String),
+  remainingEstimate: Schema.optional(Schema.String),
+  timeSpent: Schema.optional(Schema.String),
+  originalEstimateSeconds: Schema.optional(Schema.Number),
+  remainingEstimateSeconds: Schema.optional(Schema.Number),
+  timeSpentSeconds: Schema.optional(Schema.Number),
+});
+
+const WorklogJson = Schema.Struct({
+  id: Schema.String,
+  author: Schema.optional(Schema.NullOr(PersonJson)),
+  comment: Schema.optional(Schema.Unknown),
+  started: Schema.String,
+  timeSpent: Schema.optional(Schema.String),
+  timeSpentSeconds: Schema.optional(Schema.Number),
+});
+
+/** A page of an issue's work logs, oldest first, as the issue's field or its own endpoint holds it. */
+const WorklogPageJson = Schema.Struct({
+  startAt: Schema.optional(Schema.Int),
+  total: Schema.optional(Schema.Int),
+  worklogs: Schema.Array(WorklogJson),
+});
+export type WorklogPageJson = typeof WorklogPageJson.Type;
 
 export const IssueFieldsJson = Schema.Struct({
   summary: Schema.optional(Schema.NullOr(Schema.String)),
@@ -97,6 +132,8 @@ export const IssueFieldsJson = Schema.Struct({
     ),
   ),
   description: Schema.optional(Schema.Unknown),
+  timetracking: Schema.optional(Schema.NullOr(TimeTrackingJson)),
+  worklog: Schema.optional(Schema.NullOr(WorklogPageJson)),
 });
 
 const TransitionJson = Schema.Struct({
@@ -175,6 +212,8 @@ export const IssueLinkTypesResponse = Schema.fromJsonString(
   Schema.Struct({ issueLinkTypes: Schema.Array(Schema.Struct({ name: Schema.String })) }),
 );
 export const CommentCreatedResponse = Schema.fromJsonString(Schema.Struct({ id: Schema.String }));
+export const WorklogsResponse = Schema.fromJsonString(WorklogPageJson);
+export const WorklogCreatedResponse = Schema.fromJsonString(Schema.Struct({ id: Schema.String }));
 export const IssueTypesResponse = Schema.fromJsonString(
   Schema.Struct({
     issueTypes: Schema.optional(
@@ -383,6 +422,53 @@ export const toComment = (comment: CommentJson): WorkComment => ({
   createdAt: normalizeTimestamp(comment.created),
   updatedAt: comment.updated ? normalizeTimestamp(comment.updated) : null,
 });
+
+const seconds = (value: number | undefined): number | null =>
+  value === undefined || !Number.isFinite(value) ? null : Math.max(0, Math.round(value));
+
+/**
+ * An issue's time: its three totals and the latest of `page`'s logs, newest first. `me` is the
+ * account the source signs in as, whose logs are its own to delete.
+ */
+export const toTimeTracking = (
+  tracking: typeof TimeTrackingJson.Type,
+  page: WorklogPageJson,
+  me: string | undefined,
+): WorkTimeTracking => {
+  const logs = page.worklogs
+    .map((log): WorkTimeLog & { readonly at: number } => {
+      const startedAt = normalizeTimestamp(log.started);
+      return {
+        id: log.id,
+        author:
+          log.author === null || log.author === undefined
+            ? null
+            : {
+                id: log.author.accountId ?? "",
+                label: log.author.displayName ?? log.author.accountId ?? "Unknown",
+              },
+        timeSpent: log.timeSpent ?? "",
+        seconds: seconds(log.timeSpentSeconds) ?? 0,
+        startedAt,
+        note: truncateText(adfToMarkdown(log.comment ?? null).markdown, 16_000).text,
+        mine: me !== undefined && log.author?.accountId === me,
+        at: Date.parse(startedAt),
+      };
+    })
+    .toSorted((left, right) => (right.at || 0) - (left.at || 0))
+    .slice(0, WORK_TIME_LOGS_MAX)
+    .map(({ at: _at, ...log }) => log);
+  return {
+    originalEstimate: tracking.originalEstimate ?? null,
+    originalEstimateSeconds: seconds(tracking.originalEstimateSeconds),
+    timeSpent: tracking.timeSpent ?? null,
+    timeSpentSeconds: seconds(tracking.timeSpentSeconds),
+    remaining: tracking.remainingEstimate ?? null,
+    remainingSeconds: seconds(tracking.remainingEstimateSeconds),
+    logs,
+    logsTruncated: (page.total ?? page.worklogs.length) > logs.length,
+  };
+};
 
 const childrenOf = (issue: IssueJson, found: ReadonlyArray<IssueJson>): Array<WorkItemChild> => {
   const children = new Map<string, WorkItemChild>();

@@ -19,6 +19,7 @@ export {
 } from "./atoms.ts";
 export { workOpenItemsSupported, workProjectCounts, type WorkProjectCounts } from "./projects.ts";
 export { workWorkflowQuery } from "./workflow.ts";
+export { workLocalDay, workTimeProgress, workTimeStartedAt } from "./time.ts";
 export {
   runWorkBoardMove,
   workBoardAccepts,

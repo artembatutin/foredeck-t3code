@@ -324,6 +324,9 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
       | typeof WS_METHODS.workItemsUpdate
       | typeof WS_METHODS.workItemsSetStatus
       | typeof WS_METHODS.workItemsComment
+      | typeof WS_METHODS.workItemsLogTime
+      | typeof WS_METHODS.workItemsDeleteTimeLog
+      | typeof WS_METHODS.workItemsSetEstimate
       | typeof WS_METHODS.workItemsDismissResult
       | typeof WS_METHODS.workItemsRestoreResult
       | typeof WS_METHODS.workLinksSet
@@ -351,6 +354,9 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
     updateItem: command("update-item", WS_METHODS.workItemsUpdate),
     setStatus: command("set-status", WS_METHODS.workItemsSetStatus),
     comment: command("comment", WS_METHODS.workItemsComment),
+    logTime: command("log-time", WS_METHODS.workItemsLogTime),
+    deleteTimeLog: command("delete-time-log", WS_METHODS.workItemsDeleteTimeLog),
+    setEstimate: command("set-estimate", WS_METHODS.workItemsSetEstimate),
     dismissResult: command("dismiss-result", WS_METHODS.workItemsDismissResult),
     restoreResult: command("restore-result", WS_METHODS.workItemsRestoreResult),
     setLink: command("set-link", WS_METHODS.workLinksSet),
