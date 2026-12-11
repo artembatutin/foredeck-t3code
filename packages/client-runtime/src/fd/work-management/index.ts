@@ -69,7 +69,9 @@ export {
   shouldAutoLoadWorkPage,
   workGroupedReads,
   workListsUnknownStatus,
+  workListsUnread,
   workListsWaiting,
+  workLocalSearch,
   workViewStatuses,
   type WorkSourcePages,
 } from "./paging.ts";

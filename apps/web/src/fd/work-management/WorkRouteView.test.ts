@@ -1829,6 +1829,112 @@ describe("grouping the list by whose move it is", () => {
   });
 });
 
+describe("a new search while its read is out", () => {
+  const serve = world.pagedList.getMockImplementation;
+  /** Holds every read of a search out, as the server does until it answers. */
+  const holdSearchReads = () => {
+    const answer = serve()!;
+    world.pagedList.mockImplementation((input: PagedListInput) =>
+      input.search === undefined
+        ? answer(input)
+        : [
+            {
+              sourceId,
+              pages: {
+                items: [],
+                nextCursor: null,
+                waiting: true,
+                failed: false,
+                stale: false,
+                updatedAt: 0,
+              },
+            },
+          ],
+    );
+    return () => world.pagedList.mockImplementation(answer);
+  };
+  const visit = async (view: ReactTestRenderer, search: Record<string, unknown>) => {
+    await act(async () =>
+      view.update(createElement(WorkRouteView, { search: validateWorkSearch(search) })),
+    );
+  };
+  const keys = (view: ReactTestRenderer) => rows(view).map(({ text }) => text.split(" ")[0]);
+  const skeleton = (view: ReactTestRenderer) =>
+    JSON.stringify(view.toJSON()).includes("Loading work items");
+
+  beforeEach(() => {
+    world.items = [
+      item("fd-aaaaaa", { title: "Fix the login form", updatedAt: "2026-10-31T03:00:00.000Z" }),
+      item("fd-bbbbbb", {
+        title: "Write the guide",
+        labels: ["Login"],
+        updatedAt: "2026-10-31T02:00:00.000Z",
+      }),
+      item("fd-cccccc", { title: "Tidy the board", updatedAt: "2026-10-31T01:00:00.000Z" }),
+    ];
+  });
+
+  it("narrows the rows on screen by title and label, with no skeleton, then takes the answer", async () => {
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    expect(keys(view)).toEqual(["fd-aaaaaa", "fd-bbbbbb", "fd-cccccc"]);
+    const answer = holdSearchReads();
+    await visit(view, { project: "env-a:project-a", view: "all", q: "LOGIN" });
+    expect(lastListRead()?.search).toBe("LOGIN");
+    expect(skeleton(view)).toBe(false);
+    expect(keys(view)).toEqual(["fd-aaaaaa", "fd-bbbbbb"]);
+    // The server matches titles alone here, so its answer drops the label match.
+    answer();
+    await visit(view, { project: "env-a:project-a", view: "all", q: "login" });
+    expect(keys(view)).toEqual(["fd-aaaaaa"]);
+  });
+
+  it("narrows a search further from the last answer, listing a key match first", async () => {
+    world.items = [
+      item("fd-dddddd", {
+        title: "After the fd-cccccc fix",
+        updatedAt: "2026-11-01T00:00:00.000Z",
+      }),
+      ...world.items,
+    ];
+    const view = await open({ project: "env-a:project-a", view: "all", q: "the" });
+    expect(keys(view)).toEqual(["fd-dddddd", "fd-aaaaaa", "fd-bbbbbb", "fd-cccccc"]);
+    holdSearchReads();
+    await visit(view, { project: "env-a:project-a", view: "all", q: "fd-cccccc" });
+    expect(skeleton(view)).toBe(false);
+    expect(keys(view)).toEqual(["fd-cccccc", "fd-dddddd"]);
+  });
+
+  it("keeps rows of another list out of a search's wait", async () => {
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    holdSearchReads();
+    await visit(view, { project: "env-a:project-a", view: "done", q: "login" });
+    expect(keys(view)).toEqual([]);
+    expect(skeleton(view)).toBe(true);
+  });
+
+  it("narrows the board's cards in each column", async () => {
+    world.items = [
+      ...world.items,
+      item("fd-eeeeee", { title: "Login copy", status: "in_progress" }),
+    ];
+    const view = await open({ project: "env-a:project-a", layout: "board" });
+    const cards = () =>
+      (
+        view.root.findAllByType("aside").find((node) => node.props["data-board"])!.props
+          .entries as ReadonlyArray<{ item: { key: string; status: string } }>
+      ).map((entry) => `${entry.item.key}:${entry.item.status}`);
+    expect(cards()).toHaveLength(4);
+    holdSearchReads();
+    await visit(view, { project: "env-a:project-a", layout: "board", q: "login" });
+    expect(skeleton(view)).toBe(false);
+    expect(cards().toSorted()).toEqual([
+      "fd-aaaaaa:todo",
+      "fd-bbbbbb:todo",
+      "fd-eeeeee:in_progress",
+    ]);
+  });
+});
+
 describe("workListKeyStep", () => {
   it("moves down and up one row inside the list", () => {
     expect(workListKeyStep("ArrowDown", 1, 4)).toBe(2);
