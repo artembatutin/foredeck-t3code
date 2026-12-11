@@ -25203,10 +25203,11 @@
     },
     " wymaga tokenu"
   ],
+  "cc90c83fc96a6415": "Odświeżanie",
+  "25ba554fbc8a2732": "Odśwież Pracę",
   "8bf6e089fb51b05d": "Elementy Pracy",
   "7396d44bd1e6a2d7": "Wyczyść wyszukiwanie",
   "edbf20fd9c940163": "Wyczyść filtry",
-  "25ba554fbc8a2732": "Odśwież Pracę",
   "305c6d9be41b94f6": ["Odświeżono ", ["time"]],
   "e0cd72282aadea88": "Szukaj w Pracy",
   "91856fb9cdf4773e": "Szukaj po tytule, kluczu lub etykiecie",

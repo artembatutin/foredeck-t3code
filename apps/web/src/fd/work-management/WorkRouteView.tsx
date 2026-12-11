@@ -58,6 +58,7 @@ import {
   workGroupedReads,
   workItemKeyLabel,
   workListsUnknownStatus,
+  workListsWaiting,
   workViewStatuses,
   workWorkflowQuery,
   writeWorkListPreferences,
@@ -122,7 +123,6 @@ import {
   EmptyTitle,
 } from "../../components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../components/ui/input-group";
-import { RefreshIcon } from "../../components/ui/refresh-icon";
 import {
   Select,
   SelectItem,
@@ -166,6 +166,7 @@ import {
   WorkFilterMenu,
   type WorkListFilters,
 } from "./WorkFilterMenu";
+import { WorkRefreshButton } from "./WorkRefreshButton";
 import { WorkVersionLine } from "./WorkVersionLine";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
@@ -722,7 +723,7 @@ function WorkProjectView({
   const linksKnown = linksQuery.data !== null && projectsKnown;
 
   const sourceById = new Map(shownSources.map((source) => [source.sourceId, source] as const));
-  const pending = lists.some(({ pages }) => pages.waiting);
+  const pending = workListsWaiting(lists);
   const openPending = openLists.some(({ pages }) => pages.waiting);
   const hasMore = openLists.some(({ pages }) => pages.nextCursor !== null);
   const closedPending = closedLists.some(({ pages }) => pages.waiting);
@@ -1418,10 +1419,8 @@ function WorkProjectView({
                 <T>New item</T>
               </Button>
             ) : null}
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label={gt`Refresh work`}
+            <WorkRefreshButton
+              lists={lists}
               title={
                 lastRefreshed > 0
                   ? gt`Refreshed ${{ time: formatDateTimeTimestamp(new Date(lastRefreshed).toISOString(), timestampFormat) }}`
@@ -1429,9 +1428,7 @@ function WorkProjectView({
               }
               disabled={environmentId === null}
               onClick={refresh}
-            >
-              <RefreshIcon size="md" refreshing={pending} />
-            </Button>
+            />
           </WorkspacePageHeader>
           {/* The board takes the height under the controls, so its scroll bar sits at the bottom. */}
           <div className={cn("min-h-0 flex-1 overflow-y-auto", board && "flex flex-col")}>

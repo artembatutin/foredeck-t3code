@@ -63,11 +63,13 @@ export {
   type WorkBoardPendingMove,
 } from "./board.ts";
 export {
+  collectWorkPages,
   refreshWork,
   shouldAutoLoadOpenWorkPage,
   shouldAutoLoadWorkPage,
   workGroupedReads,
   workListsUnknownStatus,
+  workListsWaiting,
   workViewStatuses,
   type WorkSourcePages,
 } from "./paging.ts";
