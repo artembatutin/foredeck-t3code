@@ -704,10 +704,16 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       },
     });
     const users = yield* decodeUsers(response.body).pipe(Effect.mapError(unexpected));
-    return users.map((user) => ({
-      id: user.accountId,
-      label: user.displayName ?? user.accountId,
-    }));
+    return users.map((user) => {
+      const detail = user.emailAddress?.trim();
+      const avatarUrl = user.avatarUrls?.["24x24"];
+      return {
+        id: user.accountId,
+        label: user.displayName ?? user.accountId,
+        ...(detail ? { detail } : {}),
+        ...(avatarUrl ? { avatarUrl } : {}),
+      };
+    });
   });
 
   /** The issue types the source's project creates, from its create metadata. */

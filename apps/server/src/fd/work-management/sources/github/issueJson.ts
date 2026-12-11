@@ -174,7 +174,13 @@ export const IssueSnapshotsResponse = Schema.fromJsonString(
 export const AssignableUsersResponse = Schema.fromJsonString(
   Schema.Struct({
     data: Schema.Struct({
-      repository: Schema.NullOr(Schema.Struct({ assignableUsers: Connection(Actor) })),
+      repository: Schema.NullOr(
+        Schema.Struct({
+          assignableUsers: Connection(
+            Schema.Struct({ ...Actor.fields, avatarUrl: Schema.optional(Schema.String) }),
+          ),
+        }),
+      ),
     }),
   }),
 );

@@ -45,3 +45,55 @@ export const workMentionsIn = (
     return true;
   });
 };
+
+/** The people a search offers, those whose name starts with `query` first, each tier as given. */
+export const workPeopleRanked = <P extends WorkPerson>(
+  people: ReadonlyArray<P>,
+  query: string,
+): ReadonlyArray<P> => {
+  const typed = query.trim().toLowerCase();
+  if (typed.length === 0) return people;
+  const starts = (person: P) => person.label.toLowerCase().startsWith(typed);
+  return [...people.filter(starts), ...people.filter((person) => !starts(person))];
+};
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeMarkdown = (value: string) => value.replace(/[\\`*_{}[\]()#+\-.!<>|~]/g, "\\$&");
+/** A fenced block or an inline code span, where a mention stays as typed. */
+const CODE = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
+
+/**
+ * The Markdown with each `@label` of `mentions` outside code made a link to `href(index)`, index
+ * into `mentions`, so the renderer can show it as a mention. A mention needs no letter or digit
+ * right before its `@` or right after its label; the longest label wins.
+ */
+export const workMentionMarkdown = (
+  text: string,
+  mentions: ReadonlyArray<WorkPerson>,
+  href: (index: number) => string,
+): string => {
+  const indexByLabel = new Map<string, number>();
+  mentions.forEach((person, index) => {
+    if (person.label.length > 0 && !indexByLabel.has(person.label)) {
+      indexByLabel.set(person.label, index);
+    }
+  });
+  if (indexByLabel.size === 0 || !text.includes("@")) return text;
+  const labels = [...indexByLabel.keys()].sort((a, b) => b.length - a.length);
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}_])@(${labels.map(escapeRegExp).join("|")})(?![\\p{L}\\p{N}_])`,
+    "gu",
+  );
+  const link = (prose: string) =>
+    prose.replace(
+      pattern,
+      (_, label: string) => `[@${escapeMarkdown(label)}](${href(indexByLabel.get(label)!)})`,
+    );
+  let out = "";
+  let last = 0;
+  for (const code of text.matchAll(CODE)) {
+    out += link(text.slice(last, code.index)) + code[0];
+    last = code.index + code[0].length;
+  }
+  return out + link(text.slice(last));
+};

@@ -23474,6 +23474,13 @@
   "d31dc412ebd02566": "Commentaires",
   "8c6f3d00a8ff614f": "Les commentaires plus anciens ne sont pas affichés.",
   "60d8af00836c11bc": "Afficher les commentaires plus anciens",
+  "6b2f81654fdbc9c7": [
+    "Notifie : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "617679140b91f14e": "Commenter",
   "9873e3077679010f": [
     "Les commentaires peuvent seulement être ajoutés ; modifiez-les dans ",

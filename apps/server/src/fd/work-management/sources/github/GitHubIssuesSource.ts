@@ -563,7 +563,12 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
         Effect.map((response) =>
           (response.data.repository?.assignableUsers.nodes ?? [])
             .filter((node) => node !== null)
-            .map((user) => ({ id: user.login, label: user.name ?? user.login })),
+            .map((user) => ({
+              id: user.login,
+              label: user.name ?? user.login,
+              ...(user.name ? { detail: user.login } : {}),
+              ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
+            })),
         ),
       ),
     create: (runtime, input) =>

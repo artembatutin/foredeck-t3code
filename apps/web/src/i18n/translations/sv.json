@@ -23210,6 +23210,13 @@
   "d31dc412ebd02566": "Kommentarer",
   "8c6f3d00a8ff614f": "Äldre kommentarer visas inte.",
   "60d8af00836c11bc": "Visa äldre kommentarer",
+  "6b2f81654fdbc9c7": [
+    "Meddelar: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "617679140b91f14e": "Kommentera",
   "9873e3077679010f": [
     "Kommentarer kan bara läggas till; redigera dem i ",

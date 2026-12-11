@@ -24982,6 +24982,13 @@
   "d31dc412ebd02566": "Komentarze",
   "8c6f3d00a8ff614f": "Starsze komentarze nie są pokazywane.",
   "60d8af00836c11bc": "Pokaż starsze komentarze",
+  "6b2f81654fdbc9c7": [
+    "Powiadamia: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "617679140b91f14e": "Skomentuj",
   "9873e3077679010f": [
     "Komentarze można tylko dodawać; edytuj je w ",

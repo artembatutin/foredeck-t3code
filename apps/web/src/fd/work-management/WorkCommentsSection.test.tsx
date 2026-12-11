@@ -62,9 +62,13 @@ vi.mock("./WorkMentionTextarea", () => ({
     />
   ),
 }));
-vi.mock("./WorkMarkdown", () => ({
-  WorkMarkdown: ({ text }: { text: string }) => <p data-markdown>{text}</p>,
-}));
+const WorkMarkdownMock = vi.hoisted(
+  () =>
+    function WorkMarkdown({ text }: { text: string }) {
+      return <p data-markdown>{text}</p>;
+    },
+);
+vi.mock("./WorkMarkdown", () => ({ WorkMarkdown: WorkMarkdownMock }));
 import { WorkCommentsSection } from "./WorkCommentsSection";
 
 const ref = {
@@ -385,4 +389,38 @@ it("puts a comment whose write fails back in the box and says why", async () => 
   expect(sendingRows()).toEqual([]);
   expect(box().props.value).toBe("Looks good.");
   expect(textOf(view.root.findByProps({ role: "alert" }))).toBe("Jira is down.");
+});
+
+it.each(["jira", "markdown"] as const)(
+  "hands a %s comment's mentions to the renderer, and none for the same text unmentioned",
+  async (kind) => {
+    const bo = { id: "acc-bo", label: "Bo Chen" };
+    await render(
+      item({
+        kind,
+        comments: [
+          comment("c1", "Over to @Bo Chen", { mentions: [bo] }),
+          comment("c2", "Over to @Bo Chen"),
+        ],
+      }),
+    );
+    const markdownOf = (id: string) => rowOf(id).find((node) => node.type === WorkMarkdownMock);
+    expect(markdownOf("c1").props.mentions).toEqual([bo]);
+    expect(markdownOf("c2").props.mentions).toBeUndefined();
+  },
+);
+
+it("says under the box who a draft notifies, until their name leaves the text", async () => {
+  const bo = { id: "acc-bo", label: "Bo Chen" };
+  await render(item());
+  const notifies = () =>
+    view.root
+      .findAll((node) => node.type === "p" && textOf(node).startsWith("Notifies:"))
+      .map(textOf);
+  await act(async () => box().props.onMention(bo));
+  await act(async () => box().props.onChange({ target: { value: "Over to @Bo Chen " } }));
+  expect(notifies()).toEqual(["Notifies: Bo Chen"]);
+
+  await act(async () => box().props.onChange({ target: { value: "Over to " } }));
+  expect(notifies()).toEqual([]);
 });

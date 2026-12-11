@@ -26,7 +26,13 @@ export {
   workReplyQuote,
   type WorkCommentActions,
 } from "./comments.ts";
-export { workInsertMention, workMentionQuery, workMentionsIn } from "./mentions.ts";
+export {
+  workInsertMention,
+  workMentionMarkdown,
+  workMentionQuery,
+  workMentionsIn,
+  workPeopleRanked,
+} from "./mentions.ts";
 export {
   workDurationLabel,
   workLocalDay,

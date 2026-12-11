@@ -80,7 +80,12 @@ export function WorkCommentsSection({
   const [pending, setPending] = useState(false);
   /** Comments posted and not yet read back; `id` is the source's once the write answers. */
   const [sending, setSending] = useState<
-    ReadonlyArray<{ readonly key: string; readonly body: string; readonly id?: string }>
+    ReadonlyArray<{
+      readonly key: string;
+      readonly body: string;
+      readonly mentions: ReadonlyArray<WorkPerson>;
+      readonly id?: string;
+    }>
   >([]);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -106,6 +111,7 @@ export function WorkCommentsSection({
   const sourceName = SOURCE_KIND_LABELS[item.kind];
   const shownIds = new Set(shown.map((entry) => entry.id));
   const unsent = sending.filter((entry) => entry.id === undefined || !shownIds.has(entry.id));
+  const notified = workMentionsIn(draft, draftMentions);
 
   const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>) => {
     setPending(true);
@@ -121,7 +127,7 @@ export function WorkCommentsSection({
     const body = draft;
     const mentions = workMentionsIn(body, draftMentions);
     const key = randomUUID();
-    setSending((current) => [...current, { key, body }]);
+    setSending((current) => [...current, { key, body, mentions }]);
     setDraft("");
     setDraftMentions([]);
     const outcome = await run(async () =>
@@ -326,6 +332,7 @@ export function WorkCommentsSection({
           <WorkMarkdown
             text={workCommentDisplayText(entry.body)}
             environmentId={environmentId}
+            mentions={entry.mentions}
             fold
           />
         )}
@@ -383,6 +390,7 @@ export function WorkCommentsSection({
             <WorkMarkdown
               text={workCommentDisplayText(entry.body)}
               environmentId={environmentId}
+              mentions={entry.mentions}
               fold
             />
           </div>
@@ -407,6 +415,13 @@ export function WorkCommentsSection({
             onValueChange={setDraft}
             onMention={(person) => setDraftMentions((current) => [...current, person])}
           />
+          {notified.length === 0 ? null : (
+            <p className="truncate text-muted-foreground text-xs">
+              <T context="followed by the names of the people a comment mentions">
+                Notifies: <Var>{notified.map((person) => person.label).join(", ")}</Var>
+              </T>
+            </p>
+          )}
           {draft.length === 0 ? null : (
             <div className="flex items-center gap-2">
               <Button
