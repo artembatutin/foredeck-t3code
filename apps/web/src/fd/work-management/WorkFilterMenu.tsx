@@ -2,12 +2,13 @@ import {
   normalizeWorkLabels,
   parseWorkLabelFilter,
   type WorkBoardWorkflowsInput,
+  workVersionFilterChoices,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT } from "gt-react";
-import { CheckIcon, ListFilterIcon, XIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, ListFilterIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Badge } from "../../components/ui/badge";
@@ -28,6 +29,7 @@ export interface WorkListFilters {
   readonly assignee: WorkAssigneeFilter | null;
   readonly types: ReadonlyArray<string>;
   readonly statusNames: ReadonlyArray<string>;
+  readonly fixVersions: ReadonlyArray<string>;
   readonly labels: ReadonlyArray<string>;
 }
 
@@ -44,14 +46,19 @@ export interface WorkFilterOffers {
   readonly types: ReadonlyArray<string> | null;
   /** The sources whose workflows name the statuses to offer; null where none is offered. */
   readonly statuses: WorkBoardWorkflowsInput | null;
+  /** The sources whose versions to offer; null where no shown source has versions. */
+  readonly versions: {
+    readonly environmentId: EnvironmentId;
+    readonly sourceIds: ReadonlyArray<WorkSourceId>;
+  } | null;
 }
 
 const toggled = (values: ReadonlyArray<string>, value: string) =>
   values.includes(value) ? values.filter((other) => other !== value) : [...values, value];
 
 /**
- * The one Filter menu of the Work list: assignee, type, status and labels. A choice applies at
- * once and the menu stays open, so several can be made in a row.
+ * The one Filter menu of the Work list: assignee, type, status, fix version and labels. A choice
+ * applies at once and the menu stays open, so several can be made in a row.
  */
 export function WorkFilterMenu({
   filters,
@@ -134,6 +141,21 @@ export function WorkFilterMenu({
               }
             />
           )}
+          {offers.versions === null ? null : (
+            <FilterSection title={gt`Fix version`}>
+              {offers.versions.sourceIds.map((sourceId) => (
+                <VersionOptions
+                  key={sourceId}
+                  environmentId={offers.versions!.environmentId}
+                  sourceId={sourceId}
+                  selected={filters.fixVersions}
+                  onToggle={(name) =>
+                    onChange({ ...filters, fixVersions: toggled(filters.fixVersions, name) })
+                  }
+                />
+              ))}
+            </FilterSection>
+          )}
           <FilterSection title={gt`Labels`}>
             <LabelInput
               labels={filters.labels}
@@ -209,6 +231,54 @@ function StatusOptions({
         />
       ))}
     </FilterSection>
+  );
+}
+
+/** A source's versions, read only once the menu opens: unreleased first, released folded. */
+function VersionOptions({
+  environmentId,
+  sourceId,
+  selected,
+  onToggle,
+}: {
+  environmentId: EnvironmentId;
+  sourceId: WorkSourceId;
+  selected: ReadonlyArray<string>;
+  onToggle: (name: string) => void;
+}) {
+  const gt = useGT();
+  const versions = useEnvironmentQuery(
+    workEnvironment.versions({ environmentId, input: { sourceId } }),
+  );
+  const { unreleased, released } = workVersionFilterChoices(versions.data?.versions ?? []);
+  const [foldOpen, setFoldOpen] = useState(() =>
+    released.some((version) => selected.includes(version.name)),
+  );
+  const option = (version: { readonly id: string; readonly name: string }) => (
+    <FilterOption
+      key={version.id}
+      label={version.name}
+      selected={selected.includes(version.name)}
+      onSelect={() => onToggle(version.name)}
+    />
+  );
+  return (
+    <>
+      {unreleased.map(option)}
+      {released.length === 0 ? null : (
+        <button
+          type="button"
+          aria-expanded={foldOpen}
+          className="flex min-h-6 w-full items-center gap-1 rounded-md px-2 py-1.5 text-left text-muted-foreground text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+          onClick={() => setFoldOpen(!foldOpen)}
+        >
+          <ChevronRightIcon aria-hidden className={foldOpen ? "size-3.5 rotate-90" : "size-3.5"} />
+          {gt`Released (${{ count: released.length }})`}
+        </button>
+      )}
+      {foldOpen ? released.map(option) : null}
+      {versions.error ? <p className="px-2 text-destructive text-xs">{versions.error}</p> : null}
+    </>
   );
 }
 
@@ -331,6 +401,14 @@ export function WorkFilterChips({
       remove: () => ({
         ...filters,
         statusNames: filters.statusNames.filter((other) => other !== status),
+      }),
+    })),
+    ...filters.fixVersions.map((version) => ({
+      key: `version:${version}`,
+      text: gt`Fix version: ${{ version }}`,
+      remove: () => ({
+        ...filters,
+        fixVersions: filters.fixVersions.filter((other) => other !== version),
       }),
     })),
     ...filters.labels.map((label) => ({

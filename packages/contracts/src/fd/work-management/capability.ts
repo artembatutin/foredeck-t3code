@@ -30,6 +30,9 @@ export const WorkManagementFeature = Schema.Literals([
   // A list narrows by a person, unassigned, issue types and native statuses, as each source's
   // capabilities' `filters` name; an older server ignores those keys.
   "items.filters",
+  // A source's version is released, unreleased and edited here (`work.sources.updateVersion`),
+  // and its progress read (`work.sources.versionProgress`).
+  "versions.release",
 ]);
 export type WorkManagementFeature = typeof WorkManagementFeature.Type;
 
@@ -103,6 +106,7 @@ export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManageme
     "items.open",
     "items.time",
     "items.filters",
+    "versions.release",
   ],
   closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });

@@ -18,6 +18,7 @@ import type {
   WorkSourceId,
   WorkSourceKind,
   WorkVersion,
+  WorkVersionProgress,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";
@@ -292,6 +293,25 @@ export interface WorkSourceAdapter {
     runtime: WorkSourceRuntime,
     input: { readonly name: string; readonly releaseDate?: string | undefined },
   ) => Effect.Effect<WorkVersion, WorkDomainError>;
+  /**
+   * Renames a version, sets or clears its release date, or releases or unreleases it; releasing
+   * can move its open items to another version. Present wherever `versions` is.
+   */
+  readonly updateVersion?: (
+    runtime: WorkSourceRuntime,
+    versionId: string,
+    patch: {
+      readonly name?: string | undefined;
+      readonly releaseDate?: string | null | undefined;
+      readonly released?: boolean | undefined;
+      readonly moveOpenTo?: string | undefined;
+    },
+  ) => Effect.Effect<WorkVersion, WorkDomainError>;
+  /** How many items a version fixes and how many of them are still open. */
+  readonly versionProgress?: (
+    runtime: WorkSourceRuntime,
+    versionId: string,
+  ) => Effect.Effect<WorkVersionProgress, WorkDomainError>;
   /**
    * A comment of the item whose text contains `text`, looked for through the item's whole
    * comment history; none when no comment does. `get` returns a bounded list that can leave the

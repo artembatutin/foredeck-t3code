@@ -63,6 +63,10 @@ export const wsHandlers = (input: {
     [WORK_WS_METHODS.workSourcesVersions]: (payload) => wire(work.versions(actor, payload)),
     [WORK_WS_METHODS.workSourcesCreateVersion]: (payload) =>
       wire(work.createVersion(actor, payload)),
+    [WORK_WS_METHODS.workSourcesUpdateVersion]: (payload) =>
+      wire(work.updateVersion(actor, payload)),
+    [WORK_WS_METHODS.workSourcesVersionProgress]: (payload) =>
+      wire(work.versionProgress(actor, payload)),
     [WORK_WS_METHODS.workItemsOpen]: (payload) => wire(work.openItems(actor, payload)),
     [WORK_WS_METHODS.workItemsList]: (query) =>
       Effect.annotateCurrentSpan({ "work.source_id": query.sourceId }).pipe(

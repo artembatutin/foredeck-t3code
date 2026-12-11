@@ -76,6 +76,8 @@ whatever its status and whatever filters are on.
   to search first.
 - **Type**: a Jira project's issue types, as the listed items carry them.
 - **Status**: a Jira project's own statuses, such as In Review.
+- **Fix version**: a Jira project's versions, unreleased ones first and released ones under
+  **Released**. See [Releasing a version](#releasing-a-version).
 - **Labels**: items carrying every label you add.
 
 Each applied filter shows as a chip under the toolbar and can be removed on its own. A source that
@@ -290,6 +292,18 @@ adds it to the item. Remove a version with its **×**; the toast offers **Undo**
 adds back just that version. Agents add and remove an item's versions by name, but
 only versions the project already has, and never create one. The mobile app does not
 show fix versions yet.
+
+#### Releasing a version
+
+Filter by one fix version and a line above the list or board names it, its release date
+and how many of its items are done. Sources without versions list nothing while the filter
+is on.
+
+**Release** asks first and says how many items are still open; you choose to move them to
+another unreleased version or to leave them in the released one. A version without a release
+date is dated today. **Unrelease** puts a released version back among the unreleased ones,
+and **Edit** renames a version or changes its release date. These buttons show only where you
+may change Work items; agents cannot release, rename or create versions.
 
 ## Sentry
 

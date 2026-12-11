@@ -23008,7 +23008,9 @@
   "4ca6604763ab9ec4": "Assignee",
   "f63db6072fadd9e4": "Me",
   "8b5eb182f844148b": "Type",
+  "29e7930e8c30a0e0": "Fix version",
   "28406b260dd27b2b": "Status",
+  "88e0ecb9c41a9081": ["Released (", ["count"], ")"],
   "5f6e88f64d12d182": "Find a person",
   "e540b0f0eb39a298": "Filter by labels",
   "c58e1d905061509b": "Add another label",
@@ -23018,6 +23020,7 @@
   "d624dcbaadf15e3f": ["Assignee: ", ["person"]],
   "dd09b639446b18e3": ["Type: ", ["type"]],
   "95fc595274fe6740": ["Status: ", ["status"]],
+  "5ab2bec4a49c1b32": ["Fix version: ", ["version"]],
   "d2a2d2df9577a60e": ["Label: ", ["label"]],
   "c4ae99ea865868c5": "Applied filters",
   "c298f16f40f8eff0": ["Remove filter ", ["filter"]],
@@ -23354,6 +23357,49 @@
   "920768a9bf1db71a": "Its time goes back to the remaining estimate in Jira.",
   "84eda2652a95d8f1": "Delete",
   "08f9e15d328ad1e3": "Several transitions reach that status:",
+  "382aebc8a84c0e42": ["Fix version ", ["version"]],
+  "0fffdb73d513d796": "Released",
+  "41c6e10c2a814a77": ["Released ", ["date"]],
+  "d32f75d9bd6940a3": "No release date",
+  "6517cd41ae53acd1": ["Release date ", ["date"]],
+  "c748d716efa74c00": [["done"], " of ", ["total"], " done"],
+  "028e1b6b00bd4442": "Counting its open items…",
+  "fc9e6ec156e846cb": "All of its items are done.",
+  "4b89f876449ca182": "1 item is still open.",
+  "b77dc6d2dd5d854c": [["count"], " items are still open."],
+  "d10d899ddd8b99f7": "Its release date becomes today.",
+  "38d09b98b7327326": "What happens to the open items",
+  "a6ff02e0482fb932": ["Move them to ", ["version"]],
+  "8741eb135b936975": ["Leave them in ", ["version"]],
+  "532b10b58936adb0": "Version name",
+  "04a98383317ce7eb": "Release date",
+  "86a6bd3c2bb7440b": "Edit",
+  "8b52135bfad37d89": "Unrelease",
+  "b9933bd394c7f7b6": "Release",
+  "de6a7589618a86cd": [
+    "Unrelease ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "221aea2ea08c85f1": "It goes back to the unreleased versions; its release date stays.",
+  "a77b1a65b33887df": [
+    "Release ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "9e1f9180053f5ccd": [
+    "Edit ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d5ab66d923736091": "Open Work",
   "14d64803e12bc236": "New work item",
   "743335f793bb919c": "Link work item to thread",

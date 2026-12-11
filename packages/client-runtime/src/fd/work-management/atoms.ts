@@ -47,6 +47,7 @@ export interface WorkPagedListInput {
   readonly assignedTo?: string | null | undefined;
   readonly types?: ReadonlyArray<string> | undefined;
   readonly statusNames?: ReadonlyArray<string> | undefined;
+  readonly fixVersions?: ReadonlyArray<string> | undefined;
   readonly statuses?: ReadonlyArray<WorkListStatus> | undefined;
   readonly pageCount: number;
 }
@@ -59,6 +60,9 @@ const listFilters = (input: WorkPagedListInput) => ({
   ...(input.statusNames === undefined || input.statusNames.length === 0
     ? {}
     : { statusNames: [...input.statusNames] }),
+  ...(input.fixVersions === undefined || input.fixVersions.length === 0
+    ? {}
+    : { fixVersions: [...input.fixVersions] }),
 });
 
 export interface WorkBoardWorkflowsInput {
@@ -307,6 +311,13 @@ export function createWorkEnvironmentAtoms<R, E>(
       staleTimeMs: 60_000,
       refreshTrigger,
     }),
+    /** Ask only where the environment advertises `versions.release`. */
+    versionProgress: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:work:version-progress",
+      tag: WS_METHODS.workSourcesVersionProgress,
+      staleTimeMs: 30_000,
+      refreshTrigger,
+    }),
     /** Ask only with `workWorkflowQuery`'s input: an older server refuses this read. */
     workflow,
     people: createEnvironmentRpcQueryAtomFamily(runtime, {
@@ -342,6 +353,7 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
       | typeof WS_METHODS.workSourcesRestore
       | typeof WS_METHODS.workSourcesTest
       | typeof WS_METHODS.workSourcesCreateVersion
+      | typeof WS_METHODS.workSourcesUpdateVersion
       | typeof WS_METHODS.workItemsCreate
       | typeof WS_METHODS.workItemsUpdate
       | typeof WS_METHODS.workItemsSetStatus
@@ -376,6 +388,7 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
     restoreSource: command("restore-source", WS_METHODS.workSourcesRestore),
     testSource: command("test-source", WS_METHODS.workSourcesTest),
     createVersion: command("create-version", WS_METHODS.workSourcesCreateVersion),
+    updateVersion: command("update-version", WS_METHODS.workSourcesUpdateVersion),
     createItem: command("create-item", WS_METHODS.workItemsCreate),
     updateItem: command("update-item", WS_METHODS.workItemsUpdate),
     setStatus: command("set-status", WS_METHODS.workItemsSetStatus),

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { WorkVersion } from "@t3tools/contracts/fd/work-management";
 
-import { workVersionChoices } from "./versions.ts";
+import {
+  workReleaseInput,
+  workReleaseTargets,
+  workVersionChoices,
+  workVersionFilterChoices,
+} from "./versions.ts";
 
 const version = (name: string, patch: Partial<WorkVersion> = {}): WorkVersion => ({
   id: name,
@@ -37,5 +42,52 @@ describe("workVersionChoices", () => {
     expect(workVersionChoices(versions, [], "1.3").create).toBeNull();
     expect(workVersionChoices(versions, [], "0.9").create).toBeNull();
     expect(workVersionChoices(versions, [], "1.5").create).toBeNull();
+  });
+});
+
+describe("workVersionFilterChoices", () => {
+  it("puts unreleased versions first and released or archived ones under the fold", () => {
+    const { unreleased, released } = workVersionFilterChoices(versions);
+    expect(unreleased.map((entry) => entry.name)).toEqual(["1.4", "1.5", "2.0-beta"]);
+    expect(released.map((entry) => entry.name)).toEqual(["1.3", "0.9"]);
+  });
+});
+
+describe("workReleaseInput", () => {
+  const sourceId = "source";
+
+  it("dates an undated version today and moves its open items where asked", () => {
+    expect(
+      workReleaseInput({
+        sourceId,
+        version: version("1.4"),
+        today: "2026-12-10",
+        moveOpenTo: "1.5",
+      }),
+    ).toEqual({
+      sourceId,
+      versionId: "1.4",
+      released: true,
+      releaseDate: "2026-12-10",
+      moveOpenTo: "1.5",
+    });
+  });
+
+  it("keeps a version's own date and leaves its open items", () => {
+    expect(
+      workReleaseInput({
+        sourceId,
+        version: version("1.4", { releaseDate: "2026-12-01" }),
+        today: "2026-12-10",
+        moveOpenTo: null,
+      }),
+    ).toEqual({ sourceId, versionId: "1.4", released: true });
+  });
+
+  it("moves open items only to another unreleased version", () => {
+    expect(workReleaseTargets(versions, version("1.4")).map((entry) => entry.name)).toEqual([
+      "1.5",
+      "2.0-beta",
+    ]);
   });
 });

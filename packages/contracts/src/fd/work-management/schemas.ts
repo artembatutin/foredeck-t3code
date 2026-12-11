@@ -358,7 +358,7 @@ const WORK_ITEM_FIELDS = [
   "blockedBy",
   "fixVersions",
 ] as const;
-const WORK_LIST_FILTERS = ["assignee", "type", "status"] as const;
+const WORK_LIST_FILTERS = ["assignee", "type", "status", "version"] as const;
 
 /**
  * An item's observed status. A value this build does not know decodes as read-only
@@ -397,7 +397,7 @@ export type WorkItemField = typeof WorkItemField.Type;
 
 /**
  * A narrowing a list can ask for beyond statuses, labels and `assignee: me`: `assignee` is a list's
- * `assignedTo`, `type` its `types` and `status` its `statusNames`.
+ * `assignedTo`, `type` its `types`, `status` its `statusNames` and `version` its `fixVersions`.
  */
 export const WorkListFilter = Schema.Literals(WORK_LIST_FILTERS);
 export type WorkListFilter = typeof WorkListFilter.Type;
@@ -529,6 +529,35 @@ export const WorkVersionCreateInput = Schema.Struct({
   releaseDate: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/))),
 });
 export type WorkVersionCreateInput = typeof WorkVersionCreateInput.Type;
+
+/**
+ * A change to a version: its name, its release date (null clears it) and whether it is released.
+ * Releasing can move the version's open items to `moveOpenTo`, another unreleased version's id.
+ */
+export const WorkVersionUpdateInput = Schema.Struct({
+  sourceId: WorkSourceId,
+  versionId: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+  name: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(255))),
+  releaseDate: Schema.optionalKey(
+    Schema.NullOr(Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/))),
+  ),
+  released: Schema.optionalKey(Schema.Boolean),
+  moveOpenTo: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
+});
+export type WorkVersionUpdateInput = typeof WorkVersionUpdateInput.Type;
+
+export const WorkVersionProgressInput = Schema.Struct({
+  sourceId: WorkSourceId,
+  versionId: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+});
+export type WorkVersionProgressInput = typeof WorkVersionProgressInput.Type;
+
+/** How many items a version fixes, and how many of them are still open. */
+export const WorkVersionProgress = Schema.Struct({
+  total: NonNegativeInt,
+  open: NonNegativeInt,
+});
+export type WorkVersionProgress = typeof WorkVersionProgress.Type;
 
 /** One status of a source's workflow: the tracker's id and name, and the Work status it counts as. */
 export const WorkWorkflowStatus = Schema.Struct({
@@ -853,6 +882,10 @@ export const WorkListQuery = Schema.Struct({
   statusNames: Schema.optionalKey(
     Schema.Array(Schema.String.check(Schema.isMaxLength(200))).check(Schema.isMaxLength(50)),
   ),
+  /** Fix version names; an item fixed in any of them is listed. */
+  fixVersions: Schema.optionalKey(
+    Schema.Array(Schema.String.check(Schema.isMaxLength(255))).check(Schema.isMaxLength(20)),
+  ),
   labels: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Only the items whose parent is this item; a source that cannot filter refuses the query. */
   parent: Schema.optionalKey(WorkItemId),
@@ -866,13 +899,16 @@ export type WorkListQuery = typeof WorkListQuery.Type;
 
 /** The filters a list asks for, which its source must name among its capabilities' `filters`. */
 export const workListQueryFilters = (
-  query: Pick<WorkListQuery, "assignedTo" | "types" | "statusNames">,
+  query: Pick<WorkListQuery, "assignedTo" | "types" | "statusNames" | "fixVersions">,
 ): ReadonlyArray<WorkListFilter> => [
   ...(query.assignedTo === undefined ? [] : (["assignee"] as const)),
   ...(query.types === undefined || query.types.length === 0 ? [] : (["type"] as const)),
   ...(query.statusNames === undefined || query.statusNames.length === 0
     ? []
     : (["status"] as const)),
+  ...(query.fixVersions === undefined || query.fixVersions.length === 0
+    ? []
+    : (["version"] as const)),
 ];
 
 export const WorkListResult = Schema.Struct({
