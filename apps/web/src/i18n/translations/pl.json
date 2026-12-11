@@ -24957,6 +24957,8 @@
   "fb76e91f79908d64": [["author"], " napisał(a):"],
   "99336c2af1808c7a": "edytowano",
   "9fee73fef652b246": "Komentarze",
+  "24858da624453b7a": "Ty",
+  "cd6c4a3969c5e33a": "Wysyłanie…",
   "c6647b252e11c842": "Nowy komentarz",
   "687d9e0b04e5d23e": "Dodaj komentarz",
   "21df4b50a569f459": "Odpowiedz",
@@ -25400,6 +25402,7 @@
     "?"
   ],
   "221aea2ea08c85f1": "Wraca do niewydanych wersji; jej data wydania zostaje.",
+  "e8876ad16ac3198e": "Cofanie wydania…",
   "a77b1a65b33887df": [
     "Wydać ",
     {
@@ -25408,6 +25411,7 @@
     },
     "?"
   ],
+  "42bff92f0e52b6a0": "Wydawanie…",
   "9e1f9180053f5ccd": [
     "Edytuj ",
     {

@@ -44,7 +44,8 @@ export function WorkFixVersionsRow({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState<{ name: string; releaseDate: string } | null>(null);
-  const [creating, setCreating] = useState<string | null>(null);
+  /** Versions being created or added, shown dimmed until their write ends. */
+  const [adding, setAdding] = useState<ReadonlyArray<string>>([]);
   const [error, setError] = useState<string | null>(null);
   // The project's versions are asked for only while the picker is open.
   const versions = useEnvironmentQuery(
@@ -61,7 +62,10 @@ export function WorkFixVersionsRow({
   const add = async (name: string) => {
     setOpen(false);
     setSearch("");
+    setAdding((names) => [...names, name]);
+    // A failed write drops the dimmed chip; the item's row says why.
     await change({ add: [name], remove: [] });
+    setAdding((names) => names.filter((each) => each !== name));
   };
 
   const startCreate = (name: string) => setDraft({ name, releaseDate: "" });
@@ -74,7 +78,7 @@ export function WorkFixVersionsRow({
 
   const createAndAdd = async ({ name, releaseDate }: { name: string; releaseDate: string }) => {
     closePicker();
-    setCreating(name);
+    setAdding((names) => [...names, name]);
     const outcome = workWriteOutcome(
       await createVersion({
         environmentId,
@@ -85,14 +89,13 @@ export function WorkFixVersionsRow({
         },
       }),
     );
+    setAdding((names) => names.filter((each) => each !== name));
     if (outcome._tag !== "success") {
-      setCreating(null);
       setError(outcome._tag === "failed" ? outcome.message : null);
       return;
     }
     setError(null);
     await add(outcome.value.name);
-    setCreating(null);
   };
 
   const remove = (name: string) =>
@@ -137,11 +140,13 @@ export function WorkFixVersionsRow({
             </Badge>
           ),
         )}
-        {creating !== null && !current.includes(creating) ? (
-          <span className="opacity-60" aria-busy="true">
-            <Badge variant="secondary">{creating}</Badge>
-          </span>
-        ) : null}
+        {[...new Set(adding)]
+          .filter((name) => !current.includes(name))
+          .map((name) => (
+            <span key={name} className="opacity-60" aria-busy="true">
+              <Badge variant="secondary">{name}</Badge>
+            </span>
+          ))}
         {writable ? (
           <Popover
             open={open}

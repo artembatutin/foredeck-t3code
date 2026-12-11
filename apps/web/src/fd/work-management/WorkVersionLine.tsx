@@ -170,14 +170,14 @@ export function WorkVersionLine({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button
               disabled={pending}
               onClick={() => void run({ sourceId, versionId: version.id, released: false })}
             >
-              <T>Unrelease</T>
+              {pending ? <T>Unreleasing…</T> : <T>Unrelease</T>}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -258,14 +258,18 @@ function ReleaseDialog({
           </RadioGroup>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" />}>
+          <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
             <T>Cancel</T>
           </AlertDialogClose>
           <Button
             disabled={pending || open === null}
             onClick={() => onRelease(asks && choice !== LEAVE ? choice : null)}
           >
-            <T context="verb, releases a fix version">Release</T>
+            {pending ? (
+              <T context="a fix version is being released">Releasing…</T>
+            ) : (
+              <T context="verb, releases a fix version">Release</T>
+            )}
           </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>

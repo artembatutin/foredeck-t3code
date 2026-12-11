@@ -22988,6 +22988,8 @@
   "fb76e91f79908d64": [["author"], " wrote:"],
   "99336c2af1808c7a": "edited",
   "9fee73fef652b246": "Comments",
+  "24858da624453b7a": "You",
+  "cd6c4a3969c5e33a": "Sending…",
   "c6647b252e11c842": "New comment",
   "687d9e0b04e5d23e": "Add a comment",
   "21df4b50a569f459": "Reply",
@@ -23422,6 +23424,7 @@
     "?"
   ],
   "221aea2ea08c85f1": "It goes back to the unreleased versions; its release date stays.",
+  "e8876ad16ac3198e": "Unreleasing…",
   "a77b1a65b33887df": [
     "Release ",
     {
@@ -23430,6 +23433,7 @@
     },
     "?"
   ],
+  "42bff92f0e52b6a0": "Releasing…",
   "9e1f9180053f5ccd": [
     "Edit ",
     {

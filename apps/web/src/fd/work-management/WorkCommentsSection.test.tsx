@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import {
   type WorkComment,
   type WorkItemDetail as WorkItemDetailValue,
@@ -334,4 +335,54 @@ it("keeps the comment box for a source that names no comment edits", async () =>
   expect(buttons(rowOf("c1"), "Delete comment")).toHaveLength(0);
   await act(async () => box().props.onChange({ target: { value: "Hi" } }));
   expect(textOf(view.root)).toContain("Comments are added only; edit them in Jira.");
+});
+
+const sendingRows = () =>
+  view.root
+    .findAll((node) => node.type === "div" && node.props["aria-busy"] === "true")
+    .map((node) => ({
+      text: textOf(node),
+      dimmed: String(node.props.className).includes("opacity-60"),
+    }));
+const post = async (text: string) => {
+  await act(async () => box().props.onChange({ target: { value: text } }));
+  await act(async () => void buttons(view.root, "Comment")[0]!.props.onClick());
+};
+
+it.each(["jira", "markdown"] as const)(
+  "shows a posted %s comment dimmed as Sending… until the item reads it back",
+  async (kind) => {
+    let answer!: (value: unknown) => void;
+    command.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const before = item({ kind, comments: [comment("c1", "First.")] });
+    await render(before);
+    await post("Looks good.");
+    expect(box().props.value).toBe("");
+    expect(sendingRows()).toEqual([{ text: "You · Sending…Looks good.", dimmed: true }]);
+    await act(async () => answer({ _tag: "Success", value: { commentId: "c2" } }));
+    // Still shown until the refreshed item carries it, so it never vanishes in between.
+    expect(sendingRows()).toHaveLength(1);
+    await act(async () =>
+      view.update(
+        <WorkCommentsSection
+          environmentId={EnvironmentId.make("env")}
+          item={{ ...before, comments: [...before.comments, comment("c2", "Looks good.")] }}
+        />,
+      ),
+    );
+    expect(sendingRows()).toEqual([]);
+    expect(rowIds()).toEqual(["c1", "c2"]);
+  },
+);
+
+it("puts a comment whose write fails back in the box and says why", async () => {
+  let answer!: (value: unknown) => void;
+  command.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  await render(item());
+  await post("Looks good.");
+  expect(sendingRows()).toHaveLength(1);
+  await act(async () => answer({ _tag: "Failure", cause: Cause.fail(new Error("Jira is down.")) }));
+  expect(sendingRows()).toEqual([]);
+  expect(box().props.value).toBe("Looks good.");
+  expect(textOf(view.root.findByProps({ role: "alert" }))).toBe("Jira is down.");
 });

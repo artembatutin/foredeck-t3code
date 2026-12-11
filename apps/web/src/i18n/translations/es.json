@@ -23336,6 +23336,8 @@
   "fb76e91f79908d64": [["author"], " escribió:"],
   "99336c2af1808c7a": "editado",
   "9fee73fef652b246": "Comentarios",
+  "24858da624453b7a": "Tú",
+  "cd6c4a3969c5e33a": "Enviando…",
   "c6647b252e11c842": "Nuevo comentario",
   "687d9e0b04e5d23e": "Añadir un comentario",
   "21df4b50a569f459": "Responder",
@@ -23778,6 +23780,7 @@
     "?"
   ],
   "221aea2ea08c85f1": "Vuelve a las versiones sin publicar; su fecha de publicación se mantiene.",
+  "e8876ad16ac3198e": "Anulando publicación…",
   "a77b1a65b33887df": [
     "¿Publicar ",
     {
@@ -23786,6 +23789,7 @@
     },
     "?"
   ],
+  "42bff92f0e52b6a0": "Publicando…",
   "9e1f9180053f5ccd": [
     "Editar ",
     {

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId } from "@t3tools/contracts";
@@ -20,7 +20,8 @@ vi.mock("../../components/ui/alert-dialog", () => {
   return {
     AlertDialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
       open ? <div role="alertdialog">{children}</div> : null,
-    AlertDialogClose: Pass,
+    AlertDialogClose: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+      cloneElement(render, {}, children),
     AlertDialogDescription: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
     AlertDialogFooter: Pass,
     AlertDialogHeader: Pass,
@@ -198,6 +199,44 @@ it("unreleases a released version", async () => {
   expect(view.root.findAllByProps({ role: "alertdialog" })).toHaveLength(1);
   await confirm(view, "Unrelease");
   expect(sent()).toEqual([{ sourceId, versionId: "200", released: false }]);
+});
+
+const dialogButtons = (view: ReactTestRenderer) =>
+  view.root
+    .findByProps({ role: "alertdialog" })
+    .findAll((node) => node.type === "button")
+    .map((node) => ({ text: textOf(node), disabled: node.props.disabled === true }));
+
+it("reads Releasing… with both buttons disabled while the release runs", async () => {
+  let answer!: (value: unknown) => void;
+  world.updateVersion.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  const view = await render();
+  await press(view, "Release");
+  expect(dialogButtons(view)).toEqual([
+    { text: "Cancel", disabled: false },
+    { text: "Release", disabled: false },
+  ]);
+  await confirm(view, "Release");
+  expect(dialogButtons(view)).toEqual([
+    { text: "Cancel", disabled: true },
+    { text: "Releasing…", disabled: true },
+  ]);
+  await act(async () => answer({ _tag: "Success", value: world.versions[1] }));
+  expect(view.root.findAllByProps({ role: "alertdialog" })).toEqual([]);
+});
+
+it("reads Unreleasing… with both buttons disabled while the unrelease runs", async () => {
+  let answer!: (value: unknown) => void;
+  world.updateVersion.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  const view = await render("1.3");
+  await press(view, "Unrelease");
+  await confirm(view, "Unrelease");
+  expect(dialogButtons(view)).toEqual([
+    { text: "Cancel", disabled: true },
+    { text: "Unreleasing…", disabled: true },
+  ]);
+  await act(async () => answer({ _tag: "Success", value: world.versions[0] }));
+  expect(view.root.findAllByProps({ role: "alertdialog" })).toEqual([]);
 });
 
 it("renames a version and changes its release date, following the new name", async () => {

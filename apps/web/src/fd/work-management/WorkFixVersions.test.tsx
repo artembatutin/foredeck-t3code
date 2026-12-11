@@ -133,6 +133,37 @@ it("offers the unreleased versions the item does not have, filtered as you type"
   expect(update).toHaveBeenCalledWith({ fixVersions: { add: ["1.5"], remove: [] } });
 });
 
+const busyChips = (view: ReactTestRenderer) =>
+  view.root
+    .findAll((node) => node.props["aria-busy"] === "true")
+    .map((node) => ({
+      text: textOf(node),
+      dimmed: String(node.props.className).includes("opacity-60"),
+    }));
+
+it("shows an added version as a dimmed chip until its write ends", async () => {
+  world.versions = [version("1.4"), version("1.5")];
+  const { view, update } = await render();
+  let answer!: (value: unknown) => void;
+  update.mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+  await act(async () => void button(view, "1.5").props.onClick());
+  expect(update).toHaveBeenCalledWith({ fixVersions: { add: ["1.5"], remove: [] } });
+  expect(busyChips(view)).toEqual([{ text: "1.5", dimmed: true }]);
+  await act(async () => answer({ _tag: "success", value: {} }));
+  expect(busyChips(view)).toEqual([]);
+});
+
+it("drops the dimmed chip of a version whose write fails", async () => {
+  world.versions = [version("1.4"), version("1.5")];
+  const { view, update } = await render();
+  let answer!: (value: unknown) => void;
+  update.mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+  await act(async () => void button(view, "1.5").props.onClick());
+  expect(busyChips(view)).toEqual([{ text: "1.5", dimmed: true }]);
+  await act(async () => answer({ _tag: "failed", message: "Jira refused it." }));
+  expect(busyChips(view)).toEqual([]);
+});
+
 const field = (view: ReactTestRenderer, label: string) =>
   view.root.find((node) => node.type === "input" && node.props["aria-label"] === label);
 const submit = (view: ReactTestRenderer) =>
