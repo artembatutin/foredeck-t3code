@@ -27,7 +27,13 @@ export {
   type WorkCommentActions,
 } from "./comments.ts";
 export { workInsertMention, workMentionQuery, workMentionsIn } from "./mentions.ts";
-export { workLocalDay, workTimeProgress, workTimeStartedAt } from "./time.ts";
+export {
+  workDurationLabel,
+  workLocalDay,
+  workTimeFigure,
+  workTimeProgress,
+  workTimeStartedAt,
+} from "./time.ts";
 export {
   workReleaseInput,
   workReleaseTargets,

@@ -1,5 +1,7 @@
 import {
+  workDurationLabel,
   workLocalDay,
+  workTimeFigure,
   workTimeStartedAt,
   type WorkWriteOutcome,
   workWriteOutcome,
@@ -31,11 +33,12 @@ type Gt = ReturnType<typeof useGT>;
 
 /** An item's three totals in one line: what is logged, of what estimate, and what is left. */
 export const workTimeSummary = (time: WorkTimeTracking, gt: Gt): string => {
-  const spent = time.timeSpent ?? "0m";
-  const remaining = time.remaining ?? "0m";
-  return time.originalEstimate !== null
-    ? gt`${{ spent }} logged of ${{ estimate: time.originalEstimate }}, ${{ remaining }} left`
-    : time.remaining !== null
+  const spent = workTimeFigure(time.timeSpentSeconds, time.timeSpent) ?? "0m";
+  const remaining = workTimeFigure(time.remainingSeconds, time.remaining);
+  const estimate = workTimeFigure(time.originalEstimateSeconds, time.originalEstimate);
+  return estimate !== null
+    ? gt`${{ spent }} logged of ${{ estimate }}, ${{ remaining: remaining ?? "0m" }} left`
+    : remaining !== null
       ? gt`${{ spent }} logged, ${{ remaining }} left`
       : gt`${{ spent }} logged`;
 };
@@ -149,7 +152,7 @@ export function WorkTimeSheet({
 
   const confirmDelete = (log: WorkTimeLog) =>
     Alert.alert(
-      gt`Delete the ${{ duration: log.timeSpent }} work log?`,
+      gt`Delete the ${{ duration: workDurationLabel(log.seconds) }} work log?`,
       gt`Its time goes back to the remaining estimate in Jira.`,
       [
         { text: gt`Keep it`, style: "cancel" },
@@ -241,7 +244,7 @@ export function WorkTimeSheet({
               <View key={log.id} className="flex-row items-center bg-grouped-card">
                 <View className="min-w-0 flex-1">
                   <ListRowLayout
-                    label={`${log.timeSpent} · ${
+                    label={`${workDurationLabel(log.seconds)} · ${
                       log.author?.label ?? gt({ context: "unknown work log author" })`Unknown`
                     } · ${gt`${{ time: relativeTime(log.startedAt, undefined, m) }} ago`}`}
                     {...(log.note.length === 0 ? {} : { description: log.note })}
@@ -250,7 +253,7 @@ export function WorkTimeSheet({
                 {writable && log.mine ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={gt`Delete ${{ duration: log.timeSpent }} work log`}
+                    accessibilityLabel={gt`Delete ${{ duration: workDurationLabel(log.seconds) }} work log`}
                     className="size-11 items-center justify-center active:opacity-60"
                     onPress={() => confirmDelete(log)}
                   >

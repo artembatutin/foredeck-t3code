@@ -266,6 +266,27 @@ describe("the Time sheet", () => {
     });
   });
 
+  it("reads its totals and logs as minutes under an hour, then hours and minutes", () => {
+    render({
+      ...item(),
+      time: {
+        originalEstimate: "1.5h",
+        originalEstimateSeconds: 5_400,
+        timeSpent: "0.25h",
+        timeSpentSeconds: 900,
+        remaining: "0.75h",
+        remainingSeconds: 2_700,
+        logs: [log({ timeSpent: "0.25h", seconds: 900 })],
+        logsTruncated: false,
+      },
+    } as WorkItemDetail);
+
+    expect(container.textContent).toContain("15m logged of 1h 30m, 45m left");
+    expect(container.textContent).not.toContain("0.25h");
+    expect(byLabel("15m · Me · 1m ago")).not.toBeNull();
+    expect(byLabel("Delete 15m work log")).not.toBeNull();
+  });
+
   it("only lists the logs without Work write access", () => {
     world.writable = false;
     render(item([log()]));

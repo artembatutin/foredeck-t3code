@@ -6,6 +6,8 @@ import {
   settleWorkDraft,
   type WorkItemHold,
   type WorkThreadDeliveryOf,
+  workLocalDay,
+  workTimeStartedAt,
 } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -567,7 +569,7 @@ const timeSections = (view: ReactTestRenderer) =>
 it("shows a Time section for a Jira item that tracks time and none for a Markdown item", async () => {
   const jira = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
   const time = section(jira, "Time");
-  expect(textOf(time)).toContain("3h logged of 1d, 5h left");
+  expect(textOf(time)).toContain("3h logged of 8h, 5h left");
   expect(time.findAll((node) => node.props.role === "meter")[0]!.props["aria-valuenow"]).toBe(38);
   expect(textOf(time)).toContain("Pairing");
   // Only the log the signed-in account wrote can be deleted.
@@ -623,6 +625,75 @@ it("logs time and offers an Undo that deletes that log", async () => {
   expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({
     input: { ref, logId: "300", restoreRemaining: "5h" },
   });
+  await act(async () => view.unmount());
+});
+
+it("logs a quick amount for today in one click, with the form's Undo toast", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 10, 15, 30));
+  atomCommand.mockReset();
+  atomCommand.mockResolvedValue({ _tag: "Success", value: { logId: "301" } });
+  toastsAdded.mockReset();
+  const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  const time = () => section(view, "Time");
+  const quick = time().find(
+    (node) => node.type === "button" && node.props["aria-label"] === "Log 30m for today",
+  );
+  await act(async () => quick.props.onClick());
+  expect(atomCommand).toHaveBeenCalledTimes(1);
+  expect(atomCommand.mock.calls[0]![0]).toMatchObject({
+    input: {
+      ref,
+      duration: "30m",
+      startedAt: workTimeStartedAt(
+        workLocalDay(new Date(2026, 11, 10)),
+        new Date(2026, 11, 10, 15, 30),
+      ),
+    },
+  });
+  expect(atomCommand.mock.calls[0]![0].input).not.toHaveProperty("note");
+  const toast = toastsAdded.mock.calls.at(-1)![0] as {
+    readonly title: string;
+    readonly actionProps: { readonly onClick: () => void };
+  };
+  expect(toast.title).toBe("30m logged on fd-7k3qa2");
+  await act(async () => toast.actionProps.onClick());
+  expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({
+    input: { ref, logId: "301", restoreRemaining: "5h" },
+  });
+  // The form stays closed: a quick amount asks for nothing more.
+  expect(
+    time().findAll((node) => node.type === "input" && node.props["aria-label"] === "Time spent"),
+  ).toHaveLength(0);
+  vi.useRealTimers();
+  await act(async () => view.unmount());
+});
+
+it("reads every figure in Time the same way: minutes under an hour, then hours and minutes", async () => {
+  const view = await renderDetail(
+    detailItem({
+      kind: "jira",
+      time: {
+        ...trackedTime,
+        timeSpent: "0.25h",
+        timeSpentSeconds: 900,
+        originalEstimate: "1.5h",
+        originalEstimateSeconds: 5_400,
+        remaining: "0.75h",
+        remainingSeconds: 2_700,
+        logs: [{ ...trackedTime.logs[0]!, timeSpent: "0.25h", seconds: 900 }],
+      },
+    }),
+  );
+  const text = textOf(section(view, "Time"));
+  expect(text).toContain("15m logged of 1h 30m, 45m left");
+  expect(text).toContain("Estimate: 1h 30m");
+  expect(text).not.toContain("0.25h");
+  expect(
+    view.root.findAll(
+      (node) => node.type === "button" && node.props["aria-label"] === "Delete 15m work log",
+    ),
+  ).toHaveLength(1);
   await act(async () => view.unmount());
 });
 

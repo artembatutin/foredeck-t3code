@@ -324,7 +324,7 @@ describe("the item's Time row", () => {
     const row = byLabel(details(), "Time");
 
     expect(row?.tagName).toBe("BUTTON");
-    expect(row?.dataset.description).toBe("2h logged of 1d, 6h left");
+    expect(row?.dataset.description).toBe("2h logged of 8h, 6h left");
     await press("Time");
     expect(world.navigate).toHaveBeenCalledWith(
       "WorkEdit",
@@ -344,7 +344,7 @@ describe("the item's Time row", () => {
     const row = byLabel(details(), "Time");
 
     expect(row?.getAttribute("role")).toBe("row");
-    expect(row?.dataset.description).toBe("2h logged of 1d, 6h left");
+    expect(row?.dataset.description).toBe("2h logged of 8h, 6h left");
   });
 });
 
