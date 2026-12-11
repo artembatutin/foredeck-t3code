@@ -12,6 +12,7 @@ export async function removeWorkLabel<A>(options: {
   readonly label: string;
   readonly title: string;
   readonly undoLabel: string;
+  readonly undone: string;
   readonly changeLabels: (patch: LabelPatch) => Promise<WorkWriteOutcome<A>>;
   readonly toasts: ReturnType<typeof useWorkToasts>;
 }) {
@@ -21,10 +22,10 @@ export async function removeWorkLabel<A>(options: {
   options.toasts.add({
     type: "success",
     title: options.title,
-    undoable: true,
-    actionProps: {
-      children: options.undoLabel,
-      onClick: () => void changeLabels({ add: [label], remove: [] }),
+    undo: {
+      label: options.undoLabel,
+      undone: options.undone,
+      run: async () => (await changeLabels({ add: [label], remove: [] }))._tag === "success",
     },
   });
   return outcome;

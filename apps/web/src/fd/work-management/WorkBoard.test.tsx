@@ -39,7 +39,7 @@ const world = vi.hoisted(() => ({
     type: string;
     title: string;
     description?: string;
-    undoable?: boolean;
+    undo?: { label: string; undone: string; run: () => Promise<boolean> };
     holdUntil?: Promise<unknown>;
     actionProps?: { children: string; onClick: () => void };
     data?: {
@@ -376,7 +376,7 @@ describe("dropping a card", () => {
       expect.objectContaining({
         type: "success",
         title: "PROJ-1: In Review",
-        actionProps: expect.objectContaining({ children: "Undo" }),
+        undo: expect.objectContaining({ label: "Undo" }),
       }),
     ]);
   });
@@ -595,7 +595,7 @@ describe("a move the workflow wants a comment for", () => {
       expect.objectContaining({
         type: "success",
         title: "PROJ-1: In Review",
-        actionProps: expect.objectContaining({ children: "Undo" }),
+        undo: expect.objectContaining({ label: "Undo" }),
       }),
     ]);
   });
@@ -643,7 +643,7 @@ describe("Undo of a move", () => {
     written(backlogCard, { status: "in_progress", nativeStatus: { id: "3", name: "Refinement" } });
     const view = await render(true, [backlogCard]);
     await moveTo(view, backlogCard, "Refinement");
-    const undo = world.toasts.at(-1)!.actionProps!;
+    const undo = world.toasts.at(-1)!.undo!;
     world.setStatus.mockClear();
     world.toasts = [];
     return { view, undo };
@@ -656,7 +656,12 @@ describe("Undo of a move", () => {
       toTodo("42", "Backlog"),
       toTodo("43", "Ready for QA"),
     ]);
-    await act(async () => undo.onClick());
+    expect(undo.undone).toBe("Undone. PROJ-2 is back in Backlog");
+    let applied: boolean | undefined;
+    await act(async () => {
+      applied = await undo.run();
+    });
+    expect(applied).toBe(true);
     await flush();
     expect(view.root.findAll((node) => node.props["data-chooser"] === true)).toEqual([]);
     expect(world.setStatus).toHaveBeenCalledTimes(1);
@@ -675,7 +680,9 @@ describe("Undo of a move", () => {
   it("names the status it goes back to when several transitions reach it", async () => {
     const { view, undo } = await movedToRefinement();
     transitionsAre([toTodo("41", "On Hold"), toTodo("42", "Backlog"), toTodo("44", "Backlog")]);
-    await act(async () => undo.onClick());
+    await act(async () => {
+      await undo.run();
+    });
     await flush();
     expect(world.setStatus).not.toHaveBeenCalled();
     const chooser = view.root.find((node) => node.props["data-chooser"] === true);
@@ -686,7 +693,11 @@ describe("Undo of a move", () => {
   it("says no transition leads back, naming the status", async () => {
     const { undo } = await movedToRefinement();
     transitionsAre([toTodo("41", "On Hold")]);
-    await act(async () => undo.onClick());
+    let applied: boolean | undefined;
+    await act(async () => {
+      applied = await undo.run();
+    });
+    expect(applied).toBe(false);
     await flush();
     expect(world.setStatus).not.toHaveBeenCalled();
     expect(world.toasts).toEqual([
@@ -781,8 +792,7 @@ describe("a move away from the pointer", () => {
     const view = await render();
     await moveTo(view, jiraCard, "In Review");
     const toast = world.toasts.at(-1)!;
-    expect(toast.actionProps?.children).toBe("Undo");
-    expect(toast.undoable).toBe(true);
+    expect(toast.undo?.label).toBe("Undo");
     let started = false;
     void toast.holdUntil?.then(() => {
       started = true;
@@ -803,7 +813,7 @@ describe("a move away from the pointer", () => {
     written(jiraCard, { nativeStatus: { id: "2", name: "Backlog" } });
     const view = await render();
     await moveTo(view, jiraCard, "Backlog");
-    expect(world.toasts.at(-1)).toMatchObject({ undoable: true });
+    expect(world.toasts.at(-1)?.undo).toBeDefined();
     expect(world.toasts.at(-1)?.holdUntil).toBeUndefined();
   });
 
@@ -824,7 +834,7 @@ describe("a move away from the pointer", () => {
     await drop(jiraCard, "In Review");
     const toast = world.toasts.at(-1)!;
     expect(toast.title).toBe("PROJ-1: In Review");
-    expect(toast.actionProps?.children).toBe("Undo");
+    expect(toast.undo?.label).toBe("Undo");
     expect(toast.data?.secondaryActionProps?.children).toBe("Show");
     await act(async () => toast.data!.secondaryActionProps!.onClick());
     expect(world.scrolledTo).toEqual(["In Review"]);
@@ -835,12 +845,14 @@ describe("a move away from the pointer", () => {
     inReview();
     const view = await render();
     await moveTo(view, jiraCard, "In Review");
-    const undo = world.toasts.at(-1)!.actionProps!;
+    const undo = world.toasts.at(-1)!.undo!;
     world.scrolledTo = [];
     world.marked = [];
     world.boardScroll = 900;
     transitionsAre([transition("11", "To Do", { to: "todo" })]);
-    await act(async () => undo.onClick());
+    await act(async () => {
+      await undo.run();
+    });
     await flush();
     expect(world.setStatus).toHaveBeenLastCalledWith({
       environmentId,

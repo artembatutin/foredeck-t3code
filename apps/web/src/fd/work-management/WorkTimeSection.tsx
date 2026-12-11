@@ -140,8 +140,11 @@ export function WorkTimeSection({
     toasts.add({
       type: "success",
       title: gt`${{ duration: logged }} logged on ${{ key: itemKey }}`,
-      undoable: true,
-      actionProps: { children: gt`Undo`, onClick: () => void removeLog(logId, remainingBefore) },
+      undo: {
+        label: gt`Undo`,
+        undone: gt`Undone. ${{ duration: logged }} is no longer logged on ${{ key: itemKey }}`,
+        run: async () => (await removeLog(logId, remainingBefore))._tag === "success",
+      },
     });
     return true;
   };
@@ -193,10 +196,11 @@ export function WorkTimeSection({
         estimate === null
           ? gt`Estimate cleared on ${{ key: itemKey }}`
           : gt`Estimate saved on ${{ key: itemKey }}`,
-      undoable: true,
-      actionProps: {
-        children: gt`Undo`,
-        onClick: () => void writeEstimate(before.estimate, before.remaining),
+      undo: {
+        label: gt`Undo`,
+        undone: gt`Undone. The estimate on ${{ key: itemKey }} is back`,
+        run: async () =>
+          (await writeEstimate(before.estimate, before.remaining))._tag === "success",
       },
     });
   };
@@ -229,15 +233,17 @@ export function WorkTimeSection({
     toasts.add({
       type: "success",
       title: gt`Work log changed to ${{ duration }} on ${{ key: itemKey }}`,
-      undoable: true,
-      actionProps: {
-        children: gt`Undo`,
-        onClick: () =>
-          void writeLog(log.id, {
-            duration: before.duration,
-            startedAt: log.startedAt,
-            note: log.note,
-          }),
+      undo: {
+        label: gt`Undo`,
+        undone: gt`Undone. The work log on ${{ key: itemKey }} is back to ${{ duration: before.duration }}`,
+        run: async () =>
+          (
+            await writeLog(log.id, {
+              duration: before.duration,
+              startedAt: log.startedAt,
+              note: log.note,
+            })
+          )._tag === "success",
       },
     });
   };

@@ -30,7 +30,7 @@ vi.mock("../../components/ui/popover", () => {
 const world = vi.hoisted(() => ({
   versions: [] as Array<WorkVersion>,
   createVersion: vi.fn(),
-  toasts: [] as Array<{ title: string; actionProps?: { onClick: () => void } }>,
+  toasts: [] as Array<{ title: string; undo?: { run: () => Promise<boolean> } }>,
 }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: () => ({ data: { versions: world.versions }, error: null }),
@@ -111,7 +111,9 @@ it("removes a version by itself and adds back only that one on Undo", async () =
   expect(update).toHaveBeenCalledWith({ fixVersions: { add: [], remove: ["1.4"] } });
   const [toast] = world.toasts;
   expect(toast?.title).toBe("PROJ-7: fix version 1.4 removed");
-  await act(async () => toast?.actionProps?.onClick());
+  await act(async () => {
+    await toast?.undo?.run();
+  });
   expect(update).toHaveBeenLastCalledWith({ fixVersions: { add: ["1.4"], remove: [] } });
 });
 

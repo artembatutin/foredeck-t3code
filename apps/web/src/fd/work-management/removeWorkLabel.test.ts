@@ -12,6 +12,7 @@ const setup = (outcome: { _tag: "success"; value: null } | { _tag: "failed"; mes
       label: "bug",
       title: "fd-7k3qa2: label bug removed",
       undoLabel: "Undo",
+      undone: "Undone. fd-7k3qa2 has label bug again",
       changeLabels,
       toasts: { add },
     });
@@ -28,15 +29,15 @@ it("removes the label, then offers an Undo that adds back only that label", asyn
   const toast = add.mock.calls[0]![0] as {
     type: string;
     title: string;
-    actionProps: { children: string; onClick: () => void };
+    undo: { label: string; undone: string; run: () => Promise<boolean> };
   };
   expect(toast).toMatchObject({
     type: "success",
     title: "fd-7k3qa2: label bug removed",
-    actionProps: { children: "Undo" },
+    undo: { label: "Undo", undone: "Undone. fd-7k3qa2 has label bug again" },
   });
 
-  toast.actionProps.onClick();
+  await expect(toast.undo.run()).resolves.toBe(true);
   expect(changeLabels).toHaveBeenLastCalledWith({ add: ["bug"], remove: [] });
 });
 

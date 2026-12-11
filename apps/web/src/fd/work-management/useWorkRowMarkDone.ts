@@ -1,5 +1,6 @@
 import {
   runWorkUndo,
+  WORK_STATUS_LABELS,
   workStatusInput,
   workStatusUndo,
   workUndoMessage,
@@ -52,31 +53,30 @@ export function useWorkRowMarkDone(input: {
           undo === null
             ? null
             : async () => {
-                const message = workUndoMessage(
-                  item.key,
-                  await runWorkUndo(undo, {
-                    setStatus: (status) => setStatus({ environmentId, input: status }),
-                    restoreResult: (result) => restoreResult({ environmentId, input: result }),
-                    loadTransitions: async () => {
-                      const read = await readDetail({ environmentId, input: { ref: item.ref } });
-                      return read._tag === "Success"
-                        ? { _tag: "Success" as const, value: read.value.transitions }
-                        : read;
-                    },
-                  }),
-                  messages,
-                );
+                const undoOutcome = await runWorkUndo(undo, {
+                  setStatus: (status) => setStatus({ environmentId, input: status }),
+                  restoreResult: (result) => restoreResult({ environmentId, input: result }),
+                  loadTransitions: async () => {
+                    const read = await readDetail({ environmentId, input: { ref: item.ref } });
+                    return read._tag === "Success"
+                      ? { _tag: "Success" as const, value: read.value.transitions }
+                      : read;
+                  },
+                });
+                const message = workUndoMessage(item.key, undoOutcome, messages);
                 if (message !== null) {
                   toasts.add({ type: "error", title: gt`Undo not applied`, description: message });
                 }
+                return undoOutcome._tag === "success";
               };
+        const undoneLine = gt`Undone. ${{ key: item.key }} is back in ${{ status: item.nativeStatus?.name ?? messages(WORK_STATUS_LABELS[item.status]) }}`;
         toasts.add(
           {
             type: "success",
             title: gt`${{ key: item.key }} marked done`,
             ...(runUndo === null
               ? {}
-              : { undoable: true, actionProps: { children: gt`Undo`, onClick: runUndo } }),
+              : { undo: { label: gt`Undo`, undone: undoneLine, run: runUndo } }),
           },
           {
             kind: "work-marked-done",
@@ -84,7 +84,7 @@ export function useWorkRowMarkDone(input: {
               title: gt`${plural({ count }, { one: part`${{ count }} item marked done`, other: part`${{ count }} items marked done` })}`,
               ...(runUndo === null
                 ? {}
-                : { undoable: true, actionProps: { children: gt`Undo last`, onClick: runUndo } }),
+                : { undo: { label: gt`Undo last`, undone: undoneLine, run: runUndo } }),
             }),
           },
         );

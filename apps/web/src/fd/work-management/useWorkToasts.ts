@@ -6,10 +6,22 @@ type BaseToast = Parameters<typeof toastManager.add>[0];
 
 /** The least time a toast offering Undo stays open, so the owner can read it before deciding. */
 const WORK_UNDO_TOAST_MS = 10_000;
+/** How long the line saying what an Undo put back stays. */
+const WORK_UNDONE_TOAST_MS = 2_000;
+
+/** The Undo a toast offers. Pressed, the toast closes; once `run` succeeds, `undone` replaces it. */
+export interface WorkToastUndo {
+  /** The button's text. */
+  readonly label: string;
+  /** Says what was undone, such as "Undone. fd-1 is back in Backlog". */
+  readonly undone: string;
+  /** Writes the Undo; false when it was not applied, which the caller has already reported. */
+  readonly run: () => Promise<boolean>;
+}
 
 type WorkToast = BaseToast & {
-  /** It offers Undo: it stays at least `WORK_UNDO_TOAST_MS`. */
-  readonly undoable?: boolean;
+  /** It offers Undo as its action and stays at least `WORK_UNDO_TOAST_MS`. */
+  readonly undo?: WorkToastUndo;
   /** Its timer starts once this settles, such as when the board has stopped scrolling to the card. */
   readonly holdUntil?: Promise<unknown>;
 };
@@ -73,7 +85,7 @@ export function useWorkToasts(anchorRef?: RefObject<HTMLElement | null>) {
     };
   }, []);
 
-  const add = (toast: WorkToast, repeat?: WorkToastRepeat) => {
+  const add = (toast: WorkToast, repeat?: WorkToastRepeat): string => {
     const anchor = (anchorRef ?? contextAnchorRef)?.current ?? null;
     const previous =
       repeat === undefined
@@ -81,13 +93,30 @@ export function useWorkToasts(anchorRef?: RefObject<HTMLElement | null>) {
         : [...openToasts].find(([, open]) => open.kind === repeat.kind);
     const count = (previous?.[1].count ?? 0) + 1;
     if (previous !== undefined) closeToast(previous[0]);
-    const { undoable, holdUntil, ...rest } = {
+    const { undo, holdUntil, ...rest } = {
       ...toast,
       ...(repeat !== undefined && count > 1 ? repeat.counted(count) : {}),
     };
     const timeout =
-      undoable === true && rest.timeout === undefined ? WORK_UNDO_TOAST_MS : rest.timeout;
-    const laidOut = stackActions(rest);
+      undo !== undefined && rest.timeout === undefined ? WORK_UNDO_TOAST_MS : rest.timeout;
+    const laidOut = stackActions(
+      undo === undefined
+        ? rest
+        : {
+            ...rest,
+            actionProps: {
+              children: undo.label,
+              // Closed at once, so the Undo cannot be pressed again while it is written.
+              onClick: () => {
+                closeToast(id);
+                void undo.run().then((applied) => {
+                  if (applied)
+                    add({ type: "success", title: undo.undone, timeout: WORK_UNDONE_TOAST_MS });
+                });
+              },
+            },
+          },
+    );
     const shown = {
       ...laidOut,
       // Sliding in from the window's edge, a toast showed its text before its buttons.

@@ -621,10 +621,12 @@ it("logs time and offers an Undo that deletes that log", async () => {
   expect(logged.input).toMatchObject({ ref, duration: "30m", note: "Review" });
   const toast = toastsAdded.mock.calls.at(-1)![0] as {
     readonly title: string;
-    readonly actionProps: { readonly onClick: () => void };
+    readonly undo: { readonly run: () => Promise<boolean> };
   };
   expect(toast.title).toBe("30m logged on fd-7k3qa2");
-  await act(async () => toast.actionProps.onClick());
+  await act(async () => {
+    await toast.undo.run();
+  });
   expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({
     input: { ref, logId: "300", restoreRemaining: "5h" },
   });
@@ -657,10 +659,12 @@ it("logs a quick amount for today in one click, with the form's Undo toast", asy
   expect(atomCommand.mock.calls[0]![0].input).not.toHaveProperty("note");
   const toast = toastsAdded.mock.calls.at(-1)![0] as {
     readonly title: string;
-    readonly actionProps: { readonly onClick: () => void };
+    readonly undo: { readonly run: () => Promise<boolean> };
   };
   expect(toast.title).toBe("30m logged on fd-7k3qa2");
-  await act(async () => toast.actionProps.onClick());
+  await act(async () => {
+    await toast.undo.run();
+  });
   expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({
     input: { ref, logId: "301", restoreRemaining: "5h" },
   });
@@ -724,9 +728,11 @@ it("undoes a log on an item with no estimate leaving it none, and says no time i
   );
   await act(async () => buttonsNamed(time(), "Log")[0]!.props.onClick());
   const toast = toastsAdded.mock.calls.at(-1)![0] as {
-    readonly actionProps: { readonly onClick: () => void };
+    readonly undo: { readonly run: () => Promise<boolean> };
   };
-  await act(async () => toast.actionProps.onClick());
+  await act(async () => {
+    await toast.undo.run();
+  });
   expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({
     input: { ref, logId: "300", restoreRemaining: null },
   });
@@ -790,10 +796,12 @@ it("edits a log of the account's own in place and offers an Undo that puts it ba
   expect(time().findAll((node) => node.props["aria-label"] === "Time spent")).toHaveLength(0);
   const toast = toastsAdded.mock.calls.at(-1)![0] as {
     readonly title: string;
-    readonly actionProps: { readonly onClick: () => void };
+    readonly undo: { readonly run: () => Promise<boolean> };
   };
   expect(toast.title).toBe("Work log changed to 2h 15m on fd-7k3qa2");
-  await act(async () => toast.actionProps.onClick());
+  await act(async () => {
+    await toast.undo.run();
+  });
   expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({
     input: {
       ref,
@@ -888,10 +896,10 @@ describe("Undo of a status change on a Jira item", () => {
     );
     await act(async () => buttonsNamed(status, "Refinement")[0]!.props.onClick());
     const toast = toastsAdded.mock.calls.at(-1)![0] as {
-      readonly actionProps: { readonly onClick: () => Promise<void> };
+      readonly undo: { readonly undone: string; readonly run: () => Promise<boolean> };
     };
     atomCommand.mockClear();
-    return { view, undo: toast.actionProps };
+    return { view, undo: toast.undo };
   };
   const transitionsBack = (transitions: ReadonlyArray<ReturnType<typeof toTodo>>) =>
     readDetail.mockResolvedValue({ _tag: "Success", value: { ...backlog, transitions } });
@@ -903,7 +911,12 @@ describe("Undo of a status change on a Jira item", () => {
       toTodo("42", "Backlog"),
       toTodo("43", "Ready for QA"),
     ]);
-    await act(async () => undo.onClick());
+    expect(undo.undone).toBe("Undone. fd-7k3qa2 is back in Backlog");
+    let applied: boolean | undefined;
+    await act(async () => {
+      applied = await undo.run();
+    });
+    expect(applied).toBe(true);
     expect(atomCommand).toHaveBeenCalledTimes(1);
     expect(atomCommand.mock.calls[0]![0]).toMatchObject({
       input: { ref, transitionId: "42", expectedRevision: "r2", restoreRelease: "uuid" },
@@ -916,7 +929,9 @@ describe("Undo of a status change on a Jira item", () => {
   it("names the status in the chooser when several transitions reach it", async () => {
     const { view, undo } = await movedToRefinement();
     transitionsBack([toTodo("41", "On Hold"), toTodo("42", "Backlog"), toTodo("44", "Backlog")]);
-    await act(async () => undo.onClick());
+    await act(async () => {
+      await undo.run();
+    });
     expect(atomCommand).not.toHaveBeenCalled();
     expect(textOf(view.root)).toContain("Several transitions reach Backlog:");
     await act(async () => buttonsNamed(view.root, "Backlog").at(-1)!.props.onClick());
