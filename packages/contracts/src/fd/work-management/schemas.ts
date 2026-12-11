@@ -519,6 +519,25 @@ export const WorkItemSummary = Schema.Struct({
 });
 export type WorkItemSummary = typeof WorkItemSummary.Type;
 
+export const WorkOpenItemsInput = Schema.Struct({ sourceId: WorkSourceId });
+export type WorkOpenItemsInput = typeof WorkOpenItemsInput.Type;
+
+/** What a count of whose move an open item is needs of it; the rest stays on the server. */
+export const WorkOpenItem = Schema.Struct({
+  ref: WorkItemRef,
+  status: WorkStatus,
+  labels: WorkItemSummary.fields.labels,
+  held: WorkItemSummary.fields.held,
+});
+export type WorkOpenItem = typeof WorkOpenItem.Type;
+
+/** A source's open items, as far as the list reads them by itself; `more` when it stopped short. */
+export const WorkOpenItems = Schema.Struct({
+  items: ForwardCompatibleArray(WorkOpenItem),
+  more: Schema.Boolean,
+});
+export type WorkOpenItems = typeof WorkOpenItems.Type;
+
 /**
  * The line a pull request for the item carries in its description, where the item's source reads
  * one: Sentry links the fix to the issue a `Fixes <short ID>` line names. Null for other sources.
