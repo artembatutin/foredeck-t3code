@@ -79,7 +79,8 @@ whatever its status and whatever filters are on.
   GitHub or Jira account, or the Sentry token's; Markdown sources have free-text assignees, so they
   offer only **Unassigned**. A person is found in one source, so with several sources pick the one
   to search first.
-- **Type**: a Jira project's issue types, as the listed items carry them.
+- **Type**: every issue type of the Jira project, whatever else is filtered. A type with no item in
+  the list is greyed out.
 - **Status**: a Jira project's own statuses, such as In Review.
 - **Fix version**: a Jira project's versions, unreleased ones first and released ones under
   **Released**. See [Releasing a version](#releasing-a-version).
@@ -87,7 +88,11 @@ whatever its status and whatever filters are on.
 
 Each applied filter shows as a chip under the toolbar and can be removed on its own. A source that
 cannot apply a filter is left out of the list while that filter is on, and Filter offers only what
-the project's sources can apply. Mobile keeps its label and **Assigned to me** filters.
+the project's sources can apply. Once the whole list is read, Type and Status show how many of its
+items have each. Mobile keeps its label and **Assigned to me** filters.
+
+A project keeps its filters, search and sort while the app is open: go to **Projects** and back,
+and they are as you left them. **Clear filters** clears its filters and search.
 
 Sort the list by last update, creation or priority. It keeps its order while you edit items,
 until you refresh or change a filter.

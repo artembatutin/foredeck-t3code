@@ -51,6 +51,8 @@ const world = vi.hoisted(() => ({
   projects: [] as Array<{ environmentId: string; id: string; title: string; isScratch: boolean }>,
   readable: [] as Array<string>,
   items: [] as Array<TestItem>,
+  /** The types each source lists of its own. */
+  typeNames: [] as Array<string>,
   pageSize: 100,
   links: [] as Array<{ ref: { sourceId: string; itemId: string }; threadId: string }>,
   shells: [] as Array<object>,
@@ -231,6 +233,7 @@ vi.mock("./state", () => ({
     workflows: world.workflows,
     projectOpenItems: world.openItems,
     people: () => ({ people: [{ id: "acc-ada", label: "Ada" }] }),
+    types: () => ({ types: world.typeNames }),
     versions: () => ({
       versions: [
         { id: "201", name: "1.4", releaseDate: null, released: false, archived: false },
@@ -344,6 +347,7 @@ beforeEach(() => {
   world.projects = [project(envA, "On this machine"), project(envB, "On the server")];
   world.readable = [envA, envB];
   world.items = [];
+  world.typeNames = [];
   world.pageSize = 100;
   world.links = [];
   world.shells = [];
@@ -1156,10 +1160,21 @@ describe("the Work Filter menu", () => {
     view.root
       .findAll((node) => node.type === "ul" && node.props["aria-label"] === "Applied filters")
       .flatMap((list) => list.findAllByType("button").map((chip) => textOf(chip)));
+  // Matched by its name alone; a count may follow it.
   const option = (view: ReactTestRenderer, text: string) =>
     view.root
       .findAllByType("button")
-      .find((node) => node.props["aria-pressed"] !== undefined && textOf(node) === text);
+      .find(
+        (node) =>
+          node.props["aria-pressed"] !== undefined &&
+          textOf(node.findAllByType("span")[0]!) === text,
+      );
+  const countOf = (view: ReactTestRenderer, text: string) => {
+    const spans = option(view, text)?.findAllByType("span") ?? [];
+    return spans.length > 1 ? textOf(spans[1]!) : undefined;
+  };
+  const sections = (view: ReactTestRenderer) =>
+    view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]);
   const follow = async (view: ReactTestRenderer) => {
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));
@@ -1366,6 +1381,136 @@ describe("the Work Filter menu", () => {
       const view = await open({ project: "env-a:project-a", fixVersions: ["1.4", "1.3"] });
       expect(lastListRead()).toMatchObject({ fixVersions: ["1.4", "1.3"] });
       expect(versionLines(view)).toEqual([]);
+    });
+  });
+
+  describe("types, counts and a project's own filters", () => {
+    const typed = (itemId: string, type: string, status = "In Review") =>
+      item(itemId, {
+        nativeType: { id: type, name: type },
+        nativeStatus: { id: status, name: status },
+      } as Partial<TestItem>);
+
+    beforeEach(() => {
+      stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+    });
+
+    it("lists every type of the project under a version filter, muting those it leaves out", async () => {
+      world.features = new Set([
+        "sources",
+        "items.unknown-status",
+        "items.filters",
+        "sources.types",
+      ]);
+      world.sources.mockImplementation(() => ({
+        sources: [
+          {
+            sourceId,
+            kind: "jira",
+            label: "Issues",
+            health: { status: "ok" },
+            capabilities: {
+              create: false,
+              people: true,
+              filters: ["assignee", "type", "status", "version"],
+            },
+          },
+        ],
+      }));
+      world.typeNames = ["Bug", "Epic", "Story"];
+      // The server's answer to the version filter: its stories alone.
+      world.items = [typed("PROJ-1", "Story")];
+      const view = await open({ project: "env-a:project-a", fixVersions: ["1.4"] });
+      expect(
+        ["Bug", "Epic", "Story"].map((type) => [
+          type,
+          option(view, type)?.props["data-muted"] === true,
+          countOf(view, type),
+        ]),
+      ).toEqual([
+        ["Bug", true, "0"],
+        ["Epic", true, "0"],
+        ["Story", false, "1"],
+      ]);
+      expect(countOf(view, "In Review")).toBe("1");
+    });
+
+    it("keeps the Type section and its options while the list reloads after a choice", async () => {
+      world.items = [
+        { ...typed("PROJ-1", "Bug"), labels: ["auth"] },
+        { ...typed("PROJ-2", "Story"), labels: ["auth"] },
+      ];
+      // Filtered, the list is flat and read whole, so its counts are known.
+      const view = await open({ project: "env-a:project-a", labels: ["auth"] });
+      expect([countOf(view, "Bug"), countOf(view, "Story")]).toEqual(["1", "1"]);
+      world.pagedList.mockImplementation(() => [
+        {
+          sourceId,
+          pages: {
+            items: [],
+            nextCursor: null,
+            waiting: true,
+            failed: false,
+            stale: false,
+            updatedAt: 0,
+          },
+        },
+      ]);
+      await act(async () => option(view, "Story")!.props.onClick());
+      await follow(view);
+      expect(sections(view)).toEqual(["Assignee", "Type", "Status", "Labels"]);
+      expect(["Bug", "Story"].map((type) => option(view, type) !== undefined)).toEqual([
+        true,
+        true,
+      ]);
+      // A count of a list still being read is not known, so nothing is muted for it.
+      expect([countOf(view, "Bug"), option(view, "Bug")?.props["data-muted"]]).toEqual([
+        undefined,
+        undefined,
+      ]);
+    });
+
+    it("reopens a project from Projects with the filters, search and sort it was left with", async () => {
+      const gamma = ProjectId.make("project-gamma");
+      const key = `env-a:${gamma}`;
+      world.projects = [
+        { environmentId: envA, id: gamma, title: "Gamma", isScratch: false },
+        project(envA, "Other"),
+      ];
+      const reopen = async () => {
+        await act(async () => buttonLabelled(projectView, "Projects")!.props.onClick());
+        expect(world.navigate).toHaveBeenLastCalledWith({ to: "/work", search: {} });
+        await act(async () => projectView.unmount());
+        const page = await open({});
+        const row = page.root.find(
+          (node) => node.type === "div" && node.props["data-work-project"] === key,
+        );
+        await act(async () => row.findByType("button").props.onClick());
+        return open(world.navigate.mock.lastCall?.[0].search);
+      };
+
+      let projectView = await open({
+        project: key,
+        types: ["Bug"],
+        labels: ["auth"],
+        q: "login",
+        sortBy: "priority",
+      });
+      projectView = await reopen();
+      expect(chips(projectView)).toEqual(["Type: Bug", "Label: auth"]);
+      expect(lastListRead()).toMatchObject({ search: "login", types: ["Bug"], labels: ["auth"] });
+      expect(world.navigate.mock.lastCall?.[0].search).toMatchObject({
+        project: key,
+        q: "login",
+        sortBy: "priority",
+      });
+
+      await act(async () => buttonLabelled(projectView, "Clear filters")!.props.onClick());
+      await follow(projectView);
+      expect(chips(projectView)).toEqual([]);
+      projectView = await reopen();
+      expect(chips(projectView)).toEqual([]);
+      expect(lastListRead()?.search).toBeUndefined();
     });
   });
 });

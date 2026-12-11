@@ -15,6 +15,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
+import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { workEnvironment } from "./state";
 
@@ -42,8 +43,15 @@ export interface WorkFilterOffers {
     readonly environmentId: EnvironmentId;
     readonly sourceId: WorkSourceId;
   } | null;
-  /** The type names to offer; null where no shown source filters by type. */
+  /** Its items' and the applied type names; null where no shown source filters by type. */
   readonly types: ReadonlyArray<string> | null;
+  /** The sources that list their own types, offered whatever the list shows; null where none can. */
+  readonly typeSources: {
+    readonly environmentId: EnvironmentId;
+    readonly sourceIds: ReadonlyArray<WorkSourceId>;
+  } | null;
+  /** How many items of the current result have each type and status; null until all of it is read. */
+  readonly counts: WorkFilterCounts | null;
   /** The sources whose workflows name the statuses to offer; null where none is offered. */
   readonly statuses: WorkBoardWorkflowsInput | null;
   /** The sources whose versions to offer; null where no shown source has versions. */
@@ -51,6 +59,11 @@ export interface WorkFilterOffers {
     readonly environmentId: EnvironmentId;
     readonly sourceIds: ReadonlyArray<WorkSourceId>;
   } | null;
+}
+
+export interface WorkFilterCounts {
+  readonly types: ReadonlyMap<string, number>;
+  readonly statuses: ReadonlyMap<string, number>;
 }
 
 const toggled = (values: ReadonlyArray<string>, value: string) =>
@@ -70,6 +83,10 @@ export function WorkFilterMenu({
   onChange: (next: WorkListFilters) => void;
 }) {
   const gt = useGT();
+  // Types once offered stay offered, so a reload that empties the list moves nothing in the menu.
+  const [seenTypes, setSeenTypes] = useState<ReadonlyArray<string>>([]);
+  const newTypes = (offers.types ?? []).filter((type) => !seenTypes.includes(type));
+  if (newTypes.length > 0) setSeenTypes([...seenTypes, ...newTypes]);
   const assignee = filters.assignee;
   const setAssignee = (next: WorkAssigneeFilter) =>
     onChange({
@@ -120,21 +137,20 @@ export function WorkFilterMenu({
               )}
             </FilterSection>
           ) : null}
-          {offers.types === null || offers.types.length === 0 ? null : (
-            <FilterSection title={gt({ context: "work item type" })`Type`}>
-              {offers.types.map((type) => (
-                <FilterOption
-                  key={type}
-                  label={type}
-                  selected={filters.types.includes(type)}
-                  onSelect={() => onChange({ ...filters, types: toggled(filters.types, type) })}
-                />
-              ))}
-            </FilterSection>
+          {offers.types === null ? null : (
+            <TypeOptions
+              sourceIds={offers.typeSources?.sourceIds ?? []}
+              environmentId={offers.typeSources?.environmentId ?? null}
+              names={[...seenTypes, ...newTypes, ...filters.types]}
+              counts={offers.counts?.types ?? null}
+              selected={filters.types}
+              onToggle={(type) => onChange({ ...filters, types: toggled(filters.types, type) })}
+            />
           )}
           {offers.statuses === null ? null : (
             <StatusOptions
               input={offers.statuses}
+              counts={offers.counts?.statuses ?? null}
               selected={filters.statusNames}
               onToggle={(name) =>
                 onChange({ ...filters, statusNames: toggled(filters.statusNames, name) })
@@ -181,31 +197,99 @@ function FilterOption({
   label,
   selected,
   onSelect,
+  count,
 }: {
   label: string;
   selected: boolean;
   onSelect: () => void;
+  /** Items of the current result with this value; absent where unknown. */
+  count?: number | undefined;
 }) {
+  const muted = count === 0;
   return (
     <button
       type="button"
       aria-pressed={selected}
-      className="flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+      data-muted={muted ? true : undefined}
+      className={cn(
+        "flex min-h-6 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+        muted && "text-muted-foreground",
+      )}
       onClick={onSelect}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
+      {count === undefined ? null : (
+        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{count}</span>
+      )}
       {selected ? <CheckIcon aria-hidden className="size-4 shrink-0" /> : null}
     </button>
+  );
+}
+
+/**
+ * Every type of the sources that list theirs, read only once the menu opens, with the names the
+ * page knows of. Each level reads one source's types, so the hooks stay in order.
+ */
+function TypeOptions({
+  environmentId,
+  sourceIds,
+  names,
+  counts,
+  selected,
+  onToggle,
+}: {
+  environmentId: EnvironmentId | null;
+  sourceIds: ReadonlyArray<WorkSourceId>;
+  names: ReadonlyArray<string>;
+  counts: ReadonlyMap<string, number> | null;
+  selected: ReadonlyArray<string>;
+  onToggle: (type: string) => void;
+}) {
+  const gt = useGT();
+  const [sourceId, ...rest] = sourceIds;
+  const types = useEnvironmentQuery(
+    environmentId === null || sourceId === undefined
+      ? null
+      : workEnvironment.types({ environmentId, input: { sourceId } }),
+  );
+  if (sourceId !== undefined) {
+    return (
+      <TypeOptions
+        environmentId={environmentId}
+        sourceIds={rest}
+        names={[...names, ...(types.data?.types ?? [])]}
+        counts={counts}
+        selected={selected}
+        onToggle={onToggle}
+      />
+    );
+  }
+  const offered = [...new Set(names)].toSorted((left, right) => left.localeCompare(right));
+  if (offered.length === 0) return null;
+  return (
+    <FilterSection title={gt({ context: "work item type" })`Type`}>
+      {offered.map((type) => (
+        <FilterOption
+          key={type}
+          label={type}
+          count={counts === null ? undefined : (counts.get(type) ?? 0)}
+          selected={selected.includes(type)}
+          onSelect={() => onToggle(type)}
+        />
+      ))}
+    </FilterSection>
   );
 }
 
 /** The statuses of the shown sources' workflows, read only once the menu opens. */
 function StatusOptions({
   input,
+  counts,
   selected,
   onToggle,
 }: {
   input: WorkBoardWorkflowsInput;
+  counts: ReadonlyMap<string, number> | null;
   selected: ReadonlyArray<string>;
   onToggle: (name: string) => void;
 }) {
@@ -226,6 +310,7 @@ function StatusOptions({
         <FilterOption
           key={name}
           label={name}
+          count={counts === null ? undefined : (counts.get(name) ?? 0)}
           selected={selected.includes(name)}
           onSelect={() => onToggle(name)}
         />
