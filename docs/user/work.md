@@ -194,9 +194,9 @@ Free Markdown. Checkboxes are just Markdown.
   comma-separated.
 - A task is **blocked** while any task in `blocked_by` is not done or cancelled.
   Blocked is shown, never stored.
-- Comments are lines under `## Notes`. Work appends them; it never edits or
-  removes old notes, and saving a body keeps the file's notes. Change a note in
-  your editor.
+- Comments are lines under `## Notes`; a comment's later lines are indented
+  four spaces under its first. Work appends them; it never edits or removes old
+  notes, and saving a body keeps the file's notes. Change a note in your editor.
 - A file that cannot be read cleanly (broken frontmatter, a duplicate id, an
   unknown status) is shown as read-only and never rewritten. Fix it in your
   editor.

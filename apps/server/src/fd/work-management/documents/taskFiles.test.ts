@@ -193,12 +193,50 @@ describe("notes", () => {
     updatedAt: null,
   });
 
-  it("formats note lines on one line", () => {
+  it("indents a note's later lines under its bullet", () => {
     assert.strictEqual(
-      formatNoteLine(ISO, "Artem", "First line\nsecond\r\n  third"),
-      `- ${ISO} (Artem) First line second third`,
+      formatNoteLine(ISO, "Artem", "First line  \r\nsecond\r\n\r\n  third\n"),
+      `- ${ISO} (Artem) First line\n    second\n\n      third`,
     );
     assert.strictEqual(formatNoteLine(ISO, "a\nb", "x"), `- ${ISO} (a b) x`);
+  });
+
+  it("reads a reply's quote and answer back as they were written", () => {
+    const reply = "> owner wrote:\n> test note one\n\ntest reply two";
+    const body = appendNote(
+      "Intro\n\n## Notes\n- 2026-12-10T10:00:00Z (owner) test note one\n",
+      formatNoteLine(ISO, "owner", reply),
+    );
+    assert.deepStrictEqual(
+      parseNotes(body).map((comment) => comment.body),
+      ["test note one", reply],
+    );
+    const crlf = appendNote("Intro\r\n", formatNoteLine(ISO, "owner", reply), "\r\n");
+    assert.ok(!/[^\r]\n/.test(crlf));
+    assert.deepStrictEqual(
+      parseNotes(crlf).map((comment) => comment.body),
+      [reply],
+    );
+  });
+
+  it("keeps the Notes section whole when a note holds list items, headings or fences", () => {
+    const text = "Plan:\n- first step\n## Not a heading\n```\n- 2026-01-01T00:00:00Z (x) y";
+    const once = appendNote("Intro\n", formatNoteLine(ISO, "Artem", text));
+    const twice = appendNote(once, formatNoteLine(ISO, "Artem", "After"));
+    assert.deepStrictEqual(
+      parseNotes(twice).map((comment) => comment.body),
+      [text, "After"],
+    );
+    assert.strictEqual(splitNotes(twice).rest, "Intro\n\n");
+  });
+
+  it("reads single-line and already flattened notes as before", () => {
+    const flattened = `- ${ISO} (owner) > owner wrote: > test note one test reply two`;
+    const body = `## Notes\n- ${ISO} (a) one\n${flattened}\n\nTrailing prose\n`;
+    assert.deepStrictEqual(
+      parseNotes(body).map((comment) => comment.body),
+      ["one", "> owner wrote: > test note one test reply two"],
+    );
   });
 
   it("stands in for a blank author so the note still reads back", () => {
@@ -458,7 +496,7 @@ describe("notes", () => {
     for (const line of lines) body = appendNote(body, line);
     assert.deepStrictEqual(parseNotes(body), [
       { id: "1", ...note(ISO, "Artem", "First") },
-      { id: "2", ...note("2026-10-22T08:00:00.000Z", "Pat", "Second line") },
+      { id: "2", ...note("2026-10-22T08:00:00.000Z", "Pat", "Second\nline") },
     ]);
   });
 });
