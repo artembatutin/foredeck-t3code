@@ -1,5 +1,6 @@
 export {
   WorkRouteView,
+  newWorkItemSearch,
   validateWorkSearch,
   type WorkRowSignal,
   type WorkSearch,

@@ -264,6 +264,18 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
 }
 
 /**
+ * Where the palette's New work item goes: over the Work page on screen with all of its search
+ * kept, so closing the dialog returns there; elsewhere to the project used last.
+ */
+export const newWorkItemSearch = (location: {
+  readonly pathname: string;
+  readonly search: object;
+}): WorkSearch =>
+  location.pathname === "/work"
+    ? { ...validateWorkSearch(location.search as Record<string, unknown>), new: true }
+    : { new: true };
+
+/**
  * A marker another feature adds to a row of the Work list. The route passes it in, so Work never
  * imports the feature. It is handed the row's thread badge as `fallback` and renders that when it
  * has nothing to say, so the two never stand side by side.

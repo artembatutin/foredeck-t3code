@@ -243,7 +243,12 @@ vi.mock("./state", () => ({
   },
 }));
 
-import { validateWorkSearch, workListKeyStep, WorkRouteView } from "./WorkRouteView";
+import {
+  newWorkItemSearch,
+  validateWorkSearch,
+  workListKeyStep,
+  WorkRouteView,
+} from "./WorkRouteView";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
 const envA = EnvironmentId.make("env-a");
@@ -463,7 +468,7 @@ describe("the palette's New work item", () => {
           kind: "markdown",
           label: "Tasks",
           health: { status: "ok" },
-          capabilities: { create: true, people: false },
+          capabilities: { create: true, people: false, statuses: [] },
         },
       ],
     }));
@@ -485,6 +490,44 @@ describe("the palette's New work item", () => {
     expect(world.navigate).toHaveBeenLastCalledWith({
       to: "/work",
       search: { project: "env-a:project-a" },
+      replace: true,
+    });
+  });
+
+  const onScreen = {
+    project: "env-a:project-a",
+    q: "sync",
+    layout: "board",
+    labels: ["ui"],
+    assignedToMe: true,
+    types: ["Bug"],
+    statusNames: ["Open"],
+    fixVersions: ["1.0"],
+    sortBy: "priority",
+  } as const;
+
+  it("keeps the project, search, filters and layout of the Work page on screen", () => {
+    expect(newWorkItemSearch({ pathname: "/work", search: onScreen })).toEqual({
+      ...onScreen,
+      new: true,
+    });
+  });
+
+  it("opens the project used last from outside Work, carrying no other route's search", () => {
+    expect(newWorkItemSearch({ pathname: "/pull-requests", search: { q: "fix" } })).toEqual({
+      new: true,
+    });
+  });
+
+  it("returns to the search on screen when the dialog opened over it closes", async () => {
+    world.writable = true;
+    creatable();
+    const view = await open({ ...newWorkItemSearch({ pathname: "/work", search: onScreen }) });
+    expect(dialog(view)?.props.source).toMatchObject({ sourceId });
+    await act(async () => dialog(view)?.props.onOpenChange(false));
+    expect(world.navigate).toHaveBeenLastCalledWith({
+      to: "/work",
+      search: onScreen,
       replace: true,
     });
   });
