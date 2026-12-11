@@ -1,0 +1,395 @@
+import {
+  workCommentActions,
+  workCommentDisplayText,
+  workCommentRuns,
+  workCommentsShown,
+  workReplyDraft,
+  workReplyQuote,
+  type WorkWriteOutcome,
+  workWriteOutcome,
+} from "@t3tools/client-runtime/fd/work-management";
+import type { EnvironmentId } from "@t3tools/contracts";
+import type {
+  WorkComment,
+  WorkItemDetail as WorkItemDetailValue,
+} from "@t3tools/contracts/fd/work-management";
+import { ExternalLinkIcon, Trash2Icon } from "lucide-react";
+import { T, useGT, Var } from "gt-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../../components/ui/alert-dialog";
+import { Button } from "../../components/ui/button";
+import { Textarea } from "../../components/ui/textarea";
+import { randomUUID } from "../../lib/utils";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { FdRelativeTime } from "../list-rows";
+import { SOURCE_KIND_LABELS } from "./shared";
+import { useWorkWritable, workCommands } from "./state";
+import { WorkMarkdown } from "./WorkMarkdown";
+import { WorkPanelSection } from "./WorkPanelSection";
+
+/** The nearest ancestor that scrolls, which the panel's content does. */
+const scrollParent = (element: HTMLElement): HTMLElement | null => {
+  for (let node = element.parentElement; node !== null; node = node.parentElement) {
+    if (node.scrollHeight > node.clientHeight) return node;
+  }
+  return null;
+};
+
+/** The item panel's comments: older pages on request, Reply, and Edit and Delete of one's own. */
+export function WorkCommentsSection({
+  environmentId,
+  item,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly item: WorkItemDetailValue;
+}) {
+  const gt = useGT();
+  const comment = useAtomCommand(workCommands.comment);
+  const commentsPage = useAtomCommand(workCommands.commentsPage);
+  const editComment = useAtomCommand(workCommands.editComment);
+  const deleteComment = useAtomCommand(workCommands.deleteComment);
+  const canComment = useWorkWritable(environmentId, workCommands.comment, "comments");
+  const canChange = useWorkWritable(environmentId, workCommands.editComment, "comments");
+  const [draft, setDraft] = useState("");
+  const [focused, setFocused] = useState(false);
+  // The page keys the panel by item, so older pages never carry over to another item.
+  const [older, setOlder] = useState<{
+    readonly comments: ReadonlyArray<WorkComment>;
+    readonly cursor: string | undefined;
+  } | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [editing, setEditing] = useState<{ readonly id: string; readonly value: string } | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState<WorkComment | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const loadingRef = useRef(false);
+  /** The comment that was oldest before a page went in above it, and where it was on screen. */
+  const keepPlace = useRef<{ readonly anchor: HTMLElement; readonly top: number } | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the panel once a loaded page is in the DOM, so the comment read stays put.
+  useLayoutEffect(() => {
+    const kept = keepPlace.current;
+    keepPlace.current = null;
+    if (kept === null) return;
+    const scroller = scrollParent(kept.anchor);
+    if (scroller !== null) scroller.scrollTop += kept.anchor.getBoundingClientRect().top - kept.top;
+  });
+
+  const commentBox = canComment && item.invalid === null && item.capabilities.comments === "add";
+  const commentEdits = item.capabilities.commentEdits === true && item.invalid === null;
+  const shown = workCommentsShown(older?.comments ?? [], item.comments);
+  const cursor = older === null ? item.commentsCursor : older.cursor;
+  const olderLeft = older === null ? item.commentsTruncated : older.cursor !== undefined;
+  const sourceName = SOURCE_KIND_LABELS[item.kind];
+
+  const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>) => {
+    setPending(true);
+    const outcome = await write();
+    setPending(false);
+    setError(outcome._tag === "failed" ? outcome.message : null);
+    return outcome;
+  };
+
+  const addComment = async () => {
+    if (draft.trim().length === 0) return;
+    const outcome = await run(async () =>
+      workWriteOutcome(
+        await comment({
+          environmentId,
+          input: { ref: item.ref, body: draft, clientRequestId: randomUUID() },
+        }),
+      ),
+    );
+    if (outcome._tag === "success") setDraft("");
+  };
+
+  /** Puts the comment's first lines into the box as a quote under its author, and focuses it. */
+  const reply = (entry: WorkComment) => {
+    const author = entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
+    const next = workReplyDraft(draft, workReplyQuote(entry, gt`${{ author }} wrote:`));
+    flushSync(() => {
+      setDraft(next);
+      setFocused(true);
+    });
+    const box = boxRef.current?.querySelector("textarea");
+    box?.focus();
+    box?.setSelectionRange(next.length, next.length);
+  };
+
+  /** Loads the page before the oldest comment shown, keeping that comment where it was on screen. */
+  const loadOlder = async () => {
+    if (cursor === undefined || loadingRef.current) return;
+    loadingRef.current = true;
+    setLoadingOlder(true);
+    const outcome = workWriteOutcome(
+      await commentsPage({ environmentId, input: { ref: item.ref, cursor } }),
+    );
+    loadingRef.current = false;
+    if (outcome._tag !== "success") {
+      setLoadingOlder(false);
+      setError(outcome._tag === "failed" ? outcome.message : null);
+      return;
+    }
+    const anchorId = shown[0]?.id;
+    const anchor =
+      [...(listRef.current?.querySelectorAll<HTMLElement>("[data-comment-id]") ?? [])].find(
+        (element) => element.dataset.commentId === anchorId,
+      ) ?? null;
+    keepPlace.current =
+      anchor === null ? null : { anchor, top: anchor.getBoundingClientRect().top };
+    setLoadingOlder(false);
+    setError(null);
+    // Everything shown now is kept with the page: the item's comments are a window of its latest,
+    // so one a newer comment pushes out of that window must not drop from the panel.
+    setOlder({
+      comments: [...outcome.value.comments, ...shown],
+      cursor: outcome.value.cursor,
+    });
+  };
+
+  /** Applies a change to a comment of the older pages too, which no refresh reads again. */
+  const changeOlder = (
+    change: (comments: ReadonlyArray<WorkComment>) => ReadonlyArray<WorkComment>,
+  ) =>
+    setOlder((current) =>
+      current === null ? null : { ...current, comments: change(current.comments) },
+    );
+
+  const saveEdit = async () => {
+    if (editing === null || editing.value.trim().length === 0) return;
+    const { id, value } = editing;
+    const outcome = await run(async () =>
+      workWriteOutcome(
+        await editComment({ environmentId, input: { ref: item.ref, commentId: id, body: value } }),
+      ),
+    );
+    if (outcome._tag !== "success") return;
+    setEditing(null);
+    changeOlder((comments) =>
+      comments.map((each) => (each.id === id ? { ...each, body: value, edited: true } : each)),
+    );
+  };
+
+  const confirmDelete = async () => {
+    if (deleting === null) return;
+    const { id } = deleting;
+    const outcome = await run(async () =>
+      workWriteOutcome(
+        await deleteComment({ environmentId, input: { ref: item.ref, commentId: id } }),
+      ),
+    );
+    if (outcome._tag !== "success") return;
+    setDeleting(null);
+    changeOlder((comments) => comments.filter((each) => each.id !== id));
+  };
+
+  const renderComment = (entry: WorkComment) => {
+    const actions = workCommentActions(entry, { commentEdits, writable: canChange });
+    const editingThis = editing?.id === entry.id;
+    return (
+      <div key={entry.id} data-comment-id={entry.id} className="space-y-0.5">
+        <div className="flex min-w-0 items-center gap-1">
+          <p className="min-w-0 flex-1 truncate text-muted-foreground text-xs">
+            {entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`} ·{" "}
+            <FdRelativeTime at={entry.createdAt} />
+            {entry.edited === true ? (
+              <>
+                {" · "}
+                {gt({ context: "a comment changed after it was posted" })`edited`}
+              </>
+            ) : null}
+          </p>
+          {commentBox && !editingThis ? (
+            <Button size="xs" variant="ghost" onClick={() => reply(entry)}>
+              <T context="verb, quotes the comment in a new one">Reply</T>
+            </Button>
+          ) : null}
+          {actions.edit === "here" && !editingThis ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => setEditing({ id: entry.id, value: entry.body })}
+            >
+              <T context="verb, changes the comment">Edit</T>
+            </Button>
+          ) : null}
+          {actions.edit === "source" && item.url !== null ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              render={<a href={item.url} target="_blank" rel="noreferrer" />}
+            >
+              <ExternalLinkIcon />
+              <T>
+                Edit in <Var>{sourceName}</Var>
+              </T>
+            </Button>
+          ) : null}
+          {actions.delete ? (
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={gt`Delete comment`}
+              onClick={() => setDeleting(entry)}
+            >
+              <Trash2Icon />
+            </Button>
+          ) : null}
+        </div>
+        {editingThis ? (
+          <div className="space-y-2">
+            <Textarea
+              aria-label={gt`Edit comment`}
+              value={editing.value}
+              onChange={(event) => setEditing({ id: entry.id, value: event.target.value })}
+            />
+            <div className="flex gap-2">
+              <Button
+                size="xs"
+                disabled={pending || editing.value.trim().length === 0}
+                onClick={() => void saveEdit()}
+              >
+                <T context="verb, saves the comment">Save</T>
+              </Button>
+              <Button size="xs" variant="ghost" onClick={() => setEditing(null)}>
+                <T>Cancel</T>
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <WorkMarkdown
+            text={workCommentDisplayText(entry.body)}
+            environmentId={environmentId}
+            fold
+          />
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <WorkPanelSection title={<T>Comments</T>} label={gt`Comments`}>
+      {olderLeft ? (
+        cursor === undefined ? (
+          <p className="text-muted-foreground text-xs">
+            <T>Older comments are not shown.</T>
+          </p>
+        ) : (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={loadingOlder}
+            onClick={() => void loadOlder()}
+          >
+            <T>Show older comments</T>
+          </Button>
+        )
+      ) : null}
+      <div ref={listRef} className="space-y-2">
+        {shown.length === 0 ? (
+          commentBox ? null : (
+            <p className="text-muted-foreground text-sm">
+              <T>No comments yet.</T>
+            </p>
+          )
+        ) : (
+          workCommentRuns(shown).map((run) => {
+            const [first] = run;
+            const last = run.at(-1);
+            if (!first || !last) return null;
+            if (run.length === 1) return renderComment(first);
+            return (
+              <details key={last.id}>
+                <summary className="cursor-pointer truncate text-muted-foreground text-xs">
+                  {workCommentDisplayText(last.body)} · <FdRelativeTime at={last.createdAt} />
+                </summary>
+                <div className="mt-2 space-y-2">{run.map(renderComment)}</div>
+              </details>
+            );
+          })
+        )}
+      </div>
+      {error === null ? null : (
+        <p role="alert" className="text-destructive text-xs">
+          {error}
+        </p>
+      )}
+      {commentBox ? (
+        <div ref={boxRef} className="space-y-2">
+          <Textarea
+            aria-label={gt`New comment`}
+            placeholder={gt`Add a comment`}
+            value={draft}
+            {...(focused || draft.length > 0 ? {} : { rows: 1 })}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          {draft.length === 0 ? null : (
+            <div className="flex items-center gap-2">
+              <Button
+                size="xs"
+                disabled={pending || draft.trim().length === 0}
+                onClick={() => void addComment()}
+              >
+                <T context="verb, posts the comment">Comment</T>
+              </Button>
+              {commentEdits ? null : (
+                <span className="text-muted-foreground text-xs">
+                  {item.url ? (
+                    <T>
+                      Comments are added only; edit them in <Var>{sourceName}</Var>.
+                    </T>
+                  ) : (
+                    <T>Comments are added only.</T>
+                  )}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      ) : null}
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+      >
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              <T>Delete this comment?</T>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              <T>
+                It is deleted in <Var>{sourceName}</Var> too. This cannot be undone.
+              </T>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" />}>
+              <T>Keep it</T>
+            </AlertDialogClose>
+            <Button variant="destructive" disabled={pending} onClick={() => void confirmDelete()}>
+              <T context="verb, deletes the comment">Delete</T>
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
+    </WorkPanelSection>
+  );
+}

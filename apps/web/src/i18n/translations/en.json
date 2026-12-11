@@ -22952,6 +22952,45 @@
   "7d24cbf09561f075": "Choose a transition",
   "002a0c74b90ee6ef": "Blocked",
   "78253300f9f94d2b": "Move to",
+  "f04888aec7922205": "Unknown",
+  "fb76e91f79908d64": [["author"], " wrote:"],
+  "99336c2af1808c7a": "edited",
+  "9fee73fef652b246": "Comments",
+  "c6647b252e11c842": "New comment",
+  "687d9e0b04e5d23e": "Add a comment",
+  "21df4b50a569f459": "Reply",
+  "4006d85a53a0dde6": "Edit",
+  "c7d1f2ef4dd27760": [
+    "Edit in ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "01999400f587414b": "Save",
+  "d31dc412ebd02566": "Comments",
+  "8c6f3d00a8ff614f": "Older comments are not shown.",
+  "60d8af00836c11bc": "Show older comments",
+  "617679140b91f14e": "Comment",
+  "9873e3077679010f": [
+    "Comments are added only; edit them in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "61a2286e99f96035": "Comments are added only.",
+  "18299e2d87827b2b": "Delete this comment?",
+  "7e1b3c94c46a8789": [
+    "It is deleted in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " too. This cannot be undone."
+  ],
+  "2b9ad43b118cf566": "Delete",
   "4ca6604763ab9ec4": "Assignee",
   "f63db6072fadd9e4": "Me",
   "8b5eb182f844148b": "Type",
@@ -22996,10 +23035,6 @@
   "94d8bea7a63ef1db": "Relationships",
   "1fe14190112874fd": "Add parent or blocker",
   "7f1c1de6a74fa8d5": "Parent",
-  "9fee73fef652b246": "Comments",
-  "f04888aec7922205": "Unknown",
-  "c6647b252e11c842": "New comment",
-  "687d9e0b04e5d23e": "Add a comment",
   "d3aa56d5c1665e79": [
     "Last run ",
     {
@@ -23053,19 +23088,6 @@
       "v": "v"
     }
   ],
-  "d31dc412ebd02566": "Comments",
-  "8c6f3d00a8ff614f": "Older comments are not shown.",
-  "617679140b91f14e": "Comment",
-  "d89875c50f8e6bc3": [
-    "Comments are added only; edit them in",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "61a2286e99f96035": "Comments are added only.",
   "6a5355dc3297e375": [
     "Settled · ",
     {

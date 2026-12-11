@@ -23383,6 +23383,46 @@
   "7d24cbf09561f075": "Übergang wählen",
   "002a0c74b90ee6ef": "Blockiert",
   "78253300f9f94d2b": "Verschieben nach",
+  "f04888aec7922205": "Unbekannt",
+  "fb76e91f79908d64": [["author"], " schrieb:"],
+  "99336c2af1808c7a": "bearbeitet",
+  "9fee73fef652b246": "Kommentare",
+  "c6647b252e11c842": "Neuer Kommentar",
+  "687d9e0b04e5d23e": "Kommentar hinzufügen",
+  "21df4b50a569f459": "Antworten",
+  "4006d85a53a0dde6": "Bearbeiten",
+  "c7d1f2ef4dd27760": [
+    "In ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " bearbeiten"
+  ],
+  "01999400f587414b": "Speichern",
+  "d31dc412ebd02566": "Kommentare",
+  "8c6f3d00a8ff614f": "Ältere Kommentare werden nicht angezeigt.",
+  "60d8af00836c11bc": "Ältere Kommentare anzeigen",
+  "617679140b91f14e": "Kommentieren",
+  "9873e3077679010f": [
+    "Kommentare können nur hinzugefügt werden; bearbeite sie in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "61a2286e99f96035": "Kommentare können nur hinzugefügt werden.",
+  "18299e2d87827b2b": "Diesen Kommentar löschen?",
+  "7e1b3c94c46a8789": [
+    "Er wird auch in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " gelöscht. Das kann nicht rückgängig gemacht werden."
+  ],
+  "2b9ad43b118cf566": "Löschen",
   "4ca6604763ab9ec4": "Zugewiesene Person",
   "f63db6072fadd9e4": "Ich",
   "8b5eb182f844148b": "Typ",
@@ -23427,10 +23467,6 @@
   "94d8bea7a63ef1db": "Beziehungen",
   "1fe14190112874fd": "Übergeordnetes Element oder Blocker hinzufügen",
   "7f1c1de6a74fa8d5": "Übergeordnet",
-  "9fee73fef652b246": "Kommentare",
-  "f04888aec7922205": "Unbekannt",
-  "c6647b252e11c842": "Neuer Kommentar",
-  "687d9e0b04e5d23e": "Kommentar hinzufügen",
   "d3aa56d5c1665e79": [
     "Letzter Lauf ",
     {
@@ -23484,19 +23520,6 @@
       "v": "v"
     }
   ],
-  "d31dc412ebd02566": "Kommentare",
-  "8c6f3d00a8ff614f": "Ältere Kommentare werden nicht angezeigt.",
-  "617679140b91f14e": "Kommentieren",
-  "d89875c50f8e6bc3": [
-    "Kommentare können nur hinzugefügt werden; bearbeite sie in",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "61a2286e99f96035": "Kommentare können nur hinzugefügt werden.",
   "6a5355dc3297e375": [
     "Erledigt · ",
     {

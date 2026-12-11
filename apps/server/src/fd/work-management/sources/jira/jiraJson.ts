@@ -180,28 +180,28 @@ export const SearchResponse = Schema.fromJsonString(
   }),
 );
 export const IssueResponse = Schema.fromJsonString(IssueJson);
+const CommentJson = Schema.Struct({
+  id: Schema.String,
+  author: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        accountId: Schema.optional(Schema.String),
+        displayName: Schema.optional(Schema.String),
+      }),
+    ),
+  ),
+  body: Schema.optional(Schema.Unknown),
+  created: Schema.String,
+  updated: Schema.optional(Schema.NullOr(Schema.String)),
+});
 export const CommentsResponse = Schema.fromJsonString(
   Schema.Struct({
     startAt: Schema.optional(Schema.Int),
     total: Schema.optional(Schema.Int),
-    comments: Schema.Array(
-      Schema.Struct({
-        id: Schema.String,
-        author: Schema.optional(
-          Schema.NullOr(
-            Schema.Struct({
-              accountId: Schema.optional(Schema.String),
-              displayName: Schema.optional(Schema.String),
-            }),
-          ),
-        ),
-        body: Schema.optional(Schema.Unknown),
-        created: Schema.String,
-        updated: Schema.optional(Schema.NullOr(Schema.String)),
-      }),
-    ),
+    comments: Schema.Array(CommentJson),
   }),
 );
+export const CommentResponse = Schema.fromJsonString(CommentJson);
 export const TransitionsResponse = Schema.fromJsonString(
   Schema.Struct({ transitions: Schema.Array(TransitionJson) }),
 );
@@ -433,24 +433,54 @@ export const toTransition = (transition: TransitionJson): WorkTransition => {
   };
 };
 
-type CommentJson = (typeof CommentsResponse.Type)["comments"][number];
+type CommentJson = typeof CommentJson.Type;
 
 /** A comment's text, as Markdown from its ADF body, whole. */
 export const commentText = (comment: CommentJson) => adfToMarkdown(comment.body ?? null).markdown;
 
-export const toComment = (comment: CommentJson): WorkComment => ({
-  id: comment.id,
-  author:
-    comment.author === null || comment.author === undefined
-      ? null
-      : {
-          id: comment.author.accountId ?? "",
-          label: comment.author.displayName ?? comment.author.accountId ?? "Unknown",
-        },
-  body: truncateText(commentText(comment), 16_000).text,
-  createdAt: normalizeTimestamp(comment.created),
-  updatedAt: comment.updated ? normalizeTimestamp(comment.updated) : null,
-});
+/** `me` is the account the source signs in as, whose comments are its own to edit and delete. */
+export const toComment = (comment: CommentJson, me?: string): WorkComment => {
+  const read = adfToMarkdown(comment.body ?? null);
+  const body = truncateText(read.markdown, 16_000);
+  const accountId = comment.author?.accountId;
+  return {
+    id: comment.id,
+    author:
+      comment.author === null || comment.author === undefined
+        ? null
+        : {
+            id: accountId ?? "",
+            label: comment.author.displayName ?? accountId ?? "Unknown",
+          },
+    body: body.text,
+    createdAt: normalizeTimestamp(comment.created),
+    updatedAt: comment.updated ? normalizeTimestamp(comment.updated) : null,
+    ...(me !== undefined && accountId === me ? { mine: true } : {}),
+    ...(comment.updated && comment.updated !== comment.created ? { edited: true } : {}),
+    ...(read.lossy || body.truncated ? { partial: true } : {}),
+  };
+};
+
+/** The page of comments the detail and each older page ask for, newest first. */
+export const COMMENTS_PAGE_SIZE = 50;
+
+/**
+ * A page of comments read newest first from `startAt`, shown oldest first, with the cursor of the
+ * page before it: the offset of the next older comment.
+ */
+export const toCommentsPage = (
+  page: typeof CommentsResponse.Type,
+  startAt: number,
+  me: string | undefined,
+): { readonly comments: ReadonlyArray<WorkComment>; readonly cursor: string | undefined } => {
+  const end = startAt + page.comments.length;
+  const more =
+    page.total === undefined ? page.comments.length >= COMMENTS_PAGE_SIZE : page.total > end;
+  return {
+    comments: page.comments.toReversed().map((comment) => toComment(comment, me)),
+    cursor: more && page.comments.length > 0 ? String(end) : undefined,
+  };
+};
 
 const seconds = (value: number | undefined): number | null =>
   value === undefined || !Number.isFinite(value) ? null : Math.max(0, Math.round(value));
@@ -556,6 +586,8 @@ export const toDetail = (
   /** The project's issues whose parent this is, oldest first; sub-tasks missing here follow. */
   found: ReadonlyArray<IssueJson> = [],
   childrenMax = 50,
+  /** The account the source signs in as, which marks its own comments. */
+  me?: string,
 ): WorkSourceItemDetail => {
   const description = issue.fields.description ?? null;
   const body = adfToMarkdown(description);
@@ -563,10 +595,8 @@ export const toDetail = (
   const summary = toSummary(sourceId, siteOrigin, issue);
   const parent = parentOf(siteOrigin, issue);
   // Comments arrive newest first; the detail shows them oldest first like every other source.
-  const shown: Array<WorkComment> = comments.comments
-    .toReversed()
-    .slice(-COMMENTS_MAX)
-    .map(toComment);
+  const page = toCommentsPage(comments, comments.startAt ?? 0, me);
+  const shown: Array<WorkComment> = page.comments.slice(-COMMENTS_MAX);
   return {
     ...summary,
     body: bounded.text,
@@ -583,6 +613,9 @@ export const toDetail = (
     }),
     comments: shown,
     commentsTruncated: (comments.total ?? comments.comments.length) > shown.length,
+    ...(page.cursor === undefined || shown.length < page.comments.length
+      ? {}
+      : { commentsCursor: page.cursor }),
     children: childrenOf(issue, found).slice(0, childrenMax),
     ...(parent === undefined ? {} : { parentSummary: parent }),
     blocking: blockingOf(issue.fields),

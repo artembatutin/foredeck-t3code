@@ -37,4 +37,14 @@ describe("Work RPC scope maps", () => {
       AuthWorkWriteScope,
     );
   });
+
+  it("reads older comments with Work read, and guards editing and deleting one as Work writes", () => {
+    expect(WORK_RPC_READ_SCOPES[WORK_WS_METHODS.workItemsComments]).toBe(AuthWorkReadScope);
+    for (const method of [
+      WORK_WS_METHODS.workItemsEditComment,
+      WORK_WS_METHODS.workItemsDeleteComment,
+    ]) {
+      expect(WORK_CLIENT_GUARDED_RPC_SCOPES[method]).toBe(AuthWorkWriteScope);
+    }
+  });
 });

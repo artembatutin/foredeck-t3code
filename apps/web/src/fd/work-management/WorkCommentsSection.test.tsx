@@ -1,0 +1,283 @@
+import type { ReactNode } from "react";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { EnvironmentId } from "@t3tools/contracts";
+import {
+  type WorkComment,
+  type WorkItemDetail as WorkItemDetailValue,
+  WorkItemId,
+  WorkSourceId,
+} from "@t3tools/contracts/fd/work-management";
+
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const sourceGT = await (await import("gt-react/testing")).getGT();
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return { ...gt, useGT: () => sourceGT, T: passthrough, Var: passthrough };
+});
+vi.mock("../../components/ui/button", () => ({
+  Button: ({ render: _render, ...props }: { render?: unknown }) => <button {...props} />,
+}));
+vi.mock("../../components/ui/textarea", () => ({
+  Textarea: (props: object) => <textarea {...props} />,
+}));
+vi.mock("../../components/ui/alert-dialog", () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    AlertDialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
+      open ? <div role="alertdialog">{children}</div> : null,
+    AlertDialogClose: Pass,
+    AlertDialogDescription: Pass,
+    AlertDialogFooter: Pass,
+    AlertDialogHeader: Pass,
+    AlertDialogPopup: Pass,
+    AlertDialogTitle: Pass,
+  };
+});
+vi.mock("../../lib/utils", () => ({
+  cn: (...names: unknown[]) => names.filter(Boolean).join(" "),
+  randomUUID: () => "uuid",
+}));
+const command = vi.hoisted(() => vi.fn());
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => command }));
+vi.mock("../list-rows", () => ({ FdRelativeTime: () => null }));
+vi.mock("./shared", () => ({ SOURCE_KIND_LABELS: { jira: "Jira", markdown: "Markdown" } }));
+vi.mock("./state", () => ({ useWorkWritable: () => true, workCommands: {} }));
+vi.mock("./WorkMarkdown", () => ({
+  WorkMarkdown: ({ text }: { text: string }) => <p data-markdown>{text}</p>,
+}));
+import { WorkCommentsSection } from "./WorkCommentsSection";
+
+const ref = {
+  sourceId: WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"),
+  itemId: WorkItemId.make("PROJ-4"),
+};
+
+const comment = (id: string, body: string, extra: Partial<WorkComment> = {}): WorkComment => ({
+  id,
+  author: { id: "other", label: "Ann" },
+  body,
+  createdAt: "2026-12-10T10:00:00.000Z",
+  updatedAt: null,
+  ...extra,
+});
+
+const item = (overrides: Partial<WorkItemDetailValue> = {}) =>
+  ({
+    ref,
+    kind: "jira",
+    key: "PROJ-4",
+    url: "https://acme.atlassian.net/browse/PROJ-4",
+    invalid: null,
+    comments: [],
+    commentsTruncated: false,
+    capabilities: {
+      create: true,
+      statuses: ["todo"],
+      fields: [],
+      comments: "add",
+      transitions: true,
+      people: true,
+      commentEdits: true,
+    },
+    ...overrides,
+  }) as WorkItemDetailValue;
+
+/** Each rendered comment row sits 100px below the one before it, in a panel that scrolls. */
+const scroller = { scrollTop: 0, scrollHeight: 5_000, clientHeight: 500, parentElement: null };
+const textarea = { focus: vi.fn(), setSelectionRange: vi.fn() };
+let view!: ReactTestRenderer;
+const rowIds = () =>
+  view.root
+    .findAll((node) => node.type === "div" && node.props["data-comment-id"] !== undefined)
+    .map((node) => node.props["data-comment-id"] as string);
+const rows = new Map<string, object>();
+/** A rendered comment row as the DOM would give it; rows hold no ref, so no node mock reaches them. */
+const rowMock = (id: string) => {
+  const known = rows.get(id);
+  if (known !== undefined) return known;
+  const row = {
+    dataset: { commentId: id },
+    parentElement: scroller,
+    getBoundingClientRect: () => ({ top: rowIds().indexOf(id) * 100 }),
+  };
+  rows.set(id, row);
+  return row;
+};
+const nodeMock = (element: { type: unknown }) =>
+  element.type === "textarea"
+    ? textarea
+    : { querySelector: () => textarea, querySelectorAll: () => rowIds().map(rowMock) };
+
+const render = async (value: WorkItemDetailValue) => {
+  await act(async () => {
+    view = create(<WorkCommentsSection environmentId={EnvironmentId.make("env")} item={value} />, {
+      createNodeMock: nodeMock,
+    });
+  });
+  return view;
+};
+
+const textOf = (node: ReactTestInstance): string =>
+  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+const buttons = (root: ReactTestInstance, name: string) =>
+  root.findAll(
+    (node) =>
+      node.type === "button" && (textOf(node) === name || node.props["aria-label"] === name),
+  );
+const rowOf = (id: string) =>
+  view.root.find((node) => node.type === "div" && node.props["data-comment-id"] === id);
+const box = () =>
+  view.root.find((node) => node.type === "textarea" && node.props["aria-label"] === "New comment");
+
+beforeEach(() => {
+  command.mockReset();
+  textarea.focus.mockClear();
+  scroller.scrollTop = 0;
+  rows.clear();
+});
+afterEach(async () => {
+  await act(async () => view.unmount());
+});
+
+it("replies by quoting the comment's first lines under its author, keeping what was typed", async () => {
+  await render(item({ comments: [comment("c1", "Login fails on Safari.\nSteps below.")] }));
+  await act(async () => box().props.onChange({ target: { value: "Also" } }));
+  await act(async () => buttons(rowOf("c1"), "Reply")[0]!.props.onClick());
+  expect(box().props.value).toBe(
+    "Also\n\n> Ann wrote:\n> Login fails on Safari.\n> Steps below.\n\n",
+  );
+  expect(textarea.focus).toHaveBeenCalled();
+});
+
+it("sends an edited comment's new text, and says a comment was edited", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: undefined });
+  await render(
+    item({
+      comments: [
+        comment("c1", "Shipped.", { author: { id: "me", label: "Me" }, mine: true }),
+        comment("c2", "Earlier.", { edited: true }),
+      ],
+    }),
+  );
+  expect(textOf(rowOf("c2"))).toContain("edited");
+  expect(textOf(rowOf("c1"))).not.toContain("edited");
+  await act(async () => buttons(rowOf("c1"), "Edit")[0]!.props.onClick());
+  const editor = view.root.find(
+    (node) => node.type === "textarea" && node.props["aria-label"] === "Edit comment",
+  );
+  expect(editor.props.value).toBe("Shipped.");
+  await act(async () => editor.props.onChange({ target: { value: "Shipped today." } }));
+  await act(async () => buttons(rowOf("c1"), "Save")[0]!.props.onClick());
+  expect(command).toHaveBeenCalledWith({
+    environmentId: "env",
+    input: { ref, commentId: "c1", body: "Shipped today." },
+  });
+  expect(
+    view.root.findAll(
+      (node) => node.type === "textarea" && node.props["aria-label"] === "Edit comment",
+    ),
+  ).toHaveLength(0);
+});
+
+it("offers Edit and Delete only on the account's own comment that Work did not post", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: undefined });
+  await render(
+    item({
+      comments: [
+        comment("theirs", "Theirs."),
+        comment("posted", "Done. Foredeck thread t1, result.", { mine: true, postedByWork: true }),
+        comment("mine", "Mine.", { mine: true }),
+        comment("table", "A table.", { mine: true, partial: true }),
+      ],
+    }),
+  );
+  for (const id of ["theirs", "posted"]) {
+    expect(buttons(rowOf(id), "Edit")).toHaveLength(0);
+    expect(buttons(rowOf(id), "Delete comment")).toHaveLength(0);
+    expect(buttons(rowOf(id), "Reply")).toHaveLength(1);
+  }
+  expect(buttons(rowOf("mine"), "Edit")).toHaveLength(1);
+  expect(buttons(rowOf("table"), "Edit")).toHaveLength(0);
+  expect(buttons(rowOf("table"), "Edit in Jira")).toHaveLength(1);
+
+  await act(async () => buttons(rowOf("mine"), "Delete comment")[0]!.props.onClick());
+  const dialog = view.root.find((node) => node.props.role === "alertdialog");
+  expect(textOf(dialog)).toContain("This cannot be undone.");
+  expect(command).not.toHaveBeenCalled();
+  await act(async () => buttons(dialog, "Delete")[0]!.props.onClick());
+  expect(command).toHaveBeenCalledWith({
+    environmentId: "env",
+    input: { ref, commentId: "mine" },
+  });
+});
+
+it("loads the page before the oldest comment once, and keeps that comment where it was", async () => {
+  let answer!: (value: unknown) => void;
+  command.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  await render(
+    item({
+      comments: [comment("c51", "Newer."), comment("c52", "Newest.")],
+      commentsTruncated: true,
+      commentsCursor: "50",
+    }),
+  );
+  expect(textOf(view.root)).not.toContain("Older comments are not shown.");
+  const show = () => buttons(view.root, "Show older comments")[0]!;
+  await act(async () => {
+    void show().props.onClick();
+    void show().props.onClick();
+  });
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command).toHaveBeenCalledWith({ environmentId: "env", input: { ref, cursor: "50" } });
+  await act(async () =>
+    answer({
+      _tag: "Success",
+      value: { comments: [comment("c49", "Older."), comment("c50", "Old.")] },
+    }),
+  );
+  expect(rowIds()).toEqual(["c49", "c50", "c51", "c52"]);
+  // c51 moved two rows down as the page went in above it; the panel scrolled with it.
+  expect(scroller.scrollTop).toBe(200);
+  expect(buttons(view.root, "Show older comments")).toHaveLength(0);
+});
+
+it("keeps a loaded comment that a newer one pushes out of the item's latest comments", async () => {
+  command.mockResolvedValue({
+    _tag: "Success",
+    value: { comments: [comment("c49", "Older."), comment("c50", "Old.")] },
+  });
+  const before = item({
+    comments: [comment("c51", "Newer."), comment("c52", "Newest.")],
+    commentsTruncated: true,
+    commentsCursor: "50",
+  });
+  await render(before);
+  await act(async () => buttons(view.root, "Show older comments")[0]!.props.onClick());
+  expect(rowIds()).toEqual(["c49", "c50", "c51", "c52"]);
+  // A reply is posted: the item's window of latest comments moves up by one and drops c51.
+  await act(async () =>
+    view.update(
+      <WorkCommentsSection
+        environmentId={EnvironmentId.make("env")}
+        item={{ ...before, comments: [comment("c52", "Newest."), comment("c53", "Reply.")] }}
+      />,
+    ),
+  );
+  expect(rowIds()).toEqual(["c49", "c50", "c51", "c52", "c53"]);
+});
+
+it("keeps the comment box for a source that names no comment edits", async () => {
+  const { commentEdits: _edits, ...capabilities } = item().capabilities;
+  await render(
+    item({
+      capabilities,
+      comments: [comment("c1", "Mine.", { mine: true })],
+    }),
+  );
+  expect(box()).toBeDefined();
+  expect(buttons(rowOf("c1"), "Edit")).toHaveLength(0);
+  expect(buttons(rowOf("c1"), "Delete comment")).toHaveLength(0);
+  await act(async () => box().props.onChange({ target: { value: "Hi" } }));
+  expect(textOf(view.root)).toContain("Comments are added only; edit them in Jira.");
+});

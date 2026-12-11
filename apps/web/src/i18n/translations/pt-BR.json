@@ -23320,6 +23320,45 @@
   "7d24cbf09561f075": "Escolha uma transição",
   "002a0c74b90ee6ef": "Bloqueado",
   "78253300f9f94d2b": "Mover para",
+  "f04888aec7922205": "Desconhecido",
+  "fb76e91f79908d64": [["author"], " escreveu:"],
+  "99336c2af1808c7a": "editado",
+  "9fee73fef652b246": "Comentários",
+  "c6647b252e11c842": "Novo comentário",
+  "687d9e0b04e5d23e": "Adicionar um comentário",
+  "21df4b50a569f459": "Responder",
+  "4006d85a53a0dde6": "Editar",
+  "c7d1f2ef4dd27760": [
+    "Editar no ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "01999400f587414b": "Salvar",
+  "d31dc412ebd02566": "Comentários",
+  "8c6f3d00a8ff614f": "Comentários mais antigos não são exibidos.",
+  "60d8af00836c11bc": "Mostrar comentários anteriores",
+  "617679140b91f14e": "Comentar",
+  "9873e3077679010f": [
+    "Comentários só podem ser adicionados; edite-os em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "61a2286e99f96035": "Comentários só podem ser adicionados.",
+  "18299e2d87827b2b": "Excluir este comentário?",
+  "7e1b3c94c46a8789": [
+    "Ele também é excluído no ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Isso não pode ser desfeito."
+  ],
+  "2b9ad43b118cf566": "Excluir",
   "4ca6604763ab9ec4": "Responsável",
   "f63db6072fadd9e4": "Eu",
   "8b5eb182f844148b": "Tipo",
@@ -23364,10 +23403,6 @@
   "94d8bea7a63ef1db": "Relações",
   "1fe14190112874fd": "Adicionar item pai ou bloqueador",
   "7f1c1de6a74fa8d5": "Pai",
-  "9fee73fef652b246": "Comentários",
-  "f04888aec7922205": "Desconhecido",
-  "c6647b252e11c842": "Novo comentário",
-  "687d9e0b04e5d23e": "Adicionar um comentário",
   "d3aa56d5c1665e79": [
     "Última execução ",
     {
@@ -23421,19 +23456,6 @@
       "v": "v"
     }
   ],
-  "d31dc412ebd02566": "Comentários",
-  "8c6f3d00a8ff614f": "Comentários mais antigos não são exibidos.",
-  "617679140b91f14e": "Comentar",
-  "d89875c50f8e6bc3": [
-    "Comentários só podem ser adicionados; edite-os em",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "61a2286e99f96035": "Comentários só podem ser adicionados.",
   "6a5355dc3297e375": [
     "Concluídas · ",
     {

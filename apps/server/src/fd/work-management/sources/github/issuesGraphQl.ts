@@ -34,6 +34,8 @@ export const listIssuesQuery = (fields: IssueFieldSet) => `
   }
 `;
 
+const COMMENT_FIELDS = "id body createdAt updatedAt lastEditedAt viewerDidAuthor author { login }";
+
 /** One page of an issue's comments, newest first from `before`, for a walk through all of them. */
 export const issueCommentsQuery = `
   query WorkIssueComments($owner: String!, $name: String!, $number: Int!, $last: Int!,
@@ -42,8 +44,22 @@ export const issueCommentsQuery = `
       issue(number: $number) {
         comments(last: $last, before: $before) {
           pageInfo { hasPreviousPage startCursor }
-          nodes { id body createdAt updatedAt author { login } }
+          nodes { ${COMMENT_FIELDS} }
         }
+      }
+    }
+  }
+`;
+
+/** One comment by its node id, with the issue and repository it belongs to. */
+export const issueCommentQuery = `
+  query WorkIssueComment($owner: String!, $name: String!, $id: ID!) {
+    repository(owner: $owner, name: $name) { id }
+    node(id: $id) {
+      ... on IssueComment {
+        ${COMMENT_FIELDS}
+        databaseId
+        issue { number repository { id } }
       }
     }
   }
@@ -72,7 +88,8 @@ export const issueDetailQuery = (fields: IssueFieldSet) => `
         }
         comments(last: 50) {
           totalCount
-          nodes { id body createdAt updatedAt author { login } }
+          pageInfo { hasPreviousPage startCursor }
+          nodes { ${COMMENT_FIELDS} }
         }
       }
     }

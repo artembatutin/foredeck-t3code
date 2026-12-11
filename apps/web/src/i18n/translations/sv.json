@@ -23149,6 +23149,45 @@
   "7d24cbf09561f075": "Välj en övergång",
   "002a0c74b90ee6ef": "Blockerad",
   "78253300f9f94d2b": "Flytta till",
+  "f04888aec7922205": "Okänd",
+  "fb76e91f79908d64": [["author"], " skrev:"],
+  "99336c2af1808c7a": "redigerad",
+  "9fee73fef652b246": "Kommentarer",
+  "c6647b252e11c842": "Ny kommentar",
+  "687d9e0b04e5d23e": "Lägg till en kommentar",
+  "21df4b50a569f459": "Svara",
+  "4006d85a53a0dde6": "Redigera",
+  "c7d1f2ef4dd27760": [
+    "Redigera i ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "01999400f587414b": "Spara",
+  "d31dc412ebd02566": "Kommentarer",
+  "8c6f3d00a8ff614f": "Äldre kommentarer visas inte.",
+  "60d8af00836c11bc": "Visa äldre kommentarer",
+  "617679140b91f14e": "Kommentera",
+  "9873e3077679010f": [
+    "Kommentarer kan bara läggas till; redigera dem i ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "61a2286e99f96035": "Kommentarer kan bara läggas till.",
+  "18299e2d87827b2b": "Ta bort den här kommentaren?",
+  "7e1b3c94c46a8789": [
+    "Den tas bort i ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " också. Det går inte att ångra."
+  ],
+  "2b9ad43b118cf566": "Ta bort",
   "4ca6604763ab9ec4": "Ansvarig",
   "f63db6072fadd9e4": "Jag",
   "8b5eb182f844148b": "Typ",
@@ -23193,10 +23232,6 @@
   "94d8bea7a63ef1db": "Relationer",
   "1fe14190112874fd": "Lägg till överordnat objekt eller blockerare",
   "7f1c1de6a74fa8d5": "Överordnat",
-  "9fee73fef652b246": "Kommentarer",
-  "f04888aec7922205": "Okänd",
-  "c6647b252e11c842": "Ny kommentar",
-  "687d9e0b04e5d23e": "Lägg till en kommentar",
   "d3aa56d5c1665e79": [
     "Senaste körning ",
     {
@@ -23250,19 +23285,6 @@
       "v": "v"
     }
   ],
-  "d31dc412ebd02566": "Kommentarer",
-  "8c6f3d00a8ff614f": "Äldre kommentarer visas inte.",
-  "617679140b91f14e": "Kommentera",
-  "d89875c50f8e6bc3": [
-    "Kommentarer kan bara läggas till; redigera dem i",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "61a2286e99f96035": "Kommentarer kan bara läggas till.",
   "6a5355dc3297e375": [
     "Klara · ",
     {

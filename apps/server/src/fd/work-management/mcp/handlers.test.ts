@@ -197,6 +197,32 @@ describe("work MCP tools", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("reads comments as before, without what the panel's Edit and Delete need", () =>
+    Effect.gen(function* () {
+      const { call, item, markdown } = yield* setup({ runtimeMode: "full-access" });
+      const posted = {
+        id: "c1",
+        author: { id: "acc-1", label: "Ann" },
+        body: "Looks right.",
+        createdAt: at,
+        updatedAt: at,
+      };
+      markdown.edit(item.ref.itemId, {
+        comments: [{ ...posted, mine: true, edited: true, partial: true }],
+        commentsTruncated: true,
+        commentsCursor: "50",
+      });
+      const read = yield* call("work_read", { item: refOf(item) });
+      assert.isFalse(read.isFailure, JSON.stringify(read.result));
+      const result = read.result as {
+        readonly comments: ReadonlyArray<unknown>;
+        readonly commentsCursor?: unknown;
+      };
+      assert.deepStrictEqual(result.comments, [{ ...posted, truncated: false }]);
+      assert.notProperty(result, "commentsCursor");
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("tells an agent an item's three time totals and none of its logs", () =>
     Effect.gen(function* () {
       const { call, item, markdown } = yield* setup({ runtimeMode: "full-access" });

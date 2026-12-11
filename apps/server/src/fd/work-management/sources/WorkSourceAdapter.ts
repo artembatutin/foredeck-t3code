@@ -2,6 +2,7 @@ import type { ProjectId } from "@t3tools/contracts";
 import type {
   WorkComment,
   WorkCommentResult,
+  WorkCommentsPage,
   WorkItemCreateInput,
   WorkItemDetail,
   WorkItemId,
@@ -217,6 +218,36 @@ export interface WorkSourceAdapter {
     body: string,
     actor: WorkActor,
   ) => Effect.Effect<WorkCommentResult, WorkDomainError>;
+  /**
+   * The page of the item's comments before `cursor`, oldest first, with the cursor of the page
+   * before it. `get` names the first cursor in `commentsCursor`. Absent where a source cannot page.
+   */
+  readonly commentsPage?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    cursor: string,
+  ) => Effect.Effect<WorkCommentsPage, WorkDomainError>;
+  /**
+   * One comment of the item as `get` shows it, read now; not found when it is not the item's.
+   * Absent, with `editComment` and `deleteComment`, where capabilities leave out `commentEdits`.
+   */
+  readonly readComment?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    commentId: string,
+  ) => Effect.Effect<WorkComment, WorkDomainError>;
+  /** Replaces a comment's text. The service checks first that it may: see `readComment`. */
+  readonly editComment?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    commentId: string,
+    body: string,
+  ) => Effect.Effect<void, WorkDomainError>;
+  readonly deleteComment?: (
+    runtime: WorkSourceRuntime,
+    itemId: WorkItemId,
+    commentId: string,
+  ) => Effect.Effect<void, WorkDomainError>;
   /**
    * Logs time on the item against its remaining estimate. `duration` is already in the form
    * `isWorkEstimate` takes. Absent, with `deleteTimeLog` and `setEstimate`, where a source keeps

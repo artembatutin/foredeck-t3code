@@ -31,9 +31,16 @@ const CommentJson = Schema.Struct({
   body: Schema.String,
   createdAt: Schema.String,
   updatedAt: Schema.optional(Schema.NullOr(Schema.String)),
+  lastEditedAt: Schema.optional(Schema.NullOr(Schema.String)),
+  viewerDidAuthor: Schema.optional(Schema.Boolean),
   author: Schema.optional(Schema.NullOr(Schema.Struct({ login: Schema.String }))),
 });
 type CommentJson = typeof CommentJson.Type;
+
+const CommentsPageInfo = Schema.Struct({
+  hasPreviousPage: Schema.Boolean,
+  startCursor: Schema.NullOr(Schema.String),
+});
 
 export const IssueSummaryJson = Schema.Struct({
   id: Schema.String,
@@ -73,6 +80,7 @@ export const IssueDetailJson = Schema.Struct({
   blocking: Schema.optional(Schema.NullOr(Connection(Schema.Struct({ number: Schema.Int })))),
   comments: Schema.Struct({
     totalCount: Schema.Int,
+    pageInfo: Schema.optional(CommentsPageInfo),
     nodes: Schema.Array(Schema.NullOr(CommentJson)),
   }),
 });
@@ -127,16 +135,30 @@ export const IssueCommentsResponse = Schema.fromJsonString(
           issue: Schema.NullOr(
             Schema.Struct({
               comments: Schema.Struct({
-                pageInfo: Schema.Struct({
-                  hasPreviousPage: Schema.Boolean,
-                  startCursor: Schema.NullOr(Schema.String),
-                }),
+                pageInfo: CommentsPageInfo,
                 nodes: Schema.Array(Schema.NullOr(CommentJson)),
               }),
             }),
           ),
         }),
       ),
+    }),
+  }),
+);
+
+/** An issue comment as `issueCommentQuery` reads it, with what it belongs to. */
+export const IssueCommentNodeJson = Schema.Struct({
+  ...CommentJson.fields,
+  databaseId: Schema.Number,
+  issue: Schema.Struct({ number: Schema.Int, repository: Schema.Struct({ id: Schema.String }) }),
+});
+
+/** One comment by node id; `node` is null, or another kind of node, for an id of no comment. */
+export const IssueCommentResponse = Schema.fromJsonString(
+  Schema.Struct({
+    data: Schema.Struct({
+      repository: Schema.NullOr(Schema.Struct({ id: Schema.String })),
+      node: Schema.NullOr(Schema.Unknown),
     }),
   }),
 );
@@ -239,13 +261,30 @@ export const toSummary = (sourceId: WorkSourceId, issue: IssueSummaryJson): Work
   };
 };
 
-export const toComment = (comment: CommentJson): WorkComment => ({
-  id: comment.id,
-  author: comment.author ? { id: comment.author.login, label: comment.author.login } : null,
-  body: truncateText(comment.body, 16_000).text,
-  createdAt: comment.createdAt,
-  updatedAt: comment.updatedAt ?? null,
-});
+export const toComment = (comment: CommentJson): WorkComment => {
+  const body = truncateText(comment.body, 16_000);
+  return {
+    id: comment.id,
+    author: comment.author ? { id: comment.author.login, label: comment.author.login } : null,
+    body: body.text,
+    createdAt: comment.createdAt,
+    updatedAt: comment.updatedAt ?? null,
+    ...(comment.viewerDidAuthor === true ? { mine: true } : {}),
+    ...(comment.lastEditedAt == null ? {} : { edited: true }),
+    ...(body.truncated ? { partial: true } : {}),
+  };
+};
+
+/** The cursor of the page before a page of comments, or undefined when no older comment is left. */
+export const olderCommentsCursor = (
+  pageInfo: typeof CommentsPageInfo.Type | undefined,
+): string | undefined =>
+  pageInfo?.hasPreviousPage === true && pageInfo.startCursor !== null
+    ? pageInfo.startCursor
+    : undefined;
+
+const optionalCursor = (cursor: string | undefined) =>
+  cursor === undefined ? {} : { commentsCursor: cursor };
 
 export const toDetail = (sourceId: WorkSourceId, issue: IssueDetailJson): WorkSourceItemDetail => {
   const whole = issue.body ?? "";
@@ -271,6 +310,7 @@ export const toDetail = (sourceId: WorkSourceId, issue: IssueDetailJson): WorkSo
     }),
     comments,
     commentsTruncated: issue.comments.totalCount > comments.length,
+    ...optionalCursor(olderCommentsCursor(issue.comments.pageInfo)),
     children,
     blocking: nodes(issue.blocking).map((entry) => WorkItemId.make(String(entry.number))),
     transitions: [],

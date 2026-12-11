@@ -51,6 +51,8 @@ import {
   BLOCKS_LINK_TYPE,
   blockerLinksOf,
   CommentCreatedResponse,
+  CommentResponse,
+  COMMENTS_PAGE_SIZE,
   CommentsResponse,
   CreatedResponse,
   CreateFieldsResponse,
@@ -66,6 +68,7 @@ import {
   ServerInfoResponse,
   commentText,
   toComment,
+  toCommentsPage,
   toDetail,
   toParentBody,
   toSummary,
@@ -107,6 +110,10 @@ const CREATE_FIELDS_MAX = 200;
 const decodeSearch = Schema.decodeEffect(SearchResponse);
 const decodeIssue = Schema.decodeEffect(IssueResponse);
 const decodeComments = Schema.decodeEffect(CommentsResponse);
+const decodeComment = Schema.decodeEffect(CommentResponse);
+
+const commentPath = (key: string, commentId: string) =>
+  `/rest/api/3/issue/${encodeURIComponent(key)}/comment/${encodeURIComponent(commentId)}`;
 const decodeTransitions = Schema.decodeEffect(TransitionsResponse);
 const decodeUsers = Schema.decodeEffect(UsersResponse);
 const decodeCreated = Schema.decodeEffect(CreatedResponse);
@@ -319,7 +326,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
           operation: "jira.comments",
           kind: "read",
           path: `/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
-          query: { maxResults: "50", orderBy: "-created" },
+          query: { maxResults: String(COMMENTS_PAGE_SIZE), orderBy: "-created" },
           itemId: key,
         }).pipe(
           Effect.flatMap((response) =>
@@ -351,7 +358,19 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       ],
       { concurrency: "unbounded" },
     );
-    const read = toDetail(runtime.sourceId, originOf(config), issue, comments, found, CHILDREN_MAX);
+    const me =
+      comments.comments.length === 0
+        ? undefined
+        : yield* myAccountId(runtime).pipe(Effect.orElseSucceed(() => undefined));
+    const read = toDetail(
+      runtime.sourceId,
+      originOf(config),
+      issue,
+      comments,
+      found,
+      CHILDREN_MAX,
+      me,
+    );
     return time === undefined ? read : { ...read, time };
   });
 
@@ -984,6 +1003,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       people: true,
       closeOnMerge: true,
       filters: ["assignee", "type", "status"],
+      commentEdits: true,
     },
     identity: (config) => (config.kind === "jira" ? jiraIdentity(config) : ""),
     test: Effect.fn("JiraSource.test")(function* ({ config, secret }) {
@@ -1317,6 +1337,92 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
               Effect.map((created) => ({ commentId: created.id })),
             ),
           ),
+        ),
+      );
+    },
+    commentsPage: Effect.fn("JiraSource.commentsPage")(function* (runtime, itemId, cursor) {
+      const startAt = /^\d{1,9}$/.test(cursor) ? Number(cursor) : undefined;
+      if (startAt === undefined) {
+        return yield* new WorkInvalid({ detail: "That is not a Jira comment cursor." });
+      }
+      const key = yield* projectIssueKey(runtime, itemId);
+      const page = yield* call(runtime, {
+        operation: "jira.comments",
+        kind: "read",
+        path: `/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
+        query: {
+          startAt: String(startAt),
+          maxResults: String(COMMENTS_PAGE_SIZE),
+          orderBy: "-created",
+        },
+        itemId: key,
+      }).pipe(
+        Effect.flatMap((response) =>
+          decodeComments(response.body).pipe(Effect.mapError(unexpected)),
+        ),
+      );
+      const me =
+        page.comments.length === 0
+          ? undefined
+          : yield* myAccountId(runtime).pipe(Effect.orElseSucceed(() => undefined));
+      // Comments posted since the first page shift these offsets, so a page may repeat one.
+      const read = toCommentsPage(page, startAt, me);
+      return read.cursor === undefined
+        ? { comments: read.comments }
+        : { comments: read.comments, cursor: read.cursor };
+    }),
+    readComment: Effect.fn("JiraSource.readComment")(function* (runtime, itemId, commentId) {
+      const key = yield* projectIssueKey(runtime, itemId);
+      const [response, me] = yield* Effect.all(
+        [
+          call(runtime, {
+            operation: "jira.comment.read",
+            kind: "read",
+            path: commentPath(key, commentId),
+            itemId: key,
+          }),
+          myAccountId(runtime),
+        ],
+        { concurrency: "unbounded" },
+      );
+      return toComment(yield* decodeComment(response.body).pipe(Effect.mapError(unexpected)), me);
+    }),
+    editComment: (runtime, itemId, commentId, body) => {
+      const key = normalizeIssueKey(itemId);
+      return issueWrite(
+        runtime,
+        key,
+        projectIssueKey(runtime, key).pipe(
+          Effect.andThen(
+            call(runtime, {
+              operation: "jira.comment.edit",
+              kind: "write",
+              method: "PUT",
+              path: commentPath(key, commentId),
+              body: { body: markdownToAdf(body) },
+              itemId: key,
+            }),
+          ),
+          Effect.asVoid,
+        ),
+      );
+    },
+    deleteComment: (runtime, itemId, commentId) => {
+      const key = normalizeIssueKey(itemId);
+      return issueWrite(
+        runtime,
+        key,
+        projectIssueKey(runtime, key).pipe(
+          Effect.andThen(
+            call(runtime, {
+              operation: "jira.comment.delete",
+              kind: "write",
+              method: "DELETE",
+              path: commentPath(key, commentId),
+              itemId: key,
+            }),
+          ),
+          Effect.asVoid,
         ),
       );
     },

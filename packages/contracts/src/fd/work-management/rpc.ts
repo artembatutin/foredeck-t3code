@@ -10,8 +10,12 @@ import {
 } from "../../auth.ts";
 import { NonNegativeInt } from "../../baseSchemas.ts";
 import {
+  WorkCommentDeleteInput,
+  WorkCommentEditInput,
   WorkCommentInput,
   WorkCommentResult,
+  WorkCommentsPage,
+  WorkCommentsPageInput,
   WorkDeleteTimeLogInput,
   WorkLogTimeInput,
   WorkLogTimeResult,
@@ -84,6 +88,9 @@ export const WORK_WS_METHODS = {
   workItemsUpdate: "work.items.update",
   workItemsSetStatus: "work.items.setStatus",
   workItemsComment: "work.items.comment",
+  workItemsComments: "work.items.comments",
+  workItemsEditComment: "work.items.editComment",
+  workItemsDeleteComment: "work.items.deleteComment",
   workItemsLogTime: "work.items.logTime",
   workItemsDeleteTimeLog: "work.items.deleteTimeLog",
   workItemsSetEstimate: "work.items.setEstimate",
@@ -182,6 +189,21 @@ const WsWorkItemsCommentRpc = Rpc.make(WORK_WS_METHODS.workItemsComment, {
   success: WorkCommentResult,
   error: WorkRpcError,
 });
+const WsWorkItemsCommentsRpc = Rpc.make(WORK_WS_METHODS.workItemsComments, {
+  payload: WorkCommentsPageInput,
+  success: WorkCommentsPage,
+  error: WorkRpcError,
+});
+const WsWorkItemsEditCommentRpc = Rpc.make(WORK_WS_METHODS.workItemsEditComment, {
+  payload: WorkCommentEditInput,
+  success: Schema.Void,
+  error: WorkRpcError,
+});
+const WsWorkItemsDeleteCommentRpc = Rpc.make(WORK_WS_METHODS.workItemsDeleteComment, {
+  payload: WorkCommentDeleteInput,
+  success: Schema.Void,
+  error: WorkRpcError,
+});
 const WsWorkItemsLogTimeRpc = Rpc.make(WORK_WS_METHODS.workItemsLogTime, {
   payload: WorkLogTimeInput,
   success: WorkLogTimeResult,
@@ -273,6 +295,9 @@ export const WorkRpcs = [
   WsWorkItemsUpdateRpc,
   WsWorkItemsSetStatusRpc,
   WsWorkItemsCommentRpc,
+  WsWorkItemsCommentsRpc,
+  WsWorkItemsEditCommentRpc,
+  WsWorkItemsDeleteCommentRpc,
   WsWorkItemsLogTimeRpc,
   WsWorkItemsDeleteTimeLogRpc,
   WsWorkItemsSetEstimateRpc,
@@ -300,6 +325,7 @@ export const WORK_RPC_READ_SCOPES = {
   [WORK_WS_METHODS.workItemsList]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsOpen]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsGet]: AuthWorkReadScope,
+  [WORK_WS_METHODS.workItemsComments]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsPeople]: AuthWorkReadScope,
   [WORK_WS_METHODS.workLinksList]: AuthWorkReadScope,
   [WORK_WS_METHODS.workSubscribeRefreshes]: AuthWorkReadScope,
@@ -318,6 +344,8 @@ export const WORK_CLIENT_GUARDED_RPC_SCOPES = {
   [WORK_WS_METHODS.workItemsUpdate]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsSetStatus]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsComment]: AuthWorkWriteScope,
+  [WORK_WS_METHODS.workItemsEditComment]: AuthWorkWriteScope,
+  [WORK_WS_METHODS.workItemsDeleteComment]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsLogTime]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsDeleteTimeLog]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsSetEstimate]: AuthWorkWriteScope,

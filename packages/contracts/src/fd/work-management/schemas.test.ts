@@ -304,6 +304,17 @@ describe("WorkSourceList", () => {
     });
     expect(decoded?.health).toEqual({ status: "error", message: "Slow" });
   });
+
+  it("keeps a source's comment box with or without the comment edits key", () => {
+    const [older] = decode({ sources: [source] }).sources;
+    expect(older?.capabilities.comments).toBe("add");
+    expect(older?.capabilities.commentEdits).toBeUndefined();
+    const [newer] = decode({
+      sources: [{ ...source, capabilities: { ...source.capabilities, commentEdits: true } }],
+    }).sources;
+    expect(newer?.capabilities.comments).toBe("add");
+    expect(newer?.capabilities.commentEdits).toBe(true);
+  });
 });
 
 describe("WorkListQuery", () => {
