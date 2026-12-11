@@ -1,9 +1,9 @@
 import appCss from "~/index.css?inline";
 import { useRef } from "react";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
-import { render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 import { AnchoredToastProvider, ToastProvider } from "../../components/ui/toast";
 import { useWorkToasts } from "./useWorkToasts";
 
@@ -116,5 +116,121 @@ describe.each([
       expect(rect.top, name).toBeGreaterThanOrEqual(description.bottom);
       expect(rect.right, name).toBeLessThanOrEqual(box.right);
     }
+  });
+});
+
+/** A Work surface that hands out its toasts, so a test raises them while time is faked. */
+function Raiser({
+  panel,
+  onToasts,
+}: {
+  readonly panel: boolean;
+  readonly onToasts: (toasts: ReturnType<typeof useWorkToasts>) => void;
+}) {
+  const anchor = useRef<HTMLDivElement>(null);
+  onToasts(useWorkToasts(panel ? anchor : undefined));
+  return (
+    <div className="flex h-[600px] w-full flex-col">
+      {panel ? <div ref={anchor} className="mt-auto h-0" /> : null}
+    </div>
+  );
+}
+
+const renderRaiser = async (panel: boolean) => {
+  let toasts!: ReturnType<typeof useWorkToasts>;
+  const screen = await render(
+    <ToastProvider>
+      <AnchoredToastProvider>
+        <Raiser panel={panel} onToasts={(value) => (toasts = value)} />
+      </AnchoredToastProvider>
+    </ToastProvider>,
+  );
+  return {
+    add: (toast: WorkToast) => act(() => void toasts.add(toast)),
+    [Symbol.asyncDispose]: () => screen[Symbol.asyncDispose](),
+  };
+};
+
+/** The toast titled `name`, unless it has closed or is on its way out. */
+const openToast = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>("[role=dialog]")].find(
+    (element) =>
+      element.textContent?.includes(name) === true && !element.hasAttribute("data-ending-style"),
+  );
+const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+const moved = { type: "success", title: "PROJ-1: In Review" } as const;
+const undoable = { ...moved, undoable: true, actionProps: { children: "Undo" } } as const;
+
+describe.each([
+  { where: "in the corner", panel: false },
+  { where: "above the item panel", panel: true },
+])("a Work toast's time $where", ({ panel }) => {
+  it("keeps a toast with Undo open past nine seconds and closes it by the eleventh", async () => {
+    await using raiser = await renderRaiser(panel);
+    using _timers = fakeTimers();
+    await raiser.add(undoable);
+
+    await wait(9_000);
+    expect(openToast(moved.title)).toBeDefined();
+    await wait(2_000);
+    expect(openToast(moved.title)).toBeUndefined();
+  });
+
+  it("keeps the usual time for a toast without Undo", async () => {
+    await using raiser = await renderRaiser(panel);
+    using _timers = fakeTimers();
+    await raiser.add({ type: "success", title: "Label removed" });
+
+    await wait(4_000);
+    expect(openToast("Label removed")).toBeDefined();
+    await wait(2_000);
+    expect(openToast("Label removed")).toBeUndefined();
+  });
+
+  it("starts a held toast's time only once its hold ends", async () => {
+    await using raiser = await renderRaiser(panel);
+    using _timers = fakeTimers();
+    let end = () => {};
+    const hold = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    await raiser.add({ ...undoable, holdUntil: hold });
+
+    await wait(15_000);
+    expect(openToast(moved.title)).toBeDefined();
+    await act(async () => {
+      end();
+      await hold;
+    });
+    await wait(9_000);
+    expect(openToast(moved.title)).toBeDefined();
+    await wait(2_000);
+    expect(openToast(moved.title)).toBeUndefined();
+  });
+
+  it("holds a toast with Undo open under the pointer, then gives it the rest of its time", async () => {
+    await using raiser = await renderRaiser(panel);
+    using _timers = fakeTimers();
+    await raiser.add(undoable);
+    await wait(1_000);
+    const toast = openToast(moved.title)!;
+    await act(() => {
+      toast.dispatchEvent(
+        new MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body }),
+      );
+    });
+
+    await wait(20_000);
+    expect(openToast(moved.title)).toBeDefined();
+    await act(() => {
+      toast.dispatchEvent(
+        new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }),
+      );
+    });
+    await wait(8_000);
+    expect(openToast(moved.title)).toBeDefined();
+    await wait(1_500);
+    expect(openToast(moved.title)).toBeUndefined();
   });
 });

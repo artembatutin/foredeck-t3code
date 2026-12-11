@@ -15,6 +15,7 @@ const { appWide, anchored, everRaised } = vi.hoisted(() => {
         return `${prefix}-${++next}`;
       }),
       close: vi.fn((_id: string) => {}),
+      update: vi.fn((_id: string, _updates: object) => {}),
     };
   };
   return { appWide: fakeManager("app"), anchored: fakeManager("anchored"), everRaised };
@@ -216,6 +217,56 @@ it("counts afresh once the counted toast closes, and leaves other kinds alone", 
   toasts.add({ type: "success", title: "label removed" }, { kind: "other", counted: () => ({}) });
   toasts.add({ type: "success", title: "no kind" });
   expect(anchored.close).toHaveBeenCalledTimes(1);
+});
+
+it("gives a toast with Undo ten seconds, and leaves others to the toaster's time", async () => {
+  reset();
+  await render({ current: {} as HTMLElement });
+
+  toasts.add({ type: "success", title: "label removed", undoable: true, actionProps: {} });
+  toasts.add({ type: "error", title: "Could not move", actionProps: {} });
+
+  const [withUndo, without] = raised(anchored) as Array<Record<string, unknown>>;
+  expect(withUndo).toMatchObject({ timeout: 10_000 });
+  expect(withUndo).not.toHaveProperty("undoable");
+  expect(without).not.toHaveProperty("timeout");
+});
+
+it("gives a row's Mark done toast, counted or not, ten seconds", async () => {
+  reset();
+  await renderRows({ current: {} as HTMLElement });
+  for (const key of ["fd-1", "fd-2"]) {
+    await act(() => markDone(environmentId, rowItem(key)));
+  }
+  expect(raised(anchored).map((toast) => (toast as { timeout?: number }).timeout)).toEqual([
+    10_000, 10_000,
+  ]);
+});
+
+it("starts a held toast's time once its hold ends, unless it closed first", async () => {
+  reset();
+  await render({ current: {} as HTMLElement });
+  let end = () => {};
+  const hold = new Promise<void>((resolve) => {
+    end = resolve;
+  });
+  const id = toasts.add({ type: "success", title: "moved", undoable: true, holdUntil: hold });
+  const closed = toasts.add({ type: "success", title: "closed", holdUntil: hold });
+  raised(anchored).at(-1)!.onClose?.();
+
+  expect(raised(anchored)[0]).toMatchObject({ timeout: 0 });
+  expect(raised(anchored)[0]).not.toHaveProperty("holdUntil");
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(anchored.update).not.toHaveBeenCalled();
+
+  await act(async () => {
+    end();
+    await hold;
+  });
+  expect(anchored.update.mock.calls).toEqual([[id, { timeout: 10_000 }]]);
+  expect(anchored.update).not.toHaveBeenCalledWith(closed, expect.anything());
 });
 
 it("closes the toasts raised above a panel once it leaves, and no other", async () => {

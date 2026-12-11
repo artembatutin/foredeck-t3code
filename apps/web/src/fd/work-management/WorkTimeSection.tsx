@@ -140,6 +140,7 @@ export function WorkTimeSection({
     toasts.add({
       type: "success",
       title: gt`${{ duration: logged }} logged on ${{ key: itemKey }}`,
+      undoable: true,
       actionProps: { children: gt`Undo`, onClick: () => void removeLog(logId, remainingBefore) },
     });
     return true;
@@ -192,6 +193,7 @@ export function WorkTimeSection({
         estimate === null
           ? gt`Estimate cleared on ${{ key: itemKey }}`
           : gt`Estimate saved on ${{ key: itemKey }}`,
+      undoable: true,
       actionProps: {
         children: gt`Undo`,
         onClick: () => void writeEstimate(before.estimate, before.remaining),
@@ -227,6 +229,7 @@ export function WorkTimeSection({
     toasts.add({
       type: "success",
       title: gt`Work log changed to ${{ duration }} on ${{ key: itemKey }}`,
+      undoable: true,
       actionProps: {
         children: gt`Undo`,
         onClick: () =>

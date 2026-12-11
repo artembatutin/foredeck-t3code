@@ -457,7 +457,10 @@ waited, so the item is held again. A status change undoes only while nobody else
 has changed the item since; otherwise Work tells you and changes nothing. Once a
 thread or delivery started on the item, Undo restores only the status.
 Removing a label offers Undo too, which adds back just that label. Undo shows
-at the bottom of the item's panel and goes away when you open another item.
+at the bottom of the item's panel and goes away when you open another item. A
+toast with Undo stays at least ten seconds, and stays while the pointer is on it
+or it has focus; on the board, its time starts once the board has scrolled to the
+card.
 
 Until you act, the item is held: it shows under **Active**, not **Ready**, and
 nothing delivers it again by itself, neither a

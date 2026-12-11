@@ -76,6 +76,7 @@ vi.mock("../../state/query", () => ({
 }));
 vi.mock("../../lib/utils", () => ({
   cn: (...names: unknown[]) => names.filter(Boolean).join(" "),
+  isMacPlatform: () => true,
   randomUUID: () => "uuid",
 }));
 const atomCommand = vi.hoisted(() => vi.fn());
