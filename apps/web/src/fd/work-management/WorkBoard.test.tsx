@@ -94,12 +94,14 @@ vi.mock("../../components/ui/dialog", () => {
   return {
     Dialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
       open ? <div data-chooser>{children}</div> : null,
-    DialogDescription: Pass,
+    DialogDescription: ({ children }: { children?: ReactNode }) => (
+      <p data-dialog-description>{children}</p>
+    ),
     DialogFooter: Pass,
     DialogHeader: Pass,
     DialogPanel: Pass,
     DialogPopup: Pass,
-    DialogTitle: Pass,
+    DialogTitle: ({ children }: { children?: ReactNode }) => <h2>{children}</h2>,
   };
 });
 vi.mock("../../components/ui/textarea", () => ({
@@ -581,6 +583,21 @@ describe("a move the workflow wants a comment for", () => {
     expect(commentBox(view)).toHaveLength(1);
   });
 
+  it("names the status it moves to and the tracker's reason", async () => {
+    transitionsAre([transition("61", "In Review")]);
+    refusedFor(ON_HOLD_REFUSAL);
+    const view = await render();
+    await drop(jiraCard, "In Review");
+    await act(async () => world.toasts[0]?.actionProps?.onClick());
+    expect(textOf(view.root.findByType("h2"))).toBe("Move PROJ-1 to In Review");
+    expect(textOf(view.root.find((node) => node.props["data-dialog-description"] === true))).toBe(
+      ON_HOLD_REFUSAL,
+    );
+    const buttons = view.root.findAll((node) => node.type === "button").map((node) => textOf(node));
+    expect(buttons).toContain("Move to In Review");
+    expect(buttons).not.toContain("Move");
+  });
+
   it("is not offered for any other refusal", async () => {
     transitionsAre([transition("61", "In Review")]);
     refusedFor("Fix Version is required.");
@@ -602,10 +619,14 @@ describe("a move the workflow wants a comment for", () => {
         needsComment: true,
       }),
     ]);
-    await render();
+    const view = await render();
     await drop(jiraCard, "Done");
     expect(world.setStatus).not.toHaveBeenCalled();
     expect(world.toasts[0]?.actionProps?.children).toBe("Move with a comment");
+    await act(async () => world.toasts[0]?.actionProps?.onClick());
+    expect(textOf(view.root.find((node) => node.props["data-dialog-description"] === true))).toBe(
+      world.toasts[0]?.description,
+    );
   });
 
   it("sends the transition and the comment in one write, and the card moves with an Undo", async () => {
@@ -617,7 +638,7 @@ describe("a move the workflow wants a comment for", () => {
     world.toasts = [];
     written(jiraCard, { status: "in_progress", nativeStatus: { id: "4", name: "In Review" } });
     await type(view, "  Waiting on the vendor.  ");
-    await press(view, "Move");
+    await press(view, "Move to In Review");
     expect(world.setStatus).toHaveBeenLastCalledWith({
       environmentId,
       input: {
@@ -647,7 +668,7 @@ describe("a move the workflow wants a comment for", () => {
     world.toasts = [];
     refusedFor("Reason must name a ticket.");
     await type(view, "Waiting.");
-    await press(view, "Move");
+    await press(view, "Move to In Review");
     expect(world.setStatus).toHaveBeenCalledTimes(2);
     expect(commentBox(view)[0]?.props.value).toBe("Waiting.");
     expect(
