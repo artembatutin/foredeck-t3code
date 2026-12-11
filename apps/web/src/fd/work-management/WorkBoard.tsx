@@ -226,6 +226,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     readonly entry: Entry;
     readonly column: WorkBoardColumn | null;
     readonly transitionId: string;
+    /** The tracker's refusal the dialog was opened from. */
+    readonly reason: string;
     readonly error: string | null;
   } | null>(null);
   const [comment, setComment] = useState("");
@@ -258,6 +260,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   const columnByKey = new Map(layout.map(({ column }) => [column.key, column]));
   const columnName = (column: WorkBoardColumn) =>
     column.own ? messages(STATUS_LABELS[column.status]) : column.name;
+  const commentingTo = commenting?.column ? columnName(commenting.column) : null;
   const draggedSource = dragging === null ? null : (entryByKey.get(dragging)?.source ?? null);
 
   /**
@@ -422,6 +425,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     entry: Entry,
     column: WorkBoardColumn | null,
     transitionId: string | null,
+    reason: string,
   ) => {
     const tracker = openInTracker(entry).actionProps;
     if (transitionId === null) return tracker === undefined ? {} : { actionProps: tracker };
@@ -430,7 +434,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         children: gt`Move with a comment`,
         onClick: () => {
           setComment("");
-          setCommenting({ entry, column, transitionId, error: null });
+          setCommenting({ entry, column, transitionId, reason, error: null });
         },
       },
       ...(tracker === undefined ? {} : { data: { secondaryActionProps: tracker } }),
@@ -544,6 +548,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
             transitionId !== undefined && undoing === undefined && workMoveWantsComment(outcome)
               ? transitionId
               : null,
+            outcome.message,
           ),
         });
     }
@@ -638,7 +643,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       type: "error",
       title: gt`Could not move ${{ key: entry.item.key }}`,
       description: reason,
-      ...(tracked ? refusalActions(entry, column, commentable) : {}),
+      ...(tracked ? refusalActions(entry, column, commentable, reason) : {}),
       ...(instead.length === 0
         ? {}
         : {
@@ -859,9 +864,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         <DialogPopup className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              <T>Move with a comment</T>
+              {commentingTo === null
+                ? gt`Move ${{ key: commenting?.entry.item.key ?? "" }} with a comment`
+                : gt`Move ${{ key: commenting?.entry.item.key ?? "" }} to ${{ status: commentingTo }}`}
             </DialogTitle>
-            <DialogDescription>{commenting?.entry.item.key}</DialogDescription>
+            <DialogDescription>{commenting?.reason}</DialogDescription>
           </DialogHeader>
           <DialogPanel>
             <Textarea
@@ -896,7 +903,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
               disabled={sendingComment || comment.trim().length === 0}
               onClick={() => void moveWithComment()}
             >
-              <T context="sends a status change with the comment typed above">Move</T>
+              {commentingTo === null ? (
+                <T context="sends a status change with the comment typed above">Move</T>
+              ) : (
+                gt`Move to ${{ status: commentingTo }}`
+              )}
             </Button>
           </DialogFooter>
         </DialogPopup>
