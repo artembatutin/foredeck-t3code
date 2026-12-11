@@ -5,6 +5,7 @@ import {
   beginWorkDraft,
   settleWorkDraft,
   workBoardColumns,
+  workBoardLayout,
   type WorkItemHold,
   type WorkThreadDeliveryOf,
   workLocalDay,
@@ -19,6 +20,7 @@ import {
   type WorkSource,
   WorkSourceId,
   type WorkThreadLink,
+  type WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 
 // The detail view renders against stubs: real controls and data sources stay out of reach.
@@ -130,7 +132,12 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("./LinkThreadDialog", () => ({ LinkThreadDialog: () => null }));
 vi.mock("./shared", () => ({
   SOURCE_KIND_LABELS: { markdown: "Markdown", jira: "Jira" },
-  STATUS_LABELS: { todo: "To do" },
+  STATUS_LABELS: {
+    todo: "To do",
+    in_progress: "In progress",
+    done: "Done",
+    cancelled: "Cancelled",
+  },
   WorkStatusBadge: () => null,
   WorkStatusDot: () => null,
 }));
@@ -1230,20 +1237,23 @@ describe("the status menu", () => {
         (node) => node.props.role === "group" && node.props["aria-label"] === "Work status",
       ),
     );
-  const cardMenu = async () => {
+  const cardMenu = async (
+    item: WorkItemDetailValue = jiraItem,
+    statuses: ReadonlyArray<WorkWorkflowStatus> = jiraWorkflow,
+  ) => {
     const source = {
       sourceId: ref.sourceId,
-      kind: "jira",
-      label: "Jira",
-      capabilities: jiraItem.capabilities,
+      kind: item.kind,
+      label: item.kind,
+      capabilities: item.capabilities,
     } as unknown as WorkSource;
     let view!: ReactTestRenderer;
     await act(async () => {
       view = create(
         <WorkBoard
           environmentId={EnvironmentId.make("env")}
-          columns={workBoardColumns([{ sourceId: ref.sourceId, statuses: jiraWorkflow }])}
-          entries={[{ source, item: jiraItem }]}
+          columns={workBoardColumns([{ sourceId: ref.sourceId, statuses }])}
+          entries={[{ source, item }]}
           canMove
           openColumns={new Set()}
           onToggleColumn={vi.fn()}
@@ -1279,6 +1289,42 @@ describe("the status menu", () => {
     ];
     expect(panelMenu(view)).toEqual(expected);
     expect(await cardMenu()).toEqual(expected);
+    await act(async () => view.unmount());
+  });
+
+  it("lists a Markdown source's status added last where its editor puts it, as the board does", async () => {
+    const editorOrder: ReadonlyArray<WorkWorkflowStatus> = [
+      { id: "todo", name: "To do", status: "todo" },
+      { id: "in_progress", name: "In progress", status: "in_progress" },
+      { id: "done", name: "Done", status: "done" },
+      { id: "cancelled", name: "Cancelled", status: "cancelled" },
+      { id: "in_review", name: "In review", status: "in_progress" },
+    ];
+    workflow.statuses = editorOrder;
+    const item = detailItem({
+      capabilities: {
+        ...detailItem().capabilities,
+        statuses: ["todo", "in_progress", "done", "cancelled"],
+      },
+    });
+    readDetail.mockResolvedValue({ _tag: "Success", value: item });
+    const board = workBoardLayout(
+      workBoardColumns([{ sourceId: ref.sourceId, statuses: editorOrder }]),
+      [item],
+      (entry) => entry,
+    );
+    expect(board.map(({ column }) => column.name)).toEqual(editorOrder.map(({ name }) => name));
+    const view = await renderDetail(item);
+    const expected = [
+      "To do (current)",
+      "group: Move to",
+      "In progress",
+      "Done",
+      "Cancelled",
+      "In review",
+    ];
+    expect(panelMenu(view)).toEqual(expected);
+    expect(await cardMenu(item, editorOrder)).toEqual(expected);
     await act(async () => view.unmount());
   });
 

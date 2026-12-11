@@ -74,8 +74,9 @@ export const workBoardWorkflow = (
   );
 
 /**
- * The board's columns in workflow order. Statuses of two sources with the same name and Work
- * status share a column; a status only a later source has goes after the one it follows there.
+ * The board's columns in the order each workflow lists them, as a Markdown source's editor does.
+ * Statuses of two sources with the same name and Work status share a column; a status only a
+ * later source has goes after the one it follows there.
  * `workStatusColumns` keeps all four of Work's own statuses, as a server without workflows shows.
  */
 export const workBoardColumns = (
@@ -97,9 +98,7 @@ export const workBoardColumns = (
   >();
   const place = (sourceId: WorkSourceId | null, statuses: ReadonlyArray<WorkWorkflowStatus>) => {
     let after = -1;
-    for (const status of [...statuses].sort(
-      (left, right) => WORK_STATUS_RANK[left.status] - WORK_STATUS_RANK[right.status],
-    )) {
+    for (const status of statuses) {
       const key = columnKey(status);
       const existing = columns.get(key);
       if (existing !== undefined) {
@@ -115,12 +114,16 @@ export const workBoardColumns = (
         own: workOwnWorkflowStatus(status),
         statuses: new Map(sourceId === null ? [] : [[sourceId, status]]),
       });
-      // After the status it follows in this workflow, else after the last of a lower rank.
+      // Right after the status it follows in this workflow where both have one rank, else after
+      // the last of no higher rank, but never before the status it follows.
       const rank = WORK_STATUS_RANK[status.status];
       const at =
         after >= 0 && WORK_STATUS_RANK[columns.get(keys[after]!)!.status] === rank
           ? after + 1
-          : keys.filter((other) => WORK_STATUS_RANK[columns.get(other)!.status] <= rank).length;
+          : Math.max(
+              after + 1,
+              keys.filter((other) => WORK_STATUS_RANK[columns.get(other)!.status] <= rank).length,
+            );
       keys.splice(at, 0, key);
       after = at;
     }

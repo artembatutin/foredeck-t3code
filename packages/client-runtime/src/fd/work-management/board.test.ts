@@ -120,6 +120,21 @@ describe("workBoardColumns", () => {
     ]);
   });
 
+  it("draws a Markdown source's statuses in its editor's order, a status added last last", () => {
+    const editorOrder: ReadonlyArray<WorkWorkflowStatus> = [
+      ...markdownWorkflow,
+      { id: "in_review", name: "In review", status: "in_progress" },
+      { id: "triage", name: "Triage", status: "todo" },
+    ];
+    const layout = workBoardLayout(
+      workBoardColumns([{ sourceId: tasks, statuses: editorOrder }]),
+      [item(tasks, "fd-1", { nativeStatus: { id: "in_review", name: "In review" } })],
+      (entry) => entry,
+    );
+    expect(layout.map(({ column }) => column.name)).toEqual(editorOrder.map(({ name }) => name));
+    expect(layout.find(({ entries }) => entries.length > 0)?.column.name).toBe("In review");
+  });
+
   it("keeps two statuses of one name apart when they count as different Work statuses", () => {
     const split = workBoardColumns([
       { sourceId: jira, statuses: [{ id: "9", name: "Closed", status: "done" }] },
