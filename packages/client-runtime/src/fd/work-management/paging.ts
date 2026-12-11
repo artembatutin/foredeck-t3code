@@ -147,6 +147,10 @@ export function collectWorkPages<E>(
   return { items, nextCursor, waiting, failed, stale, updatedAt };
 }
 
+/** A read is out for some source, over rows already drawn or not: the refresh control turns. */
+export const workListsWaiting = (lists: ReadonlyArray<{ readonly pages: WorkSourcePages }>) =>
+  lists.some(({ pages }) => pages.waiting);
+
 /** How many items a filtered view tries to show before it stops fetching pages by itself. */
 const WORK_WANTED_VISIBLE = 25;
 /** The most pages a view fetches without being asked; past it the owner taps Load more. */

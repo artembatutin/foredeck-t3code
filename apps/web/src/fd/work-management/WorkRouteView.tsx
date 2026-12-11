@@ -58,6 +58,7 @@ import {
   workGroupedReads,
   workItemKeyLabel,
   workListsUnknownStatus,
+  workListsWaiting,
   workViewStatuses,
   workWorkflowQuery,
   writeWorkListPreferences,
@@ -722,7 +723,7 @@ function WorkProjectView({
   const linksKnown = linksQuery.data !== null && projectsKnown;
 
   const sourceById = new Map(shownSources.map((source) => [source.sourceId, source] as const));
-  const pending = lists.some(({ pages }) => pages.waiting);
+  const pending = workListsWaiting(lists);
   const openPending = openLists.some(({ pages }) => pages.waiting);
   const hasMore = openLists.some(({ pages }) => pages.nextCursor !== null);
   const closedPending = closedLists.some(({ pages }) => pages.waiting);
@@ -1419,7 +1420,7 @@ function WorkProjectView({
               </Button>
             ) : null}
             <WorkRefreshButton
-              refreshing={pending}
+              lists={lists}
               title={
                 lastRefreshed > 0
                   ? gt`Refreshed ${{ time: formatDateTimeTimestamp(new Date(lastRefreshed).toISOString(), timestampFormat) }}`
