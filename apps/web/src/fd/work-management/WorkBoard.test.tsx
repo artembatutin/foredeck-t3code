@@ -265,29 +265,29 @@ const nodeMock = (element: ReactElement<Record<string, unknown>>) =>
   element.props.role === "list" ? boardNode : null;
 
 let views: Array<ReactTestRenderer> = [];
+const board = (canMove: boolean, entries: ReadonlyArray<WorkBoardEntry>) => (
+  <WorkBoard
+    environmentId={environmentId}
+    columns={columns}
+    entries={entries}
+    canMove={canMove}
+    openColumns={new Set(columns.filter((column) => column.closed).map((c) => c.key))}
+    onToggleColumn={() => undefined}
+    counts={{ openMore: false, closedLoaded: true, closedMore: false }}
+    isSelected={() => false}
+    onSelect={() => undefined}
+    renderSignal={() => null}
+    onStale={() => undefined}
+    toastAnchor={{ current: null }}
+  />
+);
 const render = async (
   canMove = true,
   entries: ReadonlyArray<WorkBoardEntry> = [jiraCard, taskCard],
 ) => {
   let view!: ReactTestRenderer;
   await act(async () => {
-    view = create(
-      <WorkBoard
-        environmentId={environmentId}
-        columns={columns}
-        entries={entries}
-        canMove={canMove}
-        openColumns={new Set(columns.filter((column) => column.closed).map((c) => c.key))}
-        onToggleColumn={() => undefined}
-        counts={{ openMore: false, closedLoaded: true, closedMore: false }}
-        isSelected={() => false}
-        onSelect={() => undefined}
-        renderSignal={() => null}
-        onStale={() => undefined}
-        toastAnchor={{ current: null }}
-      />,
-      { createNodeMock: nodeMock },
-    );
+    view = create(board(canMove, entries), { createNodeMock: nodeMock });
   });
   views.push(view);
   return view;
@@ -747,6 +747,68 @@ describe("Move to", () => {
     await flush();
     expect(world.readDetail).toHaveBeenCalledTimes(1);
     expect(shown()).toEqual(["In Review", "Done", "Backlog", "Refinement"]);
+  });
+
+  describe("opened again for a card whose transitions were read at an older revision", () => {
+    const statuses = ["Backlog", "Refinement", "In Review", "Done"];
+    const menuOf = (view: ReactTestRenderer) => {
+      const card = () =>
+        view.root.find((node) => node.props["data-work-item"] === refKey(jiraCard));
+      return {
+        shown: () =>
+          card()
+            .findAll((node) => node.type === "button" && node.props["data-move-to"] === true)
+            .map(textOf)
+            .filter((name) => statuses.includes(name)),
+        setOpen: (open: boolean) =>
+          act(async () =>
+            card()
+              .find((node) => typeof node.props.onOpenChange === "function")
+              .props.onOpenChange(open),
+          ),
+      };
+    };
+    const movedOn = { ...jiraCard, item: { ...jiraCard.item, revision: "r2" } };
+    /** A board whose Move to has read PROJ-1's transitions at r1, and the card now at r2. */
+    const readAtOlderRevision = async () => {
+      transitionsAre([transition("51", "Done", { to: "done" }), transition("31", "In Review")]);
+      const view = await render(true, [jiraCard]);
+      const menu = menuOf(view);
+      await menu.setOpen(true);
+      await flush();
+      await menu.setOpen(false);
+      await act(async () => view.update(board(true, [movedOn])));
+      return { view, menu };
+    };
+
+    it("draws no row that the read then moves", async () => {
+      const { menu } = await readAtOlderRevision();
+      let answer!: (settled: Settled) => void;
+      world.readDetail.mockReturnValue(new Promise<Settled>((resolve) => (answer = resolve)));
+      await menu.setOpen(true);
+      await flush();
+      const whileReading = menu.shown();
+      const transitions = [
+        transition("41", "Refinement"),
+        transition("52", "Done", { to: "done" }),
+      ];
+      await act(async () => answer({ _tag: "Success", value: { transitions } }));
+      await flush();
+      expect(menu.shown()).toEqual(["Refinement", "Done", "Backlog", "In Review"]);
+      expect([[], menu.shown()]).toContainEqual(whileReading);
+    });
+
+    it("keeps the rows it drew in place when the card changes while it is open", async () => {
+      transitionsAre([transition("51", "Done", { to: "done" }), transition("31", "In Review")]);
+      const view = await render(true, [jiraCard]);
+      const menu = menuOf(view);
+      await menu.setOpen(true);
+      await flush();
+      expect(menu.shown()).toEqual(["In Review", "Done", "Backlog", "Refinement"]);
+      await act(async () => view.update(board(true, [movedOn])));
+      await flush();
+      expect(menu.shown()).toEqual(["In Review", "Done", "Backlog", "Refinement"]);
+    });
   });
 
   it("is not offered, and nothing drags, without Work write access", async () => {
