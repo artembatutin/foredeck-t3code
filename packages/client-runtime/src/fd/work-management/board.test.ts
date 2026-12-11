@@ -333,6 +333,61 @@ describe("runWorkBoardMove", () => {
       return { result, setStatus };
     };
 
+    it("keeps a built-in card in its own column when a status of the same Work status comes first", async () => {
+      const triageFirst: ReadonlyArray<WorkWorkflowStatus> = [
+        { id: "triage", name: "Triage", status: "todo" },
+        ...reviewWorkflow,
+      ];
+      const triageColumns = workBoardColumns([{ sourceId: tasks, statuses: triageFirst }]);
+      expect(triageColumns.map((column) => column.name)).toEqual([
+        "Triage",
+        "To do",
+        "In progress",
+        "In review",
+        "Done",
+        "Cancelled",
+      ]);
+      const todo = item(tasks, "fd-1");
+      expect(workBoardColumnOf(triageColumns, todo)?.name).toBe("To do");
+      const triaged = item(tasks, "fd-2", { nativeStatus: { id: "triage", name: "Triage" } });
+      expect(workBoardColumnOf(triageColumns, triaged)?.name).toBe("Triage");
+
+      // A To do card dropped on To do stays; on Triage it moves by the triage transition.
+      const setStatus = vi.fn((_: WorkSetStatusInput) => Promise.resolve(success(todo)));
+      const run = (to: string) =>
+        runWorkBoardMove({
+          item: todo,
+          source: { capabilities: capabilities(true) },
+          from: workBoardColumnOf(triageColumns, todo),
+          column: triageColumns.find((column) => column.name === to)!,
+          releaseId: "release-1",
+          loadTransitions: () =>
+            Promise.resolve(
+              success(triageFirst.filter((status) => status.id !== "todo").map(toTransition)),
+            ),
+          setStatus,
+        });
+      expect(await run("To do")).toEqual({ _tag: "stay" });
+      expect(setStatus).not.toHaveBeenCalled();
+      expect((await run("Triage"))._tag).toBe("written");
+      expect(setStatus).toHaveBeenCalledWith(expect.objectContaining({ transitionId: "triage" }));
+
+      const inReviewFirst = workBoardColumns([
+        {
+          sourceId: tasks,
+          statuses: [
+            markdownWorkflow[0]!,
+            { id: "in_review", name: "In review", status: "in_progress" },
+            markdownWorkflow[1]!,
+            markdownWorkflow[2]!,
+            markdownWorkflow[3]!,
+          ],
+        },
+      ]);
+      const started = item(tasks, "fd-3", { status: "in_progress" });
+      expect(workBoardColumnOf(inReviewFirst, started)?.name).toBe("In progress");
+    });
+
     it("sits a card in its own status's column and moves it there and back", async () => {
       const reviewed = item(tasks, "fd-1", {
         status: "in_progress",

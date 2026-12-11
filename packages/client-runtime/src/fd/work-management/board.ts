@@ -141,7 +141,8 @@ export const workBoardColumns = (
 
 /**
  * The column an item sits in: its tracker status where the source names one, else its source's
- * column of its Work status, else any column of that status. Null where no column has it.
+ * own column of its Work status, else its source's first column of that Work status, else any
+ * column of that status. Null where no column has it.
  */
 export const workBoardColumnOf = (
   columns: ReadonlyArray<WorkBoardColumn>,
@@ -160,6 +161,11 @@ export const workBoardColumnOf = (
             (status.id === native.id || sameStatusName(status.name, native.name))
           );
         })) ??
+    // Work's own status before another of the source's that counts as the same, whatever its order.
+    columns.find((column) => {
+      const status = column.statuses.get(sourceId);
+      return status !== undefined && workOwnWorkflowStatus(status) && status.id === item.status;
+    }) ??
     columns.find((column) => column.statuses.get(sourceId)?.status === item.status) ??
     columns.find((column) => column.status === item.status) ??
     null
