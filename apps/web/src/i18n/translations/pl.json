@@ -25238,13 +25238,13 @@
     },
     "."
   ],
-  "3d4a62aca07f0fd2": [
+  "dfed176740027824": [
     "Filtr ukrywa ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Pozostanie na liście do odświeżenia."
+    ". Pozostanie na liście, dopóki lista się nie zmieni."
   ],
   "78ecbaa429a6444e": "Pokaż wszystkie elementy",
   "0b1034cba43f1eb3": "Wczytaj więcej elementów",

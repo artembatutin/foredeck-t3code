@@ -469,10 +469,12 @@ function WorkProjectView({
   const commitQuery = (q: string | undefined) => setSearch({ q });
   const [query, setQuery] = useWorkSearchInput(search, commitQuery);
   const [creating, setCreating] = useState<WorkSource | null>(null);
-  // The item just created, listed until a pressed Refresh, as the sources' reads can lag behind.
+  // The item just created, listed while the list stays as it was, as the sources' reads can lag
+  // behind. A pressed Refresh, Dismiss, or another tab, filter, search or sort drops it.
   const [created, setCreated] = useState<{
     readonly environmentId: EnvironmentId;
     readonly item: WorkItemSummary;
+    readonly listKey: string;
   } | null>(null);
   // A header's fold once clicked; until then Done is folded unless it holds the open item.
   const [groupOpen, setGroupOpen] = useState<Partial<Record<WorkListGroup, boolean>>>({});
@@ -763,6 +765,19 @@ function WorkProjectView({
     readonly releasedAt: number | null;
   }>({ key: heldKey, keys: [], releasedAt: null });
   const sameList = held.key === heldKey;
+  // The board shows every tab's items, so its tab is kept apart from the list read's key.
+  const createdKey = `${heldKey}|${chosenView}`;
+  if (created !== null && created.listKey !== createdKey) setCreated(null);
+  const kept = created !== null && created.listKey === createdKey ? created : null;
+  // Its own read, so a status changed since the create moves it to its group or column.
+  const keptLive = useEnvironmentQuery(
+    kept === null
+      ? null
+      : workEnvironment.detail({
+          environmentId: kept.environmentId,
+          input: { ref: kept.item.ref },
+        }),
+  ).data;
   const awaitingRefresh = sameList && held.releasedAt !== null && lastRefreshed <= held.releasedAt;
   const listedItems = awaitingRefresh
     ? sortedItems
@@ -793,18 +808,13 @@ function WorkProjectView({
     )
       ? listedItems
       : [{ source: selectedSource, item: selectedItem }, ...listedItems];
-  const createdSource =
-    created === null || created.environmentId !== environmentId
-      ? undefined
-      : sourceById.get(created.item.ref.sourceId);
+  const createdSource = kept === null ? undefined : sourceById.get(kept.item.ref.sourceId);
   const createdShown =
-    created === null ||
+    kept === null ||
     createdSource === undefined ||
-    shownItems.some(
-      ({ item }) => workItemRefString(item.ref) === workItemRefString(created.item.ref),
-    )
+    shownItems.some(({ item }) => workItemRefString(item.ref) === workItemRefString(kept.item.ref))
       ? null
-      : created.item;
+      : (keptLive ?? kept.item);
   const items =
     createdShown === null || createdSource === undefined
       ? shownItems
@@ -1271,9 +1281,14 @@ function WorkProjectView({
           <InfoIcon />
           <AlertDescription>
             <T>
-              A filter hides <Var>{createdShown.key}</Var>. It stays listed until you refresh.
+              A filter hides <Var>{createdShown.key}</Var>. It stays listed until the list changes.
             </T>
           </AlertDescription>
+          <AlertAction>
+            <Button size="xs" variant="outline" onClick={() => setCreated(null)}>
+              <T>Dismiss</T>
+            </Button>
+          </AlertAction>
         </Alert>
       ) : null}
       {phase === "empty" ? (
@@ -1328,7 +1343,7 @@ function WorkProjectView({
             )}
             onStale={refreshQueries}
             toastAnchor={panelToastAnchor}
-            revealCard={workCreatedCard(created, environmentId, search.item)}
+            revealCard={workCreatedCard(kept, environmentId, search.item)}
           />
           {hasMore ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending) : null}
           {doneOpen && closedMore
@@ -1593,7 +1608,7 @@ function WorkProjectView({
           }}
           // Runs after the close in the same tick, so it clears the flag the close's stale search kept.
           onCreated={(item) => {
-            setCreated({ environmentId: selectedProject.environmentId, item });
+            setCreated({ environmentId: selectedProject.environmentId, item, listKey: createdKey });
             setSearch({ item: workItemRefString(item.ref), new: undefined });
           }}
         />
