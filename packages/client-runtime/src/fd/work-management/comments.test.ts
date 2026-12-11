@@ -5,6 +5,7 @@ import {
   workCommentsShown,
   workReplyDraft,
   workReplyQuote,
+  workReplyQuoted,
 } from "./comments.ts";
 
 describe("workReplyQuote", () => {
@@ -71,5 +72,32 @@ describe("workCommentsShown", () => {
         [{ id: "c" }, { id: "d" }],
       ),
     ).toEqual([{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }]);
+  });
+});
+
+describe("workReplyQuoted", () => {
+  const ann = { author: { id: "ann", label: "Ann" }, body: "Login fails on Safari.\nSteps below." };
+  const bob = { author: { id: "bob", label: "Bob" }, body: "Works for me." };
+
+  it("finds the comment a reply quotes, and the words written under the quote", () => {
+    const body = `${workReplyQuote(ann, "Ann wrote:")}Fixed in 2.1.`;
+    expect(workReplyQuoted(body, [ann, bob])).toEqual({
+      quoted: ann,
+      quote: "> Ann wrote:\n> Login fails on Safari.\n> Steps below.",
+      rest: "Fixed in 2.1.",
+    });
+  });
+
+  it("matches a quote the tracker read back with joined lines and escapes", () => {
+    const tricky = { author: { id: "ann", label: "Ann" }, body: "Use *bold* here.\nNext." };
+    expect(
+      workReplyQuoted("> Ann wrote: Use \\*bold\\* here. Next.\n\nOk.", [tricky])?.quoted,
+    ).toBe(tricky);
+  });
+
+  it("leaves a quote of no earlier comment, or under another author's name, unmatched", () => {
+    expect(workReplyQuoted("> Ann wrote:\n> Something else.\n\nOk.", [ann, bob])).toBeUndefined();
+    expect(workReplyQuoted(`${workReplyQuote(ann, "Bob wrote:")}Ok.`, [ann])).toBeUndefined();
+    expect(workReplyQuoted("Plain text.", [ann])).toBeUndefined();
   });
 });

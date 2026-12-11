@@ -24,7 +24,9 @@ export {
   workCommentsShown,
   workReplyDraft,
   workReplyQuote,
+  workReplyQuoted,
   type WorkCommentActions,
+  type WorkReplyQuoted,
 } from "./comments.ts";
 export {
   workInsertMention,
