@@ -257,10 +257,36 @@ const workBoardTransition = (
     : { _tag: "transition", transition: only };
 };
 
+/**
+ * The columns other than `from` that an item of `sourceId` reaches by one of `transitions` that
+ * Work can make, in board order.
+ */
+export const workBoardReachable = (
+  columns: ReadonlyArray<WorkBoardColumn>,
+  sourceId: WorkSourceId,
+  transitions: ReadonlyArray<WorkTransition>,
+  from: WorkBoardColumn | null,
+): ReadonlyArray<WorkBoardColumn> =>
+  columns.filter((column) => {
+    const target = column.statuses.get(sourceId);
+    if (target === undefined || column.key === from?.key) return false;
+    const choice = workBoardTransition(target, transitions);
+    return (
+      choice._tag === "transition" ||
+      (choice._tag === "choose" && choice.candidates.some((one) => !one.requiresFields))
+    );
+  });
+
 /** What a drop did, for the board to show: nothing, why not, a choice, or the write's outcome. */
 export type WorkBoardMoveOutcome<A> =
   | { readonly _tag: "stay" }
-  | { readonly _tag: "refused"; readonly reason: "not-in-workflow" | "no-transition" }
+  | { readonly _tag: "refused"; readonly reason: "not-in-workflow" }
+  /** `transitions` are the item's, as read for the drop, to say where it can go instead. */
+  | {
+      readonly _tag: "refused";
+      readonly reason: "no-transition";
+      readonly transitions: ReadonlyArray<WorkTransition>;
+    }
   | {
       readonly _tag: "refused";
       readonly reason: "needs-fields";
@@ -301,7 +327,7 @@ export const runWorkBoardMove = async <A>(input: {
     const choice = workBoardTransition(target, loaded.value);
     switch (choice._tag) {
       case "no-transition":
-        return { _tag: "refused", reason: "no-transition" };
+        return { _tag: "refused", reason: "no-transition", transitions: loaded.value };
       case "needs-fields":
         return { _tag: "refused", reason: "needs-fields", transition: choice.transition };
       case "choose":

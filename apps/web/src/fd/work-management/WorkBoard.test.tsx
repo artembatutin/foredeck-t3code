@@ -31,13 +31,20 @@ const world = vi.hoisted(() => ({
   marked: [] as Array<string>,
   setStatus: vi.fn<(call: { input: Record<string, unknown> }) => Promise<Settled>>(),
   restoreResult: vi.fn(),
+  openExternal: vi.fn<(url: string) => Promise<void>>(),
   readDetail: vi.fn<(call: { input: { ref: unknown } }) => Promise<Settled>>(),
   toasts: [] as Array<{
     type: string;
     title: string;
     description?: string;
     actionProps?: { children: string; onClick: () => void };
-    data?: { secondaryActionProps?: { children: string; onClick: () => void } };
+    data?: {
+      secondaryActionProps?: { children: string; onClick: () => void };
+      additionalActions?: ReadonlyArray<{
+        id: string;
+        props: { children: string; onClick: () => void };
+      }>;
+    };
   }>,
 }));
 
@@ -92,6 +99,7 @@ vi.mock("../../components/ui/menu", () => {
     MenuGroup: Pass,
     MenuGroupLabel: () => null,
     MenuPopup: Pass,
+    MenuSeparator: () => null,
     MenuItem: ({ onClick, children }: { onClick: () => void; children?: ReactNode }) => (
       <button data-move-to onClick={onClick}>
         {children}
@@ -104,6 +112,9 @@ vi.mock("../../components/ui/menu", () => {
 vi.mock("../../lib/utils", () => ({
   cn: (...names: unknown[]) => names.filter(Boolean).join(" "),
   randomUUID: () => "release-1",
+}));
+vi.mock("../../localApi", () => ({
+  readLocalApi: () => ({ shell: { openExternal: world.openExternal } }),
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: string) =>
@@ -398,6 +409,54 @@ describe("dropping a card", () => {
     ]);
   });
 
+  it("offers the statuses the card can reach instead, and Open in Jira, when no transition leads there", async () => {
+    transitionsAre([
+      transition("31", "In Review"),
+      transition("21", "Backlog", { to: "todo" }),
+      transition("41", "Refinement", { requiresFields: true }),
+    ]);
+    world.openExternal.mockResolvedValue(undefined);
+    const linked = { ...jiraCard, item: { ...jiraCard.item, url: "https://jira.test/PROJ-1" } };
+    await render(true, [linked, taskCard]);
+    await drop(linked, "Done");
+    const [refused] = world.toasts;
+    expect(refused?.description).toBe("No Jira transition reaches Done from here.");
+    expect(refused?.data?.additionalActions?.map((action) => action.props.children)).toEqual([
+      "Backlog",
+      "In Review",
+    ]);
+    expect(refused?.actionProps?.children).toBe("Open in Jira");
+    refused?.actionProps?.onClick();
+    expect(world.openExternal).toHaveBeenCalledWith("https://jira.test/PROJ-1");
+
+    written(linked, { status: "in_progress", nativeStatus: { id: "4", name: "In Review" } });
+    const inReview = refused?.data?.additionalActions?.find(
+      (action) => action.props.children === "In Review",
+    );
+    await act(async () => inReview?.props.onClick());
+    await flush();
+    expect(world.setStatus).toHaveBeenCalledWith({
+      environmentId,
+      input: expect.objectContaining({ ref: linked.item.ref, transitionId: "31" }),
+    });
+  });
+
+  it("offers only Open in Jira when the transition there needs fields", async () => {
+    transitionsAre([
+      transition("41", "Done", { to: "done", name: "Close", requiresFields: true }),
+      transition("31", "In Review"),
+    ]);
+    const linked = { ...jiraCard, item: { ...jiraCard.item, url: "https://jira.test/PROJ-1" } };
+    await render(true, [linked, taskCard]);
+    await drop(linked, "Done");
+    const [refused] = world.toasts;
+    expect(refused?.description).toBe(
+      "The Close transition needs fields Work cannot fill; use Jira.",
+    );
+    expect(refused?.actionProps?.children).toBe("Open in Jira");
+    expect(refused?.data?.additionalActions).toBeUndefined();
+  });
+
   it("shows the card where it was dropped while the write runs, and puts it back when it fails", async () => {
     let fail!: (result: Settled) => void;
     world.setStatus.mockReturnValue(new Promise((resolve) => (fail = resolve)));
@@ -522,6 +581,22 @@ describe("Move to", () => {
         .findAll((node) => node.type === "button" && node.props["data-move-to"] === true)
         .map(textOf),
     ).toEqual(["In progress", "Done"]);
+  });
+
+  it("lists the statuses a Jira card reaches from here first, once its transitions are read", async () => {
+    transitionsAre([transition("51", "Done", { to: "done" }), transition("31", "In Review")]);
+    const view = await render();
+    const card = view.root.find((node) => node.props["data-work-item"] === refKey(jiraCard));
+    const shown = () =>
+      card
+        .findAll((node) => node.type === "button" && node.props["data-move-to"] === true)
+        .map(textOf);
+    expect(shown()).toEqual(["Backlog", "Refinement", "In Review", "Done"]);
+    const menu = card.find((node) => typeof node.props.onOpenChange === "function");
+    await act(async () => menu.props.onOpenChange(true));
+    await flush();
+    expect(world.readDetail).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual(["In Review", "Done", "Backlog", "Refinement"]);
   });
 
   it("is not offered, and nothing drags, without Work write access", async () => {
