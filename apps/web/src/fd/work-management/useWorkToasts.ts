@@ -87,8 +87,11 @@ export function useWorkToasts(anchorRef?: RefObject<HTMLElement | null>) {
     };
     const timeout =
       undoable === true && rest.timeout === undefined ? WORK_UNDO_TOAST_MS : rest.timeout;
+    const laidOut = stackActions(rest);
     const shown = {
-      ...stackActions(rest),
+      ...laidOut,
+      // Sliding in from the window's edge, a toast showed its text before its buttons.
+      data: { ...laidOut.data, fadeIn: true },
       ...(timeout === undefined ? {} : { timeout }),
       ...(holdUntil === undefined ? {} : { timeout: 0 }),
       onClose: () => {
