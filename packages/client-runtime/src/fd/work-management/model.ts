@@ -201,7 +201,7 @@ type WorkShellLookup = (threadId: ThreadId) => WorkThreadShell | null | undefine
  * an item with none. A string, so a row that compares it re-renders only when it changes.
  */
 export const workItemSignal = (
-  item: Pick<WorkItemSummary, "status" | "held">,
+  item: Pick<WorkItemSummary, "status" | "held" | "worked">,
   links: ReadonlyArray<WorkSignalLink> | null | undefined,
   shellOf: WorkShellLookup,
 ): WorkItemSignal | null => {

@@ -24,6 +24,7 @@ type TestItem = {
   assignee?: "me" | "someone";
   priority: WorkPriority | null;
   updatedAt: string;
+  worked?: boolean;
 };
 type PagedListInput = {
   environmentId: string;
@@ -1822,9 +1823,15 @@ describe("grouping the list by whose move it is", () => {
     expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-new", "fd-later"]);
   });
 
-  it("lists an in-progress item with no open thread under Needs you", async () => {
+  it("lists an in-progress item whose thread settled under Needs you", async () => {
+    // A settled thread's link leaves the project's link list; the item still says it was worked on.
     world.items = [
-      item("fd-alone", { status: "in_progress", updatedAt: "2026-10-31T10:00:00.000Z" }),
+      item("fd-alone", {
+        status: "in_progress",
+        updatedAt: "2026-10-31T10:00:00.000Z",
+        worked: true,
+      }),
+      item("fd-by-hand", { status: "in_progress", updatedAt: "2026-10-31T09:00:00.000Z" }),
       ...world.items,
     ];
     const view = await open({ project: "env-a:project-a", view: "all" });
@@ -1832,6 +1839,10 @@ describe("grouping the list by whose move it is", () => {
       name: "Needs you",
       rows: ["fd-alone", "fd-asks"],
     });
+    // Moved to in progress by hand, with no thread ever on it, it waits on nobody.
+    expect(groups(view).find((group) => group.name === "Not started")?.rows).toContain(
+      "fd-by-hand",
+    );
   });
 
   it.each(["ready", "done"] as const)("keeps %s one flat list", async (view) => {
@@ -2117,10 +2128,11 @@ describe("the page of projects", () => {
     capabilities: { create: true, people: false, statuses: ["todo", "in_progress", "done"] },
     ...patch,
   });
-  const openItem = (source: WorkSourceId, itemId: string, status: string) => ({
+  const openItem = (source: WorkSourceId, itemId: string, status: string, worked?: true) => ({
     ref: { sourceId: source, itemId: WorkItemId.make(itemId) },
     status,
     labels: [],
+    ...(worked === undefined ? {} : { worked }),
   });
   const projectRows = (view: ReactTestRenderer) =>
     view.root
@@ -2176,8 +2188,11 @@ describe("the page of projects", () => {
             items: [
               openItem(alphaSource, "fd-new", "todo"),
               openItem(alphaSource, "fd-later", "todo"),
-              // In progress with no open thread is the owner's move, as the list groups it.
-              openItem(alphaSource, "fd-alone", "in_progress"),
+              // In progress with no open thread left is the owner's move, as the list groups it;
+              // its settled thread's link is not in the project's link list.
+              openItem(alphaSource, "fd-alone", "in_progress", true),
+              // Moved to in progress by hand, with no thread ever on it, it is nobody's move.
+              openItem(alphaSource, "fd-by-hand", "in_progress"),
               openItem(alphaSource, "fd-runs", "in_progress"),
             ],
             more: false,
@@ -2190,7 +2205,7 @@ describe("the page of projects", () => {
   it("lists every readable project with its counts when the link names none", async () => {
     const view = await open({});
     expect(projectRows(view).map(({ key, counts }) => ({ key, counts }))).toEqual([
-      { key: `env-a:${alpha}`, counts: "Needs you1In progress1To do2" },
+      { key: `env-a:${alpha}`, counts: "Needs you1In progress1To do3" },
       // A count past what was read says so.
       { key: `env-a:${beta}`, counts: "Needs you0+In progress0+To do1+" },
     ]);

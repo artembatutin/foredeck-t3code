@@ -653,6 +653,8 @@ export const WorkItemSummary = Schema.Struct({
   sentry: ForwardCompatibleOptional(WorkSentryFacts),
   /** Absent from older servers, and when nothing waits. */
   held: ForwardCompatibleOptional(WorkHeldResult),
+  /** A thread or delivery was linked to the item, settled ones too. Absent from older servers. */
+  worked: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkItemSummary = typeof WorkItemSummary.Type;
 
@@ -665,6 +667,7 @@ export const WorkOpenItem = Schema.Struct({
   status: WorkStatus,
   labels: WorkItemSummary.fields.labels,
   held: WorkItemSummary.fields.held,
+  worked: WorkItemSummary.fields.worked,
 });
 export type WorkOpenItem = typeof WorkOpenItem.Type;
 

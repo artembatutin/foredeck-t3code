@@ -310,6 +310,7 @@ describe("workListGroup", () => {
     ["a cancelled delivery's held result", heldCancelled, "stopped", null, "not-started"],
     ["a todo with nothing running", todo, null, null, "not-started"],
     ["an in-progress item no thread is on", inProgress, "unattended", undefined, "needs-you"],
+    ["an in-progress item no thread ever worked on", inProgress, null, undefined, "not-started"],
     ["a done item Factory still lists", done, null, "yours", "done"],
     ["a done item with a working hint", done, "working", "working", "done"],
     ["a cancelled item", cancelled, null, "queued", "done"],
@@ -409,7 +410,11 @@ describe("workItemSignal", () => {
     expect(workItemSignal(inProgress, [completed], shells([shell({ settledAt: "x" })]))).toBe(
       "unattended",
     );
-    expect(workItemSignal(inProgress, undefined, idle)).toBe("unattended");
+    // An item moved to in progress by hand, with no thread or delivery ever on it, waits on nothing.
+    expect(workItemSignal(inProgress, undefined, idle)).toBeNull();
+    expect(workItemSignal(inProgress, [], idle)).toBeNull();
+    // Its thread settled, so its link is not listed, but the item says a thread worked on it.
+    expect(workItemSignal({ ...inProgress, worked: true }, undefined, idle)).toBe("unattended");
     expect(workItemSignal({ status: "done" }, [completed], idle)).toBeNull();
     // A Factory thread still shows as working, but Factory says what its deliveries wait on.
     const factory = link({ origin: "factory", run: { status: "failed", at: "x" } });

@@ -1517,19 +1517,27 @@ const make = Effect.gen(function* () {
     return yield* observed(input.sourceId, adapter.versionProgress(runtime, input.versionId));
   });
 
-  /** Merged after a cache, so a result recorded or dismissed shows on the next read. */
-  const withHeld = <Item extends Pick<WorkItemSummary, "ref" | "status" | "held">>(
+  /**
+   * Merged after a cache, so a result recorded or dismissed, or a first link, shows on the next
+   * read. `worked` comes from every stored link, settled ones too, which the project's link list
+   * leaves out.
+   */
+  const withHeld = <Item extends Pick<WorkItemSummary, "ref" | "status" | "held" | "worked">>(
     sourceId: WorkSourceId,
     items: ReadonlyArray<Item>,
   ) =>
-    results.listBySource(sourceId).pipe(
+    Effect.all([results.listBySource(sourceId), links.listLinkedItems(sourceId)]).pipe(
       Effect.mapError(storeFailure),
-      Effect.map((rows) => {
-        if (rows.length === 0) return items;
+      Effect.map(([rows, linked]) => {
+        if (rows.length === 0 && linked.length === 0) return items;
         const held = new Map(rows.map((row) => [row.itemId, row]));
+        const worked = new Set(linked);
         return items.map((item) => {
           const row = held.get(item.ref.itemId);
-          return row === undefined || isClosed(item.status) ? item : { ...item, held: toHeld(row) };
+          const withWorked = worked.has(item.ref.itemId) ? { ...item, worked: true } : item;
+          return row === undefined || isClosed(item.status)
+            ? withWorked
+            : { ...withWorked, held: toHeld(row) };
         });
       }),
     );
@@ -1627,14 +1635,12 @@ const make = Effect.gen(function* () {
       const ref = yield* canonicalRef(input.ref);
       const at = yield* cacheGeneration(ref.sourceId);
       const detail = yield* Cache.get(itemCache, encodeItemKey([ref.sourceId, ref.itemId, at]));
-      const itemLinks = yield* links
+      const storedLinks = yield* links
         .listByItem(ref.sourceId, ref.itemId, { includeSettled: true })
-        .pipe(
-          Effect.mapError(storeFailure),
-          Effect.flatMap((rows) =>
-            Effect.filter(rows, keptLink, { concurrency: OPEN_LINK_READ_CONCURRENCY }),
-          ),
-        );
+        .pipe(Effect.mapError(storeFailure));
+      const itemLinks = yield* Effect.filter(storedLinks, keptLink, {
+        concurrency: OPEN_LINK_READ_CONCURRENCY,
+      });
       const held = Option.getOrUndefined(
         yield* results.get(ref.sourceId, ref.itemId).pipe(Effect.mapError(storeFailure)),
       );
@@ -1643,6 +1649,7 @@ const make = Effect.gen(function* () {
         ...read,
         comments: markWorkPostedComments(read.comments),
         links: itemLinks.map(toLink),
+        ...(storedLinks.length === 0 ? {} : { worked: true }),
         capabilities: adapter.capabilitiesFor?.(runtime.config) ?? adapter.capabilities,
         ...workItemLinkScope(detail),
         ...(held === undefined || isClosed(detail.status) ? {} : { held: toHeld(held) }),

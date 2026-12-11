@@ -28,7 +28,7 @@ linked thread or have a result waiting on you, unless they are done or
 cancelled, **Done** finished or cancelled items, and **All** everything. All lists every open item
 first and reads done items only when you unfold **Done**. A row is marked when its item waits on you: a
 linked thread needs your input, its last run or delivery finished, failed or
-stopped, or the item is in progress with no open thread. Select an item to read, edit, comment, change its status, start
+stopped, or a thread or delivery worked on the item and none is open while it is in progress. Select an item to read, edit, comment, change its status, start
 work on it or link a thread. **Add to prompt** opens a new thread in the item's project
 with a reference to the item in the composer. If an item changes while you edit
 its title or description, Work keeps your edit and shows the current version so

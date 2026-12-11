@@ -12,6 +12,7 @@ import {
   workItemHeld,
   type WorkItemRef,
   workItemScopeChanged,
+  workItemWaiting,
   workSourceClosesOnMerge,
   type WorkSourceConfig,
   workSourceItemTemplate,
@@ -1538,6 +1539,44 @@ describe("WorkService held results", () => {
       const again = yield* work.saveSource(owner, { projectId: alpha, label: "Tasks", config });
       assert.strictEqual(again.sourceId, source.sourceId);
       assert.isFalse(yield* held);
+    }).pipe(Effect.provide(harness.layer));
+  });
+  it.effect("marks an item a thread worked on, its link settled, on every read", () => {
+    const markdown = fakeAdapter("markdown");
+    const harness = seeded(markdown.adapter);
+    const thread = ThreadId.make("thread-worked");
+    harness.threads.set(thread, threadShell(thread, alpha));
+    return Effect.gen(function* () {
+      const work = yield* WorkService.WorkService;
+      const store = yield* WorkLinkStore.WorkLinkStore;
+      const source = yield* work.saveSource(owner, {
+        projectId: alpha,
+        label: "Tasks",
+        config: markdownConfig("tasks"),
+      });
+      const worked = yield* work.createItem(owner, { sourceId: source.sourceId, title: "Worked" });
+      const byHand = yield* work.createItem(owner, { sourceId: source.sourceId, title: "By hand" });
+      for (const ref of [worked.ref, byHand.ref]) {
+        yield* work.setStatus(owner, { ref, status: "in_progress" });
+      }
+      yield* work.setLink(owner, { ref: worked.ref, threadId: thread, action: "link" });
+      // The thread settles: its link leaves the project's link list, which the list surfaces read.
+      assert.isTrue(yield* store.settle(worked.ref.sourceId, worked.ref.itemId, thread));
+      assert.deepStrictEqual((yield* work.listLinks(owner, { projectId: alpha })).links, []);
+
+      const waiting = (item: { readonly status: string; readonly worked?: boolean }) =>
+        workItemWaiting(item, undefined, () => "missing");
+      const listed = (yield* work.listItems(owner, { sourceId: source.sourceId, limit: 50 })).items;
+      const open = (yield* work.openItems(owner, { sourceId: source.sourceId })).items;
+      for (const items of [listed, open]) {
+        const of = (ref: WorkItemRef) => items.find((item) => item.ref.itemId === ref.itemId)!;
+        assert.isTrue(of(worked.ref).worked);
+        assert.strictEqual(waiting(of(worked.ref)), "unattended");
+        assert.isUndefined(of(byHand.ref).worked);
+        assert.isNull(waiting(of(byHand.ref)));
+      }
+      assert.isTrue((yield* work.getItem(owner, { ref: worked.ref })).worked);
+      assert.isUndefined((yield* work.getItem(owner, { ref: byHand.ref })).worked);
     }).pipe(Effect.provide(harness.layer));
   });
 });
