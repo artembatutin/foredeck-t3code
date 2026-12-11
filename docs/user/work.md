@@ -461,7 +461,8 @@ Removing a label offers Undo too, which adds back just that label. Undo shows
 at the bottom of the item's panel and goes away when you open another item. A
 toast with Undo stays at least ten seconds, and stays while the pointer is on it
 or it has focus; on the board, its time starts once the board has scrolled to the
-card.
+card. For thirty seconds after your latest change, even once its toast has gone, `mod+z` in Work
+undoes it when no text field has focus; rebind it as **Work: Undo last change** in Keybindings.
 
 Until you act, the item is held: it shows under **Active**, not **Ready**, and
 nothing delivers it again by itself, neither a

@@ -88,6 +88,7 @@ vi.mock("./useEscapeToGoBack", () => ({
     world.escape = onEscape;
   },
 }));
+vi.mock("./useWorkUndoShortcut", () => ({ useWorkUndoShortcut: () => undefined }));
 vi.mock("@effect/atom-react", async () => {
   // The page's own empty atoms read as they would; the mocked reads hand back their values.
   const { AtomRegistry } = await import("effect/reactivity");

@@ -170,6 +170,7 @@ import { WorkRefreshButton } from "./WorkRefreshButton";
 import { WorkVersionLine } from "./WorkVersionLine";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import { useWorkSearchRows } from "./useWorkSearchRows";
+import { useWorkUndoShortcut } from "./useWorkUndoShortcut";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
 import { useOpenProjectSettings } from "./projectSettingsLink";
 import {
@@ -455,6 +456,7 @@ function WorkProjectView({
     void navigate({ to: "/work", search: next as WorkSearch, replace: true });
   };
   useEscapeToGoBack(search.item === undefined ? onProjects : () => setSearch({ item: undefined }));
+  useWorkUndoShortcut();
 
   const support = useWorkSupport();
   const readableEnvironments = useReadableWorkEnvironments();

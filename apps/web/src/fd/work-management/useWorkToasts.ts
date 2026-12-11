@@ -9,6 +9,8 @@ type BaseToast = Parameters<typeof toastManager.add>[0];
 const WORK_UNDO_TOAST_MS = 10_000;
 /** How long the line saying what an Undo put back stays. */
 const WORK_UNDONE_TOAST_MS = 2_000;
+/** How long after a change the undo shortcut still reverses it, toast or not. */
+const WORK_UNDO_SHORTCUT_MS = 30_000;
 
 /**
  * The Undo a toast offers. Pressed, a spinner takes its place and the toast stays until `run`
@@ -49,6 +51,24 @@ interface OpenToast {
 
 // Shared by every caller, so repeats of a kind merge whichever Work surface raised them.
 const openToasts = new Map<string, OpenToast>();
+
+// The Undo of the most recent change, kept past its toast for the undo shortcut.
+let latestUndo: { readonly run: () => void; readonly expiresAt: number } | null = null;
+
+const rememberUndo = (run: () => void) => {
+  latestUndo = { run, expiresAt: Date.now() + WORK_UNDO_SHORTCUT_MS };
+};
+const forgetUndo = (run: () => void) => {
+  if (latestUndo?.run === run) latestUndo = null;
+};
+
+/** Runs the most recent change's Undo if it is under thirty seconds old; false when there is none. */
+export function runLatestWorkUndo(): boolean {
+  const latest = latestUndo;
+  if (latest === null || Date.now() >= latest.expiresAt) return false;
+  latest.run();
+  return true;
+}
 
 const closeToast = (id: string) => {
   const open = openToasts.get(id);
@@ -103,28 +123,25 @@ export function useWorkToasts(anchorRef?: RefObject<HTMLElement | null>) {
     };
     const timeout =
       undo !== undefined && rest.timeout === undefined ? WORK_UNDO_TOAST_MS : rest.timeout;
+    const runUndo = () => {
+      forgetUndo(runUndo);
+      if (undo === undefined) return;
+      // A disabled spinner in its place, so the Undo cannot be pressed again while written.
+      if (openToasts.has(id))
+        manager.update(id, {
+          timeout: 0,
+          actionProps: { children: createElement(Spinner, { size: "xs" }), disabled: true },
+        });
+      const settle = (applied: boolean) => {
+        closeToast(id);
+        if (applied) add({ type: "success", title: undo.undone, timeout: WORK_UNDONE_TOAST_MS });
+      };
+      void undo.run().then(settle, () => settle(false));
+    };
     const laidOut = stackActions(
       undo === undefined
         ? rest
-        : {
-            ...rest,
-            actionProps: {
-              children: undo.label,
-              onClick: () => {
-                // A disabled spinner in its place, so the Undo cannot be pressed again while written.
-                manager.update(id, {
-                  timeout: 0,
-                  actionProps: { children: createElement(Spinner, { size: "xs" }), disabled: true },
-                });
-                const settle = (applied: boolean) => {
-                  closeToast(id);
-                  if (applied)
-                    add({ type: "success", title: undo.undone, timeout: WORK_UNDONE_TOAST_MS });
-                };
-                void undo.run().then(settle, () => settle(false));
-              },
-            },
-          },
+        : { ...rest, actionProps: { children: undo.label, onClick: runUndo } },
     );
     const shown = {
       ...laidOut,
@@ -146,6 +163,7 @@ export function useWorkToasts(anchorRef?: RefObject<HTMLElement | null>) {
             positionerProps: { anchor, side: "top", align: "center" },
           });
     openToasts.set(id, { manager, anchor, kind: repeat?.kind, count });
+    if (undo !== undefined) rememberUndo(runUndo);
     if (anchor !== null) added.current.add(id);
     // `update` with `timeout` starts a fresh timer; undefined takes the provider's default.
     const start = () => {

@@ -499,6 +499,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "pullRequest.copyNumber": msg("Pull Request: Copy Number"),
   "pullRequest.reviewWithAgent": msg("Pull Request: Review with Agent"),
   "work.open": msg("Work: Open"),
+  "work.undo": msg("Work: Undo last change"),
   "factory.open": msg("Factory: Open"),
   "diff.toggle": msg("Diff: Toggle"),
   "preview.toggle": msg("Preview: Toggle"),
