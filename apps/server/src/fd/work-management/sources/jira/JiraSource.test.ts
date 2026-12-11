@@ -449,6 +449,93 @@ describe("JiraSource", () => {
     }),
   );
 
+  it.effect("sends a transition and its comment in one request", () =>
+    Effect.gen(function* () {
+      let transitions: ReadonlyArray<unknown> = [
+        {
+          id: "61",
+          name: "Hold",
+          to: { name: "On Hold", statusCategory: { key: "indeterminate" } },
+        },
+      ];
+      const fake = fakeJira((seen) => {
+        if (seen.path.endsWith("/transitions") && seen.method === "GET") {
+          return { body: { transitions } };
+        }
+        if (seen.path.endsWith("/transitions")) return { status: 204 };
+        return { body: issueJson("PROJ-3") };
+      });
+      const adapter = yield* adapterWith(fake);
+      const ref = { sourceId, itemId: WorkItemId.make("proj-3") };
+      const posts = () =>
+        fake.seen.filter((seen) => seen.method === "POST" && seen.path.endsWith("/transitions"));
+
+      yield* adapter.setStatus(
+        runtime(),
+        { ref, transitionId: "61", comment: "Waiting on the vendor." },
+        owner,
+      );
+      assert.deepStrictEqual(
+        posts().map((seen) => seen.body),
+        [
+          {
+            transition: { id: "61" },
+            update: {
+              comment: [
+                {
+                  add: {
+                    body: {
+                      type: "doc",
+                      version: 1,
+                      content: [
+                        {
+                          type: "paragraph",
+                          content: [{ type: "text", text: "Waiting on the vendor." }],
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      );
+
+      // A transition whose only required field is the comment is made once a comment is given.
+      transitions = [
+        {
+          id: "62",
+          name: "Hold",
+          to: { name: "On Hold", statusCategory: { key: "indeterminate" } },
+          fields: { comment: { required: true } },
+        },
+      ];
+      const refused = yield* Effect.flip(
+        adapter.setStatus(runtime(), { ref, transitionId: "62" }, owner),
+      );
+      assert.strictEqual(refused._tag, "WorkUnsupported");
+      yield* adapter.setStatus(runtime(), { ref, transitionId: "62", comment: "Why." }, owner);
+      assert.strictEqual(posts().length, 2);
+      assert.deepStrictEqual(posts()[1]?.body, {
+        transition: { id: "62" },
+        update: {
+          comment: [
+            {
+              add: {
+                body: {
+                  type: "doc",
+                  version: 1,
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "Why." }] }],
+                },
+              },
+            },
+          ],
+        },
+      });
+    }),
+  );
+
   describe("the scope fingerprint", () => {
     const paragraph = (text: string) => ({
       type: "paragraph",

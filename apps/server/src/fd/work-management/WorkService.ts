@@ -1846,8 +1846,20 @@ const make = Effect.gen(function* () {
     function* (actor, input) {
       yield* requireGrants(actor, [AuthWorkWriteScope]);
       const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
-      const { releaseId, restoreRelease, ...change } = input;
-      const request = { ...change, ref: yield* canonicalRef(input.ref) };
+      const { releaseId, restoreRelease, comment, ...change } = input;
+      if (comment !== undefined && (adapter.kind !== "jira" || comment.trim().length === 0)) {
+        return yield* new WorkInvalid({
+          detail:
+            adapter.kind === "jira"
+              ? "A comment needs some text."
+              : "Only a Jira transition carries a comment.",
+        });
+      }
+      const request = {
+        ...change,
+        ref: yield* canonicalRef(input.ref),
+        ...(comment === undefined ? {} : { comment: attributeComment(comment, actor) }),
+      };
       // An Undo puts the status and the result back together, or neither.
       if (restoreRelease !== undefined) yield* requireRestorable(request.ref, restoreRelease);
       const updated = yield* observed(

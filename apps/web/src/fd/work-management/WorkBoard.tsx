@@ -25,6 +25,7 @@ import {
   type WorkBoardMoveOutcome,
   type WorkBoardPendingMove,
   workItemKeyLabel,
+  workMoveWantsComment,
   workStatusInput,
   workStatusUndo,
   type WorkUndo,
@@ -62,6 +63,7 @@ import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogPanel,
   DialogPopup,
@@ -76,6 +78,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "../../components/ui/menu";
+import { Textarea } from "../../components/ui/textarea";
 import { cn, randomUUID } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -196,6 +199,15 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     readonly candidates: ReadonlyArray<WorkTransition>;
     readonly undo?: WorkUndoing;
   } | null>(null);
+  // A move the workflow refused for want of a comment: the owner writes one and sends it again.
+  const [commenting, setCommenting] = useState<{
+    readonly entry: Entry;
+    readonly column: WorkBoardColumn | null;
+    readonly transitionId: string;
+    readonly error: string | null;
+  } | null>(null);
+  const [comment, setComment] = useState("");
+  const [sendingComment, setSendingComment] = useState(false);
   // The transitions last read for each card, at the revision they were read for.
   const [read, setRead] = useState<
     ReadonlyMap<
@@ -280,6 +292,26 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         };
   };
 
+  /** A refusal's actions: Move with a comment where the move can carry one, else Open in Jira. */
+  const refusalActions = (
+    entry: Entry,
+    column: WorkBoardColumn | null,
+    transitionId: string | null,
+  ) => {
+    const tracker = openInTracker(entry).actionProps;
+    if (transitionId === null) return tracker === undefined ? {} : { actionProps: tracker };
+    return {
+      actionProps: {
+        children: gt`Move with a comment`,
+        onClick: () => {
+          setComment("");
+          setCommenting({ entry, column, transitionId, error: null });
+        },
+      },
+      ...(tracker === undefined ? {} : { data: { secondaryActionProps: tracker } }),
+    };
+  };
+
   const runUndo = async (entry: Entry, undo: WorkUndo) => {
     const outcome = await runWorkUndo(undo, {
       setStatus: (input) => setStatus({ environmentId, input }),
@@ -323,6 +355,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     outcome: WorkWriteOutcome<WorkItemSummary>,
     revealing: boolean,
     undoing?: WorkUndoing,
+    transitionId?: string,
   ) => {
     const { item } = entry;
     const key = keyOf(entry);
@@ -371,7 +404,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
           type: "error",
           title: gt`Could not move ${{ key: item.key }}`,
           description: outcome.message,
-          ...openInTracker(entry),
+          ...refusalActions(
+            entry,
+            column,
+            transitionId !== undefined && undoing === undefined && workMoveWantsComment(outcome)
+              ? transitionId
+              : null,
+          ),
         });
     }
   };
@@ -414,7 +453,16 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       setStatus: (input) => setStatus({ environmentId, input }),
     });
     if (outcome._tag === "written") {
-      return settle(entry, column, releaseId, outcome.outcome, revealing);
+      const { change } = outcome;
+      return settle(
+        entry,
+        column,
+        releaseId,
+        outcome.outcome,
+        revealing,
+        undefined,
+        "transitionId" in change ? change.transitionId : undefined,
+      );
     }
     settlePending(key);
     if (outcome._tag === "choose") {
@@ -424,6 +472,12 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     const reason = refusal(entry, outcome, column);
     if (reason === null) return;
     const tracked = outcome._tag === "refused" && outcome.reason !== "not-in-workflow";
+    const commentable =
+      outcome._tag === "refused" &&
+      outcome.reason === "needs-fields" &&
+      workMoveWantsComment({ _tag: "needs-fields", transition: outcome.transition })
+        ? outcome.transition.id
+        : null;
     const instead =
       outcome._tag === "refused" && outcome.reason === "no-transition"
         ? workBoardReachable(columns, entry.item.ref.sourceId, outcome.transitions, from)
@@ -434,7 +488,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       type: "error",
       title: gt`Could not move ${{ key: entry.item.key }}`,
       description: reason,
-      ...(tracked ? openInTracker(entry) : {}),
+      ...(tracked ? refusalActions(entry, column, commentable) : {}),
       ...(instead.length === 0
         ? {}
         : {
@@ -474,7 +528,40 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         ),
       }),
     );
-    settle(entry, column, releaseId, outcome, true, undo);
+    settle(entry, column, releaseId, outcome, true, undo, transition.id);
+  };
+
+  /** Sends the refused move again with the comment; a second refusal keeps the text and says why. */
+  const moveWithComment = async () => {
+    const text = comment.trim();
+    if (commenting === null || sendingComment || text.length === 0) return;
+    const { column, transitionId } = commenting;
+    const key = keyOf(commenting.entry);
+    const entry = entryByKey.get(key) ?? commenting.entry;
+    setSendingComment(true);
+    if (column !== null) {
+      setPending((current) =>
+        new Map(current).set(key, { columnKey: column.key, revision: entry.item.revision }),
+      );
+    }
+    const releaseId = randomUUID();
+    const outcome = workWriteOutcome(
+      await setStatus({
+        environmentId,
+        input: {
+          ...workStatusInput(entry.item, { transitionId }, { releaseId }),
+          comment: text,
+        },
+      }),
+    );
+    setSendingComment(false);
+    if (outcome._tag === "failed") {
+      settlePending(key);
+      setCommenting({ ...commenting, entry, error: outcome.message });
+      return;
+    }
+    setCommenting(null);
+    settle(entry, column, releaseId, outcome, true);
   };
 
   const onDragStart = ({ active }: DragStartEvent) => setDragging(String(active.id));
@@ -613,6 +700,55 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
               />
             )}
           </DialogPanel>
+        </DialogPopup>
+      </Dialog>
+      <Dialog
+        open={commenting !== null}
+        onOpenChange={(open) => (open || sendingComment ? undefined : setCommenting(null))}
+      >
+        <DialogPopup className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              <T>Move with a comment</T>
+            </DialogTitle>
+            <DialogDescription>{commenting?.entry.item.key}</DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            <Textarea
+              aria-label={gt`Comment`}
+              placeholder={gt`Why it moves`}
+              value={comment}
+              onChange={(event) => setComment(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  void moveWithComment();
+                }
+              }}
+            />
+            {commenting?.error ? (
+              <p role="alert" className="text-destructive text-xs">
+                {commenting.error}
+              </p>
+            ) : null}
+          </DialogPanel>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={sendingComment}
+              onClick={() => setCommenting(null)}
+            >
+              <T>Cancel</T>
+            </Button>
+            <Button
+              size="sm"
+              disabled={sendingComment || comment.trim().length === 0}
+              onClick={() => void moveWithComment()}
+            >
+              <T context="sends a status change with the comment typed above">Move</T>
+            </Button>
+          </DialogFooter>
         </DialogPopup>
       </Dialog>
     </DndContext>

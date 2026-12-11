@@ -441,6 +441,7 @@ export const toTransition = (transition: TransitionJson): WorkTransition => {
     to: statusOf(transition.to, undefined),
     toName: transition.to?.name ?? transition.name,
     requiresFields: required.length > 0,
+    ...(required.length === 1 && required[0]![0] === "comment" ? { needsComment: true } : {}),
   };
 };
 

@@ -56,6 +56,7 @@ export {
   workBoardColumns,
   workBoardLayout,
   workBoardWorkflow,
+  workMoveWantsComment,
   type WorkBoardColumn,
   type WorkBoardMoveOutcome,
   type WorkBoardPendingMove,

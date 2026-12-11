@@ -812,7 +812,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
   const transitionTo = Effect.fn("JiraSource.transitionTo")(function* (
     runtime: WorkSourceRuntime,
     key: string,
-    input: { status?: string; transitionId?: string },
+    input: { status?: string; transitionId?: string; comment?: string },
   ) {
     const response = yield* call(runtime, {
       operation: "jira.transitions",
@@ -855,7 +855,8 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       }
       transition = candidates[0]!;
     }
-    if (toTransition(transition).requiresFields) {
+    const offered = toTransition(transition);
+    if (offered.requiresFields && !(offered.needsComment === true && input.comment !== undefined)) {
       return yield* new WorkUnsupported({
         detail: `The ${transition.name} transition needs fields Work cannot fill; use Jira.`,
       });
@@ -873,6 +874,9 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       path: `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`,
       body: {
         transition: { id: transition.id },
+        ...(input.comment === undefined
+          ? {}
+          : { update: { comment: [{ add: { body: markdownToAdf(input.comment) } }] } }),
         ...(resolution === undefined
           ? {}
           : {
@@ -1347,6 +1351,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
           yield* transitionTo(runtime, key, {
             ...(input.status === undefined ? {} : { status: input.status }),
             ...(input.transitionId === undefined ? {} : { transitionId: input.transitionId }),
+            ...(input.comment === undefined ? {} : { comment: input.comment }),
           });
           return yield* after(runtime, key);
         }),
