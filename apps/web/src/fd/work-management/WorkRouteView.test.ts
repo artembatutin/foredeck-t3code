@@ -1877,19 +1877,43 @@ describe("the board layout", () => {
   });
 
   it("reads done items only once a done column is opened, with the list's filters", async () => {
-    world.items = [item("fd-aaaaaa"), item("fd-done", { status: "done" })];
-    const view = await open({ project: "env-a:project-a", layout: "board", q: "fd" });
+    world.items = [item("fd-aaaaaa", { labels: ["ui"] }), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board" });
     expect(lastClosedRead()).toBeUndefined();
-    expect(lastListRead()).toMatchObject({
-      statuses: ["todo", "in_progress", "unknown"],
-      search: "fd",
-    });
+    expect(lastListRead()).toMatchObject({ statuses: ["todo", "in_progress", "unknown"] });
     const done = (
       board(view)!.props.columns as ReadonlyArray<{ key: string; status: string }>
     ).find((column) => column.status === "done")!;
     await act(async () => board(view)!.props.onToggleColumn(done));
     expect(board(view)!.props.openColumns).toEqual(new Set([done.key]));
-    expect(lastClosedRead()).toMatchObject({ statuses: ["done", "cancelled"], search: "fd" });
+    expect(lastClosedRead()).toMatchObject({ statuses: ["done", "cancelled"] });
+  });
+
+  it("reads and hands the board a done item a search finds", async () => {
+    world.items = [item("fd-aaaaaa"), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board", q: "fd-done" });
+    expect(lastClosedRead()).toMatchObject({
+      statuses: ["done", "cancelled"],
+      search: "fd-done",
+    });
+    const shown = board(view)!.props.entries as ReadonlyArray<{ item: { key: string } }>;
+    expect(shown.map((entry) => entry.item.key)).toEqual(["fd-done"]);
+    expect(board(view)!.props.matchKey).toEqual(expect.any(String));
+    expect(board(view)!.props.openColumns).toEqual(new Set());
+  });
+
+  it("says nothing matches a board search, and clears it", async () => {
+    world.items = [item("fd-aaaaaa"), item("fd-done", { status: "done" })];
+    const view = await open({ project: "env-a:project-a", layout: "board", q: "nothing" });
+    expect(board(view)).toBeUndefined();
+    expect(JSON.stringify(view.toJSON())).toContain("Nothing matches");
+    const clear = view.root
+      .findAllByType("button")
+      .find((node) => [node.props.children].flat().includes("Clear search"))!;
+    await act(async () => clear.props.onClick());
+    expect(world.navigate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: expect.not.objectContaining({ q: expect.anything() }) }),
+    );
   });
 });
 

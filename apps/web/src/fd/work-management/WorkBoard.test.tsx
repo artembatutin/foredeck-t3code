@@ -1229,3 +1229,64 @@ describe("an item just created", () => {
     expect(world.marked).toEqual([refKey(createdCard)]);
   });
 });
+
+describe("a search on the board", () => {
+  const doneCard: WorkBoardEntry = {
+    source: source(tasks, "markdown"),
+    item: item(tasks, "fd-done", { status: "done", nativeStatus: { id: "done", name: "Done" } }),
+  };
+  const doneKey = columns.find((column) => column.closed)!.key;
+  const searched = (
+    entries: ReadonlyArray<WorkBoardEntry>,
+    matchKey: string | undefined,
+    openColumns: ReadonlySet<string> = new Set(),
+    onToggleColumn: (column: WorkBoardColumn) => void = () => undefined,
+  ) =>
+    cloneElement(board(true, entries), {
+      openColumns,
+      onToggleColumn,
+      ...(matchKey === undefined ? {} : { matchKey }),
+    });
+  const header = (view: ReactTestRenderer, key: string) =>
+    view.root
+      .find((node) => node.type === "section" && node.props["data-board-column"] === key)
+      .find((node) => node.type === "button" && "aria-expanded" in node.props);
+
+  it("shows the card of a done item it finds, in its unfolded column", async () => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(searched([doneCard], "fd-done"), { createNodeMock: nodeMock });
+    });
+    views.push(view);
+    expect(placement(view)).toEqual({ [refKey(doneCard)]: "Done" });
+    expect(header(view, doneKey).props["aria-expanded"]).toBe(true);
+  });
+
+  it("folds the column again once the search clears, unless the owner had opened it", async () => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(searched([doneCard], "fd-done"), { createNodeMock: nodeMock });
+    });
+    views.push(view);
+    await act(async () => view.update(searched([doneCard], undefined)));
+    expect(placement(view)).toEqual({});
+    await act(async () => view.update(searched([doneCard], undefined, new Set([doneKey]))));
+    expect(placement(view)).toEqual({ [refKey(doneCard)]: "Done" });
+  });
+
+  it("folds a column it unfolded when the owner asks, and opens it again", async () => {
+    const toggled = vi.fn();
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(searched([doneCard], "fd-done", new Set(), toggled), {
+        createNodeMock: nodeMock,
+      });
+    });
+    views.push(view);
+    await act(async () => header(view, doneKey).props.onClick());
+    expect(placement(view)).toEqual({});
+    await act(async () => header(view, doneKey).props.onClick());
+    expect(placement(view)).toEqual({ [refKey(doneCard)]: "Done" });
+    expect(toggled).not.toHaveBeenCalled();
+  });
+});

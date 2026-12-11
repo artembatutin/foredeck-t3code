@@ -105,6 +105,8 @@ const PRIORITY_GLYPHS = {
   low: SignalLowIcon,
 } as const;
 
+const NO_COLUMNS: ReadonlySet<string> = new Set();
+
 /** How many statuses a refused move offers to go to instead. */
 const REACHABLE_OFFERED = 4;
 
@@ -168,6 +170,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   compact = false,
   openColumns,
   onToggleColumn,
+  matchKey,
   counts,
   isSelected,
   onSelect,
@@ -186,6 +189,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   /** Keys of the done and cancelled columns the owner unfolded. */
   openColumns: ReadonlySet<string>;
   onToggleColumn: (column: WorkBoardColumn) => void;
+  /**
+   * Names the search or filters on, if any: while one is, a closed column holding a match shows
+   * unfolded, and a new one unfolds them again.
+   */
+  matchKey?: string | undefined;
   counts: {
     /** More open items exist than are loaded, so open counts are of those loaded so far. */
     readonly openMore: boolean;
@@ -241,6 +249,12 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   >(new Map());
   // Cards whose transitions are being read: their open Move to waits rather than regroup later.
   const [reading, setReading] = useState<ReadonlySet<string>>(new Set());
+  // Matching closed columns the owner folded during this search.
+  const [shut, setShut] = useState<{
+    readonly matchKey: string | undefined;
+    readonly columns: ReadonlySet<string>;
+  }>({ matchKey, columns: new Set() });
+  const shutColumns = shut.matchKey === matchKey ? shut.columns : NO_COLUMNS;
   const boardRef = useRef<HTMLDivElement>(null);
   // The board's scroll to a column while it runs: a toast raised meanwhile starts its timer after.
   const scrolling = useRef<{ readonly done: Promise<void>; readonly end: () => void } | null>(null);
@@ -769,7 +783,9 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         aria-label={gt`Work board`}
       >
         {layout.map(({ column, entries: shown }) => {
-          const folded = column.closed && !openColumns.has(column.key);
+          const matched = matchKey !== undefined && column.closed && shown.length > 0;
+          const folded =
+            column.closed && (matched ? shutColumns.has(column.key) : !openColumns.has(column.key));
           const accepts =
             draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
           const count = column.closed
@@ -786,7 +802,16 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
               folded={folded}
               compact={compact}
               accepts={accepts}
-              onToggle={() => onToggleColumn(column)}
+              onToggle={() => {
+                if (!matched) return onToggleColumn(column);
+                const next = new Set(shutColumns);
+                if (!next.delete(column.key)) {
+                  next.add(column.key);
+                  // Folded here, it stays folded once the search clears.
+                  if (openColumns.has(column.key)) onToggleColumn(column);
+                }
+                setShut({ matchKey, columns: next });
+              }}
             >
               {folded
                 ? null
