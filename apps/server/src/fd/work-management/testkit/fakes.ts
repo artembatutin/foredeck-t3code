@@ -284,6 +284,8 @@ export interface FakeAdapter {
     readonly note: string;
   }>;
   readonly estimates: ReadonlyMap<WorkItemId, string | null>;
+  /** The remaining estimate an undo of a log restored, by item; null for none. */
+  readonly restoredRemaining: ReadonlyMap<WorkItemId, string | null>;
   readonly watchers: { readonly started: number; readonly stopped: number };
   /** While set, every source call (tests included) fails with it. */
   fail: WorkDomainError | null;
@@ -327,6 +329,7 @@ export const fakeAdapter = (
   }> = [];
   const timeLogs: Array<FakeAdapter["timeLogs"][number]> = [];
   const estimates = new Map<WorkItemId, string | null>();
+  const restoredRemaining = new Map<WorkItemId, string | null>();
   let loggedCount = 0;
   const watchers = { started: 0, stopped: 0 };
   const state: {
@@ -516,12 +519,13 @@ export const fakeAdapter = (
           }),
         ),
       ),
-    deleteTimeLog: (runtime, itemId, logId) =>
+    deleteTimeLog: (runtime, itemId, logId, restoreRemaining) =>
       call("deleteTimeLog", () =>
         find(runtime, itemId).pipe(
           Effect.map(() => {
             const index = timeLogs.findIndex((log) => log.logId === logId);
             if (index !== -1) timeLogs.splice(index, 1);
+            if (restoreRemaining !== undefined) restoredRemaining.set(itemId, restoreRemaining);
           }),
         ),
       ),
@@ -611,6 +615,7 @@ export const fakeAdapter = (
     comments,
     timeLogs,
     estimates,
+    restoredRemaining,
     watchers,
     get fail() {
       return state.fail;

@@ -614,7 +614,45 @@ it("logs time and offers an Undo that deletes that log", async () => {
   };
   expect(toast.title).toBe("30m logged on fd-7k3qa2");
   await act(async () => toast.actionProps.onClick());
-  expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({ input: { ref, logId: "300" } });
+  expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({
+    input: { ref, logId: "300", restoreRemaining: "5h" },
+  });
+  await act(async () => view.unmount());
+});
+
+const untrackedTime = {
+  originalEstimate: null,
+  originalEstimateSeconds: null,
+  timeSpent: null,
+  timeSpentSeconds: null,
+  remaining: null,
+  remainingSeconds: null,
+  logs: [],
+  logsTruncated: false,
+};
+
+it("undoes a log on an item with no estimate leaving it none, and says no time is left", async () => {
+  atomCommand.mockReset();
+  atomCommand.mockResolvedValue({ _tag: "Success", value: { logId: "300" } });
+  const view = await renderDetail(detailItem({ kind: "jira", time: untrackedTime }));
+  const time = () => section(view, "Time");
+  await act(async () => buttonsNamed(time(), "Log time")[0]!.props.onClick());
+  await act(async () =>
+    time()
+      .find((node) => node.props["aria-label"] === "Time spent" && node.props.onChange)
+      .props.onChange({ target: { value: "15m" } }),
+  );
+  await act(async () => buttonsNamed(time(), "Log")[0]!.props.onClick());
+  const toast = toastsAdded.mock.calls.at(-1)![0] as {
+    readonly actionProps: { readonly onClick: () => void };
+  };
+  await act(async () => toast.actionProps.onClick());
+  expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({
+    input: { ref, logId: "300", restoreRemaining: null },
+  });
+  expect(textOf(time())).toContain("0m logged");
+  expect(textOf(time())).not.toContain("left");
+  expect(textOf(time())).toContain("No estimate");
   await act(async () => view.unmount());
 });
 
@@ -630,7 +668,10 @@ it("deletes a log of the account's own only after a confirmation naming its dura
   const dialog = view.root.find((node) => node.props.role === "alertdialog");
   expect(textOf(dialog)).toContain("Delete the 2h work log?");
   await act(async () => buttonsNamed(dialog, "Delete")[0]!.props.onClick());
-  expect(atomCommand.mock.calls[0]![0]).toMatchObject({ input: { ref, logId: "101" } });
+  const deleted = atomCommand.mock.calls[0]![0] as { readonly input: object };
+  expect(deleted.input).toMatchObject({ ref, logId: "101" });
+  // A deliberate delete gives the log's time back to the remaining estimate.
+  expect(deleted.input).not.toHaveProperty("restoreRemaining");
   await act(async () => view.unmount());
 });
 

@@ -277,11 +277,15 @@ export interface WorkSourceAdapter {
     itemId: WorkItemId,
     input: { readonly duration: string; readonly startedAt: string; readonly note: string },
   ) => Effect.Effect<{ readonly logId: string }, WorkDomainError>;
-  /** Deletes one of the item's logs, giving its time back to the remaining estimate. */
+  /**
+   * Deletes one of the item's logs, giving its time back to the remaining estimate. A given
+   * `restoreRemaining` sets the remaining estimate to it instead, or leaves none for null.
+   */
   readonly deleteTimeLog?: (
     runtime: WorkSourceRuntime,
     itemId: WorkItemId,
     logId: string,
+    restoreRemaining?: string | null,
   ) => Effect.Effect<void, WorkDomainError>;
   /** Sets the item's original estimate, or clears it with null. */
   readonly setEstimate?: (

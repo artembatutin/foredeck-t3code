@@ -283,9 +283,10 @@ In a Jira project that tracks time, an item's panel has a **Time** section: what
 was logged against the original estimate and what is left, such as `3h logged of
 1d, 5h left`, with a bar and the latest 20 work logs, newest first. **Log time**
 records a duration written like `1h 30m` for a day, today unless you pick another,
-with an optional note, and Jira takes it off the remaining estimate. Its toast
-offers **Undo**, which deletes that log. A log your account wrote can be deleted
-from the list after you confirm. **Add estimate** or **Change** sets the original
+with an optional note, and Jira takes it off the remaining estimate; an item with
+no estimate stays without one. Its toast offers **Undo**, which deletes that log and
+puts the remaining estimate back as it was. A log your account wrote can be deleted
+from the list after you confirm, giving its time back to the remaining estimate. **Add estimate** or **Change** sets the original
 estimate in the same form, and **Clear** removes it. Agents see the three totals
 when they read an item but never log time: work logs are your own record. On
 mobile, the item's **Time** row shows the three totals and opens a sheet with the work logs,

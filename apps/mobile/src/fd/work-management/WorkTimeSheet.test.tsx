@@ -122,7 +122,7 @@ const log = (overrides: Partial<WorkTimeLog> = {}): WorkTimeLog => ({
   mine: true,
   ...overrides,
 });
-const item = (logs: ReadonlyArray<WorkTimeLog> = []) =>
+const item = (logs: ReadonlyArray<WorkTimeLog> = [], remaining: string | null = null) =>
   ({
     ref,
     key: "PROJ-1",
@@ -132,8 +132,8 @@ const item = (logs: ReadonlyArray<WorkTimeLog> = []) =>
       originalEstimateSeconds: null,
       timeSpent: "1h",
       timeSpentSeconds: 3_600,
-      remaining: null,
-      remainingSeconds: null,
+      remaining,
+      remainingSeconds: remaining === null ? null : 14_400,
       logs,
       logsTruncated: false,
     },
@@ -218,7 +218,7 @@ describe("the Time sheet", () => {
     expect(world.commands.logTime!.mock.calls[0]?.[0].input).not.toHaveProperty("note");
   });
 
-  it("undoes a log by deleting it", async () => {
+  it("undoes a log by deleting it, leaving no remaining estimate where there was none", async () => {
     render(item());
     await type("Time spent", "2h");
     await press("Log time");
@@ -226,9 +226,25 @@ describe("the Time sheet", () => {
 
     expect(world.commands.deleteTimeLog).toHaveBeenCalledWith({
       environmentId,
-      input: { ref, logId: "log-9" },
+      input: { ref, logId: "log-9", restoreRemaining: null },
     });
     expect(container.textContent).not.toContain("logged on PROJ-1");
+    expect(container.textContent).toContain("1h logged");
+    expect(container.textContent).not.toContain("left");
+  });
+
+  it("undoes a log by restoring the remaining estimate from before it", async () => {
+    render(item([], "4h"));
+    await type("Time spent", "15m");
+    await press("Log time");
+    // The source's answer to the log reaches the sheet before the undo.
+    render(item([log({ id: "log-9", timeSpent: "15m" })], "3h 45m"));
+    await press("Undo");
+
+    expect(world.commands.deleteTimeLog).toHaveBeenCalledWith({
+      environmentId,
+      input: { ref, logId: "log-9", restoreRemaining: "4h" },
+    });
   });
 
   it("deletes one's own log after a confirmation, and no one else's", async () => {

@@ -2343,7 +2343,7 @@ const make = Effect.gen(function* () {
     const source = yield* timeSource(actor, input.ref);
     yield* observed(
       source.ref.sourceId,
-      source.deleteTimeLog(source.runtime, source.ref.itemId, input.logId),
+      source.deleteTimeLog(source.runtime, source.ref.itemId, input.logId, input.restoreRemaining),
     );
     yield* sourceChanged(source.ref.sourceId);
   });

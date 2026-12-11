@@ -1950,13 +1950,73 @@ describe("JiraSource", () => {
       }),
     );
 
-    const writing = () =>
+    const writing = (fields: Record<string, unknown> = {}) =>
       fakeJira((seen) => {
         if (seen.method === "POST" && seen.path.endsWith("/worklog"))
           return { body: { id: "300" } };
         if (seen.method === "DELETE" || seen.method === "PUT") return { status: 204 };
-        return { body: issueJson("PROJ-4") };
+        return { body: issueJson("PROJ-4", fields) };
       });
+    const logWrites = (fake: ReturnType<typeof writing>) =>
+      fake.seen
+        .filter((seen) => seen.method !== "GET")
+        .map((seen) => [seen.method, seen.path, seen.query]);
+    const logAndUndo = (fake: ReturnType<typeof writing>, remainingBefore: string | null) =>
+      Effect.gen(function* () {
+        const adapter = yield* adapterWith(fake);
+        const { logId } = yield* adapter.logTime!(runtime(), WorkItemId.make("PROJ-4"), {
+          duration: "15m",
+          startedAt: "2026-12-10T14:00:00.000Z",
+          note: "",
+        });
+        yield* adapter.deleteTimeLog!(runtime(), WorkItemId.make("PROJ-4"), logId, remainingBefore);
+      });
+
+    it.effect("logs and undoes on an issue with no estimate leaving it none", () =>
+      Effect.gen(function* () {
+        const fake = writing({ timetracking: {} });
+        yield* logAndUndo(fake, null);
+        assert.deepStrictEqual(logWrites(fake), [
+          ["POST", "/rest/api/3/issue/PROJ-4/worklog", { adjustEstimate: "leave" }],
+          ["DELETE", "/rest/api/3/issue/PROJ-4/worklog/300", { adjustEstimate: "leave" }],
+        ]);
+      }),
+    );
+
+    it.effect("logs against the remaining estimate and undoes back to what it was", () =>
+      Effect.gen(function* () {
+        const fake = writing({
+          timetracking: { remainingEstimate: "4h", remainingEstimateSeconds: 14_400 },
+        });
+        yield* logAndUndo(fake, "4h");
+        assert.deepStrictEqual(logWrites(fake), [
+          ["POST", "/rest/api/3/issue/PROJ-4/worklog", {}],
+          [
+            "DELETE",
+            "/rest/api/3/issue/PROJ-4/worklog/300",
+            { adjustEstimate: "new", newEstimate: "4h" },
+          ],
+        ]);
+      }),
+    );
+
+    it.effect("gives a deleted log's time back only to an issue with an estimate", () =>
+      Effect.gen(function* () {
+        const estimated = writing(tracked);
+        const adapter = yield* adapterWith(estimated);
+        yield* adapter.deleteTimeLog!(runtime(), WorkItemId.make("PROJ-4"), "300");
+        assert.deepStrictEqual(logWrites(estimated), [
+          ["DELETE", "/rest/api/3/issue/PROJ-4/worklog/300", {}],
+        ]);
+
+        const unestimated = writing({ timetracking: { timeSpent: "1h" } });
+        const other = yield* adapterWith(unestimated);
+        yield* other.deleteTimeLog!(runtime(), WorkItemId.make("PROJ-4"), "300");
+        assert.deepStrictEqual(logWrites(unestimated), [
+          ["DELETE", "/rest/api/3/issue/PROJ-4/worklog/300", { adjustEstimate: "leave" }],
+        ]);
+      }),
+    );
 
     it.effect("logs the duration, start and note to the issue's work log", () =>
       Effect.gen(function* () {
