@@ -188,10 +188,14 @@ export const workStatusUndo = (
   releaseId: string,
 ): WorkUndo | null => {
   const statusName = before.nativeStatus?.name;
+  const landedName = after.nativeStatus?.name;
+  // A Markdown built-in status has no own name, so a move to a custom status of its kind
+  // shows only as the name appearing.
   const left =
     before.status !== after.status ||
-    (statusName !== undefined &&
-      (after.nativeStatus == null || !sameStatusName(statusName, after.nativeStatus.name)));
+    (statusName === undefined
+      ? landedName !== undefined
+      : landedName === undefined || !sameStatusName(statusName, landedName));
   if (!isWorkNativeStatus(before.status) || !left) return null;
   return {
     ref: after.ref,

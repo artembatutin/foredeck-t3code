@@ -749,6 +749,56 @@ describe("Undo of a move", () => {
     expect(chooser.findAllByType("button").map(textOf)).toEqual(["Move 42", "Move 44"]);
   });
 
+  it("offers Undo for a Markdown move between two statuses of one kind", async () => {
+    const reviewColumns = workBoardColumns([
+      {
+        sourceId: tasks,
+        statuses: [
+          { id: "in_progress", name: "In progress", status: "in_progress" },
+          { id: "review", name: "Review", status: "in_progress" },
+        ],
+      },
+    ]);
+    const working: WorkBoardEntry = {
+      source: {
+        ...taskCard.source,
+        capabilities: { ...taskCard.source.capabilities, transitions: true },
+      },
+      item: item(tasks, "fd-2", { status: "in_progress" }),
+    };
+    transitionsAre([transition("review", "Review")]);
+    written(working, { nativeStatus: { id: "review", name: "Review" } });
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        cloneElement(board(true, [working]), {
+          columns: reviewColumns,
+          openColumns: new Set<string>(),
+        }),
+        { createNodeMock: nodeMock },
+      );
+    });
+    views.push(view);
+    await moveTo(view, working, "Review");
+    const toast = world.toasts.at(-1)!;
+    expect(toast.title).toBe("fd-2: Review");
+    expect(toast.undo?.label).toBe("Undo");
+    expect(toast.undo?.undone).toBe("Undone. fd-2 is back in In progress");
+    world.setStatus.mockClear();
+    await act(async () => {
+      await toast.undo!.run();
+    });
+    expect(world.setStatus).toHaveBeenCalledWith({
+      environmentId,
+      input: {
+        ref: working.item.ref,
+        status: "in_progress",
+        expectedRevision: "r2",
+        restoreRelease: "release-1",
+      },
+    });
+  });
+
   it("says no transition leads back, naming the status", async () => {
     const { undo } = await movedToRefinement();
     transitionsAre([toTodo("41", "On Hold")]);
