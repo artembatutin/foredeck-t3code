@@ -21,6 +21,7 @@ export { workOpenItemsSupported, workProjectCounts, type WorkProjectCounts } fro
 export { workWorkflowQuery } from "./workflow.ts";
 export {
   workCommentActions,
+  workCommentPreview,
   workCommentsShown,
   workReplyDraft,
   workReplyQuote,
