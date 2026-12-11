@@ -23867,14 +23867,16 @@
   "d32f75d9bd6940a3": "Kein Veröffentlichungsdatum",
   "6517cd41ae53acd1": ["Veröffentlichungsdatum ", ["date"]],
   "c748d716efa74c00": [["done"], " von ", ["total"], " erledigt"],
+  "3d16681c8cee96d4": "Veröffentlichungsdatum entfernen",
   "028e1b6b00bd4442": "Offene Elemente werden gezählt…",
   "fc9e6ec156e846cb": "Alle Elemente sind erledigt.",
   "4b89f876449ca182": "1 Element ist noch offen.",
   "b77dc6d2dd5d854c": [["count"], " Elemente sind noch offen."],
-  "d10d899ddd8b99f7": "Das Veröffentlichungsdatum wird heute.",
   "38d09b98b7327326": "Was mit den offenen Elementen geschieht",
-  "a6ff02e0482fb932": ["Nach ", ["version"], " verschieben"],
-  "8741eb135b936975": ["In ", ["version"], " lassen"],
+  "bf91dce475777a8e": "In dieser Version lassen",
+  "e94b605a2a1481ec": "Verschieben nach",
+  "b98d0609db8de913": "Version, in die sie verschoben werden",
+  "e1848fe20c31e30c": "Keine andere Version",
   "86a6bd3c2bb7440b": "Bearbeiten",
   "8b52135bfad37d89": "Veröffentlichung aufheben",
   "b9933bd394c7f7b6": "Veröffentlichen",
@@ -23886,7 +23888,7 @@
     },
     " aufheben?"
   ],
-  "221aea2ea08c85f1": "Sie kommt zurück zu den unveröffentlichten Versionen; ihr Veröffentlichungsdatum bleibt.",
+  "83217106a821a967": "Sie kommt zurück zu den unveröffentlichten Versionen.",
   "e8876ad16ac3198e": "Veröffentlichung wird aufgehoben…",
   "a77b1a65b33887df": [
     {

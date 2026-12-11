@@ -46,6 +46,21 @@ vi.mock("../../components/ui/radio-group", () => ({
   RadioGroup: (props: { children?: ReactNode }) => <div role="radiogroup" {...props} />,
   Radio: ({ value }: { value: string }) => <i data-radio={value} />,
 }));
+vi.mock("../../components/ui/checkbox", () => ({
+  Checkbox: (props: object) => <input type="checkbox" {...props} />,
+}));
+vi.mock("../../components/ui/select", () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    Select: (props: { children?: ReactNode }) => <div role="listbox" {...props} />,
+    SelectItem: ({ value, children }: { value: string; children?: ReactNode }) => (
+      <span data-option={value}>{children}</span>
+    ),
+    SelectPopup: Pass,
+    SelectTrigger: Pass,
+    SelectValue: () => null,
+  };
+});
 const world = vi.hoisted(() => ({
   versions: [] as Array<WorkVersion>,
   progress: { total: 5, open: 2 } as { total: number; open: number },
@@ -149,32 +164,98 @@ it("names the version, its release date and how many of its items are done", asy
   expect(buttons(view)).toEqual(["Edit", "Release"]);
 });
 
-it("asks before releasing, naming the open items, and moves them to the version chosen", async () => {
+const dialogButtons = (view: ReactTestRenderer) =>
+  view.root
+    .findByProps({ role: "alertdialog" })
+    .findAll((node) => node.type === "button")
+    .map((node) => ({ text: textOf(node), disabled: node.props.disabled === true }));
+
+const options = (view: ReactTestRenderer) =>
+  view.root.findAll((node) => node.props["data-option"] !== undefined && node.type === "span");
+const choices = (view: ReactTestRenderer) =>
+  view.root
+    .findByProps({ role: "radiogroup" })
+    .findAllByType("label")
+    .map((node) => textOf(node));
+const setDate = (view: ReactTestRenderer, value: string) =>
+  act(async () =>
+    view.root
+      .findByProps({ role: "alertdialog" })
+      .findByProps({ "aria-label": "Release date" })
+      .props.onChange({ target: { value } }),
+  );
+
+it("releases an undated version today, leaving its open items, when nothing is changed", async () => {
   const view = await render();
   await press(view, "Release");
   const dialog = view.root.findByProps({ role: "alertdialog" });
   expect(textOf(dialog)).toContain("2 items are still open.");
-  expect(textOf(dialog)).toContain("Its release date becomes today.");
-  const group = view.root.findByProps({ role: "radiogroup" });
-  expect(textOf(group).split(/(?=Move|Leave)/)).toEqual(["Move them to 1.5", "Leave them in 1.4"]);
-  expect(group.props.value).toBe("202");
+  expect(dialog.findByProps({ "aria-label": "Release date" }).props.value).toBe("2026-12-10");
+  expect(choices(view)).toEqual(["Leave them in this version", "Move them to"]);
+  expect(view.root.findByProps({ role: "radiogroup" }).props.value).toBe("leave");
   expect(sent()).toEqual([]);
+  await confirm(view, "Release");
+  expect(sent()).toEqual([
+    { sourceId, versionId: "201", released: true, releaseDate: "2026-12-10" },
+  ]);
+});
+
+it("releases on the version's own date when it has one", async () => {
+  world.versions = world.versions.map((entry) =>
+    entry.id === "201" ? { ...entry, releaseDate: "2026-12-24" } : entry,
+  );
+  const view = await render();
+  await press(view, "Release");
+  await confirm(view, "Release");
+  expect(sent()).toEqual([
+    { sourceId, versionId: "201", released: true, releaseDate: "2026-12-24" },
+  ]);
+});
+
+it("releases on the date chosen, moving the open items to the version picked", async () => {
+  world.versions = [...world.versions, version("203", "1.6"), version("204", "2.0")];
+  const view = await render();
+  await press(view, "Release");
+  await setDate(view, "2026-12-08");
+  await act(async () => view.root.findByProps({ role: "listbox" }).props.onValueChange("204"));
+  expect(view.root.findByProps({ role: "radiogroup" }).props.value).toBe("move");
+  await confirm(view, "Release");
+  expect(sent()).toEqual([
+    { sourceId, versionId: "201", released: true, releaseDate: "2026-12-08", moveOpenTo: "204" },
+  ]);
+});
+
+it("moves the open items to the first other version once Move is chosen", async () => {
+  const view = await render();
+  await press(view, "Release");
+  await act(async () => view.root.findByProps({ role: "radiogroup" }).props.onValueChange("move"));
   await confirm(view, "Release");
   expect(sent()).toEqual([
     { sourceId, versionId: "201", released: true, releaseDate: "2026-12-10", moveOpenTo: "202" },
   ]);
 });
 
-it("releases leaving the open items where they are when asked to", async () => {
-  world.versions = world.versions.map((entry) =>
-    entry.id === "201" ? { ...entry, releaseDate: "2026-12-24" } : entry,
-  );
+it("offers two choices and one picker however many versions the project has", async () => {
+  world.versions = [
+    ...world.versions,
+    ...Array.from({ length: 60 }, (_, index) => version(`3${index}`, `3.${index}`)),
+  ];
   const view = await render();
   await press(view, "Release");
-  expect(textOf(view.root.findByProps({ role: "alertdialog" }))).not.toContain("becomes today");
-  await act(async () => view.root.findByProps({ role: "radiogroup" }).props.onValueChange(""));
-  await confirm(view, "Release");
-  expect(sent()).toEqual([{ sourceId, versionId: "201", released: true }]);
+  expect(choices(view)).toEqual(["Leave them in this version", "Move them to"]);
+  expect(view.root.findAll((node) => node.type === "i")).toHaveLength(2);
+  expect(view.root.findAllByProps({ role: "listbox" })).toHaveLength(1);
+  expect(options(view)).toHaveLength(61);
+});
+
+it("does not release with the date cleared", async () => {
+  const view = await render();
+  await press(view, "Release");
+  await setDate(view, "");
+  expect(dialogButtons(view)).toEqual([
+    { text: "Cancel", disabled: false },
+    { text: "Release", disabled: true },
+  ]);
 });
 
 it("releases a version whose items are all done without asking where they go", async () => {
@@ -191,6 +272,78 @@ it("releases a version whose items are all done without asking where they go", a
   ]);
 });
 
+const clearBox = (view: ReactTestRenderer) =>
+  view.root.findByProps({ role: "alertdialog" }).findByProps({ type: "checkbox" });
+
+it("offers to clear a date it did not set, unticked, and keeps the date by default", async () => {
+  const view = await render("1.3");
+  await press(view, "Unrelease");
+  expect(textOf(view.root.findByProps({ role: "alertdialog" }))).toContain(
+    "Clear its release date",
+  );
+  expect(clearBox(view).props.checked).toBe(false);
+  await confirm(view, "Unrelease");
+  expect(sent()).toEqual([{ sourceId, versionId: "200", released: false }]);
+});
+
+it("clears the release date on unrelease when the box is ticked", async () => {
+  const view = await render("1.3");
+  await press(view, "Unrelease");
+  await act(async () => clearBox(view).props.onCheckedChange(true));
+  await confirm(view, "Unrelease");
+  expect(sent()).toEqual([{ sourceId, versionId: "200", released: false, releaseDate: null }]);
+});
+
+it("ticks Clear its release date for a version it dated on release", async () => {
+  const view = await render();
+  await press(view, "Release");
+  await confirm(view, "Release");
+  world.versions = world.versions.map((entry) =>
+    entry.id === "201" ? { ...entry, released: true, releaseDate: "2026-12-10" } : entry,
+  );
+  await act(async () =>
+    view.update(
+      <WorkVersionLine
+        environmentId={environmentId}
+        sourceId={sourceId}
+        name="1.4"
+        onRenamed={onRenamed}
+      />,
+    ),
+  );
+  await press(view, "Unrelease");
+  expect(clearBox(view).props.checked).toBe(true);
+  await confirm(view, "Unrelease");
+  expect(sent()).toEqual([
+    { sourceId, versionId: "201", released: true, releaseDate: "2026-12-10" },
+    { sourceId, versionId: "201", released: false, releaseDate: null },
+  ]);
+});
+
+it("does not tick Clear its release date for a version that kept its own date", async () => {
+  world.versions = world.versions.map((entry) =>
+    entry.id === "201" ? { ...entry, releaseDate: "2026-12-24" } : entry,
+  );
+  const view = await render();
+  await press(view, "Release");
+  await confirm(view, "Release");
+  world.versions = world.versions.map((entry) =>
+    entry.id === "201" ? { ...entry, released: true } : entry,
+  );
+  await act(async () =>
+    view.update(
+      <WorkVersionLine
+        environmentId={environmentId}
+        sourceId={sourceId}
+        name="1.4"
+        onRenamed={onRenamed}
+      />,
+    ),
+  );
+  await press(view, "Unrelease");
+  expect(clearBox(view).props.checked).toBe(false);
+});
+
 it("unreleases a released version", async () => {
   const view = await render("1.3");
   expect(textOf(view.root.findByProps({ role: "group" }))).toContain("Released 2026-11-01");
@@ -200,12 +353,6 @@ it("unreleases a released version", async () => {
   await confirm(view, "Unrelease");
   expect(sent()).toEqual([{ sourceId, versionId: "200", released: false }]);
 });
-
-const dialogButtons = (view: ReactTestRenderer) =>
-  view.root
-    .findByProps({ role: "alertdialog" })
-    .findAll((node) => node.type === "button")
-    .map((node) => ({ text: textOf(node), disabled: node.props.disabled === true }));
 
 it("reads Releasing… with both buttons disabled while the release runs", async () => {
   let answer!: (value: unknown) => void;
