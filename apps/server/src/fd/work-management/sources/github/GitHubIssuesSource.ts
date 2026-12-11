@@ -2,6 +2,7 @@ import type {
   WorkItemPatch,
   WorkItemSummary,
   WorkListQuery,
+  WorkPerson,
   WorkSourceConfig,
 } from "@t3tools/contracts/fd/work-management";
 import * as GitHubApi from "./WorkGitHubApi.ts";
@@ -27,6 +28,7 @@ import {
 } from "../../errors.ts";
 import { GITHUB_WRITABLE_STATUSES, toGitHubState, workStatusWorkflow } from "../../model/status.ts";
 import type { WorkSourceAdapter, WorkSourceRuntime } from "../WorkSourceAdapter.ts";
+import { splitMentions } from "../mentions.ts";
 import {
   AssignableUsersResponse,
   IssueCommentNodeJson,
@@ -71,6 +73,12 @@ const configOf = (runtime: Pick<WorkSourceRuntime, "config">): GitHubConfig => {
   if (runtime.config.kind !== "github") throw new Error("A GitHub source needs a GitHub config.");
   return runtime.config;
 };
+
+/** A person's id here is their login, which is what notifies them. */
+const withLogins = (body: string, mentions: ReadonlyArray<WorkPerson>) =>
+  splitMentions(body, mentions)
+    .map((part) => (part.person === undefined ? part.text : `@${part.person.id}`))
+    .join("");
 
 const repositoryPath = (config: GitHubConfig) =>
   `repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.name)}`;
@@ -653,7 +661,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
           return yield* summaryAfterWrite(runtime, itemId);
         }),
       ),
-    comment: (runtime, itemId, body) =>
+    comment: (runtime, itemId, body, _actor, mentions = []) =>
       write(
         runtime,
         Effect.gen(function* () {
@@ -664,7 +672,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
               operation: "work.issue.comment",
               method: "POST",
               path: `${repositoryPath(configOf(runtime))}/issues/${itemId}/comments`,
-              body: { body },
+              body: { body: withLogins(body, mentions) },
             },
             itemId,
           );
@@ -688,7 +696,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
     }),
     readComment: (runtime, itemId, commentId) =>
       commentNode(runtime, itemId, commentId).pipe(Effect.map(toComment)),
-    editComment: (runtime, itemId, commentId, body) =>
+    editComment: (runtime, itemId, commentId, body, mentions = []) =>
       write(
         runtime,
         commentNode(runtime, itemId, commentId).pipe(
@@ -699,7 +707,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
                 operation: "work.issue.comment.edit",
                 method: "PATCH",
                 path: commentPath(runtime, node.databaseId),
-                body: { body },
+                body: { body: withLogins(body, mentions) },
               },
               itemId,
             ),

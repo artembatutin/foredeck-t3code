@@ -43,6 +43,24 @@ vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => command }
 vi.mock("../list-rows", () => ({ FdRelativeTime: () => null }));
 vi.mock("./shared", () => ({ SOURCE_KIND_LABELS: { jira: "Jira", markdown: "Markdown" } }));
 vi.mock("./state", () => ({ useWorkWritable: () => true, workCommands: {} }));
+// The picker has its own tests; here it is the textarea, with the mention it reports.
+vi.mock("./WorkMentionTextarea", () => ({
+  WorkMentionTextarea: ({
+    environmentId: _environmentId,
+    item: _item,
+    onValueChange,
+    ...props
+  }: {
+    environmentId: unknown;
+    item: unknown;
+    onValueChange: (value: string) => void;
+  }) => (
+    <textarea
+      {...props}
+      onChange={(event: { target: { value: string } }) => onValueChange(event.target.value)}
+    />
+  ),
+}));
 vi.mock("./WorkMarkdown", () => ({
   WorkMarkdown: ({ text }: { text: string }) => <p data-markdown>{text}</p>,
 }));
@@ -178,6 +196,42 @@ it("sends an edited comment's new text, and says a comment was edited", async ()
       (node) => node.type === "textarea" && node.props["aria-label"] === "Edit comment",
     ),
   ).toHaveLength(0);
+});
+
+it("posts the people still mentioned in a comment, and keeps an edited comment's mentions", async () => {
+  command.mockResolvedValue({ _tag: "Success", value: { commentId: "c9" } });
+  const bo = { id: "acc-bo", label: "Bo Chen" };
+  const ann = { id: "acc-ann", label: "Ann" };
+  await render(
+    item({
+      comments: [
+        comment("c1", "Thanks @Bo Chen", {
+          author: { id: "me", label: "Me" },
+          mine: true,
+          mentions: [bo],
+        }),
+      ],
+    }),
+  );
+  await act(async () => box().props.onMention(bo));
+  await act(async () => box().props.onMention(ann));
+  await act(async () => box().props.onChange({ target: { value: "Over to @Bo Chen" } }));
+  await act(async () => buttons(view.root, "Comment")[0]!.props.onClick());
+  expect(command).toHaveBeenLastCalledWith({
+    environmentId: "env",
+    input: { ref, body: "Over to @Bo Chen", clientRequestId: "uuid", mentions: [bo] },
+  });
+
+  await act(async () => buttons(rowOf("c1"), "Edit")[0]!.props.onClick());
+  const editor = view.root.find(
+    (node) => node.type === "textarea" && node.props["aria-label"] === "Edit comment",
+  );
+  await act(async () => editor.props.onChange({ target: { value: "Thanks a lot @Bo Chen" } }));
+  await act(async () => buttons(rowOf("c1"), "Save")[0]!.props.onClick());
+  expect(command).toHaveBeenLastCalledWith({
+    environmentId: "env",
+    input: { ref, commentId: "c1", body: "Thanks a lot @Bo Chen", mentions: [bo] },
+  });
 });
 
 it("offers Edit and Delete only on the account's own comment that Work did not post", async () => {

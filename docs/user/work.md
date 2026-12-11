@@ -43,6 +43,11 @@ edited comment says so. Comments Work posted itself, such as a thread's result o
 update, stay as posted. A Jira comment Work cannot show in full, such as one with a table, is
 edited in Jira, and Markdown notes are only ever added.
 
+Type `@` in the comment box to mention someone: GitHub and Jira sources offer their people as you
+type, and choosing one mentions them, so the tracker notifies them. A Jira mention shows as the
+person's name, and editing the comment keeps them mentioned. Markdown notes have no people, so a
+name you type there stays plain text.
+
 **Start** is the one place work on an item begins, and it offers three choices: **Break down**
 [proposes child items](#proposed-items) to review, **Deliver** hands the item to
 [Factory](./factory.md), which writes, verifies and reviews the change on its own branch, then

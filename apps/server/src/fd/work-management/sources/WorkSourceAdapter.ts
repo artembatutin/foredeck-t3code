@@ -222,12 +222,16 @@ export interface WorkSourceAdapter {
     input: WorkSetStatusInput,
     actor: WorkActor,
   ) => Effect.Effect<WorkItemSummary, WorkDomainError>;
-  /** `body` already carries any attribution the service adds for agent actors. */
+  /**
+   * `body` already carries any attribution the service adds for agent actors. Each of `mentions`
+   * is written in it as `@label`; the source mentions them its own way, or leaves the text.
+   */
   readonly comment: (
     runtime: WorkSourceRuntime,
     itemId: WorkItemId,
     body: string,
     actor: WorkActor,
+    mentions?: ReadonlyArray<WorkPerson>,
   ) => Effect.Effect<WorkCommentResult, WorkDomainError>;
   /**
    * The page of the item's comments before `cursor`, oldest first, with the cursor of the page
@@ -247,12 +251,16 @@ export interface WorkSourceAdapter {
     itemId: WorkItemId,
     commentId: string,
   ) => Effect.Effect<WorkComment, WorkDomainError>;
-  /** Replaces a comment's text. The service checks first that it may: see `readComment`. */
+  /**
+   * Replaces a comment's text, with `mentions` as `comment` takes them. The service checks first
+   * that it may: see `readComment`.
+   */
   readonly editComment?: (
     runtime: WorkSourceRuntime,
     itemId: WorkItemId,
     commentId: string,
     body: string,
+    mentions?: ReadonlyArray<WorkPerson>,
   ) => Effect.Effect<void, WorkDomainError>;
   readonly deleteComment?: (
     runtime: WorkSourceRuntime,

@@ -392,6 +392,13 @@ export type WorkPriority = typeof WorkPriority.Type;
 export const WorkPerson = Schema.Struct({ id: Schema.String, label: Schema.String });
 export type WorkPerson = typeof WorkPerson.Type;
 
+/**
+ * People a comment mentions, each written in its body as `@` and their label. A source turns
+ * each into its own mention; one whose `@label` is not in the body is ignored.
+ */
+export const WorkMentions = Schema.Array(WorkPerson).check(Schema.isMaxLength(50));
+export type WorkMentions = typeof WorkMentions.Type;
+
 export const WorkItemField = Schema.Literals(WORK_ITEM_FIELDS);
 export type WorkItemField = typeof WorkItemField.Type;
 
@@ -682,6 +689,8 @@ export const WorkComment = Schema.Struct({
   postedByWork: Schema.optionalKey(Schema.Boolean),
   /** `body` is not all of it, cut or lost on the way to Markdown, so it is edited in the source. */
   partial: Schema.optionalKey(Schema.Boolean),
+  /** The people `body` mentions, for an edit to keep them mentioned. */
+  mentions: Schema.optionalKey(WorkMentions),
 });
 export type WorkComment = typeof WorkComment.Type;
 
@@ -1012,6 +1021,7 @@ export const WorkCommentInput = Schema.Struct({
   ref: WorkItemRef,
   body: Schema.String.check(Schema.isBetweenLength(1, 16_000)),
   clientRequestId: Schema.optionalKey(WorkClientRequestId),
+  mentions: Schema.optionalKey(WorkMentions),
 });
 export type WorkCommentInput = typeof WorkCommentInput.Type;
 
@@ -1039,6 +1049,7 @@ export const WorkCommentEditInput = Schema.Struct({
   ref: WorkItemRef,
   commentId: WorkCommentId,
   body: Schema.String.check(Schema.isBetweenLength(1, 16_000)),
+  mentions: Schema.optionalKey(WorkMentions),
 });
 export type WorkCommentEditInput = typeof WorkCommentEditInput.Type;
 

@@ -3,6 +3,7 @@ import {
   workCommentDisplayText,
   workCommentRuns,
   workCommentsShown,
+  workMentionsIn,
   workReplyDraft,
   workReplyQuote,
   type WorkWriteOutcome,
@@ -12,6 +13,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type {
   WorkComment,
   WorkItemDetail as WorkItemDetailValue,
+  WorkPerson,
 } from "@t3tools/contracts/fd/work-management";
 import { ExternalLinkIcon, Trash2Icon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
@@ -28,13 +30,13 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
-import { Textarea } from "../../components/ui/textarea";
 import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdRelativeTime } from "../list-rows";
 import { SOURCE_KIND_LABELS } from "./shared";
 import { useWorkWritable, workCommands } from "./state";
 import { WorkMarkdown } from "./WorkMarkdown";
+import { WorkMentionTextarea } from "./WorkMentionTextarea";
 import { WorkPanelSection } from "./WorkPanelSection";
 
 /** The nearest ancestor that scrolls, which the panel's content does. */
@@ -61,6 +63,7 @@ export function WorkCommentsSection({
   const canComment = useWorkWritable(environmentId, workCommands.comment, "comments");
   const canChange = useWorkWritable(environmentId, workCommands.editComment, "comments");
   const [draft, setDraft] = useState("");
+  const [draftMentions, setDraftMentions] = useState<ReadonlyArray<WorkPerson>>([]);
   const [focused, setFocused] = useState(false);
   // The page keys the panel by item, so older pages never carry over to another item.
   const [older, setOlder] = useState<{
@@ -68,9 +71,11 @@ export function WorkCommentsSection({
     readonly cursor: string | undefined;
   } | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [editing, setEditing] = useState<{ readonly id: string; readonly value: string } | null>(
-    null,
-  );
+  const [editing, setEditing] = useState<{
+    readonly id: string;
+    readonly value: string;
+    readonly mentions: ReadonlyArray<WorkPerson>;
+  } | null>(null);
   const [deleting, setDeleting] = useState<WorkComment | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,15 +111,24 @@ export function WorkCommentsSection({
 
   const addComment = async () => {
     if (draft.trim().length === 0) return;
+    const mentions = workMentionsIn(draft, draftMentions);
     const outcome = await run(async () =>
       workWriteOutcome(
         await comment({
           environmentId,
-          input: { ref: item.ref, body: draft, clientRequestId: randomUUID() },
+          input: {
+            ref: item.ref,
+            body: draft,
+            clientRequestId: randomUUID(),
+            ...(mentions.length === 0 ? {} : { mentions }),
+          },
         }),
       ),
     );
-    if (outcome._tag === "success") setDraft("");
+    if (outcome._tag === "success") {
+      setDraft("");
+      setDraftMentions([]);
+    }
   };
 
   /** Puts the comment's first lines into the box as a quote under its author, and focuses it. */
@@ -172,15 +186,26 @@ export function WorkCommentsSection({
   const saveEdit = async () => {
     if (editing === null || editing.value.trim().length === 0) return;
     const { id, value } = editing;
+    const mentions = workMentionsIn(value, editing.mentions);
     const outcome = await run(async () =>
       workWriteOutcome(
-        await editComment({ environmentId, input: { ref: item.ref, commentId: id, body: value } }),
+        await editComment({
+          environmentId,
+          input: {
+            ref: item.ref,
+            commentId: id,
+            body: value,
+            ...(mentions.length === 0 ? {} : { mentions }),
+          },
+        }),
       ),
     );
     if (outcome._tag !== "success") return;
     setEditing(null);
     changeOlder((comments) =>
-      comments.map((each) => (each.id === id ? { ...each, body: value, edited: true } : each)),
+      comments.map((each) =>
+        each.id === id ? { ...each, body: value, edited: true, mentions } : each,
+      ),
     );
   };
 
@@ -222,7 +247,9 @@ export function WorkCommentsSection({
             <Button
               size="xs"
               variant="ghost"
-              onClick={() => setEditing({ id: entry.id, value: entry.body })}
+              onClick={() =>
+                setEditing({ id: entry.id, value: entry.body, mentions: entry.mentions ?? [] })
+              }
             >
               <T context="verb, changes the comment">Edit</T>
             </Button>
@@ -252,10 +279,17 @@ export function WorkCommentsSection({
         </div>
         {editingThis ? (
           <div className="space-y-2">
-            <Textarea
+            <WorkMentionTextarea
+              environmentId={environmentId}
+              item={item}
               aria-label={gt`Edit comment`}
               value={editing.value}
-              onChange={(event) => setEditing({ id: entry.id, value: event.target.value })}
+              onValueChange={(value) => setEditing({ ...editing, value })}
+              onMention={(person) =>
+                setEditing((current) =>
+                  current === null ? null : { ...current, mentions: [...current.mentions, person] },
+                )
+              }
             />
             <div className="flex gap-2">
               <Button
@@ -330,14 +364,17 @@ export function WorkCommentsSection({
       )}
       {commentBox ? (
         <div ref={boxRef} className="space-y-2">
-          <Textarea
+          <WorkMentionTextarea
+            environmentId={environmentId}
+            item={item}
             aria-label={gt`New comment`}
             placeholder={gt`Add a comment`}
             value={draft}
             {...(focused || draft.length > 0 ? {} : { rows: 1 })}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            onChange={(event) => setDraft(event.target.value)}
+            onValueChange={setDraft}
+            onMention={(person) => setDraftMentions((current) => [...current, person])}
           />
           {draft.length === 0 ? null : (
             <div className="flex items-center gap-2">

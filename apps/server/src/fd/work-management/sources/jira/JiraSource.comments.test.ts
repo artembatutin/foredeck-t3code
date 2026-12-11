@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 
+import type { WorkActor } from "../../authority.ts";
 import type { WorkSourceRuntime } from "../WorkSourceAdapter.ts";
 import * as JiraSource from "./JiraSource.ts";
 
@@ -24,6 +25,7 @@ const runtime: WorkSourceRuntime = {
   secret: "token",
   interactive: true,
 };
+const actor: WorkActor = { id: "session:test", grants: [], label: "Artem" };
 const issue = WorkItemId.make("PROJ-4");
 const COMMENTS = "/rest/api/3/issue/PROJ-4/comment";
 
@@ -82,6 +84,7 @@ const fakeJira = (comments: Array<CommentJson>) => {
   const seen: Array<Seen> = [];
   const answer = (entry: Seen): { readonly status?: number; readonly body?: unknown } => {
     if (entry.path.endsWith("/myself")) return { body: { accountId: "me-1" } };
+    if (entry.path === COMMENTS && entry.method === "POST") return { body: { id: "c-new" } };
     if (entry.path === COMMENTS) {
       const startAt = Number(entry.query.startAt ?? "0");
       const page = comments.toReversed().slice(startAt, startAt + Number(entry.query.maxResults));
@@ -244,6 +247,72 @@ describe("JiraSource comments", () => {
         fake.seen.some((entry) => entry.method === "DELETE" && entry.path === `${COMMENTS}/c60`),
       );
       assert.isFalse(comments.some((each) => each.id === "c60"));
+    }),
+  );
+
+  it.effect("posts a chosen mention as a mention of that account", () =>
+    Effect.gen(function* () {
+      const fake = fakeJira([]);
+      const adapter = yield* adapterWith(fake);
+      yield* adapter.comment(runtime, issue, "Over to @Bo Chen.", actor, [
+        { id: "acc-bo", label: "Bo Chen" },
+      ]);
+      const post = fake.seen.find((entry) => entry.method === "POST" && entry.path === COMMENTS)!;
+      assert.deepStrictEqual((post.body as { readonly body: unknown }).body, {
+        type: "doc",
+        version: 1,
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Over to " },
+              { type: "mention", attrs: { id: "acc-bo", text: "@Bo Chen" } },
+              { type: "text", text: "." },
+            ],
+          },
+        ],
+      });
+    }),
+  );
+
+  it.effect("reads a comment holding a mention with the name, editable, and keeps it on edit", () =>
+    Effect.gen(function* () {
+      const fake = fakeJira([
+        comment(1, {
+          author: { accountId: "me-1", displayName: "Me" },
+          body: {
+            type: "doc",
+            version: 1,
+            content: [
+              {
+                type: "paragraph",
+                content: [
+                  { type: "text", text: "Thanks " },
+                  { type: "mention", attrs: { id: "acc-bo", text: "@Bo Chen", accessLevel: "" } },
+                ],
+              },
+            ],
+          },
+        }),
+      ]);
+      const adapter = yield* adapterWith(fake);
+      const read = yield* adapter.readComment!(runtime, issue, "c1");
+      assert.strictEqual(read.body, "Thanks @Bo Chen");
+      assert.isUndefined(read.partial);
+      assert.deepStrictEqual(read.mentions, [{ id: "acc-bo", label: "Bo Chen" }]);
+
+      yield* adapter.editComment!(runtime, issue, "c1", "Thanks a lot @Bo Chen", read.mentions);
+      const put = fake.seen.find((entry) => entry.method === "PUT")!;
+      assert.deepInclude(
+        (put.body as { readonly body: { readonly content: ReadonlyArray<{ content: unknown }> } })
+          .body.content[0],
+        {
+          content: [
+            { type: "text", text: "Thanks a lot " },
+            { type: "mention", attrs: { id: "acc-bo", text: "@Bo Chen" } },
+          ],
+        },
+      );
     }),
   );
 });

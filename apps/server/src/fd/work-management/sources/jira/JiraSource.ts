@@ -1318,7 +1318,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         }),
       );
     },
-    comment: (runtime, itemId, body) => {
+    comment: (runtime, itemId, body, _actor, mentions = []) => {
       const key = normalizeIssueKey(itemId);
       return issueWrite(
         runtime,
@@ -1330,7 +1330,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
               kind: "write",
               method: "POST",
               path: `/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
-              body: { body: markdownToAdf(body) },
+              body: { body: markdownToAdf(body, mentions) },
               itemId: key,
             }).pipe(
               Effect.flatMap((response) =>
@@ -1389,7 +1389,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       );
       return toComment(yield* decodeComment(response.body).pipe(Effect.mapError(unexpected)), me);
     }),
-    editComment: (runtime, itemId, commentId, body) => {
+    editComment: (runtime, itemId, commentId, body, mentions = []) => {
       const key = normalizeIssueKey(itemId);
       return issueWrite(
         runtime,
@@ -1401,7 +1401,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
               kind: "write",
               method: "PUT",
               path: commentPath(key, commentId),
-              body: { body: markdownToAdf(body) },
+              body: { body: markdownToAdf(body, mentions) },
               itemId: key,
             }),
           ),
