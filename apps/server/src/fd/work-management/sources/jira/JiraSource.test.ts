@@ -44,6 +44,7 @@ interface Answer {
 interface Seen {
   readonly method: string;
   readonly path: string;
+  readonly query: Readonly<Record<string, string>>;
   readonly body: unknown;
   readonly authorization: string | undefined;
   /** When the request was sent, on the test clock. */
@@ -84,6 +85,9 @@ const fakeJira = (answer: (seen: Seen) => Answer) => {
         at: yield* Clock.currentTimeMillis,
         method: request.method,
         path: url.pathname,
+        query: Object.fromEntries(
+          [...request.urlParams].map(([name, value]) => [name, String(value)]),
+        ),
         body:
           request.body._tag === "Uint8Array"
             ? (JSON.parse(decoder.decode(request.body.body)) as unknown)
@@ -1764,6 +1768,191 @@ describe("JiraSource", () => {
           assert.include(error.message, "Blocks");
         }
         assert.deepStrictEqual(writes(fake), []);
+      }),
+    );
+  });
+
+  describe("time", () => {
+    const worklog = (id: string, started: string, accountId: string, timeSpent = "1h") => ({
+      id,
+      author: { accountId, displayName: accountId === "me-1" ? "Me" : "Ann" },
+      comment: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: `Note ${id}` }] }],
+      },
+      started,
+      timeSpent,
+      timeSpentSeconds: 3600,
+    });
+    const tracked = {
+      timetracking: {
+        originalEstimate: "1d",
+        remainingEstimate: "5h",
+        timeSpent: "3h",
+        originalEstimateSeconds: 28_800,
+        remainingEstimateSeconds: 18_000,
+        timeSpentSeconds: 10_800,
+      },
+    };
+    const reading = (fields: Record<string, unknown>, worklogs?: unknown) =>
+      fakeJira((seen) => {
+        if (seen.path.endsWith("/comment")) return { body: { comments: [] } };
+        if (seen.path === "/rest/api/3/search/jql") return { body: { issues: [] } };
+        if (seen.path === "/rest/api/3/myself") return { body: { accountId: "me-1" } };
+        if (seen.path.endsWith("/worklog")) return { body: worklogs };
+        return { body: issueJson("PROJ-4", fields) };
+      });
+
+    it.effect("reads an issue's totals and its logs, newest first, marking the account's own", () =>
+      Effect.gen(function* () {
+        const fake = reading({
+          ...tracked,
+          worklog: {
+            startAt: 0,
+            total: 2,
+            worklogs: [
+              worklog("100", "2026-12-08T09:00:00.000+0000", "acc-1"),
+              worklog("101", "2026-12-09T09:00:00.000+0000", "me-1", "2h"),
+            ],
+          },
+        });
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-4"));
+        assert.deepStrictEqual(read.time, {
+          originalEstimate: "1d",
+          originalEstimateSeconds: 28_800,
+          timeSpent: "3h",
+          timeSpentSeconds: 10_800,
+          remaining: "5h",
+          remainingSeconds: 18_000,
+          logs: [
+            {
+              id: "101",
+              author: { id: "me-1", label: "Me" },
+              timeSpent: "2h",
+              seconds: 3600,
+              startedAt: "2026-12-09T09:00:00.000Z",
+              note: "Note 101",
+              mine: true,
+            },
+            {
+              id: "100",
+              author: { id: "acc-1", label: "Ann" },
+              timeSpent: "1h",
+              seconds: 3600,
+              startedAt: "2026-12-08T09:00:00.000Z",
+              note: "Note 100",
+              mine: false,
+            },
+          ],
+          logsTruncated: false,
+        });
+        const issueRead = fake.seen.find((seen) => seen.path === "/rest/api/3/issue/PROJ-4");
+        assert.include(issueRead?.query.fields ?? "", "timetracking");
+        // The issue's own field held every log, so the work log endpoint is not read.
+        assert.isFalse(fake.seen.some((seen) => seen.path.endsWith("/worklog")));
+      }),
+    );
+
+    it.effect("reads the last page of the work logs when the issue holds only some", () =>
+      Effect.gen(function* () {
+        const page = Array.from({ length: 20 }, (_, index) =>
+          worklog(
+            String(200 + index),
+            `2026-11-${String(index + 1).padStart(2, "0")}T09:00:00.000+0000`,
+            "acc-1",
+          ),
+        );
+        const fake = reading(
+          {
+            ...tracked,
+            worklog: { startAt: 0, total: 45, worklogs: page.slice(0, 5) },
+          },
+          { startAt: 25, total: 45, worklogs: page },
+        );
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-4"));
+        const logsRead = fake.seen.filter((seen) => seen.path.endsWith("/worklog"));
+        assert.deepStrictEqual(
+          logsRead.map((seen) => seen.query),
+          [{ startAt: "25", maxResults: "20" }],
+        );
+        assert.strictEqual(read.time?.logs.length, 20);
+        assert.strictEqual(read.time?.logs[0]?.id, "219");
+        assert.isTrue(read.time?.logsTruncated);
+      }),
+    );
+
+    it.effect("reads no time for an issue whose project does not track it", () =>
+      Effect.gen(function* () {
+        const fake = reading({});
+        const adapter = yield* adapterWith(fake);
+        const read = yield* adapter.get(runtime(), WorkItemId.make("PROJ-4"));
+        assert.notProperty(read, "time");
+        assert.isFalse(
+          fake.seen.some(
+            (seen) => seen.path.endsWith("/worklog") || seen.path === "/rest/api/3/myself",
+          ),
+        );
+      }),
+    );
+
+    const writing = () =>
+      fakeJira((seen) => {
+        if (seen.method === "POST" && seen.path.endsWith("/worklog"))
+          return { body: { id: "300" } };
+        if (seen.method === "DELETE" || seen.method === "PUT") return { status: 204 };
+        return { body: issueJson("PROJ-4") };
+      });
+
+    it.effect("logs the duration, start and note to the issue's work log", () =>
+      Effect.gen(function* () {
+        const fake = writing();
+        const adapter = yield* adapterWith(fake);
+        const logged = yield* adapter.logTime!(runtime(), WorkItemId.make("PROJ-4"), {
+          duration: " 1h 30m ",
+          startedAt: "2026-12-10T14:00:00.000Z",
+          note: "Pairing on login",
+        });
+        assert.deepStrictEqual(logged, { logId: "300" });
+        const posted = fake.seen.find((seen) => seen.method === "POST");
+        assert.strictEqual(posted?.path, "/rest/api/3/issue/PROJ-4/worklog");
+        assert.deepStrictEqual(posted?.body, {
+          timeSpent: "1h 30m",
+          started: "2026-12-10T14:00:00.000+0000",
+          comment: {
+            type: "doc",
+            version: 1,
+            content: [{ type: "paragraph", content: [{ type: "text", text: "Pairing on login" }] }],
+          },
+        });
+      }),
+    );
+
+    it.effect("deletes exactly the log named, and edits the estimate keeping the remaining", () =>
+      Effect.gen(function* () {
+        const fake = writing();
+        const adapter = yield* adapterWith(fake);
+        yield* adapter.deleteTimeLog!(runtime(), WorkItemId.make("PROJ-4"), "300");
+        yield* adapter.setEstimate!(runtime(), WorkItemId.make("PROJ-4"), "2d");
+        yield* adapter.setEstimate!(runtime(), WorkItemId.make("PROJ-4"), null);
+        const writes = fake.seen.filter((seen) => seen.method !== "GET");
+        assert.deepStrictEqual(
+          writes.map((seen) => [seen.method, seen.path, seen.body]),
+          [
+            ["DELETE", "/rest/api/3/issue/PROJ-4/worklog/300", undefined],
+            [
+              "PUT",
+              "/rest/api/3/issue/PROJ-4",
+              { update: { timetracking: [{ edit: { originalEstimate: "2d" } }] } },
+            ],
+            [
+              "PUT",
+              "/rest/api/3/issue/PROJ-4",
+              { update: { timetracking: [{ edit: { originalEstimate: "" } }] } },
+            ],
+          ],
+        );
       }),
     );
   });

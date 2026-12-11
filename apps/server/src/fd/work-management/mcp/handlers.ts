@@ -327,6 +327,7 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         capabilities,
         scopeFingerprint: _scope,
         transitions,
+        time,
         ...item
       } = detail;
       return {
@@ -334,6 +335,16 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         // Transitions cost an agent many tokens and serve only a pick by id, so they come on request.
         ...(capabilities.transitions && params.withTransitions !== true ? {} : { transitions }),
         ...(parentSummary === undefined ? {} : { parentSummary }),
+        // The totals only: the logs are the person's own record, and no tool writes them.
+        ...(time === undefined
+          ? {}
+          : {
+              time: {
+                originalEstimate: time.originalEstimate,
+                timeSpent: time.timeSpent,
+                remaining: time.remaining,
+              },
+            }),
         ...(documents === undefined ? {} : { documents }),
         // An agent on the terminal bridge never sees tool descriptions, so the result names the call.
         ...(documents === undefined || documents.length === 0

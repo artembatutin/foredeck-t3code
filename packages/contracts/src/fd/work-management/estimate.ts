@@ -20,6 +20,10 @@ export const isWorkEstimate = (value: string): boolean => {
   return total > 0;
 };
 
+/** The one-line refusal of a duration not in the form; `label` names it, such as `The duration`. */
+export const workDurationProblem = (value: string, label: string): string | null =>
+  isWorkEstimate(value) ? null : `${label} "${value}" is not ${ESTIMATE_FORM}.`;
+
 /** The one-line refusal of an estimate not in the form; `label` names it, such as `Item 2's`. */
 export const workEstimateProblem = (estimate: string, label: string): string | null =>
-  isWorkEstimate(estimate) ? null : `${label} estimate "${estimate}" is not ${ESTIMATE_FORM}.`;
+  workDurationProblem(estimate, `${label} estimate`);

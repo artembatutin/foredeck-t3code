@@ -72,7 +72,21 @@ vi.mock("../../lib/utils", () => ({
   cn: (...names: unknown[]) => names.filter(Boolean).join(" "),
   randomUUID: () => "uuid",
 }));
-vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
+const atomCommand = vi.hoisted(() => vi.fn());
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => atomCommand }));
+vi.mock("../../components/ui/alert-dialog", () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    AlertDialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
+      open ? <div role="alertdialog">{children}</div> : null,
+    AlertDialogClose: Pass,
+    AlertDialogDescription: Pass,
+    AlertDialogFooter: Pass,
+    AlertDialogHeader: Pass,
+    AlertDialogPopup: Pass,
+    AlertDialogTitle: Pass,
+  };
+});
 vi.mock("../../threadRoutes", () => ({}));
 vi.mock("../list-rows", () => ({ FdRelativeTime: () => null }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
@@ -102,7 +116,8 @@ vi.mock("./WorkItemFields", () => ({
   ),
 }));
 vi.mock("./WorkMarkdown", () => ({ WorkMarkdown: () => null }));
-vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: vi.fn() }) }));
+const toastsAdded = vi.hoisted(() => vi.fn());
+vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: toastsAdded }) }));
 vi.mock("./removeWorkLabel", () => ({ removeWorkLabel: vi.fn() }));
 import { DraftConflict, WorkItemDetail, type WorkItemSection } from "./WorkItemDetail";
 
@@ -503,5 +518,113 @@ it("says why a merged item waiting on Mark done could not be marked done on merg
   expect(textOf(view.root)).toContain(
     "Merged, but could not be marked done: The task file could not be written.",
   );
+  await act(async () => view.unmount());
+});
+
+const trackedTime = {
+  originalEstimate: "1d",
+  originalEstimateSeconds: 28_800,
+  timeSpent: "3h",
+  timeSpentSeconds: 10_800,
+  remaining: "5h",
+  remainingSeconds: 18_000,
+  logs: [
+    {
+      id: "101",
+      author: { id: "me-1", label: "Me" },
+      timeSpent: "2h",
+      seconds: 7200,
+      startedAt: "2026-12-09T09:00:00.000Z",
+      note: "Pairing",
+      mine: true,
+    },
+    {
+      id: "100",
+      author: { id: "acc-1", label: "Ann" },
+      timeSpent: "1h",
+      seconds: 3600,
+      startedAt: "2026-12-08T09:00:00.000Z",
+      note: "",
+      mine: false,
+    },
+  ],
+  logsTruncated: false,
+};
+const timeSections = (view: ReactTestRenderer) =>
+  view.root.findAll((node) => node.type === "section" && node.props["aria-label"] === "Time");
+
+it("shows a Time section for a Jira item that tracks time and none for a Markdown item", async () => {
+  const jira = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  const time = section(jira, "Time");
+  expect(textOf(time)).toContain("3h logged of 1d, 5h left");
+  expect(time.findAll((node) => node.props.role === "meter")[0]!.props["aria-valuenow"]).toBe(38);
+  expect(textOf(time)).toContain("Pairing");
+  // Only the log the signed-in account wrote can be deleted.
+  expect(
+    time.findAll(
+      (node) => node.type === "button" && node.props["aria-label"]?.startsWith("Delete"),
+    ),
+  ).toHaveLength(1);
+  await act(async () => jira.unmount());
+
+  const markdown = await renderDetail(detailItem());
+  expect(timeSections(markdown)).toHaveLength(0);
+  await act(async () => markdown.unmount());
+});
+
+it("refuses a duration in another form in the estimate's words, sending nothing", async () => {
+  atomCommand.mockClear();
+  const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  const time = () => section(view, "Time");
+  await act(async () => buttonsNamed(time(), "Log time")[0]!.props.onClick());
+  const spent = () =>
+    time().find((node) => node.type === "input" && node.props["aria-label"] === "Time spent");
+  await act(async () => spent().props.onChange({ target: { value: "90 minutes" } }));
+  await act(async () => buttonsNamed(time(), "Log")[0]!.props.onClick());
+  expect(textOf(time().find((node) => node.props.role === "alert"))).toBe(
+    'The duration "90 minutes" is not a Jira duration such as 4h, 1d 4h or 30m: weeks, days, hours and minutes, largest first.',
+  );
+  expect(atomCommand).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+});
+
+it("logs time and offers an Undo that deletes that log", async () => {
+  atomCommand.mockReset();
+  atomCommand.mockResolvedValue({ _tag: "Success", value: { logId: "300" } });
+  const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  const time = () => section(view, "Time");
+  await act(async () => buttonsNamed(time(), "Log time")[0]!.props.onClick());
+  const field = (label: string) =>
+    time().find((node) => node.props["aria-label"] === label && node.props.onChange);
+  await act(async () => field("Time spent").props.onChange({ target: { value: "30m" } }));
+  await act(async () => field("Work log note").props.onChange({ target: { value: "Review" } }));
+  await act(async () => buttonsNamed(time(), "Log")[0]!.props.onClick());
+  const logged = atomCommand.mock.calls[0]![0] as {
+    readonly input: { readonly duration: string; readonly note: string; readonly ref: unknown };
+  };
+  expect(logged.input).toMatchObject({ ref, duration: "30m", note: "Review" });
+  const toast = toastsAdded.mock.calls.at(-1)![0] as {
+    readonly title: string;
+    readonly actionProps: { readonly onClick: () => void };
+  };
+  expect(toast.title).toBe("30m logged on fd-7k3qa2");
+  await act(async () => toast.actionProps.onClick());
+  expect(atomCommand.mock.calls.at(-1)![0]).toMatchObject({ input: { ref, logId: "300" } });
+  await act(async () => view.unmount());
+});
+
+it("deletes a log of the account's own only after a confirmation naming its duration", async () => {
+  atomCommand.mockReset();
+  atomCommand.mockResolvedValue({ _tag: "Success", value: undefined });
+  const view = await renderDetail(detailItem({ kind: "jira", time: trackedTime }));
+  const remove = view.root.find(
+    (node) => node.type === "button" && node.props["aria-label"] === "Delete 2h work log",
+  );
+  await act(async () => remove.props.onClick());
+  expect(atomCommand).not.toHaveBeenCalled();
+  const dialog = view.root.find((node) => node.props.role === "alertdialog");
+  expect(textOf(dialog)).toContain("Delete the 2h work log?");
+  await act(async () => buttonsNamed(dialog, "Delete")[0]!.props.onClick());
+  expect(atomCommand.mock.calls[0]![0]).toMatchObject({ input: { ref, logId: "101" } });
   await act(async () => view.unmount());
 });

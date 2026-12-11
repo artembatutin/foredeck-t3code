@@ -253,7 +253,7 @@ export interface FakeAdapter {
   readonly adapter: WorkSourceAdapter;
   /**
    * Source calls in order: `list`, `get:<itemId>`, `create`, `update`, `setStatus`, `comment`,
-   * `findComment`, `snapshots`.
+   * `logTime`, `deleteTimeLog`, `setEstimate`, `findComment`, `snapshots`.
    */
   readonly calls: ReadonlyArray<string>;
   readonly count: (call: string) => number;
@@ -275,6 +275,15 @@ export interface FakeAdapter {
     readonly body: string;
     readonly actorId: string;
   }>;
+  /** The time logged through `logTime` and not deleted; `setEstimate` writes `estimates`. */
+  readonly timeLogs: ReadonlyArray<{
+    readonly logId: string;
+    readonly itemId: WorkItemId;
+    readonly duration: string;
+    readonly startedAt: string;
+    readonly note: string;
+  }>;
+  readonly estimates: ReadonlyMap<WorkItemId, string | null>;
   readonly watchers: { readonly started: number; readonly stopped: number };
   /** While set, every source call (tests included) fails with it. */
   fail: WorkDomainError | null;
@@ -316,6 +325,9 @@ export const fakeAdapter = (
     readonly body: string;
     readonly actorId: string;
   }> = [];
+  const timeLogs: Array<FakeAdapter["timeLogs"][number]> = [];
+  const estimates = new Map<WorkItemId, string | null>();
+  let loggedCount = 0;
   const watchers = { started: 0, stopped: 0 };
   const state: {
     fail: WorkDomainError | null;
@@ -493,6 +505,34 @@ export const fakeAdapter = (
           }),
         ),
       ),
+    logTime: (runtime, itemId, input) =>
+      call("logTime", () =>
+        find(runtime, itemId).pipe(
+          Effect.map(() => {
+            loggedCount += 1;
+            const logId = `log-${loggedCount}`;
+            timeLogs.push({ logId, itemId, ...input });
+            return { logId };
+          }),
+        ),
+      ),
+    deleteTimeLog: (runtime, itemId, logId) =>
+      call("deleteTimeLog", () =>
+        find(runtime, itemId).pipe(
+          Effect.map(() => {
+            const index = timeLogs.findIndex((log) => log.logId === logId);
+            if (index !== -1) timeLogs.splice(index, 1);
+          }),
+        ),
+      ),
+    setEstimate: (runtime, itemId, estimate) =>
+      call("setEstimate", () =>
+        find(runtime, itemId).pipe(
+          Effect.map(() => {
+            estimates.set(itemId, estimate);
+          }),
+        ),
+      ),
     // Every comment `comment` added, whatever `get` shows.
     findComment: (runtime, itemId, text) =>
       call("findComment", () =>
@@ -569,6 +609,8 @@ export const fakeAdapter = (
     },
     tested,
     comments,
+    timeLogs,
+    estimates,
     watchers,
     get fail() {
       return state.fail;

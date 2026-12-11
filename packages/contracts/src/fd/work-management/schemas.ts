@@ -556,6 +556,35 @@ export const WorkComment = Schema.Struct({
 });
 export type WorkComment = typeof WorkComment.Type;
 
+/** One work log of an item: who logged how long, from when, with what note. */
+export const WorkTimeLog = Schema.Struct({
+  id: Schema.String,
+  author: Schema.NullOr(WorkPerson),
+  /** As the tracker writes it, such as `1h 30m`. */
+  timeSpent: Schema.String,
+  seconds: NonNegativeInt,
+  startedAt: IsoDateTime,
+  note: Schema.String.check(Schema.isMaxLength(16_000)),
+  /** The source's signed-in account wrote it, so it may delete it. */
+  mine: Schema.Boolean,
+});
+export type WorkTimeLog = typeof WorkTimeLog.Type;
+
+/** An item's time where its source tracks time; each total is null while it has none. */
+export const WorkTimeTracking = Schema.Struct({
+  originalEstimate: Schema.NullOr(Schema.String),
+  originalEstimateSeconds: Schema.NullOr(NonNegativeInt),
+  timeSpent: Schema.NullOr(Schema.String),
+  timeSpentSeconds: Schema.NullOr(NonNegativeInt),
+  remaining: Schema.NullOr(Schema.String),
+  remainingSeconds: Schema.NullOr(NonNegativeInt),
+  /** The latest, newest first, at most `WORK_TIME_LOGS_MAX`. */
+  logs: ForwardCompatibleArray(WorkTimeLog),
+  logsTruncated: Schema.Boolean,
+});
+export type WorkTimeTracking = typeof WorkTimeTracking.Type;
+export const WORK_TIME_LOGS_MAX = 20;
+
 export const WorkTransition = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
@@ -692,6 +721,8 @@ export const WorkItemDetail = Schema.Struct({
   links: ForwardCompatibleArray(WorkThreadLink),
   transitions: ForwardCompatibleArray(WorkTransition),
   capabilities: WorkSourceCapabilities,
+  /** Present only where the item's source tracks time. */
+  time: ForwardCompatibleOptional(WorkTimeTracking),
   /** The Markdown file's project-relative path. */
   locator: Schema.optionalKey(Schema.String),
   /**
@@ -825,6 +856,34 @@ export type WorkCommentInput = typeof WorkCommentInput.Type;
 
 export const WorkCommentResult = Schema.Struct({ commentId: Schema.NullOr(Schema.String) });
 export type WorkCommentResult = typeof WorkCommentResult.Type;
+
+/** A duration in the form `isWorkEstimate` takes; the service refuses another in its words. */
+const WorkDuration = Schema.String.check(Schema.isMaxLength(64));
+
+export const WorkLogTimeInput = Schema.Struct({
+  ref: WorkItemRef,
+  duration: WorkDuration,
+  startedAt: IsoDateTime,
+  note: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(16_000))),
+  clientRequestId: Schema.optionalKey(WorkClientRequestId),
+});
+export type WorkLogTimeInput = typeof WorkLogTimeInput.Type;
+
+export const WorkLogTimeResult = Schema.Struct({ logId: Schema.String });
+export type WorkLogTimeResult = typeof WorkLogTimeResult.Type;
+
+export const WorkDeleteTimeLogInput = Schema.Struct({
+  ref: WorkItemRef,
+  logId: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+});
+export type WorkDeleteTimeLogInput = typeof WorkDeleteTimeLogInput.Type;
+
+/** A null estimate clears it. */
+export const WorkSetEstimateInput = Schema.Struct({
+  ref: WorkItemRef,
+  estimate: Schema.NullOr(WorkDuration),
+});
+export type WorkSetEstimateInput = typeof WorkSetEstimateInput.Type;
 
 /** At most one selector; none means every open link in the environment, bounded. */
 export const WorkLinksQuery = Schema.Struct({
