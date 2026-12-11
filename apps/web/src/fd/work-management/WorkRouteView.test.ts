@@ -2201,4 +2201,82 @@ describe("a Work item just created", () => {
     expect(alerts(view).join("")).toContain("A filter hides");
     expect(alerts(view).join("")).toContain("PROJ-7");
   });
+
+  it("leaves at the first change of a filter, and stays gone once the filter is back", async () => {
+    const filtered = { ...list, labels: ["urgent"] };
+    const view = await open(filtered);
+    read = { items: [], waiting: false, failed: false };
+    world.detail.mockImplementation(() => created);
+    await create(view, filtered);
+    expect(rows(view)[0]?.text).toContain("PROJ-7");
+
+    const refiltered = { ...list, labels: ["docs"], item: `${sourceId}:PROJ-7` };
+    await act(async () =>
+      view.update(createElement(WorkRouteView, { search: validateWorkSearch(refiltered) })),
+    );
+    expect(rows(view).some((row) => row.text.includes("PROJ-7"))).toBe(false);
+    expect(alerts(view).join("")).not.toContain("A filter hides");
+
+    await act(async () =>
+      view.update(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ ...filtered, item: `${sourceId}:PROJ-7` }),
+        }),
+      ),
+    );
+    expect(rows(view).some((row) => row.text.includes("PROJ-7"))).toBe(false);
+  });
+
+  it("leaves when another tab is picked", async () => {
+    const filtered = { ...list, labels: ["urgent"] };
+    const view = await open(filtered);
+    read = { items: [], waiting: false, failed: false };
+    await create(view, filtered);
+    expect(rows(view)[0]?.text).toContain("PROJ-7");
+
+    await act(async () =>
+      view.update(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ ...filtered, view: "done", item: `${sourceId}:PROJ-7` }),
+        }),
+      ),
+    );
+    expect(rows(view).some((row) => row.text.includes("PROJ-7"))).toBe(false);
+  });
+
+  it("is its live summary while kept, so a status change moves its card", async () => {
+    const filtered = { ...list, labels: ["urgent"], layout: "board" };
+    const view = await open(filtered);
+    read = { items: [], waiting: false, failed: false };
+    world.detail.mockImplementation(() => created);
+    await create(view, filtered);
+    const card = () =>
+      (
+        view.root.findAllByType("aside").find((node) => node.props["data-board"])!.props
+          .entries as ReadonlyArray<{ item: { key: string; status: string } }>
+      ).find((entry) => entry.item.key === "PROJ-7");
+    expect(card()?.item.status).toBe("todo");
+
+    world.detail.mockImplementation(() => ({ ...created, status: "in_progress" }));
+    await act(async () =>
+      view.update(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ ...filtered, item: `${sourceId}:PROJ-7` }),
+        }),
+      ),
+    );
+    expect(card()?.item.status).toBe("in_progress");
+  });
+
+  it("leaves with its note when Dismiss is pressed, the note no longer asking for a refresh", async () => {
+    const filtered = { ...list, labels: ["urgent"] };
+    const view = await open(filtered);
+    read = { items: [], waiting: false, failed: false };
+    await create(view, filtered);
+    expect(alerts(view).join("")).not.toContain("refresh");
+
+    await act(async () => buttonLabelled(view, "Dismiss")!.props.onClick());
+    expect(alerts(view).join("")).not.toContain("A filter hides");
+    expect(rows(view).some((row) => row.text.includes("PROJ-7"))).toBe(false);
+  });
 });

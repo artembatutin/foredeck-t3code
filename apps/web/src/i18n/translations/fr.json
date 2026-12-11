@@ -23728,13 +23728,13 @@
     },
     "."
   ],
-  "3d4a62aca07f0fd2": [
+  "dfed176740027824": [
     "Un filtre masque ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Il reste listé jusqu’à ce que vous actualisiez."
+    ". Il reste listé jusqu’à ce que la liste change."
   ],
   "78ecbaa429a6444e": "Afficher tous les éléments",
   "0b1034cba43f1eb3": "Charger plus d’éléments",
