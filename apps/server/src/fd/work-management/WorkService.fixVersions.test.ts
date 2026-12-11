@@ -131,4 +131,31 @@ describe("WorkService fix versions", () => {
       assert.strictEqual(create._tag, "WorkUnsupported");
     }).pipe(Effect.provide(harnessWith([github.adapter]).layer));
   });
+
+  it.effect("lists a Jira source's creatable types to a reader and refuses them elsewhere", () => {
+    const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
+    const typed: WorkSourceAdapter = {
+      ...jira.adapter,
+      creatableTypes: () => Effect.succeed(["Story", "Bug"]),
+    };
+    const github = fakeAdapter("github");
+    return Effect.gen(function* () {
+      const work = yield* WorkService.WorkService;
+      const tracked = yield* work.saveSource(owner, {
+        projectId: alpha,
+        label: "PROJ",
+        config: jiraConfig("PROJ"),
+        apiToken: "token",
+      });
+      const issues = yield* work.saveSource(owner, {
+        projectId: alpha,
+        label: "Issues",
+        config: { kind: "github", host: "github.com", owner: "acme", name: "app" },
+      });
+      const listed = yield* work.creatableTypes(reader, { sourceId: tracked.sourceId });
+      assert.deepStrictEqual(listed, { types: ["Story", "Bug"] });
+      const refused = yield* Effect.flip(work.creatableTypes(owner, { sourceId: issues.sourceId }));
+      assert.strictEqual(refused._tag, "WorkUnsupported");
+    }).pipe(Effect.provide(harnessWith([typed, github.adapter]).layer));
+  });
 });

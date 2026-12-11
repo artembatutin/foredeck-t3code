@@ -105,6 +105,8 @@ const COMMENT_WALKS = 3;
 const PREFERRED_TYPES = ["task", "story"];
 const CHILDREN_MAX = 50;
 const CHILD_TYPES_MAX = 12;
+/** `WorkSourceTypes` carries at most this many. */
+const CREATABLE_TYPES_MAX = 100;
 /** A work log write that leaves the remaining estimate as it is. */
 const LEAVE_ESTIMATE = { adjustEstimate: "leave" };
 /** Fields one create-metadata page lists; Jira's own cap. */
@@ -1177,6 +1179,15 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     readDocument,
     childTypes,
     estimates,
+    creatableTypes: (runtime) =>
+      creatableTypes(runtime).pipe(
+        Effect.map((types) =>
+          types
+            .filter((type) => type.subtask !== true)
+            .map((type) => type.name)
+            .slice(0, CREATABLE_TYPES_MAX),
+        ),
+      ),
     people: (runtime, query) => people(runtime, query.query, query.itemId),
     create: Effect.fn("JiraSource.create")(function* (runtime, input) {
       const config = configOf(runtime);

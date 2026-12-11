@@ -61,6 +61,7 @@ export const wsHandlers = (input: {
     [WORK_WS_METHODS.workSourcesTest]: (payload) => wire(work.testSource(actor, payload)),
     [WORK_WS_METHODS.workSourcesWorkflow]: (payload) => wire(work.workflow(actor, payload)),
     [WORK_WS_METHODS.workSourcesVersions]: (payload) => wire(work.versions(actor, payload)),
+    [WORK_WS_METHODS.workSourcesTypes]: (payload) => wire(work.creatableTypes(actor, payload)),
     [WORK_WS_METHODS.workSourcesCreateVersion]: (payload) =>
       wire(work.createVersion(actor, payload)),
     [WORK_WS_METHODS.workSourcesUpdateVersion]: (payload) =>

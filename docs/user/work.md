@@ -257,9 +257,13 @@ are done in Jira. Descriptions are shown as Markdown; content Work cannot show,
 such as tables, appears as a placeholder, and such a description is edited in
 Jira so nothing is lost. **Blocked by** lists the issues that block an issue
 through Jira's "Blocks" links; changing it adds or removes those links, and other
-links are left alone. Blockers must be issues of the same project. Each issue shows its type, such as Epic or Bug, beside its key; an
-agent can create an issue of a named type, while a new item from the app is a Task
-where the project has one.
+links are left alone. Blockers must be issues of the same project. Each issue shows its type, such as Epic or Bug, beside its key.
+
+On web and desktop, **New item** on a Jira source also offers **Type**, **Estimate** (written
+like `1d 4h`) and **Fix versions**, all optional. Left at **Project default**, the issue is a Task
+where the project has one. With the list filtered by one type or one fix version, the dialog
+starts with it chosen. The fix versions and estimate are set just after the issue is created; if
+either cannot be set, the issue is still created and a notice says which one is missing.
 
 A Jira source can also move its issues on your board by itself. Under **Close the
 item when its pull request merges** on its row in **Work sources**, name a status

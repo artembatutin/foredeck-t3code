@@ -1,13 +1,16 @@
-import { workNewItemBody } from "@t3tools/client-runtime/fd/work-management";
+import { workNewItemBody, workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import type {
-  WorkItemSummary,
-  WorkPriority,
-  WorkSource,
+import {
+  isWorkEstimate,
+  type WorkItemSummary,
+  type WorkPriority,
+  type WorkSource,
 } from "@t3tools/contracts/fd/work-management";
+import { XIcon } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
 
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -29,13 +32,18 @@ import {
 } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { randomUUID } from "../../lib/utils";
+import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { createWorkItemInput } from "./createWorkItemInput";
 import { workCommandError } from "./shared";
-import { workCommands } from "./state";
+import { useWorkSupport, workCommands, workEnvironment } from "./state";
+import { useWorkToasts } from "./useWorkToasts";
+import { type WorkVersionDraft, WorkVersionPicker } from "./WorkFixVersions";
 import { PRIORITY_LABELS } from "./WorkItemFields";
 
 const PRIORITY_CHOICES = ["none", "high", "medium", "low"] as const;
+/** The Type choice that leaves the issue type to the source. */
+const DEFAULT_TYPE = "";
 // About six lines; a fixed height keeps the dialog and the fields below still while typing.
 const DESCRIPTION_HEIGHT = "calc(6lh + 2 * (var(--spacing) * 1.5 - 1px))";
 
@@ -56,11 +64,22 @@ export type CreateWorkItemAction = ComponentType<{
   readonly children: (finish: CreateWorkItemFinish | null) => ReactNode;
 }>;
 
-/** Creates an item in one source; cancel the item later instead of deleting it. */
+/** What a Jira item starts with when the dialog opens, such as the list's one version filter. */
+export interface CreateWorkItemDefaults {
+  readonly type?: string | undefined;
+  readonly fixVersion?: string | undefined;
+}
+
+/**
+ * Creates an item in one source; cancel the item later instead of deleting it. On Jira, a chosen
+ * type goes with the create, and fix versions and estimate are written straight after it: one of
+ * those that fails is reported and leaves the item created.
+ */
 export function CreateWorkItemDialog({
   environmentId,
   projectId,
   source,
+  defaults,
   action: Action,
   onOpenChange,
   onCreated,
@@ -68,6 +87,7 @@ export function CreateWorkItemDialog({
   environmentId: EnvironmentId;
   projectId: ProjectId;
   source: WorkSource | null;
+  defaults?: CreateWorkItemDefaults | undefined;
   action?: CreateWorkItemAction | undefined;
   onOpenChange: (open: boolean) => void;
   onCreated: (item: WorkItemSummary) => void;
@@ -75,12 +95,24 @@ export function CreateWorkItemDialog({
   const gt = useGT();
   const messages = useMessages();
   const fieldId = useId();
+  const toasts = useWorkToasts();
   const create = useAtomCommand(workCommands.createItem);
+  const update = useAtomCommand(workCommands.updateItem);
+  const setEstimate = useAtomCommand(workCommands.setEstimate);
+  const createVersion = useAtomCommand(workCommands.createVersion);
+  const features = useWorkSupport().get(environmentId)?.features;
   const [title, setTitle] = useState("");
   // Null until typed in, so the description shows the source's item template.
   const [typedBody, setTypedBody] = useState<string | null>(null);
   const [labels, setLabels] = useState("");
   const [priority, setPriority] = useState<WorkPriority | "none">("none");
+  const [type, setType] = useState(defaults?.type ?? DEFAULT_TYPE);
+  const [fixVersions, setFixVersions] = useState<ReadonlyArray<string>>(
+    defaults?.fixVersion === undefined ? [] : [defaults.fixVersion],
+  );
+  // A version the picker is creating in the project, added once it exists.
+  const [creatingVersion, setCreatingVersion] = useState<string | null>(null);
+  const [estimate, setEstimateText] = useState("");
   const [requestId, setRequestId] = useState(() => randomUUID());
   // Which button's create is running, so only that one says so.
   const [pending, setPending] = useState<"create" | "finish" | null>(null);
@@ -95,6 +127,10 @@ export function CreateWorkItemDialog({
       setTitle("");
       setLabels("");
       setPriority("none");
+      setType(defaults?.type ?? DEFAULT_TYPE);
+      setFixVersions(defaults?.fixVersion === undefined ? [] : [defaults.fixVersion]);
+      setCreatingVersion(null);
+      setEstimateText("");
       setError(null);
       setRequestId(randomUUID());
     }
@@ -103,9 +139,79 @@ export function CreateWorkItemDialog({
   const body = workNewItemBody(typedBody, source);
   const canLabel = source?.capabilities.fields.includes("labels") ?? false;
   const canPrioritize = source?.capabilities.fields.includes("priority") ?? false;
+  const jira = source?.kind === "jira";
+  const canType = jira && features?.has("sources.types") === true;
+  const canVersion = jira && (source?.capabilities.fields.includes("fixVersions") ?? false);
+  const canEstimate = jira && features?.has("items.time") === true;
+  const types = useEnvironmentQuery(
+    canType && source !== null
+      ? workEnvironment.types({ environmentId, input: { sourceId: source.sourceId } })
+      : null,
+  );
+  // A type the list filters by stays a choice while the project's types load or if it lacks it.
+  const typeChoices = [
+    ...new Set([...(types.data?.types ?? []), ...(type === DEFAULT_TYPE ? [] : [type])]),
+  ];
+  const estimateText = estimate.trim();
+  const estimateInvalid = estimateText !== "" && !isWorkEstimate(estimateText);
+
+  const addVersion = (name: string) =>
+    setFixVersions((current) => (current.includes(name) ? current : [...current, name]));
+  const createAndAddVersion = async ({ name, releaseDate }: WorkVersionDraft) => {
+    if (source === null) return;
+    setCreatingVersion(name);
+    const outcome = workWriteOutcome(
+      await createVersion({
+        environmentId,
+        input: {
+          sourceId: source.sourceId,
+          name,
+          ...(releaseDate === "" ? {} : { releaseDate }),
+        },
+      }),
+    );
+    setCreatingVersion(null);
+    if (outcome._tag === "success") addVersion(outcome.value.name);
+    else if (outcome._tag === "failed") setError(outcome.message);
+  };
+
+  /** The created item's versions and estimate, each written on its own; a failure is reported. */
+  const writeAfterCreate = async (created: WorkItemSummary): Promise<WorkItemSummary> => {
+    let item = created;
+    if (canVersion && fixVersions.length > 0) {
+      const result = await update({
+        environmentId,
+        input: { ref: item.ref, fixVersions: { add: [...fixVersions], remove: [] } },
+      });
+      if (result._tag === "Success") item = result.value;
+      else
+        toasts.add({
+          type: "error",
+          title: gt`${{ key: item.key }} was created without its fix version`,
+          description: workCommandError(result),
+        });
+    }
+    if (canEstimate && estimateText !== "") {
+      const result = await setEstimate({
+        environmentId,
+        input: { ref: item.ref, estimate: estimateText },
+      });
+      if (result._tag !== "Success")
+        toasts.add({
+          type: "error",
+          title: gt`${{ key: item.key }} was created without its estimate`,
+          description: workCommandError(result),
+        });
+    }
+    return item;
+  };
 
   const submit = async (finish: CreateWorkItemFinish | null) => {
     if (source === null || title.trim().length === 0) return;
+    if (canEstimate && estimateInvalid) {
+      setError(gt`Write the estimate as a duration such as 4h, 1d 4h or 30m.`);
+      return;
+    }
     setPending(finish === null ? "create" : "finish");
     const result = await create({
       environmentId,
@@ -116,20 +222,22 @@ export function CreateWorkItemDialog({
         labels,
         addedLabels: finish?.labels ?? [],
         priority,
+        ...(canType ? { type } : {}),
         clientRequestId: requestId,
       }),
     });
     if (result._tag === "Success") {
-      await finish?.afterCreate?.(result.value);
+      const item = await writeAfterCreate(result.value);
+      await finish?.afterCreate?.(item);
       setPending(null);
       onOpenChange(false);
-      onCreated(result.value);
+      onCreated(item);
     } else {
       setPending(null);
       setError(workCommandError(result));
     }
   };
-  const blocked = pending !== null || title.trim().length === 0;
+  const blocked = pending !== null || creatingVersion !== null || title.trim().length === 0;
   const creatingLabel = gt`Creating…`;
   const footer = (finish: CreateWorkItemFinish | null) => (
     <DialogFooter>
@@ -198,6 +306,93 @@ export function CreateWorkItemDialog({
                 onChange={(event) => setTypedBody(event.target.value)}
               />
             </div>
+            {canType || canEstimate ? (
+              <div className="flex flex-wrap gap-3">
+                {canType ? (
+                  <div className="w-48 space-y-1.5">
+                    <Label id={`${fieldId}-type`}>
+                      <T context="work item issue type field">Type</T>
+                    </Label>
+                    <Select
+                      items={[
+                        { value: DEFAULT_TYPE, label: gt`Project default` },
+                        ...typeChoices.map((name) => ({ value: name, label: name })),
+                      ]}
+                      value={type}
+                      onValueChange={(value) => {
+                        if (typeof value === "string") setType(value);
+                      }}
+                    >
+                      <SelectTrigger aria-labelledby={`${fieldId}-type`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectPopup>
+                        <SelectItem value={DEFAULT_TYPE}>{gt`Project default`}</SelectItem>
+                        {typeChoices.map((name) => (
+                          <SelectItem key={name} value={name}>
+                            {name}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                  </div>
+                ) : null}
+                {canEstimate ? (
+                  <div className="w-32 space-y-1.5">
+                    <Label htmlFor={`${fieldId}-estimate`}>
+                      {gt({ context: "work item original estimate field" })`Estimate`}
+                    </Label>
+                    <Input
+                      id={`${fieldId}-estimate`}
+                      placeholder={gt({ context: "an example estimate" })`1d 4h`}
+                      aria-invalid={estimateInvalid || undefined}
+                      value={estimate}
+                      onChange={(event) => setEstimateText(event.target.value)}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {canVersion && source !== null ? (
+              <div
+                className="flex min-w-0 flex-wrap items-center gap-2"
+                role="group"
+                aria-label={gt`Fix versions`}
+              >
+                <span className="shrink-0 text-muted-foreground text-xs">{gt`Fix versions`}</span>
+                {fixVersions.map((name) => (
+                  <Badge
+                    key={name}
+                    variant="secondary"
+                    size="control"
+                    render={
+                      <button
+                        type="button"
+                        aria-label={gt`Remove fix version ${{ version: name }}`}
+                        onClick={() =>
+                          setFixVersions((current) => current.filter((other) => other !== name))
+                        }
+                      />
+                    }
+                  >
+                    {name}
+                    <XIcon aria-hidden />
+                  </Badge>
+                ))}
+                {creatingVersion === null ? null : (
+                  <span className="opacity-60" aria-busy="true">
+                    <Badge variant="secondary">{creatingVersion}</Badge>
+                  </span>
+                )}
+                <WorkVersionPicker
+                  environmentId={environmentId}
+                  sourceId={source.sourceId}
+                  current={fixVersions}
+                  onAdd={addVersion}
+                  onCreate={(draft) => void createAndAddVersion(draft)}
+                />
+              </div>
+            ) : null}
             {canLabel || canPrioritize ? (
               <div className="flex flex-wrap gap-3">
                 {canLabel ? (

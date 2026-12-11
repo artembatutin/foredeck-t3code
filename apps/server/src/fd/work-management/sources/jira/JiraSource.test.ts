@@ -641,6 +641,15 @@ describe("JiraSource", () => {
       }),
     );
 
+    it.effect("offers the project's creatable types a create without a parent takes", () =>
+      Effect.gen(function* () {
+        const { fake } = creating();
+        const adapter = yield* adapterWith(fake);
+        const types = yield* adapter.creatableTypes!(runtime());
+        assert.deepStrictEqual(types, ["Epic", "Bug", "Task"]);
+      }),
+    );
+
     it.effect("refuses an unknown type with the creatable names and posts nothing", () =>
       Effect.gen(function* () {
         const { fake, posted } = creating();

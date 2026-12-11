@@ -49,6 +49,8 @@ import {
   WorkSourceWorkflowInput,
   WorkSourceVersions,
   WorkSourceVersionsInput,
+  WorkSourceTypes,
+  WorkSourceTypesInput,
   WorkVersion,
   WorkVersionCreateInput,
   WorkVersionProgress,
@@ -82,6 +84,7 @@ export const WORK_WS_METHODS = {
   workSourcesTest: "work.sources.test",
   workSourcesWorkflow: "work.sources.workflow",
   workSourcesVersions: "work.sources.versions",
+  workSourcesTypes: "work.sources.types",
   workSourcesCreateVersion: "work.sources.createVersion",
   workSourcesUpdateVersion: "work.sources.updateVersion",
   workSourcesVersionProgress: "work.sources.versionProgress",
@@ -147,6 +150,11 @@ const WsWorkSourcesWorkflowRpc = Rpc.make(WORK_WS_METHODS.workSourcesWorkflow, {
 const WsWorkSourcesVersionsRpc = Rpc.make(WORK_WS_METHODS.workSourcesVersions, {
   payload: WorkSourceVersionsInput,
   success: WorkSourceVersions,
+  error: WorkRpcError,
+});
+const WsWorkSourcesTypesRpc = Rpc.make(WORK_WS_METHODS.workSourcesTypes, {
+  payload: WorkSourceTypesInput,
+  success: WorkSourceTypes,
   error: WorkRpcError,
 });
 const WsWorkSourcesCreateVersionRpc = Rpc.make(WORK_WS_METHODS.workSourcesCreateVersion, {
@@ -301,6 +309,7 @@ export const WorkRpcs = [
   WsWorkSourcesTestRpc,
   WsWorkSourcesWorkflowRpc,
   WsWorkSourcesVersionsRpc,
+  WsWorkSourcesTypesRpc,
   WsWorkSourcesCreateVersionRpc,
   WsWorkSourcesUpdateVersionRpc,
   WsWorkSourcesVersionProgressRpc,
@@ -339,6 +348,7 @@ export const WORK_RPC_READ_SCOPES = {
   [WORK_WS_METHODS.workSourcesList]: AuthWorkReadScope,
   [WORK_WS_METHODS.workSourcesWorkflow]: AuthWorkReadScope,
   [WORK_WS_METHODS.workSourcesVersions]: AuthWorkReadScope,
+  [WORK_WS_METHODS.workSourcesTypes]: AuthWorkReadScope,
   [WORK_WS_METHODS.workSourcesVersionProgress]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsList]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsOpen]: AuthWorkReadScope,
