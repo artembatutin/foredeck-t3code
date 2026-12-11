@@ -151,6 +151,39 @@ export function collectWorkPages<E>(
 export const workListsWaiting = (lists: ReadonlyArray<{ readonly pages: WorkSourcePages }>) =>
   lists.some(({ pages }) => pages.waiting);
 
+/** Nothing of a list is read yet: a read is out and no source has rows to draw. */
+export const workListsUnread = (lists: ReadonlyArray<{ readonly pages: WorkSourcePages }>) =>
+  lists.some(({ pages }) => pages.waiting) && lists.every(({ pages }) => pages.items.length === 0);
+
+/** Whether an item's key, title or one of its labels holds a search, ignoring case. */
+export const workItemMatchesSearch = (
+  item: Pick<WorkItemSummary, "key" | "title" | "labels">,
+  term: string | undefined,
+): boolean => {
+  const wanted = term?.trim().toLowerCase() ?? "";
+  if (wanted === "") return true;
+  const holds = (text: string) => text.toLowerCase().includes(wanted);
+  return holds(item.key) || holds(item.title) || item.labels.some(holds);
+};
+
+/**
+ * Rows already loaded, narrowed on the client to a new search while the server's read of it is
+ * out. They read as waiting, with no further page, until the server's answer replaces them.
+ */
+export const workLocalSearch = <List extends { readonly pages: WorkSourcePages }>(
+  lists: ReadonlyArray<List>,
+  term: string | undefined,
+): Array<List> =>
+  lists.map((list) => ({
+    ...list,
+    pages: {
+      ...list.pages,
+      items: list.pages.items.filter((item) => workItemMatchesSearch(item, term)),
+      nextCursor: null,
+      waiting: true,
+    },
+  }));
+
 /** How many items a filtered view tries to show before it stops fetching pages by itself. */
 const WORK_WANTED_VISIBLE = 25;
 /** The most pages a view fetches without being asked; past it the owner taps Load more. */

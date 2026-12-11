@@ -18,7 +18,10 @@ import {
   shouldAutoLoadWorkPage,
   WORK_AUTO_PAGE_LIMIT,
   workGroupedReads,
+  workItemMatchesSearch,
   workListsUnknownStatus,
+  workListsUnread,
+  workLocalSearch,
   workPageLimit,
   workViewStatuses,
 } from "./paging.ts";
@@ -356,5 +359,46 @@ describe("refreshWork", () => {
     });
     expect(refreshed).toBe(false);
     expect(calls).toEqual(["queries"]);
+  });
+});
+
+describe("a search narrowed on the client", () => {
+  const pages = (items: ReadonlyArray<WorkItemSummary>, patch: object = {}) => ({
+    sourceId,
+    pages: {
+      items,
+      nextCursor: "next",
+      waiting: false,
+      failed: false,
+      stale: false,
+      updatedAt: 5,
+      ...patch,
+    },
+  });
+
+  it("matches a key, title or label, ignoring case, and everything with no search", () => {
+    const entry = item("fd-abc123", { title: "Fix the Login form", labels: ["Docs"] });
+    expect(workItemMatchesSearch(entry, "FD-ABC")).toBe(true);
+    expect(workItemMatchesSearch(entry, "login")).toBe(true);
+    expect(workItemMatchesSearch(entry, "docs")).toBe(true);
+    expect(workItemMatchesSearch(entry, "board")).toBe(false);
+    expect(workItemMatchesSearch(entry, undefined)).toBe(true);
+    expect(workItemMatchesSearch(entry, "  ")).toBe(true);
+  });
+
+  it("keeps the matching rows, waiting, with no further page", () => {
+    const [narrowed] = workLocalSearch(
+      [pages([item("a", { title: "Login" }), item("b", { title: "Guide" })])],
+      "login",
+    );
+    expect(narrowed!.pages.items.map((entry) => entry.key)).toEqual(["a"]);
+    expect(narrowed!.pages).toMatchObject({ waiting: true, nextCursor: null, updatedAt: 5 });
+  });
+
+  it("is unread only while a read is out with no rows to draw", () => {
+    expect(workListsUnread([pages([], { waiting: true })])).toBe(true);
+    expect(workListsUnread([pages([item("a")], { waiting: true })])).toBe(false);
+    expect(workListsUnread([pages([])])).toBe(false);
+    expect(workListsUnread([])).toBe(false);
   });
 });

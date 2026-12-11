@@ -169,6 +169,7 @@ import {
 import { WorkRefreshButton } from "./WorkRefreshButton";
 import { WorkVersionLine } from "./WorkVersionLine";
 import { useWorkSearchInput } from "./useWorkSearchInput";
+import { useWorkSearchRows } from "./useWorkSearchRows";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
 import { useOpenProjectSettings } from "./projectSettingsLink";
 import {
@@ -587,7 +588,9 @@ function WorkProjectView({
   // Filtered, every view is one flat list, so nothing found sits in a folded group.
   const grouped = board || workViewGrouped(view, filtering);
   // Pages loaded so far; any change to what the list shows starts again from the first page.
-  const listKey = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${view}|${layout}|${term ?? ""}|${JSON.stringify([labels, assigneeFilter, types, statusNames, fixVersions])}`;
+  // Everything the list shows but its search, whose rows a new search narrows while it is read.
+  const listScope = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${view}|${layout}|${JSON.stringify([labels, assigneeFilter, types, statusNames, fixVersions])}`;
+  const listKey = `${listScope}|${term ?? ""}`;
   const [paging, setPaging] = useState({ key: listKey, pageCount: 1, closedPageCount: 1 });
   const pageCount = paging.key === listKey ? paging.pageCount : 1;
   const closedPageCount = paging.key === listKey ? paging.closedPageCount : 1;
@@ -628,7 +631,11 @@ function WorkProjectView({
       ? null
       : { ...listBase, statuses: workViewStatuses(view, listsUnknown), pageCount };
   const openAtom = openRead === null ? null : workEnvironment.pagedList(openRead);
-  const openLists = useAtomValue(openAtom ?? EMPTY_LISTS_ATOM);
+  const openLists = useWorkSearchRows(
+    `${listScope}|open`,
+    term,
+    useAtomValue(openAtom ?? EMPTY_LISTS_ATOM),
+  );
   const refreshOpen = useAtomRefresh(openAtom ?? EMPTY_LISTS_ATOM);
   const selectedRef = search.item === undefined ? undefined : parseWorkItemRefString(search.item);
   const refMatches = (item: WorkItemSummary) =>
@@ -693,7 +700,11 @@ function WorkProjectView({
   const doneOpen = board ? openColumns.size > 0 || filtering : (groupOpen.done ?? selectedDone);
   const closedRead = groupedReads(doneOpen ? closedPageCount : 0)?.closed ?? null;
   const closedAtom = !grouped || closedRead === null ? null : workEnvironment.pagedList(closedRead);
-  const closedLists = useAtomValue(closedAtom ?? EMPTY_LISTS_ATOM);
+  const closedLists = useWorkSearchRows(
+    `${listScope}|closed`,
+    term,
+    useAtomValue(closedAtom ?? EMPTY_LISTS_ATOM),
+  );
   const refreshClosed = useAtomRefresh(closedAtom ?? EMPTY_LISTS_ATOM);
   const lists = closedAtom === null ? openLists : [...openLists, ...closedLists];
   const linksQuery = useEnvironmentQuery(
