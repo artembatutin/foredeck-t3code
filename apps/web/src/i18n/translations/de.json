@@ -23657,6 +23657,14 @@
     },
     " konnte nicht gelesen werden."
   ],
+  "3d4a62aca07f0fd2": [
+    "Ein Filter blendet ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aus. Es bleibt aufgelistet, bis du aktualisierst."
+  ],
   "78ecbaa429a6444e": "Alle Elemente anzeigen",
   "0b1034cba43f1eb3": "Weitere Elemente laden",
   "484ae57d4c6f76e8": "Neues Element",
