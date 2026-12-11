@@ -118,11 +118,23 @@ vi.mock("../../components/ui/menu", () => {
     ),
     MenuPopup: Pass,
     MenuSeparator: () => null,
-    MenuItem: ({ onClick, children }: { onClick: () => void; children?: ReactNode }) => (
-      <button data-move-to onClick={onClick}>
-        {children}
-      </button>
-    ),
+    MenuItem: ({
+      onClick,
+      children,
+      "data-current": current,
+    }: {
+      onClick: () => void;
+      children?: ReactNode;
+      "data-current"?: boolean;
+    }) =>
+      // The status the card is in, marked above the statuses it can move to.
+      current === true ? (
+        <button data-current>{children}</button>
+      ) : (
+        <button data-move-to onClick={onClick}>
+          {children}
+        </button>
+      ),
     MenuTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
       cloneElement(render, {}, children),
   };

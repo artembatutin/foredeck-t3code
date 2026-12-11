@@ -41,6 +41,12 @@ import {
   type WorkThreadDeliveryOf,
   workLinkedThreadGroups,
   workItemKeyLabel,
+  type WorkBoardColumn,
+  workBoardColumnOf,
+  workBoardColumns,
+  workBoardTransition,
+  workBoardWorkflow,
+  workWorkflowQuery,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
@@ -72,15 +78,7 @@ import { type ComponentType, type ReactNode, useState } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import {
-  Menu,
-  MenuItem,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuRadioItemIndicator,
-  MenuTrigger,
-} from "../../components/ui/menu";
+import { Menu, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { Spinner } from "../../components/ui/spinner";
 import { Textarea } from "../../components/ui/textarea";
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -101,7 +99,7 @@ import {
   StartWorkThreadDialog,
   type StartWorkThreadTarget,
 } from "./StartWorkThreadDialog";
-import { useWorkWritable, workCommands, workEnvironment } from "./state";
+import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
 import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
 import { WorkMarkdown } from "./WorkMarkdown";
 import { removeWorkLabel } from "./removeWorkLabel";
@@ -109,6 +107,7 @@ import { WorkPanelSection } from "./WorkPanelSection";
 import { WorkTimeSection } from "./WorkTimeSection";
 import { WorkCommentsSection } from "./WorkCommentsSection";
 import { WorkFixVersionsRow } from "./WorkFixVersions";
+import { WorkMoveMenuItems, workMoveRows, workMoveTargets } from "./WorkMoveMenu";
 import { WorkTransitionChoices, type WorkUndoing } from "./WorkTransitionChoices";
 import { useWorkToasts } from "./useWorkToasts";
 
@@ -337,6 +336,30 @@ function LoadedWorkItem({
   });
   const writable = canWrite && item.invalid === null;
   const statusOptions: ReadonlyArray<WorkNativeStatus> = item.capabilities.statuses;
+  // The source's workflow as the board's columns: the status menu offers what a card's Move to does.
+  const sourceId = item.ref.sourceId;
+  const support = useWorkSupport();
+  const workflowSupported = workWorkflowQuery(support.get(environmentId), sourceId) !== undefined;
+  const workflow = useAtomValue(
+    workEnvironment.workflows({
+      environmentId,
+      sourceIds: [sourceId],
+      supported: workflowSupported,
+    }),
+  );
+  const columns = workBoardColumns(
+    [{ sourceId, statuses: workBoardWorkflow(item, workflow.statuses.get(sourceId) ?? null) }],
+    { workStatusColumns: !workflowSupported },
+  );
+  const columnName = (column: WorkBoardColumn) =>
+    column.own ? messages(STATUS_LABELS[column.status]) : column.name;
+  const statusMove = workMoveTargets(
+    columns,
+    sourceId,
+    workBoardColumnOf(columns, item),
+    item.capabilities.transitions ? item.transitions : null,
+    columnName,
+  );
   const shellOf = (threadId: ThreadId) => shellById.get(threadId);
   const signal = workItemSignal(item, shellsKnown ? item.links : null, shellOf);
   const waitingLink = workWaitingLink(signal, item.links, shellOf);
@@ -488,6 +511,35 @@ function LoadedWorkItem({
             },
           }),
     });
+  };
+
+  /** Moves to a column of the status menu as a card's Move to does, refusing inline where it cannot. */
+  const moveTo = (key: string) => {
+    const column = columns.find((other) => other.key === key);
+    const target = column?.statuses.get(sourceId);
+    if (column === undefined || target === undefined) return;
+    const kind = SOURCE_KIND_LABELS[item.kind];
+    if (!item.capabilities.transitions) {
+      if (!isWorkNativeStatus(target.status)) return;
+      if (item.kind === "code-quality" && target.status === "cancelled") setAcceptReason("");
+      else void changeStatus({ status: target.status });
+      return;
+    }
+    const choice = workBoardTransition(target, item.transitions);
+    switch (choice._tag) {
+      case "transition":
+        return void changeStatus({ transitionId: choice.transition.id });
+      case "choose":
+        return setCandidates({ list: choice.candidates });
+      case "no-transition":
+        return setError(
+          gt`No ${{ kind }} transition reaches ${{ status: columnName(column) }} from here.`,
+        );
+      case "needs-fields":
+        return setError(
+          gt`The ${{ transition: choice.transition.name }} transition needs fields Work cannot fill; use ${{ kind }}.`,
+        );
+    }
   };
 
   const saveDraft = async (
@@ -871,7 +923,7 @@ function LoadedWorkItem({
               disabled={
                 !writable ||
                 pendingStatus !== null ||
-                (statusOptions.length === 0 && item.transitions.length === 0)
+                (!workflow.waiting && statusMove.targets.length === 0)
               }
               aria-busy={pendingStatus !== null}
               render={<Button size="sm" variant="outline" />}
@@ -886,39 +938,13 @@ function LoadedWorkItem({
               )}
             </MenuTrigger>
             <MenuPopup align="start">
-              {item.capabilities.transitions && item.transitions.length > 0 ? (
-                item.transitions.map((transition) => (
-                  <MenuItem
-                    key={transition.id}
-                    disabled={transition.requiresFields}
-                    onClick={() => void changeStatus({ transitionId: transition.id })}
-                  >
-                    {transition.name === transition.toName
-                      ? transition.name
-                      : `${transition.name} → ${transition.toName}`}
-                  </MenuItem>
-                ))
-              ) : (
-                <MenuRadioGroup
-                  value={item.status}
-                  onValueChange={(value) => {
-                    if (!isWorkNativeStatus(value)) return;
-                    if (item.kind === "code-quality" && value === "cancelled") setAcceptReason("");
-                    else void changeStatus({ status: value });
-                  }}
-                >
-                  {statusOptions.map((status) => (
-                    <MenuRadioItem key={status} value={status}>
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate">
-                          {messages(STATUS_LABELS[status])}
-                        </span>
-                        <MenuRadioItemIndicator />
-                      </span>
-                    </MenuRadioItem>
-                  ))}
-                </MenuRadioGroup>
-              )}
+              <WorkMoveMenuItems
+                current={statusMove.current}
+                targets={statusMove.targets}
+                rows={workMoveRows(statusMove)}
+                loading={workflow.waiting}
+                onMove={moveTo}
+              />
             </MenuPopup>
           </Menu>
           {acceptReason !== null ? (

@@ -73,16 +73,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../../components/ui/dialog";
-import {
-  Menu,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuItemDetail,
-  MenuPopup,
-  MenuSeparator,
-  MenuTrigger,
-} from "../../components/ui/menu";
+import { Menu, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import { Textarea } from "../../components/ui/textarea";
 import { cn, randomUUID } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
@@ -92,6 +83,13 @@ import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusDot } from "./shared";
 import { workCommands, workEnvironment } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
 import { PRIORITY_LABELS } from "./WorkItemFields";
+import {
+  WorkMoveMenuItems,
+  type WorkMoveRows,
+  type WorkMoveTargets,
+  workMoveRows,
+  workMoveTargets,
+} from "./WorkMoveMenu";
 import { WorkTransitionChoices, type WorkUndoing } from "./WorkTransitionChoices";
 
 export interface WorkBoardEntry {
@@ -843,15 +841,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                       dragging={dragging === keyOf(entry)}
                       selected={isSelected(entry.item)}
                       signal={renderSignal(entry)}
-                      targets={layout
-                        .map((target) => target.column)
-                        .filter(
-                          (target) =>
-                            target.key !== column.key &&
-                            workBoardAccepts(target, entry.item.ref.sourceId),
-                        )
-                        .map((target) => ({ key: target.key, name: columnName(target) }))}
-                      reachable={reachableFrom(entry, column)?.map((target) => target.key) ?? null}
+                      move={workMoveTargets(
+                        layout.map((target) => target.column),
+                        entry.item.ref.sourceId,
+                        column,
+                        knownTransitions(entry),
+                        columnName,
+                      )}
                       reading={reading.has(keyOf(entry))}
                       onMenuOpen={() => {
                         if (
@@ -1092,8 +1088,7 @@ function WorkBoardCard({
   dragging,
   selected,
   signal,
-  targets,
-  reachable,
+  move,
   reading,
   onMenuOpen,
   onMove,
@@ -1106,10 +1101,8 @@ function WorkBoardCard({
   dragging: boolean;
   selected: boolean;
   signal: ReactNode;
-  /** The columns this card can move to, for Move to. */
-  targets: ReadonlyArray<{ readonly key: string; readonly name: string }>;
-  /** Keys of the columns the card's transitions reach from here, once they are known. */
-  reachable: ReadonlyArray<string> | null;
+  /** Where the card is and the columns it can move to, for Move to. */
+  move: WorkMoveTargets;
   /** Its transitions are being read. */
   reading: boolean;
   onMenuOpen: () => void;
@@ -1123,39 +1116,11 @@ function WorkBoardCard({
   });
   const [open, setOpen] = useState(false);
   // The rows an open menu has drawn keep their places until it closes, whatever a read returns.
-  const [drawn, setDrawn] = useState<{
-    readonly here: ReadonlyArray<string>;
-    readonly rest: ReadonlyArray<string>;
-    readonly known: boolean;
-  } | null>(null);
+  const [drawn, setDrawn] = useState<WorkMoveRows | null>(null);
+  const { current, targets, reachable } = move;
   const waiting = reachable === null && reading;
-  const fresh = {
-    known: reachable !== null,
-    here: targets.filter((target) => reachable?.includes(target.key) === true).map((t) => t.key),
-    rest: targets.filter((target) => reachable?.includes(target.key) !== true).map((t) => t.key),
-  };
+  const fresh = workMoveRows(move);
   if (open && drawn === null && !waiting) setDrawn(fresh);
-  const grouping = drawn ?? fresh;
-  const targetOf = (key: string) => targets.filter((target) => target.key === key);
-  const here = grouping.here.flatMap(targetOf);
-  const rest = [
-    ...grouping.rest.flatMap(targetOf),
-    ...targets.filter(
-      (target) => !grouping.here.includes(target.key) && !grouping.rest.includes(target.key),
-    ),
-  ];
-  const menuItem = (target: (typeof targets)[number], unreachable = false) => (
-    <MenuItem key={target.key} onClick={() => onMove(target.key)}>
-      {target.name}
-      {unreachable ? (
-        <MenuItemDetail data-unreachable>
-          <T context="beside a status a work item cannot move to from its current status">
-            Not reachable from here
-          </T>
-        </MenuItemDetail>
-      ) : null}
-    </MenuItem>
-  );
   return (
     <div
       ref={setNodeRef}
@@ -1210,37 +1175,13 @@ function WorkBoardCard({
               <ArrowRightLeftIcon />
             </MenuTrigger>
             <MenuPopup align="end">
-              {waiting && drawn === null ? (
-                <MenuItem disabled>
-                  <T context="shown in a menu while the statuses a work item can move to load">
-                    Loading statuses…
-                  </T>
-                </MenuItem>
-              ) : (
-                <>
-                  {here.length === 0 ? null : (
-                    <>
-                      <MenuGroup>
-                        <MenuGroupLabel>
-                          <T context="statuses a work item can move to from its current status">
-                            From here
-                          </T>
-                        </MenuGroupLabel>
-                        {here.map((target) => menuItem(target))}
-                      </MenuGroup>
-                      {rest.length === 0 ? null : <MenuSeparator />}
-                    </>
-                  )}
-                  {here.length > 0 && rest.length === 0 ? null : (
-                    <MenuGroup>
-                      <MenuGroupLabel>
-                        {here.length === 0 ? <T>Move to</T> : <T>Other statuses</T>}
-                      </MenuGroupLabel>
-                      {rest.map((target) => menuItem(target, grouping.known))}
-                    </MenuGroup>
-                  )}
-                </>
-              )}
+              <WorkMoveMenuItems
+                current={current}
+                targets={targets}
+                rows={drawn ?? fresh}
+                loading={waiting && drawn === null}
+                onMove={onMove}
+              />
             </MenuPopup>
           </Menu>
           <button
