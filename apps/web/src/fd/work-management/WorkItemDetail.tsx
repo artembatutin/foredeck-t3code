@@ -94,6 +94,7 @@ import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { FdRelativeTime } from "../list-rows";
 import { LinkThreadDialog } from "./LinkThreadDialog";
+import { workBackToTodoMove } from "./backToTodoMove";
 import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusBadge } from "./shared";
 import {
   type StartWorkThreadAction,
@@ -562,8 +563,19 @@ function LoadedWorkItem({
     (can("parent") || can("blockedBy"));
 
   const sentryFacts = workSentryFactsText(item, { firstSeen: true }, messages);
+  const backMove = workBackToTodoMove(item);
+  const backToTodoLabel =
+    backMove === null || backMove._tag === "choose"
+      ? gt`Move back…`
+      : gt`Move back to ${{ status: backMove._tag === "transition" ? backMove.name : messages(STATUS_LABELS.todo) }}`;
   const backToTodo = () =>
-    changeStatus({ status: "todo" }, () => gt`${{ key: item.key }} is back to To do`);
+    changeStatus(
+      backMove?._tag === "transition"
+        ? { transitionId: backMove.transitionId }
+        : { status: "todo" },
+      (after) =>
+        gt`${{ key: item.key }} is back in ${{ status: after.nativeStatus?.name ?? messages(STATUS_LABELS[after.status]) }}`,
+    );
 
   const markDone = () =>
     changeStatus({ status: "done" }, () => gt`${{ key: item.key }} marked done`);
@@ -658,13 +670,13 @@ function LoadedWorkItem({
             </Button>
           </div>
         ) : null}
-        {prompts.backToTodo && writable ? (
+        {prompts.backToTodo && writable && backMove !== null ? (
           <div className="flex items-center gap-2 text-xs">
             <span className="text-muted-foreground">
               <T>The run stopped.</T>
             </span>
             <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
-              <T>Move back to To do</T>
+              {backToTodoLabel}
             </Button>
           </div>
         ) : null}
@@ -849,55 +861,6 @@ function LoadedWorkItem({
           </Button>
         </div>
 
-        {waiting !== null ? (
-          <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
-            <span className="text-warning-foreground">{workWaitingLine(waiting, messages)}</span>
-            {waitingThreadId !== null ? (
-              <Button size="xs" variant="outline" onClick={() => openThread(waitingThreadId)}>
-                <T>Open thread</T>
-              </Button>
-            ) : null}
-            {waiting.start && entry.start ? (
-              <Button size="xs" onClick={openStart}>
-                {gt({ context: "button that opens the dialog to start work on an item" })`Start`}
-              </Button>
-            ) : null}
-            {waiting.markDone ? (
-              <Button size="xs" onClick={() => void markDone()}>
-                <T>Mark done</T>
-              </Button>
-            ) : null}
-            {waiting.backToTodo ? (
-              <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
-                <T>Move back to To do</T>
-              </Button>
-            ) : null}
-            {waiting.dismiss && canDismiss ? (
-              <Button size="xs" variant="ghost" onClick={() => void dismiss()}>
-                {messages(WORK_DISMISS_LABEL)}
-              </Button>
-            ) : null}
-            {item.held?.statusMoveSkipped !== undefined ? (
-              <span className="basis-full text-muted-foreground text-xs">
-                {gt`Not moved in Jira: ${{ reason: item.held.statusMoveSkipped }}`}
-              </span>
-            ) : null}
-            {item.held?.markDoneFailed !== undefined ? (
-              <span className="basis-full text-warning-foreground text-xs">
-                {gt`Merged, but could not be marked done: ${{ reason: item.held.markDoneFailed }}`}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-
-        {item.invalid ? (
-          <p className="text-warning-foreground text-sm">
-            <T>
-              Read-only: <Var>{item.invalid.message}</Var>
-            </T>
-          </p>
-        ) : null}
-
         <div
           className="flex flex-wrap items-center gap-2"
           role="group"
@@ -1056,6 +1019,55 @@ function LoadedWorkItem({
             )
           ) : null}
         </div>
+
+        {waiting !== null ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
+            <span className="text-warning-foreground">{workWaitingLine(waiting, messages)}</span>
+            {waitingThreadId !== null ? (
+              <Button size="xs" variant="outline" onClick={() => openThread(waitingThreadId)}>
+                <T>Open thread</T>
+              </Button>
+            ) : null}
+            {waiting.start && entry.start ? (
+              <Button size="xs" onClick={openStart}>
+                {gt({ context: "button that opens the dialog to start work on an item" })`Start`}
+              </Button>
+            ) : null}
+            {waiting.markDone ? (
+              <Button size="xs" onClick={() => void markDone()}>
+                <T>Mark done</T>
+              </Button>
+            ) : null}
+            {waiting.backToTodo && backMove !== null ? (
+              <Button size="xs" variant="outline" onClick={() => void backToTodo()}>
+                {backToTodoLabel}
+              </Button>
+            ) : null}
+            {waiting.dismiss && canDismiss ? (
+              <Button size="xs" variant="ghost" onClick={() => void dismiss()}>
+                {messages(WORK_DISMISS_LABEL)}
+              </Button>
+            ) : null}
+            {item.held?.statusMoveSkipped !== undefined ? (
+              <span className="basis-full text-muted-foreground text-xs">
+                {gt`Not moved in Jira: ${{ reason: item.held.statusMoveSkipped }}`}
+              </span>
+            ) : null}
+            {item.held?.markDoneFailed !== undefined ? (
+              <span className="basis-full text-warning-foreground text-xs">
+                {gt`Merged, but could not be marked done: ${{ reason: item.held.markDoneFailed }}`}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {item.invalid ? (
+          <p className="text-warning-foreground text-sm">
+            <T>
+              Read-only: <Var>{item.invalid.message}</Var>
+            </T>
+          </p>
+        ) : null}
 
         {item.capabilities.fields.includes("fixVersions") ? (
           <WorkFixVersionsRow

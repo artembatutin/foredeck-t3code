@@ -548,6 +548,67 @@ it("says why a merged item waiting on Mark done could not be marked done on merg
   await act(async () => view.unmount());
 });
 
+describe("the waiting line's Move back", () => {
+  const failed = {
+    status: "in_progress" as const,
+    held: {
+      ended: "delivery" as const,
+      outcome: "failed" as const,
+      at: "2026-12-10T10:00:00.000Z",
+    },
+  };
+  const toTodo = (id: string, toName: string) => ({
+    id,
+    name: toName,
+    to: "todo" as const,
+    toName,
+    requiresFields: false,
+  });
+  const jira = (transitions: ReadonlyArray<ReturnType<typeof toTodo>>) =>
+    detailItem({
+      ...failed,
+      kind: "jira",
+      nativeStatus: { id: "3", name: "In Progress" },
+      transitions: [...transitions, { ...toTodo("51", "Done"), to: "done" }],
+      capabilities: { ...detailItem().capabilities, transitions: true, statuses: ["todo", "done"] },
+    });
+  const statusRow = (view: ReactTestRenderer) =>
+    view.root.find(
+      (node) => node.props.role === "group" && node.props["aria-label"] === "Work status",
+    );
+  const waitingLine = (view: ReactTestRenderer) =>
+    view.root.find((node) => node.type === "div" && node.props.role === "status");
+
+  it("renders below the status row, so the status button does not move when it appears", async () => {
+    const view = await renderDetail(detailItem(failed));
+    const order = view.root.findAll(
+      (node) => node === statusRow(view) || node === waitingLine(view),
+    );
+    expect(order.map((node) => node.props.role)).toEqual(["group", "status"]);
+    expect(buttonsNamed(waitingLine(view), "Move back to To do")).toHaveLength(1);
+    await act(async () => view.unmount());
+  });
+
+  it("names the source's own to-do status and moves through its transition", async () => {
+    atomCommand.mockReset();
+    atomCommand.mockResolvedValue({ _tag: "Failure", cause: Cause.fail("stop") });
+    const view = await renderDetail(jira([toTodo("41", "Backlog")]));
+    expect(buttonsNamed(waitingLine(view), "Move back to To do")).toHaveLength(0);
+    const [button] = buttonsNamed(waitingLine(view), "Move back to Backlog");
+    expect(button).toBeDefined();
+    await act(async () => button!.props.onClick());
+    expect(atomCommand.mock.calls[0]![0]).toMatchObject({ input: { ref, transitionId: "41" } });
+    expect(atomCommand.mock.calls[0]![0].input).not.toHaveProperty("status");
+    await act(async () => view.unmount());
+  });
+
+  it("is absent when the source offers no to-do status to move to", async () => {
+    const view = await renderDetail(jira([]));
+    expect(textOf(waitingLine(view))).not.toContain("Move back");
+    await act(async () => view.unmount());
+  });
+});
+
 const trackedTime = {
   originalEstimate: "1d",
   originalEstimateSeconds: 28_800,
