@@ -342,6 +342,7 @@ function SourcesEditor({
             (replacing === source.sourceId && permitted) ||
             messages[source.sourceId] ? (
               <div className="mt-3 max-w-2xl space-y-3 pb-3.5">
+                {/* Each field restarts on a new version; siblings sharing a key leave stale copies drawn. */}
                 {closing !== null ? (
                   <CloseOnMergeField
                     closing={closing}
@@ -352,7 +353,7 @@ function SourcesEditor({
                 ) : null}
                 {labelled ? (
                   <JiraLabelField
-                    key={source.version}
+                    key={`label:${source.version}`}
                     environmentId={environmentId}
                     source={source}
                     disabled={!permitted}
@@ -361,7 +362,7 @@ function SourcesEditor({
                 ) : null}
                 {moves ? (
                   <JiraStatusMovesField
-                    key={source.version}
+                    key={`moves:${source.version}`}
                     environmentId={environmentId}
                     source={source}
                     disabled={!permitted}
@@ -370,7 +371,7 @@ function SourcesEditor({
                 ) : null}
                 {filtered ? (
                   <SourceFiltersField
-                    key={source.version}
+                    key={`filters:${source.version}`}
                     environmentId={environmentId}
                     source={source}
                     disabled={!permitted}
@@ -379,7 +380,7 @@ function SourcesEditor({
                 ) : null}
                 {templated ? (
                   <ItemTemplateField
-                    key={source.version}
+                    key={`template:${source.version}`}
                     environmentId={environmentId}
                     source={source}
                     disabled={!permitted}
@@ -388,7 +389,7 @@ function SourcesEditor({
                 ) : null}
                 {statused ? (
                   <MarkdownStatusesField
-                    key={source.version}
+                    key={`statuses:${source.version}`}
                     environmentId={environmentId}
                     source={source}
                     disabled={!permitted}
