@@ -184,7 +184,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   entries: ReadonlyArray<Entry>;
   /** Whether this connection may write Work; without it the board only shows. */
   canMove: boolean;
-  /** An item is open beside the board: columns narrow so more of them show. */
+  /** An item is open beside the board: columns narrow to a card's readable width. */
   compact?: boolean;
   /** Keys of the done and cancelled columns the owner unfolded. */
   openColumns: ReadonlySet<string>;
@@ -353,6 +353,24 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     revealed.current = revealCard;
     revealAsked(revealColumn, revealCard);
   }, [revealCard, revealColumn, revealed]);
+
+  // The open item's column, brought clear of the item panel once each time an item opens.
+  const opened = entries.find((entry) => isSelected(entry.item));
+  const openedKey = opened === undefined ? undefined : keyOf(opened);
+  const openedColumn = openedKey === undefined ? undefined : placed.get(openedKey)?.key;
+  const shownOpen = useRef<string | null>(null);
+  const revealOpened = useEffectEvent((columnKey: string) => reveal(columnKey));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the board's DOM once the panel has laid out beside it
+  useEffect(() => {
+    if (openedKey === undefined) {
+      shownOpen.current = null;
+      return;
+    }
+    if (openedColumn === undefined || shownOpen.current === openedKey) return;
+    shownOpen.current = openedKey;
+    // A card just created is revealed above; a second scroll from the same place would overshoot.
+    if (openedKey !== revealCard) revealOpened(openedColumn);
+  }, [openedKey, openedColumn, revealCard, shownOpen]);
 
   const settlePending = (key: string) =>
     setPending((current) => {
@@ -979,10 +997,11 @@ function WorkBoardColumnView({
       aria-disabled={accepts ? undefined : true}
       className={cn(
         "flex min-h-0 flex-col rounded-lg bg-muted/40 transition-opacity",
+        // Beside an open item, columns share the room down to a card's readable width, then scroll.
         folded
-          ? cn("shrink-0", compact ? "w-32" : "w-48")
+          ? "max-w-48 shrink-0"
           : compact
-            ? "max-w-72 min-w-32 flex-1 basis-0"
+            ? "max-w-72 min-w-56 flex-1 basis-0"
             : "w-72 shrink-0",
         !accepts && "opacity-40",
         isOver && accepts && "ring-1 ring-ring",

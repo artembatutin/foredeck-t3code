@@ -83,7 +83,11 @@ const appStyles = () => {
 /** The board where the Work page puts it: under the controls, in a page of a given size. */
 const renderBoard = (
   entries: ReadonlyArray<WorkBoardEntry>,
-  { width = 1000, compact = false }: { width?: number; compact?: boolean } = {},
+  {
+    width = 1000,
+    compact = false,
+    selected,
+  }: { width?: number; compact?: boolean; selected?: string } = {},
 ) =>
   render(
     <div
@@ -101,7 +105,7 @@ const renderBoard = (
         openColumns={new Set()}
         onToggleColumn={() => undefined}
         counts={{ openMore: false, closedLoaded: true, closedMore: false }}
-        isSelected={() => false}
+        isSelected={(item) => item.key === selected}
         onSelect={() => undefined}
         renderSignal={() => null}
         onStale={() => undefined}
@@ -176,16 +180,54 @@ describe("the Work board", () => {
     expect(columnNamed(screen.container, "To do").getBoundingClientRect().width).toBe(288);
   });
 
-  it("narrows its columns so three fit beside an open item", async () => {
+  it("keeps each column wide enough to read a card beside an open item, scrolling sideways", async () => {
     // What the board gets beside the item panel in the desktop app's default window.
     using _styles = appStyles();
-    await using screen = await renderBoard([card("fd-1")], { width: 416, compact: true });
-    const board = (screen.getByRole("list").element() as HTMLElement).getBoundingClientRect();
-    const shown = [...screen.container.querySelectorAll("section[data-board-column]")].filter(
-      (column) => column.getBoundingClientRect().right <= board.right,
-    );
+    await using screen = await renderBoard([card("fd-fqd7q9")], { width: 416, compact: true });
+    const board = screen.getByRole("list").element() as HTMLElement;
+    const open = columnNamed(screen.container, "To do");
+    const key = open.querySelector<HTMLElement>("[data-work-item] .font-mono")!;
 
-    expect(shown.length).toBeGreaterThanOrEqual(3);
-    expect(getComputedStyle(columnNamed(screen.container, "To do")).minWidth).toBe("128px");
+    expect(getComputedStyle(open).minWidth).toBe("224px");
+    expect(open.getBoundingClientRect().width).toBeGreaterThanOrEqual(224);
+    expect(key.scrollWidth).toBeLessThanOrEqual(key.clientWidth);
+    expect(board.scrollWidth).toBeGreaterThan(board.clientWidth);
+  });
+
+  it("folds a closed column to its label and count, narrower than an open one", async () => {
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1")], { width: 416, compact: true });
+    const folded = columnNamed(screen.container, "Done");
+    const open = columnNamed(screen.container, "In progress");
+    const header = folded.querySelector("button")!;
+
+    expect(folded.getBoundingClientRect().width).toBeLessThan(open.getBoundingClientRect().width);
+    expect(folded.getBoundingClientRect().width).toBe(header.getBoundingClientRect().width);
+  });
+
+  it("scrolls an opened item's column into the board's uncovered part", async () => {
+    using _styles = appStyles();
+    const testing = {
+      ...card("fd-9"),
+      item: {
+        ...card("fd-9").item,
+        status: "in_progress",
+        nativeStatus: { id: "testing", name: "Testing" },
+      } as unknown as WorkItemSummary,
+    };
+    await using screen = await renderBoard([card("fd-1"), testing], {
+      width: 416,
+      compact: true,
+      selected: "fd-9",
+    });
+    const board = screen.getByRole("list").element() as HTMLElement;
+    const column = columnNamed(screen.container, "Testing");
+
+    await vi.waitFor(() => {
+      expect(board.scrollLeft).toBeGreaterThan(0);
+      expect(column.getBoundingClientRect().right).toBeLessThanOrEqual(
+        board.getBoundingClientRect().right,
+      );
+    });
   });
 });
