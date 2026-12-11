@@ -108,7 +108,7 @@ export const issueSnapshotsQuery = (fields: IssueFieldSet, numbers: ReadonlyArra
 export const assignableUsersQuery = `
   query WorkAssignable($owner: String!, $name: String!, $query: String) {
     repository(owner: $owner, name: $name) {
-      assignableUsers(first: 20, query: $query) { nodes { login name } }
+      assignableUsers(first: 20, query: $query) { nodes { login name avatarUrl(size: 48) } }
     }
   }
 `;

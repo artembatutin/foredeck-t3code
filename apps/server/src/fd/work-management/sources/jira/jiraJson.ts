@@ -208,7 +208,13 @@ export const TransitionsResponse = Schema.fromJsonString(
 );
 export const UsersResponse = Schema.fromJsonString(
   Schema.Array(
-    Schema.Struct({ accountId: Schema.String, displayName: Schema.optional(Schema.String) }),
+    Schema.Struct({
+      accountId: Schema.String,
+      displayName: Schema.optional(Schema.String),
+      /** Hidden unless the account's privacy settings show it. */
+      emailAddress: Schema.optional(Schema.String),
+      avatarUrls: Schema.optional(Schema.Struct({ "24x24": Schema.optional(Schema.String) })),
+    }),
   ),
 );
 export const CreatedResponse = Schema.fromJsonString(

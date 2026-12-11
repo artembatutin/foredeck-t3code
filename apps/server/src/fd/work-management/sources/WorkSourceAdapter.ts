@@ -12,6 +12,7 @@ import type {
   WorkListResult,
   WorkPeopleQuery,
   WorkPerson,
+  WorkPersonOption,
   WorkSetStatusInput,
   WorkSourceCapabilities,
   WorkSourceConfig,
@@ -211,7 +212,7 @@ export interface WorkSourceAdapter {
   readonly people: (
     runtime: WorkSourceRuntime,
     query: WorkPeopleQuery,
-  ) => Effect.Effect<ReadonlyArray<WorkPerson>, WorkDomainError>;
+  ) => Effect.Effect<ReadonlyArray<WorkPersonOption>, WorkDomainError>;
   readonly create: (
     runtime: WorkSourceRuntime,
     input: WorkItemCreateInput,

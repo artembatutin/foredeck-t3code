@@ -33,6 +33,25 @@ describe("WorkMarkdown", () => {
       .toHaveAttribute("aria-expanded", "true");
   });
 
+  it("shows a mentioned person's name tinted", async () => {
+    const bo = { id: "acc-bo", label: "Bo Chen" };
+    await using mentioned = await render(
+      <WorkMarkdown environmentId={environmentId} text="Over to @Bo Chen." mentions={[bo]} />,
+    );
+    const mention = mentioned.container.querySelector("[data-work-mention]");
+    expect(mention?.textContent).toBe("@Bo Chen");
+    expect(mention?.className).toContain("text-primary");
+    expect(mentioned.container.textContent).toBe("Over to @Bo Chen.");
+  });
+
+  it("shows the same text without a mention as typed", async () => {
+    await using plain = await render(
+      <WorkMarkdown environmentId={environmentId} text="Over to @Bo Chen." />,
+    );
+    await expect.element(plain.getByRole("paragraph")).toHaveTextContent("Over to @Bo Chen.");
+    expect(plain.container.querySelector("[data-work-mention]")).toBeNull();
+  });
+
   it("offers no fold for a short text", async () => {
     await using screen = await render(
       <WorkMarkdown environmentId={environmentId} text={"First line\nSecond line"} fold />,

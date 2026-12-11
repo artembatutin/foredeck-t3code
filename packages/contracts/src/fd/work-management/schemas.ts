@@ -953,7 +953,18 @@ export const WorkPeopleQuery = Schema.Struct({
 });
 export type WorkPeopleQuery = typeof WorkPeopleQuery.Type;
 
-export const WorkPeopleResult = Schema.Struct({ people: Schema.Array(WorkPerson) });
+/**
+ * A person a search offers, with what tells namesakes apart where the source gives it: `detail` is
+ * an email or account name, `avatarUrl` their picture.
+ */
+export const WorkPersonOption = Schema.Struct({
+  ...WorkPerson.fields,
+  detail: Schema.optionalKey(Schema.String),
+  avatarUrl: Schema.optionalKey(Schema.String),
+});
+export type WorkPersonOption = typeof WorkPersonOption.Type;
+
+export const WorkPeopleResult = Schema.Struct({ people: Schema.Array(WorkPersonOption) });
 export type WorkPeopleResult = typeof WorkPeopleResult.Type;
 
 /** Stable key a client resends on retry of a non-idempotent write (create, comment). */
