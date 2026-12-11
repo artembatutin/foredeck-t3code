@@ -1937,3 +1937,116 @@ describe("the page of projects", () => {
     expect(dialog?.props).toMatchObject({ projectId: beta, source: { sourceId: betaSource } });
   });
 });
+
+describe("a Work item just created", () => {
+  type ReadState = { items: ReadonlyArray<object>; waiting: boolean; failed: boolean };
+  let read: ReadState;
+  const created = {
+    ...item("PROJ-7", { title: "Ship it", updatedAt: "2026-12-11T00:00:00.000Z" }),
+    assignee: null,
+    nativeStatus: null,
+  };
+  const list = { project: "env-a:project-a", view: "all" };
+  const create = async (view: ReactTestRenderer, search: Record<string, unknown> = list) => {
+    const dialog = view.root.findAllByType("aside").find((node) => node.props["data-create"])!;
+    await act(async () => dialog.props.onCreated(created));
+    // The navigation is mocked, so the page is handed the search the create asked for.
+    await act(async () =>
+      view.update(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ ...search, item: `${sourceId}:PROJ-7` }),
+        }),
+      ),
+    );
+  };
+  const alerts = (view: ReactTestRenderer) =>
+    view.root
+      .findAll((node) => node.type === "div" && node.props.role === "alert")
+      .map((node) =>
+        [node, ...node.findAll(() => true)]
+          .flatMap((child) => child.children)
+          .filter((child) => typeof child === "string")
+          .join(""),
+      );
+
+  beforeEach(() => {
+    world.writable = true;
+    read = { items: [item("fd-old")], waiting: false, failed: false };
+    world.sources.mockImplementation(() => ({
+      sources: [
+        {
+          sourceId,
+          kind: "jira",
+          label: "TSC",
+          health: { status: "ok" },
+          capabilities: { create: true, people: false, statuses: ["todo", "done"] },
+        },
+      ],
+    }));
+    world.pagedList.mockImplementation(() => [
+      {
+        sourceId,
+        pages: {
+          items: read.items,
+          nextCursor: null,
+          waiting: read.waiting,
+          failed: read.failed,
+          stale: false,
+          updatedAt: read.waiting ? 0 : 1,
+        },
+      },
+    ]);
+  });
+
+  it("is listed first and selected before any read lists it", async () => {
+    const view = await open(list);
+    read = { items: [], waiting: true, failed: false };
+    world.detail.mockImplementation(() => null);
+    await create(view);
+
+    expect(rows(view)[0]).toEqual({ current: true, text: expect.stringContaining("PROJ-7") });
+    expect(details(view)[0]!.props.itemRef).toEqual(refOf("PROJ-7"));
+    expect(alerts(view).join("")).not.toContain("filter");
+  });
+
+  it("is listed once when a read lists it too", async () => {
+    const view = await open(list);
+    await create(view);
+    await act(async () => {
+      read = { items: [created, item("fd-old")], waiting: false, failed: false };
+      view.update(
+        createElement(WorkRouteView, {
+          search: validateWorkSearch({ ...list, item: `${sourceId}:PROJ-7` }),
+        }),
+      );
+    });
+    expect(rows(view).filter((row) => row.text.includes("PROJ-7"))).toHaveLength(1);
+  });
+
+  it("shows no read failure while the read after it is in flight, and one that settles failed", async () => {
+    const view = await open(list);
+    // The last items read stay listed while the read is retried.
+    read = { items: [item("fd-old")], waiting: true, failed: true };
+    await create(view);
+    expect(alerts(view).join("")).not.toContain("Could not read");
+    expect(rows(view).map((row) => row.text)).toEqual([
+      expect.stringContaining("PROJ-7"),
+      expect.stringContaining("fd-old"),
+    ]);
+
+    read = { items: [item("fd-old")], waiting: false, failed: true };
+    await create(view);
+    expect(alerts(view).join("")).toContain("Could not read");
+  });
+
+  it("stays listed with a note when a filter leaves it out", async () => {
+    const filtered = { ...list, labels: ["urgent"] };
+    const view = await open(filtered);
+    read = { items: [], waiting: false, failed: false };
+    await create(view, filtered);
+
+    expect(rows(view)[0]).toEqual({ current: true, text: expect.stringContaining("PROJ-7") });
+    expect(alerts(view).join("")).toContain("A filter hides");
+    expect(alerts(view).join("")).toContain("PROJ-7");
+  });
+});

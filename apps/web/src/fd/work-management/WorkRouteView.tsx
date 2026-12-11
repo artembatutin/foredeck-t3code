@@ -79,6 +79,7 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import {
   ChevronRightIcon,
   CircleAlertIcon,
+  InfoIcon,
   KanbanIcon,
   ListIcon,
   ListTodoIcon,
@@ -147,6 +148,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdListGhost, FdListRow } from "../list-rows";
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
+import { workFiltersHide } from "./createdWorkItem";
 import { WorkRepairNotice, WorkSourceGlyph, WorkStatusBadge, workCommandError } from "./shared";
 import {
   useReadableWorkEnvironments,
@@ -444,6 +446,11 @@ function WorkProjectView({
   const commitQuery = (q: string | undefined) => setSearch({ q });
   const [query, setQuery] = useWorkSearchInput(search, commitQuery);
   const [creating, setCreating] = useState<WorkSource | null>(null);
+  // The item just created, listed until a pressed Refresh, as the sources' reads can lag behind.
+  const [created, setCreated] = useState<{
+    readonly environmentId: EnvironmentId;
+    readonly item: WorkItemSummary;
+  } | null>(null);
   // A header's fold once clicked; until then Done is folded unless it holds the open item.
   const [groupOpen, setGroupOpen] = useState<Partial<Record<WorkListGroup, boolean>>>({});
 
@@ -754,7 +761,7 @@ function WorkProjectView({
     selectedReadable && !listedItems.some(({ item }) => refMatches(item)) ? selectedDetail : null;
   const selectedSource =
     selectedItem === null ? undefined : sourceById.get(selectedItem.ref.sourceId);
-  const items =
+  const shownItems =
     selectedItem === null ||
     selectedSource === undefined ||
     (openPending && listedItems.length === 0) ||
@@ -763,6 +770,33 @@ function WorkProjectView({
     )
       ? listedItems
       : [{ source: selectedSource, item: selectedItem }, ...listedItems];
+  const createdSource =
+    created === null || created.environmentId !== environmentId
+      ? undefined
+      : sourceById.get(created.item.ref.sourceId);
+  const createdShown =
+    created === null ||
+    createdSource === undefined ||
+    shownItems.some(
+      ({ item }) => workItemRefString(item.ref) === workItemRefString(created.item.ref),
+    )
+      ? null
+      : created.item;
+  const items =
+    createdShown === null || createdSource === undefined
+      ? shownItems
+      : [{ source: createdSource, item: createdShown }, ...shownItems];
+  const createdHidden =
+    createdShown !== null &&
+    workFiltersHide(createdShown, {
+      view,
+      term,
+      labels,
+      assignee: assigneeFilter,
+      types,
+      statusNames,
+      fixVersions,
+    });
   // A grouped view reads its open items to their end, and a filtered view that came up short
   // reads further pages, both by themselves within a small budget. Adjusted during render: each
   // step raises the page count, so it settles within the budget.
@@ -778,8 +812,9 @@ function WorkProjectView({
   ) {
     setPaging({ key: listKey, pageCount: pageCount + 1, closedPageCount });
   }
+  // A read in flight again may still succeed, so only a settled failure is shown.
   const failures = lists.flatMap(({ sourceId, pages }) =>
-    pages.failed ? [sourceById.get(sourceId)?.label ?? sourceId] : [],
+    pages.failed && !pages.waiting ? [sourceById.get(sourceId)?.label ?? sourceId] : [],
   );
 
   const requestRefresh = useAtomCommand(workCommands.refresh);
@@ -796,6 +831,7 @@ function WorkProjectView({
   // subscription. Focus and the live interval refresh this view's queries alone.
   const refresh = () => {
     if (environmentId === null) return;
+    setCreated(null);
     setHeld({ key: heldKey, keys: [], releasedAt: lastRefreshed });
     void refreshWork({
       requestServerRefresh: () =>
@@ -1182,6 +1218,16 @@ function WorkProjectView({
           </AlertAction>
         </Alert>
       ) : null}
+      {createdHidden && createdShown !== null ? (
+        <Alert variant="info">
+          <InfoIcon />
+          <AlertDescription>
+            <T>
+              A filter hides <Var>{createdShown.key}</Var>. It stays listed until you refresh.
+            </T>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {phase === "empty" ? (
         <Empty>
           <EmptyMedia variant="icon">
@@ -1487,7 +1533,10 @@ function WorkProjectView({
             if (search.new === true) setSearch({ new: undefined });
           }}
           // Runs after the close in the same tick, so it clears the flag the close's stale search kept.
-          onCreated={(item) => setSearch({ item: workItemRefString(item.ref), new: undefined })}
+          onCreated={(item) => {
+            setCreated({ environmentId: selectedProject.environmentId, item });
+            setSearch({ item: workItemRefString(item.ref), new: undefined });
+          }}
         />
       ) : null}
     </SidebarInset>
