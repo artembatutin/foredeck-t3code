@@ -11,7 +11,7 @@ import type {
   WorkVersionUpdateInput,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, Var } from "gt-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   AlertDialog,
@@ -33,6 +33,7 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
 import { Radio, RadioGroup } from "../../components/ui/radio-group";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -240,7 +241,7 @@ function ReleaseDialog({
         </AlertDialogHeader>
         {asks ? (
           <RadioGroup
-            className="mx-6 max-h-56 overflow-y-auto"
+            className="mx-6 mb-6 max-h-56 overflow-y-auto"
             aria-label={gt`What happens to the open items`}
             value={choice}
             onValueChange={(value) => setChoice(String(value))}
@@ -284,7 +285,7 @@ function EditDialog({
   onClose: () => void;
   onSave: (patch: { readonly name?: string; readonly releaseDate?: string | null }) => void;
 }) {
-  const gt = useGT();
+  const id = useId();
   const [name, setName] = useState(version.name);
   const [date, setDate] = useState(version.releaseDate ?? "");
   const trimmed = name.trim();
@@ -302,6 +303,7 @@ function EditDialog({
     >
       <DialogPopup className="max-w-sm">
         <form
+          className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
             if (trimmed !== "" && Object.keys(patch).length > 0) onSave(patch);
@@ -315,15 +317,23 @@ function EditDialog({
             </DialogTitle>
           </DialogHeader>
           <DialogPanel>
-            <div className="space-y-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-name`}>
+                <T context="a fix version's name">Name</T>
+              </Label>
               <Input
-                aria-label={gt`Version name`}
+                id={`${id}-name`}
                 size="sm"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-date`}>
+                <T>Release date</T>
+              </Label>
               <Input
-                aria-label={gt`Release date`}
+                id={`${id}-date`}
                 size="sm"
                 type="date"
                 value={date}
@@ -332,7 +342,7 @@ function EditDialog({
             </div>
           </DialogPanel>
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>
+            <DialogClose render={<Button type="button" variant="outline" />}>
               <T>Cancel</T>
             </DialogClose>
             <Button

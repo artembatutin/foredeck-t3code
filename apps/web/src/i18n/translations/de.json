@@ -23454,6 +23454,7 @@
     },
     " gelöscht. Das kann nicht rückgängig gemacht werden."
   ],
+  "bd8c053752b95ccc": "Wird gelöscht…",
   "2b9ad43b118cf566": "Löschen",
   "4ca6604763ab9ec4": "Zugewiesene Person",
   "f63db6072fadd9e4": "Ich",
@@ -23821,6 +23822,7 @@
     " löschen?"
   ],
   "920768a9bf1db71a": "Die Zeit geht in Jira zurück an die Restschätzung.",
+  "a02c50ca38335a9d": "Wird gelöscht…",
   "84eda2652a95d8f1": "Löschen",
   "08f9e15d328ad1e3": "Mehrere Übergänge führen zu diesem Status:",
   "2fc24c1acdfb8a4d": [
@@ -23871,6 +23873,8 @@
     },
     " bearbeiten"
   ],
+  "4bfa5fde31e7a13b": "Name",
+  "3aab7b46c0e2ed84": "Veröffentlichungsdatum",
   "d5ab66d923736091": "„Arbeit“ öffnen",
   "14d64803e12bc236": "Neues Arbeitselement",
   "743335f793bb919c": "Arbeitselement mit Thread verknüpfen",

@@ -1,5 +1,6 @@
 import {
   workCommentActions,
+  workCommentPreview,
   workCommentDisplayText,
   workCommentRuns,
   workCommentsShown,
@@ -403,7 +404,7 @@ export function WorkCommentsSection({
       <AlertDialog
         open={deleting !== null}
         onOpenChange={(open) => {
-          if (!open) setDeleting(null);
+          if (!open && !pending) setDeleting(null);
         }}
       >
         <AlertDialogPopup>
@@ -411,6 +412,17 @@ export function WorkCommentsSection({
             <AlertDialogTitle>
               <T>Delete this comment?</T>
             </AlertDialogTitle>
+            {deleting === null ? null : (
+              <figure className="space-y-0.5 border-l-2 pl-3 text-sm">
+                <figcaption className="text-muted-foreground text-xs">
+                  {deleting.author?.label ?? gt({ context: "unknown comment author" })`Unknown`} ·{" "}
+                  <FdRelativeTime at={deleting.createdAt} />
+                </figcaption>
+                <blockquote className="wrap-anywhere">
+                  {workCommentPreview(deleting.body)}
+                </blockquote>
+              </figure>
+            )}
             <AlertDialogDescription>
               <T>
                 It is deleted in <Var>{sourceName}</Var> too. This cannot be undone.
@@ -418,11 +430,15 @@ export function WorkCommentsSection({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
+            <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
               <T>Keep it</T>
             </AlertDialogClose>
             <Button variant="destructive" disabled={pending} onClick={() => void confirmDelete()}>
-              <T context="verb, deletes the comment">Delete</T>
+              {pending ? (
+                <T context="a comment delete is running">Deleting…</T>
+              ) : (
+                <T context="verb, deletes the comment">Delete</T>
+              )}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

@@ -24991,6 +24991,7 @@
     },
     ". Tej operacji nie można cofnąć."
   ],
+  "bd8c053752b95ccc": "Usuwanie…",
   "2b9ad43b118cf566": "Usuń",
   "4ca6604763ab9ec4": "Osoba przypisana",
   "f63db6072fadd9e4": "Ja",
@@ -25364,6 +25365,7 @@
     "?"
   ],
   "920768a9bf1db71a": "Jego czas wraca do pozostałego oszacowania w Jira.",
+  "a02c50ca38335a9d": "Usuwanie…",
   "84eda2652a95d8f1": "Usuń",
   "08f9e15d328ad1e3": "Do tego statusu prowadzi kilka przejść:",
   "2fc24c1acdfb8a4d": [
@@ -25415,6 +25417,8 @@
       "v": "v"
     }
   ],
+  "4bfa5fde31e7a13b": "Nazwa",
+  "3aab7b46c0e2ed84": "Data wydania",
   "d5ab66d923736091": "Otwórz Pracę",
   "14d64803e12bc236": "Nowy element pracy",
   "743335f793bb919c": "Powiąż element Pracy z wątkiem",

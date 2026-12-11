@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId } from "@t3tools/contracts";
@@ -26,7 +26,8 @@ vi.mock("../../components/ui/alert-dialog", () => {
   return {
     AlertDialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
       open ? <div role="alertdialog">{children}</div> : null,
-    AlertDialogClose: Pass,
+    AlertDialogClose: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+      cloneElement(render, {}, children),
     AlertDialogDescription: Pass,
     AlertDialogFooter: Pass,
     AlertDialogHeader: Pass,
@@ -264,6 +265,45 @@ it("offers Edit and Delete only on the account's own comment that Work did not p
     environmentId: "env",
     input: { ref, commentId: "mine" },
   });
+});
+
+it("quotes the comment a delete asks about under its author", async () => {
+  await render(
+    item({
+      comments: [
+        comment("a", "Looks good to me.\nShip it.", {
+          mine: true,
+          author: { id: "me", label: "Me" },
+        }),
+        comment("b", `> Ann wrote:\n> Old\n${"Second thoughts ".repeat(8)}\nMore.`, {
+          mine: true,
+          author: { id: "me", label: "Me" },
+        }),
+      ],
+    }),
+  );
+  await act(async () => buttons(rowOf("b"), "Delete comment")[0]!.props.onClick());
+  const dialog = view.root.find((node) => node.props.role === "alertdialog");
+  const quote = textOf(dialog.findByType("figure"));
+  expect(quote).toContain("Me · ");
+  expect(quote).toContain(`${"Second thoughts ".repeat(5).trimEnd()}…`);
+  expect(textOf(dialog)).not.toContain("Looks good to me.");
+  expect(textOf(dialog)).not.toContain("More.");
+});
+
+it("says a delete is running and lets neither button be pressed until it ends", async () => {
+  let finish!: (value: unknown) => void;
+  command.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  await render(item({ comments: [comment("mine", "Mine.", { mine: true })] }));
+  await act(async () => buttons(rowOf("mine"), "Delete comment")[0]!.props.onClick());
+  const dialog = () => view.root.find((node) => node.props.role === "alertdialog");
+  expect(buttons(dialog(), "Keep it")[0]!.props.disabled).toBe(false);
+  await act(async () => buttons(dialog(), "Delete")[0]!.props.onClick());
+  expect(buttons(dialog(), "Delete")).toHaveLength(0);
+  expect(buttons(dialog(), "Deleting…")[0]!.props.disabled).toBe(true);
+  expect(buttons(dialog(), "Keep it")[0]!.props.disabled).toBe(true);
+  await act(async () => finish({ _tag: "Success", value: undefined }));
+  expect(view.root.findAll((node) => node.props.role === "alertdialog")).toHaveLength(0);
 });
 
 it("loads the page before the oldest comment once, and keeps that comment where it was", async () => {

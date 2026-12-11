@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import {
   workCommentActions,
+  workCommentPreview,
   workCommentsShown,
   workReplyDraft,
   workReplyQuote,
@@ -23,6 +24,26 @@ describe("workReplyQuote", () => {
         "Factory wrote:",
       ),
     ).toBe("> Factory wrote:\n> Planned.\n\n");
+  });
+});
+
+describe("workCommentPreview", () => {
+  it("shows the first line of the comment's own, cut to about 80 characters", () => {
+    expect(workCommentPreview("> Bob wrote:\n> Old\n\n  Fixed on Safari.  \nDetails.")).toBe(
+      "Fixed on Safari.",
+    );
+    expect(workCommentPreview(`${"word ".repeat(30)}\nNext.`)).toBe(
+      `${"word ".repeat(16).trimEnd()}…`,
+    );
+  });
+
+  it("falls back to the quote when the comment is only a quote, and drops Factory's reference", () => {
+    expect(workCommentPreview("> Only a quote")).toBe("> Only a quote");
+    expect(
+      workCommentPreview(
+        "Planned. Factory delivery 0b9d7f8e-1c2a-4e5b-9a7d-3f6e8c1b2a40, update 2.",
+      ),
+    ).toBe("Planned.");
   });
 });
 
