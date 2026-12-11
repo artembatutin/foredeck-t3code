@@ -149,7 +149,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdListGhost, FdListRow } from "../list-rows";
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
-import { workFiltersHide } from "./createdWorkItem";
+import { workCreatedCard, workFiltersHide } from "./createdWorkItem";
 import { WorkRepairNotice, WorkSourceGlyph, WorkStatusBadge, workCommandError } from "./shared";
 import {
   useReadableWorkEnvironments,
@@ -1328,6 +1328,7 @@ function WorkProjectView({
             )}
             onStale={refreshQueries}
             toastAnchor={panelToastAnchor}
+            revealCard={workCreatedCard(created, environmentId, search.item)}
           />
           {hasMore ? loadMoreRow(<T>Load more open items</T>, loadMore, openPending) : null}
           {doneOpen && closedMore
