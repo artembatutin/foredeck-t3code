@@ -70,12 +70,12 @@ describe("workVersionFilterChoices", () => {
 describe("workReleaseInput", () => {
   const sourceId = "source";
 
-  it("dates an undated version today and moves its open items where asked", () => {
+  it("releases on the date given and moves its open items where asked", () => {
     expect(
       workReleaseInput({
         sourceId,
         version: version("1.4"),
-        today: "2026-12-10",
+        releaseDate: "2026-12-10",
         moveOpenTo: "1.5",
       }),
     ).toEqual({
@@ -87,15 +87,15 @@ describe("workReleaseInput", () => {
     });
   });
 
-  it("keeps a version's own date and leaves its open items", () => {
+  it("sends the date even when the version already has it, and leaves its open items", () => {
     expect(
       workReleaseInput({
         sourceId,
         version: version("1.4", { releaseDate: "2026-12-01" }),
-        today: "2026-12-10",
+        releaseDate: "2026-12-01",
         moveOpenTo: null,
       }),
-    ).toEqual({ sourceId, versionId: "1.4", released: true });
+    ).toEqual({ sourceId, versionId: "1.4", released: true, releaseDate: "2026-12-01" });
   });
 
   it("moves open items only to another unreleased version", () => {

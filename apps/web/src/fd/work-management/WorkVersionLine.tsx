@@ -23,6 +23,7 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import {
   Dialog,
   DialogClose,
@@ -34,12 +35,22 @@ import {
 } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { Radio, RadioGroup } from "../../components/ui/radio-group";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
 
-/** Leave a released version's open items where they are. */
-const LEAVE = "";
+/**
+ * Versions Work dated on release in this app session, so an unrelease offers to clear that date
+ * by default. Module state, since the line remounts whenever the filter changes.
+ */
+const datedOnRelease = new Set<string>();
 
 /**
  * The line above a list narrowed to one fix version: its name, release date and how many of its
@@ -75,8 +86,10 @@ export function WorkVersionLine({
   const [dialog, setDialog] = useState<"release" | "unrelease" | "edit" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [clearDate, setClearDate] = useState(false);
 
   if (version === undefined) return null;
+  const sessionKey = `${environmentId}:${sourceId}:${version.id}`;
 
   const run = async (input: WorkVersionUpdateInput) => {
     setPending(true);
@@ -86,6 +99,8 @@ export function WorkVersionLine({
       setError(outcome._tag === "failed" ? outcome.message : null);
       return;
     }
+    if (input.released === true && version.releaseDate === null) datedOnRelease.add(sessionKey);
+    else if (input.released !== undefined) datedOnRelease.delete(sessionKey);
     setError(null);
     setDialog(null);
     if (outcome.value.name !== version.name) onRenamed(outcome.value.name);
@@ -121,7 +136,14 @@ export function WorkVersionLine({
               <T context="verb, edits a fix version">Edit</T>
             </Button>
             {version.released ? (
-              <Button size="sm" variant="outline" onClick={() => setDialog("unrelease")}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setClearDate(datedOnRelease.has(sessionKey));
+                  setDialog("unrelease");
+                }}
+              >
                 <T>Unrelease</T>
               </Button>
             ) : (
@@ -140,15 +162,8 @@ export function WorkVersionLine({
           targets={workReleaseTargets(versions ?? [], version)}
           pending={pending}
           onClose={() => setDialog(null)}
-          onRelease={(moveOpenTo) =>
-            void run(
-              workReleaseInput({
-                sourceId,
-                version,
-                today: workLocalDay(new Date()),
-                moveOpenTo,
-              }),
-            )
+          onRelease={(releaseDate, moveOpenTo) =>
+            void run(workReleaseInput({ sourceId, version, releaseDate, moveOpenTo }))
           }
         />
       ) : null}
@@ -166,16 +181,32 @@ export function WorkVersionLine({
               </T>
             </AlertDialogTitle>
             <AlertDialogDescription>
-              <T>It goes back to the unreleased versions; its release date stays.</T>
+              <T>It goes back to the unreleased versions.</T>
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {version.releaseDate === null ? null : (
+            <label className="mx-6 flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={clearDate}
+                onCheckedChange={(checked) => setClearDate(checked === true)}
+              />
+              {gt`Clear its release date`}
+            </label>
+          )}
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
               <T>Cancel</T>
             </AlertDialogClose>
             <Button
               disabled={pending}
-              onClick={() => void run({ sourceId, versionId: version.id, released: false })}
+              onClick={() =>
+                void run({
+                  sourceId,
+                  versionId: version.id,
+                  released: false,
+                  ...(clearDate && version.releaseDate !== null ? { releaseDate: null } : {}),
+                })
+              }
             >
               {pending ? <T>Unreleasing…</T> : <T>Unrelease</T>}
             </Button>
@@ -208,11 +239,14 @@ function ReleaseDialog({
   targets: ReadonlyArray<WorkVersion>;
   pending: boolean;
   onClose: () => void;
-  onRelease: (moveOpenTo: string | null) => void;
+  onRelease: (releaseDate: string, moveOpenTo: string | null) => void;
 }) {
   const gt = useGT();
-  const [choice, setChoice] = useState(targets[0]?.id ?? LEAVE);
+  const [date, setDate] = useState(() => version.releaseDate ?? workLocalDay(new Date()));
+  const [move, setMove] = useState(false);
+  const [target, setTarget] = useState(targets[0]?.id ?? null);
   const asks = open !== null && open > 0;
+  const moveOpenTo = asks && move ? target : null;
   return (
     <AlertDialog
       open
@@ -234,36 +268,71 @@ function ReleaseDialog({
                 ? gt`All of its items are done.`
                 : open === 1
                   ? gt`1 item is still open.`
-                  : gt`${{ count: open }} items are still open.`}{" "}
-            {version.releaseDate === null ? gt`Its release date becomes today.` : null}
+                  : gt`${{ count: open }} items are still open.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {asks ? (
-          <RadioGroup
-            className="mx-6 max-h-56 overflow-y-auto"
-            aria-label={gt`What happens to the open items`}
-            value={choice}
-            onValueChange={(value) => setChoice(String(value))}
-          >
-            {targets.map((target) => (
-              <label key={target.id} className="flex items-center gap-2 text-sm">
-                <Radio value={target.id} />
-                {gt`Move them to ${{ version: target.name }}`}
+        <div className="mx-6 space-y-3">
+          <label className="block space-y-1">
+            <span className="text-muted-foreground text-xs">{gt`Release date`}</span>
+            <Input
+              aria-label={gt`Release date`}
+              size="sm"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </label>
+          {asks ? (
+            <RadioGroup
+              aria-label={gt`What happens to the open items`}
+              value={move ? "move" : "leave"}
+              onValueChange={(value) => setMove(value === "move")}
+            >
+              <label className="flex items-center gap-2 text-sm">
+                <Radio value="leave" />
+                {gt`Leave them in this version`}
               </label>
-            ))}
-            <label className="flex items-center gap-2 text-sm">
-              <Radio value={LEAVE} />
-              {gt`Leave them in ${{ version: version.name }}`}
-            </label>
-          </RadioGroup>
-        ) : null}
+              <div className="flex items-center gap-2 text-sm">
+                <label className="flex items-center gap-2">
+                  <Radio value="move" disabled={targets.length === 0} />
+                  {gt`Move them to`}
+                </label>
+                <Select
+                  value={target}
+                  disabled={targets.length === 0}
+                  onValueChange={(value) => {
+                    setTarget(value);
+                    setMove(true);
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label={gt`Version to move them to`}
+                    className="w-44"
+                    size="sm"
+                  >
+                    <SelectValue>
+                      {targets.find((entry) => entry.id === target)?.name ?? gt`No other version`}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {targets.map((entry) => (
+                      <SelectItem key={entry.id} value={entry.id}>
+                        {entry.name}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </div>
+            </RadioGroup>
+          ) : null}
+        </div>
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
             <T>Cancel</T>
           </AlertDialogClose>
           <Button
-            disabled={pending || open === null}
-            onClick={() => onRelease(asks && choice !== LEAVE ? choice : null)}
+            disabled={pending || open === null || date === ""}
+            onClick={() => onRelease(date, moveOpenTo)}
           >
             {pending ? (
               <T context="a fix version is being released">Releasing…</T>

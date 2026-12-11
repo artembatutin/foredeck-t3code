@@ -59,18 +59,18 @@ export const workReleaseTargets = (
   );
 
 /**
- * What releasing `version` sends: released, dated `today` unless it already has a date, its open
- * items moved to `moveOpenTo` or left where they are when that is null.
+ * What releasing `version` sends: released on `releaseDate`, its open items moved to `moveOpenTo`
+ * or left where they are when that is null.
  */
 export const workReleaseInput = <SourceId extends string>(input: {
   readonly sourceId: SourceId;
-  readonly version: Pick<WorkVersion, "id" | "releaseDate">;
-  readonly today: string;
+  readonly version: Pick<WorkVersion, "id">;
+  readonly releaseDate: string;
   readonly moveOpenTo: string | null;
 }) => ({
   sourceId: input.sourceId,
   versionId: input.version.id,
   released: true,
-  ...(input.version.releaseDate === null ? { releaseDate: input.today } : {}),
+  releaseDate: input.releaseDate,
   ...(input.moveOpenTo === null ? {} : { moveOpenTo: input.moveOpenTo }),
 });

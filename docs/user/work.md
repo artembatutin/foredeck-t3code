@@ -323,10 +323,12 @@ Filter by one fix version and a line above the list or board names it, its relea
 and how many of its items are done. Sources without versions list nothing while the filter
 is on.
 
-**Release** asks first and says how many items are still open; you choose to move them to
-another unreleased version or to leave them in the released one. A version without a release
-date is dated today. **Unrelease** puts a released version back among the unreleased ones,
-and **Edit** renames a version or changes its release date. These buttons show only where you
+**Release** asks first and says how many items are still open. Its **Release date** starts at the
+version's own date, or today when it has none, and you can change it. Open items stay in the
+released version unless you choose **Move them to** and pick another unreleased version.
+**Unrelease** puts a released version back among the unreleased ones; tick **Clear its release
+date** to remove the date as well. The box starts ticked when Work dated the version as you
+released it in this session. **Edit** renames a version or changes its release date. These buttons show only where you
 may change Work items; agents cannot release, rename or create versions.
 
 ## Sentry
