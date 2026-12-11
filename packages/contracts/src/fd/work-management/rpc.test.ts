@@ -30,4 +30,11 @@ describe("Work RPC scope maps", () => {
       expect(WORK_CLIENT_GUARDED_RPC_SCOPES[method]).toBe(AuthWorkWriteScope);
     }
   });
+
+  it("lets a read-only client read a source's versions and guards creating one as a Work write", () => {
+    expect(WORK_RPC_READ_SCOPES[WORK_WS_METHODS.workSourcesVersions]).toBe(AuthWorkReadScope);
+    expect(WORK_CLIENT_GUARDED_RPC_SCOPES[WORK_WS_METHODS.workSourcesCreateVersion]).toBe(
+      AuthWorkWriteScope,
+    );
+  });
 });

@@ -286,6 +286,13 @@ export function createWorkEnvironmentAtoms<R, E>(
       refreshTrigger,
     }),
     proposal,
+    /** Ask only for a source whose capabilities name `fixVersions`. */
+    versions: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:work:versions",
+      tag: WS_METHODS.workSourcesVersions,
+      staleTimeMs: 60_000,
+      refreshTrigger,
+    }),
     /** Ask only with `workWorkflowQuery`'s input: an older server refuses this read. */
     workflow,
     people: createEnvironmentRpcQueryAtomFamily(runtime, {
@@ -320,6 +327,7 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
       | typeof WS_METHODS.workSourcesDisconnect
       | typeof WS_METHODS.workSourcesRestore
       | typeof WS_METHODS.workSourcesTest
+      | typeof WS_METHODS.workSourcesCreateVersion
       | typeof WS_METHODS.workItemsCreate
       | typeof WS_METHODS.workItemsUpdate
       | typeof WS_METHODS.workItemsSetStatus
@@ -350,6 +358,7 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
     disconnectSource: command("disconnect-source", WS_METHODS.workSourcesDisconnect),
     restoreSource: command("restore-source", WS_METHODS.workSourcesRestore),
     testSource: command("test-source", WS_METHODS.workSourcesTest),
+    createVersion: command("create-version", WS_METHODS.workSourcesCreateVersion),
     createItem: command("create-item", WS_METHODS.workItemsCreate),
     updateItem: command("update-item", WS_METHODS.workItemsUpdate),
     setStatus: command("set-status", WS_METHODS.workItemsSetStatus),

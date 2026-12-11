@@ -1544,7 +1544,7 @@ function WorkRowPriority({ priority, separator }: { priority: WorkPriority; sepa
   );
 }
 
-const TRUNCATED_META = new Set(["line", "mention", "labels", "sentry"]);
+const TRUNCATED_META = new Set(["line", "mention", "labels", "versions", "sentry"]);
 
 function WorkRowMeta({ parts }: { parts: ReadonlyArray<WorkRowMetaPart> }) {
   if (parts.length === 0) return null;

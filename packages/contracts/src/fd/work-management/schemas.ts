@@ -305,6 +305,7 @@ const WORK_ITEM_FIELDS = [
   "assignee",
   "parent",
   "blockedBy",
+  "fixVersions",
 ] as const;
 
 /** Statuses Work can write. `blocked` is derived from open blockers, never stored. */
@@ -444,6 +445,30 @@ export type WorkSourceTestResult = typeof WorkSourceTestResult.Type;
 export const WorkSourceWorkflowInput = Schema.Struct({ sourceId: WorkSourceId });
 export type WorkSourceWorkflowInput = typeof WorkSourceWorkflowInput.Type;
 
+/** A version an item can be fixed in, as its source's project keeps it. */
+export const WorkVersion = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  /** `YYYY-MM-DD`, or null while it has none. */
+  releaseDate: Schema.NullOr(Schema.String),
+  released: Schema.Boolean,
+  archived: Schema.Boolean,
+});
+export type WorkVersion = typeof WorkVersion.Type;
+
+export const WorkSourceVersionsInput = Schema.Struct({ sourceId: WorkSourceId });
+export type WorkSourceVersionsInput = typeof WorkSourceVersionsInput.Type;
+
+export const WorkSourceVersions = Schema.Struct({ versions: ForwardCompatibleArray(WorkVersion) });
+export type WorkSourceVersions = typeof WorkSourceVersions.Type;
+
+export const WorkVersionCreateInput = Schema.Struct({
+  sourceId: WorkSourceId,
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  releaseDate: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/))),
+});
+export type WorkVersionCreateInput = typeof WorkVersionCreateInput.Type;
+
 /** One status of a source's workflow: the tracker's id and name, and the Work status it counts as. */
 export const WorkWorkflowStatus = Schema.Struct({
   id: Schema.String,
@@ -486,6 +511,8 @@ export const WorkHeldResult = Schema.Struct({
 });
 export type WorkHeldResult = typeof WorkHeldResult.Type;
 
+export const WORK_FIX_VERSIONS_MAX = 32;
+
 export const WorkItemSummary = Schema.Struct({
   ref: WorkItemRef,
   kind: WorkSourceKind,
@@ -499,6 +526,10 @@ export const WorkItemSummary = Schema.Struct({
   blocked: Schema.Boolean,
   priority: ForwardCompatibleNullable(WorkPriority),
   labels: Schema.Array(Schema.String).check(Schema.isMaxLength(32)),
+  /** The versions the item is to be fixed in, by name; only where its source has versions. */
+  fixVersions: Schema.optionalKey(
+    Schema.Array(Schema.String).check(Schema.isMaxLength(WORK_FIX_VERSIONS_MAX)),
+  ),
   assignee: Schema.NullOr(WorkPerson),
   parent: Schema.NullOr(WorkItemId),
   blockedBy: Schema.Array(WorkItemId).check(Schema.isMaxLength(50)),
@@ -810,6 +841,8 @@ export const WorkItemPatch = Schema.Struct({
   assignee: Schema.optionalKey(Schema.NullOr(Schema.String)),
   parent: Schema.optionalKey(Schema.NullOr(WorkItemId)),
   blockedBy: Schema.optionalKey(Schema.Array(WorkItemId).check(Schema.isMaxLength(50))),
+  /** By name, like labels; a name the source's project does not have is refused. */
+  fixVersions: Schema.optionalKey(WorkLabelsPatch),
 });
 export type WorkItemPatch = typeof WorkItemPatch.Type;
 

@@ -1174,3 +1174,110 @@ describe("work MCP tools", () => {
     }).pipe(Effect.scoped),
   );
 });
+
+describe("work tools on a Jira item's fix versions", () => {
+  const versionedJira = Effect.gen(function* () {
+    const puts: Array<unknown> = [];
+    const decoder = new TextDecoder();
+    const client = HttpClient.make((request: HttpClientRequest.HttpClientRequest) =>
+      Effect.sync(() => {
+        const path = new URL(request.url).pathname;
+        const answer = (json: unknown, status = 200) =>
+          HttpClientResponse.fromWeb(
+            request,
+            new Response(json === undefined ? null : JSON.stringify(json), { status }),
+          );
+        if (request.method === "PUT") {
+          if (request.body._tag === "Uint8Array") {
+            puts.push(JSON.parse(decoder.decode(request.body.body)) as unknown);
+          }
+          return answer(undefined, 204);
+        }
+        if (path === "/rest/api/3/myself") return answer({ accountId: "acc-1" });
+        if (path === "/rest/api/3/serverInfo") return answer({ deploymentType: "Cloud" });
+        if (path === "/rest/api/3/project/PROJ") return answer({ id: "10000", key: "PROJ" });
+        if (path === "/rest/api/3/project/PROJ/versions") {
+          return answer([
+            { id: "201", name: "1.4", released: false, archived: false },
+            { id: "202", name: "1.5", released: false, archived: false },
+          ]);
+        }
+        if (path.endsWith("/comment")) return answer({ comments: [] });
+        if (path === "/rest/api/3/search/jql") return answer({ issues: [] });
+        return answer({
+          id: "10005",
+          key: "PROJ-5",
+          fields: {
+            summary: "Checkout",
+            status: { name: "To Do", statusCategory: { key: "new" } },
+            updated: "2026-12-07T10:00:00.000+0000",
+            fixVersions: [{ id: "201", name: "1.4" }],
+          },
+        });
+      }),
+    );
+    const adapter = yield* JiraSource.make({ readRetries: 0, issueWriteSpacingMs: 0 }).pipe(
+      Effect.provide(
+        Layer.merge(Layer.succeed(HttpClient.HttpClient, client), SourceControlRateLimit.layer),
+      ),
+    );
+    const { call, provide } = yield* setup({ runtimeMode: "full-access" }, undefined, undefined, [
+      adapter,
+    ]);
+    const source = yield* Effect.gen(function* () {
+      const work = yield* WorkService.WorkService;
+      return yield* work.saveSource(owner, {
+        projectId,
+        label: "Jira",
+        config: jiraConfig("PROJ"),
+        apiToken: "token",
+      });
+    }).pipe(provide);
+    return { call, sourceId: source.sourceId, puts };
+  });
+
+  it.effect("shows the item's fix versions in work_read", () =>
+    Effect.gen(function* () {
+      const { call, sourceId } = yield* versionedJira;
+      const read = yield* call("work_read", { item: "PROJ-5", sourceId });
+      assert.isFalse(read.isFailure, JSON.stringify(read.result));
+      const result = read.result as {
+        readonly fixVersions: ReadonlyArray<string>;
+        readonly writableFields: ReadonlyArray<string>;
+      };
+      assert.deepStrictEqual(result.fixVersions, ["1.4"]);
+      assert.include(result.writableFields, "fixVersions");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("adds and removes fix versions by name with work_update", () =>
+    Effect.gen(function* () {
+      const { call, sourceId, puts } = yield* versionedJira;
+      const update = yield* call("work_update", {
+        item: "PROJ-5",
+        sourceId,
+        fixVersions: { add: ["1.5"], remove: ["1.4"] },
+      });
+      assert.isFalse(update.isFailure, JSON.stringify(update.result));
+      assert.deepStrictEqual(puts, [
+        { update: { fixVersions: [{ add: { name: "1.5" } }, { remove: { name: "1.4" } }] } },
+      ]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("refuses a version the project does not have and names the ones it has", () =>
+    Effect.gen(function* () {
+      const { call, sourceId, puts } = yield* versionedJira;
+      const update = yield* call("work_update", {
+        item: "PROJ-5",
+        sourceId,
+        fixVersions: { add: ["2.0"], remove: [] },
+      });
+      assert.isTrue(update.isFailure);
+      const failure = update.result as { readonly code: string; readonly message: string };
+      assert.strictEqual(failure.code, "invalid_request");
+      assert.include(failure.message, "no version named 2.0. Its versions: 1.4, 1.5.");
+      assert.deepStrictEqual(puts, []);
+    }).pipe(Effect.scoped),
+  );
+});

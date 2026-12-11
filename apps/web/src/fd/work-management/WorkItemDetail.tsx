@@ -107,6 +107,7 @@ import { WorkMarkdown } from "./WorkMarkdown";
 import { removeWorkLabel } from "./removeWorkLabel";
 import { WorkPanelSection } from "./WorkPanelSection";
 import { WorkTimeSection } from "./WorkTimeSection";
+import { WorkFixVersionsRow } from "./WorkFixVersions";
 import { WorkTransitionChoices } from "./WorkTransitionChoices";
 import { useWorkToasts } from "./useWorkToasts";
 
@@ -1021,6 +1022,15 @@ function LoadedWorkItem({
             )
           ) : null}
         </div>
+
+        {item.capabilities.fields.includes("fixVersions") ? (
+          <WorkFixVersionsRow
+            environmentId={environmentId}
+            item={item}
+            writable={writable}
+            update={update}
+          />
+        ) : null}
 
         {candidates !== null ? (
           <WorkTransitionChoices

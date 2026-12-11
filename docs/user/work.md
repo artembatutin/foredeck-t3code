@@ -231,6 +231,17 @@ estimate in the same form, and **Clear** removes it. Agents see the three totals
 when they read an item but never log time: work logs are your own record. The
 mobile app does not show time yet.
 
+### Fix versions
+
+A Jira item's panel has a **Fix versions** row, and list rows and board cards show
+the versions after the item's labels. **Add version** lists the project's unreleased
+versions and narrows them as you type; when no version has the name you typed, the
+list ends with **Create** and that name, which creates the version in the project and
+adds it to the item. Remove a version with its **×**; the toast offers **Undo**, which
+adds back just that version. Agents add and remove an item's versions by name, but
+only versions the project already has, and never create one. The mobile app does not
+show fix versions yet.
+
 ## Sentry
 
 A Sentry source lists the issues of one or more projects of a Sentry organization, so an
@@ -401,7 +412,7 @@ through these tools:
 | `work_read`          | Reads an item; `withParent` adds its parent's description, `withDocuments` its linked pages and the tool that reads them; a Jira item lists its child types. |
 | `work_read_document` | Reads a Confluence page an item links to, as Markdown.                                                                                                       |
 | `work_create`        | Creates an item; in Jira, of a named type and with an original estimate such as `1d 4h`.                                                                     |
-| `work_update`        | Changes title, body, priority, labels, assignee, parents.                                                                                                    |
+| `work_update`        | Changes title, body, priority, labels, assignee, parents; in Jira, adds and removes fix versions the project has.                                            |
 | `work_set_status`    | Sets the status.                                                                                                                                             |
 | `work_comment`       | Adds a comment, signed with the agent's name.                                                                                                                |
 | `work_link_thread`   | Links or unlinks a thread.                                                                                                                                   |

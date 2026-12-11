@@ -43,6 +43,10 @@ import {
   WorkSourceTestResult,
   WorkSourceWorkflow,
   WorkSourceWorkflowInput,
+  WorkSourceVersions,
+  WorkSourceVersionsInput,
+  WorkVersion,
+  WorkVersionCreateInput,
   WorkOpenItems,
   WorkOpenItemsInput,
   WorkStartThreadInput,
@@ -70,6 +74,8 @@ export const WORK_WS_METHODS = {
   workSourcesRestore: "work.sources.restore",
   workSourcesTest: "work.sources.test",
   workSourcesWorkflow: "work.sources.workflow",
+  workSourcesVersions: "work.sources.versions",
+  workSourcesCreateVersion: "work.sources.createVersion",
   workItemsList: "work.items.list",
   workItemsOpen: "work.items.open",
   workItemsGet: "work.items.get",
@@ -124,6 +130,16 @@ const WsWorkSourcesTestRpc = Rpc.make(WORK_WS_METHODS.workSourcesTest, {
 const WsWorkSourcesWorkflowRpc = Rpc.make(WORK_WS_METHODS.workSourcesWorkflow, {
   payload: WorkSourceWorkflowInput,
   success: WorkSourceWorkflow,
+  error: WorkRpcError,
+});
+const WsWorkSourcesVersionsRpc = Rpc.make(WORK_WS_METHODS.workSourcesVersions, {
+  payload: WorkSourceVersionsInput,
+  success: WorkSourceVersions,
+  error: WorkRpcError,
+});
+const WsWorkSourcesCreateVersionRpc = Rpc.make(WORK_WS_METHODS.workSourcesCreateVersion, {
+  payload: WorkVersionCreateInput,
+  success: WorkVersion,
   error: WorkRpcError,
 });
 const WsWorkItemsOpenRpc = Rpc.make(WORK_WS_METHODS.workItemsOpen, {
@@ -247,6 +263,8 @@ export const WorkRpcs = [
   WsWorkSourcesRestoreRpc,
   WsWorkSourcesTestRpc,
   WsWorkSourcesWorkflowRpc,
+  WsWorkSourcesVersionsRpc,
+  WsWorkSourcesCreateVersionRpc,
   WsWorkItemsListRpc,
   WsWorkItemsOpenRpc,
   WsWorkItemsGetRpc,
@@ -278,6 +296,7 @@ export const WorkRpcs = [
 export const WORK_RPC_READ_SCOPES = {
   [WORK_WS_METHODS.workSourcesList]: AuthWorkReadScope,
   [WORK_WS_METHODS.workSourcesWorkflow]: AuthWorkReadScope,
+  [WORK_WS_METHODS.workSourcesVersions]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsList]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsOpen]: AuthWorkReadScope,
   [WORK_WS_METHODS.workItemsGet]: AuthWorkReadScope,
@@ -294,6 +313,7 @@ export const WORK_CLIENT_GUARDED_RPC_SCOPES = {
   [WORK_WS_METHODS.workSourcesDisconnect]: AuthSettingsWriteScope,
   [WORK_WS_METHODS.workSourcesRestore]: AuthSettingsWriteScope,
   [WORK_WS_METHODS.workSourcesTest]: AuthSettingsWriteScope,
+  [WORK_WS_METHODS.workSourcesCreateVersion]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsCreate]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsUpdate]: AuthWorkWriteScope,
   [WORK_WS_METHODS.workItemsSetStatus]: AuthWorkWriteScope,

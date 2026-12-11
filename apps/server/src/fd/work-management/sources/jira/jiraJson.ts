@@ -9,6 +9,8 @@ import {
   type WorkTimeLog,
   type WorkTimeTracking,
   type WorkTransition,
+  type WorkVersion,
+  WORK_FIX_VERSIONS_MAX,
   WORK_TIME_LOGS_MAX,
 } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";
@@ -104,6 +106,9 @@ export const IssueFieldsJson = Schema.Struct({
   updated: Schema.optional(Schema.NullOr(Schema.String)),
   created: Schema.optional(Schema.NullOr(Schema.String)),
   labels: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
+  fixVersions: Schema.optional(
+    Schema.NullOr(Schema.Array(Schema.Struct({ name: Schema.optional(Schema.String) }))),
+  ),
   issuelinks: Schema.optional(
     Schema.NullOr(
       Schema.Array(
@@ -247,7 +252,27 @@ export const CreateFieldsResponse = Schema.fromJsonString(
   }),
 );
 export const MyselfResponse = Schema.fromJsonString(Schema.Struct({ accountId: Schema.String }));
-export const ProjectResponse = Schema.fromJsonString(Schema.Struct({ key: Schema.String }));
+export const ProjectResponse = Schema.fromJsonString(
+  Schema.Struct({ id: Schema.optional(Schema.String), key: Schema.String }),
+);
+const VersionJson = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  releaseDate: Schema.optional(Schema.NullOr(Schema.String)),
+  released: Schema.optional(Schema.Boolean),
+  archived: Schema.optional(Schema.Boolean),
+});
+/** `GET /project/{key}/versions`: every version of the project, in its own order. */
+export const VersionsResponse = Schema.fromJsonString(Schema.Array(VersionJson));
+export const VersionResponse = Schema.fromJsonString(VersionJson);
+
+export const toVersion = (version: typeof VersionJson.Type): WorkVersion => ({
+  id: version.id,
+  name: version.name,
+  releaseDate: version.releaseDate ?? null,
+  released: version.released === true,
+  archived: version.archived === true,
+});
 /** `GET /project/{key}/statuses`: each issue type with the statuses of its workflow. */
 export const ProjectStatusesResponse = Schema.fromJsonString(
   Schema.Array(
@@ -280,6 +305,7 @@ export const SEARCH_FIELDS = [
   "updated",
   "created",
   "labels",
+  "fixVersions",
   "issuelinks",
 ] as const;
 
@@ -365,6 +391,9 @@ export const toSummary = (
     blocked: blockers.length > 0,
     priority: PRIORITY_BY_NAME[(fields.priority?.name ?? "").toLowerCase()] ?? null,
     labels: (fields.labels ?? []).slice(0, 32),
+    fixVersions: (fields.fixVersions ?? [])
+      .flatMap((version) => (version.name === undefined ? [] : [version.name]))
+      .slice(0, WORK_FIX_VERSIONS_MAX),
     assignee:
       fields.assignee === null || fields.assignee === undefined
         ? null

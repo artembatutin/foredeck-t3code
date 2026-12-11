@@ -47,6 +47,10 @@ import {
   type WorkSourceTestResult,
   type WorkSourceWorkflow,
   type WorkSourceWorkflowInput,
+  type WorkSourceVersions,
+  type WorkSourceVersionsInput,
+  type WorkVersion,
+  type WorkVersionCreateInput,
   type WorkOpenItems,
   type WorkOpenItemsInput,
   type WorkThreadLink,
@@ -360,6 +364,16 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkSourceWorkflowInput,
     ) => Effect.Effect<WorkSourceWorkflow, WorkDomainError>;
+    /** The versions of a source's project an item can be fixed in. */
+    readonly versions: (
+      actor: WorkActor,
+      input: WorkSourceVersionsInput,
+    ) => Effect.Effect<WorkSourceVersions, WorkDomainError>;
+    /** Creates a version in a source's project. No agent tool calls it. */
+    readonly createVersion: (
+      actor: WorkActor,
+      input: WorkVersionCreateInput,
+    ) => Effect.Effect<WorkVersion, WorkDomainError>;
     readonly createItem: (
       actor: WorkActor,
       input: WorkItemCreateInput,
@@ -1326,6 +1340,37 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /** The source's version methods, refused before any call where the source has no versions. */
+  const versionSource = Effect.fn("WorkService.versionSource")(function* (sourceId: WorkSourceId) {
+    const { adapter, runtime } = yield* resolveSource(sourceId, { interactive: true });
+    const { versions: read, createVersion: create } = adapter;
+    if (read === undefined || create === undefined) {
+      return yield* new WorkUnsupported({ detail: "This source has no versions." });
+    }
+    return { runtime, read, create };
+  });
+
+  const versions: WorkService["Service"]["versions"] = Effect.fn("WorkService.versions")(
+    function* (actor, input) {
+      yield* requireGrants(actor, [AuthWorkReadScope]);
+      const source = yield* versionSource(input.sourceId);
+      return { versions: yield* observed(input.sourceId, source.read(source.runtime)) };
+    },
+  );
+
+  const createVersion: WorkService["Service"]["createVersion"] = Effect.fn(
+    "WorkService.createVersion",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkWriteScope]);
+    const source = yield* versionSource(input.sourceId);
+    const created = yield* observed(
+      input.sourceId,
+      source.create(source.runtime, { name: input.name.trim(), releaseDate: input.releaseDate }),
+    );
+    yield* sourceChanged(input.sourceId);
+    return created;
+  });
+
   /** Merged after a cache, so a result recorded or dismissed shows on the next read. */
   const withHeld = <Item extends Pick<WorkItemSummary, "ref" | "status" | "held">>(
     sourceId: WorkSourceId,
@@ -1631,6 +1676,9 @@ const make = Effect.gen(function* () {
         });
       }
       const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
+      if (input.fixVersions !== undefined && !adapter.capabilities.fields.includes("fixVersions")) {
+        return yield* new WorkUnsupported({ detail: "This source has no versions." });
+      }
       const patch = { ...input, ref: yield* canonicalRef(input.ref) };
       // Every reader is served a body cut at the wire cap; saving one back would drop the rest.
       if (patch.body !== undefined) {
@@ -2772,6 +2820,8 @@ const make = Effect.gen(function* () {
     readItemDocument,
     listPeople,
     workflow,
+    versions,
+    createVersion,
     openItems,
     createItem,
     updateItem,
