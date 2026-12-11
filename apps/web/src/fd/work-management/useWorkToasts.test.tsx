@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
-import { type RefObject } from "react";
+import { isValidElement, type RefObject } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -20,6 +20,7 @@ const { appWide, anchored, everRaised } = vi.hoisted(() => {
   };
   return { appWide: fakeManager("app"), anchored: fakeManager("anchored"), everRaised };
 });
+vi.mock("../../components/ui/spinner", () => ({ Spinner: () => null }));
 vi.mock("../../components/ui/toast", () => ({
   toastManager: appWide,
   anchoredToastManager: anchored,
@@ -42,6 +43,7 @@ vi.mock("./state", () => ({
   workCommands: { setStatus: {}, restoreResult: {} },
   workEnvironment: { detail: {} },
 }));
+import { Spinner } from "../../components/ui/spinner";
 import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 import { closeWorkToastsAbove, useWorkToasts, WorkToastAnchor } from "./useWorkToasts";
 
@@ -320,14 +322,42 @@ const pendingUndo = async () => {
   return { id, original, run, finish: (applied: boolean) => act(async () => finish(applied)) };
 };
 
-it("closes a toast once its Undo is pressed, before the write returns, so it cannot be pressed twice", async () => {
-  const { id, original, run } = await pendingUndo();
+it("puts a disabled spinner in place of a pressed Undo, and keeps the toast open until the write returns", async () => {
+  const { id, original, run, finish } = await pendingUndo();
 
   await act(async () => {
     original.actionProps?.onClick?.();
   });
 
   expect(run).toHaveBeenCalledTimes(1);
+  expect(anchored.close).not.toHaveBeenCalled();
+  expect(anchored.add).toHaveBeenCalledTimes(1);
+  const [updatedId, update] = anchored.update.mock.calls.at(-1)! as [
+    string,
+    { timeout?: number; actionProps?: { children?: unknown; disabled?: boolean } },
+  ];
+  expect(updatedId).toBe(id);
+  expect(update.timeout).toBe(0);
+  expect(update.actionProps?.disabled).toBe(true);
+  expect(update.actionProps).not.toHaveProperty("onClick");
+  const children = update.actionProps?.children;
+  expect(isValidElement(children) && children.type).toBe(Spinner);
+
+  await finish(true);
+  expect(anchored.close.mock.calls).toEqual([[id]]);
+});
+
+it("closes a toast whose Undo write failed outright, raising no Undone line", async () => {
+  reset();
+  await render({ current: {} as HTMLElement });
+  const id = toasts.add({
+    type: "success",
+    title: "fd-kbb0y6: Cancelled",
+    undo: { label: "Undo", undone: "Undone.", run: () => Promise.reject(new Error("offline")) },
+  });
+  await act(async () => {
+    raised(anchored)[0]!.actionProps?.onClick?.();
+  });
   expect(anchored.close.mock.calls).toEqual([[id]]);
   expect(anchored.add).toHaveBeenCalledTimes(1);
 });

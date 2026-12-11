@@ -21,6 +21,7 @@ vi.mock("../../components/ui/button", () => ({
 vi.mock("../../components/ui/input", () => ({
   Input: (props: object) => <input {...props} />,
 }));
+vi.mock("../../components/ui/spinner", () => ({ Spinner: () => <span data-spinner /> }));
 vi.mock("../../components/ui/textarea", () => ({
   Textarea: (props: object) => <textarea {...props} />,
 }));
@@ -48,7 +49,12 @@ vi.mock("./state", () => ({
 }));
 vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: mocks.toast }) }));
 vi.mock("./WorkPanelSection", () => ({
-  WorkPanelSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
+  WorkPanelSection: ({ actions, children }: { actions?: ReactNode; children?: ReactNode }) => (
+    <section>
+      {actions}
+      {children}
+    </section>
+  ),
 }));
 import { WorkTimeSection } from "./WorkTimeSection";
 
@@ -225,4 +231,76 @@ it("raises no toast when the write fails", async () => {
   expect(mocks.setEstimate).toHaveBeenCalled();
   expect(mocks.toast).not.toHaveBeenCalled();
   expect(input("Original estimate").props.value).toBe("1d");
+});
+
+/** A write the test finishes. */
+const held = () => {
+  let finish!: (result: unknown) => void;
+  const promise = new Promise((resolve) => {
+    finish = resolve;
+  });
+  return { promise, finish: (result: unknown) => act(async () => finish(result)) };
+};
+const quick = (amount: string) =>
+  view.root.find(
+    (node) => node.type === "button" && node.props["aria-label"] === `Log ${amount} for today`,
+  );
+const spinnersIn = (node: ReactTestInstance) =>
+  node.findAll((child) => child.type === "span" && child.props["data-spinner"] === true);
+
+it("shows a spinner on a pressed quick amount until its log returns, with every amount disabled", async () => {
+  const write = held();
+  mocks.other.mockReset();
+  mocks.other.mockReturnValue(write.promise);
+  await render();
+  await act(async () => {
+    void quick("15m").props.onClick();
+  });
+
+  expect(spinnersIn(quick("15m"))).toHaveLength(1);
+  expect(quick("15m").props["aria-busy"]).toBe(true);
+  expect(spinnersIn(quick("30m"))).toHaveLength(0);
+  for (const amount of ["15m", "30m", "1h", "2h"]) expect(quick(amount).props.disabled).toBe(true);
+
+  await write.finish({ _tag: "Success", value: { logId: "1" } });
+  expect(spinnersIn(quick("15m"))).toHaveLength(0);
+  expect(quick("15m").props.disabled).toBe(false);
+  expect(mocks.other).toHaveBeenCalledTimes(1);
+});
+
+it("says Saving… on the estimate's Save until the write returns, then closes the editor", async () => {
+  const write = held();
+  mocks.setEstimate.mockReturnValue(write.promise);
+  await render();
+  await act(async () => button("Change").props.onClick());
+  await type("Original estimate", "2d");
+  await act(async () => {
+    void button("Save").props.onClick();
+  });
+
+  expect(button("Saving…").props.disabled).toBe(true);
+  expect(button("Clear").props.disabled).toBe(true);
+
+  await write.finish({ _tag: "Success", value: undefined });
+  expect(
+    view.root.findAll((node) => node.type === "button" && textOf(node) === "Saving…"),
+  ).toHaveLength(0);
+  expect(view.root.findAll((node) => node.type === "input")).toHaveLength(0);
+});
+
+it("puts Save back on the estimate when the write fails", async () => {
+  const write = held();
+  mocks.setEstimate.mockReturnValue(write.promise);
+  await render();
+  await act(async () => button("Change").props.onClick());
+  await act(async () => {
+    void button("Save").props.onClick();
+  });
+  expect(button("Saving…").props.disabled).toBe(true);
+
+  await write.finish({
+    _tag: "Failure",
+    cause: Cause.fail({ _tag: "WorkUnavailable", detail: "Jira is down." }),
+  });
+  expect(button("Save").props.disabled).toBe(false);
 });

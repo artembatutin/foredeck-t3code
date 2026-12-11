@@ -307,4 +307,36 @@ describe.each([
     await wait(1_000);
     expect(openToast(undoable.undo.undone)).toBeUndefined();
   });
+
+  it("shows a disabled spinner in place of a pressed Undo until its write returns", async () => {
+    await using raiser = await renderRaiser(panel);
+    using _timers = fakeTimers();
+    let finish!: (applied: boolean) => void;
+    await raiser.add({
+      ...undoable,
+      undo: {
+        ...undoable.undo,
+        run: () =>
+          new Promise<boolean>((resolve) => {
+            finish = resolve;
+          }),
+      },
+    });
+    const action = () =>
+      openToast(moved.title)?.querySelector<HTMLButtonElement>(
+        "button:not([data-slot=toast-close])",
+      );
+
+    await act(async () => action()!.click());
+
+    expect(action()!.disabled).toBe(true);
+    expect(action()!.textContent).not.toContain("Undo");
+    expect(action()!.querySelector("[role=status]")).not.toBeNull();
+    await wait(20_000);
+    expect(openToast(moved.title)).toBeDefined();
+
+    await act(async () => finish(true));
+    expect(openToast(moved.title)).toBeUndefined();
+    expect(openToast(undoable.undo.undone)).toBeDefined();
+  });
 });
