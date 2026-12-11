@@ -23787,6 +23787,7 @@
   "608618cd36e1bf36": [["spent"], " erfasst"],
   "e82c6d36c1be00ef": [["duration"], " auf ", ["key"], " erfasst"],
   "9af30506fb3e6f7c": "Zeit",
+  "2b3a9cc471cab582": ["Heute ", ["duration"], " erfassen"],
   "c8b22b121609b702": "Erfasste Zeit",
   "a232a5c9bff77b5c": "Ursprüngliche Schätzung",
   "25e7c02cf250de03": "Aufgewendete Zeit",

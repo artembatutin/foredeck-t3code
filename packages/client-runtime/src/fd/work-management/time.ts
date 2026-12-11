@@ -30,3 +30,15 @@ export const workTimeStartedAt = (day: string, now: Date): string => {
   }
   return DateTime.formatIso(DateTime.setParts(local, { year, month, day: date }));
 };
+
+/** A duration as Time shows every figure: minutes under an hour, then hours and minutes. */
+export const workDurationLabel = (seconds: number): string => {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const rest = minutes % 60;
+  return rest === 0 ? `${Math.floor(minutes / 60)}h` : `${Math.floor(minutes / 60)}h ${rest}m`;
+};
+
+/** A total in Time's style from its seconds, else as the source wrote it; null without either. */
+export const workTimeFigure = (seconds: number | null, text: string | null): string | null =>
+  seconds !== null ? workDurationLabel(seconds) : text;

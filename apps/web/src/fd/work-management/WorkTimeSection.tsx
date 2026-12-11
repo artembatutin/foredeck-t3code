@@ -1,5 +1,7 @@
 import {
+  workDurationLabel,
   workLocalDay,
+  workTimeFigure,
   workTimeProgress,
   workTimeStartedAt,
   type WorkWriteOutcome,
@@ -36,6 +38,9 @@ import { useWorkWritable, workCommands } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
 import { WorkPanelSection } from "./WorkPanelSection";
 
+/** What one click beside Log time logs for today. */
+const QUICK_DURATIONS = ["15m", "30m", "1h", "2h"] as const;
+
 /** The item panel's Time: its totals, a bar of what is logged, and its latest logs. */
 export function WorkTimeSection({
   environmentId,
@@ -63,13 +68,14 @@ export function WorkTimeSection({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const spent = time.timeSpent ?? "0m";
-  const remaining = time.remaining ?? "0m";
+  const spent = workTimeFigure(time.timeSpentSeconds, time.timeSpent) ?? "0m";
+  const remaining = workTimeFigure(time.remainingSeconds, time.remaining);
+  const estimate = workTimeFigure(time.originalEstimateSeconds, time.originalEstimate);
   const progress = workTimeProgress(time);
   const summary =
-    time.originalEstimate !== null
-      ? gt`${{ spent }} logged of ${{ estimate: time.originalEstimate }}, ${{ remaining }} left`
-      : time.remaining !== null
+    estimate !== null
+      ? gt`${{ spent }} logged of ${{ estimate }}, ${{ remaining: remaining ?? "0m" }} left`
+      : remaining !== null
         ? gt`${{ spent }} logged, ${{ remaining }} left`
         : gt`${{ spent }} logged`;
 
@@ -95,10 +101,7 @@ export function WorkTimeSection({
       ),
     );
 
-  const submitLog = async () => {
-    const problem = workDurationProblem(duration, "The duration");
-    if (problem !== null) return setError(problem);
-    const logged = duration.trim();
+  const logAmount = async (logged: string, loggedDay: string, loggedNote: string) => {
     const remainingBefore = time.remaining;
     const outcome = await run(async () =>
       workWriteOutcome(
@@ -107,23 +110,30 @@ export function WorkTimeSection({
           input: {
             ref: itemRef,
             duration: logged,
-            startedAt: workTimeStartedAt(day, new Date()),
-            ...(note.trim().length === 0 ? {} : { note }),
+            startedAt: workTimeStartedAt(loggedDay, new Date()),
+            ...(loggedNote.trim().length === 0 ? {} : { note: loggedNote }),
             clientRequestId: randomUUID(),
           },
         }),
       ),
     );
-    if (outcome._tag !== "success") return;
-    setLogging(false);
-    setDuration("");
-    setNote("");
+    if (outcome._tag !== "success") return false;
     const { logId } = outcome.value;
     toasts.add({
       type: "success",
       title: gt`${{ duration: logged }} logged on ${{ key: itemKey }}`,
       actionProps: { children: gt`Undo`, onClick: () => void removeLog(logId, remainingBefore) },
     });
+    return true;
+  };
+
+  const submitLog = async () => {
+    const problem = workDurationProblem(duration, "The duration");
+    if (problem !== null) return setError(problem);
+    if (!(await logAmount(duration.trim(), day, note))) return;
+    setLogging(false);
+    setDuration("");
+    setNote("");
   };
 
   const saveEstimate = async (estimate: string | null) => {
@@ -142,6 +152,8 @@ export function WorkTimeSection({
     if (outcome._tag === "success") setEstimateDraft(null);
   };
 
+  const deletingDuration = deleting === null ? null : workDurationLabel(deleting.seconds);
+
   const confirmDelete = async () => {
     if (deleting === null) return;
     const outcome = await removeLog(deleting.id);
@@ -154,9 +166,23 @@ export function WorkTimeSection({
       label={gt`Time`}
       actions={
         writable && !logging ? (
-          <Button size="xs" variant="outline" onClick={() => setLogging(true)}>
-            <T>Log time</T>
-          </Button>
+          <div className="flex items-center gap-1">
+            {QUICK_DURATIONS.map((amount) => (
+              <Button
+                key={amount}
+                size="xs"
+                variant="ghost"
+                disabled={pending}
+                aria-label={gt`Log ${{ duration: amount }} for today`}
+                onClick={() => void logAmount(amount, workLocalDay(new Date()), "")}
+              >
+                {amount}
+              </Button>
+            ))}
+            <Button size="xs" variant="outline" onClick={() => setLogging(true)}>
+              <T>Log time</T>
+            </Button>
+          </div>
         ) : undefined
       }
     >
@@ -176,11 +202,11 @@ export function WorkTimeSection({
       {estimateDraft === null ? (
         <div className="flex items-center gap-2 text-muted-foreground text-xs">
           <span>
-            {time.originalEstimate === null ? (
+            {estimate === null ? (
               <T>No estimate</T>
             ) : (
               <T>
-                Estimate: <Var>{time.originalEstimate}</Var>
+                Estimate: <Var>{estimate}</Var>
               </T>
             )}
           </span>
@@ -288,8 +314,10 @@ export function WorkTimeSection({
             <li key={log.id} className="group flex items-start gap-2 text-sm">
               <div className="min-w-0 flex-1">
                 <p className="text-muted-foreground text-xs">
-                  <span className="font-medium text-foreground">{log.timeSpent}</span> ·{" "}
-                  {log.author?.label ?? gt({ context: "unknown work log author" })`Unknown`} ·{" "}
+                  <span className="font-medium text-foreground">
+                    {workDurationLabel(log.seconds)}
+                  </span>{" "}
+                  · {log.author?.label ?? gt({ context: "unknown work log author" })`Unknown`} ·{" "}
                   <FdRelativeTime at={log.startedAt} />
                 </p>
                 {log.note.length === 0 ? null : (
@@ -300,7 +328,7 @@ export function WorkTimeSection({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={gt`Delete ${{ duration: log.timeSpent }} work log`}
+                  aria-label={gt`Delete ${{ duration: workDurationLabel(log.seconds) }} work log`}
                   onClick={() => setDeleting(log)}
                 >
                   <Trash2Icon />
@@ -325,7 +353,7 @@ export function WorkTimeSection({
           <AlertDialogHeader>
             <AlertDialogTitle>
               <T>
-                Delete the <Var>{deleting?.timeSpent}</Var> work log?
+                Delete the <Var>{deletingDuration}</Var> work log?
               </T>
             </AlertDialogTitle>
             <AlertDialogDescription>

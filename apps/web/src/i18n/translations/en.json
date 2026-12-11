@@ -23352,6 +23352,7 @@
   "608618cd36e1bf36": [["spent"], " logged"],
   "e82c6d36c1be00ef": [["duration"], " logged on ", ["key"]],
   "9af30506fb3e6f7c": "Time",
+  "2b3a9cc471cab582": ["Log ", ["duration"], " for today"],
   "c8b22b121609b702": "Time logged",
   "a232a5c9bff77b5c": "Original estimate",
   "25e7c02cf250de03": "Time spent",
