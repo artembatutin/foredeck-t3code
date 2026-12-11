@@ -50,7 +50,7 @@ export interface WorkFilterOffers {
     readonly environmentId: EnvironmentId;
     readonly sourceIds: ReadonlyArray<WorkSourceId>;
   } | null;
-  /** How many items of the current result have each type and status; null until all of it is read. */
+  /** Per type and status, the list's whole result or the board's loaded cards; null until read. */
   readonly counts: WorkFilterCounts | null;
   /** The statuses the listed items carry, offered above the fold; null while the list reads. */
   readonly listedStatuses: ReadonlyArray<string> | null;
