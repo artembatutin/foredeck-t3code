@@ -1034,6 +1034,7 @@ describe("the Work filter toolbar", () => {
       "div:Layout",
       "div:View",
       "button:Filter",
+      "input:Find a filter",
       "button:Me",
       "input:Filter by labels",
       "button:Add",
@@ -1202,7 +1203,13 @@ describe("the Work Filter menu", () => {
 
   it("is one menu of assignee, type, status and labels, without an Assigned to me toggle", async () => {
     stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
-    world.items = [item("PROJ-1", { nativeType: { id: "1", name: "Bug" } } as Partial<TestItem>)];
+    // A status the listed items carry is offered above the fold of every other status.
+    world.items = [
+      item("PROJ-1", {
+        nativeType: { id: "1", name: "Bug" },
+        nativeStatus: { id: "2", name: "In Review" },
+      } as Partial<TestItem>),
+    ];
     const view = await open({ project: "env-a:project-a" });
     const menus = view.root.findAllByType("button").filter((node) => textOf(node) === "Filter");
     expect(menus).toHaveLength(1);

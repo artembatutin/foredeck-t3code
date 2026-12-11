@@ -81,7 +81,8 @@ whatever its status and whatever filters are on.
   to search first.
 - **Type**: every issue type of the Jira project, whatever else is filtered. A type with no item in
   the list is greyed out.
-- **Status**: a Jira project's own statuses, such as In Review.
+- **Status**: a Jira project's own statuses, such as In Review. The statuses the listed items have
+  come first; the others are under **All statuses**.
 - **Fix version**: a Jira project's versions, unreleased ones first and released ones under
   **Released**. See [Releasing a version](#releasing-a-version).
 - **Labels**: items carrying every label you add.
@@ -90,6 +91,10 @@ Each applied filter shows as a chip under the toolbar and can be removed on its 
 cannot apply a filter is left out of the list while that filter is on, and Filter offers only what
 the project's sources can apply. Once the whole list is read, Type and Status show how many of its
 items have each. Mobile keeps its label and **Assigned to me** filters.
+
+Type in the field at the top of Filter to find a status, version, type or assignee: every section
+keeps only what contains the text, folded ones included. The arrow keys and Enter pick a row;
+Escape clears the text, and a second Escape closes the menu.
 
 A project keeps its filters, search and sort while the app is open: go to **Projects** and back,
 and they are as you left them. **Clear filters** clears its filters and search.

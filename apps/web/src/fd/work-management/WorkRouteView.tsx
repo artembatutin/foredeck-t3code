@@ -941,6 +941,9 @@ function WorkProjectView({
           statuses: countBy((item) => item.nativeStatus?.name),
         }
       : null,
+    listedStatuses: pending
+      ? null
+      : [...new Set(listedItems.flatMap(({ item }) => item.nativeStatus?.name ?? []))],
     statuses:
       board || environmentId === null || statusSources.length === 0
         ? null
