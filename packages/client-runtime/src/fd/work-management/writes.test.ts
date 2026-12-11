@@ -1,8 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
+  type WorkSetStatusInput,
   WorkError,
   WorkItemId,
   type WorkItemSummary,
+  type WorkTransition,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
@@ -20,6 +22,7 @@ import {
   workDraftPatch,
   workLinkCandidates,
   workRelationshipPatch,
+  runWorkUndo,
   workStatusInput,
   workStatusUndo,
   workUndoMessage,
@@ -289,5 +292,100 @@ describe("workDraftConflictReady", () => {
     // Another edit landed before the reload.
     expect(workDraftConflictReady(draft, "r3")).toBe(true);
     expect(workDraftConflictReady(beginWorkDraft("title", summary()), "r9")).toBe(false);
+  });
+});
+
+describe("Undo of a move between a source's own statuses", () => {
+  const backlog = summary({
+    kind: "jira",
+    key: "PROJ-7",
+    status: "todo",
+    nativeStatus: { id: "1", name: "Backlog" },
+  });
+  const refinement = summary({
+    kind: "jira",
+    key: "PROJ-7",
+    status: "in_progress",
+    nativeStatus: { id: "2", name: "Refinement" },
+    revision: "r2",
+  });
+  const transition = (id: string, toName: string): WorkTransition => ({
+    id,
+    name: toName,
+    to: "todo",
+    toName,
+    requiresFields: false,
+  });
+  const run = (transitions: ReadonlyArray<WorkTransition>) => {
+    const writes: Array<WorkSetStatusInput> = [];
+    return {
+      writes,
+      run: {
+        setStatus: async (input: WorkSetStatusInput) => {
+          writes.push(input);
+          return { _tag: "Success" as const, value: backlog };
+        },
+        restoreResult: async () => ({ _tag: "Success" as const, value: null }),
+        loadTransitions: async () => ({ _tag: "Success" as const, value: transitions }),
+      },
+    };
+  };
+
+  it("goes back through the one transition to the exact status it left", async () => {
+    const undo = workStatusUndo(backlog, refinement, "release-1");
+    expect(undo?.statusName).toBe("Backlog");
+    const { writes, run: deps } = run([
+      transition("11", "On Hold"),
+      transition("21", "Backlog"),
+      transition("31", "Ready for QA"),
+    ]);
+    const outcome = await runWorkUndo(undo!, deps);
+    expect(outcome._tag).toBe("success");
+    expect(writes).toEqual([
+      { ref, transitionId: "21", expectedRevision: "r2", restoreRelease: "release-1" },
+    ]);
+  });
+
+  it("offers only the transitions to that status when several lead there", async () => {
+    const undo = workStatusUndo(backlog, refinement, "release-1")!;
+    const { writes, run: deps } = run([
+      transition("11", "On Hold"),
+      transition("21", "Backlog"),
+      transition("22", "backlog"),
+    ]);
+    const outcome = await runWorkUndo(undo, deps);
+    expect(outcome).toEqual({
+      _tag: "candidates",
+      candidates: [transition("21", "Backlog"), transition("22", "backlog")],
+    });
+    expect(writes).toEqual([]);
+  });
+
+  it("names the status when no transition leads back", async () => {
+    const undo = workStatusUndo(backlog, refinement, "release-1")!;
+    const { writes, run: deps } = run([transition("11", "On Hold")]);
+    const outcome = await runWorkUndo(undo, deps);
+    expect(writes).toEqual([]);
+    expect(workUndoMessage("PROJ-7", outcome)).toBe(
+      "No transition leads PROJ-7 back to Backlog; change its status by hand.",
+    );
+  });
+
+  it("offers an Undo for a move between two statuses of one Work status", () => {
+    const undo = workStatusUndo(backlog, { ...refinement, status: "todo" }, "release-1");
+    expect(undo?.statusName).toBe("Backlog");
+    expect(workStatusUndo(backlog, { ...backlog, revision: "r2" }, "release-1")).toBeNull();
+  });
+
+  it("writes Work's status without reading transitions where the item had no own status", async () => {
+    const undo = workStatusUndo(summary({ status: "in_progress" }), summary(), "release-1")!;
+    const { writes, run: deps } = run([]);
+    await runWorkUndo(undo, {
+      ...deps,
+      loadTransitions: () => Promise.reject(new Error("not read")),
+    });
+    expect(writes).toEqual([
+      { ref, status: "in_progress", expectedRevision: "r1", restoreRelease: "release-1" },
+    ]);
   });
 });

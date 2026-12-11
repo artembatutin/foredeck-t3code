@@ -5911,6 +5911,20 @@
     " ändrades efter den åtgärden, så Ångra tillämpades inte. Granska det och ändra det manuellt."
   ],
   "5bfe656e0fc3635e": [["key"], " har flera vägar tillbaka; ändra dess status manuellt."],
+  "8deaabee2dc47c80": [
+    "Ingen övergång leder ",
+    ["key"],
+    " tillbaka till ",
+    ["status"],
+    "; ändra statusen för hand."
+  ],
+  "89d09d7fe35b84d9": [
+    "Övergången ",
+    ["transition"],
+    " tillbaka kräver fält som Work inte kan fylla i; ändra ",
+    ["key"],
+    " för hand."
+  ],
   "0bb31efa69b62247": "Visa miljö",
   "f79fceddc0490be3": "Läsa trådar, status, kontrollpunkter och konfiguration.",
   "d4d523fadb7d9297": "Hantera uppgifter",
@@ -23557,6 +23571,14 @@
   "920768a9bf1db71a": "Tiden går tillbaka till den återstående uppskattningen i Jira.",
   "84eda2652a95d8f1": "Ta bort",
   "08f9e15d328ad1e3": "Flera övergångar leder till den statusen:",
+  "2fc24c1acdfb8a4d": [
+    "Flera övergångar leder till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":"
+  ],
   "382aebc8a84c0e42": ["Korrigeringsversion ", ["version"]],
   "0fffdb73d513d796": "Släppt",
   "41c6e10c2a814a77": ["Släppt ", ["date"]],

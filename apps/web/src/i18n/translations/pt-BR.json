@@ -5966,6 +5966,20 @@
     " mudou depois dessa ação, então Desfazer não foi aplicado. Revise-o e altere-o manualmente."
   ],
   "5bfe656e0fc3635e": [["key"], " tem várias formas de voltar; altere o status dele manualmente."],
+  "8deaabee2dc47c80": [
+    "Nenhuma transição leva ",
+    ["key"],
+    " de volta para ",
+    ["status"],
+    "; altere o status manualmente."
+  ],
+  "89d09d7fe35b84d9": [
+    "A transição ",
+    ["transition"],
+    " de volta exige campos que o Work não consegue preencher; altere ",
+    ["key"],
+    " manualmente."
+  ],
   "0bb31efa69b62247": "Ver ambiente",
   "f79fceddc0490be3": "Ler threads, status, checkpoints e configuração.",
   "d4d523fadb7d9297": "Operar tarefas",
@@ -23726,6 +23740,14 @@
   "920768a9bf1db71a": "O tempo volta para a estimativa restante no Jira.",
   "84eda2652a95d8f1": "Excluir",
   "08f9e15d328ad1e3": "Várias transições levam a esse status:",
+  "2fc24c1acdfb8a4d": [
+    "Várias transições levam a ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":"
+  ],
   "382aebc8a84c0e42": ["Versão de correção ", ["version"]],
   "0fffdb73d513d796": "Lançada",
   "41c6e10c2a814a77": ["Lançada em ", ["date"]],

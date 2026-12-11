@@ -159,30 +159,47 @@ export const workStatusInput = (
   ...release,
 });
 
+/** Whether two status names are the same, as a tracker compares them: case and edges aside. */
+export const sameStatusName = (left: string, right: string) =>
+  left.trim().toLowerCase() === right.trim().toLowerCase();
+
 /**
  * What an Undo puts back: the status, guarded by the revision the change itself produced (so a
  * later write by anyone fails it as stale), and the result that change released. The server
- * applies both or neither.
+ * applies both or neither. `statusName` is the source's own status the item left; the Undo goes
+ * back through the transition to it, since a Work status alone may name several.
  */
 export interface WorkUndo {
   readonly ref: WorkItemRef;
   readonly status: WorkSetStatusInput | null;
   readonly releaseId: string;
+  readonly statusName?: string;
 }
 
 /** The Undo for a status change made with `releaseId`, or null when there is nothing to reverse. */
 export const workStatusUndo = (
-  before: { readonly status: WorkStatus },
-  after: Pick<WorkItemSummary, "ref" | "revision" | "status">,
+  before: {
+    readonly status: WorkStatus;
+    readonly nativeStatus?: { readonly name: string } | null;
+  },
+  after: Pick<WorkItemSummary, "ref" | "revision" | "status"> & {
+    readonly nativeStatus?: { readonly name: string } | null;
+  },
   releaseId: string,
-): WorkUndo | null =>
-  isWorkNativeStatus(before.status) && before.status !== after.status
-    ? {
-        ref: after.ref,
-        status: workStatusInput(after, { status: before.status }, { restoreRelease: releaseId }),
-        releaseId,
-      }
-    : null;
+): WorkUndo | null => {
+  const statusName = before.nativeStatus?.name;
+  const left =
+    before.status !== after.status ||
+    (statusName !== undefined &&
+      (after.nativeStatus == null || !sameStatusName(statusName, after.nativeStatus.name)));
+  if (!isWorkNativeStatus(before.status) || !left) return null;
+  return {
+    ref: after.ref,
+    status: workStatusInput(after, { status: before.status }, { restoreRelease: releaseId }),
+    releaseId,
+    ...(statusName === undefined ? {} : { statusName }),
+  };
+};
 
 /** The Undo for a Dismiss made with `releaseId`: the result waits on the owner again. */
 export const workDismissUndo = (ref: WorkItemRef, releaseId: string): WorkUndo => ({
@@ -191,7 +208,20 @@ export const workDismissUndo = (ref: WorkItemRef, releaseId: string): WorkUndo =
   releaseId,
 });
 
-/** Runs an Undo in one request; a status that cannot be put back puts back no result either. */
+/**
+ * How an Undo ended. Several transitions to the status it left come back as `candidates`, for the
+ * owner to pick one; none, or only one that needs fields, leaves the item where it is.
+ */
+export type WorkUndoOutcome =
+  | WorkWriteOutcome<unknown>
+  | { readonly _tag: "unreachable"; readonly statusName: string }
+  | { readonly _tag: "needs-fields"; readonly transition: WorkTransition };
+
+/**
+ * Runs an Undo in one write; a status that cannot be put back puts back no result either. An
+ * Undo that names the status the item left first reads the item's transitions, as a board move
+ * does, and takes the one that leads there.
+ */
 export const runWorkUndo = async (
   undo: WorkUndo,
   run: {
@@ -200,18 +230,31 @@ export const runWorkUndo = async (
       readonly ref: WorkItemRef;
       readonly releaseId: string;
     }) => Promise<WorkCommandResult<unknown>>;
+    readonly loadTransitions: () => Promise<WorkCommandResult<ReadonlyArray<WorkTransition>>>;
   },
-): Promise<WorkWriteOutcome<unknown>> =>
-  workWriteOutcome(
-    await (undo.status === null
-      ? run.restoreResult({ ref: undo.ref, releaseId: undo.releaseId })
-      : run.setStatus(undo.status)),
+): Promise<WorkUndoOutcome> => {
+  const { status, statusName } = undo;
+  if (status === null) {
+    return workWriteOutcome(await run.restoreResult({ ref: undo.ref, releaseId: undo.releaseId }));
+  }
+  if (statusName === undefined) return workWriteOutcome(await run.setStatus(status));
+  const loaded = workWriteOutcome(await run.loadTransitions());
+  if (loaded._tag !== "success") return loaded;
+  const leading = loaded.value.filter((transition) =>
+    sameStatusName(transition.toName, statusName),
   );
+  const [only] = leading;
+  if (only === undefined) return { _tag: "unreachable", statusName };
+  if (leading.length > 1) return { _tag: "candidates", candidates: leading };
+  if (only.requiresFields) return { _tag: "needs-fields", transition: only };
+  const { status: _status, ...guard } = status;
+  return workWriteOutcome(await run.setStatus({ ...guard, transitionId: only.id }));
+};
 
 /** What the owner is told when an Undo did not apply. */
 export const workUndoMessage = (
   key: string,
-  outcome: WorkWriteOutcome<unknown>,
+  outcome: WorkUndoOutcome,
   resolve: M = mFallback,
 ): string | null => {
   switch (outcome._tag) {
@@ -223,6 +266,18 @@ export const workUndoMessage = (
       );
     case "candidates":
       return resolve(msg`${{ key }} has several ways back; change its status by hand.`);
+    case "unreachable": {
+      const status = outcome.statusName;
+      return resolve(
+        msg`No transition leads ${{ key }} back to ${{ status }}; change its status by hand.`,
+      );
+    }
+    case "needs-fields": {
+      const transition = outcome.transition.name;
+      return resolve(
+        msg`The ${{ transition }} transition back needs fields Work cannot fill; change ${{ key }} by hand.`,
+      );
+    }
     case "failed":
       return outcome.message;
   }

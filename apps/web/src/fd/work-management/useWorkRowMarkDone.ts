@@ -12,7 +12,8 @@ import type { RefObject } from "react";
 
 import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { workCommands } from "./state";
+import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import { workCommands, workEnvironment } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
 
 /**
@@ -31,6 +32,10 @@ export function useWorkRowMarkDone(input: {
   const toasts = useWorkToasts(input.toastAnchor);
   const setStatus = useAtomCommand(workCommands.setStatus);
   const restoreResult = useAtomCommand(workCommands.restoreResult);
+  const readDetail = useAtomQueryRunner(workEnvironment.detail, {
+    refresh: true,
+    reportFailure: false,
+  });
 
   return async (environmentId: EnvironmentId, item: WorkItemSummary) => {
     const releaseId = randomUUID();
@@ -52,6 +57,12 @@ export function useWorkRowMarkDone(input: {
                   await runWorkUndo(undo, {
                     setStatus: (status) => setStatus({ environmentId, input: status }),
                     restoreResult: (result) => restoreResult({ environmentId, input: result }),
+                    loadTransitions: async () => {
+                      const read = await readDetail({ environmentId, input: { ref: item.ref } });
+                      return read._tag === "Success"
+                        ? { _tag: "Success" as const, value: read.value.transitions }
+                        : read;
+                    },
                   }),
                   messages,
                 );

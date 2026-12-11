@@ -5808,6 +5808,20 @@
     " changed after that action, so Undo was not applied. Review it and change it by hand."
   ],
   "5bfe656e0fc3635e": [["key"], " has several ways back; change its status by hand."],
+  "8deaabee2dc47c80": [
+    "No transition leads ",
+    ["key"],
+    " back to ",
+    ["status"],
+    "; change its status by hand."
+  ],
+  "89d09d7fe35b84d9": [
+    "The ",
+    ["transition"],
+    " transition back needs fields Work cannot fill; change ",
+    ["key"],
+    " by hand."
+  ],
   "0bb31efa69b62247": "View environment",
   "f79fceddc0490be3": "Read threads, status, checkpoints, and configuration.",
   "d4d523fadb7d9297": "Operate tasks",
@@ -23358,6 +23372,14 @@
   "920768a9bf1db71a": "Its time goes back to the remaining estimate in Jira.",
   "84eda2652a95d8f1": "Delete",
   "08f9e15d328ad1e3": "Several transitions reach that status:",
+  "2fc24c1acdfb8a4d": [
+    "Several transitions reach ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":"
+  ],
   "382aebc8a84c0e42": ["Fix version ", ["version"]],
   "0fffdb73d513d796": "Released",
   "41c6e10c2a814a77": ["Released ", ["date"]],

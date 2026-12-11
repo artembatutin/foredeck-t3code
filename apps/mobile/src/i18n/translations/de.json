@@ -6022,6 +6022,20 @@
     " wurde nach dieser Aktion geändert, daher wurde „Rückgängig“ nicht angewendet. Prüfe es und ändere es von Hand."
   ],
   "5bfe656e0fc3635e": [["key"], " hat mehrere Wege zurück; ändere seinen Status von Hand."],
+  "8deaabee2dc47c80": [
+    "Kein Übergang führt ",
+    ["key"],
+    " zurück nach ",
+    ["status"],
+    "; ändere seinen Status von Hand."
+  ],
+  "89d09d7fe35b84d9": [
+    "Der Übergang ",
+    ["transition"],
+    " zurück braucht Felder, die Work nicht ausfüllen kann; ändere ",
+    ["key"],
+    " von Hand."
+  ],
   "0bb31efa69b62247": "Umgebung ansehen",
   "f79fceddc0490be3": "Threads, Status, Checkpoints und Konfiguration lesen.",
   "d4d523fadb7d9297": "Aufgaben steuern",
@@ -7978,6 +7992,7 @@
   "11e016bb5402e7d1": "Arbeitselement wird geladen",
   "e2b25753920b5aff": "Dieses Element konnte nicht geladen werden",
   "4007ac2c8751636a": "Wähle einen Übergang",
+  "cb553826b5368765": ["Mehrere Übergänge führen zu ", ["status"], ":"],
   "1f38fc729df71bd6": [["key"], " ist jetzt ", ["status"]],
   "dbf7c79a0d41cb6a": [["key"], " abbrechen?"],
   "9f3600ca7b0f3158": "Es bleibt in der Quelle als abgebrochen erhalten.",

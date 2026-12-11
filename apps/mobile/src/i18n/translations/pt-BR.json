@@ -5966,6 +5966,20 @@
     " mudou depois dessa ação, então Desfazer não foi aplicado. Revise-o e altere-o manualmente."
   ],
   "5bfe656e0fc3635e": [["key"], " tem várias formas de voltar; altere o status dele manualmente."],
+  "8deaabee2dc47c80": [
+    "Nenhuma transição leva ",
+    ["key"],
+    " de volta para ",
+    ["status"],
+    "; altere o status manualmente."
+  ],
+  "89d09d7fe35b84d9": [
+    "A transição ",
+    ["transition"],
+    " de volta exige campos que o Work não consegue preencher; altere ",
+    ["key"],
+    " manualmente."
+  ],
   "0bb31efa69b62247": "Ver ambiente",
   "f79fceddc0490be3": "Ler threads, status, checkpoints e configuração.",
   "d4d523fadb7d9297": "Operar tarefas",
@@ -7918,6 +7932,7 @@
   "11e016bb5402e7d1": "Carregando item de Trabalho",
   "e2b25753920b5aff": "Não foi possível carregar este item",
   "4007ac2c8751636a": "Escolha uma transição",
+  "cb553826b5368765": ["Várias transições levam a ", ["status"], ":"],
   "1f38fc729df71bd6": [["key"], " agora está em ", ["status"]],
   "dbf7c79a0d41cb6a": ["Cancelar ", ["key"], "?"],
   "9f3600ca7b0f3158": "Ele permanece na fonte como cancelado.",

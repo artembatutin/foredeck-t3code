@@ -108,7 +108,8 @@ keyboard, focus a card's handle, press Space, move between columns with the arro
 Space again. A Jira card, or a Markdown card of a source with statuses of its own, moves by the transition that leads to that status; when none does, or that
 transition needs fields Work cannot fill, the card goes back and Work says why. When several
 transitions lead there, you pick one. While you drag, columns the card's source does not have are
-dimmed. Every move offers **Undo**, as a status change in the item's panel does. A connection
+dimmed. Every move offers **Undo**, as a status change in the item's panel does; it puts the card
+back in the exact status it left, and asks you to pick only when several transitions lead there. A connection
 without Work write access sees the board but cannot move cards. A server from before the board
 shows one column per Work status.
 

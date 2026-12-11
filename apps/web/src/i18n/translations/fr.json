@@ -5990,6 +5990,20 @@
     ["key"],
     " peut revenir en arrière de plusieurs façons ; modifiez son état à la main."
   ],
+  "8deaabee2dc47c80": [
+    "Aucune transition ne ramène ",
+    ["key"],
+    " à ",
+    ["status"],
+    " ; modifie son statut à la main."
+  ],
+  "89d09d7fe35b84d9": [
+    "La transition ",
+    ["transition"],
+    " de retour exige des champs que Work ne peut pas remplir ; modifie ",
+    ["key"],
+    " à la main."
+  ],
   "0bb31efa69b62247": "Voir l’environnement",
   "f79fceddc0490be3": "Lire les fils, le statut, les points de contrôle et la configuration.",
   "d4d523fadb7d9297": "Gérer les tâches",
@@ -23819,6 +23833,14 @@
   "920768a9bf1db71a": "Son temps revient à l’estimation restante dans Jira.",
   "84eda2652a95d8f1": "Supprimer",
   "08f9e15d328ad1e3": "Plusieurs transitions mènent à cet état :",
+  "2fc24c1acdfb8a4d": [
+    "Plusieurs transitions mènent à ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " :"
+  ],
   "382aebc8a84c0e42": ["Version corrective ", ["version"]],
   "0fffdb73d513d796": "Publiée",
   "41c6e10c2a814a77": ["Publiée le ", ["date"]],

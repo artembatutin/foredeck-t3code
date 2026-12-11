@@ -6674,6 +6674,20 @@
     " zmienił się po tej akcji, więc nie zastosowano cofnięcia. Przejrzyj go i zmień ręcznie."
   ],
   "5bfe656e0fc3635e": [["key"], " ma kilka dróg powrotu; zmień jego status ręcznie."],
+  "8deaabee2dc47c80": [
+    "Żadne przejście nie prowadzi ",
+    ["key"],
+    " z powrotem do ",
+    ["status"],
+    "; zmień jego status ręcznie."
+  ],
+  "89d09d7fe35b84d9": [
+    "Przejście ",
+    ["transition"],
+    " z powrotem wymaga pól, których Work nie umie wypełnić; zmień ",
+    ["key"],
+    " ręcznie."
+  ],
   "0bb31efa69b62247": "Wyświetlanie środowiska",
   "f79fceddc0490be3": "Czytanie wątków, stanu, checkpointów i konfiguracji.",
   "d4d523fadb7d9297": "Obsługa zadań",
@@ -25336,6 +25350,14 @@
   "920768a9bf1db71a": "Jego czas wraca do pozostałego oszacowania w Jira.",
   "84eda2652a95d8f1": "Usuń",
   "08f9e15d328ad1e3": "Do tego statusu prowadzi kilka przejść:",
+  "2fc24c1acdfb8a4d": [
+    "Do ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " prowadzi kilka przejść:"
+  ],
   "382aebc8a84c0e42": ["Wersja poprawki ", ["version"]],
   "0fffdb73d513d796": "Wydana",
   "41c6e10c2a814a77": ["Wydana ", ["date"]],

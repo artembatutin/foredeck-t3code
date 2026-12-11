@@ -84,6 +84,7 @@ import { relativeTime } from "../../lib/time";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useThreadShells } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import {
   createNewTaskDraft,
   getComposerDraftSnapshot,
@@ -256,6 +257,8 @@ export function WorkItemScreen({
 interface Undoing {
   readonly restoreRelease: string;
   readonly expectedRevision?: string;
+  /** The status the Undo goes back to, which the chooser names. */
+  readonly status?: string;
 }
 
 interface StatusNotice {
@@ -297,6 +300,10 @@ function LoadedItem({
   const setLink = useAtomCommand(workCommands.setLink);
   const dismissResult = useAtomCommand(workCommands.dismissResult);
   const restoreResult = useAtomCommand(workCommands.restoreResult);
+  const readDetail = useAtomQueryRunner(workEnvironment.detail, {
+    refresh: true,
+    reportFailure: false,
+  });
   const canWrite = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
   const canComment =
     useWorkWritable(environmentId, workCommands.comment, "comments") &&
@@ -378,10 +385,17 @@ function LoadedItem({
     const outcome = await runWorkUndo(undo, {
       setStatus: (input) => setStatus({ environmentId, input }),
       restoreResult: (input) => restoreResult({ environmentId, input }),
+      loadTransitions: async () => {
+        const read = await readDetail({ environmentId, input: { ref: item.ref } });
+        return read._tag === "Success"
+          ? { _tag: "Success" as const, value: read.value.transitions }
+          : read;
+      },
     });
     if (outcome._tag === "candidates") {
       return chooseTransition(outcome.candidates, undefined, {
         restoreRelease: undo.releaseId,
+        ...(undo.statusName === undefined ? {} : { status: undo.statusName }),
         ...(undo.status?.expectedRevision === undefined
           ? {}
           : { expectedRevision: undo.status.expectedRevision }),
@@ -397,15 +411,21 @@ function LoadedItem({
     message: string | undefined,
     undoing: Undoing | undefined,
   ) =>
-    Alert.alert(gt`Choose a transition`, undefined, [
-      ...candidates
-        .filter((candidate) => !candidate.requiresFields)
-        .map((candidate) => ({
-          text: candidate.name,
-          onPress: () => void changeStatus({ transitionId: candidate.id }, message, undoing),
-        })),
-      { text: gt`Cancel`, style: "cancel" as const },
-    ]);
+    Alert.alert(
+      gt`Choose a transition`,
+      undoing?.status === undefined
+        ? undefined
+        : gt`Several transitions reach ${{ status: undoing.status }}:`,
+      [
+        ...candidates
+          .filter((candidate) => !candidate.requiresFields)
+          .map((candidate) => ({
+            text: candidate.name,
+            onPress: () => void changeStatus({ transitionId: candidate.id }, message, undoing),
+          })),
+        { text: gt`Cancel`, style: "cancel" as const },
+      ],
+    );
 
   /**
    * Changes status guarded by the revision on screen and offers an Undo guarded by the revision

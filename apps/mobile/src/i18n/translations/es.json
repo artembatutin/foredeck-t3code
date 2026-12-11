@@ -5961,6 +5961,20 @@
     " cambió después de esa acción, así que no se aplicó Deshacer. Revísalo y cámbialo a mano."
   ],
   "5bfe656e0fc3635e": [["key"], " tiene varias formas de volver atrás; cambia su estado a mano."],
+  "8deaabee2dc47c80": [
+    "Ninguna transición devuelve ",
+    ["key"],
+    " a ",
+    ["status"],
+    "; cambia su estado a mano."
+  ],
+  "89d09d7fe35b84d9": [
+    "La transición ",
+    ["transition"],
+    " de vuelta necesita campos que Work no puede rellenar; cambia ",
+    ["key"],
+    " a mano."
+  ],
   "0bb31efa69b62247": "Ver entorno",
   "f79fceddc0490be3": "Leer hilos, estado, puntos de control y configuración.",
   "d4d523fadb7d9297": "Operar tareas",
@@ -7918,6 +7932,7 @@
   "11e016bb5402e7d1": "Cargando elemento de trabajo",
   "e2b25753920b5aff": "No se pudo cargar este elemento",
   "4007ac2c8751636a": "Elige una transición",
+  "cb553826b5368765": ["Varias transiciones llevan a ", ["status"], ":"],
   "1f38fc729df71bd6": [["key"], " pasó a ", ["status"]],
   "dbf7c79a0d41cb6a": ["¿Cancelar ", ["key"], "?"],
   "9f3600ca7b0f3158": "Se conserva en el origen como cancelado.",
