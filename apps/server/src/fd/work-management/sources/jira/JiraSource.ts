@@ -78,7 +78,7 @@ import {
   toVersion,
   TransitionsResponse,
   UsersResponse,
-  VersionCountsResponse,
+  IssueCountResponse,
   VersionResponse,
   VersionsResponse,
   WorklogCreatedResponse,
@@ -92,6 +92,7 @@ import {
   keysJql,
   listJql,
   normalizeIssueKey,
+  versionJql,
 } from "./jql.ts";
 
 type JiraConfig = Extract<WorkSourceConfig, { readonly kind: "jira" }>;
@@ -137,7 +138,7 @@ const decodeWorklogs = Schema.decodeEffect(WorklogsResponse);
 const decodeWorklogCreated = Schema.decodeEffect(WorklogCreatedResponse);
 const decodeVersions = Schema.decodeEffect(VersionsResponse);
 const decodeVersion = Schema.decodeEffect(VersionResponse);
-const decodeVersionCounts = Schema.decodeEffect(VersionCountsResponse);
+const decodeIssueCount = Schema.decodeEffect(IssueCountResponse);
 /** Version names a refusal lists, so an agent can pick one without another call. */
 const VERSION_NAMES_SHOWN = 50;
 const decodeAdf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -1636,13 +1637,28 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       return toVersion(yield* decodeVersion(response.body).pipe(Effect.mapError(unexpected)));
     }),
     versionProgress: Effect.fn("JiraSource.versionProgress")(function* (runtime, versionId) {
-      const response = yield* call(runtime, {
-        operation: "jira.version.counts",
-        kind: "read",
-        path: `/rest/api/3/version/${encodeURIComponent(versionId)}/unresolvedIssueCount`,
+      // Jira's own version counts follow the Resolution field, while the list marks an issue done
+      // by its status category; counting with a search also keeps to the source's label.
+      if (!/^\d+$/.test(versionId)) {
+        return yield* new WorkInvalid({ detail: `"${versionId}" is not a Jira version id.` });
+      }
+      const config = configOf(runtime);
+      const count = (done: boolean) =>
+        call(runtime, {
+          operation: "jira.version.counts",
+          kind: "read",
+          method: "POST",
+          path: "/rest/api/3/search/approximate-count",
+          body: { jql: versionJql(config.projectKey.toUpperCase(), versionId, config.label, done) },
+        }).pipe(
+          Effect.flatMap((response) =>
+            decodeIssueCount(response.body).pipe(Effect.mapError(unexpected)),
+          ),
+        );
+      const [total, done] = yield* Effect.all([count(false), count(true)], {
+        concurrency: "unbounded",
       });
-      const counts = yield* decodeVersionCounts(response.body).pipe(Effect.mapError(unexpected));
-      return { total: counts.issuesCount, open: counts.issuesUnresolvedCount };
+      return { total: total.count, open: Math.max(0, total.count - done.count) };
     }),
     findComment: Effect.fn("JiraSource.findComment")(function* (runtime, itemId, text) {
       const key = yield* projectIssueKey(runtime, itemId);
