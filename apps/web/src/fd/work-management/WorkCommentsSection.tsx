@@ -19,7 +19,7 @@ import type {
 } from "@t3tools/contracts/fd/work-management";
 import { ExternalLinkIcon, Trash2Icon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -32,9 +32,10 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
-import { randomUUID } from "../../lib/utils";
+import { isMacPlatform, randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdRelativeTime } from "../list-rows";
+import { EMPTY_DRAFT, useWorkCommentDraft } from "./commentDraft";
 import { SOURCE_KIND_LABELS } from "./shared";
 import { useWorkWritable, workCommands } from "./state";
 import { WorkMarkdown } from "./WorkMarkdown";
@@ -64,8 +65,9 @@ export function WorkCommentsSection({
   const deleteComment = useAtomCommand(workCommands.deleteComment);
   const canComment = useWorkWritable(environmentId, workCommands.comment, "comments");
   const canChange = useWorkWritable(environmentId, workCommands.editComment, "comments");
-  const [draft, setDraft] = useState("");
-  const [draftMentions, setDraftMentions] = useState<ReadonlyArray<WorkPerson>>([]);
+  const saved = useWorkCommentDraft(environmentId, item.ref);
+  const draft = saved.draft.body;
+  const draftMentions = saved.draft.mentions;
   const [focused, setFocused] = useState(false);
   // The page keys the panel by item, so older pages never carry over to another item.
   const [older, setOlder] = useState<{
@@ -106,6 +108,7 @@ export function WorkCommentsSection({
     if (scroller !== null) scroller.scrollTop += kept.anchor.getBoundingClientRect().top - kept.top;
   });
 
+  const mac = typeof navigator !== "undefined" && isMacPlatform(navigator.platform);
   const commentBox = canComment && item.invalid === null && item.capabilities.comments === "add";
   const commentEdits = item.capabilities.commentEdits === true && item.invalid === null;
   const shown = workCommentsShown(older?.comments ?? [], item.comments);
@@ -134,8 +137,7 @@ export function WorkCommentsSection({
     const mentions = workMentionsIn(body, draftMentions);
     const key = randomUUID();
     setSending((current) => [...current, { key, body, mentions }]);
-    setDraft("");
-    setDraftMentions([]);
+    saved.update(() => EMPTY_DRAFT);
     const outcome = await run(async () =>
       workWriteOutcome(
         await comment({
@@ -157,8 +159,10 @@ export function WorkCommentsSection({
         : current.map((entry) => (entry.key === key ? { ...entry, id } : entry)),
     );
     if (outcome._tag === "success") return;
-    setDraft((current) => (current.length === 0 ? body : `${body}\n\n${current}`));
-    setDraftMentions((current) => [...mentions, ...current]);
+    saved.update((current) => ({
+      body: current.body.length === 0 ? body : `${body}\n\n${current.body}`,
+      mentions: [...mentions, ...current.mentions],
+    }));
   };
 
   /** Puts the comment's first lines into the box as a quote under its author, and focuses it. */
@@ -166,7 +170,7 @@ export function WorkCommentsSection({
     const author = entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
     const next = workReplyDraft(draft, workReplyQuote(entry, gt`${{ author }} wrote:`));
     flushSync(() => {
-      setDraft(next);
+      saved.update((current) => ({ ...current, body: next }));
       setFocused(true);
     });
     const box = boxRef.current?.querySelector("textarea");
@@ -238,6 +242,22 @@ export function WorkCommentsSection({
       ),
     );
   };
+
+  /** Cmd+Enter (Ctrl+Enter off Mac) sends; Escape runs `cancel` when there is one. */
+  const shortcuts =
+    (send: () => void, cancel?: () => void) => (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (event.nativeEvent.isComposing) return;
+      if (event.key === "Enter" && (mac ? event.metaKey : event.ctrlKey)) {
+        event.preventDefault();
+        if (!pending) send();
+        return;
+      }
+      if (event.key === "Escape" && cancel !== undefined) {
+        event.preventDefault();
+        event.stopPropagation();
+        cancel();
+      }
+    };
 
   const confirmDelete = async () => {
     if (deleting === null) return;
@@ -362,6 +382,10 @@ export function WorkCommentsSection({
               aria-label={gt`Edit comment`}
               value={editing.value}
               onValueChange={(value) => setEditing({ ...editing, value })}
+              onKeyDown={shortcuts(
+                () => void saveEdit(),
+                () => setEditing(null),
+              )}
               onMention={(person) =>
                 setEditing((current) =>
                   current === null ? null : { ...current, mentions: [...current.mentions, person] },
@@ -455,8 +479,13 @@ export function WorkCommentsSection({
             {...(focused || draft.length > 0 ? {} : { rows: 1 })}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            onValueChange={setDraft}
-            onMention={(person) => setDraftMentions((current) => [...current, person])}
+            onValueChange={(body) =>
+              saved.update((current) => (body.length === 0 ? EMPTY_DRAFT : { ...current, body }))
+            }
+            onMention={(person) =>
+              saved.update((current) => ({ ...current, mentions: [...current.mentions, person] }))
+            }
+            onKeyDown={shortcuts(() => void addComment())}
           />
           {notified.length === 0 ? null : (
             <p className="truncate text-muted-foreground text-xs">
@@ -474,6 +503,11 @@ export function WorkCommentsSection({
               >
                 <T context="verb, posts the comment">Comment</T>
               </Button>
+              <span className="shrink-0 text-muted-foreground text-xs">
+                <T context="keyboard shortcut hint beside the Comment button">
+                  <Var>{mac ? "⌘ Enter" : "Ctrl Enter"}</Var> to send
+                </T>
+              </span>
               {commentEdits ? null : (
                 <span className="text-muted-foreground text-xs">
                   {item.url ? (
