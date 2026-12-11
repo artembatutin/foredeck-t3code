@@ -56,6 +56,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from "react";
@@ -116,6 +117,16 @@ const REVEAL_KEYFRAMES = [
   { boxShadow: "0 0 0 2px transparent" },
 ];
 
+/** How far to scroll so a span is whole within the shown one, its start first when it cannot fit. */
+const workRevealDelta = (
+  span: { readonly start: number; readonly end: number },
+  shown: { readonly start: number; readonly end: number },
+): number => {
+  if (span.start < shown.start) return span.start - shown.start;
+  if (span.end > shown.end) return Math.min(span.end - shown.end, span.start - shown.start);
+  return 0;
+};
+
 /** Pointer drops land on the column under the pointer; keyboard drops on the column reached. */
 const boardCollision: CollisionDetection = (args) => {
   const within = pointerWithin(args);
@@ -163,6 +174,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   renderSignal,
   onStale,
   toastAnchor,
+  revealCard,
 }: {
   environmentId: EnvironmentId;
   columns: ReadonlyArray<WorkBoardColumn>;
@@ -186,7 +198,10 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   /** The waiting mark the item's list row shows. */
   renderSignal: (entry: Entry) => ReactNode;
   onStale: () => void;
+  /** Spans the open item panel's width, so the board keeps what it reveals clear of the panel. */
   toastAnchor: RefObject<HTMLElement | null>;
+  /** A card to bring into view once it is on the board, as an item just created. */
+  revealCard?: string | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -245,23 +260,49 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     column.own ? messages(STATUS_LABELS[column.status]) : column.name;
   const draggedSource = dragging === null ? null : (entryByKey.get(dragging)?.source ?? null);
 
-  /** Scrolls to a column the board has scrolled past, and marks the card there once. */
+  /**
+   * Scrolls the column wholly into the part of the board the item panel leaves uncovered, and the
+   * card into its column's view, and marks the card once.
+   */
   const reveal = (columnKey: string, cardKey?: string) => {
     const board = boardRef.current;
     if (board === null) return;
+    const shown = board.getBoundingClientRect();
+    const panel = toastAnchor.current?.getBoundingClientRect();
+    // A panel as wide as the board leaves nothing to scroll into; the column then fills the board.
+    const right =
+      panel !== undefined && panel.left > shown.left && panel.left < shown.right
+        ? panel.left
+        : shown.right;
     const node = board.querySelector(`[data-board-column="${CSS.escape(columnKey)}"]`);
     if (node !== null) {
-      const shown = board.getBoundingClientRect();
       const rect = node.getBoundingClientRect();
-      if (rect.left < shown.left || rect.right > shown.right) {
-        node.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      const left = workRevealDelta(
+        { start: rect.left, end: rect.right },
+        { start: shown.left, end: right },
+      );
+      if (left !== 0) {
+        board.scrollBy({ left, behavior: "smooth" });
         followScroll(board);
       }
     }
     if (cardKey === undefined) return;
-    board
-      .querySelector(`[data-work-item="${CSS.escape(cardKey)}"]`)
-      ?.animate(REVEAL_KEYFRAMES, { duration: 1600, easing: "ease-out" });
+    const card = board.querySelector(`[data-work-item="${CSS.escape(cardKey)}"]`);
+    if (card === null) return;
+    const list = card.parentElement;
+    if (list !== null) {
+      const rect = card.getBoundingClientRect();
+      const view = list.getBoundingClientRect();
+      const top = workRevealDelta(
+        { start: rect.top, end: rect.bottom },
+        { start: view.top, end: view.bottom },
+      );
+      if (top !== 0) {
+        list.scrollBy({ top, behavior: "smooth" });
+        followScroll(board);
+      }
+    }
+    card.animate(REVEAL_KEYFRAMES, { duration: 1600, easing: "ease-out" });
   };
 
   /** Notes when the board's smooth scroll ends; without `scrollend`, toasts do not wait for it. */
@@ -281,6 +322,20 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     board.addEventListener("scrollend", end, true);
     scrolling.current = { done, end };
   };
+
+  // The card asked for, revealed once when it first shows: an item just created lands after a read.
+  const revealed = useRef<string | null>(null);
+  const revealColumn = revealCard === undefined ? undefined : placed.get(revealCard)?.key;
+  const revealAsked = useEffectEvent((columnKey: string, cardKey: string) =>
+    reveal(columnKey, cardKey),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the board's DOM once the card is rendered in it
+  useEffect(() => {
+    if (revealCard === undefined || revealColumn === undefined) return;
+    if (revealed.current === revealCard) return;
+    revealed.current = revealCard;
+    revealAsked(revealColumn, revealCard);
+  }, [revealCard, revealColumn, revealed]);
 
   const settlePending = (key: string) =>
     setPending((current) => {

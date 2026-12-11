@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
+import { EnvironmentId } from "@t3tools/contracts";
 import {
   WorkItemId,
   type WorkItemSummary,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
-import { workFiltersHide, type WorkShownFilters } from "./createdWorkItem";
+import { workCreatedCard, workFiltersHide, type WorkShownFilters } from "./createdWorkItem";
 
 const created: WorkItemSummary = {
   ref: {
@@ -72,5 +73,27 @@ describe("workFiltersHide", () => {
     const assigned = { ...created, assignee: { id: "a", label: "Ada" } };
     expect(workFiltersHide(assigned, { ...none, assignee: { kind: "me" } })).toBe(false);
     expect(workFiltersHide(assigned, { ...none, assignee: { kind: "unassigned" } })).toBe(true);
+  });
+});
+
+describe("the card the board reveals for a created item", () => {
+  const here = EnvironmentId.make("env-a");
+  const key = `${created.ref.sourceId}:${created.ref.itemId}`;
+
+  it("is the created item's while its panel is the open one", () => {
+    expect(workCreatedCard({ environmentId: here, item: created }, here, key)).toBe(key);
+  });
+
+  it("is none once another item is open, in another environment, or with nothing created", () => {
+    expect(
+      workCreatedCard({ environmentId: here, item: created }, here, "other:1"),
+    ).toBeUndefined();
+    expect(
+      workCreatedCard({ environmentId: here, item: created }, here, undefined),
+    ).toBeUndefined();
+    expect(
+      workCreatedCard({ environmentId: here, item: created }, EnvironmentId.make("env-b"), key),
+    ).toBeUndefined();
+    expect(workCreatedCard(null, here, key)).toBeUndefined();
   });
 });

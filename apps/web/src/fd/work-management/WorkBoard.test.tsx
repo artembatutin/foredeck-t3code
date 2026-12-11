@@ -1,4 +1,4 @@
-import { cloneElement, type ReactElement, type ReactNode } from "react";
+import { cloneElement, type ReactElement, type ReactNode, type RefObject } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { type WorkBoardColumn, workBoardColumns } from "@t3tools/client-runtime/fd/work-management";
@@ -28,6 +28,11 @@ const world = vi.hoisted(() => ({
   /** How far the board is scrolled sideways; it shows 600px, each column takes 300px. */
   boardScroll: 0,
   scrolledTo: [] as Array<string>,
+  /** Where the open item panel's left edge stands over the board, if one is open. */
+  panelLeft: null as number | null,
+  /** How far below its column's 400px of list a card sits, and how far the list scrolled. */
+  cardTop: 0,
+  listScroll: 0,
   /** What listens for the board's scroll to end. */
   scrollEnd: new Set<() => void>(),
   marked: [] as Array<string>,
@@ -240,14 +245,13 @@ const written = (entry: WorkBoardEntry, patch: Partial<WorkItemSummary>) =>
   });
 
 /** Stands in for the board's DOM: 600px wide, its columns 300px apart, and their cards. */
+const columnLeft = (index: number) => index * 300 - world.boardScroll;
 const columnNode = (columnKey: string) => {
-  const left = () =>
-    columns.findIndex((column) => column.key === columnKey) * 300 - world.boardScroll;
-  return {
-    getBoundingClientRect: () => ({ left: left(), right: left() + 288 }),
-    scrollIntoView: () => world.scrolledTo.push(columns.find((c) => c.key === columnKey)!.name),
-  };
+  const left = () => columnLeft(columns.findIndex((column) => column.key === columnKey));
+  return { getBoundingClientRect: () => ({ left: left(), right: left() + 288 }) };
 };
+/** The board's part the panel leaves uncovered, as the reveal should see it. */
+const uncovered = () => ({ left: 0, right: world.panelLeft ?? 600 });
 const boardNode = {
   onscrollend: null,
   addEventListener: (type: string, listener: () => void) => {
@@ -257,18 +261,40 @@ const boardNode = {
     if (type === "scrollend") world.scrollEnd.delete(listener);
   },
   getBoundingClientRect: () => ({ left: 0, right: 600 }),
+  // Names the column the scroll brought to the uncovered part's edge it moved towards.
+  scrollBy: ({ left }: { left: number }) => {
+    world.boardScroll += left;
+    const edge = left > 0 ? uncovered().right : uncovered().left;
+    const index = columns.findIndex((_, at) =>
+      left > 0 ? columnLeft(at) + 288 === edge : columnLeft(at) === edge,
+    );
+    world.scrolledTo.push(columns[index]?.name ?? `${left}px`);
+  },
   querySelector: (selector: string) => {
     const [, attribute, key] = /^\[([\w-]+)="(.*)"\]$/.exec(selector)!;
-    return attribute === "data-board-column"
-      ? columnNode(key!)
-      : { animate: () => world.marked.push(key!) };
+    if (attribute === "data-board-column") return columnNode(key!);
+    const top = () => world.cardTop - world.listScroll;
+    return {
+      animate: () => world.marked.push(key!),
+      getBoundingClientRect: () => ({ top: top(), bottom: top() + 80 }),
+      parentElement: {
+        getBoundingClientRect: () => ({ top: 0, bottom: 400 }),
+        scrollBy: ({ top: by }: { top: number }) => (world.listScroll += by),
+      },
+    };
   },
 };
 const nodeMock = (element: ReactElement<Record<string, unknown>>) =>
   element.props.role === "list" ? boardNode : null;
 
 let views: Array<ReactTestRenderer> = [];
-const board = (canMove: boolean, entries: ReadonlyArray<WorkBoardEntry>) => (
+const panelAnchor = {
+  get current() {
+    const left = world.panelLeft;
+    return left === null ? null : { getBoundingClientRect: () => ({ left, right: 600 }) };
+  },
+};
+const board = (canMove: boolean, entries: ReadonlyArray<WorkBoardEntry>, revealCard?: string) => (
   <WorkBoard
     environmentId={environmentId}
     columns={columns}
@@ -281,7 +307,8 @@ const board = (canMove: boolean, entries: ReadonlyArray<WorkBoardEntry>) => (
     onSelect={() => undefined}
     renderSignal={() => null}
     onStale={() => undefined}
-    toastAnchor={{ current: null }}
+    toastAnchor={panelAnchor as unknown as RefObject<HTMLElement | null>}
+    {...(revealCard === undefined ? {} : { revealCard })}
   />
 );
 const render = async (
@@ -342,6 +369,9 @@ beforeEach(() => {
   world.toasts = [];
   world.dnd = null;
   world.boardScroll = 0;
+  world.panelLeft = null;
+  world.cardTop = 0;
+  world.listScroll = 0;
   world.scrolledTo = [];
   world.scrollEnd.clear();
   world.marked = [];
@@ -918,6 +948,37 @@ describe("a move away from the pointer", () => {
     expect(world.marked).toEqual([refKey(jiraCard)]);
   });
 
+  it("scrolls a column the open panel covers into the part of the board it leaves", async () => {
+    world.panelLeft = 400;
+    transitionsAre([transition("21", "Backlog", { to: "todo" })]);
+    written(jiraCard, { nativeStatus: { id: "2", name: "Backlog" } });
+    const view = await render();
+    await moveTo(view, jiraCard, "Backlog");
+    expect(world.scrolledTo).toEqual(["Backlog"]);
+    const backlog = columnNode(keyOf("Backlog")).getBoundingClientRect();
+    expect(backlog.left).toBeGreaterThanOrEqual(0);
+    expect(backlog.right).toBeLessThanOrEqual(400);
+  });
+
+  it("scrolls a column past the board's left edge back whole, header and all", async () => {
+    world.boardScroll = 450;
+    transitionsAre([transition("21", "Backlog", { to: "todo" })]);
+    written(jiraCard, { nativeStatus: { id: "2", name: "Backlog" } });
+    const view = await render();
+    await moveTo(view, jiraCard, "Backlog");
+    expect(world.scrolledTo).toEqual(["Backlog"]);
+    expect(columnNode(keyOf("Backlog")).getBoundingClientRect().left).toBe(0);
+  });
+
+  it("scrolls its column down to a card below the fold", async () => {
+    world.cardTop = 700;
+    inReview();
+    const view = await render();
+    await moveTo(view, jiraCard, "In Review");
+    expect(world.listScroll).toBe(380);
+    expect(world.marked).toEqual([refKey(jiraCard)]);
+  });
+
   it("does not scroll to a column already in view", async () => {
     expect(columns.findIndex((column) => column.name === "Backlog")).toBe(1);
     transitionsAre([transition("21", "Backlog", { to: "todo" })]);
@@ -1068,5 +1129,32 @@ describe("a move away from the pointer", () => {
     });
     expect(world.scrolledTo).toEqual(["To Do"]);
     expect(world.marked).toEqual([refKey(jiraCard)]);
+  });
+});
+
+describe("an item just created", () => {
+  const last = columns.at(-1)!;
+  const createdCard: WorkBoardEntry = {
+    source: source(tasks, "markdown"),
+    item: item(tasks, "fd-9", { status: last.status }),
+  };
+
+  it("is revealed clear of its open panel once its card is on the board, and only once", async () => {
+    world.panelLeft = 400;
+    const view = await render(true, [jiraCard]);
+    await act(async () => view.update(board(true, [jiraCard], refKey(createdCard))));
+    expect(world.scrolledTo).toEqual([]);
+
+    await act(async () => view.update(board(true, [jiraCard, createdCard], refKey(createdCard))));
+    expect(placement(view)[refKey(createdCard)]).toBe(last.name);
+    expect(world.scrolledTo).toEqual([last.name]);
+    const shown = columnNode(last.key).getBoundingClientRect();
+    expect(shown.left).toBeGreaterThanOrEqual(0);
+    expect(shown.right).toBeLessThanOrEqual(400);
+    expect(world.marked).toEqual([refKey(createdCard)]);
+
+    await act(async () => view.update(board(true, [createdCard, jiraCard], refKey(createdCard))));
+    expect(world.scrolledTo).toEqual([last.name]);
+    expect(world.marked).toEqual([refKey(createdCard)]);
   });
 });
