@@ -97,6 +97,7 @@ import {
   memo,
   Fragment,
   type ReactNode,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -361,6 +362,20 @@ const rememberWorkProject = (key: string) => {
   }
 };
 
+/** What a project's list was narrowed and ordered by, kept for this session only. */
+const projectFilters = new Map<string, WorkSearch>();
+const rememberProjectFilters = (key: string, search: WorkSearch) =>
+  projectFilters.set(key, {
+    ...(search.q === undefined ? {} : { q: search.q }),
+    ...(search.sortBy === undefined ? {} : { sortBy: search.sortBy }),
+    ...(search.assignedToMe === undefined ? {} : { assignedToMe: search.assignedToMe }),
+    ...(search.assignee === undefined ? {} : { assignee: search.assignee }),
+    ...(search.types === undefined ? {} : { types: search.types }),
+    ...(search.statusNames === undefined ? {} : { statusNames: search.statusNames }),
+    ...(search.fixVersions === undefined ? {} : { fixVersions: search.fixVersions }),
+    ...(search.labels === undefined ? {} : { labels: search.labels }),
+  });
+
 /**
  * Work: the page of projects while its link names none, else one project's items. A link naming
  * an item or asking for New item opens a project directly, as does a client with one project.
@@ -386,7 +401,7 @@ export function WorkRouteView(props: WorkRouteViewProps) {
         onOpen={(project) => {
           const key = scopedProjectKey(scopeProjectRef(project.environmentId, project.id));
           rememberWorkProject(key);
-          void navigate({ to: "/work", search: { project: key } });
+          void navigate({ to: "/work", search: { ...projectFilters.get(key), project: key } });
         }}
       />
     );
@@ -437,6 +452,14 @@ function WorkProjectView({
     readStoredPreferences().project,
   );
   const environmentId = selectedProject?.environmentId ?? null;
+  const projectKey =
+    selectedProject === undefined
+      ? null
+      : scopedProjectKey(scopeProjectRef(selectedProject.environmentId, selectedProject.id));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the project's filters for when the Projects page reopens it
+  useEffect(() => {
+    if (projectKey !== null) rememberProjectFilters(projectKey, search);
+  }, [projectKey, search]);
   const chosenView = search.view ?? readStoredPreferences().view;
   const layout: WorkLayout = search.layout ?? readStoredPreferences().layout ?? "list";
   const board = layout === "board";
@@ -875,6 +898,18 @@ function WorkProjectView({
   };
   const personSources = filterSources("assignee").filter((source) => source.capabilities.people);
   const statusSources = filterSources("status");
+  const typeSources =
+    environmentSupport?.features.has("sources.types") === true ? filterSources("type") : [];
+  // Counted only once the whole result is read, so no count stands for a part of it.
+  const countsKnown = !pending && !hasMore && !closedMore && !doneUnread && failures.length === 0;
+  const countBy = (nameOf: (item: WorkItemSummary) => string | undefined) => {
+    const counts = new Map<string, number>();
+    for (const { item } of listedItems) {
+      const name = nameOf(item);
+      if (name !== undefined) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return counts;
+  };
   const filterOffers: WorkFilterOffers = {
     me: canFilterAssignee,
     assignee: filterSources("assignee").length > 0,
@@ -896,6 +931,16 @@ function WorkProjectView({
               ...types,
             ]),
           ].toSorted((left, right) => left.localeCompare(right)),
+    typeSources:
+      environmentId === null || typeSources.length === 0
+        ? null
+        : { environmentId, sourceIds: typeSources.map((source) => source.sourceId) },
+    counts: countsKnown
+      ? {
+          types: countBy((item) => item.nativeType?.name),
+          statuses: countBy((item) => item.nativeStatus?.name),
+        }
+      : null,
     statuses:
       board || environmentId === null || statusSources.length === 0
         ? null
