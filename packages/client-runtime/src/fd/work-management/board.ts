@@ -257,6 +257,16 @@ const workBoardTransition = (
     : { _tag: "transition", transition: only };
 };
 
+/** Whether `transitions` hold none that leads to `column`, so a move there is refused unsent. */
+export const workBoardUnreachable = (
+  column: WorkBoardColumn,
+  sourceId: WorkSourceId,
+  transitions: ReadonlyArray<WorkTransition>,
+): boolean => {
+  const target = column.statuses.get(sourceId);
+  return target !== undefined && workBoardTransition(target, transitions)._tag === "no-transition";
+};
+
 /**
  * The columns other than `from` that an item of `sourceId` reaches by one of `transitions` that
  * Work can make, in board order.

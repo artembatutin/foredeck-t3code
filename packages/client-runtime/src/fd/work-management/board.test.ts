@@ -17,6 +17,7 @@ import {
   workBoardColumns,
   workBoardLayout,
   workBoardReachable,
+  workBoardUnreachable,
   workBoardWorkflow,
   workMoveWantsComment,
 } from "./board.ts";
@@ -224,6 +225,26 @@ describe("workBoardReachable", () => {
       columnNamed("To Do"),
     );
     expect(names(reached)).toEqual(["In Progress"]);
+  });
+});
+
+describe("workBoardUnreachable", () => {
+  const transitions = [
+    transition("31", "In Progress"),
+    transition("51", "Done", { to: "done", requiresFields: true }),
+  ];
+
+  it("holds for a column no transition leads to", () => {
+    expect(workBoardUnreachable(columnNamed("In Review"), jira, transitions)).toBe(true);
+  });
+
+  it("does not hold for a column a transition leads to, even one that needs fields", () => {
+    expect(workBoardUnreachable(columnNamed("In Progress"), jira, transitions)).toBe(false);
+    expect(workBoardUnreachable(columnNamed("Done"), jira, transitions)).toBe(false);
+  });
+
+  it("does not hold for a column the source has no status in", () => {
+    expect(workBoardUnreachable(columnNamed("Cancelled"), jira, transitions)).toBe(false);
   });
 });
 

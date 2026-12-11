@@ -106,6 +106,9 @@ vi.mock("../../components/ui/menu", () => {
     Menu: Pass,
     MenuGroup: Pass,
     MenuGroupLabel: () => null,
+    MenuItemDetail: ({ children }: { children?: ReactNode }) => (
+      <span data-unreachable>{children}</span>
+    ),
     MenuPopup: Pass,
     MenuSeparator: () => null,
     MenuItem: ({ onClick, children }: { onClick: () => void; children?: ReactNode }) => (
@@ -306,8 +309,13 @@ const drop = async (entry: WorkBoardEntry, column: string, activator = "pointerd
   );
   await flush();
 };
+/** A node's text, leaving out a Move to row's "Not reachable from here". */
 const textOf = (node: ReactTestInstance): string =>
-  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+  node.children
+    .map((child) =>
+      typeof child === "string" ? child : child.props["data-unreachable"] ? "" : textOf(child),
+    )
+    .join("");
 /** Which column each card sits in, by column name. */
 const placement = (view: ReactTestRenderer) =>
   Object.fromEntries(
@@ -809,6 +817,78 @@ describe("Move to", () => {
       await flush();
       expect(menu.shown()).toEqual(["In Review", "Done", "Backlog", "Refinement"]);
     });
+  });
+
+  describe("once the card's transitions are read", () => {
+    const opened = async () => {
+      transitionsAre([transition("31", "In Review"), transition("21", "Backlog", { to: "todo" })]);
+      const view = await render();
+      const card = view.root.find((node) => node.props["data-work-item"] === refKey(jiraCard));
+      const menu = card.find((node) => typeof node.props.onOpenChange === "function");
+      await act(async () => menu.props.onOpenChange(true));
+      await flush();
+      expect(world.readDetail).toHaveBeenCalledTimes(1);
+      return { view, card };
+    };
+    const expectRefusedAtOnce = (view: ReactTestRenderer) => {
+      expect(world.readDetail).toHaveBeenCalledTimes(1);
+      expect(world.setStatus).not.toHaveBeenCalled();
+      expect(world.scrolledTo).toEqual([]);
+      expect(world.marked).toEqual([]);
+      expect(placement(view)[refKey(jiraCard)]).toBe("To Do");
+      expect(world.toasts).toHaveLength(1);
+      const [refused] = world.toasts;
+      expect(refused?.description).toBe("No Jira transition reaches Done from here.");
+      expect(refused?.data?.additionalActions?.map((action) => action.props.children)).toEqual([
+        "Backlog",
+        "In Review",
+      ]);
+    };
+
+    it("refuses a status it cannot reach without moving, scrolling or asking again", async () => {
+      const { view } = await opened();
+      await moveTo(view, jiraCard, "Done");
+      expectRefusedAtOnce(view);
+    });
+
+    it("refuses a drop on a column it cannot reach the same way", async () => {
+      const { view } = await opened();
+      await drop(jiraCard, "Done", "keydown");
+      expectRefusedAtOnce(view);
+    });
+
+    it("still moves to a status it reaches at once, before the write answers", async () => {
+      world.setStatus.mockReturnValue(new Promise(() => undefined));
+      const { view } = await opened();
+      await moveTo(view, jiraCard, "In Review");
+      expect(placement(view)[refKey(jiraCard)]).toBe("In Review");
+      expect(world.scrolledTo).toContain("In Review");
+      expect(world.setStatus).toHaveBeenCalledWith({
+        environmentId,
+        input: expect.objectContaining({ ref: jiraCard.item.ref, transitionId: "31" }),
+      });
+    });
+
+    it("says which statuses are not reachable from here", async () => {
+      const { card } = await opened();
+      const rows = card
+        .findAll((node) => node.type === "button" && node.props["data-move-to"] === true)
+        .map((row) => ({
+          name: textOf(row),
+          unreachable: row.findAll((node) => node.props["data-unreachable"] === true).length > 0,
+        }));
+      expect(rows).toEqual([
+        { name: "Backlog", unreachable: false },
+        { name: "In Review", unreachable: false },
+        { name: "Refinement", unreachable: true },
+        { name: "Done", unreachable: true },
+      ]);
+    });
+  });
+
+  it("marks no status unreachable before the card's transitions are read", async () => {
+    const view = await render();
+    expect(view.root.findAll((node) => node.props["data-unreachable"] === true)).toEqual([]);
   });
 
   it("is not offered, and nothing drags, without Work write access", async () => {
