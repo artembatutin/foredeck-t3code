@@ -242,6 +242,31 @@ it("loads the page before the oldest comment once, and keeps that comment where 
   expect(buttons(view.root, "Show older comments")).toHaveLength(0);
 });
 
+it("keeps a loaded comment that a newer one pushes out of the item's latest comments", async () => {
+  command.mockResolvedValue({
+    _tag: "Success",
+    value: { comments: [comment("c49", "Older."), comment("c50", "Old.")] },
+  });
+  const before = item({
+    comments: [comment("c51", "Newer."), comment("c52", "Newest.")],
+    commentsTruncated: true,
+    commentsCursor: "50",
+  });
+  await render(before);
+  await act(async () => buttons(view.root, "Show older comments")[0]!.props.onClick());
+  expect(rowIds()).toEqual(["c49", "c50", "c51", "c52"]);
+  // A reply is posted: the item's window of latest comments moves up by one and drops c51.
+  await act(async () =>
+    view.update(
+      <WorkCommentsSection
+        environmentId={EnvironmentId.make("env")}
+        item={{ ...before, comments: [comment("c52", "Newest."), comment("c53", "Reply.")] }}
+      />,
+    ),
+  );
+  expect(rowIds()).toEqual(["c49", "c50", "c51", "c52", "c53"]);
+});
+
 it("keeps the comment box for a source that names no comment edits", async () => {
   const { commentEdits: _edits, ...capabilities } = item().capabilities;
   await render(

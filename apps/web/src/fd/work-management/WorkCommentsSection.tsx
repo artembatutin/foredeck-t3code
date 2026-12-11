@@ -153,8 +153,10 @@ export function WorkCommentsSection({
       anchor === null ? null : { anchor, top: anchor.getBoundingClientRect().top };
     setLoadingOlder(false);
     setError(null);
+    // Everything shown now is kept with the page: the item's comments are a window of its latest,
+    // so one a newer comment pushes out of that window must not drop from the panel.
     setOlder({
-      comments: [...outcome.value.comments, ...(older?.comments ?? [])],
+      comments: [...outcome.value.comments, ...shown],
       cursor: outcome.value.cursor,
     });
   };
