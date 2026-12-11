@@ -1,4 +1,5 @@
 import appCss from "~/index.css?inline";
+import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -141,6 +142,47 @@ it("picks the row the arrow keys reach from the find field", async () => {
   await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
   expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: ["In Progress"] });
   await expect.element(findField()).toHaveFocus();
+});
+
+it("moves and picks from the highlighted row after a pick reorders the list", async () => {
+  const onChange = vi.fn();
+  function Stateful() {
+    const [current, setCurrent] = useState(noFilters);
+    return (
+      <WorkFilterMenu
+        filters={current}
+        offers={jiraOffers}
+        onChange={(next) => {
+          onChange(next);
+          setCurrent(next);
+        }}
+      />
+    );
+  }
+  await using screen = await render(<Stateful />);
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await userEvent.fill(findField(), "in");
+  await expect.element(page.getByRole("button", { name: "In Review" })).toBeVisible();
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: ["In Progress"] });
+  // Applied, In Progress moves above In Review and stays the highlighted row.
+  await expect
+    .element(page.getByRole("button", { name: "In Progress" }))
+    .toHaveAttribute("aria-pressed", "true");
+  const status = page.getByRole("region", { name: "Status" });
+  expect(
+    status
+      .getByRole("button")
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual(["In Progress", "In Review"]);
+  expect(page.getByRole("button", { name: "In Progress" }).element()).toHaveAttribute(
+    "data-active",
+  );
+  await userEvent.keyboard("{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: [] });
+  await userEvent.keyboard("{ArrowDown}{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: ["In Review"] });
 });
 
 it("folds the statuses the result does not carry under All statuses", async () => {

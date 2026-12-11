@@ -104,13 +104,12 @@ export function WorkFilterMenu({
   const [query, setQuery] = useState("");
   const finding = query.trim() !== "";
   const scrollerRef = useRef<HTMLDivElement>(null);
-  // Tracked in the DOM, not state: the active row is whichever rendered option sits at the index.
-  const activeIndexRef = useRef(-1);
+  // The active row is marked on its own element, so it follows the row when a pick reorders the
+  // list, and is read back on each key press.
   const options = () => [
     ...(scrollerRef.current?.querySelectorAll<HTMLButtonElement>(OPTION_SELECTOR) ?? []),
   ];
   const setActive = (index: number) => {
-    activeIndexRef.current = index;
     options().forEach((option, at) => {
       if (at === index) {
         option.setAttribute("data-active", "");
@@ -132,16 +131,17 @@ export function WorkFilterMenu({
       changeQuery("");
       return;
     }
-    const count = options().length;
+    const rows = options();
+    const count = rows.length;
     if (count === 0) return;
+    const current = rows.findIndex((row) => row.hasAttribute("data-active"));
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      const current = activeIndexRef.current;
       setActive(current === -1 ? (step === 1 ? 0 : count - 1) : (current + step + count) % count);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      options()[Math.max(0, Math.min(activeIndexRef.current, count - 1))]?.click();
+      rows[Math.max(0, current)]?.click();
     }
   };
   const shows = (label: string) => matches(query, label);
