@@ -20,7 +20,7 @@ vi.mock("../../components/ui/badge", () => ({
     render === undefined ? <span>{children}</span> : cloneElement(render, {}, children),
 }));
 vi.mock("../../components/ui/button", () => ({
-  Button: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  Button: (props: object) => <button {...props} />,
 }));
 vi.mock("../../components/ui/input", () => ({ Input: (props: object) => <input {...props} /> }));
 vi.mock("../../components/ui/popover", () => {
@@ -133,23 +133,95 @@ it("offers the unreleased versions the item does not have, filtered as you type"
   expect(update).toHaveBeenCalledWith({ fixVersions: { add: ["1.5"], remove: [] } });
 });
 
-it("ends with Create and the typed name, which creates it and adds it to the item", async () => {
+const field = (view: ReactTestRenderer, label: string) =>
+  view.root.find((node) => node.type === "input" && node.props["aria-label"] === label);
+const submit = (view: ReactTestRenderer) =>
+  act(async () => view.root.findByType("form").props.onSubmit({ preventDefault: () => {} }));
+
+it("ends with Create and the typed name, which opens a form and creates nothing yet", async () => {
   world.versions = [version("1.4"), version("1.5")];
-  world.createVersion.mockResolvedValue({
-    _tag: "Success",
-    value: version("2.0"),
-  });
   const { view, update } = await render();
   await type(view, "1.5");
   expect(buttons(view)).not.toContain("Create 1.5");
   await type(view, " 2.0 ");
   expect(buttons(view).at(-1)).toBe("Create 2.0");
   await act(async () => button(view, "Create 2.0").props.onClick());
+  expect(field(view, "Version name").props.value).toBe("2.0");
+  expect(field(view, "Release date").props.value).toBe("");
+  expect(buttons(view)).toEqual(expect.arrayContaining(["Cancel", "Create"]));
+  expect(world.createVersion).not.toHaveBeenCalled();
+  expect(update).not.toHaveBeenCalled();
+});
+
+it("Enter on a name no version has opens the form instead of creating", async () => {
+  const { view } = await render();
+  await type(view, "2.0");
+  await act(async () => field(view, "Find a version").props.onKeyDown({ key: "Enter" }));
+  expect(field(view, "Version name").props.value).toBe("2.0");
+  expect(world.createVersion).not.toHaveBeenCalled();
+});
+
+it("Create sends the checked name and date, shows the version dimmed, then adds it", async () => {
+  let resolve!: (value: unknown) => void;
+  world.createVersion.mockReturnValue(new Promise((done) => (resolve = done)));
+  const { view, update } = await render();
+  await type(view, "2.O");
+  await act(async () => button(view, "Create 2.O").props.onClick());
+  await act(async () => field(view, "Version name").props.onChange({ target: { value: "2.0" } }));
+  await act(async () =>
+    field(view, "Release date").props.onChange({ target: { value: "2027-02-01" } }),
+  );
+  await submit(view);
+  expect(world.createVersion).toHaveBeenCalledWith({
+    environmentId,
+    input: { sourceId, name: "2.0", releaseDate: "2027-02-01" },
+  });
+  const pendingChip = view.root.find((node) => node.props["aria-busy"] === "true");
+  expect(pendingChip.props.className).toContain("opacity-60");
+  expect(textOf(pendingChip)).toBe("2.0");
+  await act(async () =>
+    resolve({ _tag: "Success", value: version("2.0", { releaseDate: "2027-02-01" }) }),
+  );
+  expect(update).toHaveBeenCalledWith({ fixVersions: { add: ["2.0"], remove: [] } });
+  expect(view.root.findAll((node) => node.props["aria-busy"] === "true")).toEqual([]);
+});
+
+it("Create without a date sends only the name", async () => {
+  world.createVersion.mockResolvedValue({ _tag: "Success", value: version("2.0") });
+  const { view, update } = await render();
+  await type(view, "2.0");
+  await act(async () => button(view, "Create 2.0").props.onClick());
+  await submit(view);
   expect(world.createVersion).toHaveBeenCalledWith({
     environmentId,
     input: { sourceId, name: "2.0" },
   });
   expect(update).toHaveBeenCalledWith({ fixVersions: { add: ["2.0"], remove: [] } });
+});
+
+it("Cancel goes back to the list and sends nothing", async () => {
+  const { view, update } = await render();
+  await type(view, "2.0");
+  await act(async () => button(view, "Create 2.0").props.onClick());
+  await act(async () => button(view, "Cancel").props.onClick());
+  expect(view.root.findAllByType("form")).toEqual([]);
+  expect(buttons(view)).toContain("Create 2.0");
+  expect(world.createVersion).not.toHaveBeenCalled();
+  expect(update).not.toHaveBeenCalled();
+});
+
+it("lists dated unreleased versions before undated ones, nearest date first", async () => {
+  world.versions = [
+    version("1.5"),
+    version("2.0", { releaseDate: "2027-03-01" }),
+    version("1.6", { releaseDate: "2027-01-15" }),
+  ];
+  const { view } = await render();
+  expect(buttons(view).filter((text) => text !== "1.4")).toEqual([
+    "1.62027-01-15",
+    "2.02027-03-01",
+    "1.5",
+  ]);
 });
 
 it("shows the versions without controls where the item cannot be written", async () => {
