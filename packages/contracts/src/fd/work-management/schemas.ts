@@ -712,19 +712,27 @@ export const WorkTimeLog = Schema.Struct({
   seconds: NonNegativeInt,
   startedAt: IsoDateTime,
   note: Schema.String.check(Schema.isMaxLength(16_000)),
-  /** The source's signed-in account wrote it, so it may delete it. */
+  /** The source's signed-in account wrote it, so it may edit or delete it. */
   mine: Schema.Boolean,
 });
 export type WorkTimeLog = typeof WorkTimeLog.Type;
 
-/** An item's time where its source tracks time; each total is null while it has none. */
-export const WorkTimeTracking = Schema.Struct({
+const WorkTimeTotalsFields = {
   originalEstimate: Schema.NullOr(Schema.String),
   originalEstimateSeconds: Schema.NullOr(NonNegativeInt),
   timeSpent: Schema.NullOr(Schema.String),
   timeSpentSeconds: Schema.NullOr(NonNegativeInt),
   remaining: Schema.NullOr(Schema.String),
   remainingSeconds: Schema.NullOr(NonNegativeInt),
+};
+
+/** An item's three time totals; each is null while it has none. */
+export const WorkTimeTotals = Schema.Struct(WorkTimeTotalsFields);
+export type WorkTimeTotals = typeof WorkTimeTotals.Type;
+
+/** An item's time where its source tracks time; each total is null while it has none. */
+export const WorkTimeTracking = Schema.Struct({
+  ...WorkTimeTotalsFields,
   /** The latest, newest first, at most `WORK_TIME_LOGS_MAX`. */
   logs: ForwardCompatibleArray(WorkTimeLog),
   logsTruncated: Schema.Boolean,
@@ -1090,6 +1098,16 @@ export const WorkDeleteTimeLogInput = Schema.Struct({
   restoreRemaining: Schema.optionalKey(Schema.NullOr(WorkDuration)),
 });
 export type WorkDeleteTimeLogInput = typeof WorkDeleteTimeLogInput.Type;
+
+/** Replaces one log's time, start and note; an undo sends the log's previous values. */
+export const WorkUpdateTimeLogInput = Schema.Struct({
+  ref: WorkItemRef,
+  logId: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+  duration: WorkDuration,
+  startedAt: IsoDateTime,
+  note: Schema.String.check(Schema.isMaxLength(16_000)),
+});
+export type WorkUpdateTimeLogInput = typeof WorkUpdateTimeLogInput.Type;
 
 /** A null estimate clears it. */
 export const WorkSetEstimateInput = Schema.Struct({

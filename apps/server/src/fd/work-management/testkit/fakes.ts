@@ -253,7 +253,7 @@ export interface FakeAdapter {
   readonly adapter: WorkSourceAdapter;
   /**
    * Source calls in order: `list`, `get:<itemId>`, `create`, `update`, `setStatus`, `comment`,
-   * `logTime`, `deleteTimeLog`, `setEstimate`, `findComment`, `snapshots`.
+   * `logTime`, `deleteTimeLog`, `updateTimeLog`, `setEstimate`, `findComment`, `snapshots`.
    */
   readonly calls: ReadonlyArray<string>;
   readonly count: (call: string) => number;
@@ -275,7 +275,10 @@ export interface FakeAdapter {
     readonly body: string;
     readonly actorId: string;
   }>;
-  /** The time logged through `logTime` and not deleted; `setEstimate` writes `estimates`. */
+  /**
+   * The time logged through `logTime`, as `updateTimeLog` last left it, and not deleted;
+   * `setEstimate` writes `estimates`.
+   */
   readonly timeLogs: ReadonlyArray<{
     readonly logId: string;
     readonly itemId: WorkItemId;
@@ -526,6 +529,24 @@ export const fakeAdapter = (
             const index = timeLogs.findIndex((log) => log.logId === logId);
             if (index !== -1) timeLogs.splice(index, 1);
             if (restoreRemaining !== undefined) restoredRemaining.set(itemId, restoreRemaining);
+          }),
+        ),
+      ),
+    // Totals other than the estimate need durations parsed; the fake reports none.
+    updateTimeLog: (runtime, itemId, logId, input) =>
+      call("updateTimeLog", () =>
+        find(runtime, itemId).pipe(
+          Effect.map(() => {
+            const index = timeLogs.findIndex((log) => log.logId === logId);
+            if (index !== -1) timeLogs[index] = { logId, itemId, ...input };
+            return {
+              originalEstimate: estimates.get(itemId) ?? null,
+              originalEstimateSeconds: null,
+              timeSpent: null,
+              timeSpentSeconds: null,
+              remaining: null,
+              remainingSeconds: null,
+            };
           }),
         ),
       ),

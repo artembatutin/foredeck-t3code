@@ -23801,6 +23801,7 @@
   "67745c9d462b4b87": [["spent"], " erfasst, ", ["remaining"], " übrig"],
   "608618cd36e1bf36": [["spent"], " erfasst"],
   "e82c6d36c1be00ef": [["duration"], " auf ", ["key"], " erfasst"],
+  "e6fbb604d1e905f0": ["Arbeitsprotokoll auf ", ["duration"], " geändert bei ", ["key"]],
   "9af30506fb3e6f7c": "Zeit",
   "2b3a9cc471cab582": ["Heute ", ["duration"], " erfassen"],
   "c8b22b121609b702": "Erfasste Zeit",
@@ -23811,6 +23812,7 @@
   "8bac4d5e7934ce47": "Was erledigt wurde (optional)",
   "70ed64672fa8c140": "Arbeitsprotokolle",
   "e74296a8fb2785b1": "Unbekannt",
+  "a30bcf7211c51dec": ["Arbeitsprotokoll über ", ["duration"], " bearbeiten"],
   "b9882f22a24d0292": ["Arbeitsprotokoll über ", ["duration"], " löschen"],
   "cb665894d6e12505": "Zeit erfassen",
   "834d8a7a9736c552": "Keine Schätzung",
@@ -23819,6 +23821,7 @@
   "6346ed62e1e6e9b4": "Speichern",
   "aa33273b1d18f56d": "Entfernen",
   "e5db0789d159823b": "Erfassen",
+  "6c5f15315ee79554": "Speichern",
   "4b180ca8bb829e74": "Ältere Arbeitsprotokolle werden nicht angezeigt.",
   "fe4e36f770912d86": [
     "Arbeitsprotokoll über ",

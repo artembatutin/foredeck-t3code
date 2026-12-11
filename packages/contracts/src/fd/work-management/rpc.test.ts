@@ -21,10 +21,11 @@ describe("Work RPC scope maps", () => {
     expect(WORK_RPC_READ_SCOPES[WORK_WS_METHODS.workItemsOpen]).toBe(AuthWorkReadScope);
   });
 
-  it("guards logging time, deleting a log and setting an estimate as Work writes", () => {
+  it("guards logging time, editing or deleting a log and setting an estimate as Work writes", () => {
     for (const method of [
       WORK_WS_METHODS.workItemsLogTime,
       WORK_WS_METHODS.workItemsDeleteTimeLog,
+      WORK_WS_METHODS.workItemsUpdateTimeLog,
       WORK_WS_METHODS.workItemsSetEstimate,
     ]) {
       expect(WORK_CLIENT_GUARDED_RPC_SCOPES[method]).toBe(AuthWorkWriteScope);

@@ -76,6 +76,51 @@ describe("WorkService time", () => {
     }).pipe(Effect.provide(withJira([jira.adapter]).layer));
   });
 
+  it.effect("updates the log named, refusing a bad duration or a reader before any call", () => {
+    const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
+    return Effect.gen(function* () {
+      const { work, ref } = yield* jiraItem;
+      const logged = yield* work.logTime(owner, { ref, duration: "30m", startedAt, note: "Old" });
+      const other = yield* work.logTime(owner, { ref, duration: "1h", startedAt });
+      const later = "2026-12-11T09:00:00.000Z";
+      const totals = yield* work.updateTimeLog(owner, {
+        ref,
+        logId: logged.logId,
+        duration: "45m",
+        startedAt: later,
+        note: "New",
+      });
+      assert.strictEqual(jira.count("updateTimeLog"), 1);
+      assert.property(totals, "timeSpentSeconds");
+      assert.deepStrictEqual(jira.timeLogs, [
+        { logId: logged.logId, itemId: ref.itemId, duration: "45m", startedAt: later, note: "New" },
+        { logId: other.logId, itemId: ref.itemId, duration: "1h", startedAt, note: "" },
+      ]);
+
+      const refused = yield* Effect.flip(
+        work.updateTimeLog(owner, {
+          ref,
+          logId: logged.logId,
+          duration: "45 minutes",
+          startedAt,
+          note: "",
+        }),
+      );
+      assert.strictEqual(refused._tag, "WorkInvalid");
+      const denied = yield* Effect.flip(
+        work.updateTimeLog(reader, {
+          ref,
+          logId: logged.logId,
+          duration: "1h",
+          startedAt,
+          note: "",
+        }),
+      );
+      assert.strictEqual(denied._tag, "WorkPermissionDenied");
+      assert.strictEqual(jira.count("updateTimeLog"), 1);
+    }).pipe(Effect.provide(withJira([jira.adapter]).layer));
+  });
+
   it.effect("refuses a duration in another form before any call to the source", () => {
     const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
     return Effect.gen(function* () {
@@ -121,6 +166,7 @@ describe("WorkService time", () => {
     const {
       logTime: _log,
       deleteTimeLog: _delete,
+      updateTimeLog: _update,
       setEstimate: _set,
       ...timeless
     } = markdown.adapter;

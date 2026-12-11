@@ -23827,6 +23827,7 @@
   "67745c9d462b4b87": [["spent"], " saisies, ", ["remaining"], " restantes"],
   "608618cd36e1bf36": [["spent"], " saisies"],
   "e82c6d36c1be00ef": [["duration"], " saisies sur ", ["key"]],
+  "e6fbb604d1e905f0": ["Journal de travail passé à ", ["duration"], " sur ", ["key"]],
   "9af30506fb3e6f7c": "Temps",
   "2b3a9cc471cab582": ["Saisir ", ["duration"], " pour aujourd’hui"],
   "c8b22b121609b702": "Temps saisi",
@@ -23837,6 +23838,7 @@
   "8bac4d5e7934ce47": "Ce qui a été fait (facultatif)",
   "70ed64672fa8c140": "Journaux de travail",
   "e74296a8fb2785b1": "Inconnu",
+  "a30bcf7211c51dec": ["Modifier le journal de travail de ", ["duration"]],
   "b9882f22a24d0292": ["Supprimer le journal de travail de ", ["duration"]],
   "cb665894d6e12505": "Saisir du temps",
   "834d8a7a9736c552": "Aucune estimation",
@@ -23845,6 +23847,7 @@
   "6346ed62e1e6e9b4": "Enregistrer",
   "aa33273b1d18f56d": "Effacer",
   "e5db0789d159823b": "Saisir",
+  "6c5f15315ee79554": "Enregistrer",
   "4b180ca8bb829e74": "Les journaux de travail plus anciens ne sont pas affichés.",
   "fe4e36f770912d86": [
     "Supprimer le journal de travail de ",

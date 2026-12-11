@@ -97,6 +97,8 @@ export {
   WorkLogTimeInput,
   WorkLogTimeResult,
   WorkDeleteTimeLogInput,
+  WorkUpdateTimeLogInput,
+  WorkTimeTotals,
   WorkSetEstimateInput,
   WorkTimeLog,
   WorkTimeTracking,

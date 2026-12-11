@@ -23722,6 +23722,7 @@
   "67745c9d462b4b87": [["spent"], " registradas, quedan ", ["remaining"]],
   "608618cd36e1bf36": [["spent"], " registradas"],
   "e82c6d36c1be00ef": [["duration"], " registradas en ", ["key"]],
+  "e6fbb604d1e905f0": ["Registro de trabajo cambiado a ", ["duration"], " en ", ["key"]],
   "9af30506fb3e6f7c": "Tiempo",
   "2b3a9cc471cab582": ["Registrar ", ["duration"], " hoy"],
   "c8b22b121609b702": "Tiempo registrado",
@@ -23732,6 +23733,7 @@
   "8bac4d5e7934ce47": "Qué se hizo (opcional)",
   "70ed64672fa8c140": "Registros de trabajo",
   "e74296a8fb2785b1": "Desconocido",
+  "a30bcf7211c51dec": ["Editar el registro de trabajo de ", ["duration"]],
   "b9882f22a24d0292": ["Eliminar el registro de trabajo de ", ["duration"]],
   "cb665894d6e12505": "Registrar tiempo",
   "834d8a7a9736c552": "Sin estimación",
@@ -23740,6 +23742,7 @@
   "6346ed62e1e6e9b4": "Guardar",
   "aa33273b1d18f56d": "Quitar",
   "e5db0789d159823b": "Registrar",
+  "6c5f15315ee79554": "Guardar",
   "4b180ca8bb829e74": "No se muestran los registros de trabajo más antiguos.",
   "fe4e36f770912d86": [
     "¿Eliminar el registro de trabajo de ",

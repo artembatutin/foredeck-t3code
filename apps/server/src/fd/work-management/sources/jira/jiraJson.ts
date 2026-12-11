@@ -7,6 +7,7 @@ import {
   type WorkPriority,
   type WorkSourceId,
   type WorkTimeLog,
+  type WorkTimeTotals,
   type WorkTimeTracking,
   type WorkTransition,
   type WorkVersion,
@@ -490,6 +491,18 @@ export const toCommentsPage = (
 const seconds = (value: number | undefined): number | null =>
   value === undefined || !Number.isFinite(value) ? null : Math.max(0, Math.round(value));
 
+/** An issue's three time totals; all null for an issue that reads no time tracking. */
+export const toTimeTotals = (
+  tracking: typeof TimeTrackingJson.Type | null | undefined,
+): WorkTimeTotals => ({
+  originalEstimate: tracking?.originalEstimate ?? null,
+  originalEstimateSeconds: seconds(tracking?.originalEstimateSeconds),
+  timeSpent: tracking?.timeSpent ?? null,
+  timeSpentSeconds: seconds(tracking?.timeSpentSeconds),
+  remaining: tracking?.remainingEstimate ?? null,
+  remainingSeconds: seconds(tracking?.remainingEstimateSeconds),
+});
+
 /**
  * An issue's time: its three totals and the latest of `page`'s logs, newest first. `me` is the
  * account the source signs in as, whose logs are its own to delete.
@@ -523,12 +536,7 @@ export const toTimeTracking = (
     .slice(0, WORK_TIME_LOGS_MAX)
     .map(({ at: _at, ...log }) => log);
   return {
-    originalEstimate: tracking.originalEstimate ?? null,
-    originalEstimateSeconds: seconds(tracking.originalEstimateSeconds),
-    timeSpent: tracking.timeSpent ?? null,
-    timeSpentSeconds: seconds(tracking.timeSpentSeconds),
-    remaining: tracking.remainingEstimate ?? null,
-    remainingSeconds: seconds(tracking.remainingEstimateSeconds),
+    ...toTimeTotals(tracking),
     logs,
     logsTruncated: (page.total ?? page.worklogs.length) > logs.length,
   };
