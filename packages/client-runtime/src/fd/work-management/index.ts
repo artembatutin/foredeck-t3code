@@ -43,6 +43,7 @@ export {
 export {
   runWorkBoardMove,
   workBoardAccepts,
+  workBoardColumnOf,
   workBoardColumns,
   workBoardLayout,
   workBoardWorkflow,

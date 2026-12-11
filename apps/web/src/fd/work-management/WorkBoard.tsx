@@ -18,6 +18,7 @@ import {
   runWorkBoardMove,
   runWorkUndo,
   workBoardAccepts,
+  workBoardColumnOf,
   workBoardLayout,
   type WorkBoardColumn,
   type WorkBoardMoveOutcome,
@@ -51,6 +52,7 @@ import {
   type PointerEventHandler,
   type ReactNode,
   type RefObject,
+  useRef,
   useState,
 } from "react";
 
@@ -91,6 +93,12 @@ const PRIORITY_GLYPHS = {
   medium: SignalMediumIcon,
   low: SignalLowIcon,
 } as const;
+
+/** The one-time mark on a card the board brought into view. */
+const REVEAL_KEYFRAMES = [
+  { boxShadow: "0 0 0 2px var(--ring)" },
+  { boxShadow: "0 0 0 2px transparent" },
+];
 
 /** Pointer drops land on the column under the pointer; keyboard drops on the column reached. */
 const boardCollision: CollisionDetection = (args) => {
@@ -179,6 +187,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     readonly candidates: ReadonlyArray<WorkTransition>;
     readonly undo?: WorkUndoing;
   } | null>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: columnCoordinates }),
@@ -194,6 +203,24 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   const columnName = (column: WorkBoardColumn) =>
     column.own ? messages(STATUS_LABELS[column.status]) : column.name;
   const draggedSource = dragging === null ? null : (entryByKey.get(dragging)?.source ?? null);
+
+  /** Scrolls to a column the board has scrolled past, and marks the card there once. */
+  const reveal = (columnKey: string, cardKey?: string) => {
+    const board = boardRef.current;
+    if (board === null) return;
+    const node = board.querySelector(`[data-board-column="${CSS.escape(columnKey)}"]`);
+    if (node !== null) {
+      const shown = board.getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      if (rect.left < shown.left || rect.right > shown.right) {
+        node.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      }
+    }
+    if (cardKey === undefined) return;
+    board
+      .querySelector(`[data-work-item="${CSS.escape(cardKey)}"]`)
+      ?.animate(REVEAL_KEYFRAMES, { duration: 1600, easing: "ease-out" });
+  };
 
   const settlePending = (key: string) =>
     setPending((current) => {
@@ -216,6 +243,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       restoreResult: (input) => restoreResult({ environmentId, input }),
       loadTransitions: () => loadTransitions(entry),
     });
+    if (outcome._tag === "success") {
+      const back = workBoardColumnOf(columns, entry.item);
+      if (back !== null) reveal(back.key, keyOf(entry));
+      return;
+    }
     if (outcome._tag === "candidates") {
       setChoice({
         entry,
@@ -237,25 +269,42 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     }
   };
 
-  /** Says how a status write ended, offering the panel's Undo; a card that did not move goes back. */
+  /**
+   * Says how a status write ended, offering Show and the panel's Undo; a card that did not move
+   * goes back. A card moved away from the pointer is `revealing`: the board takes the owner to it.
+   */
   const settle = (
     entry: Entry,
     column: WorkBoardColumn | null,
     releaseId: string,
     outcome: WorkWriteOutcome<WorkItemSummary>,
+    revealing: boolean,
     undoing?: WorkUndoing,
   ) => {
     const { item } = entry;
-    if (outcome._tag !== "success") settlePending(keyOf(entry));
+    const key = keyOf(entry);
+    if (outcome._tag !== "success") settlePending(key);
     switch (outcome._tag) {
       case "success": {
         const undo = workStatusUndo(item, outcome.value, releaseId);
+        const landed = workBoardColumnOf(columns, outcome.value) ?? column;
+        if (revealing && landed !== null) reveal(landed.key, key);
         toasts.add({
           type: "success",
           title: `${item.key}: ${outcome.value.nativeStatus?.name ?? messages(STATUS_LABELS[outcome.value.status])}`,
           ...(undo === null
             ? {}
             : { actionProps: { children: gt`Undo`, onClick: () => void runUndo(entry, undo) } }),
+          ...(landed === null
+            ? {}
+            : {
+                data: {
+                  secondaryActionProps: {
+                    children: gt`Show`,
+                    onClick: () => reveal(landed.key, key),
+                  },
+                },
+              }),
         });
         return;
       }
@@ -301,10 +350,12 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     }
   };
 
-  const move = async (entry: Entry, column: WorkBoardColumn) => {
+  /** A move from the menu or the keyboard is `revealing`; a dragged card is under the pointer. */
+  const move = async (entry: Entry, column: WorkBoardColumn, revealing: boolean) => {
     const key = keyOf(entry);
     const from = placed.get(key) ?? null;
     if (from?.key === column.key || !workBoardAccepts(column, entry.item.ref.sourceId)) return;
+    if (revealing) reveal(column.key);
     setPending((current) =>
       new Map(current).set(key, { columnKey: column.key, revision: entry.item.revision }),
     );
@@ -318,7 +369,9 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       loadTransitions: () => loadTransitions(entry),
       setStatus: (input) => setStatus({ environmentId, input }),
     });
-    if (outcome._tag === "written") return settle(entry, column, releaseId, outcome.outcome);
+    if (outcome._tag === "written") {
+      return settle(entry, column, releaseId, outcome.outcome, revealing);
+    }
     settlePending(key);
     if (outcome._tag === "choose") {
       setChoice({ entry, column, candidates: outcome.candidates });
@@ -340,6 +393,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     setChoice(null);
     const key = keyOf(entry);
     if (column !== null) {
+      reveal(column.key);
       setPending((current) =>
         new Map(current).set(key, { columnKey: column.key, revision: entry.item.revision }),
       );
@@ -355,15 +409,16 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         ),
       }),
     );
-    settle(entry, column, releaseId, outcome, undo);
+    settle(entry, column, releaseId, outcome, true, undo);
   };
 
   const onDragStart = ({ active }: DragStartEvent) => setDragging(String(active.id));
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
+  const onDragEnd = ({ active, over, activatorEvent }: DragEndEvent) => {
     setDragging(null);
     const entry = entryByKey.get(String(active.id));
     const column = over === null ? undefined : columnByKey.get(String(over.id));
-    if (entry !== undefined && column !== undefined) void move(entry, column);
+    const fromKeyboard = activatorEvent.type.startsWith("key");
+    if (entry !== undefined && column !== undefined) void move(entry, column, fromKeyboard);
   };
   const labelOf = (id: string | number) => entryByKey.get(String(id))?.item.key ?? String(id);
   const overName = (id: string | number) => {
@@ -398,6 +453,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       }}
     >
       <div
+        ref={boardRef}
         className="-mx-1 flex min-h-64 items-start gap-3 overflow-x-auto px-1 pb-2"
         role="list"
         aria-label={gt`Work board`}
@@ -442,7 +498,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                         .map((target) => ({ key: target.key, name: columnName(target) }))}
                       onMove={(targetKey) => {
                         const target = columnByKey.get(targetKey);
-                        if (target !== undefined) void move(entry, target);
+                        if (target !== undefined) void move(entry, target, true);
                       }}
                       onSelect={() => onSelect(entry.item)}
                     />

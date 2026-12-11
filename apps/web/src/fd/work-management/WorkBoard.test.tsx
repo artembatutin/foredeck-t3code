@@ -19,8 +19,16 @@ type Settled =
 
 const world = vi.hoisted(() => ({
   dnd: null as null | {
-    onDragEnd: (event: { active: { id: string }; over: { id: string } | null }) => void;
+    onDragEnd: (event: {
+      active: { id: string };
+      over: { id: string } | null;
+      activatorEvent: { type: string };
+    }) => void;
   },
+  /** How far the board is scrolled sideways; it shows 600px, each column takes 300px. */
+  boardScroll: 0,
+  scrolledTo: [] as Array<string>,
+  marked: [] as Array<string>,
   setStatus: vi.fn<(call: { input: Record<string, unknown> }) => Promise<Settled>>(),
   restoreResult: vi.fn(),
   readDetail: vi.fn<(call: { input: { ref: unknown } }) => Promise<Settled>>(),
@@ -29,6 +37,7 @@ const world = vi.hoisted(() => ({
     title: string;
     description?: string;
     actionProps?: { children: string; onClick: () => void };
+    data?: { secondaryActionProps?: { children: string; onClick: () => void } };
   }>,
 }));
 
@@ -208,6 +217,27 @@ const written = (entry: WorkBoardEntry, patch: Partial<WorkItemSummary>) =>
     value: { ...entry.item, revision: "r2", ...patch },
   });
 
+/** Stands in for the board's DOM: 600px wide, its columns 300px apart, and their cards. */
+const columnNode = (columnKey: string) => {
+  const left = () =>
+    columns.findIndex((column) => column.key === columnKey) * 300 - world.boardScroll;
+  return {
+    getBoundingClientRect: () => ({ left: left(), right: left() + 288 }),
+    scrollIntoView: () => world.scrolledTo.push(columns.find((c) => c.key === columnKey)!.name),
+  };
+};
+const boardNode = {
+  getBoundingClientRect: () => ({ left: 0, right: 600 }),
+  querySelector: (selector: string) => {
+    const [, attribute, key] = /^\[([\w-]+)="(.*)"\]$/.exec(selector)!;
+    return attribute === "data-board-column"
+      ? columnNode(key!)
+      : { animate: () => world.marked.push(key!) };
+  },
+};
+const nodeMock = (element: ReactElement<Record<string, unknown>>) =>
+  element.props.role === "list" ? boardNode : null;
+
 let views: Array<ReactTestRenderer> = [];
 const render = async (
   canMove = true,
@@ -230,6 +260,7 @@ const render = async (
         onStale={() => undefined}
         toastAnchor={{ current: null }}
       />,
+      { createNodeMock: nodeMock },
     );
   });
   views.push(view);
@@ -239,9 +270,13 @@ const flush = () =>
   act(async () => {
     for (let tick = 0; tick < 20; tick += 1) await Promise.resolve();
   });
-const drop = async (entry: WorkBoardEntry, column: string) => {
+const drop = async (entry: WorkBoardEntry, column: string, activator = "pointerdown") => {
   await act(async () =>
-    world.dnd!.onDragEnd({ active: { id: refKey(entry) }, over: { id: keyOf(column) } }),
+    world.dnd!.onDragEnd({
+      active: { id: refKey(entry) },
+      over: { id: keyOf(column) },
+      activatorEvent: { type: activator },
+    }),
   );
   await flush();
 };
@@ -269,8 +304,12 @@ const moveTo = async (view: ReactTestRenderer, entry: WorkBoardEntry, column: st
 };
 
 beforeEach(() => {
+  vi.stubGlobal("CSS", { escape: (value: string) => value });
   world.toasts = [];
   world.dnd = null;
+  world.boardScroll = 0;
+  world.scrolledTo = [];
+  world.marked = [];
 });
 
 afterEach(async () => {
@@ -279,6 +318,7 @@ afterEach(async () => {
   });
   views = [];
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("a card", () => {
@@ -492,5 +532,76 @@ describe("Move to", () => {
         (node) => node.props["data-drag-disabled"] === false && node.type === "button",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("a move away from the pointer", () => {
+  const inReview = () => {
+    transitionsAre([transition("31", "In Review")]);
+    written(jiraCard, { status: "in_progress", nativeStatus: { id: "4", name: "In Review" } });
+  };
+
+  it("scrolls to a column outside the board's view and marks the card once", async () => {
+    expect(columns.findIndex((column) => column.name === "In Review")).toBeGreaterThan(1);
+    inReview();
+    const view = await render();
+    await moveTo(view, jiraCard, "In Review");
+    expect(world.scrolledTo).toContain("In Review");
+    expect(new Set(world.scrolledTo)).toEqual(new Set(["In Review"]));
+    expect(world.marked).toEqual([refKey(jiraCard)]);
+  });
+
+  it("does not scroll to a column already in view", async () => {
+    expect(columns.findIndex((column) => column.name === "Backlog")).toBe(1);
+    transitionsAre([transition("21", "Backlog", { to: "todo" })]);
+    written(jiraCard, { nativeStatus: { id: "2", name: "Backlog" } });
+    const view = await render();
+    await moveTo(view, jiraCard, "Backlog");
+    expect(world.setStatus).toHaveBeenCalled();
+    expect(world.scrolledTo).toEqual([]);
+    expect(world.marked).toEqual([refKey(jiraCard)]);
+  });
+
+  it("scrolls for a keyboard drop, but not for a pointer drop", async () => {
+    inReview();
+    await render();
+    await drop(jiraCard, "In Review");
+    expect(world.scrolledTo).toEqual([]);
+    expect(world.marked).toEqual([]);
+    await render();
+    await drop(jiraCard, "In Review", "keydown");
+    expect(world.scrolledTo).toContain("In Review");
+  });
+
+  it("offers Show beside Undo, and Show scrolls to the card's column", async () => {
+    inReview();
+    await render();
+    await drop(jiraCard, "In Review");
+    const toast = world.toasts.at(-1)!;
+    expect(toast.title).toBe("PROJ-1: In Review");
+    expect(toast.actionProps?.children).toBe("Undo");
+    expect(toast.data?.secondaryActionProps?.children).toBe("Show");
+    await act(async () => toast.data!.secondaryActionProps!.onClick());
+    expect(world.scrolledTo).toEqual(["In Review"]);
+    expect(world.marked).toEqual([refKey(jiraCard)]);
+  });
+
+  it("scrolls back to the column an Undo returns the card to", async () => {
+    inReview();
+    const view = await render();
+    await moveTo(view, jiraCard, "In Review");
+    const undo = world.toasts.at(-1)!.actionProps!;
+    world.scrolledTo = [];
+    world.marked = [];
+    world.boardScroll = 900;
+    transitionsAre([transition("11", "To Do", { to: "todo" })]);
+    await act(async () => undo.onClick());
+    await flush();
+    expect(world.setStatus).toHaveBeenLastCalledWith({
+      environmentId,
+      input: expect.objectContaining({ transitionId: "11" }),
+    });
+    expect(world.scrolledTo).toEqual(["To Do"]);
+    expect(world.marked).toEqual([refKey(jiraCard)]);
   });
 });
