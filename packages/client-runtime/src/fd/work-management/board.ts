@@ -55,6 +55,21 @@ export interface WorkBoardColumn {
   readonly closed: boolean;
 }
 
+/**
+ * Where a column of `rank` goes from `from` on: before the first of a higher rank, else last. A
+ * Markdown workflow keeps its editor's order, so the columns need not be sorted by rank.
+ */
+const beforeHigherRank = (
+  statuses: ReadonlyArray<WorkStatus>,
+  rank: number,
+  from: number,
+): number => {
+  const at = statuses.findIndex(
+    (status, index) => index >= from && WORK_STATUS_RANK[status] > rank,
+  );
+  return at === -1 ? statuses.length : at;
+};
+
 const columnKey = (status: WorkWorkflowStatus) =>
   `${status.status}:${status.name.trim().toLowerCase()}`;
 
@@ -74,8 +89,9 @@ export const workBoardWorkflow = (
   );
 
 /**
- * The board's columns in workflow order. Statuses of two sources with the same name and Work
- * status share a column; a status only a later source has goes after the one it follows there.
+ * The board's columns in the order each workflow lists them, as a Markdown source's editor does.
+ * Statuses of two sources with the same name and Work status share a column; a status only a
+ * later source has goes after the one it follows there.
  * `workStatusColumns` keeps all four of Work's own statuses, as a server without workflows shows.
  */
 export const workBoardColumns = (
@@ -97,9 +113,7 @@ export const workBoardColumns = (
   >();
   const place = (sourceId: WorkSourceId | null, statuses: ReadonlyArray<WorkWorkflowStatus>) => {
     let after = -1;
-    for (const status of [...statuses].sort(
-      (left, right) => WORK_STATUS_RANK[left.status] - WORK_STATUS_RANK[right.status],
-    )) {
+    for (const status of statuses) {
       const key = columnKey(status);
       const existing = columns.get(key);
       if (existing !== undefined) {
@@ -115,12 +129,17 @@ export const workBoardColumns = (
         own: workOwnWorkflowStatus(status),
         statuses: new Map(sourceId === null ? [] : [[sourceId, status]]),
       });
-      // After the status it follows in this workflow, else after the last of a lower rank.
+      // Right after the status it follows in this workflow where both have one rank, else after
+      // it before the first column of a higher rank.
       const rank = WORK_STATUS_RANK[status.status];
       const at =
         after >= 0 && WORK_STATUS_RANK[columns.get(keys[after]!)!.status] === rank
           ? after + 1
-          : keys.filter((other) => WORK_STATUS_RANK[columns.get(other)!.status] <= rank).length;
+          : beforeHigherRank(
+              keys.map((other) => columns.get(other)!.status),
+              rank,
+              after + 1,
+            );
       keys.splice(at, 0, key);
       after = at;
     }
@@ -208,9 +227,12 @@ export const workBoardLayout = <Entry>(
         statuses: new Map(),
         closed: item.status === "done" || item.status === "cancelled",
       };
-      const rank = WORK_STATUS_RANK[item.status];
       shown.splice(
-        shown.filter((other) => WORK_STATUS_RANK[other.status] <= rank).length,
+        beforeHigherRank(
+          shown.map((other) => other.status),
+          WORK_STATUS_RANK[item.status],
+          0,
+        ),
         0,
         column,
       );
