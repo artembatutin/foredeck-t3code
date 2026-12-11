@@ -21,6 +21,7 @@ import {
   workBoardColumnOf,
   workBoardLayout,
   workBoardReachable,
+  workBoardUnreachable,
   type WorkBoardColumn,
   type WorkBoardMoveOutcome,
   type WorkBoardPendingMove,
@@ -75,6 +76,7 @@ import {
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
+  MenuItemDetail,
   MenuPopup,
   MenuSeparator,
   MenuTrigger,
@@ -317,13 +319,21 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     return { _tag: "Success" as const, value: detail.value.transitions };
   };
 
-  /** The columns a card reaches from where it is, once its transitions have been read. */
-  const reachableFrom = (entry: Entry, from: WorkBoardColumn | null) => {
+  /** A card's transitions, once read at its current revision. */
+  const knownTransitions = (entry: Entry) => {
     const known = read.get(keyOf(entry));
     if (!entry.source.capabilities.transitions || known?.revision !== entry.item.revision) {
       return null;
     }
-    return workBoardReachable(columns, entry.item.ref.sourceId, known.transitions, from);
+    return known.transitions;
+  };
+
+  /** The columns a card reaches from where it is, once its transitions have been read. */
+  const reachableFrom = (entry: Entry, from: WorkBoardColumn | null) => {
+    const known = knownTransitions(entry);
+    return known === null
+      ? null
+      : workBoardReachable(columns, entry.item.ref.sourceId, known, from);
   };
 
   const openInTracker = (entry: Entry) => {
@@ -495,6 +505,11 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     const key = keyOf(entry);
     const from = placed.get(key) ?? null;
     if (from?.key === column.key || !workBoardAccepts(column, entry.item.ref.sourceId)) return;
+    const known = knownTransitions(entry);
+    if (known !== null && workBoardUnreachable(column, entry.item.ref.sourceId, known)) {
+      refuse(entry, { _tag: "refused", reason: "no-transition", transitions: known }, column, from);
+      return;
+    }
     if (revealing) reveal(column.key);
     setPending((current) =>
       new Map(current).set(key, { columnKey: column.key, revision: entry.item.revision }),
@@ -526,6 +541,16 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       setChoice({ entry, column, candidates: outcome.candidates });
       return;
     }
+    refuse(entry, outcome, column, from);
+  };
+
+  /** Says why a move did not happen, offering the statuses the card can reach instead. */
+  const refuse = (
+    entry: Entry,
+    outcome: WorkBoardMoveOutcome<WorkItemSummary>,
+    column: WorkBoardColumn,
+    from: WorkBoardColumn | null,
+  ) => {
     const reason = refusal(entry, outcome, column);
     if (reason === null) return;
     const tracked = outcome._tag === "refused" && outcome.reason !== "not-in-workflow";
@@ -978,9 +1003,11 @@ function WorkBoardCard({
   const [drawn, setDrawn] = useState<{
     readonly here: ReadonlyArray<string>;
     readonly rest: ReadonlyArray<string>;
+    readonly known: boolean;
   } | null>(null);
   const waiting = reachable === null && reading;
   const fresh = {
+    known: reachable !== null,
     here: targets.filter((target) => reachable?.includes(target.key) === true).map((t) => t.key),
     rest: targets.filter((target) => reachable?.includes(target.key) !== true).map((t) => t.key),
   };
@@ -994,9 +1021,16 @@ function WorkBoardCard({
       (target) => !grouping.here.includes(target.key) && !grouping.rest.includes(target.key),
     ),
   ];
-  const menuItem = (target: (typeof targets)[number]) => (
+  const menuItem = (target: (typeof targets)[number], unreachable = false) => (
     <MenuItem key={target.key} onClick={() => onMove(target.key)}>
       {target.name}
+      {unreachable ? (
+        <MenuItemDetail data-unreachable>
+          <T context="beside a status a work item cannot move to from its current status">
+            Not reachable from here
+          </T>
+        </MenuItemDetail>
+      ) : null}
     </MenuItem>
   );
   return (
@@ -1069,7 +1103,7 @@ function WorkBoardCard({
                             From here
                           </T>
                         </MenuGroupLabel>
-                        {here.map(menuItem)}
+                        {here.map((target) => menuItem(target))}
                       </MenuGroup>
                       {rest.length === 0 ? null : <MenuSeparator />}
                     </>
@@ -1079,7 +1113,7 @@ function WorkBoardCard({
                       <MenuGroupLabel>
                         {here.length === 0 ? <T>Move to</T> : <T>Other statuses</T>}
                       </MenuGroupLabel>
-                      {rest.map(menuItem)}
+                      {rest.map((target) => menuItem(target, grouping.known))}
                     </MenuGroup>
                   )}
                 </>
