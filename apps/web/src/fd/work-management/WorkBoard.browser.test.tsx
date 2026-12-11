@@ -1,0 +1,191 @@
+import appCss from "~/index.css?inline";
+import { workBoardColumns } from "@t3tools/client-runtime/fd/work-management";
+import { EnvironmentId } from "@t3tools/contracts";
+import {
+  WorkItemId,
+  type WorkItemSummary,
+  type WorkSource,
+  WorkSourceId,
+} from "@t3tools/contracts/fd/work-management";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+import { render } from "../../../test/render";
+
+const setStatus = vi.hoisted(() =>
+  vi.fn<(call: { input: Record<string, unknown> }) => Promise<unknown>>(),
+);
+
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => setStatus }));
+vi.mock("../../state/use-atom-query-runner", () => ({ useAtomQueryRunner: () => vi.fn() }));
+vi.mock("./state", () => ({
+  workCommands: { setStatus: "setStatus", restoreResult: "restoreResult" },
+  workEnvironment: { detail: "detail" },
+}));
+vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: () => undefined }) }));
+
+import { WorkBoard, type WorkBoardEntry } from "./WorkBoard";
+
+const tasks = WorkSourceId.make("22222222-2222-4222-8222-222222222222");
+const source = {
+  sourceId: tasks,
+  kind: "markdown",
+  label: "Tasks",
+  capabilities: {
+    create: true,
+    statuses: ["todo", "in_progress", "done", "cancelled"],
+    fields: [],
+    comments: "add",
+    transitions: false,
+    people: false,
+  },
+} as unknown as WorkSource;
+const columns = workBoardColumns([
+  {
+    sourceId: tasks,
+    statuses: [
+      { id: "todo", name: "To do", status: "todo" },
+      { id: "in_progress", name: "In progress", status: "in_progress" },
+      { id: "review", name: "Review", status: "in_progress" },
+      { id: "testing", name: "Testing", status: "in_progress" },
+      { id: "done", name: "Done", status: "done" },
+    ],
+  },
+]);
+const card = (itemId: string): WorkBoardEntry => ({
+  source,
+  item: {
+    ref: { sourceId: tasks, itemId: WorkItemId.make(itemId) },
+    kind: "markdown",
+    key: itemId,
+    title: `Title of ${itemId}`,
+    status: "todo",
+    nativeStatus: null,
+    blocked: false,
+    priority: null,
+    labels: [],
+    assignee: null,
+    parent: null,
+    blockedBy: [],
+    url: null,
+    updatedAt: null,
+    revision: "r1",
+    invalid: null,
+  } as unknown as WorkItemSummary,
+});
+
+const appStyles = () => {
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  return { [Symbol.dispose]: () => style.remove() };
+};
+
+/** The board where the Work page puts it: under the controls, in a page of a given size. */
+const renderBoard = (
+  entries: ReadonlyArray<WorkBoardEntry>,
+  { width = 1000, compact = false }: { width?: number; compact?: boolean } = {},
+) =>
+  render(
+    <div
+      data-testid="page"
+      className="flex h-[600px] flex-col gap-4 overflow-y-auto"
+      style={{ width }}
+    >
+      <div className="h-10 shrink-0" />
+      <WorkBoard
+        environmentId={EnvironmentId.make("env-a")}
+        columns={columns}
+        entries={entries}
+        canMove
+        compact={compact}
+        openColumns={new Set()}
+        onToggleColumn={() => undefined}
+        counts={{ openMore: false, closedLoaded: true, closedMore: false }}
+        isSelected={() => false}
+        onSelect={() => undefined}
+        renderSignal={() => null}
+        onStale={() => undefined}
+        toastAnchor={{ current: null }}
+      />
+    </div>,
+    { router: false }, // a layout fixture with no links or route hooks
+  );
+
+const columnNamed = (container: HTMLElement, name: string) =>
+  container.querySelector<HTMLElement>(`section[aria-label="${name}"]`)!;
+
+const pointer = (type: string, x: number, y: number) =>
+  new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    isPrimary: true,
+    button: 0,
+    buttons: type === "pointerup" ? 0 : 1,
+    pointerId: 1,
+    pointerType: "mouse",
+    clientX: x,
+    clientY: y,
+  });
+
+describe("the Work board", () => {
+  it("runs every column to the bottom of the page, with and without cards", async () => {
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1"), card("fd-2")]);
+    const page = screen.getByTestId("page").element() as HTMLElement;
+    const board = screen.getByRole("list").element() as HTMLElement;
+    const withCards = columnNamed(screen.container, "To do");
+    const empty = columnNamed(screen.container, "In progress");
+
+    expect(board.getBoundingClientRect().bottom).toBe(page.getBoundingClientRect().bottom);
+    const floor =
+      board.getBoundingClientRect().bottom -
+      Number.parseFloat(getComputedStyle(board).paddingBottom);
+    expect(withCards.getBoundingClientRect().bottom).toBe(floor);
+    expect(empty.getBoundingClientRect().bottom).toBe(floor);
+  });
+
+  it("drops a card let go under a column's last card into that column", async () => {
+    setStatus.mockReset().mockReturnValue(new Promise(() => undefined));
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1"), card("fd-2")]);
+    const held = screen.container.querySelector<HTMLElement>("[data-work-item$=':fd-1']")!;
+    const target = columnNamed(screen.container, "In progress");
+    const start = held.getBoundingClientRect();
+    const column = target.getBoundingClientRect();
+    const page = (screen.getByTestId("page").element() as HTMLElement).getBoundingClientRect();
+    // Low in the page, far under the empty column's header.
+    const x = column.left + column.width / 2;
+    const y = page.bottom - 30;
+
+    // Outside act(): dnd-kit measures the columns in effects between the pointer's moves.
+    held.dispatchEvent(pointer("pointerdown", start.left + 10, start.top + 10));
+    held.dispatchEvent(pointer("pointermove", start.left + 30, start.top + 10));
+    await vi.waitFor(() => expect(held.className).toContain("opacity-40"));
+    held.dispatchEvent(pointer("pointermove", x, y));
+    // The column shows the card is over it once the board has measured it under the pointer.
+    await vi.waitFor(() => expect(target.className).toContain("ring-1"));
+    held.dispatchEvent(pointer("pointerup", x, y));
+
+    expect(setStatus).toHaveBeenCalledTimes(1);
+    expect(setStatus.mock.calls[0]![0].input).toMatchObject({ status: "in_progress" });
+  });
+
+  it("keeps its columns wide with no item open", async () => {
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1")], { width: 420 });
+    expect(columnNamed(screen.container, "To do").getBoundingClientRect().width).toBe(288);
+  });
+
+  it("narrows its columns so three fit beside an open item", async () => {
+    // What the board gets beside the item panel in the desktop app's default window.
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1")], { width: 416, compact: true });
+    const board = (screen.getByRole("list").element() as HTMLElement).getBoundingClientRect();
+    const shown = [...screen.container.querySelectorAll("section[data-board-column]")].filter(
+      (column) => column.getBoundingClientRect().right <= board.right,
+    );
+
+    expect(shown.length).toBeGreaterThanOrEqual(3);
+    expect(getComputedStyle(columnNamed(screen.container, "To do")).minWidth).toBe("128px");
+  });
+});
