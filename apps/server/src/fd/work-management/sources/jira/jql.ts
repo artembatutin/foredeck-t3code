@@ -66,6 +66,9 @@ export const listJql = (projectKey: string, query: WorkListQuery, label?: string
   if (query.statusNames !== undefined && query.statusNames.length > 0) {
     clauses.push(`status in (${query.statusNames.map(jqlString).join(", ")})`);
   }
+  if (query.fixVersions !== undefined && query.fixVersions.length > 0) {
+    clauses.push(`fixVersion in (${query.fixVersions.map(jqlString).join(", ")})`);
+  }
   if (query.labels !== undefined && query.labels.length > 0) {
     clauses.push(...query.labels.map((label) => `labels = ${jqlString(label)}`));
   }

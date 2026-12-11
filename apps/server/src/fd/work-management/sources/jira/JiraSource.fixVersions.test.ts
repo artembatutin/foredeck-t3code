@@ -103,6 +103,12 @@ const jira = () =>
         releaseDate: "2027-01-15",
       };
     }
+    if (seen.path === "/rest/api/3/version/201/unresolvedIssueCount") {
+      return { self: "x", issuesCount: 7, issuesUnresolvedCount: 2 };
+    }
+    if (seen.method === "PUT" && seen.path.startsWith("/rest/api/3/version/")) {
+      return { id: "201", name: "1.4", released: true, archived: false, releaseDate: "2026-12-10" };
+    }
     if (seen.method === "PUT") return undefined;
     return issueJson("PROJ-7");
   });
@@ -216,6 +222,59 @@ describe("JiraSource fix versions", () => {
         name: "2.0",
         projectId: 10000,
         releaseDate: "2027-01-15",
+      });
+    }),
+  );
+
+  it.effect("asks Jira's search for the items of a fix version, and names the filter", () =>
+    Effect.gen(function* () {
+      const fake = jira();
+      const adapter = yield* adapterWith(fake);
+      yield* adapter.list(runtime, { sourceId, limit: 20, fixVersions: ["1.4", 'Big "one"'] });
+      const search = fake.seen.find((seen) => seen.path === "/rest/api/3/search/jql");
+      const jql = (search?.body as { jql?: string } | undefined)?.jql ?? "";
+      assert.include(jql, 'fixVersion in ("1.4", "Big \\"one\\"")');
+      assert.include(adapter.capabilities.filters ?? [], "version");
+    }),
+  );
+
+  it.effect("releases a version, moving its unresolved issues by the other version's URL", () =>
+    Effect.gen(function* () {
+      const fake = jira();
+      const adapter = yield* adapterWith(fake);
+      const released = yield* adapter.updateVersion!(runtime, "201", {
+        released: true,
+        releaseDate: "2026-12-10",
+        moveOpenTo: "202",
+      });
+      assert.isTrue(released.released);
+      yield* adapter.updateVersion!(runtime, "201", { released: false });
+      yield* adapter.updateVersion!(runtime, "201", { name: " 1.4.1 ", releaseDate: null });
+      const puts = fake.seen.filter((seen) => seen.method === "PUT");
+      assert.deepStrictEqual(
+        puts.map((seen) => [seen.path, seen.body]),
+        [
+          [
+            "/rest/api/3/version/201",
+            {
+              releaseDate: "2026-12-10",
+              released: true,
+              moveUnfixedIssuesTo: "https://acme.atlassian.net/rest/api/3/version/202",
+            },
+          ],
+          ["/rest/api/3/version/201", { released: false }],
+          ["/rest/api/3/version/201", { name: "1.4.1", releaseDate: null }],
+        ],
+      );
+    }),
+  );
+
+  it.effect("reads a version's progress from its issue counts", () =>
+    Effect.gen(function* () {
+      const adapter = yield* adapterWith(jira());
+      assert.deepStrictEqual(yield* adapter.versionProgress!(runtime, "201"), {
+        total: 7,
+        open: 2,
       });
     }),
   );

@@ -47,4 +47,13 @@ describe("Work RPC scope maps", () => {
       expect(WORK_CLIENT_GUARDED_RPC_SCOPES[method]).toBe(AuthWorkWriteScope);
     }
   });
+
+  it("lets a read-only client read a version's progress and guards changing one as a Work write", () => {
+    expect(WORK_RPC_READ_SCOPES[WORK_WS_METHODS.workSourcesVersionProgress]).toBe(
+      AuthWorkReadScope,
+    );
+    expect(WORK_CLIENT_GUARDED_RPC_SCOPES[WORK_WS_METHODS.workSourcesUpdateVersion]).toBe(
+      AuthWorkWriteScope,
+    );
+  });
 });

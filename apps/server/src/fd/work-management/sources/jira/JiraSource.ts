@@ -77,6 +77,7 @@ import {
   toVersion,
   TransitionsResponse,
   UsersResponse,
+  VersionCountsResponse,
   VersionResponse,
   VersionsResponse,
   WorklogCreatedResponse,
@@ -131,6 +132,7 @@ const decodeWorklogs = Schema.decodeEffect(WorklogsResponse);
 const decodeWorklogCreated = Schema.decodeEffect(WorklogCreatedResponse);
 const decodeVersions = Schema.decodeEffect(VersionsResponse);
 const decodeVersion = Schema.decodeEffect(VersionResponse);
+const decodeVersionCounts = Schema.decodeEffect(VersionCountsResponse);
 /** Version names a refusal lists, so an agent can pick one without another call. */
 const VERSION_NAMES_SHOWN = 50;
 const decodeAdf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -1002,7 +1004,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       transitions: true,
       people: true,
       closeOnMerge: true,
-      filters: ["assignee", "type", "status"],
+      filters: ["assignee", "type", "status", "version"],
       commentEdits: true,
     },
     identity: (config) => (config.kind === "jira" ? jiraIdentity(config) : ""),
@@ -1522,6 +1524,36 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         },
       });
       return toVersion(yield* decodeVersion(response.body).pipe(Effect.mapError(unexpected)));
+    }),
+    updateVersion: Effect.fn("JiraSource.updateVersion")(function* (runtime, versionId, patch) {
+      const versionPath = (id: string) => `/rest/api/3/version/${encodeURIComponent(id)}`;
+      const response = yield* call(runtime, {
+        operation: "jira.version.update",
+        kind: "write",
+        method: "PUT",
+        path: versionPath(versionId),
+        body: {
+          ...(patch.name === undefined ? {} : { name: patch.name.trim() }),
+          ...(patch.releaseDate === undefined ? {} : { releaseDate: patch.releaseDate }),
+          ...(patch.released === undefined ? {} : { released: patch.released }),
+          // Jira names the version its unresolved issues move to by that version's own URL.
+          ...(patch.moveOpenTo === undefined
+            ? {}
+            : {
+                moveUnfixedIssuesTo: `${originOf(configOf(runtime))}${versionPath(patch.moveOpenTo)}`,
+              }),
+        },
+      });
+      return toVersion(yield* decodeVersion(response.body).pipe(Effect.mapError(unexpected)));
+    }),
+    versionProgress: Effect.fn("JiraSource.versionProgress")(function* (runtime, versionId) {
+      const response = yield* call(runtime, {
+        operation: "jira.version.counts",
+        kind: "read",
+        path: `/rest/api/3/version/${encodeURIComponent(versionId)}/unresolvedIssueCount`,
+      });
+      const counts = yield* decodeVersionCounts(response.body).pipe(Effect.mapError(unexpected));
+      return { total: counts.issuesCount, open: counts.issuesUnresolvedCount };
     }),
     findComment: Effect.fn("JiraSource.findComment")(function* (runtime, itemId, text) {
       const key = yield* projectIssueKey(runtime, itemId);

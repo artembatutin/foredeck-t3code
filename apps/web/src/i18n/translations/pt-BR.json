@@ -23376,7 +23376,9 @@
   "4ca6604763ab9ec4": "Responsável",
   "f63db6072fadd9e4": "Eu",
   "8b5eb182f844148b": "Tipo",
+  "29e7930e8c30a0e0": "Versão de correção",
   "28406b260dd27b2b": "Status",
+  "88e0ecb9c41a9081": ["Lançadas (", ["count"], ")"],
   "5f6e88f64d12d182": "Encontrar uma pessoa",
   "e540b0f0eb39a298": "Filtrar por rótulos",
   "c58e1d905061509b": "Adicionar outro rótulo",
@@ -23386,6 +23388,7 @@
   "d624dcbaadf15e3f": ["Responsável: ", ["person"]],
   "dd09b639446b18e3": ["Tipo: ", ["type"]],
   "95fc595274fe6740": ["Status: ", ["status"]],
+  "5ab2bec4a49c1b32": ["Versão de correção: ", ["version"]],
   "d2a2d2df9577a60e": ["Rótulo: ", ["label"]],
   "c4ae99ea865868c5": "Filtros aplicados",
   "c298f16f40f8eff0": ["Remover filtro ", ["filter"]],
@@ -23722,6 +23725,49 @@
   "920768a9bf1db71a": "O tempo volta para a estimativa restante no Jira.",
   "84eda2652a95d8f1": "Excluir",
   "08f9e15d328ad1e3": "Várias transições levam a esse status:",
+  "382aebc8a84c0e42": ["Versão de correção ", ["version"]],
+  "0fffdb73d513d796": "Lançada",
+  "41c6e10c2a814a77": ["Lançada em ", ["date"]],
+  "d32f75d9bd6940a3": "Sem data de lançamento",
+  "6517cd41ae53acd1": ["Data de lançamento ", ["date"]],
+  "c748d716efa74c00": [["done"], " de ", ["total"], " concluídos"],
+  "028e1b6b00bd4442": "Contando os itens abertos…",
+  "fc9e6ec156e846cb": "Todos os itens estão concluídos.",
+  "4b89f876449ca182": "1 item ainda está aberto.",
+  "b77dc6d2dd5d854c": [["count"], " itens ainda estão abertos."],
+  "d10d899ddd8b99f7": "A data de lançamento passa a ser hoje.",
+  "38d09b98b7327326": "O que acontece com os itens abertos",
+  "a6ff02e0482fb932": ["Movê-los para ", ["version"]],
+  "8741eb135b936975": ["Deixá-los em ", ["version"]],
+  "532b10b58936adb0": "Nome da versão",
+  "04a98383317ce7eb": "Data de lançamento",
+  "86a6bd3c2bb7440b": "Editar",
+  "8b52135bfad37d89": "Desfazer lançamento",
+  "b9933bd394c7f7b6": "Lançar",
+  "de6a7589618a86cd": [
+    "Desfazer o lançamento de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "221aea2ea08c85f1": "Ela volta para as versões não lançadas; a data de lançamento permanece.",
+  "a77b1a65b33887df": [
+    "Lançar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "9e1f9180053f5ccd": [
+    "Editar ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d5ab66d923736091": "Abrir Trabalho",
   "14d64803e12bc236": "Novo item de trabalho",
   "743335f793bb919c": "Vincular item de Trabalho à thread",

@@ -23469,7 +23469,9 @@
   "4ca6604763ab9ec4": "Assigné",
   "f63db6072fadd9e4": "Moi",
   "8b5eb182f844148b": "Type",
+  "29e7930e8c30a0e0": "Version corrective",
   "28406b260dd27b2b": "État",
+  "88e0ecb9c41a9081": ["Publiées (", ["count"], ")"],
   "5f6e88f64d12d182": "Trouver une personne",
   "e540b0f0eb39a298": "Filtrer par libellés",
   "c58e1d905061509b": "Ajouter un autre libellé",
@@ -23479,6 +23481,7 @@
   "d624dcbaadf15e3f": ["Assigné : ", ["person"]],
   "dd09b639446b18e3": ["Type : ", ["type"]],
   "95fc595274fe6740": ["État : ", ["status"]],
+  "5ab2bec4a49c1b32": ["Version corrective : ", ["version"]],
   "d2a2d2df9577a60e": ["Libellé : ", ["label"]],
   "c4ae99ea865868c5": "Filtres appliqués",
   "c298f16f40f8eff0": ["Retirer le filtre ", ["filter"]],
@@ -23815,6 +23818,49 @@
   "920768a9bf1db71a": "Son temps revient à l’estimation restante dans Jira.",
   "84eda2652a95d8f1": "Supprimer",
   "08f9e15d328ad1e3": "Plusieurs transitions mènent à cet état :",
+  "382aebc8a84c0e42": ["Version corrective ", ["version"]],
+  "0fffdb73d513d796": "Publiée",
+  "41c6e10c2a814a77": ["Publiée le ", ["date"]],
+  "d32f75d9bd6940a3": "Aucune date de publication",
+  "6517cd41ae53acd1": ["Date de publication ", ["date"]],
+  "c748d716efa74c00": [["done"], " sur ", ["total"], " terminés"],
+  "028e1b6b00bd4442": "Comptage des éléments ouverts…",
+  "fc9e6ec156e846cb": "Tous ses éléments sont terminés.",
+  "4b89f876449ca182": "1 élément est encore ouvert.",
+  "b77dc6d2dd5d854c": [["count"], " éléments sont encore ouverts."],
+  "d10d899ddd8b99f7": "Sa date de publication devient aujourd’hui.",
+  "38d09b98b7327326": "Ce qu’il advient des éléments ouverts",
+  "a6ff02e0482fb932": ["Les déplacer vers ", ["version"]],
+  "8741eb135b936975": ["Les laisser dans ", ["version"]],
+  "532b10b58936adb0": "Nom de la version",
+  "04a98383317ce7eb": "Date de publication",
+  "86a6bd3c2bb7440b": "Modifier",
+  "8b52135bfad37d89": "Annuler la publication",
+  "b9933bd394c7f7b6": "Publier",
+  "de6a7589618a86cd": [
+    "Annuler la publication de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ?"
+  ],
+  "221aea2ea08c85f1": "Elle revient parmi les versions non publiées ; sa date de publication reste.",
+  "a77b1a65b33887df": [
+    "Publier ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ?"
+  ],
+  "9e1f9180053f5ccd": [
+    "Modifier ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d5ab66d923736091": "Ouvrir Travail",
   "14d64803e12bc236": "Nouvel élément de travail",
   "743335f793bb919c": "Lier l’élément de Travail au fil",

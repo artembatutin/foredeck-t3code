@@ -23205,7 +23205,9 @@
   "4ca6604763ab9ec4": "Ansvarig",
   "f63db6072fadd9e4": "Jag",
   "8b5eb182f844148b": "Typ",
+  "29e7930e8c30a0e0": "Korrigeringsversion",
   "28406b260dd27b2b": "Status",
+  "88e0ecb9c41a9081": ["Släppta (", ["count"], ")"],
   "5f6e88f64d12d182": "Hitta en person",
   "e540b0f0eb39a298": "Filtrera efter etiketter",
   "c58e1d905061509b": "Lägg till en etikett till",
@@ -23215,6 +23217,7 @@
   "d624dcbaadf15e3f": ["Ansvarig: ", ["person"]],
   "dd09b639446b18e3": ["Typ: ", ["type"]],
   "95fc595274fe6740": ["Status: ", ["status"]],
+  "5ab2bec4a49c1b32": ["Korrigeringsversion: ", ["version"]],
   "d2a2d2df9577a60e": ["Etikett: ", ["label"]],
   "c4ae99ea865868c5": "Använda filter",
   "c298f16f40f8eff0": ["Ta bort filtret ", ["filter"]],
@@ -23553,6 +23556,49 @@
   "920768a9bf1db71a": "Tiden går tillbaka till den återstående uppskattningen i Jira.",
   "84eda2652a95d8f1": "Ta bort",
   "08f9e15d328ad1e3": "Flera övergångar leder till den statusen:",
+  "382aebc8a84c0e42": ["Korrigeringsversion ", ["version"]],
+  "0fffdb73d513d796": "Släppt",
+  "41c6e10c2a814a77": ["Släppt ", ["date"]],
+  "d32f75d9bd6940a3": "Inget släppdatum",
+  "6517cd41ae53acd1": ["Släppdatum ", ["date"]],
+  "c748d716efa74c00": [["done"], " av ", ["total"], " klara"],
+  "028e1b6b00bd4442": "Räknar öppna objekt…",
+  "fc9e6ec156e846cb": "Alla dess objekt är klara.",
+  "4b89f876449ca182": "1 objekt är fortfarande öppet.",
+  "b77dc6d2dd5d854c": [["count"], " objekt är fortfarande öppna."],
+  "d10d899ddd8b99f7": "Släppdatumet blir i dag.",
+  "38d09b98b7327326": "Vad som händer med de öppna objekten",
+  "a6ff02e0482fb932": ["Flytta dem till ", ["version"]],
+  "8741eb135b936975": ["Lämna dem i ", ["version"]],
+  "532b10b58936adb0": "Versionsnamn",
+  "04a98383317ce7eb": "Släppdatum",
+  "86a6bd3c2bb7440b": "Redigera",
+  "8b52135bfad37d89": "Ångra släpp",
+  "b9933bd394c7f7b6": "Släpp",
+  "de6a7589618a86cd": [
+    "Ångra släppet av ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "221aea2ea08c85f1": "Den går tillbaka till de osläppta versionerna; dess släppdatum finns kvar.",
+  "a77b1a65b33887df": [
+    "Släpp ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "9e1f9180053f5ccd": [
+    "Redigera ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d5ab66d923736091": "Öppna Arbete",
   "14d64803e12bc236": "Nytt arbetsobjekt",
   "743335f793bb919c": "Länka arbetsobjekt till tråd",

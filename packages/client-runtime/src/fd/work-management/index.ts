@@ -27,7 +27,12 @@ export {
   type WorkCommentActions,
 } from "./comments.ts";
 export { workLocalDay, workTimeProgress, workTimeStartedAt } from "./time.ts";
-export { workVersionChoices } from "./versions.ts";
+export {
+  workReleaseInput,
+  workReleaseTargets,
+  workVersionChoices,
+  workVersionFilterChoices,
+} from "./versions.ts";
 export {
   runWorkBoardMove,
   workBoardAccepts,

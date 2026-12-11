@@ -23440,7 +23440,9 @@
   "4ca6604763ab9ec4": "Zugewiesene Person",
   "f63db6072fadd9e4": "Ich",
   "8b5eb182f844148b": "Typ",
+  "29e7930e8c30a0e0": "Lösungsversion",
   "28406b260dd27b2b": "Status",
+  "88e0ecb9c41a9081": ["Veröffentlicht (", ["count"], ")"],
   "5f6e88f64d12d182": "Person suchen",
   "e540b0f0eb39a298": "Nach Labels filtern",
   "c58e1d905061509b": "Weiteres Label hinzufügen",
@@ -23450,6 +23452,7 @@
   "d624dcbaadf15e3f": ["Zugewiesene Person: ", ["person"]],
   "dd09b639446b18e3": ["Typ: ", ["type"]],
   "95fc595274fe6740": ["Status: ", ["status"]],
+  "5ab2bec4a49c1b32": ["Lösungsversion: ", ["version"]],
   "d2a2d2df9577a60e": ["Label: ", ["label"]],
   "c4ae99ea865868c5": "Angewendete Filter",
   "c298f16f40f8eff0": ["Filter entfernen: ", ["filter"]],
@@ -23789,6 +23792,48 @@
   "920768a9bf1db71a": "Die Zeit geht in Jira zurück an die Restschätzung.",
   "84eda2652a95d8f1": "Löschen",
   "08f9e15d328ad1e3": "Mehrere Übergänge führen zu diesem Status:",
+  "382aebc8a84c0e42": ["Lösungsversion ", ["version"]],
+  "0fffdb73d513d796": "Veröffentlicht",
+  "41c6e10c2a814a77": ["Veröffentlicht am ", ["date"]],
+  "d32f75d9bd6940a3": "Kein Veröffentlichungsdatum",
+  "6517cd41ae53acd1": ["Veröffentlichungsdatum ", ["date"]],
+  "c748d716efa74c00": [["done"], " von ", ["total"], " erledigt"],
+  "028e1b6b00bd4442": "Offene Elemente werden gezählt…",
+  "fc9e6ec156e846cb": "Alle Elemente sind erledigt.",
+  "4b89f876449ca182": "1 Element ist noch offen.",
+  "b77dc6d2dd5d854c": [["count"], " Elemente sind noch offen."],
+  "d10d899ddd8b99f7": "Das Veröffentlichungsdatum wird heute.",
+  "38d09b98b7327326": "Was mit den offenen Elementen geschieht",
+  "a6ff02e0482fb932": ["Nach ", ["version"], " verschieben"],
+  "8741eb135b936975": ["In ", ["version"], " lassen"],
+  "532b10b58936adb0": "Versionsname",
+  "04a98383317ce7eb": "Veröffentlichungsdatum",
+  "86a6bd3c2bb7440b": "Bearbeiten",
+  "8b52135bfad37d89": "Veröffentlichung aufheben",
+  "b9933bd394c7f7b6": "Veröffentlichen",
+  "de6a7589618a86cd": [
+    "Veröffentlichung von ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " aufheben?"
+  ],
+  "221aea2ea08c85f1": "Sie kommt zurück zu den unveröffentlichten Versionen; ihr Veröffentlichungsdatum bleibt.",
+  "a77b1a65b33887df": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " veröffentlichen?"
+  ],
+  "9e1f9180053f5ccd": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " bearbeiten"
+  ],
   "d5ab66d923736091": "„Arbeit“ öffnen",
   "14d64803e12bc236": "Neues Arbeitselement",
   "743335f793bb919c": "Arbeitselement mit Thread verknüpfen",

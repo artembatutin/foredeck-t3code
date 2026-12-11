@@ -125,4 +125,18 @@ describe("Work paged filter queries", () => {
     expect(atoms.pagedList({ ...input, assignedTo: "acc-1" })).not.toBe(narrowed);
     expect(atoms.pagedList({ ...input, types: [], statusNames: [] })).toBe(atoms.pagedList(input));
   });
+
+  it("asks every page for the fix versions chosen, each choice its own entry", () => {
+    const atoms = createWorkEnvironmentAtoms(
+      Atom.runtime(
+        Layer.effect(EnvironmentRegistry, Effect.die("The test mocks the RPC boundary")),
+      ),
+    );
+    const input = { environmentId, sources: [{ sourceId, kind: "jira" as const }], pageCount: 1 };
+    const narrowed = atoms.pagedList({ ...input, fixVersions: ["1.4"] });
+    registry.get(narrowed);
+    expect(server.reads).toEqual([{ sourceId, limit: 50, fixVersions: ["1.4"] }]);
+    expect(atoms.pagedList({ ...input, fixVersions: ["1.5"] })).not.toBe(narrowed);
+    expect(atoms.pagedList({ ...input, fixVersions: [] })).toBe(atoms.pagedList(input));
+  });
 });

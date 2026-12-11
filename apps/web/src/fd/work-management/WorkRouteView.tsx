@@ -163,6 +163,7 @@ import {
   WorkFilterMenu,
   type WorkListFilters,
 } from "./WorkFilterMenu";
+import { WorkVersionLine } from "./WorkVersionLine";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
 import { useOpenProjectSettings } from "./projectSettingsLink";
@@ -194,6 +195,8 @@ export interface WorkSearch {
   /** The tracker's own issue type and status names the list is narrowed to. */
   readonly types?: ReadonlyArray<string>;
   readonly statusNames?: ReadonlyArray<string>;
+  /** Fix version names the list is narrowed to. */
+  readonly fixVersions?: ReadonlyArray<string>;
   /**
    * How the list is ordered; absent for the default, Updated. Not `sort`: the pull request
    * list's link spreads every route's search into its own, whose `sort` takes other values.
@@ -248,6 +251,7 @@ export function validateWorkSearch(raw: Record<string, unknown>): WorkSearch {
     ...(assignee === undefined ? {} : { assignee }),
     ...(names(raw.types) === undefined ? {} : { types: names(raw.types)! }),
     ...(names(raw.statusNames) === undefined ? {} : { statusNames: names(raw.statusNames)! }),
+    ...(names(raw.fixVersions) === undefined ? {} : { fixVersions: names(raw.fixVersions)! }),
     ...(sort === undefined ? {} : { sortBy: sort }),
     ...(text(raw.item, 300) === undefined ? {} : { item: text(raw.item, 300)! }),
     ...(raw.new === true ? { new: true as const } : {}),
@@ -500,14 +504,23 @@ function WorkProjectView({
   // The board's columns are its statuses, so it shows no status filter.
   const statusNames =
     !board && filterSources("status").length > 0 ? [...(search.statusNames ?? [])] : [];
+  const versionSources = filterSources("version");
+  const fixVersions = versionSources.length > 0 ? [...(search.fixVersions ?? [])] : [];
   const labels = [...(search.labels ?? [])];
   const appliedFilters: ReadonlyArray<WorkListFilter> = [
     ...(assigneeFilter === null || assigneeFilter.kind === "me" ? [] : (["assignee"] as const)),
     ...(types.length === 0 ? [] : (["type"] as const)),
     ...(statusNames.length === 0 ? [] : (["status"] as const)),
+    ...(fixVersions.length === 0 ? [] : (["version"] as const)),
   ];
   const shownSources = workFilterSources(selectedSources, assignedToMe, appliedFilters);
-  const listFilters: WorkListFilters = { assignee: assigneeFilter, types, statusNames, labels };
+  const listFilters: WorkListFilters = {
+    assignee: assigneeFilter,
+    types,
+    statusNames,
+    fixVersions,
+    labels,
+  };
   const setListFilters = (next: WorkListFilters) => {
     const me = next.assignee?.kind === "me";
     if (me !== assignedToMe) {
@@ -530,6 +543,7 @@ function WorkProjectView({
             : { id: next.assignee.id, label: next.assignee.label },
       types: next.types.length === 0 ? undefined : next.types,
       statusNames: next.statusNames.length === 0 ? undefined : next.statusNames,
+      fixVersions: next.fixVersions.length === 0 ? undefined : next.fixVersions,
       labels: next.labels.length === 0 ? undefined : next.labels,
     });
   };
@@ -540,7 +554,7 @@ function WorkProjectView({
   // Filtered, every view is one flat list, so nothing found sits in a folded group.
   const grouped = board || workViewGrouped(view, filtering);
   // Pages loaded so far; any change to what the list shows starts again from the first page.
-  const listKey = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${view}|${layout}|${term ?? ""}|${JSON.stringify([labels, assigneeFilter, types, statusNames])}`;
+  const listKey = `${environmentId}|${shownSources.map((source) => source.sourceId).join(",")}|${view}|${layout}|${term ?? ""}|${JSON.stringify([labels, assigneeFilter, types, statusNames, fixVersions])}`;
   const [paging, setPaging] = useState({ key: listKey, pageCount: 1, closedPageCount: 1 });
   const pageCount = paging.key === listKey ? paging.pageCount : 1;
   const closedPageCount = paging.key === listKey ? paging.closedPageCount : 1;
@@ -567,6 +581,7 @@ function WorkProjectView({
                 : undefined,
           types,
           statusNames,
+          fixVersions,
         };
   const listsUnknown = environmentId !== null && workListsUnknownStatus(support.get(environmentId));
   // Grouped views read their open items first and to their end; done ones wait for Done to open.
@@ -819,6 +834,7 @@ function WorkProjectView({
       assignee: undefined,
       types: undefined,
       statusNames: undefined,
+      fixVersions: undefined,
     });
   };
   const personSources = filterSources("assignee").filter((source) => source.capabilities.people);
@@ -853,6 +869,10 @@ function WorkProjectView({
             supported:
               workWorkflowQuery(environmentSupport, statusSources[0]!.sourceId) !== undefined,
           },
+    versions:
+      environmentId === null || versionSources.length === 0
+        ? null
+        : { environmentId, sourceIds: versionSources.map((source) => source.sourceId) },
   };
   const createSource =
     readable && selectedProject !== undefined && canCreate
@@ -1417,6 +1437,15 @@ function WorkProjectView({
               ) : null}
               {readable && selectedProject !== undefined ? (
                 <WorkFilterChips filters={listFilters} onChange={setListFilters} />
+              ) : null}
+              {readable && environmentId !== null && fixVersions.length === 1 ? (
+                <WorkVersionLine
+                  key={`${versionSources[0]!.sourceId}:${fixVersions[0]}`}
+                  environmentId={environmentId}
+                  sourceId={versionSources[0]!.sourceId}
+                  name={fixVersions[0]!}
+                  onRenamed={(name) => setSearch({ fixVersions: [name] })}
+                />
               ) : null}
               {body}
             </WorkspacePageContainer>

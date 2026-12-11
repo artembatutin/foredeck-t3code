@@ -24977,7 +24977,9 @@
   "4ca6604763ab9ec4": "Osoba przypisana",
   "f63db6072fadd9e4": "Ja",
   "8b5eb182f844148b": "Typ",
+  "29e7930e8c30a0e0": "Wersja poprawki",
   "28406b260dd27b2b": "Status",
+  "88e0ecb9c41a9081": ["Wydane (", ["count"], ")"],
   "5f6e88f64d12d182": "Znajdź osobę",
   "e540b0f0eb39a298": "Filtruj według etykiet",
   "c58e1d905061509b": "Dodaj kolejną etykietę",
@@ -24987,6 +24989,7 @@
   "d624dcbaadf15e3f": ["Osoba przypisana: ", ["person"]],
   "dd09b639446b18e3": ["Typ: ", ["type"]],
   "95fc595274fe6740": ["Status: ", ["status"]],
+  "5ab2bec4a49c1b32": ["Wersja poprawki: ", ["version"]],
   "d2a2d2df9577a60e": ["Etykieta: ", ["label"]],
   "c4ae99ea865868c5": "Zastosowane filtry",
   "c298f16f40f8eff0": ["Usuń filtr ", ["filter"]],
@@ -25332,6 +25335,49 @@
   "920768a9bf1db71a": "Jego czas wraca do pozostałego oszacowania w Jira.",
   "84eda2652a95d8f1": "Usuń",
   "08f9e15d328ad1e3": "Do tego statusu prowadzi kilka przejść:",
+  "382aebc8a84c0e42": ["Wersja poprawki ", ["version"]],
+  "0fffdb73d513d796": "Wydana",
+  "41c6e10c2a814a77": ["Wydana ", ["date"]],
+  "d32f75d9bd6940a3": "Brak daty wydania",
+  "6517cd41ae53acd1": ["Data wydania ", ["date"]],
+  "c748d716efa74c00": [["done"], " z ", ["total"], " gotowe"],
+  "028e1b6b00bd4442": "Liczenie otwartych elementów…",
+  "fc9e6ec156e846cb": "Wszystkie jej elementy są gotowe.",
+  "4b89f876449ca182": "1 element jest nadal otwarty.",
+  "b77dc6d2dd5d854c": ["Otwarte elementy: ", ["count"], "."],
+  "d10d899ddd8b99f7": "Datą wydania zostanie dzisiejsza data.",
+  "38d09b98b7327326": "Co stanie się z otwartymi elementami",
+  "a6ff02e0482fb932": ["Przenieś je do ", ["version"]],
+  "8741eb135b936975": ["Zostaw je w ", ["version"]],
+  "532b10b58936adb0": "Nazwa wersji",
+  "04a98383317ce7eb": "Data wydania",
+  "86a6bd3c2bb7440b": "Edytuj",
+  "8b52135bfad37d89": "Cofnij wydanie",
+  "b9933bd394c7f7b6": "Wydaj",
+  "de6a7589618a86cd": [
+    "Cofnąć wydanie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "221aea2ea08c85f1": "Wraca do niewydanych wersji; jej data wydania zostaje.",
+  "a77b1a65b33887df": [
+    "Wydać ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "9e1f9180053f5ccd": [
+    "Edytuj ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d5ab66d923736091": "Otwórz Pracę",
   "14d64803e12bc236": "Nowy element pracy",
   "743335f793bb919c": "Powiąż element Pracy z wątkiem",

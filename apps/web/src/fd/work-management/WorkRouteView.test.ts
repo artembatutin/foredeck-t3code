@@ -35,6 +35,8 @@ type PagedListInput = {
   assignedTo?: string | null;
   types?: ReadonlyArray<string>;
   statusNames?: ReadonlyArray<string>;
+  fixVersions?: ReadonlyArray<string>;
+  sources?: ReadonlyArray<{ sourceId: string; kind: string }>;
 };
 
 const world = vi.hoisted(() => ({
@@ -194,6 +196,9 @@ vi.mock("./CreateWorkItemDialog", () => ({
   CreateWorkItemDialog: (props: object) =>
     createElement("aside", { ...props, "data-create": true }),
 }));
+vi.mock("./WorkVersionLine", () => ({
+  WorkVersionLine: (props: object) => createElement("aside", { ...props, "data-version": true }),
+}));
 vi.mock("./WorkBoard", () => ({
   WorkBoard: (props: object) => createElement("aside", { ...props, "data-board": true }),
 }));
@@ -223,6 +228,12 @@ vi.mock("./state", () => ({
     workflows: world.workflows,
     projectOpenItems: world.openItems,
     people: () => ({ people: [{ id: "acc-ada", label: "Ada" }] }),
+    versions: () => ({
+      versions: [
+        { id: "201", name: "1.4", releaseDate: null, released: false, archived: false },
+        { id: "200", name: "1.3", releaseDate: "2026-11-01", released: true, archived: false },
+      ],
+    }),
   },
 }));
 
@@ -1275,6 +1286,84 @@ describe("the Work Filter menu", () => {
     expect(option(view, "Unassigned")).toBeUndefined();
     expect(chips(view)).toEqual(["Assignee: Me"]);
     expect(lastListRead()?.types).toEqual([]);
+  });
+
+  describe("by fix version", () => {
+    const markdownId = WorkSourceId.make("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+    beforeEach(() => {
+      world.sources.mockImplementation(() => ({
+        sources: [
+          {
+            sourceId,
+            kind: "jira",
+            label: "Issues",
+            health: { status: "ok" },
+            capabilities: {
+              create: false,
+              people: true,
+              filters: ["assignee", "type", "status", "version"],
+            },
+          },
+          {
+            sourceId: markdownId,
+            kind: "markdown",
+            label: "Tasks",
+            health: { status: "ok" },
+            capabilities: { create: false, people: false, filters: ["assignee"] },
+          },
+        ],
+      }));
+      stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+    });
+    const versionLines = (view: ReactTestRenderer) =>
+      view.root.findAll((node) => node.type === "aside" && node.props["data-version"] === true);
+
+    it("offers unreleased versions with released ones folded, and narrows the list to one", async () => {
+      const view = await open({ project: "env-a:project-a" });
+      const sections = view.root
+        .findAll((node) => node.type === "section")
+        .map((node) => node.props["aria-label"]);
+      expect(sections).toContain("Fix version");
+      expect(option(view, "1.4")).toBeDefined();
+      expect(option(view, "1.3")).toBeUndefined();
+      const fold = view.root.find(
+        (node) => node.type === "button" && textOf(node) === "Released (1)",
+      );
+      await act(async () => fold.props.onClick());
+      expect(option(view, "1.3")).toBeDefined();
+      await act(async () => option(view, "1.4")!.props.onClick());
+      const next = await follow(view);
+      expect(next).toMatchObject({ fixVersions: ["1.4"] });
+      expect(chips(view)).toEqual(["Fix version: 1.4"]);
+    });
+
+    it("asks only the Jira source for that fix version, the Markdown source contributing nothing", async () => {
+      const view = await open({ project: "env-a:project-a", fixVersions: ["1.4"] });
+      const read = lastListRead();
+      expect(read).toMatchObject({ fixVersions: ["1.4"] });
+      expect(read?.sources?.map((source) => source.sourceId)).toEqual([sourceId]);
+      expect(versionLines(view).map((line) => [line.props.sourceId, line.props.name])).toEqual([
+        [sourceId, "1.4"],
+      ]);
+    });
+
+    it("reads both sources again once the version filter is removed", async () => {
+      const view = await open({ project: "env-a:project-a", fixVersions: ["1.4"] });
+      const chip = view.root.findByProps({ "aria-label": "Remove filter Fix version: 1.4" });
+      await act(async () => chip.props.onClick());
+      await follow(view);
+      expect(lastListRead()?.sources?.map((source) => source.sourceId)).toEqual([
+        sourceId,
+        markdownId,
+      ]);
+      expect(versionLines(view)).toEqual([]);
+    });
+
+    it("shows no version line with two versions chosen", async () => {
+      const view = await open({ project: "env-a:project-a", fixVersions: ["1.4", "1.3"] });
+      expect(lastListRead()).toMatchObject({ fixVersions: ["1.4", "1.3"] });
+      expect(versionLines(view)).toEqual([]);
+    });
   });
 });
 

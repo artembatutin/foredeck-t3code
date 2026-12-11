@@ -57,6 +57,9 @@ import {
   type WorkSourceVersionsInput,
   type WorkVersion,
   type WorkVersionCreateInput,
+  type WorkVersionProgress,
+  type WorkVersionProgressInput,
+  type WorkVersionUpdateInput,
   type WorkOpenItems,
   type WorkOpenItemsInput,
   type WorkThreadLink,
@@ -146,6 +149,7 @@ const LIST_FILTER_NAMES: Record<WorkListFilter, string> = {
   assignee: "assignee",
   type: "issue type",
   status: "status",
+  version: "fix version",
 };
 
 /** Open statuses a count reads, and the pages it reads of them: the list's own automatic budget. */
@@ -388,6 +392,19 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkVersionCreateInput,
     ) => Effect.Effect<WorkVersion, WorkDomainError>;
+    /**
+     * Renames a version, changes its release date, or releases or unreleases it, moving its open
+     * items on release where asked. No agent tool calls it.
+     */
+    readonly updateVersion: (
+      actor: WorkActor,
+      input: WorkVersionUpdateInput,
+    ) => Effect.Effect<WorkVersion, WorkDomainError>;
+    /** How many items a version fixes and how many of them are still open. */
+    readonly versionProgress: (
+      actor: WorkActor,
+      input: WorkVersionProgressInput,
+    ) => Effect.Effect<WorkVersionProgress, WorkDomainError>;
     readonly createItem: (
       actor: WorkActor,
       input: WorkItemCreateInput,
@@ -1424,6 +1441,53 @@ const make = Effect.gen(function* () {
     );
     yield* sourceChanged(input.sourceId);
     return created;
+  });
+
+  const updateVersion: WorkService["Service"]["updateVersion"] = Effect.fn(
+    "WorkService.updateVersion",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkWriteScope]);
+    const { adapter, runtime } = yield* resolveSource(input.sourceId, { interactive: true });
+    if (adapter.updateVersion === undefined || adapter.versions === undefined) {
+      return yield* new WorkUnsupported({ detail: "This source has no versions." });
+    }
+    if (input.moveOpenTo !== undefined) {
+      if (input.released !== true) {
+        return yield* new WorkInvalid({
+          detail: "Open items move only when a version is released.",
+        });
+      }
+      const target = (yield* observed(input.sourceId, adapter.versions(runtime))).find(
+        (version) => version.id === input.moveOpenTo,
+      );
+      if (target === undefined || target.released || target.id === input.versionId) {
+        return yield* new WorkInvalid({
+          detail: "Open items can move only to another unreleased version.",
+        });
+      }
+    }
+    const updated = yield* observed(
+      input.sourceId,
+      adapter.updateVersion(runtime, input.versionId, {
+        name: input.name?.trim(),
+        releaseDate: input.releaseDate,
+        released: input.released,
+        moveOpenTo: input.moveOpenTo,
+      }),
+    );
+    yield* sourceChanged(input.sourceId);
+    return updated;
+  });
+
+  const versionProgress: WorkService["Service"]["versionProgress"] = Effect.fn(
+    "WorkService.versionProgress",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkReadScope]);
+    const { adapter, runtime } = yield* resolveSource(input.sourceId, { interactive: true });
+    if (adapter.versionProgress === undefined) {
+      return yield* new WorkUnsupported({ detail: "This source has no versions." });
+    }
+    return yield* observed(input.sourceId, adapter.versionProgress(runtime, input.versionId));
   });
 
   /** Merged after a cache, so a result recorded or dismissed shows on the next read. */
@@ -2957,6 +3021,8 @@ const make = Effect.gen(function* () {
     workflow,
     versions,
     createVersion,
+    updateVersion,
+    versionProgress,
     openItems,
     createItem,
     updateItem,
