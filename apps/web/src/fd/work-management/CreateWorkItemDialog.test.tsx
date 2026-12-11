@@ -95,7 +95,7 @@ vi.mock("./WorkFixVersions", () => ({
 }));
 vi.mock("./WorkItemFields", () => ({ PRIORITY_LABELS: {} }));
 
-import { CreateWorkItemDialog } from "./CreateWorkItemDialog";
+import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
 
 const environmentId = EnvironmentId.make("env-a");
 const projectId = ProjectId.make("project-a");
@@ -326,6 +326,105 @@ describe("a new Jira item's type, fix versions and estimate", () => {
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(onCreated).toHaveBeenCalledWith(versioned);
+  });
+
+  describe("while it creates", () => {
+    const deferred = <A,>() => {
+      let resolve!: (value: A) => void;
+      const promise = new Promise<A>((done) => {
+        resolve = done;
+      });
+      return { promise, resolve };
+    };
+    const afterCreate = vi.fn<(item: WorkItemSummary) => Promise<void>>();
+    const finish = { label: "Create and deliver", labels: [], afterCreate };
+    const Action: CreateWorkItemAction = ({ children }) => children(finish);
+    const openWithAction = async (
+      onOpenChange: (open: boolean) => void = () => {},
+      onCreated: (item: WorkItemSummary) => void = () => {},
+    ) => {
+      let view!: ReactTestRenderer;
+      await act(async () => {
+        view = create(
+          <CreateWorkItemDialog
+            environmentId={environmentId}
+            projectId={projectId}
+            source={jira}
+            action={Action}
+            onOpenChange={onOpenChange}
+            onCreated={onCreated}
+          />,
+        );
+      });
+      views.push(view);
+      return view;
+    };
+    const buttons = (view: ReactTestRenderer) => view.root.findAllByType("button").slice(1);
+
+    it("lets neither create button start another create until the first settles", async () => {
+      const pending = deferred<unknown>();
+      mocks.create.mockReturnValue(pending.promise);
+      const view = await openWithAction();
+      await fill(view);
+      await act(async () => {
+        buttons(view)[0]!.props.onClick();
+      });
+
+      expect(buttons(view).map((node) => node.props.disabled)).toEqual([true, true]);
+      await act(async () => {
+        for (const button of buttons(view)) button.props.onClick();
+      });
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        pending.resolve({ _tag: "Failure" });
+      });
+      expect(buttons(view).map((node) => node.props.disabled)).toEqual([false, false]);
+    });
+
+    it("closes as soon as the item exists, before its version, estimate and delivery settle", async () => {
+      const versionWrite = deferred<unknown>();
+      mocks.create.mockResolvedValue({ _tag: "Success", value: created });
+      mocks.update.mockReturnValue(versionWrite.promise);
+      mocks.setEstimate.mockResolvedValue({ _tag: "Success", value: undefined });
+      afterCreate.mockResolvedValue(undefined);
+      const onOpenChange = vi.fn();
+      const onCreated = vi.fn();
+      const view = await openWithAction(onOpenChange, onCreated);
+      await fill(view);
+      await act(async () => {
+        buttons(view)[1]!.props.onClick();
+      });
+
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      expect(onCreated).toHaveBeenCalledWith(versioned);
+      expect(mocks.setEstimate).not.toHaveBeenCalled();
+      expect(afterCreate).not.toHaveBeenCalled();
+
+      await act(async () => {
+        versionWrite.resolve({ _tag: "Success", value: versioned });
+      });
+      expect(mocks.setEstimate.mock.calls[0]?.[0].input).toEqual({ ref, estimate: "1d 4h" });
+      expect(afterCreate).toHaveBeenCalledWith(versioned);
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onCreated).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays open with the error and the typed fields when the create fails", async () => {
+      mocks.create.mockResolvedValue({ _tag: "Failure" });
+      const onOpenChange = vi.fn();
+      const onCreated = vi.fn();
+      const view = await openWithAction(onOpenChange, onCreated);
+      await fill(view);
+      await pressCreate(view);
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onCreated).not.toHaveBeenCalled();
+      expect(view.root.findAllByType("p").map((node) => node.props.children)).toContain("failed");
+      expect(inputEnding(view, "-title").props.value).toBe("Ship SSO");
+      expect(inputEnding(view, "-estimate").props.value).toBe("1d 4h");
+      expect(buttons(view).map((node) => node.props.disabled)).toEqual([false, false]);
+    });
   });
 
   it("refuses an estimate that is not a duration before creating anything", async () => {
