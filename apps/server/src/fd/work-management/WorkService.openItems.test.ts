@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
+import { WorkUnavailable } from "./errors.ts";
 import type { WorkSourceAdapter } from "./sources/WorkSourceAdapter.ts";
 import { fakeAdapter, makeHarness, markdownConfig, owner, projectRow } from "./testkit/fakes.ts";
 import * as WorkService from "./WorkService.ts";
@@ -84,6 +85,77 @@ describe("WorkService openItems", () => {
       assert.strictEqual(open.more, true);
       assert.strictEqual(open.items.length, 1);
       assert.strictEqual(source.reads.length, 5);
+    }).pipe(Effect.provide(harness.layer));
+  });
+
+  it.effect("marks the items assigned to someone other than the source's signed-in person", () => {
+    const markdown = fakeAdapter("markdown");
+    // Each item's title names its assignee, so the source answers them the way a tracker would.
+    const adapter: WorkSourceAdapter = {
+      ...markdown.adapter,
+      me: () => Effect.succeed("me"),
+      list: (runtime, query) =>
+        Effect.map(markdown.adapter.list(runtime, query), (page) => ({
+          ...page,
+          items: page.items.map((item) => ({
+            ...item,
+            assignee: item.title === "nobody" ? null : { id: item.title, label: item.title },
+          })),
+        })),
+    };
+    const harness = makeHarness([adapter]);
+    harness.projects.set(alpha, projectRow(alpha, "/projects/alpha"));
+    return Effect.gen(function* () {
+      const work = yield* WorkService.WorkService;
+      const { sourceId } = yield* work.saveSource(owner, {
+        projectId: alpha,
+        label: "Tasks",
+        config: markdownConfig("tasks"),
+      });
+      for (const title of ["me", "alice", "nobody"])
+        yield* work.createItem(owner, { sourceId, title });
+      const byTitle = new Map(
+        (yield* work.listItems(owner, { sourceId, limit: 50 })).items.map((item) => [
+          item.title,
+          item,
+        ]),
+      );
+      assert.strictEqual(byTitle.get("alice")?.assignedToOther, true);
+      assert.isUndefined(byTitle.get("me")?.assignedToOther);
+      assert.isUndefined(byTitle.get("nobody")?.assignedToOther);
+
+      const open = yield* work.openItems(owner, { sourceId });
+      assert.deepStrictEqual(
+        open.items.filter((item) => item.assignedToOther === true).map((item) => item.ref.itemId),
+        [byTitle.get("alice")!.ref.itemId],
+      );
+    }).pipe(Effect.provide(harness.layer));
+  });
+
+  it.effect("leaves items unmarked when the source cannot say who it signs in as", () => {
+    const markdown = fakeAdapter("markdown");
+    const adapter: WorkSourceAdapter = {
+      ...markdown.adapter,
+      me: () => Effect.fail(new WorkUnavailable({ detail: "offline" })),
+      list: (runtime, query) =>
+        Effect.map(markdown.adapter.list(runtime, query), (page) => ({
+          ...page,
+          items: page.items.map((item) => ({ ...item, assignee: { id: "alice", label: "Alice" } })),
+        })),
+    };
+    const harness = makeHarness([adapter]);
+    harness.projects.set(alpha, projectRow(alpha, "/projects/alpha"));
+    return Effect.gen(function* () {
+      const work = yield* WorkService.WorkService;
+      const { sourceId } = yield* work.saveSource(owner, {
+        projectId: alpha,
+        label: "Tasks",
+        config: markdownConfig("tasks"),
+      });
+      yield* work.createItem(owner, { sourceId, title: "Open one" });
+      const open = yield* work.openItems(owner, { sourceId });
+      assert.strictEqual(open.items.length, 1);
+      assert.isUndefined(open.items[0]!.assignedToOther);
     }).pipe(Effect.provide(harness.layer));
   });
 });

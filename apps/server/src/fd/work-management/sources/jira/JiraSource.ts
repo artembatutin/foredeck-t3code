@@ -1200,6 +1200,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
             .slice(0, CREATABLE_TYPES_MAX),
         ),
       ),
+    me: myAccountId,
     people: (runtime, query) => people(runtime, query.query, query.itemId),
     create: Effect.fn("JiraSource.create")(function* (runtime, input) {
       const config = configOf(runtime);

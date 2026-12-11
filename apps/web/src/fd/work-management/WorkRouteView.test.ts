@@ -1823,7 +1823,7 @@ describe("grouping the list by whose move it is", () => {
     expect(rows(view).map(({ text }) => text.split(" ")[0])).toEqual(["fd-new", "fd-later"]);
   });
 
-  it("lists an in-progress item whose thread settled under Needs you", async () => {
+  it("lists in-progress items no thread waits on under In progress", async () => {
     // A settled thread's link leaves the project's link list; the item still says it was worked on.
     world.items = [
       item("fd-alone", {
@@ -1835,13 +1835,10 @@ describe("grouping the list by whose move it is", () => {
       ...world.items,
     ];
     const view = await open({ project: "env-a:project-a", view: "all" });
-    expect(groups(view)[0]).toMatchObject({
-      name: "Needs you",
-      rows: ["fd-alone", "fd-asks"],
-    });
-    // Moved to in progress by hand, with no thread ever on it, it waits on nobody.
-    expect(groups(view).find((group) => group.name === "Not started")?.rows).toContain(
-      "fd-by-hand",
+    expect(groups(view)[0]).toMatchObject({ name: "Needs you", rows: ["fd-asks"] });
+    // Whoever works on it moves it next, whether a thread once worked on it or it moved by hand.
+    expect(groups(view).find((group) => group.name === "In progress")?.rows).toEqual(
+      expect.arrayContaining(["fd-alone", "fd-by-hand"]),
     );
   });
 
@@ -2188,10 +2185,9 @@ describe("the page of projects", () => {
             items: [
               openItem(alphaSource, "fd-new", "todo"),
               openItem(alphaSource, "fd-later", "todo"),
-              // In progress with no open thread left is the owner's move, as the list groups it;
-              // its settled thread's link is not in the project's link list.
+              // In progress with no open thread left waits on whoever works on it, as the list
+              // groups it; its settled thread's link is not in the project's link list.
               openItem(alphaSource, "fd-alone", "in_progress", true),
-              // Moved to in progress by hand, with no thread ever on it, it is nobody's move.
               openItem(alphaSource, "fd-by-hand", "in_progress"),
               openItem(alphaSource, "fd-runs", "in_progress"),
             ],
@@ -2205,7 +2201,7 @@ describe("the page of projects", () => {
   it("lists every readable project with its counts when the link names none", async () => {
     const view = await open({});
     expect(projectRows(view).map(({ key, counts }) => ({ key, counts }))).toEqual([
-      { key: `env-a:${alpha}`, counts: "Needs you1In progress1To do3" },
+      { key: `env-a:${alpha}`, counts: "Needs you0In progress3To do2" },
       // A count past what was read says so.
       { key: `env-a:${beta}`, counts: "Needs you0+In progress0+To do1+" },
     ]);

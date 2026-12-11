@@ -288,6 +288,9 @@ describe("workListGroup", () => {
   } as const;
   const done = { status: "done" } as const;
   const cancelled = { status: "cancelled" } as const;
+  const othersInProgress = { status: "in_progress", assignedToOther: true } as const;
+  const othersTodo = { status: "todo", assignedToOther: true } as const;
+  const mineInProgress = { status: "in_progress", assignedToOther: false } as const;
 
   it.each([
     ["Factory says it is yours", todo, null, "yours", "needs-you"],
@@ -307,10 +310,21 @@ describe("workListGroup", () => {
     ["a thread is working", inProgress, "working", null, "in-progress"],
     ["a working thread over Factory's queue", todo, "working", "queued", "in-progress"],
     ["Factory queued it", todo, null, "queued", "queued"],
-    ["a cancelled delivery's held result", heldCancelled, "stopped", null, "not-started"],
+    ["a cancelled delivery's held result", heldCancelled, "stopped", null, "in-progress"],
     ["a todo with nothing running", todo, null, null, "not-started"],
-    ["an in-progress item no thread is on", inProgress, "unattended", undefined, "needs-you"],
-    ["an in-progress item no thread ever worked on", inProgress, null, undefined, "not-started"],
+    ["an in-progress item no thread is on", inProgress, "unattended", undefined, "in-progress"],
+    ["an in-progress item no thread ever worked on", inProgress, null, undefined, "in-progress"],
+    ["someone else's in-progress item", othersInProgress, null, undefined, "in-progress"],
+    [
+      "someone else's item a thread asks about",
+      othersInProgress,
+      "needs-input",
+      null,
+      "in-progress",
+    ],
+    ["someone else's item Factory calls yours", othersTodo, null, "yours", "in-progress"],
+    ["someone else's todo with nothing running", othersTodo, null, null, "not-started"],
+    ["an item of yours a thread asks about", mineInProgress, "needs-input", null, "needs-you"],
     ["a done item Factory still lists", done, null, "yours", "done"],
     ["a done item with a working hint", done, "working", "working", "done"],
     ["a cancelled item", cancelled, null, "queued", "done"],
