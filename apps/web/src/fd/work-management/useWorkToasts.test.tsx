@@ -36,7 +36,11 @@ vi.mock("gt-react", async (importOriginal) => {
 });
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => setStatus }));
 vi.mock("../../lib/utils", () => ({ randomUUID: () => "release" }));
-vi.mock("./state", () => ({ workCommands: { setStatus: {}, restoreResult: {} } }));
+vi.mock("../../state/use-atom-query-runner", () => ({ useAtomQueryRunner: () => vi.fn() }));
+vi.mock("./state", () => ({
+  workCommands: { setStatus: {}, restoreResult: {} },
+  workEnvironment: { detail: {} },
+}));
 import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 import { closeWorkToastsAbove, useWorkToasts, WorkToastAnchor } from "./useWorkToasts";
 

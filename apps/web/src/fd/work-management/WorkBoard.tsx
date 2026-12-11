@@ -79,7 +79,7 @@ import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusDot } from "./shared";
 import { workCommands, workEnvironment } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
 import { PRIORITY_LABELS } from "./WorkItemFields";
-import { WorkTransitionChoices } from "./WorkTransitionChoices";
+import { WorkTransitionChoices, type WorkUndoing } from "./WorkTransitionChoices";
 
 export interface WorkBoardEntry {
   readonly source: WorkSource;
@@ -177,7 +177,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     readonly entry: Entry;
     readonly column: WorkBoardColumn | null;
     readonly candidates: ReadonlyArray<WorkTransition>;
-    readonly undo?: { readonly restoreRelease: string; readonly expectedRevision?: string };
+    readonly undo?: WorkUndoing;
   } | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -203,10 +203,18 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       return next;
     });
 
+  const loadTransitions = async (entry: Entry) => {
+    const read = await readDetail({ environmentId, input: { ref: entry.item.ref } });
+    return read._tag === "Success"
+      ? { _tag: "Success" as const, value: read.value.transitions }
+      : read;
+  };
+
   const runUndo = async (entry: Entry, undo: WorkUndo) => {
     const outcome = await runWorkUndo(undo, {
       setStatus: (input) => setStatus({ environmentId, input }),
       restoreResult: (input) => restoreResult({ environmentId, input }),
+      loadTransitions: () => loadTransitions(entry),
     });
     if (outcome._tag === "candidates") {
       setChoice({
@@ -215,6 +223,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         candidates: outcome.candidates,
         undo: {
           restoreRelease: undo.releaseId,
+          ...(undo.statusName === undefined ? {} : { status: undo.statusName }),
           ...(undo.status?.expectedRevision === undefined
             ? {}
             : { expectedRevision: undo.status.expectedRevision }),
@@ -234,7 +243,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     column: WorkBoardColumn | null,
     releaseId: string,
     outcome: WorkWriteOutcome<WorkItemSummary>,
-    undoing?: { readonly restoreRelease: string; readonly expectedRevision?: string },
+    undoing?: WorkUndoing,
   ) => {
     const { item } = entry;
     if (outcome._tag !== "success") settlePending(keyOf(entry));
@@ -306,10 +315,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       from,
       column,
       releaseId,
-      loadTransitions: async () => {
-        const read = await readDetail({ environmentId, input: { ref: entry.item.ref } });
-        return read._tag === "Success" ? { _tag: "Success", value: read.value.transitions } : read;
-      },
+      loadTransitions: () => loadTransitions(entry),
       setStatus: (input) => setStatus({ environmentId, input }),
     });
     if (outcome._tag === "written") return settle(entry, column, releaseId, outcome.outcome);
@@ -466,6 +472,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
             {choice === null ? null : (
               <WorkTransitionChoices
                 candidates={choice.candidates}
+                status={choice.undo?.status}
                 onPick={(transition) => void pick(transition)}
               />
             )}

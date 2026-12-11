@@ -90,6 +90,7 @@ import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../stat
 import { useEnvironmentQuery } from "../../state/query";
 import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { FdRelativeTime } from "../list-rows";
 import { LinkThreadDialog } from "./LinkThreadDialog";
@@ -107,7 +108,7 @@ import { WorkPanelSection } from "./WorkPanelSection";
 import { WorkTimeSection } from "./WorkTimeSection";
 import { WorkCommentsSection } from "./WorkCommentsSection";
 import { WorkFixVersionsRow } from "./WorkFixVersions";
-import { WorkTransitionChoices } from "./WorkTransitionChoices";
+import { WorkTransitionChoices, type WorkUndoing } from "./WorkTransitionChoices";
 import { useWorkToasts } from "./useWorkToasts";
 
 /**
@@ -295,6 +296,10 @@ function LoadedWorkItem({
   const setLink = useAtomCommand(workCommands.setLink);
   const dismissResult = useAtomCommand(workCommands.dismissResult);
   const restoreResult = useAtomCommand(workCommands.restoreResult);
+  const readDetail = useAtomQueryRunner(workEnvironment.detail, {
+    refresh: true,
+    reportFailure: false,
+  });
   const canDismiss = useWorkWritable(environmentId, workCommands.dismissResult, "items.write");
   const canWrite = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
   const canLink = useWorkWritable(environmentId, workCommands.setLink, "links");
@@ -309,7 +314,7 @@ function LoadedWorkItem({
   // An Undo answered with transitions finishes on the one picked, result and all.
   const [candidates, setCandidates] = useState<{
     readonly list: ReadonlyArray<WorkTransition>;
-    readonly undo?: { readonly restoreRelease: string; readonly expectedRevision?: string };
+    readonly undo?: WorkUndoing;
   } | null>(null);
   // SonarQube records why an issue was accepted, so won't do asks for it first.
   const [acceptReason, setAcceptReason] = useState<string | null>(null);
@@ -395,12 +400,19 @@ function LoadedWorkItem({
     const outcome = await runWorkUndo(undo, {
       setStatus: (input) => setStatus({ environmentId, input }),
       restoreResult: (input) => restoreResult({ environmentId, input }),
+      loadTransitions: async () => {
+        const read = await readDetail({ environmentId, input: { ref: item.ref } });
+        return read._tag === "Success"
+          ? { _tag: "Success" as const, value: read.value.transitions }
+          : read;
+      },
     });
     if (outcome._tag === "candidates") {
       return setCandidates({
         list: outcome.candidates,
         undo: {
           restoreRelease: undo.releaseId,
+          ...(undo.statusName === undefined ? {} : { status: undo.statusName }),
           ...(undo.status?.expectedRevision === undefined
             ? {}
             : { expectedRevision: undo.status.expectedRevision }),
@@ -423,7 +435,7 @@ function LoadedWorkItem({
       | { readonly transitionId: string },
     title?: (after: WorkItemSummary) => string,
     // An Undo finished on a picked transition keeps the Undo's own revision guard.
-    undoing?: { readonly restoreRelease: string; readonly expectedRevision?: string },
+    undoing?: WorkUndoing,
   ) => {
     setCandidates(null);
     setAcceptReason(null);
@@ -1018,6 +1030,7 @@ function LoadedWorkItem({
         {candidates !== null ? (
           <WorkTransitionChoices
             candidates={candidates.list}
+            status={candidates.undo?.status}
             onPick={(candidate) =>
               void changeStatus({ transitionId: candidate.id }, undefined, candidates.undo)
             }

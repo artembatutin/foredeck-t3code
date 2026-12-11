@@ -5808,6 +5808,20 @@
     " changed after that action, so Undo was not applied. Review it and change it by hand."
   ],
   "5bfe656e0fc3635e": [["key"], " has several ways back; change its status by hand."],
+  "8deaabee2dc47c80": [
+    "No transition leads ",
+    ["key"],
+    " back to ",
+    ["status"],
+    "; change its status by hand."
+  ],
+  "89d09d7fe35b84d9": [
+    "The ",
+    ["transition"],
+    " transition back needs fields Work cannot fill; change ",
+    ["key"],
+    " by hand."
+  ],
   "0bb31efa69b62247": "View environment",
   "f79fceddc0490be3": "Read threads, status, checkpoints, and configuration.",
   "d4d523fadb7d9297": "Operate tasks",
@@ -7731,6 +7745,7 @@
   "11e016bb5402e7d1": "Loading work item",
   "e2b25753920b5aff": "Couldn't load this item",
   "4007ac2c8751636a": "Choose a transition",
+  "cb553826b5368765": ["Several transitions reach ", ["status"], ":"],
   "1f38fc729df71bd6": [["key"], " is now ", ["status"]],
   "dbf7c79a0d41cb6a": ["Cancel ", ["key"], "?"],
   "9f3600ca7b0f3158": "It stays in the source as cancelled.",

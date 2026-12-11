@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 
 import {
+  sameStatusName,
   type WorkCommandResult,
   workStatusInput,
   type WorkWriteOutcome,
@@ -41,9 +42,6 @@ const WORK_OWN_WORKFLOW: ReadonlyArray<WorkWorkflowStatus> = [
 
 /** Whether a workflow status is one of Work's own rather than a tracker's named status. */
 const workOwnWorkflowStatus = (status: WorkWorkflowStatus): boolean => status.id === status.status;
-
-const sameStatusName = (left: string, right: string) =>
-  left.trim().toLowerCase() === right.trim().toLowerCase();
 
 export interface WorkBoardColumn {
   readonly key: string;

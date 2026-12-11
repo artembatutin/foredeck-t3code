@@ -184,6 +184,9 @@ vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: string) =>
     command === "saveSource" ? world.saveSource : () => undefined,
 }));
+vi.mock("../../state/use-atom-query-runner", () => ({
+  useAtomQueryRunner: () => () => undefined,
+}));
 vi.mock("./projectSettingsLink", () => ({
   useOpenProjectSettings: () => world.openProjectSettings,
 }));

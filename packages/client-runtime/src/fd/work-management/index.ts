@@ -77,6 +77,7 @@ export {
   type WorkRelationshipDraft,
   type WorkRelationshipField,
   type WorkUndo,
+  type WorkUndoOutcome,
   type WorkWriteOutcome,
 } from "./writes.ts";
 export {

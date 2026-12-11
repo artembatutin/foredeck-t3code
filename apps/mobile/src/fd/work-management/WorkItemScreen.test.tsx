@@ -18,6 +18,7 @@ const world = vi.hoisted(() => ({
   older: null as unknown,
   setOlder: vi.fn(),
   commands: {} as Record<string, ReturnType<typeof vi.fn>>,
+  readDetail: vi.fn(),
 }));
 const { Button } = vi.hoisted(() => ({
   Button: ({
@@ -127,9 +128,30 @@ vi.mock("../../state/entities", () => ({ useThreadShells: () => [] }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: string) => (world.commands[command] ??= vi.fn()),
 }));
+vi.mock("../../state/use-atom-query-runner", () => ({
+  useAtomQueryRunner: () => world.readDetail,
+}));
 vi.mock("../../state/use-composer-drafts", () => ({}));
 vi.mock("./shared", () => ({
-  MenuRow: ({ label }: { label: string }) => <div role="row" aria-label={label} />,
+  MenuRow: ({
+    label,
+    actions,
+    onSelect,
+  }: {
+    label: string;
+    actions: ReadonlyArray<{ id: string; title: string }>;
+    onSelect: (id: string) => void;
+  }) => (
+    <div role="row" aria-label={label}>
+      {actions.map((action) => (
+        <button
+          key={action.id}
+          data-row-action={action.title}
+          onClick={() => onSelect(action.id)}
+        />
+      ))}
+    </div>
+  ),
   Rows: ({ children }: { children?: ReactNode }) => <>{children}</>,
   Field: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   WorkSheet: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -159,7 +181,7 @@ vi.mock("./state", () => ({
     deleteTimeLog: "deleteTimeLog",
     startThread: "startThread",
   },
-  workEnvironment: { breakdownProposals: () => "breakdown-proposals" },
+  workEnvironment: { breakdownProposals: () => "breakdown-proposals", detail: "detail" },
   workOlderCommentsAtom: () => "older-comments",
   workOlderCommentsKey: () => "key",
 }));
@@ -444,5 +466,70 @@ describe("older comments", () => {
 
     expect(shown).toEqual(["Earlier", "Latest"]);
     expect(byLabel(container, "Show older comments")).toBeNull();
+  });
+});
+
+describe("Undo of a status change on a Jira item", () => {
+  const toTodo = (id: string, toName: string) => ({
+    id,
+    name: toName,
+    to: "todo" as const,
+    toName,
+    requiresFields: false,
+  });
+  const backlog = () =>
+    jira({
+      nativeStatus: { id: "2", name: "Backlog" },
+      transitions: [{ ...toTodo("31", "Refinement"), to: "in_progress" }],
+      capabilities: { ...jira().capabilities, transitions: true, statuses: [] },
+    });
+  const movedToRefinement = async () => {
+    world.commands.setStatus = vi.fn().mockResolvedValue({
+      _tag: "Success",
+      value: {
+        ...backlog(),
+        status: "in_progress",
+        nativeStatus: { id: "3", name: "Refinement" },
+        revision: "r2",
+      },
+    });
+    render(backlog());
+    await act(async () =>
+      container.querySelector<HTMLElement>("[data-row-action='Refinement']")!.click(),
+    );
+    world.commands.setStatus.mockClear();
+  };
+  const transitionsBack = (transitions: ReadonlyArray<ReturnType<typeof toTodo>>) =>
+    world.readDetail.mockResolvedValue({ _tag: "Success", value: { ...backlog(), transitions } });
+
+  it("goes straight back through the transition to the status it left", async () => {
+    await movedToRefinement();
+    transitionsBack([
+      toTodo("41", "On Hold"),
+      toTodo("42", "Backlog"),
+      toTodo("43", "Ready for QA"),
+    ]);
+    await press("Undo");
+    expect(world.alert).not.toHaveBeenCalled();
+    expect(world.commands.setStatus).toHaveBeenCalledTimes(1);
+    expect(world.commands.setStatus).toHaveBeenCalledWith({
+      environmentId,
+      input: { ref, transitionId: "42", expectedRevision: "r2", restoreRelease: "uuid" },
+    });
+  });
+
+  it("names the status in the chooser when several transitions reach it", async () => {
+    await movedToRefinement();
+    transitionsBack([toTodo("41", "On Hold"), toTodo("42", "Backlog"), toTodo("44", "Backlog")]);
+    await press("Undo");
+    expect(world.commands.setStatus).not.toHaveBeenCalled();
+    const [title, message, buttons] = world.alert.mock.calls[0] as [
+      string,
+      string,
+      Array<{ text: string }>,
+    ];
+    expect(title).toBe("Choose a transition");
+    expect(message).toBe("Several transitions reach Backlog:");
+    expect(buttons.map((button) => button.text)).toEqual(["Backlog", "Backlog", "Cancel"]);
   });
 });

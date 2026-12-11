@@ -171,6 +171,8 @@ const columns: ReadonlyArray<WorkBoardColumn> = workBoardColumns([
     sourceId: jira,
     statuses: [
       { id: "1", name: "To Do", status: "todo" },
+      { id: "2", name: "Backlog", status: "todo" },
+      { id: "3", name: "Refinement", status: "in_progress" },
       { id: "4", name: "In Review", status: "in_progress" },
       { id: "5", name: "Done", status: "done" },
     ],
@@ -389,6 +391,72 @@ describe("dropping a card", () => {
       environmentId,
       input: expect.objectContaining({ ref: jiraCard.item.ref, transitionId: "32" }),
     });
+  });
+});
+
+describe("Undo of a move", () => {
+  const backlogCard: WorkBoardEntry = {
+    source: source(jira, "jira"),
+    item: item(jira, "PROJ-2", { nativeStatus: { id: "2", name: "Backlog" } }),
+  };
+  const toTodo = (id: string, toName: string) => transition(id, toName, { to: "todo" });
+  const movedToRefinement = async () => {
+    transitionsAre([transition("31", "Refinement")]);
+    written(backlogCard, { status: "in_progress", nativeStatus: { id: "3", name: "Refinement" } });
+    const view = await render(true, [backlogCard]);
+    await moveTo(view, backlogCard, "Refinement");
+    const undo = world.toasts.at(-1)!.actionProps!;
+    world.setStatus.mockClear();
+    world.toasts = [];
+    return { view, undo };
+  };
+
+  it("goes straight back through the transition to the status the card left", async () => {
+    const { view, undo } = await movedToRefinement();
+    transitionsAre([
+      toTodo("41", "On Hold"),
+      toTodo("42", "Backlog"),
+      toTodo("43", "Ready for QA"),
+    ]);
+    await act(async () => undo.onClick());
+    await flush();
+    expect(view.root.findAll((node) => node.props["data-chooser"] === true)).toEqual([]);
+    expect(world.setStatus).toHaveBeenCalledTimes(1);
+    expect(world.setStatus).toHaveBeenCalledWith({
+      environmentId,
+      input: {
+        ref: backlogCard.item.ref,
+        transitionId: "42",
+        expectedRevision: "r2",
+        restoreRelease: "release-1",
+      },
+    });
+    expect(world.toasts).toEqual([]);
+  });
+
+  it("names the status it goes back to when several transitions reach it", async () => {
+    const { view, undo } = await movedToRefinement();
+    transitionsAre([toTodo("41", "On Hold"), toTodo("42", "Backlog"), toTodo("44", "Backlog")]);
+    await act(async () => undo.onClick());
+    await flush();
+    expect(world.setStatus).not.toHaveBeenCalled();
+    const chooser = view.root.find((node) => node.props["data-chooser"] === true);
+    expect(textOf(chooser)).toContain("Several transitions reach Backlog:");
+    expect(chooser.findAllByType("button").map(textOf)).toEqual(["Move 42", "Move 44"]);
+  });
+
+  it("says no transition leads back, naming the status", async () => {
+    const { undo } = await movedToRefinement();
+    transitionsAre([toTodo("41", "On Hold")]);
+    await act(async () => undo.onClick());
+    await flush();
+    expect(world.setStatus).not.toHaveBeenCalled();
+    expect(world.toasts).toEqual([
+      expect.objectContaining({
+        type: "error",
+        description: "No transition leads PROJ-2 back to Backlog; change its status by hand.",
+      }),
+    ]);
   });
 });
 

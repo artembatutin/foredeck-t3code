@@ -6022,6 +6022,20 @@
     " wurde nach dieser Aktion geändert, daher wurde „Rückgängig“ nicht angewendet. Prüfe es und ändere es von Hand."
   ],
   "5bfe656e0fc3635e": [["key"], " hat mehrere Wege zurück; ändere seinen Status von Hand."],
+  "8deaabee2dc47c80": [
+    "Kein Übergang führt ",
+    ["key"],
+    " zurück nach ",
+    ["status"],
+    "; ändere seinen Status von Hand."
+  ],
+  "89d09d7fe35b84d9": [
+    "Der Übergang ",
+    ["transition"],
+    " zurück braucht Felder, die Work nicht ausfüllen kann; ändere ",
+    ["key"],
+    " von Hand."
+  ],
   "0bb31efa69b62247": "Umgebung ansehen",
   "f79fceddc0490be3": "Threads, Status, Checkpoints und Konfiguration lesen.",
   "d4d523fadb7d9297": "Aufgaben steuern",
@@ -23793,6 +23807,14 @@
   "920768a9bf1db71a": "Die Zeit geht in Jira zurück an die Restschätzung.",
   "84eda2652a95d8f1": "Löschen",
   "08f9e15d328ad1e3": "Mehrere Übergänge führen zu diesem Status:",
+  "2fc24c1acdfb8a4d": [
+    "Mehrere Übergänge führen zu ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ":"
+  ],
   "382aebc8a84c0e42": ["Lösungsversion ", ["version"]],
   "0fffdb73d513d796": "Veröffentlicht",
   "41c6e10c2a814a77": ["Veröffentlicht am ", ["date"]],

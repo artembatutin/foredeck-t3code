@@ -1,6 +1,6 @@
 import { isValidElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
-import { expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   beginWorkDraft,
   settleWorkDraft,
@@ -41,8 +41,12 @@ vi.mock("../../components/ui/menu", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
     Menu: Pass,
-    MenuItem: Pass,
-    MenuPopup: () => null,
+    MenuItem: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) => (
+      <button data-menu-item onClick={onClick}>
+        {children}
+      </button>
+    ),
+    MenuPopup: Pass,
     MenuRadioGroup: Pass,
     MenuRadioItem: Pass,
     MenuRadioItemIndicator: () => null,
@@ -74,6 +78,8 @@ vi.mock("../../lib/utils", () => ({
 }));
 const atomCommand = vi.hoisted(() => vi.fn());
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => atomCommand }));
+const readDetail = vi.hoisted(() => vi.fn());
+vi.mock("../../state/use-atom-query-runner", () => ({ useAtomQueryRunner: () => readDetail }));
 vi.mock("../../components/ui/alert-dialog", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
@@ -693,4 +699,75 @@ it("shows a Fix versions row for a Jira item and none for a GitHub item", async 
   const github = await renderDetail(detailItem({ kind: "github" }));
   expect(fixVersions(github)).toEqual([]);
   await act(async () => github.unmount());
+});
+
+describe("Undo of a status change on a Jira item", () => {
+  const toTodo = (id: string, toName: string) => ({
+    id,
+    name: toName,
+    to: "todo" as const,
+    toName,
+    requiresFields: false,
+  });
+  const backlog = detailItem({
+    kind: "jira",
+    nativeStatus: { id: "2", name: "Backlog" },
+    transitions: [{ ...toTodo("31", "Refinement"), to: "in_progress" }],
+    capabilities: { ...detailItem().capabilities, transitions: true, statuses: [] },
+  });
+  const movedToRefinement = async () => {
+    atomCommand.mockReset();
+    toastsAdded.mockReset();
+    atomCommand.mockResolvedValue({
+      _tag: "Success",
+      value: {
+        ...backlog,
+        status: "in_progress",
+        nativeStatus: { id: "3", name: "Refinement" },
+        revision: "r2",
+      },
+    });
+    const view = await renderDetail(backlog);
+    const status = view.root.find(
+      (node) => node.props.role === "group" && node.props["aria-label"] === "Work status",
+    );
+    await act(async () => buttonsNamed(status, "Refinement")[0]!.props.onClick());
+    const toast = toastsAdded.mock.calls.at(-1)![0] as {
+      readonly actionProps: { readonly onClick: () => Promise<void> };
+    };
+    atomCommand.mockClear();
+    return { view, undo: toast.actionProps };
+  };
+  const transitionsBack = (transitions: ReadonlyArray<ReturnType<typeof toTodo>>) =>
+    readDetail.mockResolvedValue({ _tag: "Success", value: { ...backlog, transitions } });
+
+  it("goes straight back through the transition to the status it left", async () => {
+    const { view, undo } = await movedToRefinement();
+    transitionsBack([
+      toTodo("41", "On Hold"),
+      toTodo("42", "Backlog"),
+      toTodo("43", "Ready for QA"),
+    ]);
+    await act(async () => undo.onClick());
+    expect(atomCommand).toHaveBeenCalledTimes(1);
+    expect(atomCommand.mock.calls[0]![0]).toMatchObject({
+      input: { ref, transitionId: "42", expectedRevision: "r2", restoreRelease: "uuid" },
+    });
+    expect(atomCommand.mock.calls[0]![0].input).not.toHaveProperty("status");
+    expect(textOf(view.root)).not.toContain("Several transitions reach");
+    await act(async () => view.unmount());
+  });
+
+  it("names the status in the chooser when several transitions reach it", async () => {
+    const { view, undo } = await movedToRefinement();
+    transitionsBack([toTodo("41", "On Hold"), toTodo("42", "Backlog"), toTodo("44", "Backlog")]);
+    await act(async () => undo.onClick());
+    expect(atomCommand).not.toHaveBeenCalled();
+    expect(textOf(view.root)).toContain("Several transitions reach Backlog:");
+    await act(async () => buttonsNamed(view.root, "Backlog").at(-1)!.props.onClick());
+    expect(atomCommand.mock.calls[0]![0]).toMatchObject({
+      input: { ref, transitionId: "44", expectedRevision: "r2", restoreRelease: "uuid" },
+    });
+    await act(async () => view.unmount());
+  });
 });
