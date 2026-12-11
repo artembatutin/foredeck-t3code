@@ -36,8 +36,6 @@ import {
   workShownLabels,
   workStartEntry,
   type WorkItemHold,
-  workCommentDisplayText,
-  workCommentRuns,
   type WorkDeliveryEnd,
   type WorkLinkedThreadRow,
   type WorkThreadDeliveryOf,
@@ -107,6 +105,7 @@ import { WorkMarkdown } from "./WorkMarkdown";
 import { removeWorkLabel } from "./removeWorkLabel";
 import { WorkPanelSection } from "./WorkPanelSection";
 import { WorkTimeSection } from "./WorkTimeSection";
+import { WorkCommentsSection } from "./WorkCommentsSection";
 import { WorkFixVersionsRow } from "./WorkFixVersions";
 import { WorkTransitionChoices } from "./WorkTransitionChoices";
 import { useWorkToasts } from "./useWorkToasts";
@@ -293,23 +292,19 @@ function LoadedWorkItem({
   const shellsKnown = useAllEnvironmentShellsBootstrapped();
   const updateItem = useAtomCommand(workCommands.updateItem);
   const setStatus = useAtomCommand(workCommands.setStatus);
-  const comment = useAtomCommand(workCommands.comment);
   const setLink = useAtomCommand(workCommands.setLink);
   const dismissResult = useAtomCommand(workCommands.dismissResult);
   const restoreResult = useAtomCommand(workCommands.restoreResult);
   const canDismiss = useWorkWritable(environmentId, workCommands.dismissResult, "items.write");
   const canWrite = useWorkWritable(environmentId, workCommands.updateItem, "items.write");
-  const canComment = useWorkWritable(environmentId, workCommands.comment, "comments");
   const canLink = useWorkWritable(environmentId, workCommands.setLink, "links");
   const canStart = useWorkWritable(environmentId, workCommands.startThread, "threads.start");
   // Each draft keeps the revision it was started from; refreshes below never touch it.
   const [titleDraft, setTitleDraft] = useState<WorkDraft | null>(null);
   const [bodyDraft, setBodyDraft] = useState<WorkDraft | null>(null);
-  const [commentDraft, setCommentDraft] = useState("");
   const [labelDraft, setLabelDraft] = useState("");
   const [labelOpen, setLabelOpen] = useState(false);
   const [relationshipsOpen, setRelationshipsOpen] = useState(false);
-  const [commentFocused, setCommentFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // An Undo answered with transitions finishes on the one picked, result and all.
   const [candidates, setCandidates] = useState<{
@@ -481,19 +476,6 @@ function LoadedWorkItem({
     });
   };
 
-  const addComment = async () => {
-    if (commentDraft.trim().length === 0) return;
-    const outcome = report(
-      workWriteOutcome(
-        await comment({
-          environmentId,
-          input: { ref: item.ref, body: commentDraft, clientRequestId: randomUUID() },
-        }),
-      ),
-    );
-    if (outcome._tag === "success") setCommentDraft("");
-  };
-
   const changeLabels = (patch: { add: ReadonlyArray<string>; remove: ReadonlyArray<string> }) =>
     update({ labels: patch });
 
@@ -538,7 +520,6 @@ function LoadedWorkItem({
     openThread(link.threadId);
   };
 
-  const commentBox = canComment && item.invalid === null && item.capabilities.comments === "add";
   const relationshipsCollapsed =
     !relationshipsOpen &&
     !item.parent &&
@@ -1225,82 +1206,7 @@ function LoadedWorkItem({
           />
         )}
 
-        <WorkPanelSection title={<T>Comments</T>} label={gt`Comments`}>
-          {item.comments.length === 0 ? (
-            commentBox ? null : (
-              <p className="text-muted-foreground text-sm">
-                <T>No comments yet.</T>
-              </p>
-            )
-          ) : (
-            workCommentRuns(item.comments).map((run) => {
-              const renderComment = (entry: (typeof run)[number]) => (
-                <div key={entry.id} className="space-y-0.5">
-                  <p className="text-muted-foreground text-xs">
-                    {entry.author?.label ?? gt({ context: "unknown comment author" })`Unknown`} ·{" "}
-                    <FdRelativeTime at={entry.createdAt} />
-                  </p>
-                  <WorkMarkdown
-                    text={workCommentDisplayText(entry.body)}
-                    environmentId={environmentId}
-                    fold
-                  />
-                </div>
-              );
-              const [first] = run;
-              const last = run.at(-1);
-              if (!first || !last) return null;
-              if (run.length === 1) return renderComment(first);
-              return (
-                <details key={last.id}>
-                  <summary className="cursor-pointer truncate text-muted-foreground text-xs">
-                    {workCommentDisplayText(last.body)} · <FdRelativeTime at={last.createdAt} />
-                  </summary>
-                  <div className="mt-2 space-y-2">{run.map(renderComment)}</div>
-                </details>
-              );
-            })
-          )}
-          {item.commentsTruncated ? (
-            <p className="text-muted-foreground text-xs">
-              <T>Older comments are not shown.</T>
-            </p>
-          ) : null}
-          {commentBox ? (
-            <div className="space-y-2">
-              <Textarea
-                aria-label={gt`New comment`}
-                placeholder={gt`Add a comment`}
-                value={commentDraft}
-                {...(commentFocused || commentDraft.length > 0 ? {} : { rows: 1 })}
-                onFocus={() => setCommentFocused(true)}
-                onBlur={() => setCommentFocused(false)}
-                onChange={(event) => setCommentDraft(event.target.value)}
-              />
-              {commentDraft.length === 0 ? null : (
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="xs"
-                    disabled={commentDraft.trim().length === 0}
-                    onClick={() => void addComment()}
-                  >
-                    <T context="verb, posts the comment">Comment</T>
-                  </Button>
-                  <span className="text-muted-foreground text-xs">
-                    {item.url ? (
-                      <T>
-                        Comments are added only; edit them in{" "}
-                        <Var>{SOURCE_KIND_LABELS[item.kind]}</Var>.
-                      </T>
-                    ) : (
-                      <T>Comments are added only.</T>
-                    )}
-                  </span>
-                </div>
-              )}
-            </div>
-          ) : null}
-        </WorkPanelSection>
+        <WorkCommentsSection environmentId={environmentId} item={item} />
       </div>
       <StartWorkThreadDialog
         target={startTarget}

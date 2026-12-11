@@ -23413,6 +23413,45 @@
   "7d24cbf09561f075": "Choisir une transition",
   "002a0c74b90ee6ef": "Bloqué",
   "78253300f9f94d2b": "Déplacer vers",
+  "f04888aec7922205": "Inconnu",
+  "fb76e91f79908d64": [["author"], " a écrit :"],
+  "99336c2af1808c7a": "modifié",
+  "9fee73fef652b246": "Commentaires",
+  "c6647b252e11c842": "Nouveau commentaire",
+  "687d9e0b04e5d23e": "Ajouter un commentaire",
+  "21df4b50a569f459": "Répondre",
+  "4006d85a53a0dde6": "Modifier",
+  "c7d1f2ef4dd27760": [
+    "Modifier dans ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "01999400f587414b": "Enregistrer",
+  "d31dc412ebd02566": "Commentaires",
+  "8c6f3d00a8ff614f": "Les commentaires plus anciens ne sont pas affichés.",
+  "60d8af00836c11bc": "Afficher les commentaires plus anciens",
+  "617679140b91f14e": "Commenter",
+  "9873e3077679010f": [
+    "Les commentaires peuvent seulement être ajoutés ; modifiez-les dans ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "61a2286e99f96035": "Les commentaires peuvent seulement être ajoutés.",
+  "18299e2d87827b2b": "Supprimer ce commentaire ?",
+  "7e1b3c94c46a8789": [
+    "Il est aussi supprimé dans ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Cette action est irréversible."
+  ],
+  "2b9ad43b118cf566": "Supprimer",
   "4ca6604763ab9ec4": "Assigné",
   "f63db6072fadd9e4": "Moi",
   "8b5eb182f844148b": "Type",
@@ -23457,10 +23496,6 @@
   "94d8bea7a63ef1db": "Relations",
   "1fe14190112874fd": "Ajouter un parent ou un bloquant",
   "7f1c1de6a74fa8d5": "Parent",
-  "9fee73fef652b246": "Commentaires",
-  "f04888aec7922205": "Inconnu",
-  "c6647b252e11c842": "Nouveau commentaire",
-  "687d9e0b04e5d23e": "Ajouter un commentaire",
   "d3aa56d5c1665e79": [
     "Dernière exécution ",
     {
@@ -23514,19 +23549,6 @@
       "v": "v"
     }
   ],
-  "d31dc412ebd02566": "Commentaires",
-  "8c6f3d00a8ff614f": "Les commentaires plus anciens ne sont pas affichés.",
-  "617679140b91f14e": "Commenter",
-  "d89875c50f8e6bc3": [
-    "Les commentaires peuvent seulement être ajoutés ; modifiez-les dans",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "61a2286e99f96035": "Les commentaires peuvent seulement être ajoutés.",
   "6a5355dc3297e375": [
     "Clos · ",
     {

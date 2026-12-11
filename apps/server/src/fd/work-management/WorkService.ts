@@ -12,8 +12,12 @@ import {
 } from "@t3tools/contracts";
 import {
   type WorkComment,
+  type WorkCommentDeleteInput,
+  type WorkCommentEditInput,
   type WorkCommentInput,
   type WorkCommentResult,
+  type WorkCommentsPage,
+  type WorkCommentsPageInput,
   type WorkDismissResultInput,
   type WorkHeldOutcome,
   type WorkHeldResult,
@@ -94,6 +98,7 @@ import { requireGrants, isAgentActor, type WorkActor } from "./authority.ts";
 import {
   WorkConflict,
   type WorkDomainError,
+  WorkForbidden,
   WorkInvalid,
   WorkSourceNotFound,
   WorkSourceStale,
@@ -103,6 +108,7 @@ import {
 import { attributeComment } from "./model/attribution.ts";
 import { AGENT_COMMENT_MAX_CHARS, OPEN_LINKS_MAX } from "./model/bounds.ts";
 import { canonicalItemId } from "./model/itemId.ts";
+import { markWorkPostedComments } from "./model/postedComment.ts";
 import { workItemLinkScope } from "./model/scope.ts";
 import {
   threadPullRequestComment,
@@ -398,6 +404,24 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkCommentInput,
     ) => Effect.Effect<WorkCommentResult, WorkDomainError>;
+    /** The page of an item's comments before a cursor `getItem` or an earlier page named. */
+    readonly commentsPage: (
+      actor: WorkActor,
+      input: WorkCommentsPageInput,
+    ) => Effect.Effect<WorkCommentsPage, WorkDomainError>;
+    /**
+     * Edits or deletes a comment the source's account wrote, never one Work posted: Work finds
+     * those again by their text. A comment whose text Work cannot show whole is edited in the
+     * source. No agent tool calls them.
+     */
+    readonly editComment: (
+      actor: WorkActor,
+      input: WorkCommentEditInput,
+    ) => Effect.Effect<void, WorkDomainError>;
+    readonly deleteComment: (
+      actor: WorkActor,
+      input: WorkCommentDeleteInput,
+    ) => Effect.Effect<void, WorkDomainError>;
     /**
      * Logs the person's own time on the item. No agent tool calls it: logged time is the
      * person's record.
@@ -1513,6 +1537,7 @@ const make = Effect.gen(function* () {
       const { scopeFingerprint: _read, ...read } = detail;
       return {
         ...read,
+        comments: markWorkPostedComments(read.comments),
         links: itemLinks.map(toLink),
         capabilities: adapter.capabilities,
         ...workItemLinkScope(detail),
@@ -2102,6 +2127,85 @@ const make = Effect.gen(function* () {
       return result;
     },
   );
+
+  const commentsPage: WorkService["Service"]["commentsPage"] = Effect.fn(
+    "WorkService.commentsPage",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkReadScope]);
+    const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
+    if (adapter.commentsPage === undefined) {
+      return yield* new WorkUnsupported({ detail: "This source cannot load older comments." });
+    }
+    const ref = yield* canonicalRef(input.ref);
+    const page = yield* observed(
+      ref.sourceId,
+      adapter.commentsPage(runtime, ref.itemId, input.cursor),
+    );
+    return { ...page, comments: markWorkPostedComments(page.comments) };
+  });
+
+  /** A comment of the account's own that Work did not post, read from the source now. */
+  const ownComment = Effect.fn("WorkService.ownComment")(function* (
+    actor: WorkActor,
+    input: { readonly ref: WorkItemRef; readonly commentId: string },
+  ) {
+    yield* requireGrants(actor, [AuthWorkWriteScope]);
+    const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
+    const { readComment, editComment, deleteComment } = adapter;
+    if (
+      adapter.capabilities.commentEdits !== true ||
+      readComment === undefined ||
+      editComment === undefined ||
+      deleteComment === undefined
+    ) {
+      return yield* new WorkUnsupported({ detail: "This source's comments are added only." });
+    }
+    const ref = yield* canonicalRef(input.ref);
+    const comment = yield* observed(
+      ref.sourceId,
+      readComment(runtime, ref.itemId, input.commentId),
+    );
+    if (comment.mine !== true) {
+      return yield* new WorkForbidden({ detail: "Only your own comments can be changed here." });
+    }
+    const [marked] = markWorkPostedComments([comment]);
+    if (marked?.postedByWork === true) {
+      return yield* new WorkForbidden({
+        detail: "Work posted this comment and finds it again by its text, so it stays as posted.",
+      });
+    }
+    return { runtime, ref, comment, editComment, deleteComment };
+  });
+
+  const editComment: WorkService["Service"]["editComment"] = Effect.fn("WorkService.editComment")(
+    function* (actor, input) {
+      if (input.body.trim().length === 0) {
+        return yield* new WorkInvalid({ detail: "A comment needs some text." });
+      }
+      const own = yield* ownComment(actor, input);
+      if (own.comment.partial === true) {
+        return yield* new WorkUnsupported({
+          detail: "Work cannot show all of this comment, so edit it in its tracker.",
+        });
+      }
+      yield* observed(
+        own.ref.sourceId,
+        own.editComment(own.runtime, own.ref.itemId, input.commentId, input.body),
+      );
+      yield* sourceChanged(own.ref.sourceId);
+    },
+  );
+
+  const deleteComment: WorkService["Service"]["deleteComment"] = Effect.fn(
+    "WorkService.deleteComment",
+  )(function* (actor, input) {
+    const own = yield* ownComment(actor, input);
+    yield* observed(
+      own.ref.sourceId,
+      own.deleteComment(own.runtime, own.ref.itemId, input.commentId),
+    );
+    yield* sourceChanged(own.ref.sourceId);
+  });
 
   /** The source's time methods, refused before any call where the source keeps no time. */
   const timeSource = Effect.fn("WorkService.timeSource")(function* (
@@ -2845,6 +2949,9 @@ const make = Effect.gen(function* () {
     updateItem,
     setStatus,
     addComment,
+    commentsPage,
+    editComment,
+    deleteComment,
     logTime,
     deleteTimeLog,
     setEstimate,

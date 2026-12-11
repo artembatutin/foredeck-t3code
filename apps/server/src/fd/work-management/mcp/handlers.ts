@@ -280,10 +280,21 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
       const ref = yield* resolveItem(actor, caller, params);
       const detail = yield* work(service.getItem(actor, { ref }));
       const body = truncateText(detail.body, AGENT_BODY_MAX_CHARS);
-      const comments = detail.comments.slice(-AGENT_COMMENTS_MAX).map((comment) => {
-        const text = truncateText(comment.body, AGENT_COMMENT_MAX_CHARS);
-        return { ...comment, body: text.text, truncated: text.truncated };
-      });
+      // The facts behind the panel's Edit and Delete are not an agent's: no tool changes a comment.
+      const comments = detail.comments
+        .slice(-AGENT_COMMENTS_MAX)
+        .map(
+          ({
+            mine: _mine,
+            edited: _edited,
+            postedByWork: _posted,
+            partial: _partial,
+            ...comment
+          }) => {
+            const text = truncateText(comment.body, AGENT_COMMENT_MAX_CHARS);
+            return { ...comment, body: text.text, truncated: text.truncated };
+          },
+        );
       const states = new Map(
         yield* Effect.forEach(detail.links, (link) =>
           threadState(caller, link.threadId).pipe(
@@ -329,6 +340,7 @@ export const toolLayer = McpToolAccess.toLayer(WorkToolkit, {
         links: _links,
         capabilities,
         scopeFingerprint: _scope,
+        commentsCursor: _commentsCursor,
         transitions,
         time,
         ...item

@@ -24921,6 +24921,45 @@
   "7d24cbf09561f075": "Wybierz przejście",
   "002a0c74b90ee6ef": "Zablokowane",
   "78253300f9f94d2b": "Przenieś do",
+  "f04888aec7922205": "Nieznane",
+  "fb76e91f79908d64": [["author"], " napisał(a):"],
+  "99336c2af1808c7a": "edytowano",
+  "9fee73fef652b246": "Komentarze",
+  "c6647b252e11c842": "Nowy komentarz",
+  "687d9e0b04e5d23e": "Dodaj komentarz",
+  "21df4b50a569f459": "Odpowiedz",
+  "4006d85a53a0dde6": "Edytuj",
+  "c7d1f2ef4dd27760": [
+    "Edytuj w ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "01999400f587414b": "Zapisz",
+  "d31dc412ebd02566": "Komentarze",
+  "8c6f3d00a8ff614f": "Starsze komentarze nie są pokazywane.",
+  "60d8af00836c11bc": "Pokaż starsze komentarze",
+  "617679140b91f14e": "Skomentuj",
+  "9873e3077679010f": [
+    "Komentarze można tylko dodawać; edytuj je w ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "61a2286e99f96035": "Komentarze można tylko dodawać.",
+  "18299e2d87827b2b": "Usunąć ten komentarz?",
+  "7e1b3c94c46a8789": [
+    "Zostanie usunięty także w ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Tej operacji nie można cofnąć."
+  ],
+  "2b9ad43b118cf566": "Usuń",
   "4ca6604763ab9ec4": "Osoba przypisana",
   "f63db6072fadd9e4": "Ja",
   "8b5eb182f844148b": "Typ",
@@ -24965,10 +25004,6 @@
   "94d8bea7a63ef1db": "Relacje",
   "1fe14190112874fd": "Dodaj element nadrzędny lub blokujący",
   "7f1c1de6a74fa8d5": "Element nadrzędny",
-  "9fee73fef652b246": "Komentarze",
-  "f04888aec7922205": "Nieznane",
-  "c6647b252e11c842": "Nowy komentarz",
-  "687d9e0b04e5d23e": "Dodaj komentarz",
   "d3aa56d5c1665e79": [
     "Ostatnie uruchomienie ",
     {
@@ -25022,19 +25057,6 @@
       "v": "v"
     }
   ],
-  "d31dc412ebd02566": "Komentarze",
-  "8c6f3d00a8ff614f": "Starsze komentarze nie są pokazywane.",
-  "617679140b91f14e": "Skomentuj",
-  "d89875c50f8e6bc3": [
-    "Komentarze można tylko dodawać; edytuj je w",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "61a2286e99f96035": "Komentarze można tylko dodawać.",
   "6a5355dc3297e375": [
     "Dokończone · ",
     {

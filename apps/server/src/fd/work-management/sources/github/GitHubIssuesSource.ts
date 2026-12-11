@@ -29,6 +29,8 @@ import { GITHUB_WRITABLE_STATUSES, toGitHubState, workStatusWorkflow } from "../
 import type { WorkSourceAdapter, WorkSourceRuntime } from "../WorkSourceAdapter.ts";
 import {
   AssignableUsersResponse,
+  IssueCommentNodeJson,
+  IssueCommentResponse,
   IssueCommentsResponse,
   IssueDetailResponse,
   IssueListResponse,
@@ -39,6 +41,7 @@ import {
   RestIssueJson,
   RestRepositoryJson,
   RestUserJson,
+  olderCommentsCursor,
   toComment,
   toDetail,
   toSummary,
@@ -46,6 +49,7 @@ import {
 import {
   assignableUsersQuery,
   type IssueFieldSet,
+  issueCommentQuery,
   issueCommentsQuery,
   issueDetailQuery,
   issueSnapshotsQuery,
@@ -61,6 +65,7 @@ const SNAPSHOT_BATCH = 50;
 /** Comments per page of a lookup; nested connections stay at 50 or fewer. */
 const COMMENTS_PAGE = 50;
 const decodeIssueSummary = Schema.decodeUnknownOption(IssueSummaryJson);
+const decodeCommentNode = Schema.decodeUnknownOption(IssueCommentNodeJson);
 
 const configOf = (runtime: Pick<WorkSourceRuntime, "config">): GitHubConfig => {
   if (runtime.config.kind !== "github") throw new Error("A GitHub source needs a GitHub config.");
@@ -312,6 +317,38 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
       itemId,
     );
 
+  /** A comment of the issue by its node id, with the id REST knows it by; not found otherwise. */
+  const commentNode = Effect.fn("GitHubIssuesSource.commentNode")(function* (
+    runtime: WorkSourceRuntime,
+    itemId: string,
+    commentId: string,
+  ) {
+    const number = issueNumber(itemId);
+    if (number === undefined) return yield* new WorkItemNotFound({ itemId });
+    const response = yield* graphql(
+      runtime,
+      "work.issue.comment.read",
+      () => issueCommentQuery,
+      { id: commentId },
+      IssueCommentResponse,
+      itemId,
+    );
+    const node = Option.getOrUndefined(decodeCommentNode(response.data.node));
+    const repository = response.data.repository;
+    if (
+      node === undefined ||
+      repository === null ||
+      node.issue.number !== number ||
+      node.issue.repository.id !== repository.id
+    ) {
+      return yield* new WorkItemNotFound({ itemId, detail: "the comment is not on this issue" });
+    }
+    return node;
+  });
+
+  const commentPath = (runtime: WorkSourceRuntime, databaseId: number) =>
+    `${repositoryPath(configOf(runtime))}/issues/comments/${databaseId}`;
+
   /** Fails stale when the issue moved past the revision the caller saw. */
   const checkRevision = (
     runtime: WorkSourceRuntime,
@@ -477,6 +514,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
       people: true,
       closeOnMerge: true,
       filters: ["assignee"],
+      commentEdits: true,
     },
     identity: (config) =>
       config.kind === "github" ? `${config.host}/${config.owner}/${config.name}`.toLowerCase() : "",
@@ -635,6 +673,57 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
           );
           return { commentId: String(created.id) };
         }),
+      ),
+    commentsPage: Effect.fn("GitHubIssuesSource.commentsPage")(function* (runtime, itemId, cursor) {
+      const number = issueNumber(itemId);
+      if (number === undefined) return yield* new WorkItemNotFound({ itemId });
+      const response = yield* commentsPage(runtime, itemId, number, cursor);
+      const issue = response.data.repository?.issue;
+      if (issue === null || issue === undefined) return yield* new WorkItemNotFound({ itemId });
+      const older = olderCommentsCursor(issue.comments.pageInfo);
+      return {
+        comments: issue.comments.nodes.flatMap((node) => (node === null ? [] : [toComment(node)])),
+        ...(older === undefined ? {} : { cursor: older }),
+      };
+    }),
+    readComment: (runtime, itemId, commentId) =>
+      commentNode(runtime, itemId, commentId).pipe(Effect.map(toComment)),
+    editComment: (runtime, itemId, commentId, body) =>
+      write(
+        runtime,
+        commentNode(runtime, itemId, commentId).pipe(
+          Effect.flatMap((node) =>
+            restWrite(
+              runtime,
+              {
+                operation: "work.issue.comment.edit",
+                method: "PATCH",
+                path: commentPath(runtime, node.databaseId),
+                body: { body },
+              },
+              itemId,
+            ),
+          ),
+          Effect.asVoid,
+        ),
+      ),
+    deleteComment: (runtime, itemId, commentId) =>
+      write(
+        runtime,
+        commentNode(runtime, itemId, commentId).pipe(
+          Effect.flatMap((node) =>
+            restWrite(
+              runtime,
+              {
+                operation: "work.issue.comment.delete",
+                method: "DELETE",
+                path: commentPath(runtime, node.databaseId),
+              },
+              itemId,
+            ),
+          ),
+          Effect.asVoid,
+        ),
       ),
     findComment: Effect.fn("GitHubIssuesSource.findComment")(function* (runtime, itemId, text) {
       const number = issueNumber(itemId);

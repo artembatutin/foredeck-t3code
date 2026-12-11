@@ -372,6 +372,11 @@ export const WorkSourceCapabilities = Schema.Struct({
   closeOnMerge: Schema.optionalKey(Schema.Boolean),
   /** The list filters the source applies; it refuses a list that asks for another. */
   filters: Schema.optionalKey(knownLiterals(WORK_LIST_FILTERS)),
+  /**
+   * The signed-in account's own comments can be edited and deleted. Its own key, not a `comments`
+   * mode: a mode an older client does not know reads as `none` and takes its comment box away.
+   */
+  commentEdits: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkSourceCapabilities = typeof WorkSourceCapabilities.Type;
 
@@ -594,6 +599,14 @@ export const WorkComment = Schema.Struct({
   body: Schema.String.check(Schema.isMaxLength(16_000)),
   createdAt: IsoDateTime,
   updatedAt: Schema.NullOr(IsoDateTime),
+  /** The source's signed-in account wrote it. Absent from older servers and other sources. */
+  mine: Schema.optionalKey(Schema.Boolean),
+  /** It was edited after it was posted. */
+  edited: Schema.optionalKey(Schema.Boolean),
+  /** Work posted it: a thread's result, a Factory update or an agent's comment. It stays as posted. */
+  postedByWork: Schema.optionalKey(Schema.Boolean),
+  /** `body` is not all of it, cut or lost on the way to Markdown, so it is edited in the source. */
+  partial: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkComment = typeof WorkComment.Type;
 
@@ -755,6 +768,8 @@ export const WorkItemDetail = Schema.Struct({
   /** Bounded by the adapter (`COMMENTS_MAX`); `commentsTruncated` says when it cut. */
   comments: ForwardCompatibleArray(WorkComment),
   commentsTruncated: Schema.Boolean,
+  /** Where the page before the oldest comment shown starts; absent when none can be loaded. */
+  commentsCursor: Schema.optionalKey(Schema.String),
   children: ForwardCompatibleArray(WorkItemChild),
   /** Absent from older servers and from sources that cannot name the parent's title. */
   parentSummary: ForwardCompatibleOptional(WorkItemParent),
@@ -920,6 +935,33 @@ export type WorkCommentInput = typeof WorkCommentInput.Type;
 
 export const WorkCommentResult = Schema.Struct({ commentId: Schema.NullOr(Schema.String) });
 export type WorkCommentResult = typeof WorkCommentResult.Type;
+
+const WorkCommentId = TrimmedNonEmptyString.check(Schema.isMaxLength(256));
+const WorkCommentsCursor = TrimmedNonEmptyString.check(Schema.isMaxLength(1024));
+
+/** The page of comments before `cursor`, an item's `commentsCursor` or a page's. */
+export const WorkCommentsPageInput = Schema.Struct({
+  ref: WorkItemRef,
+  cursor: WorkCommentsCursor,
+});
+export type WorkCommentsPageInput = typeof WorkCommentsPageInput.Type;
+
+/** Oldest first; `cursor` is absent once no older comment is left. */
+export const WorkCommentsPage = Schema.Struct({
+  comments: ForwardCompatibleArray(WorkComment),
+  cursor: Schema.optionalKey(Schema.String),
+});
+export type WorkCommentsPage = typeof WorkCommentsPage.Type;
+
+export const WorkCommentEditInput = Schema.Struct({
+  ref: WorkItemRef,
+  commentId: WorkCommentId,
+  body: Schema.String.check(Schema.isBetweenLength(1, 16_000)),
+});
+export type WorkCommentEditInput = typeof WorkCommentEditInput.Type;
+
+export const WorkCommentDeleteInput = Schema.Struct({ ref: WorkItemRef, commentId: WorkCommentId });
+export type WorkCommentDeleteInput = typeof WorkCommentDeleteInput.Type;
 
 /** A duration in the form `isWorkEstimate` takes; the service refuses another in its words. */
 const WorkDuration = Schema.String.check(Schema.isMaxLength(64));

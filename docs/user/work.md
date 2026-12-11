@@ -34,6 +34,15 @@ with a reference to the item in the composer. If an item changes while you edit
 its title or description, Work keeps your edit and shows the current version so
 you can reapply your edit or discard it.
 
+An item's panel shows its latest 50 comments; **Show older comments** loads the ones before
+them and keeps your place. **Reply** puts the first lines of a comment, under its author's name,
+into the comment box after anything you already typed. GitHub and Jira have no threads, so a reply
+is an ordinary comment that quotes the one it answers. In GitHub and Jira sources a comment your
+account wrote has **Edit** and **Delete**; Delete asks first, since it cannot be undone, and an
+edited comment says so. Comments Work posted itself, such as a thread's result or a Factory
+update, stay as posted. A Jira comment Work cannot show in full, such as one with a table, is
+edited in Jira, and Markdown notes are only ever added.
+
 **Start** is the one place work on an item begins, and it offers three choices: **Break down**
 [proposes child items](#proposed-items) to review, **Deliver** hands the item to
 [Factory](./factory.md), which writes, verifies and reviews the change on its own branch, then

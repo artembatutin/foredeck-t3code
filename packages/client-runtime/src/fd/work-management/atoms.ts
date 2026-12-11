@@ -346,6 +346,9 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
       | typeof WS_METHODS.workItemsUpdate
       | typeof WS_METHODS.workItemsSetStatus
       | typeof WS_METHODS.workItemsComment
+      | typeof WS_METHODS.workItemsComments
+      | typeof WS_METHODS.workItemsEditComment
+      | typeof WS_METHODS.workItemsDeleteComment
       | typeof WS_METHODS.workItemsLogTime
       | typeof WS_METHODS.workItemsDeleteTimeLog
       | typeof WS_METHODS.workItemsSetEstimate
@@ -377,6 +380,10 @@ export function createWorkCommands<R, E>(runtime: Atom.AtomRuntime<EnvironmentRe
     updateItem: command("update-item", WS_METHODS.workItemsUpdate),
     setStatus: command("set-status", WS_METHODS.workItemsSetStatus),
     comment: command("comment", WS_METHODS.workItemsComment),
+    /** A read, run as a command because the panel loads it once, on request. */
+    commentsPage: command("comments-page", WS_METHODS.workItemsComments),
+    editComment: command("edit-comment", WS_METHODS.workItemsEditComment),
+    deleteComment: command("delete-comment", WS_METHODS.workItemsDeleteComment),
     logTime: command("log-time", WS_METHODS.workItemsLogTime),
     deleteTimeLog: command("delete-time-log", WS_METHODS.workItemsDeleteTimeLog),
     setEstimate: command("set-estimate", WS_METHODS.workItemsSetEstimate),
