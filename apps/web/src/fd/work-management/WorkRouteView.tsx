@@ -912,8 +912,10 @@ function WorkProjectView({
   const statusSources = filterSources("status");
   const typeSources =
     environmentSupport?.features.has("sources.types") === true ? filterSources("type") : [];
-  // Counted only once the whole result is read, so no count stands for a part of it.
-  const countsKnown = !pending && !hasMore && !closedMore && !doneUnread && failures.length === 0;
+  // The list counts only once the whole result is read, so no count stands for a part of it. The
+  // board counts the cards it has loaded, as its folded done columns may never be read.
+  const countsKnown =
+    !pending && failures.length === 0 && (board || (!hasMore && !closedMore && !doneUnread));
   const countBy = (nameOf: (item: WorkItemSummary) => string | undefined) => {
     const counts = new Map<string, number>();
     for (const { item } of listedItems) {

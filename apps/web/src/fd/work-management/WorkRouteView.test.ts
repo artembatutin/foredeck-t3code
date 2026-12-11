@@ -1442,6 +1442,44 @@ describe("the Work Filter menu", () => {
       expect(countOf(view, "In Review")).toBe("1");
     });
 
+    it("counts the board's loaded cards beside each type, muting a type with none", async () => {
+      world.features = new Set([
+        "sources",
+        "items.unknown-status",
+        "items.filters",
+        "sources.types",
+      ]);
+      world.typeNames = ["Bug", "Epic", "Story"];
+      world.items = [typed("PROJ-1", "Story"), typed("PROJ-2", "Story"), typed("PROJ-3", "Bug")];
+      // Its done columns are folded, so their cards are unread, as on a board just opened.
+      const view = await open({ project: "env-a:project-a", layout: "board" });
+      expect(
+        ["Bug", "Epic", "Story"].map((type) => [
+          type,
+          option(view, type)?.props["data-muted"] === true,
+          countOf(view, type),
+        ]),
+      ).toEqual([
+        ["Bug", false, "1"],
+        ["Epic", true, "0"],
+        ["Story", false, "2"],
+      ]);
+    });
+
+    it("counts the board's loaded cards under its other filters while done ones remain", async () => {
+      world.pageSize = 1;
+      world.items = [
+        { ...typed("PROJ-1", "Bug"), labels: ["auth"] },
+        { ...typed("PROJ-2", "Story"), labels: ["ui"] },
+        { ...typed("PROJ-3", "Story"), labels: ["auth"] },
+        { ...typed("PROJ-4", "Bug"), labels: ["auth"], status: "done" },
+        { ...typed("PROJ-5", "Bug"), labels: ["auth"], status: "done" },
+      ];
+      // The filter reads the done columns too, one page of them so far.
+      const view = await open({ project: "env-a:project-a", layout: "board", labels: ["auth"] });
+      expect([countOf(view, "Bug"), countOf(view, "Story")]).toEqual(["2", "1"]);
+    });
+
     it("keeps the Type section and its options while the list reloads after a choice", async () => {
       world.items = [
         { ...typed("PROJ-1", "Bug"), labels: ["auth"] },
