@@ -25,6 +25,15 @@ import {
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
+  Combobox,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxPopup,
+  useComboboxFilter,
+} from "../../components/ui/combobox";
+import {
   Dialog,
   DialogClose,
   DialogFooter,
@@ -35,13 +44,6 @@ import {
 } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { Radio, RadioGroup } from "../../components/ui/radio-group";
-import {
-  Select,
-  SelectItem,
-  SelectPopup,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
@@ -244,9 +246,10 @@ function ReleaseDialog({
   const gt = useGT();
   const [date, setDate] = useState(() => version.releaseDate ?? workLocalDay(new Date()));
   const [move, setMove] = useState(false);
-  const [target, setTarget] = useState(targets[0]?.id ?? null);
+  const [target, setTarget] = useState<WorkVersion | null>(null);
+  const { contains } = useComboboxFilter();
   const asks = open !== null && open > 0;
-  const moveOpenTo = asks && move ? target : null;
+  const moveOpenTo = asks && move ? (target?.id ?? null) : null;
   return (
     <AlertDialog
       open
@@ -271,7 +274,7 @@ function ReleaseDialog({
                   : gt`${{ count: open }} items are still open.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <div className="mx-6 space-y-3">
+        <div className="min-h-0 space-y-3 overflow-y-auto px-6 pb-6">
           <label className="block space-y-1">
             <span className="text-muted-foreground text-xs">{gt`Release date`}</span>
             <Input
@@ -292,36 +295,42 @@ function ReleaseDialog({
                 <Radio value="leave" />
                 {gt`Leave them in this version`}
               </label>
-              <div className="flex items-center gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
                 <label className="flex items-center gap-2">
                   <Radio value="move" disabled={targets.length === 0} />
                   {gt`Move them to`}
                 </label>
-                <Select
+                <Combobox
+                  items={targets}
+                  itemToStringLabel={(entry: WorkVersion) => entry.name}
+                  itemToStringValue={(entry: WorkVersion) => entry.id}
+                  filter={(entry: WorkVersion, query) => contains(entry.name, query)}
                   value={target}
                   disabled={targets.length === 0}
-                  onValueChange={(value) => {
-                    setTarget(value);
-                    setMove(true);
+                  onValueChange={(entry) => {
+                    setTarget(entry);
+                    if (entry !== null) setMove(true);
                   }}
+                  autoHighlight
                 >
-                  <SelectTrigger
-                    aria-label={gt`Version to move them to`}
-                    className="w-44"
-                    size="sm"
-                  >
-                    <SelectValue>
-                      {targets.find((entry) => entry.id === target)?.name ?? gt`No other version`}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup>
-                    {targets.map((entry) => (
-                      <SelectItem key={entry.id} value={entry.id}>
-                        {entry.name}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
+                  <div className="w-44">
+                    <ComboboxInput
+                      aria-label={gt`Version to move them to`}
+                      placeholder={targets.length === 0 ? gt`No other version` : gt`Find a version`}
+                      size="sm"
+                    />
+                  </div>
+                  <ComboboxPopup>
+                    <ComboboxEmpty>{gt`No version matches.`}</ComboboxEmpty>
+                    <ComboboxList scrollAreaClassName="max-h-64">
+                      {(entry: WorkVersion) => (
+                        <ComboboxItem key={entry.id} value={entry}>
+                          {entry.name}
+                        </ComboboxItem>
+                      )}
+                    </ComboboxList>
+                  </ComboboxPopup>
+                </Combobox>
               </div>
             </RadioGroup>
           ) : null}
@@ -331,7 +340,7 @@ function ReleaseDialog({
             <T>Cancel</T>
           </AlertDialogClose>
           <Button
-            disabled={pending || open === null || date === ""}
+            disabled={pending || open === null || date === "" || (asks && move && target === null)}
             onClick={() => onRelease(date, moveOpenTo)}
           >
             {pending ? (

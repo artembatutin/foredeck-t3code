@@ -49,16 +49,16 @@ vi.mock("../../components/ui/radio-group", () => ({
 vi.mock("../../components/ui/checkbox", () => ({
   Checkbox: (props: object) => <input type="checkbox" {...props} />,
 }));
-vi.mock("../../components/ui/select", () => {
+vi.mock("../../components/ui/combobox", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
-    Select: (props: { children?: ReactNode }) => <div role="listbox" {...props} />,
-    SelectItem: ({ value, children }: { value: string; children?: ReactNode }) => (
-      <span data-option={value}>{children}</span>
-    ),
-    SelectPopup: Pass,
-    SelectTrigger: Pass,
-    SelectValue: () => null,
+    Combobox: (props: { children?: ReactNode }) => <div role="listbox" {...props} />,
+    ComboboxEmpty: Pass,
+    ComboboxInput: (props: object) => <input {...props} />,
+    ComboboxItem: Pass,
+    ComboboxList: () => null,
+    ComboboxPopup: Pass,
+    useComboboxFilter: () => ({ contains: () => true }),
   };
 });
 const world = vi.hoisted(() => ({
@@ -170,8 +170,8 @@ const dialogButtons = (view: ReactTestRenderer) =>
     .findAll((node) => node.type === "button")
     .map((node) => ({ text: textOf(node), disabled: node.props.disabled === true }));
 
-const options = (view: ReactTestRenderer) =>
-  view.root.findAll((node) => node.props["data-option"] !== undefined && node.type === "span");
+const options = (view: ReactTestRenderer): ReadonlyArray<WorkVersion> =>
+  view.root.findByProps({ role: "listbox" }).props.items;
 const choices = (view: ReactTestRenderer) =>
   view.root
     .findByProps({ role: "radiogroup" })
@@ -217,7 +217,10 @@ it("releases on the date chosen, moving the open items to the version picked", a
   const view = await render();
   await press(view, "Release");
   await setDate(view, "2026-12-08");
-  await act(async () => view.root.findByProps({ role: "listbox" }).props.onValueChange("204"));
+  const picker = view.root.findByProps({ role: "listbox" });
+  await act(async () =>
+    picker.props.onValueChange(options(view).find((entry) => entry.id === "204")),
+  );
   expect(view.root.findByProps({ role: "radiogroup" }).props.value).toBe("move");
   await confirm(view, "Release");
   expect(sent()).toEqual([
@@ -225,13 +228,19 @@ it("releases on the date chosen, moving the open items to the version picked", a
   ]);
 });
 
-it("moves the open items to the first other version once Move is chosen", async () => {
+it("starts with no version picked to move the open items to", async () => {
+  const view = await render();
+  await press(view, "Release");
+  expect(view.root.findByProps({ role: "listbox" }).props.value).toBeNull();
+});
+
+it("keeps Release disabled when Move is chosen before a version is picked", async () => {
   const view = await render();
   await press(view, "Release");
   await act(async () => view.root.findByProps({ role: "radiogroup" }).props.onValueChange("move"));
-  await confirm(view, "Release");
-  expect(sent()).toEqual([
-    { sourceId, versionId: "201", released: true, releaseDate: "2026-12-10", moveOpenTo: "202" },
+  expect(dialogButtons(view)).toEqual([
+    { text: "Cancel", disabled: false },
+    { text: "Release", disabled: true },
   ]);
 });
 
