@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { XIcon } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { type ComponentType, type ReactNode, useId, useState } from "react";
+import { type ComponentType, type ReactNode, useId, useRef, useState } from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -52,7 +52,7 @@ export interface CreateWorkItemFinish {
   readonly label: string;
   /** Added to the typed labels in the one create call. */
   readonly labels: ReadonlyArray<string>;
-  /** Runs once the item exists, before the dialog closes, and reports its own failure. */
+  /** Runs once the item exists, after the dialog closes, and reports its own failure. */
   readonly afterCreate?: (item: WorkItemSummary) => Promise<void>;
 }
 
@@ -72,8 +72,8 @@ export interface CreateWorkItemDefaults {
 
 /**
  * Creates an item in one source; cancel the item later instead of deleting it. On Jira, a chosen
- * type goes with the create, and fix versions and estimate are written straight after it: one of
- * those that fails is reported and leaves the item created.
+ * type goes with the create, and fix versions and estimate are written straight after it, behind
+ * the closed dialog: one of those that fails is reported and leaves the item created.
  */
 export function CreateWorkItemDialog({
   environmentId,
@@ -116,6 +116,8 @@ export function CreateWorkItemDialog({
   const [requestId, setRequestId] = useState(() => randomUUID());
   // Which button's create is running, so only that one says so.
   const [pending, setPending] = useState<"create" | "finish" | null>(null);
+  // Set on the press itself, so a second press before the pending render starts nothing.
+  const submitting = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const [formSource, setFormSource] = useState(source);
@@ -207,11 +209,12 @@ export function CreateWorkItemDialog({
   };
 
   const submit = async (finish: CreateWorkItemFinish | null) => {
-    if (source === null || title.trim().length === 0) return;
+    if (submitting.current || source === null || title.trim().length === 0) return;
     if (canEstimate && estimateInvalid) {
       setError(gt`Write the estimate as a duration such as 4h, 1d 4h or 30m.`);
       return;
     }
+    submitting.current = true;
     setPending(finish === null ? "create" : "finish");
     const result = await create({
       environmentId,
@@ -226,16 +229,25 @@ export function CreateWorkItemDialog({
         clientRequestId: requestId,
       }),
     });
-    if (result._tag === "Success") {
-      const item = await writeAfterCreate(result.value);
-      await finish?.afterCreate?.(item);
-      setPending(null);
-      onOpenChange(false);
-      onCreated(item);
-    } else {
-      setPending(null);
+    submitting.current = false;
+    setPending(null);
+    if (result._tag !== "Success") {
       setError(workCommandError(result));
+      return;
     }
+    const requestedVersions = canVersion ? fixVersions : [];
+    onOpenChange(false);
+    // Listed with the versions being written, so a list filtered by one of them keeps showing it.
+    onCreated(
+      requestedVersions.length === 0
+        ? result.value
+        : {
+            ...result.value,
+            fixVersions: [...new Set([...(result.value.fixVersions ?? []), ...requestedVersions])],
+          },
+    );
+    const item = await writeAfterCreate(result.value);
+    await finish?.afterCreate?.(item);
   };
   const blocked = pending !== null || creatingVersion !== null || title.trim().length === 0;
   const creatingLabel = gt`Creating…`;
