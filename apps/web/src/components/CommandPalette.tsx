@@ -280,7 +280,11 @@ import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { useFactoryPaletteActions } from "../fd/factory";
 import { useAgentReviewPaletteActions } from "../fd/pull-request-review";
-import { settingsNavigationFor, workPaletteActions } from "../fd/work-management";
+import {
+  newWorkItemSearch,
+  settingsNavigationFor,
+  workPaletteActions,
+} from "../fd/work-management";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/UseInAnotherAppDialog";
@@ -1839,7 +1843,7 @@ function OpenCommandPaletteDialog(props: {
         await navigate({ to: "/work" });
       },
       newWorkItem: async () => {
-        await navigate({ to: "/work", search: { new: true } });
+        await navigate({ to: "/work", search: newWorkItemSearch(router.latestLocation) });
       },
     }),
   );
