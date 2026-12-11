@@ -530,6 +530,15 @@ export type WorkSourceVersionsInput = typeof WorkSourceVersionsInput.Type;
 export const WorkSourceVersions = Schema.Struct({ versions: ForwardCompatibleArray(WorkVersion) });
 export type WorkSourceVersions = typeof WorkSourceVersions.Type;
 
+export const WorkSourceTypesInput = Schema.Struct({ sourceId: WorkSourceId });
+export type WorkSourceTypesInput = typeof WorkSourceTypesInput.Type;
+
+/** The issue type names an item can be created as in the source without a parent. */
+export const WorkSourceTypes = Schema.Struct({
+  types: Schema.Array(Schema.String).check(Schema.isMaxLength(100)),
+});
+export type WorkSourceTypes = typeof WorkSourceTypes.Type;
+
 export const WorkVersionCreateInput = Schema.Struct({
   sourceId: WorkSourceId,
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),

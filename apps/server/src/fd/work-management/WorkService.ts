@@ -55,6 +55,8 @@ import {
   type WorkSourceWorkflowInput,
   type WorkSourceVersions,
   type WorkSourceVersionsInput,
+  type WorkSourceTypes,
+  type WorkSourceTypesInput,
   type WorkVersion,
   type WorkVersionCreateInput,
   type WorkVersionProgress,
@@ -387,6 +389,11 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkSourceVersionsInput,
     ) => Effect.Effect<WorkSourceVersions, WorkDomainError>;
+    /** The issue types an item can be created as in a source, for a person choosing one. */
+    readonly creatableTypes: (
+      actor: WorkActor,
+      input: WorkSourceTypesInput,
+    ) => Effect.Effect<WorkSourceTypes, WorkDomainError>;
     /** Creates a version in a source's project. No agent tool calls it. */
     readonly createVersion: (
       actor: WorkActor,
@@ -1429,6 +1436,17 @@ const make = Effect.gen(function* () {
       return { versions: yield* observed(input.sourceId, source.read(source.runtime)) };
     },
   );
+
+  const creatableTypes: WorkService["Service"]["creatableTypes"] = Effect.fn(
+    "WorkService.creatableTypes",
+  )(function* (actor, input) {
+    yield* requireGrants(actor, [AuthWorkReadScope]);
+    const { adapter, runtime } = yield* resolveSource(input.sourceId, { interactive: true });
+    if (adapter.creatableTypes === undefined) {
+      return yield* new WorkUnsupported({ detail: "This source has no issue types to choose." });
+    }
+    return { types: yield* observed(input.sourceId, adapter.creatableTypes(runtime)) };
+  });
 
   const createVersion: WorkService["Service"]["createVersion"] = Effect.fn(
     "WorkService.createVersion",
@@ -3029,6 +3047,7 @@ const make = Effect.gen(function* () {
     listPeople,
     workflow,
     versions,
+    creatableTypes,
     createVersion,
     updateVersion,
     versionProgress,

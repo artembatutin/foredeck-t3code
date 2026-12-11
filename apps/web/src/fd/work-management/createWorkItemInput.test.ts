@@ -34,6 +34,11 @@ describe("createWorkItemInput", () => {
     });
   });
 
+  it("sends a chosen type and no type key for the source's default", () => {
+    expect(createWorkItemInput(fields({ type: "Bug" })).type).toBe("Bug");
+    expect(Object.hasOwn(createWorkItemInput(fields({ type: "" })), "type")).toBe(false);
+  });
+
   it("splits and trims labels, dropping empty entries", () => {
     expect(createWorkItemInput(fields({ labels: " bug,  ui ,, " })).labels).toStrictEqual([
       "bug",

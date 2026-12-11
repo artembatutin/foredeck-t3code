@@ -311,6 +311,13 @@ export function createWorkEnvironmentAtoms<R, E>(
       staleTimeMs: 60_000,
       refreshTrigger,
     }),
+    /** Ask only where the environment advertises `sources.types`. */
+    types: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:work:types",
+      tag: WS_METHODS.workSourcesTypes,
+      staleTimeMs: 300_000,
+      refreshTrigger,
+    }),
     /** Ask only where the environment advertises `versions.release`. */
     versionProgress: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:work:version-progress",

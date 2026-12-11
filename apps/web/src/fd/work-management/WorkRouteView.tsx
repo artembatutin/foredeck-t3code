@@ -1526,6 +1526,11 @@ function WorkProjectView({
           environmentId={selectedProject.environmentId}
           projectId={selectedProject.id}
           source={dialogSource}
+          // One type or version the list is filtered by is what a new item most likely needs.
+          defaults={{
+            type: types.length === 1 ? types[0] : undefined,
+            fixVersion: fixVersions.length === 1 ? fixVersions[0] : undefined,
+          }}
           action={createAction}
           onOpenChange={(open) => {
             if (open) return;

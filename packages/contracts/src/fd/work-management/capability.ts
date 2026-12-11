@@ -33,6 +33,8 @@ export const WorkManagementFeature = Schema.Literals([
   // A source's version is released, unreleased and edited here (`work.sources.updateVersion`),
   // and its progress read (`work.sources.versionProgress`).
   "versions.release",
+  // `work.sources.types` answers the issue types a Jira source's items are created as.
+  "sources.types",
 ]);
 export type WorkManagementFeature = typeof WorkManagementFeature.Type;
 
@@ -107,6 +109,7 @@ export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManageme
     "items.time",
     "items.filters",
     "versions.release",
+    "sources.types",
   ],
   closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });

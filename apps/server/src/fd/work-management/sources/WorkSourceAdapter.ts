@@ -197,6 +197,10 @@ export interface WorkSourceAdapter {
     runtime: WorkSourceRuntime,
     input: { readonly type?: string | undefined; readonly parent?: string | undefined },
   ) => Effect.Effect<boolean, WorkDomainError>;
+  /** The issue type names an item is created as without a parent; present where `types` is. */
+  readonly creatableTypes?: (
+    runtime: WorkSourceRuntime,
+  ) => Effect.Effect<ReadonlyArray<string>, WorkDomainError>;
   /** Reads one of `documents`, refusing any URL not listed there at the time of the call. */
   readonly readDocument?: (
     runtime: WorkSourceRuntime,

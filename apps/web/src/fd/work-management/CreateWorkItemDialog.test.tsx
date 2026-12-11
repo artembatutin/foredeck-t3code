@@ -1,10 +1,23 @@
 import { createElement, type ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { type WorkSource, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import {
+  type WorkItemSummary,
+  type WorkSource,
+  WorkSourceId,
+} from "@t3tools/contracts/fd/work-management";
 
-const mocks = vi.hoisted(() => ({ create: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  update: vi.fn(),
+  setEstimate: vi.fn(),
+  createVersion: vi.fn(),
+  toast: vi.fn(),
+  features: new Set<string>(),
+  Select: ({ children }: { children?: ReactNode }) => children ?? null,
+  VersionPicker: (_props: object) => null,
+}));
 
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
@@ -18,6 +31,9 @@ vi.mock("gt-react", async (importOriginal) => {
     Var: passthrough,
   };
 });
+vi.mock("../../components/ui/badge", () => ({
+  Badge: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
+}));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => createElement("button", props),
 }));
@@ -37,12 +53,12 @@ vi.mock("../../components/ui/input", () => ({
   Input: (props: object) => createElement("input", props),
 }));
 vi.mock("../../components/ui/label", () => ({
-  Label: ({ children }: { children?: ReactNode }) => children ?? null,
+  Label: ({ children }: { children?: ReactNode }) => createElement("label", null, children),
 }));
 vi.mock("../../components/ui/select", () => {
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
   return {
-    Select: passthrough,
+    Select: mocks.Select,
     SelectItem: passthrough,
     SelectPopup: passthrough,
     SelectTrigger: passthrough,
@@ -52,9 +68,31 @@ vi.mock("../../components/ui/select", () => {
 vi.mock("../../components/ui/textarea", () => ({
   Textarea: (props: object) => createElement("textarea", props),
 }));
-vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.create }));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: "create" | "update" | "setEstimate" | "createVersion") =>
+    mocks[command],
+}));
+vi.mock("../../state/query", () => ({
+  useEnvironmentQuery: (atom: unknown) => ({
+    data: atom === null ? null : { types: ["Story", "Bug"] },
+    error: null,
+  }),
+}));
 vi.mock("./shared", () => ({ workCommandError: () => "failed" }));
-vi.mock("./state", () => ({ workCommands: { createItem: "create-item" } }));
+vi.mock("./state", () => ({
+  workCommands: {
+    createItem: "create",
+    updateItem: "update",
+    setEstimate: "setEstimate",
+    createVersion: "createVersion",
+  },
+  workEnvironment: { types: (key: unknown) => key },
+  useWorkSupport: () => new Map([["env-a", { features: mocks.features }]]),
+}));
+vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: mocks.toast }) }));
+vi.mock("./WorkFixVersions", () => ({
+  WorkVersionPicker: mocks.VersionPicker,
+}));
 vi.mock("./WorkItemFields", () => ({ PRIORITY_LABELS: {} }));
 
 import { CreateWorkItemDialog } from "./CreateWorkItemDialog";
@@ -150,5 +188,153 @@ describe("a new item's description", () => {
       create!.props.onClick();
     });
     expect(mocks.create.mock.calls[0]?.[0].input.body).toBe("## Steps\n\n## Testing Notes");
+  });
+});
+
+describe("a new Jira item's type, fix versions and estimate", () => {
+  const jira = {
+    sourceId: WorkSourceId.make("9c2e4f5b-6a7d-4e8f-b091-a2b3c4d5e6f7"),
+    label: "PROJ",
+    kind: "jira",
+    config: { kind: "jira", baseUrl: "https://acme.atlassian.net", projectKey: "PROJ" },
+    capabilities: { fields: ["labels", "priority", "fixVersions"] },
+  } as unknown as WorkSource;
+  const ref = { sourceId: jira.sourceId, itemId: "PROJ-9" };
+  const created = { ref, key: "PROJ-9", title: "Ship SSO" } as unknown as WorkItemSummary;
+  const versioned = { ...created, fixVersions: ["2.0"] } as unknown as WorkItemSummary;
+
+  const open = async (
+    source: WorkSource,
+    defaults?: { type?: string; fixVersion?: string },
+    onCreated: (item: WorkItemSummary) => void = () => {},
+    onOpenChange: (open: boolean) => void = () => {},
+  ) => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <CreateWorkItemDialog
+          environmentId={environmentId}
+          projectId={projectId}
+          source={source}
+          defaults={defaults}
+          onOpenChange={onOpenChange}
+          onCreated={onCreated}
+        />,
+      );
+    });
+    views.push(view);
+    return view;
+  };
+  const fieldLabels = (view: ReactTestRenderer) =>
+    view.root
+      .findAllByType("label")
+      .map((node) =>
+        typeof node.props.children === "string"
+          ? node.props.children
+          : node.props.children?.props?.children,
+      );
+  const picker = (view: ReactTestRenderer) => view.root.findAllByType(mocks.VersionPicker);
+  const typeSelect = (view: ReactTestRenderer) =>
+    view.root
+      .findAllByType(mocks.Select)
+      .find((node) =>
+        (node.props.items as Array<{ label: string }>).some(
+          (item) => item.label === "Project default",
+        ),
+      );
+  const inputEnding = (view: ReactTestRenderer, suffix: string) =>
+    view.root.findAllByType("input").find((node) => String(node.props.id).endsWith(suffix))!;
+  const fill = async (view: ReactTestRenderer) => {
+    await act(async () => {
+      inputEnding(view, "-title").props.onChange({ target: { value: "Ship SSO" } });
+      typeSelect(view)!.props.onValueChange("Bug");
+      picker(view)[0]!.props.onAdd("2.0");
+      inputEnding(view, "-estimate").props.onChange({ target: { value: "1d 4h" } });
+    });
+  };
+  const pressCreate = (view: ReactTestRenderer) =>
+    act(async () => {
+      view.root
+        .findAllByType("button")
+        .find((node) => node.props.children === "Create")!
+        .props.onClick();
+    });
+
+  beforeEach(() => {
+    mocks.features.clear();
+    mocks.features.add("sources.types");
+    mocks.features.add("items.time");
+  });
+
+  it("offers Type, Estimate and Fix versions on a Jira source only", async () => {
+    const tracked = await open(jira);
+    expect(fieldLabels(tracked)).toEqual(expect.arrayContaining(["Type", "Estimate"]));
+    expect(typeSelect(tracked)?.props.items.map((item: { label: string }) => item.label)).toEqual([
+      "Project default",
+      "Story",
+      "Bug",
+    ]);
+    expect(picker(tracked)).toHaveLength(1);
+
+    const markdown = await open(templated);
+    expect(fieldLabels(markdown)).not.toContain("Type");
+    expect(fieldLabels(markdown)).not.toContain("Estimate");
+    expect(typeSelect(markdown)).toBeUndefined();
+    expect(picker(markdown)).toHaveLength(0);
+  });
+
+  it("starts with the list's one fix version and type chosen", async () => {
+    const view = await open(jira, { fixVersion: "2.0", type: "Bug" });
+    expect(picker(view)[0]?.props.current).toEqual(["2.0"]);
+    expect(typeSelect(view)?.props.value).toBe("Bug");
+  });
+
+  it("creates with the chosen type, then writes the version and the estimate", async () => {
+    mocks.create.mockResolvedValue({ _tag: "Success", value: created });
+    mocks.update.mockResolvedValue({ _tag: "Success", value: versioned });
+    mocks.setEstimate.mockResolvedValue({ _tag: "Success", value: undefined });
+    const onCreated = vi.fn();
+    const view = await open(jira, undefined, onCreated);
+    await fill(view);
+    await pressCreate(view);
+
+    expect(mocks.create.mock.calls[0]?.[0].input.type).toBe("Bug");
+    expect(mocks.update.mock.calls[0]?.[0].input).toEqual({
+      ref,
+      fixVersions: { add: ["2.0"], remove: [] },
+    });
+    expect(mocks.setEstimate.mock.calls[0]?.[0].input).toEqual({ ref, estimate: "1d 4h" });
+    expect(mocks.toast).not.toHaveBeenCalled();
+    expect(onCreated).toHaveBeenCalledWith(versioned);
+  });
+
+  it("keeps the item and says the estimate was not set when its write fails", async () => {
+    mocks.create.mockResolvedValue({ _tag: "Success", value: created });
+    mocks.update.mockResolvedValue({ _tag: "Success", value: versioned });
+    mocks.setEstimate.mockResolvedValue({ _tag: "Failure" });
+    const onCreated = vi.fn();
+    const onOpenChange = vi.fn();
+    const view = await open(jira, undefined, onCreated, onOpenChange);
+    await fill(view);
+    await pressCreate(view);
+
+    expect(mocks.toast).toHaveBeenCalledTimes(1);
+    expect(mocks.toast.mock.calls[0]?.[0]).toMatchObject({
+      type: "error",
+      title: "PROJ-9 was created without its estimate",
+      description: "failed",
+    });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onCreated).toHaveBeenCalledWith(versioned);
+  });
+
+  it("refuses an estimate that is not a duration before creating anything", async () => {
+    const view = await open(jira);
+    await act(async () => {
+      inputEnding(view, "-title").props.onChange({ target: { value: "Ship SSO" } });
+      inputEnding(view, "-estimate").props.onChange({ target: { value: "soon" } });
+    });
+    await pressCreate(view);
+    expect(mocks.create).not.toHaveBeenCalled();
   });
 });

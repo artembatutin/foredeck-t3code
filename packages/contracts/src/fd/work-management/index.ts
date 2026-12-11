@@ -50,6 +50,8 @@ export {
   WorkVersion,
   WorkSourceVersions,
   WorkSourceVersionsInput,
+  WorkSourceTypes,
+  WorkSourceTypesInput,
   WorkVersionCreateInput,
   WorkVersionUpdateInput,
   WorkVersionProgressInput,
