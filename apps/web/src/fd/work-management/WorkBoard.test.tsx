@@ -983,6 +983,72 @@ describe("a move away from the pointer", () => {
     expect(world.marked).toEqual([refKey(jiraCard)]);
   });
 
+  const refusedOnceScrolled = async (refused: Settled) => {
+    let answer!: (result: Settled) => void;
+    world.setStatus.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const view = await render();
+    await moveTo(view, jiraCard, "In Review");
+    expect(world.scrolledTo).toEqual(["In Review"]);
+    world.scrolledTo = [];
+    world.marked = [];
+    world.boardScroll = 900;
+    await act(async () => answer(refused));
+    await flush();
+    return view;
+  };
+
+  it("returns to the card's own column and marks it once when the write is refused", async () => {
+    transitionsAre([transition("31", "In Review")]);
+    const view = await refusedOnceScrolled({
+      _tag: "Failure",
+      cause: Cause.fail(
+        new WorkError({ reason: "invalid_request", message: "A comment is required for On Hold." }),
+      ),
+    });
+    expect(placement(view)[refKey(jiraCard)]).toBe("To Do");
+    expect(world.toasts.at(-1)).toEqual(
+      expect.objectContaining({ type: "error", description: "A comment is required for On Hold." }),
+    );
+    expect(world.scrolledTo).toEqual(["To Do"]);
+    expect(world.marked).toEqual([refKey(jiraCard)]);
+  });
+
+  it("returns to the card's own column when no transition reaches the target after it scrolled", async () => {
+    let read!: (result: Settled) => void;
+    world.readDetail.mockReturnValue(new Promise((resolve) => (read = resolve)));
+    const view = await render();
+    await moveTo(view, jiraCard, "In Review");
+    expect(world.scrolledTo).toEqual(["In Review"]);
+    world.scrolledTo = [];
+    world.boardScroll = 900;
+    await act(async () =>
+      read({
+        _tag: "Success",
+        value: { transitions: [transition("21", "Backlog", { to: "todo" })] },
+      }),
+    );
+    await flush();
+    expect(world.setStatus).not.toHaveBeenCalled();
+    expect(placement(view)[refKey(jiraCard)]).toBe("To Do");
+    expect(world.toasts.at(-1)?.description).toBe(
+      "No Jira transition reaches In Review from here.",
+    );
+    expect(world.scrolledTo).toEqual(["To Do"]);
+    expect(world.marked).toEqual([refKey(jiraCard)]);
+  });
+
+  it("does not scroll or mark when a dragged card's write fails", async () => {
+    transitionsAre([transition("31", "In Review")]);
+    world.setStatus.mockResolvedValue({
+      _tag: "Failure",
+      cause: Cause.fail(new WorkError({ reason: "invalid_request", message: "No." })),
+    });
+    await render();
+    await drop(jiraCard, "In Review");
+    expect(world.scrolledTo).toEqual([]);
+    expect(world.marked).toEqual([]);
+  });
+
   it("scrolls back to the column an Undo returns the card to", async () => {
     inReview();
     const view = await render();
