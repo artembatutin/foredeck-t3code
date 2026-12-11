@@ -277,7 +277,7 @@ export interface FakeAdapter {
   }>;
   /**
    * The time logged through `logTime`, as `updateTimeLog` last left it, and not deleted;
-   * `setEstimate` writes `estimates`.
+   * `setEstimate` writes `estimates`, and `remainingEstimates` when given a remaining estimate.
    */
   readonly timeLogs: ReadonlyArray<{
     readonly logId: string;
@@ -287,6 +287,7 @@ export interface FakeAdapter {
     readonly note: string;
   }>;
   readonly estimates: ReadonlyMap<WorkItemId, string | null>;
+  readonly remainingEstimates: ReadonlyMap<WorkItemId, string | null>;
   /** The remaining estimate an undo of a log restored, by item; null for none. */
   readonly restoredRemaining: ReadonlyMap<WorkItemId, string | null>;
   readonly watchers: { readonly started: number; readonly stopped: number };
@@ -332,6 +333,7 @@ export const fakeAdapter = (
   }> = [];
   const timeLogs: Array<FakeAdapter["timeLogs"][number]> = [];
   const estimates = new Map<WorkItemId, string | null>();
+  const remainingEstimates = new Map<WorkItemId, string | null>();
   const restoredRemaining = new Map<WorkItemId, string | null>();
   let loggedCount = 0;
   const watchers = { started: 0, stopped: 0 };
@@ -550,11 +552,20 @@ export const fakeAdapter = (
           }),
         ),
       ),
-    setEstimate: (runtime, itemId, estimate) =>
+    setEstimate: (runtime, itemId, estimate, remaining) =>
       call("setEstimate", () =>
         find(runtime, itemId).pipe(
           Effect.map(() => {
             estimates.set(itemId, estimate);
+            if (remaining !== undefined) remainingEstimates.set(itemId, remaining);
+            return {
+              originalEstimate: estimate,
+              originalEstimateSeconds: null,
+              timeSpent: null,
+              timeSpentSeconds: null,
+              remaining: remainingEstimates.get(itemId) ?? null,
+              remainingSeconds: null,
+            };
           }),
         ),
       ),
@@ -636,6 +647,7 @@ export const fakeAdapter = (
     comments,
     timeLogs,
     estimates,
+    remainingEstimates,
     restoredRemaining,
     watchers,
     get fail() {

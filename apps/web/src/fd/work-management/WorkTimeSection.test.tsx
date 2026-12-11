@@ -1,0 +1,222 @@
+import type { ReactNode } from "react";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { EnvironmentId } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import {
+  WorkItemId,
+  WorkSourceId,
+  type WorkTimeTracking,
+} from "@t3tools/contracts/fd/work-management";
+
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  const sourceGT = await (await import("gt-react/testing")).getGT();
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return { ...gt, useGT: () => sourceGT, T: passthrough, Var: passthrough };
+});
+vi.mock("../../components/ui/button", () => ({
+  Button: ({ render: _render, ...props }: { render?: unknown }) => <button {...props} />,
+}));
+vi.mock("../../components/ui/input", () => ({
+  Input: (props: object) => <input {...props} />,
+}));
+vi.mock("../../components/ui/textarea", () => ({
+  Textarea: (props: object) => <textarea {...props} />,
+}));
+vi.mock("../../components/ui/alert-dialog", () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    AlertDialog: () => null,
+    AlertDialogClose: Pass,
+    AlertDialogDescription: Pass,
+    AlertDialogFooter: Pass,
+    AlertDialogHeader: Pass,
+    AlertDialogPopup: Pass,
+    AlertDialogTitle: Pass,
+  };
+});
+const mocks = vi.hoisted(() => ({ setEstimate: vi.fn(), other: vi.fn(), toast: vi.fn() }));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: string) =>
+    command === "setEstimate" ? mocks.setEstimate : mocks.other,
+}));
+vi.mock("../list-rows", () => ({ FdRelativeTime: () => null }));
+vi.mock("./state", () => ({
+  useWorkWritable: () => true,
+  workCommands: { setEstimate: "setEstimate" },
+}));
+vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: mocks.toast }) }));
+vi.mock("./WorkPanelSection", () => ({
+  WorkPanelSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
+}));
+import { WorkTimeSection } from "./WorkTimeSection";
+
+const environmentId = EnvironmentId.make("env");
+const ref = {
+  sourceId: WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"),
+  itemId: WorkItemId.make("PROJ-4"),
+};
+const time = {
+  originalEstimate: "1d",
+  originalEstimateSeconds: 28_800,
+  timeSpent: "4h",
+  timeSpentSeconds: 14_400,
+  remaining: "4h",
+  remainingSeconds: 14_400,
+  logs: [],
+  logsTruncated: false,
+} as unknown as WorkTimeTracking;
+
+let view!: ReactTestRenderer;
+const render = async (tracking: WorkTimeTracking = time) => {
+  await act(async () => {
+    view = create(
+      <WorkTimeSection
+        environmentId={environmentId}
+        itemKey="PROJ-4"
+        itemRef={ref}
+        time={tracking}
+      />,
+    );
+  });
+};
+/** An item whose time is all logged, as Jira reports it. */
+const fullyLogged = {
+  ...time,
+  timeSpent: "1d",
+  timeSpentSeconds: 28_800,
+  remaining: "0m",
+  remainingSeconds: 0,
+} as WorkTimeTracking;
+const textOf = (node: ReactTestInstance): string =>
+  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+const button = (name: string) =>
+  view.root.find((node) => node.type === "button" && textOf(node) === name);
+const input = (label: string) =>
+  view.root.find((node) => node.type === "input" && node.props["aria-label"] === label);
+const type = (label: string, value: string) =>
+  act(async () => input(label).props.onChange({ target: { value } }));
+const lastToast = () =>
+  mocks.toast.mock.calls.at(-1)![0] as {
+    title: string;
+    actionProps: { children: string; onClick: () => void };
+  };
+
+beforeEach(() => {
+  mocks.setEstimate.mockReset();
+  mocks.setEstimate.mockResolvedValue({ _tag: "Success", value: undefined });
+  mocks.toast.mockReset();
+});
+afterEach(async () => {
+  await act(async () => view.unmount());
+});
+
+it("fills the editor with the original and remaining estimates", async () => {
+  await render();
+  await act(async () => button("Change").props.onClick());
+  expect(input("Original estimate").props.value).toBe("1d");
+  expect(input("Remaining estimate").props.value).toBe("4h");
+});
+
+it("raises a toast on a saved estimate whose Undo sends the earlier estimate and remaining", async () => {
+  await render();
+  await act(async () => button("Change").props.onClick());
+  await type("Original estimate", "2d");
+  await act(async () => button("Save").props.onClick());
+  expect(mocks.setEstimate).toHaveBeenCalledWith({
+    environmentId,
+    input: { ref, estimate: "2d" },
+  });
+  const toast = lastToast();
+  expect(toast.title).toBe("Estimate saved on PROJ-4");
+  expect(toast.actionProps.children).toBe("Undo");
+  await act(async () => toast.actionProps.onClick());
+  expect(mocks.setEstimate).toHaveBeenLastCalledWith({
+    environmentId,
+    input: { ref, estimate: "1d", remaining: "4h" },
+  });
+});
+
+it("raises a toast on a cleared estimate whose Undo restores it", async () => {
+  await render();
+  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Clear").props.onClick());
+  expect(mocks.setEstimate).toHaveBeenCalledWith({
+    environmentId,
+    input: { ref, estimate: null },
+  });
+  const toast = lastToast();
+  expect(toast.title).toBe("Estimate cleared on PROJ-4");
+  await act(async () => toast.actionProps.onClick());
+  expect(mocks.setEstimate).toHaveBeenLastCalledWith({
+    environmentId,
+    input: { ref, estimate: "1d", remaining: "4h" },
+  });
+});
+
+it("sends a changed remaining estimate with the original", async () => {
+  await render();
+  await act(async () => button("Change").props.onClick());
+  await type("Remaining estimate", " 2h ");
+  await act(async () => button("Save").props.onClick());
+  expect(mocks.setEstimate).toHaveBeenCalledWith({
+    environmentId,
+    input: { ref, estimate: "1d", remaining: "2h" },
+  });
+});
+
+it("refuses a remaining estimate not in Jira's form without writing", async () => {
+  await render();
+  await act(async () => button("Change").props.onClick());
+  await type("Remaining estimate", "2 hours");
+  await act(async () => button("Save").props.onClick());
+  expect(mocks.setEstimate).not.toHaveBeenCalled();
+  expect(mocks.toast).not.toHaveBeenCalled();
+  expect(textOf(view.root.find((node) => node.props.role === "alert"))).toContain(
+    'The remaining estimate "2 hours"',
+  );
+});
+
+it("re-plans a fully logged item and undoes back to no time remaining", async () => {
+  await render(fullyLogged);
+  await act(async () => button("Change").props.onClick());
+  expect(input("Remaining estimate").props.value).toBe("0m");
+  await type("Original estimate", "2d");
+  await type("Remaining estimate", "1d");
+  await act(async () => button("Save").props.onClick());
+  expect(mocks.setEstimate).toHaveBeenCalledWith({
+    environmentId,
+    input: { ref, estimate: "2d", remaining: "1d" },
+  });
+  await act(async () => lastToast().actionProps.onClick());
+  expect(mocks.setEstimate).toHaveBeenLastCalledWith({
+    environmentId,
+    input: { ref, estimate: "1d", remaining: "0m" },
+  });
+});
+
+it("sets the remaining estimate to zero", async () => {
+  await render();
+  await act(async () => button("Change").props.onClick());
+  await type("Remaining estimate", "0m");
+  await act(async () => button("Save").props.onClick());
+  expect(mocks.setEstimate).toHaveBeenCalledWith({
+    environmentId,
+    input: { ref, estimate: "1d", remaining: "0m" },
+  });
+  expect(view.root.findAll((node) => node.props.role === "alert")).toHaveLength(0);
+});
+
+it("raises no toast when the write fails", async () => {
+  mocks.setEstimate.mockResolvedValue({
+    _tag: "Failure",
+    cause: Cause.fail({ _tag: "WorkUnavailable", detail: "Jira is down." }),
+  });
+  await render();
+  await act(async () => button("Change").props.onClick());
+  await act(async () => button("Save").props.onClick());
+  expect(mocks.setEstimate).toHaveBeenCalled();
+  expect(mocks.toast).not.toHaveBeenCalled();
+  expect(input("Original estimate").props.value).toBe("1d");
+});

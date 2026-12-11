@@ -1109,10 +1109,11 @@ export const WorkUpdateTimeLogInput = Schema.Struct({
 });
 export type WorkUpdateTimeLogInput = typeof WorkUpdateTimeLogInput.Type;
 
-/** A null estimate clears it. */
+/** A null estimate clears it. A given `remaining` sets the remaining estimate too, null clears it. */
 export const WorkSetEstimateInput = Schema.Struct({
   ref: WorkItemRef,
   estimate: Schema.NullOr(WorkDuration),
+  remaining: Schema.optionalKey(Schema.NullOr(WorkDuration)),
 });
 export type WorkSetEstimateInput = typeof WorkSetEstimateInput.Type;
 

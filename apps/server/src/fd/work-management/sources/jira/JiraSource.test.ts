@@ -2163,5 +2163,62 @@ describe("JiraSource", () => {
         );
       }),
     );
+
+    it.effect("sets the remaining estimate with the original and returns the totals after it", () =>
+      Effect.gen(function* () {
+        let edited = false;
+        const fake = fakeJira((seen) => {
+          if (seen.method === "PUT") {
+            edited = true;
+            return { status: 204 };
+          }
+          return {
+            body: issueJson("PROJ-4", {
+              timetracking: edited
+                ? {
+                    originalEstimate: "1d",
+                    remainingEstimate: "2h",
+                    timeSpent: "3h",
+                    originalEstimateSeconds: 28_800,
+                    remainingEstimateSeconds: 7_200,
+                    timeSpentSeconds: 10_800,
+                  }
+                : { originalEstimate: "1d", remainingEstimate: "4h", timeSpent: "3h" },
+            }),
+          };
+        });
+        const adapter = yield* adapterWith(fake);
+        const totals = yield* adapter.setEstimate!(
+          runtime(),
+          WorkItemId.make("PROJ-4"),
+          "1d",
+          " 2h ",
+        );
+        yield* adapter.setEstimate!(runtime(), WorkItemId.make("PROJ-4"), "1d", null);
+        assert.deepStrictEqual(
+          fake.seen.filter((seen) => seen.method === "PUT").map((seen) => seen.body),
+          [
+            {
+              update: {
+                timetracking: [{ edit: { originalEstimate: "1d", remainingEstimate: "2h" } }],
+              },
+            },
+            {
+              update: {
+                timetracking: [{ edit: { originalEstimate: "1d", remainingEstimate: "" } }],
+              },
+            },
+          ],
+        );
+        assert.deepStrictEqual(totals, {
+          originalEstimate: "1d",
+          originalEstimateSeconds: 28_800,
+          timeSpent: "3h",
+          timeSpentSeconds: 10_800,
+          remaining: "2h",
+          remainingSeconds: 7_200,
+        });
+      }),
+    );
   });
 });

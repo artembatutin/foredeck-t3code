@@ -11,6 +11,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import {
   workDurationProblem,
   workEstimateProblem,
+  workRemainingProblem,
   type WorkItemRef,
   type WorkTimeLog,
   type WorkTimeTracking,
@@ -71,7 +72,10 @@ export function WorkTimeSection({
   const [duration, setDuration] = useState("");
   const [day, setDay] = useState(() => workLocalDay(new Date()));
   const [note, setNote] = useState("");
-  const [estimateDraft, setEstimateDraft] = useState<string | null>(null);
+  const [estimateDraft, setEstimateDraft] = useState<{
+    readonly estimate: string;
+    readonly remaining: string;
+  } | null>(null);
   const [deleting, setDeleting] = useState<WorkTimeLog | null>(null);
   const [editing, setEditing] = useState<{
     readonly log: WorkTimeLog;
@@ -150,20 +154,49 @@ export function WorkTimeSection({
     setNote("");
   };
 
-  const saveEstimate = async (estimate: string | null) => {
+  const writeEstimate = (estimate: string | null, remaining?: string | null) =>
+    run(async () =>
+      workWriteOutcome(
+        await setEstimate({
+          environmentId,
+          input: { ref: itemRef, estimate, ...(remaining === undefined ? {} : { remaining }) },
+        }),
+      ),
+    );
+
+  const saveEstimate = async (clear: boolean) => {
+    if (estimateDraft === null) return;
+    const estimateText = estimateDraft.estimate.trim();
+    const remainingText = estimateDraft.remaining.trim();
+    const estimate = clear || estimateText.length === 0 ? null : estimateText;
     if (estimate !== null) {
       const problem = workEstimateProblem(estimate, "The");
       if (problem !== null) return setError(problem);
     }
-    const outcome = await run(async () =>
-      workWriteOutcome(
-        await setEstimate({
-          environmentId,
-          input: { ref: itemRef, estimate: estimate?.trim() ?? null },
-        }),
-      ),
+    // Left as it was, the remaining estimate is Jira's to move with the original.
+    const remainingChanged = remainingText !== (time.remaining ?? "");
+    if (remainingChanged && remainingText.length > 0) {
+      const problem = workRemainingProblem(remainingText);
+      if (problem !== null) return setError(problem);
+    }
+    const before = { estimate: time.originalEstimate, remaining: time.remaining };
+    const outcome = await writeEstimate(
+      estimate,
+      remainingChanged ? (remainingText.length === 0 ? null : remainingText) : undefined,
     );
-    if (outcome._tag === "success") setEstimateDraft(null);
+    if (outcome._tag !== "success") return;
+    setEstimateDraft(null);
+    toasts.add({
+      type: "success",
+      title:
+        estimate === null
+          ? gt`Estimate cleared on ${{ key: itemKey }}`
+          : gt`Estimate saved on ${{ key: itemKey }}`,
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () => void writeEstimate(before.estimate, before.remaining),
+      },
+    });
   };
 
   const writeLog = (
@@ -268,7 +301,12 @@ export function WorkTimeSection({
             <Button
               size="xs"
               variant="ghost"
-              onClick={() => setEstimateDraft(time.originalEstimate ?? "")}
+              onClick={() =>
+                setEstimateDraft({
+                  estimate: time.originalEstimate ?? "",
+                  remaining: time.remaining ?? "",
+                })
+              }
             >
               {time.originalEstimate === null ? (
                 <T>Add estimate</T>
@@ -280,18 +318,40 @@ export function WorkTimeSection({
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <Input
-            className="w-32"
-            size="sm"
-            aria-label={gt`Original estimate`}
-            placeholder="1d 4h"
-            value={estimateDraft}
-            onChange={(event) => setEstimateDraft(event.target.value)}
-          />
+          <label className="flex items-center gap-1.5 text-muted-foreground text-xs">
+            <T context="the original estimate">Estimate</T>
+            <Input
+              className="w-28"
+              size="sm"
+              aria-label={gt`Original estimate`}
+              placeholder="1d 4h"
+              value={estimateDraft.estimate}
+              onChange={(event) =>
+                setEstimateDraft({ ...estimateDraft, estimate: event.target.value })
+              }
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-muted-foreground text-xs">
+            <T context="the remaining estimate">Remaining</T>
+            <Input
+              className="w-28"
+              size="sm"
+              aria-label={gt`Remaining estimate`}
+              placeholder="4h"
+              value={estimateDraft.remaining}
+              onChange={(event) =>
+                setEstimateDraft({ ...estimateDraft, remaining: event.target.value })
+              }
+            />
+          </label>
           <Button
             size="xs"
-            disabled={pending || estimateDraft.trim().length === 0}
-            onClick={() => void saveEstimate(estimateDraft)}
+            disabled={
+              pending ||
+              (estimateDraft.estimate.trim().length === 0 &&
+                estimateDraft.remaining.trim().length === 0)
+            }
+            onClick={() => void saveEstimate(false)}
           >
             <T context="verb, saves the estimate">Save</T>
           </Button>
@@ -300,7 +360,7 @@ export function WorkTimeSection({
               size="xs"
               variant="outline"
               disabled={pending}
-              onClick={() => void saveEstimate(null)}
+              onClick={() => void saveEstimate(true)}
             >
               <T context="verb, removes the estimate">Clear</T>
             </Button>

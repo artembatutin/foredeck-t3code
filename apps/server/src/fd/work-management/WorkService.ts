@@ -74,6 +74,7 @@ import {
   workSourceClosesOnMerge,
   workDurationProblem,
   workEstimateProblem,
+  workRemainingProblem,
   type WorkDeleteTimeLogInput,
   type WorkUpdateTimeLogInput,
   type WorkTimeTotals,
@@ -465,10 +466,11 @@ export class WorkService extends Context.Service<
       actor: WorkActor,
       input: WorkUpdateTimeLogInput,
     ) => Effect.Effect<WorkTimeTotals, WorkDomainError>;
+    /** Sets the original estimate, and the remaining one when given; returns the new totals. */
     readonly setEstimate: (
       actor: WorkActor,
       input: WorkSetEstimateInput,
-    ) => Effect.Effect<void, WorkDomainError>;
+    ) => Effect.Effect<WorkTimeTotals, WorkDomainError>;
     /**
      * A comment of the item whose text contains `text`, looked for through its whole comment
      * history rather than the bounded list `getItem` returns; none when no comment does. For a
@@ -2405,12 +2407,17 @@ const make = Effect.gen(function* () {
         const problem = workEstimateProblem(input.estimate, "The");
         if (problem !== null) return yield* new WorkInvalid({ detail: problem });
       }
+      if (input.remaining !== undefined && input.remaining !== null) {
+        const problem = workRemainingProblem(input.remaining);
+        if (problem !== null) return yield* new WorkInvalid({ detail: problem });
+      }
       const source = yield* timeSource(actor, input.ref);
-      yield* observed(
+      const totals = yield* observed(
         source.ref.sourceId,
-        source.setEstimate(source.runtime, source.ref.itemId, input.estimate),
+        source.setEstimate(source.runtime, source.ref.itemId, input.estimate, input.remaining),
       );
       yield* sourceChanged(source.ref.sourceId);
+      return totals;
     },
   );
 

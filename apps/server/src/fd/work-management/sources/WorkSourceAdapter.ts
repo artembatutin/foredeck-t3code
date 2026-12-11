@@ -302,12 +302,16 @@ export interface WorkSourceAdapter {
     logId: string,
     input: { readonly duration: string; readonly startedAt: string; readonly note: string },
   ) => Effect.Effect<WorkTimeTotals, WorkDomainError>;
-  /** Sets the item's original estimate, or clears it with null. */
+  /**
+   * Sets the item's original estimate, or clears it with null, and returns the item's totals after
+   * it. A given `remaining` sets the remaining estimate as well, or clears it with null.
+   */
   readonly setEstimate?: (
     runtime: WorkSourceRuntime,
     itemId: WorkItemId,
     estimate: string | null,
-  ) => Effect.Effect<void, WorkDomainError>;
+    remaining?: string | null,
+  ) => Effect.Effect<WorkTimeTotals, WorkDomainError>;
   /**
    * The versions of the source's project an item can be fixed in. Absent, with `createVersion`,
    * where a source has none; such a source does not name `fixVersions` among its fields.
