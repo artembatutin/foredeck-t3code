@@ -152,6 +152,14 @@ describe("workItemWaiting", () => {
     expect(workItemWaiting({ status: "in_progress" }, undefined, () => "idle")).toBeNull();
     expect(workItemWaiting({ status: "todo" }, undefined, () => "idle")).toBeNull();
   });
+
+  it("reads an item a thread worked on, its link since settled and unlisted, as unattended", () => {
+    const worked = { status: "in_progress", worked: true };
+    expect(workItemWaiting(worked, undefined, () => "idle")).toBe("unattended");
+    expect(workItemWaiting(worked, [], () => "idle")).toBe("unattended");
+    expect(workItemWaiting({ ...worked, status: "todo" }, undefined, () => "idle")).toBeNull();
+    expect(workItemWaiting(worked, [{ run: null }], () => "working")).toBeNull();
+  });
 });
 
 describe("workItemHeld", () => {

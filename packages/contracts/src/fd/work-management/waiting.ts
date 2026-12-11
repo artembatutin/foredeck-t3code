@@ -34,6 +34,8 @@ export const workRunOutcome = (runStatus: string): WorkHeldOutcome => {
 export interface WorkWaitingItem {
   readonly status: string;
   readonly held?: { readonly outcome: WorkHeldOutcome } | undefined;
+  /** A thread or delivery was linked to it once, its link since settled or not. */
+  readonly worked?: boolean | undefined;
 }
 
 /**
@@ -102,7 +104,9 @@ export const workItemWaiting = <Link extends WorkWaitingLink>(
   return (
     waiting ??
     item.held?.outcome ??
-    (item.status === "in_progress" && !open && links !== undefined && links.length > 0
+    (item.status === "in_progress" &&
+    !open &&
+    (item.worked === true || (links !== undefined && links.length > 0))
       ? "unattended"
       : null)
   );

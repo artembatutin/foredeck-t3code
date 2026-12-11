@@ -413,6 +413,8 @@ describe("workItemSignal", () => {
     // An item moved to in progress by hand, with no thread or delivery ever on it, waits on nothing.
     expect(workItemSignal(inProgress, undefined, idle)).toBeNull();
     expect(workItemSignal(inProgress, [], idle)).toBeNull();
+    // Its thread settled, so its link is not listed, but the item says a thread worked on it.
+    expect(workItemSignal({ ...inProgress, worked: true }, undefined, idle)).toBe("unattended");
     expect(workItemSignal({ status: "done" }, [completed], idle)).toBeNull();
     // A Factory thread still shows as working, but Factory says what its deliveries wait on.
     const factory = link({ origin: "factory", run: { status: "failed", at: "x" } });
