@@ -31,6 +31,15 @@ const closeToast = (id: string) => {
   open.manager.close(id);
 };
 
+/**
+ * Puts a toast's buttons on lines under its text, which then takes the toast's full width; beside
+ * the text, a few buttons squeeze it to a word per line and push the rest past the toast's edge.
+ */
+const stackActions = (toast: WorkToast): WorkToast =>
+  toast.actionProps === undefined || toast.data?.actionLayout !== undefined
+    ? toast
+    : { ...toast, data: { ...toast.data, actionLayout: "stacked-end" } };
+
 /** Closes the toasts raised above `anchor`, which would float loose once it leaves the page. */
 export function closeWorkToastsAbove(anchor: HTMLElement) {
   for (const [id, open] of openToasts) if (open.anchor === anchor) closeToast(id);
@@ -63,7 +72,7 @@ export function useWorkToasts(anchorRef?: RefObject<HTMLElement | null>) {
     const count = (previous?.[1].count ?? 0) + 1;
     if (previous !== undefined) closeToast(previous[0]);
     const shown = {
-      ...toast,
+      ...stackActions(toast),
       ...(repeat !== undefined && count > 1 ? repeat.counted(count) : {}),
       onClose: () => {
         openToasts.delete(id);
