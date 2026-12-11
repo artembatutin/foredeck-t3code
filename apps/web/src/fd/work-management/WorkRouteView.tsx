@@ -122,7 +122,6 @@ import {
   EmptyTitle,
 } from "../../components/ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../components/ui/input-group";
-import { RefreshIcon } from "../../components/ui/refresh-icon";
 import {
   Select,
   SelectItem,
@@ -166,6 +165,7 @@ import {
   WorkFilterMenu,
   type WorkListFilters,
 } from "./WorkFilterMenu";
+import { WorkRefreshButton } from "./WorkRefreshButton";
 import { WorkVersionLine } from "./WorkVersionLine";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import type { StartWorkThreadAction } from "./StartWorkThreadDialog";
@@ -1418,10 +1418,8 @@ function WorkProjectView({
                 <T>New item</T>
               </Button>
             ) : null}
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label={gt`Refresh work`}
+            <WorkRefreshButton
+              refreshing={pending}
               title={
                 lastRefreshed > 0
                   ? gt`Refreshed ${{ time: formatDateTimeTimestamp(new Date(lastRefreshed).toISOString(), timestampFormat) }}`
@@ -1429,9 +1427,7 @@ function WorkProjectView({
               }
               disabled={environmentId === null}
               onClick={refresh}
-            >
-              <RefreshIcon size="md" refreshing={pending} />
-            </Button>
+            />
           </WorkspacePageHeader>
           {/* The board takes the height under the controls, so its scroll bar sits at the bottom. */}
           <div className={cn("min-h-0 flex-1 overflow-y-auto", board && "flex flex-col")}>
