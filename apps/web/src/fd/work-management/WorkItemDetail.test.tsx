@@ -10,6 +10,7 @@ import {
   workTimeStartedAt,
 } from "@t3tools/client-runtime/fd/work-management";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import {
   type WorkItemDetail as WorkItemDetailValue,
   WorkItemId,
@@ -52,10 +53,22 @@ vi.mock("../../components/ui/menu", () => {
     MenuRadioGroup: Pass,
     MenuRadioItem: Pass,
     MenuRadioItemIndicator: () => null,
-    MenuTrigger: ({ children }: { children?: ReactNode }) => <button>{children}</button>,
+    MenuTrigger: ({
+      children,
+      disabled,
+      "aria-busy": busy,
+    }: {
+      children?: ReactNode;
+      disabled?: boolean;
+      "aria-busy"?: boolean;
+    }) => (
+      <button data-menu-trigger disabled={disabled} aria-busy={busy}>
+        {children}
+      </button>
+    ),
   };
 });
-vi.mock("../../components/ui/spinner", () => ({ Spinner: () => null }));
+vi.mock("../../components/ui/spinner", () => ({ Spinner: () => <span data-spinner /> }));
 vi.mock("../../components/ui/textarea", () => ({
   Textarea: (props: object) => <textarea {...props} />,
 }));
@@ -938,6 +951,71 @@ describe("Undo of a status change on a Jira item", () => {
     expect(atomCommand.mock.calls[0]![0]).toMatchObject({
       input: { ref, transitionId: "44", expectedRevision: "r2", restoreRelease: "uuid" },
     });
+    await act(async () => view.unmount());
+  });
+});
+
+describe("the status button while a picked status is written", () => {
+  const backlog = detailItem({
+    kind: "jira",
+    nativeStatus: { id: "2", name: "Backlog" },
+    transitions: [
+      { id: "31", name: "Start", to: "in_progress", toName: "In Progress", requiresFields: false },
+    ],
+    capabilities: { ...detailItem().capabilities, transitions: true, statuses: [] },
+  });
+  const pickInProgress = async () => {
+    let finish!: (result: unknown) => void;
+    atomCommand.mockReset();
+    toastsAdded.mockReset();
+    atomCommand.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const view = await renderDetail(backlog);
+    const trigger = () =>
+      view.root.find((node) => node.type === "button" && node.props["data-menu-trigger"] === true);
+    const spinners = () =>
+      trigger().findAll((node) => node.type === "span" && node.props["data-spinner"] === true);
+    await act(async () => {
+      void buttonsNamed(view.root, "Start → In Progress")[0]!.props.onClick();
+    });
+    expect(textOf(trigger())).toBe("In Progress");
+    expect(spinners()).toHaveLength(1);
+    expect(trigger().props.disabled).toBe(true);
+    expect(trigger().props["aria-busy"]).toBe(true);
+    return {
+      view,
+      trigger,
+      spinners,
+      finish: (result: unknown) => act(async () => finish(result)),
+    };
+  };
+
+  it("shows the picked status with a spinner, disabled, until the write returns", async () => {
+    const { view, trigger, spinners, finish } = await pickInProgress();
+    await finish({
+      _tag: "Success",
+      value: { ...backlog, status: "in_progress", revision: "r2" },
+    });
+    expect(spinners()).toHaveLength(0);
+    expect(trigger().props.disabled).toBe(false);
+    expect(trigger().props["aria-busy"]).toBe(false);
+    expect(toastsAdded).toHaveBeenCalledTimes(1);
+    await act(async () => view.unmount());
+  });
+
+  it("shows the previous status again when the write fails", async () => {
+    const { view, trigger, spinners, finish } = await pickInProgress();
+    await finish({
+      _tag: "Failure",
+      cause: Cause.fail({ _tag: "WorkUnavailable", detail: "Jira is down." }),
+    });
+    expect(textOf(trigger())).toBe("Backlog");
+    expect(spinners()).toHaveLength(0);
+    expect(trigger().props.disabled).toBe(false);
+    expect(toastsAdded).not.toHaveBeenCalled();
     await act(async () => view.unmount());
   });
 });

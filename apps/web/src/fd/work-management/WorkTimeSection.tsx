@@ -31,6 +31,7 @@ import {
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { Spinner } from "../../components/ui/spinner";
 import { Textarea } from "../../components/ui/textarea";
 import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -83,7 +84,8 @@ export function WorkTimeSection({
     readonly day: string;
     readonly note: string;
   } | null>(null);
-  const [pending, setPending] = useState(false);
+  // The control whose write is in flight, which shows it; any write disables every control.
+  const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const spent = workTimeFigure(time.timeSpentSeconds, time.timeSpent) ?? "0m";
@@ -97,10 +99,10 @@ export function WorkTimeSection({
         ? gt`${{ spent }} logged, ${{ remaining }} left`
         : gt`${{ spent }} logged`;
 
-  const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>) => {
-    setPending(true);
+  const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>, control = "write") => {
+    setPending(control);
     const outcome = await write();
-    setPending(false);
+    setPending(null);
     setError(outcome._tag === "failed" ? outcome.message : null);
     return outcome;
   };
@@ -119,21 +121,28 @@ export function WorkTimeSection({
       ),
     );
 
-  const logAmount = async (logged: string, loggedDay: string, loggedNote: string) => {
+  const logAmount = async (
+    logged: string,
+    loggedDay: string,
+    loggedNote: string,
+    control?: string,
+  ) => {
     const remainingBefore = time.remaining;
-    const outcome = await run(async () =>
-      workWriteOutcome(
-        await logTime({
-          environmentId,
-          input: {
-            ref: itemRef,
-            duration: logged,
-            startedAt: workTimeStartedAt(loggedDay, new Date()),
-            ...(loggedNote.trim().length === 0 ? {} : { note: loggedNote }),
-            clientRequestId: randomUUID(),
-          },
-        }),
-      ),
+    const outcome = await run(
+      async () =>
+        workWriteOutcome(
+          await logTime({
+            environmentId,
+            input: {
+              ref: itemRef,
+              duration: logged,
+              startedAt: workTimeStartedAt(loggedDay, new Date()),
+              ...(loggedNote.trim().length === 0 ? {} : { note: loggedNote }),
+              clientRequestId: randomUUID(),
+            },
+          }),
+        ),
+      control,
     );
     if (outcome._tag !== "success") return false;
     const { logId } = outcome.value;
@@ -158,14 +167,16 @@ export function WorkTimeSection({
     setNote("");
   };
 
-  const writeEstimate = (estimate: string | null, remaining?: string | null) =>
-    run(async () =>
-      workWriteOutcome(
-        await setEstimate({
-          environmentId,
-          input: { ref: itemRef, estimate, ...(remaining === undefined ? {} : { remaining }) },
-        }),
-      ),
+  const writeEstimate = (estimate: string | null, remaining?: string | null, control?: string) =>
+    run(
+      async () =>
+        workWriteOutcome(
+          await setEstimate({
+            environmentId,
+            input: { ref: itemRef, estimate, ...(remaining === undefined ? {} : { remaining }) },
+          }),
+        ),
+      control,
     );
 
   const saveEstimate = async (clear: boolean) => {
@@ -187,6 +198,7 @@ export function WorkTimeSection({
     const outcome = await writeEstimate(
       estimate,
       remainingChanged ? (remainingText.length === 0 ? null : remainingText) : undefined,
+      clear ? "clear-estimate" : "save-estimate",
     );
     if (outcome._tag !== "success") return;
     setEstimateDraft(null);
@@ -268,10 +280,12 @@ export function WorkTimeSection({
                 key={amount}
                 size="xs"
                 variant="ghost"
-                disabled={pending}
+                disabled={pending !== null}
                 aria-label={gt`Log ${{ duration: amount }} for today`}
-                onClick={() => void logAmount(amount, workLocalDay(new Date()), "")}
+                aria-busy={pending === amount}
+                onClick={() => void logAmount(amount, workLocalDay(new Date()), "", amount)}
               >
+                {pending === amount ? <Spinner size="xs" /> : null}
                 {amount}
               </Button>
             ))}
@@ -356,19 +370,23 @@ export function WorkTimeSection({
           <Button
             size="xs"
             disabled={
-              pending ||
+              pending !== null ||
               (estimateDraft.estimate.trim().length === 0 &&
                 estimateDraft.remaining.trim().length === 0)
             }
             onClick={() => void saveEstimate(false)}
           >
-            <T context="verb, saves the estimate">Save</T>
+            {pending === "save-estimate" ? (
+              <T context="saving the estimate">Saving…</T>
+            ) : (
+              <T context="verb, saves the estimate">Save</T>
+            )}
           </Button>
           {time.originalEstimate === null ? null : (
             <Button
               size="xs"
               variant="outline"
-              disabled={pending}
+              disabled={pending !== null}
               onClick={() => void saveEstimate(true)}
             >
               <T context="verb, removes the estimate">Clear</T>
@@ -418,7 +436,7 @@ export function WorkTimeSection({
             </Button>
             <Button
               size="xs"
-              disabled={pending || duration.trim().length === 0}
+              disabled={pending !== null || duration.trim().length === 0}
               onClick={() => void submitLog()}
             >
               <T context="verb, records the time">Log</T>
@@ -478,7 +496,7 @@ export function WorkTimeSection({
                   </Button>
                   <Button
                     size="xs"
-                    disabled={pending || editing.duration.trim().length === 0}
+                    disabled={pending !== null || editing.duration.trim().length === 0}
                     onClick={() => void saveEdit()}
                   >
                     <T context="verb, saves the work log">Save</T>
@@ -553,7 +571,11 @@ export function WorkTimeSection({
             <AlertDialogClose render={<Button variant="outline" />}>
               <T>Keep it</T>
             </AlertDialogClose>
-            <Button variant="destructive" disabled={pending} onClick={() => void confirmDelete()}>
+            <Button
+              variant="destructive"
+              disabled={pending !== null}
+              onClick={() => void confirmDelete()}
+            >
               <T context="verb, deletes the work log">Delete</T>
             </Button>
           </AlertDialogFooter>

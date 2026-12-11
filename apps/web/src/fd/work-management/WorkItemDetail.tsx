@@ -318,6 +318,8 @@ function LoadedWorkItem({
   } | null>(null);
   // SonarQube records why an issue was accepted, so won't do asks for it first.
   const [acceptReason, setAcceptReason] = useState<string | null>(null);
+  // The status being written, shown on the status button until the write returns.
+  const [pendingStatus, setPendingStatus] = useState<string | null>(null);
   const [startTarget, setStartTarget] = useState<StartWorkThreadTarget | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
 
@@ -440,8 +442,15 @@ function LoadedWorkItem({
     // An Undo finished on a picked transition keeps the Undo's own revision guard.
     undoing?: WorkUndoing,
   ) => {
+    const picked =
+      "status" in change
+        ? messages(STATUS_LABELS[change.status])
+        : [...item.transitions, ...(candidates?.list ?? [])].find(
+            (transition) => transition.id === change.transitionId,
+          )?.toName;
     setCandidates(null);
     setAcceptReason(null);
+    setPendingStatus(picked ?? item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status]));
     const before = item;
     const releaseId = randomUUID();
     const input = workStatusInput(
@@ -449,7 +458,11 @@ function LoadedWorkItem({
       change,
       { releaseId, ...(undoing === undefined ? {} : { restoreRelease: undoing.restoreRelease }) },
     );
-    const outcome = report(workWriteOutcome(await setStatus({ environmentId, input })));
+    const outcome = report(
+      workWriteOutcome(
+        await setStatus({ environmentId, input }).finally(() => setPendingStatus(null)),
+      ),
+    );
     // An ambiguous status is answered with its transitions to choose from, not an error.
     if (outcome._tag === "candidates") {
       setCandidates({
@@ -892,10 +905,22 @@ function LoadedWorkItem({
         >
           <Menu>
             <MenuTrigger
-              disabled={!writable || (statusOptions.length === 0 && item.transitions.length === 0)}
+              disabled={
+                !writable ||
+                pendingStatus !== null ||
+                (statusOptions.length === 0 && item.transitions.length === 0)
+              }
+              aria-busy={pendingStatus !== null}
               render={<Button size="sm" variant="outline" />}
             >
-              {item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status])}
+              {pendingStatus === null ? (
+                (item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status]))
+              ) : (
+                <>
+                  <Spinner size="xs" />
+                  <span className="opacity-60">{pendingStatus}</span>
+                </>
+              )}
             </MenuTrigger>
             <MenuPopup align="start">
               {item.capabilities.transitions && item.transitions.length > 0 ? (

@@ -1,5 +1,6 @@
-import { createContext, type RefObject, useContext, useEffect, useRef } from "react";
+import { createContext, createElement, type RefObject, useContext, useEffect, useRef } from "react";
 
+import { Spinner } from "../../components/ui/spinner";
 import { anchoredToastManager, toastManager } from "../../components/ui/toast";
 
 type BaseToast = Parameters<typeof toastManager.add>[0];
@@ -9,7 +10,10 @@ const WORK_UNDO_TOAST_MS = 10_000;
 /** How long the line saying what an Undo put back stays. */
 const WORK_UNDONE_TOAST_MS = 2_000;
 
-/** The Undo a toast offers. Pressed, the toast closes; once `run` succeeds, `undone` replaces it. */
+/**
+ * The Undo a toast offers. Pressed, a spinner takes its place and the toast stays until `run`
+ * returns; then it closes, and `undone` replaces it if the Undo was applied.
+ */
 export interface WorkToastUndo {
   /** The button's text. */
   readonly label: string;
@@ -106,13 +110,18 @@ export function useWorkToasts(anchorRef?: RefObject<HTMLElement | null>) {
             ...rest,
             actionProps: {
               children: undo.label,
-              // Closed at once, so the Undo cannot be pressed again while it is written.
               onClick: () => {
-                closeToast(id);
-                void undo.run().then((applied) => {
+                // A disabled spinner in its place, so the Undo cannot be pressed again while written.
+                manager.update(id, {
+                  timeout: 0,
+                  actionProps: { children: createElement(Spinner, { size: "xs" }), disabled: true },
+                });
+                const settle = (applied: boolean) => {
+                  closeToast(id);
                   if (applied)
                     add({ type: "success", title: undo.undone, timeout: WORK_UNDONE_TOAST_MS });
-                });
+                };
+                void undo.run().then(settle, () => settle(false));
               },
             },
           },
