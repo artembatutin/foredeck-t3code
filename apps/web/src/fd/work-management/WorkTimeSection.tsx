@@ -81,15 +81,25 @@ export function WorkTimeSection({
     return outcome;
   };
 
-  const removeLog = (logId: string) =>
+  const removeLog = (logId: string, restoreRemaining?: string | null) =>
     run(async () =>
-      workWriteOutcome(await deleteTimeLog({ environmentId, input: { ref: itemRef, logId } })),
+      workWriteOutcome(
+        await deleteTimeLog({
+          environmentId,
+          input: {
+            ref: itemRef,
+            logId,
+            ...(restoreRemaining === undefined ? {} : { restoreRemaining }),
+          },
+        }),
+      ),
     );
 
   const submitLog = async () => {
     const problem = workDurationProblem(duration, "The duration");
     if (problem !== null) return setError(problem);
     const logged = duration.trim();
+    const remainingBefore = time.remaining;
     const outcome = await run(async () =>
       workWriteOutcome(
         await logTime({
@@ -112,7 +122,7 @@ export function WorkTimeSection({
     toasts.add({
       type: "success",
       title: gt`${{ duration: logged }} logged on ${{ key: itemKey }}`,
-      actionProps: { children: gt`Undo`, onClick: () => void removeLog(logId) },
+      actionProps: { children: gt`Undo`, onClick: () => void removeLog(logId, remainingBefore) },
     });
   };
 

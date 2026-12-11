@@ -64,6 +64,8 @@ const recentDays = (now: Date, gt: Gt) =>
 interface Logged {
   readonly message: string;
   readonly logId: string;
+  /** The remaining estimate before the log, which its undo restores. */
+  readonly remainingBefore: string | null;
 }
 
 /** An item's Time: its totals, its latest logs, and a form that logs time on a day of the week. */
@@ -97,15 +99,25 @@ export function WorkTimeSheet({
     return outcome;
   };
 
-  const removeLog = (logId: string) =>
+  const removeLog = (logId: string, restoreRemaining?: string | null) =>
     run(async () =>
-      workWriteOutcome(await deleteTimeLog({ environmentId, input: { ref: item.ref, logId } })),
+      workWriteOutcome(
+        await deleteTimeLog({
+          environmentId,
+          input: {
+            ref: item.ref,
+            logId,
+            ...(restoreRemaining === undefined ? {} : { restoreRemaining }),
+          },
+        }),
+      ),
     );
 
   const submit = async () => {
     const problem = workDurationProblem(duration, "The duration");
     if (problem !== null) return setError(problem);
     const spent = duration.trim();
+    const remainingBefore = time?.remaining ?? null;
     const outcome = await run(async () =>
       workWriteOutcome(
         await logTime({
@@ -126,11 +138,12 @@ export function WorkTimeSheet({
     setLogged({
       message: gt`${{ duration: spent }} logged on ${{ key: item.key }}`,
       logId: outcome.value.logId,
+      remainingBefore,
     });
   };
 
   const undo = async (undone: Logged) => {
-    const outcome = await removeLog(undone.logId);
+    const outcome = await removeLog(undone.logId, undone.remainingBefore);
     if (outcome._tag === "success") setLogged(null);
   };
 

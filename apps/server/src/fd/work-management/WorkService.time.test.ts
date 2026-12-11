@@ -57,6 +57,22 @@ describe("WorkService time", () => {
 
       yield* work.deleteTimeLog(owner, { ref, logId: logged.logId });
       assert.deepStrictEqual(jira.timeLogs, []);
+      // A deliberate delete restores nothing; the source gives the time back.
+      assert.strictEqual(jira.restoredRemaining.size, 0);
+    }).pipe(Effect.provide(withJira([jira.adapter]).layer));
+  });
+
+  it.effect("passes an undo's remaining estimate from before the log to the source", () => {
+    const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
+    return Effect.gen(function* () {
+      const { work, ref } = yield* jiraItem;
+      const first = yield* work.logTime(owner, { ref, duration: "15m", startedAt });
+      yield* work.deleteTimeLog(owner, { ref, logId: first.logId, restoreRemaining: null });
+      assert.deepStrictEqual([...jira.restoredRemaining], [[ref.itemId, null]]);
+
+      const second = yield* work.logTime(owner, { ref, duration: "15m", startedAt });
+      yield* work.deleteTimeLog(owner, { ref, logId: second.logId, restoreRemaining: "4h" });
+      assert.deepStrictEqual([...jira.restoredRemaining], [[ref.itemId, "4h"]]);
     }).pipe(Effect.provide(withJira([jira.adapter]).layer));
   });
 

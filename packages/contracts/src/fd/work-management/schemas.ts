@@ -1074,6 +1074,11 @@ export type WorkLogTimeResult = typeof WorkLogTimeResult.Type;
 export const WorkDeleteTimeLogInput = Schema.Struct({
   ref: WorkItemRef,
   logId: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+  /**
+   * Set by an undo: the remaining estimate from before the log, null for none. Absent, the log's
+   * time goes back to the remaining estimate.
+   */
+  restoreRemaining: Schema.optionalKey(Schema.NullOr(WorkDuration)),
 });
 export type WorkDeleteTimeLogInput = typeof WorkDeleteTimeLogInput.Type;
 

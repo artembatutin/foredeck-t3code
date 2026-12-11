@@ -105,6 +105,8 @@ const COMMENT_WALKS = 3;
 const PREFERRED_TYPES = ["task", "story"];
 const CHILDREN_MAX = 50;
 const CHILD_TYPES_MAX = 12;
+/** A work log write that leaves the remaining estimate as it is. */
+const LEAVE_ESTIMATE = { adjustEstimate: "leave" };
 /** Fields one create-metadata page lists; Jira's own cap. */
 const CREATE_FIELDS_MAX = 200;
 
@@ -375,6 +377,20 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
     );
     return time === undefined ? read : { ...read, time };
   });
+
+  /**
+   * How a log written or deleted on the issue moves its remaining estimate: Jira's own adjustment,
+   * except on an issue with no estimate of either kind, which it would otherwise give one.
+   */
+  const estimateAdjustment = (runtime: WorkSourceRuntime, key: string) =>
+    readIssue(runtime, key, undefined, ",timetracking").pipe(
+      Effect.map((issue): Record<string, string> => {
+        const tracking = issue.fields.timetracking;
+        return tracking?.originalEstimate === undefined && tracking?.remainingEstimate === undefined
+          ? LEAVE_ESTIMATE
+          : {};
+      }),
+    );
 
   const readWorklogs = (runtime: WorkSourceRuntime, key: string, startAt: number) =>
     call(runtime, {
@@ -1435,12 +1451,14 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         runtime,
         key,
         projectIssueKey(runtime, key).pipe(
-          Effect.andThen(
+          Effect.andThen(estimateAdjustment(runtime, key)),
+          Effect.flatMap((query) =>
             call(runtime, {
               operation: "jira.worklog",
               kind: "write",
               method: "POST",
               path: `/rest/api/3/issue/${encodeURIComponent(key)}/worklog`,
+              query,
               body: {
                 timeSpent: input.duration.trim(),
                 started: jiraStarted(input.startedAt),
@@ -1456,18 +1474,28 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         ),
       );
     },
-    deleteTimeLog: (runtime, itemId, logId) => {
+    deleteTimeLog: (runtime, itemId, logId, restoreRemaining) => {
       const key = normalizeIssueKey(itemId);
       return issueWrite(
         runtime,
         key,
         projectIssueKey(runtime, key).pipe(
           Effect.andThen(
+            restoreRemaining === undefined
+              ? estimateAdjustment(runtime, key)
+              : Effect.succeed(
+                  restoreRemaining === null
+                    ? LEAVE_ESTIMATE
+                    : { adjustEstimate: "new", newEstimate: restoreRemaining },
+                ),
+          ),
+          Effect.flatMap((query) =>
             call(runtime, {
               operation: "jira.worklog.delete",
               kind: "write",
               method: "DELETE",
               path: `/rest/api/3/issue/${encodeURIComponent(key)}/worklog/${encodeURIComponent(logId)}`,
+              query,
               itemId: key,
             }),
           ),
