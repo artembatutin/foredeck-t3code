@@ -1,6 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts";
-import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import {
+  WorkItemId,
+  WorkSourceId,
+  workListQueryFilters,
+} from "@t3tools/contracts/fd/work-management";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -266,6 +270,26 @@ describe("JiraSource", () => {
           assert.include(jql, 'labels = "auth"');
         }
       }),
+  );
+
+  it.effect.each([
+    ["a person", { assignedTo: "557058:teammate" }, 'assignee = "557058:teammate"'],
+    ["unassigned items", { assignedTo: null }, "assignee is EMPTY"],
+    ["issue types", { types: ["Bug", 'Big "epic"'] }, 'issuetype in ("Bug", "Big \\"epic\\"")'],
+    ["native statuses", { statusNames: ["In Review"] }, 'status in ("In Review")'],
+  ] as const)("sends a list narrowed to %s to Jira's search", ([, filter, clause]) =>
+    Effect.gen(function* () {
+      const fake = fakeJira(() => ({ body: { issues: [issueJson("PROJ-5")] } }));
+      const adapter = yield* adapterWith(fake);
+      const result = yield* adapter.list(runtime(), { sourceId, limit: 50, ...filter });
+      assert.deepStrictEqual(
+        result.items.map((item) => item.key),
+        ["PROJ-5"],
+      );
+      const jql = (fake.seen[0]!.body as { jql: string }).jql;
+      assert.include(jql, clause);
+      assert.include(adapter.capabilities.filters!, workListQueryFilters(filter)[0]!);
+    }),
   );
 
   it.effect("combines requested statuses and excludes unrelated normalized statuses", () =>
@@ -1367,6 +1391,35 @@ describe("JiraSource", () => {
           assert.strictEqual(result.items[0]?.status, "done");
           assert.strictEqual(result.nextCursor, "T2");
           assert.deepStrictEqual(issueReads(fake), ["/rest/api/3/issue/PROJ-42"]);
+        }),
+    );
+
+    it.effect(
+      "lists a closed issue its key names first on a list of open items, whatever the filters",
+      () =>
+        Effect.gen(function* () {
+          const fake = searchFor((path) =>
+            path === "/rest/api/3/issue/PROJ-12" ? { body: doneEpic("PROJ-12") } : { status: 404 },
+          );
+          const adapter = yield* adapterWith(fake);
+          const result = yield* adapter.list(runtime(), {
+            sourceId,
+            limit: 50,
+            search: "PROJ-12",
+            statuses: ["todo", "in_progress", "unknown"],
+            assignedTo: "557058:teammate",
+            types: ["Bug"],
+            statusNames: ["In Review"],
+          });
+          assert.deepStrictEqual(
+            result.items.map((item) => [item.key, item.status]),
+            [
+              ["PROJ-12", "done"],
+              ["PROJ-9", "in_progress"],
+              ["PROJ-42", "in_progress"],
+              ["PROJ-8", "in_progress"],
+            ],
+          );
         }),
     );
 

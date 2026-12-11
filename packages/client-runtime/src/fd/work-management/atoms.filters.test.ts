@@ -104,4 +104,25 @@ describe("Work paged filter queries", () => {
     expect(atoms.pagedList(input)).not.toBe(filtered);
     expect(registry.get(atoms.pagedList(input))[0]?.pages.items).toHaveLength(54);
   });
+
+  it("asks every page for a person, types and native statuses, each list its own entry", () => {
+    const atoms = createWorkEnvironmentAtoms(
+      Atom.runtime(
+        Layer.effect(EnvironmentRegistry, Effect.die("The test mocks the RPC boundary")),
+      ),
+    );
+    const input = { environmentId, sources: [{ sourceId, kind: "github" as const }], pageCount: 1 };
+    const narrowed = atoms.pagedList({
+      ...input,
+      assignedTo: null,
+      types: ["Bug"],
+      statusNames: ["In Review"],
+    });
+    registry.get(narrowed);
+    expect(server.reads).toEqual([
+      { sourceId, limit: 50, assignedTo: null, types: ["Bug"], statusNames: ["In Review"] },
+    ]);
+    expect(atoms.pagedList({ ...input, assignedTo: "acc-1" })).not.toBe(narrowed);
+    expect(atoms.pagedList({ ...input, types: [], statusNames: [] })).toBe(atoms.pagedList(input));
+  });
 });

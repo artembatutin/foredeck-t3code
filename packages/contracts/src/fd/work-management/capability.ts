@@ -27,6 +27,9 @@ export const WorkManagementFeature = Schema.Literals([
   "items.open",
   // A Jira item that tracks time carries it, and its time is logged and estimated here.
   "items.time",
+  // A list narrows by a person, unassigned, issue types and native statuses, as each source's
+  // capabilities' `filters` name; an older server ignores those keys.
+  "items.filters",
 ]);
 export type WorkManagementFeature = typeof WorkManagementFeature.Type;
 
@@ -99,6 +102,7 @@ export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManageme
     "sources.workflow",
     "items.open",
     "items.time",
+    "items.filters",
   ],
   closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });

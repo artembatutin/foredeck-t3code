@@ -307,6 +307,7 @@ const WORK_ITEM_FIELDS = [
   "blockedBy",
   "fixVersions",
 ] as const;
+const WORK_LIST_FILTERS = ["assignee", "type", "status"] as const;
 
 /** Statuses Work can write. `blocked` is derived from open blockers, never stored. */
 export const WorkNativeStatus = Schema.Literals(WORK_NATIVE_STATUSES);
@@ -348,6 +349,13 @@ export type WorkPerson = typeof WorkPerson.Type;
 export const WorkItemField = Schema.Literals(WORK_ITEM_FIELDS);
 export type WorkItemField = typeof WorkItemField.Type;
 
+/**
+ * A narrowing a list can ask for beyond statuses, labels and `assignee: me`: `assignee` is a list's
+ * `assignedTo`, `type` its `types` and `status` its `statusNames`.
+ */
+export const WorkListFilter = Schema.Literals(WORK_LIST_FILTERS);
+export type WorkListFilter = typeof WorkListFilter.Type;
+
 /** What a source can do, declared per adapter rather than probed. Surfaces hide the rest. */
 export const WorkSourceCapabilities = Schema.Struct({
   create: Schema.Boolean,
@@ -362,6 +370,8 @@ export const WorkSourceCapabilities = Schema.Struct({
   people: Schema.Boolean,
   /** The adapter can close an item when its pull request merges. Absent from older servers. */
   closeOnMerge: Schema.optionalKey(Schema.Boolean),
+  /** The list filters the source applies; it refuses a list that asks for another. */
+  filters: Schema.optionalKey(knownLiterals(WORK_LIST_FILTERS)),
 });
 export type WorkSourceCapabilities = typeof WorkSourceCapabilities.Type;
 
@@ -772,6 +782,16 @@ export const WorkListQuery = Schema.Struct({
   search: Schema.optionalKey(WorkSearchText),
   statuses: Schema.optionalKey(Schema.Array(WorkListStatus)),
   assignee: Schema.optionalKey(Schema.Literals(["me"])),
+  /** One person's items by the id the source names them by, or null for unassigned items. */
+  assignedTo: Schema.optionalKey(Schema.NullOr(Schema.String.check(Schema.isMaxLength(200)))),
+  /** The tracker's own issue type names, such as `Bug`; an item of any of them is listed. */
+  types: Schema.optionalKey(
+    Schema.Array(Schema.String.check(Schema.isMaxLength(200))).check(Schema.isMaxLength(20)),
+  ),
+  /** The tracker's own status names, such as `In Review`; an item in any of them is listed. */
+  statusNames: Schema.optionalKey(
+    Schema.Array(Schema.String.check(Schema.isMaxLength(200))).check(Schema.isMaxLength(50)),
+  ),
   labels: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Only the items whose parent is this item; a source that cannot filter refuses the query. */
   parent: Schema.optionalKey(WorkItemId),
@@ -782,6 +802,17 @@ export const WorkListQuery = Schema.Struct({
   ),
 });
 export type WorkListQuery = typeof WorkListQuery.Type;
+
+/** The filters a list asks for, which its source must name among its capabilities' `filters`. */
+export const workListQueryFilters = (
+  query: Pick<WorkListQuery, "assignedTo" | "types" | "statusNames">,
+): ReadonlyArray<WorkListFilter> => [
+  ...(query.assignedTo === undefined ? [] : (["assignee"] as const)),
+  ...(query.types === undefined || query.types.length === 0 ? [] : (["type"] as const)),
+  ...(query.statusNames === undefined || query.statusNames.length === 0
+    ? []
+    : (["status"] as const)),
+];
 
 export const WorkListResult = Schema.Struct({
   items: ForwardCompatibleArray(WorkItemSummary),

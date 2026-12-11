@@ -94,6 +94,7 @@ const capabilities: WorkSourceCapabilities = {
   transitions: false,
   people: false,
   closeOnMerge: true,
+  filters: ["assignee"],
 };
 
 const DUPLICATE_ID = {
@@ -758,15 +759,27 @@ export const make: Effect.Effect<
       }
       const offset = query.cursor === undefined ? 0 : Number(query.cursor);
       const view = yield* refresh(yield* open(runtime));
-      // Markdown names nobody, so no item is assigned to the caller.
-      if (query.assignee === "me") return { items: [], nextCursor: null, stale: view.stale };
       const search = query.search?.trim().toLowerCase() ?? "";
       const statuses = query.statuses === undefined ? undefined : new Set<string>(query.statuses);
       const labels = query.labels ?? [];
       const parent = query.parent === undefined ? undefined : normalizeId(query.parent);
+      const assignedTo = query.assignedTo === null ? null : query.assignedTo?.trim().toLowerCase();
+      // The item a search names by its key leads the rest, whatever the filters.
+      const named = view.items.find((item) => search !== "" && item.key.toLowerCase() === search);
       const matches = view.items
         .filter((item) => {
           const { file } = item;
+          if (item === named) return false;
+          // Markdown names nobody by an account, so no item is assigned to the caller.
+          if (query.assignee === "me") return false;
+          if (assignedTo === null && file.fields.assignee !== null) return false;
+          if (
+            assignedTo !== undefined &&
+            assignedTo !== null &&
+            file.fields.assignee?.trim().toLowerCase() !== assignedTo
+          ) {
+            return false;
+          }
           if (parent !== undefined && file.fields.parent !== parent) return false;
           if (statuses !== undefined && !statuses.has(file.status)) return false;
           if (!labels.every((label) => file.fields.labels.includes(label))) return false;
@@ -776,12 +789,8 @@ export const make: Effect.Effect<
             file.searchText.includes(search)
           );
         })
-        .sort(byUpdatedDesc)
-        // The item a search names by its key leads the rest, which keep their order.
-        .sort(
-          (left, right) =>
-            Number(right.key.toLowerCase() === search) - Number(left.key.toLowerCase() === search),
-        );
+        .sort(byUpdatedDesc);
+      if (named !== undefined) matches.unshift(named);
       const end = offset + query.limit;
       return {
         items: matches.slice(offset, end).map((item) => summarize(item, view, runtime.sourceId)),

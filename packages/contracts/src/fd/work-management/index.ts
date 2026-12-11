@@ -68,6 +68,8 @@ export {
   WorkItemDetail,
   WorkItemGetInput,
   WorkListQuery,
+  WorkListFilter,
+  workListQueryFilters,
   WorkListResult,
   WorkPeopleQuery,
   WorkPeopleResult,

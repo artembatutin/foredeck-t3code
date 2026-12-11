@@ -319,6 +319,53 @@ describe("MarkdownSource", () => {
       }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
   );
 
+  it.effect("lists a done item its id names first on an open list, whatever the filters", () =>
+    Effect.gen(function* () {
+      const { adapter, runtime, writeTask } = yield* setup;
+      yield* writeTask("fd-g4t9wr.md", ["id: fd-g4t9wr", "title: Shipped", "status: done"]);
+      yield* writeTask("fd-cccccc.md", [
+        "id: fd-cccccc",
+        "title: Mentions fd-g4t9wr",
+        "status: todo",
+        "labels: auth",
+        "assignee: Ada",
+      ]);
+      const found = yield* adapter.list(
+        runtime,
+        query({
+          search: "FD-G4T9WR",
+          statuses: ["todo", "in_progress", "unknown"],
+          labels: ["auth"],
+          assignedTo: "ada",
+        }),
+      );
+      assert.deepStrictEqual(
+        found.items.map((item) => [item.ref.itemId, item.status]),
+        [
+          ["fd-g4t9wr", "done"],
+          ["fd-cccccc", "todo"],
+        ],
+      );
+    }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
+  it.effect("narrows a list to one assignee or to unassigned items", () =>
+    Effect.gen(function* () {
+      const { adapter, runtime, writeTask } = yield* setup;
+      yield* writeTask("fd-aaaaaa.md", ["id: fd-aaaaaa", "title: A", "assignee: Ada"]);
+      yield* writeTask("fd-bbbbbb.md", ["id: fd-bbbbbb", "title: B", "assignee: Grace"]);
+      yield* writeTask("fd-cccccc.md", ["id: fd-cccccc", "title: C"]);
+      const ids = (listed: { readonly items: ReadonlyArray<{ readonly key: string }> }) =>
+        listed.items.map((item) => item.key).toSorted();
+      assert.deepStrictEqual(ids(yield* adapter.list(runtime, query({ assignedTo: " ADA " }))), [
+        "fd-aaaaaa",
+      ]);
+      assert.deepStrictEqual(ids(yield* adapter.list(runtime, query({ assignedTo: null }))), [
+        "fd-cccccc",
+      ]);
+    }).pipe(Effect.provide([NodeServices.layer, NodeCrypto.layer])),
+  );
+
   it.effect("lists, filters, searches, sorts and paginates the directory", () =>
     Effect.gen(function* () {
       const { fs, path, directory, adapter, runtime, writeTask } = yield* setup;

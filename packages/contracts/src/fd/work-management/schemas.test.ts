@@ -15,6 +15,7 @@ import {
   WorkLinksQuery,
   WorkLinksResult,
   WorkListQuery,
+  workListQueryFilters,
   WorkListResult,
   WorkNativeStatus,
   WorkProjectDirectory,
@@ -289,6 +290,7 @@ describe("WorkSourceList", () => {
         statuses: ["todo", "in_review"],
         fields: ["title", "estimate"],
         comments: "edit",
+        filters: ["assignee", "sprint"],
       },
       health: { status: "degraded", message: "Slow" },
     };
@@ -298,6 +300,7 @@ describe("WorkSourceList", () => {
       statuses: ["todo"],
       fields: ["title"],
       comments: "none",
+      filters: ["assignee"],
     });
     expect(decoded?.health).toEqual({ status: "error", message: "Slow" });
   });
@@ -314,6 +317,16 @@ describe("WorkListQuery", () => {
     expect(
       decode({ sourceId: uuid, statuses: ["todo", "in_progress", "unknown"] }).statuses,
     ).toEqual(["todo", "in_progress", "unknown"]);
+  });
+
+  it("narrows to one person or unassigned items, issue types and native statuses", () => {
+    const query = { assignedTo: null, types: ["Bug"], statusNames: ["In Review"] };
+    expect(decode({ sourceId: uuid, ...query })).toEqual({ sourceId: uuid, limit: 50, ...query });
+    expect(workListQueryFilters(query)).toEqual(["assignee", "type", "status"]);
+    expect(workListQueryFilters({ assignedTo: "acc-1", types: [], statusNames: [] })).toEqual([
+      "assignee",
+    ]);
+    expect(workListQueryFilters({})).toEqual([]);
   });
 
   it.each([1, 100])("accepts a page size of %d", (limit) => {

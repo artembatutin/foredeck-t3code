@@ -99,12 +99,31 @@ export const WorkToolkit = Toolkit.make(
   Tool.make("work_list", {
     ...common,
     description:
-      "List the owner's Work items (Markdown tasks, GitHub issues, Jira issues) of a project, newest first, without bodies. Omit sourceId when the project has one source.",
+      "List the owner's Work items (Markdown tasks, GitHub issues, Jira issues) of a project, newest first, without bodies. Omit sourceId when the project has one source. A search that is an item's key (`PROJ-12`, `#123`, `fd-7k3qa2`) lists that item first whatever the filters. A source that cannot apply assignedTo, types or statusNames refuses the list.",
     parameters: Schema.Struct({
       projectId: Schema.optionalKey(TargetProject),
       sourceId: Schema.optionalKey(SourceId),
       statuses: Schema.optionalKey(Schema.Array(WorkNativeStatus)),
       assignee: Schema.optionalKey(Schema.Literal("me")),
+      assignedTo: Schema.optionalKey(
+        Schema.NullOr(Schema.String.check(Schema.isMaxLength(200))).annotate({
+          description:
+            "Only one person's items, by the assignee id work_read shows; null for unassigned items.",
+        }),
+      ),
+      types: Schema.optionalKey(
+        Schema.Array(Schema.String.check(Schema.isMaxLength(200)))
+          .check(Schema.isMaxLength(20))
+          .annotate({ description: "Only items of these issue types, such as Bug (Jira)." }),
+      ),
+      statusNames: Schema.optionalKey(
+        Schema.Array(Schema.String.check(Schema.isMaxLength(200)))
+          .check(Schema.isMaxLength(50))
+          .annotate({
+            description:
+              "Only items in these of the tracker's own statuses, such as In Review (Jira).",
+          }),
+      ),
       labels: Schema.optionalKey(Schema.Array(Schema.String)),
       parent: Schema.optionalKey(
         Schema.String.annotate({ description: "Only the children of this item, such as an epic." }),

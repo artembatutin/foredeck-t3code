@@ -55,6 +55,17 @@ export const listJql = (projectKey: string, query: WorkListQuery, label?: string
       : statusClause(query.statuses);
   if (status !== null) clauses.push(status);
   if (query.assignee === "me") clauses.push("assignee = currentUser()");
+  if (query.assignedTo !== undefined) {
+    clauses.push(
+      query.assignedTo === null ? "assignee is EMPTY" : `assignee = ${jqlString(query.assignedTo)}`,
+    );
+  }
+  if (query.types !== undefined && query.types.length > 0) {
+    clauses.push(`issuetype in (${query.types.map(jqlString).join(", ")})`);
+  }
+  if (query.statusNames !== undefined && query.statusNames.length > 0) {
+    clauses.push(`status in (${query.statusNames.map(jqlString).join(", ")})`);
+  }
   if (query.labels !== undefined && query.labels.length > 0) {
     clauses.push(...query.labels.map((label) => `labels = ${jqlString(label)}`));
   }

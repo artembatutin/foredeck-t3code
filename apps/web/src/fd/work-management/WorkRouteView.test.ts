@@ -32,6 +32,9 @@ type PagedListInput = {
   search?: string;
   labels?: ReadonlyArray<string>;
   assignee?: "me";
+  assignedTo?: string | null;
+  types?: ReadonlyArray<string>;
+  statusNames?: ReadonlyArray<string>;
 };
 
 const world = vi.hoisted(() => ({
@@ -114,7 +117,20 @@ vi.mock("../../components/WorkspacePageContainer", () => ({
   WorkspacePageContainer: world.passthrough,
 }));
 vi.mock("../../components/WorkspacePageHeader", () => ({ WorkspacePageHeader: world.passthrough }));
-vi.mock("../../components/ui/badge", () => ({ Badge: world.passthrough }));
+vi.mock("../../components/ui/badge", () => ({
+  Badge: ({ render, children }: { render?: ReactElement; children?: ReactNode }) =>
+    render === undefined ? (children ?? null) : cloneElement(render, {}, children),
+}));
+vi.mock("../../components/ui/input", () => ({
+  Input: (props: object) => createElement("input", props),
+}));
+// The Filter menu's popup renders in place, so its options are found beside its trigger.
+vi.mock("../../components/ui/popover", () => ({
+  Popover: world.passthrough,
+  PopoverPopup: world.passthrough,
+  PopoverTrigger: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+    cloneElement(render, {}, children),
+}));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => createElement("button", props),
 }));
@@ -206,6 +222,7 @@ vi.mock("./state", () => ({
     breakdownProposals: () => new Map(),
     workflows: world.workflows,
     projectOpenItems: world.openItems,
+    people: () => ({ people: [{ id: "acc-ada", label: "Ada" }] }),
   },
 }));
 
@@ -998,11 +1015,13 @@ describe("the Work filter toolbar", () => {
       "input:Search work",
       "div:Layout",
       "div:View",
-      "input:Filter by labels",
       "button:Filter",
-      "button:Assigned to me",
+      "button:Me",
+      "input:Filter by labels",
+      "button:Add",
       "button:Clear filters",
     ]);
+    expect(controlsOf(plain).filter((control) => control.includes("Assigned to me"))).toEqual([]);
   });
 
   it("reserves a disabled Clear filters without a filter and enables it with one", async () => {
@@ -1014,22 +1033,26 @@ describe("the Work filter toolbar", () => {
 
   it("lists an applied label's chip outside the controls row", async () => {
     const plain = await open({ project: "env-a:project-a" });
-    expect(plain.root.findAll((node) => node.props["aria-label"] === "Label filters")).toEqual([]);
+    expect(plain.root.findAll((node) => node.props["aria-label"] === "Applied filters")).toEqual(
+      [],
+    );
 
     const filtered = await open({ project: "env-a:project-a", labels: ["bug"] });
     const chips = filtered.root.find(
-      (node) => node.type === "ul" && node.props["aria-label"] === "Label filters",
+      (node) => node.type === "ul" && node.props["aria-label"] === "Applied filters",
     );
-    expect(textOf(chips)).toBe("bug");
+    expect(textOf(chips)).toBe("Label: bug");
     expect(
       controlsRow(filtered).findAll(
-        (node) => node.type === "ul" && node.props["aria-label"] === "Label filters",
+        (node) => node.type === "ul" && node.props["aria-label"] === "Applied filters",
       ),
     ).toEqual([]);
   });
 });
 
 describe("Work label and assignee filters", () => {
+  const textOf = (node: ReactTestInstance | string): string =>
+    typeof node === "string" ? node : node.children.map(textOf).join("");
   beforeEach(() => {
     world.sources.mockImplementation(() => ({
       sources: [
@@ -1099,7 +1122,8 @@ describe("Work label and assignee filters", () => {
     const view = await open({ project: "env-a:project-a" });
     const toggle = view.root
       .findAllByType("button")
-      .find((node) => labelOf(node.props.children) === "Assigned to me")!;
+      .find((node) => node.props["aria-pressed"] !== undefined && textOf(node) === "Me")!;
+    expect(toggle.props["aria-pressed"]).toBe(true);
     await act(async () => toggle.props.onClick());
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));
@@ -1108,6 +1132,149 @@ describe("Work label and assignee filters", () => {
       view: "ready",
       assignedToMe: false,
     });
+  });
+});
+
+describe("the Work Filter menu", () => {
+  const textOf = (node: ReactTestInstance | string): string =>
+    typeof node === "string" ? node : node.children.map(textOf).join("");
+  const chips = (view: ReactTestRenderer) =>
+    view.root
+      .findAll((node) => node.type === "ul" && node.props["aria-label"] === "Applied filters")
+      .flatMap((list) => list.findAllByType("button").map((chip) => textOf(chip)));
+  const option = (view: ReactTestRenderer, text: string) =>
+    view.root
+      .findAllByType("button")
+      .find((node) => node.props["aria-pressed"] !== undefined && textOf(node) === text);
+  const follow = async (view: ReactTestRenderer) => {
+    const next = world.navigate.mock.lastCall?.[0].search;
+    await act(async () => view.update(createElement(WorkRouteView, { search: next })));
+    return next as Record<string, unknown>;
+  };
+
+  beforeEach(() => {
+    world.features = new Set(["sources", "items.unknown-status", "items.filters"]);
+    world.sources.mockImplementation(() => ({
+      sources: [
+        {
+          sourceId,
+          kind: "jira",
+          label: "Issues",
+          health: { status: "ok" },
+          capabilities: { create: false, people: true, filters: ["assignee", "type", "status"] },
+        },
+      ],
+    }));
+    world.workflows.mockImplementation(() => ({
+      statuses: new Map([[sourceId, [{ id: "3", name: "In Review", status: "in_progress" }]]]),
+      waiting: false,
+    }));
+  });
+
+  it("is one menu of assignee, type, status and labels, without an Assigned to me toggle", async () => {
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+    world.items = [item("PROJ-1", { nativeType: { id: "1", name: "Bug" } } as Partial<TestItem>)];
+    const view = await open({ project: "env-a:project-a" });
+    const menus = view.root.findAllByType("button").filter((node) => textOf(node) === "Filter");
+    expect(menus).toHaveLength(1);
+    expect(
+      view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]),
+    ).toEqual(["Assignee", "Type", "Status", "Labels"]);
+    expect(
+      ["Me", "Unassigned", "Bug", "In Review"].map((text) => option(view, text) !== undefined),
+    ).toEqual([true, true, true, true]);
+    expect(
+      view.root.findAllByType("button").some((node) => textOf(node) === "Assigned to me"),
+    ).toBe(false);
+  });
+
+  it("reads a stored Assigned to me as Assignee: Me", async () => {
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: true })]]);
+    const view = await open({ project: "env-a:project-a" });
+    expect(chips(view)).toEqual(["Assignee: Me"]);
+    expect(option(view, "Me")?.props["aria-pressed"]).toBe(true);
+    expect(lastListRead()).toMatchObject({ assignee: "me" });
+  });
+
+  it("narrows the list to a person found by search, which replaces Me", async () => {
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: true })]]);
+    const view = await open({ project: "env-a:project-a" });
+    const find = view.root.findByProps({ "aria-label": "Find a person" });
+    await act(async () => find.props.onChange({ target: { value: "ad" } }));
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    await act(async () => option(view, "Ada")!.props.onClick());
+    const next = await follow(view);
+    expect(next).toMatchObject({ assignedToMe: false, assignee: { id: "acc-ada", label: "Ada" } });
+    expect(chips(view)).toEqual(["Assignee: Ada"]);
+    expect(lastListRead()).toMatchObject({ assignedTo: "acc-ada" });
+    expect(lastListRead()?.assignee).toBeUndefined();
+    expect(JSON.parse(stored.get(PREFERENCES_KEY)!).assignedToMe).toBe(false);
+  });
+
+  it("removes one chip and leaves the other filters applied", async () => {
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+    const view = await open({
+      project: "env-a:project-a",
+      assignee: "unassigned",
+      types: ["Bug", "Task"],
+      statusNames: ["In Review"],
+      labels: ["auth"],
+    });
+    expect(chips(view)).toEqual([
+      "Assignee: Unassigned",
+      "Type: Bug",
+      "Type: Task",
+      "Status: In Review",
+      "Label: auth",
+    ]);
+    expect(lastListRead()).toMatchObject({
+      assignedTo: null,
+      types: ["Bug", "Task"],
+      statusNames: ["In Review"],
+      labels: ["auth"],
+    });
+    const chip = view.root.findByProps({ "aria-label": "Remove filter Type: Bug" });
+    await act(async () => chip.props.onClick());
+    await follow(view);
+    expect(chips(view)).toEqual([
+      "Assignee: Unassigned",
+      "Type: Task",
+      "Status: In Review",
+      "Label: auth",
+    ]);
+    expect(lastListRead()).toMatchObject({
+      assignedTo: null,
+      types: ["Task"],
+      statusNames: ["In Review"],
+      labels: ["auth"],
+    });
+  });
+
+  it("offers no status filter on the board, whose columns are the statuses", async () => {
+    stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: false })]]);
+    const view = await open({
+      project: "env-a:project-a",
+      layout: "board",
+      statusNames: ["In Review"],
+    });
+    expect(
+      view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]),
+    ).not.toContain("Status");
+    expect(chips(view)).toEqual([]);
+    expect(lastListRead()?.statusNames).toEqual([]);
+  });
+
+  it("offers only what a source applies, and nothing new from a server without the feature", async () => {
+    world.features = new Set(["sources", "items.unknown-status"]);
+    const view = await open({ project: "env-a:project-a", types: ["Bug"] });
+    expect(
+      view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]),
+    ).toEqual(["Assignee", "Labels"]);
+    expect(option(view, "Unassigned")).toBeUndefined();
+    expect(chips(view)).toEqual(["Assignee: Me"]);
+    expect(lastListRead()?.types).toEqual([]);
   });
 });
 
