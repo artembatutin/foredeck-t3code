@@ -4,10 +4,34 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 
-vi.mock("./state", () => ({ workEnvironment: { types: () => null } }));
-vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: () => ({ data: null, error: null, refresh: () => undefined }),
+const workflowStatuses = ["Backlog", "In Progress", "In Review", "Done", "Won't Do"];
+const versionList = [
+  { id: "v1", name: "2024.1", released: true, archived: false, releaseDate: null },
+  { id: "v2", name: "2025.6", released: false, archived: false, releaseDate: null },
+  { id: "v3", name: "2025.7-hotfix", released: false, archived: false, releaseDate: null },
+];
+vi.mock("./state", () => ({
+  workEnvironment: {
+    types: () => null,
+    versions: () => "versions",
+    workflows: () => "workflows",
+  },
 }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: () => ({
+    statuses: new Map([["source", workflowStatuses.map((name) => ({ id: name, name }))]]),
+  }),
+}));
+vi.mock("../../state/query", () => ({
+  useEnvironmentQuery: (query: unknown) => ({
+    data: query === "versions" ? { versions: versionList } : null,
+    error: null,
+    refresh: () => undefined,
+  }),
+}));
+
+import type { EnvironmentId } from "@t3tools/contracts";
+import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
 import { type WorkFilterOffers, WorkFilterMenu, type WorkListFilters } from "./WorkFilterMenu";
 
@@ -37,6 +61,7 @@ const offers = (overrides: Partial<WorkFilterOffers>): WorkFilterOffers => ({
   types: typeNames,
   typeSources: null,
   counts: null,
+  listedStatuses: null,
   statuses: null,
   versions: null,
   ...overrides,
@@ -71,4 +96,92 @@ it("keeps the Type section and the scroll position while the list reloads", asyn
   await expect.element(page.getByRole("button", { name: "Type 00" })).toBeInTheDocument();
   expect(typeSection.element().parentElement).toBe(scroller);
   expect(scroller.scrollTop).toBe(scrolled);
+});
+
+const environmentId = "env-a" as EnvironmentId;
+const sourceIds = ["source" as WorkSourceId];
+const jiraOffers = offers({
+  types: [],
+  listedStatuses: ["In Review"],
+  statuses: { environmentId, sourceIds, supported: true },
+  versions: { environmentId, sourceIds },
+});
+const noFilters: WorkListFilters = { ...filters, types: [] };
+const findField = () => page.getByRole("textbox", { name: "Find a filter" });
+
+it("narrows the menu to the version typed, with no status rows", async () => {
+  const onChange = vi.fn();
+  await using screen = await render(
+    <WorkFilterMenu filters={noFilters} offers={jiraOffers} onChange={onChange} />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await userEvent.fill(findField(), "7-ho");
+  await expect.element(page.getByRole("button", { name: "2025.7-hotfix" })).toBeVisible();
+  expect(page.getByRole("region", { name: "Status" }).elements()).toHaveLength(0);
+  expect(page.getByRole("region", { name: "Assignee" }).elements()).toHaveLength(0);
+  expect(page.getByRole("region", { name: "Labels" }).elements()).toHaveLength(0);
+  expect(page.getByRole("button", { name: "2025.6" }).elements()).toHaveLength(0);
+
+  // A released version is found without opening its fold, and Enter picks the first row.
+  await userEvent.fill(findField(), "2024");
+  await expect.element(page.getByRole("button", { name: "2024.1" })).toBeVisible();
+  await userEvent.keyboard("{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, fixVersions: ["2024.1"] });
+});
+
+it("picks the row the arrow keys reach from the find field", async () => {
+  const onChange = vi.fn();
+  await using screen = await render(
+    <WorkFilterMenu filters={noFilters} offers={jiraOffers} onChange={onChange} />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await userEvent.fill(findField(), "in ");
+  await expect.element(page.getByRole("button", { name: "In Review" })).toBeVisible();
+  // In Review is listed first, as the result carries it; In Progress follows.
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, statusNames: ["In Progress"] });
+  await expect.element(findField()).toHaveFocus();
+});
+
+it("folds the statuses the result does not carry under All statuses", async () => {
+  await using screen = await render(
+    <WorkFilterMenu
+      filters={{ ...noFilters, statusNames: ["Done"] }}
+      offers={jiraOffers}
+      onChange={() => undefined}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  const status = page.getByRole("region", { name: "Status" });
+  await expect.element(status.getByRole("button", { name: "In Review" })).toBeVisible();
+  await expect.element(status.getByRole("button", { name: "Done" })).toBeVisible();
+  expect(status.getByRole("button", { name: "Backlog" }).elements()).toHaveLength(0);
+  expect(status.getByRole("button", { name: "In Progress" }).elements()).toHaveLength(0);
+  const fold = status.getByRole("button", { name: "All statuses (3)" });
+  await expect.element(fold).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(fold);
+  await expect.element(status.getByRole("button", { name: "Backlog" })).toBeVisible();
+  await expect.element(status.getByRole("button", { name: "Won't Do" })).toBeVisible();
+});
+
+it("clears the find field on Escape and keeps the menu open, then closes on the next", async () => {
+  // The page goes back on an Escape no control consumed; neither of these may reach it.
+  const reachedPage: Array<KeyboardEvent> = [];
+  const onPageKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && !event.defaultPrevented) reachedPage.push(event);
+  };
+  window.addEventListener("keydown", onPageKey);
+  using _listener = { [Symbol.dispose]: () => window.removeEventListener("keydown", onPageKey) };
+  await using screen = await render(
+    <WorkFilterMenu filters={noFilters} offers={jiraOffers} onChange={() => undefined} />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await userEvent.fill(findField(), "2025");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(findField()).toHaveValue("");
+  await expect.element(findField()).toBeVisible();
+  await expect.element(page.getByRole("region", { name: "Status" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(findField()).not.toBeInTheDocument();
+  expect(reachedPage).toHaveLength(0);
 });
