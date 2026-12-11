@@ -55,6 +55,21 @@ export interface WorkBoardColumn {
   readonly closed: boolean;
 }
 
+/**
+ * Where a column of `rank` goes from `from` on: before the first of a higher rank, else last. A
+ * Markdown workflow keeps its editor's order, so the columns need not be sorted by rank.
+ */
+const beforeHigherRank = (
+  statuses: ReadonlyArray<WorkStatus>,
+  rank: number,
+  from: number,
+): number => {
+  const at = statuses.findIndex(
+    (status, index) => index >= from && WORK_STATUS_RANK[status] > rank,
+  );
+  return at === -1 ? statuses.length : at;
+};
+
 const columnKey = (status: WorkWorkflowStatus) =>
   `${status.status}:${status.name.trim().toLowerCase()}`;
 
@@ -115,14 +130,15 @@ export const workBoardColumns = (
         statuses: new Map(sourceId === null ? [] : [[sourceId, status]]),
       });
       // Right after the status it follows in this workflow where both have one rank, else after
-      // the last of no higher rank, but never before the status it follows.
+      // it before the first column of a higher rank.
       const rank = WORK_STATUS_RANK[status.status];
       const at =
         after >= 0 && WORK_STATUS_RANK[columns.get(keys[after]!)!.status] === rank
           ? after + 1
-          : Math.max(
+          : beforeHigherRank(
+              keys.map((other) => columns.get(other)!.status),
+              rank,
               after + 1,
-              keys.filter((other) => WORK_STATUS_RANK[columns.get(other)!.status] <= rank).length,
             );
       keys.splice(at, 0, key);
       after = at;
@@ -211,9 +227,12 @@ export const workBoardLayout = <Entry>(
         statuses: new Map(),
         closed: item.status === "done" || item.status === "cancelled",
       };
-      const rank = WORK_STATUS_RANK[item.status];
       shown.splice(
-        shown.filter((other) => WORK_STATUS_RANK[other.status] <= rank).length,
+        beforeHigherRank(
+          shown.map((other) => other.status),
+          WORK_STATUS_RANK[item.status],
+          0,
+        ),
         0,
         column,
       );

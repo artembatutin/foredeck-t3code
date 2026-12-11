@@ -135,6 +135,61 @@ describe("workBoardColumns", () => {
     expect(layout.find(({ entries }) => entries.length > 0)?.column.name).toBe("In review");
   });
 
+  it("merges a tracker after a Markdown source listed out of Work order by Work status", () => {
+    const merged = workBoardColumns([
+      {
+        sourceId: tasks,
+        statuses: [
+          ...markdownWorkflow,
+          { id: "in_review", name: "In review", status: "in_progress" },
+        ],
+      },
+      {
+        sourceId: jira,
+        statuses: [
+          { id: "1", name: "Backlog", status: "todo" },
+          { id: "2", name: "In dev", status: "in_progress" },
+          { id: "3", name: "Closed", status: "done" },
+        ],
+      },
+    ]);
+    expect(merged.map((column) => column.name)).toEqual([
+      "To do",
+      "Backlog",
+      "In progress",
+      "In dev",
+      "Done",
+      "Closed",
+      "Cancelled",
+      "In review",
+    ]);
+  });
+
+  it("gives an item no column has its own column before those of a later Work status", () => {
+    const layout = workBoardLayout(
+      workBoardColumns([
+        {
+          sourceId: tasks,
+          statuses: [
+            markdownWorkflow[0]!,
+            markdownWorkflow[2]!,
+            markdownWorkflow[3]!,
+            { id: "blocked", name: "Blocked", status: "todo" },
+          ],
+        },
+      ]),
+      [item(jira, "PROJ-1", { status: "in_progress" })],
+      (entry) => entry,
+    );
+    expect(layout.map(({ column }) => column.name)).toEqual([
+      "To do",
+      "In progress",
+      "Done",
+      "Cancelled",
+      "Blocked",
+    ]);
+  });
+
   it("keeps two statuses of one name apart when they count as different Work statuses", () => {
     const split = workBoardColumns([
       { sourceId: jira, statuses: [{ id: "9", name: "Closed", status: "done" }] },
