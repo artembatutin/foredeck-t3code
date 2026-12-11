@@ -509,7 +509,10 @@ function LoadedItem({
     item.capabilities.transitions && item.transitions.length > 0
       ? item.transitions.map((transition) => ({
           id: statusActionId({ transitionId: transition.id }),
-          title: `${transition.name} → ${transition.toName}`,
+          title:
+            transition.name === transition.toName
+              ? transition.name
+              : `${transition.name} → ${transition.toName}`,
           attributes: { disabled: transition.requiresFields },
         }))
       : item.capabilities.statuses

@@ -1,13 +1,15 @@
 import {
   type WorkComment,
+  isWorkNativeStatus,
   WorkItemId,
   type WorkItemSummary,
   type WorkMarkdownSourceConfig,
-  type WorkNativeStatus,
   type WorkSourceCapabilities,
   type WorkSourceConfig,
   type WorkSourceId,
   type WorkStatus,
+  type WorkTransition,
+  type WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import * as ByteSize from "effect/ByteSize";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -29,6 +31,7 @@ import {
   MAX_TASK_DOCUMENT_BYTES,
   renderTaskDocument,
   type TaskDocument,
+  type TaskExtraStatuses,
   TOO_LARGE_DIAGNOSTIC,
 } from "../../documents/taskDocument.ts";
 import {
@@ -66,7 +69,7 @@ import {
   truncateText,
 } from "../../model/bounds.ts";
 import { workItemContentFingerprint } from "../../model/scope.ts";
-import { MARKDOWN_WRITABLE_STATUSES, workStatusWorkflow } from "../../model/status.ts";
+import { markdownWorkflow } from "../../model/status.ts";
 import {
   parseSourceDirectory,
   resolveSourceRoute,
@@ -136,6 +139,8 @@ interface IndexedFile {
   readonly stemId: WorkItemId | undefined;
   readonly title: string;
   readonly status: WorkStatus;
+  /** The frontmatter `status` as written, which names one of the source's own statuses. */
+  readonly statusId: string;
   /** The body as served, cut at the wire cap; a write re-reads the file for the whole text. */
   readonly body: string;
   readonly bodyTruncated: boolean;
@@ -152,6 +157,8 @@ interface IndexedFile {
 interface SourceIndex {
   readonly files: Map<string, IndexedFile>;
   stale: boolean;
+  /** The source's own statuses the files were read with; other ones are read again. */
+  statusKey: string;
 }
 
 /** An indexed file that names an item, with duplicate ids folded into `invalid`. */
@@ -176,6 +183,12 @@ interface Source {
   readonly key: string;
   readonly route: WorkSourceRoute;
   readonly directory: string;
+  /** Every status in board order, Work's own included. */
+  readonly workflow: ReadonlyArray<WorkWorkflowStatus>;
+  /** The source's own statuses beyond Work's, by id. */
+  readonly extra: TaskExtraStatuses;
+  /** The names of the statuses in `extra`, by id. */
+  readonly extraNames: ReadonlyMap<string, string>;
 }
 
 interface FileStamp {
@@ -200,10 +213,18 @@ interface CurrentDocument {
   readonly newline: TaskDocument["newline"];
 }
 
+/** An item as re-read after a write, with the view and source it was read in. */
+interface WrittenItem {
+  readonly item: ListedItem;
+  readonly view: SourceView;
+  readonly source: Source;
+}
+
 /** What one write changes; `fields` always carries the new `updated` stamp. */
 interface PendingEdit {
   readonly title?: string;
-  readonly status?: WorkNativeStatus;
+  /** One of Work's own statuses or one the source names. */
+  readonly status?: string;
   readonly body?: string;
   readonly fields: Readonly<Record<string, string | null>>;
 }
@@ -242,6 +263,7 @@ const indexFile = (filename: string, document: TaskDocument, stamp: FileStamp): 
     stemId: frontmatterId === undefined ? stemIdOf(filename) : undefined,
     title,
     status: document.item?.status ?? "unknown",
+    statusId: document.item?.statusId ?? "",
     body: body.text,
     bodyTruncated: body.truncated,
     scopeFingerprint: workItemContentFingerprint({
@@ -276,6 +298,7 @@ const indexUnread = (
     stemId: stemIdOf(filename),
     title,
     status: "unknown",
+    statusId: "",
     body: "",
     bodyTruncated: false,
     scopeFingerprint: workItemContentFingerprint({
@@ -336,16 +359,23 @@ const buildView = (index: SourceIndex): SourceView => {
 const isOpen = (item: ListedItem | undefined) =>
   item !== undefined && item.file.status !== "done" && item.file.status !== "cancelled";
 
-const summarize = (item: ListedItem, view: SourceView, sourceId: WorkSourceId): WorkItemSummary => {
+const summarize = (
+  item: ListedItem,
+  view: SourceView,
+  source: Source,
+  sourceId: WorkSourceId,
+): WorkItemSummary => {
   const { file, id } = item;
   const { fields } = file;
+  const statusName = source.extraNames.get(file.statusId);
   return {
     ref: { sourceId, itemId: id },
     kind: "markdown",
     key: item.key,
     title: file.title,
     status: file.status,
-    nativeStatus: null,
+    // An older client reads the Work status alone; a newer one shows the source's own name.
+    nativeStatus: statusName === undefined ? null : { id: file.statusId, name: statusName },
     // An id the index does not know cannot block; neither can the item itself.
     blocked: fields.blockedBy.some((other) => other !== id && isOpen(view.byId.get(other))),
     priority: fields.priority,
@@ -465,17 +495,32 @@ export const make: Effect.Effect<
   )(function* (runtime: WorkSourceRuntime) {
     const config = yield* markdownConfig(runtime.config);
     const route = yield* resolve(config, runtime.rootPath);
+    const own = (config.statuses ?? []).filter((status) => !isWorkNativeStatus(status.id));
     return {
       key: `${runtime.rootPath}\0${config.directory}`,
       route,
       directory: config.directory,
+      workflow: markdownWorkflow(config.statuses),
+      extra: new Map(own.map(({ id, status }) => [id, status])),
+      extraNames: new Map(own.map(({ id, name }) => [id, name])),
     };
   });
 
+  const statusKeyOf = (source: Source) =>
+    [...source.extra].map(([id, status]) => `${id}:${status}`).join(",");
+
+  /** The source's index, emptied when its own statuses changed since its files were read. */
   const indexOf = (source: Source): SourceIndex => {
+    const statusKey = statusKeyOf(source);
     const existing = indexes.get(source.key);
-    if (existing !== undefined) return existing;
-    const created: SourceIndex = { files: new Map(), stale: false };
+    if (existing !== undefined) {
+      if (existing.statusKey !== statusKey) {
+        existing.files.clear();
+        existing.statusKey = statusKey;
+      }
+      return existing;
+    }
+    const created: SourceIndex = { files: new Map(), stale: false, statusKey };
     indexes.set(source.key, created);
     return created;
   };
@@ -490,10 +535,12 @@ export const make: Effect.Effect<
     filePath: string,
     filename: string,
     previous: IndexedFile | undefined,
+    extra: TaskExtraStatuses,
   ) => Effect.Effect<Option.Option<Inspected>> = Effect.fnUntraced(function* (
     filePath: string,
     filename: string,
     previous: IndexedFile | undefined,
+    extra: TaskExtraStatuses,
   ) {
     const info = yield* Effect.result(fs.stat(filePath));
     if (
@@ -530,7 +577,7 @@ export const make: Effect.Effect<
         ? Option.none()
         : Option.some({ file: indexUnread(filename, stamp, UNREADABLE), document: undefined });
     }
-    const document = decodeTaskDocument(bytes.success);
+    const document = decodeTaskDocument(bytes.success, extra);
     return Option.some({ file: indexFile(filename, document, stamp), document });
   });
 
@@ -559,6 +606,7 @@ export const make: Effect.Effect<
             path.join(source.route.path, name),
             name,
             index.files.get(name),
+            source.extra,
           );
           if (Option.isNone(inspected)) continue;
           index.files.set(name, inspected.value.file);
@@ -658,8 +706,8 @@ export const make: Effect.Effect<
       current: CurrentDocument,
       writtenAt: string,
     ) => Effect.Effect<PendingEdit, WorkDomainError>,
-  ) => Effect.Effect<{ readonly item: ListedItem; readonly view: SourceView }, WorkDomainError> =
-    Effect.fn("MarkdownSource.writeItem")(function* (
+  ) => Effect.Effect<WrittenItem, WorkDomainError> = Effect.fn("MarkdownSource.writeItem")(
+    function* (
       runtime: WorkSourceRuntime,
       itemId: WorkItemId,
       expectedRevision: string | undefined,
@@ -681,7 +729,7 @@ export const make: Effect.Effect<
       )(
         Effect.gen(function* () {
           // Inspected afresh: the entry may have become a link or lost its id since the refresh.
-          const inspected = yield* inspect(filePath, filename, undefined);
+          const inspected = yield* inspect(filePath, filename, undefined, source.extra);
           const index = indexOf(source);
           if (Option.isNone(inspected)) {
             index.files.delete(filename);
@@ -696,7 +744,7 @@ export const make: Effect.Effect<
           if (expectedRevision !== undefined && expectedRevision !== item.file.revision) {
             return yield* new WorkStale({
               itemId,
-              current: summarize(item, view, runtime.sourceId),
+              current: summarize(item, view, source, runtime.sourceId),
             });
           }
           if (item.invalid !== null)
@@ -711,7 +759,7 @@ export const make: Effect.Effect<
             { fields: document.fields, body: document.item?.body ?? "", newline: document.newline },
             writtenAt,
           );
-          const edited = editTaskDocument(document.bytes, { ...edit, id });
+          const edited = editTaskDocument(document.bytes, { ...edit, id }, source.extra);
           if (Result.isFailure(edited)) {
             const { failure } = edited;
             return yield* failure.reason === "read_only"
@@ -724,10 +772,11 @@ export const make: Effect.Effect<
           if (written === undefined) {
             return yield* new WorkUnavailable({ detail: "The task file could not be read back." });
           }
-          return { item: written, view: after };
+          return { item: written, view: after, source };
         }),
       );
-    });
+    },
+  );
 
   const identity: WorkSourceAdapter["identity"] = (config) =>
     // The registry dispatches by kind, so a foreign config never reaches this adapter.
@@ -758,7 +807,8 @@ export const make: Effect.Effect<
         return yield* new WorkInvalid({ detail: "The page cursor is not one this source issued." });
       }
       const offset = query.cursor === undefined ? 0 : Number(query.cursor);
-      const view = yield* refresh(yield* open(runtime));
+      const source = yield* open(runtime);
+      const view = yield* refresh(source);
       const search = query.search?.trim().toLowerCase() ?? "";
       const statuses = query.statuses === undefined ? undefined : new Set<string>(query.statuses);
       const labels = query.labels ?? [];
@@ -793,7 +843,9 @@ export const make: Effect.Effect<
       if (named !== undefined) matches.unshift(named);
       const end = offset + query.limit;
       return {
-        items: matches.slice(offset, end).map((item) => summarize(item, view, runtime.sourceId)),
+        items: matches
+          .slice(offset, end)
+          .map((item) => summarize(item, view, source, runtime.sourceId)),
         nextCursor: end < matches.length ? String(end) : null,
         stale: view.stale,
       };
@@ -810,7 +862,7 @@ export const make: Effect.Effect<
       const others = [...view.byId.values()].filter((other) => other !== item);
       const parent = file.fields.parent === null ? undefined : view.byId.get(file.fields.parent);
       return {
-        ...summarize(item, view, runtime.sourceId),
+        ...summarize(item, view, source, runtime.sourceId),
         ...(parent === undefined
           ? {}
           : {
@@ -839,7 +891,7 @@ export const make: Effect.Effect<
         blocking: others
           .filter((other) => other.file.fields.blockedBy.includes(item.id))
           .map((other) => other.id),
-        transitions: [],
+        transitions: source.extra.size === 0 ? [] : transitionsFrom(source, file.statusId),
         locator: `${source.directory}/${file.filename}`,
       };
     },
@@ -881,12 +933,12 @@ export const make: Effect.Effect<
         });
       }
       yield* write(filePath, bytes);
-      const after = yield* reindex(source, filename, decodeTaskDocument(bytes));
+      const after = yield* reindex(source, filename, decodeTaskDocument(bytes, source.extra));
       const item = after.byId.get(id);
       if (item === undefined) {
         return yield* new WorkUnavailable({ detail: "The task file could not be read back." });
       }
-      return summarize(item, after, runtime.sourceId);
+      return summarize(item, after, source, runtime.sourceId);
     },
   );
 
@@ -948,24 +1000,51 @@ export const make: Effect.Effect<
           fields,
         };
       }),
-    ).pipe(Effect.map(({ item, view }) => summarize(item, view, runtime.sourceId)));
+    ).pipe(Effect.map(({ item, view, source }) => summarize(item, view, source, runtime.sourceId)));
 
-  const setStatus: WorkSourceAdapter["setStatus"] = (runtime, input) => {
-    const { status } = input;
-    if (status === undefined || input.transitionId !== undefined) {
-      return Effect.fail(
-        new WorkUnsupported({
-          detail: "Markdown sources have no transitions; set a status instead.",
-        }),
+  /** A transition to each status of the workflow but the one the item is in. */
+  const transitionsFrom = (source: Source, statusId: string): Array<WorkTransition> =>
+    source.workflow
+      .filter((status) => status.id !== statusId)
+      .map((status) => ({
+        id: status.id,
+        name: status.name,
+        to: status.status,
+        toName: status.name,
+        requiresFields: false,
+      }));
+
+  const setStatus: WorkSourceAdapter["setStatus"] = Effect.fn("MarkdownSource.setStatus")(
+    function* (runtime, input) {
+      const { status, transitionId } = input;
+      let written: string;
+      if (transitionId === undefined) {
+        if (status === undefined) {
+          return yield* new WorkInvalid({ detail: "Give exactly one of status or transitionId." });
+        }
+        written = status;
+      } else {
+        const source = yield* open(runtime);
+        if (source.extra.size === 0) {
+          return yield* new WorkUnsupported({
+            detail: "Markdown sources have no transitions; set a status instead.",
+          });
+        }
+        if (!source.workflow.some((known) => known.id === transitionId)) {
+          return yield* new WorkInvalid({ detail: `This source has no status ${transitionId}.` });
+        }
+        written = transitionId;
+      }
+      const { item, view, source } = yield* writeItem(
+        runtime,
+        input.ref.itemId,
+        input.expectedRevision,
+        (_item, _current, writtenAt) =>
+          Effect.succeed({ status: written, fields: { updated: writtenAt } }),
       );
-    }
-    return writeItem(
-      runtime,
-      input.ref.itemId,
-      input.expectedRevision,
-      (_item, _current, writtenAt) => Effect.succeed({ status, fields: { updated: writtenAt } }),
-    ).pipe(Effect.map(({ item, view }) => summarize(item, view, runtime.sourceId)));
-  };
+      return summarize(item, view, source, runtime.sourceId);
+    },
+  );
 
   const comment: WorkSourceAdapter["comment"] = (runtime, itemId, body, actor) => {
     let commentId: string | null = null;
@@ -1002,7 +1081,12 @@ export const make: Effect.Effect<
       if (located === undefined) return yield* new WorkItemNotFound({ itemId });
       // The index keeps the first notes only; the file holds every one.
       const { filename } = located.file;
-      const inspected = yield* inspect(path.join(source.route.path, filename), filename, undefined);
+      const inspected = yield* inspect(
+        path.join(source.route.path, filename),
+        filename,
+        undefined,
+        source.extra,
+      );
       if (Option.isNone(inspected)) return yield* new WorkItemNotFound({ itemId });
       const { document } = inspected.value;
       if (document === undefined) {
@@ -1024,10 +1108,11 @@ export const make: Effect.Effect<
 
   const snapshots: WorkSourceAdapter["snapshots"] = Effect.fn("MarkdownSource.snapshots")(
     function* (runtime, itemIds) {
-      const view = yield* refresh(yield* open(runtime));
+      const source = yield* open(runtime);
+      const view = yield* refresh(source);
       return itemIds.flatMap((itemId) => {
         const item = view.byId.get(normalizeId(itemId));
-        return item === undefined ? [] : [summarize(item, view, runtime.sourceId)];
+        return item === undefined ? [] : [summarize(item, view, source, runtime.sourceId)];
       });
     },
   );
@@ -1040,6 +1125,37 @@ export const make: Effect.Effect<
       Stream.catchCause(() => Stream.empty),
     );
 
+  const capabilitiesFor = (config: WorkSourceConfig): WorkSourceCapabilities =>
+    config.kind === "markdown" &&
+    (config.statuses ?? []).some((status) => !isWorkNativeStatus(status.id))
+      ? { ...capabilities, transitions: true }
+      : capabilities;
+
+  /** Refuses to drop a status of the source's own while task files still carry it. */
+  const checkSave: NonNullable<WorkSourceAdapter["checkSave"]> = Effect.fn(
+    "MarkdownSource.checkSave",
+  )(function* (runtime, next) {
+    const source = yield* open(runtime);
+    if (source.extra.size === 0 || next.kind !== "markdown") return;
+    const kept = new Set((next.statuses ?? []).map((status) => status.id));
+    const dropped = [...source.extra.keys()].filter((id) => !kept.has(id));
+    if (dropped.length === 0) return;
+    const view = yield* refresh(source);
+    const carried = dropped.flatMap((id) => {
+      const count = view.items.filter((item) => item.file.statusId === id).length;
+      return count === 0 ? [] : [{ name: source.extraNames.get(id) ?? id, count }];
+    });
+    if (carried.length === 0) return;
+    const said = carried
+      .map(({ name, count }) =>
+        count === 1 ? `1 task file still has ${name}` : `${count} task files still have ${name}`,
+      )
+      .join("; ");
+    return yield* new WorkConflict({
+      detail: `${said}. Move them to another status before removing it.`,
+    });
+  });
+
   return {
     kind: "markdown",
     capabilities,
@@ -1047,7 +1163,9 @@ export const make: Effect.Effect<
     listsByParent: true,
     identity,
     test,
-    workflow: () => Effect.succeed(workStatusWorkflow(MARKDOWN_WRITABLE_STATUSES)),
+    capabilitiesFor,
+    workflow: (runtime) => Effect.map(open(runtime), (source) => source.workflow),
+    checkSave,
     prepare,
     list,
     get,

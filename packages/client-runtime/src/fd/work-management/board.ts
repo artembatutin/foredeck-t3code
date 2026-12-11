@@ -237,11 +237,14 @@ const workBoardTransition = (
   target: WorkWorkflowStatus,
   transitions: ReadonlyArray<WorkTransition>,
 ): WorkBoardTransitionChoice => {
-  const leading = transitions.filter((transition) =>
-    workOwnWorkflowStatus(target)
-      ? transition.to === target.status
-      : sameStatusName(transition.toName, target.name),
-  );
+  const named = transitions.filter((transition) => sameStatusName(transition.toName, target.name));
+  let leading = named;
+  if (workOwnWorkflowStatus(target)) {
+    const reaching = transitions.filter((transition) => transition.to === target.status);
+    // A source with statuses of its own beside Work's names Work's own too; the name picks it.
+    const exact = reaching.filter((transition) => named.includes(transition));
+    leading = exact.length > 0 ? exact : reaching;
+  }
   const [only] = leading;
   if (only === undefined) return { _tag: "no-transition" };
   if (leading.length > 1) return { _tag: "choose", candidates: leading };

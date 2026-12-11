@@ -951,14 +951,15 @@ const make = Effect.gen(function* () {
     state: stored.state,
     version: stored.version,
     credential: { configured: stored.secretName !== null },
-    capabilities: adapter?.capabilities ?? {
-      create: false,
-      statuses: [],
-      fields: [],
-      comments: "none",
-      transitions: false,
-      people: false,
-    },
+    capabilities: adapter?.capabilitiesFor?.(stored.config) ??
+      adapter?.capabilities ?? {
+        create: false,
+        statuses: [],
+        fields: [],
+        comments: "none",
+        transitions: false,
+        people: false,
+      },
     health: healthOf(stored.sourceId),
     updatedAt: stored.updatedAt,
   });
@@ -1097,6 +1098,12 @@ const make = Effect.gen(function* () {
         !("itemTemplate" in request.config)
           ? { itemTemplate: previousConfig.itemTemplate }
           : {}),
+        ...(previousConfig?.kind === "markdown" &&
+        request.config.kind === "markdown" &&
+        previousConfig.statuses !== undefined &&
+        !("statuses" in request.config)
+          ? { statuses: previousConfig.statuses }
+          : {}),
       } as WorkSourceConfig;
       // An empty label or item template is how a save clears it.
       const unlabelled: WorkSourceConfig =
@@ -1182,6 +1189,12 @@ const make = Effect.gen(function* () {
       // refuse the save the owner asked for.
       if (input.credential !== "clear") {
         yield* adapter.test({ projectId: input.projectId, config: input.config, rootPath, secret });
+      }
+      if (previous !== undefined && adapter.checkSave !== undefined) {
+        yield* adapter.checkSave(
+          toRuntime(previous, rootPath, secret, true, undefined),
+          input.config,
+        );
       }
       let secretName: string | null = null;
       if (name !== null) {
@@ -1519,7 +1532,7 @@ const make = Effect.gen(function* () {
   const getItem: WorkService["Service"]["getItem"] = Effect.fn("WorkService.getItem")(
     function* (actor, input) {
       yield* requireGrants(actor, [AuthWorkReadScope]);
-      const { adapter } = yield* resolveSource(input.ref.sourceId, { interactive: true });
+      const { adapter, runtime } = yield* resolveSource(input.ref.sourceId, { interactive: true });
       const ref = yield* canonicalRef(input.ref);
       const at = yield* cacheGeneration(ref.sourceId);
       const detail = yield* Cache.get(itemCache, encodeItemKey([ref.sourceId, ref.itemId, at]));
@@ -1539,7 +1552,7 @@ const make = Effect.gen(function* () {
         ...read,
         comments: markWorkPostedComments(read.comments),
         links: itemLinks.map(toLink),
-        capabilities: adapter.capabilities,
+        capabilities: adapter.capabilitiesFor?.(runtime.config) ?? adapter.capabilities,
         ...workItemLinkScope(detail),
         ...(held === undefined || isClosed(detail.status) ? {} : { held: toHeld(held) }),
       };

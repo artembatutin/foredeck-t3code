@@ -45,6 +45,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { jiraLabelConfig, jiraLabelDraft, jiraLabelSave } from "./jiraLabel";
+import { MarkdownStatusesField } from "./MarkdownStatusesField";
 import { jiraStatusMoveDraft, jiraStatusMovesSave } from "./jiraStatusMoves";
 import {
   NEW_CODE_QUALITY_FILTERS,
@@ -224,6 +225,7 @@ function SourcesEditor({
         const labelled = active && source.config.kind === "jira";
         const jiraLabel = jiraLabelDraft(source);
         const templated = active && workItemTemplateDraft(source) !== null;
+        const statused = active && source.config.kind === "markdown";
         const filtered = active && sourceFiltersDraft(source) !== null;
         return (
           <SettingsRow
@@ -336,6 +338,7 @@ function SourcesEditor({
             labelled ||
             filtered ||
             templated ||
+            statused ||
             (replacing === source.sourceId && permitted) ||
             messages[source.sourceId] ? (
               <div className="mt-3 max-w-2xl space-y-3 pb-3.5">
@@ -376,6 +379,15 @@ function SourcesEditor({
                 ) : null}
                 {templated ? (
                   <ItemTemplateField
+                    key={source.version}
+                    environmentId={environmentId}
+                    source={source}
+                    disabled={!permitted}
+                    onMessage={(text, ok) => note(source.sourceId, text, ok)}
+                  />
+                ) : null}
+                {statused ? (
+                  <MarkdownStatusesField
                     key={source.version}
                     environmentId={environmentId}
                     source={source}

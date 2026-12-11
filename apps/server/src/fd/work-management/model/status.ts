@@ -1,8 +1,10 @@
-import type {
-  WorkListStatus,
-  WorkNativeStatus,
-  WorkStatus,
-  WorkWorkflowStatus,
+import {
+  isWorkNativeStatus,
+  type WorkListStatus,
+  type WorkMarkdownStatus,
+  type WorkNativeStatus,
+  type WorkStatus,
+  type WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 
 /**
@@ -247,6 +249,23 @@ export const workStatusWorkflow = (
     name,
     status,
   }));
+
+/**
+ * A Markdown source's workflow in the order its config sets, Work's own statuses under their own
+ * names whatever the config calls them; Work's own four in their order where it sets none.
+ */
+export const markdownWorkflow = (
+  statuses: ReadonlyArray<WorkMarkdownStatus> | undefined,
+): ReadonlyArray<WorkWorkflowStatus> =>
+  statuses === undefined
+    ? workStatusWorkflow(MARKDOWN_WRITABLE_STATUSES)
+    : statuses.map(({ id, name, status }) => ({
+        id,
+        name: isWorkNativeStatus(id)
+          ? (WORK_STATUS_NAMES.find(([own]) => own === id)?.[1] ?? name)
+          : name,
+        status,
+      }));
 
 const WORKFLOW_RANK: Readonly<Record<WorkStatus, number>> = {
   todo: 0,

@@ -296,6 +296,68 @@ describe("runWorkBoardMove", () => {
     });
   });
 
+  describe("on a Markdown source with a status of its own", () => {
+    const reviewWorkflow: ReadonlyArray<WorkWorkflowStatus> = [
+      markdownWorkflow[0]!,
+      markdownWorkflow[1]!,
+      { id: "in_review", name: "In review", status: "in_progress" },
+      markdownWorkflow[2]!,
+      markdownWorkflow[3]!,
+    ];
+    const reviewColumns = workBoardColumns([{ sourceId: tasks, statuses: reviewWorkflow }]);
+    const toTransition = (status: WorkWorkflowStatus): WorkTransition => ({
+      id: status.id,
+      name: status.name,
+      to: status.status as WorkTransition["to"],
+      toName: status.name,
+      requiresFields: false,
+    });
+    const drop = (card: WorkItemSummary, to: string) => {
+      const setStatus = vi.fn((_: WorkSetStatusInput) => Promise.resolve(success(card)));
+      const result = runWorkBoardMove({
+        item: card,
+        source: { capabilities: capabilities(true) },
+        from: workBoardColumnOf(reviewColumns, card),
+        column: reviewColumns.find((column) => column.name === to)!,
+        releaseId: "release-1",
+        loadTransitions: () =>
+          Promise.resolve(
+            success(
+              reviewWorkflow
+                .filter((status) => status.id !== (card.nativeStatus?.id ?? card.status))
+                .map(toTransition),
+            ),
+          ),
+        setStatus,
+      });
+      return { result, setStatus };
+    };
+
+    it("sits a card in its own status's column and moves it there and back", async () => {
+      const reviewed = item(tasks, "fd-1", {
+        status: "in_progress",
+        nativeStatus: { id: "in_review", name: "In review" },
+      });
+      expect(workBoardColumnOf(reviewColumns, reviewed)?.name).toBe("In review");
+      const into = drop(item(tasks, "fd-1"), "In review");
+      expect((await into.result)._tag).toBe("written");
+      expect(into.setStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ transitionId: "in_review" }),
+      );
+      // In progress and In review both count as in progress; the column's own name decides.
+      const started = drop(item(tasks, "fd-2"), "In progress");
+      expect((await started.result)._tag).toBe("written");
+      expect(started.setStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ transitionId: "in_progress" }),
+      );
+      const back = drop(reviewed, "In progress");
+      expect((await back.result)._tag).toBe("written");
+      expect(back.setStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ transitionId: "in_progress" }),
+      );
+    });
+  });
+
   it("does nothing for a drop on the card's own column", async () => {
     const { result, setStatus } = move({ card: item(tasks, "fd-1"), to: "To Do" });
     expect(await result).toEqual({ _tag: "stay" });

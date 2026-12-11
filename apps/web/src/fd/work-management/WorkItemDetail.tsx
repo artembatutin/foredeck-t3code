@@ -879,7 +879,9 @@ function LoadedWorkItem({
                     disabled={transition.requiresFields}
                     onClick={() => void changeStatus({ transitionId: transition.id })}
                   >
-                    {transition.name} → {transition.toName}
+                    {transition.name === transition.toName
+                      ? transition.name
+                      : `${transition.name} → ${transition.toName}`}
                   </MenuItem>
                 ))
               ) : (
