@@ -552,6 +552,7 @@ export const make = Effect.fn("GitHubIssuesSource.make")(function* (
     prepare: () => Effect.void,
     list,
     get: detail,
+    me: viewer,
     people: (runtime, query) =>
       graphql(
         runtime,

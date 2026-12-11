@@ -1374,6 +1374,25 @@ const make = Effect.gen(function* () {
   const liveFor = (ttl: Duration.Input) => (exit: Exit.Exit<unknown, unknown>) =>
     Exit.isFailure(exit) ? Duration.zero : ttl;
 
+  // A source that cannot say who it signs in as leaves its items unmarked, as an older server would.
+  const markAssignedToOther = <Item extends Pick<WorkItemSummary, "assignee">>(
+    adapter: WorkSourceAdapter,
+    runtime: WorkSourceRuntime,
+    items: ReadonlyArray<Item>,
+  ): Effect.Effect<ReadonlyArray<Item>> =>
+    adapter.me === undefined || !items.some((item) => item.assignee !== null)
+      ? Effect.succeed(items)
+      : adapter.me(runtime).pipe(
+          Effect.map((me) =>
+            items.map((item) =>
+              item.assignee !== null && item.assignee.id !== me
+                ? { ...item, assignedToOther: true }
+                : item,
+            ),
+          ),
+          Effect.orElseSucceed(() => items),
+        );
+
   const listCache = yield* Cache.makeWith(
     (key: string): Effect.Effect<WorkListResult, WorkDomainError> => {
       const [sourceId, query] = decodeListKey(key);
@@ -1393,7 +1412,13 @@ const make = Effect.gen(function* () {
                   detail: `This source cannot narrow a list by ${refused.map((filter) => LIST_FILTER_NAMES[filter]).join(" or ")}.`,
                 }),
               )
-            : observed(sourceId, adapter.list(runtime, query));
+            : observed(sourceId, adapter.list(runtime, query)).pipe(
+                Effect.flatMap((listed) =>
+                  markAssignedToOther(adapter, runtime, listed.items).pipe(
+                    Effect.map((items) => (items === listed.items ? listed : { ...listed, items })),
+                  ),
+                ),
+              );
         }),
       );
     },
@@ -1582,6 +1607,12 @@ const make = Effect.gen(function* () {
               }
               return { items, more: true };
             }),
+          ).pipe(
+            Effect.flatMap(({ items, more }) =>
+              markAssignedToOther(adapter, runtime, items).pipe(
+                Effect.map((marked) => ({ items: marked, more })),
+              ),
+            ),
           ),
         ),
         Effect.map(({ items, more }) => ({
@@ -1590,6 +1621,7 @@ const make = Effect.gen(function* () {
             status: item.status,
             labels: item.labels,
             ...(item.held === undefined ? {} : { held: item.held }),
+            ...(item.assignedToOther === true ? { assignedToOther: true } : {}),
           })),
           more,
         })),

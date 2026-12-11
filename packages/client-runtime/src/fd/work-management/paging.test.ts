@@ -225,7 +225,10 @@ describe("the grouped views' two reads", () => {
       workListGroups(result.items, (entry) => workListGroup(entry, null, null)).map(
         ({ group, entries }) => [group, entries.length],
       ),
-    ).toEqual([["not-started", 8]]);
+    ).toEqual([
+      ["in-progress", 4],
+      ["not-started", 4],
+    ]);
 
     expect(
       workGroupedReads({}, "all", { openPages: 1, closedPages: 0, listsUnknown: true }).closed,

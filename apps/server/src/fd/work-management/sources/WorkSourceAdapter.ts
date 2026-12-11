@@ -209,6 +209,8 @@ export interface WorkSourceAdapter {
     itemId: WorkItemId,
     input: { readonly url: string; readonly part: number },
   ) => Effect.Effect<WorkSourceDocumentRead, WorkDomainError>;
+  /** The `WorkPerson` id of the account the source signs in as; absent where it has none. */
+  readonly me?: (runtime: WorkSourceRuntime) => Effect.Effect<string, WorkDomainError>;
   readonly people: (
     runtime: WorkSourceRuntime,
     query: WorkPeopleQuery,

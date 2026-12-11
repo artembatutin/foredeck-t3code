@@ -655,6 +655,11 @@ export const WorkItemSummary = Schema.Struct({
   held: ForwardCompatibleOptional(WorkHeldResult),
   /** A thread or delivery was linked to the item, settled ones too. Absent from older servers. */
   worked: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Assigned to someone other than the account its source signs in as, where the source knows that
+   * account. Absent from older servers and from sources with no signed-in person.
+   */
+  assignedToOther: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkItemSummary = typeof WorkItemSummary.Type;
 
@@ -668,6 +673,7 @@ export const WorkOpenItem = Schema.Struct({
   labels: WorkItemSummary.fields.labels,
   held: WorkItemSummary.fields.held,
   worked: WorkItemSummary.fields.worked,
+  assignedToOther: WorkItemSummary.fields.assignedToOther,
 });
 export type WorkOpenItem = typeof WorkOpenItem.Type;
 

@@ -437,28 +437,26 @@ export const workSearchMention = (
 };
 
 /**
- * Whose move an item is, for its header: a finished or cancelled item is Done whatever drives it;
- * else a result waiting on its owner or an item in progress with no open thread, then a running
- * thread or delivery, then Factory's queue. A cancelled delivery's held result asks nothing new of
- * its owner, so it is not theirs.
+ * Whose move an item is: Done once closed; Needs you only for a result waiting on its owner on an
+ * item not assigned to someone else; In progress for a running thread or delivery, any other wait,
+ * or an item in progress with nothing waiting; then Factory's queue, then Not started.
  */
 export const workListGroup = (
-  item: Pick<WorkItemSummary, "status" | "held">,
+  item: Pick<WorkItemSummary, "status" | "held" | "assignedToOther">,
   signal: WorkItemSignal | null,
   hint: WorkListGroupHint | null | undefined,
 ): WorkListGroup => {
   if (item.status === "done" || item.status === "cancelled") return "done";
-  if (
+  const waits =
     hint === "yours" ||
     signal === "needs-input" ||
     signal === "failed" ||
     signal === "finished" ||
-    signal === "unattended" ||
-    (signal === "stopped" && !workItemSignalCancelled(signal, item))
-  ) {
-    return "needs-you";
+    (signal === "stopped" && !workItemSignalCancelled(signal, item));
+  if (waits && item.assignedToOther !== true) return "needs-you";
+  if (waits || hint === "working" || signal === "working" || item.status === "in_progress") {
+    return "in-progress";
   }
-  if (hint === "working" || signal === "working") return "in-progress";
   if (hint === "queued") return "queued";
   return "not-started";
 };
