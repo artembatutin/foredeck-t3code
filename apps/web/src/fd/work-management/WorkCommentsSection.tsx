@@ -78,6 +78,10 @@ export function WorkCommentsSection({
   } | null>(null);
   const [deleting, setDeleting] = useState<WorkComment | null>(null);
   const [pending, setPending] = useState(false);
+  /** Comments posted and not yet read back; `id` is the source's once the write answers. */
+  const [sending, setSending] = useState<
+    ReadonlyArray<{ readonly key: string; readonly body: string; readonly id?: string }>
+  >([]);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -100,6 +104,8 @@ export function WorkCommentsSection({
   const cursor = older === null ? item.commentsCursor : older.cursor;
   const olderLeft = older === null ? item.commentsTruncated : older.cursor !== undefined;
   const sourceName = SOURCE_KIND_LABELS[item.kind];
+  const shownIds = new Set(shown.map((entry) => entry.id));
+  const unsent = sending.filter((entry) => entry.id === undefined || !shownIds.has(entry.id));
 
   const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>) => {
     setPending(true);
@@ -109,26 +115,38 @@ export function WorkCommentsSection({
     return outcome;
   };
 
+  /** Shows the comment at once and empties the box; a failed write puts the text back. */
   const addComment = async () => {
     if (draft.trim().length === 0) return;
-    const mentions = workMentionsIn(draft, draftMentions);
+    const body = draft;
+    const mentions = workMentionsIn(body, draftMentions);
+    const key = randomUUID();
+    setSending((current) => [...current, { key, body }]);
+    setDraft("");
+    setDraftMentions([]);
     const outcome = await run(async () =>
       workWriteOutcome(
         await comment({
           environmentId,
           input: {
             ref: item.ref,
-            body: draft,
-            clientRequestId: randomUUID(),
+            body,
+            clientRequestId: key,
             ...(mentions.length === 0 ? {} : { mentions }),
           },
         }),
       ),
     );
-    if (outcome._tag === "success") {
-      setDraft("");
-      setDraftMentions([]);
-    }
+    const id = outcome._tag === "success" ? outcome.value.commentId : null;
+    // Kept under its id until the item's comments read it back, so it never blinks out.
+    setSending((current) =>
+      id === null
+        ? current.filter((entry) => entry.key !== key)
+        : current.map((entry) => (entry.key === key ? { ...entry, id } : entry)),
+    );
+    if (outcome._tag === "success") return;
+    setDraft((current) => (current.length === 0 ? body : `${body}\n\n${current}`));
+    setDraftMentions((current) => [...mentions, ...current]);
   };
 
   /** Puts the comment's first lines into the box as a quote under its author, and focuses it. */
@@ -335,7 +353,7 @@ export function WorkCommentsSection({
       ) : null}
       <div ref={listRef} className="space-y-2">
         {shown.length === 0 ? (
-          commentBox ? null : (
+          commentBox || unsent.length > 0 ? null : (
             <p className="text-muted-foreground text-sm">
               <T>No comments yet.</T>
             </p>
@@ -356,6 +374,19 @@ export function WorkCommentsSection({
             );
           })
         )}
+        {unsent.map((entry) => (
+          <div key={entry.key} aria-busy="true" className="space-y-0.5 opacity-60">
+            <p className="truncate text-muted-foreground text-xs">
+              {gt({ context: "the author of a comment being posted" })`You`} ·{" "}
+              {gt({ context: "a comment being posted" })`Sending…`}
+            </p>
+            <WorkMarkdown
+              text={workCommentDisplayText(entry.body)}
+              environmentId={environmentId}
+              fold
+            />
+          </div>
+        ))}
       </div>
       {error === null ? null : (
         <p role="alert" className="text-destructive text-xs">

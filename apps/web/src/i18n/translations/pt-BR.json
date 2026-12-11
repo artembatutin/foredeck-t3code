@@ -23356,6 +23356,8 @@
   "fb76e91f79908d64": [["author"], " escreveu:"],
   "99336c2af1808c7a": "editado",
   "9fee73fef652b246": "Comentários",
+  "24858da624453b7a": "Você",
+  "cd6c4a3969c5e33a": "Enviando…",
   "c6647b252e11c842": "Novo comentário",
   "687d9e0b04e5d23e": "Adicionar um comentário",
   "21df4b50a569f459": "Responder",
@@ -23790,6 +23792,7 @@
     "?"
   ],
   "221aea2ea08c85f1": "Ela volta para as versões não lançadas; a data de lançamento permanece.",
+  "e8876ad16ac3198e": "Desfazendo lançamento…",
   "a77b1a65b33887df": [
     "Lançar ",
     {
@@ -23798,6 +23801,7 @@
     },
     "?"
   ],
+  "42bff92f0e52b6a0": "Lançando…",
   "9e1f9180053f5ccd": [
     "Editar ",
     {
