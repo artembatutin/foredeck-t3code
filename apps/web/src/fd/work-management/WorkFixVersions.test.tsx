@@ -141,7 +141,19 @@ const busyChips = (view: ReactTestRenderer) =>
       dimmed: String(node.props.className).includes("opacity-60"),
     }));
 
-it("shows an added version as a dimmed chip until its write ends", async () => {
+const rerender = (view: ReactTestRenderer, update: unknown, fixVersions: Array<string>) =>
+  act(async () =>
+    view.update(
+      <WorkFixVersionsRow
+        environmentId={environmentId}
+        item={{ ...item, fixVersions }}
+        writable
+        update={update as never}
+      />,
+    ),
+  );
+
+it("keeps an added version dimmed until the item reads it back, then shows its chip", async () => {
   world.versions = [version("1.4"), version("1.5")];
   const { view, update } = await render();
   let answer!: (value: unknown) => void;
@@ -150,6 +162,13 @@ it("shows an added version as a dimmed chip until its write ends", async () => {
   expect(update).toHaveBeenCalledWith({ fixVersions: { add: ["1.5"], remove: [] } });
   expect(busyChips(view)).toEqual([{ text: "1.5", dimmed: true }]);
   await act(async () => answer({ _tag: "success", value: {} }));
+  // The write answered but the item has not been read again: the version must not vanish.
+  expect(busyChips(view)).toEqual([{ text: "1.5", dimmed: true }]);
+  await rerender(view, update, ["1.4", "1.5"]);
+  expect(busyChips(view)).toEqual([]);
+  expect(ariaButton(view, "Remove fix version 1.5")).toBeDefined();
+  // Removed later, it does not come back dimmed.
+  await rerender(view, update, ["1.4"]);
   expect(busyChips(view)).toEqual([]);
 });
 
@@ -192,7 +211,7 @@ it("Enter on a name no version has opens the form instead of creating", async ()
   expect(world.createVersion).not.toHaveBeenCalled();
 });
 
-it("Create sends the checked name and date, shows the version dimmed, then adds it", async () => {
+it("Create sends the checked name and date, keeps the version dimmed until it is read back", async () => {
   let resolve!: (value: unknown) => void;
   world.createVersion.mockReturnValue(new Promise((done) => (resolve = done)));
   const { view, update } = await render();
@@ -214,7 +233,9 @@ it("Create sends the checked name and date, shows the version dimmed, then adds 
     resolve({ _tag: "Success", value: version("2.0", { releaseDate: "2027-02-01" }) }),
   );
   expect(update).toHaveBeenCalledWith({ fixVersions: { add: ["2.0"], remove: [] } });
-  expect(view.root.findAll((node) => node.props["aria-busy"] === "true")).toEqual([]);
+  expect(busyChips(view)).toEqual([{ text: "2.0", dimmed: true }]);
+  await rerender(view, update, ["1.4", "2.0"]);
+  expect(busyChips(view)).toEqual([]);
 });
 
 it("Create without a date sends only the name", async () => {

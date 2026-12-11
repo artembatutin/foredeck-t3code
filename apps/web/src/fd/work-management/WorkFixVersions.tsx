@@ -44,8 +44,13 @@ export function WorkFixVersionsRow({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState<{ name: string; releaseDate: string } | null>(null);
-  /** Versions being created or added, shown dimmed until their write ends. */
-  const [adding, setAdding] = useState<ReadonlyArray<string>>([]);
+  /**
+   * Versions being created or added, shown dimmed until the item reads them back; `saved` once
+   * the write succeeded, as the item's refetch comes after it.
+   */
+  const [adding, setAdding] = useState<
+    ReadonlyArray<{ readonly name: string; readonly saved: boolean }>
+  >([]);
   const [error, setError] = useState<string | null>(null);
   // The project's versions are asked for only while the picker is open.
   const versions = useEnvironmentQuery(
@@ -58,14 +63,28 @@ export function WorkFixVersionsRow({
   // Only once the versions are read, so a name the project has is never created again.
   const creatable = canCreate && versions.data ? create : null;
   const change = (patch: VersionsPatch) => update({ fixVersions: patch });
+  const unread = adding.filter((entry) => !(entry.saved && current.includes(entry.name)));
+  // A saved version the item has now read back is its own chip; drop it so a later removal
+  // does not bring the dimmed one back.
+  if (unread.length !== adding.length) setAdding(unread);
+  const startAdding = (name: string) =>
+    setAdding((entries) => [
+      ...entries.filter((entry) => entry.name !== name),
+      { name, saved: false },
+    ]);
+  const dropAdding = (name: string) =>
+    setAdding((entries) => entries.filter((entry) => entry.name !== name));
 
   const add = async (name: string) => {
     setOpen(false);
     setSearch("");
-    setAdding((names) => [...names, name]);
+    startAdding(name);
+    const outcome = await change({ add: [name], remove: [] });
     // A failed write drops the dimmed chip; the item's row says why.
-    await change({ add: [name], remove: [] });
-    setAdding((names) => names.filter((each) => each !== name));
+    if (outcome._tag !== "success") return dropAdding(name);
+    setAdding((entries) =>
+      entries.map((entry) => (entry.name === name ? { name, saved: true } : entry)),
+    );
   };
 
   const startCreate = (name: string) => setDraft({ name, releaseDate: "" });
@@ -78,7 +97,7 @@ export function WorkFixVersionsRow({
 
   const createAndAdd = async ({ name, releaseDate }: { name: string; releaseDate: string }) => {
     closePicker();
-    setAdding((names) => [...names, name]);
+    startAdding(name);
     const outcome = workWriteOutcome(
       await createVersion({
         environmentId,
@@ -89,12 +108,13 @@ export function WorkFixVersionsRow({
         },
       }),
     );
-    setAdding((names) => names.filter((each) => each !== name));
     if (outcome._tag !== "success") {
+      dropAdding(name);
       setError(outcome._tag === "failed" ? outcome.message : null);
       return;
     }
     setError(null);
+    if (outcome.value.name !== name) dropAdding(name);
     await add(outcome.value.name);
   };
 
@@ -140,7 +160,8 @@ export function WorkFixVersionsRow({
             </Badge>
           ),
         )}
-        {[...new Set(adding)]
+        {unread
+          .map((entry) => entry.name)
           .filter((name) => !current.includes(name))
           .map((name) => (
             <span key={name} className="opacity-60" aria-busy="true">
