@@ -444,7 +444,7 @@ export const commentText = (comment: CommentJson) => adfToMarkdown(comment.body 
 
 /** `me` is the account the source signs in as, whose comments are its own to edit and delete. */
 export const toComment = (comment: CommentJson, me?: string): WorkComment => {
-  const read = adfToMarkdown(comment.body ?? null);
+  const read = adfToMarkdown(comment.body ?? null, { mentions: true });
   const body = truncateText(read.markdown, 16_000);
   const accountId = comment.author?.accountId;
   return {
@@ -462,6 +462,7 @@ export const toComment = (comment: CommentJson, me?: string): WorkComment => {
     ...(me !== undefined && accountId === me ? { mine: true } : {}),
     ...(comment.updated && comment.updated !== comment.created ? { edited: true } : {}),
     ...(read.lossy || body.truncated ? { partial: true } : {}),
+    ...(read.mentions === undefined ? {} : { mentions: read.mentions.slice(0, 50) }),
   };
 };
 

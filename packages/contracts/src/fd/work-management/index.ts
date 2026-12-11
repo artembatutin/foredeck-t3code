@@ -33,6 +33,7 @@ export {
   WorkListStatus,
   WorkPriority,
   WorkPerson,
+  WorkMentions,
   WorkItemField,
   WorkSourceCapabilities,
   WorkSourceState,

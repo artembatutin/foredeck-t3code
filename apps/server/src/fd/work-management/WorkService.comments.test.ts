@@ -114,6 +114,36 @@ describe("WorkService comments", () => {
     }).pipe(Effect.provide(setUp(source.adapter)));
   });
 
+  it.effect("hands the people a comment or an edit mentions to the source", () => {
+    const fake = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
+    const source = withCommentEdits(fake, []);
+    const mentioned: Array<unknown> = [];
+    const adapter: WorkSourceAdapter = {
+      ...source.adapter,
+      comment: (runtime, itemId, body, actor, mentions) => {
+        mentioned.push(mentions);
+        return source.adapter.comment(runtime, itemId, body, actor);
+      },
+      editComment: (runtime, itemId, commentId, body, mentions) => {
+        mentioned.push(mentions);
+        return source.adapter.editComment!(runtime, itemId, commentId, body);
+      },
+    };
+    const bo = [{ id: "acc-bo", label: "Bo Chen" }];
+    return Effect.gen(function* () {
+      const { work, ref } = yield* jiraItem(fake);
+      yield* work.addComment(owner, { ref, body: "Over to @Bo Chen", mentions: bo });
+      yield* work.editComment(owner, {
+        ref,
+        commentId: "c1",
+        body: "Thanks @Bo Chen",
+        mentions: bo,
+      });
+      yield* work.addComment(owner, { ref, body: "No one" });
+      assert.deepStrictEqual(mentioned, [bo, bo, []]);
+    }).pipe(Effect.provide(setUp(adapter)));
+  });
+
   it.effect("marks the comments Work posted, and refuses to change them or another's", () => {
     const fake = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
     const source = withCommentEdits(fake, []);

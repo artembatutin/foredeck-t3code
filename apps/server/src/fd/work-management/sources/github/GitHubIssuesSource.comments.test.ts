@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
+import type { WorkActor } from "../../authority.ts";
 import type { WorkSourceRuntime } from "../WorkSourceAdapter.ts";
 import * as GitHubIssuesSource from "./GitHubIssuesSource.ts";
 import * as GitHubApi from "./WorkGitHubApi.ts";
@@ -19,6 +20,7 @@ const runtime: WorkSourceRuntime = {
   secret: undefined,
   interactive: true,
 };
+const actor: WorkActor = { id: "session:test", grants: [], label: "Artem" };
 const issue = WorkItemId.make("7");
 
 const comment = (n: number, overrides: Record<string, unknown> = {}) => ({
@@ -121,7 +123,8 @@ const stubApi = () => {
           path: input.path,
           body: input.body,
         });
-        return { status: 200, headers: {}, body: "{}", truncated: false, invalidUtf8: false };
+        const body = input.operation === "work.issue.comment" ? '{"id":9100}' : "{}";
+        return { status: 200, headers: {}, body, truncated: false, invalidUtf8: false };
       }),
     credential: () => Effect.succeed({ token: Redacted.make("token"), fingerprint: "fp" }),
   });
@@ -179,6 +182,20 @@ describe("GitHubIssuesSource comments", () => {
           },
           { method: "DELETE", path: "repos/acme/app/issues/comments/9070", body: undefined },
         ],
+      );
+    }),
+  );
+
+  it.effect("writes a chosen mention as the person's login, in a new and an edited comment", () =>
+    Effect.gen(function* () {
+      const api = stubApi();
+      const adapter = yield* adapterWith(api);
+      const bo = [{ id: "bochen", label: "Bo Chen" }];
+      yield* adapter.comment(runtime, issue, "Over to @Bo Chen.", actor, bo);
+      yield* adapter.editComment!(runtime, issue, "IC_70", "Thanks @Bo Chen", bo);
+      assert.deepStrictEqual(
+        api.calls.filter((call) => call.kind === "rest").map((call) => call.body),
+        [{ body: "Over to @bochen." }, { body: "Thanks @bochen" }],
       );
     }),
   );

@@ -2198,7 +2198,10 @@ const make = Effect.gen(function* () {
         actor,
         "comment",
         input.clientRequestId,
-        observed(ref.sourceId, adapter.comment(runtime, ref.itemId, body, actor)),
+        observed(
+          ref.sourceId,
+          adapter.comment(runtime, ref.itemId, body, actor, input.mentions ?? []),
+        ),
       );
       yield* sourceChanged(ref.sourceId);
       return result;
@@ -2267,7 +2270,13 @@ const make = Effect.gen(function* () {
       }
       yield* observed(
         own.ref.sourceId,
-        own.editComment(own.runtime, own.ref.itemId, input.commentId, input.body),
+        own.editComment(
+          own.runtime,
+          own.ref.itemId,
+          input.commentId,
+          input.body,
+          input.mentions ?? [],
+        ),
       );
       yield* sourceChanged(own.ref.sourceId);
     },

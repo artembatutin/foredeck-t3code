@@ -216,12 +216,60 @@ describe("ADF and Markdown", () => {
     expect(adfToMarkdown(card)).toEqual({ markdown: "see <https://x.test/A-1>", lossy: false });
     expect(markdownToAdf("see <https://x.test/A-1>").content).toEqual(card.content);
 
-    // `@Ann` cannot become the account mention again.
+    // Without its mentions kept, `@Ann` cannot become the account mention again.
     expect(
       adfToMarkdown(
         doc(paragraph(text("hi "), { type: "mention", attrs: { id: "acc-1", text: "@Ann" } })),
       ),
-    ).toEqual({ markdown: "hi @Ann", lossy: true });
+    ).toEqual({ markdown: "hi @Ann", lossy: true, mentions: [{ id: "acc-1", label: "Ann" }] });
+  });
+
+  it("reads a mention as the name and writes it back as the account's mention", () => {
+    const ann = { id: "acc-1", label: "Ann Lee" };
+    const body = doc(
+      paragraph(
+        text("ping "),
+        { type: "mention", attrs: { id: "acc-1", text: "@Ann Lee", accessLevel: "" } },
+        text(", please"),
+      ),
+    );
+    expect(adfToMarkdown(body, { mentions: true })).toEqual({
+      markdown: "ping @Ann Lee, please",
+      lossy: false,
+      mentions: [ann],
+    });
+    expect(markdownToAdf("ping @Ann Lee, please", [ann]).content).toEqual([
+      paragraph(
+        text("ping "),
+        { type: "mention", attrs: { id: "acc-1", text: "@Ann Lee" } },
+        text(", please"),
+      ),
+    ]);
+  });
+
+  it("mentions only a whole, unmarked @name of the people given", () => {
+    const people = [
+      { id: "acc-1", label: "Ann" },
+      { id: "acc-2", label: "Ann Lee" },
+    ];
+    const mention = (id: string, label: string): AdfNode => ({
+      type: "mention",
+      attrs: { id, text: `@${label}` },
+    });
+    expect(
+      markdownToAdf("@Ann Lee, @Ann and @Annie; me@Ann `@Ann` **@Ann**", people).content,
+    ).toEqual([
+      paragraph(
+        mention("acc-2", "Ann Lee"),
+        text(", "),
+        mention("acc-1", "Ann"),
+        text(" and @Annie; me@Ann "),
+        text("@Ann", [{ type: "code" }]),
+        text(" "),
+        text("@Ann", [{ type: "strong" }]),
+      ),
+    ]);
+    expect(markdownToAdf("hi @Ann").content).toEqual([paragraph(text("hi @Ann"))]);
   });
 
   it("marks content it cannot show as lossy, with a visible placeholder", () => {

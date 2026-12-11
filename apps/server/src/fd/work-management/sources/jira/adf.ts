@@ -1,11 +1,14 @@
 /**
  * ADF to Markdown and back, for the subset Work edits. A body is exact only when its Markdown
- * writes back to the same document; anything else (tables, media, mentions, ...) marks it lossy,
- * so Work never writes it back. Content without a text form becomes a visible placeholder.
+ * writes back to the same document (with its mentions, where the caller keeps them); anything else
+ * (tables, media, ...) marks it lossy, so Work never writes it back.
  */
 
+import type { WorkPerson } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
+
+import { splitMentions } from "../mentions.ts";
 
 export interface AdfMark {
   readonly type: string;
@@ -24,6 +27,8 @@ export interface AdfNode {
 export interface AdfMarkdown {
   readonly markdown: string;
   readonly lossy: boolean;
+  /** The accounts the document mentions, each once; absent when it mentions none. */
+  readonly mentions?: ReadonlyArray<WorkPerson>;
 }
 
 const isNode = (value: unknown): value is AdfNode =>
@@ -79,6 +84,11 @@ export interface AdfReadOptions {
   readonly document?: boolean;
   /** On the document path, links to this site's `/browse/<KEY>` read as the bare key. */
   readonly siteOrigin?: string;
+  /**
+   * The caller keeps `mentions` and writes them back with the Markdown, so a mention alone does
+   * not make the body lossy.
+   */
+  readonly mentions?: boolean;
 }
 
 const STATUS_CIRCLES: Readonly<Record<string, string>> = {
@@ -125,6 +135,7 @@ export const adfToMarkdown = (document: unknown, options: AdfReadOptions = {}): 
   if (typeof document === "string") return { markdown: document, lossy: false };
   if (!isNode(document)) return { markdown: "", lossy: false };
   let lossy = false;
+  const mentions = new Map<string, WorkPerson>();
   const omitted = (type: string) => {
     lossy = true;
     return `[${type} omitted]`;
@@ -219,10 +230,17 @@ export const adfToMarkdown = (document: unknown, options: AdfReadOptions = {}): 
         case "inlineExtension":
           out += macro(node);
           break;
-        // These read as text; the round-trip check below reports them lossy.
-        case "mention":
-          out += escapeText(`@${(stringAttr(node, "text") ?? "someone").replace(/^@/, "")}`);
+        case "mention": {
+          const id = stringAttr(node, "id");
+          const label = stringAttr(node, "text")?.replace(/^@/, "");
+          if (id !== undefined && label !== undefined && label.length > 0 && !mentions.has(id)) {
+            mentions.set(id, { id, label });
+          }
+          // The round-trip check below reports it lossy unless the caller keeps the mentions.
+          out += escapeText(`@${label || "someone"}`);
           break;
+        }
+        // Reads as text; the round-trip check below reports it lossy.
         case "emoji":
           out += escapeText(stringAttr(node, "text") ?? stringAttr(node, "shortName") ?? "");
           break;
@@ -353,8 +371,10 @@ export const adfToMarkdown = (document: unknown, options: AdfReadOptions = {}): 
   };
 
   const markdown = blocks(document.content, () => "\n\n");
-  if (!lossy && !sameDocument(document, markdownToAdf(markdown))) lossy = true;
-  return { markdown, lossy };
+  const found = [...mentions.values()];
+  const kept = options.mentions === true ? found : [];
+  if (!lossy && !sameDocument(document, markdownToAdf(markdown, kept))) lossy = true;
+  return found.length === 0 ? { markdown, lossy } : { markdown, lossy, mentions: found };
 };
 
 const text = (value: string, marks: ReadonlyArray<AdfMark>): AdfNode =>
@@ -466,12 +486,28 @@ const codeMarks = (marks: ReadonlyArray<AdfMark>): ReadonlyArray<AdfMark> => [
   { type: "code" },
 ];
 
-/** Inline Markdown: escapes, code spans, links, `<url>` cards and `**`, `_`/`*`, `~~` spans. */
-const parseInline = (source: string, marks: ReadonlyArray<AdfMark> = []): Array<AdfNode> => {
+const mentionNode = (person: WorkPerson): AdfNode => ({
+  type: "mention",
+  attrs: { id: person.id, text: `@${person.label}` },
+});
+
+/**
+ * Inline Markdown: escapes, code spans, links, `<url>` cards and `**`, `_`/`*`, `~~` spans. An
+ * unmarked `@label` of `mentions` becomes a mention, as ADF gives a mention no marks.
+ */
+const parseInline = (
+  source: string,
+  mentions: ReadonlyArray<WorkPerson>,
+  marks: ReadonlyArray<AdfMark> = [],
+): Array<AdfNode> => {
   const nodes: Array<AdfNode> = [];
   let buffer = "";
   const flush = () => {
-    if (buffer.length > 0) nodes.push(text(buffer, marks));
+    if (buffer.length === 0) return;
+    const parts = marks.length === 0 ? splitMentions(buffer, mentions) : [{ text: buffer }];
+    for (const part of parts) {
+      nodes.push(part.person === undefined ? text(part.text, marks) : mentionNode(part.person));
+    }
     buffer = "";
   };
   let index = 0;
@@ -504,7 +540,11 @@ const parseInline = (source: string, marks: ReadonlyArray<AdfMark> = []): Array<
       if (link !== undefined) {
         flush();
         nodes.push(
-          ...parseInline(link.label, withMark(marks, { type: "link", attrs: { href: link.href } })),
+          ...parseInline(
+            link.label,
+            mentions,
+            withMark(marks, { type: "link", attrs: { href: link.href } }),
+          ),
         );
         index = link.end;
         continue;
@@ -523,7 +563,7 @@ const parseInline = (source: string, marks: ReadonlyArray<AdfMark> = []): Array<
     const span = spanAt(source, index);
     if (span !== undefined) {
       flush();
-      nodes.push(...parseInline(span.inner, withMark(marks, { type: span.mark })));
+      nodes.push(...parseInline(span.inner, mentions, withMark(marks, { type: span.mark })));
       index = span.end;
       continue;
     }
@@ -577,8 +617,11 @@ const isBlank = (line: string) => line.trim().length === 0;
 
 const emptyParagraph = (): AdfNode => ({ type: "paragraph", content: [] });
 
-/** Writes Markdown in the subset above as an ADF document. */
-export const markdownToAdf = (markdown: string): AdfNode => {
+/** Writes Markdown in the subset above as an ADF document, with each `@label` of `mentions`. */
+export const markdownToAdf = (
+  markdown: string,
+  mentions: ReadonlyArray<WorkPerson> = [],
+): AdfNode => {
   let localIds = 0;
   const localId = () => `work-${(localIds += 1)}`;
 
@@ -626,7 +669,7 @@ export const markdownToAdf = (markdown: string): AdfNode => {
         out.push({
           type: "heading",
           attrs: { level: heading[1]!.length },
-          content: parseInline(heading[2] ?? ""),
+          content: parseInline(heading[2] ?? "", mentions),
         });
         index += 1;
         continue;
@@ -725,7 +768,7 @@ export const markdownToAdf = (markdown: string): AdfNode => {
       const content: Array<AdfNode> = [];
       paragraph.forEach((part, at) => {
         if (at > 0) content.push({ type: "hardBreak" });
-        content.push(...parseInline(part));
+        content.push(...parseInline(part, mentions));
       });
       out.push({ type: "paragraph", content });
     }
@@ -762,6 +805,8 @@ const meaningfulAttrs = (node: AdfNode): unknown => {
       return { state: stringAttr(node, "state") };
     case "inlineCard":
       return { url: stringAttr(node, "url") };
+    case "mention":
+      return { id: stringAttr(node, "id") };
     case "doc":
     case "paragraph":
     case "text":
