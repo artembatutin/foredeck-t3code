@@ -59,6 +59,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -289,6 +290,16 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       return next;
     });
 
+  /** Puts back a card that did not move; after a revealing move, the board returns to it. */
+  const putBack = (entry: Entry, revealing: boolean) => {
+    const key = keyOf(entry);
+    if (!revealing) return settlePending(key);
+    // Rendered at once so the mark lands on the card in its own column, not the one it left.
+    flushSync(() => settlePending(key));
+    const own = workBoardColumnOf(columns, entry.item);
+    if (own !== null) reveal(own.key, key);
+  };
+
   const loadTransitions = async (entry: Entry) => {
     const key = keyOf(entry);
     setReading((current) => new Set(current).add(key));
@@ -419,7 +430,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   ) => {
     const { item } = entry;
     const key = keyOf(entry);
-    if (outcome._tag !== "success") settlePending(key);
+    if (outcome._tag === "candidates") settlePending(key);
+    else if (outcome._tag !== "success") putBack(entry, revealing && column !== null);
     switch (outcome._tag) {
       case "success": {
         const undo = workStatusUndo(item, outcome.value, releaseId);
@@ -536,11 +548,12 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         "transitionId" in change ? change.transitionId : undefined,
       );
     }
-    settlePending(key);
     if (outcome._tag === "choose") {
+      settlePending(key);
       setChoice({ entry, column, candidates: outcome.candidates });
       return;
     }
+    putBack(entry, revealing);
     refuse(entry, outcome, column, from);
   };
 
