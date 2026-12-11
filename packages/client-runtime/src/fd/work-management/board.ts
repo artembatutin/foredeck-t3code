@@ -237,7 +237,7 @@ type WorkBoardTransitionChoice =
  * one of Work's own. Several are left to the owner; one that needs fields Work cannot fill is
  * refused, as the panel's menu refuses it.
  */
-const workBoardTransition = (
+export const workBoardTransition = (
   target: WorkWorkflowStatus,
   transitions: ReadonlyArray<WorkTransition>,
 ): WorkBoardTransitionChoice => {

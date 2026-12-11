@@ -52,6 +52,7 @@ export {
   runWorkBoardMove,
   workBoardAccepts,
   workBoardReachable,
+  workBoardTransition,
   workBoardUnreachable,
   workBoardColumnOf,
   workBoardColumns,

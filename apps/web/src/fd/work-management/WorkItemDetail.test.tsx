@@ -1,9 +1,10 @@
 import { isValidElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   beginWorkDraft,
   settleWorkDraft,
+  workBoardColumns,
   type WorkItemHold,
   type WorkThreadDeliveryOf,
   workLocalDay,
@@ -15,6 +16,7 @@ import {
   type WorkItemDetail as WorkItemDetailValue,
   WorkItemId,
   type WorkItemSummary,
+  type WorkSource,
   WorkSourceId,
   type WorkThreadLink,
 } from "@t3tools/contracts/fd/work-management";
@@ -44,15 +46,28 @@ vi.mock("../../components/ui/menu", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
   return {
     Menu: Pass,
-    MenuItem: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) => (
-      <button data-menu-item onClick={onClick}>
+    MenuGroup: Pass,
+    MenuGroupLabel: ({ children }: { children?: ReactNode }) => (
+      <span data-group-label>{children}</span>
+    ),
+    MenuItem: ({
+      children,
+      onClick,
+      "data-current": current,
+    }: {
+      children?: ReactNode;
+      onClick?: () => void;
+      "data-current"?: boolean;
+    }) => (
+      <button data-menu-item data-current={current} onClick={onClick}>
         {children}
       </button>
     ),
+    MenuItemDetail: ({ children }: { children?: ReactNode }) => (
+      <span data-unreachable>{children}</span>
+    ),
     MenuPopup: Pass,
-    MenuRadioGroup: Pass,
-    MenuRadioItem: Pass,
-    MenuRadioItemIndicator: () => null,
+    MenuSeparator: () => null,
     MenuTrigger: ({
       children,
       disabled,
@@ -114,18 +129,73 @@ vi.mock("../list-rows", () => ({ FdRelativeTime: () => null }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("./LinkThreadDialog", () => ({ LinkThreadDialog: () => null }));
 vi.mock("./shared", () => ({
-  SOURCE_KIND_LABELS: { markdown: "Markdown" },
+  SOURCE_KIND_LABELS: { markdown: "Markdown", jira: "Jira" },
   STATUS_LABELS: { todo: "To do" },
   WorkStatusBadge: () => null,
+  WorkStatusDot: () => null,
 }));
+// The board renders here too, to compare a card's Move to with the panel's status menu.
+vi.mock("@dnd-kit/core", () => ({
+  DndContext: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  DragOverlay: () => null,
+  KeyboardSensor: {},
+  PointerSensor: {},
+  pointerWithin: () => [],
+  rectIntersection: () => [],
+  useDraggable: () => ({
+    attributes: {},
+    listeners: {},
+    setNodeRef: () => undefined,
+    setActivatorNodeRef: () => undefined,
+  }),
+  useDroppable: () => ({ setNodeRef: () => undefined, isOver: false }),
+  useSensor: () => ({}),
+  useSensors: () => [],
+}));
+vi.mock("../../components/ui/dialog", () => {
+  const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    Dialog: () => null,
+    DialogDescription: Pass,
+    DialogFooter: Pass,
+    DialogHeader: Pass,
+    DialogPanel: Pass,
+    DialogPopup: Pass,
+    DialogTitle: Pass,
+  };
+});
+vi.mock("../../localApi", () => ({ readLocalApi: () => null }));
 vi.mock("./StartWorkThreadDialog", () => ({ StartWorkThreadDialog: () => null }));
+// The item's source workflow, as its server read it; null where the read gave none.
+const workflow = vi.hoisted(() => ({
+  statuses: null as ReadonlyArray<{ id: string; name: string; status: string }> | null,
+}));
 vi.mock("./state", async () => {
   const { Atom } = await import("effect/reactivity");
   const noProposals = Atom.make(new Map());
+  const workflowAtoms = new Map<unknown, unknown>();
   return {
+    useWorkSupport: () =>
+      new Map([["env", { features: new Set(["sources.workflow"]), sourceKinds: new Set() }]]),
     useWorkWritable: () => true,
     workCommands: {},
-    workEnvironment: { detail: () => null, breakdownProposals: () => noProposals },
+    workEnvironment: {
+      detail: () => null,
+      breakdownProposals: () => noProposals,
+      workflows: ({ sourceIds }: { sourceIds: ReadonlyArray<string> }) => {
+        const key = workflow.statuses;
+        if (!workflowAtoms.has(key)) {
+          workflowAtoms.set(
+            key,
+            Atom.make({
+              statuses: new Map(sourceIds.map((sourceId) => [sourceId, workflow.statuses])),
+              waiting: false,
+            }),
+          );
+        }
+        return workflowAtoms.get(key);
+      },
+    },
   };
 });
 vi.mock("./WorkItemFields", () => ({
@@ -146,6 +216,7 @@ vi.mock("./WorkFixVersions", () => ({
 const toastsAdded = vi.hoisted(() => vi.fn());
 vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: toastsAdded }) }));
 vi.mock("./removeWorkLabel", () => ({ removeWorkLabel: vi.fn() }));
+import { WorkBoard } from "./WorkBoard";
 import { DraftConflict, WorkItemDetail, type WorkItemSection } from "./WorkItemDetail";
 
 const ref = {
@@ -938,7 +1009,24 @@ it("shows a Fix versions row for a Jira item and none for a GitHub item", async 
   await act(async () => github.unmount());
 });
 
+/** A Jira source's workflow, read for the item's status menu while the block's tests run. */
+const withJiraWorkflow = () => {
+  beforeEach(() => {
+    workflow.statuses = JIRA_WORKFLOW;
+  });
+  afterEach(() => {
+    workflow.statuses = null;
+  });
+};
+const JIRA_WORKFLOW = [
+  { id: "2", name: "Backlog", status: "todo" },
+  { id: "3", name: "Refinement", status: "in_progress" },
+  { id: "4", name: "In Progress", status: "in_progress" },
+  { id: "5", name: "Done", status: "done" },
+];
+
 describe("Undo of a status change on a Jira item", () => {
+  withJiraWorkflow();
   const toTodo = (id: string, toName: string) => ({
     id,
     name: toName,
@@ -1017,6 +1105,7 @@ describe("Undo of a status change on a Jira item", () => {
 });
 
 describe("the status button while a picked status is written", () => {
+  withJiraWorkflow();
   const backlog = detailItem({
     kind: "jira",
     nativeStatus: { id: "2", name: "Backlog" },
@@ -1040,7 +1129,7 @@ describe("the status button while a picked status is written", () => {
     const spinners = () =>
       trigger().findAll((node) => node.type === "span" && node.props["data-spinner"] === true);
     await act(async () => {
-      void buttonsNamed(view.root, "Start → In Progress")[0]!.props.onClick();
+      void buttonsNamed(view.root, "In Progress")[0]!.props.onClick();
     });
     expect(textOf(trigger())).toBe("In Progress");
     expect(spinners()).toHaveLength(1);
@@ -1077,6 +1166,145 @@ describe("the status button while a picked status is written", () => {
     expect(spinners()).toHaveLength(0);
     expect(trigger().props.disabled).toBe(false);
     expect(toastsAdded).not.toHaveBeenCalled();
+    await act(async () => view.unmount());
+  });
+});
+
+describe("the status menu", () => {
+  const jiraWorkflow = [
+    { id: "1", name: "To Do", status: "todo" },
+    { id: "2", name: "Backlog", status: "todo" },
+    { id: "3", name: "Refinement", status: "in_progress" },
+    { id: "4", name: "In Review", status: "in_progress" },
+    { id: "5", name: "Done", status: "done" },
+  ] as const;
+  const transition = (id: string, toName: string, to: "todo" | "in_progress" | "done") => ({
+    id,
+    name: `Move ${id}`,
+    to,
+    toName,
+    requiresFields: false,
+  });
+  const jiraItem = detailItem({
+    kind: "jira",
+    nativeStatus: { id: "1", name: "To Do" },
+    transitions: [
+      transition("31", "In Review", "in_progress"),
+      transition("21", "Backlog", "todo"),
+    ],
+    capabilities: { ...detailItem().capabilities, transitions: true, statuses: [] },
+  });
+  beforeEach(() => {
+    workflow.statuses = jiraWorkflow;
+    readDetail.mockResolvedValue({ _tag: "Success", value: jiraItem });
+  });
+  afterEach(() => {
+    workflow.statuses = null;
+    readDetail.mockReset();
+    atomCommand.mockReset();
+  });
+
+  /** A menu's group labels and rows in order, each row with its marks. */
+  const menuOf = (root: ReactTestInstance) =>
+    root
+      .findAll(
+        (node) =>
+          (node.type === "span" && node.props["data-group-label"] === true) ||
+          (node.type === "button" && node.props["data-menu-item"] === true),
+      )
+      .map((node) =>
+        node.type === "span"
+          ? `group: ${textOf(node)}`
+          : [
+              node.findAll((part) => part.props["data-unreachable"] === true).length > 0
+                ? `${textOf(node).replace("Not reachable from here", "")} (not reachable)`
+                : textOf(node),
+              node.props["data-current"] === true ? "(current)" : "",
+            ]
+              .filter(Boolean)
+              .join(" "),
+      );
+  const panelMenu = (view: ReactTestRenderer) =>
+    menuOf(
+      view.root.find(
+        (node) => node.props.role === "group" && node.props["aria-label"] === "Work status",
+      ),
+    );
+  const cardMenu = async () => {
+    const source = {
+      sourceId: ref.sourceId,
+      kind: "jira",
+      label: "Jira",
+      capabilities: jiraItem.capabilities,
+    } as unknown as WorkSource;
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        <WorkBoard
+          environmentId={EnvironmentId.make("env")}
+          columns={workBoardColumns([{ sourceId: ref.sourceId, statuses: jiraWorkflow }])}
+          entries={[{ source, item: jiraItem }]}
+          canMove
+          openColumns={new Set()}
+          onToggleColumn={vi.fn()}
+          counts={{ openMore: false, closedLoaded: true, closedMore: false }}
+          isSelected={() => false}
+          onSelect={vi.fn()}
+          renderSignal={() => null}
+          onStale={vi.fn()}
+          toastAnchor={{ current: null }}
+        />,
+      );
+    });
+    const card = view.root.find((node) => node.props["data-work-item"] !== undefined);
+    // Opening Move to reads the card's transitions, as the panel already has them.
+    await act(async () =>
+      card.find((node) => typeof node.props.onOpenChange === "function").props.onOpenChange(true),
+    );
+    const rows = menuOf(card);
+    await act(async () => view.unmount());
+    return rows;
+  };
+
+  it("lists the same rows in the same groups and order as the item's card's Move to", async () => {
+    const view = await renderDetail(jiraItem);
+    const expected = [
+      "To Do (current)",
+      "group: From here",
+      "Backlog",
+      "In Review",
+      "group: Other statuses",
+      "Refinement (not reachable)",
+      "Done (not reachable)",
+    ];
+    expect(panelMenu(view)).toEqual(expected);
+    expect(await cardMenu()).toEqual(expected);
+    await act(async () => view.unmount());
+  });
+
+  it("refuses a status no transition reaches, sending nothing", async () => {
+    const view = await renderDetail(jiraItem);
+    const status = view.root.find(
+      (node) => node.props.role === "group" && node.props["aria-label"] === "Work status",
+    );
+    await act(async () => buttonsNamed(status, "DoneNot reachable from here")[0]!.props.onClick());
+    expect(atomCommand).not.toHaveBeenCalled();
+    expect(textOf(view.root)).toContain("No Jira transition reaches Done from here.");
+    await act(async () => view.unmount());
+  });
+
+  it("moves through the transition that reaches a status", async () => {
+    atomCommand.mockReturnValue(new Promise(() => undefined));
+    const view = await renderDetail(jiraItem);
+    const status = view.root.find(
+      (node) => node.props.role === "group" && node.props["aria-label"] === "Work status",
+    );
+    await act(async () => {
+      void buttonsNamed(status, "In Review")[0]!.props.onClick();
+    });
+    expect(atomCommand.mock.calls[0]![0]).toMatchObject({
+      input: { ref, transitionId: "31", expectedRevision: "r1" },
+    });
     await act(async () => view.unmount());
   });
 });
