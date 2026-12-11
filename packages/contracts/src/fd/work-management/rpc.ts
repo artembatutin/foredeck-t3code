@@ -247,7 +247,7 @@ const WsWorkItemsUpdateTimeLogRpc = Rpc.make(WORK_WS_METHODS.workItemsUpdateTime
 });
 const WsWorkItemsSetEstimateRpc = Rpc.make(WORK_WS_METHODS.workItemsSetEstimate, {
   payload: WorkSetEstimateInput,
-  success: Schema.Void,
+  success: WorkTimeTotals,
   error: WorkRpcError,
 });
 const WsWorkItemsDismissResultRpc = Rpc.make(WORK_WS_METHODS.workItemsDismissResult, {

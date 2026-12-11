@@ -1543,7 +1543,7 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
         ),
       );
     },
-    setEstimate: (runtime, itemId, estimate) => {
+    setEstimate: (runtime, itemId, estimate, remaining) => {
       const key = normalizeIssueKey(itemId);
       return issueWrite(
         runtime,
@@ -1555,16 +1555,26 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
               kind: "write",
               method: "PUT",
               path: `/rest/api/3/issue/${encodeURIComponent(key)}`,
-              // An edit keeps the remaining estimate, which a set of the field would drop.
+              // An edit keeps the remaining estimate unless given, which a set of the field drops.
               body: {
                 update: {
-                  timetracking: [{ edit: { originalEstimate: estimate?.trim() ?? "" } }],
+                  timetracking: [
+                    {
+                      edit: {
+                        originalEstimate: estimate?.trim() ?? "",
+                        ...(remaining === undefined
+                          ? {}
+                          : { remainingEstimate: remaining?.trim() ?? "" }),
+                      },
+                    },
+                  ],
                 },
               },
               itemId: key,
             }),
           ),
-          Effect.asVoid,
+          Effect.andThen(readIssue(runtime, key, undefined, ",timetracking")),
+          Effect.map((issue) => toTimeTotals(issue.fields.timetracking)),
         ),
       );
     },

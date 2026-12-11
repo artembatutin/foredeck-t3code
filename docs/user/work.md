@@ -295,7 +295,9 @@ puts the remaining estimate back as it was. A log your account wrote has **Edit*
 moves the remaining estimate by the difference, and the toast's **Undo** puts the old values
 back. Delete asks first, then gives the log's time back to the remaining estimate. Logs by
 other people are read-only. **Add estimate** or **Change** sets the original
-estimate in the same form, and **Clear** removes it. Agents see the three totals
+estimate in the same form, and **Clear** removes it. Beside it, **Remaining** holds the time
+left; change it after a re-plan and Save sets Jira's remaining estimate to it. Either change
+offers **Undo**, which puts both back as they were. Agents see the three totals
 when they read an item but never log time: work logs are your own record. On
 mobile, the item's **Time** row shows the three totals and opens a sheet with the work logs,
 where you log time for today or one of the six days before it, with the same **Undo** and

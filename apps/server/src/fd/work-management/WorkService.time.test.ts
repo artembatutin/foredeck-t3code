@@ -136,6 +136,10 @@ describe("WorkService time", () => {
       );
       const estimate = yield* Effect.flip(work.setEstimate(owner, { ref, estimate: "1.5h" }));
       assert.strictEqual(estimate._tag, "WorkInvalid");
+      const remaining = yield* Effect.flip(
+        work.setEstimate(owner, { ref, estimate: "1d", remaining: "2 hours" }),
+      );
+      assert.strictEqual(remaining._tag, "WorkInvalid");
       assert.strictEqual(jira.calls.length, before);
     }).pipe(Effect.provide(withJira([jira.adapter]).layer));
   });
@@ -148,6 +152,21 @@ describe("WorkService time", () => {
       assert.strictEqual(jira.estimates.get(ref.itemId), "1d 4h");
       yield* work.setEstimate(owner, { ref, estimate: null });
       assert.strictEqual(jira.estimates.get(ref.itemId), null);
+    }).pipe(Effect.provide(withJira([jira.adapter]).layer));
+  });
+
+  it.effect("sends a remaining estimate to the source and returns its totals", () => {
+    const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
+    return Effect.gen(function* () {
+      const { work, ref } = yield* jiraItem;
+      yield* work.setEstimate(owner, { ref, estimate: "1d" });
+      assert.isFalse(jira.remainingEstimates.has(ref.itemId));
+      const totals = yield* work.setEstimate(owner, { ref, estimate: "1d", remaining: "2h" });
+      assert.strictEqual(jira.remainingEstimates.get(ref.itemId), "2h");
+      assert.strictEqual(totals.remaining, "2h");
+      assert.strictEqual(totals.originalEstimate, "1d");
+      yield* work.setEstimate(owner, { ref, estimate: "1d", remaining: null });
+      assert.strictEqual(jira.remainingEstimates.get(ref.itemId), null);
     }).pipe(Effect.provide(withJira([jira.adapter]).layer));
   });
 
