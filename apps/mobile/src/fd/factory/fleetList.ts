@@ -51,6 +51,8 @@ export interface MobileFleetRow {
   /** The item's Work status, queue priority and assignee on one line. */
   readonly facts: string;
   readonly target: MobileFleetTarget;
+  /** The shared row it names, whose action, controls and links its buttons and menu offer. */
+  readonly fleet: FactoryFleetRow;
 }
 
 /** What the list names projects and environments by; an id stands in for a missing name. */
@@ -181,6 +183,59 @@ const mobileFleetRowNamer = (
       nextStep: row.nextAction.step,
       facts: mobileFleetFacts(row.facts),
       target: mobileFleetRowTarget(row),
+      fleet: row,
     };
   };
 };
+
+/** A fleet row's menu entry, in the order web's row menu lists them. */
+export type MobileFleetRowMenuEntry =
+  | "stop"
+  | "openPullRequest"
+  | "openThread"
+  | "openItem"
+  | "cancel";
+
+/**
+ * What a row's long press and more button offer, each only where it applies, as web's row menu
+ * does: Stop and Cancel by the row's controls and this device's grants, Cancel left out for a plan
+ * waiting at its gate that Reject ends, and the pull request and author thread once they exist.
+ * The row's own move, Resume among them, is its button, not an entry here.
+ */
+export const mobileFleetRowMenu = (
+  row: Pick<
+    FactoryFleetRow,
+    "controls" | "deliveryStatus" | "pullRequest" | "authorThreadId" | "readOnly"
+  >,
+  permitted: { readonly stop: boolean; readonly cancel: boolean; readonly reject: boolean },
+): ReadonlyArray<MobileFleetRowMenuEntry> => {
+  const entries: Array<MobileFleetRowMenuEntry> = [];
+  if (!row.readOnly && row.controls.stop && permitted.stop) entries.push("stop");
+  if (row.pullRequest?.url !== undefined) entries.push("openPullRequest");
+  if (row.authorThreadId !== undefined) entries.push("openThread");
+  entries.push("openItem");
+  if (
+    !row.readOnly &&
+    row.controls.cancel &&
+    permitted.cancel &&
+    !(row.deliveryStatus === "waiting" && permitted.reject)
+  ) {
+    entries.push("cancel");
+  }
+  return entries;
+};
+
+/**
+ * The delivery a confirmed cancel from a row ends, or null once the row no longer shows that
+ * delivery, cannot cancel it, or would end a different family than the alert said.
+ */
+export const mobileFleetCancelTarget = (
+  row: Pick<FactoryFleetRow, "deliveryId" | "family" | "controls">,
+  openedFor: {
+    readonly deliveryId: FactoryFleetRow["deliveryId"];
+    readonly family: FactoryFleetRow["family"];
+  },
+): FactoryFleetRow["deliveryId"] | null =>
+  row.deliveryId === openedFor.deliveryId && row.family === openedFor.family && row.controls.cancel
+    ? row.deliveryId
+    : null;

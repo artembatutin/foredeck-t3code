@@ -9,11 +9,10 @@ import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useMemo } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppBar } from "../../components/ui/AppBar";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
@@ -24,15 +23,15 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useWorkspaceEnvironments } from "../../state/workspace";
-import { FactoryStageMarks } from "./FactoryStageStrip";
+import { FactoryFleetRow } from "./FactoryFleetRow";
 import { type MobileFleetListItem, type MobileFleetRow, mobileFleetList } from "./fleetList";
 import { factoryEnvironment, factoryFleetAtom } from "./state";
 
 /**
  * Every active delivery in the Factory environments, under a summary line and the headings
  * "Needs you", then "Running"; a Factory environment that is not connected is named instead.
- * Each row opens its item's Work item screen. It reads the deliveries again on focus and on
- * pull to refresh.
+ * Each row opens its item's Work item screen and carries its own moves; see `FactoryFleetRow`.
+ * It reads the deliveries again on focus and on pull to refresh.
  */
 export function FactoryListScreen() {
   const gt = useGT();
@@ -51,6 +50,11 @@ export function FactoryListScreen() {
   const { items, summary } = useMemo(
     () => mobileFleetList(fleet.environments, { projects, environments }, messages, nowMs),
     [environments, fleet.environments, messages, nowMs, projects],
+  );
+  const connectedIds = new Set(
+    environments
+      .filter((entry) => entry.connectionState === "connected")
+      .map((entry) => entry.environmentId),
   );
   const factoryEnvironmentIds = new Set(fleet.environments.map((entry) => entry.environmentId));
   const factoryProjects = projects.filter((project) =>
@@ -98,8 +102,8 @@ export function FactoryListScreen() {
         contentInsetAdjustmentBehavior="automatic"
         data={items}
         // One item line with a reason measures about 106pt, without one about 86pt; a blocked
-        // row's step adds up to two lines.
-        estimatedItemSize={96}
+        // row's step adds up to two lines, and its button about 54pt.
+        estimatedItemSize={104}
         keyExtractor={(item) => item.key}
         getItemType={(item) => item.type}
         recycleItems
@@ -157,9 +161,11 @@ export function FactoryListScreen() {
           item.type === "heading" ? (
             <SectionHeading section={item.section} count={item.count} />
           ) : (
-            <FleetRow
+            <FactoryFleetRow
+              key={item.row.key}
               row={item.row}
-              onPress={() => navigation.navigate(item.row.target.name, item.row.target.params)}
+              connected={connectedIds.has(item.row.fleet.environmentId)}
+              onOpen={() => navigation.navigate(item.row.target.name, item.row.target.params)}
             />
           )
         }
@@ -236,91 +242,6 @@ function NextStartNotice({
   );
 }
 
-function FleetRow({
-  row,
-  onPress,
-}: {
-  readonly row: MobileFleetRow;
-  readonly onPress: () => void;
-}) {
-  const { forYou } = row;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[
-        row.item,
-        row.project,
-        row.nextAction,
-        row.status,
-        row.stage,
-        row.elapsed,
-        row.line,
-        row.nextStep,
-        row.facts,
-      ]
-        .filter(Boolean)
-        .join(", ")}
-      className="flex-row gap-3 px-4 active:bg-row-hover"
-      onPress={onPress}
-    >
-      <View className="pt-2.5">
-        <SymbolView
-          name={forYou ? "exclamationmark.circle" : "circle.inset.filled"}
-          size={20}
-          tintColorClassName={forYou ? "accent-adaptive-amber-700-300" : "accent-primary-text"}
-        />
-      </View>
-      <View className="min-w-0 flex-1 gap-1 border-b border-border-subtle py-2.5">
-        <View className="flex-row items-center gap-1.5">
-          <FactoryStageMarks steps={row.stages} />
-          <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-            {row.project}
-            <Text className="text-foreground-tertiary tabular-nums">
-              {row.stage !== undefined ? ` · ${row.stage}` : null}
-              {row.elapsed.length > 0 ? ` · ${row.elapsed}` : null}
-            </Text>
-          </Text>
-          <Text
-            className={
-              forYou
-                ? "text-2xs font-t3-medium text-adaptive-amber-700-300"
-                : "text-2xs font-t3-medium text-foreground-muted"
-            }
-          >
-            {row.status}
-          </Text>
-        </View>
-        <Text className="text-base leading-5 font-t3-medium text-foreground" numberOfLines={2}>
-          {row.item}
-        </Text>
-        <Text className="text-sm text-foreground-muted" numberOfLines={1}>
-          {row.nextAction}
-        </Text>
-        {row.line !== undefined ? (
-          <Text
-            className={
-              forYou ? "text-sm text-adaptive-amber-700-300" : "text-sm text-foreground-muted"
-            }
-            numberOfLines={2}
-          >
-            {row.line}
-          </Text>
-        ) : null}
-        {row.nextStep !== undefined ? (
-          <Text className="text-sm text-foreground-muted" numberOfLines={2}>
-            {row.nextStep}
-          </Text>
-        ) : null}
-        {row.facts.length > 0 ? (
-          <Text className="text-xs text-foreground-tertiary" numberOfLines={1}>
-            {row.facts}
-          </Text>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-}
-
 const sameItem = (left: MobileFleetListItem, right: MobileFleetListItem) =>
   left.type === "heading"
     ? right.type === "heading" && left.section === right.section && left.count === right.count
@@ -339,4 +260,14 @@ const sameRow = (left: MobileFleetRow, right: MobileFleetRow) =>
   left.line === right.line &&
   left.forYou === right.forYou &&
   left.nextStep === right.nextStep &&
-  left.facts === right.facts;
+  left.facts === right.facts &&
+  left.fleet.action === right.fleet.action &&
+  left.fleet.deliveryStatus === right.fleet.deliveryStatus &&
+  left.fleet.family === right.fleet.family &&
+  left.fleet.controls.stop === right.fleet.controls.stop &&
+  left.fleet.controls.resume === right.fleet.controls.resume &&
+  left.fleet.controls.cancel === right.fleet.controls.cancel &&
+  left.fleet.pullRequest?.url === right.fleet.pullRequest?.url &&
+  left.fleet.pullRequest?.threadId === right.fleet.pullRequest?.threadId &&
+  left.fleet.authorThreadId === right.fleet.authorThreadId &&
+  left.fleet.waitsOnThreadId === right.fleet.waitsOnThreadId;
