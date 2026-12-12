@@ -40,6 +40,14 @@ describe("workMentionsIn", () => {
     const ann = { id: "acc-ann", label: "Ann" };
     expect(workMentionsIn("thanks @Bo Chen", [bo, ann, bo])).toEqual([bo]);
   });
+
+  it("leaves out a person named only inside a quote", () => {
+    const bo = { id: "acc-bo", label: "Bo Chen" };
+    const ann = { id: "acc-ann", label: "Ann" };
+    expect(workMentionsIn("> Cy wrote:\n> Over to @Bo Chen\n\nOn it, @Ann", [bo, ann])).toEqual([
+      ann,
+    ]);
+  });
 });
 
 describe("workPeopleRanked", () => {

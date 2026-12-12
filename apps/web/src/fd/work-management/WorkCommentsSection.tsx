@@ -295,8 +295,8 @@ export function WorkCommentsSection({
     mentions: WorkComment["mentions"],
     replied: WorkReplyQuoted<WorkComment> | undefined,
   ) => {
-    const markdown = (text: string) => (
-      <WorkMarkdown text={text} environmentId={environmentId} mentions={mentions} fold />
+    const markdown = (text: string, people = mentions) => (
+      <WorkMarkdown text={text} environmentId={environmentId} mentions={people} fold />
     );
     if (replied === undefined) return markdown(workCommentDisplayText(body));
     const open = openQuotes.has(key);
@@ -306,6 +306,8 @@ export function WorkCommentsSection({
       quoted === undefined
         ? replied.opening
         : `${author}: ${workReplyQuote(quoted, "").split("\n")[1]?.replace(/^> /, "") ?? ""}`;
+    // Opened, the quote's own header names the author, so it stands in for the folded line.
+    const [header = "", ...quotedLines] = replied.quote.split("\n");
     return (
       <>
         <button
@@ -314,9 +316,9 @@ export function WorkCommentsSection({
           className="block w-full cursor-pointer truncate text-left text-muted-foreground text-xs hover:text-foreground"
           onClick={() => toggleQuote(key, quoted?.id)}
         >
-          {line}
+          {open ? header.replace(/^\s*>\s?/, "") : line}
         </button>
-        {open ? markdown(replied.quote) : null}
+        {open ? markdown(quotedLines.join("\n"), quoted?.mentions ?? mentions) : null}
         {replied.rest.length === 0 ? null : markdown(replied.rest)}
       </>
     );

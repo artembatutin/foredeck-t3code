@@ -33,14 +33,21 @@ export const workInsertMention = (
   };
 };
 
-/** The people chosen for a body that still mention them in it, each once. */
+/**
+ * The people chosen for a body that still mention them in it, each once. A mention inside a quote,
+ * such as a reply's quote of another comment, notifies no one.
+ */
 export const workMentionsIn = (
   body: string,
   people: ReadonlyArray<WorkPerson>,
 ): ReadonlyArray<WorkPerson> => {
+  const own = body
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*>/.test(line))
+    .join("\n");
   const seen = new Set<string>();
   return people.filter((person) => {
-    if (seen.has(person.id) || !body.includes(`@${person.label}`)) return false;
+    if (seen.has(person.id) || !own.includes(`@${person.label}`)) return false;
     seen.add(person.id);
     return true;
   });
