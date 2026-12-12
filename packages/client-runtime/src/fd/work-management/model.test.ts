@@ -59,6 +59,7 @@ import {
   workSentryFactsText,
   workAssigneeSuggestions,
   workWaitingLink,
+  workWaitsOnLabel,
   writeWorkListPreferences,
 } from "./model.ts";
 import { workViewStatuses } from "./paging.ts";
@@ -1361,5 +1362,34 @@ describe("workItemKeyLabel", () => {
       "PROJ-12 · Epic",
     );
     expect(workItemKeyLabel({ key: "fd-7k3qa2" })).toBe("fd-7k3qa2");
+  });
+});
+
+describe("workWaitsOnLabel", () => {
+  const keyOf = (blocker: { readonly itemId: string }) =>
+    ({ "id-b": "fd-b", "id-c": "fd-c" })[blocker.itemId];
+  const held = (blockers: ReadonlyArray<string>, blocked = true) => ({
+    ref,
+    blocked,
+    blockedBy: blockers.map((id) => WorkItemId.make(id)),
+  });
+
+  it("names the one blocker by its key", () => {
+    expect(workWaitsOnLabel(held(["id-b"]), keyOf)).toBe("waits on fd-b");
+  });
+
+  it("names the first blocker it can name and counts the others", () => {
+    expect(workWaitsOnLabel(held(["id-a", "id-b", "id-c"]), keyOf)).toBe(
+      "waits on fd-b and 2 more",
+    );
+  });
+
+  it("falls back to a blocker's id when no key is known for it", () => {
+    expect(workWaitsOnLabel(held(["id-z"]), keyOf)).toBe("waits on id-z");
+  });
+
+  it("says nothing of an item no open blocker holds", () => {
+    expect(workWaitsOnLabel(held(["id-b"], false), keyOf)).toBeUndefined();
+    expect(workWaitsOnLabel(held([]), keyOf)).toBeUndefined();
   });
 });

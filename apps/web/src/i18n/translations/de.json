@@ -5991,6 +5991,8 @@
   "b677f985b6935ff9": "Unbekannt",
   "d09e51ec3cc7ad40": "Als Nächstes",
   "134892abcf853ebb": ["nach ", ["key"]],
+  "316c51f5ae60085f": ["wartet auf ", ["key"]],
+  "7b316e4cbec18d27": ["wartet auf ", ["key"], " und ", ["count"], " weitere"],
   "5b60366a9699f49c": ["erwähnt ", ["query"]],
   "8802b83a58a6a0a3": "Braucht dich",
   "92bfa4be5c9fcb58": "In Arbeit",
@@ -23604,7 +23606,6 @@
   "c7267ce97d79852e": [["key"], " ziehen"],
   "7d24cbf09561f075": "Übergang wählen",
   "2e4d6b4a9143d2da": "Verschieben",
-  "002a0c74b90ee6ef": "Blockiert",
   "f04888aec7922205": "Unbekannt",
   "fb76e91f79908d64": [["author"], " schrieb:"],
   "99336c2af1808c7a": "bearbeitet",
@@ -23779,6 +23780,7 @@
   "d196bbded33998b4": "Als erledigt markieren",
   "0df4a1f090a5350b": "Zum Prompt hinzufügen",
   "f1cddc4b1acedee7": "Akzeptieren",
+  "002a0c74b90ee6ef": "Blockiert",
   "836ababc3e59b888": [
     "Schreibgeschützt: ",
     {

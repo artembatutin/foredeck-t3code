@@ -314,7 +314,12 @@ const panelAnchor = {
     return left === null ? null : { getBoundingClientRect: () => ({ left, right: 600 }) };
   },
 };
-const board = (canMove: boolean, entries: ReadonlyArray<WorkBoardEntry>, revealCard?: string) => (
+const board = (
+  canMove: boolean,
+  entries: ReadonlyArray<WorkBoardEntry>,
+  revealCard?: string,
+  placeOf?: (entry: WorkBoardEntry) => string | undefined,
+) => (
   <WorkBoard
     environmentId={environmentId}
     columns={columns}
@@ -329,6 +334,7 @@ const board = (canMove: boolean, entries: ReadonlyArray<WorkBoardEntry>, revealC
     onStale={() => undefined}
     toastAnchor={panelAnchor as unknown as RefObject<HTMLElement | null>}
     {...(revealCard === undefined ? {} : { revealCard })}
+    {...(placeOf === undefined ? {} : { placeOf })}
   />
 );
 const render = async (
@@ -429,6 +435,39 @@ describe("a card", () => {
 
     await act(async () => useWorkCommentDrafts.setState({ byKey: {} }));
     expect(unsentMarks(view, taskCard)).toHaveLength(0);
+  });
+});
+
+describe("a card another item holds", () => {
+  const held = (key: string): WorkBoardEntry => ({
+    source: source(tasks, "markdown"),
+    item: item(tasks, key, { blocked: true, blockedBy: [WorkItemId.make("fd-first")] }),
+  });
+  /** The card's button text, which is also its accessible name. */
+  const cardText = async (entry: WorkBoardEntry, place: string) => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(
+        board(true, [taskCard, entry], undefined, (shown) => (shown === entry ? place : undefined)),
+        { createNodeMock: nodeMock },
+      );
+    });
+    views.push(view);
+    const card = view.root.find((node) => node.props["data-work-item"] === refKey(entry));
+    return textOf(card.find((node) => node.type === "button" && node.props["data-board-card"]));
+  };
+
+  it("says what it waits on instead of Blocked", async () => {
+    const text = await cardText(held("fd-held"), "waits on fd-first");
+    expect(text).toContain("waits on fd-first");
+    expect(text).not.toContain("Blocked");
+  });
+
+  it("names a queued card's blocker once, as its place", async () => {
+    const text = await cardText(held("fd-queued"), "after fd-first");
+    expect(text.split("after fd-first")).toHaveLength(2);
+    expect(text).not.toContain("waits on");
+    expect(text).not.toContain("Blocked");
   });
 });
 
