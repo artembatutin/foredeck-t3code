@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   createVersion: vi.fn(),
   toast: vi.fn(),
   features: new Set<string>(),
+  types: { types: ["Story", "Bug"] } as { types: string[]; defaultType?: string },
   Select: ({ children }: { children?: ReactNode }) => children ?? null,
   VersionPicker: (_props: object) => null,
 }));
@@ -74,7 +75,7 @@ vi.mock("../../state/use-atom-command", () => ({
 }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (atom: unknown) => ({
-    data: atom === null ? null : { types: ["Story", "Bug"] },
+    data: atom === null ? null : mocks.types,
     error: null,
   }),
 }));
@@ -238,9 +239,7 @@ describe("a new Jira item's type, fix versions and estimate", () => {
     view.root
       .findAllByType(mocks.Select)
       .find((node) =>
-        (node.props.items as Array<{ label: string }>).some(
-          (item) => item.label === "Project default",
-        ),
+        (node.props.items as Array<{ value: string }>).some((item) => item.value === ""),
       );
   const inputEnding = (view: ReactTestRenderer, suffix: string) =>
     view.root.findAllByType("input").find((node) => String(node.props.id).endsWith(suffix))!;
@@ -264,6 +263,24 @@ describe("a new Jira item's type, fix versions and estimate", () => {
     mocks.features.clear();
     mocks.features.add("sources.types");
     mocks.features.add("items.time");
+    mocks.types = { types: ["Story", "Bug"] };
+  });
+
+  it("names the default type first and lists the types in the Filter menu's order", async () => {
+    mocks.types = { types: ["Epic", "Story", "Bug", "Business Case"], defaultType: "Story" };
+    const view = await open(jira);
+    expect(
+      typeSelect(view)?.props.items.map((item: { value: string; label: string }) => [
+        item.value,
+        item.label,
+      ]),
+    ).toEqual([
+      ["", "Story (default)"],
+      ["Bug", "Bug"],
+      ["Business Case", "Business Case"],
+      ["Epic", "Epic"],
+      ["Story", "Story"],
+    ]);
   });
 
   it("offers Type, Estimate and Fix versions on a Jira source only", async () => {
@@ -271,8 +288,8 @@ describe("a new Jira item's type, fix versions and estimate", () => {
     expect(fieldLabels(tracked)).toEqual(expect.arrayContaining(["Type", "Estimate"]));
     expect(typeSelect(tracked)?.props.items.map((item: { label: string }) => item.label)).toEqual([
       "Project default",
-      "Story",
       "Bug",
+      "Story",
     ]);
     expect(picker(tracked)).toHaveLength(1);
 

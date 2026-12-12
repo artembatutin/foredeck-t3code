@@ -18,6 +18,7 @@ import type {
   WorkSourceConfig,
   WorkSourceId,
   WorkSourceKind,
+  WorkSourceTypes,
   WorkTimeTotals,
   WorkVersion,
   WorkVersionProgress,
@@ -202,7 +203,7 @@ export interface WorkSourceAdapter {
   /** The issue type names an item is created as without a parent; present where `types` is. */
   readonly creatableTypes?: (
     runtime: WorkSourceRuntime,
-  ) => Effect.Effect<ReadonlyArray<string>, WorkDomainError>;
+  ) => Effect.Effect<WorkSourceTypes, WorkDomainError>;
   /** Reads one of `documents`, refusing any URL not listed there at the time of the call. */
   readonly readDocument?: (
     runtime: WorkSourceRuntime,

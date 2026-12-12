@@ -341,6 +341,9 @@ function FilterOption({
   );
 }
 
+/** The order the menu lists types in; other type pickers follow it. */
+export const byTypeName = (left: string, right: string) => left.localeCompare(right);
+
 /**
  * Every type of the sources that list theirs, read only once the menu opens, with the names the
  * page knows of. Each level reads one source's types, so the hooks stay in order.
@@ -382,9 +385,7 @@ function TypeOptions({
       />
     );
   }
-  const offered = [...new Set(names)]
-    .filter((type) => matches(query, type))
-    .toSorted((left, right) => left.localeCompare(right));
+  const offered = [...new Set(names)].filter((type) => matches(query, type)).toSorted(byTypeName);
   if (offered.length === 0) return null;
   return (
     <FilterSection title={gt({ context: "work item type" })`Type`}>

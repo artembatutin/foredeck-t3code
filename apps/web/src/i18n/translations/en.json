@@ -22920,6 +22920,7 @@
   "e43506eb6b18bd46": "Needs input",
   "2e7188cc61a95e9d": "Request",
   "26f94c3c2542785f": "Limited",
+  "57152dffccb36b85": [["type"], " (default)"],
   "4cad3fe64a0ae4f8": [["key"], " was created without its fix version"],
   "904a10f8f27540d4": [["key"], " was created without its estimate"],
   "7f8344fceab1e951": "Write the estimate as a duration such as 4h, 1d 4h or 30m.",

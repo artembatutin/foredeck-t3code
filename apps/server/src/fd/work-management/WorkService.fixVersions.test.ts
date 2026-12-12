@@ -136,7 +136,7 @@ describe("WorkService fix versions", () => {
     const jira = fakeAdapter("jira", { mintId: (n) => `PROJ-${n}` });
     const typed: WorkSourceAdapter = {
       ...jira.adapter,
-      creatableTypes: () => Effect.succeed(["Story", "Bug"]),
+      creatableTypes: () => Effect.succeed({ types: ["Story", "Bug"], defaultType: "Story" }),
     };
     const github = fakeAdapter("github");
     return Effect.gen(function* () {
@@ -153,7 +153,7 @@ describe("WorkService fix versions", () => {
         config: { kind: "github", host: "github.com", owner: "acme", name: "app" },
       });
       const listed = yield* work.creatableTypes(reader, { sourceId: tracked.sourceId });
-      assert.deepStrictEqual(listed, { types: ["Story", "Bug"] });
+      assert.deepStrictEqual(listed, { types: ["Story", "Bug"], defaultType: "Story" });
       const refused = yield* Effect.flip(work.creatableTypes(owner, { sourceId: issues.sourceId }));
       assert.strictEqual(refused._tag, "WorkUnsupported");
     }).pipe(Effect.provide(harnessWith([typed, github.adapter]).layer));

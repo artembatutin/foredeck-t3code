@@ -23381,6 +23381,7 @@
   "e43506eb6b18bd46": "Saisie requise",
   "2e7188cc61a95e9d": "Demande",
   "26f94c3c2542785f": "Limité",
+  "57152dffccb36b85": [["type"], " (par défaut)"],
   "4cad3fe64a0ae4f8": [["key"], " a été créé sans sa version corrective"],
   "904a10f8f27540d4": [["key"], " a été créé sans son estimation"],
   "7f8344fceab1e951": "Saisissez l’estimation comme une durée, par exemple 4h, 1d 4h ou 30m.",

@@ -1479,7 +1479,7 @@ const make = Effect.gen(function* () {
     if (adapter.creatableTypes === undefined) {
       return yield* new WorkUnsupported({ detail: "This source has no issue types to choose." });
     }
-    return { types: yield* observed(input.sourceId, adapter.creatableTypes(runtime)) };
+    return yield* observed(input.sourceId, adapter.creatableTypes(runtime));
   });
 
   const createVersion: WorkService["Service"]["createVersion"] = Effect.fn(

@@ -536,6 +536,8 @@ export type WorkSourceTypesInput = typeof WorkSourceTypesInput.Type;
 /** The issue type names an item can be created as in the source without a parent. */
 export const WorkSourceTypes = Schema.Struct({
   types: Schema.Array(Schema.String).check(Schema.isMaxLength(100)),
+  /** The type a create that names none is posted as; absent where the source cannot say. */
+  defaultType: Schema.optionalKey(Schema.String),
 });
 export type WorkSourceTypes = typeof WorkSourceTypes.Type;
 
