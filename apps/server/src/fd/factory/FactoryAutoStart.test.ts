@@ -6,7 +6,7 @@ import {
   type FactoryNotStarted,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
-import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import { WorkItemId, type WorkItemRef, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -47,14 +47,14 @@ const started = (n: number): Result => ({
 
 /**
  * The auto start over fakes: alpha starts automatically and beta does not, unless
- * `automaticProjects` says otherwise; `results` answers
- * `startNext` in turn (nothing Ready once they run out; a failure; or nothing Ready once the gate
- * opens); every call lands in `calls`. `notStarted` is what Factory passes over, for every project.
+ * `automaticProjects` says otherwise; `results` answers `startNext` in turn, each call in `calls`.
+ * `notStarted` and `overlapping` are what Factory passes over or puts last, for every project.
  */
 const world = (
   results: Array<Result | "fails" | Deferred.Deferred<void>> = [],
   automaticProjects: ReadonlyArray<ProjectId> = [alpha],
   notStarted: Array<FactoryNotStarted> = [],
+  overlapping: Array<WorkItemRef> = [],
 ) =>
   Effect.gen(function* () {
     const calls = yield* Queue.unbounded<{ projectId: ProjectId; label?: string | undefined }>();
@@ -78,6 +78,7 @@ const world = (
               ),
             ),
           notStarted: () => Effect.sync(() => [...notStarted]),
+          overlapping: () => Effect.sync(() => [...overlapping]),
         }),
       ),
       Layer.provide(
@@ -300,6 +301,37 @@ describe("FactoryAutoStart", () => {
         (yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull)))?.notStarted,
       );
     }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "shows the items an attempt put last for overlapping files, and announces a change",
+    () =>
+      Effect.gen(function* () {
+        const later: WorkItemRef = {
+          sourceId: WorkSourceId.make("11111111-1111-4111-8111-111111111111"),
+          itemId: WorkItemId.make("fd-2"),
+        };
+        const overlapping = [later];
+        const { autoStart, signals } = yield* world([], [alpha], [], overlapping);
+        const status = autoStart.status(alpha).pipe(Effect.map(Option.getOrNull));
+        yield* signals.signal(alpha);
+        yield* signals.drain;
+        assert.deepStrictEqual((yield* status)?.overlapping, [later]);
+        const changes = yield* Queue.unbounded<number>();
+        yield* Stream.runForEach(autoStart.statusChanges, (epoch) =>
+          Queue.offer(changes, epoch),
+        ).pipe(Effect.forkScoped);
+        yield* settle;
+        yield* Queue.clear(changes);
+
+        // The running delivery merged: nothing overlaps, and clients hear it.
+        overlapping.length = 0;
+        yield* signals.signal(alpha);
+        yield* signals.drain;
+        yield* settle;
+        assert.isUndefined((yield* status)?.overlapping);
+        assert.lengthOf(yield* Queue.clear(changes), 1);
+      }).pipe(Effect.scoped),
   );
 
   it.effect("keeps no answer for a project whose pipeline its owner starts", () =>

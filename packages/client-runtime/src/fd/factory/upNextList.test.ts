@@ -1,5 +1,9 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL, type FactoryDelivery } from "@t3tools/contracts/fd/factory";
+import {
+  FACTORY_AUTOPILOT_LABEL,
+  type FactoryDelivery,
+  type FactoryNextStatus,
+} from "@t3tools/contracts/fd/factory";
 import {
   WorkItemId,
   type WorkItemSummary,
@@ -43,13 +47,18 @@ afterEach(() => {
   for (const registry of registries.splice(0)) registry.dispose();
 });
 
-const harness = (start: "owner" | "automatic", items: ReadonlyArray<WorkItemSummary>) => {
+const harness = (
+  start: "owner" | "automatic",
+  items: ReadonlyArray<WorkItemSummary>,
+  nextStatus: FactoryNextStatus | null = null,
+) => {
   const listed: Array<WorkPagedListInput> = [];
   const upNext = createFactoryUpNextAtoms({
     settings: () => Atom.make(AsyncResult.success({ pipeline: { start } })),
     sources: () => Atom.make(AsyncResult.success({ sources: [source] })),
     deliveries: () =>
       Atom.make(AsyncResult.success({ deliveries: [] as ReadonlyArray<FactoryDelivery> })),
+    nextStatus: () => Atom.make(AsyncResult.success(nextStatus)),
     pagedList: (input) => {
       listed.push(input);
       return Atom.make((): ReadonlyArray<WorkPagedSource> => [
@@ -85,6 +94,17 @@ describe("createFactoryUpNextAtoms", () => {
     expect(list?.rows.map((row) => row.item.key)).toEqual(["fd-2", "fd-1", "fd-3"]);
     expect(list?.more).toBe(false);
     expect(listed[0]).toMatchObject({ statuses: ["todo"], labels: [FACTORY_AUTOPILOT_LABEL] });
+  });
+
+  it("lists an item Factory put last for overlapping files after the ones it would start first", () => {
+    const first = item("fd-1", { createdAt: "2026-11-01T09:00:00.000Z" });
+    const { read } = harness("automatic", [item("fd-2"), first], {
+      attempt: { type: "nothing_ready", incomplete: false },
+      finishedAt: "2026-12-12T09:00:00.000Z",
+      overlapping: [first.ref],
+    });
+
+    expect(read()[0]?.rows.map((row) => row.item.key)).toEqual(["fd-2", "fd-1"]);
   });
 
   it("leaves out a project with nothing queued", () => {

@@ -275,6 +275,12 @@ export const FACTORY_AUTOPILOT_LABEL = "autopilot";
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
 
 /**
+ * While a delivery is in progress, a next start compares this many of its first candidates with
+ * the files running deliveries touch, and tries those that touch none first.
+ */
+export const FACTORY_NEXT_OVERLAP_CANDIDATES = 20;
+
+/**
  * The order Factory starts queued items in: highest priority first, then created first, an item
  * without a creation time last; equals keep the order they were listed in.
  */
@@ -1028,6 +1034,11 @@ export const FactoryNextStatus = Schema.Struct({
   finishedAt: IsoDateTime,
   /** The items passed over after a failed start; absent from servers that do not skip them. */
   notStarted: Schema.optionalKey(Schema.Array(FactoryNotStarted)),
+  /**
+   * The Ready items the last attempt that read the queue put after the others, in its order,
+   * because they name files a delivery in progress changes; absent when none.
+   */
+  overlapping: Schema.optionalKey(Schema.Array(WorkItemRef)),
 });
 export type FactoryNextStatus = typeof FactoryNextStatus.Type;
 

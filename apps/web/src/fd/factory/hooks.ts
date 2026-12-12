@@ -215,6 +215,7 @@ const upNextAtom = createFactoryUpNextAtoms({
   sources: (query) => workEnvironment.sources(query),
   deliveries: (query) => factoryEnvironment.deliveries(query),
   pagedList: (input) => workEnvironment.pagedList(input),
+  nextStatus: (query) => factoryEnvironment.nextStatus(query),
 });
 
 /**

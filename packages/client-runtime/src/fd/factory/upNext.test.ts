@@ -69,6 +69,33 @@ describe("factoryUpNext", () => {
     expect(keys(factoryUpNext(items, []))).toEqual(["high", "medium", "low", "none"]);
   });
 
+  it("lists the items Factory put last for overlapping files after the others it may pick", () => {
+    const items = [
+      item("blocked", { blocked: true }),
+      item("old", { createdAt: "2026-11-01T09:00:00.000Z" }),
+      item("middle", { createdAt: "2026-11-02T09:00:00.000Z" }),
+      item("new", { createdAt: "2026-11-03T09:00:00.000Z" }),
+    ];
+    expect(keys(factoryUpNext(items, [], [item("old").ref]))).toEqual([
+      "middle",
+      "new",
+      "old",
+      "blocked",
+    ]);
+    // Past the first candidates a start compares, pick order holds.
+    const many = Array.from({ length: 22 }, (_, index) =>
+      item(`fd-${String(index).padStart(2, "0")}`, {
+        createdAt: `2026-11-${String(index + 1).padStart(2, "0")}T09:00:00.000Z`,
+      }),
+    );
+    expect(keys(factoryUpNext(many, [], [many[0]!.ref])).slice(18)).toEqual([
+      "fd-19",
+      "fd-00",
+      "fd-20",
+      "fd-21",
+    ]);
+  });
+
   it("lists the older item first within one priority, and one without a creation time last", () => {
     const { createdAt: _, ...undated } = item("undated", { priority: "high" });
     const items = [

@@ -114,6 +114,7 @@ interface Task {
   readonly created?: number;
   /** The file's name when it is not the id's. */
   readonly file?: string;
+  readonly body?: string;
 }
 
 /** Writes task files into a Markdown source's directory, commits them and drops Work's caches. */
@@ -136,6 +137,7 @@ const writeTasks = (world: World, directory: string, tasks: ReadonlyArray<Task>)
         `updated: 2099-01-${String(task.day).padStart(2, "0")}T00:00:00.000Z`,
         "---",
         "",
+        ...(task.body === undefined ? [] : [task.body, ""]),
       ].join("\n");
       yield* fileSystem.writeFileString(
         path.join(world.root, directory, `${task.file ?? task.id}.md`),
@@ -1519,6 +1521,189 @@ describe("FactoryService.startNext past an item that cannot start", () => {
         assert.strictEqual(refused._tag, "FactoryRemoteMissingError");
         assert.deepStrictEqual(yield* factory.notStarted(world.projectId), []);
         assert.deepStrictEqual(yield* deliveredItems(world), []);
+      }),
+    ),
+  );
+});
+
+/**
+ * `a.ts` and `b.ts` committed in the project, then the harness's item started, its author having
+ * changed `a.ts` and added `new.ts` on its branch: one delivery in progress that touches both.
+ */
+const runningOnATs = (world: World) =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    for (const name of ["a.ts", "b.ts"]) {
+      yield* fileSystem.writeFileString(path.join(world.root, name), "export {};\n");
+    }
+    yield* git(world.root, ["add", "-A"]);
+    yield* git(world.root, [...identity, "commit", "--no-verify", "-m", "feat: add a and b"]);
+    const running = yield* world.start;
+    yield* fileSystem.writeFileString(
+      path.join(running.worktreePath, "a.ts"),
+      "export const a = 1;\n",
+    );
+    yield* fileSystem.writeFileString(path.join(running.worktreePath, "new.ts"), "export {};\n");
+    yield* git(running.worktreePath, ["add", "-A"]);
+    yield* git(running.worktreePath, [
+      ...identity,
+      "commit",
+      "--no-verify",
+      "-m",
+      "feat: change a",
+    ]);
+    return running;
+  }).pipe(Effect.orDie);
+
+describe("FactoryService.startNext beside a running delivery", () => {
+  it.live("starts the first item that names no file the running delivery touches", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* runningOnATs(world);
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-v00001",
+            title: "Older on a",
+            status: "todo",
+            day: 2,
+            created: 1,
+            body: "Change `a.ts`.",
+          },
+          {
+            id: "fd-v00002",
+            title: "Newer on b",
+            status: "todo",
+            day: 1,
+            created: 2,
+            body: "Change [b](b.ts).",
+          },
+        ]);
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-v00002")));
+        // The overlapping item is not held: it is next.
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-v00001")));
+      }),
+    ),
+  );
+
+  it.live("starts the oldest when every Ready item names a file the delivery touches", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* runningOnATs(world);
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-v00003",
+            title: "Older",
+            status: "todo",
+            day: 2,
+            created: 1,
+            body: "Change `./a.ts:12` and `b.ts`.",
+          },
+          {
+            id: "fd-v00004",
+            title: "Newer",
+            status: "todo",
+            day: 1,
+            created: 2,
+            body: "Change `a.ts`.",
+          },
+        ]);
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-v00003")));
+      }),
+    ),
+  );
+
+  it.live("passes over no item that names no path, or only paths not in the checkout", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        yield* runningOnATs(world);
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-v00011",
+            title: "Names a",
+            status: "todo",
+            day: 4,
+            created: 1,
+            body: "Change `a.ts`.",
+          },
+          {
+            id: "fd-v00005",
+            title: "Names nothing",
+            status: "todo",
+            day: 3,
+            created: 2,
+            body: "Tidy up.",
+          },
+          // The running branch added `new.ts`, but the project's checkout has no such file.
+          {
+            id: "fd-v00006",
+            title: "Names a new file",
+            status: "todo",
+            day: 2,
+            created: 3,
+            body: "Change `new.ts`.",
+          },
+          {
+            id: "fd-v00007",
+            title: "Names b",
+            status: "todo",
+            day: 1,
+            created: 4,
+            body: "Change `b.ts`.",
+          },
+        ]);
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-v00005")));
+        assert.strictEqual(yield* pickNext(world), key(refOf(tasks, "fd-v00006")));
+      }),
+    ),
+  );
+
+  it.live("lists the queue in the order a next start tries it", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* FactoryService.FactoryService;
+        yield* runningOnATs(world);
+        const tasks = world.itemRef.sourceId;
+        yield* writeTasks(world, "tasks", [
+          {
+            id: "fd-v00008",
+            title: "On a",
+            status: "todo",
+            day: 3,
+            created: 1,
+            labels: "auto",
+            body: "Change `a.ts`.",
+          },
+          {
+            id: "fd-v00009",
+            title: "On b",
+            status: "todo",
+            day: 2,
+            created: 2,
+            labels: "auto",
+            body: "Change `b.ts`.",
+          },
+          { id: "fd-v00010", title: "Unnamed", status: "todo", day: 1, created: 3, labels: "auto" },
+        ]);
+        const input = { projectId: world.projectId, label: "auto" };
+        const { queue } = yield* factory.queue({ ...input, limit: 10 }).pipe(Effect.orDie);
+        assert.deepStrictEqual(
+          queue.map(({ ref }) => key(ref)),
+          [
+            key(refOf(tasks, "fd-v00009")),
+            key(refOf(tasks, "fd-v00010")),
+            key(refOf(tasks, "fd-v00008")),
+          ],
+        );
+        const next = started(yield* startNext(input));
+        assert.strictEqual(key(next.itemRef), key(queue[0]!.ref));
+        yield* world.launched(next.deliveryId);
+        assert.deepStrictEqual(yield* factory.overlapping(world.projectId), [
+          refOf(tasks, "fd-v00008"),
+        ]);
       }),
     ),
   );

@@ -33,6 +33,7 @@ import {
   type FactoryStartFailureReason,
   FactoryTaskId,
   factoryNextPickOrder,
+  FACTORY_NEXT_OVERLAP_CANDIDATES,
 } from "@t3tools/contracts/fd/factory";
 import { isOwnerDecidedRequest } from "@t3tools/shared/fd/approvals";
 import {
@@ -53,7 +54,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -92,6 +93,8 @@ import { FactoryRemoteMissingError, hasNoRemote } from "./git/remote.ts";
 import { deliveryBaseRef } from "./git/startBase.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
+import { readChangedPaths } from "./git/changedPaths.ts";
+import { namedPathCandidates, orderAvoidingOverlap } from "./overlap.ts";
 import { blockedAtVerify } from "./snapshot.ts";
 import { boundBlockLog, readLogTail } from "./verify/logTail.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
@@ -634,6 +637,12 @@ export class FactoryService extends Context.Service<
      */
     readonly notStarted: (projectId: ProjectId) => Effect.Effect<ReadonlyArray<FactoryNotStarted>>;
     /**
+     * The Ready items the project's last next start that read its queue put after the others,
+     * because they name files a delivery in progress changes, in the order it would try them.
+     * Held in memory only.
+     */
+    readonly overlapping: (projectId: ProjectId) => Effect.Effect<ReadonlyArray<WorkItemRef>>;
+    /**
      * The items carrying `label` that a next start would try, in its order, and the todo ones it
      * would skip with why, listed as `startNext` lists them. Only the first `limit` candidates are
      * checked for an open thread. Starts and writes nothing.
@@ -1042,6 +1051,8 @@ const make = Effect.gen(function* () {
   // Items whose last start failed for a reason of their own, by canonical spelling. Changed only
   // under their project's next lock.
   const startFailures = new Map<string, StartFailure>();
+  // By project, what its last next start that read the queue put last for overlapping files.
+  const lastOverlapping = new Map<ProjectId, ReadonlyArray<WorkItemRef>>();
 
   /** The item's remembered failure while it still holds: the item is unchanged and its wait on. */
   const failureHolding = (item: WorkItemSummary, nowMillis: number) => {
@@ -1633,13 +1644,95 @@ const make = Effect.gen(function* () {
     return listed(false);
   });
 
+  /**
+   * `candidates` in the order a next start tries them: of the first few, those naming no file a
+   * running delivery touches (its branch's changes and its item's paths) go first. An item or
+   * branch it cannot read touches nothing, so nothing unreadable holds a start.
+   */
+  const overlapOrder = Effect.fn("FactoryService.overlapOrder")(function* (
+    workspaceRoot: string,
+    projectId: ProjectId,
+    candidates: ReadonlyArray<WorkItemSummary>,
+    inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
+  ) {
+    const running = inProgress.filter((delivery) => delivery.projectId === projectId);
+    const unchanged = { order: candidates, overlapping: [] as ReadonlyArray<WorkItemSummary> };
+    if (running.length === 0 || candidates.length === 0) return unchanged;
+    const fileSystem = Context.get(gitContext, FileSystem.FileSystem);
+    const exists = new Map<string, boolean>();
+    const named = Effect.fn("FactoryService.namedPaths")(function* (ref: WorkItemRef) {
+      const body = yield* work.getItem(itemReader, { ref }).pipe(
+        Effect.map((item) => item.body),
+        Effect.orElseSucceed(() => ""),
+      );
+      const paths: Array<string> = [];
+      for (const path of namedPathCandidates(body)) {
+        let found = exists.get(path);
+        if (found === undefined) {
+          found = yield* fileSystem
+            .exists(`${workspaceRoot}/${path}`)
+            .pipe(Effect.orElseSucceed(() => false));
+          exists.set(path, found);
+        }
+        if (found) paths.push(path);
+      }
+      return paths;
+    });
+    const busy = new Set<string>();
+    const readWorktrees = new Set<string>();
+    for (const { itemRef, state } of running) {
+      for (const path of yield* named(itemRef)) busy.add(path);
+      const { worktreePath, baseline } = state;
+      // A child shares its parent's worktree, so one read covers both.
+      if (worktreePath === null || baseline === null || readWorktrees.has(worktreePath)) continue;
+      readWorktrees.add(worktreePath);
+      const changed = yield* readChangedPaths(worktreePath, baseline, "HEAD").pipe(
+        Effect.provideContext(gitContext),
+        Effect.orElseSucceed(() => []),
+      );
+      for (const path of changed) busy.add(path);
+    }
+    if (busy.size === 0) return unchanged;
+    const compared: Array<{ item: WorkItemSummary; paths: ReadonlyArray<string> }> = [];
+    for (const item of candidates.slice(0, FACTORY_NEXT_OVERLAP_CANDIDATES)) {
+      compared.push({ item, paths: yield* named(item.ref) });
+    }
+    const { order, overlapping } = orderAvoidingOverlap(compared, [...busy]);
+    return { order: [...order, ...candidates.slice(FACTORY_NEXT_OVERLAP_CANDIDATES)], overlapping };
+  });
+
+  /** The project's queue as `listQueue` lists it, its candidates in the order a start tries them. */
+  const orderedQueue = Effect.fn("FactoryService.orderedQueue")(function* (
+    workspaceRoot: string,
+    projectId: ProjectId,
+    label: string | undefined,
+    inProgress: ReadonlyArray<FactoryDeliveryStore.StoredFactoryDelivery>,
+  ) {
+    const listed = yield* listQueue(projectId, label, inProgress);
+    if (listed.incomplete) return { ...listed, overlapping: [] };
+    const { order, overlapping } = yield* overlapOrder(
+      workspaceRoot,
+      projectId,
+      listed.candidates,
+      inProgress,
+    );
+    return { ...listed, candidates: order, overlapping };
+  });
+
   const queue: FactoryService["Service"]["queue"] = Effect.fn("FactoryService.queue")(function* ({
     projectId,
     label,
     limit,
   }) {
     const inProgress = yield* deliveries.listActive();
-    const listed = yield* listQueue(projectId, label, inProgress);
+    // A project it cannot read lists in pick order, as a start would refuse it anyway.
+    const project = Option.getOrUndefined(
+      yield* projects.get(projectId).pipe(Effect.orElseSucceed(() => Option.none())),
+    );
+    const listed =
+      project === undefined
+        ? yield* listQueue(projectId, label, inProgress)
+        : yield* orderedQueue(project.workspaceRoot, projectId, label, inProgress);
     const ready: Array<WorkItemSummary> = [];
     const open: Array<FactoryQueueSkip> = [];
     const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
@@ -1750,7 +1843,11 @@ const make = Effect.gen(function* () {
       const inProgress = yield* deliveries.listActive();
       const held = yield* holdOf(projectId, deliverySettings, inProgress, authorModel);
       if (held !== undefined) return held;
-      const listed = yield* listQueue(projectId, label, inProgress);
+      const listed = yield* orderedQueue(project.workspaceRoot, projectId, label, inProgress);
+      lastOverlapping.set(
+        projectId,
+        listed.overlapping.map(({ ref }) => ref),
+      );
       if (listed.incomplete) return { type: "nothing_ready", incomplete: true } as const;
       // An item that left the queue starts over when it is queued again.
       const queued = new Set(listed.candidates.map(({ ref }) => workItemRefString(ref)));
@@ -1786,7 +1883,14 @@ const make = Effect.gen(function* () {
           }),
         );
         if (Option.isSome(started)) {
-          startFailures.delete(workItemRefString(item.ref));
+          const startedKey = workItemRefString(item.ref);
+          startFailures.delete(startedKey);
+          lastOverlapping.set(
+            projectId,
+            (lastOverlapping.get(projectId) ?? []).filter(
+              (ref) => workItemRefString(ref) !== startedKey,
+            ),
+          );
           return { type: "started", delivery: started.value } as const;
         }
       }
@@ -2391,6 +2495,9 @@ const make = Effect.gen(function* () {
         .filter((failed) => failed.projectId === projectId && nowMillis < failed.retryAtMillis)
         .map(({ failure }) => failure);
     }),
+    overlapping: Effect.fn("FactoryService.overlapping")((projectId) =>
+      Effect.sync(() => lastOverlapping.get(projectId) ?? []),
+    ),
     get: Effect.fn("FactoryService.get")((deliveryId) =>
       readWithRuns("service.get", deliveries.get(deliveryId).pipe(Effect.map(Option.toArray))).pipe(
         Effect.map(([delivery]) => Option.fromUndefinedOr(delivery)),
