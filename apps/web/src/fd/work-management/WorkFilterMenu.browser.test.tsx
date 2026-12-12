@@ -99,6 +99,60 @@ it("keeps the Type section and the scroll position while the list reloads", asyn
   expect(scroller.scrollTop).toBe(scrolled);
 });
 
+/** Sets the window's size for one test, restoring it on dispose. */
+const windowSize = async (width: number, height: number) => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(width, height);
+  return { [Symbol.asyncDispose]: () => page.viewport(before.width, before.height) };
+};
+
+const settledPopup = async () => {
+  const popup = document.querySelector<HTMLElement>('[data-slot="popover-popup"]')!;
+  await expect.poll(() => popup.hasAttribute("data-starting-style")).toBe(false);
+  await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  return popup;
+};
+
+it("lets the list grow to the window's height, with no fixed cap", async () => {
+  using _styles = appStyles();
+  await using _window = await windowSize(1280, 1400);
+  await using screen = await render(
+    <WorkFilterMenu filters={filters} offers={offers({})} onChange={() => undefined} />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  const typeSection = page.getByRole("region", { name: "Type" });
+  await expect.element(typeSection).toBeVisible();
+  await settledPopup();
+  const scroller = typeSection.element().parentElement!;
+  const positioner = document.querySelector<HTMLElement>('[data-slot="popover-positioner"]')!;
+  const available = parseFloat(positioner.style.getPropertyValue("--available-height"));
+  expect(available).toBeGreaterThan(1000);
+  expect(parseFloat(getComputedStyle(scroller).maxHeight)).toBe(available - 64);
+  // Thirty types fit a tall window, so the list shows them without a scroll bar of its own.
+  expect(scroller.scrollHeight).toBeLessThanOrEqual(scroller.clientHeight);
+});
+
+it("opens beside the button, leaving the rows under the toolbar in view", async () => {
+  using _styles = appStyles();
+  await using _window = await windowSize(1280, 900);
+  await using screen = await render(
+    <div className="flex w-[1000px] justify-end pt-16">
+      <WorkFilterMenu
+        filters={filters}
+        offers={offers({ types: typeNames.slice(0, 5) })}
+        onChange={() => undefined}
+      />
+    </div>,
+  );
+  const trigger = screen.getByRole("button", { name: "Filter" });
+  await userEvent.click(trigger);
+  await expect.element(page.getByRole("region", { name: "Type" })).toBeVisible();
+  const popup = (await settledPopup()).getBoundingClientRect();
+  const button = trigger.element().getBoundingClientRect();
+  expect(popup.right).toBeLessThanOrEqual(button.left);
+  expect(Math.abs(popup.top - button.top)).toBeLessThanOrEqual(1);
+});
+
 const environmentId = "env-a" as EnvironmentId;
 const sourceIds = ["source" as WorkSourceId];
 const jiraOffers = offers({
