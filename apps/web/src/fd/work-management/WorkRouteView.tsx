@@ -189,6 +189,7 @@ import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 import { WorkBoard } from "./WorkBoard";
 import { WorkUnsentCommentMark } from "./WorkUnsentCommentMark";
 import { WorkProjectsPage } from "./WorkProjectsPage";
+import { WorkSourceHealthNotice } from "./WorkSourceHealth";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
 
@@ -1305,8 +1306,17 @@ function WorkProjectView({
           <Alert key={source.sourceId} variant="warning">
             <TriangleAlertIcon />
             <AlertDescription>
-              {source.label}: {source.health.message ?? source.health.status.replaceAll("_", " ")}
+              <WorkSourceHealthNotice source={source} />
             </AlertDescription>
+            <AlertAction>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => openProjectSettings(selectedProject, "work-sources")}
+              >
+                <T>Open settings</T>
+              </Button>
+            </AlertAction>
           </Alert>
         ))}
       {failures.length > 0 ? (

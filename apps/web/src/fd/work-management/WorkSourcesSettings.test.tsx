@@ -34,9 +34,22 @@ vi.mock("@t3tools/client-runtime/fd/work-management", async (importOriginal) => 
   }),
 }));
 vi.mock("../../components/settings/SecretInput", () => ({ SecretInput: () => null }));
+vi.mock("~/hooks/useSettings", () => ({
+  useClientSettings: (select: (settings: { timestampFormat: string }) => unknown) =>
+    select({ timestampFormat: "24-hour" }),
+}));
 vi.mock("../../components/settings/settingsLayout", () => {
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
-  return { SettingsRow: passthrough, SettingsSection: passthrough };
+  const SettingsRow = ({
+    title,
+    status,
+    children,
+  }: {
+    title?: ReactNode;
+    status?: ReactNode;
+    children?: ReactNode;
+  }) => createElement("div", null, title, status, children);
+  return { SettingsRow, SettingsSection: passthrough };
 });
 vi.mock("../../components/ui/alert", () => {
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
@@ -180,5 +193,23 @@ describe("WorkSourcesSettings", () => {
       view.update(element());
     });
     expect(templates(view).map((field) => field.props.value)).toEqual(["## Steps"]);
+  });
+
+  it("says what a source that needs attention needs, then the server's message", async () => {
+    mocks.sources = [
+      {
+        ...markdownSource(1),
+        health: { status: "auth_required", message: "The token was revoked." },
+      },
+    ];
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(element());
+    });
+    views.push(view);
+    const text = JSON.stringify(view.toJSON());
+    expect(text).toContain("Needs attention");
+    expect(text).toMatch(/Tasks.*needs a token.*·.*The token was revoked\./);
+    expect(text).not.toContain("auth required");
   });
 });

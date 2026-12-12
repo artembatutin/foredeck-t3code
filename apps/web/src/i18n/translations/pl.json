@@ -5971,12 +5971,19 @@
     ]
   ],
   "0b5d4e1ad54f6fba": "Brak aktywnych dostarczeń",
+  "17d9589233b722e2": "Krok się nie powiódł. Otwórz element, aby zobaczyć szczegóły.",
+  "6c6450c18e285b4d": [["stage"], " — niepowodzenie. Otwórz element, aby zobaczyć szczegóły."],
+  "b14f3ea04823081f": "właśnie teraz",
+  "8f8ba5038bf094fa": [["count"], "s"],
+  "a97d902d2ae15d65": [["count"], "m"],
+  "0cb3ef0a31d378bd": [["count"], "h"],
+  "1c5bbc27975de5fd": [["count"], "d"],
+  "c43bf503e3b39e97": ["zablokowane od ", ["elapsed"]],
   "533a8dfdd44cd3b7": "Poza kolejką, dopóki nie dodasz go ponownie do kolejki lub nie dostarczysz ponownie.",
   "589c24a8766383b3": "Dodaj ponownie do kolejki",
   "8696f5b4541ae22f": "Dostarcz teraz",
   "dfe1ca604b1b2764": [["key"], " ponownie w kolejce"],
   "09fb5121811eb64e": [["ago"], ", na etapie ", ["stage"]],
-  "b14f3ea04823081f": "właśnie teraz",
   "e8218ab1e3f848fe": [["count"], "m temu"],
   "2ca22ce96f00d9a1": [["count"], "h temu"],
   "fa500368c74b6c98": [["count"], "d temu"],
@@ -7297,10 +7304,6 @@
   "62c207851d05f9f0": [["date"], ", ", ["time"]],
   "c93553a31cf568c7": ["wczoraj o ", ["time"]],
   "268dae0b09025f0b": ["jutro o ", ["time"]],
-  "8f8ba5038bf094fa": [["count"], "s"],
-  "a97d902d2ae15d65": [["count"], "m"],
-  "0cb3ef0a31d378bd": [["count"], "h"],
-  "1c5bbc27975de5fd": [["count"], "d"],
   "72cd46bcad05b934": "temu",
   "3b920b9d4a91546f": "Wygasło",
   "8cdd7f00d12998d9": "Wygasa za chwilę",
@@ -24792,9 +24795,6 @@
   "c877e0082b29071d": "Nazwa",
   "b8c6dc406b2dfb75": "Instrukcje",
   "2d80fc749bfd5cf7": "Model",
-  "17d9589233b722e2": "Krok się nie powiódł. Otwórz element, aby zobaczyć szczegóły.",
-  "6c6450c18e285b4d": [["stage"], " — niepowodzenie. Otwórz element, aby zobaczyć szczegóły."],
-  "c43bf503e3b39e97": ["zablokowane od ", ["elapsed"]],
   "fffb2479d887136d": "Nie udało się dostarczyć elementu",
   "6817c805eeb5398e": "Otwórz Factory",
   "8a590279df9fe1ee": "Zatrzymaj dostarczanie po tym etapie",
@@ -25372,13 +25372,6 @@
   "28a68977176234c3": "Ścieżka nawigacji Pracy",
   "879ee89a91d4ecbf": "Praca",
   "8a7c410410603e66": "Brak źródeł Pracy",
-  "882d52a269915273": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " wymaga tokenu"
-  ],
   "cc90c83fc96a6415": "Odświeżanie",
   "25ba554fbc8a2732": "Odśwież Pracę",
   "8bf6e089fb51b05d": "Elementy Pracy",
@@ -25407,6 +25400,7 @@
   "3e8c76289c9b95cb": "Otwórz inny projekt",
   "56a35a99f908382f": "Brak projektów",
   "a85af1aef729f35a": "Dodaj projekt, aby śledzić jego pracę.",
+  "46dd1c4eaaa202a0": "Otwórz ustawienia",
   "0c4aae3a17d57ed8": [
     "Nie udało się odczytać: ",
     {
@@ -25436,6 +25430,34 @@
   "da6a8592f464822e": "Inne źródła",
   "a992ae5f423f73cb": "Praca",
   "4af59d8ba9c897f2": "Praca",
+  "882d52a269915273": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wymaga tokenu"
+  ],
+  "036cf8fa25438c71": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ma limit zapytań"
+  ],
+  "3bef55d25fa5edd8": [
+    "Nie można odczytać ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5e346c7030914a92": [
+    "Następna próba: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "8bf83a9230636f6d": ["Źródła Pracy · ", ["environment"]],
   "7ccb2609b77adc21": "Śledź folder zadań Markdown, repozytorium GitHub, projekt Jira lub zgłoszenia Sentry.",
   "9e56bb50d49b6319": "Śledź folder zadań Markdown, repozytorium GitHub lub projekt Jira.",
@@ -25501,6 +25523,7 @@
   "d3c30d5c145b89d4": "Zapisz token",
   "41e043d8dd38ef24": "Brak źródeł Pracy.",
   "28e802cd83d7d54b": "Rozłączono",
+  "7ad92b769b047c2e": "Wymaga uwagi",
   "1c79bc1ed2f2285d": [
     "Token jest współdzielony przez każde źródło Jira dla",
     " ",

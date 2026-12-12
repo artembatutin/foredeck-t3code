@@ -220,11 +220,22 @@ export function WorkItemDetail({
   if (item === null) {
     return (
       <aside className="flex min-h-0 flex-col gap-3 p-4">
-        <div className="flex items-center justify-between">
-          {query.error ? <p className="text-destructive text-sm">{query.error}</p> : <Spinner />}
-          <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
-            <XIcon />
-          </Button>
+        <div className="flex items-center justify-between gap-2">
+          {query.error && !query.isPending ? (
+            <p className="text-destructive text-sm">{query.error}</p>
+          ) : (
+            <Spinner />
+          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {query.error && !query.isPending ? (
+              <Button size="xs" variant="outline" onClick={query.refresh}>
+                <T>Retry</T>
+              </Button>
+            ) : null}
+            <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
+              <XIcon />
+            </Button>
+          </div>
         </div>
       </aside>
     );

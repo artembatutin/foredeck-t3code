@@ -869,6 +869,54 @@ describe("Work on a project without sources", () => {
   });
 });
 
+describe("a source that needs attention", () => {
+  const textOf = (node: ReactTestInstance | string): string =>
+    typeof node === "string" ? node : node.children.map(textOf).join("");
+  const banner = (view: ReactTestRenderer) =>
+    view.root
+      .findAll((node) => node.type === "div" && node.props.role === "alert")
+      .find((node) => textOf(node).includes("Tasks"));
+  const needingToken = (health: object) =>
+    world.sources.mockImplementation(() => ({
+      sources: [
+        {
+          sourceId,
+          kind: "markdown",
+          label: "Tasks",
+          health,
+          capabilities: {
+            create: false,
+            people: false,
+            transitions: false,
+            statuses: ["todo", "in_progress", "done", "cancelled"],
+          },
+        },
+      ],
+    }));
+
+  it("says what the source needs, then the server's message, and opens its settings", async () => {
+    needingToken({ status: "auth_required", message: "The token was revoked." });
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    const alert = banner(view)!;
+    expect(textOf(alert)).toContain("Tasks needs a token · The token was revoked.");
+    expect(textOf(alert)).not.toContain("auth required");
+    const settings = alert
+      .findAllByType("button")
+      .find((node) => textOf(node) === "Open settings")!;
+    await act(async () => settings.props.onClick());
+    expect(world.openProjectSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ environmentId: envA, id: projectId }),
+      "work-sources",
+    );
+  });
+
+  it("says when the next try is when the health carries one", async () => {
+    needingToken({ status: "rate_limited", retryAt: "2099-01-01T12:00:00.000Z" });
+    const view = await open({ project: "env-a:project-a", view: "all" });
+    expect(textOf(banner(view)!)).toMatch(/^Tasks is rate limited · Next try: \S/);
+  });
+});
+
 describe("a Work item link's project", () => {
   beforeEach(() => {
     world.items = [item("fd-aaaaaa")];

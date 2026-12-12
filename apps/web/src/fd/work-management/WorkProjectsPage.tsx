@@ -23,7 +23,7 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { Atom } from "effect/reactivity";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -39,6 +39,7 @@ import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { FdListRow } from "../list-rows";
 import { WorkSourceGlyph } from "./shared";
+import { WorkSourceHealthSentence } from "./WorkSourceHealth";
 import { useWorkSupport, workEnvironment } from "./state";
 import { useEscapeToGoBack } from "./useEscapeToGoBack";
 import type { WorkRowSignal } from "./WorkRouteView";
@@ -249,9 +250,7 @@ function WorkProjectMeta({
       key: source.sourceId,
       node: (
         <span className="text-warning-foreground">
-          <T>
-            <Var>{source.label}</Var> needs a token
-          </T>
+          <WorkSourceHealthSentence source={source} />
         </span>
       ),
     });
