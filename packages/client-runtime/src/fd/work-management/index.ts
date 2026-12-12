@@ -60,6 +60,7 @@ export {
   workBoardColumnOf,
   workBoardColumns,
   workBoardLayout,
+  workBoardStatusColumn,
   workBoardWorkflow,
   workMoveWantsComment,
   type WorkBoardColumn,

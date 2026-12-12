@@ -172,6 +172,18 @@ export const WorkMarkdownStatuses = Schema.Array(WorkMarkdownStatus).check(
 );
 
 /** Per-source configuration. An API token travels separately and is never stored here. */
+/**
+ * The ids of the workflow statuses the Work board shows as columns. Absent or null shows them all;
+ * null is how a save goes back to all, and a missing key keeps what the server has stored.
+ */
+const boardColumns = Schema.optionalKey(
+  Schema.NullOr(
+    Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(255))).check(
+      Schema.isMaxLength(500),
+    ),
+  ),
+);
+
 export const WorkMarkdownSourceConfig = Schema.Struct({
   kind: Schema.Literal("markdown"),
   directory: WorkProjectDirectory,
@@ -184,6 +196,7 @@ export const WorkMarkdownSourceConfig = Schema.Struct({
    * key, from a client built before the setting, keeps what the server has stored.
    */
   statuses: Schema.optionalKey(WorkMarkdownStatuses),
+  boardColumns,
 });
 export const WorkGitHubSourceConfig = Schema.Struct({
   kind: Schema.Literal("github"),
@@ -225,6 +238,7 @@ export const WorkJiraSourceConfig = Schema.Struct({
     ),
   ),
   itemTemplate,
+  boardColumns,
 });
 export type WorkJiraSourceConfig = typeof WorkJiraSourceConfig.Type;
 export const WorkSentrySourceConfig = Schema.Struct({
@@ -294,6 +308,10 @@ export const workSourceItemTemplate = (config: WorkSourceConfig): string | undef
   config.itemTemplate.trim().length > 0
     ? config.itemTemplate
     : undefined;
+
+/** The workflow status ids a source shows as board columns; null shows them all. */
+export const workSourceBoardColumns = (config: WorkSourceConfig): ReadonlyArray<string> | null =>
+  config.kind === "markdown" || config.kind === "jira" ? (config.boardColumns ?? null) : null;
 
 /** Whether a source is set to close its items on merge. Off unless saved on; never for SonarQube. */
 export const workSourceClosesOnMerge = (config: WorkSourceConfig): boolean =>

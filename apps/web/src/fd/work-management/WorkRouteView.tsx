@@ -74,6 +74,7 @@ import {
   type WorkSource,
   type WorkStatus,
   workItemRefString,
+  workSourceBoardColumns,
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
@@ -725,6 +726,7 @@ function WorkProjectView({
         shownSources.map((source) => ({
           sourceId: source.sourceId,
           statuses: workBoardWorkflow(source, workflows.statuses.get(source.sourceId) ?? null),
+          shown: workSourceBoardColumns(source.config),
         })),
         { workStatusColumns: !workflowsSupported },
       )

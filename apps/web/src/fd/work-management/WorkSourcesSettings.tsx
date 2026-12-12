@@ -30,6 +30,7 @@ import { SettingsRow, SettingsSection } from "../../components/settings/settings
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu";
 import {
@@ -45,6 +46,11 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { jiraLabelConfig, jiraLabelDraft, jiraLabelSave } from "./jiraLabel";
+import {
+  workBoardColumnsDraft,
+  workBoardColumnsOffered,
+  workBoardColumnsSave,
+} from "./boardColumns";
 import { MarkdownStatusesField } from "./MarkdownStatusesField";
 import { jiraStatusMoveDraft, jiraStatusMovesSave } from "./jiraStatusMoves";
 import {
@@ -89,6 +95,10 @@ export function WorkSourcesSettings({
           kinds={[...support.sourceKinds]}
           closeOnMergeKinds={support.closeOnMergeKinds}
           statusMoves={support.features.has("jira.status-moves")}
+          boardColumns={
+            support.features.has("sources.board-columns") &&
+            support.features.has("sources.workflow")
+          }
         />
       ) : (
         <div className="px-3 py-3 sm:px-4">
@@ -104,6 +114,7 @@ function SourcesEditor({
   kinds,
   closeOnMergeKinds,
   statusMoves,
+  boardColumns,
 }: {
   project: EnvironmentProject;
   kinds: ReadonlyArray<WorkSourceKind>;
@@ -111,6 +122,8 @@ function SourcesEditor({
   closeOnMergeKinds: ReadonlySet<WorkSourceKind>;
   /** The server moves Jira issues to the statuses a source names. */
   statusMoves: boolean;
+  /** The server reads a source's workflow and keeps the board columns it chooses. */
+  boardColumns: boolean;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -228,6 +241,10 @@ function SourcesEditor({
         const templated = active && workItemTemplateDraft(source) !== null;
         const statused = active && source.config.kind === "markdown";
         const filtered = active && sourceFiltersDraft(source) !== null;
+        const columned =
+          boardColumns &&
+          active &&
+          (source.config.kind === "jira" || source.config.kind === "markdown");
         return (
           <SettingsRow
             key={source.sourceId}
@@ -347,6 +364,7 @@ function SourcesEditor({
             filtered ||
             templated ||
             statused ||
+            columned ||
             (replacing === source.sourceId && permitted) ||
             messages[source.sourceId] ? (
               <div className="mt-3 max-w-2xl space-y-3 pb-3.5">
@@ -398,6 +416,15 @@ function SourcesEditor({
                 {statused ? (
                   <MarkdownStatusesField
                     key={`statuses:${source.version}`}
+                    environmentId={environmentId}
+                    source={source}
+                    disabled={!permitted}
+                    onMessage={(text, ok) => note(source.sourceId, text, ok)}
+                  />
+                ) : null}
+                {columned ? (
+                  <BoardColumnsField
+                    key={`columns:${source.version}`}
                     environmentId={environmentId}
                     source={source}
                     disabled={!permitted}
@@ -796,6 +823,86 @@ function ItemTemplateField({
           onClick={() => void submit()}
         >
           <T context="verb, saves the item template">Save</T>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The statuses of a source's workflow the Work board shows as columns, in the workflow's order.
+ * A workflow of Work's own four statuses has nothing to choose, so it shows nothing.
+ */
+function BoardColumnsField({
+  environmentId,
+  source,
+  disabled,
+  onMessage,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly source: WorkSource;
+  readonly disabled: boolean;
+  readonly onMessage: (text: string, ok: boolean) => void;
+}) {
+  const gt = useGT();
+  const save = useAtomCommand(workCommands.saveSource);
+  const workflow =
+    useEnvironmentQuery(
+      workEnvironment.workflow({ environmentId, input: { sourceId: source.sourceId } }),
+    ).data?.statuses ?? null;
+  const [draft, setDraft] = useState<ReadonlySet<string> | null>(null);
+  const [saving, setSaving] = useState(false);
+  if (workflow === null || !workBoardColumnsOffered(workflow)) return null;
+  const checked = draft ?? workBoardColumnsDraft(source, workflow);
+  const input = workBoardColumnsSave(source, workflow, checked);
+
+  const submit = async () => {
+    if (input === null) return;
+    setSaving(true);
+    const result = await save({ environmentId, input });
+    setSaving(false);
+    if (result._tag === "Failure") onMessage(workCommandError(result), false);
+    else onMessage(gt`Saved.`, true);
+  };
+
+  return (
+    <div className="space-y-2">
+      <fieldset className="space-y-1.5">
+        <legend className="mb-1.5 text-muted-foreground text-xs">
+          <T>Board columns</T>
+        </legend>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-3 gap-y-1.5">
+          {workflow.map((status) => (
+            <label key={status.id} className="flex min-w-0 items-center gap-2 text-sm">
+              <Checkbox
+                checked={checked.has(status.id)}
+                disabled={disabled}
+                onCheckedChange={(on) => {
+                  const next = new Set(checked);
+                  if (on) next.add(status.id);
+                  else next.delete(status.id);
+                  setDraft(next);
+                }}
+              />
+              <span className="truncate">{status.name}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-muted-foreground text-xs">
+          <T>
+            The board shows a column for each status checked. An item in another status shows in the
+            nearest column of the same kind, or under Other statuses.
+          </T>
+        </p>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={disabled || saving || input === null}
+          onClick={() => void submit()}
+        >
+          <T context="verb, saves the board columns">Save</T>
         </Button>
       </div>
     </div>

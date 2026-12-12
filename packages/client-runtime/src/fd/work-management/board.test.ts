@@ -16,6 +16,7 @@ import {
   workBoardColumnOf,
   workBoardColumns,
   workBoardLayout,
+  WORK_BOARD_OTHER_KEY,
   workBoardReachable,
   workBoardUnreachable,
   workBoardWorkflow,
@@ -262,6 +263,94 @@ describe("workBoardLayout", () => {
 
   it("gives an item no column has a column of its own", () => {
     expect(layout(new Map(), { ...card, status: "unknown" })).toEqual(["Unknown"]);
+  });
+});
+
+describe("the columns a source's settings choose", () => {
+  const trackerWorkflow: ReadonlyArray<WorkWorkflowStatus> = [
+    { id: "10", name: "Backlog", status: "todo" },
+    { id: "11", name: "Selected", status: "todo" },
+    { id: "12", name: "In Progress", status: "in_progress" },
+    { id: "13", name: "In Review", status: "in_progress" },
+    { id: "14", name: "Ready for QA", status: "in_progress" },
+    { id: "15", name: "Blocked", status: "in_progress" },
+    { id: "16", name: "Done", status: "done" },
+    { id: "17", name: "Won't Do", status: "cancelled" },
+  ];
+  const names = trackerWorkflow.map((status) => status.name);
+  const inStatus = (itemId: string, id: string) => {
+    const status = trackerWorkflow.find((one) => one.id === id)!;
+    return item(jira, itemId, {
+      status: status.status,
+      nativeStatus: { id: status.id, name: status.name },
+    });
+  };
+  const board = (
+    shown: ReadonlyArray<string> | null | undefined,
+    entries: ReadonlyArray<WorkItemSummary> = [],
+  ) =>
+    workBoardLayout(
+      workBoardColumns([{ sourceId: jira, statuses: trackerWorkflow, shown }]),
+      entries,
+      (entry) => entry,
+    ).map(({ column, entries: held }) => ({
+      name: column.name,
+      held: held.map((entry) => entry.key),
+    }));
+
+  it("shows every status as a column, empty ones too, while no choice is saved", () => {
+    for (const shown of [undefined, null]) {
+      const columns = workBoardColumns([{ sourceId: jira, statuses: trackerWorkflow, shown }]);
+      expect(columns.every((column) => column.shown)).toBe(true);
+      expect(board(shown).map((column) => column.name)).toEqual(names);
+    }
+  });
+
+  it("shows exactly the statuses checked, in workflow order, an empty one included", () => {
+    const shown = board(["16", "10", "13"], [inStatus("A-1", "10")]);
+    expect(shown).toEqual([
+      { name: "Backlog", held: ["A-1"] },
+      { name: "In Review", held: [] },
+      { name: "Done", held: [] },
+    ]);
+  });
+
+  it("puts an item of an unchecked status in the nearest checked column of its Work status", () => {
+    const shown = board(
+      ["10", "12", "15", "16"],
+      [inStatus("A-1", "13"), inStatus("A-2", "14"), inStatus("A-3", "11")],
+    );
+    expect(shown).toEqual([
+      { name: "Backlog", held: ["A-3"] },
+      { name: "In Progress", held: ["A-1"] },
+      { name: "Blocked", held: ["A-2"] },
+      { name: "Done", held: [] },
+    ]);
+  });
+
+  it("folds items no checked column of their Work status holds into Other statuses", () => {
+    const layout = workBoardLayout(
+      workBoardColumns([{ sourceId: jira, statuses: trackerWorkflow, shown: ["12"] }]),
+      [inStatus("A-1", "10"), inStatus("A-2", "17"), inStatus("A-3", "13")],
+      (entry) => entry,
+    );
+    expect(layout.map(({ column }) => column.name)).toEqual(["In Progress", "Other statuses"]);
+    const other = layout[1]!;
+    expect(other.column).toMatchObject({ key: WORK_BOARD_OTHER_KEY, closed: true, other: true });
+    expect(other.column.statuses.size).toBe(0);
+    expect(other.entries.map((entry) => entry.key)).toEqual(["A-1", "A-2"]);
+    expect(layout[0]!.entries.map((entry) => entry.key)).toEqual(["A-3"]);
+  });
+
+  it("shows a column two sources share when either checks it", () => {
+    const columns = workBoardColumns([
+      { sourceId: jira, statuses: jiraWorkflow, shown: ["3"] },
+      { sourceId: tasks, statuses: markdownWorkflow, shown: ["todo", "in_progress"] },
+    ]);
+    expect(columns.filter((column) => column.shown).map((column) => column.name)).toEqual([
+      "To Do",
+      "In Progress",
+    ]);
   });
 });
 

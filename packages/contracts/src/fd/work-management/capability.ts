@@ -35,6 +35,8 @@ export const WorkManagementFeature = Schema.Literals([
   "versions.release",
   // `work.sources.types` answers the issue types a Jira source's items are created as.
   "sources.types",
+  // A Jira or Markdown source keeps `boardColumns`; an older server drops the choice.
+  "sources.board-columns",
 ]);
 export type WorkManagementFeature = typeof WorkManagementFeature.Type;
 
@@ -110,6 +112,7 @@ export const WORK_MANAGEMENT_CAPABILITY: WorkManagementCapability = workManageme
     "items.filters",
     "versions.release",
     "sources.types",
+    "sources.board-columns",
   ],
   closeOnMergeKinds: ["markdown", "github", "jira", "sentry"],
 });

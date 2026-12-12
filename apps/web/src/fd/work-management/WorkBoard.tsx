@@ -21,6 +21,7 @@ import {
   workBoardColumnOf,
   workBoardLayout,
   workBoardReachable,
+  workBoardStatusColumn,
   workBoardUnreachable,
   type WorkBoardColumn,
   type WorkBoardMoveOutcome,
@@ -182,9 +183,10 @@ export function workBoardKeyStep(
 }
 
 /**
- * The Work board: one column per workflow status, a card per item. A card moves by dragging, from
- * the keyboard or through its Move to menu, all the same move: the status write the panel makes,
- * with its Undo. A column the card's source does not have refuses it.
+ * The Work board: one column per shown workflow status, a card per item. A card moves by dragging,
+ * from the keyboard or through its Move to menu, all the same move: the status write the panel
+ * makes, with its Undo. A column the card's source does not have refuses it. Move to also offers
+ * the statuses the board does not show as columns.
  */
 export function WorkBoard<Entry extends WorkBoardEntry>({
   environmentId,
@@ -204,6 +206,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   revealCard,
 }: {
   environmentId: EnvironmentId;
+  /** Every status's column, those not `shown` included, which only Move to offers. */
   columns: ReadonlyArray<WorkBoardColumn>;
   entries: ReadonlyArray<Entry>;
   /** Whether this connection may write Work; without it the board only shows. */
@@ -298,9 +301,18 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     layout.flatMap(({ column, entries: shown }) => shown.map((entry) => [keyOf(entry), column])),
   );
   const entryByKey = new Map(entries.map((entry) => [keyOf(entry), entry]));
-  const columnByKey = new Map(layout.map(({ column }) => [column.key, column]));
+  const columnByKey = new Map(
+    [...columns, ...layout.map(({ column }) => column)].map((column) => [column.key, column]),
+  );
   const columnName = (column: WorkBoardColumn) =>
-    column.own ? messages(STATUS_LABELS[column.status]) : column.name;
+    column.other
+      ? gt`Other statuses`
+      : column.own
+        ? messages(STATUS_LABELS[column.status])
+        : column.name;
+  /** The column of the card's own status, which may be hidden: where Move to says it is. */
+  const statusColumnOf = (entry: Entry, shownIn: WorkBoardColumn) =>
+    workBoardStatusColumn(columns, entry.item, pending) ?? shownIn;
   const commentingTo = commenting?.column ? columnName(commenting.column) : null;
   const draggedSource = dragging === null ? null : (entryByKey.get(dragging)?.source ?? null);
 
@@ -318,13 +330,28 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       panel !== undefined && panel.left > shown.left && panel.left < shown.right
         ? panel.left
         : shown.right;
-    const node = board.querySelector(`[data-board-column="${CSS.escape(columnKey)}"]`);
+    // A hidden status has no column; the card shows in another, which is the one to reveal.
+    const node =
+      board.querySelector(`[data-board-column="${CSS.escape(columnKey)}"]`) ??
+      (cardKey === undefined
+        ? null
+        : (board
+            .querySelector(`[data-work-item="${CSS.escape(cardKey)}"]`)
+            ?.closest("[data-board-column]") ?? null));
     if (node !== null) {
       const rect = node.getBoundingClientRect();
-      const left = workRevealDelta(
+      const delta = workRevealDelta(
         { start: rect.left, end: rect.right },
         { start: shown.left, end: right },
       );
+      // The board rests only on a column's start: go on to the first start past the one needed.
+      const left =
+        delta <= 0
+          ? delta
+          : ([...board.querySelectorAll("[data-board-column]")]
+              .map((column) => column.getBoundingClientRect().left - shown.left)
+              .filter((start) => start >= delta - 1)
+              .toSorted((a, b) => a - b)[0] ?? delta);
       if (left !== 0) {
         board.scrollBy({ left, behavior: "smooth" });
         followScroll(board);
@@ -641,7 +668,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   /** A move from the menu or the keyboard is `revealing`; a dragged card is under the pointer. */
   const move = async (entry: Entry, column: WorkBoardColumn, revealing: boolean) => {
     const key = keyOf(entry);
-    const from = placed.get(key) ?? null;
+    const from = workBoardStatusColumn(columns, entry.item, pending) ?? placed.get(key) ?? null;
     if (from?.key === column.key || !workBoardAccepts(column, entry.item.ref.sourceId)) return;
     const known = knownTransitions(entry);
     if (known !== null && workBoardUnreachable(column, entry.item.ref.sourceId, known)) {
@@ -797,7 +824,9 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     const entry = entryByKey.get(String(active.id));
     const column = over === null ? undefined : columnByKey.get(String(over.id));
     const fromKeyboard = activatorEvent.type.startsWith("key");
-    if (entry !== undefined && column !== undefined) void move(entry, column, fromKeyboard);
+    // Dropped back where it sits, though that column may name another of its Work statuses.
+    if (column === undefined || placed.get(String(active.id))?.key === column.key) return;
+    if (entry !== undefined) void move(entry, column, fromKeyboard);
   };
   const labelOf = (id: string | number) => entryByKey.get(String(id))?.item.key ?? String(id);
   const overName = (id: string | number) => {
@@ -864,6 +893,8 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
           // Columns stretch to the board's height, so a drop anywhere under a column lands in it.
           "-mx-1 flex min-h-64 flex-1 overflow-x-auto px-1 pb-2 outline-none",
           compact ? "gap-2" : "gap-3",
+          // Rests on a column's start, never mid-column; off while a drag scrolls it bit by bit.
+          dragging === null && "snap-x snap-mandatory",
         )}
         role="list"
         aria-label={gt`Work board`}
@@ -884,11 +915,13 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
           .map(({ column, shown, matched, folded }) => {
             const accepts =
               draggedSource === null || workBoardAccepts(column, draggedSource.sourceId);
-            const count = column.closed
-              ? counts.closedLoaded
-                ? `${shown.length}${counts.closedMore ? "+" : ""}`
-                : null
-              : `${shown.length}${counts.openMore ? "+" : ""}`;
+            const count = column.other
+              ? `${shown.length}${counts.openMore ? "+" : ""}`
+              : column.closed
+                ? counts.closedLoaded
+                  ? `${shown.length}${counts.closedMore ? "+" : ""}`
+                  : null
+                : `${shown.length}${counts.openMore ? "+" : ""}`;
             return (
               <WorkBoardColumnView
                 key={column.key}
@@ -912,40 +945,51 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
               >
                 {folded
                   ? null
-                  : shown.map((entry) => (
-                      <WorkBoardCard
-                        key={keyOf(entry)}
-                        environmentId={environmentId}
-                        id={keyOf(entry)}
-                        item={entry.item}
-                        movable={canMove && entry.item.invalid === null}
-                        compact={compact}
-                        dragging={dragging === keyOf(entry)}
-                        selected={isSelected(entry.item)}
-                        signal={renderSignal(entry)}
-                        move={workMoveTargets(
-                          layout.map((target) => target.column),
-                          entry.item.ref.sourceId,
-                          column,
-                          knownTransitions(entry),
-                          columnName,
-                        )}
-                        reading={reading.has(keyOf(entry))}
-                        onMenuOpen={() => {
-                          if (
-                            reachableFrom(entry, column) === null &&
-                            entry.source.capabilities.transitions
-                          ) {
-                            void loadTransitions(entry);
+                  : shown.map((entry) => {
+                      const own = statusColumnOf(entry, column);
+                      return (
+                        <WorkBoardCard
+                          key={keyOf(entry)}
+                          environmentId={environmentId}
+                          id={keyOf(entry)}
+                          item={entry.item}
+                          status={
+                            own.key !== column.key
+                              ? columnName(own)
+                              : column.other
+                                ? (entry.item.nativeStatus?.name ??
+                                  messages(STATUS_LABELS[entry.item.status]))
+                                : undefined
                           }
-                        }}
-                        onMove={(targetKey) => {
-                          const target = columnByKey.get(targetKey);
-                          if (target !== undefined) void move(entry, target, true);
-                        }}
-                        onSelect={() => onSelect(entry.item)}
-                      />
-                    ))}
+                          movable={canMove && entry.item.invalid === null}
+                          compact={compact}
+                          dragging={dragging === keyOf(entry)}
+                          selected={isSelected(entry.item)}
+                          signal={renderSignal(entry)}
+                          move={workMoveTargets(
+                            columns,
+                            entry.item.ref.sourceId,
+                            own,
+                            knownTransitions(entry),
+                            columnName,
+                          )}
+                          reading={reading.has(keyOf(entry))}
+                          onMenuOpen={() => {
+                            if (
+                              reachableFrom(entry, own) === null &&
+                              entry.source.capabilities.transitions
+                            ) {
+                              void loadTransitions(entry);
+                            }
+                          }}
+                          onMove={(targetKey) => {
+                            const target = columnByKey.get(targetKey);
+                            if (target !== undefined) void move(entry, target, true);
+                          }}
+                          onSelect={() => onSelect(entry.item)}
+                        />
+                      );
+                    })}
               </WorkBoardColumnView>
             );
           })}
@@ -1078,7 +1122,7 @@ function WorkBoardColumnView({
       data-board-column={column.key}
       aria-disabled={accepts ? undefined : true}
       className={cn(
-        "flex min-h-0 flex-col rounded-lg transition-opacity",
+        "flex min-h-0 snap-start flex-col rounded-lg transition-opacity",
         // Open columns share the board up to a comfortable card width, scrolling below their minimum.
         // A folded one is only its header, and a full-height drop zone while it can take the card.
         folded
@@ -1116,11 +1160,14 @@ function WorkBoardColumnView({
 function WorkBoardCardFace({
   environmentId,
   item,
+  status,
   signal,
   controls,
 }: {
   environmentId: EnvironmentId;
   item: WorkItemSummary;
+  /** The card's own status, where the column it sits in names another. */
+  status?: string | undefined;
   signal: ReactNode;
   /**
    * Leaves room on the key's line for Move to and the drag handle; `hover` only while a fine
@@ -1143,6 +1190,12 @@ function WorkBoardCardFace({
       </span>
       <span className="line-clamp-3 text-sm">{item.title}</span>
       <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+        {status === undefined ? null : (
+          <span className="flex min-w-0 items-center gap-1" data-card-status>
+            <WorkStatusMark status={item.status} className="size-3" />
+            <span className="truncate">{status}</span>
+          </span>
+        )}
         {item.priority !== null ? (
           <span className="flex shrink-0 items-center gap-1">
             <WorkPriorityMark priority={item.priority} className="size-3" />
@@ -1171,6 +1224,7 @@ function WorkBoardCard({
   environmentId,
   id,
   item,
+  status,
   movable,
   compact,
   dragging,
@@ -1185,6 +1239,7 @@ function WorkBoardCard({
   environmentId: EnvironmentId;
   id: string;
   item: WorkItemSummary;
+  status: string | undefined;
   movable: boolean;
   compact: boolean;
   dragging: boolean;
@@ -1232,6 +1287,7 @@ function WorkBoardCard({
         <WorkBoardCardFace
           environmentId={environmentId}
           item={item}
+          status={status}
           signal={signal}
           controls={movable && (compact ? "hover" : true)}
         />

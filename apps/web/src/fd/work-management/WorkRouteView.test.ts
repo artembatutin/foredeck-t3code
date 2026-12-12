@@ -370,6 +370,7 @@ beforeEach(() => {
       {
         sourceId,
         kind: "markdown",
+        config: { kind: "markdown" },
         label: "Tasks",
         health: { status: "ok" },
         capabilities: {
@@ -471,6 +472,7 @@ describe("the palette's New work item", () => {
         {
           sourceId,
           kind: "markdown",
+          config: { kind: "markdown" },
           label: "Tasks",
           health: { status: "ok" },
           capabilities: { create: true, people: false, statuses: [] },
@@ -882,6 +884,7 @@ describe("a source that needs attention", () => {
         {
           sourceId,
           kind: "markdown",
+          config: { kind: "markdown" },
           label: "Tasks",
           health,
           capabilities: {
@@ -1220,6 +1223,7 @@ describe("the Work filter toolbar", () => {
         {
           sourceId,
           kind: "github",
+          config: { kind: "github" },
           label: "Issues",
           health: { status: "ok" },
           capabilities: { create: false, people: true },
@@ -1282,6 +1286,7 @@ describe("Work label and assignee filters", () => {
         {
           sourceId,
           kind: "github",
+          config: { kind: "github" },
           label: "Issues",
           health: { status: "ok" },
           capabilities: { create: false, people: true },
@@ -1393,6 +1398,7 @@ describe("the Work Filter menu", () => {
         {
           sourceId,
           kind: "jira",
+          config: { kind: "jira" },
           label: "Issues",
           health: { status: "ok" },
           capabilities: { create: false, people: true, filters: ["assignee", "type", "status"] },
@@ -1525,6 +1531,7 @@ describe("the Work Filter menu", () => {
           {
             sourceId,
             kind: "jira",
+            config: { kind: "jira" },
             label: "Issues",
             health: { status: "ok" },
             capabilities: {
@@ -1536,6 +1543,7 @@ describe("the Work Filter menu", () => {
           {
             sourceId: markdownId,
             kind: "markdown",
+            config: { kind: "markdown" },
             label: "Tasks",
             health: { status: "ok" },
             capabilities: { create: false, people: false, filters: ["assignee"] },
@@ -1621,6 +1629,7 @@ describe("the Work Filter menu", () => {
           {
             sourceId,
             kind: "jira",
+            config: { kind: "jira" },
             label: "Issues",
             health: { status: "ok" },
             capabilities: {
@@ -2307,6 +2316,7 @@ describe("the page of projects", () => {
   const sourceOf = (id: WorkSourceId, patch: object = {}) => ({
     sourceId: id,
     kind: "markdown",
+    config: { kind: "markdown" },
     label: "Tasks",
     health: { status: "ok" },
     capabilities: { create: true, people: false, statuses: ["todo", "in_progress", "done"] },
@@ -2345,6 +2355,7 @@ describe("the page of projects", () => {
             ? [
                 sourceOf(betaSource, {
                   kind: "jira",
+                  config: { kind: "jira" },
                   label: "PROJ",
                   health: { status: "auth_required" },
                 }),
@@ -2540,6 +2551,7 @@ describe("a Work item just created", () => {
         {
           sourceId,
           kind: "jira",
+          config: { kind: "jira" },
           label: "TSC",
           health: { status: "ok" },
           capabilities: { create: true, people: false, statuses: ["todo", "done"] },
