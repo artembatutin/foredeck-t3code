@@ -119,6 +119,42 @@ afterEach(async () => {
   await act(async () => view.unmount());
 });
 
+const meter = () => view.root.findAll((node) => node.props.role === "meter");
+
+it("draws no bar for an item without an original estimate", async () => {
+  await render({ ...time, originalEstimate: null, originalEstimateSeconds: null });
+  expect(meter()).toHaveLength(0);
+});
+
+it("fills the bar with logged time over the original estimate, whatever is left", async () => {
+  await render({ ...time, timeSpentSeconds: 7_200, remainingSeconds: 7_200 } as WorkTimeTracking);
+  expect(meter()[0]!.props["aria-valuenow"]).toBe(25);
+  const fill = meter()[0]!.children[0] as ReactTestInstance;
+  expect(fill.props.className).toContain("bg-primary");
+});
+
+it("turns the bar to the warning colour once logged time passes the estimate", async () => {
+  await render({ ...time, timeSpentSeconds: 36_000, remainingSeconds: 0 } as WorkTimeTracking);
+  expect(meter()[0]!.props["aria-valuenow"]).toBe(100);
+  const fill = meter()[0]!.children[0] as ReactTestInstance;
+  expect(fill.props.className).toContain("bg-warning");
+  expect(fill.props.className).not.toContain("bg-primary");
+});
+
+it("keeps the estimate editor's Save, Clear and Cancel together on one row", async () => {
+  await render();
+  await act(async () => button("Change").props.onClick());
+  let row = button("Cancel").parent!;
+  while (row.type !== "div") row = row.parent!;
+  expect(row.findAll((node) => node.type === "button").map(textOf)).toEqual([
+    "Save",
+    "Clear",
+    "Cancel",
+  ]);
+  expect(row.props.className).toContain("shrink-0");
+  expect(row.props.className).not.toContain("flex-wrap");
+});
+
 it("fills the editor with the original and remaining estimates", async () => {
   await render();
   await act(async () => button("Change").props.onClick());
