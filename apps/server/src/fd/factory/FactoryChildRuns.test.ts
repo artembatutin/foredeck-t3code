@@ -277,6 +277,12 @@ const storeCancels = (deliveryIds: ReadonlyArray<FactoryDeliveryId>) =>
 const turnsOf = (world: World, threadId: ThreadId) =>
   world.provider.started.filter((turn) => turn.threadId === threadId);
 
+/** The block a child start refused for not knowing, or not matching, where the branch started. */
+const childStartRefused = (child: string, reason: "no_baseline" | "baseline_mismatch") =>
+  reason === "no_baseline"
+    ? `Factory could not start the child delivery. Factory cannot tell which commit child delivery ${child} starts from.`
+    : `Factory could not start the child delivery. The first child of child delivery ${child}'s parent started from a commit other than where the parent's branch started.`;
+
 describe("an approved parent's children", () => {
   it.live("run one at a time, each with its own author on the parent's worktree and branch", () =>
     withProject(verifyCommands.passes, (world) =>
@@ -767,7 +773,7 @@ describe("an approved parent's children", () => {
             assert.deepStrictEqual(after.block, {
               reason: "effect_failed",
               effect: { id: 4, type: "start_child", child: first },
-              detail: "Factory could not start the child delivery (FactoryChildStartError).",
+              detail: childStartRefused(first, reflog ? "baseline_mismatch" : "no_baseline"),
             });
             assert.isNull(after.baseline);
             assert.deepStrictEqual(after.approvedChildren, []);

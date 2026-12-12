@@ -591,9 +591,29 @@ const GIT_DIAGNOSTIC_LIMIT = 300;
 const GIT_SUBCOMMAND_PATTERN = /^[a-z][a-z0-9-]*$/;
 const GIT_OPTIONS_WITH_VALUE = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace"]);
 
-// The subcommand and Git's first diagnostic line, for fd Factory to say why a command failed.
+export interface GitFailureDiagnostics {
+  readonly subcommand?: string;
+  readonly diagnostic?: string;
+}
+
+// Kept beside the error, never on its schema: Git's line can name refs and paths, which must not
+// reach clients or their logs. Only the server, as fd Factory's block reason, reads it.
+const gitFailureDiagnosticsByError = new WeakMap<GitCommandError, GitFailureDiagnostics>();
+
+/** The subcommand and Git's first diagnostic line of a failed command, when the driver ran it. */
+export const gitFailureDiagnosticsOf = (error: GitCommandError) =>
+  gitFailureDiagnosticsByError.get(error);
+
+export const withGitFailureDiagnostics = (
+  error: GitCommandError,
+  diagnostics: GitFailureDiagnostics,
+) => {
+  gitFailureDiagnosticsByError.set(error, diagnostics);
+  return error;
+};
+
 // URL user-info is removed before the line is kept; the rest of stderr is never kept.
-function gitFailureDiagnostics(args: ReadonlyArray<string>, stderr: string) {
+function gitFailureDiagnostics(args: ReadonlyArray<string>, stderr: string): GitFailureDiagnostics {
   const subcommand = args.find(
     (arg, index) => !arg.startsWith("-") && !GIT_OPTIONS_WITH_VALUE.has(args[index - 1] ?? ""),
   );
@@ -1563,15 +1583,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
 
         if (!input.allowNonZeroExit && exitCode !== 0) {
           const reason = classifyGitFailure(stderr.text);
-          return yield* new GitCommandError({
-            ...gitCommandContext(commandInput),
-            ...(reason === null ? {} : { reason }),
-            ...gitFailureDiagnostics(commandInput.args, stderr.text),
-            detail: gitFailureDetail(reason),
-            exitCode,
-            stdoutLength: stdout.text.length,
-            stderrLength: stderr.text.length,
-          });
+          return yield* withGitFailureDiagnostics(
+            new GitCommandError({
+              ...gitCommandContext(commandInput),
+              ...(reason === null ? {} : { reason }),
+              detail: gitFailureDetail(reason),
+              exitCode,
+              stdoutLength: stdout.text.length,
+              stderrLength: stderr.text.length,
+            }),
+            gitFailureDiagnostics(commandInput.args, stderr.text),
+          );
         }
 
         return {
@@ -1686,15 +1708,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         }
         const reason = classifyGitFailure(result.stderr);
         return Effect.fail(
-          new GitCommandError({
-            ...gitCommandContext({ operation, cwd, args }),
-            ...(reason === null ? {} : { reason }),
-            ...gitFailureDiagnostics(args, result.stderr),
-            detail: options.fallbackErrorDetail ?? gitFailureDetail(reason),
-            ...(result.exitCode === null ? {} : { exitCode: result.exitCode }),
-            stdoutLength: result.stdout.length,
-            stderrLength: result.stderr.length,
-          }),
+          withGitFailureDiagnostics(
+            new GitCommandError({
+              ...gitCommandContext({ operation, cwd, args }),
+              ...(reason === null ? {} : { reason }),
+              detail: options.fallbackErrorDetail ?? gitFailureDetail(reason),
+              ...(result.exitCode === null ? {} : { exitCode: result.exitCode }),
+              stdoutLength: result.stdout.length,
+              stderrLength: result.stderr.length,
+            }),
+            gitFailureDiagnostics(args, result.stderr),
+          ),
         );
       }),
     );

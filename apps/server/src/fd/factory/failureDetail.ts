@@ -1,6 +1,7 @@
 import { GitCommandError } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
+import { gitFailureDiagnosticsOf } from "../../vcs/GitVcsDriverCore.ts";
 import { WorkDomainError } from "../work-management/index.ts";
 import { hostFailureSentence, isHostFailure } from "./git/hostFailure.ts";
 import { shownText } from "./git/shownText.ts";
@@ -44,8 +45,9 @@ export const failureSentence = (what: string, error: unknown): string => {
     return `Factory could not ${what}: ${ended(shownText(message))}`;
   }
   if (isGitCommandError(error)) {
-    const attempted = error.subcommand === undefined ? "Git" : `git ${error.subcommand}`;
-    return `Factory could not ${what}: ${attempted} failed: ${ended(shownText(error.diagnostic ?? error.detail))}`;
+    const { subcommand, diagnostic } = gitFailureDiagnosticsOf(error) ?? {};
+    const attempted = subcommand === undefined ? "Git" : `git ${subcommand}`;
+    return `Factory could not ${what}: ${attempted} failed: ${ended(shownText(diagnostic ?? error.detail))}`;
   }
   if (isHostFailure(error)) {
     return `Factory could not ${what}: ${hostFailureSentence(error)}`;

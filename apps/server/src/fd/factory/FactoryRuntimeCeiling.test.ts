@@ -271,7 +271,7 @@ describe("A delivery's runtime mode ceiling", () => {
 
 /** The `effect.failed` detail of a launch refused for its provider's runtime modes. */
 const refusedLaunch = (role: "author" | "reviewer") =>
-  `Factory could not launch the ${role} thread (FactoryRuntimeModeUnavailableError).`;
+  `Factory could not launch the ${role} thread. Provider codex offers no runtime mode within approval-required, the broadest this delivery's ${role} may launch with.`;
 
 // The server runs a mode a provider does not advertise as one it does, which can be broader.
 describe("A delivery's runtime mode ceiling under the server's runtime policy", () => {

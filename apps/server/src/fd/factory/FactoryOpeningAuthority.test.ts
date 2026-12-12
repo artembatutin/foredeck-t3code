@@ -446,7 +446,7 @@ describe("a manager that cannot be read", () => {
 
             assert.strictEqual(
               failedEffect(yield* stateOf(deliveryId)).detail,
-              "Factory could not launch the author thread (FactoryAdmissionReadError).",
+              `Factory could not launch the author thread. Factory could not read whether delivery ${deliveryId} is managed.`,
             );
             assert.deepStrictEqual(world.provider.started, []);
             const shell = yield* shellOf(launchThreadId(deliveryId, 1));

@@ -19,6 +19,7 @@ import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../../config.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import { withGitFailureDiagnostics } from "../../vcs/GitVcsDriverCore.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import { FactoryOwnershipReadError } from "./FactoryActivity.ts";
 import { FactoryAdmissionReadError } from "./FactoryAdmission.ts";
@@ -153,6 +154,8 @@ class WorkUnavailable extends Schema.TaggedError<WorkUnavailable>()("WorkUnavail
   }
 }
 
+const encodeGitCommandError = Schema.encodeEffect(Schema.fromJsonString(GitCommandError));
+
 const CLASS_TAIL = /\(\w*Error\)\.?$/;
 
 const hostError = (cause: unknown) =>
@@ -199,15 +202,19 @@ describe("failureSentence", () => {
   it("names the git subcommand and git's first diagnostic line", () => {
     const detail = failureSentence(
       "open the pull request",
-      new GitCommandError({
-        operation: "GitVcsDriver.pushCurrentBranch.pushWithUpstream",
-        command: "git",
-        cwd: "/repo",
-        reason: "push_rejected_by_remote",
-        subcommand: "push",
-        diagnostic: "! [remote rejected] feature/x -> feature/x (pre-receive hook declined)",
-        detail: "The remote rejected the push.",
-      }),
+      withGitFailureDiagnostics(
+        new GitCommandError({
+          operation: "GitVcsDriver.pushCurrentBranch.pushWithUpstream",
+          command: "git",
+          cwd: "/repo",
+          reason: "push_rejected_by_remote",
+          detail: "The remote rejected the push.",
+        }),
+        {
+          subcommand: "push",
+          diagnostic: "! [remote rejected] feature/x -> feature/x (pre-receive hook declined)",
+        },
+      ),
     );
     assert.strictEqual(
       detail,
@@ -218,15 +225,19 @@ describe("failureSentence", () => {
   it("never shows a token from a remote URL", () => {
     const detail = failureSentence(
       "open the pull request",
-      new GitCommandError({
-        operation: "GitVcsDriver.pushCurrentBranch.pushWithUpstream",
-        command: "git",
-        cwd: "/repo",
-        subcommand: "push",
-        diagnostic:
-          "fatal: unable to access 'https://x-access-token:ghs_abcdefghijklmnop1234@github.com/o/r.git/': The requested URL returned error: 403",
-        detail: "Git command exited with a non-zero status.",
-      }),
+      withGitFailureDiagnostics(
+        new GitCommandError({
+          operation: "GitVcsDriver.pushCurrentBranch.pushWithUpstream",
+          command: "git",
+          cwd: "/repo",
+          detail: "Git command exited with a non-zero status.",
+        }),
+        {
+          subcommand: "push",
+          diagnostic:
+            "fatal: unable to access 'https://x-access-token:ghs_abcdefghijklmnop1234@github.com/o/r.git/': The requested URL returned error: 403",
+        },
+      ),
     );
     assert.notInclude(detail, "ghs_abcdefghijklmnop1234");
     assert.notInclude(detail, "x-access-token");
@@ -399,8 +410,11 @@ describe("a push the remote rejects", () => {
 
       const error = yield* run(cwd, ["push", "origin", "main"]).pipe(Effect.flip);
 
-      assert.strictEqual(error.subcommand, "push");
       const detail = failureSentence("open the pull request", error);
+      // Git's line is the server's alone: the error as clients receive it carries none of it.
+      const encoded = yield* encodeGitCommandError(error);
+      assert.notInclude(encoded, "[remote rejected]");
+      assert.notInclude(encoded, "pre-receive");
       assert.strictEqual(
         detail,
         "Factory could not open the pull request: git push failed: ! [remote rejected] main -> main (pre-receive hook declined).",

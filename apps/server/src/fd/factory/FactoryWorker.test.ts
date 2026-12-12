@@ -26,6 +26,7 @@ import * as ServerConfig from "../../config.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import { withGitFailureDiagnostics } from "../../vcs/GitVcsDriverCore.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import * as FactoryChildren from "./FactoryChildren.ts";
 import * as FactoryPlanning from "./FactoryPlanning.ts";
@@ -907,15 +908,19 @@ describe("FactoryWorker failures and stale results", () => {
       Effect.gen(function* () {
         script.launch = () =>
           Effect.fail(
-            new GitCommandError({
-              operation: "GitVcsDriver.pushCurrentBranch.pushWithUpstream",
-              command: "git",
-              cwd: "/repo",
-              reason: "push_rejected_by_remote",
-              subcommand: "push",
-              diagnostic: "! [remote rejected] main -> main (protected branch hook declined)",
-              detail: "The remote rejected the push.",
-            }),
+            withGitFailureDiagnostics(
+              new GitCommandError({
+                operation: "GitVcsDriver.pushCurrentBranch.pushWithUpstream",
+                command: "git",
+                cwd: "/repo",
+                reason: "push_rejected_by_remote",
+                detail: "The remote rejected the push.",
+              }),
+              {
+                subcommand: "push",
+                diagnostic: "! [remote rejected] main -> main (protected branch hook declined)",
+              },
+            ),
           );
         yield* insert();
 

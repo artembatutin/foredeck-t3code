@@ -806,7 +806,7 @@ describe("Factory setup and core's workspace preparation", () => {
           assert.strictEqual(state.status, "blocked");
           assert.strictEqual(
             state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-            "Factory could not launch the author thread (FactoryWorkspacePreparationError).",
+            `Factory could not launch the author thread. Factory could not prepare the workspace of thread ${threadId}.`,
           );
           assert.deepStrictEqual(yield* markedRuns(marker), []);
           assert.deepStrictEqual(world.provider.started, []);
@@ -1120,7 +1120,7 @@ describe("Factory setup after a restart", () => {
               assert.strictEqual(state.status, "blocked");
               assert.strictEqual(
                 state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-                "Factory could not launch the author thread (FactoryWorkspacePreparationError).",
+                `Factory could not launch the author thread. Factory could not prepare the workspace of thread ${left.threadId}.`,
               );
               const thread = yield* threadProjection(left.threadId).pipe(Effect.orDie);
               assert.isNull(thread.thread.worktreePath);
