@@ -315,8 +315,8 @@ const make = Effect.gen(function* () {
 
   /**
    * Catches one delivery up with what happened while no server ran it: family repair, then pull
-   * request end and wakes, then a run's end or thread deletion. An awaited effect was lost and
-   * blocks unless stored or awaiting admission (`failInterruptedEffect`, `recoverPullRequest`).
+   * request end and wakes, then a run's end or thread deletion. A lost awaited effect runs
+   * again or blocks (`failInterruptedEffect`, `recoverPullRequest`).
    * Each step rereads the delivery, so one cancelled here takes nothing more.
    */
   const reconcile = Effect.fn("FactoryReactor.reconcile")(
