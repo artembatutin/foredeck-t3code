@@ -98,6 +98,8 @@ export function WorkMentionTextarea({
       onMention(person);
       setCaret(next.caret);
       setActive(0);
+      // The inserted name still reads as an `@` query; keep it closed until another `@`.
+      setDismissed(mention.start);
     });
     const element = box();
     element?.focus();
@@ -122,7 +124,9 @@ export function WorkMentionTextarea({
           onBlur?.(event);
         }}
         onKeyDown={(event) => {
-          if (offered.length > 0) {
+          // Cmd/Ctrl+Enter is the send shortcut, so it never picks.
+          const send = event.key === "Enter" && (event.metaKey || event.ctrlKey);
+          if (offered.length > 0 && !send) {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               const step = event.key === "ArrowDown" ? 1 : -1;
