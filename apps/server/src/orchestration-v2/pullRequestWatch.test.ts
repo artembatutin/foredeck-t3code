@@ -1091,6 +1091,30 @@ Review triggered.
     assert.deepEqual(evaluatePullRequestWatch(report.next, detail(), comments).changes, []);
   });
 
+  it("summarizes comments only bots left apart from those a person joined", () => {
+    const bot = (login: string, createdAt: string): PullRequestComment => {
+      const comment = remark(login, createdAt);
+      return { ...comment, author: { login, name: null, avatarUrl: null, isBot: true } };
+    };
+    const summaryOf = (comments: ReadonlyArray<PullRequestComment>) =>
+      pullRequestWatchMessage({
+        number: 1,
+        url: "https://github.com/o/r/pull/1",
+        baseBranch: "main",
+        headSha: null,
+        report: evaluatePullRequestWatch(watch(), detail(), comments),
+      }).notification.summary;
+    assert.equal(summaryOf([bot("coderabbitai", "2026-10-02T12:06:00Z")]), "#1: new bot comments");
+    assert.equal(
+      summaryOf([
+        bot("coderabbitai", "2026-10-02T12:06:00Z"),
+        remark("reviewer", "2026-10-02T12:07:00Z"),
+      ]),
+      "#1: new comments",
+    );
+    assert.equal(summaryOf([remark("reviewer", "2026-10-02T12:07:00Z")]), "#1: new comments");
+  });
+
   it("cuts a long remark in the wake message without splitting an emoji", () => {
     const body = `${"x".repeat(196)}🚀 and more`;
     const report = evaluatePullRequestWatch(watch(), detail(), [

@@ -5289,6 +5289,7 @@
   "aecffd31da23e58a": "Återuppta ber om en ny, efter att ha verifierat grenen igen där det behövs, eller avbryt den.",
   "c7250921952f5239": "Återuppta ber planeraren om en ny plan; avbryt den om objektet inte behöver något arbete.",
   "6b1ab8f23fbd5e89": "Committa eller förkasta allt som inte är committat i worktree:n. Återuppta börjar sedan om från verifiering om inte grenen åter innehåller den verifierade, granskade commiten; om ändringar fortfarande inte är committade ber den först sin tråd att committa dem, om det finns en omgång kvar för det. Eller avbryt den.",
+  "00fe7ab0ebe100f9": "Återuppta tillåter lika många uppföljningsrundor igen, eller avbryt den. En ny kommentar från en person på pull requesten startar ändå en runda.",
   "60c1191444486f4b": "Återuppta låter Factory följa pull requesten igen och verifierar och granskar först grenen där det behövs, eller avbryt den.",
   "a2bd0aca6c38aab7": "Åtgärda det som anges vid behov, och återuppta eller avbryt den sedan.",
   "293f1af684b5212f": [

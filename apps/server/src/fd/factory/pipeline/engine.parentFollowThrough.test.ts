@@ -361,7 +361,7 @@ describe("a parent's pull request feedback", () => {
         status: "running",
         stage: "follow_through",
         awaiting: { type: "run", threadId: lastAuthor, runId: wakeRun },
-        followThrough: watched([wakeRun]),
+        followThrough: { ...watched([wakeRun]), rounds: 1 },
       },
       effects: [],
     } satisfies FactoryAdvance);
@@ -490,7 +490,7 @@ describe("a parent's follow-through round", () => {
       ...publishing.delivery,
       status: "pr_open",
       awaiting: null,
-      followThrough: watched([wakeRun], [], 200),
+      followThrough: { ...watched([wakeRun], [], 200), rounds: 1 },
     });
     // The next wake is the next round.
     const next = RunId.make("run-wake-2");
@@ -741,7 +741,7 @@ describe("a parent's wakes, cancel and pull request during a round", () => {
     expect(kept.effects).toEqual([]);
     expect(kept.delivery).toEqual({
       ...integrating,
-      followThrough: watched([wakeRun, later], [later]),
+      followThrough: { ...watched([wakeRun, later], [later]), rounds: 1 },
     });
 
     const publishing = run(
@@ -758,7 +758,7 @@ describe("a parent's wakes, cancel and pull request during a round", () => {
       status: "running",
       stage: "follow_through",
       awaiting: { type: "run", threadId: lastAuthor, runId: later },
-      followThrough: watched([wakeRun, later], [], 200),
+      followThrough: { ...watched([wakeRun, later], [], 200), rounds: 2 },
     });
   });
 
@@ -771,7 +771,7 @@ describe("a parent's wakes, cancel and pull request during a round", () => {
       const step = advance(state, laterWake);
       expect(step.delivery).toEqual({
         ...state,
-        followThrough: watched([wakeRun, later], [later]),
+        followThrough: { ...watched([wakeRun, later], [later]), rounds: 1 },
       });
       ignores(step.delivery, laterWake);
     }
@@ -812,7 +812,7 @@ describe("a parent's wakes, cancel and pull request during a round", () => {
     const ownerRun = RunId.make("run-owner-wake");
     const step = advance(cancelled, wake({ runId: ownerRun, sequence: WATCHED_AFTER + 20 }));
     expect(step).toEqual({
-      delivery: { ...cancelled, followThrough: watched([wakeRun, ownerRun]) },
+      delivery: { ...cancelled, followThrough: { ...watched([wakeRun, ownerRun]), rounds: 1 } },
       effects: [],
     } satisfies FactoryAdvance);
     for (const event of [

@@ -111,6 +111,11 @@ const everyBlock = {
   },
   plan_empty: { reason: "plan_empty", note: "The export already ships in the settings menu." },
   watch_ended: { reason: "watch_ended" },
+  follow_through_exhausted: {
+    reason: "follow_through_exhausted",
+    rounds: 3,
+    report: "checks failed",
+  },
   record_mismatch: {
     reason: "record_mismatch",
     expected: { headSha, tree },

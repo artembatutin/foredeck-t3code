@@ -5327,6 +5327,7 @@
   "aecffd31da23e58a": "Retomar pede uma nova, verificando a branch de novo quando necessário; ou cancele-a.",
   "c7250921952f5239": "Retomar pede um plano ao planejador novamente; cancele-a se o item não precisar de trabalho.",
   "6b1ab8f23fbd5e89": "Faça commit ou descarte o que não foi commitado no worktree. Retomar então recomeça a partir da verificação, a menos que a branch volte a conter o commit verificado e revisado; com alterações ainda não commitadas, primeiro pede à thread para fazer commit delas, se restar um turno para isso. Ou cancele-a.",
+  "00fe7ab0ebe100f9": "Retomar permite novamente o mesmo número de rodadas de acompanhamento, ou cancele. Um novo comentário de uma pessoa no pull request ainda inicia uma rodada.",
   "60c1191444486f4b": "Retomar faz o Factory acompanhar o pull request novamente, verificando e revisando a branch antes quando necessário; ou cancele-a.",
   "a2bd0aca6c38aab7": "Corrija o que for indicado, se necessário, e depois retome ou cancele-a.",
   "293f1af684b5212f": [

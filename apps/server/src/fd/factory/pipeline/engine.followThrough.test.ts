@@ -209,7 +209,7 @@ describe("Factory engine: adopting a pull request wake", () => {
         stage: "follow_through",
         awaiting: { type: "run", threadId: author, runId: wakeRun },
         reviewResponse: null,
-        followThrough: watched([wakeRun]),
+        followThrough: { ...watched([wakeRun]), rounds: 1 },
       },
       effects: [],
     });
@@ -362,7 +362,7 @@ describe("Factory engine: a follow-through round after its run", () => {
       stage: "pr",
       awaiting: null,
       pullRequest,
-      followThrough: watched([wakeRun], [], 200),
+      followThrough: { ...watched([wakeRun], [], 200), rounds: 1 },
       effectsIssued: 11,
     });
     expect(reopened.threads).toEqual({ author, reviewer: freshReviewer });
@@ -617,7 +617,7 @@ describe("Factory engine: wakes that come during a round", () => {
     expect(next.delivery).toEqual({
       ...queued,
       awaiting: { type: "run", threadId: author, runId: later },
-      followThrough: watched([wakeRun, later]),
+      followThrough: { ...watched([wakeRun, later]), rounds: 2 },
     });
     // Its end, not the first's, has the branch settled.
     const laterEnded = {
@@ -652,7 +652,7 @@ describe("Factory engine: wakes that come during a round", () => {
     ).delivery;
     const kept = advance(reviewing, laterWake).delivery;
     expect(kept.awaiting).toEqual(reviewing.awaiting);
-    expect(kept.followThrough).toEqual(watched([wakeRun, later], [later]));
+    expect(kept.followThrough).toEqual({ ...watched([wakeRun, later], [later]), rounds: 1 });
 
     const republishing = run(
       kept,
@@ -684,7 +684,7 @@ describe("Factory engine: wakes that come during a round", () => {
       stage: "follow_through",
       awaiting: { type: "run", threadId: author, runId: later },
       reviewResponse: null,
-      followThrough: watched([wakeRun, later], [], 200),
+      followThrough: { ...watched([wakeRun, later], [], 200), rounds: 2 },
     });
   });
 
@@ -826,7 +826,10 @@ describe("Factory engine: a watch core ended", () => {
       watch: watch(400),
     }).delivery;
     expect(reopened.status).toBe("pr_open");
-    expect(reopened.followThrough).toEqual(watched([wakeRun, endedRun], [], 400));
+    expect(reopened.followThrough).toEqual({
+      ...watched([wakeRun, endedRun], [], 400),
+      rounds: 0,
+    });
   });
 });
 
@@ -944,7 +947,10 @@ describe("Factory engine: wakes and watches across a republish", () => {
     const rearmed = { ...prOpen, followThrough: watched([wakeRun], [], 200) };
     const step = advance(rearmed, wake({ runId: later, sequence: 150 }));
     expect(step.delivery.awaiting).toEqual({ type: "run", threadId: author, runId: later });
-    expect(step.delivery.followThrough).toEqual(watched([wakeRun, later], [], 200));
+    expect(step.delivery.followThrough).toEqual({
+      ...watched([wakeRun, later], [], 200),
+      rounds: 1,
+    });
     // From before the first watch, it is nobody's to take.
     expect(advance(rearmed, wake({ runId: later, sequence: 90 })).delivery).toBe(rearmed);
   });
@@ -959,10 +965,11 @@ describe("Factory engine: wakes and watches across a republish", () => {
     const opened = (result: FactoryWatchState) =>
       advance(republishing, { type: "pr.opened", effectId: 11, pullRequest, watch: result })
         .delivery.followThrough;
-    expect(opened(watch(200, false))).toEqual(watched([wakeRun], [], 200));
+    expect(opened(watch(200, false))).toEqual({ ...watched([wakeRun], [], 200), rounds: 1 });
     // The owner's watch, which the PR stage read on and left, is not Factory's.
     expect(opened(watch(200, false, null))).toEqual({
       ...watched([wakeRun], [], 200),
+      rounds: 1,
       watchStartedAt: null,
     });
     // A result that was never stored loses no position: the first watch's stays the first.
@@ -1017,7 +1024,7 @@ describe("Factory engine: wakes and watches across a republish", () => {
     expect(step.effects).toEqual([]);
     expect(step.delivery).toEqual({
       ...cancelled,
-      followThrough: { ...watched([wakeRun]), heldUntil: 250, heldPullRequest },
+      followThrough: { ...watched([wakeRun]), rounds: 1, heldUntil: 250, heldPullRequest },
     });
     expect(advance(step.delivery, end).delivery).toBe(step.delivery);
     // The PR stage's result was never stored: the watch's commands give the positions.
@@ -1042,7 +1049,7 @@ describe("Factory engine: wakes a cancelled delivery takes", () => {
     const later = wake({ runId: ownerRun, sequence: WATCHED_AFTER + 20 });
     const step = advance(cancelled, later);
     expect(step).toEqual({
-      delivery: { ...cancelled, followThrough: watched([wakeRun, ownerRun]) },
+      delivery: { ...cancelled, followThrough: { ...watched([wakeRun, ownerRun]), rounds: 1 } },
       effects: [],
     });
     const released = advance(cancelled, endFound({ at: 300 })).delivery;
@@ -1106,5 +1113,199 @@ describe("Factory engine: a stop with a wake pending", () => {
     expect(stopped.effects).toEqual([]);
     expect(stopped.delivery.status).toBe("stopped");
     expect(stopped.delivery.checkpoint).toBe("verify");
+  });
+});
+
+describe("Factory engine: the follow-through limit", () => {
+  const limited = { ...prOpen, limits: { ...prOpen.limits, maxFollowThroughRounds: 3 } };
+  const checkWake = (index: number) =>
+    wake({
+      runId: RunId.make(`run-check-wake-${index}`),
+      sequence: WATCHED_AFTER + 10 * index,
+      report: "checks failed",
+    });
+  const personWake = (index: number) =>
+    wake({
+      runId: RunId.make(`run-person-wake-${index}`),
+      sequence: WATCHED_AFTER + 10 * index,
+      fromPerson: true,
+      report: "new comments",
+    });
+
+  /** Adopts the wake and runs its round through verify, review, record and republish. */
+  const throughRound = (state: FactoryDeliveryState, event: ReturnType<typeof wake>) => {
+    const adoptedRound = advance(state, event).delivery;
+    expect(adoptedRound.awaiting).toEqual({ type: "run", threadId: author, runId: event.runId });
+    const first = adoptedRound.effectsIssued;
+    const roundReviewer = ThreadId.make(`thread-reviewer-${event.runId}`);
+    const roundReview = RunId.make(`run-review-${event.runId}`);
+    const reviewing = run(
+      adoptedRound,
+      { type: "run.finished", threadId: author, runId: event.runId, status: "completed" },
+      { type: "settle.checked", effectId: first + 1, result: { status: "settled" } },
+      {
+        type: "command.finished",
+        effectId: first + 2,
+        outcome: { type: "receipt", receipt: receiptFor(approved) },
+      },
+      {
+        type: "thread.launched",
+        effectId: first + 3,
+        threadId: roundReviewer,
+        runId: roundReview,
+        worktreePath,
+        baseline: approved,
+      },
+    ).delivery;
+    const round = reviewing.reviewRound;
+    const reopened = run(
+      reviewing,
+      {
+        type: "review.submitted",
+        round,
+        threadId: roundReviewer,
+        runId: roundReview,
+        judgment: passed(approved, round),
+      },
+      { type: "run.finished", threadId: roundReviewer, runId: roundReview, status: "completed" },
+      {
+        type: "approval.recorded",
+        effectId: first + 4,
+        outcome: { type: "approved", evidencePath: "/a.json" },
+      },
+      { type: "pr.opened", effectId: first + 5, pullRequest, watch: watch(200) },
+    ).delivery;
+    expect(reopened.status).toBe("pr_open");
+    return reopened;
+  };
+
+  /** The delivery after three check rounds, open and idle at its limit. */
+  const atLimit = [1, 2, 3].reduce(
+    (state, index) => throughRound(state, checkWake(index)),
+    limited as FactoryDeliveryState,
+  );
+
+  it("runs three rounds for four failing-check wakes and blocks on the fourth with the count", () => {
+    expect(atLimit.followThrough?.rounds).toBe(3);
+    const fourth = checkWake(4);
+    const step = advance(atLimit, fourth);
+    expect(step.effects).toEqual([]);
+    expect(step.delivery.status).toBe("blocked");
+    expect(step.delivery.awaiting).toBeNull();
+    expect(step.delivery.block).toEqual({
+      reason: "follow_through_exhausted",
+      rounds: 3,
+      report: "checks failed",
+    });
+    // Taken, so not adopted again, and refused, so the worker stops its run.
+    expect(step.delivery.followThrough?.runs).toContain(fourth.runId);
+    expect(step.delivery.followThrough?.refused).toEqual([fourth.runId]);
+    expect(step.delivery.followThrough?.rounds).toBe(3);
+    expect(advance(step.delivery, fourth).delivery).toBe(step.delivery);
+  });
+
+  it("blocks on the limit's wake when it was pending behind a round", () => {
+    const twoRounds = [1, 2].reduce(
+      (state, index) => throughRound(state, checkWake(index)),
+      limited as FactoryDeliveryState,
+    );
+    // The third round runs; the fourth wake waits behind it and is refused once it ends.
+    const third = advance(twoRounds, checkWake(3)).delivery;
+    const queued = advance(third, checkWake(4)).delivery;
+    expect(queued.followThrough?.pending).toEqual([checkWake(4).runId]);
+    const next = advance(queued, {
+      type: "run.finished",
+      threadId: author,
+      runId: checkWake(3).runId,
+      status: "completed",
+    });
+    expect(next.delivery.block).toEqual({
+      reason: "follow_through_exhausted",
+      rounds: 3,
+      report: "checks failed",
+    });
+    expect(next.delivery.followThrough?.refused).toEqual([checkWake(4).runId]);
+  });
+
+  it("starts a round for a person's comment past the limit, and refuses a bot's", () => {
+    const person = personWake(4);
+    const step = advance(atLimit, person);
+    expect(step.delivery.status).toBe("running");
+    expect(step.delivery.awaiting).toEqual({ type: "run", threadId: author, runId: person.runId });
+    expect(step.delivery.followThrough?.rounds).toBe(4);
+
+    const bot = wake({
+      runId: RunId.make("run-bot-wake"),
+      sequence: WATCHED_AFTER + 40,
+      fromPerson: false,
+      report: "new bot comments",
+    });
+    expect(advance(atLimit, bot).delivery.block).toEqual({
+      reason: "follow_through_exhausted",
+      rounds: 3,
+      report: "new bot comments",
+    });
+  });
+
+  it("starts a round for a person's comment once blocked at the limit, refusing checks' wakes", () => {
+    const blockedAtLimit = advance(atLimit, checkWake(4)).delivery;
+    // More check feedback while blocked starts nothing and its run is stopped.
+    const another = checkWake(5);
+    const refusedAgain = advance(blockedAtLimit, another).delivery;
+    expect(refusedAgain.status).toBe("blocked");
+    expect(refusedAgain.followThrough?.pending).toEqual([]);
+    expect(refusedAgain.followThrough?.refused).toEqual([checkWake(4).runId, another.runId]);
+
+    const person = personWake(6);
+    const step = advance(refusedAgain, person);
+    expect(step.delivery.status).toBe("running");
+    expect(step.delivery.block).toBeNull();
+    expect(step.delivery.stage).toBe("follow_through");
+    expect(step.delivery.awaiting).toEqual({ type: "run", threadId: author, runId: person.runId });
+  });
+
+  it("allows the same number of rounds again after a resume", () => {
+    const blockedAtLimit = advance(atLimit, checkWake(4)).delivery;
+    const resumed = advance(
+      blockedAtLimit,
+      resume({
+        worktree: {
+          settle: { status: "settled" },
+          commit: { headSha: approved, tree: receiptFor(approved).tree },
+          approvedSha: approved,
+        },
+      }),
+    );
+    expect(resumed.delivery.status).not.toBe("blocked");
+    expect(resumed.delivery.followThrough?.rounds).toBe(0);
+    const [republish] = resumed.effects;
+    expect(republish?.type).toBe("open_pr");
+    const reopened = advance(resumed.delivery, {
+      type: "pr.opened",
+      effectId: republish?.id ?? 0,
+      pullRequest,
+      watch: watch(300),
+    }).delivery;
+    expect(reopened.status).toBe("pr_open");
+    const again = [5, 6, 7].reduce(
+      (state, index) => throughRound(state, checkWake(index)),
+      reopened as FactoryDeliveryState,
+    );
+    expect(again.followThrough?.rounds).toBe(3);
+    expect(advance(again, checkWake(8)).delivery.block).toEqual({
+      reason: "follow_through_exhausted",
+      rounds: 3,
+      report: "checks failed",
+    });
+  });
+
+  it("defaults to three rounds for a delivery stored without its own limit", () => {
+    const unlimited = [1, 2, 3].reduce(
+      (state, index) => throughRound(state, checkWake(index)),
+      prOpen,
+    );
+    expect(advance(unlimited, checkWake(4)).delivery.block?.reason).toBe(
+      "follow_through_exhausted",
+    );
   });
 });

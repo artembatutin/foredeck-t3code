@@ -335,6 +335,12 @@ const describeEffect = (effect: FactoryEffect) => {
   }
 };
 
+/** The wakes the follow-through limit refused, oldest first (see `FactoryFollowThrough.refused`). */
+const refusedWakes = (state: FactoryDeliveryState): ReadonlyArray<RunId> =>
+  state.followThrough?.refused ?? [];
+
+const REFUSED_WAKE_REASON = "Factory's follow-through limit was reached";
+
 /** A refused effect's detail: what Factory did not do, then the refusal's fixed text. */
 const refusalDetail = (effect: FactoryEffect, category: FactoryAdmission.FactoryAdmissionRefusal) =>
   `Factory did not ${describeEffect(effect)}. ${FactoryAdmission.admissionRefusalText[category]}`;
@@ -869,7 +875,7 @@ const make = Effect.gen(function* () {
    */
   const interruptCancelled = (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
-    run: { readonly threadId: ThreadId; readonly runId?: RunId },
+    run: { readonly threadId: ThreadId; readonly runId?: RunId; readonly reason?: string },
   ) =>
     Effect.suspend(() => threads.interruptRun(delivery, run)).pipe(
       Effect.catchCause((cause) =>
@@ -1022,6 +1028,10 @@ const make = Effect.gen(function* () {
     ) {
       yield* stopTakenWakes(stored);
     }
+    // A wake the follow-through limit refused runs no round, so its run stops. One still queued
+    // is stopped as it goes live (see `stopCancelledRun`).
+    const refused = refusedWakes(next.delivery).slice(refusedWakes(before).length);
+    if (refused.length > 0) yield* stopRefusedWakes(stored, refused);
     // The watch is to be released (see `releaseWatch` in the state).
     const released =
       next.delivery.releaseWatch === true && before.releaseWatch !== true
@@ -1047,6 +1057,31 @@ const make = Effect.gen(function* () {
         ? Effect.interrupt
         : Effect.logWarning(
             "factory could not read the thread a cancelled delivery's pull request is linked to",
+            cause,
+          ),
+    ),
+  );
+
+  /** Stops the runs of these refused wakes live on the delivery's followed thread. */
+  const stopRefusedWakes = Effect.fn("FactoryWorker.stopRefusedWakes")(
+    function* (
+      delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+      refused: ReadonlyArray<RunId>,
+    ) {
+      const threadId = followedThread(delivery.state);
+      if (threadId === undefined) return;
+      const runs = yield* Effect.suspend(() => threads.liveRunsOn([threadId]));
+      for (const run of runs) {
+        if (refused.includes(run.runId)) {
+          yield* interruptCancelled(delivery, { ...run, reason: REFUSED_WAKE_REASON });
+        }
+      }
+    },
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.interrupt
+        : Effect.logWarning(
+            "factory could not stop a wake its follow-through limit refused",
             cause,
           ),
     ),
@@ -1800,6 +1835,9 @@ const make = Effect.gen(function* () {
           ? [parent, launcher]
           : [launcher];
       for (const delivery of owners) {
+        if (refusedWakes(delivery.state).includes(run.runId)) {
+          return yield* interruptCancelled(delivery, { ...run, reason: REFUSED_WAKE_REASON });
+        }
         if (delivery.state.status !== "cancelled") continue;
         const adopted = adoptedRuns(delivery.state);
         if (!(yield* threads.carriesFactoryTurn(run.threadId, run.runId, adopted))) continue;

@@ -5216,6 +5216,7 @@
   "aecffd31da23e58a": "Resume asks for a new one, after verifying the branch again where it must, or cancel it.",
   "c7250921952f5239": "Resume asks the planner for a plan again; cancel it if the item needs no work.",
   "6b1ab8f23fbd5e89": "Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
+  "00fe7ab0ebe100f9": "Resume allows as many follow-through rounds again, or cancel it. A new comment from a person on the pull request still starts a round.",
   "60c1191444486f4b": "Resume has Factory follow the pull request again, verifying and reviewing the branch first where it must, or cancel it.",
   "a2bd0aca6c38aab7": "Fix what it names if needed, then resume or cancel it.",
   "293f1af684b5212f": [

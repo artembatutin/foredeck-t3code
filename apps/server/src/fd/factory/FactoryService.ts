@@ -1459,6 +1459,9 @@ const make = Effect.gen(function* () {
                       limits: {
                         maxFixRounds: limits.maxFixRounds,
                         maxReviewRounds: limits.maxReviewRounds,
+                        ...("maxFollowThroughRounds" in limits
+                          ? { maxFollowThroughRounds: limits.maxFollowThroughRounds }
+                          : {}),
                       },
                       ...(ceiling === undefined ? {} : { runtimeModeCeiling: ceiling }),
                       ...(reviewed === undefined ? {} : { reviewedExecution: reviewed }),

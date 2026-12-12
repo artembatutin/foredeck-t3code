@@ -256,6 +256,12 @@ export const factoryBlockedNextStep = (
           "Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
         ),
       );
+    case "follow_through_exhausted":
+      return resolve(
+        msg(
+          "Resume allows as many follow-through rounds again, or cancel it. A new comment from a person on the pull request still starts a round.",
+        ),
+      );
     case "watch_ended":
       return resolve(
         msg(

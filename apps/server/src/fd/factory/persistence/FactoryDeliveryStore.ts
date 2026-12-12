@@ -195,6 +195,12 @@ const StoredBlock = Schema.Union([
   Schema.Struct({ reason: Schema.Literal("invalid_submission"), problems: Problems }),
   Schema.Struct({ reason: Schema.Literal("plan_empty"), note: Schema.NullOr(Schema.String) }),
   Schema.Struct({ reason: Schema.Literal("watch_ended") }),
+  // Added with the follow-through limit.
+  Schema.Struct({
+    reason: Schema.Literal("follow_through_exhausted"),
+    rounds: NonNegativeInt,
+    report: Schema.NullOr(Schema.String),
+  }),
   // Added with reviewed deliveries.
   Schema.Struct({
     reason: Schema.Literal("allowance_exhausted"),
@@ -268,6 +274,8 @@ const StoredDeliveryState = Schema.Struct({
   limits: Schema.Struct({
     maxFixRounds: StoredRoundLimit,
     maxReviewRounds: StoredRoundLimit,
+    // Added with the follow-through limit: absent rows run its default.
+    maxFollowThroughRounds: Schema.optionalKey(StoredRoundLimit),
   }).pipe(Schema.withDecodingDefault(Effect.succeed(defaultRoundLimits))),
   risk: FactoryTaskRisk.pipe(Schema.withDecodingDefault(Effect.succeed("normal" as const))),
   // Added with runtime ceilings: absent from rows stored before them and from deliveries started
@@ -334,6 +342,11 @@ const StoredDeliveryState = Schema.Struct({
       runs: Schema.Array(RunId),
       pending: Schema.Array(RunId).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
       watchEnded: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+      // Added with the follow-through limit: rows stored before it counted no rounds.
+      rounds: Schema.optionalKey(NonNegativeInt),
+      fromPeople: Schema.optionalKey(Schema.Array(RunId)),
+      latestReport: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      refused: Schema.optionalKey(Schema.Array(RunId)),
     }),
   ),
   // Set by a cancel while a watch Factory started may be on, until the worker ends it.

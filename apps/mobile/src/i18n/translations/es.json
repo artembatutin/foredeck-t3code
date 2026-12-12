@@ -5318,6 +5318,7 @@
   "aecffd31da23e58a": "Al reanudar se pide una nueva, tras volver a verificar la rama si es necesario; o cancélala.",
   "c7250921952f5239": "Al reanudar se vuelve a pedir un plan al planificador; cancélala si el elemento no necesita trabajo.",
   "6b1ab8f23fbd5e89": "Haz commit o descarta todo lo que no tenga commit en el worktree. Al reanudar se empieza de nuevo desde la verificación, salvo que la rama vuelva a contener el commit verificado y revisado; si aún hay cambios sin commit, primero pide a su hilo que haga commit de ellos, si queda un turno para ello. O cancélala.",
+  "00fe7ab0ebe100f9": "Reanudar permite de nuevo el mismo número de rondas de seguimiento, o cancélalo. Un comentario nuevo de una persona en el pull request sigue iniciando una ronda.",
   "60c1191444486f4b": "Al reanudar, Factory vuelve a dar seguimiento al pull request, verificando y revisando antes la rama si es necesario; o cancélala.",
   "a2bd0aca6c38aab7": "Arregla lo que indica si hace falta y luego reanúdala o cancélala.",
   "293f1af684b5212f": [

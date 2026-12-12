@@ -70,6 +70,7 @@ const FACTORY_BLOCK_REASONS = [
   "invalid_submission",
   "plan_empty",
   "watch_ended",
+  "follow_through_exhausted",
   "allowance_exhausted",
   "reviewed_refused",
   "record_mismatch",
@@ -362,6 +363,11 @@ export const FactoryProjectSettings = Schema.Struct({
   limits: Schema.Struct({
     maxFixRounds: RoundLimit.pipe(Schema.withDecodingDefault(Effect.succeed(2))),
     maxReviewRounds: RoundLimit.pipe(Schema.withDecodingDefault(Effect.succeed(2))),
+    /**
+     * The rounds checks' and bots' feedback may start on a delivery's open pull request before it
+     * blocks; a resume allows as many again. A person's comment always starts one.
+     */
+    maxFollowThroughRounds: RoundLimit.pipe(Schema.withDecodingDefault(Effect.succeed(3))),
     verifyTimeoutMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })).pipe(
       Schema.withDecodingDefault(Effect.succeed(30)),
     ),
@@ -408,7 +414,7 @@ const FactoryReviewedPromptOverride = Schema.Union([
  * What an owner reviewed for one delivery: it runs on these, never on project settings, which it
  * cannot widen. Every field is required, so a partial review cannot start anything; a defaulted
  * role holds what it resolved to. `verifyTimeoutMinutes` is per command; no aggregate budget
- * exists.
+ * exists, though follow-through rounds stop at the project's default limit.
  */
 export const FactoryReviewedExecution = Schema.Struct({
   receiptId: FactorySlug,

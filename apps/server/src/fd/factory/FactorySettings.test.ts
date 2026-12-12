@@ -53,6 +53,7 @@ describe("FactorySettings", () => {
         limits: {
           maxFixRounds: 2,
           maxReviewRounds: 2,
+          maxFollowThroughRounds: 3,
           verifyTimeoutMinutes: 30,
           maxActiveDeliveries: null,
         },

@@ -11,6 +11,7 @@ import {
   currentReviewPass,
   deliveryPipeline,
   FIX_COMMIT_TURNS,
+  FOLLOW_THROUGH_ROUNDS,
   followedThread,
   followUpReviewerThread,
   isTerminal,
@@ -227,10 +228,9 @@ const refunded = (delivery: FactoryDeliveryState, effect: FactoryEffect): Factor
 };
 
 /**
- * A resumed delivery's fresh retry allowance (owner decision): repair rounds, fix-commit turns and
- * fingerprints start over; limits stay. A reviewed delivery keeps the counts its owner approved and
- * forgets only fingerprints: more rounds take a new review (`reviewed.amended`). Receipts, reviews
- * and approvals stay; none is taken for the commit the resume finds.
+ * A resumed delivery's fresh retry allowance (owner decision): repair rounds, fix-commit turns,
+ * fingerprints and follow-through rounds start over; limits stay. A reviewed delivery keeps the
+ * repair counts its owner approved: more take a new review (`reviewed.amended`).
  */
 const resumed = (delivery: FactoryDeliveryState): FactoryDeliveryState => ({
   ...delivery,
@@ -244,7 +244,7 @@ const resumed = (delivery: FactoryDeliveryState): FactoryDeliveryState => ({
   // The owner's resume is the decision to watch the pull request again (see `pr.opened`).
   ...(delivery.followThrough === undefined
     ? {}
-    : { followThrough: { ...delivery.followThrough, watchEnded: false } }),
+    : { followThrough: { ...delivery.followThrough, watchEnded: false, rounds: 0 } }),
 });
 
 type FactoryResumedWorktree = NonNullable<FactoryResumeCheck["worktree"]>;
@@ -445,24 +445,50 @@ const continueChildren = (delivery: FactoryDeliveryState): FactoryAdvance => {
   );
 };
 
+/** Whether the wake carries a comment a person left (see `FactoryFollowThrough.fromPeople`). */
+const isFromPerson = (delivery: FactoryDeliveryState, runId: RunId) =>
+  delivery.followThrough?.fromPeople?.includes(runId) === true;
+
+/** The delivery with the wake refused by the follow-through limit (see `refused`). */
+const refusing = (delivery: FactoryDeliveryState, runId: RunId): FactoryDeliveryState => {
+  const { followThrough } = delivery;
+  return followThrough === undefined
+    ? delivery
+    : {
+        ...delivery,
+        followThrough: { ...followThrough, refused: [...(followThrough.refused ?? []), runId] },
+      };
+};
+
 /**
- * A follow-through round answering the wake's run on the thread the pull request is linked to (see
- * `followedThread`): the delivery runs again and awaits that run. The answer to a wake is no
- * fix-review reply, so the round's review starts on a fresh reviewer thread, a parent's integrate
- * reviewer as always.
+ * A follow-through round awaiting the wake's run on the followed thread; its review starts on a
+ * fresh reviewer thread, as a wake is no fix-review reply. Past the limit, feedback from checks or
+ * bots blocks the delivery instead and its run is stopped; a person's comment always starts one.
  */
 const adoptWake = (delivery: FactoryDeliveryState, runId: RunId): FactoryAdvance => {
   const threadId = followedThread(delivery);
-  return threadId === undefined
-    ? unchanged(delivery)
-    : step({
-        ...delivery,
-        // A stop the owner asked for still stops at the round's next boundary.
-        status: delivery.status === "stopping" ? "stopping" : "running",
-        stage: standardStages.follow_through.name,
-        awaiting: { type: "run", threadId, runId },
-        reviewResponse: null,
-      });
+  if (threadId === undefined) return unchanged(delivery);
+  const rounds = delivery.followThrough?.rounds ?? 0;
+  const limit = delivery.limits.maxFollowThroughRounds ?? FOLLOW_THROUGH_ROUNDS;
+  if (rounds >= limit && !isFromPerson(delivery, runId)) {
+    return blocked(refusing(delivery, runId), {
+      reason: "follow_through_exhausted",
+      rounds,
+      report: delivery.followThrough?.latestReport ?? null,
+    });
+  }
+  return step({
+    ...delivery,
+    // A stop the owner asked for still stops at the round's next boundary.
+    status: delivery.status === "stopping" ? "stopping" : "running",
+    block: null,
+    stage: standardStages.follow_through.name,
+    awaiting: { type: "run", threadId, runId },
+    reviewResponse: null,
+    ...(delivery.followThrough === undefined
+      ? {}
+      : { followThrough: { ...delivery.followThrough, rounds: rounds + 1 } }),
+  });
 };
 
 /**
@@ -505,6 +531,17 @@ const published = (
       ? {}
       : {
           followThrough: {
+            // Rounds and what the limit judged outlast a republish; the held watch is this stage's.
+            ...(previous === undefined
+              ? {}
+              : {
+                  ...(previous.rounds === undefined ? {} : { rounds: previous.rounds }),
+                  ...(previous.fromPeople === undefined ? {} : { fromPeople: previous.fromPeople }),
+                  ...(previous.latestReport === undefined
+                    ? {}
+                    : { latestReport: previous.latestReport }),
+                  ...(previous.refused === undefined ? {} : { refused: previous.refused }),
+                }),
             watchedAfter: previous?.watchedAfter ?? watch.firstAt,
             armedAt: watch.at,
             watchStartedAt: watch.held,
@@ -805,7 +842,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       return step({
         ...delivery,
         supersededReceipts: [...supersededReceipts, reviewedExecution.receiptId],
-        limits: { maxFixRounds, maxReviewRounds },
+        limits: { ...delivery.limits, maxFixRounds, maxReviewRounds },
         reviewedExecution: {
           ...reviewedExecution,
           receiptId: event.receiptId,
@@ -827,7 +864,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       return step({
         ...delivery,
         supersededReceipts: [...supersededReceipts, reviewedExecution.receiptId],
-        limits: { maxFixRounds, maxReviewRounds },
+        limits: { ...delivery.limits, maxFixRounds, maxReviewRounds },
         runtimeModeCeiling: event.execution.runtimeCeiling,
         reviewedExecution: event.execution,
         ...(event.owesResume ? { reviewResumeOwed: event.execution.receiptId } : {}),
@@ -916,6 +953,7 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
         ...delivery,
         ...(linked === undefined ? {} : { pullRequestThread: linked }),
         followThrough: {
+          ...followThrough,
           watchedAfter: followThrough?.watchedAfter ?? event.firstAt,
           armedAt: followThrough?.armedAt ?? event.firstAt,
           runs: followThrough?.runs ?? [],
@@ -1003,13 +1041,33 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
           };
           return idle ? blocked(ended, { reason: "watch_ended" }) : step(ended);
         }
-        case "feedback":
+        case "feedback": {
+          const taken = {
+            ...delivery,
+            followThrough: {
+              ...owned,
+              ...(event.report === undefined ? {} : { latestReport: event.report }),
+              ...(event.fromPerson === true
+                ? { fromPeople: [...(owned.fromPeople ?? []), event.runId] }
+                : {}),
+            },
+          };
+          // Blocked at its limit, a person's comment starts a round, and other feedback none.
+          if (
+            delivery.status === "blocked" &&
+            delivery.block?.reason === "follow_through_exhausted"
+          ) {
+            return event.fromPerson === true
+              ? adoptWake(taken, event.runId)
+              : step(refusing(taken, event.runId));
+          }
           return idle
-            ? adoptWake({ ...delivery, followThrough: owned }, event.runId)
+            ? adoptWake(taken, event.runId)
             : step({
-                ...delivery,
-                followThrough: { ...owned, pending: [...owned.pending, event.runId] },
+                ...taken,
+                followThrough: { ...taken.followThrough, pending: [...owned.pending, event.runId] },
               });
+        }
       }
     }
     case "branch.settled":

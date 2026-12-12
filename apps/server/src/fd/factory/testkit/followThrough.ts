@@ -344,13 +344,14 @@ let wakes = 0;
 
 /**
  * What a watch's wake reports, as core's watch reactor sends it: checks that failed, new comments,
- * every check passing, no check reported on a host that always reports them, the watch ending
+ * new comments only bots left, every check passing, no check reported on a host that always reports them, the watch ending
  * because the pull request could not be read, or ending after too many comment-only updates (that
  * last wake carries its comments).
  */
 export type WakeReport =
   | "checks-failed"
   | "remarks"
+  | "bot-remarks"
   | "checks-passed"
   | "no-checks"
   | "unreadable"
@@ -381,6 +382,11 @@ export const wakeThread = (
         watch: { ...watch, remarkIds: [...watch.remarkIds, `remark-${wakes}`], wakes: 1 },
         outcome: "updated",
         summary: `${pr}: new comments`,
+      },
+      "bot-remarks": {
+        watch: { ...watch, remarkIds: [...watch.remarkIds, `remark-${wakes}`], wakes: 1 },
+        outcome: "updated",
+        summary: `${pr}: new bot comments`,
       },
       "checks-passed": {
         watch: { ...watch, passed: true, passedChecks: ["ci"] },
