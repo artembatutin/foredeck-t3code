@@ -647,7 +647,8 @@ describe("FactoryService.resume, with faked threads over a real worktree", () =>
               role: "author",
               workspace: { type: "worktree", branch, baseRef: "HEAD" },
             },
-            detail: "Factory could not launch the author thread (ProjectionStoreReadError).",
+            detail:
+              "Factory hit an unexpected error while trying to launch the author thread: Failed to read orchestration projection for thread thread-author.",
           });
           assert.deepStrictEqual(failed.threads, {});
           assert.isNull(failed.worktreePath);

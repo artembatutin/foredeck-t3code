@@ -855,7 +855,7 @@ describe("Work comments on a delivery's transitions", () => {
     const launchFailed = {
       type: "effect.failed",
       effectId: 1,
-      detail: "Factory could not launch the author thread (unexpected error).",
+      detail: "Factory hit an unexpected error while trying to launch the author thread.",
     } satisfies FactoryEvent;
     // Nothing was recorded of the failed launch, so a resume issues it again, as effect 1.
     const resume: FactoryEvent = {

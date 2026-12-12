@@ -311,7 +311,8 @@ describe("Factory follow-through of a single item's pull request", () => {
 
           yield* syncPullRequest(author, link, "merged");
           const blocked = yield* stateOf(deliveryId);
-          const detail = "Factory could not close out the merged pull request (WorkUnavailable).";
+          const detail =
+            "Factory could not close out the merged pull request: The task file could not be written.";
           assert.strictEqual(blocked.status, "blocked");
           assert.deepStrictEqual(blocked.block, {
             reason: "effect_failed",
@@ -379,8 +380,7 @@ describe("Factory follow-through of a single item's pull request", () => {
           assert.deepStrictEqual(blocked.block, {
             reason: "effect_failed",
             effect: { id: blocked.effectsIssued, type: "close_out" },
-            detail:
-              "Factory could not close out the merged pull request (FactoryCloseOutAwaitingSourceError).",
+            detail: `Factory could not close out the merged pull request. Factory delivery ${deliveryId} is waiting for the source of item ${world.itemRef.itemId} to close it; resume once it has.`,
           });
           assert.strictEqual(source.reads - before, 3);
 
@@ -1028,7 +1028,8 @@ describe("Factory's close-out reads what is there now", () => {
           assert.deepStrictEqual(blocked.block, {
             reason: "effect_failed",
             effect: { id: blocked.effectsIssued, type: "close_out" },
-            detail: "Factory could not close out the merged pull request (WorkUnsupported).",
+            detail:
+              "Factory could not close out the merged pull request: No Jira transition reaches that status from here.",
           });
           assert.deepStrictEqual(world.worktreeRemovals, []);
           assert.isTrue(yield* world.exists(worktreePath));

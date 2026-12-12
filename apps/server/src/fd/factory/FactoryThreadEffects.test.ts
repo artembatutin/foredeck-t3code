@@ -794,9 +794,9 @@ describe("FactoryThreadEffects baselines of new worktrees", () => {
 
         const state = yield* stored;
         assert.strictEqual(state.status, "blocked");
-        assert.strictEqual(
-          state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-          "Factory could not launch the author thread (FactoryBranchStartError).",
+        assert.match(
+          state.block?.reason === "effect_failed" ? state.block.detail : "",
+          /^Factory could not launch the author thread\. Factory could not tell which commit branch \S+ started at in \S+\.$/,
         );
         assert.isNull(state.baseline);
         assert.isNull(state.worktreePath);
@@ -1019,7 +1019,8 @@ describe("FactoryThreadEffects failures", () => {
             role: "author",
             workspace: { type: "existing_worktree", worktreePath: worktree },
           },
-          detail: "Factory could not launch the author thread (ThreadLaunchError).",
+          detail:
+            "Factory hit an unexpected error while trying to launch the author thread: Thread launch factory-launch:delivery-1:1 failed during provision-worktree. token=[redacted] rejected by the registry.",
         });
         assert.notInclude(JSON.stringify(state), "hunter2");
         assert.strictEqual(state.worktreePath, before.worktreePath);
@@ -1066,7 +1067,7 @@ describe("FactoryThreadEffects failures", () => {
         assert.strictEqual(state.block?.reason, "effect_failed");
         assert.strictEqual(
           state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-          "Factory could not send the fix-commit turn (OrchestratorCommandRejectedError).",
+          "Factory hit an unexpected error while trying to send the fix-commit turn: Orchestration command message.dispatch (factory-fix-commit:delivery-1:3) was rejected before commit.",
         );
         assert.strictEqual(state.worktreePath, before.worktreePath);
         assert.deepStrictEqual(state.threads, before.threads);
@@ -1088,7 +1089,7 @@ describe("FactoryThreadEffects failures", () => {
         assert.strictEqual(state.block?.reason, "effect_failed");
         assert.strictEqual(
           state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-          "Factory could not launch the author thread (ProjectionStoreReadError).",
+          "Factory hit an unexpected error while trying to launch the author thread: Failed to read orchestration projection for thread factory-thread:delivery-1:1.",
         );
         assert.isNull(state.worktreePath);
         assert.deepStrictEqual(state.threads, {});
@@ -1134,7 +1135,8 @@ describe("FactoryThreadEffects failures", () => {
             role: "author",
             workspace: { type: "worktree", branch, baseRef: "main" },
           },
-          detail: "Factory could not launch the author thread (ProjectionStoreReadError).",
+          detail:
+            "Factory hit an unexpected error while trying to launch the author thread: Failed to read orchestration projection for thread factory-thread:delivery-1:1.",
         });
         assert.isNull(state.awaiting);
         assert.isNull(state.worktreePath);
@@ -1182,7 +1184,7 @@ describe("FactoryThreadEffects failures", () => {
         assert.strictEqual(state.status, "blocked");
         assert.strictEqual(
           state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-          "Factory could not send the fix-commit turn (ProjectionStoreReadError).",
+          "Factory hit an unexpected error while trying to send the fix-commit turn: Failed to read orchestration projection for thread factory-thread:delivery-1:1.",
         );
         assert.isNull(state.awaiting);
         assert.strictEqual(state.worktreePath, before.worktreePath);
@@ -1203,9 +1205,9 @@ describe("FactoryThreadEffects failures", () => {
 
         assert.strictEqual(world.launches.length, 0);
         const state = yield* stored;
-        assert.strictEqual(
-          state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-          "Factory could not launch the author thread (FactoryBaselineError).",
+        assert.match(
+          state.block?.reason === "effect_failed" ? state.block.detail : "",
+          /^Factory could not launch the author thread\. Factory could not resolve no-such-branch to a commit in \S+\.$/,
         );
       }),
     ),

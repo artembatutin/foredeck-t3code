@@ -34,8 +34,8 @@ import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
+import { errorTagOf, failureSentence } from "./failureDetail.ts";
 import { readBranchCreation } from "./git/branchStart.ts";
-import { isFactoryHostServerError } from "./git/hostRetry.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { resolveSetupCommand, resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
@@ -44,8 +44,6 @@ import * as FactoryStageRunStore from "./persistence/FactoryStageRunStore.ts";
 import * as FactoryTaskStore from "./persistence/FactoryTaskStore.ts";
 import * as FactoryWorkCommentStore from "./persistence/FactoryWorkCommentStore.ts";
 import { transitionComment } from "./pipeline/comments.ts";
-import { isFactoryPromptOverrideError } from "./prompts/overrides.ts";
-import { isFactoryReviewedExecutionRefusedError } from "./reviewedExecution.ts";
 import { advance } from "./pipeline/engine.ts";
 import { failureFingerprint } from "./pipeline/fingerprint.ts";
 import {
@@ -70,7 +68,7 @@ import type {
 import * as FactoryVerifyRunner from "./verify/FactoryVerifyRunner.ts";
 
 /** The delivery has nothing to run for the stage: only verify has a command, run in the worktree. */
-class FactoryStageCommandError extends Schema.TaggedError<FactoryStageCommandError>()(
+export class FactoryStageCommandError extends Schema.TaggedError<FactoryStageCommandError>()(
   "FactoryStageCommandError",
   { stage: FactoryStageName },
 ) {
@@ -83,7 +81,7 @@ class FactoryStageCommandError extends Schema.TaggedError<FactoryStageCommandErr
  * The delivery stopped awaiting its author's launch while the setup command ran, as a cancel does:
  * the launch sends no opening turn, and the delivery takes nothing of its failure.
  */
-class FactoryLaunchWithdrawnError extends Schema.TaggedError<FactoryLaunchWithdrawnError>()(
+export class FactoryLaunchWithdrawnError extends Schema.TaggedError<FactoryLaunchWithdrawnError>()(
   "FactoryLaunchWithdrawnError",
   { deliveryId: FactoryDeliveryId },
 ) {
@@ -97,7 +95,7 @@ class FactoryLaunchWithdrawnError extends Schema.TaggedError<FactoryLaunchWithdr
  * the parent's children, has no worktree to share, its starting commit cannot be established, or
  * the first child started somewhere other than where the branch started. Nothing was started.
  */
-class FactoryChildStartError extends Schema.TaggedError<FactoryChildStartError>()(
+export class FactoryChildStartError extends Schema.TaggedError<FactoryChildStartError>()(
   "FactoryChildStartError",
   {
     child: FactoryDeliveryId,
@@ -336,41 +334,28 @@ const describeEffect = (effect: FactoryEffect) => {
   }
 };
 
-const SAFE_TAG = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
-
 /** A refused effect's detail: what Factory did not do, then the refusal's fixed text. */
 const refusalDetail = (effect: FactoryEffect, category: FactoryAdmission.FactoryAdmissionRefusal) =>
   `Factory did not ${describeEffect(effect)}. ${FactoryAdmission.admissionRefusalText[category]}`;
 
 /**
- * The `effect.failed` detail: what failed and the failure's tag. Never a message or cause, which
- * can carry command output or provider text, except fixed-text ones (refusals, and a host's
- * repeated server error). A refused launch opening reads as a refused effect.
+ * The `effect.failed` detail: what failed and why, as `failureSentence` words it. A refused launch
+ * opening reads as a refused effect.
  */
 const failureDetail = (effect: FactoryEffect, cause: Cause.Cause<unknown>) => {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
   if (FactoryAdmission.isFactoryOpeningRefusedError(error)) {
     return refusalDetail(effect, error.category);
   }
-  if (
-    FactoryVerifyRunner.isFactorySetupFailedError(error) ||
-    FactoryPullRequest.isFactoryPublicationRefusedError(error) ||
-    FactoryPullRequest.isFactoryPullRequestMergeError(error) ||
-    isFactoryPromptOverrideError(error) ||
-    isFactoryReviewedExecutionRefusedError(error) ||
-    FactoryThreadEffects.isFactoryRuntimeModeRefusedError(error) ||
-    FactoryThreadEffects.isFactoryModelMissingError(error) ||
-    isFactoryHostServerError(error)
-  ) {
-    return `Factory could not ${describeEffect(effect)}. ${error.message}`;
-  }
-  const tag = typeof error === "object" && error !== null && "_tag" in error ? error._tag : null;
-  if (tag === "SourceControlProviderError") {
-    return `Factory could not ${describeEffect(effect)}: the branch's remote host refused or could not be reached. Check that the remote is a repository on a host Factory opens pull requests on, such as GitHub, and that this environment is signed in to it under Settings → Source control.`;
-  }
-  const kind = typeof tag === "string" && SAFE_TAG.test(tag) ? tag : "unexpected error";
-  return `Factory could not ${describeEffect(effect)} (${kind}).`;
+  return failureSentence(describeEffect(effect), error);
 };
+
+/** `failureDetail`, after logging the error's class, which the detail never names. */
+const loggedFailureDetail = (effect: FactoryEffect, cause: Cause.Cause<unknown>) =>
+  Effect.logWarning("factory effect failed", {
+    effect: effect.type,
+    error: errorTagOf(Option.getOrUndefined(Cause.findErrorOption(cause))) ?? "defect",
+  }).pipe(Effect.as(failureDetail(effect, cause)));
 
 /** What a host policy refused, for the owner to choose among, when that is what failed. */
 const hostRefusalOf = (cause: Cause.Cause<unknown>) => {
@@ -394,17 +379,17 @@ const isThreadClosedError = Schema.is(FactoryPullRequest.FactoryPullRequestThrea
 
 /**
  * The `pr.opened` text for a pull request published whose watch could not start: what failed and
- * why in words when its thread is closed, else the failure's tag, never its message (see
- * `failureDetail`).
+ * why, as `failureSentence` words it.
  */
 const watchFailureDetail = (number: number, cause: Cause.Cause<unknown>) => {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
   if (isThreadClosedError(error)) {
     return `Factory opened pull request #${number} but could not watch it for feedback: ${error.message}`;
   }
-  const tag = typeof error === "object" && error !== null && "_tag" in error ? error._tag : null;
-  const kind = typeof tag === "string" && SAFE_TAG.test(tag) ? tag : "unexpected error";
-  return `Factory opened pull request #${number} but could not watch it for feedback (${kind}).`;
+  return failureSentence("watch it for feedback", error).replace(
+    /^Factory (could not|hit)/,
+    `Factory opened pull request #${number} but $1`,
+  );
 };
 
 /**
@@ -1500,7 +1485,7 @@ const make = Effect.gen(function* () {
           return yield* stepLocked(deliveryId, {
             type: "effect.failed",
             effectId: job.effect.id,
-            detail: failureDetail(job.effect, ended.cause),
+            detail: yield* loggedFailureDetail(job.effect, ended.cause),
           });
         }
         const stored = yield* stepLocked(deliveryId, event);
@@ -1611,10 +1596,10 @@ const make = Effect.gen(function* () {
         if (effect.type === "start_child") {
           const child = yield* deliveries.get(effect.child);
           if (Option.isSome(child) && child.value.state.status !== "queued") {
-            const failed = (tag: string): FactoryEvent => ({
+            const failed = (error: unknown): FactoryEvent => ({
               type: "effect.failed",
               effectId: effect.id,
-              detail: `Factory could not ${describeEffect(effect)} (${tag}).`,
+              detail: failureSentence(describeEffect(effect), error),
             });
             const taken = yield* unrecordedBranchStart(
               current.value,
@@ -1622,8 +1607,8 @@ const make = Effect.gen(function* () {
             ).pipe(
               Effect.map((branchStart) => childStarted(effect.id, branchStart)),
               Effect.catchTags({
-                FactoryChildStartError: (error) => Effect.succeed(failed(error._tag)),
-                FactoryBranchStartError: (error) => Effect.succeed(failed(error._tag)),
+                FactoryChildStartError: (error) => Effect.succeed(failed(error)),
+                FactoryBranchStartError: (error) => Effect.succeed(failed(error)),
               }),
             );
             yield* stepLocked(deliveryId, taken);
@@ -1907,12 +1892,14 @@ const make = Effect.gen(function* () {
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)
           ? Effect.interrupt
-          : Effect.succeed<FactoryEvent>({
-              type: "effect.failed",
-              effectId: job.effect.id,
-              detail: failureDetail(job.effect, cause),
-              ...hostRefusalOf(cause),
-            }),
+          : loggedFailureDetail(job.effect, cause).pipe(
+              Effect.map((detail): FactoryEvent => ({
+                type: "effect.failed",
+                effectId: job.effect.id,
+                detail,
+                ...hostRefusalOf(cause),
+              })),
+            ),
       ),
       Effect.flatMap((event) => (event === undefined ? Effect.void : feed(job, event))),
       Effect.ensuring(job.release),

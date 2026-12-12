@@ -158,8 +158,6 @@ export class FactoryModelMissingError extends Schema.TaggedError<FactoryModelMis
   }
 }
 
-export const isFactoryModelMissingError = Schema.is(FactoryModelMissingError);
-
 /**
  * The provider offers no runtime mode within the broadest the delivery's launch may use (the
  * narrower of its ceiling and the project's default); nothing was launched.
