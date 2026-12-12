@@ -51,6 +51,18 @@ const columns = workBoardColumns([
     ],
   },
 ]);
+/** A Markdown project's board: two open columns, then Done and Cancelled. */
+const markdownColumns = workBoardColumns([
+  {
+    sourceId: tasks,
+    statuses: [
+      { id: "todo", name: "To do", status: "todo" },
+      { id: "in_progress", name: "In progress", status: "in_progress" },
+      { id: "done", name: "Done", status: "done" },
+      { id: "cancelled", name: "Cancelled", status: "cancelled" },
+    ],
+  },
+]);
 const card = (itemId: string): WorkBoardEntry => ({
   source,
   item: {
@@ -87,7 +99,13 @@ const renderBoard = (
     width = 1000,
     compact = false,
     selected,
-  }: { width?: number; compact?: boolean; selected?: string } = {},
+    board = columns,
+  }: {
+    width?: number;
+    compact?: boolean;
+    selected?: string;
+    board?: ReturnType<typeof workBoardColumns>;
+  } = {},
 ) =>
   render(
     <div
@@ -98,7 +116,7 @@ const renderBoard = (
       <div className="h-10 shrink-0" />
       <WorkBoard
         environmentId={EnvironmentId.make("env-a")}
-        columns={columns}
+        columns={board}
         entries={entries}
         canMove
         compact={compact}
@@ -203,6 +221,96 @@ describe("the Work board", () => {
 
     expect(folded.getBoundingClientRect().width).toBeLessThan(open.getBoundingClientRect().width);
     expect(folded.getBoundingClientRect().width).toBe(header.getBoundingClientRect().width);
+  });
+
+  it("lets its open columns share a wide board beside an open item, up to a comfortable width", async () => {
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1")], {
+      width: 1000,
+      compact: true,
+      board: markdownColumns,
+    });
+    const board = screen.getByRole("list").element() as HTMLElement;
+    const sections = [...board.querySelectorAll<HTMLElement>("section")];
+    const todo = columnNamed(screen.container, "To do");
+    const inProgress = columnNamed(screen.container, "In progress");
+
+    expect(todo.getBoundingClientRect().width).toBeGreaterThan(288);
+    expect(inProgress.getBoundingClientRect().width).toBeCloseTo(
+      todo.getBoundingClientRect().width,
+      0,
+    );
+    expect(getComputedStyle(todo).maxWidth).toBe("416px");
+    expect(board.scrollWidth).toBeLessThanOrEqual(board.clientWidth);
+    // No empty band between the last column and the board's edge.
+    const edge =
+      board.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(board).paddingRight);
+    expect(sections.at(-1)!.getBoundingClientRect().right).toBeCloseTo(edge, 0);
+  });
+
+  it("shares a wide board with no item open too", async () => {
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1")], {
+      width: 1000,
+      board: markdownColumns,
+    });
+    expect(columnNamed(screen.container, "To do").getBoundingClientRect().width).toBeGreaterThan(
+      288,
+    );
+  });
+
+  it("puts folded columns after the open ones", async () => {
+    using _styles = appStyles();
+    const done = {
+      ...card("fd-5"),
+      item: { ...card("fd-5").item, status: "done" } as unknown as WorkItemSummary,
+    };
+    await using screen = await render(
+      <WorkBoard
+        environmentId={EnvironmentId.make("env-a")}
+        columns={markdownColumns}
+        entries={[card("fd-1"), done]}
+        canMove
+        openColumns={
+          new Set([markdownColumns.find((column) => column.status === "cancelled")!.key])
+        }
+        onToggleColumn={() => undefined}
+        counts={{ openMore: false, closedLoaded: true, closedMore: false }}
+        isSelected={() => false}
+        onSelect={() => undefined}
+        renderSignal={() => null}
+        onStale={() => undefined}
+        toastAnchor={{ current: null }}
+      />,
+      { router: false },
+    );
+    const names = [...screen.container.querySelectorAll("section")].map((section) =>
+      section.getAttribute("aria-label"),
+    );
+    expect(names).toEqual(["To do", "In progress", "Cancelled", "Done"]);
+  });
+
+  it("draws a folded column as its header alone, and as a drop zone while a card it takes is held", async () => {
+    setStatus.mockReset().mockReturnValue(new Promise(() => undefined));
+    using _styles = appStyles();
+    await using screen = await renderBoard([card("fd-1")], { board: markdownColumns });
+    const board = screen.getByRole("list").element() as HTMLElement;
+    const folded = columnNamed(screen.container, "Done");
+    const header = folded.querySelector("button")!;
+    const floor =
+      board.getBoundingClientRect().bottom -
+      Number.parseFloat(getComputedStyle(board).paddingBottom);
+
+    expect(folded.getBoundingClientRect().height).toBe(header.getBoundingClientRect().height);
+    expect(getComputedStyle(folded).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+
+    const held = screen.container.querySelector<HTMLElement>("[data-work-item$=':fd-1']")!;
+    const start = held.getBoundingClientRect();
+    held.dispatchEvent(pointer("pointerdown", start.left + 10, start.top + 10));
+    held.dispatchEvent(pointer("pointermove", start.left + 30, start.top + 10));
+    await vi.waitFor(() => expect(folded.getBoundingClientRect().bottom).toBe(floor));
+    expect(getComputedStyle(folded).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    held.dispatchEvent(pointer("pointerup", start.left + 30, start.top + 10));
   });
 
   it("scrolls an opened item's column into the board's uncovered part", async () => {
