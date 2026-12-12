@@ -503,3 +503,77 @@ function EditDialog({
     </Dialog>
   );
 }
+
+/** More fix versions than this in the filter share one summary line instead of a line each. */
+const MAX_VERSION_LINES = 3;
+
+/**
+ * The lines above a list narrowed to fix versions: one per version in release-date order, undated
+ * last, or past three a single line naming how many there are and their date range.
+ */
+export function WorkVersionLines({
+  environmentId,
+  sourceId,
+  names,
+  onRenamed,
+}: {
+  environmentId: EnvironmentId;
+  sourceId: WorkSourceId;
+  names: ReadonlyArray<string>;
+  onRenamed: (from: string, to: string) => void;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const versions = useEnvironmentQuery(
+    workEnvironment.versions({ environmentId, input: { sourceId } }),
+  ).data?.versions;
+  const dateOf = (name: string) =>
+    versions?.find((entry) => entry.name.toLowerCase() === name.trim().toLowerCase())
+      ?.releaseDate ?? null;
+  const dated = names.flatMap((name) => {
+    const date = dateOf(name);
+    return date === null ? [] : [date];
+  });
+
+  if (names.length > MAX_VERSION_LINES) {
+    const sorted = dated.toSorted();
+    const from = sorted[0] === undefined ? null : shortDay(sorted[0], locale);
+    const to = sorted.at(-1) === undefined ? null : shortDay(sorted.at(-1)!, locale);
+    const count = names.length;
+    return (
+      <div
+        className="text-muted-foreground rounded-md border px-3 py-2 text-sm tabular-nums"
+        role="group"
+        aria-label={gt`Fix versions`}
+      >
+        {from === null || to === null
+          ? gt`${{ count }} fix versions`
+          : from === to
+            ? gt`${{ count }} fix versions, ${{ date: from }}`
+            : gt`${{ count }} fix versions, ${{ from }} to ${{ to }}`}
+      </div>
+    );
+  }
+
+  const ordered = names.toSorted((left, right) => {
+    const a = dateOf(left);
+    const b = dateOf(right);
+    if (a === b) return 0;
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return a < b ? -1 : 1;
+  });
+  return (
+    <div className="space-y-2">
+      {ordered.map((name) => (
+        <WorkVersionLine
+          key={`${sourceId}:${name}`}
+          environmentId={environmentId}
+          sourceId={sourceId}
+          name={name}
+          onRenamed={(next) => onRenamed(name, next)}
+        />
+      ))}
+    </div>
+  );
+}
