@@ -22726,13 +22726,23 @@
   "108445da994290ce": "Retomando…",
   "fefdf312fff9e9f3": "Retomar",
   "c473aaf93dfb864c": "Revisar plano",
+  "62fb42b638eaedc1": "Parar após esta etapa",
+  "5d4b16777d8d0444": "Cancelando…",
+  "9d45feac917175fa": "Cancelar entrega",
+  "30e5685f395a35b8": "Abrir pull request",
+  "196fdbad371c6631": "Abrir item",
+  "ebcec93a4d919b01": [
+    "Cancelar a entrega de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
   "1b7c524fccf06537": "Precisa de você",
   "622a159ad0eabdcb": "Em execução",
   "55cb8763f39ee9f5": "Factory",
-  "62fb42b638eaedc1": "Parar após esta etapa",
   "babcd4b974e6ebd8": "Abrir pull request",
-  "5d4b16777d8d0444": "Cancelando…",
-  "9d45feac917175fa": "Cancelar entrega",
   "8d2a8bd11f25c050": "Iniciando…",
   "aa9bd35439d94b81": "Do que esta entrega precisa a seguir",
   "80bf071a846679dd": "Contagens da entrega",
@@ -22767,7 +22777,6 @@
   "c1b0b1132276bd38": [["more"], " a mais em Detalhes"],
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Entregar",
-  "30e5685f395a35b8": "Abrir pull request",
   "dea2d1f52298fbc7": "Entregar novamente",
   "d2676480cdc88d77": "Detalhes",
   "dfa95006a455f527": "Rodadas usadas",
@@ -22783,14 +22792,6 @@
     }
   ],
   "1153c3f590afbb8b": "Item e entrega",
-  "ebcec93a4d919b01": [
-    "Cancelar a entrega de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
   "766951b0e92aae33": "Apenas o final da saída é exibido.",
   "50fe0c663fac729a": "Em que cada função é executada",
   "2959a8e15e4e825b": "Solicitado",

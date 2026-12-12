@@ -24336,13 +24336,23 @@
   "108445da994290ce": "Wznawianie…",
   "fefdf312fff9e9f3": "Wznów",
   "c473aaf93dfb864c": "Przejrzyj plan",
+  "62fb42b638eaedc1": "Zatrzymaj po tym etapie",
+  "5d4b16777d8d0444": "Anulowanie…",
+  "9d45feac917175fa": "Anuluj dostarczenie",
+  "30e5685f395a35b8": "Otwórz pull request",
+  "196fdbad371c6631": "Otwórz element",
+  "ebcec93a4d919b01": [
+    "Anulować dostarczenie: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
   "1b7c524fccf06537": "Czeka na ciebie",
   "622a159ad0eabdcb": "W toku",
   "55cb8763f39ee9f5": "Factory",
-  "62fb42b638eaedc1": "Zatrzymaj po tym etapie",
   "babcd4b974e6ebd8": "Otwórz pull request",
-  "5d4b16777d8d0444": "Anulowanie…",
-  "9d45feac917175fa": "Anuluj dostarczenie",
   "8d2a8bd11f25c050": "Uruchamianie…",
   "aa9bd35439d94b81": "Czego to dostarczenie potrzebuje dalej",
   "80bf071a846679dd": "Liczniki dostarczenia",
@@ -24380,7 +24390,6 @@
   "c1b0b1132276bd38": [["more"], " więcej w Szczegółach"],
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Dostarcz",
-  "30e5685f395a35b8": "Otwórz pull request",
   "dea2d1f52298fbc7": "Dostarcz ponownie",
   "d2676480cdc88d77": "Szczegóły",
   "dfa95006a455f527": "Wykorzystane rundy",
@@ -24396,14 +24405,6 @@
     }
   ],
   "1153c3f590afbb8b": "Element i dostarczenie",
-  "ebcec93a4d919b01": [
-    "Anulować dostarczenie: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "?"
-  ],
   "766951b0e92aae33": "Pokazano tylko koniec wyjścia.",
   "50fe0c663fac729a": "Na czym działa każda rola",
   "2959a8e15e4e825b": "Żądane",

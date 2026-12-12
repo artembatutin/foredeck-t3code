@@ -22822,13 +22822,23 @@
   "108445da994290ce": "Reprise…",
   "fefdf312fff9e9f3": "Reprendre",
   "c473aaf93dfb864c": "Examiner le plan",
+  "62fb42b638eaedc1": "Arrêter après cette étape",
+  "5d4b16777d8d0444": "Annulation…",
+  "9d45feac917175fa": "Annuler la livraison",
+  "30e5685f395a35b8": "Ouvrir la pull request",
+  "196fdbad371c6631": "Ouvrir l’élément",
+  "ebcec93a4d919b01": [
+    "Annuler la livraison de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ?"
+  ],
   "1b7c524fccf06537": "Vous attend",
   "622a159ad0eabdcb": "En cours",
   "55cb8763f39ee9f5": "Factory",
-  "62fb42b638eaedc1": "Arrêter après cette étape",
   "babcd4b974e6ebd8": "Ouvrir la pull request",
-  "5d4b16777d8d0444": "Annulation…",
-  "9d45feac917175fa": "Annuler la livraison",
   "8d2a8bd11f25c050": "Démarrage…",
   "aa9bd35439d94b81": "Ce dont cette livraison a besoin ensuite",
   "80bf071a846679dd": "Compteurs de la livraison",
@@ -22863,7 +22873,6 @@
   "c1b0b1132276bd38": [["more"], " de plus dans Détails"],
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Livrer",
-  "30e5685f395a35b8": "Ouvrir la pull request",
   "dea2d1f52298fbc7": "Livrer à nouveau",
   "d2676480cdc88d77": "Détails",
   "dfa95006a455f527": "Tours utilisés",
@@ -22879,14 +22888,6 @@
     }
   ],
   "1153c3f590afbb8b": "Élément et livraison",
-  "ebcec93a4d919b01": [
-    "Annuler la livraison de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ?"
-  ],
   "766951b0e92aae33": "Seule la fin de la sortie est affichée.",
   "50fe0c663fac729a": "Sur quoi s’exécute chaque rôle",
   "2959a8e15e4e825b": "Demandé",

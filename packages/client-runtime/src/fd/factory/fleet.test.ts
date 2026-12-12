@@ -132,6 +132,8 @@ describe("factoryFleet", () => {
       updatedAt: "2026-10-26T09:00:00.000Z",
       readOnly: false,
       action: "review_plan",
+      controls: { stop: false, resume: false, cancel: true },
+      family: "single",
     });
     expect(rows[1]!.needsYou).toBe("Verify failed twice with the same failure.");
     expect(rows[1]!.nextAction.step).toBe(
@@ -143,6 +145,12 @@ describe("factoryFleet", () => {
       needsYou: undefined,
     });
     expect(rows[3]).toMatchObject({ status: "Running", stage: "Author", needsYou: undefined });
+    expect(rows.map((row) => row.controls)).toEqual([
+      { stop: false, resume: false, cancel: true },
+      { stop: false, resume: true, cancel: true },
+      { stop: false, resume: false, cancel: true },
+      { stop: true, resume: false, cancel: true },
+    ]);
   });
 
   it("names an item by what its source says, beside what its delivery says", () => {

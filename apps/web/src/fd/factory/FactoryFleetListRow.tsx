@@ -11,6 +11,7 @@ import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdListRow } from "../list-rows";
 import { factoryErrorText } from "./deliver";
+import { FactoryFleetRowMenu } from "./FactoryFleetRowMenu";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { factoryMergeReference } from "./itemSection";
 import { factoryEnvironment } from "./state";
@@ -18,7 +19,7 @@ import { factoryEnvironment } from "./state";
 /**
  * A Factory view row with the one move its delivery needs from its owner beside it: Resume, Review
  * plan (which opens the item, where the plan is decided), Merge, or opening the thread where what it
- * asks is decided. Stop and Cancel stay on the item.
+ * asks is decided. Its other moves, Stop and Cancel among them, are in `FactoryFleetRowMenu`.
  */
 export function FactoryFleetListRow({
   row,
@@ -33,6 +34,7 @@ export function FactoryFleetListRow({
   const { environmentId, waitsOnThreadId } = row;
   const connected = useConnectedEnvironmentIds().includes(environmentId);
   const resumePermitted = useAtomValue(factoryEnvironment.resume.permissionAtom(environmentId));
+  const cancelPermitted = useAtomValue(factoryEnvironment.cancel.permissionAtom(environmentId));
   const resume = useAtomCommand(factoryEnvironment.resume);
   const [resuming, setResuming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +97,25 @@ export function FactoryFleetListRow({
 
   return (
     <>
-      <FdListRow {...rowProps} onSelect={onOpen} actions={action} />
+      <FdListRow
+        {...rowProps}
+        onSelect={onOpen}
+        actions={
+          row.readOnly || !cancelPermitted ? (
+            action
+          ) : (
+            <>
+              {action}
+              <FactoryFleetRowMenu
+                row={row}
+                connected={connected}
+                onOpen={onOpen}
+                onError={setError}
+              />
+            </>
+          )
+        }
+      />
       {row.action === "merge" ? merge.dialog : null}
       {error !== null ? (
         <p className="px-3 text-destructive text-sm" role="alert">

@@ -36,12 +36,16 @@ vi.mock("./state", async () => {
   const { Atom } = await import("effect/reactivity");
   const command = (label: string) => ({
     label,
+    // Without the cancel grant the fleet row shows no menu, which `FactoryFleetRowMenu.test` covers.
     permissionAtom: () =>
-      Atom.make(label === "closeItemOnMerge" ? host.closePermitted : true).pipe(Atom.keepAlive),
+      Atom.make(label === "closeItemOnMerge" ? host.closePermitted : label !== "cancel").pipe(
+        Atom.keepAlive,
+      ),
   });
   return {
     factoryEnvironment: {
       resume: command("resume"),
+      cancel: command("cancel"),
       closeItemOnMerge: command("closeItemOnMerge"),
     },
   };
