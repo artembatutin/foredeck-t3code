@@ -74,6 +74,7 @@ const FACTORY_BLOCK_REASONS = [
   "allowance_exhausted",
   "reviewed_refused",
   "record_mismatch",
+  "merge_conflict",
 ] as const;
 const FACTORY_STAGE_NAMES = [
   "plan",

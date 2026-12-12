@@ -8,6 +8,7 @@ import {
   acceptedReview,
   answeredReview,
   blocked,
+  blockedOnConflict,
   currentReviewPass,
   deliveryPipeline,
   FIX_COMMIT_TURNS,
@@ -555,6 +556,37 @@ const published = (
   };
 };
 
+/**
+ * A conflict round, counted as a follow-through round: a turn on the thread the pull request is
+ * linked to that brings its base into the branch and resolves the conflicts, after which the
+ * branch is settled, verified, reviewed and recorded, and the PR stage pushes it and merges again.
+ * With the rounds spent, or no thread to send it to, the delivery blocks naming the conflicts.
+ */
+const conflictRound = (
+  delivery: FactoryDeliveryState,
+  files: ReadonlyArray<string>,
+): FactoryAdvance => {
+  const threadId = followedThread(delivery);
+  const { followThrough } = delivery;
+  const rounds = followThrough?.rounds ?? 0;
+  const limit = delivery.limits.maxFollowThroughRounds ?? FOLLOW_THROUGH_ROUNDS;
+  if (threadId === undefined || followThrough === undefined || rounds >= limit) {
+    return blocked(delivery, { reason: "merge_conflict", files });
+  }
+  return issue(
+    {
+      ...delivery,
+      status: "running",
+      block: null,
+      checkpoint: null,
+      stage: standardStages.follow_through.name,
+      reviewResponse: null,
+      followThrough: { ...followThrough, rounds: rounds + 1 },
+    },
+    { type: "send_conflict_turn", threadId },
+  );
+};
+
 /** The oldest pending wake adopted as a round; undefined when none is pending. */
 const adoptPending = (delivery: FactoryDeliveryState): FactoryAdvance | undefined => {
   const { followThrough } = delivery;
@@ -909,6 +941,15 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       if (closeOutFailed(resuming)) {
         return issue({ ...resumed(resuming), status: "pr_open" }, { type: "close_out" });
       }
+      // Merging again would meet the same refusal: the round resolves the conflicts first.
+      if (blockedOnConflict(resuming)) {
+        const thread = followedThread(resuming);
+        if (thread !== undefined && event.check.deletedThreads.includes(thread)) {
+          return blocked(resuming, { reason: "thread_deleted", threadId: thread });
+        }
+        const files = resuming.block?.reason === "merge_conflict" ? resuming.block.files : [];
+        return conflictRound(resumed(resuming), files);
+      }
       if (resuming.kind !== "parent") return resume(resuming, event.check);
       if (resuming.pullRequestThread !== undefined) {
         return resumeFollowThrough(resuming, event.check, resuming.pullRequestThread);
@@ -1003,6 +1044,10 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       const queued = { ...delivery, awaiting: null };
       return adoptPending(queued) ?? step(queued);
     }
+    case "pr.merge_conflicted":
+      return awaitedEffect(delivery, event.effectId, "merge_pr") === undefined
+        ? unchanged(delivery)
+        : conflictRound({ ...delivery, awaiting: null }, event.files);
     case "pr.feedback": {
       // Only a wake of its own (see `ownsWake`), each run once: on the thread its pull request is
       // linked to, after its first watch command, and of its open pull request, or once cancelled
@@ -1164,6 +1209,10 @@ const fold = (delivery: FactoryDeliveryState, event: FactoryEvent): FactoryAdvan
       const answers = delivery.reviews.at(-1)?.round;
       return step({
         ...delivery,
+        // Its commits are judged from the base it merged, which holds others' commits.
+        ...(turn.type === "send_conflict_turn" && event.baseline !== undefined
+          ? { baseline: event.baseline }
+          : {}),
         // The reply to the findings is what the next review round checks.
         reviewResponse:
           turn.type === "send_repair_turn" && turn.kind === "fix-review"

@@ -262,6 +262,12 @@ export const factoryBlockedNextStep = (
           "Resume allows as many follow-through rounds again, or cancel it. A new comment from a person on the pull request still starts a round.",
         ),
       );
+    case "merge_conflict":
+      return resolve(
+        msg(
+          "Resume allows as many follow-through rounds again: the pull request's thread merges its base and resolves the conflicts, and Factory verifies and reviews the branch before it merges. Or merge it yourself, or cancel it.",
+        ),
+      );
     case "watch_ended":
       return resolve(
         msg(

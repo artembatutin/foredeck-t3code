@@ -256,6 +256,8 @@ describe("a blocked delivery's next step", () => {
     reviewed_refused: "Resume once that is fixed (a new review resumes it for you), or cancel it.",
     record_mismatch:
       "Commit or discard anything uncommitted in the worktree. Resume then starts again from verify unless the branch holds the verified, reviewed commit again; with changes still uncommitted it first asks its thread to commit them, where a turn is left for that. Or cancel it.",
+    merge_conflict:
+      "Resume allows as many follow-through rounds again: the pull request's thread merges its base and resolves the conflicts, and Factory verifies and reviews the branch before it merges. Or merge it yourself, or cancel it.",
     // A newer server's reason.
     unknown: GENERAL,
   };

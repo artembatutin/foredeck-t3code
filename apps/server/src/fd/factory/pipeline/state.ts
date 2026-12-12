@@ -144,6 +144,11 @@ export type FactoryEffectRequest =
       readonly round: number;
     }
   /**
+   * A conflict round on the thread the pull request is linked to: bring the base branch, as
+   * fetched when the turn is sent, into the delivery branch and resolve its conflicts.
+   */
+  | { readonly type: "send_conflict_turn"; readonly threadId: ThreadId }
+  /**
    * The record gate: approve the delivery's task for the worktree's commit, which must be the one
    * its last receipt verified and its last accepted review judged, on a clean tree.
    */
@@ -198,7 +203,8 @@ export type FactoryTurnEffect = Extract<
       | "send_replan_turn"
       | "send_review_retry_turn"
       | "send_repair_turn"
-      | "send_review_follow_up_turn";
+      | "send_review_follow_up_turn"
+      | "send_conflict_turn";
   }
 >;
 
@@ -208,7 +214,8 @@ export const isTurnEffect = (effect: FactoryEffect): effect is FactoryTurnEffect
   effect.type === "send_replan_turn" ||
   effect.type === "send_review_retry_turn" ||
   effect.type === "send_repair_turn" ||
-  effect.type === "send_review_follow_up_turn";
+  effect.type === "send_review_follow_up_turn" ||
+  effect.type === "send_conflict_turn";
 
 /**
  * Whether an effect changes nothing outside Factory and so may simply run again when a restart
@@ -227,6 +234,7 @@ const REPEATABLE: Readonly<Record<FactoryEffect["type"], boolean>> = {
   send_review_retry_turn: false,
   send_repair_turn: false,
   send_review_follow_up_turn: false,
+  send_conflict_turn: false,
   record_approval: false,
   open_pr: false,
   merge_pr: false,
@@ -624,10 +632,16 @@ export type FactoryEvent =
     }
   /**
    * A `send_fix_commit_turn`, `send_plan_retry_turn`, `send_replan_turn`,
-   * `send_review_retry_turn`, `send_repair_turn` or `send_review_follow_up_turn` result: the run
-   * that turn started on the effect's thread.
+   * `send_review_retry_turn`, `send_repair_turn`, `send_review_follow_up_turn` or
+   * `send_conflict_turn` result: the run that turn started on the effect's thread. A conflict
+   * turn's `baseline` is the base tip it asked the thread to merge, the task's baseline from then.
    */
-  | { readonly type: "turn.started"; readonly effectId: number; readonly runId: RunId }
+  | {
+      readonly type: "turn.started";
+      readonly effectId: number;
+      readonly runId: RunId;
+      readonly baseline?: string;
+    }
   | {
       readonly type: "run.finished";
       readonly threadId: ThreadId;
@@ -784,6 +798,16 @@ export type FactoryEvent =
    * merge in, as a merge queue does, for the watch to report.
    */
   | { readonly type: "pr.merge_requested"; readonly effectId: number; readonly merged: boolean }
+  /**
+   * A `merge_pr` result: the host refused the merge because the branch conflicts with its base,
+   * or reported it as not mergeable, so Factory did not ask. `files` are the conflicted paths, as
+   * far as Factory could read them.
+   */
+  | {
+      readonly type: "pr.merge_conflicted";
+      readonly effectId: number;
+      readonly files: ReadonlyArray<string>;
+    }
   /** A `close_out` result: the items are done and the worktree is removed, or kept. */
   | { readonly type: "closed_out"; readonly effectId: number }
   /** A merged parent's close-out finished: its approved child is done with it. */
@@ -931,6 +955,11 @@ export type FactoryBlock =
     }
   /** See the `reviewed.refused` event; `detail` is fixed text. */
   | { readonly reason: "reviewed_refused"; readonly detail: string }
+  /**
+   * The pull request's branch conflicts with its base, and the follow-through rounds that resolve
+   * conflicts are spent; `files` are the conflicted paths Factory could read.
+   */
+  | { readonly reason: "merge_conflict"; readonly files: ReadonlyArray<string> }
   /** At record, the worktree no longer held the verified, reviewed commit on a clean tree. */
   | {
       readonly reason: "record_mismatch";
@@ -952,6 +981,20 @@ export interface FactoryRoundLimits {
 
 /** The follow-through rounds a delivery stored or reviewed without its own limit may run. */
 export const FOLLOW_THROUGH_ROUNDS = 3;
+
+/** How a host words a merge it refuses because the branch conflicts with its base. */
+export const MERGE_CONFLICT_TEXT = /merge conflict|not mergeable/i;
+
+/**
+ * Whether the delivery blocked on a merge its branch's conflicts refused: its conflict rounds
+ * spent, or a merge refused for conflicts before Factory ran conflict rounds, which a resume
+ * answers with one rather than the same refusal.
+ */
+export const blockedOnConflict = ({ block }: FactoryDeliveryState) =>
+  block?.reason === "merge_conflict" ||
+  (block?.reason === "effect_failed" &&
+    block.effect.type === "merge_pr" &&
+    MERGE_CONFLICT_TEXT.test(block.detail));
 
 /** A count a review approves for a delivery as a whole. */
 export type FactoryReviewedAllowance = "fix" | "review" | "fix_commit";

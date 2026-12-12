@@ -18,7 +18,12 @@ import * as Schema from "effect/Schema";
 import type { FactoryDeliveryWithRuns } from "./FactoryService.ts";
 import type { StoredFactoryStageRun } from "./persistence/FactoryStageRunStore.ts";
 import { standardStages } from "./pipeline/definitions.ts";
-import { acceptedPlan, FIX_COMMIT_TURNS, isAdvancing } from "./pipeline/state.ts";
+import {
+  acceptedPlan,
+  blockedOnConflict,
+  FIX_COMMIT_TURNS,
+  isAdvancing,
+} from "./pipeline/state.ts";
 import type {
   FactoryAcceptedPlan,
   FactoryAcceptedReview,
@@ -162,6 +167,13 @@ const RECORD_DIFFERENCES: Readonly<Record<FactoryRecordDifference, string>> = {
 const listed = (parts: ReadonlyArray<string>) =>
   parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
+/** The conflicted files, the first few by name; empty when Factory could not read them. */
+const conflictedFiles = (files: ReadonlyArray<string>) => {
+  const shown = files.slice(0, 5);
+  const more = files.length - shown.length;
+  return listed([...shown, ...(more > 0 ? [`${more} more`] : [])]);
+};
+
 /** The first problem and how many more; each is a bounded description built from facts. */
 const firstProblem = (lead: string, problems: ReadonlyArray<string>) => {
   const [first] = problems;
@@ -229,7 +241,14 @@ const blockReason = (state: FactoryDeliveryState, block: FactoryBlock): string =
     case "thread_deleted":
       return `${threadLabel(state, block.threadId)} was deleted.`;
     case "effect_failed":
-      return block.detail;
+      // A merge refused for conflicts before conflict rounds: Resume no longer just retries it.
+      return blockedOnConflict(state)
+        ? `${block.detail.replace(/\s*Merge it yourself, or Resume to try again\.$/, "")} Merge it yourself, or Resume to have the pull request's thread merge its base and resolve the conflicts first.`
+        : block.detail;
+    case "merge_conflict": {
+      const files = conflictedFiles(block.files);
+      return `The pull request's branch conflicts with its base${files === "" ? "" : ` in ${files}`}, and its follow-through rounds are spent.`;
+    }
     case "unsettled":
       return firstProblem("The branch does not settle", block.problems);
     case "verify_failed":

@@ -59,6 +59,8 @@ const withoutFreeText = (block: FactoryBlock): FactoryBlock => {
       return { ...block, note: null };
     case "follow_through_exhausted":
       return { ...block, report: null };
+    case "merge_conflict":
+      return { ...block, files: [] };
     default:
       return block;
   }
