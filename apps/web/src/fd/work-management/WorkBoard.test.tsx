@@ -171,9 +171,14 @@ vi.mock("./shared", async () => {
     WorkStatusMark: () => null,
   };
 });
-vi.mock("./WorkItemFields", () => ({
-  PRIORITY_LABELS: { high: "High", medium: "Medium", low: "Low" },
-}));
+vi.mock("./WorkItemFields", () => {
+  const labels: Record<string, string> = { high: "High", medium: "Medium", low: "Low" };
+  return {
+    PRIORITY_LABELS: labels,
+    workPriorityLabel: (priority: { level: string | null; name?: string }) =>
+      priority.name ?? labels[priority.level ?? ""] ?? "No priority",
+  };
+});
 
 import { useWorkCommentDrafts } from "./commentDraft";
 import { WorkBoard, type WorkBoardEntry, workBoardKeyStep } from "./WorkBoard";

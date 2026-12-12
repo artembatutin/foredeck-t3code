@@ -202,6 +202,7 @@ vi.mock("./state", async () => {
             key,
             Atom.make({
               statuses: new Map(sourceIds.map((sourceId) => [sourceId, workflow.statuses])),
+              priorities: new Map(),
               waiting: false,
             }),
           );
@@ -213,6 +214,8 @@ vi.mock("./state", async () => {
 });
 vi.mock("./WorkItemFields", () => ({
   PRIORITY_LABELS: {},
+  workPriorityLabel: (priority: { level: string | null; name?: string }) =>
+    priority.name ?? priority.level,
   WorkItemFieldControls: () => null,
   WorkRelationshipEditor: ({ field, display }: { field: string; display?: ReactNode }) => (
     <div data-editor={field} data-has-display={display !== undefined}>

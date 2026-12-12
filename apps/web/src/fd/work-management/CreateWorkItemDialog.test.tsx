@@ -102,10 +102,15 @@ vi.mock("./useWorkToasts", () => ({ useWorkToasts: () => ({ add: mocks.toast }) 
 vi.mock("./WorkFixVersions", () => ({
   WorkVersionPicker: mocks.VersionPicker,
 }));
-vi.mock("./WorkItemFields", () => ({
-  PRIORITY_LABELS: {},
-  WorkPersonPicker: mocks.PersonPicker,
-}));
+vi.mock("./WorkItemFields", async (importOriginal) => {
+  const fields = await importOriginal<typeof import("./WorkItemFields")>();
+  return {
+    PRIORITY_LABELS: {},
+    WorkPersonPicker: mocks.PersonPicker,
+    workPriorityChoices: fields.workPriorityChoices,
+    workPriorityLabel: fields.workPriorityLabel,
+  };
+});
 
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
 

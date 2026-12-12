@@ -9,6 +9,7 @@ import {
   type WorkListStatus,
   type WorkSourceId,
   type WorkSourceKind,
+  type WorkPriorityOption,
   type WorkWorkflowStatus,
   type WorkOpenItem,
   WorkItemDetail,
@@ -74,6 +75,8 @@ export interface WorkBoardWorkflowsInput {
 
 export interface WorkBoardWorkflows {
   readonly statuses: ReadonlyMap<WorkSourceId, ReadonlyArray<WorkWorkflowStatus> | null>;
+  /** Each source's own priorities, highest first; null where it uses Work's levels. */
+  readonly priorities: ReadonlyMap<WorkSourceId, ReadonlyArray<WorkPriorityOption> | null>;
   readonly waiting: boolean;
 }
 
@@ -222,18 +225,21 @@ export function createWorkEnvironmentAtoms<R, E>(
     const input = JSON.parse(key) as WorkBoardWorkflowsInput;
     return Atom.readable((get): WorkBoardWorkflows => {
       const statuses = new Map<WorkSourceId, ReadonlyArray<WorkWorkflowStatus> | null>();
+      const priorities = new Map<WorkSourceId, ReadonlyArray<WorkPriorityOption> | null>();
       let waiting = false;
       for (const sourceId of input.sourceIds) {
         if (!input.supported) {
           statuses.set(sourceId, null);
+          priorities.set(sourceId, null);
           continue;
         }
         const read = get(workflow({ environmentId: input.environmentId, input: { sourceId } }));
         const value = Option.getOrUndefined(AsyncResult.value(read));
         if (value === undefined && read._tag !== "Failure") waiting = true;
         statuses.set(sourceId, value?.statuses ?? null);
+        priorities.set(sourceId, value?.priorities ?? null);
       }
-      return { statuses, waiting };
+      return { statuses, priorities, waiting };
     }).pipe(Atom.withLabel("work:board-workflows"));
   });
   /**

@@ -33,6 +33,8 @@ export {
   WorkStatus,
   WorkListStatus,
   WorkPriority,
+  WorkNativePriority,
+  WorkPriorityOption,
   WorkPerson,
   WorkPersonOption,
   WorkMentions,

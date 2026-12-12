@@ -81,7 +81,11 @@ export const IssueFieldsJson = Schema.Struct({
       Schema.Struct({ accountId: Schema.String, displayName: Schema.optional(Schema.String) }),
     ),
   ),
-  priority: Schema.optional(Schema.NullOr(Schema.Struct({ name: Schema.optional(Schema.String) }))),
+  priority: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({ id: Schema.optional(Schema.String), name: Schema.optional(Schema.String) }),
+    ),
+  ),
   issuetype: Schema.optional(
     Schema.NullOr(
       Schema.Struct({ id: Schema.optional(Schema.String), name: Schema.optional(Schema.String) }),
@@ -318,13 +322,44 @@ export const SEARCH_FIELDS = [
   "issuelinks",
 ] as const;
 
+// Jira's default names and the common Bugzilla-style ones a scheme takes them from.
 const PRIORITY_BY_NAME: Readonly<Record<string, WorkPriority>> = {
+  blocker: "high",
+  critical: "high",
   highest: "high",
   high: "high",
+  major: "high",
   medium: "medium",
+  normal: "medium",
   low: "low",
+  minor: "low",
   lowest: "low",
+  trivial: "low",
 };
+
+/**
+ * The Work level a Jira priority reads as: by its name, else by its third of the scheme it sits
+ * in. A name Work does not know, read without its scheme, reads as medium, never as none.
+ */
+export const jiraPriorityLevel = (
+  name: string,
+  place?: { readonly index: number; readonly count: number },
+): WorkPriority => {
+  const named = PRIORITY_BY_NAME[name.trim().toLowerCase()];
+  if (named !== undefined) return named;
+  if (place === undefined || place.count < 2) return "medium";
+  const third = Math.min(2, Math.floor((place.index * 3) / place.count));
+  return third === 0 ? "high" : third === 1 ? "medium" : "low";
+};
+
+/** `GET /priority/search?projectId=`: the priorities of the project's scheme, in its order. */
+export const PrioritySearchResponse = Schema.fromJsonString(
+  Schema.Struct({
+    values: Schema.optional(
+      Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })),
+    ),
+  }),
+);
 
 export const PRIORITY_NAMES: Readonly<Record<WorkPriority, string>> = {
   high: "High",
@@ -398,7 +433,15 @@ export const toSummary = (
           },
         }),
     blocked: blockers.length > 0,
-    priority: PRIORITY_BY_NAME[(fields.priority?.name ?? "").toLowerCase()] ?? null,
+    priority: fields.priority?.name === undefined ? null : jiraPriorityLevel(fields.priority.name),
+    ...(fields.priority?.name === undefined
+      ? {}
+      : {
+          nativePriority: {
+            id: fields.priority.id ?? fields.priority.name,
+            name: fields.priority.name,
+          },
+        }),
     labels: (fields.labels ?? []).slice(0, 32),
     fixVersions: (fields.fixVersions ?? [])
       .flatMap((version) => (version.name === undefined ? [] : [version.name]))

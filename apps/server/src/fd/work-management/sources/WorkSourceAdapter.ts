@@ -22,6 +22,7 @@ import type {
   WorkTimeTotals,
   WorkVersion,
   WorkVersionProgress,
+  WorkPriorityOption,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";
@@ -148,6 +149,13 @@ export interface WorkSourceAdapter {
   readonly workflow: (
     runtime: WorkSourceRuntime,
   ) => Effect.Effect<ReadonlyArray<WorkWorkflowStatus>, WorkDomainError>;
+  /**
+   * The tracker's own priorities, highest first, each with the Work level it reads as. Absent
+   * where the source has no scheme and its items take Work's own levels.
+   */
+  readonly priorities?: (
+    runtime: WorkSourceRuntime,
+  ) => Effect.Effect<ReadonlyArray<WorkPriorityOption>, WorkDomainError>;
   /**
    * Refuses a save that would change `runtime`'s source to `next` while its items still need what
    * the save takes away, such as a status task files carry. Absent where nothing can be.

@@ -20,6 +20,12 @@ export {
 export { workOpenItemsSupported, workProjectCounts, type WorkProjectCounts } from "./projects.ts";
 export { workWorkflowQuery } from "./workflow.ts";
 export {
+  workItemPriority,
+  workPriorityMark,
+  type WorkPriorityMark,
+  type WorkShownPriority,
+} from "./priority.ts";
+export {
   workCommentActions,
   workCommentsShown,
   workReplyDraft,

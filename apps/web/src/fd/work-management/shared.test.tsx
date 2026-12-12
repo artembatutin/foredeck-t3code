@@ -34,29 +34,48 @@ describe("the status marks", () => {
 });
 
 describe("the priority marks", () => {
-  const priorities = ["high", "medium", "low", "none"] as const;
+  const marks = ["blocker", "critical", "high", "medium", "low", "lowest", "none"] as const;
 
   it("give each priority its own shape, hidden beside its label", () => {
-    const shapes = priorities.map((priority) =>
+    const shapes = marks.map((priority) =>
       renderToStaticMarkup(<WorkPriorityMark priority={priority} />),
     );
-    for (const [index, priority] of priorities.entries()) {
+    for (const [index, priority] of marks.entries()) {
       expect(shapes[index]).toContain(`data-priority-mark="${priority}"`);
       expect(shapes[index]).toContain('aria-hidden="true"');
     }
     const paths = shapes.map((shape) =>
       shape.replace(/ class="[^"]*"|data-priority-mark="[^"]*"/g, ""),
     );
-    expect(new Set(paths).size).toBe(priorities.length);
+    expect(new Set(paths).size).toBe(marks.length);
+  });
+
+  it("colour each one from the theme's mark tokens, a hue per shape", () => {
     expect(
-      Object.fromEntries(
-        priorities.map((priority) => [priority, toneOf(PRIORITY_MARKS[priority].className)]),
-      ),
+      Object.fromEntries(marks.map((mark) => [mark, toneOf(PRIORITY_MARKS[mark].className)])),
     ).toEqual({
-      high: "text-warning",
-      medium: "text-foreground",
-      low: "text-muted-foreground",
+      blocker: "text-work-mark-red",
+      critical: "text-work-mark-red-orange",
+      high: "text-work-mark-orange",
+      medium: "text-work-mark-amber",
+      low: "text-work-mark-blue",
+      lowest: "text-work-mark-slate",
       none: "text-muted-foreground",
     });
+  });
+
+  it("draw a tracker's own priority by its name", () => {
+    const markOf = (name: string) =>
+      /data-priority-mark="([^"]*)"/.exec(
+        renderToStaticMarkup(<WorkPriorityMark priority={{ level: "medium", name }} />),
+      )?.[1];
+    expect(["Blocker", "Critical", "Major", "Normal", "Minor", "Trivial"].map(markOf)).toEqual([
+      "blocker",
+      "critical",
+      "high",
+      "medium",
+      "low",
+      "lowest",
+    ]);
   });
 });

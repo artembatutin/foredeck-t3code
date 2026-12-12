@@ -1,5 +1,6 @@
 import {
   workNewItemBody,
+  workWorkflowQuery,
   workVersionCountChanges,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -7,7 +8,6 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import {
   isWorkEstimate,
   type WorkItemSummary,
-  type WorkPriority,
   type WorkSource,
   type WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
@@ -53,9 +53,8 @@ import { useWorkToasts } from "./useWorkToasts";
 import { holdVersionCounts } from "./versionCounts";
 import { byTypeName } from "./WorkFilterMenu";
 import { type WorkVersionDraft, WorkVersionPicker } from "./WorkFixVersions";
-import { PRIORITY_LABELS, WorkPersonPicker } from "./WorkItemFields";
+import { WorkPersonPicker, workPriorityChoices, workPriorityLabel } from "./WorkItemFields";
 
-const PRIORITY_CHOICES = ["none", "high", "medium", "low"] as const;
 /** The Type choice that leaves the issue type to the source. */
 const DEFAULT_TYPE = "";
 // About six lines; a fixed height keeps the dialog and the fields below still while typing.
@@ -99,7 +98,8 @@ interface CreateWorkItemDraft {
   readonly title: string;
   readonly typedBody: string | null;
   readonly labels: string;
-  readonly priority: WorkPriority | "none";
+  /** The chosen priority's value among `workPriorityChoices`. */
+  readonly priority: string;
   readonly type: string;
   readonly fixVersions: ReadonlyArray<string>;
   readonly estimate: string;
@@ -154,7 +154,8 @@ export function CreateWorkItemDialog({
   const update = useAtomCommand(workCommands.updateItem);
   const setEstimate = useAtomCommand(workCommands.setEstimate);
   const createVersion = useAtomCommand(workCommands.createVersion);
-  const features = useWorkSupport().get(environmentId)?.features;
+  const support = useWorkSupport().get(environmentId);
+  const features = support?.features;
   const mac = typeof navigator !== "undefined" && isMacPlatform(navigator.platform);
   const startDraft = (): CreateWorkItemDraft =>
     (source === null ? undefined : drafts.get(draftKey(environmentId, source))) ?? {
@@ -172,7 +173,7 @@ export function CreateWorkItemDialog({
   // Null until typed in, so the description shows the source's item template.
   const [typedBody, setTypedBody] = useState(initial.typedBody);
   const [labels, setLabels] = useState(initial.labels);
-  const [priority, setPriority] = useState(initial.priority);
+  const [priority, setPriority] = useState<string>(initial.priority);
   const [type, setType] = useState(initial.type);
   const [fixVersions, setFixVersions] = useState(initial.fixVersions);
   // A version the picker is creating in the project, added once it exists.
@@ -233,6 +234,21 @@ export function CreateWorkItemDialog({
       : gt({ context: "the issue type a new work item gets when none is chosen" })`${{
           type: defaultTypeName,
         }} (default)`;
+  const workflow = useEnvironmentQuery(
+    canPrioritize && source !== null && workWorkflowQuery(support, source.sourceId) !== undefined
+      ? workEnvironment.workflow({ environmentId, input: { sourceId: source.sourceId } })
+      : null,
+  );
+  const priorityScheme = workflow.data?.priorities ?? null;
+  // No priority leads here, as a new item starts with none.
+  const offered = workPriorityChoices(priorityScheme);
+  const none = offered.find((choice) => choice.value === "none");
+  const priorityChoices = [
+    ...(none === undefined ? [] : [none]),
+    ...offered.filter((choice) => choice !== none),
+  ];
+  // A choice the source no longer offers, or one made before its priorities loaded, is none.
+  const chosenPriority = priorityChoices.find((choice) => choice.value === priority) ?? none;
   const estimateText = estimate.trim();
   const estimateInvalid = estimateText !== "" && !isWorkEstimate(estimateText);
 
@@ -316,7 +332,10 @@ export function CreateWorkItemDialog({
         body,
         labels,
         addedLabels: finish?.labels ?? [],
-        priority,
+        priority: chosenPriority?.patch.priority ?? "none",
+        ...(chosenPriority?.patch.nativePriority
+          ? { nativePriority: chosenPriority.patch.nativePriority }
+          : {}),
         ...(canType ? { type } : {}),
         ...(canAssign ? { assignee } : {}),
         clientRequestId: requestId,
@@ -594,30 +613,40 @@ export function CreateWorkItemDialog({
                       <T context="work item priority field">Priority</T>
                     </Label>
                     <Select
-                      items={PRIORITY_CHOICES.map((value) => ({
-                        value,
-                        label: messages(PRIORITY_LABELS[value]),
+                      items={priorityChoices.map((choice) => ({
+                        value: choice.value,
+                        label: workPriorityLabel(choice.priority, messages),
                       }))}
-                      value={priority}
+                      value={chosenPriority?.value ?? "none"}
                       onValueChange={(value) => {
-                        const next = PRIORITY_CHOICES.find((choice) => choice === value);
-                        if (next !== undefined) setPriority(next);
+                        if (typeof value === "string") setPriority(value);
                       }}
                     >
                       <SelectTrigger aria-labelledby={`${fieldId}-priority`}>
                         <SelectValue>
                           <span className="flex min-w-0 items-center gap-2">
-                            <WorkPriorityMark priority={priority} />
-                            <span className="truncate">{messages(PRIORITY_LABELS[priority])}</span>
+                            <WorkPriorityMark
+                              priority={chosenPriority?.priority ?? "none"}
+                              scheme={priorityScheme}
+                            />
+                            <span className="truncate">
+                              {workPriorityLabel(
+                                chosenPriority?.priority ?? { level: null },
+                                messages,
+                              )}
+                            </span>
                           </span>
                         </SelectValue>
                       </SelectTrigger>
                       <SelectPopup>
-                        {PRIORITY_CHOICES.map((value) => (
-                          <SelectItem key={value} value={value}>
+                        {priorityChoices.map((choice) => (
+                          <SelectItem key={choice.value} value={choice.value}>
                             <span className="flex min-w-0 items-center gap-2">
-                              <WorkPriorityMark priority={value} />
-                              {messages(PRIORITY_LABELS[value])}
+                              <WorkPriorityMark
+                                priority={choice.priority}
+                                scheme={priorityScheme}
+                              />
+                              {workPriorityLabel(choice.priority, messages)}
                             </span>
                           </SelectItem>
                         ))}

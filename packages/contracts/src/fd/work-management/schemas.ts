@@ -403,6 +403,17 @@ export type WorkListStatus = typeof WorkListStatus.Type;
 export const WorkPriority = Schema.Literals(["high", "medium", "low"]);
 export type WorkPriority = typeof WorkPriority.Type;
 
+/** A tracker's own priority, such as Jira's Blocker, by the id it writes and the name it shows. */
+export const WorkNativePriority = Schema.Struct({ id: Schema.String, name: Schema.String });
+export type WorkNativePriority = typeof WorkNativePriority.Type;
+
+/** One priority of a source's scheme, with the Work level it sorts and filters as. */
+export const WorkPriorityOption = Schema.Struct({
+  ...WorkNativePriority.fields,
+  level: WorkPriority,
+});
+export type WorkPriorityOption = typeof WorkPriorityOption.Type;
+
 /**
  * A person as the source names them: a GitHub login, a Jira account id, a Sentry `user:<id>`, free
  * text for Markdown.
@@ -604,7 +615,14 @@ export const WorkWorkflowStatus = Schema.Struct({
 export type WorkWorkflowStatus = typeof WorkWorkflowStatus.Type;
 
 /** Every status a source's items can be in, in the order its board shows them. */
-export const WorkSourceWorkflow = Schema.Struct({ statuses: Schema.Array(WorkWorkflowStatus) });
+export const WorkSourceWorkflow = Schema.Struct({
+  statuses: Schema.Array(WorkWorkflowStatus),
+  /**
+   * The tracker's own priorities, highest first, where the source has a scheme. Absent from older
+   * servers and from sources that use Work's own levels.
+   */
+  priorities: Schema.optionalKey(ForwardCompatibleArray(WorkPriorityOption)),
+});
 export type WorkSourceWorkflow = typeof WorkSourceWorkflow.Type;
 
 /** What Sentry counts for an issue. The item's `updatedAt` is when it was last seen. */
@@ -651,6 +669,8 @@ export const WorkItemSummary = Schema.Struct({
   nativeType: Schema.optionalKey(Schema.Struct({ id: Schema.String, name: Schema.String })),
   blocked: Schema.Boolean,
   priority: ForwardCompatibleNullable(WorkPriority),
+  /** The tracker's own priority, such as Jira's Normal; `priority` is the level it reads as. */
+  nativePriority: Schema.optionalKey(WorkNativePriority),
   labels: Schema.Array(Schema.String).check(Schema.isMaxLength(32)),
   /** The versions the item is to be fixed in, by name; only where its source has versions. */
   fixVersions: Schema.optionalKey(
@@ -1006,6 +1026,8 @@ export const WorkItemCreateInput = Schema.Struct({
   title: WorkItemTitle,
   body: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(65_536))),
   priority: Schema.optionalKey(WorkPriority),
+  /** A priority of the source's scheme by its id; refused where the source has none. */
+  nativePriority: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(1, 255))),
   labels: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(32))),
   /** A person by the id the source names them by, or null to leave the item unassigned. */
   assignee: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -1036,6 +1058,10 @@ export const WorkItemPatch = Schema.Struct({
   title: Schema.optionalKey(WorkItemTitle),
   body: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(65_536))),
   priority: Schema.optionalKey(Schema.NullOr(WorkPriority)),
+  /** A priority of the source's scheme by its id, or null for none; refused beside `priority`. */
+  nativePriority: Schema.optionalKey(
+    Schema.NullOr(Schema.String.check(Schema.isBetweenLength(1, 255))),
+  ),
   labels: Schema.optionalKey(WorkLabelsPatch),
   assignee: Schema.optionalKey(Schema.NullOr(Schema.String)),
   parent: Schema.optionalKey(Schema.NullOr(WorkItemId)),

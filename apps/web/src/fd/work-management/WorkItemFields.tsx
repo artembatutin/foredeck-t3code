@@ -1,5 +1,7 @@
 import {
   beginWorkRelationshipDraft,
+  workItemPriority,
+  type WorkShownPriority,
   type WorkRelationshipDraft,
   type WorkRelationshipField,
   workRelationshipPatch,
@@ -14,6 +16,7 @@ import type {
   WorkItemPatch,
   WorkPerson,
   WorkPriority,
+  WorkPriorityOption,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
@@ -43,10 +46,42 @@ export const PRIORITY_LABELS: Record<WorkPriority | "none", string | Msg> = {
   none: msg("No priority"),
 };
 
+/** A priority's name as it shows: the tracker's own, else Work's wording of its level. */
+export const workPriorityLabel = (
+  priority: WorkShownPriority,
+  messages: (label: string | Msg) => string,
+): string => priority.name ?? messages(PRIORITY_LABELS[priority.level ?? "none"]);
+
 const PRIORITIES = (["high", "medium", "low", "none"] as const).map((value) => ({
   value,
   label: PRIORITY_LABELS[value],
 }));
+
+/**
+ * The picker's choices: the source's own priorities in its scheme's order where it has one, each
+ * written by its id, else Work's levels. No priority comes last either way.
+ */
+export const workPriorityChoices = (
+  scheme: ReadonlyArray<WorkPriorityOption> | null | undefined,
+): ReadonlyArray<{
+  readonly value: string;
+  readonly priority: WorkShownPriority;
+  readonly patch: Pick<FieldPatch, "priority" | "nativePriority">;
+}> =>
+  scheme && scheme.length > 0
+    ? [
+        ...scheme.map((option) => ({
+          value: option.id,
+          priority: { level: option.level, name: option.name },
+          patch: { nativePriority: option.id },
+        })),
+        { value: "none", priority: { level: null }, patch: { nativePriority: null } },
+      ]
+    : PRIORITIES.map((entry) => ({
+        value: entry.value,
+        priority: { level: entry.value === "none" ? null : entry.value },
+        patch: { priority: entry.value === "none" ? null : entry.value },
+      }));
 
 type FieldPatch = Omit<WorkItemPatch, "ref">;
 
@@ -57,15 +92,27 @@ export function WorkItemFieldControls({
   can,
   update,
   assigneeSuggestions = [],
+  priorities,
 }: {
   environmentId: EnvironmentId;
   item: WorkItemDetail;
   can: (field: WorkItemField) => boolean;
   update: (patch: FieldPatch) => Promise<WorkWriteOutcome<unknown>>;
   assigneeSuggestions?: ReadonlyArray<WorkPerson> | undefined;
+  /** The source's own priorities, highest first; absent where it uses Work's levels. */
+  priorities?: ReadonlyArray<WorkPriorityOption> | null | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const choices = workPriorityChoices(priorities);
+  const current = workItemPriority(item);
+  const currentLabel = workPriorityLabel(current, messages);
+  const currentValue =
+    choices.find((choice) =>
+      "nativePriority" in choice.patch
+        ? (choice.patch.nativePriority ?? null) === (item.nativePriority?.id ?? null)
+        : (choice.patch.priority ?? null) === item.priority,
+    )?.value ?? "none";
   return (
     <>
       {can("priority") ? (
@@ -75,27 +122,29 @@ export function WorkItemFieldControls({
               <Button
                 size="sm"
                 variant="outline"
-                aria-label={gt`Priority: ${{ priority: messages(PRIORITY_LABELS[item.priority ?? "none"]) }}`}
+                aria-label={gt`Priority: ${{ priority: currentLabel }}`}
               />
             }
           >
-            <WorkPriorityMark priority={item.priority ?? "none"} />
-            {messages(PRIORITY_LABELS[item.priority ?? "none"])}
+            <WorkPriorityMark priority={current} scheme={priorities} />
+            {currentLabel}
           </MenuTrigger>
           <MenuPopup align="start">
             <MenuRadioGroup
-              value={item.priority ?? "none"}
+              value={currentValue}
               onValueChange={(value) => {
-                const next = PRIORITIES.find((entry) => entry.value === value)?.value;
-                if (next === undefined || next === (item.priority ?? "none")) return;
-                void update({ priority: next === "none" ? null : next });
+                const next = choices.find((choice) => choice.value === value);
+                if (next === undefined || next.value === currentValue) return;
+                void update(next.patch);
               }}
             >
-              {PRIORITIES.map((entry) => (
-                <MenuRadioItem key={entry.value} value={entry.value}>
+              {choices.map((choice) => (
+                <MenuRadioItem key={choice.value} value={choice.value}>
                   <span className="flex min-w-0 items-center gap-2">
-                    <WorkPriorityMark priority={entry.value} />
-                    <span className="min-w-0 flex-1 truncate">{messages(entry.label)}</span>
+                    <WorkPriorityMark priority={choice.priority} scheme={priorities} />
+                    <span className="min-w-0 flex-1 truncate">
+                      {workPriorityLabel(choice.priority, messages)}
+                    </span>
                     <MenuRadioItemIndicator />
                   </span>
                 </MenuRadioItem>

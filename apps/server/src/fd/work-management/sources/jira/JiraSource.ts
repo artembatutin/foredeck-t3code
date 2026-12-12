@@ -61,6 +61,8 @@ import {
   IssueTypesResponse,
   MyselfResponse,
   PRIORITY_NAMES,
+  PrioritySearchResponse,
+  jiraPriorityLevel,
   ProjectResponse,
   ProjectStatusesResponse,
   SEARCH_FIELDS,
@@ -130,6 +132,7 @@ const decodeCreateFields = Schema.decodeEffect(CreateFieldsResponse);
 const decodeIssueLinkTypes = Schema.decodeEffect(IssueLinkTypesResponse);
 const decodeMyself = Schema.decodeEffect(MyselfResponse);
 const decodeProject = Schema.decodeEffect(ProjectResponse);
+const decodePrioritySearch = Schema.decodeEffect(PrioritySearchResponse);
 const decodeProjectStatuses = Schema.decodeEffect(ProjectStatusesResponse);
 const decodeServerInfo = Schema.decodeEffect(ServerInfoResponse);
 const decodeRemoteLinks = Schema.decodeEffect(RemoteLinksResponse);
@@ -1150,6 +1153,34 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
       }
       return workflowOrder([...statuses.values()]);
     }),
+    priorities: Effect.fn("JiraSource.priorities")(function* (runtime) {
+      const project = yield* call(runtime, {
+        operation: "jira.project",
+        kind: "read",
+        path: projectPath(runtime),
+      }).pipe(
+        Effect.flatMap((response) =>
+          decodeProject(response.body).pipe(Effect.mapError(unexpected)),
+        ),
+      );
+      if (project.id === undefined) return yield* unexpected();
+      const read = yield* call(runtime, {
+        operation: "jira.priorities",
+        kind: "read",
+        path: "/rest/api/3/priority/search",
+        query: { projectId: project.id, maxResults: "100" },
+      }).pipe(
+        Effect.flatMap((response) =>
+          decodePrioritySearch(response.body).pipe(Effect.mapError(unexpected)),
+        ),
+      );
+      const values = read.values ?? [];
+      return values.map((priority, index) => ({
+        id: priority.id,
+        name: priority.name,
+        level: jiraPriorityLevel(priority.name, { index, count: values.length }),
+      }));
+    }),
     prepare: () => Effect.void,
     list: Effect.fn("JiraSource.list")(function* (runtime, query) {
       const config = configOf(runtime);
@@ -1234,6 +1265,9 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
             ...(input.priority === undefined
               ? {}
               : { priority: { name: PRIORITY_NAMES[input.priority] } }),
+            ...(input.nativePriority === undefined
+              ? {}
+              : { priority: { id: input.nativePriority } }),
             ...(input.parent === undefined
               ? {}
               : { parent: { key: normalizeIssueKey(input.parent) } }),
@@ -1306,6 +1340,9 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
                   priority:
                     patch.priority === null ? null : { name: PRIORITY_NAMES[patch.priority] },
                 }),
+            ...(patch.nativePriority === undefined
+              ? {}
+              : { priority: patch.nativePriority === null ? null : { id: patch.nativePriority } }),
             ...(patch.parent === undefined
               ? {}
               : {

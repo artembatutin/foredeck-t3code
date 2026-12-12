@@ -24,6 +24,15 @@ describe("createWorkItemInput", () => {
     });
   });
 
+  it("sends a priority of the source's own scheme by its id, in place of a level", () => {
+    expect(createWorkItemInput(fields({ priority: "high", nativePriority: "3" }))).toStrictEqual({
+      sourceId,
+      title: "Fix the login page",
+      nativePriority: "3",
+      clientRequestId: "request-1",
+    });
+  });
+
   it("sends no priority key for No priority", () => {
     const input = createWorkItemInput(fields());
     expect(Object.hasOwn(input, "priority")).toBe(false);

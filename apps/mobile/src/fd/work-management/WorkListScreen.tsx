@@ -851,7 +851,7 @@ function WorkListRow({
           </Text>
           {item.priority === "high" ? (
             <Text className="text-2xs font-t3-medium text-danger-foreground">
-              <T context="work item priority">High</T>
+              {item.nativePriority?.name ?? <T context="work item priority">High</T>}
             </Text>
           ) : null}
           {row.signal ? (

@@ -14,6 +14,7 @@ import {
   type WorkListFilter,
   type WorkManagementSupport,
   type WorkPerson,
+  type WorkPriorityOption,
   type WorkSource,
   type WorkSourceKind,
   type WorkSourceSaveInput,
@@ -35,6 +36,7 @@ import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { scopedProjectKey, scopeProjectRef } from "../../environment/scoped.ts";
+import { workPriorityPlace } from "./priority.ts";
 
 /**
  * Pure Work presentation rules shared by web and mobile, so both surfaces agree on what Ready
@@ -116,21 +118,23 @@ export const WORK_SORTS: ReadonlyArray<{ readonly value: WorkSort; readonly labe
 
 type WorkSortFields = Pick<WorkItemSummary, "updatedAt" | "priority"> & {
   readonly createdAt?: string | undefined;
+  readonly nativePriority?: WorkItemSummary["nativePriority"];
 };
 
-const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
-const priorityRank = (priority: string | null) =>
-  priority === null ? 3 : (PRIORITY_RANK[priority] ?? 3);
 const byUpdated = (left: WorkSortFields, right: WorkSortFields) =>
   (right.updatedAt ?? "").localeCompare(left.updatedAt ?? "");
 
 /**
  * How a sort orders two items. Updated and Created put the newest first, and an item with no
- * creation time comes after those with one; Priority goes high to none. Ties fall back to Updated.
+ * creation time comes after those with one; Priority goes most urgent to none, in the order of the
+ * item's own scheme where `schemeOf` names one. Ties fall back to Updated.
  */
 export const compareWorkItems =
-  (sort: WorkSort) =>
-  (left: WorkSortFields, right: WorkSortFields): number => {
+  <Item extends WorkSortFields>(
+    sort: WorkSort,
+    schemeOf?: (item: Item) => ReadonlyArray<WorkPriorityOption> | null | undefined,
+  ) =>
+  (left: Item, right: Item): number => {
     switch (sort) {
       case "updated":
         return byUpdated(left, right);
@@ -142,7 +146,10 @@ export const compareWorkItems =
         }
         return byUpdated(left, right);
       case "priority":
-        return priorityRank(left.priority) - priorityRank(right.priority) || byUpdated(left, right);
+        return (
+          workPriorityPlace(left, schemeOf?.(left)) - workPriorityPlace(right, schemeOf?.(right)) ||
+          byUpdated(left, right)
+        );
     }
   };
 
@@ -375,7 +382,12 @@ export type WorkRowMetaPart =
         | "sentry";
       readonly text: string;
     }
-  | { readonly kind: "priority"; readonly priority: NonNullable<WorkItemSummary["priority"]> };
+  | {
+      readonly kind: "priority";
+      readonly priority: NonNullable<WorkItemSummary["priority"]>;
+      /** The tracker's own name for it, such as Jira's Major. */
+      readonly name?: string;
+    };
 
 /**
  * A Work row's meta line: its queue place, the line its delivery shows while it waits on the
@@ -386,7 +398,7 @@ export const workRowMeta = (
   input: {
     readonly item: Pick<
       WorkItemSummary,
-      "priority" | "labels" | "fixVersions" | "assignee" | "sentry"
+      "priority" | "nativePriority" | "labels" | "fixVersions" | "assignee" | "sentry"
     >;
     readonly sourceLabel: string;
     readonly sourceCount: number;
@@ -403,7 +415,13 @@ export const workRowMeta = (
   if (input.place !== undefined) parts.push({ kind: "place", text: input.place });
   if (input.line !== undefined && input.line !== "") parts.push({ kind: "line", text: input.line });
   if (input.sourceCount > 1) parts.push({ kind: "source", text: input.sourceLabel });
-  if (item.priority !== null) parts.push({ kind: "priority", priority: item.priority });
+  if (item.priority !== null) {
+    parts.push(
+      item.nativePriority === undefined
+        ? { kind: "priority", priority: item.priority }
+        : { kind: "priority", priority: item.priority, name: item.nativePriority.name },
+    );
+  }
   const labels = workShownLabels(item.labels, input.ownedLabels);
   if (input.mention !== null && input.mention !== undefined) {
     parts.push({
