@@ -4,6 +4,13 @@ import type {
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 
+/** Who a new item is assigned to; `default` leaves it to the source. */
+export type CreateWorkItemAssignee =
+  | { readonly kind: "default" }
+  | { readonly kind: "me" }
+  | { readonly kind: "unassigned" }
+  | { readonly kind: "person"; readonly id: string; readonly label: string };
+
 /** The New item dialog's fields as typed; `"none"` is the No priority choice. */
 export interface CreateWorkItemFields {
   readonly sourceId: WorkSourceId;
@@ -15,6 +22,7 @@ export interface CreateWorkItemFields {
   readonly priority: WorkPriority | "none";
   /** The source's issue type by name; empty for the source's default. */
   readonly type?: string;
+  readonly assignee?: CreateWorkItemAssignee;
   readonly clientRequestId: string;
 }
 
@@ -31,7 +39,23 @@ export function createWorkItemInput(fields: CreateWorkItemFields): WorkItemCreat
     ...(fields.priority === "none" ? {} : { priority: fields.priority }),
     ...(labels.length === 0 ? {} : { labels }),
     ...(fields.type === undefined || fields.type === "" ? {} : { type: fields.type }),
+    ...assigneeInput(fields.assignee),
     // Reused on retry so a lost response cannot create the item twice.
     clientRequestId: fields.clientRequestId,
   };
 }
+
+const assigneeInput = (
+  assignee: CreateWorkItemAssignee | undefined,
+): Pick<WorkItemCreateInput, "assignee" | "assignToMe"> => {
+  switch (assignee?.kind) {
+    case "me":
+      return { assignToMe: true };
+    case "unassigned":
+      return { assignee: null };
+    case "person":
+      return { assignee: assignee.id };
+    default:
+      return {};
+  }
+};

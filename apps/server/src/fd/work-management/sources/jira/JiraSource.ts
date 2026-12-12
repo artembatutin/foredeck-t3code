@@ -1237,7 +1237,9 @@ export const make = Effect.fn("JiraSource.make")(function* (options: JiraSourceO
             ...(input.parent === undefined
               ? {}
               : { parent: { key: normalizeIssueKey(input.parent) } }),
-            ...(input.assignee === undefined ? {} : { assignee: { accountId: input.assignee } }),
+            ...(input.assignee === undefined
+              ? {}
+              : { assignee: input.assignee === null ? null : { accountId: input.assignee } }),
             // Jira starts the remaining estimate from the original one.
             ...(input.estimate === undefined
               ? {}

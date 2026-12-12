@@ -1839,11 +1839,28 @@ const make = Effect.gen(function* () {
           return yield* new WorkUnsupported({ detail: "This source takes no estimates." });
         }
       }
+      const { assignToMe, ...fields } = input;
+      if (assignToMe === true) {
+        if (fields.assignee !== undefined) {
+          return yield* new WorkInvalid({ detail: "Assign the item to you or to a person." });
+        }
+        if (adapter.me === undefined) {
+          return yield* new WorkUnsupported({ detail: "This source cannot assign items to you." });
+        }
+      }
+      const me = adapter.me;
+      const request =
+        assignToMe === true && me !== undefined
+          ? Effect.map(me(runtime), (assignee) => ({ ...fields, assignee }))
+          : Effect.succeed(fields);
       const created = yield* replayed(
         actor,
         "create",
         input.clientRequestId,
-        observed(input.sourceId, adapter.create(runtime, input, actor)),
+        observed(
+          input.sourceId,
+          Effect.flatMap(request, (create) => adapter.create(runtime, create, actor)),
+        ),
       );
       yield* sourceChanged(input.sourceId);
       return created;

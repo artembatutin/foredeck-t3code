@@ -10,9 +10,11 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type {
   WorkItemDetail,
   WorkItemField,
+  WorkItemId,
   WorkItemPatch,
   WorkPerson,
   WorkPriority,
+  WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { type ReactNode, useEffect, useState } from "react";
@@ -122,6 +124,55 @@ function AssigneePicker({
   suggestions: ReadonlyArray<WorkPerson>;
 }) {
   const gt = useGT();
+  return (
+    <WorkPersonPicker
+      environmentId={environmentId}
+      sourceId={item.ref.sourceId}
+      itemId={item.ref.itemId}
+      searchable={item.capabilities.people}
+      suggestions={suggestions}
+      label={item.assignee?.label ?? gt`Unassigned`}
+      onChoose={(person) => void update({ assignee: person?.id ?? null })}
+      unassign={item.assignee !== null}
+    />
+  );
+}
+
+/** A choice listed above the people, such as Me or Unassigned. */
+export interface WorkPersonChoice {
+  readonly key: string;
+  readonly label: string;
+  readonly onSelect: () => void;
+}
+
+/**
+ * The person search of an assignee control: a source's people where it can search them, the
+ * suggested and typed names elsewhere. `unassign` adds an Unassign button that chooses null.
+ */
+export function WorkPersonPicker({
+  environmentId,
+  sourceId,
+  itemId,
+  searchable,
+  suggestions = [],
+  label,
+  labelledBy,
+  choices = [],
+  unassign = false,
+  onChoose,
+}: {
+  environmentId: EnvironmentId;
+  sourceId: WorkSourceId;
+  itemId?: WorkItemId | undefined;
+  searchable: boolean;
+  suggestions?: ReadonlyArray<WorkPerson> | undefined;
+  label: string;
+  labelledBy?: string | undefined;
+  choices?: ReadonlyArray<WorkPersonChoice> | undefined;
+  unassign?: boolean | undefined;
+  onChoose: (person: WorkPerson | null) => void;
+}) {
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -132,73 +183,90 @@ function AssigneePicker({
   }, [search]);
   // People are only asked for while the picker is open, once per settled search.
   const people = useEnvironmentQuery(
-    open && item.capabilities.people
+    open && searchable
       ? workEnvironment.people({
           environmentId,
-          input: { sourceId: item.ref.sourceId, query: debounced, itemId: item.ref.itemId },
+          input: {
+            sourceId,
+            query: debounced,
+            ...(itemId === undefined ? {} : { itemId }),
+          },
         })
       : null,
   );
-  const choose = (assignee: string | null) => {
+  const close = () => {
     setOpen(false);
     setSearch("");
-    void update({ assignee });
+  };
+  const choose = (person: WorkPerson | null) => {
+    close();
+    onChoose(person);
   };
   const freeText = search.trim();
   const needle = freeText.toLowerCase();
   const matches = suggestions.filter((person) => person.label.toLowerCase().includes(needle));
   const offerFreeText = freeText.length > 0 && !matches.some((person) => person.label === freeText);
+  const shownChoices = choices.filter((choice) => choice.label.toLowerCase().includes(needle));
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button size="sm" variant="outline" />}>
-        {item.assignee?.label ?? gt`Unassigned`}
+      <PopoverTrigger
+        render={<Button size="sm" variant="outline" />}
+        {...(labelledBy === undefined ? {} : { "aria-labelledby": labelledBy })}
+      >
+        {label}
       </PopoverTrigger>
       <PopoverPopup width="sm" align="start" padding="compact">
         <div className="space-y-2">
           <Input
             aria-label={gt`Find a person`}
-            placeholder={item.capabilities.people ? gt`Find a person` : gt`Assignee`}
+            placeholder={searchable ? gt`Find a person` : gt`Assignee`}
             value={search}
             size="sm"
             autoFocus
             onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !item.capabilities.people && freeText.length > 0) {
-                choose(freeText);
+              if (event.key === "Enter" && !searchable && freeText.length > 0) {
+                choose({ id: freeText, label: freeText });
               }
             }}
           />
           <div className="max-h-56 overflow-y-auto">
-            {item.capabilities.people ? (
+            {shownChoices.map((choice) => (
+              <PersonRow
+                key={choice.key}
+                label={choice.label}
+                onSelect={() => {
+                  close();
+                  choice.onSelect();
+                }}
+              />
+            ))}
+            {searchable ? (
               (people.data?.people ?? []).map((person) => (
                 <PersonRow
                   key={person.id}
                   label={person.label}
-                  onSelect={() => choose(person.id)}
+                  onSelect={() => choose({ id: person.id, label: person.label })}
                 />
               ))
             ) : (
               <>
                 {matches.map((person) => (
-                  <PersonRow
-                    key={person.id}
-                    label={person.label}
-                    onSelect={() => choose(person.id)}
-                  />
+                  <PersonRow key={person.id} label={person.label} onSelect={() => choose(person)} />
                 ))}
                 {offerFreeText ? (
                   <PersonRow
                     label={gt`Assign to ${{ person: freeText }}`}
-                    onSelect={() => choose(freeText)}
+                    onSelect={() => choose({ id: freeText, label: freeText })}
                   />
                 ) : null}
               </>
             )}
-            {item.capabilities.people && people.error ? (
+            {searchable && people.error ? (
               <p className="px-2 text-destructive text-xs">{people.error}</p>
             ) : null}
           </div>
-          {item.assignee !== null ? (
+          {unassign ? (
             <Button size="sm" variant="outline" onClick={() => choose(null)}>
               <T>Unassign</T>
             </Button>
