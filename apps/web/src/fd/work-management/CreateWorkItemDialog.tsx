@@ -40,7 +40,7 @@ import { randomUUID } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { type CreateWorkItemAssignee, createWorkItemInput } from "./createWorkItemInput";
-import { workCommandError } from "./shared";
+import { WorkPriorityMark, workCommandError } from "./shared";
 import { useWorkSupport, workCommands, workEnvironment } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
 import { holdVersionCounts } from "./versionCounts";
@@ -534,12 +534,20 @@ export function CreateWorkItemDialog({
                       }}
                     >
                       <SelectTrigger aria-labelledby={`${fieldId}-priority`}>
-                        <SelectValue />
+                        <SelectValue>
+                          <span className="flex min-w-0 items-center gap-2">
+                            <WorkPriorityMark priority={priority} />
+                            <span className="truncate">{messages(PRIORITY_LABELS[priority])}</span>
+                          </span>
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectPopup>
                         {PRIORITY_CHOICES.map((value) => (
                           <SelectItem key={value} value={value}>
-                            {messages(PRIORITY_LABELS[value])}
+                            <span className="flex min-w-0 items-center gap-2">
+                              <WorkPriorityMark priority={value} />
+                              {messages(PRIORITY_LABELS[value])}
+                            </span>
                           </SelectItem>
                         ))}
                       </SelectPopup>

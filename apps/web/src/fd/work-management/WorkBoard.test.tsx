@@ -167,7 +167,8 @@ vi.mock("./shared", async () => {
   return {
     SOURCE_KIND_LABELS: { markdown: "Markdown", jira: "Jira" },
     STATUS_LABELS: WORK_STATUS_LABELS,
-    WorkStatusDot: () => null,
+    WorkPriorityMark: () => null,
+    WorkStatusMark: () => null,
   };
 });
 vi.mock("./WorkItemFields", () => ({

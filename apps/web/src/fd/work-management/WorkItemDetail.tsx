@@ -93,7 +93,13 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { FdRelativeTime } from "../list-rows";
 import { LinkThreadDialog } from "./LinkThreadDialog";
 import { workBackToTodoMove } from "./backToTodoMove";
-import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusBadge } from "./shared";
+import {
+  SOURCE_KIND_LABELS,
+  STATUS_LABELS,
+  WorkPriorityMark,
+  WorkStatusBadge,
+  WorkStatusMark,
+} from "./shared";
 import {
   type StartWorkThreadAction,
   StartWorkThreadDialog,
@@ -943,7 +949,10 @@ function LoadedWorkItem({
               render={<Button size="sm" variant="outline" />}
             >
               {pendingStatus === null ? (
-                (item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status]))
+                <>
+                  <WorkStatusMark status={item.status} />
+                  {item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status])}
+                </>
               ) : (
                 <>
                   <Spinner size="xs" />
@@ -992,7 +1001,10 @@ function LoadedWorkItem({
             </Badge>
           ) : null}
           {item.priority && !can("priority") ? (
-            <Badge variant="outline">{messages(PRIORITY_LABELS[item.priority])}</Badge>
+            <Badge variant="outline">
+              <WorkPriorityMark priority={item.priority} className="size-3" />
+              {messages(PRIORITY_LABELS[item.priority])}
+            </Badge>
           ) : null}
           {item.assignee && !can("assignee") ? (
             <Badge variant="secondary">{item.assignee.label}</Badge>

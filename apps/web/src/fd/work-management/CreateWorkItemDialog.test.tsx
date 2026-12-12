@@ -80,7 +80,10 @@ vi.mock("../../state/query", () => ({
     error: null,
   }),
 }));
-vi.mock("./shared", () => ({ workCommandError: () => "failed" }));
+vi.mock("./shared", async (importOriginal) => ({
+  WorkPriorityMark: (await importOriginal<typeof import("./shared")>()).WorkPriorityMark,
+  workCommandError: () => "failed",
+}));
 vi.mock("./state", () => ({
   workCommands: {
     createItem: "create",
@@ -285,6 +288,15 @@ describe("a new Jira item's type, fix versions and estimate", () => {
       ["Epic", "Epic"],
       ["Story", "Story"],
     ]);
+  });
+
+  it("marks the chosen priority and every priority it offers", async () => {
+    const view = await open(jira);
+    expect(
+      view.root
+        .findAll((node) => node.type === "svg" && node.props["data-priority-mark"] !== undefined)
+        .map((node) => node.props["data-priority-mark"]),
+    ).toEqual(["none", "none", "high", "medium", "low"]);
   });
 
   it("offers Type, Estimate and Fix versions on a Jira source only", async () => {

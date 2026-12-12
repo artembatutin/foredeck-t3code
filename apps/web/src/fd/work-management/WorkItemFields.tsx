@@ -31,6 +31,7 @@ import {
 } from "../../components/ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { useEnvironmentQuery } from "../../state/query";
+import { WorkPriorityMark } from "./shared";
 import { workEnvironment } from "./state";
 
 /** The one wording of each priority, shared by the menu, its button, the read-only badge and rows. */
@@ -77,6 +78,7 @@ export function WorkItemFieldControls({
               />
             }
           >
+            <WorkPriorityMark priority={item.priority ?? "none"} />
             {messages(PRIORITY_LABELS[item.priority ?? "none"])}
           </MenuTrigger>
           <MenuPopup align="start">
@@ -91,6 +93,7 @@ export function WorkItemFieldControls({
               {PRIORITIES.map((entry) => (
                 <MenuRadioItem key={entry.value} value={entry.value}>
                   <span className="flex min-w-0 items-center gap-2">
+                    <WorkPriorityMark priority={entry.value} />
                     <span className="min-w-0 flex-1 truncate">{messages(entry.label)}</span>
                     <MenuRadioItemIndicator />
                   </span>
