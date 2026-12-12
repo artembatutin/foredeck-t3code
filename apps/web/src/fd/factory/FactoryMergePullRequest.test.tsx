@@ -107,7 +107,12 @@ vi.mock("../../state/entities", () => ({
   }),
 }));
 vi.mock("../list-rows", () => ({
-  FdListRow: ({ actions }: { actions?: ReactNode }) => <div>{actions}</div>,
+  FdListRow: ({ aside }: { aside?: { move?: ReactNode; menu?: ReactNode } }) => (
+    <div>
+      {aside?.move}
+      {aside?.menu}
+    </div>
+  ),
 }));
 vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
@@ -192,7 +197,13 @@ afterEach(async () => {
 });
 
 const fleetRow = () => (
-  <FactoryFleetListRow row={row} glyph={null} title={row.title} onOpen={() => undefined} />
+  <FactoryFleetListRow
+    row={row}
+    section="needsYou"
+    glyph={null}
+    title={row.title}
+    onOpen={() => undefined}
+  />
 );
 const workRow = () => (
   <FactoryWorkRowSignal.Action

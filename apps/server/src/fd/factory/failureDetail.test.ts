@@ -177,6 +177,56 @@ describe("failureSentence", () => {
     }
   });
 
+  it("names Factory once when it could not open the pull request", () => {
+    const refused = (
+      problem: FactoryPullRequest.FactoryPublicationRefusedError["problems"][number],
+    ) =>
+      new FactoryPullRequest.FactoryPublicationRefusedError({
+        deliveryId,
+        branch: "feature/x",
+        problems: [problem],
+      });
+    const errors = [
+      new FactoryPullRequest.FactoryPullRequestBasisMissingError({ deliveryId }),
+      new FactoryPullRequest.FactoryPullRequestUnapprovedError({
+        deliveryId,
+        approvedSha: "a".repeat(40),
+        headSha: "b".repeat(40),
+        clean: true,
+      }),
+      new FactoryPullRequest.FactoryPullRequestPublishedUnapprovedError({
+        deliveryId,
+        approvedSha: "a".repeat(40),
+        publishedSha: "b".repeat(40),
+      }),
+      new FactoryPullRequest.FactoryPullRequestNotOpenedError({ deliveryId, status: "created" }),
+      refused({ target: "branch", rule: "branch_prefix" }),
+      refused({ target: "remote_branch", rule: "branch_prefix", remote: "origin", branch: "x" }),
+      refused({ target: "commits", rule: "no_new_commit" }),
+      refused({ target: "commit", rule: "ai_attribution", commit: "c".repeat(12) }),
+      refused({ target: "ancestor", rule: "ai_attribution", commit: "c".repeat(12) }),
+      refused({ target: "destination", rule: "unreadable" }),
+      refused({ target: "destination", rule: "changed" }),
+      refused({ target: "destination", rule: "unpinnable" }),
+      refused({ target: "title", rule: "malformed_title" }),
+      refused({ target: "saved_title", rule: "differs" }),
+      refused({ target: "saved_head", rule: "differs" }),
+      refused({ target: "saved_pull_request", rule: "unreadable" }),
+      hostError(
+        new GitHubRequestPolicy.GitHubApiResponseError({
+          host: "github.com",
+          operation: "createChangeRequest",
+          status: 401,
+        }),
+      ),
+    ];
+    for (const error of errors) {
+      const detail = failureSentence("open the pull request", error);
+      assert.match(detail, /^Factory could not open the pull request[.:] /, detail);
+      assert.strictEqual(detail.match(/\bFactory\b/g)?.length, 1, detail);
+    }
+  });
+
   it("says an unmapped error was unexpected, with its message but not its class", () => {
     class ThreadLaunchError extends Schema.TaggedError<ThreadLaunchError>()("ThreadLaunchError", {
       detail: Schema.String,
