@@ -3,6 +3,7 @@ import { ProjectId } from "@t3tools/contracts";
 import {
   FACTORY_AUTOPILOT_LABEL,
   FactoryDeliveryId,
+  type FactoryNotStarted,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
@@ -48,11 +49,12 @@ const started = (n: number): Result => ({
  * The auto start over fakes: alpha starts automatically and beta does not, unless
  * `automaticProjects` says otherwise; `results` answers
  * `startNext` in turn (nothing Ready once they run out; a failure; or nothing Ready once the gate
- * opens); every call lands in `calls`.
+ * opens); every call lands in `calls`. `notStarted` is what Factory passes over, for every project.
  */
 const world = (
   results: Array<Result | "fails" | Deferred.Deferred<void>> = [],
   automaticProjects: ReadonlyArray<ProjectId> = [alpha],
+  notStarted: Array<FactoryNotStarted> = [],
 ) =>
   Effect.gen(function* () {
     const calls = yield* Queue.unbounded<{ projectId: ProjectId; label?: string | undefined }>();
@@ -75,6 +77,7 @@ const world = (
                 }),
               ),
             ),
+          notStarted: () => Effect.sync(() => [...notStarted]),
         }),
       ),
       Layer.provide(
@@ -256,6 +259,46 @@ describe("FactoryAutoStart", () => {
       yield* signals.drain;
       yield* settle;
       assert.deepStrictEqual(yield* Queue.clear(changes), [4]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("shows the items an attempt passed over, and tries again when their wait ends", () =>
+    Effect.gen(function* () {
+      const skipped: FactoryNotStarted = {
+        itemRef: {
+          sourceId: WorkSourceId.make("11111111-1111-4111-8111-111111111111"),
+          itemId: WorkItemId.make("fd-1"),
+        },
+        key: "fd-1",
+        reason: "branch",
+        failures: 1,
+        // A minute after the test clock's start.
+        retryAt: "1970-01-01T00:01:00.000Z",
+      };
+      const notStarted = [skipped];
+      const { autoStart, signals, calls } = yield* world([], [alpha], notStarted);
+      yield* signals.signal(alpha);
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 1);
+      assert.deepStrictEqual(
+        (yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull)))?.notStarted,
+        [skipped],
+      );
+
+      // Nothing else signals, yet the item is tried once its wait ends.
+      yield* settle;
+      yield* TestClock.adjust(Duration.seconds(59));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 0);
+      notStarted.length = 0;
+      yield* TestClock.adjust(Duration.seconds(1));
+      yield* settle;
+      yield* signals.drain;
+      assert.lengthOf(yield* calls, 1);
+      assert.isUndefined(
+        (yield* autoStart.status(alpha).pipe(Effect.map(Option.getOrNull)))?.notStarted,
+      );
     }).pipe(Effect.scoped),
   );
 

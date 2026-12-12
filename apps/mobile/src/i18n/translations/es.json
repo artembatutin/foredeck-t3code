@@ -5422,6 +5422,16 @@
   "5996d6f4684f8381": "Los inicios automáticos y programados están en espera porque falló la última comprobación de main.",
   "69042e98bc2e1e8e": "Esperando a que termine la comprobación de main.",
   "450203f1b6d100bf": ["Esperando a que termine la comprobación de main en ", ["commit"], "."],
+  "f6497aa5fabc0b0b": "No se inició: no hay ningún nombre de rama libre para él. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
+  "b464b103418818a1": "No se inició: no se pudo crear su carpeta de tareas. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
+  "7cafecc9aef7e988": "No se inició: Trabajo no pudo leerlo. Factory lo intentará de nuevo más tarde o cuando el elemento cambie.",
+  "20791ebbdb7b59e9": [["key"], " no se inició: no hay ningún nombre de rama libre para él"],
+  "5f6be902f885d961": [["key"], " no se inició: no se pudo crear su carpeta de tareas"],
+  "5e718958df11e31d": [["key"], " no se inició: Trabajo no pudo leerlo"],
+  "7fd2cef5e929abb4": [
+    ["n"],
+    " elementos no se iniciaron; Factory los intentará de nuevo más tarde"
+  ],
   "4ae3a23433444681": ["empieza cuando termine una de ", ["n"], " entregas"],
   "65ccf9df80a686e4": ["empieza cuando fusiones ", ["key"]],
   "b5ec81b19e3fcb55": ["empieza cuando termine ", ["key"]],

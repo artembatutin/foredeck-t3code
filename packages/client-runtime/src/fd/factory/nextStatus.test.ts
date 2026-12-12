@@ -378,3 +378,52 @@ describe("factoryQueueHeldText", () => {
     expect(held({ status: null })).toBeNull();
   });
 });
+
+describe("an item whose own start failed", () => {
+  const ref = (itemId: string) => ({
+    sourceId: "local" as WorkSourceId,
+    itemId: itemId as WorkItemId,
+  });
+  const skipped = (itemId: string, reason: "branch" | "task_folder" | "item_unreadable") => ({
+    itemRef: ref(itemId),
+    key: itemId,
+    reason,
+    failures: 1,
+    retryAt: "2026-12-05T10:01:00.000Z",
+  });
+  const passedOver = (...notStarted: ReadonlyArray<ReturnType<typeof skipped>>) => ({
+    ...after({ type: "nothing_ready", incomplete: false }),
+    notStarted,
+  });
+
+  it("says why it did not start in its Factory section", () => {
+    const status = passedOver(skipped("fd-a", "branch"));
+    const item = { ref: ref("fd-a"), updatedAt: "2026-12-05T09:59:55.000Z" };
+    expect(factoryQueuedItemStatusText(status, item, 0)).toBe(
+      "Did not start: no branch name is free for it. Factory tries again later, or when the item changes.",
+    );
+    expect(factoryQueuedItemStatusText(passedOver(skipped("fd-a", "task_folder")), item, 0)).toBe(
+      "Did not start: its task folder could not be made. Factory tries again later, or when the item changes.",
+    );
+    // Another queued item, and this one once it changed, say nothing of it.
+    expect(factoryQueuedItemStatusText(status, { ...item, ref: ref("fd-b") }, 0)).toBeNull();
+    expect(
+      factoryQueuedItemStatusText(status, { ...item, updatedAt: "2026-12-05T10:00:05.000Z" }, 0),
+    ).toBeNull();
+  });
+
+  it("names it on the Up next line when nothing else holds the queue", () => {
+    expect(factoryUpNextReason(passedOver(skipped("fd-a", "item_unreadable")), [])).toBe(
+      "fd-a did not start: Work could not read it",
+    );
+    expect(
+      factoryUpNextReason(passedOver(skipped("fd-a", "branch"), skipped("fd-b", "branch")), []),
+    ).toBe("2 items did not start; Factory tries them again later");
+    expect(
+      factoryUpNextReason(
+        { ...after({ type: "main_failing" }), notStarted: [skipped("fd-a", "branch")] },
+        [],
+      ),
+    ).toBe("on hold because the last main check failed");
+  });
+});

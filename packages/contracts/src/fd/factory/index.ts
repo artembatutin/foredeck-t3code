@@ -24,6 +24,8 @@ export {
   FactoryMainCheckRunning,
   FactoryNextAttempt,
   FactoryNextStatus,
+  FactoryNotStarted,
+  FactoryStartFailureReason,
   FACTORY_AUTOPILOT_LABEL,
   factoryNextPickOrder,
   FACTORY_REVIEWERS_MAX,

@@ -10,6 +10,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -29,8 +30,8 @@ export const WORK_CHANGE_DEBOUNCE = Duration.seconds(3);
 /**
  * Starts the Ready items labeled `FACTORY_AUTOPILOT_LABEL` of each project whose pipeline starts
  * automatically, through `startNext` and every hold it applies, whenever a start may have become
- * possible: on each `FactoryStartSignals` signal, after Work's changes, and once at boot. An
- * attempt that starts nothing waits for the next of those; nothing polls or retries.
+ * possible: on each `FactoryStartSignals` signal, after Work's changes, at boot, and when a failed
+ * item's wait ends. Nothing else polls or retries.
  */
 export class FactoryAutoStart extends Context.Service<
   FactoryAutoStart,
@@ -76,18 +77,37 @@ const make = Effect.gen(function* () {
   const work = yield* WorkService.WorkService;
   const statuses = yield* Ref.make(new Map<ProjectId, FactoryNextStatus>());
   const statusEpoch = yield* SubscriptionRef.make(0);
+  // One wake-up per project, for the first skipped item whose wait ends.
+  const retries = yield* FiberMap.make<ProjectId>();
 
   const record = Effect.fn("FactoryAutoStart.record")(function* (
     projectId: ProjectId,
     attempt: FactoryNextAttempt,
   ) {
-    const finishedAt = DateTime.formatIso(yield* DateTime.now);
+    const now = yield* DateTime.now;
+    const finishedAt = DateTime.formatIso(now);
+    const notStarted = yield* factory.notStarted(projectId);
+    const status: FactoryNextStatus =
+      notStarted.length === 0 ? { attempt, finishedAt } : { attempt, finishedAt, notStarted };
     const changed = yield* Ref.modify(statuses, (current) => {
       const previous = current.get(projectId);
-      const next = new Map(current).set(projectId, { attempt, finishedAt });
-      return [JSON.stringify(previous?.attempt) !== JSON.stringify(attempt), next] as const;
+      const next = new Map(current).set(projectId, status);
+      return [
+        JSON.stringify([previous?.attempt, previous?.notStarted]) !==
+          JSON.stringify([attempt, status.notStarted]),
+        next,
+      ] as const;
     });
     if (changed) yield* SubscriptionRef.update(statusEpoch, (epoch) => epoch + 1);
+    const firstRetry = Math.min(...notStarted.map(({ retryAt }) => Date.parse(retryAt)));
+    if (Number.isFinite(firstRetry)) {
+      const wait = Duration.millis(Math.max(0, firstRetry - DateTime.toEpochMillis(now)));
+      yield* FiberMap.run(
+        retries,
+        projectId,
+        Effect.sleep(wait).pipe(Effect.andThen(signals.signal(projectId))),
+      );
+    }
   });
 
   /** Starts the project's next items until one does not start. Never fails. */

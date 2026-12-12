@@ -20,6 +20,7 @@ import {
   type FactoryDeliverySource,
   FactoryDeliveryStatus,
   type FactoryFinishedDelivery,
+  type FactoryNotStarted,
   type FactoryPendingAction,
   type FactoryPendingActions,
   FactoryPlanField,
@@ -28,6 +29,7 @@ import {
   type FactoryReviewedExecution,
   type FactoryStageName,
   type FactoryStageRunUsage,
+  type FactoryStartFailureReason,
   FactoryTaskId,
   factoryNextPickOrder,
 } from "@t3tools/contracts/fd/factory";
@@ -48,6 +50,7 @@ import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -508,6 +511,7 @@ export type FactoryQueueSkip = { readonly item: WorkItemSummary } & (
   | { readonly reason: "held"; readonly outcome: WorkHeldOutcome }
   | { readonly reason: "delivering"; readonly deliveryId: FactoryDeliveryId }
   | { readonly reason: "open_thread"; readonly threadId: ThreadId }
+  | { readonly reason: "start_failed"; readonly failure: FactoryNotStarted }
 );
 
 /** The queue a next start with a label would walk, as `startNext` lists it, starting nothing. */
@@ -602,6 +606,11 @@ export class FactoryService extends Context.Service<
       FactoryStartNextResult,
       FactoryStartError | ProjectionStore.ProjectionStoreV2Error
     >;
+    /**
+     * The project's queued items a next start passes over because their last start failed for a
+     * reason of their own, each until it changes or its wait ends. Held in memory only.
+     */
+    readonly notStarted: (projectId: ProjectId) => Effect.Effect<ReadonlyArray<FactoryNotStarted>>;
     /**
      * The items carrying `label` that a next start would try, in its order, and the todo ones it
      * would skip with why, listed as `startNext` lists them. Only the first `limit` candidates are
@@ -934,6 +943,41 @@ const NEXT_PAGE = 100;
 /** `startNext` reads at most this many pages of a source; a longer listing is incomplete. */
 export const NEXT_PAGES_PER_SOURCE = 20;
 
+/** A failed start's first wait before the item is tried again; each failure in a row doubles it. */
+const START_RETRY_FIRST = Duration.minutes(1);
+/** The longest wait between tries of an item whose start keeps failing. */
+const START_RETRY_MAX = Duration.hours(1);
+
+/**
+ * Why a start failed, when the failure is the item's own and the next item may still start: its
+ * branch, its task folder, or Work's read of it. Anything else holds every item.
+ */
+const itemStartFailure = (error: FactoryStartError): FactoryStartFailureReason | undefined => {
+  switch (error._tag) {
+    case "FactoryBranchUnavailableError":
+    case "ThreadLaunchBranchExistsError":
+    case "ThreadLaunchBranchConflictError":
+      return "branch";
+    case "TaskFolderError":
+      return "task_folder";
+    case "WorkItemNotFound":
+    case "WorkInvalid":
+    case "WorkStale":
+    case "WorkConflict":
+      return "item_unreadable";
+    default:
+      return undefined;
+  }
+};
+
+/** A failed start remembered against its item, and the item as that start saw it. */
+interface StartFailure {
+  readonly projectId: ProjectId;
+  readonly failure: FactoryNotStarted;
+  readonly retryAtMillis: number;
+  readonly updatedAt: string | null;
+}
+
 const make = Effect.gen(function* () {
   const work = yield* WorkService.WorkService;
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -958,6 +1002,45 @@ const make = Effect.gen(function* () {
   const itemLocks = yield* KeyedLock.make<string>();
   // Serializes a project's next starts, so two of them never both count below its limit.
   const nextLocks = yield* KeyedLock.make<ProjectId>();
+  // Items whose last start failed for a reason of their own, by canonical spelling. Changed only
+  // under their project's next lock.
+  const startFailures = new Map<string, StartFailure>();
+
+  /** The item's remembered failure while it still holds: the item is unchanged and its wait on. */
+  const failureHolding = (item: WorkItemSummary, nowMillis: number) => {
+    const failed = startFailures.get(workItemRefString(item.ref));
+    return failed !== undefined &&
+      failed.updatedAt === item.updatedAt &&
+      nowMillis < failed.retryAtMillis
+      ? failed.failure
+      : undefined;
+  };
+
+  const rememberFailure = Effect.fn("FactoryService.rememberFailure")(function* (
+    projectId: ProjectId,
+    item: WorkItemSummary,
+    reason: FactoryStartFailureReason,
+  ) {
+    const now = yield* DateTime.now;
+    const failures = (startFailures.get(workItemRefString(item.ref))?.failure.failures ?? 0) + 1;
+    const wait = Duration.min(
+      Duration.times(START_RETRY_FIRST, 2 ** Math.min(failures - 1, 16)),
+      START_RETRY_MAX,
+    );
+    const retryAt = DateTime.addDuration(now, wait);
+    startFailures.set(workItemRefString(item.ref), {
+      projectId,
+      updatedAt: item.updatedAt,
+      retryAtMillis: DateTime.toEpochMillis(retryAt),
+      failure: {
+        itemRef: item.ref,
+        key: item.key,
+        reason,
+        failures,
+        retryAt: DateTime.formatIso(retryAt),
+      },
+    });
+  });
 
   /** What one source says of the items a listing shows, or nothing if it cannot say in time. */
   const listedSummaries = (sourceId: WorkSourceId, itemIds: ReadonlyArray<WorkItemId>) =>
@@ -1519,7 +1602,13 @@ const make = Effect.gen(function* () {
     const listed = yield* listQueue(projectId, label, inProgress);
     const ready: Array<WorkItemSummary> = [];
     const open: Array<FactoryQueueSkip> = [];
+    const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
     for (const item of listed.candidates.slice(0, limit)) {
+      const failure = failureHolding(item, nowMillis);
+      if (failure !== undefined) {
+        open.push({ item, reason: "start_failed", failure });
+        continue;
+      }
       const threadId = yield* openThreadOf(item.ref);
       if (Option.isSome(threadId)) {
         open.push({ item, reason: "open_thread", threadId: threadId.value });
@@ -1607,18 +1696,43 @@ const make = Effect.gen(function* () {
       if (held !== undefined) return held;
       const listed = yield* listQueue(projectId, label, inProgress);
       if (listed.incomplete) return { type: "nothing_ready", incomplete: true } as const;
+      // An item that left the queue starts over when it is queued again.
+      const queued = new Set(listed.candidates.map(({ ref }) => workItemRefString(ref)));
+      for (const [ref, failed] of startFailures) {
+        if (failed.projectId === projectId && !queued.has(ref)) startFailures.delete(ref);
+      }
+      const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
       for (const item of listed.candidates) {
         // Checked in pick order, so only the items tried read their links.
+        if (failureHolding(item, nowMillis) !== undefined) continue;
         if (Option.isSome(yield* openThreadOf(item.ref))) continue;
         const started = yield* start({
           itemRef: item.ref,
           ...(runtimeModeCeiling === undefined ? {} : { runtimeModeCeiling }),
         }).pipe(
           Effect.asSome,
-          // A concurrent start took it first; the next Ready item is this call's.
-          Effect.catchTags({ FactoryDeliveryActive: () => Effect.succeedNone }),
+          Effect.catch((error) => {
+            // A concurrent start took it first; the next Ready item is this call's.
+            if (error._tag === "FactoryDeliveryActive") return Effect.succeedNone;
+            const reason = itemStartFailure(error);
+            if (reason === undefined) return Effect.fail(error);
+            // Only this item cannot start: it waits, and the items behind it go on.
+            return rememberFailure(projectId, item, reason).pipe(
+              Effect.andThen(
+                Effect.logWarning("factory could not start an item and goes on to the next", {
+                  item: workItemRefString(item.ref),
+                  reason,
+                  cause: error,
+                }),
+              ),
+              Effect.as(Option.none()),
+            );
+          }),
         );
-        if (Option.isSome(started)) return { type: "started", delivery: started.value } as const;
+        if (Option.isSome(started)) {
+          startFailures.delete(workItemRefString(item.ref));
+          return { type: "started", delivery: started.value } as const;
+        }
       }
       return { type: "nothing_ready", incomplete: false } as const;
     },
@@ -2150,6 +2264,12 @@ const make = Effect.gen(function* () {
     reviewedExecutionHolds: threads.reviewedExecutionHolds,
     startNext,
     queue,
+    notStarted: Effect.fn("FactoryService.notStarted")(function* (projectId) {
+      const nowMillis = DateTime.toEpochMillis(yield* DateTime.now);
+      return [...startFailures.values()]
+        .filter((failed) => failed.projectId === projectId && nowMillis < failed.retryAtMillis)
+        .map(({ failure }) => failure);
+    }),
     get: Effect.fn("FactoryService.get")((deliveryId) =>
       readWithRuns("service.get", deliveries.get(deliveryId).pipe(Effect.map(Option.toArray))).pipe(
         Effect.map(([delivery]) => Option.fromUndefinedOr(delivery)),

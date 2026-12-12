@@ -5486,6 +5486,16 @@
   "5996d6f4684f8381": "Automatische und geplante Starts sind angehalten, weil der letzte Main-Check fehlgeschlagen ist.",
   "69042e98bc2e1e8e": "Warte, bis der Main-Check abgeschlossen ist.",
   "450203f1b6d100bf": ["Warte, bis der Main-Check auf ", ["commit"], " abgeschlossen ist."],
+  "f6497aa5fabc0b0b": "Nicht gestartet: Kein Branch-Name ist dafür frei. Factory versucht es später erneut oder wenn sich das Element ändert.",
+  "b464b103418818a1": "Nicht gestartet: Sein Aufgabenordner konnte nicht angelegt werden. Factory versucht es später erneut oder wenn sich das Element ändert.",
+  "7cafecc9aef7e988": "Nicht gestartet: „Arbeit“ konnte es nicht lesen. Factory versucht es später erneut oder wenn sich das Element ändert.",
+  "20791ebbdb7b59e9": [["key"], " nicht gestartet: Kein Branch-Name ist dafür frei"],
+  "5f6be902f885d961": [
+    ["key"],
+    " nicht gestartet: Sein Aufgabenordner konnte nicht angelegt werden"
+  ],
+  "5e718958df11e31d": [["key"], " nicht gestartet: „Arbeit“ konnte es nicht lesen"],
+  "7fd2cef5e929abb4": [["n"], " Elemente nicht gestartet; Factory versucht sie später erneut"],
   "4ae3a23433444681": ["startet, wenn eine von ", ["n"], " Lieferungen fertig ist"],
   "65ccf9df80a686e4": ["startet, nachdem du ", ["key"], " zusammenführst"],
   "b5ec81b19e3fcb55": ["startet, wenn ", ["key"], " fertig ist"],
