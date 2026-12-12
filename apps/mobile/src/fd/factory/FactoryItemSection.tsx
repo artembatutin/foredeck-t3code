@@ -16,6 +16,7 @@ import {
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
   type FactoryReviewLine,
+  factoryStageStrip,
   factoryStartRefusalText,
   type FactoryStartFailure,
   type FactoryThreadTarget,
@@ -54,6 +55,7 @@ import { SectionTitle } from "./Control";
 import { FactoryPlanGate } from "./FactoryPlanGate";
 import { FactoryQueueBlock, type FactoryQueueItem } from "./FactoryQueueBlock";
 import { FactoryReviewBlockNotes, FactoryReviewNotesList } from "./FactoryReviewNotes";
+import { FactoryStageStrip } from "./FactoryStageStrip";
 import {
   factoryCommandError,
   type MobileCancelConfirmation,
@@ -265,6 +267,11 @@ function ItemSection({
           { verifyCommand: settings.data?.verifyCommand, nowMs },
           messages,
         );
+  const pipeline = settings.data?.pipeline;
+  const stageStrip =
+    listed === undefined || view?.ended !== false
+      ? []
+      : factoryStageStrip(pipeline === undefined ? listed : { ...listed, pipeline }, messages);
   const openSettings = () => navigation.navigate("FactorySettings", { environmentId, projectId });
   const fold = view === null ? null : factoryDetailsFold(view, detailsFold);
   // Adjusted during render: the fold is held, so a status change never shuts it on a reader.
@@ -409,6 +416,7 @@ function ItemSection({
         </Text>
       ) : null}
       {view?.ended === true ? <DeliverySummary line={view.summary} /> : null}
+      <FactoryStageStrip steps={stageStrip} />
       {deliveriesQuery.error !== null ? (
         <ErrorBanner
           message={gt`Couldn't refresh Factory deliveries: ${{ error: deliveriesQuery.error }}`}

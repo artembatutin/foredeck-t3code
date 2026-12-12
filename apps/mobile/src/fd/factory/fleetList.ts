@@ -4,6 +4,10 @@ import {
   type FactoryFleetEnvironment,
   factoryFleetGroups,
   type FactoryFleetRow,
+  factoryFleetRowElapsed,
+  factoryFleetRowLine,
+  factoryFleetRowStage,
+  type FactoryStageStep,
   factorySummaryParts,
   type FactorySummaryPart,
 } from "@t3tools/client-runtime/fd/factory";
@@ -32,12 +36,18 @@ export interface MobileFleetRow {
   /** What it comes to now. */
   readonly nextAction: string;
   readonly status: string;
+  /** The current stage by its strip's name. */
   readonly stage: string | undefined;
-  /** Why it waits on its owner, or the line of a pull request that waits for them. */
-  readonly needsYou: string | undefined;
+  /** Its pipeline's stages, drawn as marks beside the current one's name. */
+  readonly stages: ReadonlyArray<FactoryStageStep>;
+  /** How long its stage has run or, blocked, "blocked 3h". */
+  readonly elapsed: string;
+  /** The line the web row says too, in the same order; see `factoryFleetRowLine`. */
+  readonly line: string | undefined;
+  /** Whether that line waits on its owner, not on a slot. */
+  readonly forYou: boolean;
   /** A blocked delivery's step for its reason, under that reason. */
   readonly nextStep: string | undefined;
-  readonly capacityNote: string | undefined;
   /** The item's Work status, queue priority and assignee on one line. */
   readonly facts: string;
   readonly target: MobileFleetTarget;
@@ -90,8 +100,11 @@ export function mobileFleetRows(
   environments: ReadonlyArray<FactoryFleetEnvironment>,
   labels: MobileFleetLabels,
   resolve: MessageResolver = m,
+  nowMs: number = Date.now(),
 ): ReadonlyArray<MobileFleetRow> {
-  return factoryFleet(environments, resolve).map(mobileFleetRowNamer(environments, labels));
+  return factoryFleet(environments, resolve).map(
+    mobileFleetRowNamer(environments, labels, nowMs, resolve),
+  );
 }
 
 /** One entry of the mobile list: a section's heading with its count, or a delivery's row. */
@@ -113,13 +126,14 @@ export function mobileFleetList(
   environments: ReadonlyArray<FactoryFleetEnvironment>,
   labels: MobileFleetLabels,
   resolve: MessageResolver = m,
+  nowMs: number = Date.now(),
 ): {
   readonly items: ReadonlyArray<MobileFleetListItem>;
   readonly summary: ReadonlyArray<FactorySummaryPart>;
 } {
   const fleet = factoryFleet(environments, resolve);
   const groups = factoryFleetGroups(fleet);
-  const name = mobileFleetRowNamer(environments, labels);
+  const name = mobileFleetRowNamer(environments, labels, nowMs, resolve);
   const items: Array<MobileFleetListItem> = [];
   for (const section of ["needsYou", "running"] as const) {
     const rows = groups[section];
@@ -136,6 +150,8 @@ export function mobileFleetList(
 const mobileFleetRowNamer = (
   environments: ReadonlyArray<FactoryFleetEnvironment>,
   labels: MobileFleetLabels,
+  nowMs: number,
+  resolve: MessageResolver,
 ) => {
   const titles = new Map(
     labels.projects.map((project) => [
@@ -157,10 +173,12 @@ const mobileFleetRowNamer = (
       item: row.title,
       nextAction: row.nextAction.title,
       status: row.status,
-      stage: row.stage,
-      needsYou: row.needsYou ?? row.pullRequestLine,
+      stage: factoryFleetRowStage(row),
+      stages: row.stages,
+      elapsed: factoryFleetRowElapsed(row, nowMs, resolve).text,
+      line: factoryFleetRowLine(row, resolve),
+      forYou: row.needsYou !== undefined || row.pullRequestLine !== undefined,
       nextStep: row.nextAction.step,
-      capacityNote: row.capacityNote,
       facts: mobileFleetFacts(row.facts),
       target: mobileFleetRowTarget(row),
     };

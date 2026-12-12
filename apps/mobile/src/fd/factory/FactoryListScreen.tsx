@@ -19,10 +19,12 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { Notice } from "../../components/ui/Notice";
 import { RefreshControl } from "../../components/ui/RefreshControl";
+import { useNowMinuteMs } from "../../lib/clock";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useWorkspaceEnvironments } from "../../state/workspace";
+import { FactoryStageMarks } from "./FactoryStageStrip";
 import { type MobileFleetListItem, type MobileFleetRow, mobileFleetList } from "./fleetList";
 import { factoryEnvironment, factoryFleetAtom } from "./state";
 
@@ -45,9 +47,10 @@ export function FactoryListScreen() {
   );
   const projects = useProjects();
   const environments = useWorkspaceEnvironments();
+  const nowMs = useNowMinuteMs();
   const { items, summary } = useMemo(
-    () => mobileFleetList(fleet.environments, { projects, environments }, messages),
-    [environments, fleet.environments, messages, projects],
+    () => mobileFleetList(fleet.environments, { projects, environments }, messages, nowMs),
+    [environments, fleet.environments, messages, nowMs, projects],
   );
   const factoryEnvironmentIds = new Set(fleet.environments.map((entry) => entry.environmentId));
   const factoryProjects = projects.filter((project) =>
@@ -240,7 +243,7 @@ function FleetRow({
   readonly row: MobileFleetRow;
   readonly onPress: () => void;
 }) {
-  const forYou = row.needsYou !== undefined;
+  const { forYou } = row;
   return (
     <Pressable
       accessibilityRole="button"
@@ -250,10 +253,10 @@ function FleetRow({
         row.nextAction,
         row.status,
         row.stage,
-        row.needsYou,
+        row.elapsed,
+        row.line,
         row.nextStep,
         row.facts,
-        row.capacityNote,
       ]
         .filter(Boolean)
         .join(", ")}
@@ -269,11 +272,13 @@ function FleetRow({
       </View>
       <View className="min-w-0 flex-1 gap-1 border-b border-border-subtle py-2.5">
         <View className="flex-row items-center gap-1.5">
+          <FactoryStageMarks steps={row.stages} />
           <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
             {row.project}
-            {row.stage !== undefined ? (
-              <Text className="text-foreground-tertiary"> · {row.stage}</Text>
-            ) : null}
+            <Text className="text-foreground-tertiary tabular-nums">
+              {row.stage !== undefined ? ` · ${row.stage}` : null}
+              {row.elapsed.length > 0 ? ` · ${row.elapsed}` : null}
+            </Text>
           </Text>
           <Text
             className={
@@ -291,9 +296,14 @@ function FleetRow({
         <Text className="text-sm text-foreground-muted" numberOfLines={1}>
           {row.nextAction}
         </Text>
-        {forYou ? (
-          <Text className="text-sm text-adaptive-amber-700-300" numberOfLines={2}>
-            {row.needsYou}
+        {row.line !== undefined ? (
+          <Text
+            className={
+              forYou ? "text-sm text-adaptive-amber-700-300" : "text-sm text-foreground-muted"
+            }
+            numberOfLines={2}
+          >
+            {row.line}
           </Text>
         ) : null}
         {row.nextStep !== undefined ? (
@@ -304,11 +314,6 @@ function FleetRow({
         {row.facts.length > 0 ? (
           <Text className="text-xs text-foreground-tertiary" numberOfLines={1}>
             {row.facts}
-          </Text>
-        ) : null}
-        {row.capacityNote !== undefined ? (
-          <Text className="text-sm text-foreground-muted" numberOfLines={2}>
-            {row.capacityNote}
           </Text>
         ) : null}
       </View>
@@ -328,7 +333,10 @@ const sameRow = (left: MobileFleetRow, right: MobileFleetRow) =>
   left.nextAction === right.nextAction &&
   left.status === right.status &&
   left.stage === right.stage &&
-  left.needsYou === right.needsYou &&
+  left.stages.length === right.stages.length &&
+  left.stages.every((step, index) => step.state === right.stages[index]?.state) &&
+  left.elapsed === right.elapsed &&
+  left.line === right.line &&
+  left.forYou === right.forYou &&
   left.nextStep === right.nextStep &&
-  left.facts === right.facts &&
-  left.capacityNote === right.capacityNote;
+  left.facts === right.facts;
