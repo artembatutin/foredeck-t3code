@@ -61,9 +61,30 @@ describe("workVersionChoices", () => {
 
 describe("workVersionFilterChoices", () => {
   it("puts unreleased versions first and released or archived ones under the fold", () => {
-    const { unreleased, released } = workVersionFilterChoices(versions);
+    const { selected, unreleased, released } = workVersionFilterChoices(versions, []);
+    expect(selected).toEqual([]);
     expect(unreleased.map((entry) => entry.name)).toEqual(["1.4", "1.5", "2.0-beta"]);
     expect(released.map((entry) => entry.name)).toEqual(["1.3", "0.9"]);
+  });
+
+  it("lists selected first, then dated unreleased by date, then undated by name", () => {
+    const names = (list: ReadonlyArray<WorkVersion>) => list.map((entry) => entry.name);
+    const choices = workVersionFilterChoices(
+      [
+        version("1.10"),
+        version("0.8", { released: true, releaseDate: "2026-01-01" }),
+        version("2.0", { releaseDate: "2027-03-01" }),
+        version("1.9"),
+        version("0.9", { released: true }),
+        version("1.5", { releaseDate: "2027-01-15" }),
+        version("1.2"),
+        version("1.1", { releaseDate: "2027-05-01" }),
+      ],
+      ["1.9", "0.9"],
+    );
+    expect(names(choices.selected)).toEqual(["1.9", "0.9"]);
+    expect(names(choices.unreleased)).toEqual(["1.5", "2.0", "1.1", "1.2", "1.10"]);
+    expect(names(choices.released)).toEqual(["0.8"]);
   });
 });
 

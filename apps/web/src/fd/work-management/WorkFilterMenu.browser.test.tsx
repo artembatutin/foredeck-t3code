@@ -10,6 +10,9 @@ const versionList = [
   { id: "v1", name: "2024.1", released: true, archived: false, releaseDate: null },
   { id: "v2", name: "2025.6", released: false, archived: false, releaseDate: null },
   { id: "v3", name: "2025.7-hotfix", released: false, archived: false, releaseDate: null },
+  { id: "v4", name: "2026.2", released: false, archived: false, releaseDate: "2027-02-01" },
+  { id: "v5", name: "2023.9", released: true, archived: false, releaseDate: "2023-09-01" },
+  { id: "v6", name: "2025.12", released: false, archived: false, releaseDate: "2027-01-10" },
 ];
 vi.mock("./state", () => ({
   workEnvironment: {
@@ -182,6 +185,33 @@ it("narrows the menu to the version typed, with no status rows", async () => {
   await expect.element(page.getByRole("button", { name: "2024.1" })).toBeVisible();
   await userEvent.keyboard("{Enter}");
   expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, fixVersions: ["2024.1"] });
+});
+
+it("lists selected versions first, then dated ones with their date, then undated, released folded", async () => {
+  await using screen = await render(
+    <WorkFilterMenu
+      filters={{ ...noFilters, fixVersions: ["2025.7-hotfix", "2024.1"] }}
+      offers={jiraOffers}
+      onChange={() => undefined}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+  const section = page.getByRole("region", { name: "Fix version" });
+  await expect.element(section.getByRole("button", { name: "2025.6" })).toBeVisible();
+  const rows = section.getByRole("button").elements();
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "2025.7-hotfix",
+    "2024.1",
+    "2025.12 2027-01-10",
+    "2026.2 2027-02-01",
+    "2025.6",
+    "Released (1)",
+  ]);
+  expect(section.getByRole("button", { name: "2023.9 2023-09-01" }).elements()).toHaveLength(0);
+
+  // Finding reaches a folded released version.
+  await userEvent.fill(findField(), "2023");
+  await expect.element(section.getByRole("button", { name: "2023.9 2023-09-01" })).toBeVisible();
 });
 
 it("picks the row the arrow keys reach from the find field", async () => {

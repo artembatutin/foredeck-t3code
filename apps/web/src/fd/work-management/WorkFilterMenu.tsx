@@ -304,12 +304,15 @@ function FilterOption({
   selected,
   onSelect,
   count,
+  detail,
 }: {
   label: string;
   selected: boolean;
   onSelect: () => void;
   /** Items of the current result with this value; absent where unknown. */
   count?: number | undefined;
+  /** A short note beside the label, such as a version's release date. */
+  detail?: string | undefined;
 }) {
   const muted = count === 0;
   return (
@@ -325,6 +328,11 @@ function FilterOption({
       onClick={onSelect}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
+      {/* The space keeps the label and the detail apart in the button's accessible name. */}
+      {detail === undefined ? null : " "}
+      {detail === undefined ? null : (
+        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{detail}</span>
+      )}
       {count === undefined ? null : (
         <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{count}</span>
       )}
@@ -480,9 +488,9 @@ function FoldToggle({
 }
 
 /**
- * The shown sources' versions, read only once the menu opens: unreleased first, released folded.
- * Each level reads one source's versions, so the hooks stay in order. Finding, every match is
- * listed, released ones included.
+ * The shown sources' versions, read only once the menu opens: selected first, then unreleased by
+ * date, released folded. Each level reads one source's versions, so the hooks stay in order.
+ * Finding, every match is listed, released ones included.
  */
 function VersionOptions({
   environmentId,
@@ -508,7 +516,7 @@ function VersionOptions({
       ? null
       : workEnvironment.versions({ environmentId, input: { sourceId } }),
   );
-  const [foldOpen, setFoldOpen] = useState<boolean | null>(null);
+  const [foldOpen, setFoldOpen] = useState(false);
   if (sourceId !== undefined) {
     return (
       <VersionOptions
@@ -523,17 +531,20 @@ function VersionOptions({
     );
   }
   const names = new Set<string>();
-  const { unreleased, released } = workVersionFilterChoices(
+  const choices = workVersionFilterChoices(
     versions.filter((version) => !names.has(version.name) && names.add(version.name)),
+    selected,
   );
-  const open = foldOpen ?? released.some((version) => selected.includes(version.name));
+  const { released } = choices;
+  const top = [...choices.selected, ...choices.unreleased];
   const finding = query.trim() !== "";
-  const found = [...unreleased, ...released].filter((version) => matches(query, version.name));
+  const found = [...top, ...released].filter((version) => matches(query, version.name));
   if (finding && found.length === 0) return null;
   const option = (version: WorkVersion) => (
     <FilterOption
       key={version.name}
       label={version.name}
+      detail={version.releaseDate ?? undefined}
       selected={selected.includes(version.name)}
       onSelect={() => onToggle(version.name)}
     />
@@ -544,13 +555,13 @@ function VersionOptions({
         found.map(option)
       ) : (
         <>
-          {unreleased.map(option)}
+          {top.map(option)}
           {released.length === 0 ? null : (
-            <FoldToggle open={open} onToggle={() => setFoldOpen(!open)}>
+            <FoldToggle open={foldOpen} onToggle={() => setFoldOpen(!foldOpen)}>
               {gt`Released (${{ count: released.length }})`}
             </FoldToggle>
           )}
-          {open ? released.map(option) : null}
+          {foldOpen ? released.map(option) : null}
         </>
       )}
       {errors.map((error) => (
