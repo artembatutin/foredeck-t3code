@@ -87,6 +87,14 @@ interface World {
   subscribeGate: Deferred.Deferred<void> | null;
   /** Deliveries the worker cannot read. */
   readonly unreadable: Set<FactoryDeliveryId>;
+  /** Every failed read of an unreadable delivery, in order. */
+  readonly unreadableReads: Array<FactoryDeliveryId>;
+  /** Where each tail subscription asked to start, in order. */
+  readonly subscriptions: Array<number | undefined>;
+  /** While set, the next subscription fails after delivering this many events. */
+  streamFailsAfter: number | null;
+  /** While set, a subscription replays the whole log, whatever it asked for. */
+  replaysWholeLog: boolean;
   /** Runs when the worker reads a launched run, before it stores the launch. */
   onRunRead: ((threadId: ThreadId, runId: RunId) => Effect.Effect<void>) | null;
   /** Warnings logged, by message. */
@@ -245,11 +253,14 @@ const fakeEventSink = (
       Stream.unwrap(
         Effect.gen(function* () {
           if (world.subscribeGate !== null) yield* Deferred.await(world.subscribeGate);
+          world.subscriptions.push(input?.afterSequence);
+          const failsAfter = world.streamFailsAfter;
+          world.streamFailsAfter = null;
           const subscription = yield* PubSub.subscribe(live);
           const highWater = world.events.length;
-          const after = input?.afterSequence ?? 0;
+          const after = world.replaysWholeLog ? 0 : (input?.afterSequence ?? 0);
           yield* Deferred.succeed(tailSubscribed, undefined);
-          return Stream.concat(
+          const events = Stream.concat(
             Stream.fromIterable(
               world.events.filter(({ sequence }) => sequence > after && sequence <= highWater),
             ),
@@ -257,6 +268,12 @@ const fakeEventSink = (
               Stream.filter(({ sequence }) => sequence > Math.max(highWater, after)),
             ),
           );
+          return failsAfter === null
+            ? events
+            : Stream.concat(
+                Stream.take(events, failsAfter),
+                Stream.fail(new EventSink.EventSinkStreamError({ afterSequence: after })),
+              );
         }),
       ),
   });
@@ -271,12 +288,15 @@ const failingStore = (world: World) =>
         ...store,
         get: (id) =>
           world.unreadable.has(id)
-            ? Effect.fail(
-                new FactoryStoreError({
-                  operation: "deliveries.get",
-                  cause: new Error("disk I/O error"),
-                }),
-              )
+            ? Effect.suspend(() => {
+                world.unreadableReads.push(id);
+                return Effect.fail(
+                  new FactoryStoreError({
+                    operation: "deliveries.get",
+                    cause: new Error("disk I/O error"),
+                  }),
+                );
+              })
             : store.get(id),
       });
     }),
@@ -322,6 +342,10 @@ const setup = Effect.gen(function* () {
     events: [],
     subscribeGate: null,
     unreadable: new Set(),
+    unreadableReads: [],
+    subscriptions: [],
+    streamFailsAfter: null,
+    replaysWholeLog: false,
     onRunRead: null,
     warnings: [],
     pendingContinuations: new Set(),
@@ -370,7 +394,8 @@ const setup = Effect.gen(function* () {
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(NodeServices.layer),
     Layer.provide(NodeCrypto.layerDigest),
-    Layer.provide(Logger.layer([logger], { mergeWithExisting: false })),
+    // Merged, so the tail forked by `start` logs here too.
+    Layer.provideMerge(Logger.layer([logger], { mergeWithExisting: false })),
   );
   /** Appends the event to the log and publishes it, as EventSink does after a commit. */
   const commit = (event: OrchestrationV2DomainEvent) =>
@@ -1082,6 +1107,63 @@ describe("FactoryReactor failures", () => {
           threadId: first.thread,
           runId: first.run,
         });
+      }),
+    ),
+  );
+
+  it.effect("starts a failed event stream again after the last event it handled", () =>
+    withReactor((harness) =>
+      Effect.gen(function* () {
+        const { world } = harness;
+        const fixtures = [fixture("first"), fixture("second"), fixture("third")];
+        for (const f of fixtures) yield* launch(world, f);
+        // The tail's first subscription fails once two events reached it.
+        world.streamFailsAfter = 2;
+        yield* listen(harness);
+        for (const f of fixtures) world.unreadable.add(f.id);
+
+        for (const f of fixtures) yield* harness.commit(runUpdated(f.thread, f.run, "completed"));
+        // Bounded, so a tail that never subscribes again fails the test instead of hanging it.
+        for (let tick = 0; tick < 60 && world.subscriptions.length < 2; tick += 1) {
+          yield* TestClock.adjust("1 second");
+        }
+        yield* drain;
+
+        assert.deepStrictEqual(world.subscriptions, [0, 2]);
+        assert.deepStrictEqual(
+          world.unreadableReads,
+          fixtures.map((f) => f.id),
+        );
+        // One failure, one warning.
+        assert.deepStrictEqual(
+          world.warnings.filter((message) => message === "factory thread event stream failed"),
+          ["factory thread event stream failed"],
+        );
+      }),
+    ),
+  );
+
+  it.effect("handles an event once when the log delivers it again after a restart", () =>
+    withReactor((harness) =>
+      Effect.gen(function* () {
+        const { world } = harness;
+        const fixtures = [fixture("first"), fixture("second"), fixture("third")];
+        for (const f of fixtures) yield* launch(world, f);
+        world.streamFailsAfter = 2;
+        yield* listen(harness);
+        for (const f of fixtures) world.unreadable.add(f.id);
+        world.replaysWholeLog = true;
+
+        for (const f of fixtures) yield* harness.commit(runUpdated(f.thread, f.run, "completed"));
+        for (let tick = 0; tick < 60 && world.subscriptions.length < 2; tick += 1) {
+          yield* TestClock.adjust("1 second");
+        }
+        yield* drain;
+
+        assert.deepStrictEqual(
+          world.unreadableReads,
+          fixtures.map((f) => f.id),
+        );
       }),
     ),
   );
