@@ -175,3 +175,38 @@ it("marks the priority button and every row of its menu with that priority's own
   ]);
   await act(async () => view.unmount());
 });
+
+it("ends a blocked-by edit on Escape without closing the panel, focusing its Edit button", async () => {
+  const update = vi.fn();
+  const focused: Array<unknown> = [];
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkRelationshipEditor item={item("r1", ["fd-aaaaaa"])} field="blockedBy" update={update} />,
+      {
+        createNodeMock: (element) =>
+          element.type === "button" ? { focus: () => focused.push(element.props) } : null,
+      },
+    );
+  });
+  await act(async () => buttonNamed(view, "Edit").props.onClick());
+  await act(async () => input(view).props.onChange({ target: { value: "fd-bbbbbb" } }));
+  const event = {
+    key: "Escape",
+    nativeEvent: { isComposing: false },
+    defaultPrevented: false,
+    preventDefault: () => {
+      event.defaultPrevented = true;
+    },
+    stopPropagation: vi.fn(),
+  };
+  await act(async () => input(view).props.onKeyDown(event));
+  // A consumed key is one the panel and the page's Escape leave alone.
+  expect(event.defaultPrevented).toBe(true);
+  expect(view.root.findAllByType("input")).toHaveLength(0);
+  expect(update).not.toHaveBeenCalled();
+  expect(focused).toEqual([buttonNamed(view, "Edit").props]);
+  await act(async () => buttonNamed(view, "Edit").props.onClick());
+  expect(input(view).props.value).toBe("fd-aaaaaa");
+  await act(async () => view.unmount());
+});

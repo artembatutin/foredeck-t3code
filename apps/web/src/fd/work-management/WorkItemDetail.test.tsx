@@ -1445,3 +1445,100 @@ describe("the status menu", () => {
     await act(async () => view.unmount());
   });
 });
+
+describe("Escape in an edit box of the item panel", () => {
+  /** A keydown as React hands it; a consumed one reads `defaultPrevented`, which keeps the panel open. */
+  const escapeKey = () => {
+    const event = {
+      key: "Escape",
+      nativeEvent: { isComposing: false },
+      defaultPrevented: false,
+      preventDefault: () => {
+        event.defaultPrevented = true;
+      },
+      stopPropagation: vi.fn(),
+    };
+    return event;
+  };
+  /** The props of each element focused, in order. */
+  const focused: Array<unknown> = [];
+  const renderWithFocus = async (item: WorkItemDetailValue) => {
+    shownItem = item;
+    focused.length = 0;
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(detail(), {
+        createNodeMock: (element) =>
+          element.type === "button" ? { focus: () => focused.push(element.props) } : null,
+      });
+    });
+    return view;
+  };
+  const inputLabelled = (view: ReactTestRenderer, label: string) =>
+    view.root.findAll(
+      (node) =>
+        (node.type === "input" || node.type === "textarea") && node.props["aria-label"] === label,
+    );
+
+  it("ends the title edit on its saved value and keeps the key from closing the panel", async () => {
+    const view = await renderWithFocus(detailItem());
+    const editTitle = () =>
+      view.root.find((node) => node.type === "button" && node.props["aria-label"] === "Edit title");
+    await act(async () => editTitle().props.onClick());
+    await act(async () =>
+      inputLabelled(view, "Title")[0]!.props.onChange({ target: { value: "Renamed" } }),
+    );
+    atomCommand.mockClear();
+    const event = escapeKey();
+    await act(async () => inputLabelled(view, "Title")[0]!.props.onKeyDown(event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(inputLabelled(view, "Title")).toHaveLength(0);
+    expect(textOf(view.root.findByType("h2"))).toBe("Ship");
+    expect(atomCommand).not.toHaveBeenCalled();
+    expect(focused).toEqual([editTitle().props]);
+    await act(async () => view.unmount());
+  });
+
+  it("drops the label being added and keeps the key from closing the panel", async () => {
+    const view = await renderWithFocus(detailItem());
+    await act(async () => buttonsNamed(view.root, "Add label")[0]!.props.onClick());
+    await act(async () =>
+      inputLabelled(view, "Add label")[0]!.props.onChange({ target: { value: "ui" } }),
+    );
+    const event = escapeKey();
+    await act(async () => inputLabelled(view, "Add label")[0]!.props.onKeyDown(event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(inputLabelled(view, "Add label")).toHaveLength(0);
+    expect(focused).toEqual([buttonsNamed(view.root, "Add label")[0]!.props]);
+    await act(async () => buttonsNamed(view.root, "Add label")[0]!.props.onClick());
+    expect(inputLabelled(view, "Add label")[0]!.props.value).toBe("");
+    await act(async () => view.unmount());
+  });
+
+  it("keeps a changed description, its box and the panel", async () => {
+    const view = await renderWithFocus(detailItem({ body: "Old notes" }));
+    const description = () => section(view, "Description");
+    await act(async () => buttonsNamed(description(), "Edit")[0]!.props.onClick());
+    await act(async () =>
+      inputLabelled(view, "Description")[0]!.props.onChange({ target: { value: "New notes" } }),
+    );
+    const event = escapeKey();
+    await act(async () => inputLabelled(view, "Description")[0]!.props.onKeyDown?.(event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(inputLabelled(view, "Description")[0]!.props.value).toBe("New notes");
+    expect(focused).toEqual([]);
+    await act(async () => view.unmount());
+  });
+
+  it("leaves an unchanged description with one press, keeping the panel", async () => {
+    const view = await renderWithFocus(detailItem({ body: "Old notes" }));
+    const description = () => section(view, "Description");
+    await act(async () => buttonsNamed(description(), "Edit")[0]!.props.onClick());
+    const event = escapeKey();
+    await act(async () => inputLabelled(view, "Description")[0]!.props.onKeyDown?.(event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(inputLabelled(view, "Description")).toHaveLength(0);
+    expect(focused).toEqual([buttonsNamed(description(), "Edit")[0]!.props]);
+    await act(async () => view.unmount());
+  });
+});
