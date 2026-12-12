@@ -1,10 +1,21 @@
 import { assert, describe, it } from "@effect/vitest";
-import { AuthWorkReadScope } from "@t3tools/contracts";
+import {
+  AuthWorkReadScope,
+  PullRequestOperationError,
+  SourceControlProviderKind,
+} from "@t3tools/contracts";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
+import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
+import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Queue from "effect/Queue";
+import * as TestClock from "effect/testing/TestClock";
 
 import { type WorkActor, WorkService } from "../work-management/index.ts";
 import * as Factory from "./index.ts";
+import type { FactoryBlock } from "./pipeline/state.ts";
 import {
   drainFactory,
   fakePullRequest,
@@ -260,6 +271,178 @@ describe("Factory's automatic merge", () => {
         merge: "automatic",
         queuesMerges: true,
       },
+    );
+  });
+});
+
+/** GitHub's answer to a merge, as the PR service fails with it, its client's error under its own. */
+const mergeFailure = (cause: unknown, rateLimit?: { readonly retryAt: number }) =>
+  new PullRequestOperationError({
+    operation: "runAction",
+    detail: "GitHub could not merge the pull request.",
+    cause: new PullRequestProviderError({
+      provider: SourceControlProviderKind.make("github"),
+      operation: "mergeChangeRequest",
+      reason: rateLimit === undefined ? "failed" : "rate-limited",
+      detail: "GitHub could not merge the pull request.",
+      ...(rateLimit === undefined ? {} : { retryAt: rateLimit.retryAt }),
+      cause,
+    }),
+  });
+const answered = (status: number) =>
+  mergeFailure(
+    new GitHubRequestPolicy.GitHubApiResponseError({
+      host: "github.com",
+      operation: "mergeChangeRequest",
+      status,
+    }),
+  );
+const unanswered = mergeFailure(
+  new GitHubRequestPolicy.GitHubApiRequestError({
+    host: "github.com",
+    operation: "mergeChangeRequest",
+    cause: new Error("socket hang up"),
+  }),
+);
+const rateLimited = (retryAt: number) =>
+  mergeFailure(
+    new GitHubRequestPolicy.GitHubApiRateLimitError({
+      host: "github.com",
+      operation: "mergeChangeRequest",
+      retryAt,
+    }),
+    { retryAt },
+  );
+
+const automatic = (writes: ReturnType<typeof statusWrites>) =>
+  ({ work: writes.work, closeOnMerge: false, autoStart: true, merge: "automatic" }) as const;
+
+const blockDetail = ({ block }: { readonly block: FactoryBlock | null }) =>
+  block?.reason === "effect_failed" ? block.detail : "";
+
+/** Signals on `failed` once the fake host has answered a merge with `error`. */
+const failingWith = (failed: Queue.Queue<void>, error: PullRequestOperationError) =>
+  Queue.offer(failed, undefined).pipe(Effect.andThen(Effect.fail(error)));
+
+// The test clock steps the retries' pauses; nothing else here needs time to pass.
+describe("Factory's automatic merge on a host error", () => {
+  it.effect("merges after a 502 once its pause has passed, and ends done", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const failed = yield* Queue.unbounded<void>();
+          world.hostMergeAnswers.push(failingWith(failed, answered(502)));
+          const delivering = yield* Effect.forkChild(deliver(world));
+          yield* Queue.take(failed);
+          yield* TestClock.adjust("4 seconds");
+          assert.lengthOf(world.hostedMerges, 1);
+          yield* TestClock.adjust("1 second");
+          const { deliveryId } = yield* Fiber.join(delivering);
+
+          assert.lengthOf(world.hostedMerges, 2);
+          const done = yield* stateOf(deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.strictEqual(done.pullRequest?.outcome, "merged");
+          assert.strictEqual(yield* itemStatus(world.itemRef), "done");
+        }),
+      automatic(writes),
+    );
+  });
+
+  it.effect("takes a merge whose answer was lost from the host's read, asking once", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const failed = yield* Queue.unbounded<void>();
+          world.hostMergeAnswers.push(
+            Effect.sync(() =>
+              world.setHostedPullRequestState(fakePullRequest.number, "merged"),
+            ).pipe(Effect.andThen(failingWith(failed, unanswered))),
+          );
+          const delivering = yield* Effect.forkChild(deliver(world));
+          yield* Queue.take(failed);
+          yield* TestClock.adjust("5 seconds");
+          const { deliveryId } = yield* Fiber.join(delivering);
+
+          assert.lengthOf(world.hostedMerges, 1);
+          const done = yield* stateOf(deliveryId);
+          assert.strictEqual(done.status, "done");
+          assert.strictEqual(done.pullRequest?.outcome, "merged");
+        }),
+      automatic(writes),
+    );
+  });
+
+  it.effect("blocks on a 422 without asking again", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          world.hostMergeAnswers.push(Effect.fail(answered(422)));
+          const { deliveryId } = yield* deliver(world);
+
+          assert.lengthOf(world.hostedMerges, 1);
+          const blocked = yield* stateOf(deliveryId);
+          assert.strictEqual(blocked.status, "blocked");
+          assert.include(blockDetail(blocked), "GitHub refused the request with HTTP 422");
+          assert.isUndefined(blocked.pullRequest?.outcome);
+        }),
+      automatic(writes),
+    );
+  });
+
+  it.effect("waits out a rate limit that ends within the retries' total, then merges", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          const failed = yield* Queue.unbounded<void>();
+          const retryAt = (yield* Clock.currentTimeMillis) + 30_000;
+          world.hostMergeAnswers.push(failingWith(failed, rateLimited(retryAt)));
+          const delivering = yield* Effect.forkChild(deliver(world));
+          yield* Queue.take(failed);
+          yield* TestClock.adjust("29 seconds");
+          assert.lengthOf(world.hostedMerges, 1);
+          yield* TestClock.adjust("1 second");
+          const { deliveryId } = yield* Fiber.join(delivering);
+
+          assert.lengthOf(world.hostedMerges, 2);
+          assert.strictEqual((yield* stateOf(deliveryId)).status, "done");
+        }),
+      automatic(writes),
+    );
+  });
+
+  it.effect("blocks at once on a rate limit that ends later, naming when", () => {
+    const writes = statusWrites();
+    return withProject(
+      verifyCommands.passes,
+      (world) =>
+        Effect.gen(function* () {
+          world.hostMergeAnswers.push(
+            Effect.suspend(() =>
+              Effect.map(Clock.currentTimeMillis, (now) => rateLimited(now + 10 * 60_000)).pipe(
+                Effect.flatMap(Effect.fail),
+              ),
+            ),
+          );
+          const { deliveryId } = yield* deliver(world);
+
+          assert.lengthOf(world.hostedMerges, 1);
+          const blocked = yield* stateOf(deliveryId);
+          assert.strictEqual(blocked.status, "blocked");
+          assert.match(
+            blockDetail(blocked),
+            /GitHub is rate limiting requests; try again after \d{4}-\d\d-\d\d \d\d:\d\d UTC/,
+          );
+        }),
+      automatic(writes),
     );
   });
 });
