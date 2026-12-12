@@ -113,6 +113,7 @@ beforeEach(() => {
   mocks.setEstimate.mockReset();
   mocks.setEstimate.mockResolvedValue({ _tag: "Success", value: undefined });
   mocks.toast.mockReset();
+  mocks.other.mockReset();
 });
 afterEach(async () => {
   await act(async () => view.unmount());
@@ -303,4 +304,71 @@ it("puts Save back on the estimate when the write fails", async () => {
     cause: Cause.fail({ _tag: "WorkUnavailable", detail: "Jira is down." }),
   });
   expect(button("Save").props.disabled).toBe(false);
+});
+
+/** An item with one work log of the signed-in account's, which it may edit. */
+const withMyLog = {
+  ...time,
+  logs: [
+    {
+      id: "log-1",
+      author: null,
+      timeSpent: "1h",
+      seconds: 3_600,
+      startedAt: "2026-12-10T09:00:00.000Z",
+      note: "Fixed the parser",
+      mine: true,
+    },
+  ],
+} as unknown as WorkTimeTracking;
+const openLogEdit = async () => {
+  await render(withMyLog);
+  const pencil = view.root.find(
+    (node) => node.type === "button" && node.props["aria-label"] === "Edit 1h work log",
+  );
+  await act(async () => pencil.props.onClick());
+};
+const editForm = () =>
+  view.root.findAll((node) => node.type === "li" && node.props.onKeyDown !== undefined);
+
+it("keeps an untouched work log edit's Save disabled until the amount changes", async () => {
+  await openLogEdit();
+  expect(button("Save").props.disabled).toBe(true);
+
+  await type("Time spent", "2h");
+  expect(button("Save").props.disabled).toBe(false);
+
+  await type("Time spent", " 1h ");
+  expect(button("Save").props.disabled).toBe(true);
+});
+
+it("enables a work log edit's Save on a changed note or day", async () => {
+  await openLogEdit();
+  const note = view.root.find((node) => node.type === "textarea");
+  await act(async () => note.props.onChange({ target: { value: "Fixed the lexer" } }));
+  expect(button("Save").props.disabled).toBe(false);
+  await act(async () => note.props.onChange({ target: { value: "Fixed the parser" } }));
+  expect(button("Save").props.disabled).toBe(true);
+
+  await type("Day worked", "2026-12-01");
+  expect(button("Save").props.disabled).toBe(false);
+});
+
+it("closes the work log edit on Escape without writing", async () => {
+  await openLogEdit();
+  const [form] = editForm();
+  const event = { key: "Escape", preventDefault: vi.fn(), stopPropagation: vi.fn() };
+  await act(async () => form!.props.onKeyDown(event));
+
+  expect(editForm()).toHaveLength(0);
+  expect(event.stopPropagation).toHaveBeenCalled();
+  expect(mocks.other).not.toHaveBeenCalled();
+});
+
+it("closes the work log edit on Cancel without writing", async () => {
+  await openLogEdit();
+  await act(async () => button("Cancel").props.onClick());
+
+  expect(view.root.findAll((node) => node.type === "textarea")).toHaveLength(0);
+  expect(mocks.other).not.toHaveBeenCalled();
 });

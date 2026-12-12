@@ -50,6 +50,18 @@ const logValues = (log: WorkTimeLog) => ({
   note: log.note,
 });
 
+const editChanged = (edit: {
+  readonly log: WorkTimeLog;
+  readonly duration: string;
+  readonly day: string;
+  readonly note: string;
+}) => {
+  const before = logValues(edit.log);
+  return (
+    edit.duration.trim() !== before.duration || edit.day !== before.day || edit.note !== before.note
+  );
+};
+
 /** The item panel's Time: its totals, a bar of what is logged, and its latest logs. */
 export function WorkTimeSection({
   environmentId,
@@ -227,8 +239,13 @@ export function WorkTimeSection({
       ),
     );
 
+  const closeEdit = () => {
+    setEditing(null);
+    setError(null);
+  };
+
   const saveEdit = async () => {
-    if (editing === null) return;
+    if (editing === null || !editChanged(editing)) return;
     const { log } = editing;
     const duration = editing.duration.trim();
     const problem = workDurationProblem(duration, "The duration");
@@ -453,7 +470,16 @@ export function WorkTimeSection({
         <ul className="space-y-1.5" aria-label={gt`Work logs`}>
           {time.logs.map((log) =>
             editing?.log.id === log.id ? (
-              <li key={log.id} className="space-y-2 rounded-md border p-2">
+              <li
+                key={log.id}
+                className="space-y-2 rounded-md border p-2"
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeEdit();
+                }}
+              >
                 <div className="flex flex-wrap gap-2">
                   <Input
                     className="w-32"
@@ -484,19 +510,16 @@ export function WorkTimeSection({
                   onChange={(event) => setEditing({ ...editing, note: event.target.value })}
                 />
                 <div className="flex justify-end gap-2">
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    onClick={() => {
-                      setEditing(null);
-                      setError(null);
-                    }}
-                  >
+                  <Button size="xs" variant="ghost" onClick={closeEdit}>
                     <T>Cancel</T>
                   </Button>
                   <Button
                     size="xs"
-                    disabled={pending !== null || editing.duration.trim().length === 0}
+                    disabled={
+                      pending !== null ||
+                      editing.duration.trim().length === 0 ||
+                      !editChanged(editing)
+                    }
                     onClick={() => void saveEdit()}
                   >
                     <T context="verb, saves the work log">Save</T>
