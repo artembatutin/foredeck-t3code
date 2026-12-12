@@ -303,7 +303,9 @@ was logged against the original estimate and what is left, such as `3h logged of
 records a duration written like `1h 30m` for a day, today unless you pick another,
 with an optional note, and Jira takes it off the remaining estimate; an item with
 no estimate stays without one. Its toast offers **Undo**, which deletes that log and
-puts the remaining estimate back as it was. A log your account wrote has **Edit** and
+puts the remaining estimate back as it was. The **15m**, **30m**, **1h** and **2h** chips log
+that amount for today in one click, with the same **Undo**; open **Log time** for another day or
+to add a note. A log your account wrote has **Edit** and
 **Delete** in the list. Edit turns the row into its time, day and note; on **Save** Jira
 moves the remaining estimate by the difference, and the toast's **Undo** puts the old values
 back. Delete asks first, then gives the log's time back to the remaining estimate. Logs by
