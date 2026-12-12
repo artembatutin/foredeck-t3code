@@ -1959,7 +1959,7 @@ describe("Factory fix-commit effort", () => {
         assert.strictEqual(block?.reason, "effect_failed");
         assert.strictEqual(
           block?.reason === "effect_failed" ? block.detail : undefined,
-          "Factory could not send the fix-commit turn (FactoryStoreError).",
+          "Factory could not send the fix-commit turn. Factory storage operation 'turns.record' failed.",
         );
       }),
     ),

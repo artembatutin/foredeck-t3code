@@ -587,6 +587,32 @@ const GIT_DIAGNOSTIC_LINE_PATTERN = /^(?:fatal|error):|^!\s|^\s+!\s/;
 const SSH_TRANSPORT_REFUSAL_PATTERN =
   /Permission denied \((?:publickey|password|keyboard-interactive)|Permission denied, please try again|Host key verification failed/i;
 
+const GIT_DIAGNOSTIC_LIMIT = 300;
+const GIT_SUBCOMMAND_PATTERN = /^[a-z][a-z0-9-]*$/;
+const GIT_OPTIONS_WITH_VALUE = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace"]);
+
+// The subcommand and Git's first diagnostic line, for fd Factory to say why a command failed.
+// URL user-info is removed before the line is kept; the rest of stderr is never kept.
+function gitFailureDiagnostics(args: ReadonlyArray<string>, stderr: string) {
+  const subcommand = args.find(
+    (arg, index) => !arg.startsWith("-") && !GIT_OPTIONS_WITH_VALUE.has(args[index - 1] ?? ""),
+  );
+  const line = stderr
+    .split(/\r?\n/)
+    .find(
+      (candidate) =>
+        GIT_DIAGNOSTIC_LINE_PATTERN.test(candidate) ||
+        (!/^remote:/.test(candidate) && SSH_TRANSPORT_REFUSAL_PATTERN.test(candidate)),
+    )
+    ?.trim()
+    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/gi, "$1")
+    .slice(0, GIT_DIAGNOSTIC_LIMIT);
+  return {
+    ...(subcommand !== undefined && GIT_SUBCOMMAND_PATTERN.test(subcommand) ? { subcommand } : {}),
+    ...(line ? { diagnostic: line } : {}),
+  };
+}
+
 function classifyGitFailure(stderr: string): GitCommandFailureReason | null {
   const diagnostics = stderr
     .split(/\r?\n/)
@@ -1540,6 +1566,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           return yield* new GitCommandError({
             ...gitCommandContext(commandInput),
             ...(reason === null ? {} : { reason }),
+            ...gitFailureDiagnostics(commandInput.args, stderr.text),
             detail: gitFailureDetail(reason),
             exitCode,
             stdoutLength: stdout.text.length,
@@ -1662,6 +1689,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           new GitCommandError({
             ...gitCommandContext({ operation, cwd, args }),
             ...(reason === null ? {} : { reason }),
+            ...gitFailureDiagnostics(args, result.stderr),
             detail: options.fallbackErrorDetail ?? gitFailureDetail(reason),
             ...(result.exitCode === null ? {} : { exitCode: result.exitCode }),
             stdoutLength: result.stdout.length,

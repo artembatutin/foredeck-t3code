@@ -678,7 +678,8 @@ describe("the PR stage", () => {
             detail: "remote: Permission to acme/alpha.git denied to ada (token ghp_secret).",
           }),
         ),
-      tag: "GitManagerError",
+      detail: () =>
+        "Factory hit an unexpected error while trying to open the pull request: Git manager failed in runPrStep: remote: Permission to acme/alpha.git denied to ada (token [redacted]).",
     },
     {
       name: "the action reports a pull request without its number and URL",
@@ -686,9 +687,10 @@ describe("the PR stage", () => {
         Effect.succeed(
           stackedResult({ status: "created", baseBranch: "main", headBranch: branch, title: "t" }),
         ),
-      tag: "FactoryPullRequestNotOpenedError",
+      detail: (deliveryId: string) =>
+        `Factory could not open the pull request. The pull request step for Factory delivery ${deliveryId} ended created without a number and URL.`,
     },
-  ] as const)("blocks with a fixed detail when $name", (testCase) =>
+  ] as const)("blocks with a sentence naming the cause when $name", (testCase) =>
     withWorld((world) =>
       Effect.gen(function* () {
         world.respond = testCase.respond;
@@ -702,11 +704,10 @@ describe("the PR stage", () => {
         assert.deepStrictEqual(state.block, {
           reason: "effect_failed",
           effect: { id: 6, type: "open_pr" },
-          detail: `Factory could not open the pull request (${testCase.tag}).`,
+          detail: testCase.detail(deliveryId),
         });
-        // No command output reaches the stored state.
+        // No credential reaches the stored state.
         assert.notInclude(JSON.stringify(state), "ghp_secret");
-        assert.notInclude(JSON.stringify(state), "Permission");
         assert.isNull(state.pullRequest);
         assert.strictEqual(world.calls.length, 1);
         assert.deepStrictEqual(world.dispatched, []);
@@ -736,8 +737,6 @@ describe("the PR stage", () => {
           githubErrors: ["token ghp_secret leaked in the body"],
         }),
       );
-    const refusalDetail =
-      "Factory could not open the pull request: the branch's remote host refused or could not be reached. Check that the remote is a repository on a host Factory opens pull requests on, such as GitHub, and that this environment is signed in to it under Settings → Source control.";
 
     /** Answers each create_pr with the next of `answers`, then `created`, and signals each failure. */
     const answering = (
@@ -820,7 +819,12 @@ describe("the PR stage", () => {
     );
 
     it.effect.each([
-      { name: "a 422", error: answered(422) },
+      {
+        name: "a 422",
+        error: answered(422),
+        detail:
+          "Factory could not open the pull request: GitHub refused the request with HTTP 422: token [redacted] leaked in the body. Fix what it names, then Resume.",
+      },
       {
         name: "a missing sign-in",
         error: hostError(
@@ -829,28 +833,29 @@ describe("the PR stage", () => {
             operation: "createChangeRequest",
           }),
         ),
+        detail:
+          "Factory could not open the pull request: GitHub refused the request: GitHub refused the credential for github.com. Run `gh auth login --hostname github.com` and retry. Check that the remote is a repository on a host Factory opens pull requests on, such as GitHub, and that this environment is signed in to it under Settings → Source control.",
       },
-    ])(
-      "blocks after one attempt on $name, sending the owner to the remote and sign-in",
-      ({ error }) =>
-        withWorld((world) =>
-          Effect.gen(function* () {
-            const failed = yield* Queue.unbounded<number>();
-            answering(world, failed, [error]);
-            const { deliveryId } = yield* reviewAccepted(world);
+    ])("blocks after one attempt on $name, saying what the host answered", ({ error, detail }) =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const failed = yield* Queue.unbounded<number>();
+          answering(world, failed, [error]);
+          const { deliveryId } = yield* reviewAccepted(world);
 
-            yield* runEnds(deliveryId, reviewer, reviewRun);
+          yield* runEnds(deliveryId, reviewer, reviewRun);
 
-            assert.strictEqual(world.calls.length, 1);
-            const state = yield* stateOf(deliveryId);
-            assert.strictEqual(state.status, "blocked");
-            assert.deepStrictEqual(state.block, {
-              reason: "effect_failed",
-              effect: { id: 6, type: "open_pr" },
-              detail: refusalDetail,
-            });
-          }),
-        ),
+          assert.strictEqual(world.calls.length, 1);
+          const state = yield* stateOf(deliveryId);
+          assert.strictEqual(state.status, "blocked");
+          assert.deepStrictEqual(state.block, {
+            reason: "effect_failed",
+            effect: { id: 6, type: "open_pr" },
+            detail,
+          });
+          assert.notInclude(JSON.stringify(state), "ghp_secret");
+        }),
+      ),
     );
   });
 
@@ -2608,36 +2613,40 @@ describe("the PR stage", () => {
       ),
     );
 
-    it.effect("still shows no Git text when the push fails for another reason", () =>
-      withWorld((world) =>
-        Effect.gen(function* () {
-          world.pushesThroughDriver = true;
-          const { cwd, deliveryId } = yield* reviewAccepted(world);
-          const origin = yield* git(cwd, ["remote", "get-url", "origin"]);
-          const fileSystem = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const hooks = path.join(cwd, ".git", "hooks");
-          yield* fileSystem.makeDirectory(hooks, { recursive: true });
-          yield* fileSystem.writeFileString(
-            path.join(hooks, "pre-push"),
-            "#!/bin/sh\necho 'error: token ghp_example refused' >&2\nexit 1\n",
-          );
-          yield* fileSystem.chmod(path.join(hooks, "pre-push"), 0o755);
-          yield* git(cwd, ["config", "core.hooksPath", hooks]);
+    it.effect(
+      "shows Git's first error line, without its token, when the push fails for another reason",
+      () =>
+        withWorld((world) =>
+          Effect.gen(function* () {
+            world.pushesThroughDriver = true;
+            const { cwd, deliveryId } = yield* reviewAccepted(world);
+            const origin = yield* git(cwd, ["remote", "get-url", "origin"]);
+            const fileSystem = yield* FileSystem.FileSystem;
+            const path = yield* Path.Path;
+            const hooks = path.join(cwd, ".git", "hooks");
+            yield* fileSystem.makeDirectory(hooks, { recursive: true });
+            yield* fileSystem.writeFileString(
+              path.join(hooks, "pre-push"),
+              "#!/bin/sh\necho 'error: token ghp_example refused' >&2\nexit 1\n",
+            );
+            yield* fileSystem.chmod(path.join(hooks, "pre-push"), 0o755);
+            yield* git(cwd, ["config", "core.hooksPath", hooks]);
 
-          yield* runEnds(deliveryId, reviewer, reviewRun);
+            yield* runEnds(deliveryId, reviewer, reviewRun);
 
-          const state = yield* stateOf(deliveryId);
-          assert.strictEqual(state.status, "blocked");
-          assert.isNull(state.pullRequest);
-          assert.deepStrictEqual(state.block, {
-            reason: "effect_failed",
-            effect: { id: 6, type: "open_pr" },
-            detail: "Factory could not open the pull request (GitCommandError).",
-          });
-          assert.strictEqual(yield* git(origin, ["for-each-ref", "--format=%(refname)"]), "");
-        }),
-      ),
+            const state = yield* stateOf(deliveryId);
+            assert.strictEqual(state.status, "blocked");
+            assert.isNull(state.pullRequest);
+            assert.deepStrictEqual(state.block, {
+              reason: "effect_failed",
+              effect: { id: 6, type: "open_pr" },
+              detail:
+                "Factory could not open the pull request: git push failed: error: token [redacted] refused.",
+            });
+            assert.notInclude(JSON.stringify(state), "ghp_example");
+            assert.strictEqual(yield* git(origin, ["for-each-ref", "--format=%(refname)"]), "");
+          }),
+        ),
     );
   });
 
@@ -3201,7 +3210,7 @@ describe("the PR stage", () => {
         assert.deepStrictEqual(state.block, {
           reason: "effect_failed",
           effect: { id: 6, type: "open_pr" },
-          detail: "Factory could not open the pull request (FactoryPullRequestUnapprovedError).",
+          detail: `Factory could not open the pull request. Factory delivery ${deliveryId} was approved for ${reviewed}, but its worktree holds ${yield* git(cwd, ["rev-parse", "HEAD"])}.`,
         });
         assert.isNull(state.pullRequest);
         // Nothing ran, so nothing was published.
@@ -3253,8 +3262,7 @@ describe("the PR stage", () => {
         assert.deepStrictEqual(state.block, {
           reason: "effect_failed",
           effect: { id: 6, type: "open_pr" },
-          detail:
-            "Factory could not open the pull request (FactoryPullRequestPublishedUnapprovedError).",
+          detail: `Factory could not open the pull request. The pull request for Factory delivery ${deliveryId} was published from ${moved}, not the approved ${reviewed}.`,
         });
         assert.isNull(state.pullRequest);
         assert.deepStrictEqual(

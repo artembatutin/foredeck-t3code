@@ -1178,7 +1178,11 @@ export class FakeWorkUnavailable extends Schema.TaggedError<FakeWorkUnavailable>
   {
     detail: Schema.String,
   },
-) {}
+) {
+  override get message() {
+    return this.detail;
+  }
+}
 
 /**
  * Work as the server runs it, whose reads for the assistant's admission and capture fail while

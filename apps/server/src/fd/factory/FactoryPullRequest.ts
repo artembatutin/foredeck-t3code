@@ -59,6 +59,7 @@ import {
   evaluateSavedPullRequest,
   FactoryPublicationProblem,
 } from "./git/settle.ts";
+import { describeHostFailure } from "./git/hostFailure.ts";
 import { type FactoryHostServerError, retryingHostFailures } from "./git/hostRetry.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
@@ -315,19 +316,17 @@ export class FactoryPullRequestThreadClosedError extends Schema.TaggedError<Fact
 }
 
 /**
- * The host refused to merge, or could not be asked to. Its message is fixed text, safe to show,
- * since a host's own reason may quote anything.
+ * The host refused to merge, or could not be asked to. Its message says which, with the host's
+ * own reason cut to a line and stripped of credentials.
  */
 export class FactoryPullRequestMergeError extends Schema.TaggedError<FactoryPullRequestMergeError>()(
   "FactoryPullRequestMergeError",
   { deliveryId: FactoryDeliveryId, number: Schema.Number, cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return `The host did not merge pull request #${this.number}, for example over a conflict or a required check. Merge it yourself, or Resume to try again.`;
+    return `Pull request #${this.number} was not merged: ${describeHostFailure(this.cause)}. Merge it yourself, or Resume to try again.`;
   }
 }
-
-export const isFactoryPullRequestMergeError = Schema.is(FactoryPullRequestMergeError);
 
 /** A parent's child delivery is not stored, so its Work item is unknown; no item was set done. */
 export class FactoryCloseOutChildMissingError extends Schema.TaggedError<FactoryCloseOutChildMissingError>()(

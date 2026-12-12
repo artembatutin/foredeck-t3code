@@ -53,10 +53,18 @@ export const closedComment = (url: string) =>
 // Work's own errors are private to Work; these carry the same tags.
 class FakeWorkUnavailable extends Schema.TaggedError<FakeWorkUnavailable>()("WorkUnavailable", {
   detail: Schema.String,
-}) {}
+}) {
+  override get message() {
+    return this.detail;
+  }
+}
 class FakeWorkUnsupported extends Schema.TaggedError<FakeWorkUnsupported>()("WorkUnsupported", {
   detail: Schema.String,
-}) {}
+}) {
+  override get message() {
+    return this.detail;
+  }
+}
 
 /**
  * Work recording each status it is asked to set, refusing those `fault.fails` picks, and, as

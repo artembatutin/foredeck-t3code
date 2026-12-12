@@ -31,8 +31,6 @@ export class FactoryHostServerError extends Schema.TaggedError<FactoryHostServer
   }
 }
 
-export const isFactoryHostServerError = Schema.is(FactoryHostServerError);
-
 const isSourceControlProviderError = Schema.is(SourceControlProviderError);
 
 /** Errors the host clients raise when a request never got an answer, such as a dropped connection. */

@@ -122,7 +122,11 @@ const pipeline = {
 // Work's own errors are private to Work; this carries the same tag.
 class FakeWorkUnavailable extends Schema.TaggedError<FakeWorkUnavailable>()("WorkUnavailable", {
   detail: Schema.String,
-}) {}
+}) {
+  override get message() {
+    return this.detail;
+  }
+}
 const unavailable = (detail: string) =>
   Effect.fail(new FakeWorkUnavailable({ detail }) as unknown as WorkDomainError);
 
@@ -746,42 +750,46 @@ describe("creating a parent's children", () => {
     {
       name: "a write error on the second create",
       fail: (world: World) => world.failingCreates.add(2),
+      said: "The task file could not be written.",
     },
     {
       name: "the source disconnecting after the first child",
       fail: (world: World) => {
         world.disconnectAt = 1;
       },
+      said: "This Work source is disconnected.",
     },
-  ])("blocks on $name, keeps the first child, and a resume creates the rest once", ({ fail }) =>
-    withWorld((world) =>
-      Effect.gen(function* () {
-        yield* seedAtGate();
-        fail(world);
-        yield* boot(Effect.flatMap(service, (factory) => factory.approvePlan(parentId)));
-        const blocked = yield* boot(parent);
-        const reason = "Factory could not create the child items (WorkUnavailable).";
-        assert.strictEqual(blocked.state.status, "blocked");
-        assert.deepStrictEqual(blocked.state.block, {
-          reason: "effect_failed",
-          effect: { id: 2, type: "create_children" },
-          detail: reason,
-        });
-        assert.strictEqual(toFactoryDelivery(blocked).needsYou, reason);
-        assert.deepStrictEqual(toFactoryDelivery(blocked).childIds, []);
-        const [first] = world.items.map(({ ref }) => ref.itemId);
-        assert.strictEqual(world.items.length, 1);
-        assert.deepStrictEqual(yield* childItemIds, [first, null, null]);
-        assert.deepStrictEqual(yield* childrenOf, []);
+  ])(
+    "blocks on $name, keeps the first child, and a resume creates the rest once",
+    ({ fail, said }) =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          yield* seedAtGate();
+          fail(world);
+          yield* boot(Effect.flatMap(service, (factory) => factory.approvePlan(parentId)));
+          const blocked = yield* boot(parent);
+          const reason = `Factory could not create the child items: ${said}`;
+          assert.strictEqual(blocked.state.status, "blocked");
+          assert.deepStrictEqual(blocked.state.block, {
+            reason: "effect_failed",
+            effect: { id: 2, type: "create_children" },
+            detail: reason,
+          });
+          assert.strictEqual(toFactoryDelivery(blocked).needsYou, reason);
+          assert.deepStrictEqual(toFactoryDelivery(blocked).childIds, []);
+          const [first] = world.items.map(({ ref }) => ref.itemId);
+          assert.strictEqual(world.items.length, 1);
+          assert.deepStrictEqual(yield* childItemIds, [first, null, null]);
+          assert.deepStrictEqual(yield* childrenOf, []);
 
-        // Work recovers; the resume goes on after the recorded child.
-        world.failingCreates.clear();
-        world.disconnectAt = null;
-        yield* boot(Effect.flatMap(service, (factory) => factory.resume(parentId)));
-        yield* boot(assertChildrenCreated(world));
-        assert.strictEqual((yield* childItemIds)[0], first);
-      }),
-    ),
+          // Work recovers; the resume goes on after the recorded child.
+          world.failingCreates.clear();
+          world.disconnectAt = null;
+          yield* boot(Effect.flatMap(service, (factory) => factory.resume(parentId)));
+          yield* boot(assertChildrenCreated(world));
+          assert.strictEqual((yield* childItemIds)[0], first);
+        }),
+      ),
   );
 
   it.effect(
@@ -804,7 +812,8 @@ describe("creating a parent's children", () => {
           assert.deepStrictEqual(blocked.state.block, {
             reason: "effect_failed",
             effect: { id: 3, type: "create_children" },
-            detail: "Factory could not create the child items (FactoryChildLookupError).",
+            detail:
+              "Factory could not create the child items. Factory could not read every item of the parent's Work source, so it cannot tell whether task export-header of delivery delivery-parent has a child item.",
           });
           assert.strictEqual(world.creates, 2);
 
@@ -849,7 +858,7 @@ describe("creating a parent's children", () => {
         const blocked = yield* boot(parent);
         assert.strictEqual(
           blocked.state.block?.reason === "effect_failed" && blocked.state.block.detail,
-          "Factory could not create the child items (FactoryChildLookupError).",
+          "Factory could not create the child items. Factory could not read every item of the parent's Work source, so it cannot tell whether task export-header of delivery delivery-parent has a child item.",
         );
         assert.strictEqual(world.creates, 2);
         assert.deepStrictEqual(yield* childItemIds, [first.ref.itemId, null, null]);
@@ -889,7 +898,7 @@ describe("creating a parent's children", () => {
         const blocked = yield* boot(parent);
         assert.strictEqual(
           blocked.state.block?.reason === "effect_failed" && blocked.state.block.detail,
-          "Factory could not create the child items (FactoryChildLookupError).",
+          "Factory could not create the child items. More than one item under the parent carries the reference of task export-header of delivery delivery-parent.",
         );
         assert.strictEqual(world.creates, 2);
         assert.deepStrictEqual(yield* childItemIds, [created.ref.itemId, null, null]);

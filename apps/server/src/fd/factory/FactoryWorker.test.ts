@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  GitCommandError,
   ProjectId,
   RunId,
   SourceControlProviderError,
@@ -821,7 +822,8 @@ describe("FactoryWorker verify", () => {
         assert.deepStrictEqual(state.block, {
           reason: "effect_failed",
           effect: { id: 3, type: "run_command", stage: "verify" },
-          detail: "Factory could not run the verify command (FactoryVerifyCommandMissingError).",
+          detail:
+            "Factory could not run the verify command. Set a verify command in the Factory settings of project project-alpha before starting a delivery.",
         });
         assert.deepStrictEqual(state.receipts, []);
         assert.isFalse(yield* fileSystem.exists(yield* evidenceDirectory));
@@ -839,7 +841,7 @@ describe("FactoryWorker verify", () => {
 });
 
 describe("FactoryWorker failures and stale results", () => {
-  it.effect("blocks a failed launch with a detail that carries none of its message", () =>
+  it.effect("blocks a failed launch with its message, without its credentials or class", () =>
     withWorker((script) =>
       Effect.gen(function* () {
         const output = "npm ERR! token=hunter2 could not reach the registry";
@@ -859,10 +861,10 @@ describe("FactoryWorker failures and stale results", () => {
             role: "author",
             workspace: { type: "worktree", branch, baseRef: "main" },
           },
-          detail: "Factory could not launch the author thread (FakeLaunchError).",
+          detail:
+            "Factory hit an unexpected error while trying to launch the author thread: npm ERR! token=[redacted] could not reach the registry.",
         });
         assert.notInclude(JSON.stringify(state), "hunter2");
-        assert.notInclude(JSON.stringify(state), "registry");
         const runs = yield* attempts;
         assert.deepStrictEqual(
           runs.map(({ stage, threadId, outcome }) => ({ stage, threadId, outcome })),
@@ -872,7 +874,7 @@ describe("FactoryWorker failures and stale results", () => {
     ),
   );
 
-  it.effect("names what to check, not the host's output, when the source control host fails", () =>
+  it.effect("says what the host answered and what to check when it fails", () =>
     withWorker((script) =>
       Effect.gen(function* () {
         script.launch = () =>
@@ -891,9 +893,40 @@ describe("FactoryWorker failures and stale results", () => {
 
         const { state } = yield* stored;
         const detail = state.block?.reason === "effect_failed" ? state.block.detail : "";
-        assert.include(detail, "Factory could not launch the author thread: the branch's remote");
-        assert.include(detail, "Settings → Source control");
+        assert.strictEqual(
+          detail,
+          "Factory could not launch the author thread: GitHub failed: gh: token=[redacted] is not valid. Check that the remote is a repository on a host Factory opens pull requests on, such as GitHub, and that this environment is signed in to it under Settings → Source control.",
+        );
         assert.notInclude(JSON.stringify(state), "hunter2");
+      }),
+    ),
+  );
+
+  it.effect("blocks a rejected push with git's own line, never its class", () =>
+    withWorker((script) =>
+      Effect.gen(function* () {
+        script.launch = () =>
+          Effect.fail(
+            new GitCommandError({
+              operation: "GitVcsDriver.pushCurrentBranch.pushWithUpstream",
+              command: "git",
+              cwd: "/repo",
+              reason: "push_rejected_by_remote",
+              subcommand: "push",
+              diagnostic: "! [remote rejected] main -> main (protected branch hook declined)",
+              detail: "The remote rejected the push.",
+            }),
+          );
+        yield* insert();
+
+        yield* step({ type: "start" });
+        yield* drain;
+
+        const { state } = yield* stored;
+        assert.strictEqual(
+          state.block?.reason === "effect_failed" ? state.block.detail : undefined,
+          "Factory could not launch the author thread: git push failed: ! [remote rejected] main -> main (protected branch hook declined).",
+        );
       }),
     ),
   );
@@ -914,7 +947,7 @@ describe("FactoryWorker failures and stale results", () => {
         assert.strictEqual(state.block?.reason, "effect_failed");
         assert.strictEqual(
           state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-          "Factory could not launch the author thread (unexpected error).",
+          "Factory hit an unexpected error while trying to launch the author thread.",
         );
         assert.notInclude(JSON.stringify(state), "hunter2");
       }),
@@ -934,8 +967,9 @@ describe("FactoryWorker failures and stale results", () => {
         assert.strictEqual(state.block?.reason, "effect_failed");
         assert.strictEqual(
           state.block?.reason === "effect_failed" ? state.block.detail : undefined,
-          "Factory could not launch the author thread (unexpected error).",
+          "Factory hit an unexpected error while trying to launch the author thread.",
         );
+        assert.notInclude(JSON.stringify(state), "secret-value");
       }),
     ),
   );

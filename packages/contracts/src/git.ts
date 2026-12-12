@@ -427,6 +427,10 @@ export class GitCommandError extends Schema.TaggedError<GitCommandError>()("GitC
   outputLength: Schema.optional(Schema.Number),
   reason: ForwardCompatibleOptional(GitCommandFailureReason),
   detail: Schema.String,
+  /** The Git subcommand that failed, such as `push`. */
+  subcommand: Schema.optional(Schema.String),
+  /** Git's first diagnostic line on stderr, with credentials in URLs removed. */
+  diagnostic: Schema.optional(Schema.String),
   cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
