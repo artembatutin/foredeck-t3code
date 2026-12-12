@@ -578,6 +578,22 @@ export const unsettleThread = (threadId: ThreadId) =>
     }),
   ).pipe(Effect.asVoid, Effect.orDie);
 
+/** Archives the thread as its owner does. */
+export const archiveThread = (threadId: ThreadId) =>
+  Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
+    orchestrator.dispatch({ type: "thread.archive", commandId: commandId("archive"), threadId }),
+  ).pipe(Effect.asVoid, Effect.orDie);
+
+/** Brings the thread back from the archive as its owner does. */
+export const unarchiveThread = (threadId: ThreadId) =>
+  Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
+    orchestrator.dispatch({
+      type: "thread.unarchive",
+      commandId: commandId("unarchive"),
+      threadId,
+    }),
+  ).pipe(Effect.asVoid, Effect.orDie);
+
 /**
  * Rewrites the item's task file in the project's Markdown source with `edit`, behind Work's
  * back, as a change made in the tracker itself is.
