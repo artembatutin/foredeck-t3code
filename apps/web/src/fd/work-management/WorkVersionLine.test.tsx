@@ -71,6 +71,8 @@ vi.mock("../../components/ui/combobox", () => {
 const world = vi.hoisted(() => ({
   versions: [] as Array<WorkVersion>,
   progress: { total: 5, open: 2 } as { total: number; open: number },
+  /** When the progress shown was read. */
+  readAt: 0,
   writable: true,
   updateVersion: vi.fn(),
   toasts: [] as Array<{
@@ -85,7 +87,7 @@ vi.mock("./useWorkToasts", () => ({
   }),
 }));
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: (data: unknown) => ({ data, error: null }),
+  useEnvironmentQuery: (data: unknown) => ({ data, error: null, dataUpdatedAt: world.readAt }),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => world.updateVersion }));
 vi.mock("./state", () => ({
@@ -97,6 +99,7 @@ vi.mock("./state", () => ({
     versionProgress: () => world.progress,
   },
 }));
+import { withStatusVersionCounts, withVersionCounts } from "./versionCounts";
 import { WorkVersionLine } from "./WorkVersionLine";
 
 const environmentId = EnvironmentId.make("environment");
@@ -156,6 +159,8 @@ beforeEach(() => {
     version("199", "0.9", { released: true, archived: true }),
   ];
   world.progress = { total: 5, open: 2 };
+  // Read after any write an earlier test settled.
+  world.readAt = new Date(2026, 11, 11).getTime();
   world.writable = true;
   world.toasts = [];
   world.updateVersion.mockImplementation(async ({ input }: { input: { versionId: string } }) => ({
@@ -546,4 +551,72 @@ it("raises no toast for an edit", async () => {
   );
   await act(async () => view.root.findByType("form").props.onSubmit({ preventDefault() {} }));
   expect(world.toasts).toEqual([]);
+});
+
+const lineText = (view: ReactTestRenderer) => textOf(view.root.findByProps({ role: "group" }));
+const removal = [{ version: "1.4", total: -1, open: -1 }];
+
+it("lowers the total at once while a fix version removal is still writing", async () => {
+  const view = await render();
+  let finish!: (result: { _tag: string }) => void;
+  let writing!: Promise<unknown>;
+  await act(async () => {
+    writing = withVersionCounts(
+      environmentId,
+      sourceId,
+      removal,
+      () => new Promise<{ _tag: string }>((resolve) => (finish = resolve)),
+    );
+  });
+  expect(lineText(view)).toContain("3 of 4 done");
+  await act(async () => {
+    finish({ _tag: "Failure" });
+    await writing;
+  });
+  expect(lineText(view)).toContain("3 of 5 done");
+});
+
+it("keeps a written change until the version is read again, then shows the read", async () => {
+  const written = new Date(2026, 11, 10, 13);
+  vi.setSystemTime(written);
+  world.readAt = written.getTime();
+  const view = await render();
+  await act(async () => {
+    await withVersionCounts(environmentId, sourceId, removal, async () => ({ _tag: "success" }));
+  });
+  expect(lineText(view)).toContain("3 of 4 done");
+  world.progress = { total: 4, open: 1 };
+  world.readAt = new Date(2026, 11, 10, 14).getTime();
+  await act(async () =>
+    view.update(
+      <WorkVersionLine
+        environmentId={environmentId}
+        sourceId={sourceId}
+        name="1.4"
+        onRenamed={onRenamed}
+      />,
+    ),
+  );
+  expect(lineText(view)).toContain("3 of 4 done");
+});
+
+it("counts an item moving into done at once, and takes it back when the write fails", async () => {
+  const view = await render();
+  const item = { ref: { sourceId }, status: "todo", fixVersions: ["1.4"] } as never;
+  let finish!: (result: { _tag: string }) => void;
+  let writing!: Promise<unknown>;
+  await act(async () => {
+    writing = withStatusVersionCounts(
+      environmentId,
+      item,
+      "done",
+      () => new Promise<{ _tag: string }>((resolve) => (finish = resolve)),
+    );
+  });
+  expect(lineText(view)).toContain("4 of 5 done");
+  await act(async () => {
+    finish({ _tag: "failed" });
+    await writing;
+  });
+  expect(lineText(view)).toContain("3 of 5 done");
 });

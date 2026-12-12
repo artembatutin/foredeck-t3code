@@ -45,7 +45,9 @@ export {
 export {
   workReleaseInput,
   workReleaseTargets,
+  type WorkVersionCountChange,
   workVersionChoices,
+  workVersionCountChanges,
   workVersionFilterChoices,
 } from "./versions.ts";
 export {

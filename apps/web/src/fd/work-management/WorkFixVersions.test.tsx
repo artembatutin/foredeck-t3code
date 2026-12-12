@@ -48,6 +48,7 @@ vi.mock("./useWorkToasts", () => ({
     add: (toast: (typeof world.toasts)[number]) => world.toasts.push(toast),
   }),
 }));
+import { useHeldVersionCounts } from "./versionCounts";
 import { WorkFixVersionsRow } from "./WorkFixVersions";
 
 const environmentId = EnvironmentId.make("environment");
@@ -282,4 +283,42 @@ it("shows the versions without controls where the item cannot be written", async
   const { view } = await render(false);
   expect(buttons(view)).toEqual([]);
   expect(textOf(view.root)).toContain("1.4");
+});
+
+function HeldProbe({ version }: { version: string }) {
+  const { total, open } = useHeldVersionCounts(environmentId, sourceId, version, 0);
+  return <output>{`${total}/${open}`}</output>;
+}
+const held = (view: ReactTestRenderer) => textOf(view.root.findByType("output"));
+
+it("counts a removed version's item out of it at once, and back in when the write fails", async () => {
+  let finish!: (outcome: { _tag: "failed"; message: string }) => void;
+  const update = vi.fn(
+    () => new Promise<{ _tag: "failed"; message: string }>((resolve) => (finish = resolve)),
+  );
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <>
+        <HeldProbe version="1.4" />
+        <WorkFixVersionsRow
+          environmentId={environmentId}
+          item={{ ...item, status: "todo" } as WorkItemDetail}
+          writable
+          update={update}
+        />
+      </>,
+    );
+  });
+  views.push(view);
+  let removing!: Promise<unknown>;
+  await act(async () => {
+    removing = ariaButton(view, "Remove fix version 1.4").props.onClick();
+  });
+  expect(held(view)).toBe("-1/-1");
+  await act(async () => {
+    finish({ _tag: "failed", message: "Jira said no" });
+    await removing;
+  });
+  expect(held(view)).toBe("0/0");
 });

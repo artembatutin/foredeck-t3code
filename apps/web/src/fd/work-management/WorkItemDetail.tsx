@@ -100,6 +100,7 @@ import {
   type StartWorkThreadTarget,
 } from "./StartWorkThreadDialog";
 import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
+import { withStatusVersionCounts } from "./versionCounts";
 import { PRIORITY_LABELS, WorkItemFieldControls, WorkRelationshipEditor } from "./WorkItemFields";
 import { WorkMarkdown } from "./WorkMarkdown";
 import { removeWorkLabel } from "./removeWorkLabel";
@@ -466,12 +467,13 @@ function LoadedWorkItem({
     // An Undo finished on a picked transition keeps the Undo's own revision guard.
     undoing?: WorkUndoing,
   ) => {
-    const picked =
+    const transition =
       "status" in change
-        ? messages(STATUS_LABELS[change.status])
+        ? undefined
         : [...item.transitions, ...(candidates?.list ?? [])].find(
-            (transition) => transition.id === change.transitionId,
-          )?.toName;
+            (other) => other.id === change.transitionId,
+          );
+    const picked = "status" in change ? messages(STATUS_LABELS[change.status]) : transition?.toName;
     setCandidates(null);
     setAcceptReason(null);
     setPendingStatus(picked ?? item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status]));
@@ -484,7 +486,12 @@ function LoadedWorkItem({
     );
     const outcome = report(
       workWriteOutcome(
-        await setStatus({ environmentId, input }).finally(() => setPendingStatus(null)),
+        await withStatusVersionCounts(
+          environmentId,
+          before,
+          "status" in change ? change.status : (transition?.to ?? null),
+          () => setStatus({ environmentId, input }),
+        ).finally(() => setPendingStatus(null)),
       ),
     );
     // An ambiguous status is answered with its transitions to choose from, not an error.
@@ -507,7 +514,14 @@ function LoadedWorkItem({
             undo: {
               label: gt`Undo`,
               undone: gt`Undone. ${{ key: before.key }} is back in ${{ status: before.nativeStatus?.name ?? messages(STATUS_LABELS[before.status]) }}`,
-              run: () => runUndo(undo),
+              run: () =>
+                withStatusVersionCounts(
+                  environmentId,
+                  outcome.value,
+                  before.status,
+                  () => runUndo(undo),
+                  (undone) => undone,
+                ),
             },
           }),
     });
