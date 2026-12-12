@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 
-import { removeWorkLabel } from "./removeWorkLabel";
+import { removeWorkLabel } from "./removeWorkLabel.ts";
 
 const setup = (outcome: { _tag: "success"; value: null } | { _tag: "failed"; message: string }) => {
   const changeLabels = vi.fn(

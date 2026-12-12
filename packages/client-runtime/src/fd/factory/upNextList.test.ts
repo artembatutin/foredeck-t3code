@@ -1,0 +1,95 @@
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { FACTORY_AUTOPILOT_LABEL, type FactoryDelivery } from "@t3tools/contracts/fd/factory";
+import {
+  WorkItemId,
+  type WorkItemSummary,
+  type WorkSource,
+  WorkSourceId,
+} from "@t3tools/contracts/fd/work-management";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { afterEach, describe, expect, it } from "vite-plus/test";
+
+import type { WorkPagedListInput, WorkPagedSource } from "../work-management/index.ts";
+import { createFactoryUpNextAtoms } from "./upNextList.ts";
+
+const environmentId = EnvironmentId.make("env-a");
+const projectId = ProjectId.make("project-a");
+const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
+const source = { sourceId, kind: "markdown" } as unknown as WorkSource;
+
+const item = (key: string, overrides: Partial<WorkItemSummary> = {}): WorkItemSummary => ({
+  ref: { sourceId, itemId: WorkItemId.make(`id-${key}`) },
+  kind: "markdown",
+  key,
+  title: `Item ${key}`,
+  status: "todo",
+  nativeStatus: null,
+  blocked: false,
+  priority: null,
+  labels: [FACTORY_AUTOPILOT_LABEL],
+  assignee: null,
+  parent: null,
+  blockedBy: [],
+  url: null,
+  updatedAt: null,
+  createdAt: "2026-12-01T09:00:00.000Z",
+  revision: "r1",
+  invalid: null,
+  ...overrides,
+});
+
+const registries: Array<AtomRegistry.AtomRegistry> = [];
+afterEach(() => {
+  for (const registry of registries.splice(0)) registry.dispose();
+});
+
+const harness = (start: "owner" | "automatic", items: ReadonlyArray<WorkItemSummary>) => {
+  const listed: Array<WorkPagedListInput> = [];
+  const upNext = createFactoryUpNextAtoms({
+    settings: () => Atom.make(AsyncResult.success({ pipeline: { start } })),
+    sources: () => Atom.make(AsyncResult.success({ sources: [source] })),
+    deliveries: () =>
+      Atom.make(AsyncResult.success({ deliveries: [] as ReadonlyArray<FactoryDelivery> })),
+    pagedList: (input) => {
+      listed.push(input);
+      return Atom.make((): ReadonlyArray<WorkPagedSource> => [
+        {
+          sourceId,
+          pages: {
+            items,
+            nextCursor: null,
+            waiting: false,
+            failed: false,
+            stale: false,
+            updatedAt: 0,
+          },
+        },
+      ]);
+    },
+  });
+  const registry = AtomRegistry.make();
+  registries.push(registry);
+  return { read: () => registry.get(upNext([{ environmentId, projectId }])), listed };
+};
+
+describe("createFactoryUpNextAtoms", () => {
+  it("keeps a queue whose Start is set to You, in the order Factory starts it", () => {
+    const { read, listed } = harness("owner", [
+      item("fd-3", { blocked: true }),
+      item("fd-2", { priority: "high" }),
+      item("fd-1"),
+    ]);
+
+    const [list] = read();
+    expect(list?.start).toBe("owner");
+    expect(list?.rows.map((row) => row.item.key)).toEqual(["fd-2", "fd-1", "fd-3"]);
+    expect(list?.more).toBe(false);
+    expect(listed[0]).toMatchObject({ statuses: ["todo"], labels: [FACTORY_AUTOPILOT_LABEL] });
+  });
+
+  it("leaves out a project with nothing queued", () => {
+    const { read } = harness("automatic", []);
+
+    expect(read()).toEqual([]);
+  });
+});

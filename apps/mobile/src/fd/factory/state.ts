@@ -1,6 +1,7 @@
 import {
   createFactoryEnvironmentAtoms,
   createFactoryFleetAtom,
+  createFactoryUpNextAtoms,
   FACTORY_FLEET_INPUT,
   factoryFleet,
   type FactorySetupRefusal,
@@ -11,6 +12,7 @@ import { Atom } from "effect/reactivity";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { workspaceConnections } from "../../state/workspace";
+import { workEnvironment } from "../work-management";
 
 /** Factory reads and guarded commands for this mobile client. */
 export const factoryEnvironment = createFactoryEnvironmentAtoms(
@@ -48,3 +50,11 @@ export const factorySetupRefusalAtom = Atom.make<FactorySetupRefusal | null>(nul
   Atom.keepAlive,
   Atom.withLabel("factory:setup-refusal"),
 );
+
+/** Each given project's queued items in Factory's start order, as web's Up next reads them. */
+export const factoryUpNextAtom = createFactoryUpNextAtoms({
+  settings: (query) => factoryEnvironment.settings(query),
+  sources: (query) => workEnvironment.sources(query),
+  deliveries: (query) => factoryEnvironment.deliveries(query),
+  pagedList: (input) => workEnvironment.pagedList(input),
+});
