@@ -6076,6 +6076,16 @@
   "5996d6f4684f8381": "Automatyczne i zaplanowane starty są wstrzymane, bo ostatnie sprawdzenie main się nie powiodło.",
   "69042e98bc2e1e8e": "Czekam na zakończenie sprawdzenia main.",
   "450203f1b6d100bf": ["Czekam na zakończenie sprawdzenia main na ", ["commit"], "."],
+  "f6497aa5fabc0b0b": "Nie uruchomiono: żadna nazwa gałęzi nie jest dla niego wolna. Factory spróbuje ponownie później lub gdy element się zmieni.",
+  "b464b103418818a1": "Nie uruchomiono: nie udało się utworzyć jego folderu zadania. Factory spróbuje ponownie później lub gdy element się zmieni.",
+  "7cafecc9aef7e988": "Nie uruchomiono: Praca nie mogła go odczytać. Factory spróbuje ponownie później lub gdy element się zmieni.",
+  "20791ebbdb7b59e9": [["key"], " nie uruchomiono: żadna nazwa gałęzi nie jest dla niego wolna"],
+  "5f6be902f885d961": [["key"], " nie uruchomiono: nie udało się utworzyć jego folderu zadania"],
+  "5e718958df11e31d": [["key"], " nie uruchomiono: Praca nie mogła go odczytać"],
+  "7fd2cef5e929abb4": [
+    ["n"],
+    " elementy nie zostały uruchomione; Factory spróbuje ponownie później"
+  ],
   "4ae3a23433444681": ["startuje, gdy skończy się jedna z ", ["n"], " dostaw"],
   "65ccf9df80a686e4": ["startuje po scaleniu ", ["key"]],
   "b5ec81b19e3fcb55": ["startuje, gdy skończy się ", ["key"]],

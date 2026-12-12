@@ -980,10 +980,37 @@ export const FactoryNextAttempt = Schema.Union([
 ]);
 export type FactoryNextAttempt = typeof FactoryNextAttempt.Type;
 
+/**
+ * Why starting an item failed for a reason of its own: `branch` no branch name could be taken for
+ * it, `task_folder` its worktree's task folder could not be made, `item_unreadable` Work could not
+ * read it.
+ */
+export const FactoryStartFailureReason = Schema.Literals([
+  "branch",
+  "task_folder",
+  "item_unreadable",
+]);
+export type FactoryStartFailureReason = typeof FactoryStartFailureReason.Type;
+
+/**
+ * A queued item Factory passes over because its last start failed for `reason`, `failures` times
+ * in a row. It is tried again when it changes, or once `retryAt` has passed.
+ */
+export const FactoryNotStarted = Schema.Struct({
+  itemRef: WorkItemRef,
+  key: Schema.String,
+  reason: FactoryStartFailureReason,
+  failures: NonNegativeInt,
+  retryAt: IsoDateTime,
+});
+export type FactoryNotStarted = typeof FactoryNotStarted.Type;
+
 /** The project's last automatic start attempt and when it ended, as the server holds it in memory. */
 export const FactoryNextStatus = Schema.Struct({
   attempt: FactoryNextAttempt,
   finishedAt: IsoDateTime,
+  /** The items passed over after a failed start; absent from servers that do not skip them. */
+  notStarted: Schema.optionalKey(Schema.Array(FactoryNotStarted)),
 });
 export type FactoryNextStatus = typeof FactoryNextStatus.Type;
 

@@ -29,7 +29,7 @@ import * as Schema from "effect/Schema";
 
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { type WorkActor, WorkService } from "../work-management/index.ts";
+import { type WorkActor, workBranchName, WorkService } from "../work-management/index.ts";
 import * as FactoryService from "./FactoryService.ts";
 import * as FactorySettings from "./FactorySettings.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -1426,6 +1426,99 @@ describe("FactoryService.startNext with a main check", () => {
         const after = started(yield* startNext({ projectId: world.projectId }));
         assert.strictEqual(key(after.itemRef), key(refOf(tasks, "fd-m00002")));
         yield* world.launched(after.deliveryId);
+      }),
+    ),
+  );
+});
+
+/** Takes every branch name a new delivery of the item could use, as earlier work would. */
+const takeEveryBranch = (world: World, ref: WorkItemRef, action: "take" | "free") =>
+  Effect.gen(function* () {
+    const work = yield* WorkService.WorkService;
+    const item = yield* work.getItem(owner, { ref }).pipe(Effect.orDie);
+    const base = workBranchName(item);
+    for (let suffix = 1; suffix <= 100; suffix += 1) {
+      const name = suffix === 1 ? base : `${base}-${suffix}`;
+      yield* git(world.root, action === "take" ? ["branch", name] : ["branch", "-D", name]);
+    }
+  });
+
+describe("FactoryService.startNext past an item that cannot start", () => {
+  it.live(
+    "skips it with its reason, waits before trying it again, and tries it once it changes",
+    () =>
+      withProject(verifyCommands.passes, (world) =>
+        Effect.gen(function* () {
+          const factory = yield* FactoryService.FactoryService;
+          const tasks = world.itemRef.sourceId;
+          const stuck = refOf(tasks, "fd-s00001");
+          const behind = refOf(tasks, "fd-s00002");
+          const last = refOf(tasks, "fd-s00003");
+          const stuckTask = {
+            id: "fd-s00001",
+            title: "Stuck",
+            status: "todo",
+            labels: "auto",
+            created: 1,
+          } as const;
+          yield* writeTasks(world, "tasks", [
+            { ...stuckTask, day: 1 },
+            { id: "fd-s00002", title: "Next", status: "todo", labels: "auto", day: 2, created: 2 },
+            { id: "fd-s00003", title: "Last", status: "todo", labels: "auto", day: 3, created: 3 },
+          ]);
+          const next = { projectId: world.projectId, label: "auto" };
+          yield* takeEveryBranch(world, stuck, "take");
+
+          // The oldest item cannot have a branch; the same attempt starts the one behind it.
+          const first = started(yield* startNext(next));
+          assert.strictEqual(key(first.itemRef), key(behind));
+          yield* world.launched(first.deliveryId);
+          const [failure] = yield* factory.notStarted(world.projectId);
+          assert.deepStrictEqual(
+            failure === undefined
+              ? undefined
+              : { item: key(failure.itemRef), reason: failure.reason, failures: failure.failures },
+            { item: key(stuck), reason: "branch", failures: 1 },
+          );
+          const { notStarting } = yield* factory.queue({ ...next, limit: 10 }).pipe(Effect.orDie);
+          assert.deepStrictEqual(
+            notStarting.flatMap((skip) =>
+              skip.reason === "start_failed" ? [[key(skip.item.ref), skip.failure.reason]] : [],
+            ),
+            [[key(stuck), "branch"]],
+          );
+
+          // Right after, it is not tried again: the next item starts and its count stays.
+          const second = started(yield* startNext(next));
+          assert.strictEqual(key(second.itemRef), key(last));
+          yield* world.launched(second.deliveryId);
+          assert.strictEqual((yield* startNext(next)).type, "nothing_ready");
+          assert.deepStrictEqual(
+            (yield* factory.notStarted(world.projectId)).map(({ failures }) => failures),
+            [1],
+          );
+
+          // Its branches free again, it still waits, until the item changes.
+          yield* takeEveryBranch(world, stuck, "free");
+          assert.strictEqual((yield* startNext(next)).type, "nothing_ready");
+          yield* writeTasks(world, "tasks", [{ ...stuckTask, title: "Stuck, edited", day: 3 }]);
+          const third = started(yield* startNext(next));
+          assert.strictEqual(key(third.itemRef), key(stuck));
+          yield* world.launched(third.deliveryId);
+          assert.deepStrictEqual(yield* factory.notStarted(world.projectId), []);
+        }),
+      ),
+  );
+
+  it.live("still ends the attempt on a failure that is not the item's", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const factory = yield* FactoryService.FactoryService;
+        yield* git(world.root, ["remote", "remove", "origin"]);
+        const refused = yield* Effect.flip(startNext({ projectId: world.projectId }));
+        assert.strictEqual(refused._tag, "FactoryRemoteMissingError");
+        assert.deepStrictEqual(yield* factory.notStarted(world.projectId), []);
+        assert.deepStrictEqual(yield* deliveredItems(world), []);
       }),
     ),
   );

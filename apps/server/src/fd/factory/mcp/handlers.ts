@@ -225,6 +225,13 @@ const skipReasonOf = (skip: FactoryService.FactoryQueueSkip) => {
       return { reason: skip.reason, deliveryId: skip.deliveryId };
     case "open_thread":
       return { reason: skip.reason, threadId: skip.threadId };
+    case "start_failed":
+      return {
+        reason: skip.reason,
+        failure: skip.failure.reason,
+        failures: skip.failure.failures,
+        retryAt: skip.failure.retryAt,
+      };
   }
 };
 
