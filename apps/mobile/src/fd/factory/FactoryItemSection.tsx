@@ -12,6 +12,7 @@ import {
   factoryExecutionView,
   type FactoryHistoryRow,
   factoryItemHold,
+  factoryMergeReference,
   type FactoryOutcomeTone,
   factoryPullRequestThreadId,
   factoryQueuedAgainText,
@@ -66,6 +67,7 @@ import {
 import { mobilePlanGate } from "./planGate";
 import { factoryEnvironment } from "./state";
 import { useFactoryDeliverState, useFactoryStart } from "./useFactoryDeliver";
+import { type FactoryMerge, FactoryMergeButton, useFactoryMerge } from "./useFactoryMerge";
 
 interface FactoryItemSectionProps {
   readonly environmentId: EnvironmentId;
@@ -290,6 +292,25 @@ function ItemSection({
   useLayoutEffect(() => {
     latestView.current = view;
   });
+  const merge = useFactoryMerge({
+    environmentId,
+    projectId,
+    reference: factoryMergeReference({
+      projectId,
+      readyForReview: view?.nextAction.readyForReview ?? false,
+      pullRequest: listed?.pullRequest,
+      thread: pullRequestThread,
+    }),
+    delivery:
+      view === null
+        ? null
+        : {
+            deliveryId: view.deliveryId,
+            itemRef: item.ref,
+            itemKey: item.key,
+            invalid: item.invalid !== undefined && item.invalid !== null,
+          },
+  });
 
   if (!destination.supported) return null;
   const queueBlock = (standalone: boolean) => (
@@ -430,6 +451,7 @@ function ItemSection({
           delivery={listed}
           onOpenSettings={openSettings}
           pending={pending}
+          merge={merge}
           onResume={() => void run("resume", () => resume(control(view.deliveryId)))}
           onStop={() => void run("stop", () => stop(control(view.deliveryId)))}
           onCancel={() => confirmCancel({ deliveryId: view.deliveryId, family: view.family })}
@@ -564,6 +586,7 @@ function NextAction({
   delivery,
   onOpenSettings,
   pending,
+  merge,
   onResume,
   onStop,
   onCancel,
@@ -578,6 +601,7 @@ function NextAction({
   readonly delivery: FactoryDelivery | undefined;
   readonly onOpenSettings: () => void;
   readonly pending: Action | null;
+  readonly merge: FactoryMerge;
   readonly onResume: () => void;
   readonly onStop: () => void;
   readonly onCancel: () => void;
@@ -686,11 +710,12 @@ function NextAction({
           ) : null}
         </View>
       ) : null}
+      <FactoryMergeButton merge={merge} disabled={pending !== null} />
       {pullRequestUrl !== null ? (
         <Button
           fullWidth
-          // A pull request that merges by itself asks nothing of its owner.
-          tone={view.mergesAutomatically ? "secondary" : "primary"}
+          // A pull request that merges by itself, or that Merge above lands, asks nothing more of it.
+          tone={view.mergesAutomatically || merge.offered ? "secondary" : "primary"}
           icon="arrow.up.right"
           label={gt`Open pull request`}
           onPress={() => void tryOpenExternalUrl(pullRequestUrl, "pull-request")}

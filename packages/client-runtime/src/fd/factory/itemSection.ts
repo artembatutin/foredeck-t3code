@@ -1,4 +1,9 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  ProjectId,
+  PullRequestRef,
+  ThreadPullRequestLink,
+} from "@t3tools/contracts";
 import {
   FACTORY_AUTOPILOT_LABEL,
   type FactoryDelivery,
@@ -209,4 +214,33 @@ export const factoryItemHold = (
     offersStart,
     launched: (threadId) => launchedBy(threadId) !== null,
   };
+};
+
+/**
+ * The pull request a delivery ready for the owner's review can be merged through, or null: it is
+ * the thread link whose number and URL equal the delivery's, which carries the host and repository.
+ */
+export const factoryMergeReference = (input: {
+  readonly projectId: ProjectId;
+  readonly readyForReview: boolean;
+  readonly pullRequest: FactoryDelivery["pullRequest"];
+  readonly thread: {
+    readonly pullRequests?: ReadonlyArray<
+      Pick<ThreadPullRequestLink, "host" | "repository" | "number" | "url">
+    >;
+  } | null;
+}): PullRequestRef | null => {
+  const { pullRequest } = input;
+  if (!input.readyForReview || pullRequest === undefined) return null;
+  const link = input.thread?.pullRequests?.find(
+    (candidate) => candidate.number === pullRequest.number && candidate.url === pullRequest.url,
+  );
+  return link === undefined
+    ? null
+    : {
+        projectId: input.projectId,
+        host: link.host,
+        repository: link.repository,
+        number: link.number,
+      };
 };

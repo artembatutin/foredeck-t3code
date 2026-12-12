@@ -8689,6 +8689,45 @@
   "b1c5440242fa8ec2": ["Ukryj ", ["count"], " tego dostarczenia"],
   "f256b358d2fca114": ["Pokaż ", ["count"], " tego dostarczenia"],
   "87d2014222080543": "Factory nie mogło zrealizować żądania. Spróbuj ponownie.",
+  "75085049da5ef929": ["Scalić pull request #", ["number"], "?"],
+  "aa311678e6f4be9a": [
+    "Scala #",
+    ["number"],
+    " metodą ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    " i oznacza ",
+    ["key"],
+    " jako gotowe, gdy scalenie dotrze."
+  ],
+  "2dd3fb51c232f8b1": [
+    "To scala #",
+    ["number"],
+    " metodą ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    "."
+  ],
+  "bb74439dfc2567b5": "Scal",
+  "6918728f87efdcf5": "Scalanie…",
   "7c277a8e814ddfc6": "Migawki rozmowy · wybierz repozytorium, aby odczytać jego diff",
   "86f77ff50bf1662e": [
     "Migawki tury ",

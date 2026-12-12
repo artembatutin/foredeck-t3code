@@ -7783,6 +7783,45 @@
   "b1c5440242fa8ec2": ["Ocultar ", ["count"], " desta entrega"],
   "f256b358d2fca114": ["Mostrar ", ["count"], " desta entrega"],
   "87d2014222080543": "O Factory não conseguiu concluir a solicitação. Tente novamente.",
+  "75085049da5ef929": ["Mesclar o pull request #", ["number"], "?"],
+  "aa311678e6f4be9a": [
+    "Mescla o #",
+    ["number"],
+    " usando ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    " e marca ",
+    ["key"],
+    " como concluído quando a mesclagem for concluída."
+  ],
+  "2dd3fb51c232f8b1": [
+    "Isso mescla o #",
+    ["number"],
+    " usando ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    "."
+  ],
+  "bb74439dfc2567b5": "Mesclar",
+  "6918728f87efdcf5": "Mesclando…",
   "7c277a8e814ddfc6": "Snapshots da conversa · selecione um repositório para ler o diff",
   "86f77ff50bf1662e": [
     "Snapshots do turno ",

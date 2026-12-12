@@ -7786,6 +7786,45 @@
   "b1c5440242fa8ec2": ["Ocultar ", ["count"], " de esta entrega"],
   "f256b358d2fca114": ["Mostrar ", ["count"], " de esta entrega"],
   "87d2014222080543": "Factory no pudo completar la solicitud. Inténtalo de nuevo.",
+  "75085049da5ef929": ["¿Fusionar la pull request #", ["number"], "?"],
+  "aa311678e6f4be9a": [
+    "Fusiona #",
+    ["number"],
+    " con ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    " y marca ",
+    ["key"],
+    " como terminado cuando la fusión se complete."
+  ],
+  "2dd3fb51c232f8b1": [
+    "Esto fusiona #",
+    ["number"],
+    " con ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "merge",
+        "other": "merge",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    "."
+  ],
+  "bb74439dfc2567b5": "Fusionar",
+  "6918728f87efdcf5": "Fusionando…",
   "7c277a8e814ddfc6": "Instantáneas de la conversación · selecciona un repositorio para ver su diff",
   "86f77ff50bf1662e": [
     "Instantáneas del turno ",
