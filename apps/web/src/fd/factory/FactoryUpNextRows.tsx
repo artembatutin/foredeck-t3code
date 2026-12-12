@@ -12,6 +12,7 @@ import { Button } from "../../components/ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { FdListRow } from "../list-rows";
 import { PRIORITY_LABELS, WorkSourceGlyph } from "../work-management";
+import { FdInlineError } from "../states";
 
 type UpNextEntry = { readonly item: WorkItemSummary; readonly source: WorkSource };
 
@@ -184,11 +185,7 @@ function UpNextRow({
           )
         }
       />
-      {error !== null ? (
-        <p className="px-3 text-destructive text-sm" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error !== null ? <FdInlineError className="px-3">{error}</FdInlineError> : null}
     </div>
   );
 }

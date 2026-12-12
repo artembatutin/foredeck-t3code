@@ -20,16 +20,7 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/W
 import { WorkspacePageContainer } from "../../components/WorkspacePageContainer";
 import { WorkspacePageHeader } from "../../components/WorkspacePageHeader";
 import { Button } from "../../components/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "../../components/ui/empty";
 import { SidebarInset } from "../../components/ui/sidebar";
-import { Skeleton } from "../../components/ui/skeleton";
 import { isElectron } from "../../env";
 import { cn } from "../../lib/utils";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
@@ -40,6 +31,7 @@ import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
+import { FdEmpty, FdFailure, FdListGhost, FdNotice } from "../states";
 import { removeWorkLabel, useWorkToasts, useWorkWritable, workCommands } from "../work-management";
 import { CheckMainNow } from "./CheckMainNow";
 import { FinishedRecently } from "./FactoryFinishedSection";
@@ -85,7 +77,8 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const messages = useMessages();
   const fleet = useFactoryFleet();
   const allRows = factoryFleet(fleet.environments, messages);
-  useLiveRefresh(useRefreshFactoryFleet(), { key: "factory-fleet" });
+  const refreshFleet = useRefreshFactoryFleet();
+  useLiveRefresh(refreshFleet, { key: "factory-fleet" });
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
   // On the hour, so the read is not keyed anew, refetched and blanked every minute.
   const allFinished = useFactoryFinished(
@@ -154,23 +147,17 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
     list.projectId;
 
   const body = !notices.available ? (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>Factory is not available</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>Connect to a server that offers Factory.</T>
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <FdEmpty
+      title={<T>Factory is not available</T>}
+      description={<T>Connect to a server that offers Factory.</T>}
+    />
   ) : (
     <>
       {notices.failed !== null ? (
-        <p className="px-3 text-destructive text-sm">{notices.failed}</p>
+        <FdFailure className="mx-3" message={notices.failed} onRetry={refreshFleet} />
       ) : null}
       {notices.disconnected !== null ? (
-        <p className="px-3 text-muted-foreground text-sm">{notices.disconnected}</p>
+        <FdNotice className="px-3">{notices.disconnected}</FdNotice>
       ) : null}
       {rows.length > 0 ? (
         <FactoryFleetSections
@@ -204,33 +191,23 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
           )}
         />
       ) : fleet.loading ? (
-        <div className="space-y-2 px-3" aria-busy>
-          {[0, 1, 2].map((index) => (
-            <Skeleton key={index} className="h-12 w-full" />
-          ))}
-        </div>
-      ) : notices.empty !== null && upNext.length === 0 && anyFinished ? (
-        <p className="px-3 text-muted-foreground text-sm">{notices.empty}</p>
+        <FdListGhost rows={3} label={gt`Loading deliveries…`} />
       ) : notices.empty !== null && upNext.length === 0 ? (
-        <Empty>
-          <EmptyMedia variant="icon">
-            <FactoryIcon />
-          </EmptyMedia>
-          <EmptyHeader>
-            <EmptyTitle>{notices.empty}</EmptyTitle>
-            <EmptyDescription>
-              <T>
-                Deliver an item from Work, or review and start an idea with the assistant, and its
-                progress shows here.
-              </T>
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
+        <FdEmpty
+          icon={<FactoryIcon />}
+          title={notices.empty}
+          description={
+            <T>
+              Deliver an item from Work, or review and start an idea with the assistant, and its
+              progress shows here.
+            </T>
+          }
+          action={
             <Button size="sm" variant="outline" onClick={() => void navigate({ to: "/work" })}>
               <T>Open Work</T>
             </Button>
-          </EmptyContent>
-        </Empty>
+          }
+        />
       ) : null}
       {upNext.map((list) => {
         const key = scopedProjectKey(scopeProjectRef(list.environmentId, list.projectId));

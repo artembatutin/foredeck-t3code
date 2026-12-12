@@ -23096,6 +23096,7 @@
   "da71c5d7f336c657": "Bestanden",
   "270f17cdcab2a354": "Änderungen erforderlich",
   "9b9821869a1432e6": "Akzeptanz",
+  "8ef0fae8e374c375": "Zustellungen werden geladen…",
   "1b351acea405d1d5": "Factory-Navigationspfad",
   "4922bb99b6524009": [["key"], " aus der Warteschlange entfernt"],
   "d30b3f20bc399347": ["Rückgängig gemacht. ", ["key"], " ist wieder eingereiht"],
@@ -23135,6 +23136,7 @@
   "8acc890cb5d40c5d": "Niedrig",
   "bd7913b2f1da9dfc": "niedrig blockiert Review",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
+  "d21248b0078d8620": "Factory-Einstellungen werden geladen…",
   "59a83eee6c220ad7": "Factory-Einstellungen",
   "49f06b31f1f162ae": "Verifizierung",
   "3f548c2636dc96c5": "Setup",
@@ -23154,7 +23156,6 @@
     },
     " Factory-Änderungen hinter main. Installiere sie neu, um sie zu nutzen."
   ],
-  "76c0e414a4a14beb": "Factory-Einstellungen werden geladen…",
   "476f2c64188894cf": "Das sind Standardwerte für künftige Lieferungen. Eine Lieferung, die du geprüft hast, behält, was du geprüft hast. Jede andere Lieferung liest sie während des Laufs erneut, außer ihren Rundenlimits und ihrer Pipeline.",
   "81d1d462953f8254": "Rollenmodelle",
   "f064d6e755fbeca0": "Modelle der Anbieter dieser Umgebung. „Standard“ verwendet das Modell des Projekts; der Reviewer verwendet standardmäßig das des Autors. Die Optionen jedes Modells stehen unter „Erweitert“.",
@@ -23505,10 +23506,10 @@
   "b24df399bb35a2b3": "Wähle einen Thread in diesem Projekt.",
   "d6bab59aa40ea0f1": "Keine passenden Threads.",
   "bc3c91075ef2434b": "Quellen werden geladen…",
-  "9ef28edb04035341": "Dieses Projekt hat keine Arbeitsquellen.",
   "af3679eaa9caad80": "Elemente durchsuchen",
   "cba624c6eeed682f": "Arbeitselement verknüpfen",
   "89f1f5d4e27a2ceb": "Ein Arbeitselement dieses Projekts an den Thread anhängen.",
+  "0a2023551d0bcec5": "Quelle hinzufügen",
   "58565ef37a513c6d": "Diese Verbindung kann gerade keine Arbeitselemente verknüpfen.",
   "7699d66a7dd669e0": "Arbeit",
   "1b7c419184fef3b6": "Arbeitselement verknüpfen",
@@ -23736,6 +23737,7 @@
   "f7c6e6fa82e4d0c9": "Erstellen",
   "ad13dea3c973ace6": "Version suchen",
   "fefe5bd600e764f5": [["version"], " erstellen"],
+  "75071b1658bcd618": "Element wird geladen…",
   "886cfb00dc1d677a": "Element schließen",
   "780d89c2a0537a7b": [["key"], ": Label ", ["label"], " entfernt"],
   "1757370ee123c14c": ["Rückgängig gemacht. ", ["key"], " hat wieder das Label ", ["label"]],
@@ -23875,15 +23877,22 @@
   "007f49ad71b4c885": "Zuweisung aufheben",
   "b71e01b97c676b71": "Keine",
   "4e06c8be662543f6": "Größe des Elementbereichs ändern",
+  "0c4aae3a17d57ed8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " konnte nicht gelesen werden."
+  ],
   "a4d2309216fa210f": "Eine Person erwähnen",
   "1883c04df12c752a": "Status werden geladen…",
   "0dc0bbfc1bd94935": "Von hier nicht erreichbar",
   "5ed5109733fc0550": "Von hier",
   "78253300f9f94d2b": "Verschieben nach",
   "c9bc7d6407e185a1": "Andere Status",
+  "b688f58410c13d79": "Keine Arbeitsquellen. Füge eine in den Projekteinstellungen hinzu.",
   "28a68977176234c3": "Brotkrümelnavigation für „Arbeit“",
   "879ee89a91d4ecbf": "Arbeit",
-  "8a7c410410603e66": "Keine Arbeitsquellen",
   "cc90c83fc96a6415": "Wird aktualisiert",
   "25ba554fbc8a2732": "Arbeit aktualisieren",
   "8bf6e089fb51b05d": "Arbeitselemente",
@@ -23899,9 +23908,9 @@
   "68f616beb44f7d1b": "Alle Quellen",
   "faf5218da72cbf75": "Ansicht",
   "2f7e809fecf21eed": "Sortierung",
-  "664b04158c62d1d9": "Arbeitselemente werden geladen",
+  "ce1ae6a9e82ca951": "Arbeitselemente werden geladen…",
   "d601aeaab79c7d2e": [["key"], " als erledigt markieren"],
-  "63af6e5452a58db3": "Weitere werden geladen",
+  "612aa299a2b444bd": "Weitere werden geladen…",
   "4cdfa41a626d2add": "Sortiert unter den bisher geladenen Elementen.",
   "a89550fe8fc02d2f": "Weitere offene Elemente laden",
   "f0264ca188bb786d": "Weitere erledigte Elemente laden",
@@ -23913,13 +23922,6 @@
   "56a35a99f908382f": "Keine Projekte",
   "a85af1aef729f35a": "Füge ein Projekt hinzu, um seine Arbeit zu verfolgen.",
   "46dd1c4eaaa202a0": "Einstellungen öffnen",
-  "0c4aae3a17d57ed8": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " konnte nicht gelesen werden."
-  ],
   "dfed176740027824": [
     "Ein Filter blendet ",
     {
@@ -23933,8 +23935,8 @@
   "484ae57d4c6f76e8": "Neues Element",
   "5caaa9815067ed10": "Alle Quellen",
   "3fe9728594a7340c": "Filter zurücksetzen",
+  "8a7c410410603e66": "Keine Arbeitsquellen",
   "9dc61c4d451ce179": "Füge diesem Projekt einen Ordner mit Markdown-Aufgaben, ein GitHub-Repository, ein Jira-Projekt oder Sentry-Issues hinzu.",
-  "0a2023551d0bcec5": "Quelle hinzufügen",
   "2253352adc39d2b0": "Die Arbeit dieses Projekts verfolgen",
   "1d16f116211ddf94": "Aufgaben sind Markdown-Dateien in einem Ordner des Repositorys. Factory liefert sie aus.",
   "844d0b58acce190d": "Wird hinzugefügt…",
@@ -24039,7 +24041,6 @@
   "e9f38255d398bed0": "Neues API-Token",
   "ecea0195303bda42": "Wird getestet…",
   "d3c30d5c145b89d4": "Token speichern",
-  "41e043d8dd38ef24": "Noch keine Arbeitsquellen.",
   "28e802cd83d7d54b": "Getrennt",
   "7ad92b769b047c2e": "Braucht Aufmerksamkeit",
   "1c79bc1ed2f2285d": [

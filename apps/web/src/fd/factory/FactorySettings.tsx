@@ -57,6 +57,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { FdFailure, FdInlineError, FdNotice, FdSectionLoading } from "../states";
 import { CheckMainNow } from "./CheckMainNow";
 import { factoryErrorText } from "./deliver";
 import { FactorySettingsHeading } from "./FactorySettingsHeading";
@@ -378,11 +379,9 @@ function SettingsEditor({
     return (
       <div className="p-4">
         {query.error ? (
-          <p className="text-destructive text-sm">{query.error}</p>
+          <FdFailure message={query.error} onRetry={query.refresh} />
         ) : (
-          <p className="text-muted-foreground text-sm">
-            <T>Loading Factory settings…</T>
-          </p>
+          <FdSectionLoading label={gt`Loading Factory settings…`} className="h-64" />
         )}
       </div>
     );
@@ -495,7 +494,7 @@ function SettingsEditor({
           </a>
         ))}
       </nav>
-      {query.error ? <p className="text-destructive text-sm">{query.error}</p> : null}
+      {query.error ? <FdFailure message={query.error} onRetry={query.refresh} /> : null}
       <BuildBehindNotice target={target} />
       <p className="text-muted-foreground text-xs">
         <T>
@@ -520,7 +519,7 @@ function SettingsEditor({
       </div>
       <MainCheckStatus target={target} saved={draft.base} />
       {discoveryError !== null ? (
-        <p className="text-destructive text-xs">{discoveryError}</p>
+        <FdInlineError>{discoveryError}</FdInlineError>
       ) : factoryDiscoveryNote(discovery, messages) !== undefined ? (
         <p className="text-muted-foreground text-xs">{factoryDiscoveryNote(discovery, messages)}</p>
       ) : null}
@@ -669,7 +668,7 @@ function SettingsEditor({
               "sticky bottom-0 z-10 -mx-4 border-t border-border bg-background px-4 py-3",
           )}
         >
-          {error ? <p className="text-destructive text-xs">{error}</p> : null}
+          {error ? <FdInlineError>{error}</FdInlineError> : null}
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
@@ -720,9 +719,9 @@ function SettingsEditor({
           </div>
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm">
+        <FdNotice>
           <T>Changing Factory settings needs a live connection with the settings permission.</T>
-        </p>
+        </FdNotice>
       )}
     </div>
   );

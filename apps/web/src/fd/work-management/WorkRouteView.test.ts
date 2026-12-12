@@ -2570,7 +2570,10 @@ describe("the page of projects", () => {
       { environmentId: envA, id: ProjectId.make("empty"), title: "Empty", isScratch: false },
     ];
     const view = await open({});
-    expect(projectRows(view)[1]).toMatchObject({ text: "EmptyNo Work sources", counts: undefined });
+    expect(projectRows(view)[1]).toMatchObject({
+      text: "EmptyNo Work sources. Add one in the project's settings.",
+      counts: undefined,
+    });
     const project = await open({ project: "env-a:empty" });
     expect(JSON.stringify(project.toJSON())).toContain("No Work sources");
   });

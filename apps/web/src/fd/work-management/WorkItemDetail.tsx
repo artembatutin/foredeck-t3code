@@ -92,6 +92,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { FdRelativeTime } from "../list-rows";
+import { FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { LinkThreadDialog } from "./LinkThreadDialog";
 import { workBackToTodoMove } from "./backToTodoMove";
 import {
@@ -221,22 +222,17 @@ export function WorkItemDetail({
   if (item === null) {
     return (
       <aside className="flex min-h-0 flex-col gap-3 p-4">
-        <div className="flex items-center justify-between gap-2">
-          {query.error && !query.isPending ? (
-            <p className="text-destructive text-sm">{query.error}</p>
-          ) : (
-            <Spinner />
-          )}
-          <div className="flex shrink-0 items-center gap-1">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
             {query.error && !query.isPending ? (
-              <Button size="xs" variant="outline" onClick={query.refresh}>
-                <T>Retry</T>
-              </Button>
-            ) : null}
-            <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
-              <XIcon />
-            </Button>
+              <FdFailure message={query.error} onRetry={query.refresh} />
+            ) : (
+              <FdSectionLoading label={gt`Loading the item…`} className="h-40" />
+            )}
           </div>
+          <Button size="icon-sm" variant="ghost" aria-label={gt`Close item`} onClick={onClose}>
+            <XIcon />
+          </Button>
         </div>
       </aside>
     );
@@ -1188,7 +1184,7 @@ function LoadedWorkItem({
           />
         ) : null}
 
-        {error ? <p className="text-destructive text-sm">{error}</p> : null}
+        {error ? <FdInlineError>{error}</FdInlineError> : null}
 
         {ItemSection ? (
           <ItemSection

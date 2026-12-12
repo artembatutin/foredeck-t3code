@@ -22665,6 +22665,7 @@
   "da71c5d7f336c657": "Pass",
   "270f17cdcab2a354": "Changes required",
   "9b9821869a1432e6": "Acceptance",
+  "8ef0fae8e374c375": "Loading deliveries…",
   "1b351acea405d1d5": "Factory breadcrumb",
   "4922bb99b6524009": [["key"], " removed from the queue"],
   "d30b3f20bc399347": ["Undone. ", ["key"], " is queued again"],
@@ -22705,6 +22706,7 @@
   "8acc890cb5d40c5d": "Low",
   "bd7913b2f1da9dfc": "low blocks review",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
+  "d21248b0078d8620": "Loading Factory settings…",
   "59a83eee6c220ad7": "Factory settings",
   "49f06b31f1f162ae": "Verify",
   "3f548c2636dc96c5": "Setup",
@@ -22724,7 +22726,6 @@
     },
     " Factory changes behind main. Reinstall to use them."
   ],
-  "76c0e414a4a14beb": "Loading Factory settings…",
   "476f2c64188894cf": "These are defaults for future deliveries. A delivery you reviewed keeps what you reviewed. Any other delivery reads them again as it runs, except its round limits and pipeline.",
   "81d1d462953f8254": "Role models",
   "f064d6e755fbeca0": "Models from this environment's providers. Default uses the project's model; the reviewer's default is the author's. Each model's options are under Advanced.",
@@ -23071,10 +23072,10 @@
   "b24df399bb35a2b3": "Choose a thread in this project.",
   "d6bab59aa40ea0f1": "No matching threads.",
   "bc3c91075ef2434b": "Loading sources…",
-  "9ef28edb04035341": "This project has no Work sources.",
   "af3679eaa9caad80": "Search items",
   "cba624c6eeed682f": "Link work item",
   "89f1f5d4e27a2ceb": "Attach a Work item of this project to the thread.",
+  "0a2023551d0bcec5": "Add a source",
   "58565ef37a513c6d": "This connection cannot link Work items right now.",
   "7699d66a7dd669e0": "Work",
   "1b7c419184fef3b6": "Link work item",
@@ -23293,6 +23294,7 @@
   "f7c6e6fa82e4d0c9": "Create",
   "ad13dea3c973ace6": "Find a version",
   "fefe5bd600e764f5": ["Create ", ["version"]],
+  "75071b1658bcd618": "Loading the item…",
   "886cfb00dc1d677a": "Close item",
   "780d89c2a0537a7b": [["key"], ": label ", ["label"], " removed"],
   "1757370ee123c14c": ["Undone. ", ["key"], " has label ", ["label"], " again"],
@@ -23428,15 +23430,23 @@
   "007f49ad71b4c885": "Unassign",
   "b71e01b97c676b71": "None",
   "4e06c8be662543f6": "Resize item panel",
+  "0c4aae3a17d57ed8": [
+    "Could not read ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "a4d2309216fa210f": "Mention a person",
   "1883c04df12c752a": "Loading statuses…",
   "0dc0bbfc1bd94935": "Not reachable from here",
   "5ed5109733fc0550": "From here",
   "78253300f9f94d2b": "Move to",
   "c9bc7d6407e185a1": "Other statuses",
+  "b688f58410c13d79": "No Work sources. Add one in the project's settings.",
   "28a68977176234c3": "Work breadcrumb",
   "879ee89a91d4ecbf": "Work",
-  "8a7c410410603e66": "No Work sources",
   "cc90c83fc96a6415": "Refreshing",
   "25ba554fbc8a2732": "Refresh work",
   "8bf6e089fb51b05d": "Work items",
@@ -23452,9 +23462,9 @@
   "68f616beb44f7d1b": "All sources",
   "faf5218da72cbf75": "View",
   "2f7e809fecf21eed": "Sort",
-  "664b04158c62d1d9": "Loading work items",
+  "ce1ae6a9e82ca951": "Loading work items…",
   "d601aeaab79c7d2e": ["Mark ", ["key"], " done"],
-  "63af6e5452a58db3": "Loading more",
+  "612aa299a2b444bd": "Loading more…",
   "4cdfa41a626d2add": "Sorted among the items loaded so far.",
   "a89550fe8fc02d2f": "Load more open items",
   "f0264ca188bb786d": "Load more done items",
@@ -23466,14 +23476,6 @@
   "56a35a99f908382f": "No projects",
   "a85af1aef729f35a": "Add a project to track its work.",
   "46dd1c4eaaa202a0": "Open settings",
-  "0c4aae3a17d57ed8": [
-    "Could not read ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "dfed176740027824": [
     "A filter hides ",
     {
@@ -23487,8 +23489,8 @@
   "484ae57d4c6f76e8": "New item",
   "5caaa9815067ed10": "All sources",
   "3fe9728594a7340c": "Clear filters",
+  "8a7c410410603e66": "No Work sources",
   "9dc61c4d451ce179": "Add a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues to this project.",
-  "0a2023551d0bcec5": "Add a source",
   "2253352adc39d2b0": "Track this project's work",
   "1d16f116211ddf94": "Tasks are Markdown files in a folder of the repository. Factory delivers them.",
   "844d0b58acce190d": "Adding…",
@@ -23593,7 +23595,6 @@
   "e9f38255d398bed0": "New API token",
   "ecea0195303bda42": "Testing…",
   "d3c30d5c145b89d4": "Save token",
-  "41e043d8dd38ef24": "No Work sources yet.",
   "28e802cd83d7d54b": "Disconnected",
   "7ad92b769b047c2e": "Needs attention",
   "1c79bc1ed2f2285d": [

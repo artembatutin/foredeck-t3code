@@ -14,6 +14,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { FdNotice } from "../states";
 import { jiraLabelDraft } from "./jiraLabel";
 import { SOURCE_KIND_LABELS, WorkRepairNotice, workCommandError } from "./shared";
 import { WorkSourceHealthNotice } from "./WorkSourceHealth";
@@ -26,6 +27,7 @@ import {
   StoredSourceForm,
 } from "./WorkSourceForm";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
+import { WorkNoSourcesText } from "./WorkNoSources";
 
 /** Work sources of one project member on one environment: add, test, disconnect and restore. */
 export function WorkSourcesSettings({
@@ -178,8 +180,10 @@ function SourcesEditor({
         </div>
       ) : null}
       {sources.length === 0 && !query.isPending && !permitted ? (
-        <div className="px-3 py-3 text-muted-foreground text-sm sm:px-4">
-          <T>No Work sources yet.</T>
+        <div className="px-3 py-3 sm:px-4">
+          <FdNotice>
+            <WorkNoSourcesText />
+          </FdNotice>
         </div>
       ) : null}
       {sources.map((source) => {
@@ -334,8 +338,10 @@ function SourcesEditor({
         );
       })}
       {!permitted ? (
-        <div className="px-3 py-3 text-muted-foreground text-xs sm:px-4">
-          <T>Changing Work sources needs a live connection with the settings permission.</T>
+        <div className="px-3 py-3 sm:px-4">
+          <FdNotice>
+            <T>Changing Work sources needs a live connection with the settings permission.</T>
+          </FdNotice>
         </div>
       ) : (
         <SettingsRow

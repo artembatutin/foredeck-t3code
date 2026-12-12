@@ -24650,6 +24650,7 @@
   "da71c5d7f336c657": "Zaliczone",
   "270f17cdcab2a354": "Wymagane zmiany",
   "9b9821869a1432e6": "Akceptacja",
+  "8ef0fae8e374c375": "Ładowanie dostaw…",
   "1b351acea405d1d5": "Ścieżka nawigacji Factory",
   "4922bb99b6524009": [["key"], " usunięto z kolejki"],
   "d30b3f20bc399347": ["Cofnięto. ", ["key"], " znów jest w kolejce"],
@@ -24690,6 +24691,7 @@
   "8acc890cb5d40c5d": "Niska",
   "bd7913b2f1da9dfc": "niska waga blokuje recenzję",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
+  "d21248b0078d8620": "Wczytywanie ustawień Factory…",
   "59a83eee6c220ad7": "Ustawienia Factory",
   "49f06b31f1f162ae": "Weryfikacja",
   "3f548c2636dc96c5": "Konfiguracja",
@@ -24709,7 +24711,6 @@
     },
     ". Zainstaluj ją ponownie, aby ich użyć."
   ],
-  "76c0e414a4a14beb": "Wczytywanie ustawień Factory…",
   "476f2c64188894cf": "To są wartości domyślne dla przyszłych dostarczeń. Zrecenzowane przez Ciebie dostarczenie zachowuje to, co zrecenzowano. Każde inne dostarczenie odczytuje je ponownie w trakcie działania, z wyjątkiem limitów rund i potoku.",
   "81d1d462953f8254": "Modele ról",
   "f064d6e755fbeca0": "Modele od dostawców tego środowiska. Domyślny używa modelu projektu; domyślnym modelem recenzenta jest model autora. Opcje każdego modelu są w sekcji Zaawansowane.",
@@ -25062,10 +25063,10 @@
   "b24df399bb35a2b3": "Wybierz wątek w tym projekcie.",
   "d6bab59aa40ea0f1": "Brak pasujących wątków.",
   "bc3c91075ef2434b": "Wczytywanie źródeł…",
-  "9ef28edb04035341": "Ten projekt nie ma źródeł Pracy.",
   "af3679eaa9caad80": "Szukaj elementów",
   "cba624c6eeed682f": "Powiąż element Pracy",
   "89f1f5d4e27a2ceb": "Dołącz element Pracy tego projektu do wątku.",
+  "0a2023551d0bcec5": "Dodaj źródło",
   "58565ef37a513c6d": "To połączenie nie może teraz powiązywać elementów Pracy.",
   "7699d66a7dd669e0": "Praca",
   "1b7c419184fef3b6": "Powiąż element Pracy",
@@ -25295,6 +25296,7 @@
   "f7c6e6fa82e4d0c9": "Utwórz",
   "ad13dea3c973ace6": "Znajdź wersję",
   "fefe5bd600e764f5": ["Utwórz ", ["version"]],
+  "75071b1658bcd618": "Wczytywanie elementu…",
   "886cfb00dc1d677a": "Zamknij element",
   "780d89c2a0537a7b": [["key"], ": usunięto etykietę ", ["label"]],
   "1757370ee123c14c": ["Cofnięto. ", ["key"], " znów ma etykietę ", ["label"]],
@@ -25432,15 +25434,23 @@
   "007f49ad71b4c885": "Usuń przypisanie",
   "b71e01b97c676b71": "Brak",
   "4e06c8be662543f6": "Zmień rozmiar panelu elementu",
+  "0c4aae3a17d57ed8": [
+    "Nie udało się odczytać: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "a4d2309216fa210f": "Wspomnij osobę",
   "1883c04df12c752a": "Wczytywanie statusów…",
   "0dc0bbfc1bd94935": "Nieosiągalny stąd",
   "5ed5109733fc0550": "Stąd",
   "78253300f9f94d2b": "Przenieś do",
   "c9bc7d6407e185a1": "Inne statusy",
+  "b688f58410c13d79": "Brak źródeł Pracy. Dodaj źródło w ustawieniach projektu.",
   "28a68977176234c3": "Ścieżka nawigacji Pracy",
   "879ee89a91d4ecbf": "Praca",
-  "8a7c410410603e66": "Brak źródeł Pracy",
   "cc90c83fc96a6415": "Odświeżanie",
   "25ba554fbc8a2732": "Odśwież Pracę",
   "8bf6e089fb51b05d": "Elementy Pracy",
@@ -25456,9 +25466,9 @@
   "68f616beb44f7d1b": "Wszystkie źródła",
   "faf5218da72cbf75": "Widok",
   "2f7e809fecf21eed": "Sortowanie",
-  "664b04158c62d1d9": "Wczytywanie elementów Pracy",
+  "ce1ae6a9e82ca951": "Wczytywanie elementów Pracy…",
   "d601aeaab79c7d2e": ["Oznacz ", ["key"], " jako ukończone"],
-  "63af6e5452a58db3": "Wczytywanie kolejnych",
+  "612aa299a2b444bd": "Wczytywanie kolejnych…",
   "4cdfa41a626d2add": "Posortowano wśród dotąd wczytanych elementów.",
   "a89550fe8fc02d2f": "Wczytaj więcej otwartych elementów",
   "f0264ca188bb786d": "Wczytaj więcej ukończonych elementów",
@@ -25470,14 +25480,6 @@
   "56a35a99f908382f": "Brak projektów",
   "a85af1aef729f35a": "Dodaj projekt, aby śledzić jego pracę.",
   "46dd1c4eaaa202a0": "Otwórz ustawienia",
-  "0c4aae3a17d57ed8": [
-    "Nie udało się odczytać: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "dfed176740027824": [
     "Filtr ukrywa ",
     {
@@ -25491,8 +25493,8 @@
   "484ae57d4c6f76e8": "Nowy element",
   "5caaa9815067ed10": "Wszystkie źródła",
   "3fe9728594a7340c": "Wyczyść filtry",
+  "8a7c410410603e66": "Brak źródeł Pracy",
   "9dc61c4d451ce179": "Dodaj do tego projektu folder zadań Markdown, repozytorium GitHub, projekt Jira lub zgłoszenia Sentry.",
-  "0a2023551d0bcec5": "Dodaj źródło",
   "2253352adc39d2b0": "Śledź pracę tego projektu",
   "1d16f116211ddf94": "Zadania to pliki Markdown w folderze repozytorium. Factory je dostarcza.",
   "844d0b58acce190d": "Dodawanie…",
@@ -25597,7 +25599,6 @@
   "e9f38255d398bed0": "Nowy token API",
   "ecea0195303bda42": "Testowanie…",
   "d3c30d5c145b89d4": "Zapisz token",
-  "41e043d8dd38ef24": "Brak źródeł Pracy.",
   "28e802cd83d7d54b": "Rozłączono",
   "7ad92b769b047c2e": "Wymaga uwagi",
   "1c79bc1ed2f2285d": [

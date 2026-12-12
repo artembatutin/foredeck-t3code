@@ -877,12 +877,13 @@ describe("merge", () => {
       await press(buttons(root(), "Merge")[0]);
       await press(buttons(dialog()!, "Merge")[0]);
       expect(host.ran).toEqual([{ action: "merge", method: "squash", headSha: HEAD }]);
+      // Through Work's toast helper, which adds its own layout data.
       expect(host.toasts).toEqual([
-        {
+        expect.objectContaining({
           type: "error",
           title: "FD-12 will not be marked done on merge",
           description: "Refused here.",
-        },
+        }),
       ]);
     });
 

@@ -18,6 +18,7 @@ import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import { factoryFleetRowBadge } from "./fleetView";
 import { factoryMergeReference } from "./itemSection";
 import { factoryEnvironment } from "./state";
+import { FdInlineError } from "../states";
 
 /**
  * A Factory view row with its status and the one move its delivery needs from its owner together at
@@ -125,9 +126,7 @@ export function FactoryFleetListRow({
       />
       {row.action === "merge" ? merge.dialog : null}
       {error !== null ? (
-        <p className="col-span-full px-3 text-destructive text-sm" role="alert">
-          {error}
-        </p>
+        <FdInlineError className="col-span-full px-3">{error}</FdInlineError>
       ) : null}
     </>
   );

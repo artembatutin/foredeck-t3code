@@ -21,14 +21,18 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useMessages } from "gt-react";
 import { useEffect } from "react";
 
-import { toastManager } from "../../components/ui/toast";
 import { m } from "../../i18n/messages";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { environmentSummaries } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useReadableWorkEnvironments, useWorkReadable, workEnvironment } from "../work-management";
+import {
+  useReadableWorkEnvironments,
+  useWorkReadable,
+  useWorkToasts,
+  workEnvironment,
+} from "../work-management";
 import {
   type FactoryDeliverTarget,
   factoryErrorText,
@@ -350,6 +354,7 @@ export function useFactoryPaletteActions() {
   const openItem = useAtomValue(openItemAtom);
   const { destination } = useFactoryDeliverState(openItem);
   const start = useFactoryStart();
+  const toasts = useWorkToasts();
   const open = factoryOpenPaletteAction(
     {
       supported,
@@ -365,7 +370,7 @@ export function useFactoryPaletteActions() {
       destination,
       deliver: start,
       report: (failure) => {
-        toastManager.add({
+        toasts.add({
           type: "error",
           title:
             openItem === null

@@ -148,7 +148,8 @@ import {
 } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdListGhost, FdListRow } from "../list-rows";
+import { FdListRow } from "../list-rows";
+import { FdListGhost } from "../states";
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
 import { workCreatedCard, workFiltersHide } from "./createdWorkItem";
 import {
@@ -192,6 +193,7 @@ import { WorkItemPanel } from "./WorkItemPanel";
 import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 import { WorkBoard } from "./WorkBoard";
 import { WorkUnsentCommentMark } from "./WorkUnsentCommentMark";
+import { WorkListFailure } from "./WorkListFailure";
 import { WorkProjectsPage } from "./WorkProjectsPage";
 import { WorkSourceHealthNotice } from "./WorkSourceHealth";
 
@@ -1137,7 +1139,7 @@ function WorkProjectView({
       {waiting ? (
         <span className="flex items-center gap-2">
           <Spinner aria-hidden size="sm" />
-          <T>Loading more</T>
+          <T>Loading more…</T>
         </span>
       ) : (
         <Button size="sm" variant="outline" onClick={onClick}>
@@ -1381,19 +1383,7 @@ function WorkProjectView({
           </Alert>
         ))}
       {failures.length > 0 ? (
-        <Alert variant="error">
-          <CircleAlertIcon />
-          <AlertDescription>
-            <T>
-              Could not read <Var>{failures.join(", ")}</Var>.
-            </T>
-          </AlertDescription>
-          <AlertAction>
-            <Button size="xs" variant="outline" disabled={pending} onClick={refresh}>
-              <T>Retry</T>
-            </Button>
-          </AlertAction>
-        </Alert>
+        <WorkListFailure sources={failures} retrying={pending} onRetry={refresh} />
       ) : null}
       {createdHidden && createdShown !== null ? (
         <Alert variant="info">
@@ -1843,7 +1833,7 @@ const EMPTY_BREAKDOWN_PROPOSALS = Atom.make(
 
 function ListSkeleton() {
   const gt = useGT();
-  return <FdListGhost label={gt`Loading work items`} />;
+  return <FdListGhost label={gt`Loading work items…`} />;
 }
 
 /** The status a list group stands for, whose mark its header shows; the others are not statuses. */
