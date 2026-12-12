@@ -276,6 +276,7 @@ describe("Factory RPC errors", () => {
       projectOverview: () => unexpected,
       queue: () => unexpected,
       notStarted: () => unexpected,
+      overlapping: () => unexpected,
       get: () => unexpected,
       list: () => unexpected,
       getForClient: () => unexpected,

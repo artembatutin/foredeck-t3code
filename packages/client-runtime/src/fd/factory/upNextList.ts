@@ -1,5 +1,9 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { FACTORY_AUTOPILOT_LABEL, type FactoryDelivery } from "@t3tools/contracts/fd/factory";
+import {
+  FACTORY_AUTOPILOT_LABEL,
+  type FactoryDelivery,
+  type FactoryNextStatus,
+} from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -45,6 +49,8 @@ interface FactoryUpNextSources {
     readonly input: typeof FACTORY_FLEET_INPUT;
   }) => Query<{ readonly deliveries: ReadonlyArray<FactoryDelivery> }>;
   readonly pagedList: (input: WorkPagedListInput) => Atom.Atom<ReadonlyArray<WorkPagedSource>>;
+  /** What the project's last automatic start found; its order holds without it. */
+  readonly nextStatus: (project: ProjectInput) => Query<FactoryNextStatus | null>;
 }
 
 /**
@@ -82,9 +88,13 @@ export const createFactoryUpNextAtoms = (read: FactoryUpNextSources) => {
         // Pages keep their items while they refetch, so the list stays put on every Work change.
         if (lists.some(({ pages }) => pages.failed)) return [];
         const bySource = new Map(sources.map((source) => [source.sourceId, source]));
+        const nextStatus = AsyncResult.value(
+          get(read.nextStatus({ environmentId, input: { projectId } })),
+        );
         const rows = factoryUpNext(
           lists.flatMap(({ pages }) => pages.items),
           deliveries.value.deliveries.filter((delivery) => delivery.projectId === projectId),
+          Option.isSome(nextStatus) ? (nextStatus.value?.overlapping ?? []) : [],
         ).flatMap((item) => {
           const source = bySource.get(item.ref.sourceId);
           return source === undefined ? [] : [{ item, source }];

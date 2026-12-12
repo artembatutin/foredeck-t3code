@@ -89,14 +89,19 @@ const make = Effect.gen(function* () {
     const now = yield* DateTime.now;
     const finishedAt = DateTime.formatIso(now);
     const notStarted = yield* factory.notStarted(projectId);
-    const status: FactoryNextStatus =
-      notStarted.length === 0 ? { attempt, finishedAt } : { attempt, finishedAt, notStarted };
+    const overlapping = yield* factory.overlapping(projectId);
+    const status: FactoryNextStatus = {
+      attempt,
+      finishedAt,
+      ...(notStarted.length === 0 ? {} : { notStarted }),
+      ...(overlapping.length === 0 ? {} : { overlapping }),
+    };
     const changed = yield* Ref.modify(statuses, (current) => {
       const previous = current.get(projectId);
       const next = new Map(current).set(projectId, status);
       return [
-        JSON.stringify([previous?.attempt, previous?.notStarted]) !==
-          JSON.stringify([attempt, status.notStarted]),
+        JSON.stringify([previous?.attempt, previous?.notStarted, previous?.overlapping]) !==
+          JSON.stringify([attempt, status.notStarted, status.overlapping]),
         next,
       ] as const;
     });
