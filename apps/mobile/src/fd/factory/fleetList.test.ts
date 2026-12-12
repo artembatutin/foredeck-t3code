@@ -6,6 +6,7 @@ import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/f
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 
+import { m } from "../../i18n/messages";
 import { mobileFleetRows, mobileFleetRowTarget } from "./fleetList";
 
 const envA = EnvironmentId.make("env-a");
@@ -69,7 +70,39 @@ describe("mobileFleetRows", () => {
       ],
       LABELS,
     );
-    expect(row?.needsYou).toBe("PR #7");
+    expect(row).toMatchObject({ line: "PR #7", forYou: true });
+  });
+
+  it("says the pull request's line before why it needs you, in the web row's order", () => {
+    const threadId = ThreadId.make("thread-pr");
+    const [row] = mobileFleetRows(
+      [
+        env(envA, [
+          delivery("ready", "2026-10-26T08:00:00.000Z", {
+            status: "pr_open",
+            proceeding: false,
+            pullRequest: { number: 7, url: "https://github.com/acme/alpha/pull/7", threadId },
+            pendingActions: {
+              items: [
+                {
+                  kind: "command",
+                  runClass: "factory",
+                  runtimeMode: "approval-required",
+                  threadId,
+                  projectId: projectA,
+                  requestId: "request-1",
+                  capability: "live",
+                },
+              ],
+              omitted: 0,
+              complete: true,
+            },
+          }),
+        ]),
+      ],
+      LABELS,
+    );
+    expect(row).toMatchObject({ line: "PR #7", forYou: true });
   });
 
   it("lists a running delivery whose thread asks for an approval first, saying so", () => {
@@ -100,7 +133,7 @@ describe("mobileFleetRows", () => {
       ],
       LABELS,
     );
-    expect(rows.map((row) => [row.key, row.needsYou])).toEqual([
+    expect(rows.map((row) => [row.key, row.line])).toEqual([
       [`${envA}:asking`, "Provider or session permission"],
       [`${envA}:plain`, undefined],
     ]);
@@ -148,10 +181,14 @@ describe("mobileFleetRows", () => {
       ],
       LABELS,
     );
-    expect(rows.map(({ key, needsYou, capacityNote }) => [key, !!needsYou, capacityNote])).toEqual([
-      ["env-a:blocked", true, undefined],
-      ["env-a:newer", false, undefined],
-      ["env-a:waiting", false, "Waiting for a project assistant slot"],
+    expect(rows.map(({ key, forYou }) => [key, forYou])).toEqual([
+      ["env-a:blocked", true],
+      ["env-a:newer", false],
+      ["env-a:waiting", false],
+    ]);
+    expect(rows.map(({ line }) => line).slice(1)).toEqual([
+      undefined,
+      "Waiting for a project assistant slot",
     ]);
   });
 
@@ -173,6 +210,8 @@ describe("mobileFleetRows", () => {
         ]),
       ],
       LABELS,
+      m,
+      Date.parse("2026-10-26T11:00:00.000Z"),
     );
     expect(rows.map((row) => row.key)).toEqual(["env-a:blocked", "env-a:running", "env-a:unknown"]);
     expect(rows[0]).toEqual({
@@ -183,7 +222,12 @@ describe("mobileFleetRows", () => {
       nextAction: "Blocked",
       status: "Blocked",
       stage: "Verify",
-      needsYou: "Verify failed twice with the same failure.",
+      stages: expect.arrayContaining([
+        expect.objectContaining({ label: "Verify", state: "failed" }),
+      ]),
+      elapsed: "blocked 3h",
+      line: "Verify failed twice with the same failure.",
+      forYou: true,
       nextStep:
         "Resume forgets the repeat and starts again from verify on the branch as it is now with the verify command saved now. It keeps the reviewers and round limits it started with; to use changed ones, cancel it and deliver the item again.",
       target: {
@@ -196,9 +240,15 @@ describe("mobileFleetRows", () => {
         },
       },
     });
-    expect(rows[1]).toMatchObject({ status: "Running", stage: "Author", needsYou: undefined });
+    expect(rows[1]).toMatchObject({
+      status: "Running",
+      stage: "Author",
+      elapsed: "1h",
+      line: undefined,
+      forYou: false,
+    });
     // A status this build does not know stays listed: the delivery may still be running.
-    expect(rows[2]).toMatchObject({ status: "Unknown", stage: undefined, needsYou: undefined });
+    expect(rows[2]).toMatchObject({ status: "Unknown", stage: undefined, line: undefined });
   });
 
   it("orders environments' rows as the shared fleet does and names each environment", () => {
@@ -223,12 +273,12 @@ describe("mobileFleetRows", () => {
       LABELS,
     );
     expect(
-      rows.map(({ key, project, status, stage, needsYou }) => ({
+      rows.map(({ key, project, status, stage, line }) => ({
         key,
         project,
         status,
         stage,
-        needsYou,
+        line,
       })),
     ).toEqual([
       {
@@ -237,7 +287,7 @@ describe("mobileFleetRows", () => {
         status: "Waiting for you",
         stage: "Plan approval",
         // The server sent no reason, so the shared fallback stands.
-        needsYou: "Factory is waiting for your decision.",
+        line: "Factory is waiting for your decision.",
       },
       {
         // Its pull request waits for the owner's review, so it lists with the owner's moves.
@@ -246,14 +296,14 @@ describe("mobileFleetRows", () => {
         project: "project-b · Server",
         status: "PR open",
         stage: "Pull request",
-        needsYou: undefined,
+        line: undefined,
       },
       {
         key: "env-a:a-running",
         project: "Foredeck · Laptop",
         status: "Running",
         stage: undefined,
-        needsYou: undefined,
+        line: undefined,
       },
     ]);
   });

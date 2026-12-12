@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 const host = vi.hoisted(() => ({ fleet: null as unknown, refresh: vi.fn() }));
 
 vi.mock("react-native", () => ({
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  View: ({ children, className }: { children?: ReactNode; className?: string }) => (
+    <div className={className}>{children}</div>
+  ),
   Pressable: ({ children }: { children?: ReactNode }) => <div role="listitem">{children}</div>,
 }));
 vi.mock("@legendapp/list/react-native", () => ({
@@ -63,6 +65,9 @@ vi.mock("../../components/ui/EmptyState", () => ({
 vi.mock("../../components/ui/ErrorBanner", () => ({ ErrorBanner: () => null }));
 vi.mock("../../components/ui/Notice", () => ({ Notice: () => null }));
 vi.mock("../../components/ui/RefreshControl", () => ({ RefreshControl: () => null }));
+vi.mock("../../lib/clock", () => ({
+  useNowMinuteMs: () => Date.parse("2026-12-12T11:00:00.000Z"),
+}));
 vi.mock("../../native/NativeScrollViewMarker", () => ({ NativeScrollView: () => null }));
 vi.mock("../../state/entities", () => ({ useProjects: () => [] }));
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
@@ -163,5 +168,32 @@ describe("FactoryListScreen", () => {
     expect(headings()).toEqual([]);
     expect(container.querySelector(".tabular-nums")).toBeNull();
     expect(container.textContent).toContain("No active deliveries");
+  });
+
+  it("says why a delivery is blocked in a sentence, for how long, and draws its stages", async () => {
+    await render(
+      fleetOf([
+        delivery("stuck", {
+          status: "blocked",
+          stage: { name: "verify", kind: "command" },
+          needsYou: "Verify could not start its command (FactoryVerifyCommandError).",
+          updatedAt: "2026-12-12T08:00:00.000Z",
+        }),
+      ]),
+    );
+
+    const row = container.querySelector("[role=listitem]");
+    expect(row?.textContent).toContain("Verify could not start its command.");
+    expect(row?.textContent).not.toContain("FactoryVerifyCommandError");
+    expect(row?.textContent).toContain("Verify · blocked 3h");
+    const marks = [...(row?.querySelectorAll("[class*='-1.5']") ?? [])].map((node) =>
+      node.className.includes("danger")
+        ? "failed"
+        : node.className.includes("w-3")
+          ? "current"
+          : "other",
+    );
+    expect(marks).toContain("failed");
+    expect(marks.length).toBeGreaterThan(1);
   });
 });

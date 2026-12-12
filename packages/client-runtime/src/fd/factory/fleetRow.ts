@@ -1,0 +1,152 @@
+import { mFallback, msg } from "gt-i18n";
+import type { M } from "gt-i18n";
+
+import type { FactoryFleetRow } from "./fleet.ts";
+
+/** One part of a fleet row's meta line; the elapsed part carries what it counts from for a `<time>`. */
+export type FactoryFleetMetaPart =
+  | { readonly kind: "project" | "environment" | "stage"; readonly text: string }
+  | { readonly kind: "elapsed"; readonly text: string; readonly since: string }
+  | { readonly kind: "reason"; readonly text: string };
+
+type FleetRowFacts = Pick<
+  FactoryFleetRow,
+  | "stage"
+  | "stages"
+  | "stageStartedAt"
+  | "deliveryStatus"
+  | "startedAt"
+  | "updatedAt"
+  | "needsYou"
+  | "capacityNote"
+> &
+  Partial<Pick<FactoryFleetRow, "pullRequestLine">>;
+
+/** The step of its pipeline a delivery is at, or blocked at; undefined before one starts. */
+const atStep = (row: Pick<FactoryFleetRow, "stages">) =>
+  row.stages.find((step) => step.state === "current" || step.state === "failed");
+
+/** The current stage by the name its strip gives it, else the server's stage name. */
+export const factoryFleetRowStage = (row: Pick<FactoryFleetRow, "stage" | "stages">) =>
+  atStep(row)?.label ?? row.stage;
+
+/** A row's badge: a running delivery's current stage, where every other keeps its status word. */
+export const factoryFleetRowPresentation = (
+  row: Pick<FactoryFleetRow, "presentation" | "deliveryStatus" | "stage" | "stages">,
+): FactoryFleetRow["presentation"] => {
+  if (row.deliveryStatus !== "running" || row.presentation.tone !== "working") {
+    return row.presentation;
+  }
+  const word = factoryFleetRowStage(row);
+  return word === undefined ? row.presentation : { ...row.presentation, word };
+};
+
+const ERROR_TAG = /[A-Z][a-zA-Z]+Error/;
+
+/**
+ * A block reason as a sentence a person reads: a parenthesised error tag after a sentence is
+ * dropped, and a reason that is little more than a tag says which stage failed and where to look.
+ */
+export const factoryFleetRowReason = (
+  reason: string,
+  stage: string | undefined,
+  resolve: M = mFallback,
+): string => {
+  if (!ERROR_TAG.test(reason)) return reason;
+  const said = reason
+    .replace(/\s*\(\s*[A-Z][a-zA-Z]+Error\s*\)/g, "")
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .trim();
+  if (!ERROR_TAG.test(said) && said.split(/\s+/).filter((word) => /[a-z]/.test(word)).length >= 3) {
+    return said;
+  }
+  return stage === undefined
+    ? resolve(msg`A step failed. Open the item for details.`)
+    : resolve(msg`${{ stage }} failed. Open the item for details.`);
+};
+
+/**
+ * The line a row says under its title, read by both clients in one order: a pull request waiting
+ * for its owner as its item's card says it, else why it waits on its owner, else its slot wait;
+ * cleaned as `factoryFleetRowReason` says it. Undefined when none applies.
+ */
+export const factoryFleetRowLine = (
+  row: Pick<FactoryFleetRow, "stage" | "stages" | "needsYou" | "capacityNote"> &
+    Partial<Pick<FactoryFleetRow, "pullRequestLine">>,
+  resolve: M = mFallback,
+): string | undefined => {
+  const line = row.pullRequestLine ?? row.needsYou ?? row.capacityNote;
+  return line === undefined
+    ? undefined
+    : factoryFleetRowReason(line, factoryFleetRowStage(row), resolve);
+};
+
+/** What a row's time counts from: when it blocked, else when its newest stage attempt started. */
+export const factoryFleetRowSince = (
+  row: Pick<FactoryFleetRow, "deliveryStatus" | "updatedAt" | "stageStartedAt" | "startedAt">,
+) => (row.deliveryStatus === "blocked" ? row.updatedAt : (row.stageStartedAt ?? row.startedAt));
+
+/** How long since a time, compactly: "just now", "40s", "5m", "3h" or "2d"; empty when unreadable. */
+export const factoryElapsedLabel = (
+  since: string,
+  nowMs: number,
+  resolve: M = mFallback,
+): string => {
+  const sinceMs = Date.parse(since);
+  if (!Number.isFinite(sinceMs)) return "";
+  const seconds = Math.floor((nowMs - sinceMs) / 1000);
+  if (seconds < 5) return resolve(msg("just now"));
+  if (seconds < 60)
+    return resolve(msg({ context: "seconds, abbreviated" })`${{ count: seconds }}s`);
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) {
+    return resolve(msg({ context: "minutes, abbreviated" })`${{ count: minutes }}m`);
+  }
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return resolve(msg({ context: "hours, abbreviated" })`${{ count: hours }}h`);
+  return resolve(msg({ context: "days, abbreviated" })`${{ count: Math.floor(hours / 24) }}d`);
+};
+
+/**
+ * How long a row's current stage has run or, blocked, "blocked 3h"; with the time it counts from.
+ * A blocked delivery last changed when it blocked.
+ */
+export const factoryFleetRowElapsed = (
+  row: Pick<FactoryFleetRow, "deliveryStatus" | "updatedAt" | "stageStartedAt" | "startedAt">,
+  nowMs: number,
+  resolve: M = mFallback,
+): { readonly text: string; readonly since: string } => {
+  const since = factoryFleetRowSince(row);
+  const elapsed = factoryElapsedLabel(since, nowMs, resolve);
+  return {
+    text: row.deliveryStatus === "blocked" ? resolve(msg`blocked ${{ elapsed }}`) : elapsed,
+    since,
+  };
+};
+
+/**
+ * A fleet row's meta line, in order: its project, the server's label when given, its current stage
+ * by its strip's name, its elapsed time as `factoryFleetRowElapsed` says it, and its line as
+ * `factoryFleetRowLine` reads it.
+ */
+export const factoryFleetRowMeta = (
+  row: FleetRowFacts,
+  context: {
+    readonly project: string;
+    readonly environment: string | undefined;
+    readonly nowMs: number;
+    readonly resolve: M;
+  },
+): ReadonlyArray<FactoryFleetMetaPart> => {
+  const { resolve } = context;
+  const parts: Array<FactoryFleetMetaPart> = [{ kind: "project", text: context.project }];
+  if (context.environment !== undefined) {
+    parts.push({ kind: "environment", text: context.environment });
+  }
+  const stage = factoryFleetRowStage(row);
+  if (stage !== undefined) parts.push({ kind: "stage", text: stage });
+  parts.push({ kind: "elapsed", ...factoryFleetRowElapsed(row, context.nowMs, resolve) });
+  const line = factoryFleetRowLine(row, resolve);
+  if (line !== undefined) parts.push({ kind: "reason", text: line });
+  return parts;
+};

@@ -22,6 +22,15 @@ export {
   type FactoryFleetRow,
 } from "./fleet.ts";
 export {
+  type FactoryFleetMetaPart,
+  factoryFleetRowElapsed,
+  factoryFleetRowLine,
+  factoryFleetRowMeta,
+  factoryFleetRowPresentation,
+  factoryFleetRowSince,
+  factoryFleetRowStage,
+} from "./fleetRow.ts";
+export {
   createFactoryFleetAtom,
   factoryFleetNotices,
   type FactoryFleetNotices,
