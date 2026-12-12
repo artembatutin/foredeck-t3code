@@ -8,6 +8,7 @@ import {
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 
@@ -337,5 +338,120 @@ describe("the Work board", () => {
         board.getBoundingClientRect().right,
       );
     });
+  });
+});
+
+describe("arrow keys on the board", () => {
+  const inStatus = (itemId: string, status: string): WorkBoardEntry => ({
+    ...card(itemId),
+    item: { ...card(itemId).item, status } as unknown as WorkItemSummary,
+  });
+  const keyOfColumn = (status: string) =>
+    markdownColumns.find((column) => column.status === status)!.key;
+  const renderWalk = (
+    entries: ReadonlyArray<WorkBoardEntry>,
+    {
+      compact = false,
+      openColumns = new Set<string>(),
+      onSelect = () => undefined,
+    }: {
+      compact?: boolean;
+      openColumns?: ReadonlySet<string>;
+      onSelect?: (item: WorkItemSummary) => void;
+    } = {},
+  ) =>
+    render(
+      <WorkBoard
+        environmentId={EnvironmentId.make("env-a")}
+        columns={markdownColumns}
+        entries={entries}
+        canMove
+        compact={compact}
+        openColumns={openColumns}
+        onToggleColumn={() => undefined}
+        counts={{ openMore: false, closedLoaded: true, closedMore: false }}
+        isSelected={() => false}
+        onSelect={onSelect}
+        renderSignal={() => null}
+        onStale={() => undefined}
+        toastAnchor={{ current: null }}
+      />,
+      { router: false },
+    );
+  const cardButton = (container: HTMLElement, itemId: string) =>
+    container.querySelector<HTMLElement>(`[data-work-item$=':${itemId}'] > button`)!;
+
+  it("moves down and up a column, and to its first and last card", async () => {
+    await using screen = await renderWalk([card("fd-1"), card("fd-2"), card("fd-3")]);
+    cardButton(screen.container, "fd-1").focus();
+
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(cardButton(screen.container, "fd-2"));
+    await userEvent.keyboard("{End}");
+    expect(document.activeElement).toBe(cardButton(screen.container, "fd-3"));
+    await userEvent.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(cardButton(screen.container, "fd-2"));
+    await userEvent.keyboard("{Home}");
+    expect(document.activeElement).toBe(cardButton(screen.container, "fd-1"));
+  });
+
+  it("moves sideways to the card at the same place in the next column, or its last one", async () => {
+    await using screen = await renderWalk([
+      card("fd-1"),
+      card("fd-2"),
+      inStatus("fd-3", "in_progress"),
+      inStatus("fd-4", "in_progress"),
+      inStatus("fd-5", "in_progress"),
+    ]);
+    cardButton(screen.container, "fd-2").focus();
+
+    await userEvent.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(cardButton(screen.container, "fd-4"));
+    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(cardButton(screen.container, "fd-2"));
+  });
+
+  it("skips an empty column and a folded one", async () => {
+    await using screen = await renderWalk(
+      [card("fd-1"), inStatus("fd-6", "done"), inStatus("fd-7", "cancelled")],
+      { openColumns: new Set([keyOfColumn("done")]) },
+    );
+    cardButton(screen.container, "fd-1").focus();
+
+    await userEvent.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(cardButton(screen.container, "fd-6"));
+    // Cancelled is folded, after the open columns: its card is not reached.
+    await userEvent.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(cardButton(screen.container, "fd-6"));
+  });
+
+  it("opens the focused card's item while an item is open, and not otherwise", async () => {
+    const onSelect = vi.fn<(item: WorkItemSummary) => void>();
+    await using screen = await renderWalk([card("fd-1"), card("fd-2")], {
+      compact: true,
+      onSelect,
+    });
+    cardButton(screen.container, "fd-1").focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect.mock.calls[0]![0].key).toBe("fd-2");
+
+    const closed = vi.fn<(item: WorkItemSummary) => void>();
+    await using other = await renderWalk([card("fd-3"), card("fd-4")], { onSelect: closed });
+    cardButton(other.container, "fd-3").focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(cardButton(other.container, "fd-4"));
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it("leaves arrows on a card's drag handle to the keyboard drag", async () => {
+    await using screen = await renderWalk([card("fd-1"), card("fd-2")]);
+    const handle = screen.container.querySelector<HTMLElement>(
+      "[data-work-item$=':fd-1'] [aria-label='Drag fd-1']",
+    )!;
+    handle.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(handle);
   });
 });

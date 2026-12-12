@@ -44,6 +44,7 @@ import {
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowRightLeftIcon, ChevronRightIcon, GripVerticalIcon } from "lucide-react";
 import {
+  type KeyboardEvent,
   type KeyboardEventHandler,
   type PointerEventHandler,
   type ReactNode,
@@ -145,6 +146,42 @@ const columnCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
 };
 
 /**
+ * Where a key takes focus from the card at `index` of `column`, given each column's card count
+ * (a folded column counts none): null leaves it where it is.
+ */
+export function workBoardKeyStep(
+  key: string,
+  counts: ReadonlyArray<number>,
+  column: number,
+  index: number,
+): { readonly column: number; readonly index: number } | null {
+  const count = counts[column] ?? 0;
+  const within = (next: number) =>
+    next === index || next < 0 || next >= count ? null : { column, index: next };
+  switch (key) {
+    case "ArrowUp":
+      return within(index - 1);
+    case "ArrowDown":
+      return within(index + 1);
+    case "Home":
+      return within(0);
+    case "End":
+      return within(count - 1);
+    case "ArrowLeft":
+    case "ArrowRight": {
+      const step = key === "ArrowRight" ? 1 : -1;
+      for (let next = column + step; next >= 0 && next < counts.length; next += step) {
+        const cards = counts[next] ?? 0;
+        if (cards > 0) return { column: next, index: Math.min(index, cards - 1) };
+      }
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+
+/**
  * The Work board: one column per workflow status, a card per item. A card moves by dragging, from
  * the keyboard or through its Move to menu, all the same move: the status write the panel makes,
  * with its Undo. A column the card's source does not have refuses it.
@@ -171,7 +208,10 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   entries: ReadonlyArray<Entry>;
   /** Whether this connection may write Work; without it the board only shows. */
   canMove: boolean;
-  /** An item is open beside the board: columns narrow to a card's readable width. */
+  /**
+   * An item is open beside the board: columns narrow to a card's readable width, and the open item
+   * follows the card the arrow keys reach.
+   */
   compact?: boolean;
   /** Keys of the done and cancelled columns the owner unfolded. */
   openColumns: ReadonlySet<string>;
@@ -766,6 +806,33 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
   };
   const draggedEntry = dragging === null ? undefined : entryByKey.get(dragging);
 
+  /** Arrows, Home and End walk the cards as in the list; the open item follows the focused card. */
+  const onBoardKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (dragging !== null || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    const cards = [...event.currentTarget.querySelectorAll("[data-board-column]")].map(
+      (section) => [...section.querySelectorAll<HTMLElement>("[data-board-card]")],
+    );
+    const column = cards.findIndex((shown) => shown.includes(event.target as HTMLElement));
+    if (column === -1) return;
+    const index = cards[column]!.indexOf(event.target as HTMLElement);
+    const next = workBoardKeyStep(
+      event.key,
+      cards.map((shown) => shown.length),
+      column,
+      index,
+    );
+    if (next === null) return;
+    event.preventDefault();
+    const target = cards[next.column]![next.index]!;
+    target.focus();
+    if (!compact) return;
+    const key = target.closest("[data-work-item]")?.getAttribute("data-work-item");
+    const entry = key == null ? undefined : entryByKey.get(key);
+    if (entry !== undefined) onSelect(entry.item);
+  };
+
   return (
     <DndContext
       sensors={sensors}
@@ -802,6 +869,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
         aria-label={gt`Work board`}
         data-work-items
         tabIndex={-1}
+        onKeyDown={onBoardKeyDown}
       >
         {layout
           .map(({ column, entries: shown }) => {
@@ -1153,6 +1221,7 @@ function WorkBoardCard({
     >
       <button
         type="button"
+        data-board-card
         aria-current={selected ? "true" : undefined}
         onClick={onSelect}
         className={cn(
