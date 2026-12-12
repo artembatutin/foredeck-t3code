@@ -344,6 +344,22 @@ const lastListRead = () => listReads().findLast((input) => !isClosedRead(input))
 const lastClosedRead = () => listReads().findLast(isClosedRead);
 const buttonLabelled = (view: ReactTestRenderer, label: string) =>
   view.root.findAllByType("button").find((node) => labelOf(node.props.children) === label);
+/** The Filter menu's first-level rows, by field. */
+const filterFields = (view: ReactTestRenderer) =>
+  view.root
+    .findAll((node) => node.type === "button" && node.props["data-filter-field"] !== undefined)
+    .map((node) => node.props["data-filter-field"] as string);
+/** Opens one field of the Filter menu, going back to its fields from another one first. */
+const openFilterField = async (view: ReactTestRenderer, field: string) => {
+  const back = view.root.findAll(
+    (node) => node.type === "button" && node.props["aria-label"] === "Back to filters",
+  )[0];
+  if (back !== undefined) await act(async () => back.props.onClick());
+  const row = view.root.find(
+    (node) => node.type === "button" && node.props["data-filter-field"] === field,
+  );
+  await act(async () => row.props.onClick());
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -1210,7 +1226,10 @@ describe("the Work filter toolbar", () => {
           node.type === "ul" ||
           node.props["data-views"] === true,
       )
-      .map((node) => `${node.type}:${node.props["aria-label"] ?? textOf(node)}`);
+      .map(
+        (node) =>
+          `${node.type}:${node.props["data-filter-field"] ?? node.props["aria-label"] ?? textOf(node)}`,
+      );
   const clearButton = (view: ReactTestRenderer) =>
     controlsRow(view)
       .findAllByType("button")
@@ -1243,9 +1262,8 @@ describe("the Work filter toolbar", () => {
       "div:View",
       "button:Filter",
       "input:Find a filter",
-      "button:Me",
-      "input:Filter by labels",
-      "button:Add",
+      "button:assignee",
+      "button:labels",
       "button:Clear filters",
     ]);
     expect(controlsOf(plain).filter((control) => control.includes("Assigned to me"))).toEqual([]);
@@ -1327,9 +1345,13 @@ describe("Work label and assignee filters", () => {
       .find((node) => labelOf(node.props.children) === "Load more items")!;
     await act(async () => more.props.onClick());
     expect(lastListRead()?.pageCount).toBe(2);
-    const input = view.root.findByProps({ "aria-label": "Filter by labels" });
+    await openFilterField(view, "labels");
+    const input = view.root.findByProps({ "aria-label": "Find a filter" });
     await act(async () => input.props.onChange({ target: { value: " later, later " } }));
-    await act(async () => view.root.findByType("form").props.onSubmit({ preventDefault() {} }));
+    const add = view.root
+      .findAllByType("button")
+      .find((node) => node.props["aria-pressed"] === false && textOf(node) === "Add “later”")!;
+    await act(async () => add.props.onClick());
     const next = world.navigate.mock.lastCall?.[0].search;
     await act(async () => view.update(createElement(WorkRouteView, { search: next })));
     expect(lastListRead()?.pageCount).toBe(1);
@@ -1348,6 +1370,7 @@ describe("Work label and assignee filters", () => {
 
   it("saves an explicit assignment choice and retains the view preference", async () => {
     const view = await open({ project: "env-a:project-a" });
+    await openFilterField(view, "assignee");
     const toggle = view.root
       .findAllByType("button")
       .find((node) => node.props["aria-pressed"] !== undefined && textOf(node) === "Me")!;
@@ -1369,7 +1392,12 @@ describe("the Work Filter menu", () => {
   const chips = (view: ReactTestRenderer) =>
     view.root
       .findAll((node) => node.type === "ul" && node.props["aria-label"] === "Applied filters")
-      .flatMap((list) => list.findAllByType("button").map((chip) => textOf(chip)));
+      .flatMap((list) =>
+        list
+          .findAllByType("button")
+          .filter((chip) => chip.props["aria-label"] === undefined)
+          .map((chip) => textOf(chip)),
+      );
   // Matched by its name alone; a count may follow it.
   const option = (view: ReactTestRenderer, text: string) =>
     view.root
@@ -1423,12 +1451,15 @@ describe("the Work Filter menu", () => {
     const view = await open({ project: "env-a:project-a" });
     const menus = view.root.findAllByType("button").filter((node) => textOf(node) === "Filter");
     expect(menus).toHaveLength(1);
-    expect(
-      view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]),
-    ).toEqual(["Assignee", "Type", "Status", "Labels"]);
-    expect(
-      ["Me", "Unassigned", "Bug", "In Review"].map((text) => option(view, text) !== undefined),
-    ).toEqual([true, true, true, true]);
+    expect(filterFields(view)).toEqual(["assignee", "type", "status", "labels"]);
+    expect(sections(view)).toEqual([]);
+    const offered = async (field: string, texts: ReadonlyArray<string>) => {
+      await openFilterField(view, field);
+      return texts.map((text) => option(view, text) !== undefined);
+    };
+    expect(await offered("assignee", ["Me", "Unassigned"])).toEqual([true, true]);
+    expect(await offered("type", ["Bug"])).toEqual([true]);
+    expect(await offered("status", ["In Review"])).toEqual([true]);
     expect(
       view.root.findAllByType("button").some((node) => textOf(node) === "Assigned to me"),
     ).toBe(false);
@@ -1438,6 +1469,7 @@ describe("the Work Filter menu", () => {
     stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: true })]]);
     const view = await open({ project: "env-a:project-a" });
     expect(chips(view)).toEqual(["Assignee: Me"]);
+    await openFilterField(view, "assignee");
     expect(option(view, "Me")?.props["aria-pressed"]).toBe(true);
     expect(lastListRead()).toMatchObject({ assignee: "me" });
   });
@@ -1445,7 +1477,8 @@ describe("the Work Filter menu", () => {
   it("narrows the list to a person found by search, which replaces Me", async () => {
     stored = new Map([[PREFERENCES_KEY, JSON.stringify({ view: "all", assignedToMe: true })]]);
     const view = await open({ project: "env-a:project-a" });
-    const find = view.root.findByProps({ "aria-label": "Find a person" });
+    await openFilterField(view, "assignee");
+    const find = view.root.findByProps({ "aria-label": "Find a filter" });
     await act(async () => find.props.onChange({ target: { value: "ad" } }));
     await act(async () => {
       vi.advanceTimersByTime(300);
@@ -1470,8 +1503,7 @@ describe("the Work Filter menu", () => {
     });
     expect(chips(view)).toEqual([
       "Assignee: Unassigned",
-      "Type: Bug",
-      "Type: Task",
+      "Type: 2 types",
       "Status: In Review",
       "Label: auth",
     ]);
@@ -1481,18 +1513,13 @@ describe("the Work Filter menu", () => {
       statusNames: ["In Review"],
       labels: ["auth"],
     });
-    const chip = view.root.findByProps({ "aria-label": "Remove filter Type: Bug" });
+    const chip = view.root.findByProps({ "aria-label": "Remove filter Type: 2 types" });
     await act(async () => chip.props.onClick());
     await follow(view);
-    expect(chips(view)).toEqual([
-      "Assignee: Unassigned",
-      "Type: Task",
-      "Status: In Review",
-      "Label: auth",
-    ]);
+    expect(chips(view)).toEqual(["Assignee: Unassigned", "Status: In Review", "Label: auth"]);
     expect(lastListRead()).toMatchObject({
       assignedTo: null,
-      types: ["Task"],
+      types: [],
       statusNames: ["In Review"],
       labels: ["auth"],
     });
@@ -1505,9 +1532,7 @@ describe("the Work Filter menu", () => {
       layout: "board",
       statusNames: ["In Review"],
     });
-    expect(
-      view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]),
-    ).not.toContain("Status");
+    expect(filterFields(view)).not.toContain("status");
     expect(chips(view)).toEqual([]);
     expect(lastListRead()?.statusNames).toEqual([]);
   });
@@ -1515,9 +1540,9 @@ describe("the Work Filter menu", () => {
   it("offers only what a source applies, and nothing new from a server without the feature", async () => {
     world.features = new Set(["sources", "items.unknown-status"]);
     const view = await open({ project: "env-a:project-a", types: ["Bug"] });
-    expect(
-      view.root.findAll((node) => node.type === "section").map((node) => node.props["aria-label"]),
-    ).toEqual(["Assignee", "Labels"]);
+    expect(filterFields(view)).toEqual(["assignee", "labels"]);
+    await openFilterField(view, "assignee");
+    expect(option(view, "Me")).toBeDefined();
     expect(option(view, "Unassigned")).toBeUndefined();
     expect(chips(view)).toEqual(["Assignee: Me"]);
     expect(lastListRead()?.types).toEqual([]);
@@ -1557,10 +1582,8 @@ describe("the Work Filter menu", () => {
 
     it("offers unreleased versions with released ones folded, and narrows the list to one", async () => {
       const view = await open({ project: "env-a:project-a" });
-      const sections = view.root
-        .findAll((node) => node.type === "section")
-        .map((node) => node.props["aria-label"]);
-      expect(sections).toContain("Fix version");
+      expect(filterFields(view)).toContain("version");
+      await openFilterField(view, "version");
       expect(option(view, "1.4")).toBeDefined();
       expect(option(view, "1.3")).toBeUndefined();
       const fold = view.root.find(
@@ -1644,6 +1667,7 @@ describe("the Work Filter menu", () => {
       // The server's answer to the version filter: its stories alone.
       world.items = [typed("PROJ-1", "Story")];
       const view = await open({ project: "env-a:project-a", fixVersions: ["1.4"] });
+      await openFilterField(view, "type");
       expect(
         ["Bug", "Epic", "Story"].map((type) => [
           type,
@@ -1655,6 +1679,7 @@ describe("the Work Filter menu", () => {
         ["Epic", true, "0"],
         ["Story", false, "1"],
       ]);
+      await openFilterField(view, "status");
       expect(countOf(view, "In Review")).toBe("1");
     });
 
@@ -1669,6 +1694,7 @@ describe("the Work Filter menu", () => {
       world.items = [typed("PROJ-1", "Story"), typed("PROJ-2", "Story"), typed("PROJ-3", "Bug")];
       // Its done columns are folded, so their cards are unread, as on a board just opened.
       const view = await open({ project: "env-a:project-a", layout: "board" });
+      await openFilterField(view, "type");
       expect(
         ["Bug", "Epic", "Story"].map((type) => [
           type,
@@ -1693,6 +1719,7 @@ describe("the Work Filter menu", () => {
       ];
       // The filter reads the done columns too, one page of them so far.
       const view = await open({ project: "env-a:project-a", layout: "board", labels: ["auth"] });
+      await openFilterField(view, "type");
       expect([countOf(view, "Bug"), countOf(view, "Story")]).toEqual(["2", "1"]);
     });
 
@@ -1703,6 +1730,7 @@ describe("the Work Filter menu", () => {
       ];
       // Filtered, the list is flat and read whole, so its counts are known.
       const view = await open({ project: "env-a:project-a", labels: ["auth"] });
+      await openFilterField(view, "type");
       expect([countOf(view, "Bug"), countOf(view, "Story")]).toEqual(["1", "1"]);
       world.pagedList.mockImplementation(() => [
         {
@@ -1719,7 +1747,7 @@ describe("the Work Filter menu", () => {
       ]);
       await act(async () => option(view, "Story")!.props.onClick());
       await follow(view);
-      expect(sections(view)).toEqual(["Assignee", "Type", "Status", "Labels"]);
+      expect(sections(view)).toEqual(["Type"]);
       expect(["Bug", "Story"].map((type) => option(view, type) !== undefined)).toEqual([
         true,
         true,

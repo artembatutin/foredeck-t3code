@@ -23420,35 +23420,67 @@
     " också. Det går inte att ångra."
   ],
   "2b9ad43b118cf566": "Ta bort",
-  "5abeb49415b9ce67": "Hitta en status, typ eller version…",
-  "78b450fd04e67525": "Hitta en status eller typ…",
-  "3246c8e35dad299a": "Hitta en status eller version…",
-  "bee89744fdca1f3f": "Hitta en typ eller version…",
-  "f779e6ba458d3fcf": "Hitta en status…",
+  "6182834e8e56266f": "Hitta en tilldelad…",
+  "8fd789dbe3c5fc20": "Hitta en person…",
   "7b210f09c66df950": "Hitta en typ…",
+  "f779e6ba458d3fcf": "Hitta en status…",
   "eee82151bf6416b2": "Hitta en version…",
-  "ef610c9b2fe578ba": "Hitta en etikett…",
+  "48bac3d954ab268d": "Lägg till en etikett…",
+  "56378d6e799b7226": "Hitta ett filter…",
+  "11f36e8394d22b8a": "Tillbaka till filtren",
   "4cf51b277703300c": "Hitta ett filter",
   "c6b09c0391941c14": ["Inget matchar ”", ["query"], "”"],
   "8b5eb182f844148b": "Typ",
   "28406b260dd27b2b": "Status",
-  "3bfe91141ef51f46": ["Alla statusar (", ["count"], ")"],
   "29e7930e8c30a0e0": "Korrigeringsversion",
   "88e0ecb9c41a9081": ["Släppta (", ["count"], ")"],
-  "5f6e88f64d12d182": "Hitta en person",
-  "e540b0f0eb39a298": "Filtrera efter etiketter",
-  "c58e1d905061509b": "Lägg till en etikett till",
-  "2ed828f101ee52bf": "Filtrera efter etikett",
-  "187f4938f1626b5b": "Ansvarig: Jag",
-  "6d89389bb7adc827": "Ansvarig: Inte tilldelat",
-  "d624dcbaadf15e3f": ["Ansvarig: ", ["person"]],
-  "dd09b639446b18e3": ["Typ: ", ["type"]],
-  "95fc595274fe6740": ["Status: ", ["status"]],
-  "5ab2bec4a49c1b32": ["Korrigeringsversion: ", ["version"]],
-  "d2a2d2df9577a60e": ["Etikett: ", ["label"]],
+  "e4ea9d48141e3c4d": ["Lägg till ”", ["label"], "”"],
+  "c0b7b015b5eabe29": ["Etikett: ", ["value"]],
+  "2e388bd6c8a6e169": [["field"], ": ", ["value"]],
   "c4ae99ea865868c5": "Använda filter",
   "c298f16f40f8eff0": ["Ta bort filtret ", ["filter"]],
+  "06112259dacac7e6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " typ"],
+        "other": [["count"], " typer"]
+      }
+    ]
+  ],
+  "bf2714a9ea6a81c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " status"],
+        "other": [["count"], " statusar"]
+      }
+    ]
+  ],
+  "760a34f922f7aea0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " version"],
+        "other": [["count"], " versioner"]
+      }
+    ]
+  ],
+  "2b234896c0ffea22": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " etikett"],
+        "other": [["count"], " etiketter"]
+      }
+    ]
+  ],
   "09e409a914e00842": "Filtrera",
+  "14b95792bdfde9ed": "Skriv en etikett och tryck på Retur för att filtrera på den.",
   "fd5eddd00ef5ee0c": [["key"], ": korrigeringsversion ", ["version"], " borttagen"],
   "fb65d7ca5bae35af": ["Ångrat. ", ["key"], " har korrigeringsversionen ", ["version"], " igen"],
   "15261b8971f453d4": "Inga",
@@ -23584,6 +23616,7 @@
   "f839f261fea78a65": "Låg",
   "50c8d16fe223e3a2": "Ingen prioritet",
   "f986111a10bb401e": ["Prioritet: ", ["priority"]],
+  "5f6e88f64d12d182": "Hitta en person",
   "423f1bdfd13190db": ["Tilldela ", ["person"]],
   "7cc0cd9b89a2ce75": "Blockeras av",
   "3fc41083c16ce00e": "Objekt-id",

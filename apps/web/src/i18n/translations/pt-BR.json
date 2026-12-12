@@ -23590,35 +23590,67 @@
     ". Isso não pode ser desfeito."
   ],
   "2b9ad43b118cf566": "Excluir",
-  "5abeb49415b9ce67": "Encontrar um status, tipo ou versão…",
-  "78b450fd04e67525": "Encontrar um status ou tipo…",
-  "3246c8e35dad299a": "Encontrar um status ou versão…",
-  "bee89744fdca1f3f": "Encontrar um tipo ou versão…",
-  "f779e6ba458d3fcf": "Encontrar um status…",
+  "6182834e8e56266f": "Encontrar um responsável…",
+  "8fd789dbe3c5fc20": "Encontrar uma pessoa…",
   "7b210f09c66df950": "Encontrar um tipo…",
+  "f779e6ba458d3fcf": "Encontrar um status…",
   "eee82151bf6416b2": "Encontrar uma versão…",
-  "ef610c9b2fe578ba": "Encontrar um rótulo…",
+  "48bac3d954ab268d": "Adicionar um rótulo…",
+  "56378d6e799b7226": "Encontrar um filtro…",
+  "11f36e8394d22b8a": "Voltar aos filtros",
   "4cf51b277703300c": "Encontrar um filtro",
   "c6b09c0391941c14": ["Nada corresponde a “", ["query"], "”"],
   "8b5eb182f844148b": "Tipo",
   "28406b260dd27b2b": "Status",
-  "3bfe91141ef51f46": ["Todos os status (", ["count"], ")"],
   "29e7930e8c30a0e0": "Versão de correção",
   "88e0ecb9c41a9081": ["Lançadas (", ["count"], ")"],
-  "5f6e88f64d12d182": "Encontrar uma pessoa",
-  "e540b0f0eb39a298": "Filtrar por rótulos",
-  "c58e1d905061509b": "Adicionar outro rótulo",
-  "2ed828f101ee52bf": "Filtrar por rótulo",
-  "187f4938f1626b5b": "Responsável: Eu",
-  "6d89389bb7adc827": "Responsável: Não atribuído",
-  "d624dcbaadf15e3f": ["Responsável: ", ["person"]],
-  "dd09b639446b18e3": ["Tipo: ", ["type"]],
-  "95fc595274fe6740": ["Status: ", ["status"]],
-  "5ab2bec4a49c1b32": ["Versão de correção: ", ["version"]],
-  "d2a2d2df9577a60e": ["Rótulo: ", ["label"]],
+  "e4ea9d48141e3c4d": ["Adicionar “", ["label"], "”"],
+  "c0b7b015b5eabe29": ["Rótulo: ", ["value"]],
+  "2e388bd6c8a6e169": [["field"], ": ", ["value"]],
   "c4ae99ea865868c5": "Filtros aplicados",
   "c298f16f40f8eff0": ["Remover filtro ", ["filter"]],
+  "06112259dacac7e6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tipo"],
+        "other": [["count"], " tipos"]
+      }
+    ]
+  ],
+  "bf2714a9ea6a81c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " status"],
+        "other": [["count"], " status"]
+      }
+    ]
+  ],
+  "760a34f922f7aea0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " versão"],
+        "other": [["count"], " versões"]
+      }
+    ]
+  ],
+  "2b234896c0ffea22": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " rótulo"],
+        "other": [["count"], " rótulos"]
+      }
+    ]
+  ],
   "09e409a914e00842": "Filtrar",
+  "14b95792bdfde9ed": "Digite um rótulo e pressione Enter para filtrar por ele.",
   "fd5eddd00ef5ee0c": [["key"], ": versão de correção ", ["version"], " removida"],
   "fb65d7ca5bae35af": ["Desfeito. ", ["key"], " tem de novo a versão de correção ", ["version"]],
   "15261b8971f453d4": "Nenhuma",
@@ -23752,6 +23784,7 @@
   "f839f261fea78a65": "Baixa",
   "50c8d16fe223e3a2": "Sem prioridade",
   "f986111a10bb401e": ["Prioridade: ", ["priority"]],
+  "5f6e88f64d12d182": "Encontrar uma pessoa",
   "423f1bdfd13190db": ["Atribuir a ", ["person"]],
   "7cc0cd9b89a2ce75": "Bloqueado por",
   "3fc41083c16ce00e": "ID do item",

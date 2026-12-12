@@ -167,6 +167,7 @@ import {
 import { PRIORITY_LABELS } from "./WorkItemFields";
 import {
   type WorkAssigneeFilter,
+  type WorkFilterMenuView,
   type WorkFilterOffers,
   WorkFilterChips,
   WorkFilterMenu,
@@ -524,6 +525,8 @@ function WorkProjectView({
   } | null>(null);
   // A header's fold once clicked; until then Done is folded unless it holds the open item.
   const [groupOpen, setGroupOpen] = useState<Partial<Record<WorkListGroup, boolean>>>({});
+  // Held here so a chip under the toolbar can open the Filter menu at its field.
+  const [filterView, setFilterView] = useState<WorkFilterMenuView>(null);
 
   const setLayout = (next: WorkLayout) => {
     try {
@@ -1015,15 +1018,7 @@ function WorkProjectView({
     listedStatuses: pending
       ? null
       : [...new Set(listedItems.flatMap(({ item }) => item.nativeStatus?.name ?? []))],
-    statuses:
-      board || environmentId === null || statusSources.length === 0
-        ? null
-        : {
-            environmentId,
-            sourceIds: statusSources.map((source) => source.sourceId),
-            supported:
-              workWorkflowQuery(environmentSupport, statusSources[0]!.sourceId) !== undefined,
-          },
+    statuses: !board && environmentId !== null && statusSources.length > 0,
     versions:
       environmentId === null || versionSources.length === 0
         ? null
@@ -1595,6 +1590,8 @@ function WorkProjectView({
                     filters={listFilters}
                     offers={filterOffers}
                     onChange={setListFilters}
+                    view={filterView}
+                    onViewChange={setFilterView}
                   />
                   {/* Always laid out, so applying or clearing a filter moves no control. */}
                   <div
@@ -1608,7 +1605,11 @@ function WorkProjectView({
                 </div>
               ) : null}
               {readable && selectedProject !== undefined ? (
-                <WorkFilterChips filters={listFilters} onChange={setListFilters} />
+                <WorkFilterChips
+                  filters={listFilters}
+                  onChange={setListFilters}
+                  onOpen={(field) => setFilterView({ field })}
+                />
               ) : null}
               {readable && environmentId !== null && fixVersions.length > 0 ? (
                 <WorkVersionLines
