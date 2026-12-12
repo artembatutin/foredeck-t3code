@@ -1,5 +1,6 @@
 import {
   workVersionChoices,
+  workVersionCountChanges,
   type WorkWriteOutcome,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -22,6 +23,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { removeWorkLabel } from "./removeWorkLabel";
 import { useWorkToasts } from "./useWorkToasts";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
+import { withVersionCounts } from "./versionCounts";
 
 type VersionsPatch = NonNullable<WorkItemPatch["fixVersions"]>;
 
@@ -52,7 +54,18 @@ export function WorkFixVersionsRow({
   >([]);
   const [error, setError] = useState<string | null>(null);
   const current = item.fixVersions ?? [];
-  const change = (patch: VersionsPatch) => update({ fixVersions: patch });
+  // Each patch comes from a chip, the picker or an Undo, so it removes versions the item has and
+  // adds ones it lacks, even when an Undo runs after the item was read again.
+  const change = (patch: VersionsPatch) =>
+    withVersionCounts(
+      environmentId,
+      item.ref.sourceId,
+      workVersionCountChanges(
+        { fixVersions: patch.remove, status: item.status },
+        { fixVersions: patch },
+      ),
+      () => update({ fixVersions: patch }),
+    );
   const unread = adding.filter((entry) => !(entry.saved && current.includes(entry.name)));
   // A saved version the item has now read back is its own chip; drop it so a later removal
   // does not bring the dimmed one back.

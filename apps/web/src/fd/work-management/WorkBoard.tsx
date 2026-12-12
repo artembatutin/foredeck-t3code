@@ -81,6 +81,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusDot } from "./shared";
 import { workCommands, workEnvironment } from "./state";
+import { withStatusVersionCounts } from "./versionCounts";
 import { useWorkToasts } from "./useWorkToasts";
 import { PRIORITY_LABELS } from "./WorkItemFields";
 import {
@@ -536,7 +537,14 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                 undo: {
                   label: gt`Undo`,
                   undone: gt`Undone. ${{ key: item.key }} is back in ${{ status: item.nativeStatus?.name ?? messages(STATUS_LABELS[item.status]) }}`,
-                  run: () => runUndo(entry, undo),
+                  run: () =>
+                    withStatusVersionCounts(
+                      environmentId,
+                      outcome.value,
+                      item.status,
+                      () => runUndo(entry, undo),
+                      (undone) => undone,
+                    ),
                 },
               }),
           ...(landed === null
@@ -624,7 +632,10 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       column,
       releaseId,
       loadTransitions: () => loadTransitions(entry),
-      setStatus: (input) => setStatus({ environmentId, input }),
+      setStatus: (input) =>
+        withStatusVersionCounts(environmentId, entry.item, column.status, () =>
+          setStatus({ environmentId, input }),
+        ),
     });
     if (outcome._tag === "written") {
       const { change } = outcome;
@@ -703,14 +714,16 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     }
     const releaseId = randomUUID();
     const outcome = workWriteOutcome(
-      await setStatus({
-        environmentId,
-        input: workStatusInput(
-          { ref: entry.item.ref, revision: undo?.expectedRevision ?? entry.item.revision },
-          { transitionId: transition.id },
-          { releaseId, ...(undo === undefined ? {} : { restoreRelease: undo.restoreRelease }) },
-        ),
-      }),
+      await withStatusVersionCounts(environmentId, entry.item, transition.to, () =>
+        setStatus({
+          environmentId,
+          input: workStatusInput(
+            { ref: entry.item.ref, revision: undo?.expectedRevision ?? entry.item.revision },
+            { transitionId: transition.id },
+            { releaseId, ...(undo === undefined ? {} : { restoreRelease: undo.restoreRelease }) },
+          ),
+        }),
+      ),
     );
     settle(entry, column, releaseId, outcome, true, undo, transition.id);
   };
@@ -730,13 +743,15 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
     }
     const releaseId = randomUUID();
     const outcome = workWriteOutcome(
-      await setStatus({
-        environmentId,
-        input: {
-          ...workStatusInput(entry.item, { transitionId }, { releaseId }),
-          comment: text,
-        },
-      }),
+      await withStatusVersionCounts(environmentId, entry.item, column?.status ?? null, () =>
+        setStatus({
+          environmentId,
+          input: {
+            ...workStatusInput(entry.item, { transitionId }, { releaseId }),
+            comment: text,
+          },
+        }),
+      ),
     );
     setSendingComment(false);
     if (outcome._tag === "failed") {

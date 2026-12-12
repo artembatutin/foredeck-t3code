@@ -48,6 +48,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkSupport, useWorkWritable, workCommands, workEnvironment } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
+import { useHeldVersionCounts } from "./versionCounts";
 
 /**
  * Versions Work dated on release in this app session, so an unrelease offers to clear that date
@@ -62,6 +63,12 @@ const shortDay = (date: string, locale: string) => {
     day: "numeric",
     month: "short",
   });
+};
+
+type Counts = { readonly total: number; readonly open: number };
+const withHeld = (read: Counts, held: Counts): Counts => {
+  const total = Math.max(0, read.total + held.total);
+  return { total, open: Math.min(total, Math.max(0, read.open + held.open)) };
 };
 
 /**
@@ -89,14 +96,17 @@ export function WorkVersionLine({
     workEnvironment.versions({ environmentId, input: { sourceId } }),
   ).data?.versions;
   const version = versions?.find((entry) => entry.name.toLowerCase() === name.trim().toLowerCase());
-  const progress = useEnvironmentQuery(
+  const progressQuery = useEnvironmentQuery(
     version === undefined || !supported
       ? null
       : workEnvironment.versionProgress({
           environmentId,
           input: { sourceId, versionId: version.id },
         }),
-  ).data;
+  );
+  // Item writes still settling, or not yet read back, count at once.
+  const held = useHeldVersionCounts(environmentId, sourceId, name, progressQuery.dataUpdatedAt);
+  const progress = progressQuery.data === null ? null : withHeld(progressQuery.data, held);
   const [dialog, setDialog] = useState<"release" | "unrelease" | "edit" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -172,7 +182,7 @@ export function WorkVersionLine({
     });
   };
 
-  const done = progress === null || progress === undefined ? null : progress.total - progress.open;
+  const done = progress === null ? null : progress.total - progress.open;
   return (
     <div
       className="space-y-1"
@@ -190,7 +200,7 @@ export function WorkVersionLine({
               ? gt`No release date`
               : gt`Release date ${{ date: version.releaseDate }}`}
         </span>
-        {progress === null || progress === undefined ? null : (
+        {progress === null ? null : (
           <span className="text-muted-foreground tabular-nums">
             {gt`${{ done }} of ${{ total: progress.total }} done`}
           </span>

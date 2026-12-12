@@ -1,4 +1,8 @@
-import { workNewItemBody, workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
+import {
+  workNewItemBody,
+  workVersionCountChanges,
+  workWriteOutcome,
+} from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import {
   isWorkEstimate,
@@ -38,6 +42,7 @@ import { createWorkItemInput } from "./createWorkItemInput";
 import { workCommandError } from "./shared";
 import { useWorkSupport, workCommands, workEnvironment } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
+import { holdVersionCounts } from "./versionCounts";
 import { type WorkVersionDraft, WorkVersionPicker } from "./WorkFixVersions";
 import { PRIORITY_LABELS } from "./WorkItemFields";
 
@@ -178,13 +183,17 @@ export function CreateWorkItemDialog({
   };
 
   /** The created item's versions and estimate, each written on its own; a failure is reported. */
-  const writeAfterCreate = async (created: WorkItemSummary): Promise<WorkItemSummary> => {
+  const writeAfterCreate = async (
+    created: WorkItemSummary,
+    settleCounts: (succeeded: boolean) => void,
+  ): Promise<WorkItemSummary> => {
     let item = created;
     if (canVersion && fixVersions.length > 0) {
       const result = await update({
         environmentId,
         input: { ref: item.ref, fixVersions: { add: [...fixVersions], remove: [] } },
       });
+      settleCounts(result._tag === "Success");
       if (result._tag === "Success") item = result.value;
       else
         toasts.add({
@@ -216,6 +225,15 @@ export function CreateWorkItemDialog({
     }
     submitting.current = true;
     setPending(finish === null ? "create" : "finish");
+    // A version line counts the item from the press until its versions are written.
+    const settleCounts = holdVersionCounts(
+      environmentId,
+      source.sourceId,
+      workVersionCountChanges(
+        { status: "todo" },
+        { fixVersions: { add: canVersion ? fixVersions : [], remove: [] } },
+      ),
+    );
     const result = await create({
       environmentId,
       input: createWorkItemInput({
@@ -232,6 +250,7 @@ export function CreateWorkItemDialog({
     submitting.current = false;
     setPending(null);
     if (result._tag !== "Success") {
+      settleCounts(false);
       setError(workCommandError(result));
       return;
     }
@@ -246,7 +265,7 @@ export function CreateWorkItemDialog({
             fixVersions: [...new Set([...(result.value.fixVersions ?? []), ...requestedVersions])],
           },
     );
-    const item = await writeAfterCreate(result.value);
+    const item = await writeAfterCreate(result.value, settleCounts);
     await finish?.afterCreate?.(item);
   };
   const blocked = pending !== null || creatingVersion !== null || title.trim().length === 0;

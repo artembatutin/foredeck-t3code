@@ -16,6 +16,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { workCommands, workEnvironment } from "./state";
 import { useWorkToasts } from "./useWorkToasts";
+import { withStatusVersionCounts } from "./versionCounts";
 
 /**
  * Mark done from a Work row, with the panel's toast and Undo where the panel's are. The caller owns
@@ -41,10 +42,12 @@ export function useWorkRowMarkDone(input: {
   return async (environmentId: EnvironmentId, item: WorkItemSummary) => {
     const releaseId = randomUUID();
     const outcome = workWriteOutcome(
-      await setStatus({
-        environmentId,
-        input: workStatusInput(item, { status: "done" }, { releaseId }),
-      }),
+      await withStatusVersionCounts(environmentId, item, "done", () =>
+        setStatus({
+          environmentId,
+          input: workStatusInput(item, { status: "done" }, { releaseId }),
+        }),
+      ),
     );
     switch (outcome._tag) {
       case "success": {
@@ -53,16 +56,22 @@ export function useWorkRowMarkDone(input: {
           undo === null
             ? null
             : async () => {
-                const undoOutcome = await runWorkUndo(undo, {
-                  setStatus: (status) => setStatus({ environmentId, input: status }),
-                  restoreResult: (result) => restoreResult({ environmentId, input: result }),
-                  loadTransitions: async () => {
-                    const read = await readDetail({ environmentId, input: { ref: item.ref } });
-                    return read._tag === "Success"
-                      ? { _tag: "Success" as const, value: read.value.transitions }
-                      : read;
-                  },
-                });
+                const undoOutcome = await withStatusVersionCounts(
+                  environmentId,
+                  outcome.value,
+                  item.status,
+                  () =>
+                    runWorkUndo(undo, {
+                      setStatus: (status) => setStatus({ environmentId, input: status }),
+                      restoreResult: (result) => restoreResult({ environmentId, input: result }),
+                      loadTransitions: async () => {
+                        const read = await readDetail({ environmentId, input: { ref: item.ref } });
+                        return read._tag === "Success"
+                          ? { _tag: "Success" as const, value: read.value.transitions }
+                          : read;
+                      },
+                    }),
+                );
                 const message = workUndoMessage(item.key, undoOutcome, messages);
                 if (message !== null) {
                   toasts.add({ type: "error", title: gt`Undo not applied`, description: message });

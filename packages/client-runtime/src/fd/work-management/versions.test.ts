@@ -5,6 +5,7 @@ import {
   workReleaseInput,
   workReleaseTargets,
   workVersionChoices,
+  workVersionCountChanges,
   workVersionFilterChoices,
 } from "./versions.ts";
 
@@ -124,5 +125,49 @@ describe("workReleaseInput", () => {
       "1.5",
       "2.0-beta",
     ]);
+  });
+});
+
+describe("workVersionCountChanges", () => {
+  const open = { fixVersions: ["1.4", "1.5"], status: "todo" } as const;
+
+  it("counts a removed version's item out, open or done", () => {
+    expect(workVersionCountChanges(open, { fixVersions: { add: [], remove: ["1.4"] } })).toEqual([
+      { version: "1.4", total: -1, open: -1 },
+    ]);
+    expect(
+      workVersionCountChanges(
+        { ...open, status: "done" },
+        { fixVersions: { add: [], remove: ["1.4"] } },
+      ),
+    ).toEqual([{ version: "1.4", total: -1, open: 0 }]);
+  });
+
+  it("counts an added version's item in, and ignores versions the item has or lacks", () => {
+    expect(
+      workVersionCountChanges(open, { fixVersions: { add: ["2.0", "1.5"], remove: ["3.0"] } }),
+    ).toEqual([{ version: "2.0", total: 1, open: 1 }]);
+    expect(
+      workVersionCountChanges({ status: "todo" }, { fixVersions: { add: ["1.4"], remove: [] } }),
+    ).toEqual([{ version: "1.4", total: 1, open: 1 }]);
+  });
+
+  it("moves the item between open and done in each of its versions", () => {
+    expect(workVersionCountChanges(open, { status: "done" })).toEqual([
+      { version: "1.4", total: 0, open: -1 },
+      { version: "1.5", total: 0, open: -1 },
+    ]);
+    expect(
+      workVersionCountChanges({ ...open, status: "cancelled" }, { status: "in_progress" }),
+    ).toEqual([
+      { version: "1.4", total: 0, open: 1 },
+      { version: "1.5", total: 0, open: 1 },
+    ]);
+    expect(workVersionCountChanges(open, { status: "in_progress" })).toEqual([]);
+  });
+
+  it("moves nothing for a status it cannot tell before the write", () => {
+    expect(workVersionCountChanges(open, { status: null })).toEqual([]);
+    expect(workVersionCountChanges(open, { status: "unknown" })).toEqual([]);
   });
 });
