@@ -906,6 +906,13 @@ const make = Effect.gen(function* () {
           }),
         );
 
+  const unreadAsNull = (cause: Cause.Cause<unknown>) =>
+    Cause.hasInterruptsOnly(cause)
+      ? Effect.interrupt
+      : Effect.logWarning("factory could not read a saved pull request", cause).pipe(
+          Effect.as(null),
+        );
+
   /** One read of the pull request as its host holds it now, past the client's cache. */
   const readSavedOnce = Effect.fn("FactoryPullRequest.readSavedOnce")(function* (
     delivery: FactoryDeliveryStore.StoredFactoryDelivery,
@@ -935,13 +942,7 @@ const make = Effect.gen(function* () {
       pullRequest: FactoryOpenedPullRequest,
       threadId: ThreadId,
     ) => retryingHostRequest(readSavedOnce(delivery, pullRequest, threadId)),
-    Effect.catchCause((cause) =>
-      Cause.hasInterruptsOnly(cause)
-        ? Effect.interrupt
-        : Effect.logWarning("factory could not read a saved pull request", cause).pipe(
-            Effect.as(null),
-          ),
-    ),
+    Effect.catchCause(unreadAsNull),
   );
 
   const open: FactoryPullRequest["Service"]["open"] = Effect.fn("FactoryPullRequest.open")(
@@ -1851,7 +1852,11 @@ const make = Effect.gen(function* () {
   )(function* (delivery, threadId) {
     const { pullRequest } = delivery.state;
     if (pullRequest === null || pullRequest.outcome !== undefined) return undefined;
-    const state = (yield* readSaved(delivery, pullRequest, threadId))?.state;
+    // One attempt: the reactor's serial sweep runs this and is its retry, so a pause here would
+    // hold every other Factory job behind it.
+    const state = (yield* readSavedOnce(delivery, pullRequest, threadId).pipe(
+      Effect.catchCause(unreadAsNull),
+    ))?.state;
     return state === "merged" || state === "closed" ? state : undefined;
   });
 

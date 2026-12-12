@@ -2800,6 +2800,50 @@ describe("the PR stage", () => {
       ),
     );
 
+    it.effect(
+      "reads a settled pull request's outcome once, leaving its retry to the next sweep",
+      () =>
+        withWorld((world) =>
+          Effect.gen(function* () {
+            const { deliveryId } = yield* reviewAccepted(world);
+            yield* runEnds(deliveryId, reviewer, reviewRun);
+            const reads = world.savedReads.length;
+            let failures = 1;
+            // A 502 first, then the pull request merged: only a retry would see the merge.
+            world.saved = (sent) =>
+              failures-- > 0
+                ? Effect.fail(
+                    new PullRequestOperationError({
+                      operation: "detail",
+                      detail: "GitHub returned HTTP 502.",
+                      cause: new PullRequestProviderError({
+                        provider: SourceControlProviderKind.make("github"),
+                        operation: "getChangeRequest",
+                        reason: "failed",
+                        detail: "GitHub returned HTTP 502.",
+                        cause: new GitHubRequestPolicy.GitHubApiResponseError({
+                          host: "github.com",
+                          operation: "getChangeRequest",
+                          status: 502,
+                        }),
+                      }),
+                    }),
+                  )
+                : Effect.succeed({ ...sent, state: "merged" } as Saved);
+
+            const pullRequests = yield* FactoryPullRequest.FactoryPullRequest;
+            const reading = yield* Effect.forkChild(
+              pullRequests.readOutcome(yield* storedOf(deliveryId), author),
+            );
+            yield* TestClock.adjust("5 seconds");
+            const outcome = yield* Fiber.join(reading);
+
+            assert.isUndefined(outcome);
+            assert.deepStrictEqual(world.savedReads.slice(reads), ["invalidated", "read"]);
+          }),
+        ),
+    );
+
     it.effect.each([
       { name: "a space before the colon", credit: "Co-authored-by : Ada Cursor <ada@example.com>" },
       {
