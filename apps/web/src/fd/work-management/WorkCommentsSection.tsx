@@ -273,7 +273,7 @@ export function WorkCommentsSection({
   };
 
   /** Opens or closes a reply's quote; opening it brings the comment it quotes into view. */
-  const toggleQuote = (key: string, quotedId: string) => {
+  const toggleQuote = (key: string, quotedId: string | undefined) => {
     const opening = !openQuotes.has(key);
     setOpenQuotes((current) => {
       const next = new Set(current);
@@ -281,14 +281,14 @@ export function WorkCommentsSection({
       else next.delete(key);
       return next;
     });
-    if (!opening) return;
+    if (!opening || quotedId === undefined) return;
     const target = [
       ...(listRef.current?.querySelectorAll<HTMLElement>("[data-comment-id]") ?? []),
     ].find((element) => element.dataset.commentId === quotedId);
     target?.scrollIntoView({ block: "nearest" });
   };
 
-  /** A comment's text; a reply's quote of a comment shown here folds to one line. */
+  /** A comment's text; a reply's quote folds to one line. */
   const renderBody = (
     key: string,
     body: string,
@@ -300,18 +300,21 @@ export function WorkCommentsSection({
     );
     if (replied === undefined) return markdown(workCommentDisplayText(body));
     const open = openQuotes.has(key);
-    const author =
-      replied.quoted.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
-    const firstLine = workReplyQuote(replied.quoted, "").split("\n")[1]?.replace(/^> /, "") ?? "";
+    const { quoted } = replied;
+    const author = quoted?.author?.label ?? gt({ context: "unknown comment author" })`Unknown`;
+    const line =
+      quoted === undefined
+        ? replied.opening
+        : `${author}: ${workReplyQuote(quoted, "").split("\n")[1]?.replace(/^> /, "") ?? ""}`;
     return (
       <>
         <button
           type="button"
           aria-expanded={open}
           className="block w-full cursor-pointer truncate text-left text-muted-foreground text-xs hover:text-foreground"
-          onClick={() => toggleQuote(key, replied.quoted.id)}
+          onClick={() => toggleQuote(key, quoted?.id)}
         >
-          {author}: {firstLine}
+          {line}
         </button>
         {open ? markdown(replied.quote) : null}
         {replied.rest.length === 0 ? null : markdown(replied.rest)}

@@ -459,11 +459,40 @@ it("folds a reply's quote of a shown comment to one line that opens it and goes 
   expect(rowIds()).toEqual(["c1", "c2"]);
 });
 
-it("shows a quote of no shown comment as an ordinary quote", async () => {
-  const body = "> Ann wrote:\n> Something no one here said.\n\nFixed in 2.1.";
+it.each(["jira", "markdown"] as const)(
+  "folds a %s reply whose quote was edited, or quotes no shown comment, to its header and first line",
+  async (kind) => {
+    const question = comment("c1", "Over to @Bo Chen");
+    const trimmed = comment("c2", "> Ann wrote:\n> Over to @Bo\n\nOn it.", {
+      author: { id: "bob", label: "Bob" },
+    });
+    const unknown = comment("c3", "> Cy wrote:\n> Something no one here said.\n\nFixed in 2.1.");
+    await render(item({ kind, comments: [question, trimmed, unknown] }));
+    expect(quotedLine().map(textOf)).toEqual([
+      "Ann wrote: Over to @Bo",
+      "Cy wrote: Something no one here said.",
+    ]);
+    expect(markdownTexts("c2")).toEqual(["On it."]);
+    await act(async () => quotedLine()[0]!.props.onClick());
+    expect(markdownTexts("c2")).toEqual(["> Ann wrote:\n> Over to @Bo", "On it."]);
+  },
+);
+
+it("shows a quote without a reply's header as an ordinary quote", async () => {
+  const body = "> Something no one here said.\n\nFixed in 2.1.";
   await render(item({ comments: [comment("c1", "Login fails."), comment("c2", body)] }));
   expect(quotedLine()).toEqual([]);
   expect(markdownTexts("c2")).toEqual([body]);
+});
+
+it("folds a reply's edited quote while it is sending", async () => {
+  command.mockReturnValue(new Promise(() => {}));
+  await render(item({ comments: [comment("c1", "Over to @Bo Chen")] }));
+  await post("> Ann wrote:\n> Over to @Bo\n\nOn it.");
+  expect(sendingRows()).toEqual([
+    { text: "You · Sending…Ann wrote: Over to @BoOn it.", dimmed: true },
+  ]);
+  expect(quotedLine().map(textOf)).toEqual(["Ann wrote: Over to @Bo"]);
 });
 
 const key = (name: string, extra: { metaKey?: boolean; ctrlKey?: boolean } = {}) => ({

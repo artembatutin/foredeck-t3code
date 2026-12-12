@@ -83,6 +83,7 @@ describe("workReplyQuoted", () => {
     const body = `${workReplyQuote(ann, "Ann wrote:")}Fixed in 2.1.`;
     expect(workReplyQuoted(body, [ann, bob])).toEqual({
       quoted: ann,
+      opening: "Ann wrote: Login fails on Safari.",
       quote: "> Ann wrote:\n> Login fails on Safari.\n> Steps below.",
       rest: "Fixed in 2.1.",
     });
@@ -95,9 +96,26 @@ describe("workReplyQuoted", () => {
     ).toBe(tricky);
   });
 
-  it("leaves a quote of no earlier comment, or under another author's name, unmatched", () => {
-    expect(workReplyQuoted("> Ann wrote:\n> Something else.\n\nOk.", [ann, bob])).toBeUndefined();
-    expect(workReplyQuoted(`${workReplyQuote(ann, "Bob wrote:")}Ok.`, [ann])).toBeUndefined();
+  it("still finds a reply whose quote was edited or quotes no earlier comment, by its header", () => {
+    const trimmed = "> Ann wrote:\n> Over to @Bo\n\nOn it.";
+    expect(workReplyQuoted(trimmed, [{ ...ann, body: "Over to @Bo Chen" }, bob])).toEqual({
+      quoted: undefined,
+      opening: "Ann wrote: Over to @Bo",
+      quote: "> Ann wrote:\n> Over to @Bo",
+      rest: "On it.",
+    });
+    expect(workReplyQuoted("> Ann a écrit :\n> Autre chose.\n\nOk.", [])?.opening).toBe(
+      "Ann a écrit : Autre chose.",
+    );
+    expect(workReplyQuoted(`${workReplyQuote(ann, "Bob wrote:")}Ok.`, [ann])?.quoted).toBe(
+      undefined,
+    );
+  });
+
+  it("leaves a quote without a reply's header, or with nothing under it, unmatched", () => {
+    expect(workReplyQuoted("> Something else.\n> More.\n\nOk.", [ann, bob])).toBeUndefined();
+    expect(workReplyQuoted("> Note: Something else.\n\nOk.", [ann])).toBeUndefined();
+    expect(workReplyQuoted("> Ann wrote:\n>\n\nOk.", [ann])).toBeUndefined();
     expect(workReplyQuoted("Plain text.", [ann])).toBeUndefined();
   });
 });
