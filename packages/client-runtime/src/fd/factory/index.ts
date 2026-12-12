@@ -5,6 +5,7 @@ export {
   FACTORY_FLEET_INPUT,
   factoryFinished,
   factoryFleet,
+  factoryFleetGroups,
   factoryNeedsYouCount,
   factoryThreadStatus,
   factoryWorkListGroupHint,
@@ -15,6 +16,7 @@ export {
   type FactoryFinishedEnvironment,
   type FactoryFinishedRow,
   type FactoryFleetEnvironment,
+  type FactoryFleetGroups,
   type FactoryFleetRow,
 } from "./fleet.ts";
 export {

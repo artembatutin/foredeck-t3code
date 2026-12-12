@@ -6,6 +6,7 @@ import {
   factoryFinished,
   type FactoryFinishedRow,
   factoryFleet,
+  factoryFleetGroups,
   factoryUpNextReason,
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget, workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
@@ -50,6 +51,7 @@ import {
 } from "../work-management";
 import { CheckMainNow } from "./CheckMainNow";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
+import { FactoryFleetSections } from "./FactoryFleetSections";
 import { FactorySettingsLink } from "./FactorySettingsLink";
 import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowTarget } from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
@@ -65,8 +67,8 @@ import { factoryEnvironment } from "./state";
 
 /**
  * The Factory page: every active delivery across the connected environments that serve Factory,
- * those that need you first; a Factory server that is not connected is named instead. Each row
- * opens its item in the Work page.
+ * headed by whose move it is, those that need you first; a Factory server that is not connected
+ * is named instead. Each row opens its item in the Work page.
  */
 export function FactoryRouteView() {
   const navigate = useNavigate();
@@ -140,36 +142,35 @@ export function FactoryRouteView() {
         />
       ))}
       {rows.length > 0 ? (
-        <div className="space-y-0.5" role="list" aria-label={gt`Active deliveries`}>
-          {rows.map((row) => (
-            <div key={row.key} role="listitem">
-              <FactoryFleetListRow
-                row={row}
-                glyph={<FactoryIcon aria-hidden className="size-4" />}
-                reference={row.itemKey}
-                title={row.title}
-                status={<FactoryStatusBadge presentation={row.presentation} />}
-                meta={
-                  <FactoryFleetRowMeta
-                    parts={factoryFleetRowMeta(row, {
-                      project:
-                        projectTitles.get(
-                          scopedProjectKey(scopeProjectRef(row.environmentId, row.projectId)),
-                        ) ?? row.projectId,
-                      environment: multipleEnvironments
-                        ? (environmentLabels.get(row.environmentId) ?? row.environmentId)
-                        : undefined,
-                      nowMs,
-                      resolve: messages,
-                    })}
-                    startedTitle={formatDateTimeTimestamp(row.startedAt, timestampFormat)}
-                  />
-                }
-                onOpen={() => void navigate(factoryFleetRowTarget(row))}
-              />
-            </div>
-          ))}
-        </div>
+        <FactoryFleetSections
+          groups={factoryFleetGroups(rows)}
+          renderRow={(row) => (
+            <FactoryFleetListRow
+              row={row}
+              glyph={<FactoryIcon aria-hidden className="size-4" />}
+              reference={row.itemKey}
+              title={row.title}
+              status={<FactoryStatusBadge presentation={row.presentation} />}
+              meta={
+                <FactoryFleetRowMeta
+                  parts={factoryFleetRowMeta(row, {
+                    project:
+                      projectTitles.get(
+                        scopedProjectKey(scopeProjectRef(row.environmentId, row.projectId)),
+                      ) ?? row.projectId,
+                    environment: multipleEnvironments
+                      ? (environmentLabels.get(row.environmentId) ?? row.environmentId)
+                      : undefined,
+                    nowMs,
+                    resolve: messages,
+                  })}
+                  startedTitle={formatDateTimeTimestamp(row.startedAt, timestampFormat)}
+                />
+              }
+              onOpen={() => void navigate(factoryFleetRowTarget(row))}
+            />
+          )}
+        />
       ) : fleet.loading ? (
         <div className="space-y-2" aria-busy>
           {[0, 1, 2].map((index) => (
