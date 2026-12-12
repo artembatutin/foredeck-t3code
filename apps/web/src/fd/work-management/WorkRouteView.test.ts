@@ -204,7 +204,7 @@ vi.mock("./CreateWorkItemDialog", () => ({
     createElement("aside", { ...props, "data-create": true }),
 }));
 vi.mock("./WorkVersionLine", () => ({
-  WorkVersionLine: (props: object) => createElement("aside", { ...props, "data-version": true }),
+  WorkVersionLines: (props: object) => createElement("aside", { ...props, "data-version": true }),
 }));
 vi.mock("./WorkBoard", () => ({
   WorkBoard: (props: object) => createElement("aside", { ...props, "data-board": true }),
@@ -1412,8 +1412,8 @@ describe("the Work Filter menu", () => {
       const read = lastListRead();
       expect(read).toMatchObject({ fixVersions: ["1.4"] });
       expect(read?.sources?.map((source) => source.sourceId)).toEqual([sourceId]);
-      expect(versionLines(view).map((line) => [line.props.sourceId, line.props.name])).toEqual([
-        [sourceId, "1.4"],
+      expect(versionLines(view).map((line) => [line.props.sourceId, line.props.names])).toEqual([
+        [sourceId, ["1.4"]],
       ]);
     });
 
@@ -1429,10 +1429,13 @@ describe("the Work Filter menu", () => {
       expect(versionLines(view)).toEqual([]);
     });
 
-    it("shows no version line with two versions chosen", async () => {
+    it("hands every chosen version to the version lines, following a rename of one", async () => {
       const view = await open({ project: "env-a:project-a", fixVersions: ["1.4", "1.3"] });
       expect(lastListRead()).toMatchObject({ fixVersions: ["1.4", "1.3"] });
-      expect(versionLines(view)).toEqual([]);
+      const [lines] = versionLines(view);
+      expect(lines?.props.names).toEqual(["1.4", "1.3"]);
+      await act(async () => lines!.props.onRenamed("1.3", "1.3.1"));
+      expect(await follow(view)).toMatchObject({ fixVersions: ["1.4", "1.3.1"] });
     });
   });
 

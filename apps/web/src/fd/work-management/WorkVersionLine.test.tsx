@@ -100,7 +100,7 @@ vi.mock("./state", () => ({
   },
 }));
 import { withStatusVersionCounts, withVersionCounts } from "./versionCounts";
-import { WorkVersionLine } from "./WorkVersionLine";
+import { WorkVersionLine, WorkVersionLines } from "./WorkVersionLine";
 
 const environmentId = EnvironmentId.make("environment");
 const sourceId = WorkSourceId.make("6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4");
@@ -619,4 +619,90 @@ it("counts an item moving into done at once, and takes it back when the write fa
     await writing;
   });
   expect(lineText(view)).toContain("3 of 5 done");
+});
+
+const renderLines = async (names: ReadonlyArray<string>) => {
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkVersionLines
+        environmentId={environmentId}
+        sourceId={sourceId}
+        names={names}
+        onRenamed={onRenamed}
+      />,
+    );
+  });
+  views.push(view);
+  return view;
+};
+const groups = (view: ReactTestRenderer) =>
+  view.root.findAll((node) => node.type === "div" && node.props.role === "group");
+
+it("shows two chosen versions a line each in release-date order, each with Edit and Release", async () => {
+  world.versions = [
+    version("201", "1.4", { releaseDate: "2027-01-20" }),
+    version("202", "1.5", { releaseDate: "2026-12-24" }),
+  ];
+  const view = await renderLines(["1.4", "1.5"]);
+  expect(groups(view).map((node) => node.props["aria-label"])).toEqual([
+    "Fix version 1.5",
+    "Fix version 1.4",
+  ]);
+  expect(buttons(view)).toEqual(["Edit", "Release", "Edit", "Release"]);
+});
+
+it("puts an undated version after the dated ones among three", async () => {
+  world.versions = [
+    version("201", "1.4"),
+    version("202", "1.5", { releaseDate: "2027-02-01" }),
+    version("203", "1.6", { releaseDate: "2026-12-24" }),
+  ];
+  const view = await renderLines(["1.4", "1.5", "1.6"]);
+  expect(groups(view).map((node) => node.props["aria-label"])).toEqual([
+    "Fix version 1.6",
+    "Fix version 1.5",
+    "Fix version 1.4",
+  ]);
+});
+
+it("follows a rename on one of several lines with the name it had", async () => {
+  world.versions = [version("201", "1.4"), version("202", "1.5")];
+  world.updateVersion.mockImplementation(async () => ({
+    _tag: "Success",
+    value: version("202", "1.5.1"),
+  }));
+  const view = await renderLines(["1.4", "1.5"]);
+  const line = groups(view)[1]!;
+  await act(async () =>
+    line.find((node) => node.type === "button" && textOf(node) === "Edit").props.onClick(),
+  );
+  const dialog = view.root.findByProps({ role: "dialog" });
+  await act(async () =>
+    dialog.findByProps({ "aria-label": "Version name" }).props.onChange({
+      target: { value: "1.5.1" },
+    }),
+  );
+  await act(async () => dialog.findByType("form").props.onSubmit({ preventDefault: () => {} }));
+  expect(onRenamed).toHaveBeenCalledWith("1.5", "1.5.1");
+});
+
+it("sums up four chosen versions in one line with their date range and no actions", async () => {
+  world.versions = [
+    version("201", "1.4", { releaseDate: "2027-01-20" }),
+    version("202", "1.5", { releaseDate: "2026-12-01" }),
+    version("203", "1.6"),
+    version("204", "1.7", { releaseDate: "2026-12-24" }),
+  ];
+  const view = await renderLines(["1.4", "1.5", "1.6", "1.7"]);
+  const [summary, ...rest] = groups(view);
+  expect(rest).toEqual([]);
+  expect(textOf(summary!)).toBe("4 fix versions, 1 Dec to 20 Jan");
+  expect(buttons(view)).toEqual([]);
+});
+
+it("sums up four undated versions by count alone", async () => {
+  world.versions = ["1.4", "1.5", "1.6", "1.7"].map((name, index) => version(`${index}`, name));
+  const view = await renderLines(["1.4", "1.5", "1.6", "1.7"]);
+  expect(textOf(groups(view)[0]!)).toBe("4 fix versions");
 });

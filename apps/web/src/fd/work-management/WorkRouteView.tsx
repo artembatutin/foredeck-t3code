@@ -167,7 +167,7 @@ import {
   type WorkListFilters,
 } from "./WorkFilterMenu";
 import { WorkRefreshButton } from "./WorkRefreshButton";
-import { WorkVersionLine } from "./WorkVersionLine";
+import { WorkVersionLines } from "./WorkVersionLine";
 import { useWorkSearchInput } from "./useWorkSearchInput";
 import { useWorkSearchRows } from "./useWorkSearchRows";
 import { useWorkUndoShortcut } from "./useWorkUndoShortcut";
@@ -1580,13 +1580,16 @@ function WorkProjectView({
               {readable && selectedProject !== undefined ? (
                 <WorkFilterChips filters={listFilters} onChange={setListFilters} />
               ) : null}
-              {readable && environmentId !== null && fixVersions.length === 1 ? (
-                <WorkVersionLine
-                  key={`${versionSources[0]!.sourceId}:${fixVersions[0]}`}
+              {readable && environmentId !== null && fixVersions.length > 0 ? (
+                <WorkVersionLines
                   environmentId={environmentId}
                   sourceId={versionSources[0]!.sourceId}
-                  name={fixVersions[0]!}
-                  onRenamed={(name) => setSearch({ fixVersions: [name] })}
+                  names={fixVersions}
+                  onRenamed={(from, to) =>
+                    setSearch({
+                      fixVersions: fixVersions.map((name) => (name === from ? to : name)),
+                    })
+                  }
                 />
               ) : null}
               {body}
