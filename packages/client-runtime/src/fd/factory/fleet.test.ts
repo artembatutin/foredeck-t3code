@@ -114,6 +114,16 @@ describe("factoryFleet", () => {
       presentation: { word: "Waiting for you", tone: "yours", yours: true },
       deliveryStatus: "waiting",
       stage: "Plan approval",
+      stages: [
+        { key: "plan", label: "Plan", state: "done", note: undefined },
+        { key: "approve_plan", label: "Plan approval", state: "current", note: undefined },
+        { key: "author", label: "Author", state: "pending", note: undefined },
+        { key: "verify", label: "Verify", state: "pending", note: undefined },
+        { key: "review", label: "Review", state: "pending", note: undefined },
+        { key: "pr", label: "Pull request", state: "pending", note: undefined },
+        { key: "merge", label: "Merge", state: "pending", note: undefined },
+      ],
+      stageStartedAt: undefined,
       // The server sent no reason, so the shared fallback stands.
       needsYou: "Factory is waiting for your decision.",
       branch: undefined,

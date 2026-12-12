@@ -22827,7 +22827,6 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " weitere unter Details"],
-  "f4d9737c582d5afc": "Lieferphasen",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Liefern",
   "30e5685f395a35b8": "Pull Request öffnen",
@@ -23157,6 +23156,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
+  "f4d9737c582d5afc": "Lieferphasen",
   "098babab93964418": [
     ["count"],
     " unter dieser Lieferung, offen, solange einer davon geöffnet ist oder auf dich wartet"
@@ -23192,6 +23192,9 @@
   "c877e0082b29071d": "Name",
   "b8c6dc406b2dfb75": "Anweisungen",
   "2d80fc749bfd5cf7": "Modell",
+  "17d9589233b722e2": "Ein Schritt ist fehlgeschlagen. Öffne das Element für Details.",
+  "6c6450c18e285b4d": [["stage"], " ist fehlgeschlagen. Öffne das Element für Details."],
+  "c43bf503e3b39e97": ["blockiert seit ", ["elapsed"]],
   "fffb2479d887136d": "Das Element konnte nicht geliefert werden",
   "6817c805eeb5398e": "Factory öffnen",
   "8a590279df9fe1ee": "Lieferung nach dieser Phase stoppen",

@@ -22,7 +22,6 @@ import {
   factoryReviewNotes,
   type FactoryReviewNote,
   factoryStageStrip,
-  type FactoryStageStep,
   factoryStatusWord,
   type FactoryThreadTarget,
   factoryVerifyBlockCard,
@@ -67,6 +66,7 @@ import { WorkPanelSection } from "../work-management";
 import { factoryDeliverable, factoryErrorText, factoryStartRefusalText } from "./deliver";
 import { FactoryMergeButton, useFactoryMerge } from "./FactoryMergePullRequest";
 import { FactoryPlanGate } from "./FactoryPlanGate";
+import { FactoryStageStrip } from "./FactoryStageStrip";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
   FactoryQueueBlock,
@@ -592,7 +592,7 @@ function ItemSection({
           aria-label={gt`What this delivery needs next`}
         >
           {actions}
-          <DeliveryStages steps={stageStrip} />
+          <FactoryStageStrip steps={stageStrip} />
           {delivery.nextAction.titleRestatesStatus || title === undefined ? null : (
             <p className={delivery.nextAction.forYou ? "font-medium" : "text-muted-foreground"}>
               {title}
@@ -1243,46 +1243,6 @@ function ReviewerNotesForYou({ notes }: { readonly notes: ReadonlyArray<FactoryR
  * says, not where it is; a panel too narrow for them wraps them rather than scrolling sideways.
  */
 export const FACTORY_DELIVERY_ACTIONS_CLASS = "flex flex-wrap items-center gap-2";
-
-const STAGE_TEXT_CLASS: Record<FactoryStageStep["state"], string> = {
-  done: "text-foreground",
-  current: "font-semibold text-foreground",
-  pending: "text-muted-foreground",
-  failed: "font-semibold text-destructive",
-};
-
-const STAGE_DOT_CLASS: Record<FactoryStageStep["state"], string> = {
-  done: "bg-muted-foreground",
-  current: "bg-foreground",
-  pending: "border border-muted-foreground",
-  failed: "bg-destructive",
-};
-
-/** A delivery's stages in one line; state reads from the text's weight, the dot only echoes it. */
-function DeliveryStages({ steps }: { steps: ReadonlyArray<FactoryStageStep> }) {
-  const gt = useGT();
-  if (steps.length === 0) return null;
-  return (
-    <ol aria-label={gt`Delivery stages`} className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-      {steps.map((step) => (
-        <li
-          key={step.key}
-          aria-current={step.state === "current" ? "step" : undefined}
-          className={cn("flex items-center gap-1", STAGE_TEXT_CLASS[step.state])}
-        >
-          <span
-            aria-hidden
-            className={cn("size-1.5 shrink-0 rounded-full", STAGE_DOT_CLASS[step.state])}
-          />
-          {step.label}
-          {step.note === undefined ? null : (
-            <span className="font-normal text-muted-foreground tabular-nums">· {step.note}</span>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 /** The delivery's one line of facts; see the view's `summary`. */
 function DeliverySummary({ parts }: { readonly parts: ReadonlyArray<FactoryChangePart> }) {

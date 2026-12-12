@@ -22765,7 +22765,6 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " a mais em Detalhes"],
-  "f4d9737c582d5afc": "Etapas da entrega",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Entregar",
   "30e5685f395a35b8": "Abrir pull request",
@@ -23094,6 +23093,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
+  "f4d9737c582d5afc": "Etapas da entrega",
   "098babab93964418": [
     ["count"],
     " desta entrega, aberto enquanto um deles estiver aberto ou aguardando você"
@@ -23129,6 +23129,9 @@
   "c877e0082b29071d": "Nome",
   "b8c6dc406b2dfb75": "Instruções",
   "2d80fc749bfd5cf7": "Modelo",
+  "17d9589233b722e2": "Uma etapa falhou. Abra o item para ver os detalhes.",
+  "6c6450c18e285b4d": [["stage"], " falhou. Abra o item para ver os detalhes."],
+  "c43bf503e3b39e97": ["bloqueado há ", ["elapsed"]],
   "fffb2479d887136d": "Não foi possível entregar o item",
   "6817c805eeb5398e": "Abrir Factory",
   "8a590279df9fe1ee": "Parar a entrega após esta etapa",

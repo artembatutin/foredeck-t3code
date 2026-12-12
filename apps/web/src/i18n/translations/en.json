@@ -22404,7 +22404,6 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " more under Details"],
-  "f4d9737c582d5afc": "Delivery stages",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Deliver",
   "30e5685f395a35b8": "Open pull request",
@@ -22733,6 +22732,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
+  "f4d9737c582d5afc": "Delivery stages",
   "098babab93964418": [
     ["count"],
     " under this delivery, open while one of them is open or waits for you"
@@ -22768,6 +22768,9 @@
   "c877e0082b29071d": "Name",
   "b8c6dc406b2dfb75": "Instructions",
   "2d80fc749bfd5cf7": "Model",
+  "17d9589233b722e2": "A step failed. Open the item for details.",
+  "6c6450c18e285b4d": [["stage"], " failed. Open the item for details."],
+  "c43bf503e3b39e97": ["blocked ", ["elapsed"]],
   "fffb2479d887136d": "Could not deliver the item",
   "6817c805eeb5398e": "Open Factory",
   "8a590279df9fe1ee": "Stop delivery after this stage",
