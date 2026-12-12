@@ -41,6 +41,7 @@ const element = {
 let view!: ReactTestRenderer;
 const onValueChange = vi.fn();
 const onMention = vi.fn();
+const onKeyDown = vi.fn();
 
 const render = async (people: boolean, value = "") => {
   const node = (text: string) => (
@@ -50,6 +51,7 @@ const render = async (people: boolean, value = "") => {
       value={text}
       onValueChange={onValueChange}
       onMention={onMention}
+      onKeyDown={onKeyDown}
     />
   );
   await act(async () => {
@@ -63,6 +65,10 @@ const render = async (people: boolean, value = "") => {
     });
   });
   return {
+    /** The parent's next render after a pick, with the caret where the pick left it. */
+    settle: async (text: string) => {
+      await act(async () => view.update(node(text)));
+    },
     type: async (text: string) => {
       await act(async () =>
         view.root.findByType("textarea").props.onChange({
@@ -126,6 +132,79 @@ it("chooses the highlighted person with Enter", async () => {
   expect(preventDefault).toHaveBeenCalled();
   expect(onValueChange).toHaveBeenLastCalledWith("@Bo Chen ");
   expect(onMention).toHaveBeenCalledWith(bo);
+});
+
+it("closes the picker after a pick, with the caret at the end of the inserted name", async () => {
+  const box = await render(true);
+  await box.type("Over to @bo");
+  await act(async () => options()[0]!.props.onClick());
+  await box.settle("Over to @Bo Chen ");
+  expect(element.setSelectionRange).toHaveBeenLastCalledWith(17, 17);
+  expect(options()).toHaveLength(0);
+  expect(view.root.findByType("textarea").props["aria-expanded"]).toBe(false);
+});
+
+it("opens the picker again for the next @ typed after a pick", async () => {
+  const box = await render(true);
+  await box.type("@bo");
+  await act(async () => options()[0]!.props.onClick());
+  await box.settle("@Bo Chen ");
+  await box.type("@Bo Chen and @b");
+  expect(options().map(textOf)).toEqual(["Bo Chen"]);
+});
+
+it("opens the picker for an @ typed where an earlier pick started, once that name is gone", async () => {
+  const box = await render(true);
+  await box.type("@bo");
+  await act(async () => options()[0]!.props.onClick());
+  await box.settle("@Bo Chen ");
+  // The comment was sent and the box emptied for the next one.
+  await box.settle("");
+  await box.type("@b");
+  expect(options().map(textOf)).toEqual(["Bo Chen"]);
+});
+
+it("opens the picker for a new @ typed in place of a deleted pick", async () => {
+  const box = await render(true);
+  await box.type("Over to @bo");
+  await act(async () => options()[0]!.props.onClick());
+  await box.settle("Over to @Bo Chen ");
+  await box.type("Over to @");
+  await box.type("Over to @b");
+  expect(options().map(textOf)).toEqual(["Bo Chen"]);
+});
+
+it("keeps the picker closed while typing on after a picked name", async () => {
+  const box = await render(true);
+  await box.type("@bo");
+  await act(async () => options()[0]!.props.onClick());
+  await box.settle("@Bo Chen ");
+  await box.type("@Bo Chen is");
+  expect(options()).toHaveLength(0);
+});
+
+it.each([
+  ["Cmd", { metaKey: true }],
+  ["Ctrl", { ctrlKey: true }],
+])("passes %s+Enter to the send handler while the picker is open", async (_, modifier) => {
+  const box = await render(true);
+  await box.type("@b");
+  expect(options()).toHaveLength(1);
+  const event = { key: "Enter", preventDefault: vi.fn(), ...modifier };
+  await act(async () => view.root.findByType("textarea").props.onKeyDown(event));
+  expect(onKeyDown).toHaveBeenCalledWith(event);
+  expect(onValueChange).not.toHaveBeenCalledWith("@Bo Chen ");
+  expect(onMention).not.toHaveBeenCalled();
+});
+
+it("picks with Tab while the picker is open", async () => {
+  const box = await render(true);
+  await box.type("@b");
+  await act(async () =>
+    view.root.findByType("textarea").props.onKeyDown({ key: "Tab", preventDefault: vi.fn() }),
+  );
+  expect(onMention).toHaveBeenCalledWith(bo);
+  expect(onKeyDown).not.toHaveBeenCalled();
 });
 
 it("offers nothing and asks for no one where the source has no people", async () => {

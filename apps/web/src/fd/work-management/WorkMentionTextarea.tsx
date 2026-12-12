@@ -46,11 +46,16 @@ export function WorkMentionTextarea({
   const listRef = useRef<HTMLDivElement>(null);
   const [above, setAbove] = useState(false);
   const [caret, setCaret] = useState<number | null>(null);
-  const [dismissed, setDismissed] = useState<number | null>(null);
+  // The `@` closed by a pick or Escape stays closed only while the text it had is still there.
+  const [dismissed, setDismissed] = useState<{ start: number; text: string } | null>(null);
   const [active, setActive] = useState(0);
   const typed = caret === null ? null : workMentionQuery(value, caret);
   const mention =
-    item.capabilities.people && typed !== null && typed.start !== dismissed ? typed : null;
+    item.capabilities.people &&
+    typed !== null &&
+    !(typed.start === dismissed?.start && value.startsWith(dismissed.text, typed.start))
+      ? typed
+      : null;
   const start = mention === null ? null : mention.start;
   const search = mention === null ? null : mention.query.trim();
   // The search settled for the `@` at `start`; one for an earlier `@` is never shown.
@@ -98,6 +103,8 @@ export function WorkMentionTextarea({
       onMention(person);
       setCaret(next.caret);
       setActive(0);
+      // The inserted name still reads as an `@` query; keep it closed until another `@`.
+      setDismissed({ start: mention.start, text: `@${person.label}` });
     });
     const element = box();
     element?.focus();
@@ -122,7 +129,9 @@ export function WorkMentionTextarea({
           onBlur?.(event);
         }}
         onKeyDown={(event) => {
-          if (offered.length > 0) {
+          // Cmd/Ctrl+Enter is the send shortcut, so it never picks.
+          const send = event.key === "Enter" && (event.metaKey || event.ctrlKey);
+          if (offered.length > 0 && !send) {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               const step = event.key === "ArrowDown" ? 1 : -1;
@@ -137,7 +146,9 @@ export function WorkMentionTextarea({
             if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
-              setDismissed(mention?.start ?? null);
+              setDismissed(
+                mention === null ? null : { start: mention.start, text: `@${mention.query}` },
+              );
               return;
             }
           }
