@@ -1,7 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { FactoryRouteView } from "~/fd/factory";
+import { FactoryRouteView, validateFactorySearch } from "~/fd/factory";
 
 export const Route = createFileRoute("/_chat/factory")({
-  component: FactoryRouteView,
+  validateSearch: validateFactorySearch,
+  component: FactoryRoute,
 });
+
+function FactoryRoute() {
+  return <FactoryRouteView search={Route.useSearch()} />;
+}

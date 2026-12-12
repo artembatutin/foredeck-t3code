@@ -2,6 +2,7 @@ export { FactoryCreateAction } from "./FactoryCreateAction";
 export { FACTORY_DELIVERY_ACTIONS_CLASS, FactoryItemSection } from "./FactoryItemSection";
 export { FactoryReviewCodeBlock } from "./FactoryReviewCodeBlock";
 export { FactoryRouteView } from "./FactoryRouteView";
+export { validateFactorySearch } from "./projectFilter";
 export { FactorySettings } from "./FactorySettings";
 export { FactorySidebarItem } from "./FactorySidebarItem";
 export { FactoryStartDialogAction } from "./FactoryStartDialogAction";

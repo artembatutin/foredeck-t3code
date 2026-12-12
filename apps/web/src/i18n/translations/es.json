@@ -22874,6 +22874,52 @@
     }
   ],
   "af2c6bd3f18c418b": "Añadir una ruta de evidencia",
+  "7b6e51c2d3825063": "Proyectos",
+  "3e18c56e9652931a": [
+    "Todos, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " entrega"],
+        "other": [["count"], " entregas"]
+      }
+    ]
+  ],
+  "73336a63180e357d": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " entrega"],
+        "other": [["count"], " entregas"]
+      }
+    ],
+    ", ",
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " te necesita"],
+        "other": [["waiting"], " te necesitan"]
+      }
+    ]
+  ],
+  "c48f93758f89a23b": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " entrega"],
+        "other": [["count"], " entregas"]
+      }
+    ]
+  ],
+  "b06efae1e6ac160c": "Todos",
   "399998f7ef2e4730": "Mostrar revisión",
   "4bf7edf61602629b": "Mostrar JSON",
   "4337f1828110da57": ["Gravedad alta (", ["count"], ")"],

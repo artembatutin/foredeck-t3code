@@ -22957,6 +22957,52 @@
     }
   ],
   "af2c6bd3f18c418b": "Nachweispfad hinzufügen",
+  "7b6e51c2d3825063": "Projekte",
+  "3e18c56e9652931a": [
+    "Alle, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Lieferung"],
+        "other": [["count"], " Lieferungen"]
+      }
+    ]
+  ],
+  "73336a63180e357d": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Lieferung"],
+        "other": [["count"], " Lieferungen"]
+      }
+    ],
+    ", ",
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " braucht dich"],
+        "other": [["waiting"], " brauchen dich"]
+      }
+    ]
+  ],
+  "c48f93758f89a23b": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Lieferung"],
+        "other": [["count"], " Lieferungen"]
+      }
+    ]
+  ],
+  "b06efae1e6ac160c": "Alle",
   "399998f7ef2e4730": "Review anzeigen",
   "4bf7edf61602629b": "JSON anzeigen",
   "4337f1828110da57": ["Hohe Schwere (", ["count"], ")"],
