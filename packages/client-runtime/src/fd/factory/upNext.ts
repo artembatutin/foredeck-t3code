@@ -2,7 +2,8 @@ import {
   FACTORY_AUTOPILOT_LABEL,
   FACTORY_NEXT_OVERLAP_CANDIDATES,
   type FactoryDelivery,
-  factoryNextPickOrder,
+  factoryLiftedPickOrder,
+  factoryPickLifts,
 } from "@t3tools/contracts/fd/factory";
 import {
   type WorkItemRef,
@@ -23,8 +24,9 @@ import { factoryDeliveryInProgress } from "./section.ts";
 const startOrder = <Item extends Pick<WorkItemSummary, "ref" | "priority" | "createdAt">>(
   free: ReadonlyArray<Item>,
   overlapping: ReadonlyArray<WorkItemRef>,
+  pickOrder: (left: Item, right: Item) => number,
 ): ReadonlyArray<Item> => {
-  const sorted = [...free].sort(factoryNextPickOrder);
+  const sorted = [...free].sort(pickOrder);
   if (overlapping.length === 0) return sorted;
   const later = new Set(overlapping.map(workItemRefString));
   const compared = sorted.slice(0, FACTORY_NEXT_OVERLAP_CANDIDATES);
@@ -44,17 +46,25 @@ const startOrder = <Item extends Pick<WorkItemSummary, "ref" | "priority" | "cre
 export const factoryUpNext = <
   Item extends Pick<
     WorkItemSummary,
-    "ref" | "status" | "labels" | "blocked" | "held" | "invalid" | "priority" | "createdAt"
+    | "ref"
+    | "status"
+    | "labels"
+    | "blocked"
+    | "blockedBy"
+    | "held"
+    | "invalid"
+    | "priority"
+    | "createdAt"
   >,
 >(
   items: ReadonlyArray<Item>,
   deliveries: ReadonlyArray<FactoryDelivery>,
   overlapping: ReadonlyArray<WorkItemRef> = [],
 ): ReadonlyArray<Item> => {
-  const queued = items.filter(
+  const listed = factoryQueueListed(items);
+  const pickOrder = factoryLiftedPickOrder(listed);
+  const queued = listed.filter(
     (item) =>
-      item.status === "todo" &&
-      item.labels.includes(FACTORY_AUTOPILOT_LABEL) &&
       item.invalid === null &&
       !workItemHeld(item) &&
       factoryDeliveryInProgress(deliveries, item.ref) !== true,
@@ -63,30 +73,62 @@ export const factoryUpNext = <
     ...startOrder(
       queued.filter((item) => !item.blocked),
       overlapping,
+      pickOrder,
     ),
-    ...queued.filter((item) => item.blocked).sort(factoryNextPickOrder),
+    ...queued.filter((item) => item.blocked).sort(pickOrder),
   ];
 };
 
+/** The listed items carrying the queue label that are still to do, which lift what they wait on. */
+const factoryQueueListed = <Item extends Pick<WorkItemSummary, "status" | "labels">>(
+  items: ReadonlyArray<Item>,
+): ReadonlyArray<Item> =>
+  items.filter((item) => item.status === "todo" && item.labels.includes(FACTORY_AUTOPILOT_LABEL));
+
+/**
+ * Of a listing, the queued items Factory starts ahead of their own priority, each with the key of
+ * the item waiting on it whose priority it takes, keyed by `workItemRefString`.
+ */
+export const factoryLiftedBefore = (
+  items: ReadonlyArray<
+    Pick<WorkItemSummary, "ref" | "key" | "status" | "labels" | "priority" | "blockedBy">
+  >,
+): ReadonlyMap<string, string> =>
+  new Map(
+    [...factoryPickLifts(factoryQueueListed(items))].map(([ref, { before }]) => [ref, before.key]),
+  );
+
 /**
  * A queued group as Factory starts it, each item with its place: by Factory's pick order, the first
- * Next and the rest numbered from 2, then the items another item blocks, unnumbered and after their
- * first blocker `keyOf` names (its id when none does).
+ * Next and the rest numbered from 2, each that starts ahead of its own priority naming the item
+ * waiting on it, then the items another item blocks, unnumbered and after their first blocker
+ * `keyOf` names (its id when none does).
  */
 export const factoryQueuedPlaces = <
-  Item extends Pick<WorkItemSummary, "ref" | "blocked" | "blockedBy" | "priority" | "createdAt">,
+  Item extends Pick<
+    WorkItemSummary,
+    "ref" | "key" | "blocked" | "blockedBy" | "priority" | "createdAt"
+  >,
 >(
   items: ReadonlyArray<Item>,
   keyOf: (ref: WorkItemRef) => string | undefined,
 ): ReadonlyArray<{ readonly item: Item; readonly place: WorkQueuePlace }> => {
-  const free = items.filter((item) => !item.blocked).sort(factoryNextPickOrder);
-  const blocked = items.filter((item) => item.blocked).sort(factoryNextPickOrder);
+  const lifts = factoryPickLifts(items);
+  const pickOrder = factoryLiftedPickOrder(items);
+  const free = items.filter((item) => !item.blocked).sort(pickOrder);
+  const blocked = items.filter((item) => item.blocked).sort(pickOrder);
   const blocker = (item: Item) => factoryWaitingOn(item, keyOf)?.key ?? item.ref.itemId;
+  const before = (item: Item) => {
+    const lift = lifts.get(workItemRefString(item.ref));
+    return lift === undefined ? {} : { before: keyOf(lift.before.ref) ?? lift.before.key };
+  };
   return [
     ...free.map((item, index) => ({
       item,
       place:
-        index === 0 ? ({ kind: "next" } as const) : { kind: "number" as const, place: index + 1 },
+        index === 0
+          ? ({ kind: "next", ...before(item) } as const)
+          : { kind: "number" as const, place: index + 1, ...before(item) },
     })),
     ...blocked.map((item) => ({ item, place: { kind: "after" as const, key: blocker(item) } })),
   ];

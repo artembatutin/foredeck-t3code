@@ -1,4 +1,5 @@
 import { factoryWaitingOn } from "@t3tools/client-runtime/fd/factory";
+import { workQueuePlaceLabel } from "@t3tools/client-runtime/fd/work-management";
 import type {
   WorkItemRef,
   WorkItemSummary,
@@ -14,11 +15,16 @@ import { FdListRow } from "../list-rows";
 import { PRIORITY_LABELS, WorkSourceGlyph } from "../work-management";
 import { FdInlineError } from "../states";
 
-type UpNextEntry = { readonly item: WorkItemSummary; readonly source: WorkSource };
+type UpNextEntry = {
+  readonly item: WorkItemSummary;
+  readonly source: WorkSource;
+  readonly before?: string;
+};
 
 /**
  * A project's Up next rows: the items that can start next, numbered in the order Factory starts
- * them, then those waiting on other items folded under one line, each naming what it waits for.
+ * them, each moved ahead of its own priority naming the item waiting on it, then those waiting on
+ * other items folded under one line, each naming what it waits for.
  */
 export function FactoryUpNextRows({
   rows,
@@ -94,7 +100,7 @@ export function FactoryUpNextRows({
 }
 
 function UpNextRow({
-  entry: { item, source },
+  entry: { item, source, before },
   position,
   waitingOn,
   removable,
@@ -121,7 +127,12 @@ function UpNextRow({
     setError(failure);
   };
   const meta = [
-    position === null ? null : String(position),
+    position === null
+      ? null
+      : workQueuePlaceLabel(
+          { kind: "number", place: position, ...(before === undefined ? {} : { before }) },
+          messages,
+        ),
     item.priority === null
       ? null
       : (item.nativePriority?.name ?? messages(PRIORITY_LABELS[item.priority])),

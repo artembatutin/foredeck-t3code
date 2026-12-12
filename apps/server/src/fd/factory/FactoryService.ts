@@ -32,7 +32,7 @@ import {
   type FactoryStageRunUsage,
   type FactoryStartFailureReason,
   FactoryTaskId,
-  factoryNextPickOrder,
+  factoryLiftedPickOrder,
   FACTORY_NEXT_OVERLAP_CANDIDATES,
 } from "@t3tools/contracts/fd/factory";
 import { isOwnerDecidedRequest } from "@t3tools/shared/fd/approvals";
@@ -1589,8 +1589,10 @@ const make = Effect.gen(function* () {
     // The best pick may be anywhere, so every page of every source is read before any start.
     const candidates: Array<WorkItemSummary> = [];
     const skipped: Array<FactoryQueueSkip> = [];
+    // Those skipped too, since an item another queued item waits on starts at its priority.
+    const queued: Array<WorkItemSummary> = [];
     const listed = (incomplete: boolean) => ({
-      candidates: candidates.toSorted(factoryNextPickOrder),
+      candidates: candidates.toSorted(factoryLiftedPickOrder(queued)),
       skipped,
       incomplete,
     });
@@ -1622,6 +1624,7 @@ const make = Effect.gen(function* () {
           if (item.invalid !== null) return listed(true);
           if (item.status !== "todo") continue;
           if (!filtered && label !== undefined && !item.labels.includes(label)) continue;
+          queued.push(item);
           if (item.blocked) {
             skipped.push({ item, reason: "blocked", blockedBy: item.blockedBy });
             continue;

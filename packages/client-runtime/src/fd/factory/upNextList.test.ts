@@ -107,6 +107,24 @@ describe("createFactoryUpNextAtoms", () => {
     expect(read()[0]?.rows.map((row) => row.item.key)).toEqual(["fd-2", "fd-1"]);
   });
 
+  it("starts an item a queued high item waits on first and names the high item as why", () => {
+    const { read } = harness("automatic", [
+      item("fd-medium", { priority: "medium", createdAt: "2026-11-01T09:00:00.000Z" }),
+      item("fd-low", { priority: "low" }),
+      item("fd-high", {
+        priority: "high",
+        blocked: true,
+        blockedBy: [WorkItemId.make("id-fd-low")],
+      }),
+    ]);
+
+    expect(read()[0]?.rows.map((row) => [row.item.key, row.before])).toEqual([
+      ["fd-low", "fd-high"],
+      ["fd-medium", undefined],
+      ["fd-high", undefined],
+    ]);
+  });
+
   it("leaves out a project with nothing queued", () => {
     const { read } = harness("automatic", []);
 

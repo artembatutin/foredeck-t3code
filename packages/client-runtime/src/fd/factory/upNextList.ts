@@ -4,14 +4,18 @@ import {
   type FactoryDelivery,
   type FactoryNextStatus,
 } from "@t3tools/contracts/fd/factory";
-import type { WorkItemSummary, WorkSource } from "@t3tools/contracts/fd/work-management";
+import {
+  type WorkItemSummary,
+  workItemRefString,
+  type WorkSource,
+} from "@t3tools/contracts/fd/work-management";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import type { WorkPagedListInput, WorkPagedSource } from "../work-management/index.ts";
 
 import { FACTORY_FLEET_INPUT } from "./fleet.ts";
-import { factoryUpNext } from "./upNext.ts";
+import { factoryLiftedBefore, factoryUpNext } from "./upNext.ts";
 
 /** A project's queued items in the order Factory starts them, each with its Work source. */
 export interface FactoryUpNextList {
@@ -19,7 +23,12 @@ export interface FactoryUpNextList {
   readonly projectId: ProjectId;
   /** Who starts its deliveries: with "owner", its queued items wait to be started by hand. */
   readonly start: "owner" | "automatic";
-  readonly rows: ReadonlyArray<{ readonly item: WorkItemSummary; readonly source: WorkSource }>;
+  /** `before` names the item waiting on one whose priority moves it ahead of its own. */
+  readonly rows: ReadonlyArray<{
+    readonly item: WorkItemSummary;
+    readonly source: WorkSource;
+    readonly before?: string;
+  }>;
   /** A source has a further page, so more items are queued than listed. */
   readonly more: boolean;
 }
@@ -91,13 +100,18 @@ export const createFactoryUpNextAtoms = (read: FactoryUpNextSources) => {
         const nextStatus = AsyncResult.value(
           get(read.nextStatus({ environmentId, input: { projectId } })),
         );
+        const items = lists.flatMap(({ pages }) => pages.items);
+        const lifted = factoryLiftedBefore(items);
         const rows = factoryUpNext(
-          lists.flatMap(({ pages }) => pages.items),
+          items,
           deliveries.value.deliveries.filter((delivery) => delivery.projectId === projectId),
           Option.isSome(nextStatus) ? (nextStatus.value?.overlapping ?? []) : [],
         ).flatMap((item) => {
           const source = bySource.get(item.ref.sourceId);
-          return source === undefined ? [] : [{ item, source }];
+          const before = lifted.get(workItemRefString(item.ref));
+          return source === undefined
+            ? []
+            : [{ item, source, ...(before === undefined ? {} : { before }) }];
         });
         if (rows.length === 0) return [];
         return [

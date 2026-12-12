@@ -5,6 +5,7 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import {
   removeWorkLabel,
+  workQueueBeforeLabel,
   type WorkUndoToast,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
@@ -96,12 +97,13 @@ export function FactoryUpNext({
           </Text>
         ) : null}
       </View>
-      {shown.map(({ item, source }, index) => (
+      {shown.map(({ item, source, before }, index) => (
         <UpNextRow
           key={`${item.ref.sourceId}:${item.ref.itemId}`}
           environmentId={environmentId}
           item={item}
           position={index + 1}
+          before={before === undefined ? null : workQueueBeforeLabel(before, messages)}
           removable={source.capabilities.fields.includes("labels")}
           onOpen={() => onOpen(item.ref)}
           onRemoved={onRemoved}
@@ -122,6 +124,7 @@ function UpNextRow({
   environmentId,
   item,
   position,
+  before,
   removable,
   onOpen,
   onRemoved,
@@ -130,6 +133,8 @@ function UpNextRow({
   readonly item: WorkItemSummary;
   /** Where it stands in the order Factory starts the project's items, from 1. */
   readonly position: number;
+  /** Why it starts ahead of its own priority (`before fd-x`); null when it does not. */
+  readonly before: string | null;
   /** Whether its source edits labels. */
   readonly removable: boolean;
   readonly onOpen: () => void;
@@ -163,7 +168,7 @@ function UpNextRow({
       <Text className="w-4 text-xs text-foreground-tertiary tabular-nums">{position}</Text>
       <View className="min-w-0 flex-1">
         <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-          {item.key}
+          {before === null ? item.key : `${item.key} · ${before}`}
         </Text>
         <Text className="text-sm text-foreground" numberOfLines={1}>
           {item.title}

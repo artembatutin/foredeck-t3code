@@ -28,6 +28,8 @@ export {
   FactoryStartFailureReason,
   FACTORY_AUTOPILOT_LABEL,
   factoryNextPickOrder,
+  factoryPickLifts,
+  factoryLiftedPickOrder,
   FACTORY_NEXT_OVERLAP_CANDIDATES,
   FACTORY_REVIEWERS_MAX,
   FactoryReviewerSpec,

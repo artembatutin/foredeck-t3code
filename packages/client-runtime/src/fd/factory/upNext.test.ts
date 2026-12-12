@@ -116,6 +116,18 @@ describe("factoryUpNext", () => {
     expect(keys(factoryUpNext(items, []))).toEqual(["low", "none", "blocked-high", "blocked-low"]);
   });
 
+  it("lists a low item a queued high item waits on before a medium item", () => {
+    const items = [
+      item("medium", { priority: "medium", createdAt: "2026-11-01T09:00:00.000Z" }),
+      item("low", { priority: "low" }),
+      item("high", { priority: "high", blocked: true, blockedBy: [WorkItemId.make("low")] }),
+    ];
+    expect(keys(factoryUpNext(items, []))).toEqual(["low", "medium", "high"]);
+    // A waiting item without the queue label lifts nothing.
+    const unlabeled = [...items.slice(0, 2), { ...items[2]!, labels: [] }];
+    expect(keys(factoryUpNext(unlabeled, []))).toEqual(["medium", "low"]);
+  });
+
   it("leaves out what Factory would not start", () => {
     const items = [
       item("queued"),
@@ -194,6 +206,29 @@ describe("factoryQueuedPlaces", () => {
       "fd-free02 2",
       "fd-block1 after fd-known1",
       "fd-block2 after id-unknown",
+    ]);
+  });
+
+  it("says which waiting item moved an item ahead of its own priority", () => {
+    const waits = (key: string, blocker: string, priority: WorkItemSummary["priority"]) =>
+      item(key, { blocked: true, blockedBy: [WorkItemId.make(blocker)], priority });
+    expect(
+      places(
+        [
+          item("fd-medium", { priority: "medium", createdAt: "2026-11-01T09:00:00.000Z" }),
+          item("fd-low001", { priority: "low" }),
+          item("fd-low002", { priority: "low" }),
+          waits("fd-mid001", "fd-low002", "medium"),
+          waits("fd-high01", "fd-low001", "high"),
+        ],
+        (ref) => ref.itemId,
+      ),
+    ).toEqual([
+      "fd-low001 Next · before fd-high01",
+      "fd-medium 2",
+      "fd-low002 3 · before fd-mid001",
+      "fd-high01 after fd-low001",
+      "fd-mid001 after fd-low002",
     ]);
   });
 

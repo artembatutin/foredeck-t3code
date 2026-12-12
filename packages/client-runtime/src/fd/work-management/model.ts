@@ -308,23 +308,38 @@ export const workShownLabels = (
 
 /**
  * A queued item's place in the order the feature driving it starts items: next, a number from 2,
- * or after the item blocking it, which leaves it unnumbered.
+ * or after the item blocking it, which leaves it unnumbered. `before` names the item waiting on it
+ * whose priority moved it up.
  */
 export type WorkQueuePlace =
-  | { readonly kind: "next" }
-  | { readonly kind: "number"; readonly place: number }
+  | { readonly kind: "next"; readonly before?: string }
+  | { readonly kind: "number"; readonly place: number; readonly before?: string }
   | { readonly kind: "after"; readonly key: string };
 
-export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallback): string =>
-  place.kind === "next"
-    ? resolve(msg({ context: "a queued work item's place: it starts next" })`Next`)
-    : place.kind === "number"
-      ? String(place.place)
-      : resolve(
-          msg({
-            context: "a queued work item waits for the item it names",
-          })`after ${{ key: place.key }}`,
-        );
+/** Why a queued item starts ahead of its own priority: `before fd-x`, the item waiting on it. */
+export const workQueueBeforeLabel = (key: string, resolve: M = mFallback): string =>
+  resolve(
+    msg({
+      context: "a queued work item starts early because the item it names waits on it",
+    })`before ${{ key }}`,
+  );
+
+export const workQueuePlaceLabel = (place: WorkQueuePlace, resolve: M = mFallback): string => {
+  if (place.kind === "after") {
+    return resolve(
+      msg({
+        context: "a queued work item waits for the item it names",
+      })`after ${{ key: place.key }}`,
+    );
+  }
+  const shown =
+    place.kind === "next"
+      ? resolve(msg({ context: "a queued work item's place: it starts next" })`Next`)
+      : String(place.place);
+  return place.before === undefined
+    ? shown
+    : `${shown} · ${workQueueBeforeLabel(place.before, resolve)}`;
+};
 
 /**
  * What a blocked item waits for: its first blocker `keyOf` names (the first by id when none is
