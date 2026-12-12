@@ -216,7 +216,9 @@ vi.mock("./shared", () => ({
   SOURCE_KIND_LABELS: { markdown: "Markdown" },
   WorkRepairNotice: () => null,
   WorkSourceGlyph: () => null,
+  WorkPriorityMark: () => null,
   WorkStatusBadge: () => null,
+  WorkStatusMark: () => null,
   workCommandError: (result: { cause: string }) => result.cause,
 }));
 vi.mock("./state", () => ({

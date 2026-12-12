@@ -130,17 +130,21 @@ vi.mock("../../threadRoutes", () => ({}));
 vi.mock("../list-rows", () => ({ FdRelativeTime: () => null }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("./LinkThreadDialog", () => ({ LinkThreadDialog: () => null }));
-vi.mock("./shared", () => ({
-  SOURCE_KIND_LABELS: { markdown: "Markdown", jira: "Jira" },
-  STATUS_LABELS: {
-    todo: "To do",
-    in_progress: "In progress",
-    done: "Done",
-    cancelled: "Cancelled",
-  },
-  WorkStatusBadge: () => null,
-  WorkStatusDot: () => null,
-}));
+vi.mock("./shared", async (importOriginal) => {
+  const { WorkPriorityMark, WorkStatusMark } = await importOriginal<typeof import("./shared")>();
+  return {
+    SOURCE_KIND_LABELS: { markdown: "Markdown", jira: "Jira" },
+    STATUS_LABELS: {
+      todo: "To do",
+      in_progress: "In progress",
+      done: "Done",
+      cancelled: "Cancelled",
+    },
+    WorkPriorityMark,
+    WorkStatusBadge: () => null,
+    WorkStatusMark,
+  };
+});
 // The board renders here too, to compare a card's Move to with the panel's status menu.
 vi.mock("@dnd-kit/core", () => ({
   DndContext: ({ children }: { children?: ReactNode }) => <>{children}</>,
@@ -328,6 +332,15 @@ const renderDetail = async (item: WorkItemDetailValue, itemSection?: WorkItemSec
 };
 const textOf = (node: ReactTestInstance): string =>
   node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
+/** The status kinds and priorities the marks under `root` show, in order. */
+const statusMarks = (root: ReactTestInstance) =>
+  root
+    .findAll((node) => node.type === "svg" && node.props["data-status-mark"] !== undefined)
+    .map((node) => node.props["data-status-mark"] as string);
+const priorityMarks = (root: ReactTestInstance) =>
+  root
+    .findAll((node) => node.type === "svg" && node.props["data-priority-mark"] !== undefined)
+    .map((node) => node.props["data-priority-mark"] as string);
 const buttonsNamed = (root: ReactTestInstance, name: string) =>
   root.findAll((node) => node.type === "button" && textOf(node) === name);
 const section = (view: ReactTestRenderer, label: string) =>
@@ -521,6 +534,15 @@ it("shows the item's labels in the status row, with Add label revealing the labe
   expect(
     status.findAll((node) => node.type === "input" && node.props["aria-label"] === "Add label"),
   ).toHaveLength(1);
+  await act(async () => view.unmount());
+});
+
+it("marks a priority the source cannot change beside its name in the status row", async () => {
+  const view = await renderDetail(detailItem({ priority: "high" }));
+  const status = view.root.find(
+    (node) => node.props.role === "group" && node.props["aria-label"] === "Work status",
+  );
+  expect(priorityMarks(status)).toEqual(["high"]);
   await act(async () => view.unmount());
 });
 
@@ -1240,6 +1262,7 @@ describe("the status menu", () => {
   const cardMenu = async (
     item: WorkItemDetailValue = jiraItem,
     statuses: ReadonlyArray<WorkWorkflowStatus> = jiraWorkflow,
+    read: (card: ReactTestInstance, board: ReactTestInstance) => unknown = menuOf,
   ) => {
     const source = {
       sourceId: ref.sourceId,
@@ -1271,7 +1294,7 @@ describe("the status menu", () => {
     await act(async () =>
       card.find((node) => typeof node.props.onOpenChange === "function").props.onOpenChange(true),
     );
-    const rows = menuOf(card);
+    const rows = read(card, view.root);
     await act(async () => view.unmount());
     return rows;
   };
@@ -1326,6 +1349,74 @@ describe("the status menu", () => {
     expect(panelMenu(view)).toEqual(expected);
     expect(await cardMenu(item, editorOrder)).toEqual(expected);
     await act(async () => view.unmount());
+  });
+
+  /** Each row of a status menu, or the button, by its name and the status kind its mark shows. */
+  const markedRows = (root: ReactTestInstance) =>
+    root
+      .findAll(
+        (node) =>
+          node.type === "button" &&
+          (node.props["data-menu-item"] === true || node.props["data-menu-trigger"] === true),
+      )
+      .map(
+        (row) =>
+          `${textOf(row).replace("Not reachable from here", "")}: ${statusMarks(row).join(", ")}`,
+      );
+
+  it("marks every row and the status button with the kind of the tracker's own status", async () => {
+    const view = await renderDetail(jiraItem);
+    expect(
+      markedRows(
+        view.root.find(
+          (node) => node.props.role === "group" && node.props["aria-label"] === "Work status",
+        ),
+      ),
+    ).toEqual([
+      "To Do: todo",
+      "To Do: todo",
+      "Backlog: todo",
+      "In Review: in_progress",
+      "Refinement: in_progress",
+      "Done: done",
+    ]);
+    await act(async () => view.unmount());
+  });
+
+  it("marks the board's column headers, the card's priority and its Move to rows", async () => {
+    const marked = await cardMenu(
+      detailItem({ ...jiraItem, priority: "high" }),
+      jiraWorkflow,
+      (card, board) => ({
+        columns: board
+          .findAll(
+            (node) =>
+              node.type === "h3" ||
+              (node.type === "button" && node.props["aria-expanded"] !== undefined),
+          )
+          .map((header) => `${textOf(header)}: ${statusMarks(header).join(", ")}`),
+        priority: priorityMarks(card),
+        // The first is the card's Move to button, which is the arrow, not a status.
+        rows: markedRows(card).slice(1),
+      }),
+    );
+    expect(marked).toEqual({
+      columns: [
+        "To Do1: todo",
+        "Backlog0: todo",
+        "Refinement0: in_progress",
+        "In Review0: in_progress",
+        "Done0: done",
+      ],
+      priority: ["high"],
+      rows: [
+        "To Do: todo",
+        "Backlog: todo",
+        "In Review: in_progress",
+        "Refinement: in_progress",
+        "Done: done",
+      ],
+    });
   });
 
   it("refuses a status no transition reaches, sending nothing", async () => {

@@ -72,6 +72,7 @@ import {
   type WorkOpenItem,
   type WorkPriority,
   type WorkSource,
+  type WorkStatus,
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
@@ -86,9 +87,6 @@ import {
   ListTodoIcon,
   PlusIcon,
   SearchIcon,
-  SignalHighIcon,
-  SignalLowIcon,
-  SignalMediumIcon,
   TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
@@ -150,7 +148,14 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { FdListGhost, FdListRow } from "../list-rows";
 import { type CreateWorkItemAction, CreateWorkItemDialog } from "./CreateWorkItemDialog";
 import { workCreatedCard, workFiltersHide } from "./createdWorkItem";
-import { WorkRepairNotice, WorkSourceGlyph, WorkStatusBadge, workCommandError } from "./shared";
+import {
+  WorkPriorityMark,
+  WorkRepairNotice,
+  WorkSourceGlyph,
+  WorkStatusBadge,
+  WorkStatusMark,
+  workCommandError,
+} from "./shared";
 import {
   useReadableWorkEnvironments,
   useWorkSupport,
@@ -1766,6 +1771,13 @@ function ListSkeleton() {
   return <FdListGhost label={gt`Loading work items`} />;
 }
 
+/** The status a list group stands for, whose mark its header shows; the others are not statuses. */
+const GROUP_STATUS: Partial<Record<WorkListGroup, WorkStatus>> = {
+  "in-progress": "in_progress",
+  "not-started": "todo",
+  done: "done",
+};
+
 /** A group of the All and Active lists: a header naming whose move it is, then its rows. */
 function WorkListGroupSection({
   group,
@@ -1789,6 +1801,7 @@ function WorkListGroupSection({
 }) {
   const messages = useMessages();
   const label = messages(WORK_LIST_GROUPS.find((entry) => entry.value === group)!.label);
+  const groupStatus = GROUP_STATUS[group];
   return (
     <div role="group" aria-label={label}>
       <button
@@ -1801,6 +1814,9 @@ function WorkListGroupSection({
           aria-hidden
           className={cn("size-3.5 transition-transform", open && "rotate-90")}
         />
+        {groupStatus === undefined ? null : (
+          <WorkStatusMark status={groupStatus} className="size-3" />
+        )}
         <span>{label}</span>
         {count === null ? null : (
           <span className="tabular-nums">
@@ -1819,20 +1835,13 @@ function WorkListGroupSection({
   );
 }
 
-const PRIORITY_GLYPHS = {
-  high: SignalHighIcon,
-  medium: SignalMediumIcon,
-  low: SignalLowIcon,
-} as const;
-
 /** The item's own priority, as quiet meta text: a property of the item, not something waiting on you. */
 function WorkRowPriority({ priority, separator }: { priority: WorkPriority; separator: string }) {
   const messages = useMessages();
-  const Glyph = PRIORITY_GLYPHS[priority];
   return (
     <span className="flex shrink-0 items-center gap-1">
       {separator}
-      <Glyph aria-hidden className="size-3" />
+      <WorkPriorityMark priority={priority} className="size-3" />
       {messages(PRIORITY_LABELS[priority])}
     </span>
   );

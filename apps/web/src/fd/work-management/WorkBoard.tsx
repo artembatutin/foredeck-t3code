@@ -42,14 +42,7 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
-import {
-  ArrowRightLeftIcon,
-  ChevronRightIcon,
-  GripVerticalIcon,
-  SignalHighIcon,
-  SignalLowIcon,
-  SignalMediumIcon,
-} from "lucide-react";
+import { ArrowRightLeftIcon, ChevronRightIcon, GripVerticalIcon } from "lucide-react";
 import {
   type KeyboardEventHandler,
   type PointerEventHandler,
@@ -79,7 +72,7 @@ import { cn, randomUUID } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
-import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkStatusDot } from "./shared";
+import { SOURCE_KIND_LABELS, STATUS_LABELS, WorkPriorityMark, WorkStatusMark } from "./shared";
 import { workCommands, workEnvironment } from "./state";
 import { withStatusVersionCounts } from "./versionCounts";
 import { useWorkToasts } from "./useWorkToasts";
@@ -97,12 +90,6 @@ export interface WorkBoardEntry {
   readonly source: WorkSource;
   readonly item: WorkItemSummary;
 }
-
-const PRIORITY_GLYPHS = {
-  high: SignalHighIcon,
-  medium: SignalMediumIcon,
-  low: SignalLowIcon,
-} as const;
 
 const NO_COLUMNS: ReadonlySet<string> = new Set();
 
@@ -1005,7 +992,7 @@ function WorkBoardColumnView({
   const { setNodeRef, isOver } = useDroppable({ id: column.key, disabled: !accepts });
   const header = (
     <>
-      <WorkStatusDot status={column.status} />
+      <WorkStatusMark status={column.status} />
       <span className="min-w-0 truncate">{name}</span>
       {count === null ? null : <span className="tabular-nums text-muted-foreground">{count}</span>}
     </>
@@ -1067,7 +1054,6 @@ function WorkBoardCardFace({
   controls: boolean | "hover";
 }) {
   const messages = useMessages();
-  const Glyph = item.priority === null ? null : PRIORITY_GLYPHS[item.priority];
   return (
     <span className="flex min-w-0 flex-col gap-1 rounded-md border bg-card px-3 py-2 text-left shadow-xs/5">
       <span
@@ -1082,9 +1068,9 @@ function WorkBoardCardFace({
       </span>
       <span className="line-clamp-3 text-sm">{item.title}</span>
       <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
-        {item.priority !== null && Glyph !== null ? (
+        {item.priority !== null ? (
           <span className="flex shrink-0 items-center gap-1">
-            <Glyph aria-hidden className="size-3" />
+            <WorkPriorityMark priority={item.priority} className="size-3" />
             {messages(PRIORITY_LABELS[item.priority])}
           </span>
         ) : null}

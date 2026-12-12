@@ -1,12 +1,33 @@
 import { WORK_STATUS_LABELS } from "@t3tools/client-runtime/fd/work-management";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { WorkSourceKind, WorkStatus } from "@t3tools/contracts/fd/work-management";
+import type {
+  WorkPriority,
+  WorkSourceKind,
+  WorkStatus,
+} from "@t3tools/contracts/fd/work-management";
 import { msg, T, useMessages } from "gt-react";
-import { BugIcon, FileTextIcon, GithubIcon, ShieldCheckIcon, TicketIcon } from "lucide-react";
+import {
+  BugIcon,
+  CircleCheckIcon,
+  CircleHelpIcon,
+  CircleIcon,
+  CircleSlashIcon,
+  ContrastIcon,
+  FileTextIcon,
+  GithubIcon,
+  type LucideIcon,
+  MinusIcon,
+  ShieldCheckIcon,
+  SignalHighIcon,
+  SignalLowIcon,
+  SignalMediumIcon,
+  TicketIcon,
+} from "lucide-react";
 
 import { Badge } from "../../components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../components/ui/empty";
 import { m } from "../../i18n/messages";
+import { cn } from "../../lib/utils";
 
 export const STATUS_LABELS = WORK_STATUS_LABELS;
 
@@ -21,23 +42,66 @@ const STATUS_VARIANTS: Record<
   unknown: "warning",
 };
 
-/** A dot in the colour `WorkStatusBadge` gives each Work status. */
-const STATUS_DOTS: Record<WorkStatus, string> = {
-  todo: "border border-muted-foreground/60",
-  in_progress: "bg-info",
-  done: "bg-success",
-  cancelled: "bg-muted-foreground/50",
-  unknown: "bg-warning",
+interface WorkMark {
+  readonly icon: LucideIcon;
+  readonly className: string;
+}
+
+/** The one mark of each status kind; each differs in shape, so colour is never the only cue. */
+export const STATUS_MARKS: Record<WorkStatus, WorkMark> = {
+  todo: { icon: CircleIcon, className: "text-muted-foreground" },
+  // Contrast's half is an outline in lucide; filling it makes the half-done circle.
+  in_progress: { icon: ContrastIcon, className: "text-info [&_path]:fill-current" },
+  done: { icon: CircleCheckIcon, className: "text-success" },
+  cancelled: { icon: CircleSlashIcon, className: "text-muted-foreground" },
+  unknown: { icon: CircleHelpIcon, className: "text-warning" },
 };
 
-export function WorkStatusDot({ status }: { status: WorkStatus }) {
-  return <span aria-hidden className={`size-2 shrink-0 rounded-full ${STATUS_DOTS[status]}`} />;
+/** The one mark of each priority, bars rising with it. */
+export const PRIORITY_MARKS: Record<WorkPriority | "none", WorkMark> = {
+  high: { icon: SignalHighIcon, className: "text-warning" },
+  medium: { icon: SignalMediumIcon, className: "text-foreground" },
+  low: { icon: SignalLowIcon, className: "text-muted-foreground" },
+  none: { icon: MinusIcon, className: "text-muted-foreground" },
+};
+
+/** A status kind's mark; it sits beside the status's name, so it is hidden from assistive tech. */
+export function WorkStatusMark({ status, className }: { status: WorkStatus; className?: string }) {
+  const { icon: Icon, className: tone } = STATUS_MARKS[status];
+  return (
+    <Icon
+      aria-hidden
+      data-status-mark={status}
+      className={cn("size-3.5 shrink-0", tone, className)}
+    />
+  );
+}
+
+/** A priority's mark; it sits beside the priority's name, so it is hidden from assistive tech. */
+export function WorkPriorityMark({
+  priority,
+  className,
+}: {
+  priority: WorkPriority | "none";
+  className?: string;
+}) {
+  const { icon: Icon, className: tone } = PRIORITY_MARKS[priority];
+  return (
+    <Icon
+      aria-hidden
+      data-priority-mark={priority}
+      className={cn("size-3.5 shrink-0", tone, className)}
+    />
+  );
 }
 
 export function WorkStatusBadge({ status, label }: { status: WorkStatus; label?: string }) {
   const messages = useMessages();
   return (
-    <Badge variant={STATUS_VARIANTS[status]}>{label ?? messages(STATUS_LABELS[status])}</Badge>
+    <Badge variant={STATUS_VARIANTS[status]}>
+      <WorkStatusMark status={status} className="size-3" />
+      {label ?? messages(STATUS_LABELS[status])}
+    </Badge>
   );
 }
 

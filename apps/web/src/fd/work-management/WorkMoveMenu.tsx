@@ -3,7 +3,11 @@ import {
   workBoardAccepts,
   workBoardReachable,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { WorkSourceId, WorkTransition } from "@t3tools/contracts/fd/work-management";
+import type {
+  WorkSourceId,
+  WorkStatus,
+  WorkTransition,
+} from "@t3tools/contracts/fd/work-management";
 import { T } from "gt-react";
 import { CheckIcon } from "lucide-react";
 
@@ -14,10 +18,13 @@ import {
   MenuItemDetail,
   MenuSeparator,
 } from "../../components/ui/menu";
+import { WorkStatusMark } from "./shared";
 
 export interface WorkMoveTarget {
   readonly key: string;
   readonly name: string;
+  /** The status kind, whose mark the row shows; a tracker's own status takes its kind's. */
+  readonly status: WorkStatus;
 }
 
 /** What a status menu offers an item: where it is, where it can go, and which of those it reaches. */
@@ -48,10 +55,10 @@ export const workMoveTargets = (
   transitions: ReadonlyArray<WorkTransition> | null,
   nameOf: (column: WorkBoardColumn) => string,
 ): WorkMoveTargets => ({
-  current: from === null ? null : { key: from.key, name: nameOf(from) },
+  current: from === null ? null : { key: from.key, name: nameOf(from), status: from.status },
   targets: columns
     .filter((column) => column.key !== from?.key && workBoardAccepts(column, sourceId))
-    .map((column) => ({ key: column.key, name: nameOf(column) })),
+    .map((column) => ({ key: column.key, name: nameOf(column), status: column.status })),
   reachable:
     transitions === null
       ? null
@@ -101,6 +108,7 @@ export function WorkMoveMenuItems({
   ];
   const menuItem = (target: WorkMoveTarget, unreachable = false) => (
     <MenuItem key={target.key} onClick={() => onMove(target.key)}>
+      <WorkStatusMark status={target.status} />
       {target.name}
       {unreachable ? (
         <MenuItemDetail data-unreachable>
@@ -116,6 +124,7 @@ export function WorkMoveMenuItems({
       {current === null ? null : (
         <>
           <MenuItem data-current aria-current="true">
+            <WorkStatusMark status={current.status} />
             {current.name}
             <CheckIcon className="ms-auto" />
           </MenuItem>

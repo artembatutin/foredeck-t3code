@@ -1,4 +1,4 @@
-import { isValidElement } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -25,7 +25,21 @@ vi.mock("../../components/ui/button", () => ({
   Button: (props: object) => <button {...props} />,
 }));
 vi.mock("../../components/ui/input", () => ({ Input: (props: object) => <input {...props} /> }));
-vi.mock("../../components/ui/menu", () => ({}));
+vi.mock("../../components/ui/menu", () => {
+  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
+  return {
+    Menu: passthrough,
+    MenuPopup: passthrough,
+    MenuRadioGroup: passthrough,
+    MenuRadioItem: ({ children, value }: { children?: ReactNode; value: string }) => (
+      <div data-radio-item={value}>{children}</div>
+    ),
+    MenuRadioItemIndicator: () => null,
+    MenuTrigger: ({ children }: { children?: ReactNode }) => (
+      <button data-menu-trigger>{children}</button>
+    ),
+  };
+});
 vi.mock("../../components/ui/popover", () => {
   const passthrough = ({ children }: { children?: unknown }) => children ?? null;
   return { Popover: passthrough, PopoverPopup: passthrough, PopoverTrigger: passthrough };
@@ -128,4 +142,36 @@ it("offers people already assigned on the list when the source cannot search peo
   expect(update).toHaveBeenCalledWith({ assignee: "zoe" });
   await act(async () => view.unmount());
   vi.unstubAllGlobals();
+});
+
+it("marks the priority button and every row of its menu with that priority's own mark", async () => {
+  const detail = { ref, priority: "high" } as unknown as WorkItemDetail;
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = create(
+      <WorkItemFieldControls
+        environmentId={"env-a" as EnvironmentId}
+        item={detail}
+        can={(field) => field === "priority"}
+        update={vi.fn()}
+      />,
+    );
+  });
+  const markOf = (node: ReactTestInstance) =>
+    node
+      .findAll((part) => part.type === "svg" && part.props["data-priority-mark"] !== undefined)
+      .map((part) => part.props["data-priority-mark"] as string);
+  const button = view.root.find((node) => node.props["data-menu-trigger"] === true);
+  expect(markOf(button)).toEqual(["high"]);
+  expect(
+    view.root
+      .findAll((node) => node.type === "div" && node.props["data-radio-item"] !== undefined)
+      .map((row) => [row.props["data-radio-item"], markOf(row)]),
+  ).toEqual([
+    ["high", ["high"]],
+    ["medium", ["medium"]],
+    ["low", ["low"]],
+    ["none", ["none"]],
+  ]);
+  await act(async () => view.unmount());
 });
