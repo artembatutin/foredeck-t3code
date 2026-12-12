@@ -351,6 +351,19 @@ export function workListKeyStep(key: string, index: number, count: number): numb
 const rowButton = (listItem: Element | null | undefined) =>
   listItem?.querySelector<HTMLButtonElement>("button") ?? null;
 
+/**
+ * Puts focus on an item's list row or board card, or on the list or board itself when the
+ * item is not shown there, so focus never falls to the page body.
+ */
+function focusWorkItem(root: HTMLElement | null, ref: string) {
+  if (root === null) return;
+  const shown = [...root.querySelectorAll("[data-work-item]")].find(
+    (element) => element.getAttribute("data-work-item") === ref,
+  );
+  const target = rowButton(shown) ?? root.querySelector<HTMLElement>("[data-work-items]");
+  target?.focus();
+}
+
 const NO_GROUP_HINT = () => null;
 const NO_LABELS: ReadonlyArray<string> = [];
 
@@ -461,7 +474,16 @@ function WorkProjectView({
     for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
     void navigate({ to: "/work", search: next as WorkSearch, replace: true });
   };
-  useEscapeToGoBack(search.item === undefined ? onProjects : () => setSearch({ item: undefined }));
+  const itemsRef = useRef<HTMLDivElement>(null);
+  const closeItem = () => {
+    const ref = search.item;
+    setSearch({ item: undefined });
+    if (ref === undefined) return;
+    focusWorkItem(itemsRef.current, ref);
+    // A narrow layout hides the list while an item is open, so its row takes focus a frame later.
+    requestAnimationFrame(() => focusWorkItem(itemsRef.current, ref));
+  };
+  useEscapeToGoBack(search.item === undefined ? onProjects : closeItem);
   useWorkUndoShortcut();
 
   const support = useWorkSupport();
@@ -1079,13 +1101,6 @@ function WorkProjectView({
         onSelect={selectItem}
       />
     );
-  const listRef = useRef<HTMLDivElement>(null);
-  const focusRow = (ref: string) => {
-    const listItems = listRef.current?.querySelectorAll("[data-work-item]") ?? [];
-    rowButton(
-      [...listItems].find((element) => element.getAttribute("data-work-item") === ref),
-    )?.focus();
-  };
   // Group headers sit outside the list items, so only rows take part in the walk.
   const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -1111,11 +1126,7 @@ function WorkProjectView({
     )
       return;
     event.preventDefault();
-    const ref = search.item;
-    setSearch({ item: undefined });
-    focusRow(ref);
-    // A narrow layout hides the list while an item is open, so its row takes focus a frame later.
-    requestAnimationFrame(() => focusRow(ref));
+    closeItem();
   };
   const loadMoreRow = (label: ReactNode, onClick: () => void, waiting: boolean) => (
     <div className="flex justify-center py-3 text-xs text-muted-foreground">
@@ -1158,9 +1169,10 @@ function WorkProjectView({
   };
   const renderList = (hintOf: (item: WorkItemSummary) => WorkListGroupHint | null) => (
     <div
-      ref={listRef}
-      className={grouped ? "space-y-3" : "space-y-0.5"}
+      className={cn("outline-none", grouped ? "space-y-3" : "space-y-0.5")}
       role="list"
+      data-work-items
+      tabIndex={-1}
       aria-label={gt`Work items`}
       onKeyDown={onListKeyDown}
     >
@@ -1598,7 +1610,9 @@ function WorkProjectView({
                   }
                 />
               ) : null}
-              {body}
+              <div ref={itemsRef} className="contents">
+                {body}
+              </div>
             </WorkspacePageContainer>
           </div>
         </div>
@@ -1620,7 +1634,7 @@ function WorkProjectView({
                 )}
                 ownedLabels={ownedLabels}
                 onOpenItem={(ref) => setSearch({ item: workItemRefString(ref), assignedToMe })}
-                onClose={() => setSearch({ item: undefined })}
+                onClose={closeItem}
               />
             </WorkItemPanel>
           </div>
