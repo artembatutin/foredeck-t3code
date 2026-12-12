@@ -758,8 +758,11 @@ interface HostedPullRequest {
 const hostedPullRequests = () => {
   const byBranch = new Map<string, HostedPullRequest>();
   const merges: Array<{ readonly number: number; readonly expectedHeadSha?: string }> = [];
+  /** How the fake host answers the next merges, one each, before merging as it would. */
+  const mergeAnswers: Array<Effect.Effect<void, PullRequestService.PullRequestError>> = [];
   return {
     merges,
+    mergeAnswers,
     /** Takes a merge in without merging, as a merge queue does; the pull request stays open. */
     queuesMerges: false,
     of: (branch: string) => {
@@ -931,14 +934,18 @@ const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
   Layer.mock(PullRequestService.PullRequestService)({
     invalidate: () => Effect.void,
     runAction: ({ action, number, expectedHeadSha }) =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
         if (action !== "merge") return assert.fail(`The fake host takes no ${action}.`);
         hosted.merges.push({
           number,
           ...(expectedHeadSha === undefined ? {} : { expectedHeadSha }),
         });
-        if (!hosted.queuesMerges) hosted.setState(number, "merged");
-        return undefined;
+        return (hosted.mergeAnswers.shift() ?? Effect.void).pipe(
+          Effect.map(() => {
+            if (!hosted.queuesMerges) hosted.setState(number, "merged");
+            return undefined;
+          }),
+        );
       }),
     detail: ({ number }) =>
       Effect.suspend(() => {
@@ -1639,6 +1646,11 @@ export interface World {
     readonly number: number;
     readonly expectedHeadSha?: string;
   }>;
+  /**
+   * How the fake host answers its next merges, one each and in order; one that succeeds merges
+   * as the host would, and one that fails merges nothing it does not do itself.
+   */
+  readonly hostMergeAnswers: Array<Effect.Effect<void, PullRequestService.PullRequestError>>;
   /** Every worktree removal Factory asked the Git workflow for, in order. */
   readonly worktreeRemovals: ReadonlyArray<VcsRemoveWorktreeInput>;
   /**
@@ -2053,6 +2065,7 @@ export const withProject = <A, E>(
         rewordPullRequest: hosted.reword,
         setHostedPullRequestState: hosted.setState,
         hostedMerges: hosted.merges,
+        hostMergeAnswers: hosted.mergeAnswers,
         worktreeRemovals,
         publishHooks,
         publishing,

@@ -60,7 +60,11 @@ import {
   FactoryPublicationProblem,
 } from "./git/settle.ts";
 import { describeHostFailure } from "./git/hostFailure.ts";
-import { type FactoryHostServerError, retryingHostFailures } from "./git/hostRetry.ts";
+import {
+  type FactoryHostServerError,
+  retryingHostFailures,
+  retryingHostRequest,
+} from "./git/hostRetry.ts";
 import { readWorktreeState } from "./git/worktreeState.ts";
 import type { FactoryStoreError } from "./persistence/errors.ts";
 import * as FactoryDeliveryStore from "./persistence/FactoryDeliveryStore.ts";
@@ -902,28 +906,35 @@ const make = Effect.gen(function* () {
           }),
         );
 
+  /** One read of the pull request as its host holds it now, past the client's cache. */
+  const readSavedOnce = Effect.fn("FactoryPullRequest.readSavedOnce")(function* (
+    delivery: FactoryDeliveryStore.StoredFactoryDelivery,
+    pullRequest: FactoryOpenedPullRequest,
+    threadId: ThreadId,
+  ) {
+    const key = yield* pullRequestKey(threadId, pullRequest);
+    if (key === null) return null;
+    const reference = {
+      projectId: delivery.projectId,
+      host: key.host,
+      repository: key.repository,
+      number: pullRequest.number,
+    };
+    yield* pullRequestDetails.invalidate({ reference });
+    return yield* pullRequestDetails.detail(reference);
+  });
+
   /**
-   * The pull request as its host holds it now, not as a client's read left it in the cache. Null
-   * when it cannot be read, whatever the reason: a host Factory cannot read, or a pull request that
-   * cannot be named, has not been shown to comply.
+   * The pull request as its host holds it now, read again after a server error or silence as
+   * opening it is. Null when it cannot be read, whatever the reason: a host Factory cannot read, or
+   * a pull request that cannot be named, has not been shown to comply.
    */
   const readSaved = Effect.fn("FactoryPullRequest.readSaved")(
-    function* (
+    (
       delivery: FactoryDeliveryStore.StoredFactoryDelivery,
       pullRequest: FactoryOpenedPullRequest,
       threadId: ThreadId,
-    ) {
-      const key = yield* pullRequestKey(threadId, pullRequest);
-      if (key === null) return null;
-      const reference = {
-        projectId: delivery.projectId,
-        host: key.host,
-        repository: key.repository,
-        number: pullRequest.number,
-      };
-      yield* pullRequestDetails.invalidate({ reference });
-      return yield* pullRequestDetails.detail(reference);
-    },
+    ) => retryingHostRequest(readSavedOnce(delivery, pullRequest, threadId)),
     Effect.catchCause((cause) =>
       Cause.hasInterruptsOnly(cause)
         ? Effect.interrupt
@@ -1858,21 +1869,31 @@ const make = Effect.gen(function* () {
         Effect.orElseSucceed(() => null),
       );
       if (key === null) return yield* new FactoryPullRequestUnwatchableError({ deliveryId });
-      yield* pullRequestDetails
-        .runAction({
+      // Asked again only once a read shows it did not merge, so a merge whose answer was lost
+      // is not sent twice; a read that fails ends the retries.
+      const mergedAlready = readSavedOnce(delivery, pullRequest, basis.author).pipe(
+        Effect.flatMap((saved) =>
+          saved === null
+            ? Effect.fail(new FactoryPullRequestUnwatchableError({ deliveryId }))
+            : Effect.succeed(saved.state === "merged" ? Option.some(undefined) : Option.none()),
+        ),
+      );
+      yield* retryingHostRequest(
+        pullRequestDetails.runAction({
           projectId: delivery.projectId,
           host: key.host,
           repository: key.repository,
           number: pullRequest.number,
           action: "merge",
           expectedHeadSha: basis.approvedSha,
-        })
-        .pipe(
-          Effect.mapError(
-            (cause) =>
-              new FactoryPullRequestMergeError({ deliveryId, number: pullRequest.number, cause }),
-          ),
-        );
+        }),
+        mergedAlready,
+      ).pipe(
+        Effect.mapError(
+          (cause) =>
+            new FactoryPullRequestMergeError({ deliveryId, number: pullRequest.number, cause }),
+        ),
+      );
       return (yield* readSaved(delivery, pullRequest, basis.author))?.state === "merged";
     },
   );

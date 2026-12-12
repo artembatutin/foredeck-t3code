@@ -44,7 +44,7 @@ export const isHostFailure = (error: unknown) =>
   );
 
 /** What `error` says of the host's answer: the deepest status, rate limit or silence wins. */
-const hostFailureOf = (error: unknown): HostFailure => {
+export const hostFailureOf = (error: unknown): HostFailure => {
   const links = linksOf(error);
   // A provider's own detail, the nearest one to the caller, is what it said.
   const detail = links.map((link) => stringOf(link.detail)).find((said) => said !== null) ?? null;
@@ -81,7 +81,7 @@ const hostFailureOf = (error: unknown): HostFailure => {
 };
 
 /** The host's name, from the first link that names its provider or host. */
-const hostNameOf = (error: unknown) => {
+export const hostNameOf = (error: unknown) => {
   for (const link of linksOf(error)) {
     if (typeof link.provider === "string") {
       return builtInSourceControlDefinitions.find(link.provider)?.label ?? link.provider;

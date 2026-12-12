@@ -11,6 +11,7 @@ import {
   type OrchestrationV2ThreadShell,
   ProjectId,
   type PullRequestDetail,
+  PullRequestOperationError,
   PullRequestUnavailableError,
   RunId,
   SourceControlProviderError,
@@ -18,6 +19,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { FactoryDeliveryId, FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
+import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
 import {
   type WorkItemDetail,
@@ -2738,6 +2740,62 @@ describe("the PR stage", () => {
           assert.strictEqual(yield* publishedOf(cwd), reviewed);
           // A read before the push, and none after: the push changes no text.
           assert.deepStrictEqual(world.savedReads, ["invalidated", "read", "invalidated", "read"]);
+        }),
+      ),
+    );
+
+    it.effect("reads the saved pull request again after a server error, then pushes", () =>
+      withWorld((world) =>
+        Effect.gen(function* () {
+          const { cwd, deliveryId, reviewed } = yield* reviewAccepted(world);
+          yield* runEnds(deliveryId, reviewer, reviewRun);
+          const failed = yield* Queue.unbounded<void>();
+          let failures = 1;
+          world.saved = (sent) =>
+            failures-- > 0
+              ? Queue.offer(failed, undefined).pipe(
+                  Effect.andThen(
+                    Effect.fail(
+                      new PullRequestOperationError({
+                        operation: "detail",
+                        detail: "GitHub returned HTTP 502.",
+                        cause: new PullRequestProviderError({
+                          provider: SourceControlProviderKind.make("github"),
+                          operation: "getChangeRequest",
+                          reason: "failed",
+                          detail: "GitHub returned HTTP 502.",
+                          cause: new GitHubRequestPolicy.GitHubApiResponseError({
+                            host: "github.com",
+                            operation: "getChangeRequest",
+                            status: 502,
+                          }),
+                        }),
+                      }),
+                    ),
+                  ),
+                )
+              : Effect.succeed(sent);
+
+          const pullRequests = yield* FactoryPullRequest.FactoryPullRequest;
+          const publishing = yield* Effect.forkChild(
+            pullRequests.open(yield* storedOf(deliveryId), { id: 6, type: "open_pr" }),
+          );
+          yield* Queue.take(failed);
+          yield* TestClock.adjust("5 seconds");
+          const published = yield* Fiber.join(publishing);
+
+          assert.isUndefined(published.publicationFailure);
+          assert.deepStrictEqual(
+            world.calls.map(({ action }) => action),
+            ["create_pr", "push"],
+          );
+          assert.strictEqual(yield* publishedOf(cwd), reviewed);
+          assert.deepStrictEqual(world.savedReads.slice(2), [
+            "invalidated",
+            "read",
+            "invalidated",
+            "read",
+          ]);
         }),
       ),
     );
