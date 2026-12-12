@@ -27,6 +27,7 @@ vi.mock("./state", async () => {
       stop: command("stop"),
       cancel: command("cancel"),
       rejectPlan: command("rejectPlan"),
+      runOnModel: command("runOnModel"),
     },
   };
 });

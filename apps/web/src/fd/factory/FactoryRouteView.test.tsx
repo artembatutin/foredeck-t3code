@@ -107,12 +107,26 @@ const finished: ReadonlyArray<FactoryFinishedEnvironment> = [
   },
 ];
 
+const page = vi.hoisted(() => ({
+  /** Replaces parts of the fleet's state for one test. */
+  fleet: {} as Record<string, unknown>,
+  showsFinished: true,
+  showsUpNext: true,
+  refresh: (() => {}) as () => void,
+}));
+
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("./hooks", () => ({
-  useFactoryFleet: () => ({ ...fleet, failed: [], disconnected: [], loading: false }),
-  useFactoryFinished: () => finished,
-  useFactoryUpNext: () => [upNext(projectA, 2), upNext(projectB, 3)],
-  useRefreshFactoryFleet: () => () => {},
+  useFactoryFleet: () => ({
+    ...fleet,
+    failed: [],
+    disconnected: [],
+    loading: false,
+    ...page.fleet,
+  }),
+  useFactoryFinished: () => (page.showsFinished ? finished : []),
+  useFactoryUpNext: () => (page.showsUpNext ? [upNext(projectA, 2), upNext(projectB, 3)] : []),
+  useRefreshFactoryFleet: () => page.refresh,
 }));
 vi.mock("../../hooks/useLiveRefresh", () => ({ useLiveRefresh: () => {} }));
 vi.mock("../../hooks/useNowMinute", () => ({ useNowMinute: () => "2026-12-05T15:00" }));
@@ -180,7 +194,11 @@ vi.mock("../../components/ui/toggle-group", () => ({
   Toggle: ({ children }: { children: ReactNode }) => <button type="button">{children}</button>,
 }));
 vi.mock("../../components/ui/button", () => ({
-  Button: ({ children }: { children: ReactNode }) => <button type="button">{children}</button>,
+  Button: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
+    <button type="button" onClick={onClick}>
+      {children}
+    </button>
+  ),
 }));
 vi.mock("../../env", () => ({ isElectron: false }));
 
@@ -191,7 +209,22 @@ let renderer: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = undefined;
+  page.fleet = {};
+  page.showsFinished = true;
+  page.showsUpNext = true;
+  page.refresh = () => {};
 });
+
+const render = () => {
+  act(() => {
+    renderer = create(<FactoryRouteView search={{}} />);
+  });
+  return renderer!.root;
+};
+const fdStates = (root: ReturnType<typeof render>, state: string) =>
+  root.findAll((node) => typeof node.type === "string" && node.props["data-fd-state"] === state);
+const textOf = (node: ReturnType<typeof render>): string =>
+  node.children.map((child) => (typeof child === "string" ? child : textOf(child))).join("");
 
 /** The page's text outside its rows, one string per element. */
 const textAroundRows = (node: ReactTestRendererJSON | string | null): Array<string> => {
@@ -220,5 +253,42 @@ describe("FactoryRouteView", () => {
     expect(timesSaid(text, 7)).toBe(1);
     expect(text).toContain("4 running");
     expect(timesSaid(text, 4)).toBe(1);
+  });
+
+  it("shows a failed read as the shared failure, whose Retry reads the deliveries again", () => {
+    page.refresh = vi.fn();
+    page.fleet = { failed: [environmentId] };
+    const root = render();
+    const [failure] = fdStates(root, "failure");
+    expect(failure).toBeDefined();
+    expect(textOf(failure!)).toContain("Could not read deliveries on env-a.");
+    const retry = failure!.findAll((node) => node.type === "button" && textOf(node) === "Retry");
+    expect(retry).toHaveLength(1);
+    act(() => retry[0]!.props.onClick());
+    expect(page.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the first load as the list skeleton", () => {
+    page.fleet = {
+      environments: [{ environmentId, supported: true, deliveries: null }],
+      loading: true,
+    };
+    page.showsFinished = false;
+    page.showsUpNext = false;
+    const root = render();
+    expect(fdStates(root, "list-loading")).toHaveLength(1);
+  });
+
+  it.each([
+    ["nothing finished", false],
+    ["deliveries finished", true],
+  ])("says no active deliveries in the shared empty state, with Open Work, when %s", (_, done) => {
+    page.fleet = { environments: [{ environmentId, supported: true, deliveries: [] }] };
+    page.showsFinished = done;
+    page.showsUpNext = false;
+    const empty = fdStates(render(), "empty");
+    expect(empty).toHaveLength(1);
+    expect(textOf(empty[0]!)).toContain("No active deliveries");
+    expect(textOf(empty[0]!)).toContain("Open Work");
   });
 });

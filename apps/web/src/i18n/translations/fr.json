@@ -23125,6 +23125,7 @@
   "da71c5d7f336c657": "Validé",
   "270f17cdcab2a354": "Modifications requises",
   "9b9821869a1432e6": "Acceptation",
+  "8ef0fae8e374c375": "Chargement des livraisons…",
   "1b351acea405d1d5": "Fil d’Ariane de Factory",
   "4922bb99b6524009": [["key"], " retiré de la file"],
   "d30b3f20bc399347": ["Annulé. ", ["key"], " est de nouveau dans la file"],
@@ -23165,6 +23166,7 @@
   "8acc890cb5d40c5d": "Faible",
   "bd7913b2f1da9dfc": "une gravité faible bloque la revue",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
+  "d21248b0078d8620": "Chargement des paramètres de Factory…",
   "59a83eee6c220ad7": "Paramètres de Factory",
   "49f06b31f1f162ae": "Vérification",
   "3f548c2636dc96c5": "Préparation",
@@ -23184,7 +23186,6 @@
     },
     " modifications de Factory de retard sur main. Réinstallez-la pour les utiliser."
   ],
-  "76c0e414a4a14beb": "Chargement des paramètres de Factory…",
   "476f2c64188894cf": "Ce sont les valeurs par défaut des futures livraisons. Une livraison que vous avez vérifiée conserve ce que vous avez vérifié. Toute autre livraison les relit pendant son exécution, sauf ses limites de tours et son pipeline.",
   "81d1d462953f8254": "Modèles des rôles",
   "f064d6e755fbeca0": "Modèles des fournisseurs de cet environnement. Par défaut utilise le modèle du projet ; celui du relecteur est par défaut celui de l’auteur. Les options de chaque modèle sont sous Avancé.",
@@ -23535,10 +23536,10 @@
   "b24df399bb35a2b3": "Choisissez un fil de ce projet.",
   "d6bab59aa40ea0f1": "Aucun fil correspondant.",
   "bc3c91075ef2434b": "Chargement des sources…",
-  "9ef28edb04035341": "Ce projet n’a aucune source de Travail.",
   "af3679eaa9caad80": "Rechercher des éléments",
   "cba624c6eeed682f": "Lier un élément de Travail",
   "89f1f5d4e27a2ceb": "Associez un élément de Travail de ce projet au fil.",
+  "0a2023551d0bcec5": "Ajouter une source",
   "58565ef37a513c6d": "Cette connexion ne peut pas lier d’éléments de Travail pour le moment.",
   "7699d66a7dd669e0": "Travail",
   "1b7c419184fef3b6": "Lier un élément de Travail",
@@ -23757,6 +23758,7 @@
   "f7c6e6fa82e4d0c9": "Créer",
   "ad13dea3c973ace6": "Chercher une version",
   "fefe5bd600e764f5": ["Créer ", ["version"]],
+  "75071b1658bcd618": "Chargement de l’élément…",
   "886cfb00dc1d677a": "Fermer l’élément",
   "780d89c2a0537a7b": [["key"], " : étiquette ", ["label"], " retirée"],
   "1757370ee123c14c": ["Annulé. ", ["key"], " a de nouveau l’étiquette ", ["label"]],
@@ -23892,15 +23894,23 @@
   "007f49ad71b4c885": "Désassigner",
   "b71e01b97c676b71": "Aucun",
   "4e06c8be662543f6": "Redimensionner le panneau de l’élément",
+  "0c4aae3a17d57ed8": [
+    "Impossible de lire ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "a4d2309216fa210f": "Mentionner une personne",
   "1883c04df12c752a": "Chargement des statuts…",
   "0dc0bbfc1bd94935": "Inaccessible depuis ici",
   "5ed5109733fc0550": "Depuis ici",
   "78253300f9f94d2b": "Déplacer vers",
   "c9bc7d6407e185a1": "Autres statuts",
+  "b688f58410c13d79": "Aucune source de Travail. Ajoutez-en une dans les paramètres du projet.",
   "28a68977176234c3": "Fil d’Ariane de Travail",
   "879ee89a91d4ecbf": "Travail",
-  "8a7c410410603e66": "Aucune source de Travail",
   "cc90c83fc96a6415": "Actualisation",
   "25ba554fbc8a2732": "Actualiser le Travail",
   "8bf6e089fb51b05d": "Éléments de Travail",
@@ -23916,9 +23926,9 @@
   "68f616beb44f7d1b": "Toutes les sources",
   "faf5218da72cbf75": "Vue",
   "2f7e809fecf21eed": "Tri",
-  "664b04158c62d1d9": "Chargement des éléments de Travail",
+  "ce1ae6a9e82ca951": "Chargement des éléments de Travail…",
   "d601aeaab79c7d2e": ["Marquer ", ["key"], " comme terminé"],
-  "63af6e5452a58db3": "Chargement de la suite",
+  "612aa299a2b444bd": "Chargement de la suite…",
   "4cdfa41a626d2add": "Trié parmi les éléments chargés jusqu’ici.",
   "a89550fe8fc02d2f": "Charger plus d’éléments ouverts",
   "f0264ca188bb786d": "Charger plus d’éléments terminés",
@@ -23930,14 +23940,6 @@
   "56a35a99f908382f": "Aucun projet",
   "a85af1aef729f35a": "Ajoutez un projet pour suivre son travail.",
   "46dd1c4eaaa202a0": "Ouvrir les réglages",
-  "0c4aae3a17d57ed8": [
-    "Impossible de lire ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "dfed176740027824": [
     "Un filtre masque ",
     {
@@ -23951,8 +23953,8 @@
   "484ae57d4c6f76e8": "Nouvel élément",
   "5caaa9815067ed10": "Toutes les sources",
   "3fe9728594a7340c": "Effacer les filtres",
+  "8a7c410410603e66": "Aucune source de Travail",
   "9dc61c4d451ce179": "Ajoutez à ce projet un dossier de tâches Markdown, un dépôt GitHub, un projet Jira ou des problèmes Sentry.",
-  "0a2023551d0bcec5": "Ajouter une source",
   "2253352adc39d2b0": "Suivre le travail de ce projet",
   "1d16f116211ddf94": "Les tâches sont des fichiers Markdown dans un dossier du dépôt. Factory les livre.",
   "844d0b58acce190d": "Ajout…",
@@ -24057,7 +24059,6 @@
   "e9f38255d398bed0": "Nouveau jeton d’API",
   "ecea0195303bda42": "Test en cours…",
   "d3c30d5c145b89d4": "Enregistrer le jeton",
-  "41e043d8dd38ef24": "Aucune source de Travail pour l’instant.",
   "28e802cd83d7d54b": "Déconnecté",
   "7ad92b769b047c2e": "Demande votre attention",
   "1c79bc1ed2f2285d": [

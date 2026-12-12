@@ -3,7 +3,7 @@ import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 // GT is initialized only in the browser; this resolves its hooks to English like `m()` does.
@@ -31,7 +31,13 @@ const SETTINGS = Schema.decodeSync(FactoryProjectSettings)({
 });
 
 /** What the form reads: the settings, and whether this connection may run command discovery. */
-const world = { settings: SETTINGS, discover: false };
+const world = {
+  settings: SETTINGS as FactoryProjectSettings | null,
+  discover: false,
+  /** The settings read's error, once it failed. */
+  error: null as string | null,
+  refresh: vi.fn(),
+};
 
 const DISCOVERY = {
   scripts: "found",
@@ -72,8 +78,8 @@ vi.mock("../../state/environments", () => ({
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (query: unknown) => ({
     data: query === "settings" ? world.settings : null,
-    error: null,
-    refresh: () => undefined,
+    error: query === "settings" ? world.error : null,
+    refresh: query === "settings" ? world.refresh : () => undefined,
   }),
 }));
 vi.mock("../../state/server", () => ({
@@ -207,5 +213,45 @@ describe("FactorySettings", () => {
       world.settings = SETTINGS;
       world.discover = false;
     }
+  });
+
+  describe("before the settings are read", () => {
+    const fdStates = (renderer: ReactTestRenderer, state: string) =>
+      renderer.root.findAll(
+        (node) => typeof node.type === "string" && node.props["data-fd-state"] === state,
+      );
+    const read = (settings: FactoryProjectSettings | null, error: string | null) => {
+      world.settings = settings;
+      world.error = error;
+      world.refresh.mockClear();
+    };
+
+    it("shows a failed read as the shared failure, whose Retry reads the settings again", () => {
+      read(null, "The server refused.");
+      try {
+        const renderer = render();
+        const [failure] = fdStates(renderer, "failure");
+        expect(failure).toBeDefined();
+        const text = (node: ReactTestInstance): string =>
+          node.children.map((child) => (typeof child === "string" ? child : text(child))).join("");
+        const retry = failure!.find((node) => node.type === "button" && text(node) === "Retry");
+        act(() => retry.props.onClick());
+        expect(world.refresh).toHaveBeenCalledTimes(1);
+        expect(textOf(renderer)).toContain("The server refused.");
+      } finally {
+        read(SETTINGS, null);
+      }
+    });
+
+    it("draws the load as a section skeleton, not loading text", () => {
+      read(null, null);
+      try {
+        const renderer = render();
+        expect(fdStates(renderer, "section-loading")).toHaveLength(1);
+        expect(renderer.root.findAll((node) => node.type === "p")).toHaveLength(0);
+      } finally {
+        read(SETTINGS, null);
+      }
+    });
   });
 });

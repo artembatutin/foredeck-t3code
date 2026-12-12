@@ -39,6 +39,7 @@ import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { FdListRow } from "../list-rows";
 import { WorkSourceGlyph } from "./shared";
+import { WorkNoSourcesText } from "./WorkNoSources";
 import { WorkSourceHealthSentence } from "./WorkSourceHealth";
 import { useWorkSupport, workEnvironment } from "./state";
 import { useEscapeToGoBack } from "./useEscapeToGoBack";
@@ -230,7 +231,7 @@ function WorkProjectRow({
   );
 }
 
-function WorkProjectMeta({
+export function WorkProjectMeta({
   environmentLabel,
   sources,
   sourcesRead,
@@ -243,7 +244,7 @@ function WorkProjectMeta({
   const parts: Array<{ readonly key: string; readonly node: ReactNode }> = [];
   if (environmentLabel !== null) parts.push({ key: "environment", node: environmentLabel });
   if (sourcesRead && sources.length === 0) {
-    parts.push({ key: "no-sources", node: <T>No Work sources</T> });
+    parts.push({ key: "no-sources", node: <WorkNoSourcesText /> });
   }
   for (const source of needsToken) {
     parts.push({

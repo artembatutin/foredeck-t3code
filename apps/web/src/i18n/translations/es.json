@@ -23012,6 +23012,7 @@
   "da71c5d7f336c657": "Aprobado",
   "270f17cdcab2a354": "Cambios necesarios",
   "9b9821869a1432e6": "Aceptación",
+  "8ef0fae8e374c375": "Cargando entregas…",
   "1b351acea405d1d5": "Ruta de navegación de Factory",
   "4922bb99b6524009": [["key"], " quitado de la cola"],
   "d30b3f20bc399347": ["Deshecho. ", ["key"], " vuelve a estar en la cola"],
@@ -23052,6 +23053,7 @@
   "8acc890cb5d40c5d": "Baja",
   "bd7913b2f1da9dfc": "baja bloquea la revisión",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
+  "d21248b0078d8620": "Cargando los ajustes de Factory…",
   "59a83eee6c220ad7": "Ajustes de Factory",
   "49f06b31f1f162ae": "Verificación",
   "3f548c2636dc96c5": "Preparación",
@@ -23071,7 +23073,6 @@
     },
     " cambios de Factory por detrás de main. Reinstálala para usarlos."
   ],
-  "76c0e414a4a14beb": "Cargando los ajustes de Factory…",
   "476f2c64188894cf": "Son los valores predeterminados para entregas futuras. Una entrega que revisaste conserva lo que revisaste. Cualquier otra entrega los vuelve a leer mientras se ejecuta, salvo sus límites de rondas y su pipeline.",
   "81d1d462953f8254": "Modelos de rol",
   "f064d6e755fbeca0": "Modelos de los proveedores de este entorno. Predeterminado usa el modelo del proyecto; el del revisor es, por defecto, el del autor. Las opciones de cada modelo están en Avanzado.",
@@ -23422,10 +23423,10 @@
   "b24df399bb35a2b3": "Elige un hilo de este proyecto.",
   "d6bab59aa40ea0f1": "No hay hilos que coincidan.",
   "bc3c91075ef2434b": "Cargando orígenes…",
-  "9ef28edb04035341": "Este proyecto no tiene orígenes de Trabajo.",
   "af3679eaa9caad80": "Buscar elementos",
   "cba624c6eeed682f": "Vincular elemento de trabajo",
   "89f1f5d4e27a2ceb": "Adjunta al hilo un elemento de Trabajo de este proyecto.",
+  "0a2023551d0bcec5": "Añadir un origen",
   "58565ef37a513c6d": "Esta conexión no puede vincular elementos de Trabajo en este momento.",
   "7699d66a7dd669e0": "Trabajo",
   "1b7c419184fef3b6": "Vincular elemento de trabajo",
@@ -23652,6 +23653,7 @@
   "f7c6e6fa82e4d0c9": "Crear",
   "ad13dea3c973ace6": "Buscar una versión",
   "fefe5bd600e764f5": ["Crear ", ["version"]],
+  "75071b1658bcd618": "Cargando el elemento…",
   "886cfb00dc1d677a": "Cerrar elemento",
   "780d89c2a0537a7b": [["key"], ": etiqueta ", ["label"], " eliminada"],
   "1757370ee123c14c": ["Deshecho. ", ["key"], " vuelve a tener la etiqueta ", ["label"]],
@@ -23787,15 +23789,23 @@
   "007f49ad71b4c885": "Quitar asignación",
   "b71e01b97c676b71": "Ninguno",
   "4e06c8be662543f6": "Cambiar el tamaño del panel del elemento",
+  "0c4aae3a17d57ed8": [
+    "No se pudo leer ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "a4d2309216fa210f": "Mencionar a una persona",
   "1883c04df12c752a": "Cargando estados…",
   "0dc0bbfc1bd94935": "No accesible desde aquí",
   "5ed5109733fc0550": "Desde aquí",
   "78253300f9f94d2b": "Mover a",
   "c9bc7d6407e185a1": "Otros estados",
+  "b688f58410c13d79": "No hay orígenes de Trabajo. Añade uno en los ajustes del proyecto.",
   "28a68977176234c3": "Ruta de navegación de Trabajo",
   "879ee89a91d4ecbf": "Trabajo",
-  "8a7c410410603e66": "No hay orígenes de Trabajo",
   "cc90c83fc96a6415": "Actualizando",
   "25ba554fbc8a2732": "Actualizar trabajo",
   "8bf6e089fb51b05d": "Elementos de trabajo",
@@ -23811,9 +23821,9 @@
   "68f616beb44f7d1b": "Todos los orígenes",
   "faf5218da72cbf75": "Vista",
   "2f7e809fecf21eed": "Ordenar",
-  "664b04158c62d1d9": "Cargando elementos de trabajo",
+  "ce1ae6a9e82ca951": "Cargando elementos de trabajo…",
   "d601aeaab79c7d2e": ["Marcar ", ["key"], " como hecho"],
-  "63af6e5452a58db3": "Cargando más",
+  "612aa299a2b444bd": "Cargando más…",
   "4cdfa41a626d2add": "Ordenado entre los elementos cargados hasta ahora.",
   "a89550fe8fc02d2f": "Cargar más elementos abiertos",
   "f0264ca188bb786d": "Cargar más elementos terminados",
@@ -23825,14 +23835,6 @@
   "56a35a99f908382f": "No hay proyectos",
   "a85af1aef729f35a": "Añade un proyecto para hacer seguimiento de su trabajo.",
   "46dd1c4eaaa202a0": "Abrir ajustes",
-  "0c4aae3a17d57ed8": [
-    "No se pudo leer ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "dfed176740027824": [
     "Un filtro oculta ",
     {
@@ -23846,8 +23848,8 @@
   "484ae57d4c6f76e8": "Nuevo elemento",
   "5caaa9815067ed10": "Todos los orígenes",
   "3fe9728594a7340c": "Borrar filtros",
+  "8a7c410410603e66": "No hay orígenes de Trabajo",
   "9dc61c4d451ce179": "Añade a este proyecto una carpeta de tareas en Markdown, un repositorio de GitHub, un proyecto de Jira o issues de Sentry.",
-  "0a2023551d0bcec5": "Añadir un origen",
   "2253352adc39d2b0": "Seguir el trabajo de este proyecto",
   "1d16f116211ddf94": "Las tareas son archivos Markdown en una carpeta del repositorio. Factory las entrega.",
   "844d0b58acce190d": "Añadiendo…",
@@ -23960,7 +23962,6 @@
   "e9f38255d398bed0": "Nuevo token de API",
   "ecea0195303bda42": "Probando…",
   "d3c30d5c145b89d4": "Guardar token",
-  "41e043d8dd38ef24": "Aún no hay orígenes de Trabajo.",
   "28e802cd83d7d54b": "Desconectado",
   "7ad92b769b047c2e": "Requiere atención",
   "1c79bc1ed2f2285d": [

@@ -21,6 +21,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkWritable, workCommands } from "../work-management";
 import { FactorySettingsLink } from "./FactorySettingsLink";
 import { factoryEnvironment } from "./state";
+import { FdInlineError } from "../states";
 
 export type FactoryQueueItem = Pick<WorkItemSummary, "ref"> &
   Partial<
@@ -170,11 +171,7 @@ export function FactoryQueueBlock(props: FactoryQueueProps) {
           {messages(FACTORY_QUEUE_TEXT.labelsUnsupported)}
         </p>
       )}
-      {error !== null ? (
-        <p className="text-destructive text-sm" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error !== null ? <FdInlineError>{error}</FdInlineError> : null}
     </div>
   );
 }

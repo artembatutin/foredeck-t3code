@@ -89,6 +89,7 @@ import {
 } from "./itemSection";
 import { factoryItemPlanGate } from "./planGate";
 import { factoryEnvironment } from "./state";
+import { FdInlineError } from "../states";
 
 interface FactoryItemSectionProps {
   readonly environmentId: EnvironmentId;
@@ -349,12 +350,7 @@ function ItemSection({
     stop: current?.controls.stop === true ? paletteStop : undefined,
     cancel: cancelOffered ? paletteCancel : undefined,
   });
-  const errorLine =
-    error !== null ? (
-      <p className="text-destructive text-sm" role="alert">
-        {error}
-      </p>
-    ) : null;
+  const errorLine = error !== null ? <FdInlineError>{error}</FdInlineError> : null;
   const sectionTitle = <T context="feature that delivers work items">Factory</T>;
   const sectionLabel = gt({ context: "feature that delivers work items" })`Factory`;
 
@@ -380,7 +376,7 @@ function ItemSection({
           </WorkPanelSection>
         ) : null}
         {deliveriesQuery.error === null ? null : (
-          <p className="text-destructive text-sm">{deliveriesQuery.error}</p>
+          <FdInlineError>{deliveriesQuery.error}</FdInlineError>
         )}
       </>
     );
@@ -652,9 +648,7 @@ function ItemSection({
         }
       />
       {deliveriesQuery.error !== null ? (
-        <p className="text-destructive text-sm" role="alert">
-          {deliveriesQuery.error}
-        </p>
+        <FdInlineError>{deliveriesQuery.error}</FdInlineError>
       ) : null}
       {/* Native, so the folded record stays in the document; a toggle is the person's only when
           it differs from what was rendered. */}

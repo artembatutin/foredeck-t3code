@@ -25,7 +25,10 @@ const host = vi.hoisted(() => ({
   closePermitted: true,
   /** The refusal the ask to mark the item done on merge meets; null when it is accepted. */
   closeRefusal: null as string | null,
+  /** Toasts raised through Work's toast helper, which Factory's write results share. */
   toasts: [] as Array<unknown>,
+  /** Toasts raised on the app-wide manager directly, past that helper. */
+  globalToasts: [] as Array<unknown>,
   ran: [] as Array<{ action: string; method: unknown }>,
   sent: [] as Array<readonly [string, unknown]>,
   /** Settles the merge in flight; merges hang until it is called. */
@@ -80,7 +83,11 @@ vi.mock("../../state/use-atom-command", async () => {
   };
 });
 vi.mock("../../components/ui/toast", () => ({
-  toastManager: { add: (toast: unknown) => host.toasts.push(toast) },
+  toastManager: { add: (toast: unknown) => host.globalToasts.push(toast) },
+}));
+vi.mock("../work-management", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../work-management")>()),
+  useWorkToasts: () => ({ add: (toast: unknown) => host.toasts.push(toast) }),
 }));
 vi.mock("../../state/pullRequests", async () => {
   const { AsyncResult, Atom } = await import("effect/reactivity");
@@ -191,6 +198,7 @@ afterEach(async () => {
   host.closePermitted = true;
   host.closeRefusal = null;
   host.toasts = [];
+  host.globalToasts = [];
   host.ran = [];
   host.sent = [];
   host.settle = [];
@@ -292,6 +300,7 @@ describe.each([
         description: "Refused here.",
       },
     ]);
+    expect(host.globalToasts).toEqual([]);
   });
 
   it.each([

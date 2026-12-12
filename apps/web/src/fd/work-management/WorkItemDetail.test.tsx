@@ -598,21 +598,29 @@ describe("an item whose read failed", () => {
     return view;
   };
 
-  it("offers Retry beside the error, which reads the item again", async () => {
+  const fdStates = (view: ReactTestRenderer, state: string) =>
+    view.root.findAll(
+      (node) => typeof node.type === "string" && node.props["data-fd-state"] === state,
+    );
+
+  it("shows the shared failure with Retry, which reads the item again", async () => {
     const view = await renderFailed();
-    expect(textOf(view.root)).toContain("The source could not be reached.");
+    const [failure] = fdStates(view, "failure");
+    expect(failure).toBeDefined();
+    expect(textOf(failure!)).toContain("The source could not be reached.");
     expect(view.root.findAll((node) => node.props["data-spinner"] !== undefined)).toHaveLength(0);
-    const [retry] = buttonsNamed(view.root, "Retry");
+    const [retry] = buttonsNamed(failure!, "Retry");
     expect(retry).toBeDefined();
     await act(async () => retry!.props.onClick());
     expect(readFailure.refresh).toHaveBeenCalledTimes(1);
     await act(async () => view.unmount());
   });
 
-  it("shows the spinner, not the error or Retry, while it reads again", async () => {
+  it("shows the section skeleton, not a spinner, the error or Retry, while it reads again", async () => {
     readFailure.pending = true;
     const view = await renderFailed();
-    expect(view.root.findAll((node) => node.props["data-spinner"] !== undefined)).toHaveLength(1);
+    expect(fdStates(view, "section-loading")).toHaveLength(1);
+    expect(view.root.findAll((node) => node.props["data-spinner"] !== undefined)).toHaveLength(0);
     expect(buttonsNamed(view.root, "Retry")).toHaveLength(0);
     expect(textOf(view.root)).not.toContain("The source could not be reached.");
     await act(async () => view.unmount());

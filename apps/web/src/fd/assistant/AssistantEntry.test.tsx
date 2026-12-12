@@ -84,7 +84,8 @@ vi.mock("~/composerDraftStore", () => ({
 vi.mock("~/components/sidebar/SidebarThreadHeader", () => ({
   SidebarHeaderIconButton: (props: object) => <button {...props} />,
 }));
-vi.mock("~/components/ui/toast", () => ({ toastManager: { add: world.toast } }));
+// Write results report through Work's toast helper, as Work's own writes do.
+vi.mock("../work-management", () => ({ useWorkToasts: () => ({ add: world.toast }) }));
 vi.mock("~/hooks/useHandleNewThread", () => ({ useNewThreadHandler: () => world.newThread }));
 vi.mock("~/hooks/useThreadActions", () => ({
   useThreadActions: () => ({ unarchiveThread: world.unarchiveThread }),

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { Skeleton } from "../../components/ui/skeleton";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { useClientSettings } from "~/hooks/useSettings";
@@ -173,22 +172,5 @@ export function FdRelativeTime({ at, className }: { at: string; className?: stri
       </TooltipTrigger>
       <TooltipPopup>{formatDateTimeTimestamp(at, timestampFormat)}</TooltipPopup>
     </Tooltip>
-  );
-}
-
-/** The first load, drawn in the rows' own geometry so the list does not jump when it lands. */
-export function FdListGhost({ rows = 4, label }: { rows?: number; label: string }) {
-  return (
-    <div className="space-y-0.5" aria-busy aria-label={label}>
-      {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex items-start gap-2 px-3 py-2.5">
-          <Skeleton className="mt-0.5 size-4" shape="pill" />
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <Skeleton className={cn("h-3.5", index % 2 === 0 ? "w-3/5" : "w-2/5")} />
-            <Skeleton className="h-2.5 w-1/4" />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }

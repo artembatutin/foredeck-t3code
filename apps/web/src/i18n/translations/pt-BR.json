@@ -23026,6 +23026,7 @@
   "da71c5d7f336c657": "Aprovado",
   "270f17cdcab2a354": "Alterações necessárias",
   "9b9821869a1432e6": "Aceitação",
+  "8ef0fae8e374c375": "Carregando entregas…",
   "1b351acea405d1d5": "Navegação do Factory",
   "4922bb99b6524009": [["key"], " removido da fila"],
   "d30b3f20bc399347": ["Desfeito. ", ["key"], " está na fila de novo"],
@@ -23066,6 +23067,7 @@
   "8acc890cb5d40c5d": "Baixa",
   "bd7913b2f1da9dfc": "baixa bloqueia a revisão",
   "f26f5709f67f1c5f": ["Factory · ", ["environment"]],
+  "d21248b0078d8620": "Carregando configurações do Factory…",
   "59a83eee6c220ad7": "Configurações do Factory",
   "49f06b31f1f162ae": "Verificação",
   "3f548c2636dc96c5": "Preparação",
@@ -23085,7 +23087,6 @@
     },
     " alterações do Factory atrás de main. Reinstale para usá-las."
   ],
-  "76c0e414a4a14beb": "Carregando configurações do Factory…",
   "476f2c64188894cf": "Estes são os padrões para entregas futuras. Uma entrega que você revisou mantém o que você revisou. Qualquer outra entrega os lê novamente durante a execução, exceto os limites de rodadas e o pipeline.",
   "81d1d462953f8254": "Modelos por função",
   "f064d6e755fbeca0": "Modelos dos provedores deste ambiente. Padrão usa o modelo do projeto; o padrão do revisor é o do autor. As opções de cada modelo ficam em Avançado.",
@@ -23435,10 +23436,10 @@
   "b24df399bb35a2b3": "Escolha uma thread neste projeto.",
   "d6bab59aa40ea0f1": "Nenhuma thread correspondente.",
   "bc3c91075ef2434b": "Carregando fontes…",
-  "9ef28edb04035341": "Este projeto não tem fontes de Trabalho.",
   "af3679eaa9caad80": "Pesquisar itens",
   "cba624c6eeed682f": "Vincular item de Trabalho",
   "89f1f5d4e27a2ceb": "Anexe um item de Trabalho deste projeto à thread.",
+  "0a2023551d0bcec5": "Adicionar uma fonte",
   "58565ef37a513c6d": "Esta conexão não pode vincular itens de Trabalho agora.",
   "7699d66a7dd669e0": "Trabalho",
   "1b7c419184fef3b6": "Vincular item de Trabalho",
@@ -23660,6 +23661,7 @@
   "f7c6e6fa82e4d0c9": "Criar",
   "ad13dea3c973ace6": "Encontrar uma versão",
   "fefe5bd600e764f5": ["Criar ", ["version"]],
+  "75071b1658bcd618": "Carregando o item…",
   "886cfb00dc1d677a": "Fechar item",
   "780d89c2a0537a7b": [["key"], ": rótulo ", ["label"], " removido"],
   "1757370ee123c14c": ["Desfeito. ", ["key"], " tem de novo o rótulo ", ["label"]],
@@ -23795,15 +23797,23 @@
   "007f49ad71b4c885": "Remover atribuição",
   "b71e01b97c676b71": "Nenhum",
   "4e06c8be662543f6": "Redimensionar o painel do item",
+  "0c4aae3a17d57ed8": [
+    "Não foi possível ler ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "a4d2309216fa210f": "Mencionar uma pessoa",
   "1883c04df12c752a": "Carregando status…",
   "0dc0bbfc1bd94935": "Não acessível daqui",
   "5ed5109733fc0550": "A partir daqui",
   "78253300f9f94d2b": "Mover para",
   "c9bc7d6407e185a1": "Outros status",
+  "b688f58410c13d79": "Nenhuma fonte de Trabalho. Adicione uma nas configurações do projeto.",
   "28a68977176234c3": "Navegação do Trabalho",
   "879ee89a91d4ecbf": "Trabalho",
-  "8a7c410410603e66": "Nenhuma fonte de Trabalho",
   "cc90c83fc96a6415": "Atualizando",
   "25ba554fbc8a2732": "Atualizar trabalho",
   "8bf6e089fb51b05d": "Itens de Trabalho",
@@ -23819,9 +23829,9 @@
   "68f616beb44f7d1b": "Todas as fontes",
   "faf5218da72cbf75": "Visualização",
   "2f7e809fecf21eed": "Ordenar",
-  "664b04158c62d1d9": "Carregando itens de Trabalho",
+  "ce1ae6a9e82ca951": "Carregando itens de Trabalho…",
   "d601aeaab79c7d2e": ["Marcar ", ["key"], " como concluído"],
-  "63af6e5452a58db3": "Carregando mais",
+  "612aa299a2b444bd": "Carregando mais…",
   "4cdfa41a626d2add": "Ordenado entre os itens carregados até agora.",
   "a89550fe8fc02d2f": "Carregar mais itens abertos",
   "f0264ca188bb786d": "Carregar mais itens concluídos",
@@ -23833,14 +23843,6 @@
   "56a35a99f908382f": "Nenhum projeto",
   "a85af1aef729f35a": "Adicione um projeto para acompanhar o trabalho dele.",
   "46dd1c4eaaa202a0": "Abrir configurações",
-  "0c4aae3a17d57ed8": [
-    "Não foi possível ler ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "dfed176740027824": [
     "Um filtro oculta ",
     {
@@ -23854,8 +23856,8 @@
   "484ae57d4c6f76e8": "Novo item",
   "5caaa9815067ed10": "Todas as fontes",
   "3fe9728594a7340c": "Limpar filtros",
+  "8a7c410410603e66": "Nenhuma fonte de Trabalho",
   "9dc61c4d451ce179": "Adicione a este projeto uma pasta de tarefas em Markdown, um repositório do GitHub, um projeto do Jira ou issues do Sentry.",
-  "0a2023551d0bcec5": "Adicionar uma fonte",
   "2253352adc39d2b0": "Acompanhe o trabalho deste projeto",
   "1d16f116211ddf94": "As tarefas são arquivos Markdown em uma pasta do repositório. O Factory as entrega.",
   "844d0b58acce190d": "Adicionando…",
@@ -23960,7 +23962,6 @@
   "e9f38255d398bed0": "Novo token de API",
   "ecea0195303bda42": "Testando…",
   "d3c30d5c145b89d4": "Salvar token",
-  "41e043d8dd38ef24": "Ainda não há fontes de Trabalho.",
   "28e802cd83d7d54b": "Desconectado",
   "7ad92b769b047c2e": "Precisa de atenção",
   "1c79bc1ed2f2285d": [

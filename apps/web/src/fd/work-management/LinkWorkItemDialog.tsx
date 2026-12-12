@@ -1,8 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import type { ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import type { WorkItemSummary, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { Atom } from "effect/reactivity";
 import { T, useGT } from "gt-react";
+import { PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -24,10 +26,12 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { useThreadShell } from "../../state/entities";
+import { useProject, useThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useOpenProjectSettings } from "./projectSettingsLink";
 import { WorkStatusBadge, workCommandError } from "./shared";
+import { WorkNoSourcesText } from "./WorkNoSources";
 import { useWorkReadable, useWorkWritable, workCommands, workEnvironment } from "./state";
 
 /**
@@ -58,21 +62,23 @@ export function LinkWorkItemDialogHost() {
   );
 }
 
-function LinkWorkItemDialog({
+export function LinkWorkItemDialog({
   threadRef,
   projectId,
   onClose,
 }: {
   threadRef: ScopedThreadRef;
-  projectId: string;
+  projectId: ProjectId;
   onClose: () => void;
 }) {
   const gt = useGT();
   const environmentId = threadRef.environmentId;
+  const project = useProject(scopeProjectRef(environmentId, projectId));
+  const openProjectSettings = useOpenProjectSettings();
   const sources = useEnvironmentQuery(
     workEnvironment.sources({
       environmentId,
-      input: { projectId: projectId as never, includeDisconnected: false },
+      input: { projectId, includeDisconnected: false },
     }),
   );
   const available = sources.data?.sources ?? [];
@@ -129,9 +135,28 @@ function LinkWorkItemDialog({
         <DialogPanel>
           <div className="space-y-2">
             {available.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                {sources.isPending ? gt`Loading sources…` : gt`This project has no Work sources.`}
-              </p>
+              sources.isPending ? (
+                <p className="text-muted-foreground text-sm">{gt`Loading sources…`}</p>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted-foreground text-sm">
+                    <WorkNoSourcesText />
+                  </p>
+                  {project === null ? null : (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => {
+                        onClose();
+                        openProjectSettings(project, "work-sources");
+                      }}
+                    >
+                      <PlusIcon />
+                      <T>Add a source</T>
+                    </Button>
+                  )}
+                </div>
+              )
             ) : (
               <div className="flex gap-2">
                 {available.length > 1 ? (

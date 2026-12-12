@@ -3,11 +3,10 @@ import { factoryCreateFinish } from "@t3tools/client-runtime/fd/factory";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import { msg, useGT } from "gt-react";
 
-import { toastManager } from "../../components/ui/toast";
 import { m } from "../../i18n/messages";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
-import type { CreateWorkItemAction } from "../work-management";
+import { type CreateWorkItemAction, useWorkToasts } from "../work-management";
 import { useFactoryStart } from "./hooks";
 import { factoryEnvironment } from "./state";
 
@@ -23,6 +22,7 @@ export const FactoryCreateAction: CreateWorkItemAction = ({
   children,
 }) => {
   const gt = useGT();
+  const toasts = useWorkToasts();
   const supported = useAtomValue(factoryEnvironment.supported(environmentId));
   const connected = useConnectedEnvironmentIds().some((id) => id === environmentId);
   const startPermitted = useAtomValue(factoryEnvironment.start.permissionAtom(environmentId));
@@ -55,7 +55,7 @@ export const FactoryCreateAction: CreateWorkItemAction = ({
       const failure = await start({ environmentId, projectId, itemRef: item.ref });
       // The new item opens either way; a refusal, setup included, is said beside it.
       if (failure === null) return;
-      toastManager.add({
+      toasts.add({
         type: "error",
         title: m(msg`Could not deliver ${{ item: item.key }}`),
         description: failure.message,

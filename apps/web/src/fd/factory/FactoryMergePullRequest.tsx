@@ -26,11 +26,11 @@ import {
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
 import { Button } from "../../components/ui/button";
-import { toastManager } from "../../components/ui/toast";
 import { pullRequestEnvironment } from "../../state/pullRequests";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useUiStateStore } from "../../uiStateStore";
+import { useWorkToasts } from "../work-management";
 import { factoryErrorText } from "./deliver";
 import { useWorkSourceTakesDone } from "./hooks";
 import { factoryEnvironment } from "./state";
@@ -62,6 +62,7 @@ export function useFactoryMerge(input: {
   readonly delivery: FactoryMergeDelivery | null;
 }) {
   const gt = useGT();
+  const toasts = useWorkToasts();
   const { environmentId, projectId, reference, delivery } = input;
   const closeItemOnMerge = useAtomCommand(factoryEnvironment.closeItemOnMerge);
   const closeItemPermitted = useAtomValue(
@@ -146,7 +147,7 @@ export function useFactoryMerge(input: {
     setMarking(false);
     // The merge is what was asked for; the item then waits on its owner with Mark done.
     if (failure !== null) {
-      toastManager.add({
+      toasts.add({
         type: "error",
         title: gt`${{ key: itemKey }} will not be marked done on merge`,
         description: failure,
