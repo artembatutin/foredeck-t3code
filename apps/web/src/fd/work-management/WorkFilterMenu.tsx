@@ -145,6 +145,26 @@ export function WorkFilterMenu({
     }
   };
   const shows = (label: string) => matches(query, label);
+  // Names only the sections whose rows the find field narrows; labels are typed in, not found.
+  const status = offers.statuses !== null;
+  const type = offers.types !== null;
+  const version = offers.versions !== null;
+  const findPlaceholder =
+    status && type && version
+      ? gt`Find a status, type or version…`
+      : status && type
+        ? gt`Find a status or type…`
+        : status && version
+          ? gt`Find a status or version…`
+          : type && version
+            ? gt`Find a type or version…`
+            : status
+              ? gt`Find a status…`
+              : type
+                ? gt`Find a type…`
+                : version
+                  ? gt`Find a version…`
+                  : gt`Find a label…`;
   const assignee = filters.assignee;
   const setAssignee = (next: WorkAssigneeFilter) =>
     onChange({
@@ -166,7 +186,7 @@ export function WorkFilterMenu({
         <div className="px-1 pb-2">
           <Input
             aria-label={gt`Find a filter`}
-            placeholder={gt`Find a status, version…`}
+            placeholder={findPlaceholder}
             size="sm"
             value={query}
             onChange={(event) => changeQuery(event.target.value)}
@@ -175,7 +195,7 @@ export function WorkFilterMenu({
         </div>
         <div
           ref={scrollerRef}
-          className="max-h-[min(32rem,var(--available-height))] space-y-3 overflow-y-auto"
+          className="max-h-[min(32rem,var(--available-height))] space-y-3 overflow-y-auto [&:has([data-filter-option])>[data-filter-empty]]:hidden"
         >
           {(offers.me || offers.assignee) &&
           (!finding ||
@@ -256,6 +276,12 @@ export function WorkFilterMenu({
               />
             </FilterSection>
           )}
+          {/* Rows load inside each section, so their absence is read from the rendered rows. */}
+          {finding ? (
+            <p data-filter-empty className="px-2 py-1.5 text-muted-foreground text-sm">
+              {gt`Nothing matches “${{ query: query.trim() }}”`}
+            </p>
+          ) : null}
         </div>
       </PopoverPopup>
     </Popover>
