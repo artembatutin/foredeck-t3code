@@ -106,6 +106,7 @@ export {
   type WorkUndoOutcome,
   type WorkWriteOutcome,
 } from "./writes.ts";
+export { removeWorkLabel, type WorkUndoToast } from "./removeWorkLabel.ts";
 export {
   changedSinceLink,
   defaultWorkWorkspace,

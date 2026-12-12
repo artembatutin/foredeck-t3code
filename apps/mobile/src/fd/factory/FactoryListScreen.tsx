@@ -1,14 +1,10 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import {
-  factoryFleetNotices,
-  type FactorySummaryPart,
-  factoryUpNextReason,
-} from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { factoryFleetNotices, type FactorySummaryPart } from "@t3tools/client-runtime/fd/factory";
+import type { WorkUndoToast } from "@t3tools/client-runtime/fd/work-management";
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -21,17 +17,17 @@ import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useNowMinuteMs } from "../../lib/clock";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useProjects } from "../../state/entities";
-import { useEnvironmentQuery } from "../../state/query";
 import { useWorkspaceEnvironments } from "../../state/workspace";
+import { useReadableWorkEnvironments } from "../work-management";
 import { FactoryFleetRow } from "./FactoryFleetRow";
+import { FactoryUpNext, FactoryUpNextNotice } from "./FactoryUpNext";
 import { type MobileFleetListItem, type MobileFleetRow, mobileFleetList } from "./fleetList";
-import { factoryEnvironment, factoryFleetAtom } from "./state";
+import { factoryFleetAtom, factoryUpNextAtom } from "./state";
 
 /**
- * Every active delivery in the Factory environments, under a summary line and the headings
- * "Needs you", then "Running"; a Factory environment that is not connected is named instead.
- * Each row opens its item's Work item screen and carries its own moves; see `FactoryFleetRow`.
- * It reads the deliveries again on focus and on pull to refresh.
+ * Every active delivery in the Factory environments under "Needs you", then "Running", and each
+ * project's Up next below; a Factory environment that is not connected is named instead. Rows
+ * carry their own moves (see `FactoryFleetRow`). It reads again on focus and on pull to refresh.
  */
 export function FactoryListScreen() {
   const gt = useGT();
@@ -60,6 +56,15 @@ export function FactoryListScreen() {
   const factoryProjects = projects.filter((project) =>
     factoryEnvironmentIds.has(project.environmentId),
   );
+  const readable = new Set(useReadableWorkEnvironments());
+  const upNext = useAtomValue(
+    factoryUpNextAtom(
+      factoryProjects
+        .filter((project) => readable.has(project.environmentId))
+        .map((project) => ({ environmentId: project.environmentId, projectId: project.id })),
+    ),
+  );
+  const [removed, setRemoved] = useState<{ readonly id: number; readonly toast: WorkUndoToast }>();
   const notices = factoryFleetNotices(
     fleet,
     new Map(environments.map((entry) => [entry.environmentId, entry.environmentLabel])),
@@ -124,19 +129,6 @@ export function FactoryListScreen() {
                 {notices.disconnected !== null ? <Notice message={notices.disconnected} /> : null}
               </View>
             ) : null}
-            {factoryProjects.map((project) => (
-              <NextStartNotice
-                key={JSON.stringify([project.environmentId, project.id])}
-                environmentId={project.environmentId}
-                projectId={project.id}
-                title={project.title}
-                deliveries={
-                  fleet.environments
-                    .find((entry) => entry.environmentId === project.environmentId)
-                    ?.deliveries?.filter((delivery) => delivery.projectId === project.id) ?? null
-                }
-              />
-            ))}
           </>
         }
         ListEmptyComponent={
@@ -156,6 +148,39 @@ export function FactoryListScreen() {
               onAction={() => navigation.navigate("WorkList", {})}
             />
           )
+        }
+        ListFooterComponent={
+          <>
+            {removed === undefined ? null : (
+              <FactoryUpNextNotice key={removed.id} toast={removed.toast} />
+            )}
+            {factoryProjects.map((project) => (
+              <FactoryUpNext
+                key={JSON.stringify([project.environmentId, project.id])}
+                environmentId={project.environmentId}
+                projectId={project.id}
+                title={project.title}
+                list={upNext.find(
+                  (list) =>
+                    list.environmentId === project.environmentId && list.projectId === project.id,
+                )}
+                deliveries={
+                  fleet.environments
+                    .find((entry) => entry.environmentId === project.environmentId)
+                    ?.deliveries?.filter((delivery) => delivery.projectId === project.id) ?? null
+                }
+                onOpen={(ref) =>
+                  navigation.navigate("WorkItem", {
+                    environmentId: project.environmentId,
+                    projectId: project.id,
+                    sourceId: ref.sourceId,
+                    itemId: ref.itemId,
+                  })
+                }
+                onRemoved={(toast) => setRemoved((last) => ({ id: (last?.id ?? 0) + 1, toast }))}
+              />
+            ))}
+          </>
         }
         renderItem={({ item }) =>
           item.type === "heading" ? (
@@ -206,39 +231,6 @@ function SectionHeading({
     >
       {heading} · {count}
     </Text>
-  );
-}
-
-/** What a project that starts deliveries by itself is waiting for, after its last attempt. */
-function NextStartNotice({
-  environmentId,
-  projectId,
-  title,
-  deliveries,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly title: string;
-  /** The project's deliveries; null while they load. */
-  readonly deliveries: Parameters<typeof factoryUpNextReason>[1];
-}) {
-  const messages = useMessages();
-  const gt = useGT();
-  const project = { environmentId, input: { projectId } };
-  const settings = useEnvironmentQuery(factoryEnvironment.settings(project));
-  const nextStatus = useEnvironmentQuery(factoryEnvironment.nextStatus(project));
-  if (settings.data?.pipeline.start !== "automatic") return null;
-  const reason = factoryUpNextReason(nextStatus.data, deliveries, messages);
-  if (reason === null) return null;
-  return (
-    <View className="gap-0.5 px-4 pt-2 pb-1">
-      <Text className="text-xs text-foreground-tertiary" numberOfLines={1}>
-        {title}
-      </Text>
-      <Text selectable className="text-sm text-foreground-muted">
-        {gt`Up next · ${{ reason }}`}
-      </Text>
-    </View>
   );
 }
 

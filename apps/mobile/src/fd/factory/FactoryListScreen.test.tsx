@@ -1,7 +1,13 @@
 import type { FactoryFleetState } from "@t3tools/client-runtime/fd/factory";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
-import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
+import {
+  WorkItemId,
+  type WorkItemSummary,
+  type WorkSource,
+  WorkSourceId,
+} from "@t3tools/contracts/fd/work-management";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -10,6 +16,8 @@ const host = vi.hoisted(() => {
   const succeed = () => vi.fn(async (_input: unknown) => ({ _tag: "Success", value: null }));
   return {
     fleet: null as unknown,
+    upNext: [] as unknown,
+    projects: [] as unknown,
     refresh: vi.fn(),
     navigate: vi.fn(),
     openDetail: vi.fn(),
@@ -18,15 +26,18 @@ const host = vi.hoisted(() => {
       string,
       boolean
     >,
-    commands: { stop: succeed(), resume: succeed(), cancel: succeed() } as Record<
-      string,
-      ReturnType<typeof succeed>
-    >,
+    commands: {
+      stop: succeed(),
+      resume: succeed(),
+      cancel: succeed(),
+      updateItem: succeed(),
+    } as Record<string, ReturnType<typeof succeed>>,
   };
 });
 
 vi.mock("react-native", () => ({
   Alert: { alert: host.alert },
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
   View: ({ children, className }: { children?: ReactNode; className?: string }) => (
     <div className={className}>{children}</div>
   ),
@@ -114,21 +125,28 @@ vi.mock("@legendapp/list/react-native", () => ({
     renderItem,
     ListHeaderComponent,
     ListEmptyComponent,
+    ListFooterComponent,
   }: {
     data: ReadonlyArray<Item>;
     renderItem: (entry: { item: Item }) => ReactNode;
     ListHeaderComponent: ReactNode;
     ListEmptyComponent: ReactNode;
+    ListFooterComponent: ReactNode;
   }) => (
     <div>
       {ListHeaderComponent}
       {data.length === 0 ? ListEmptyComponent : data.map((item) => renderItem({ item }))}
+      {ListFooterComponent}
     </div>
   ),
 }));
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: string) =>
-    atom.startsWith("permitted:") ? host.permitted[atom.slice("permitted:".length)] : host.fleet,
+    atom.startsWith("permitted:")
+      ? host.permitted[atom.slice("permitted:".length)]
+      : atom === "upNext"
+        ? host.upNext
+        : host.fleet,
   useAtomRefresh: () => host.refresh,
 }));
 vi.mock("@react-navigation/native", () => ({
@@ -165,7 +183,7 @@ vi.mock("../../lib/clock", () => ({
 }));
 vi.mock("../../native/NativeScrollViewMarker", () => ({ NativeScrollView: () => null }));
 vi.mock("../../state/entities", () => ({
-  useProjects: () => [],
+  useProjects: () => host.projects,
   useQuietThreadShell: () => null,
 }));
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
@@ -173,6 +191,28 @@ vi.mock("../../state/workspace", () => ({
   useWorkspaceEnvironments: () => [
     { environmentId: "env-a", environmentLabel: "Laptop", connectionState: "connected" },
   ],
+}));
+vi.mock("../work-management", () => ({
+  useReadableWorkEnvironments: () => ["env-a"],
+  useWorkWritable: () => true,
+  workCommands: { updateItem: { name: "updateItem" } },
+}));
+// A swipe reveals the row's action; here the action is a button beside the row.
+vi.mock("../../features/home/thread-swipe-actions", () => ({
+  ThreadSwipeable: ({
+    children,
+    primaryAction,
+  }: {
+    children: () => ReactNode;
+    primaryAction: { label: string; onPress: () => void };
+  }) => (
+    <div data-swipeable>
+      {children()}
+      <button type="button" data-swipe-action onClick={primaryAction.onPress}>
+        {primaryAction.label}
+      </button>
+    </div>
+  ),
 }));
 vi.mock("./state", () => {
   const command = (name: string) => ({ name, permissionAtom: () => `permitted:${name}` });
@@ -186,6 +226,7 @@ vi.mock("./state", () => {
       rejectPlan: command("rejectPlan"),
     },
     factoryFleetAtom: "fleet",
+    factoryUpNextAtom: () => "upNext",
   };
 });
 
@@ -382,5 +423,118 @@ describe("FactoryListScreen", () => {
       sourceId,
       itemId: WorkItemId.make("item-one"),
     });
+  });
+});
+
+describe("FactoryListScreen Up next", () => {
+  const source = {
+    sourceId,
+    kind: "markdown",
+    capabilities: { fields: ["labels"] },
+  } as unknown as WorkSource;
+  const queued = (key: string, blocked = false): WorkItemSummary => ({
+    ref: { sourceId, itemId: WorkItemId.make(`id-${key}`) },
+    kind: "markdown",
+    key,
+    title: `Item ${key}`,
+    status: "todo",
+    nativeStatus: null,
+    blocked,
+    priority: null,
+    labels: [FACTORY_AUTOPILOT_LABEL],
+    assignee: null,
+    parent: null,
+    blockedBy: blocked ? [WorkItemId.make("id-fd-1")] : [],
+    url: null,
+    updatedAt: null,
+    createdAt: "2026-12-01T09:00:00.000Z",
+    revision: "r1",
+    invalid: null,
+  });
+  const showQueue = (start: "owner" | "automatic", items: ReadonlyArray<WorkItemSummary>) => {
+    host.projects = [{ environmentId, id: projectId, title: "Alpha" }];
+    host.upNext = [
+      {
+        environmentId,
+        projectId,
+        start,
+        rows: items.map((item) => ({ item, source })),
+        more: false,
+      },
+    ];
+  };
+  const rowKeys = () =>
+    [...container.querySelectorAll("[role=listitem][aria-label]")]
+      .map((node) => node.getAttribute("aria-label"))
+      .filter((label) => label?.includes("fd-"));
+
+  afterEach(() => {
+    host.projects = [];
+    host.upNext = [];
+  });
+
+  it("says a queue whose Start is set to You is held, and lists its three items", async () => {
+    showQueue("owner", [queued("fd-1"), queued("fd-2"), queued("fd-3")]);
+    await render(fleetOf([]));
+
+    expect(container.textContent).toContain(
+      "Alpha: queued items wait for you to start them, because Start is set to You.",
+    );
+    expect(rowKeys()).toEqual(["1. fd-1 Item fd-1", "2. fd-2 Item fd-2", "3. fd-3 Item fd-3"]);
+  });
+
+  it("lists the first items that can start and folds the rest into one line", async () => {
+    showQueue("automatic", [
+      ...["fd-1", "fd-2", "fd-3", "fd-4", "fd-5"].map((key) => queued(key)),
+      queued("fd-6", true),
+      queued("fd-7", true),
+    ]);
+    await render(fleetOf([]));
+
+    expect(rowKeys()).toEqual(["1. fd-1 Item fd-1", "2. fd-2 Item fd-2", "3. fd-3 Item fd-3"]);
+    expect(container.textContent).toContain("2 more, 2 waiting on other items");
+  });
+
+  it("opens a queued item when its row is tapped", async () => {
+    showQueue("owner", [queued("fd-1")]);
+    await render(fleetOf([]));
+
+    await act(async () =>
+      container.querySelector<HTMLElement>("[aria-label='1. fd-1 Item fd-1']")?.click(),
+    );
+    expect(host.navigate).toHaveBeenCalledWith("WorkItem", {
+      environmentId,
+      projectId,
+      sourceId,
+      itemId: WorkItemId.make("id-fd-1"),
+    });
+  });
+
+  it("removes a swiped row from the queue, and Undo queues it again", async () => {
+    showQueue("owner", [queued("fd-1"), queued("fd-2")]);
+    await render(fleetOf([]));
+
+    const action = container.querySelector<HTMLButtonElement>("[data-swipe-action]");
+    expect(action?.textContent).toBe("Remove from queue");
+    await act(async () => action?.click());
+
+    const ref = { sourceId, itemId: WorkItemId.make("id-fd-1") };
+    expect(host.commands.updateItem).toHaveBeenCalledTimes(1);
+    expect(host.commands.updateItem).toHaveBeenLastCalledWith({
+      environmentId,
+      input: { ref, labels: { add: [], remove: [FACTORY_AUTOPILOT_LABEL] } },
+    });
+    expect(container.textContent).toContain("fd-1 removed from the queue");
+
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>("button[aria-label='Undo']")?.click(),
+    );
+    expect(host.commands.updateItem).toHaveBeenCalledTimes(2);
+    expect(host.commands.updateItem).toHaveBeenLastCalledWith({
+      environmentId,
+      input: { ref, labels: { add: [FACTORY_AUTOPILOT_LABEL], remove: [] } },
+    });
+    expect(container.textContent).toContain("Undone. fd-1 is queued again");
+    expect(container.querySelector("button[aria-label='Undo']")).toBeNull();
   });
 });
