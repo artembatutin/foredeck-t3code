@@ -2,6 +2,7 @@ import {
   workDurationLabel,
   workLocalDay,
   workTimeFigure,
+  workTimeOverEstimate,
   workTimeProgress,
   workTimeStartedAt,
   type WorkWriteOutcome,
@@ -33,7 +34,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Spinner } from "../../components/ui/spinner";
 import { Textarea } from "../../components/ui/textarea";
-import { randomUUID } from "../../lib/utils";
+import { cn, randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { FdRelativeTime } from "../list-rows";
 import { useWorkWritable, workCommands } from "./state";
@@ -323,7 +324,13 @@ export function WorkTimeSection({
           aria-valuemax={100}
           aria-valuenow={Math.round(progress * 100)}
         >
-          <div className="h-full rounded-full bg-primary" style={{ width: `${progress * 100}%` }} />
+          <div
+            className={cn(
+              "h-full rounded-full",
+              workTimeOverEstimate(time) ? "bg-warning" : "bg-primary",
+            )}
+            style={{ width: `${progress * 100}%` }}
+          />
         </div>
       )}
       {estimateDraft === null ? (
@@ -384,34 +391,36 @@ export function WorkTimeSection({
               }
             />
           </label>
-          <Button
-            size="xs"
-            disabled={
-              pending !== null ||
-              (estimateDraft.estimate.trim().length === 0 &&
-                estimateDraft.remaining.trim().length === 0)
-            }
-            onClick={() => void saveEstimate(false)}
-          >
-            {pending === "save-estimate" ? (
-              <T context="saving the estimate">Saving…</T>
-            ) : (
-              <T context="verb, saves the estimate">Save</T>
-            )}
-          </Button>
-          {time.originalEstimate === null ? null : (
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               size="xs"
-              variant="outline"
-              disabled={pending !== null}
-              onClick={() => void saveEstimate(true)}
+              disabled={
+                pending !== null ||
+                (estimateDraft.estimate.trim().length === 0 &&
+                  estimateDraft.remaining.trim().length === 0)
+              }
+              onClick={() => void saveEstimate(false)}
             >
-              <T context="verb, removes the estimate">Clear</T>
+              {pending === "save-estimate" ? (
+                <T context="saving the estimate">Saving…</T>
+              ) : (
+                <T context="verb, saves the estimate">Save</T>
+              )}
             </Button>
-          )}
-          <Button size="xs" variant="ghost" onClick={() => setEstimateDraft(null)}>
-            <T>Cancel</T>
-          </Button>
+            {time.originalEstimate === null ? null : (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={pending !== null}
+                onClick={() => void saveEstimate(true)}
+              >
+                <T context="verb, removes the estimate">Clear</T>
+              </Button>
+            )}
+            <Button size="xs" variant="ghost" onClick={() => setEstimateDraft(null)}>
+              <T>Cancel</T>
+            </Button>
+          </div>
         </div>
       )}
       {logging ? (

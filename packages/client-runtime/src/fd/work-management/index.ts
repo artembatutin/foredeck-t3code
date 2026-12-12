@@ -39,6 +39,7 @@ export {
   workDurationLabel,
   workLocalDay,
   workTimeFigure,
+  workTimeOverEstimate,
   workTimeProgress,
   workTimeStartedAt,
 } from "./time.ts";
