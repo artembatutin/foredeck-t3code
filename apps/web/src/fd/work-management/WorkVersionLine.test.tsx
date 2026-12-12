@@ -2,6 +2,7 @@ import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import { WorkSourceId, type WorkVersion } from "@t3tools/contracts/fd/work-management";
 
 vi.mock("gt-react", async (importOriginal) => {
@@ -9,7 +10,13 @@ vi.mock("gt-react", async (importOriginal) => {
   // GT's testing entry renders the English source with no provider and no React.
   const sourceGT = await (await import("gt-react/testing")).getGT();
   const passthrough = ({ children }: { children?: unknown }) => children ?? null;
-  return { ...gt, useGT: () => sourceGT, T: passthrough, Var: passthrough };
+  return {
+    ...gt,
+    useGT: () => sourceGT,
+    useLocale: () => "en-GB",
+    T: passthrough,
+    Var: passthrough,
+  };
 });
 vi.mock("../../components/ui/button", () => ({
   Button: ({ render: _render, ...props }: { render?: unknown }) => <button {...props} />,
@@ -66,6 +73,16 @@ const world = vi.hoisted(() => ({
   progress: { total: 5, open: 2 } as { total: number; open: number },
   writable: true,
   updateVersion: vi.fn(),
+  toasts: [] as Array<{
+    title: string;
+    description?: string;
+    undo?: { undone: string; run: () => Promise<boolean> };
+  }>,
+}));
+vi.mock("./useWorkToasts", () => ({
+  useWorkToasts: () => ({
+    add: (toast: (typeof world.toasts)[number]) => world.toasts.push(toast),
+  }),
 }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (data: unknown) => ({ data, error: null }),
@@ -140,6 +157,7 @@ beforeEach(() => {
   ];
   world.progress = { total: 5, open: 2 };
   world.writable = true;
+  world.toasts = [];
   world.updateVersion.mockImplementation(async ({ input }: { input: { versionId: string } }) => ({
     _tag: "Success",
     value: world.versions.find((entry) => entry.id === input.versionId),
@@ -424,4 +442,108 @@ it("shows a connection without Work write access the line without its buttons", 
   const view = await render();
   expect(textOf(view.root.findByProps({ role: "group" }))).toContain("3 of 5 done");
   expect(buttons(view)).toEqual([]);
+});
+
+it("answers a release with a toast whose Undo unreleases it with the date it had", async () => {
+  world.updateVersion.mockImplementation(async ({ input }: { input: { versionId: string } }) => ({
+    _tag: "Success",
+    value: version(input.versionId, "1.4", { released: true, releaseDate: "2026-12-10" }),
+  }));
+  const view = await render();
+  await press(view, "Release");
+  await confirm(view, "Release");
+  const [toast] = world.toasts;
+  expect(world.toasts).toHaveLength(1);
+  expect(toast?.title).toBe("Released 1.4, 10 Dec");
+  let applied: boolean | undefined;
+  await act(async () => {
+    applied = await toast?.undo?.run();
+  });
+  expect(applied).toBe(true);
+  expect(toast?.undo?.undone).toBe("Undone. 1.4 is unreleased again");
+  expect(sent()).toEqual([
+    { sourceId, versionId: "201", released: true, releaseDate: "2026-12-10" },
+    { sourceId, versionId: "201", released: false, releaseDate: null },
+  ]);
+});
+
+it("restores the date a version had before when a release that changed it is undone", async () => {
+  world.versions = world.versions.map((entry) =>
+    entry.id === "201" ? { ...entry, releaseDate: "2026-12-24" } : entry,
+  );
+  const view = await render();
+  await press(view, "Release");
+  await setDate(view, "2026-12-08");
+  await confirm(view, "Release");
+  await act(async () => {
+    await world.toasts[0]?.undo?.run();
+  });
+  expect(sent().at(-1)).toEqual({
+    sourceId,
+    versionId: "201",
+    released: false,
+    releaseDate: "2026-12-24",
+  });
+});
+
+it("answers a release that moved open items with how many moved and no Undo", async () => {
+  const view = await render();
+  await press(view, "Release");
+  const picker = view.root.findByProps({ role: "listbox" });
+  await act(async () =>
+    picker.props.onValueChange(options(view).find((entry) => entry.id === "202")),
+  );
+  await confirm(view, "Release");
+  expect(world.toasts).toHaveLength(1);
+  const [toast] = world.toasts;
+  expect(toast?.description).toBe("2 items moved to 1.5");
+  expect(toast?.undo).toBeUndefined();
+});
+
+it("answers an unrelease with a toast whose Undo releases it again on its date", async () => {
+  world.updateVersion.mockImplementation(async ({ input }: { input: { versionId: string } }) => ({
+    _tag: "Success",
+    value: version(input.versionId, "1.3", { releaseDate: "2026-11-01" }),
+  }));
+  const view = await render("1.3");
+  await press(view, "Unrelease");
+  await confirm(view, "Unrelease");
+  const [toast] = world.toasts;
+  expect(toast?.title).toBe("Unreleased 1.3");
+  await act(async () => {
+    await toast?.undo?.run();
+  });
+  expect(toast?.undo?.undone).toBe("Undone. 1.3 is released again");
+  expect(sent()).toEqual([
+    { sourceId, versionId: "200", released: false },
+    { sourceId, versionId: "200", released: true, releaseDate: "2026-11-01" },
+  ]);
+});
+
+it("reports an Undo that failed as not applied, under the line", async () => {
+  const view = await render("1.3");
+  await press(view, "Unrelease");
+  await confirm(view, "Unrelease");
+  world.updateVersion.mockResolvedValue({
+    _tag: "Failure",
+    cause: Cause.fail(new Error("Jira said no")),
+  });
+  let applied: boolean | undefined;
+  await act(async () => {
+    applied = await world.toasts[0]?.undo?.run();
+  });
+  expect(applied).toBe(false);
+  expect(textOf(view.root)).toContain("Jira said no");
+});
+
+it("raises no toast for an edit", async () => {
+  const view = await render();
+  await press(view, "Edit");
+  await act(async () =>
+    view.root.findByProps({ "aria-label": "Version name" }).props.onChange({
+      target: { value: "1.4.1" },
+    }),
+  );
+  await act(async () => view.root.findByType("form").props.onSubmit({ preventDefault() {} }));
+  expect(world.toasts).toEqual([]);
 });

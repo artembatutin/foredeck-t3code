@@ -23505,6 +23505,13 @@
     },
     ":"
   ],
+  "44f92c7cd9d5e62a": ["Released ", ["version"]],
+  "735993eb91af175b": ["Released ", ["version"], ", ", ["date"]],
+  "aa1854e89e70615f": ["Unreleased ", ["version"]],
+  "06b4a67015f56386": ["1 item moved to ", ["target"]],
+  "98af67817753b36c": [["count"], " items moved to ", ["target"]],
+  "66d526a1426e9332": ["Undone. ", ["version"], " is released again"],
+  "242dcb54e580cf50": ["Undone. ", ["version"], " is unreleased again"],
   "382aebc8a84c0e42": ["Fix version ", ["version"]],
   "0fffdb73d513d796": "Released",
   "41c6e10c2a814a77": ["Released ", ["date"]],

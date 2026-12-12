@@ -25491,6 +25491,13 @@
     },
     " prowadzi kilka przejść:"
   ],
+  "44f92c7cd9d5e62a": ["Wydano ", ["version"]],
+  "735993eb91af175b": ["Wydano ", ["version"], ", ", ["date"]],
+  "aa1854e89e70615f": ["Cofnięto wydanie ", ["version"]],
+  "06b4a67015f56386": ["Przeniesiono 1 element do ", ["target"]],
+  "98af67817753b36c": ["Przeniesiono elementy (", ["count"], ") do ", ["target"]],
+  "66d526a1426e9332": ["Cofnięto. ", ["version"], " znów jest wydana"],
+  "242dcb54e580cf50": ["Cofnięto. ", ["version"], " znów jest niewydana"],
   "382aebc8a84c0e42": ["Wersja poprawki ", ["version"]],
   "0fffdb73d513d796": "Wydana",
   "41c6e10c2a814a77": ["Wydana ", ["date"]],

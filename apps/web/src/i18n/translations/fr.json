@@ -23971,6 +23971,13 @@
     },
     " :"
   ],
+  "44f92c7cd9d5e62a": ["Publiée : ", ["version"]],
+  "735993eb91af175b": ["Publiée : ", ["version"], ", ", ["date"]],
+  "aa1854e89e70615f": ["Publication annulée : ", ["version"]],
+  "06b4a67015f56386": ["1 élément déplacé vers ", ["target"]],
+  "98af67817753b36c": [["count"], " éléments déplacés vers ", ["target"]],
+  "66d526a1426e9332": ["Annulé. ", ["version"], " est de nouveau publiée"],
+  "242dcb54e580cf50": ["Annulé. ", ["version"], " est de nouveau non publiée"],
   "382aebc8a84c0e42": ["Version corrective ", ["version"]],
   "0fffdb73d513d796": "Publiée",
   "41c6e10c2a814a77": ["Publiée le ", ["date"]],

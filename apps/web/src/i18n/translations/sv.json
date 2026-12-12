@@ -23704,6 +23704,13 @@
     },
     ":"
   ],
+  "44f92c7cd9d5e62a": ["Släppte ", ["version"]],
+  "735993eb91af175b": ["Släppte ", ["version"], ", ", ["date"]],
+  "aa1854e89e70615f": ["Ångrade släppet av ", ["version"]],
+  "06b4a67015f56386": ["1 objekt flyttades till ", ["target"]],
+  "98af67817753b36c": [["count"], " objekt flyttades till ", ["target"]],
+  "66d526a1426e9332": ["Ångrat. ", ["version"], " är släppt igen"],
+  "242dcb54e580cf50": ["Ångrat. ", ["version"], " är osläppt igen"],
   "382aebc8a84c0e42": ["Korrigeringsversion ", ["version"]],
   "0fffdb73d513d796": "Släppt",
   "41c6e10c2a814a77": ["Släppt ", ["date"]],
