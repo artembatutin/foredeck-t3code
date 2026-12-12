@@ -1,4 +1,4 @@
-import { isValidElement, type ReactNode } from "react";
+import { isValidElement, type ReactNode, type Ref } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -74,12 +74,14 @@ vi.mock("../../components/ui/menu", () => {
       children,
       disabled,
       "aria-busy": busy,
+      ref,
     }: {
       children?: ReactNode;
       disabled?: boolean;
       "aria-busy"?: boolean;
+      ref?: Ref<HTMLButtonElement>;
     }) => (
-      <button data-menu-trigger disabled={disabled} aria-busy={busy}>
+      <button ref={ref} data-menu-trigger disabled={disabled} aria-busy={busy}>
         {children}
       </button>
     ),
@@ -1527,6 +1529,36 @@ describe("Escape in an edit box of the item panel", () => {
     expect(event.defaultPrevented).toBe(true);
     expect(inputLabelled(view, "Description")[0]!.props.value).toBe("New notes");
     expect(focused).toEqual([]);
+    await act(async () => view.unmount());
+  });
+
+  it("closes the accept reason box without moving the item, focusing the status button", async () => {
+    const issue = detailItem({
+      kind: "code-quality",
+      capabilities: {
+        ...detailItem().capabilities,
+        statuses: ["todo", "in_progress", "done", "cancelled"],
+      },
+    });
+    readDetail.mockResolvedValue({ _tag: "Success", value: issue });
+    const view = await renderWithFocus(issue);
+    const reasonBox = () => inputLabelled(view, "Reason for accepting these issues");
+    const cancelled = view.root.find(
+      (node) =>
+        node.type === "button" &&
+        node.props["data-menu-item"] === true &&
+        textOf(node) === "Cancelled",
+    );
+    await act(async () => cancelled.props.onClick());
+    await act(async () => reasonBox()[0]!.props.onChange({ target: { value: "False positive" } }));
+    atomCommand.mockClear();
+    const event = escapeKey();
+    await act(async () => reasonBox()[0]!.props.onKeyDown?.(event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(reasonBox()).toHaveLength(0);
+    expect(atomCommand).not.toHaveBeenCalled();
+    // The node mock keeps the props it was made with, so the button is named by its role.
+    expect(focused).toEqual([expect.objectContaining({ "data-menu-trigger": true })]);
     await act(async () => view.unmount());
   });
 

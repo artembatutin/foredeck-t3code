@@ -73,7 +73,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { type ComponentType, type ReactNode, useState } from "react";
+import { type ComponentType, type ReactNode, useRef, useState } from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -333,6 +333,8 @@ function LoadedWorkItem({
   } | null>(null);
   // SonarQube records why an issue was accepted, so won't do asks for it first.
   const [acceptReason, setAcceptReason] = useState<string | null>(null);
+  // The status button stays mounted while the reason box shows, so Escape focuses it directly.
+  const statusTrigger = useRef<HTMLButtonElement>(null);
   // The status being written, shown on the status button until the write returns.
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
   const [startTarget, setStartTarget] = useState<StartWorkThreadTarget | null>(null);
@@ -955,6 +957,7 @@ function LoadedWorkItem({
         >
           <Menu>
             <MenuTrigger
+              ref={statusTrigger}
               disabled={
                 !writable ||
                 pendingStatus !== null ||
@@ -1001,6 +1004,11 @@ function LoadedWorkItem({
                 placeholder={gt`Reason, recorded on SonarQube`}
                 value={acceptReason}
                 onChange={(event) => setAcceptReason(event.target.value)}
+                onKeyDown={(event) => {
+                  if (!consumeEditEscape(event)) return;
+                  setAcceptReason(null);
+                  statusTrigger.current?.focus();
+                }}
               />
               <Button size="sm" type="submit" disabled={acceptReason.trim().length === 0}>
                 <T context="accept SonarQube issues as won't fix">Accept</T>
