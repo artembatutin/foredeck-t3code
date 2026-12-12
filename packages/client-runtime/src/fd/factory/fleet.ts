@@ -14,6 +14,7 @@ import {
   factoryAgoLabel,
   FACTORY_STAGE_LABELS,
   factoryCapacityNote,
+  type FactoryControls,
   factoryControls,
   type FactoryItemFact,
   factoryItemFacts,
@@ -27,6 +28,8 @@ import {
 } from "./model.ts";
 import type { WorkListGroupHint } from "../work-management/index.ts";
 import {
+  factoryDeliveryFamily,
+  type FactoryDeliveryFamily,
   factoryPullRequestLine,
   factoryQueueState,
   factoryStageStrip,
@@ -103,6 +106,10 @@ export interface FactoryFleetRow {
   readonly readOnly: boolean;
   /** The one move the row offers its owner, or null. */
   readonly action: FactoryFleetRowAction | null;
+  /** Stop, resume and cancel as its item's panel offers them; none while read-only. */
+  readonly controls: FactoryControls;
+  /** What cancelling it ends; see `FACTORY_CANCEL_TEXT`. */
+  readonly family: FactoryDeliveryFamily;
 }
 
 /**
@@ -220,6 +227,8 @@ const row =
       updatedAt: delivery.updatedAt,
       readOnly: readOnly(delivery),
       action: factoryFleetRowAction(delivery, resolve),
+      controls: factoryControls(delivery),
+      family: factoryDeliveryFamily(delivery),
     };
   };
 
