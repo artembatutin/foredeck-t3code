@@ -153,6 +153,36 @@ it("opens the picker again for the next @ typed after a pick", async () => {
   expect(options().map(textOf)).toEqual(["Bo Chen"]);
 });
 
+it("opens the picker for an @ typed where an earlier pick started, once that name is gone", async () => {
+  const box = await render(true);
+  await box.type("@bo");
+  await act(async () => options()[0]!.props.onClick());
+  await box.settle("@Bo Chen ");
+  // The comment was sent and the box emptied for the next one.
+  await box.settle("");
+  await box.type("@b");
+  expect(options().map(textOf)).toEqual(["Bo Chen"]);
+});
+
+it("opens the picker for a new @ typed in place of a deleted pick", async () => {
+  const box = await render(true);
+  await box.type("Over to @bo");
+  await act(async () => options()[0]!.props.onClick());
+  await box.settle("Over to @Bo Chen ");
+  await box.type("Over to @");
+  await box.type("Over to @b");
+  expect(options().map(textOf)).toEqual(["Bo Chen"]);
+});
+
+it("keeps the picker closed while typing on after a picked name", async () => {
+  const box = await render(true);
+  await box.type("@bo");
+  await act(async () => options()[0]!.props.onClick());
+  await box.settle("@Bo Chen ");
+  await box.type("@Bo Chen is");
+  expect(options()).toHaveLength(0);
+});
+
 it.each([
   ["Cmd", { metaKey: true }],
   ["Ctrl", { ctrlKey: true }],
