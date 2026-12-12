@@ -30,3 +30,9 @@ export function useWorkCommentDraft(environmentId: EnvironmentId, ref: WorkItemR
     });
   return { draft, update };
 }
+
+/** Whether the item holds an unsent comment; re-renders only when that answer changes. */
+export function useWorkHasCommentDraft(environmentId: EnvironmentId, ref: WorkItemRef) {
+  const key = draftKey(environmentId, ref);
+  return useWorkCommentDrafts((state) => key in state.byKey);
+}

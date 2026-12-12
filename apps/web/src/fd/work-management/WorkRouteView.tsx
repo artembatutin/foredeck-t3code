@@ -187,6 +187,7 @@ import {
 import { WorkItemPanel } from "./WorkItemPanel";
 import { useWorkRowMarkDone } from "./useWorkRowMarkDone";
 import { WorkBoard } from "./WorkBoard";
+import { WorkUnsentCommentMark } from "./WorkUnsentCommentMark";
 import { WorkProjectsPage } from "./WorkProjectsPage";
 
 const PREFERENCES_KEY = "t3code:work-list-preferences";
@@ -1994,6 +1995,7 @@ const WorkItemRow = memo(function WorkItemRow({
               <T context="work item is blocked by another item">Blocked</T>
             </Badge>
           ) : null}
+          <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
           <WorkItemSignalMark
             environmentId={environmentId}
             projectId={projectId}

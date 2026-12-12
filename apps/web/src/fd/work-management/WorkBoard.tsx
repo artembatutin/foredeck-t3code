@@ -85,6 +85,7 @@ import {
   workMoveTargets,
 } from "./WorkMoveMenu";
 import { WorkTransitionChoices, type WorkUndoing } from "./WorkTransitionChoices";
+import { WorkUnsentCommentMark } from "./WorkUnsentCommentMark";
 
 export interface WorkBoardEntry {
   readonly source: WorkSource;
@@ -844,6 +845,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
                   : shown.map((entry) => (
                       <WorkBoardCard
                         key={keyOf(entry)}
+                        environmentId={environmentId}
                         id={keyOf(entry)}
                         item={entry.item}
                         movable={canMove && entry.item.invalid === null}
@@ -881,6 +883,7 @@ export function WorkBoard<Entry extends WorkBoardEntry>({
       <DragOverlay dropAnimation={null}>
         {draggedEntry === undefined ? null : (
           <WorkBoardCardFace
+            environmentId={environmentId}
             item={draggedEntry.item}
             signal={renderSignal(draggedEntry)}
             controls
@@ -1041,10 +1044,12 @@ function WorkBoardColumnView({
 }
 
 function WorkBoardCardFace({
+  environmentId,
   item,
   signal,
   controls,
 }: {
+  environmentId: EnvironmentId;
   item: WorkItemSummary;
   signal: ReactNode;
   /**
@@ -1085,6 +1090,7 @@ function WorkBoardCardFace({
             <T context="work item is blocked by another item">Blocked</T>
           </Badge>
         ) : null}
+        <WorkUnsentCommentMark environmentId={environmentId} itemRef={item.ref} />
         {signal}
       </span>
     </span>
@@ -1092,6 +1098,7 @@ function WorkBoardCardFace({
 }
 
 function WorkBoardCard({
+  environmentId,
   id,
   item,
   movable,
@@ -1105,6 +1112,7 @@ function WorkBoardCard({
   onMove,
   onSelect,
 }: {
+  environmentId: EnvironmentId;
   id: string;
   item: WorkItemSummary;
   movable: boolean;
@@ -1151,6 +1159,7 @@ function WorkBoardCard({
         )}
       >
         <WorkBoardCardFace
+          environmentId={environmentId}
           item={item}
           signal={signal}
           controls={movable && (compact ? "hover" : true)}
