@@ -7,7 +7,12 @@ import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management"
 import { describe, expect, it } from "vite-plus/test";
 
 import { m } from "../../i18n/messages";
-import { mobileFleetRows, mobileFleetRowTarget } from "./fleetList";
+import {
+  mobileFleetCancelTarget,
+  mobileFleetRowMenu,
+  mobileFleetRows,
+  mobileFleetRowTarget,
+} from "./fleetList";
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
@@ -239,6 +244,7 @@ describe("mobileFleetRows", () => {
           itemId: "item-blocked",
         },
       },
+      fleet: expect.objectContaining({ key: "env-a:blocked", action: "resume" }),
     });
     expect(rows[1]).toMatchObject({
       status: "Running",
@@ -339,6 +345,76 @@ describe("mobileFleetRowTarget", () => {
         itemId: "fd-7k3qa2",
       },
     });
+  });
+});
+
+describe("mobileFleetRowMenu", () => {
+  const ALL = { stop: true, cancel: true, reject: true };
+  const rowOf = (overrides: Partial<FactoryDelivery>) =>
+    mobileFleetRows(
+      [env(envA, [delivery("one", "2026-12-12T08:00:00.000Z", overrides)])],
+      LABELS,
+    )[0]!.fleet;
+
+  it("offers a running delivery's Stop and Cancel around Open item, as web's menu orders them", () => {
+    expect(mobileFleetRowMenu(rowOf({}), ALL)).toEqual(["stop", "openItem", "cancel"]);
+  });
+
+  it("offers a blocked delivery no Stop, its Resume being the row's button", () => {
+    expect(mobileFleetRowMenu(rowOf({ status: "blocked" }), ALL)).toEqual(["openItem", "cancel"]);
+  });
+
+  it("adds the pull request and author thread once they exist", () => {
+    const row = rowOf({
+      pullRequest: { number: 7, url: "https://github.com/a/b/pull/7" },
+      threads: { author: ThreadId.make("thread-author") },
+    });
+    expect(mobileFleetRowMenu(row, ALL)).toEqual([
+      "stop",
+      "openPullRequest",
+      "openThread",
+      "openItem",
+      "cancel",
+    ]);
+  });
+
+  it("leaves out what this device may not do", () => {
+    expect(mobileFleetRowMenu(rowOf({}), { stop: false, cancel: false, reject: true })).toEqual([
+      "openItem",
+    ]);
+  });
+
+  it("leaves Cancel to Reject for a plan waiting at its gate, as the item's panel does", () => {
+    const waiting = rowOf({ status: "waiting" });
+    expect(mobileFleetRowMenu(waiting, ALL)).toEqual(["openItem"]);
+    expect(mobileFleetRowMenu(waiting, { ...ALL, reject: false })).toEqual(["openItem", "cancel"]);
+  });
+
+  it("offers a delivery this build cannot read nothing but its links", () => {
+    expect(mobileFleetRowMenu(rowOf({ status: "unknown" }), ALL)).toEqual(["openItem"]);
+  });
+});
+
+describe("mobileFleetCancelTarget", () => {
+  const rowOf = (overrides: Partial<FactoryDelivery>) =>
+    mobileFleetRows(
+      [env(envA, [delivery("one", "2026-12-12T08:00:00.000Z", overrides)])],
+      LABELS,
+    )[0]!.fleet;
+  const openedFor = { deliveryId: FactoryDeliveryId.make("one"), family: "single" as const };
+
+  it("cancels the delivery the confirmation opened for while it still can be", () => {
+    expect(mobileFleetCancelTarget(rowOf({}), openedFor)).toBe("one");
+  });
+
+  it("cancels nothing once the row shows another delivery, another family, or no Cancel", () => {
+    expect(
+      mobileFleetCancelTarget(rowOf({}), { ...openedFor, deliveryId: FactoryDeliveryId.make("x") }),
+    ).toBeNull();
+    expect(
+      mobileFleetCancelTarget(rowOf({ childIds: [FactoryDeliveryId.make("child")] }), openedFor),
+    ).toBeNull();
+    expect(mobileFleetCancelTarget(rowOf({ status: "unknown" }), openedFor)).toBeNull();
   });
 });
 
