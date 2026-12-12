@@ -35,19 +35,37 @@ const byReleaseDate = (a: WorkVersion, b: WorkVersion) =>
         ? -1
         : a.releaseDate.localeCompare(b.releaseDate);
 
+const byName = (a: WorkVersion, b: WorkVersion) =>
+  a.name.localeCompare(b.name, undefined, { numeric: true });
+
 /**
- * The versions the Filter menu offers: unreleased ones first, then released and archived ones for
- * a fold, each in the project's own order.
+ * The versions the Filter menu offers: the selected ones first, then unreleased ones by release
+ * date, nearest first, then undated ones by name, and released or archived ones for a fold, each
+ * group without the selected ones.
  */
 export const workVersionFilterChoices = (
   versions: ReadonlyArray<WorkVersion>,
+  selected: ReadonlyArray<string>,
 ): {
+  readonly selected: ReadonlyArray<WorkVersion>;
   readonly unreleased: ReadonlyArray<WorkVersion>;
   readonly released: ReadonlyArray<WorkVersion>;
-} => ({
-  unreleased: versions.filter((version) => !version.released && !version.archived),
-  released: versions.filter((version) => version.released || version.archived),
-});
+} => {
+  const isReleased = (version: WorkVersion) => version.released || version.archived;
+  const ordered = [
+    ...versions
+      .filter((version) => !isReleased(version))
+      .sort((a, b) => byReleaseDate(a, b) || byName(a, b)),
+    ...versions.filter(isReleased),
+  ];
+  const chosen = (version: WorkVersion) => selected.includes(version.name);
+  const rest = ordered.filter((version) => !chosen(version));
+  return {
+    selected: ordered.filter(chosen),
+    unreleased: rest.filter((version) => !isReleased(version)),
+    released: rest.filter(isReleased),
+  };
+};
 
 /** The versions a release can move its open items to: the other unreleased ones. */
 export const workReleaseTargets = (
