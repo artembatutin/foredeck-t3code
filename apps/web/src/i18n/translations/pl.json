@@ -24378,7 +24378,6 @@
     ]
   ],
   "c1b0b1132276bd38": [["more"], " więcej w Szczegółach"],
-  "f4d9737c582d5afc": "Etapy dostarczenia",
   "b5bae6f8a3d35226": "Factory",
   "54009b362769d59f": "Dostarcz",
   "30e5685f395a35b8": "Otwórz pull request",
@@ -24717,6 +24716,7 @@
     ]
   ],
   "111affd64dacb04f": "Factory",
+  "f4d9737c582d5afc": "Etapy dostarczenia",
   "098babab93964418": [
     ["count"],
     " tego dostarczenia, otwarte, dopóki jeden z nich jest otwarty lub czeka na Ciebie"
@@ -24752,6 +24752,9 @@
   "c877e0082b29071d": "Nazwa",
   "b8c6dc406b2dfb75": "Instrukcje",
   "2d80fc749bfd5cf7": "Model",
+  "17d9589233b722e2": "Krok się nie powiódł. Otwórz element, aby zobaczyć szczegóły.",
+  "6c6450c18e285b4d": [["stage"], " — niepowodzenie. Otwórz element, aby zobaczyć szczegóły."],
+  "c43bf503e3b39e97": ["zablokowane od ", ["elapsed"]],
   "fffb2479d887136d": "Nie udało się dostarczyć elementu",
   "6817c805eeb5398e": "Otwórz Factory",
   "8a590279df9fe1ee": "Zatrzymaj dostarczanie po tym etapie",

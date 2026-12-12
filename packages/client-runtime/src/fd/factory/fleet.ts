@@ -26,7 +26,12 @@ import {
   factoryThreadWait,
 } from "./model.ts";
 import type { WorkListGroupHint } from "../work-management/index.ts";
-import { factoryPullRequestLine, factoryQueueState } from "./section.ts";
+import {
+  factoryPullRequestLine,
+  factoryQueueState,
+  factoryStageStrip,
+  type FactoryStageStep,
+} from "./section.ts";
 
 /**
  * What the fleet reads of each environment: only deliveries not done or cancelled, so ended ones
@@ -67,6 +72,10 @@ export interface FactoryFleetRow {
   readonly deliveryStatus: FactoryDelivery["status"];
   /** The current stage; undefined before the first stage starts. */
   readonly stage: string | undefined;
+  /** Its pipeline's stages, as its item's panel draws them; see `factoryStageStrip`. */
+  readonly stages: ReadonlyArray<FactoryStageStep>;
+  /** When its newest stage attempt started; undefined before the first one. */
+  readonly stageStartedAt: string | undefined;
   /**
    * Why it is blocked or waiting, the server's reason when it sent one, or what a decision asked on
    * one of its threads is; undefined otherwise.
@@ -192,6 +201,8 @@ const row =
       presentation,
       deliveryStatus: delivery.status,
       stage: delivery.stage === undefined ? undefined : FACTORY_STAGE_LABELS[delivery.stage.name],
+      stages: factoryStageStrip(delivery, resolve),
+      stageStartedAt: delivery.stageRuns.at(-1)?.startedAt,
       needsYou: factoryNeedsYou(delivery) ?? state.waitsOn?.label,
       waitsOnThreadId: state.waitsOn?.threadId ?? undefined,
       capacityNote: factoryCapacityNote(delivery),

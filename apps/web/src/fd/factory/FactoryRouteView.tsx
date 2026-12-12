@@ -34,7 +34,6 @@ import {
 } from "../../components/ui/empty";
 import { SidebarInset } from "../../components/ui/sidebar";
 import { Skeleton } from "../../components/ui/skeleton";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { isElectron } from "../../env";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -56,7 +55,14 @@ import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { FactoryFleetSections } from "./FactoryFleetSections";
 import { FactoryProjectChips } from "./FactoryProjectChips";
 import { FactorySettingsLink } from "./FactorySettingsLink";
-import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowTarget } from "./fleetView";
+import { FactoryFleetRowMeta } from "./FactoryFleetRowMeta";
+import {
+  factoryFleetNotices,
+  factoryFleetRowMeta,
+  factoryFleetRowPresentation,
+  factoryFleetRowSince,
+  factoryFleetRowTarget,
+} from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
 import {
   type FactoryUpNextList,
@@ -180,9 +186,10 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
               glyph={<FactoryIcon aria-hidden className="size-4" />}
               reference={row.itemKey}
               title={row.title}
-              status={<FactoryStatusBadge presentation={row.presentation} />}
+              status={<FactoryStatusBadge presentation={factoryFleetRowPresentation(row)} />}
               meta={
                 <FactoryFleetRowMeta
+                  stages={row.stages}
                   parts={factoryFleetRowMeta(row, {
                     project:
                       projectTitles.get(
@@ -194,7 +201,7 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
                     nowMs,
                     resolve: messages,
                   })}
-                  startedTitle={formatDateTimeTimestamp(row.startedAt, timestampFormat)}
+                  sinceTitle={formatDateTimeTimestamp(factoryFleetRowSince(row), timestampFormat)}
                 />
               }
               onOpen={() => void navigate(factoryFleetRowTarget(row))}
@@ -587,52 +594,5 @@ function FinishedRows({ rows }: { rows: ReadonlyArray<FactoryFinishedRow> }) {
         </div>
       ))}
     </div>
-  );
-}
-
-function FactoryFleetRowMeta({
-  parts,
-  startedTitle,
-}: {
-  parts: ReturnType<typeof factoryFleetRowMeta>;
-  /** The absolute start time, shown on hovering the elapsed time. */
-  startedTitle: string;
-}) {
-  return (
-    <span className="flex min-w-0 items-center gap-1.5">
-      {parts.map((part, index) => {
-        const separator = index === 0 ? "" : "· ";
-        if (part.kind === "elapsed") {
-          return (
-            <span key={part.kind} className="shrink-0 whitespace-nowrap tabular-nums">
-              {separator}
-              <Tooltip>
-                <TooltipTrigger render={<time dateTime={part.startedAt} />}>
-                  {part.text}
-                </TooltipTrigger>
-                <TooltipPopup>{startedTitle}</TooltipPopup>
-              </Tooltip>
-            </span>
-          );
-        }
-        if (part.kind === "reason") {
-          return (
-            <Tooltip key={part.kind}>
-              <TooltipTrigger render={<span className="min-w-0 truncate" />}>
-                {separator}
-                {part.text}
-              </TooltipTrigger>
-              <TooltipPopup>{part.text}</TooltipPopup>
-            </Tooltip>
-          );
-        }
-        return (
-          <span key={part.kind} className="shrink-0">
-            {separator}
-            {part.text}
-          </span>
-        );
-      })}
-    </span>
   );
 }
