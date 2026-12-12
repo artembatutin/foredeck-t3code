@@ -22723,6 +22723,52 @@
     }
   ],
   "af2c6bd3f18c418b": "Lägg till en beläggsökväg",
+  "7b6e51c2d3825063": "Projekt",
+  "3e18c56e9652931a": [
+    "Alla, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " leverans"],
+        "other": [["count"], " leveranser"]
+      }
+    ]
+  ],
+  "73336a63180e357d": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " leverans"],
+        "other": [["count"], " leveranser"]
+      }
+    ],
+    ", ",
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " behöver dig"],
+        "other": [["waiting"], " behöver dig"]
+      }
+    ]
+  ],
+  "c48f93758f89a23b": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " leverans"],
+        "other": [["count"], " leveranser"]
+      }
+    ]
+  ],
+  "b06efae1e6ac160c": "Alla",
   "399998f7ef2e4730": "Visa granskning",
   "4bf7edf61602629b": "Visa JSON",
   "4337f1828110da57": ["Hög allvarlighetsgrad (", ["count"], ")"],

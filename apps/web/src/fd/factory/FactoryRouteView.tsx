@@ -52,6 +52,7 @@ import {
 import { CheckMainNow } from "./CheckMainNow";
 import { FactoryFleetListRow } from "./FactoryFleetListRow";
 import { FactoryFleetSections } from "./FactoryFleetSections";
+import { FactoryProjectChips } from "./FactoryProjectChips";
 import { FactorySettingsLink } from "./FactorySettingsLink";
 import { factoryFleetNotices, factoryFleetRowMeta, factoryFleetRowTarget } from "./fleetView";
 import { FactoryStatusBadge } from "./FactoryStatusBadge";
@@ -62,31 +63,35 @@ import {
   useFactoryUpNext,
   useRefreshFactoryFleet,
 } from "./hooks";
+import {
+  factoryChosenProject,
+  factoryProjectChips,
+  type FactorySearch,
+  narrowFactoryToProject,
+  readRememberedFactoryProject,
+  rememberFactoryProject,
+} from "./projectFilter";
 import { factoryMainCheckOnHold, factoryMainCheckText } from "./settingsSection";
 import { factoryEnvironment } from "./state";
 
 /**
  * The Factory page: every active delivery across the connected environments that serve Factory,
  * headed by whose move it is, those that need you first; a Factory server that is not connected
- * is named instead. Each row opens its item in the Work page.
+ * is named instead. Each row opens its item in the Work page. Its project chips narrow every
+ * section to one project.
  */
-export function FactoryRouteView() {
+export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const navigate = useNavigate();
   const gt = useGT();
   const messages = useMessages();
   const fleet = useFactoryFleet();
-  const rows = factoryFleet(fleet.environments, messages);
+  const allRows = factoryFleet(fleet.environments, messages);
   useLiveRefresh(useRefreshFactoryFleet(), { key: "factory-fleet" });
   const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
   // On the hour, so the read is not keyed anew, refetched and blanked every minute.
-  const finished = factoryFinished(
-    useFactoryFinished(
-      new Date(Math.floor((nowMs - FACTORY_FINISHED_WINDOW_MS) / HOUR_MS) * HOUR_MS).toISOString(),
-    ),
-    nowMs,
-    messages,
+  const allFinished = useFactoryFinished(
+    new Date(Math.floor((nowMs - FACTORY_FINISHED_WINDOW_MS) / HOUR_MS) * HOUR_MS).toISOString(),
   );
-  const anyFinished = finished.notMerged.length > 0 || finished.merged.length > 0;
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const projects = useProjects();
   const { environments } = useEnvironments();
@@ -107,12 +112,35 @@ export function FactoryRouteView() {
   const factoryProjects = projects.filter((project) =>
     factoryEnvironmentIds.has(project.environmentId),
   );
-  const upNext = useFactoryUpNext(
+  const allUpNext = useFactoryUpNext(
     factoryProjects.map((project) => ({
       environmentId: project.environmentId,
       projectId: project.id,
     })),
   );
+  const chips = factoryProjectChips({
+    rows: allRows,
+    upNext: allUpNext,
+    finished: allFinished,
+    titles: projectTitles,
+  });
+  const chosen = factoryChosenProject(chips, search.project, readRememberedFactoryProject());
+  const choose = (project: string) => {
+    rememberFactoryProject(project);
+    void navigate({ to: "/factory", search: { project } });
+  };
+  const narrowed = narrowFactoryToProject(
+    {
+      rows: allRows,
+      upNext: allUpNext,
+      finished: allFinished,
+      projects: factoryProjects,
+    },
+    chosen,
+  );
+  const { rows, upNext } = narrowed;
+  const finished = factoryFinished(narrowed.finished, nowMs, messages);
+  const anyFinished = finished.notMerged.length > 0 || finished.merged.length > 0;
 
   const body = !notices.available ? (
     <Empty>
@@ -133,7 +161,7 @@ export function FactoryRouteView() {
       {notices.disconnected !== null ? (
         <p className="text-muted-foreground text-sm">{notices.disconnected}</p>
       ) : null}
-      {factoryProjects.map((project) => (
+      {narrowed.projects.map((project) => (
         <MainCheckHoldNotice
           key={scopedProjectKey(scopeProjectRef(project.environmentId, project.id))}
           environmentId={project.environmentId}
@@ -236,6 +264,9 @@ export function FactoryRouteView() {
         </WorkspacePageHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <WorkspacePageContainer width="expanded" className="gap-4">
+            {notices.available ? (
+              <FactoryProjectChips chips={chips} chosen={chosen} onChoose={choose} />
+            ) : null}
             {body}
           </WorkspacePageContainer>
         </div>

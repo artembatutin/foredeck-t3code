@@ -24493,6 +24493,60 @@
     }
   ],
   "af2c6bd3f18c418b": "Dodaj ścieżkę dowodu",
+  "7b6e51c2d3825063": "Projekty",
+  "3e18c56e9652931a": [
+    "Wszystkie, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dostawa"],
+        "few": [["count"], " dostawy"],
+        "many": [["count"], " dostaw"],
+        "other": [["count"], " dostawy"]
+      }
+    ]
+  ],
+  "73336a63180e357d": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dostawa"],
+        "few": [["count"], " dostawy"],
+        "many": [["count"], " dostaw"],
+        "other": [["count"], " dostawy"]
+      }
+    ],
+    ", ",
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " czeka na Ciebie"],
+        "few": [["waiting"], " czekają na Ciebie"],
+        "many": [["waiting"], " czeka na Ciebie"],
+        "other": [["waiting"], " czeka na Ciebie"]
+      }
+    ]
+  ],
+  "c48f93758f89a23b": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dostawa"],
+        "few": [["count"], " dostawy"],
+        "many": [["count"], " dostaw"],
+        "other": [["count"], " dostawy"]
+      }
+    ]
+  ],
+  "b06efae1e6ac160c": "Wszystkie",
   "399998f7ef2e4730": "Pokaż recenzję",
   "4bf7edf61602629b": "Pokaż JSON",
   "4337f1828110da57": ["Wysoka waga (", ["count"], ")"],

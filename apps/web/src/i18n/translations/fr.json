@@ -22990,6 +22990,52 @@
     }
   ],
   "af2c6bd3f18c418b": "Ajouter un chemin de preuve",
+  "7b6e51c2d3825063": "Projets",
+  "3e18c56e9652931a": [
+    "Tous, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " livraison"],
+        "other": [["count"], " livraisons"]
+      }
+    ]
+  ],
+  "73336a63180e357d": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " livraison"],
+        "other": [["count"], " livraisons"]
+      }
+    ],
+    ", ",
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " a besoin de vous"],
+        "other": [["waiting"], " ont besoin de vous"]
+      }
+    ]
+  ],
+  "c48f93758f89a23b": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " livraison"],
+        "other": [["count"], " livraisons"]
+      }
+    ]
+  ],
+  "b06efae1e6ac160c": "Tous",
   "399998f7ef2e4730": "Afficher la revue",
   "4bf7edf61602629b": "Afficher le JSON",
   "4337f1828110da57": ["Gravité élevée (", ["count"], ")"],

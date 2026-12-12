@@ -22533,6 +22533,52 @@
     }
   ],
   "af2c6bd3f18c418b": "Add an evidence path",
+  "7b6e51c2d3825063": "Projects",
+  "3e18c56e9652931a": [
+    "All, ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " delivery"],
+        "other": [["count"], " deliveries"]
+      }
+    ]
+  ],
+  "73336a63180e357d": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " delivery"],
+        "other": [["count"], " deliveries"]
+      }
+    ],
+    ", ",
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [["waiting"], " needs you"],
+        "other": [["waiting"], " need you"]
+      }
+    ]
+  ],
+  "c48f93758f89a23b": [
+    ["title"],
+    ", ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " delivery"],
+        "other": [["count"], " deliveries"]
+      }
+    ]
+  ],
+  "b06efae1e6ac160c": "All",
   "399998f7ef2e4730": "Show review",
   "4bf7edf61602629b": "Show JSON",
   "4337f1828110da57": ["High severity (", ["count"], ")"],
