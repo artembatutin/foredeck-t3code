@@ -5179,12 +5179,19 @@
     ]
   ],
   "0b5d4e1ad54f6fba": "No active deliveries",
+  "17d9589233b722e2": "A step failed. Open the item for details.",
+  "6c6450c18e285b4d": [["stage"], " failed. Open the item for details."],
+  "b14f3ea04823081f": "just now",
+  "8f8ba5038bf094fa": [["count"], "s"],
+  "a97d902d2ae15d65": [["count"], "m"],
+  "0cb3ef0a31d378bd": [["count"], "h"],
+  "1c5bbc27975de5fd": [["count"], "d"],
+  "c43bf503e3b39e97": ["blocked ", ["elapsed"]],
   "533a8dfdd44cd3b7": "Out of the queue until you queue or deliver it again.",
   "589c24a8766383b3": "Queue again",
   "8696f5b4541ae22f": "Deliver now",
   "dfe1ca604b1b2764": [["key"], " queued again"],
   "09fb5121811eb64e": [["ago"], ", in ", ["stage"]],
-  "b14f3ea04823081f": "just now",
   "e8218ab1e3f848fe": [["count"], "m ago"],
   "2ca22ce96f00d9a1": [["count"], "h ago"],
   "fa500368c74b6c98": [["count"], "d ago"],
@@ -6384,10 +6391,6 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "c93553a31cf568c7": ["yesterday at ", ["time"]],
   "268dae0b09025f0b": ["tomorrow at ", ["time"]],
-  "8f8ba5038bf094fa": [["count"], "s"],
-  "a97d902d2ae15d65": [["count"], "m"],
-  "0cb3ef0a31d378bd": [["count"], "h"],
-  "1c5bbc27975de5fd": [["count"], "d"],
   "72cd46bcad05b934": "ago",
   "3b920b9d4a91546f": "Expired",
   "8cdd7f00d12998d9": "Expires in a moment",
@@ -22805,9 +22808,6 @@
   "c877e0082b29071d": "Name",
   "b8c6dc406b2dfb75": "Instructions",
   "2d80fc749bfd5cf7": "Model",
-  "17d9589233b722e2": "A step failed. Open the item for details.",
-  "6c6450c18e285b4d": [["stage"], " failed. Open the item for details."],
-  "c43bf503e3b39e97": ["blocked ", ["elapsed"]],
   "fffb2479d887136d": "Could not deliver the item",
   "6817c805eeb5398e": "Open Factory",
   "8a590279df9fe1ee": "Stop delivery after this stage",
@@ -23376,13 +23376,6 @@
   "28a68977176234c3": "Work breadcrumb",
   "879ee89a91d4ecbf": "Work",
   "8a7c410410603e66": "No Work sources",
-  "882d52a269915273": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " needs a token"
-  ],
   "cc90c83fc96a6415": "Refreshing",
   "25ba554fbc8a2732": "Refresh work",
   "8bf6e089fb51b05d": "Work items",
@@ -23411,6 +23404,7 @@
   "3e8c76289c9b95cb": "Open another project",
   "56a35a99f908382f": "No projects",
   "a85af1aef729f35a": "Add a project to track its work.",
+  "46dd1c4eaaa202a0": "Open settings",
   "0c4aae3a17d57ed8": [
     "Could not read ",
     {
@@ -23440,6 +23434,34 @@
   "da6a8592f464822e": "Other sources",
   "a992ae5f423f73cb": "Work",
   "4af59d8ba9c897f2": "Work",
+  "882d52a269915273": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " needs a token"
+  ],
+  "036cf8fa25438c71": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is rate limited"
+  ],
+  "3bef55d25fa5edd8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " could not be read"
+  ],
+  "5e346c7030914a92": [
+    "Next try: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "8bf83a9230636f6d": ["Work sources · ", ["environment"]],
   "7ccb2609b77adc21": "Track a folder of Markdown tasks, a GitHub repository, a Jira project or Sentry issues.",
   "9e56bb50d49b6319": "Track a folder of Markdown tasks, a GitHub repository or a Jira project.",
@@ -23505,6 +23527,7 @@
   "d3c30d5c145b89d4": "Save token",
   "41e043d8dd38ef24": "No Work sources yet.",
   "28e802cd83d7d54b": "Disconnected",
+  "7ad92b769b047c2e": "Needs attention",
   "1c79bc1ed2f2285d": [
     "The token is shared by every Jira source for",
     " ",

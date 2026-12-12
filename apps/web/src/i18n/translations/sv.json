@@ -5252,12 +5252,19 @@
     ]
   ],
   "0b5d4e1ad54f6fba": "Inga aktiva leveranser",
+  "17d9589233b722e2": "Ett steg misslyckades. Öppna objektet för detaljer.",
+  "6c6450c18e285b4d": [["stage"], " misslyckades. Öppna objektet för detaljer."],
+  "b14f3ea04823081f": "nyss",
+  "8f8ba5038bf094fa": [["count"], " s"],
+  "a97d902d2ae15d65": [["count"], " min"],
+  "0cb3ef0a31d378bd": [["count"], " h"],
+  "1c5bbc27975de5fd": [["count"], " d"],
+  "c43bf503e3b39e97": ["blockerad i ", ["elapsed"]],
   "533a8dfdd44cd3b7": "Utanför kön tills du köar eller levererar det igen.",
   "589c24a8766383b3": "Köa igen",
   "8696f5b4541ae22f": "Leverera nu",
   "dfe1ca604b1b2764": [["key"], " köad igen"],
   "09fb5121811eb64e": [["ago"], ", i ", ["stage"]],
-  "b14f3ea04823081f": "nyss",
   "e8218ab1e3f848fe": [["count"], " min sedan"],
   "2ca22ce96f00d9a1": [["count"], " h sedan"],
   "fa500368c74b6c98": [["count"], " d sedan"],
@@ -6490,10 +6497,6 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "c93553a31cf568c7": ["i går kl. ", ["time"]],
   "268dae0b09025f0b": ["i morgon kl. ", ["time"]],
-  "8f8ba5038bf094fa": [["count"], " s"],
-  "a97d902d2ae15d65": [["count"], " min"],
-  "0cb3ef0a31d378bd": [["count"], " h"],
-  "1c5bbc27975de5fd": [["count"], " d"],
   "72cd46bcad05b934": "sedan",
   "3b920b9d4a91546f": "Utgången",
   "8cdd7f00d12998d9": "Går ut om ett ögonblick",
@@ -22995,9 +22998,6 @@
   "c877e0082b29071d": "Namn",
   "b8c6dc406b2dfb75": "Instruktioner",
   "2d80fc749bfd5cf7": "Modell",
-  "17d9589233b722e2": "Ett steg misslyckades. Öppna objektet för detaljer.",
-  "6c6450c18e285b4d": [["stage"], " misslyckades. Öppna objektet för detaljer."],
-  "c43bf503e3b39e97": ["blockerad i ", ["elapsed"]],
   "fffb2479d887136d": "Kunde inte leverera objektet",
   "6817c805eeb5398e": "Öppna Factory",
   "8a590279df9fe1ee": "Stoppa leveransen efter detta steg",
@@ -23575,13 +23575,6 @@
   "28a68977176234c3": "Sökväg i Arbete",
   "879ee89a91d4ecbf": "Arbete",
   "8a7c410410603e66": "Inga arbetskällor",
-  "882d52a269915273": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " behöver en token"
-  ],
   "cc90c83fc96a6415": "Uppdaterar",
   "25ba554fbc8a2732": "Uppdatera arbete",
   "8bf6e089fb51b05d": "Arbetsobjekt",
@@ -23610,6 +23603,7 @@
   "3e8c76289c9b95cb": "Öppna ett annat projekt",
   "56a35a99f908382f": "Inga projekt",
   "a85af1aef729f35a": "Lägg till ett projekt för att följa dess arbete.",
+  "46dd1c4eaaa202a0": "Öppna inställningar",
   "0c4aae3a17d57ed8": [
     "Kunde inte läsa ",
     {
@@ -23639,6 +23633,34 @@
   "da6a8592f464822e": "Andra källor",
   "a992ae5f423f73cb": "Arbete",
   "4af59d8ba9c897f2": "Arbete",
+  "882d52a269915273": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " behöver en token"
+  ],
+  "036cf8fa25438c71": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " är hastighetsbegränsad"
+  ],
+  "3bef55d25fa5edd8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kunde inte läsas"
+  ],
+  "5e346c7030914a92": [
+    "Nästa försök: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "8bf83a9230636f6d": ["Arbetskällor · ", ["environment"]],
   "7ccb2609b77adc21": "Följ en mapp med Markdown-uppgifter, ett GitHub-repo, ett Jira-projekt eller Sentry-ärenden.",
   "9e56bb50d49b6319": "Följ en mapp med Markdown-uppgifter, ett GitHub-repo eller ett Jira-projekt.",
@@ -23704,6 +23726,7 @@
   "d3c30d5c145b89d4": "Spara token",
   "41e043d8dd38ef24": "Inga arbetskällor än.",
   "28e802cd83d7d54b": "Frånkopplad",
+  "7ad92b769b047c2e": "Behöver åtgärdas",
   "1c79bc1ed2f2285d": [
     "Token delas av alla Jira-källor för",
     " ",

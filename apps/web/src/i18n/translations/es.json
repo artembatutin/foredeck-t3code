@@ -5281,12 +5281,19 @@
     ]
   ],
   "0b5d4e1ad54f6fba": "No hay entregas activas",
+  "17d9589233b722e2": "Un paso falló. Abre el elemento para ver los detalles.",
+  "6c6450c18e285b4d": [["stage"], " falló. Abre el elemento para ver los detalles."],
+  "b14f3ea04823081f": "ahora mismo",
+  "8f8ba5038bf094fa": [["count"], " s"],
+  "a97d902d2ae15d65": [["count"], " min"],
+  "0cb3ef0a31d378bd": [["count"], " h"],
+  "1c5bbc27975de5fd": [["count"], " d"],
+  "c43bf503e3b39e97": ["bloqueado hace ", ["elapsed"]],
   "533a8dfdd44cd3b7": "Fuera de la cola hasta que lo pongas en cola o lo vuelvas a entregar.",
   "589c24a8766383b3": "Volver a poner en cola",
   "8696f5b4541ae22f": "Entregar ahora",
   "dfe1ca604b1b2764": [["key"], " vuelve a estar en cola"],
   "09fb5121811eb64e": [["ago"], ", en ", ["stage"]],
-  "b14f3ea04823081f": "ahora mismo",
   "e8218ab1e3f848fe": ["hace ", ["count"], " min"],
   "2ca22ce96f00d9a1": ["hace ", ["count"], " h"],
   "fa500368c74b6c98": ["hace ", ["count"], " d"],
@@ -6561,10 +6568,6 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "c93553a31cf568c7": ["ayer a las ", ["time"]],
   "268dae0b09025f0b": ["mañana a las ", ["time"]],
-  "8f8ba5038bf094fa": [["count"], " s"],
-  "a97d902d2ae15d65": [["count"], " min"],
-  "0cb3ef0a31d378bd": [["count"], " h"],
-  "1c5bbc27975de5fd": [["count"], " d"],
   "72cd46bcad05b934": "atrás",
   "3b920b9d4a91546f": "Caducado",
   "8cdd7f00d12998d9": "Caduca en un momento",
@@ -23149,9 +23152,6 @@
   "c877e0082b29071d": "Nombre",
   "b8c6dc406b2dfb75": "Instrucciones",
   "2d80fc749bfd5cf7": "Modelo",
-  "17d9589233b722e2": "Un paso falló. Abre el elemento para ver los detalles.",
-  "6c6450c18e285b4d": [["stage"], " falló. Abre el elemento para ver los detalles."],
-  "c43bf503e3b39e97": ["bloqueado hace ", ["elapsed"]],
   "fffb2479d887136d": "No se pudo entregar el elemento",
   "6817c805eeb5398e": "Abrir Factory",
   "8a590279df9fe1ee": "Detener la entrega después de esta etapa",
@@ -23732,13 +23732,6 @@
   "28a68977176234c3": "Ruta de navegación de Trabajo",
   "879ee89a91d4ecbf": "Trabajo",
   "8a7c410410603e66": "No hay orígenes de Trabajo",
-  "882d52a269915273": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " necesita un token"
-  ],
   "cc90c83fc96a6415": "Actualizando",
   "25ba554fbc8a2732": "Actualizar trabajo",
   "8bf6e089fb51b05d": "Elementos de trabajo",
@@ -23767,6 +23760,7 @@
   "3e8c76289c9b95cb": "Abrir otro proyecto",
   "56a35a99f908382f": "No hay proyectos",
   "a85af1aef729f35a": "Añade un proyecto para hacer seguimiento de su trabajo.",
+  "46dd1c4eaaa202a0": "Abrir ajustes",
   "0c4aae3a17d57ed8": [
     "No se pudo leer ",
     {
@@ -23796,6 +23790,34 @@
   "da6a8592f464822e": "Otros orígenes",
   "a992ae5f423f73cb": "Trabajo",
   "4af59d8ba9c897f2": "Trabajo",
+  "882d52a269915273": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " necesita un token"
+  ],
+  "036cf8fa25438c71": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tiene límite de solicitudes"
+  ],
+  "3bef55d25fa5edd8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " no se pudo leer"
+  ],
+  "5e346c7030914a92": [
+    "Próximo intento: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "8bf83a9230636f6d": ["Orígenes de Trabajo · ", ["environment"]],
   "7ccb2609b77adc21": "Haz seguimiento de una carpeta de tareas en Markdown, un repositorio de GitHub, un proyecto de Jira o issues de Sentry.",
   "9e56bb50d49b6319": "Haz seguimiento de una carpeta de tareas en Markdown, un repositorio de GitHub o un proyecto de Jira.",
@@ -23869,6 +23891,7 @@
   "d3c30d5c145b89d4": "Guardar token",
   "41e043d8dd38ef24": "Aún no hay orígenes de Trabajo.",
   "28e802cd83d7d54b": "Desconectado",
+  "7ad92b769b047c2e": "Requiere atención",
   "1c79bc1ed2f2285d": [
     "Todos los orígenes de Jira de",
     " ",

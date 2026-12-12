@@ -5307,12 +5307,19 @@
     ]
   ],
   "0b5d4e1ad54f6fba": "Aucune livraison active",
+  "17d9589233b722e2": "Une étape a échoué. Ouvrez l’élément pour en savoir plus.",
+  "6c6450c18e285b4d": [["stage"], " a échoué. Ouvrez l’élément pour en savoir plus."],
+  "b14f3ea04823081f": "à l’instant",
+  "8f8ba5038bf094fa": [["count"], " s"],
+  "a97d902d2ae15d65": [["count"], " min"],
+  "0cb3ef0a31d378bd": [["count"], " h"],
+  "1c5bbc27975de5fd": [["count"], " j"],
+  "c43bf503e3b39e97": ["bloqué depuis ", ["elapsed"]],
   "533a8dfdd44cd3b7": "Hors de la file jusqu’à ce que vous le remettiez en file ou le livriez à nouveau.",
   "589c24a8766383b3": "Remettre en file",
   "8696f5b4541ae22f": "Livrer maintenant",
   "dfe1ca604b1b2764": [["key"], " remis en file"],
   "09fb5121811eb64e": [["ago"], ", à l’étape ", ["stage"]],
-  "b14f3ea04823081f": "à l’instant",
   "e8218ab1e3f848fe": ["il y a ", ["count"], " min"],
   "2ca22ce96f00d9a1": ["il y a ", ["count"], " h"],
   "fa500368c74b6c98": ["il y a ", ["count"], " j"],
@@ -6593,10 +6600,6 @@
   "62c207851d05f9f0": [["time"], ", ", ["date"]],
   "c93553a31cf568c7": ["hier à ", ["time"]],
   "268dae0b09025f0b": ["demain à ", ["time"]],
-  "8f8ba5038bf094fa": [["count"], " s"],
-  "a97d902d2ae15d65": [["count"], " min"],
-  "0cb3ef0a31d378bd": [["count"], " h"],
-  "1c5bbc27975de5fd": [["count"], " j"],
   "72cd46bcad05b934": "il y a",
   "3b920b9d4a91546f": "Expiré",
   "8cdd7f00d12998d9": "Expire dans un instant",
@@ -23262,9 +23265,6 @@
   "c877e0082b29071d": "Nom",
   "b8c6dc406b2dfb75": "Instructions",
   "2d80fc749bfd5cf7": "Modèle",
-  "17d9589233b722e2": "Une étape a échoué. Ouvrez l’élément pour en savoir plus.",
-  "6c6450c18e285b4d": [["stage"], " a échoué. Ouvrez l’élément pour en savoir plus."],
-  "c43bf503e3b39e97": ["bloqué depuis ", ["elapsed"]],
   "fffb2479d887136d": "Impossible de livrer l’élément",
   "6817c805eeb5398e": "Ouvrir Factory",
   "8a590279df9fe1ee": "Arrêter la livraison après cette étape",
@@ -23837,13 +23837,6 @@
   "28a68977176234c3": "Fil d’Ariane de Travail",
   "879ee89a91d4ecbf": "Travail",
   "8a7c410410603e66": "Aucune source de Travail",
-  "882d52a269915273": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " a besoin d’un jeton"
-  ],
   "cc90c83fc96a6415": "Actualisation",
   "25ba554fbc8a2732": "Actualiser le Travail",
   "8bf6e089fb51b05d": "Éléments de Travail",
@@ -23872,6 +23865,7 @@
   "3e8c76289c9b95cb": "Ouvrir un autre projet",
   "56a35a99f908382f": "Aucun projet",
   "a85af1aef729f35a": "Ajoutez un projet pour suivre son travail.",
+  "46dd1c4eaaa202a0": "Ouvrir les réglages",
   "0c4aae3a17d57ed8": [
     "Impossible de lire ",
     {
@@ -23901,6 +23895,34 @@
   "da6a8592f464822e": "Autres sources",
   "a992ae5f423f73cb": "Travail",
   "4af59d8ba9c897f2": "Travail",
+  "882d52a269915273": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " a besoin d’un jeton"
+  ],
+  "036cf8fa25438c71": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " est limité en débit"
+  ],
+  "3bef55d25fa5edd8": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " n’a pas pu être lu"
+  ],
+  "5e346c7030914a92": [
+    "Prochain essai : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "8bf83a9230636f6d": ["Sources de Travail · ", ["environment"]],
   "7ccb2609b77adc21": "Suivez un dossier de tâches Markdown, un dépôt GitHub, un projet Jira ou des problèmes Sentry.",
   "9e56bb50d49b6319": "Suivez un dossier de tâches Markdown, un dépôt GitHub ou un projet Jira.",
@@ -23966,6 +23988,7 @@
   "d3c30d5c145b89d4": "Enregistrer le jeton",
   "41e043d8dd38ef24": "Aucune source de Travail pour l’instant.",
   "28e802cd83d7d54b": "Déconnecté",
+  "7ad92b769b047c2e": "Demande votre attention",
   "1c79bc1ed2f2285d": [
     "Le jeton est partagé par toutes les sources Jira de",
     " ",

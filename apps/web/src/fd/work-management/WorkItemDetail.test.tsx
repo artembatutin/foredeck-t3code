@@ -101,9 +101,9 @@ vi.mock("../../state/entities", () => ({
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: () => ({
     data: shownItem,
-    error: null,
-    isPending: false,
-    refresh: vi.fn(),
+    error: readFailure.error,
+    isPending: readFailure.pending,
+    refresh: readFailure.refresh,
   }),
 }));
 vi.mock("../../lib/utils", () => ({
@@ -237,6 +237,12 @@ const ref = {
   itemId: WorkItemId.make("fd-7k3qa2"),
 };
 let shownItem: WorkItemDetailValue | null = null;
+/** The detail read's state besides its data: a failure, a read in flight, and how to read again. */
+const readFailure = {
+  error: null as string | null,
+  pending: false,
+  refresh: vi.fn(),
+};
 const summary = (revision: string) =>
   ({ ref, key: "fd-7k3qa2", title: "Ship", revision }) as unknown as WorkItemSummary;
 const labelOf = (children: unknown) =>
@@ -570,6 +576,44 @@ it("refreshes from an icon button in the header", async () => {
   ).toHaveLength(1);
   expect(buttonsNamed(view.root, "Refresh")).toHaveLength(0);
   await act(async () => view.unmount());
+});
+
+describe("an item whose read failed", () => {
+  afterEach(() => {
+    readFailure.error = null;
+    readFailure.pending = false;
+    readFailure.refresh.mockReset();
+  });
+
+  const renderFailed = async () => {
+    shownItem = null;
+    readFailure.error = "The source could not be reached.";
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(detail());
+    });
+    return view;
+  };
+
+  it("offers Retry beside the error, which reads the item again", async () => {
+    const view = await renderFailed();
+    expect(textOf(view.root)).toContain("The source could not be reached.");
+    expect(view.root.findAll((node) => node.props["data-spinner"] !== undefined)).toHaveLength(0);
+    const [retry] = buttonsNamed(view.root, "Retry");
+    expect(retry).toBeDefined();
+    await act(async () => retry!.props.onClick());
+    expect(readFailure.refresh).toHaveBeenCalledTimes(1);
+    await act(async () => view.unmount());
+  });
+
+  it("shows the spinner, not the error or Retry, while it reads again", async () => {
+    readFailure.pending = true;
+    const view = await renderFailed();
+    expect(view.root.findAll((node) => node.props["data-spinner"] !== undefined)).toHaveLength(1);
+    expect(buttonsNamed(view.root, "Retry")).toHaveLength(0);
+    expect(textOf(view.root)).not.toContain("The source could not be reached.");
+    await act(async () => view.unmount());
+  });
 });
 
 const THREAD_ACTIONS = ["Continue", "Start", "Add to prompt", "Link to a thread"];

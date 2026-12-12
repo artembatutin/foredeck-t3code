@@ -59,6 +59,7 @@ import {
   type SentryFiltersDraft,
 } from "./sourceFilters";
 import { SOURCE_KIND_LABELS, WorkRepairNotice, workCommandError } from "./shared";
+import { WorkSourceHealthNotice } from "./WorkSourceHealth";
 import { useWorkWritable, workCommands, workEnvironment } from "./state";
 
 const SENTRY_URL = "https://sentry.io";
@@ -240,7 +241,9 @@ function SourcesEditor({
                   </Badge>
                 ) : null}
                 {active && source.health.status !== "ok" ? (
-                  <Badge variant="warning">{source.health.status.replaceAll("_", " ")}</Badge>
+                  <Badge variant="warning">
+                    <T context="work source health">Needs attention</T>
+                  </Badge>
                 ) : null}
               </span>
             }
@@ -252,11 +255,16 @@ function SourcesEditor({
             }
             status={
               active &&
-              (source.health.message ||
+              (source.health.status !== "ok" ||
+                source.health.message ||
                 source.config.kind === "jira" ||
                 source.config.kind === "sentry") ? (
                 <span className="block max-w-xl space-y-0.5">
-                  {source.health.message ? (
+                  {source.health.status !== "ok" ? (
+                    <span className="block">
+                      <WorkSourceHealthNotice source={source} />
+                    </span>
+                  ) : source.health.message ? (
                     <span className="block">{source.health.message}</span>
                   ) : null}
                   {source.config.kind === "jira" ? (
