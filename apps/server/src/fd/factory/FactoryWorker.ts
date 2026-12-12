@@ -35,6 +35,7 @@ import * as FactoryStartSignals from "./FactoryStartSignals.ts";
 import * as FactoryThreadEffects from "./FactoryThreadEffects.ts";
 import * as FactoryWorkComments from "./FactoryWorkComments.ts";
 import { readBranchCreation } from "./git/branchStart.ts";
+import { isFactoryHostServerError } from "./git/hostRetry.ts";
 import { readSettle } from "./git/settleCheck.ts";
 import { resolveSetupCommand, resolveSetupCommandAtCommit } from "./lockfileSetup.ts";
 import { FactoryStoreError } from "./persistence/errors.ts";
@@ -343,9 +344,8 @@ const refusalDetail = (effect: FactoryEffect, category: FactoryAdmission.Factory
 
 /**
  * The `effect.failed` detail: what failed and the failure's tag. Never a message or cause, which
- * can carry command output or provider text, except fixed-text ones (setup, prompt override,
- * publication, reviewed delivery, host policy and missing model refusals). A refused launch opening reads as a
- * refused effect.
+ * can carry command output or provider text, except fixed-text ones (refusals, and a host's
+ * repeated server error). A refused launch opening reads as a refused effect.
  */
 const failureDetail = (effect: FactoryEffect, cause: Cause.Cause<unknown>) => {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
@@ -359,7 +359,8 @@ const failureDetail = (effect: FactoryEffect, cause: Cause.Cause<unknown>) => {
     isFactoryPromptOverrideError(error) ||
     isFactoryReviewedExecutionRefusedError(error) ||
     FactoryThreadEffects.isFactoryRuntimeModeRefusedError(error) ||
-    FactoryThreadEffects.isFactoryModelMissingError(error)
+    FactoryThreadEffects.isFactoryModelMissingError(error) ||
+    isFactoryHostServerError(error)
   ) {
     return `Factory could not ${describeEffect(effect)}. ${error.message}`;
   }
