@@ -275,6 +275,23 @@ it("offers Edit and Delete only on the account's own comment that Work did not p
   });
 });
 
+it("says inside the delete dialog why a comment delete failed, and lets it be tried again", async () => {
+  command.mockResolvedValue({ _tag: "Failure", cause: Cause.fail(new Error("Jira is down.")) });
+  await render(item({ comments: [comment("mine", "Mine.", { mine: true })] }));
+  const openDelete = () =>
+    act(async () => buttons(rowOf("mine"), "Delete comment")[0]!.props.onClick());
+  const dialog = () => view.root.find((node) => node.props.role === "alertdialog");
+  await openDelete();
+  await act(async () => buttons(dialog(), "Delete")[0]!.props.onClick());
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(textOf(dialog().find((node) => node.props.role === "alert"))).toBe("Jira is down.");
+  expect(view.root.findAll((node) => node.props.role === "alert")).toHaveLength(1);
+  expect(buttons(dialog(), "Delete")[0]!.props.disabled).toBe(false);
+
+  await openDelete();
+  expect(dialog().findAll((node) => node.props.role === "alert")).toHaveLength(0);
+});
+
 it("loads the page before the oldest comment once, and keeps that comment where it was", async () => {
   let answer!: (value: unknown) => void;
   command.mockReturnValue(new Promise((resolve) => (answer = resolve)));

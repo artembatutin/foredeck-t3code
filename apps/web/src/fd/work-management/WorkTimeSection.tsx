@@ -103,6 +103,7 @@ export function WorkTimeSection({
   // The control whose write is in flight, which shows it; any write disables every control.
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const spent = workTimeFigure(time.timeSpentSeconds, time.timeSpent) ?? "0m";
   const remaining = workTimeFigure(time.remainingSeconds, time.remaining);
@@ -115,26 +116,37 @@ export function WorkTimeSection({
         ? gt`${{ spent }} logged, ${{ remaining }} left`
         : gt`${{ spent }} logged`;
 
-  const run = async <A,>(write: () => Promise<WorkWriteOutcome<A>>, control = "write") => {
+  const run = async <A,>(
+    write: () => Promise<WorkWriteOutcome<A>>,
+    control = "write",
+    showError: (message: string | null) => void = setError,
+  ) => {
     setPending(control);
     const outcome = await write();
     setPending(null);
-    setError(outcome._tag === "failed" ? outcome.message : null);
+    showError(outcome._tag === "failed" ? outcome.message : null);
     return outcome;
   };
 
-  const removeLog = (logId: string, restoreRemaining?: string | null) =>
-    run(async () =>
-      workWriteOutcome(
-        await deleteTimeLog({
-          environmentId,
-          input: {
-            ref: itemRef,
-            logId,
-            ...(restoreRemaining === undefined ? {} : { restoreRemaining }),
-          },
-        }),
-      ),
+  const removeLog = (
+    logId: string,
+    restoreRemaining?: string | null,
+    showError?: (message: string | null) => void,
+  ) =>
+    run(
+      async () =>
+        workWriteOutcome(
+          await deleteTimeLog({
+            environmentId,
+            input: {
+              ref: itemRef,
+              logId,
+              ...(restoreRemaining === undefined ? {} : { restoreRemaining }),
+            },
+          }),
+        ),
+      "write",
+      showError,
     );
 
   const logAmount = async (
@@ -285,7 +297,7 @@ export function WorkTimeSection({
 
   const confirmDelete = async () => {
     if (deleting === null) return;
-    const outcome = await removeLog(deleting.id);
+    const outcome = await removeLog(deleting.id, undefined, setDeleteError);
     if (outcome._tag === "success") setDeleting(null);
   };
 
@@ -591,7 +603,10 @@ export function WorkTimeSection({
                       size="icon-xs"
                       variant="ghost"
                       aria-label={gt`Delete ${{ duration: workDurationLabel(log.seconds) }} work log`}
-                      onClick={() => setDeleting(log)}
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleting(log);
+                      }}
                     >
                       <Trash2Icon />
                     </Button>
@@ -624,6 +639,11 @@ export function WorkTimeSection({
               <T>Its time goes back to the remaining estimate in Jira.</T>
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deleteError === null ? null : (
+            <p role="alert" className="px-6 pb-4 text-destructive text-xs">
+              {deleteError}
+            </p>
+          )}
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="outline" />}>
               <T>Keep it</T>

@@ -110,16 +110,18 @@ export function WorkVersionLine({
   const [dialog, setDialog] = useState<"release" | "unrelease" | "edit" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A failure inside an open dialog shows there, where its button was pressed.
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [clearDate, setClearDate] = useState(false);
 
   if (version === undefined) return null;
   const sessionKey = `${environmentId}:${sourceId}:${version.id}`;
 
-  /** Writes `input`, returning the version, or null with its error shown under the line. */
-  const write = async (input: WorkVersionUpdateInput) => {
+  /** Writes `input`, returning the version, or null with its error handed to `showError`. */
+  const write = async (input: WorkVersionUpdateInput, showError = setError) => {
     const outcome = workWriteOutcome(await updateVersion({ environmentId, input }));
     if (outcome._tag !== "success") {
-      setError(outcome._tag === "failed" ? outcome.message : null);
+      showError(outcome._tag === "failed" ? outcome.message : null);
       return null;
     }
     setError(null);
@@ -128,7 +130,7 @@ export function WorkVersionLine({
 
   const run = async (input: WorkVersionUpdateInput) => {
     setPending(true);
-    const written = await write(input);
+    const written = await write(input, setDialogError);
     setPending(false);
     if (written === null) return;
     if (input.released === true && version.releaseDate === null) datedOnRelease.add(sessionKey);
@@ -182,6 +184,11 @@ export function WorkVersionLine({
     });
   };
 
+  const openDialog = (next: "release" | "unrelease" | "edit") => {
+    setDialogError(null);
+    setDialog(next);
+  };
+
   const done = progress === null ? null : progress.total - progress.open;
   return (
     <div
@@ -208,7 +215,7 @@ export function WorkVersionLine({
         <div className="min-w-0 flex-1" />
         {writable ? (
           <>
-            <Button size="sm" variant="ghost" onClick={() => setDialog("edit")}>
+            <Button size="sm" variant="ghost" onClick={() => openDialog("edit")}>
               <T context="verb, edits a fix version">Edit</T>
             </Button>
             {version.released ? (
@@ -217,13 +224,13 @@ export function WorkVersionLine({
                 variant="outline"
                 onClick={() => {
                   setClearDate(datedOnRelease.has(sessionKey));
-                  setDialog("unrelease");
+                  openDialog("unrelease");
                 }}
               >
                 <T>Unrelease</T>
               </Button>
             ) : (
-              <Button size="sm" variant="outline" onClick={() => setDialog("release")}>
+              <Button size="sm" variant="outline" onClick={() => openDialog("release")}>
                 <T context="verb, releases a fix version">Release</T>
               </Button>
             )}
@@ -237,6 +244,7 @@ export function WorkVersionLine({
           open={progress?.open ?? null}
           targets={workReleaseTargets(versions ?? [], version)}
           pending={pending}
+          error={dialogError}
           onClose={() => setDialog(null)}
           onRelease={(releaseDate, moveOpenTo) =>
             void run(workReleaseInput({ sourceId, version, releaseDate, moveOpenTo }))
@@ -269,6 +277,7 @@ export function WorkVersionLine({
               {gt`Clear its release date`}
             </label>
           )}
+          <WorkDialogError error={dialogError} className="mx-6 my-2 text-destructive text-xs" />
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
               <T>Cancel</T>
@@ -293,6 +302,7 @@ export function WorkVersionLine({
         <EditDialog
           version={version}
           pending={pending}
+          error={dialogError}
           onClose={() => setDialog(null)}
           onSave={(patch) => void run({ sourceId, versionId: version.id, ...patch })}
         />
@@ -306,6 +316,7 @@ function ReleaseDialog({
   open,
   targets,
   pending,
+  error,
   onClose,
   onRelease,
 }: {
@@ -314,6 +325,7 @@ function ReleaseDialog({
   open: number | null;
   targets: ReadonlyArray<WorkVersion>;
   pending: boolean;
+  error: string | null;
   onClose: () => void;
   onRelease: (releaseDate: string, moveOpenTo: string | null) => void;
 }) {
@@ -408,6 +420,7 @@ function ReleaseDialog({
               </div>
             </RadioGroup>
           ) : null}
+          <WorkDialogError error={error} />
         </div>
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
@@ -432,11 +445,13 @@ function ReleaseDialog({
 function EditDialog({
   version,
   pending,
+  error,
   onClose,
   onSave,
 }: {
   version: WorkVersion;
   pending: boolean;
+  error: string | null;
   onClose: () => void;
   onSave: (patch: { readonly name?: string; readonly releaseDate?: string | null }) => void;
 }) {
@@ -485,6 +500,7 @@ function EditDialog({
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
+              <WorkDialogError error={error} />
             </div>
           </DialogPanel>
           <DialogFooter>
@@ -501,6 +517,20 @@ function EditDialog({
         </form>
       </DialogPopup>
     </Dialog>
+  );
+}
+
+function WorkDialogError({
+  error,
+  className = "text-destructive text-xs",
+}: {
+  error: string | null;
+  className?: string;
+}) {
+  return error === null ? null : (
+    <p role="alert" className={className}>
+      {error}
+    </p>
   );
 }
 
