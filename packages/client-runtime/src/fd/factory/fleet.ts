@@ -238,6 +238,40 @@ export function factoryFleet(
   ];
 }
 
+/** The fleet as the Factory view heads it: whose move each delivery is. */
+export interface FactoryFleetGroups<Row> {
+  /** Deliveries whose next move is the owner's, the longest waiting first. */
+  readonly needsYou: ReadonlyArray<Row>;
+  /** Every other active delivery, the most recently started first. */
+  readonly running: ReadonlyArray<Row>;
+}
+
+const byKey = (left: { readonly key: string }, right: { readonly key: string }) =>
+  left.key < right.key ? -1 : left.key > right.key ? 1 : 0;
+
+/**
+ * Splits the fleet's rows by whose move they are. A delivery waiting on its owner last changed
+ * when it began to wait, so the oldest change leads; ties fall to the key, so the order never
+ * depends on the order rows arrive in.
+ */
+export function factoryFleetGroups<
+  Row extends Pick<FactoryFleetRow, "key" | "presentation" | "startedAt" | "updatedAt">,
+>(rows: ReadonlyArray<Row>): FactoryFleetGroups<Row> {
+  const needsYou = rows
+    .filter((row) => row.presentation.yours)
+    .sort((left, right) => {
+      const older = Date.parse(left.updatedAt) - Date.parse(right.updatedAt);
+      return older !== 0 ? older : byKey(left, right);
+    });
+  const running = rows
+    .filter((row) => !row.presentation.yours)
+    .sort((left, right) => {
+      const newer = Date.parse(right.startedAt) - Date.parse(left.startedAt);
+      return newer !== 0 ? newer : byKey(left, right);
+    });
+  return { needsYou, running };
+}
+
 /**
  * What a Work row says of an item's delivery: its status word when its next move is the owner's,
  * else null, so a delivery that moves on by itself adds nothing to the row. Reads the fleet's

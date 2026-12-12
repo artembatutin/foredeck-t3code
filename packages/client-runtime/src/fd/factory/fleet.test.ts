@@ -15,6 +15,7 @@ import {
   factoryFinishedRows,
   factoryFleet,
   type FactoryFleetEnvironment,
+  factoryFleetGroups,
   factoryFleetRowAction,
   factoryNeedsYouCount,
   factoryThreadStatus,
@@ -274,6 +275,57 @@ describe("factoryFleet", () => {
     const listed = [delivery("d1", "2026-10-26T10:00:00.000Z", { status: "blocked" })];
     expect(keys([env(envA, listed, false), env(envB, null)])).toEqual([]);
     expect(keys([env(envA, listed, false), env(envB, listed)])).toEqual(["env-b:d1"]);
+  });
+});
+
+describe("factoryFleetGroups", () => {
+  it("heads two blocked deliveries as needing you, longest wait first, and three running ones newest first", () => {
+    const blocked = (id: string, createdAt: string, updatedAt: string) =>
+      delivery(id, createdAt, {
+        status: "blocked",
+        needsYou: "Verify failed.",
+        blockReason: "repeated_failure",
+        updatedAt,
+      });
+    const { needsYou, running } = factoryFleetGroups(
+      factoryFleet([
+        env(envA, [
+          // Started last but blocked most recently: waits the shorter time.
+          blocked("blocked-recent", "2026-12-10T12:00:00.000Z", "2026-12-10T20:00:00.000Z"),
+          delivery("run-middle", "2026-12-11T09:40:00.000Z", {
+            stage: { name: "author", kind: "agent" },
+          }),
+        ]),
+        env(envB, [
+          delivery("run-newest", "2026-12-11T09:55:00.000Z", { projectId: projectB }),
+          blocked("blocked-oldest", "2026-12-09T06:00:00.000Z", "2026-12-10T08:00:00.000Z"),
+          delivery("run-oldest", "2026-12-11T09:30:00.000Z"),
+        ]),
+      ]),
+    );
+    expect(needsYou.map((row) => row.key)).toEqual([
+      "env-b:blocked-oldest",
+      "env-a:blocked-recent",
+    ]);
+    expect(running.map((row) => row.key)).toEqual([
+      "env-b:run-newest",
+      "env-a:run-middle",
+      "env-b:run-oldest",
+    ]);
+  });
+
+  it("leaves a group empty when nothing belongs in it, and orders ties by key", () => {
+    const rows = factoryFleet([
+      env(envB, [delivery("b", "2026-12-11T09:00:00.000Z")]),
+      env(envA, [delivery("a", "2026-12-11T09:00:00.000Z")]),
+    ]);
+    const groups = factoryFleetGroups(rows);
+    expect(groups.needsYou).toEqual([]);
+    expect(groups.running.map((row) => row.key)).toEqual(["env-a:a", "env-b:b"]);
+    expect(factoryFleetGroups([...rows].reverse()).running.map((row) => row.key)).toEqual([
+      "env-a:a",
+      "env-b:b",
+    ]);
   });
 });
 
